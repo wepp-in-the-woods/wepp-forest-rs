@@ -1,4 +1,5 @@
 //! Continuous no-irrigation Forest hillslope.
+mod annual;
 pub mod channel_water;
 mod daily_et;
 mod erosion;
@@ -7,6 +8,7 @@ mod hbp;
 mod plant;
 mod soil;
 mod solar;
+mod tillage;
 mod winter;
 use crate::event;
 use openwepp_climate_runtime_adapter::{
@@ -44,8 +46,11 @@ struct Daily {
     rows: Vec<event::Row>,
     top: soil::Layer,
     root: f64,
+    dead_root: f64,
+    buried_residue: f64,
     canopy: f32,
     age: f64,
+    ridge_height: f64,
     effective: f32,
     duration: f32,
     melt: bool,
@@ -207,28 +212,47 @@ pub fn run_output(
             .take(years)
         {
             let [index] = slot.yearly_refs.as_slice() else {
-                return Err("expected one perennial crop per year".into());
+                return Err("expected one crop per year".into());
             };
             let YearlyScenarioData::Cropland(y) = &mg.registries.yearlies[index - 1].data else {
                 return Err("expected cropland rotation".into());
-            };
-            let YearlyCroplandBranch::Perennial(perennial) = &y.branch else {
-                return Err("expected perennial management".into());
             };
             let scenario = &mg.registries.plants[y.itype - 1];
             let PlantScenarioData::Cropland(crop) = &scenario.data else {
                 return Err("expected cropland plant".into());
             };
-            if perennial.jdplt != 0
-                || perennial.jdstop != 0
-                || perennial.jdharv != 0
-                || perennial.mgtopt != 3
-                || y.tilseq + y.conset + y.drset != 0
-                || crop.canopy_line[2] != 0.
-                || crop.residue_line[0] != 0.
-            {
-                return Err("unsupported crop growth, residue decay or scheduled operation".into());
+            if y.conset != 0 || y.drset != 0 {
+                return Err("unsupported contour or drainage schedule".into());
             }
+            let annual = match &y.branch {
+                YearlyCroplandBranch::Perennial(p)
+                    if p.jdplt == 0
+                        && p.jdstop == 0
+                        && p.jdharv == 0
+                        && p.mgtopt == 3
+                        && y.tilseq == 0
+                        && crop.canopy_line[2] == 0.
+                        && crop.residue_line[0] == 0. =>
+                {
+                    None
+                }
+                YearlyCroplandBranch::AnnualOrFallow(a)
+                    if y.imngmt == 1
+                        && a.jdplt > 0
+                        && a.jdplt < a.jdharv
+                        && a.extension.is_none()
+                        && a.resmgt == 6
+                        && crop.terminal_line[2] <= 0.
+                        && crop.growth_line[5] > 0. =>
+                {
+                    let tillage = y.tilseq.checked_sub(1).map(|i| &mg.registries.surfaces[i]);
+                    if let Some(seq) = tillage {
+                        tillage::check_sequence(seq, &mg.registries.operations)?;
+                    }
+                    Some((a, tillage))
+                }
+                _ => return Err("unsupported crop growth or management schedule".into()),
+            };
             let coefficients = if pm.sidecar_present {
                 let p =
                     pm.lookup_record(&scenario.meta.name, pmetpara::ParseMode::Compatibility)?;
@@ -236,7 +260,21 @@ pub fn run_output(
             } else {
                 None
             };
-            crops.push((crop, coefficients));
+            crops.push((crop, coefficients, annual));
+        }
+        if crops.len() != years {
+            return Err("management rotation ended early".into());
+        }
+        if crops
+            .iter()
+            .any(|entry| entry.2.is_some() != crops[0].2.is_some())
+        {
+            return Err(
+                "unsupported transition between annual and established perennial crops".into(),
+            );
+        }
+        if crops[0].2.is_some() && profile.ksflag {
+            return Err("adjustable conductivity for annual crops is unsupported".into());
         }
         let rough = (ini.residue_line[3] as f32).max(0.006);
         let mut cumulative_rain = ini.residue_line[0] as f32 / 1000.;
@@ -251,10 +289,7 @@ pub fn run_output(
         let decay_scale = (63. + 62.7 * (top.organic * 50.).ln() + 1570. * top.clay
             - 0.25 * (top.clay * 100.).powi(2))
         .max(30.);
-        let buried_factor = (1. - 0.5 * ini.terminal_line[1] as f32).max(0.3);
-        if crops.len() != years {
-            return Err("management rotation ended early".into());
-        }
+
         let (spacing, width) = plant::rill_geometry(ini);
         let w = (spacing - width) / spacing;
 
@@ -262,13 +297,27 @@ pub fn run_output(
             return Err("expected crop residue".into());
         };
         let mut cover_state = plant::ResidueCover::new(ini, res);
+        if let Some((annual, _)) = crops[0].2 {
+            cover_state.set_row_width(res, annual::row_width(annual, crops[0].0));
+        }
         let residue = cover_state.mass(w);
-        let mut plant = plant::Plant::new(
-            crops[0].0,
-            ini.base_line[1] as f32,
-            residue,
-            column.layers.iter().map(|l| l.dz).sum(),
-        );
+        let mut plant = if crops[0].2.is_some() {
+            plant::Plant::unplanted(residue)
+        } else {
+            plant::Plant::new(
+                crops[0].0,
+                ini.base_line[1] as f32,
+                residue,
+                column.layers.iter().map(|l| l.dz).sum(),
+            )
+        };
+        let operations = &mg.registries.operations;
+        let mut soil_management = crops[0]
+            .2
+            .is_some()
+            .then(|| tillage::SoilState::new(&mut column.layers, ini));
+        let mut annual_state = annual::Annual::default();
+        let depth: f32 = column.layers.iter().map(|l| l.dz).sum();
         widths.push(width.min(spacing));
         initials.push(ini);
         let snow_params = &snow_params;
@@ -280,21 +329,64 @@ pub fn run_output(
                          previous_temp: &mut f32|
               -> Result<Daily, Box<dyn Error>> {
             let w = (spacing - width) / spacing;
-            let (crop, coefficients) = crops[year - 1];
-            let (inter, rill) = cover_state.advance(&mut plant, w);
+            let (crop, coefficients, annual) = crops[year - 1];
+            let rain_m = (d.prcp * 1000.) as f32 * 0.001;
+            let mean = (d.tmax as f32 + d.tmin as f32) / 2.;
+            let operation = annual
+                .and_then(|(_, seq)| seq)
+                .and_then(|seq| seq.operations.iter().find(|op| op.mdate == julian as usize))
+                .map(|ev| {
+                    let OperationScenarioData::Cropland(op) = &operations[ev.op_ref - 1].data;
+                    (ev, op)
+                });
+            let (inter, rill) = if annual.is_some() {
+                cover_state.decay(mean, rain_m, &column.layers);
+                cover_state.flatten();
+                if let Some((_, op)) = operation {
+                    cover_state.till(op, w);
+                }
+                cover_state.cover(&mut plant, w)
+            } else {
+                cover_state.advance(&mut plant, w)
+            };
+            let mut width = width;
+            if let Some(state) = &mut soil_management {
+                state.advance(&mut column.layers, operation, cover_state.buried());
+                if operation.is_some_and(|(ev, op)| ev.tildep > 0. && op.effect_line[6] > 0.)
+                    && ini.rtyp == 1
+                {
+                    width = 0.;
+                }
+            }
             let cover = w * inter + (1. - w) * rill;
             let sky = solar::sunmap(d.rad as f32, julian, geo);
             // CONTIN carries WARAIN across the OFEs on this date.
             transfer.warm_rain |= pack.depth <= 0. && d.tmin >= 0. && d.prcp > 0.;
-            let density = till_density
-                + density_gain * cumulative_rain / (0.01 + cumulative_rain)
-                + density_gap * (1. - (-0.005 * age).exp());
-            consolidating &= density < column.layers[0].density;
-            if consolidating {
-                current_rough = (rough
-                    * (-buried_factor * (cumulative_rain * 1000. / decay_scale).powf(0.6)).exp())
-                .max(0.006);
-            }
+            let (initial_rough, ridge_height) = if let Some(state) = &mut soil_management {
+                current_rough = state.roughness;
+                age = state.disturbance_days;
+                state.end_day(rain_m, mean);
+                (state.initial_roughness, state.ridge_height as f64)
+            } else {
+                let density = till_density
+                    + density_gain * cumulative_rain / (0.01 + cumulative_rain)
+                    + density_gap * (1. - (-0.005 * age).exp());
+                consolidating &= density < column.layers[0].density;
+                if consolidating {
+                    let buried_factor = (1. - 0.5 * cover_state.buried()).max(0.3);
+                    current_rough = (rough
+                        * (-buried_factor * (cumulative_rain * 1000. / decay_scale).powf(0.6))
+                            .exp())
+                    .max(0.006);
+                }
+                if cumulative_rain > 0.01 {
+                    age += 1.;
+                }
+                if d.tmax + d.tmin > 0. {
+                    cumulative_rain += rain_m;
+                }
+                (rough, ini.residue_line[1])
+            };
             let (mut ks, suction) = column.hydraulic();
             if let Some(f) = &frost {
                 let warm = d.tmax + d.tmin > 0.;
@@ -318,7 +410,6 @@ pub fn run_output(
             let winter =
                 d.tmin <= 0. || pack.depth > 0. || frost.as_ref().is_some_and(|f| f.frozen());
             let mut hourly = [0.; 24];
-            let rain_m = (d.prcp * 1000.) as f32 * 0.001;
             let storm_duration = (d.stmdur / 3600.) as f32 * 3600.;
             if winter {
                 if let Some(f) = &mut frost {
@@ -385,15 +476,9 @@ pub fn run_output(
             if frost.is_some() && !melt_event && rain_m > 0. {
                 soil::accumulate_rain_energy(&mut kinetic_energy, &shape);
             }
-            if cumulative_rain > 0.01 {
-                age += 1.;
-            }
-            if d.tmax + d.tmin > 0. {
-                cumulative_rain += rain_m;
-            }
             let surface = event::Surface {
                 canopy_height_m: plant.height,
-                initial_roughness_m: rough,
+                initial_roughness_m: initial_rough,
                 interrill_cover: inter,
                 max_height_m: crop.growth_line[7] as f32,
                 max_live_friction: crop.growth_line[4] as f32,
@@ -405,11 +490,26 @@ pub fn run_output(
                 slope: gradient,
             };
             // IDAT reads TLIVE (zero in this zero-production cropland branch).
-            let interception = if pack.depth > 0. || (melt_event && liquid <= 0.0001) {
-                0.
-            } else {
-                event::interception(plant.residue, cover).min(liquid)
-            };
+            let carry = annual_state.carry;
+            let mut plant_int = 0.;
+            let mut residue_int = 0.;
+            if liquid > 0. && (!melt_event || liquid > 0.0001) {
+                let supply = f64::from(liquid) + f64::from(carry);
+                plant_int =
+                    event::interception(annual_state.live_mass, plant.cover).min(supply as f32);
+                if pack.depth <= 0. {
+                    residue_int = event::interception(plant.residue, cover)
+                        .min((supply - f64::from(plant_int)).max(0.) as f32);
+                }
+            }
+            if plant_int < 1e-8 && carry > 1e-8 {
+                if plant.root > 0. && plant.lai > 0. {
+                    plant_int = carry;
+                } else {
+                    residue_int += carry;
+                }
+            }
+            let interception = plant_int + residue_int - carry;
             let layers: Vec<_> = column.layers.iter().map(|l| [l.ul, l.ice, l.st]).collect();
             let min_perc = column
                 .layers
@@ -528,7 +628,7 @@ pub fn run_output(
                             sky.rpoth_mj_m2,
                             kcb,
                             rawp,
-                            interception,
+                            residue_int,
                             &mut column.layers,
                         );
                     } else {
@@ -538,7 +638,7 @@ pub fn run_output(
                             elevation,
                             sky.rpoth_mj_m2,
                             &mut daily_fin,
-                            interception,
+                            residue_int,
                             &mut column.layers,
                             climate.mode.iwind == 0,
                         );
@@ -607,8 +707,66 @@ pub fn run_output(
             transfer.storm_volume = storm_volume;
             transfer.lateral_volume = lateral * area;
             transfer.recharge_volume += deep * plane.fwidth as f32 * length;
-            plant.update(crop);
-            ep = plant.uptake(&mut column.layers, ep, crop.residue_line[3] as f32);
+            let prior_cover = plant.cover;
+            let prior_roots = annual_state.root_15;
+            let dead_root = if annual.is_some() {
+                cover_state.dead_root() as f64
+            } else {
+                ini.terminal_line[0]
+            };
+            let buried_residue = if annual.is_some() {
+                cover_state.buried() as f64
+            } else {
+                ini.terminal_line[1]
+            };
+            if annual.is_some() && trace == Some((year, julian)) {
+                eprintln!(
+                    "before_growth ofe={} canopy={} height_m={} lai={} root_m={} biomass_kg_m2={} standing_kg_m2={} flat_kg_m2={} buried_kg_m2={} interrill_cover={} roughness_m={}",
+                    index + 1,
+                    plant.cover,
+                    plant.height,
+                    plant.lai,
+                    plant.root,
+                    plant.mass,
+                    plant.standing,
+                    plant.residue,
+                    buried_residue,
+                    inter,
+                    current_rough
+                );
+            }
+            if let Some((a, _)) = annual {
+                annual_state.step(
+                    &mut plant,
+                    &mut cover_state,
+                    crop,
+                    a,
+                    julian as usize,
+                    mean,
+                    d.rad as f32,
+                    depth,
+                );
+                annual_state.carry = (plant_int - ep).max(0.);
+                if ep > 0. && plant.root > 0. {
+                    let demand = (ep - plant_int).max(0.);
+                    let tolerance = if crop.residue_line[3] <= 0. {
+                        0.25
+                    } else {
+                        (crop.residue_line[3] as f32).clamp(0.1, 0.4)
+                    };
+                    let actual = plant.uptake(&mut column.layers, demand, tolerance);
+                    annual_state.water_stress = if demand > 0. { actual / demand } else { 1. };
+                    ep = actual + plant_int - annual_state.carry;
+                } else {
+                    ep = plant_int - annual_state.carry;
+                    if plant_int == 0. {
+                        annual_state.water_stress = 1.;
+                    }
+                }
+            } else {
+                plant.update(crop);
+                ep = plant.uptake(&mut column.layers, ep, crop.residue_line[3] as f32);
+            }
             Ok(Daily {
                 layers: if binary {
                     column.layers.clone()
@@ -621,8 +779,15 @@ pub fn run_output(
                 surface,
                 rows,
                 top: column.layers[0].clone(),
-                root: root_fraction * crop.residue_line[7],
-                canopy: plant.cover,
+                root: if annual.is_some() {
+                    prior_roots.into()
+                } else {
+                    root_fraction * crop.residue_line[7]
+                },
+                dead_root,
+                buried_residue,
+                ridge_height,
+                canopy: prior_cover,
                 age: age.into(),
                 effective,
                 duration: event_duration,

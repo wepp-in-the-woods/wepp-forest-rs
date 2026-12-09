@@ -1,0 +1,314 @@
+//! Forest b96bfced INPUT, DECOMP and SOIL on scheduled cropland operations.
+use super::soil::Layer;
+use openwepp_input_contract::parsers::management::{
+    InitialCroplandData, OperationCroplandData, OperationScenario, OperationScenarioData,
+    SurfaceOperation, SurfaceScenario,
+};
+
+pub(super) fn check_sequence(
+    seq: &SurfaceScenario,
+    operations: &[OperationScenario],
+) -> Result<(), String> {
+    for event in &seq.operations {
+        let index = event
+            .op_ref
+            .checked_sub(1)
+            .and_then(|i| operations.get(i))
+            .ok_or_else(|| {
+                format!(
+                    "unknown tillage operation {} on day {}",
+                    event.op_ref, event.mdate
+                )
+            })?;
+        let OperationScenarioData::Cropland(op) = &index.data;
+        if !(1..=4).contains(&op.pcode) {
+            return Err(format!(
+                "unsupported residue management code {} on day {}",
+                op.pcode, event.mdate
+            ));
+        }
+        // INPUT flags the entire surface sequence as ridge tillage when
+        // any implement establishes ridges at approximately one-metre spacing.
+        // SOIL then enforces a separate 0.10 m ridge-height floor.
+        if op.effect_line[0] as f32 >= 0.10
+            && (op.effect_line[1] as f32) > 0.6
+            && (op.effect_line[1] as f32) < 1.4
+        {
+            return Err(format!(
+                "unsupported ridge tillage in {} on day {}",
+                seq.meta.name, event.mdate
+            ));
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn intensities(op: &OperationCroplandData, mfocod: usize) -> (f32, f32) {
+    if mfocod == 1 {
+        (op.mfo1 as f32, op.effect_line[2] as f32)
+    } else {
+        (op.mfo2 as f32, op.effect_line[3] as f32)
+    }
+}
+
+/// Flatten standing residue into the youngest cohort before burial.
+pub(super) fn flatten(standing: &mut f32, mfo: f32) -> f32 {
+    let previous = *standing;
+    *standing *= (-8.535 * mfo.powi(2)).exp();
+    previous - *standing
+}
+
+/// Mix one residue cohort, conserving mass across ridge, rill and buried pools.
+pub(super) fn mix(
+    ridge: &mut f32,
+    rill: &mut f32,
+    buried: &mut f32,
+    cf: f32,
+    mfo: f32,
+    rmfo: f32,
+    w: f32,
+) {
+    let previous = w * *ridge + (1. - w) * *rill;
+    let remaining = |mass: f32, intensity: f32| {
+        let cover = ((1. - (-cf * mass).exp()) * (1. - intensity)).clamp(0., 0.999);
+        (1. - cover).ln() / -cf
+    };
+    *ridge = remaining(*ridge, mfo);
+    *rill = remaining(*rill, rmfo);
+    let after = w * *ridge + (1. - w) * *rill;
+    *buried = *buried + previous - after;
+}
+
+struct TilledLayer {
+    consolidated: f32,
+    tilled: f32,
+    age: f32,
+    rainfall_gain: f32,
+    porosity_factor: f32,
+}
+
+impl TilledLayer {
+    fn new(layer: &Layer, tilled: f32, age: f32) -> Self {
+        let mut state = Self {
+            consolidated: layer.density,
+            tilled,
+            age,
+            rainfall_gain: 0.,
+            porosity_factor: layer.por / ((2650. - layer.density) / 2650.),
+        };
+        state.set_tilled(tilled, layer.clay);
+        state
+    }
+
+    fn set_tilled(&mut self, tilled: f32, clay: f32) {
+        self.tilled = tilled;
+        self.rainfall_gain = (1650. - 2900. * clay + 3000. * clay.powi(2) - 0.92 * tilled).max(0.);
+    }
+
+    fn density(&self, rain: f32) -> f32 {
+        let rain_change = self.rainfall_gain * (rain / (0.01 + rain));
+        let gap = self.consolidated - (self.tilled + self.rainfall_gain);
+        let time_change = gap * (1. - (-0.005 * self.age).exp());
+        (self.tilled + rain_change + time_change).min(self.consolidated)
+    }
+}
+
+pub(super) struct SoilState {
+    layers: [TilledLayer; 2],
+    rainfall: f32,
+    decay: f32,
+    pub disturbance_days: f32,
+    initial_ridge: f32,
+    pub ridge_height: f32,
+    pub initial_roughness: f32,
+    pub roughness: f32,
+}
+
+impl SoilState {
+    pub(super) fn new(layers: &mut [Layer], ini: &InitialCroplandData) -> Self {
+        let top = &layers[0];
+        let tilled = if ini.base_line[0] > 0. {
+            ini.base_line[0] as f32 * 1000.
+        } else {
+            top.density
+        };
+        let age = ini.base_line[2] as f32;
+        let rainfall = ini.residue_line[0] as f32 / 1000.;
+        let rough = (ini.residue_line[3] as f32).max(0.006);
+        let decay = (63. + 62.7 * (top.organic * 50.).ln() + 1570. * top.clay
+            - 0.25 * (top.clay * 100.).powi(2))
+        .max(30.);
+        let state = Self {
+            layers: std::array::from_fn(|i| TilledLayer::new(&layers[i], tilled, age)),
+            rainfall,
+            decay: -(1. / decay).powf(0.6),
+            disturbance_days: age,
+            initial_ridge: (ini.residue_line[1] as f32).max(0.006),
+            ridge_height: (ini.residue_line[1] as f32).max(0.006),
+            initial_roughness: rough,
+            roughness: rough,
+        };
+        for (layer, till) in layers.iter_mut().zip(&state.layers) {
+            layer.density = till.density(rainfall);
+        }
+        state
+    }
+
+    pub(super) fn advance(
+        &mut self,
+        layers: &mut [Layer],
+        operation: Option<(&SurfaceOperation, &OperationCroplandData)>,
+        buried_total: f32,
+    ) {
+        let operation = operation.filter(|(event, _)| event.tildep > 0.);
+        if let Some((_, op)) = operation.filter(|(_, op)| op.effect_line[6] > 0.) {
+            self.disturbance_days *= 1. - op.effect_line[5] as f32;
+        } else if self.rainfall > 0.01 {
+            self.disturbance_days += 1.;
+        }
+        for till in &mut self.layers {
+            till.age += 1.;
+        }
+        if let Some((event, op)) = operation {
+            let disturbed = op.effect_line[5] as f32;
+            self.initial_ridge = self.initial_ridge.max(op.effect_line[0] as f32).max(0.006);
+            let n = if event.typtil == 2 || op.effect_line[6] <= 0. {
+                1
+            } else {
+                2
+            };
+            self.initial_roughness = (op.effect_line[4] as f32 * disturbed
+                + self.roughness * (1. - disturbed))
+                .max(0.006);
+            for (layer, till) in layers.iter_mut().zip(&mut self.layers).take(n) {
+                if op.effect_line[6] > 0. {
+                    till.age = 0.;
+                }
+                let loosened =
+                    layer.density - (layer.density - 0.667 * till.consolidated) * disturbed;
+                layer.density = loosened.max(500.).min(till.consolidated);
+                till.set_tilled(layer.density, layer.clay);
+            }
+            self.rainfall = 0.;
+        }
+        for (layer, till) in layers.iter_mut().zip(&self.layers) {
+            if layer.density < till.consolidated {
+                layer.density = till.density(self.rainfall);
+                layer.por = (2650. - layer.density) / 2650. * till.porosity_factor;
+                let cbr = (1. - 0.5 * buried_total).max(0.3);
+                let exponent = self.decay * cbr * (self.rainfall * 1000.).powf(0.6);
+                let factor = if exponent > -10. { exponent.exp() } else { 0. };
+                self.ridge_height = (self.initial_ridge * factor).max(0.006);
+                self.roughness = (self.initial_roughness * factor).max(0.006);
+            }
+        }
+    }
+
+    pub(super) fn end_day(&mut self, precipitation_m: f32, mean_temp: f32) {
+        if mean_temp > 0. {
+            self.rainfall += precipitation_m;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn p962_first_cultivation_changes_only_the_secondary_tillage_layer() {
+        use crate::continuous::soil::Column;
+        use openwepp_input_contract::parsers::soil::{SoilParserOptions, parse_soil};
+        // P962 surface horizon and management operands. SOIL and INFPAR
+        // trace targets come from the full 2008/115-116 hillslope run.
+        let profile = parse_soil(
+            "9002
+P962 surface
+1 0
+0 'agriculture crops' 'silt loam' 0 0
+'Naff' 'SIL' 1 0.16 0.75 4951400 0.0094 3.5
+200 1.2 9.72 10 0.282 0.129 11 20 3 17.3 0 0.09081 0.4667 0.003284 1.529 38.26 0.1386 0.2417
+1 10000 0.01
+",
+            SoilParserOptions::default(),
+        )
+        .unwrap();
+        let mut column = Column::new(&profile, 0, false).unwrap();
+        let ini = InitialCroplandData {
+            base_line: [1.2, 0., 200., 92., 0., 0.9],
+            iresd: 1,
+            imngmt: 1,
+            residue_line: [500.12601, 0.02, 0.9, 0.02, 0.],
+            rtyp: 1,
+            thaw_line: [0., 0., 0.1, 0.2, 0.0254],
+            terminal_line: [0.50003, 0.19997],
+            understory_line: None,
+        };
+        let mut state = SoilState::new(&mut column.layers, &ini);
+        let op = OperationCroplandData {
+            mfo1: 0.6,
+            mfo2: 0.35,
+            numof: 0,
+            pcode: 4,
+            cltpos: None,
+            effect_line: vec![0.025, 0.3, 0.6, 0.35, 0.015, 1., 0.05],
+            extension_lines: vec![],
+        };
+        let event = SurfaceOperation {
+            mdate: 115,
+            op_ref: 1,
+            tildep: 0.102,
+            typtil: 2,
+        };
+        state.advance(&mut column.layers, Some((&event, &op)), 0.758150);
+        assert!((column.layers[0].density - 800.4).abs() < 1e-4);
+        assert!((column.layers[0].por - 0.662410).abs() < 1e-6);
+        assert_eq!(column.layers[1].density, 1200.);
+        assert_eq!(state.ridge_height, 0.025);
+        assert_eq!(state.roughness, 0.015);
+        assert_eq!(state.disturbance_days, 0.);
+        state.advance(&mut column.layers, None, 0.758150);
+        assert!((column.layers[0].density - 800.131).abs() < 0.001);
+        assert_eq!(state.ridge_height, 0.025);
+    }
+
+    #[test]
+    fn p962_cultivator_and_postharvest_chisel() {
+        // DECOMP at the pre-operation and subsequent COVCAL entry, 2008.
+        for (flat, sub, stand, intensity, expected) in [
+            (
+                0.942547,
+                0.188267,
+                9.9e-6,
+                0.35,
+                (0.372670, 0.758150, 3.47988e-6),
+            ),
+            (
+                0.944454,
+                1e-5,
+                0.105751,
+                0.30,
+                (0.432288, 0.568872, 0.0490549),
+            ),
+        ] {
+            let mut standing = stand;
+            let mut buried = sub;
+            let flattened = flatten(&mut standing, intensity);
+            let mut ridge = flat + flattened;
+            let mut rill = ridge;
+            mix(
+                &mut ridge,
+                &mut rill,
+                &mut buried,
+                2.3,
+                intensity,
+                intensity,
+                0.9746,
+            );
+            assert!((standing - expected.2).abs() < 1e-6);
+            assert!((ridge - expected.0).abs() < 1e-6);
+            assert!((buried - expected.1).abs() < 1e-6);
+            assert!((flat + sub + stand - (ridge + buried + standing)).abs() < 1e-6);
+        }
+    }
+}

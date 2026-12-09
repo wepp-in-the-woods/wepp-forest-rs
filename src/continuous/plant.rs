@@ -21,6 +21,17 @@ fn initial_biomass(cover: f32, coefficient: f32) -> f32 {
 }
 
 impl Plant {
+    pub(super) fn unplanted(residue: f32) -> Self {
+        Self {
+            mass: 0.,
+            cover: 0.,
+            height: 0.,
+            lai: 0.,
+            root: 0.,
+            residue,
+            standing: 0.,
+        }
+    }
     pub fn new(crop: &PlantCroplandData, cover: f32, residue: f32, depth: f32) -> Self {
         let mass = initial_biomass(cover, crop.canopy_line[0] as f32);
         let mut p = Self {
@@ -153,48 +164,195 @@ pub(super) fn rill_geometry(ini: &InitialCroplandData) -> (f32, f32) {
     (spacing, width.min(spacing))
 }
 
-// DECOMP and COVCAL on the zero-production cropland paths.
-pub(super) struct ResidueCover {
-    ridge_mass: f32,
-    rill_mass: f32,
-    standing: f32,
+// Forest INIT1, DECOMP, COVCAL and RESUP. Slot zero is the most recent
+// harvest. RESUP merges older residue into the third slot.
+#[derive(Clone, Copy, Default)]
+struct Cohort {
+    ridge: f32,
+    rill: f32,
+    buried: f32,
     cf: f32,
+    mfocod: usize,
+}
+pub(super) struct ResidueCover {
+    cohorts: Vec<Cohort>,
+    roots: [f32; 3],
+    standing: f32,
     standing_fraction: f32,
     basal: f32,
     harvest_mass: f32,
+    surface_rate: f32,
+    root_rate: f32,
 }
 impl ResidueCover {
     pub(super) fn new(ini: &InitialCroplandData, res: &PlantCroplandData) -> Self {
         let cf = res.canopy_line[4] as f32;
         let mass = |fraction: f64| -(1. - (fraction as f32).min(0.999)).ln() / cf;
         let space = res.residue_line[4] as f32;
-        #[allow(clippy::approx_constant)] // INIT1 uses 3.14 for the stem area.
+        #[allow(clippy::approx_constant)]
         let basal = 3.14 * (res.canopy_line[9] as f32).powi(2) / (4. * space * space);
         let harvest_mass = -(1f32 - 0.95).ln() / res.canopy_line[0] as f32
             * (res.canopy_line[7] / res.growth_line[7]) as f32;
         Self {
-            ridge_mass: mass(ini.base_line[5]),
-            rill_mass: mass(ini.residue_line[2]),
+            cohorts: vec![Cohort {
+                ridge: mass(ini.base_line[5]),
+                rill: mass(ini.residue_line[2]),
+                buried: ini.terminal_line[1] as f32,
+                cf,
+                mfocod: res.mfocod,
+            }],
+            roots: [ini.terminal_line[0] as f32, 0., 0.],
             standing: 0.,
-            cf,
             standing_fraction: res.growth_line[3] as f32,
             basal,
             harvest_mass,
+            surface_rate: res.residue_line[0] as f32,
+            root_rate: res.residue_line[1] as f32,
         }
     }
-    pub(super) fn mass(&self, ridge_fraction: f32) -> f32 {
-        ridge_fraction * self.ridge_mass + (1. - ridge_fraction) * self.rill_mass
+
+    pub(super) fn set_row_width(&mut self, res: &PlantCroplandData, row_width: f32) {
+        let space = res.residue_line[4] as f32;
+        #[allow(clippy::approx_constant)]
+        let stem_area = 3.14 * (res.canopy_line[9] as f32).powi(2) / 4.;
+        self.basal = stem_area / (space * row_width);
     }
-    pub(super) fn advance(&mut self, plant: &mut Plant, ridge_fraction: f32) -> (f32, f32) {
-        let prior = self.standing.max(0.00001);
+
+    pub(super) fn decay(&mut self, temp: f32, rain: f32, layers: &[Layer]) {
+        let top = &layers[..2];
+        let depth: f32 = top.iter().map(|l| l.dz).sum();
+        let water = top.iter().map(|l| l.st + l.wp * l.dz).sum::<f32>() / depth;
+        let por = top.iter().map(|l| l.por * l.dz / depth).sum::<f32>();
+        let (stand_idx, flat_idx) = decay_indices(temp, rain, water, por);
+        self.standing *= (-stand_idx * self.surface_rate).exp();
+        let flat = (-flat_idx * self.surface_rate).exp();
+        let root = (-flat_idx * self.root_rate).exp();
+        for (c, r) in self.cohorts.iter_mut().zip(&mut self.roots) {
+            c.buried = (c.buried * flat).max(1e-5);
+            c.ridge = (c.ridge * flat).max(1e-5);
+            c.rill = (c.rill * flat).max(1e-5);
+            *r = (*r * root).max(1e-5);
+        }
+    }
+    pub(super) fn buried(&self) -> f32 {
+        self.cohorts.iter().map(|c| c.buried).sum()
+    }
+    pub(super) fn dead_root(&self) -> f32 {
+        self.roots.iter().sum()
+    }
+    pub(super) fn mass(&self, w: f32) -> f32 {
+        self.cohorts
+            .iter()
+            .map(|c| w * c.ridge + (1. - w) * c.rill)
+            .sum()
+    }
+    pub(super) fn add_flat(&mut self, mass: f32) {
+        self.cohorts[0].ridge += mass;
+        self.cohorts[0].rill += mass;
+    }
+    pub(super) fn partition(&mut self, crop: &PlantCroplandData, row_width: f32, peak_mass: f32) {
+        let new = Cohort {
+            cf: crop.canopy_line[4] as f32,
+            mfocod: crop.mfocod,
+            buried: 1e-5,
+            ..Cohort::default()
+        };
+        if self.cohorts.len() == 3 {
+            let oldest = self.cohorts.pop().unwrap();
+            self.cohorts[1].ridge += oldest.ridge;
+            self.cohorts[1].rill += oldest.rill;
+            self.cohorts[1].buried += oldest.buried;
+        }
+        self.cohorts.insert(0, new);
+        self.standing_fraction = crop.growth_line[3] as f32;
+        self.surface_rate = crop.residue_line[0] as f32;
+        self.root_rate = crop.residue_line[1] as f32;
+        #[allow(clippy::approx_constant)]
+        let stem_area = 3.14159 * (crop.canopy_line[9] as f32 / 2.).powi(2);
+        self.basal = stem_area / (crop.residue_line[4] as f32 * row_width);
+        self.harvest_mass =
+            (peak_mass * (crop.canopy_line[7] as f32 / crop.growth_line[7] as f32)).max(0.1);
+    }
+    pub(super) fn harvest(&mut self, mass: f32, part: f32, roots: f32) {
+        self.add_flat(mass * (1. - part));
+        self.standing += mass * part;
+        self.roots[2] += self.roots[1];
+        self.roots[1] = self.roots[0];
+        self.roots[0] = roots;
+    }
+
+    pub(super) fn flatten(&mut self) {
+        let prior = self.standing.max(1e-5);
         self.standing = prior * self.standing_fraction;
-        self.ridge_mass = self.ridge_mass.max(0.00001) + (prior - self.standing);
-        self.rill_mass = self.rill_mass.max(0.00001) + (prior - self.standing);
-        plant.residue = self.mass(ridge_fraction);
+        let c = &mut self.cohorts[0];
+        c.ridge = c.ridge.max(1e-5) + (prior - self.standing);
+        c.rill = c.rill.max(1e-5) + (prior - self.standing);
+    }
+    pub(super) fn till(
+        &mut self,
+        op: &openwepp_input_contract::parsers::management::OperationCroplandData,
+        w: f32,
+    ) {
+        let (mfo, _) = super::tillage::intensities(op, self.cohorts[0].mfocod);
+        let moved = super::tillage::flatten(&mut self.standing, mfo);
+        self.add_flat(moved);
+        for c in &mut self.cohorts {
+            let (mfo, rmfo) = super::tillage::intensities(op, c.mfocod);
+            super::tillage::mix(&mut c.ridge, &mut c.rill, &mut c.buried, c.cf, mfo, rmfo, w);
+        }
+    }
+    pub(super) fn cover(&self, plant: &mut Plant, w: f32) -> (f32, f32) {
+        plant.residue = self.mass(w);
         plant.standing = self.standing;
-        let standing_cover = (self.standing / self.harvest_mass).min(1.) * self.basal;
-        let cover = |mass: f32| (1. - (-self.cf * mass).exp() + standing_cover).min(0.999);
-        (cover(self.ridge_mass), cover(self.rill_mass))
+        let stand = if self.harvest_mass > 0. {
+            (self.standing / self.harvest_mass).min(1.) * self.basal
+        } else {
+            0.
+        };
+        let ridge: f32 = self.cohorts.iter().map(|c| c.cf * c.ridge).sum();
+        let rill: f32 = self.cohorts.iter().map(|c| c.cf * c.rill).sum();
+        let cover = |area: f32| (1. - (-area).exp() + stand).clamp(0., 0.999);
+        (cover(ridge), cover(rill))
+    }
+    pub(super) fn advance(&mut self, plant: &mut Plant, w: f32) -> (f32, f32) {
+        self.flatten();
+        self.cover(plant, w)
+    }
+}
+fn decay_indices(temp: f32, rain: f32, water: f32, porosity: f32) -> (f32, f32) {
+    let optimum = 0.60 * porosity;
+    let soil_factor = if water <= optimum {
+        water / optimum
+    } else {
+        optimum / water
+    };
+    let rain_factor = if temp > 0. {
+        (rain / 0.004).min(1.)
+    } else {
+        0.
+    };
+    let thermal = if temp > -6.1 && temp < 49.2 {
+        let t = (temp + 6.1).powi(2);
+        t * (2. * 1528.81 - t) / 1528.81_f32.powi(2)
+    } else {
+        0.
+    };
+    (thermal.min(rain_factor), thermal.min(soil_factor))
+}
+
+#[cfg(test)]
+mod annual_tests {
+    use super::*;
+
+    #[test]
+    fn p962_first_day_decay() {
+        // DECOMP entry and COVCAL entry, 2008/1, pinned Forest 261207.
+        let (standing, flat) = decay_indices(-4.75, 0., 0.389473945, 0.519298613);
+        assert_eq!(standing, 0.);
+        assert!((flat - 0.00238278578).abs() < 1e-9);
+        let previous = 1.00112391_f32;
+        let flattened = 0.00001_f32 * (1. - 0.99);
+        assert!((previous * (-flat * 0.0065).exp() + flattened - 1.00110853).abs() < 2e-7);
     }
 }
 

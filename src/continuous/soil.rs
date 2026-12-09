@@ -176,7 +176,7 @@ impl Column {
     pub fn hydraulic(&self) -> (f32, f32) {
         let a = &self.layers[0];
         let b = &self.layers[1];
-        let por = a.por;
+        let por = a.por * (a.dz / (a.dz + b.dz)) + b.por * (b.dz / (a.dz + b.dz));
         let clay = a.clay;
         let sand = a.sand;
         let sf = (0.01
