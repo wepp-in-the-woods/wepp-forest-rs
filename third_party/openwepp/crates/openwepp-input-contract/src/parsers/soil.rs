@@ -1283,7 +1283,7 @@ fn parse_ofe_header_tokens(
     if matches!(
         datver,
         SoilDatver::V7778 | SoilDatver::V9002 | SoilDatver::V9003 | SoilDatver::V9005
-    ) && (line.contains('\'') || line.contains('"'))
+    ) && (datver == SoilDatver::V7778 || line.contains('\'') || line.contains('"'))
     {
         let mut tokens = tokenize_whitespace_and_quotes(line, line_no, field)?;
         if tokens.len() == 8 {

@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+flate2 = "1"
 openwepp-climate-runtime-adapter = { path = "third_party/openwepp/crates/openwepp-climate-runtime-adapter" }
 openwepp-input-contract = { path = "third_party/openwepp/crates/openwepp-input-contract" }
 

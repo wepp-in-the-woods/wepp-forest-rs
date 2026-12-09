@@ -19,6 +19,11 @@ use openwepp_input_contract::parsers::{
 use operands::*;
 #[derive(Clone)]
 pub struct Boundary {
+    pub fractions: [f64; 5],
+    pub det: f64,
+    pub dep: f64,
+    pub radius: f64,
+    pub friction: f64,
     cover: ErosionRillCoverInputs,
     width: f64,
     slopes: ErosionShearSlopes,
@@ -89,12 +94,7 @@ pub fn route(
     let clay = f64::from(top.clay);
     let silt = 1. - sand - clay;
     let orgmat = f64::from(top.organic);
-    let classes = erosion_particle_composition(&ErosionTextureInputs {
-        sand,
-        clay,
-        silt,
-        orgmat,
-    })?;
+    let classes = particles(top)?;
     let slopes = ErosionShearSlopes {
         cnslp: gradient,
         slpend: if runoff > 0. {
@@ -210,6 +210,13 @@ pub fn route(
     let result = compute_direct_wave1_continuity_quantum(
         &DirectWave1ContinuityInputs {
             enabled: true,
+            enrichment: Some(Box::new(Wave1EnrichmentInputs {
+                classes,
+                fidel: classes.map(|p| p.frac),
+                tcf1: erosion_yalin_with_class_shares(hydraulics.shrsol_pa, &classes, sand)?.1,
+                ssasol: erosion_surface_soil_ssa(sand, silt, clay, orgmat)?,
+                inflow_fractions: boundary.as_ref().map(|b| b.fractions),
+            })),
             segments,
             inter_ofe,
             peakro_m_s: peak.into(),
@@ -243,7 +250,21 @@ pub fn route(
         },
         true,
     )?;
+    let friction = 1.11
+        + 4.5 * cover.rilcov.powf(1.5544)
+        + if cover.hmax_m > 0. {
+            cover.canhgt_m / cover.hmax_m * cover.flivmx
+        } else {
+            0.
+        };
     *boundary = Some(Boundary {
+        fractions: result
+            .exit_class_fractions
+            .unwrap_or(classes.map(|p| p.frac)),
+        det: result.total_detachment_kg,
+        dep: result.total_deposition_kg,
+        radius: hydraulics.shrsol_pa * friction / (1.11 * 9810. * gradient),
+        friction,
         cover,
         width,
         slopes,
@@ -251,4 +272,19 @@ pub fn route(
         transport: result.end_transport_coefficients,
     });
     Ok((width as f32, result.exported_sediment_kg_m))
+}
+
+pub fn particles(
+    top: &super::soil::Layer,
+) -> Result<[ErosionParticleClass; 5], DirectRuntimeError> {
+    let sand = f64::from(top.sand);
+    let clay = f64::from(top.clay);
+    let silt = 1. - sand - clay;
+    let orgmat = f64::from(top.organic);
+    erosion_particle_composition(&ErosionTextureInputs {
+        sand,
+        clay,
+        silt,
+        orgmat,
+    })
 }

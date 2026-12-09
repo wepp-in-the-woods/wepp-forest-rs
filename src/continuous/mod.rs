@@ -1,5 +1,7 @@
 //! Continuous no-irrigation Forest hillslope.
+pub mod channel_water;
 mod erosion;
+mod hbp;
 mod plant;
 mod soil;
 mod solar;
@@ -31,6 +33,10 @@ struct Transfer {
 }
 
 struct Daily {
+    layers: Vec<soil::Layer>,
+    snow_depth: f32,
+    snow_density: f32,
+    storm_duration: f32,
     surface: event::Surface,
     rows: Vec<event::Row>,
     top: soil::Layer,
@@ -58,6 +64,7 @@ pub fn run(
 #[derive(Clone, Copy, PartialEq)]
 pub enum Output {
     Boundary,
+    Pass(u32),
     Daily,
     Element,
     Outlet,
@@ -123,6 +130,14 @@ pub fn run_output(
         },
     )?;
 
+    let binary = matches!(mode, Output::Pass(_));
+    let mut writer = hbp::Writer::default();
+    let area = slope
+        .ofes
+        .iter()
+        .map(|p| p.slplen as f32 * p.fwidth as f32)
+        .sum::<f32>();
+    let mut diam = [0.; 5];
     let mut steps = Vec::new();
     let mut initials = Vec::new();
     let mut widths = Vec::new();
@@ -480,6 +495,14 @@ pub fn run_output(
             plant.update(crop);
             ep = plant.uptake(&mut column.layers, ep, crop.residue_line[3] as f32);
             Ok(Daily {
+                layers: if binary {
+                    column.layers.clone()
+                } else {
+                    vec![]
+                },
+                snow_depth: pack.depth,
+                snow_density: pack.density,
+                storm_duration: duration,
                 surface,
                 rows,
                 top: column.layers[0].clone(),
@@ -519,7 +542,7 @@ pub fn run_output(
     let mut previous_base = 0.;
     let mut previous_seepage = 0.;
     let mut coefficients = [0_f32; 2];
-    if mode == Output::Boundary {
+    if binary || mode == Output::Boundary {
         let config = fs::read_to_string(dir.join("gwcoeff.txt"))?;
         let values: Vec<f32> = config
             .lines()
@@ -536,10 +559,12 @@ pub fn run_output(
                 .map(|plane| plane.fwidth as f32 * plane.slplen as f32)
                 .sum::<f32>();
         coefficients = [*base, *seepage];
-        writeln!(
-            out,
-            "year,day,surface_m3,lateral_m3,baseflow_m3,sediment_kg"
-        )?;
+        if !binary {
+            writeln!(
+                out,
+                "year,day,surface_m3,lateral_m3,baseflow_m3,sediment_kg"
+            )?;
+        }
     } else if mode == Output::Outlet {
         writeln!(
             out,
@@ -619,6 +644,7 @@ pub fn run_output(
             }
         }
         let mut boundary = None;
+        let (mut radius, mut friction, mut gradient, mut det, mut dep) = (0., 0., 0., 0., 0.);
         let mut sediment = 0.;
         let mut inflow = 0.;
         let event_day = days.iter().any(|day| day.q > 0.);
@@ -634,7 +660,15 @@ pub fn run_output(
                 &mut boundary,
             )?;
             inflow = f64::from(peak * day.effective);
-            if mode == Output::Boundary {
+            if binary || mode == Output::Boundary {
+                let len = slope.ofes[index].slplen as f32;
+                if let Some(b) = &boundary {
+                    radius += b.radius as f32 * len;
+                    friction += b.friction as f32 * len;
+                    det += b.det;
+                    dep += b.dep;
+                }
+                gradient += day.surface.slope * len;
                 if index + 1 == days.len() {
                     groundwater =
                         groundwater + transfer.recharge_volume - previous_base - previous_seepage;
@@ -657,11 +691,49 @@ pub fn run_output(
                     } else {
                         0.
                     };
-                    writeln!(
-                        out,
-                        "{},{julian},{volume},{lateral},{previous_base},{mass}",
-                        d.year
-                    )?;
+                    if binary {
+                        let length = slope.ofes.iter().map(|p| p.slplen as f32).sum::<f32>();
+                        let mann =
+                            (friction / length * (radius / length).cbrt() / (8. * 9.807)).sqrt();
+                        let tcs = if event {
+                            0.0216 * (length * mann).powf(0.75)
+                                / ((day.q / day.storm_duration.max(1e-12) * 3.6e6).powf(0.25)
+                                    * (gradient / length).powf(0.375))
+                        } else {
+                            0.
+                        };
+                        let fractions = boundary.as_ref().map_or([0.; 5], |b| b.fractions);
+                        let r = hbp::Record {
+                            year: d.year,
+                            day: julian as u16,
+                            flux: crate::pass_day::HillDay {
+                                surface: volume,
+                                lateral,
+                                base: previous_base,
+                                duration: day.storm_duration,
+                                peak: peak * area,
+                                classes: fractions.map(|f| f * mass),
+                            },
+                            seep: previous_seepage,
+                            tcs,
+                            fractions,
+                            area,
+                            det,
+                            dep,
+                        };
+                        diam = erosion::particles(&day.top)?.map(|p| p.dia_m as f32 as f64);
+                        let state = hbp::states(&days, groundwater);
+                        writer.append(&r, &state, climate.metadata.ibyear, r.day)?;
+                        if !leap && julian == 365 {
+                            writer.append(&r, &state, climate.metadata.ibyear, 366)?;
+                        }
+                    } else {
+                        writeln!(
+                            out,
+                            "{},{julian},{volume},{lateral},{previous_base},{mass}",
+                            d.year
+                        )?;
+                    }
                 }
                 continue;
             }
@@ -683,6 +755,18 @@ pub fn run_output(
     }
     if expected.0 <= last_year {
         return Err("climate ended before requested years".into());
+    }
+    if let Output::Pass(id) = mode {
+        writer.finish(
+            out,
+            id,
+            lines[5],
+            cli,
+            climate.metadata.ibyear,
+            slope.ofes.len() as u16,
+            area,
+            diam,
+        )?;
     }
     if trace.is_some() && !trace_written {
         return Err("trace date is outside the simulation".into());

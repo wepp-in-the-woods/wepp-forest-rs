@@ -1,0 +1,296 @@
+//! Schema 2.0, Forest hillslope_binary_pass_writer and legacy adapter.
+use super::Daily;
+use flate2::{Compression, write::ZlibEncoder};
+use std::io::{self, Write};
+const REGISTRY: &[(u16, u8, u16, u8, &str)] = &[
+    (1, 1, 1, 1, "ofe_layer_count"),
+    (2, 1, 2, 2, "soil_layer_thickness_m"),
+    (3, 1, 2, 2, "soil_layer_bottom_depth_m"),
+    (4, 1, 2, 2, "soil_upper_limit_storage_m"),
+    (5, 1, 2, 2, "soil_field_capacity_storage_m"),
+    (6, 2, 3, 2, "residual_water_content_m3_m3"),
+    (7, 2, 3, 2, "field_capacity_water_content_m3_m3"),
+    (100, 1, 2, 2, "available_soil_water_storage_m"),
+    (101, 1, 2, 2, "frozen_soil_water_storage_m"),
+    (102, 1, 2, 2, "frozen_soil_layer_thickness_m"),
+    (103, 1, 2, 1, "plant_interception_carryover_m"),
+    (104, 1, 2, 1, "residue_interception_storage_m"),
+    (200, 1, 2, 1, "snowpack_depth_m"),
+    (201, 2, 4, 1, "snowpack_density_kg_m3"),
+    (202, 1, 2, 1, "frost_depth_m"),
+    (203, 1, 2, 1, "thaw_depth_m"),
+    (204, 1, 2, 1, "top_frost_depth_m"),
+    (205, 1, 2, 1, "top_thaw_depth_m"),
+    (206, 1, 2, 1, "sandwiched_frost_thickness_m"),
+    (207, 1, 2, 1, "surface_thaw_ponded_water_m"),
+    (208, 1, 2, 1, "bottom_profile_water_m"),
+    (209, 1, 2, 1, "frost_heave_water_m"),
+    (210, 1, 2, 2, "new_unfrozen_water_in_frozen_zone_m"),
+    (300, 1, 5, 0, "linear_reservoir_groundwater_storage_m3"),
+    (900, 1, 2, 2, "soil_liquid_water_storage_m"),
+    (901, 1, 2, 2, "frozen_soil_water_equivalent_m"),
+];
+type Bytes = Vec<u8>;
+macro_rules! put { ($buf:expr, $($x:expr),+ ) => {{ $( $buf.extend(($x).to_le_bytes()); )+ }} }
+fn string(b: &mut Bytes, s: &str) {
+    put!(b, s.len() as u32);
+    b.extend(s.bytes());
+}
+fn digest(b: &mut Bytes, s: &str) {
+    for i in (0..s.len()).step_by(2) {
+        b.push(u8::from_str_radix(&s[i..i + 2], 16).unwrap());
+    }
+}
+fn crc(b: &[u8]) -> u32 {
+    const TABLE: [u32; 256] = {
+        let mut t = [0; 256];
+        let mut i = 0;
+        while i < 256 {
+            let mut c = i as u32;
+            let mut j = 0;
+            while j < 8 {
+                c = (c >> 1) ^ ((0u32.wrapping_sub(c & 1)) & 0x82f63b78);
+                j += 1;
+            }
+            t[i] = c;
+            i += 1;
+        }
+        t
+    };
+    !b.iter()
+        .fold(!0u32, |c, &x| TABLE[((c as u8) ^ x) as usize] ^ (c >> 8))
+}
+fn scaled(v: f64) -> i64 {
+    assert!(v.is_finite() && v.abs() < 9.22e9);
+    (v / 1e-9).round() as i64
+}
+pub(super) struct Record {
+    pub flux: crate::pass_day::HillDay,
+    pub det: f64,
+    pub dep: f64,
+    pub year: i32,
+    pub day: u16,
+    pub seep: f32,
+    pub tcs: f32,
+    pub fractions: [f64; 5],
+    pub area: f32,
+}
+pub(super) fn states(days: &[Daily], groundwater: f32) -> Bytes {
+    let mut b = Bytes::new();
+    for &(id, repr, unit, rank, _) in REGISTRY {
+        let mut entry = vec![1, repr];
+        put!(entry, unit, rank);
+        if rank > 0 {
+            put!(entry, days.len() as u32);
+        }
+        if rank == 2 {
+            put!(entry, 10u32);
+        }
+        if rank == 0 {
+            put!(entry, scaled(groundwater.into()));
+        }
+        for d in days.iter().filter(|_| rank > 0) {
+            let mut bottom = 0.;
+            for i in 0..if rank == 2 { 10 } else { 1 } {
+                let v = match id {
+                    1 => d.layers.len() as f32,
+                    200 => d.snow_depth,
+                    201 if d.snow_depth > 0. => d.snow_density,
+                    _ => {
+                        if let Some(l) = d.layers.get(i) {
+                            bottom += l.dz;
+                            match id {
+                                2 => l.dz,
+                                3 => bottom,
+                                4 => l.ul,
+                                5 => l.fc,
+                                6 => l.wp,
+                                7 => l.theta_fc,
+                                100 => l.st,
+                                101 => l.ice,
+                                900 => l.st + l.wp * l.dz,
+                                901 => l.ice,
+                                _ => 0.,
+                            }
+                        } else {
+                            0.
+                        }
+                    }
+                };
+                if id == 1 {
+                    put!(entry, v as i64);
+                } else if repr == 2 {
+                    put!(entry, v as f64);
+                } else {
+                    put!(entry, scaled(v.into()));
+                }
+            }
+        }
+        put!(b, id, entry.len() as u32);
+        b.extend(entry);
+    }
+    b
+}
+#[derive(Default)]
+pub(super) struct Writer {
+    directory: Bytes,
+    raw: Bytes,
+    blocks: Vec<(Bytes, u32, u32)>,
+}
+impl Writer {
+    pub fn append(&mut self, r: &Record, state: &[u8], first: i32, slot: u16) -> io::Result<()> {
+        let year = (r.year - first + 1) as u32;
+        let kind = if slot != r.day {
+            0u8
+        } else if r.flux.surface > 0. {
+            2
+        } else if r.flux.lateral > 0. {
+            1
+        } else {
+            0
+        };
+        let mut p = Bytes::new();
+        put!(p, year, r.year, slot, kind, 0u16, REGISTRY.len() as u16);
+        if kind == 2 {
+            put!(
+                p,
+                r.flux.duration as f64,
+                r.tcs as f64,
+                ((r.tcs * 3600. * r.flux.peak / r.flux.surface).max(r.tcs / 24.)) as f64,
+                scaled((r.flux.surface / r.area).into()),
+                scaled(r.flux.surface.into())
+            );
+        }
+        if kind >= 1 {
+            put!(
+                p,
+                scaled((r.flux.lateral / r.area).into()),
+                scaled(r.flux.lateral.into()),
+                0i64,
+                0i64
+            );
+        }
+        if kind == 2 {
+            put!(p, r.flux.peak as f64, scaled(r.det), scaled(r.dep), 5u32);
+            for m in r.flux.classes {
+                put!(p, m / f64::from(r.flux.surface));
+            }
+            put!(p, 5u32);
+            for f in r.fractions {
+                put!(p, f);
+            }
+        }
+        put!(p, scaled(r.flux.base.into()), scaled(r.seep.into()));
+        p.extend(state);
+        put!(
+            self.directory,
+            year,
+            r.year,
+            slot,
+            kind,
+            year - 1,
+            slot - 1,
+            self.raw.len() as u32,
+            p.len() as u32,
+            crc(&p)
+        );
+        self.raw.extend(p);
+        if slot == 366 {
+            let mut z = ZlibEncoder::new(Bytes::new(), Compression::fast());
+            z.write_all(&self.raw)?;
+            self.blocks
+                .push((z.finish()?, self.raw.len() as u32, crc(&self.raw)));
+            self.raw.clear();
+        }
+        Ok(())
+    }
+    pub fn finish(
+        self,
+        out: &mut impl Write,
+        id: u32,
+        path: &str,
+        cli: &str,
+        first: i32,
+        nofe: u16,
+        area: f32,
+        diam: [f64; 5],
+    ) -> io::Result<()> {
+        let years = self.blocks.len() as u32;
+        let mut b = b"WFPHBP01".to_vec();
+        put!(b, 2u16, 0u16, 1u8, 0u32);
+        digest(
+            &mut b,
+            "f09eb5f380f007a03f7f04017b31ddfe2c3801866f85da7165f913ebb86a602a",
+        );
+        b.push(1);
+        for s in [
+            "wepp-forest-rs",
+            path,
+            "1970-01-01T00:00:00Z",
+            "ps02-si-scaled-i64-v1",
+        ] {
+            string(&mut b, s);
+        }
+        digest(
+            &mut b,
+            "4ffee8e680e75f88ad0324fc12bd492f3e1823bc7f65fd455c2fa359e52f892c",
+        );
+        put!(b, 0u32);
+        let n = b.len();
+        b[13..17].copy_from_slice(&(n as u32).to_le_bytes());
+        let c = crc(&b);
+        b[n - 4..].copy_from_slice(&c.to_le_bytes());
+        put!(b, id, years, first, 5u16, nofe, 10u16);
+        string(&mut b, "wepp-gregorian-v1");
+        put!(b, 1u16, 1u8);
+        string(&mut b, cli);
+        put!(b, scaled(area.into()), 5u32);
+        for x in diam {
+            put!(b, x);
+        }
+        b.extend([0; 32]);
+        put!(b, years);
+        for y in 0..years {
+            put!(b, y + 1, first + y as i32, 366u16, 1u16, 366u16, 0u8);
+        }
+        put!(b, REGISTRY.len() as u32);
+        for &(id, repr, unit, rank, name) in REGISTRY {
+            put!(b, id, 1u8, repr, unit, rank, rank);
+            string(&mut b, name);
+        }
+        let start = b.len();
+        put!(b, years * 366);
+        b.extend(self.directory);
+        let dc = crc(&b[start..]);
+        let mut offset = (b.len() + 4 + 37 * self.blocks.len()) as u64;
+        let start = b.len();
+        put!(b, years);
+        for (i, (z, len, c)) in self.blocks.iter().enumerate() {
+            put!(
+                b,
+                i as u32,
+                i as u32 + 1,
+                366u16,
+                366u16,
+                offset,
+                z.len() as u32,
+                *len,
+                1u8,
+                crc(z),
+                *c
+            );
+            offset += z.len() as u64;
+        }
+        let tc = crc(&b[start..]);
+        for (z, _, _) in self.blocks {
+            b.extend(z);
+        }
+        put!(b, dc, tc);
+        let pos = b.len();
+        put!(b, 0u32, years * 366, years);
+        b.extend(b"ENDHBP01");
+        let c = crc(&b);
+        b[pos..pos + 4].copy_from_slice(&c.to_le_bytes());
+        out.write_all(&b)
+    }
+}

@@ -30,6 +30,12 @@ pub struct Column {
 }
 impl Column {
     pub fn new(profile: &SoilProfile, index: usize) -> Result<Self, Box<dyn Error>> {
+        Self::build(profile, index, false)
+    }
+    pub(super) fn channel(profile: &SoilProfile) -> Result<Self, Box<dyn Error>> {
+        Self::build(profile, 0, true)
+    }
+    fn build(profile: &SoilProfile, index: usize, channel: bool) -> Result<Self, Box<dyn Error>> {
         let soil = profile.ofes.get(index).ok_or("missing OFE soil")?;
         let floor = match &soil.policy {
             Some(DisturbedPolicy::V9003 {
@@ -38,9 +44,14 @@ impl Column {
                 ..
             }) => ksatadj.then_some(*lkeff_mm_h as f32),
             Some(DisturbedPolicy::V9002 { ksatadj: false, .. }) => None,
+            None if channel
+                && profile.datver == openwepp_input_contract::parsers::soil::SoilDatver::V7778 =>
+            {
+                None
+            }
             _ => return Err("unsupported conductivity policy".into()),
         };
-        if profile.ksflag {
+        if profile.ksflag && !channel {
             return Err(
                 "hourly hillslope driver supports fixed conductivity inputs (ksflag=0)".into(),
             );

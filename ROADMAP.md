@@ -12,9 +12,11 @@ The first delivery target is a continuous forest hillslope run that takes an exi
 | **4. A routed watershed** | Write hillslope passes, read them through the watershed input path and connect `wshdrv`, channel routing and sediment transport. Reuse openWEPP’s pass and channel readers. | Drive a small channel network with Rust-generated passes. Compare contributing hillslope volumes, outlet hydrograph and sediment against a same-build Fortran replay. |
 | **5. Broader Forest coverage** | Expand from the first forest decks into disturbed and post-fire soils, roads, management, impoundments and water quality as their callers come online. | Replay representative existing decks. Track the earliest material differences by run, date, OFE or channel, field and units. Use those cases to prioritize fixes. |
 
-## M4 inlet comparison
+## M4 routed comparison
 
-M4 currently reaches the inlet of channel element 4. The daily Rust hillslope driver and the HBP reader reproduce the two fixtures' upstream runon to within 0.000344 and 0.003299 m³ respectively when compared to the Forest channel water balance. The first P23 surface volume difference above 0.001 m³ occurs on year 1/day 170 in slot 3, with 12.724617 m³ in Rust and 12.726161 m³ in the Forest pass. The native HBP writer, channel water balance, Muskingum–Cunge routing and channel sediment transport are still open.
+Both three-hillslope decks now execute with either HBP producer and either watershed consumer. Run `python3 tools/replay_m4.py ../wepp-forest NEW_DIR` for the comparison or `python3 tools/run_m4.py INPUT_RUNS NEW_DIR` for a standalone Rust run. The maximum daily outflow difference attributable to the hillslope producer is 0.01 m³ at Forest print precision. The all-Rust P23 outlet on year 3/day 153 delivers 174.318 m³ and 1,102.435 kg. Forest delivers 170.69 m³ and 1,102.57 kg. [Full matrix and scope](README.md#m4-channel-outlet-replay)
+
+The first P23 hillslope surface-volume difference above 0.001 m³ occurs on year 1/day 170 in slot 3, at 12.724617 m³ in Rust and 12.726161 m³ in Forest. Channel-local water begins diverging independently on year 1/day 2. The pinned probe enters INFPAR with 0.0143533833 m frozen thickness and 0.00270682015 m frozen water in layer 1. Connecting FROSTN, FRWATC and frozen conductivity to the channel column is the next hydrology task. Follow the daily loss and 600 s hydrograph comparison as that state comes online. General sediment overload and bed-erosion branches still require decks that exercise them.
 
 ## M3 measured histories
 

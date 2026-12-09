@@ -100,18 +100,41 @@ python3 tools/replay_p1.py ../wepp-forest /tmp/wepp-rs-p1-first-run
 ```
 
 This runs the pinned release binary `wepp_261207_hill` (SHA-256 `3679bc0e6b9d33338d1e6f7ca3cc6799e6f3c4f41692b4c922874fda961e2ef7`) on the same four inputs with the original run control and side files. It joins Rust forcing to the legacy WAT rows in calendar order and checks precipitation at WAT's printed precision (0.01 mm). The initial replay matched all 1,095 dates. The helper retains both outputs, including the legacy runoff, soil-water and erosion files for subsequent translations. Storm duration and peak intensity currently have Rust output only.
-## M4 channel inlet replay
+## M4 channel outlet replay
 
-From the Rust checkout, run `python3 tools/replay_m4.py ../wepp-forest /tmp/wepp-m4-results` with a new destination. The script extracts the paired Linux x86-64 release executables and inputs from the pinned Forest Git object. It rebuilds P1/P2/P3 and P1/P2/P23 in separate directories and compares 3,285 physical hillslope-day records per case. The P23 replay also checks the source hillslope, date and delivered mass on year 3/day 153.
+Run all four producer/consumer combinations on both three-year decks from a new destination.
 
-Use `target/release/wepp-forest-rs run DECK.run --output boundary` to generate daily hillslope fluxes directly from inputs. Use `target/release/wepp-forest-rs pass-boundary pw0.run` to read Forest passes at the upstream channel boundary. Both report water volumes in m³ and delivered sediment in kg. The replay obtains routed outlet values from Forest.
+```sh
+python3 tools/replay_m4.py ../wepp-forest /tmp/wepp-m4-results
+```
 
-| Quantity | P1/P2/P3 | P1/P2/P23 |
-| --- | ---: | ---: |
-| Maximum absolute Rust upstream runon difference (m³) | 0.000344 | 0.003299 |
-| Forest timestep peak (m³/s) | 0.0253 | 0.0485 |
-| Forest year/day and seconds at first printed maximum | 1/2, 3000 | 3/164, 3000 |
-| Forest integrated daily outflow (m³) | 58,182.34 | 49,313.32 |
-| Forest average annual sediment discharge (tonnes/yr) | 0.0 | 3.2 |
+For an all-Rust run directly from the pinned input files in a Forest checkout, use
 
-On P23 year 3/day 153 the Rust hillslope delivers 1,102.428 kg to element 4. The Forest pass gives 1,102.566 kg and the fresh Forest outlet EBE gives 1,102.57 kg. Rust watershed outlet routing and native pass writing remain open.
+```sh
+python3 tools/run_m4.py --case sediment ../wepp-forest /tmp/wepp-m4-rust-p23
+```
+
+Use `--case baseline` for P1/P2/P3. To run an already assembled deck, supply a directory containing the original `p1.run`, `p2.run`, `p3.run`, `pw0.run`, their named inputs and the five side files. For example, after assembling the P23 deck, run
+
+```sh
+python3 tools/run_m4.py /tmp/wepp-m4-results/sediment/runs /tmp/wepp-m4-rust
+```
+
+The command builds with Cargo, copies only the inputs into a new directory, simulates three hillslopes, and routes their passes. The individual commands are `wepp-forest-rs write-pass p3.run 3 > ../output/H3.hbp` and `wepp-forest-rs watershed pw0.run NEW_OUTPUT_DIR`. The binary writes schema 2.0 zlib blocks with 366 slots per year. The router reads physical dates, orders the left, right and top hills by the structure file, and writes daily channel water balance, timestep discharge and `water_events.csv`. The CSV contains unrounded outlet volume, peak and sediment, plus inlet sediment and channel exchange. Water volumes are in m³, flow rates in m³/s and sediment masses in kg.
+
+The reference directories are `baseline` and `sediment`. Each additional directory ends in the producer and consumer names. All eight runs produced 1,095 daily balances and 1,095 outlet events. Sums below use daily outflows rounded to the channel file's precision.
+
+| Hillslope → watershed | P1/P2/P3 outflow (m³) | P23 in slot 3 outflow (m³) | P23 year 3/day 153 volume (m³) | Peak (m³/s) | Sediment (kg) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Forest → Forest | 58,182.34 | 49,313.32 | 170.69 | 0.03587 | 1,102.57 |
+| Rust → Forest | 58,182.33 | 49,313.32 | 170.69 | 0.03585 | 1,102.43 |
+| Forest → Rust | 58,594.73 | 49,619.17 | 174.319 | 0.036103 | 1,102.573 |
+| Rust → Rust | 58,594.73 | 49,619.18 | 174.318 | 0.036080 | 1,102.435 |
+
+Rust passes retain the existing upstream runon residuals of 0.000344 and 0.003299 m³. With the Forest watershed both cases retain the reference peak times and every timestep key. Maximum printed daily outflow differences are 0.01 m³. The largest printed outlet sediment difference is 0.71 kg on P23 year 2/day 242.
+
+For the baseline the first printed maximum is 0.0253 m³/s at year 1/day 2, 3,000 s in Forest and 0.0252 at 2,400 s in Rust. On P23 both first maxima occur at year 3/day 164, 3,000 s, with 0.0485 and 0.0487 m³/s respectively. Forest prints 137,946 and 119,213 timestep rows. The all-Rust runs print 147,241 and 128,222. The comparator counts missing and extra keys separately and computes hydrograph residuals on matching timesteps.
+
+**First routing discrepancy.** Both cases match Forest's day 1 printed balance. The channel is a fallow 7778 soil with `ksflag=1`. On year 1/day 2 Forest's frozen upper layer reduces effective conductivity to 1.33399614e-9 m/s. Rust currently advances the snowpack and the unfrozen soil column. The resulting transmission loss is 7.74 m³ versus 2.48 m³. For P23 the day ends with 1,789.27 m³ discharge and 36.20 m³ storage versus 1,794.46 and 36.24 m³. Later differences affect which days print a full hydrograph.
+
+**Supported channel.** The two decks use element 4, MC4, a 600 s timestep and Forest's default shape override. Water routing uses the parabolic Manning section, interval and exponential hillslope inflows, and carryover of interior discharge across grid changes. Sediment routing distributes the lateral load over ten segments and checks class transport capacity and critical shear. The pinned P23 probe found zero detachment or material deposition in those segments. On year 3/day 153 all five outlet classes exited through case IV. The Rust command reports an error for channel bed detachment or sediment overload. Active frozen-soil water redistribution and general eroding or depositing channels remain outside the validated scope.

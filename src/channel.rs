@@ -1,0 +1,553 @@
+//! Parabolic fixed-parameter Muskingum–Cunge, Forest wshchr, chrqin, mann and chrstate.
+use openwepp_climate_runtime_adapter::{
+    SharedClimateDailyForcing, build_forest_climate_runtime_request,
+};
+use openwepp_input_contract::parsers::{climate, slope, watershed_channel as channel};
+use std::{
+    error::Error,
+    fs,
+    io::{BufWriter, Write},
+    path::Path,
+};
+const N: usize = 144;
+const DT: f32 = 600.;
+const EPS: f32 = 1e-8;
+type Rates = [f32; N + 1];
+use wepp_forest_rs::pass_day::HillDay as Hill;
+trait Inflow {
+    fn distribute(&self, volume: f32, start: usize, q: &mut Rates) -> Result<(), Box<dyn Error>>;
+}
+impl Inflow for Hill {
+    fn distribute(&self, volume: f32, start: usize, q: &mut Rates) -> Result<(), Box<dyn Error>> {
+        if volume <= 1e-6 {
+            return Ok(());
+        }
+        let td = self.duration;
+        if !(td > 0. && td <= 86400.) {
+            return Err("invalid runoff duration".into());
+        }
+        if volume >= self.peak * td - 1e-6 {
+            let rate = f64::from(volume) / f64::from(td);
+            if start == 0 {
+                q[0] += rate as f32;
+            }
+            for (i, v) in q.iter_mut().enumerate().skip(1) {
+                let lo = (i - 1) as f32 * DT;
+                *v += (rate * f64::from((td - lo).clamp(0., DT)) / f64::from(DT)) as f32;
+            }
+        } else {
+            let a = f64::from(volume / (self.peak * td));
+            let (mut lo, mut hi) = (0., 1. / a);
+            for _ in 0..60 {
+                let u = (lo + hi) / 2.;
+                if -(-u).exp_m1() / u > a {
+                    lo = u;
+                } else {
+                    hi = u;
+                }
+            }
+            let u = ((lo + hi) / 2.) as f32;
+            let tc = td / 2.67;
+            let mut shape = [0.; N + 1];
+            for (i, v) in shape.iter_mut().enumerate().skip(start) {
+                let t = i as f32 * DT;
+                if t <= td {
+                    *v = self.peak
+                        * (if t <= tc {
+                            u / tc * (t - tc)
+                        } else {
+                            u / (td - tc) * (tc - t)
+                        })
+                        .exp();
+                }
+            }
+            let sum = shape[1..].iter().sum::<f32>() * DT;
+            if sum > 1e-32 {
+                for (i, v) in q.iter_mut().enumerate().skip(start) {
+                    *v += shape[i] * (volume / sum);
+                }
+            }
+        }
+        Ok(())
+    }
+}
+struct Geometry {
+    width: f32,
+    length: f32,
+    slope: f32,
+    rough: f32,
+    focal: f32,
+}
+impl Geometry {
+    fn depth(&self, q: f32) -> f32 {
+        if q <= 0. {
+            return 0.;
+        }
+        let mut y = 1.;
+        let s = self.focal;
+        for _ in 0..20 {
+            let b = 4. * (y * s).sqrt();
+            let area = 2. * b * y / 3.;
+            let ap = self.perimeter(y);
+            let rh = area / ap;
+            let ry = b / ap - 2. * area / (ap * ap) * (1. + s / y).sqrt();
+            let qi = self.slope.sqrt() / self.rough * area * rh.powf(2. / 3.);
+            let dy = (q / qi - 1.) / (b / area + 2. / 3. * ry / rh);
+            y += dy;
+            if dy.abs() / y.max(1.) < 1e-6 {
+                break;
+            }
+        }
+        y
+    }
+    fn perimeter(&self, y: f32) -> f32 {
+        let s = self.focal;
+        2. * (y * (s + y)).sqrt() + 2. * s * ((1. + y / s).sqrt() + (y / s).sqrt()).ln()
+    }
+    fn area(&self, q: f32) -> f32 {
+        let y = self.depth(q);
+        8. / 3. * y * (y * self.focal).sqrt()
+    }
+    fn storage(&self, up: f32, down: f32) -> f32 {
+        0.5 * (self.area(up) + self.area(down)) * self.length
+    }
+}
+#[derive(Default)]
+struct Reach {
+    nodes: Vec<f32>,
+    prev_side: f32,
+    prev_top: f32,
+    prev_peak: f32,
+    prev_outlet: f32,
+    prev_ref: f32,
+    storage: f32,
+}
+impl Reach {
+    fn route(
+        &mut self,
+        g: &Geometry,
+        h: &[Hill; 3],
+        local: f32,
+        loss: f32,
+    ) -> Result<(Rates, f32, f32), Box<dyn Error>> {
+        let start = usize::from(!self.nodes.is_empty());
+        let mut top = [0.; N + 1];
+        let mut side = [0.; N + 1];
+        top[0] = self.prev_top;
+        side[0] = self.prev_side;
+        let slow = h[0].slow() + h[1].slow();
+        let surf = h[0].surface + h[1].surface;
+        let vol = slow + surf + local - loss;
+        if vol <= slow || surf <= 0. {
+            side[start..].fill(vol / 86400.);
+        } else {
+            for hill in &h[..2] {
+                hill.distribute(hill.surface * ((vol - slow) / surf), start, &mut side)?;
+            }
+            for v in &mut side[start..] {
+                *v += slow / 86400.;
+            }
+        }
+        h[2].distribute(h[2].surface, start, &mut top)?;
+        for v in &mut top[start..] {
+            *v += h[2].slow() / 86400.;
+        }
+        let q0 = if start == 0 {
+            top[0] + side[0]
+        } else {
+            self.prev_outlet
+        };
+        let mut qref = self.prev_peak.max(q0);
+        for i in 0..=N {
+            qref = qref.max(top[i]).max(top[i] + 0.5 * side[i]);
+        }
+        qref *= 0.5;
+        if qref <= EPS && self.nodes.iter().any(|q| *q != 0.) {
+            qref = self.prev_ref;
+        }
+        if qref > EPS {
+            self.prev_ref = qref;
+        }
+        let y = g.depth(qref);
+        let ck = if y > 0. {
+            let b = 4. * (g.focal * y).sqrt();
+            (2.5 / y - 4. / (3. * g.perimeter(y)) * (1. + b / y).sqrt()) * qref / b
+        } else {
+            0.
+        };
+        let n = (g.length / if ck > 0. { DT * ck } else { 1. }).clamp(1., 101.) as usize;
+        let dx = g.length / n as f32;
+        let (tk, cx) = if qref > EPS && ck > 1e-12 {
+            (
+                dx / ck,
+                (0.5 * (1. - qref / (g.width * ck * g.slope * dx))).max(-10.),
+            )
+        } else {
+            (0., 0.)
+        };
+        let c0 = 1. / (2. * tk * (1. - cx) + DT);
+        let c1 = (DT - 2. * tk * cx) * c0;
+        let c2 = (DT + 2. * tk * cx) * c0;
+        let c3 = 1. - c1 - c2;
+        let mut nodes = vec![0.; n + 1];
+        for (j, v) in nodes.iter_mut().enumerate() {
+            *v = if start == 0 {
+                top[0] + (q0 - top[0]) * j as f32 / n as f32
+            } else {
+                let x = j as f64 * (self.nodes.len() - 1) as f64 / n as f64;
+                let i = x as usize;
+                let w = x.fract();
+                ((1. - w) * f64::from(self.nodes[i])
+                    + w * f64::from(self.nodes[(i + 1).min(self.nodes.len() - 1)]))
+                    as f32
+            };
+        }
+        nodes[0] = top[0];
+        let mut out = [0.; N + 1];
+        out[0] = q0;
+        for t in 1..=N {
+            let c4 = 2. * (0.5 * (side[t - 1] / g.length + side[t] / g.length)) * dx * DT * c0;
+            let mut old = nodes[0];
+            nodes[0] = top[t];
+            for j in 1..=n {
+                let v = c1 * nodes[j - 1] + c2 * old + c3 * nodes[j] + c4;
+                old = nodes[j];
+                nodes[j] = v;
+            }
+            out[t] = if nodes[n] < EPS { 0. } else { nodes[n] };
+        }
+        let volume = (f64::from(DT)
+            * (out[1..].iter().map(|&v| f64::from(v)).sum::<f64>()
+                + 0.5 * (f64::from(q0) - f64::from(out[N])))) as f32;
+        let initial = if start == 0 {
+            g.storage(top[0], q0)
+        } else {
+            self.storage
+        };
+        self.nodes = nodes;
+        self.prev_top = top[N];
+        self.prev_side = side[N];
+        self.prev_outlet = out[N];
+        self.prev_peak = out[1..].iter().copied().fold(0., f32::max);
+        self.storage = g.storage(top[N], out[N]);
+        Ok((out, volume, self.storage - initial))
+    }
+}
+pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
+    let control = fs::read_to_string(deck)?;
+    let lines: Vec<_> = control.lines().map(str::trim).collect();
+    let dir = deck.parent().unwrap_or(Path::new("."));
+    let (element, shards) = super::pass_boundary::histories(deck)?;
+    let names = &lines[lines.len() - 9..];
+    let params =
+        channel::parse_watershed_channel_from_path(dir.join(names[1]), Default::default())?;
+    let section = &params.channels[0];
+    if section.ishape != 2
+        || params.ipeak != 4
+        || fs::read_to_string(dir.join("chan.inp"))?
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            != ["3", "600", "0", "1", "4"]
+    {
+        return Err(
+            "expected element 4 MC4 with Forest default channel shape override at 600 seconds"
+                .into(),
+        );
+    }
+    let slopes = slope::parse_slope_file(
+        &dir.join(names[4]),
+        slope::SlopeParserOptions::compatibility(),
+    )?;
+    let plane = &slopes.ofes[0];
+    let gradient = plane
+        .points
+        .windows(2)
+        .rev()
+        .map(|p| {
+            (p[1].xinput as f32 - p[0].xinput as f32) * (p[0].slpinp as f32 + p[1].slpinp as f32)
+                / 2.
+        })
+        .sum::<f32>()
+        / plane.points.last().unwrap().xinput as f32;
+    let g = Geometry {
+        width: plane.fwidth as f32,
+        length: plane.slplen as f32,
+        slope: gradient,
+        rough: section.chnn as f32,
+        focal: plane.fwidth as f32 * section.chnz as f32 / 8.,
+    };
+    let cli = climate::parse_climate_file(
+        dir.join(names[5]),
+        climate::ParserMode::Compatibility(Default::default()),
+    )?;
+    let forcing = build_forest_climate_runtime_request(&cli)?;
+    let mut water = wepp_forest_rs::continuous::channel_water::Water::new(
+        dir,
+        names[6],
+        names[3],
+        g.length,
+        g.width,
+        g.slope,
+        plane.azm as f32,
+        cli.metadata.deglat as f32,
+        cli.metadata.elev as f32,
+    )?;
+    fs::create_dir(output)?;
+    let mut wb = BufWriter::new(fs::File::create(output.join("chanwb.out"))?);
+    let mut ts = BufWriter::new(fs::File::create(output.join("chan.out"))?);
+    let mut ebe = BufWriter::new(fs::File::create(output.join("water_events.csv"))?);
+    writeln!(
+        wb,
+        "Year Day Element Channel Inflow Outflow Storage Baseflow Loss Balance"
+    )?;
+    writeln!(ts, "Year Day Element Channel Seconds Q")?;
+    writeln!(
+        ebe,
+        "year,day,element,volume_m3,peak_m3_s,inlet_sediment_kg,outlet_sediment_kg,detached_kg,deposited_kg"
+    )?;
+    let particles = water.particles()?;
+    let mut reach = Reach::default();
+    let years: i32 = names[8].parse()?;
+    let mut count = 0;
+    for (day_index, d) in forcing.daily_forcing.iter().enumerate() {
+        let SharedClimateDailyForcing::NoBreakpoint(d) = d else {
+            return Err("unsupported breakpoint climate".into());
+        };
+        if d.year >= cli.metadata.ibyear + years {
+            break;
+        }
+        let mut h = [Hill::default(), Hill::default(), Hill::default()];
+        let mut j = d.day;
+        let leap = d.year % 4 == 0 && (d.year % 100 != 0 || d.year % 400 == 0);
+        for days in [
+            31,
+            28 + i32::from(leap),
+            31,
+            30,
+            31,
+            30,
+            31,
+            31,
+            30,
+            31,
+            30,
+            31,
+        ]
+        .iter()
+        .take(d.mon as usize - 1)
+        {
+            j += days;
+        }
+        for (i, (_, shard)) in shards.iter().enumerate() {
+            let (key, hill) =
+                Hill::decode(shard.get(day_index).ok_or("HBP ended before climate")?)?;
+            if key != (d.year, j as u16) {
+                return Err("HBP calendar differs from climate".into());
+            }
+            h[i] = hill;
+        }
+        let inlet = h.iter().map(|v| v.surface + v.slow()).sum::<f32>();
+        let duration = h.iter().map(|v| v.duration).fold(0., f32::max);
+        let (local, loss) = water.step(d, j as u16, count == 0, inlet, duration)?;
+        let (out, volume, delta) = reach.route(&g, &h, local, loss)?;
+        let peak = out.iter().copied().fold(0., f32::max);
+        if !out.iter().all(|v| v.is_finite())
+            || ![volume, reach.storage, loss].iter().all(|v| v.is_finite())
+        {
+            return Err(format!("nonfinite routed quantity on {}/{j}", d.year).into());
+        }
+        let year = d.year;
+        let mass = h.iter().flat_map(|v| v.classes).sum::<f64>();
+        writeln!(
+            wb,
+            "{year} {j} {element} 1 {:.2} {volume:.2} {:.2} 0.00 {loss:.2} {:.2}",
+            inlet + local,
+            reach.storage,
+            inlet + local - volume - delta - loss
+        )?;
+        let (export, detached, deposited) = sediment(
+            &g,
+            &h,
+            volume,
+            peak,
+            section.chntcr * 0.021,
+            section.chnnbr,
+            &particles,
+        )?;
+        writeln!(
+            ebe,
+            "{year},{j},{element},{volume},{peak},{mass},{export},{detached},{deposited}"
+        )?;
+        if peak < EPS {
+            writeln!(ts, "{year} {j} {element} 1 86400 {:.2e}", volume / 86400.)?;
+        } else {
+            for (i, q) in out.iter().enumerate().skip(1) {
+                writeln!(ts, "{year} {j} {element} 1 {} {q:.2e}", i * 600)?;
+            }
+        }
+        count += 1;
+    }
+    if shards.iter().any(|(_, s)| s.len() != count) {
+        return Err("incomplete pass history".into());
+    }
+    ts.flush()?;
+    wb.flush()?;
+    ebe.flush()?;
+    Ok(())
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    // P23 generated HBP inputs and printed losses on year 1, days 1 and 2.
+    // Supplying measured loss isolates the MC routing and midnight state.
+    #[test]
+    fn subsurface_hydrograph_with_measured_channel_loss() {
+        let g = Geometry {
+            width: 0.7,
+            length: 894.,
+            slope: 0.019934835,
+            rough: 0.04,
+            focal: 0.7 * 19.99 / 8.,
+        };
+        let mut r = Reach::default();
+        for (inflows, loss, volume, storage) in [
+            (
+                [
+                    (125.6349, 712.7118),
+                    (8.492276, 86.370895),
+                    (100.862366, 741.61365),
+                ],
+                10.86,
+                1764.82,
+                35.96,
+            ),
+            (
+                [
+                    (175.22482, 684.2905),
+                    (11.191285, 82.92663),
+                    (131.70357, 712.0399),
+                ],
+                2.48,
+                1794.46,
+                36.24,
+            ),
+        ] {
+            let hills = inflows.map(|(lateral, base)| Hill {
+                lateral,
+                base,
+                ..Default::default()
+            });
+            let (out, v, _) = r.route(&g, &hills, 0., loss).unwrap();
+            assert!((v - volume).abs() < 0.015, "{v} != {volume}");
+            assert!((r.storage - storage).abs() < 0.01);
+            if loss == 2.48 {
+                let first = out.iter().position(|&q| q >= 0.02075).unwrap();
+                assert_eq!(first * 600, 2400);
+            }
+        }
+    }
+    #[test]
+    fn flat_pulse_preserves_partial_bin_and_travel_time() {
+        let hill = Hill {
+            duration: 1500.,
+            surface: 30.,
+            peak: 0.02,
+            ..Default::default()
+        };
+        let mut q = [0.; N + 1];
+        hill.distribute(30., 1, &mut q).unwrap();
+        assert_eq!(&q[..5], &[0., 0.02, 0.02, 0.01, 0.]);
+        let g = Geometry {
+            length: 894.,
+            width: 0.7,
+            slope: 0.02,
+            rough: 0.04,
+            focal: 0.7 * 19.99 / 8.,
+        };
+        let mut r = Reach::default();
+        r.route(&g, &Default::default(), 0., 0.).unwrap();
+        let (out, vol, _) = r
+            .route(&g, &[Hill::default(), Hill::default(), hill], 0., 0.)
+            .unwrap();
+        let peak = out
+            .iter()
+            .enumerate()
+            .max_by(|a, b| a.1.total_cmp(b.1))
+            .unwrap();
+        assert_eq!(peak.0, 5);
+        assert!((*peak.1 - 0.020222).abs() < 1e-5);
+        assert!((vol - 30.2942).abs() < 0.002, "{vol} {peak:?}");
+    }
+}
+
+// Channel sediment is integrated over the ten CHNRT segments. Source rates
+// use RUNDUR (volume/peak) and the actual lateral contributing span.
+fn sediment(
+    g: &Geometry,
+    h: &[Hill; 3],
+    volume: f32,
+    peak: f32,
+    critical: f64,
+    bare: f64,
+    particles: &[(f64, f64, f64, f64); 5],
+) -> Result<(f64, f64, f64), Box<dyn Error>> {
+    if volume <= 0.001 || peak <= 0. {
+        return Ok((0., 0., 0.));
+    }
+    let duration = f64::from(volume / peak);
+    let qe = f64::from(peak) * 35.31984;
+    let topvol = h[2].surface;
+    let lateral = volume - topvol;
+    let ratio = if lateral > 0. && topvol / lateral <= 1e5 {
+        f64::from(topvol / lateral)
+    } else {
+        0.
+    };
+    let length = f64::from(g.length) * 3.281;
+    let dx = length / 10.;
+    let width = f64::from(g.width) * 3.281;
+    let sf = f64::from(g.slope).atan().sin();
+    let diam = particles.map(|p| p.0);
+    let spg = particles.map(|p| p.1);
+    let mut flux = h[2].classes.map(|m| m * 2.2064 / duration);
+    let side: [f64; 5] = std::array::from_fn(|k| {
+        (h[0].classes[k] + h[1].classes[k]) * 35.31984 * 0.06241818 / (duration * length)
+    });
+
+    for i in 1..=10 {
+        let q = if lateral > 0. {
+            qe * (ratio + i as f64 / 10.) / (1. + ratio)
+        } else {
+            qe
+        };
+        // HYDCHN low-shear natural section uses the rectangular bed width.
+        let n = f64::from(g.rough);
+        let mut y = 1.;
+        for _ in 0..20 {
+            let a = width * y;
+            let r = a / (width + 2. * y);
+            let qi = 1.49 * sf.sqrt() / n * a * r.powf(2. / 3.);
+            let dy = (q / qi - 1.) / (1. / y + 2. / 3. * (width / (width + 2. * y)).powi(2) / r);
+            y += dy;
+            if dy.abs() < 1e-7 {
+                break;
+            }
+        }
+        let shear = 62.4 * (q / (width * y) * bare / (1.49 * sf.sqrt())).powf(1.5) * sf;
+        let supply: [f64; 5] = std::array::from_fn(|k| (flux[k] + side[k] * dx) / width);
+        let cap = super::channel_capacity::ws18_trncap(shear, &supply, &diam, &spg);
+        // DCAP returns zero below critical shear. DETACH carries the
+        // supplied load when each class fits its transport capacity.
+        if shear > critical {
+            return Err(format!("unhandled channel detachment in segment {i}").into());
+        }
+        for k in 0..5 {
+            if supply[k] > cap[k] {
+                return Err(format!("unhandled deposition in segment {i}, class {}", k + 1).into());
+            }
+            flux[k] = supply[k] * width;
+        }
+    }
+    let export = flux.iter().sum::<f64>() / qe * f64::from(volume) * 35.319837 * 0.4536;
+    Ok((export, 0., 0.))
+}

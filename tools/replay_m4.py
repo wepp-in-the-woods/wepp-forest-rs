@@ -2,11 +2,23 @@
 import argparse
 import csv
 import os
+import math
 from pathlib import Path
 import re
 import subprocess
+import shutil
+from outlet_compare import compare, compare_rust
+from run_m4 import assemble, fixture, write_passes
 
-from replay_p1 import ROOT, PIN, FIXTURE, BINARY
+from replay_p1 import ROOT, PIN, BINARY
+
+
+def record_hill(rows, row, hill):
+    key = int(row["year"]), int(row["day"]), hill
+    fields = ("surface_m3", "lateral_m3", "baseflow_m3", "sediment_kg")
+    if key in rows or not all(math.isfinite(float(row[f])) for f in fields):
+        raise ValueError(f"duplicate or nonfinite hillslope record {key}")
+    rows[key] = row
 
 
 def main():
@@ -27,21 +39,11 @@ def main():
     for name in (BINARY, BINARY.removesuffix("_hill")):
         extract(f"release/{name}", dest/name)
         (dest/name).chmod(0o755)
-    template = "tests/fixtures/hbp_three_hills_channel"
-    names = subprocess.check_output([*git, "ls-tree", "--name-only", f"{PIN}:{template}"], text=True).splitlines()
     env = {key: value for key, value in os.environ.items()
            if key not in ("WEPP_WQ_CONFIG", "WEPP_WQ_BUDGET_FILE")}
     for case, slot3 in [("baseline", 3), ("sediment", 23)]:
         work = dest/case
-        runs = work/"runs"
-        runs.mkdir(parents=True)
-        (work/"output").mkdir()
-        for name in names:
-            extract(f"{template}/{name}", runs/name)
-        for name in ("wepp_ui.txt", "pmetpara.txt", "gwcoeff.txt", "snow.txt", "chan.inp", "chntyp.txt"):
-            extract(f"{FIXTURE}/{name}", runs/name)
-        extract(f"{FIXTURE}/p1.cli", runs/"pw0.cli")
-        (runs/"chan.inp").write_text("3 600\n0\n1\n4\n")
+        runs = fixture(args.forest, work, slot3)
 
         def simulate(deck, binary, kind):
             with (runs/deck).open() as control, (work/f"{deck}.log").open("w") as log:
@@ -51,25 +53,22 @@ def main():
                 raise RuntimeError(f"{case}/{deck} incomplete")
 
         actual = {}
-        for hill, source in enumerate([1, 2, slot3], 1):
+        for hill in (1, 2, 3):
             deck = runs/f"p{hill}.run"
-            extract(f"{FIXTURE}/{deck.name}", deck)
-            deck.write_text(deck.read_text().replace(".pass.dat", ".hbp"))
-            for ext in ("man", "cli", "sol", "slp"):
-                extract(f"{FIXTURE}/p{source}.{ext}", runs/f"p{hill}.{ext}")
             simulate(deck.name, BINARY, "HILLSLOPE")
             csvpath = work/f"rust-H{hill}.csv"
             with csvpath.open("w") as stream:
                 subprocess.run([rust, "run", deck, "--output", "boundary"], stdout=stream, check=True)
             with csvpath.open() as stream:
                 for row in csv.DictReader(stream):
-                    actual[int(row["year"]), int(row["day"]), hill] = row
+                    record_hill(actual, row, hill)
         simulate("pw0.run", BINARY.removesuffix("_hill"), "WATERSHED")
         with (work/"pass.csv").open("w") as stream:
             subprocess.run([rust, "pass-boundary", runs/"pw0.run"], stdout=stream, check=True)
         with (work/"pass.csv").open() as stream:
-            reference = {(int(row["year"]), int(row["day"]), int(row["hill"])): row
-                         for row in csv.DictReader(stream)}
+            reference = {}
+            for row in csv.DictReader(stream):
+                record_hill(reference, row, int(row["hill"]))
         if actual.keys() != reference.keys() or len(reference) != 3*1095:
             raise ValueError(f"{case} mismatched physical hill/day keys")
         print(case)
@@ -117,6 +116,27 @@ def main():
                  for year in (1, 2, 3)]
         print("Forest integrated daily outlet m3", sum(float(row[5]) for row in channel),
               "day 2 outlet/storage m3", channel[1][5:7], "runon peak days", [row[1] for row in peaks])
+
+        mixed = dest/f"{case}-rust-forest"
+        mr = assemble(runs, mixed)
+        write_passes(rust, mr)
+        with (mr/"pw0.run").open() as control, (mixed/"watershed.log").open("w") as log:
+            subprocess.run([dest/BINARY.removesuffix("_hill")], cwd=mr, env=env, stdin=control,
+                           stdout=log, stderr=subprocess.STDOUT, check=True, timeout=90)
+        if "COMPLETED WATERSHED SIMULATION SUCCESSFULLY" not in (mixed/"watershed.log").read_text():
+            raise RuntimeError("Rust passes failed Forest watershed replay")
+        compare(work, mixed)
+        for producer in ("forest", "rust"):
+            lane = dest/f"{case}-{producer}-rust"
+            lr = assemble(runs, lane)
+            if producer == "rust":
+                write_passes(rust, lr)
+            else:
+                for hill in range(1, 4):
+                    shutil.copyfile(work/f"output/H{hill}.hbp", lane/f"output/H{hill}.hbp")
+            subprocess.run([rust, "watershed", lr/"pw0.run", lane/"routed"], check=True)
+            compare_rust(work, lane)
+
 
 
 if __name__ == "__main__":
