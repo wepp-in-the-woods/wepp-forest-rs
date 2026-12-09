@@ -538,9 +538,20 @@ archived files. On January 1, 2020, the dated executable entered EVAP from
 WATBAL. Rust reproduces 0.751373 mm transpiration, 0.220110 mm residue
 evaporation and 0.001671157 mm deep percolation. The full history has all
 2,192 daily keys, 151 element records and seven outlet events. Maximum daily
-runoff difference is 0.000866 mm on December 18, 2025. That event's element
-peak is 34.258 mm/h in Rust and 18.068 mm/h in Forest. P962 now reaches its
-annual management schedule.
+runoff difference is 0.000866 mm on December 18, 2025. On that event, 15.48342 mm of daily return flow joins 3,802.06 seconds of
+positive storm excess. Including it in HDRIVE changes the peak from 34.258
+to 18.06894 mm/h and exported sediment from 0.19436 to 0.03332 kg/m.
+Forest prints 18.068 mm/h and 0.033 kg/m.
+
+P962 runs its 17-year corn/soybean rotation, including tillage, planting,
+growth, harvest and residue carry. Both engines produce 6,210 daily rows,
+408 element rows and zero runoff events. On June 1, 2008 (day 153), the
+release gives LAI 0.005754, root depth 0.029175 m and biomass 0.0009022
+kg/m². The largest soil-water difference against the unrounded reference
+is 0.00289 mm on August 11, 2012. P26 stops at slope initialization on
+OFE 3 in both engines. The dated reference divides by zero in PROFIL at
+two coincident profile ordinates. Charleston now reads its 4.31 CLIGEN and
+97.3 management files and reaches the fallow road-blading schedule.
 
 For locally mounted original projects, run
 `python3 tools/replay_local.py ../wepp-forest NEW_DIR --validate`.
@@ -549,6 +560,20 @@ input is 89.0. Forest bounds that value before computing 0.493412 kg/m²
 initial biomass. With the same bound, Rust completes the 2,192-day history,
 including all 144 element records. Across P1, P165, P23 and P11 the scheduled
 element reports reproduce Forest's precipitation column on all 1,539 keys.
+
+On P325, the upper bare OFEs on January 31, 2020 supply the day's warm-rain
+flag to snow-covered OFEs 4 and 5. Both receive 2.20 mm of liquid. Treating
+their winter calculations independently gave 2.5285 and 6.3898 mm. All
+10,960 OFE/day keys, 1,810 element keys and 233 outlet keys match Forest.
+The largest remaining peak difference on this build is September 18, 2021,
+OFE 1, at 15.367 versus 3.502 mm/h.
+
+The 45-year hand-to-mouth-drought P1 run exercises adjusted conductivity
+and the hourly MIXPEAK calculation. On January 9, 2023 its rain excess is
+0.00348 mm and its highest hourly return is 5.25416 mm. The combined
+peak is 5.25428 mm/h in Rust and 5.254 mm/h in Forest. Both return
+16,437 daily rows and 219 outlet events. On mdobre P1, the three-OFE run
+reproduces all 603 element peaks within 0.00051 mm/h.
 
 ### Subtle-shipowner watershed boundary
 

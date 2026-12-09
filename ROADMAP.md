@@ -12,6 +12,17 @@ The first delivery target is a continuous forest hillslope run that takes an exi
 | **4. A routed watershed** | Write hillslope passes, read them through the watershed input path and connect `wshdrv`, channel routing and sediment transport. Reuse openWEPP’s pass and channel readers. | Drive a small channel network with Rust-generated passes. Compare contributing hillslope volumes, outlet hydrograph and sediment against a same-build Fortran replay. |
 | **5. Broader Forest coverage** | Expand from the first forest decks into disturbed and post-fire soils, roads, management, impoundments and water quality as their callers come online. | Replay representative existing decks. Track the earliest material differences by run, date, OFE or channel, field and units. Use those cases to prioritize fixes. |
 
+## M5 original project replays
+
+The hillslope driver now runs P326 with Forest’s daily water balance and P962
+with its corn/soybean management history. P325 covers five OFEs with mixed
+snow and bare ground. The 45-year hand-to-mouth-drought P1 tests hourly
+adjusted conductivity and return flow. The Palouse watershed routes dated
+passes through its original channel. The subtle-shipowner boundary reader
+checks all 37 hillslope inputs to its 15 channels. Open paths include winter
+crop scheduling, managed fallow roads, confluence routing, and P325 peak
+timing. [Measured outputs and replay commands](README.md#m5-archived-hillslope-replay)
+
 ## M5 channel frost
 
 Both M4 decks now route either producer’s HBP through a weather-driven fallow channel soil column. Run `python3 tools/replay_m4.py ../wepp-forest NEW_DIR` for the eight-run comparison or `python3 tools/run_m4.py --case sediment ../wepp-forest NEW_DIR` for the standalone P23 watershed.

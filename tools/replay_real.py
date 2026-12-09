@@ -174,7 +174,7 @@ def validate(cases, require_complete):
         raise ValueError(f"P325 liquid input on January 31, 2020 differs from Forest: {mixed}")
 
     for name in {"delicate_game_pw0", "srivas42_claustrophobic_shortcut_p325",
-                 "srivas42_claustrophobic_shortcut_p326", *require_complete}:
+                 "srivas42_claustrophobic_shortcut_p326", "dumbfounded_patentee_p962", *require_complete}:
         case = cases[name]
         if "rust_signature" in case or case["status"] == "reference failure":
             raise ValueError(f"{name}: comparison incomplete: {case.get('rust_signature', case['status'])}")
@@ -184,7 +184,8 @@ def validate(cases, require_complete):
                 raise ValueError(f"{name}: {mode} key regression")
 
     p165 = cases["delicate_game_pw0"]["comparison"]
-    for mode, field in (("daily", "runoff_mm"), ("element", "sed_leave_kg_m")):
+    for mode, field in (("daily", "runoff_mm"), ("element", "sed_leave_kg_m"),
+                        ("element", "precipitation_mm")):
         _, actual, reference = p165[mode]["largest"][field]
         if actual != reference:
             raise ValueError(f"P165: {field} regression: {actual} vs {reference}")
