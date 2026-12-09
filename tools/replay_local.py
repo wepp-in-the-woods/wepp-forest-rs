@@ -78,6 +78,13 @@ def main():
                 if name != "subtle-shipowner" and (comp.get("rust") != n or comp["missing"] or comp["extra"]):
                     raise ValueError(f"{name}: Rust {mode} key regression")
 
+        # The dated multi-OFE return-only event on 2020-01-11 prints 0.044 mm/h.
+        # Check every element peak against the existing M3 comparison precision.
+        peaks = report["cases"]["mdobre-foursquare-fovea"]["comparison"]["element"]["largest"]
+        key, actual, reference = peaks["peak_mm_h"]
+        if abs(actual - reference) > 0.00051:
+            raise ValueError(f"mdobre element peak at {key}: {actual} vs {reference} mm/h")
+
 
 if __name__ == "__main__":
     main()

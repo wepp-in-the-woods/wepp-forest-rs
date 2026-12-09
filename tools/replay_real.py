@@ -20,6 +20,7 @@ CHARLESTON = "roads_native_accounting/watchlist/roads-broad-charleston_cap"
 CASES = [
     ("delicate_game_pw0", 165, 1, 3, 1, SUPPORT),
     ("srivas42_claustrophobic_shortcut_p326", 326, 2020, 6, 1, []),
+    ("srivas42_claustrophobic_shortcut_p325", 325, 2020, 6, 5, []),
     ("dumbfounded_patentee_p962", 962, 2008, 17, 1, []),
     ("up_pedantry_h5", 5, 2020, 6, 3, SUPPORT),
     (CHARLESTON, 1, 1, 16, 3, SUPPORT + ["tc.txt"]),
@@ -141,6 +142,7 @@ def validate(cases, require_complete):
     expected_counts = {
         "delicate_game_pw0": (1095, 72, 0),
         "srivas42_claustrophobic_shortcut_p326": (2192, 151, 7),
+        "srivas42_claustrophobic_shortcut_p325": (10960, 1810, 233),
         "dumbfounded_patentee_p962": (6210, 408, 0),
         Path(CHARLESTON).name: (17532, 2394, 441),
     }

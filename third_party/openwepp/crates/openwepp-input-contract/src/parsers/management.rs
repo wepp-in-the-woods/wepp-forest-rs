@@ -1,6 +1,5 @@
 #![allow(clippy::missing_errors_doc, clippy::too_many_lines)]
 
-use std::collections::HashSet;
 use std::fmt;
 use std::fs;
 use std::io;
@@ -15,7 +14,14 @@ pub use openwepp_management_schema::{
 mod forest_data;
 pub use forest_data::PlantForestData;
 
-const ALLOWED_DATVERS: &[&str] = &["95.7", "98.4", "2016.3", "2017.1", OW_LANUSE_1_DATVER];
+const ALLOWED_DATVERS: &[&str] = &[
+    "95.7",
+    "97.3",
+    "98.4",
+    "2016.3",
+    "2017.1",
+    OW_LANUSE_1_DATVER,
+];
 
 /// openWEPP-native management datver that unlocks first-class `lanuse` modes
 /// (currently the forest branch plus native-cropland authoring) under ADR-0034
@@ -1425,9 +1431,9 @@ fn parse_management_meta(
     Ok(ParsedManagementMeta {
         name: cursor.next_required("man_name")?.to_string(),
         description: [
-            cursor.next_required("man_desc_1")?.to_string(),
-            cursor.next_required("man_desc_2")?.to_string(),
-            cursor.next_required("man_desc_3")?.to_string(),
+            cursor.next_physical("man_desc_1")?.to_string(),
+            cursor.next_physical("man_desc_2")?.to_string(),
+            cursor.next_physical("man_desc_3")?.to_string(),
         ],
     })
 }
@@ -1558,7 +1564,7 @@ fn cropland_allowed_label(datver_family: DatverFamily) -> &'static str {
 
 fn datver_family(datver: &str) -> DatverFamily {
     match datver {
-        "95.7" => DatverFamily::V95_7,
+        "95.7" | "97.3" => DatverFamily::V95_7,
         "98.4" => DatverFamily::V98_4,
         OW_LANUSE_1_DATVER => DatverFamily::OwLanuse1,
         _ => DatverFamily::V2016Plus,
@@ -2736,9 +2742,9 @@ fn parse_scenario_meta(
 ) -> Result<ScenarioMeta, ManagementParseError> {
     let name = cursor.next_required("scenario.name")?.to_string();
     let description = [
-        cursor.next_required("scenario.desc_1")?.to_string(),
-        cursor.next_required("scenario.desc_2")?.to_string(),
-        cursor.next_required("scenario.desc_3")?.to_string(),
+        cursor.next_physical("scenario.desc_1")?.to_string(),
+        cursor.next_physical("scenario.desc_2")?.to_string(),
+        cursor.next_physical("scenario.desc_3")?.to_string(),
     ];
     let landuse = cursor.parse_non_negative_required("landuse")?;
     if landuse == 2 {
@@ -2864,34 +2870,14 @@ struct NormalizedLine {
 }
 
 fn normalize_lines(input: &str) -> Vec<NormalizedLine> {
-    let raw_lines: Vec<&str> = input.lines().collect();
-    let mut keep_blank_indices: HashSet<usize> = HashSet::new();
-
-    for (idx, raw_line) in raw_lines.iter().enumerate() {
-        if raw_line.contains("#landuse") || raw_line.contains(" # landuse") {
-            for offset in 1..=3 {
-                if idx >= offset {
-                    keep_blank_indices.insert(idx - offset);
-                }
-            }
-        }
-    }
-
-    let mut output = Vec::new();
-    for (line_idx, raw_line) in raw_lines.iter().enumerate() {
-        let without_comment = match raw_line.split_once('#') {
-            Some((prefix, _)) => prefix,
-            None => raw_line,
-        };
-        let trimmed = without_comment.trim();
-        if !trimmed.is_empty() || keep_blank_indices.contains(&line_idx) {
-            output.push(NormalizedLine {
-                line_no: line_idx + 1,
-                value: trimmed.to_string(),
-            });
-        }
-    }
-    output
+    input
+        .lines()
+        .enumerate()
+        .map(|(index, raw)| NormalizedLine {
+            line_no: index + 1,
+            value: raw.split('#').next().unwrap_or_default().trim().to_string(),
+        })
+        .collect()
 }
 
 struct Cursor<'a> {
@@ -2910,6 +2896,18 @@ impl<'a> Cursor<'a> {
     }
 
     fn next_required(&mut self, field: &'static str) -> Result<&'a str, ManagementParseError> {
+        while self
+            .lines
+            .get(self.index)
+            .is_some_and(|line| line.value.is_empty())
+        {
+            self.index += 1;
+        }
+        self.next_physical(field)
+    }
+
+    // Forest scenhd reads three physical records after the scenario name.
+    fn next_physical(&mut self, field: &'static str) -> Result<&'a str, ManagementParseError> {
         let value = self
             .lines
             .get(self.index)
@@ -2920,7 +2918,10 @@ impl<'a> Cursor<'a> {
     }
 
     fn peek_value(&self) -> Option<&'a str> {
-        self.lines.get(self.index).map(|line| line.value.as_str())
+        self.lines[self.index..]
+            .iter()
+            .find(|line| !line.value.is_empty())
+            .map(|line| line.value.as_str())
     }
 
     fn parse_token(&self, field: &'static str, raw: &str) -> Result<String, ManagementParseError> {
@@ -2979,6 +2980,31 @@ impl<'a> Cursor<'a> {
     }
 
     fn first_unconsumed_line_number(&self) -> Option<usize> {
-        self.lines.get(self.index).map(|line| line.line_no)
+        self.lines[self.index..]
+            .iter()
+            .find(|line| !line.value.is_empty())
+            .map(|line| line.line_no)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn road_scenario_counts_blank_description_before_unmarked_landuse() {
+        let input = "# Operation\n\nROAD\nBlade Road Operation\nW. Elliot & H. Rhee\n\n1\n";
+        let lines = normalize_lines(input);
+        for mode in [ParseMode::Strict, ParseMode::Compatibility] {
+            let mut cursor = Cursor::new(&lines, mode);
+            let meta = parse_scenario_meta(&mut cursor, "operation").unwrap();
+            assert_eq!(meta.name, "ROAD");
+            assert_eq!(
+                meta.description,
+                ["Blade Road Operation", "W. Elliot & H. Rhee", ""]
+            );
+            assert_eq!(meta.landuse, 1);
+            assert_eq!(cursor.first_unconsumed_line_number(), None);
+        }
     }
 }

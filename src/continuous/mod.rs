@@ -19,6 +19,7 @@ use std::{error::Error, fs, io::Write, path::Path};
 
 #[derive(Clone, Default)]
 struct Transfer {
+    warm_rain: bool,
     hourly_volume: [f32; 24],
     surface_volume: f32,
     storm_volume: f32,
@@ -147,6 +148,7 @@ pub fn run_output(
     let mut widths = Vec::new();
     let elevation = climate.metadata.elev as f32;
     let mut total_length = 0.;
+    let multiple_ofes = slope.ofes.len() > 1;
     for (index, plane) in slope.ofes.iter().enumerate() {
         let length = plane.slplen as f32;
         total_length += length;
@@ -266,7 +268,8 @@ pub fn run_output(
             let (inter, rill) = cover_state.advance(&mut plant, w);
             let cover = w * inter + (1. - w) * rill;
             let sky = solar::sunmap(d.rad as f32, julian, geo);
-            let warm_rain = pack.depth <= 0. && d.tmin >= 0. && d.prcp > 0.;
+            // CONTIN carries WARAIN across the OFEs on this date.
+            transfer.warm_rain |= pack.depth <= 0. && d.tmin >= 0. && d.prcp > 0.;
             let winter = d.tmin <= 0. || pack.depth > 0.;
             let mut hourly = [0.; 24];
             let rain_m = (d.prcp * 1000.) as f32 * 0.001;
@@ -286,7 +289,7 @@ pub fn run_output(
             } else {
                 pack.end_winter();
             }
-            let melt_event = winter && !warm_rain;
+            let melt_event = winter && !transfer.warm_rain;
             let (shape, liquid) = if melt_event {
                 (event::melt_shape(&hourly)?, hourly.iter().sum())
             } else {
@@ -484,9 +487,34 @@ pub fn run_output(
             }
             let surface_volume = storm_volume + returnflow * length;
             q = surface_volume / total_length;
-            let rain_peak = event::approximate_peak(&surface, &rows, storm_volume / effective);
+            let surplus_depth = returnflow * length / effective;
+            // IRS synthesizes constant excess for an isolated return-only OFE.
+            // Single-OFE hourly runs use MIXPEAK and the hourly return profile.
+            let irs_day = if melt_event {
+                liquid > 0.0001
+            } else {
+                rain_m > 0.
+            };
+            let return_only = multiple_ofes && prior_length == 0. && storm == 0. && irs_day;
+            let route_surplus = surplus_depth > 1e-6 && (!hourly_balance || return_only);
+            let peak_volume = if route_surplus {
+                surface_volume
+            } else {
+                storm_volume
+            };
+            let rain_peak = if route_surplus {
+                event::peak_with_return(
+                    &surface,
+                    &rows,
+                    storm_volume / effective,
+                    surplus_depth,
+                    duration,
+                )
+            } else {
+                event::approximate_peak(&surface, &rows, storm_volume / effective)
+            };
             let event_duration = if rain_peak > 0. {
-                (storm_volume / effective / rain_peak).clamp(1., 86400.)
+                (peak_volume / effective / rain_peak).clamp(1., 86400.)
             } else if duration > 0. {
                 duration
             } else {

@@ -549,3 +549,12 @@ input is 89.0. Forest bounds that value before computing 0.493412 kg/m²
 initial biomass. With the same bound, Rust completes the 2,192-day history,
 including all 144 element records. Across P1, P165, P23 and P11 the scheduled
 element reports reproduce Forest's precipitation column on all 1,539 keys.
+### Subtle-shipowner watershed boundary
+
+The local WEPPcloud archive has 37 hillslopes feeding 15 channels in their original left, right and top slots. The replay verifies the SHA-256 manifest of 316 source files, recreates all 37 binary passes with the dated Forest hillslope executable at `b96bfced`, and runs its matching watershed executable. Supply the original archive with `--source /path/to/wepp/runs` when it is outside the default `/wc1/runs/su/subtle-shipowner/wepp/runs`.
+
+```sh
+python3 tools/replay_subtle_network.py ../wepp-forest /tmp/subtle-network-new
+```
+
+Rust `pass-boundary` reads 202,723 distinct hill, receiving element and date combinations over 1986–2000. The replay compares each surface volume against the corresponding single-OFE WAT runoff depth times area, using WSHPAS's 1 mm surface-event threshold. There are 857 positive handoffs. The largest difference from the printed WAT fields is 0.001144 m³ on 1996 day 38 for hill 27 feeding element 41. The dated watershed produced 5,479 outlet dates, 3,101 positive daily volumes and 3,716.32 kg summed daily printed sediment. The Rust watershed command reports the 15-channel routing limitation before creating routed output. The boundary CSV contains only direct hillslope contributions at each receiving element.

@@ -5,7 +5,7 @@ use std::fmt::{Display, Formatter};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const ALLOWED_DATVERS_EXACT: [f64; 3] = [0.0, 4.0, 4.3];
+const ALLOWED_DATVERS_EXACT: [f64; 4] = [0.0, 4.0, 4.3, 4.31];
 const DATVER_53_FAMILY_MIN: f64 = 5.3;
 const DATVER_53_FAMILY_MAX_EXCLUSIVE: f64 = 5.4;
 const MAX_BREAKPOINTS_PER_DAY: usize = 1_500;

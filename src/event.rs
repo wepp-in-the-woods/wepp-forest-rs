@@ -55,11 +55,21 @@ pub fn alpha(surface: &Surface) -> f32 {
     (surface.slope * 8. * 9.807 / equivalent_friction(surface)).sqrt()
 }
 pub fn approximate_peak(surface: &Surface, rows: &[Row], storm: f32) -> f32 {
-    if storm < 1e-8 {
+    peak_with_return(surface, rows, storm, 0., 0.)
+}
+
+// Forest IRS: daily WATBAL surplus augments positive excess intervals before
+// HDRIVE. APPMTH receives total runoff and the original maximum excess rate.
+pub fn peak_with_return(
+    surface: &Surface,
+    rows: &[Row],
+    storm: f32,
+    surplus: f32,
+    rain_duration: f32,
+) -> f32 {
+    let runoff = storm + surplus;
+    if runoff < 1e-8 {
         return 0.;
-    }
-    if rows.last().is_some_and(|row| row.ponding_periods > 1) {
-        return characteristic_peak(rows, alpha(surface), surface.length_m, storm);
     }
     let mut duration = 0.;
     let mut maximum = 0f32;
@@ -71,10 +81,26 @@ pub fn approximate_peak(surface: &Surface, rows: &[Row], storm: f32) -> f32 {
             maximum = maximum.max(excess / step);
         }
     }
-    if duration == 0. {
-        return 0.;
+    if duration == 0. || storm == 0. {
+        if surplus <= 1e-6 {
+            return 0.;
+        }
+        duration = if rain_duration > 0. {
+            rain_duration
+        } else {
+            86400.
+        };
+        maximum = surplus / duration;
+    } else if rows.last().is_some_and(|row| row.ponding_periods > 1) {
+        return characteristic_peak(
+            rows,
+            alpha(surface),
+            surface.length_m,
+            runoff,
+            surplus / duration,
+        );
     }
-    let mean = storm / duration;
+    let mean = runoff / duration;
     let alpha = (surface.slope * 8. * 9.807 / equivalent_friction(surface)).sqrt();
     let time = (surface.length_m / (alpha * mean.sqrt())).powf(2. / 3.) / duration;
     let ratio = mean / maximum;
@@ -94,7 +120,13 @@ pub fn approximate_peak(surface: &Surface, rows: &[Row], storm: f32) -> f32 {
     (mean * factor).max(3.63e-8)
 }
 
-fn characteristic_peak(rows: &[Row], alpha: f32, length: f32, storm: f32) -> f32 {
+fn characteristic_peak(
+    rows: &[Row],
+    alpha: f32,
+    length: f32,
+    storm: f32,
+    surplus_rate: f32,
+) -> f32 {
     let last = rows
         .windows(2)
         .rposition(|pair| pair[1].excess > pair[0].excess)
@@ -107,7 +139,12 @@ fn characteristic_peak(rows: &[Row], alpha: f32, length: f32, storm: f32) -> f32
         if dt <= 0. {
             continue;
         }
-        let rate = ((pair[1].excess - pair[0].excess) / dt).max(1e-10);
+        let excess_rate = (pair[1].excess - pair[0].excess) / dt;
+        let rate = if excess_rate > 1e-10 {
+            excess_rate + surplus_rate
+        } else {
+            1e-10
+        };
         rates.push(f64::from(rate));
         times.push(pair[1].time.into());
         cumulative.push(cumulative.last().unwrap() + f64::from(rate * dt));
@@ -552,6 +589,47 @@ fn surface_excess(rows: &mut [Row], depression: f32, forcing_points: usize) -> (
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn p326_daily_return_flow_hdrive_peak() {
+        // TF and RE at IRS on 2025/352 before adding WATBAL return flow.
+        let ends = [
+            600., 1200., 1800., 2400., 2463.9541, 3000., 3600., 4200., 4466.01904, 4800., 5400.,
+            6000., 6600.,
+        ];
+        let rain_rates = [
+            0.,
+            0.,
+            0.,
+            0.,
+            0.,
+            3.13380582e-7,
+            6.37524465e-7,
+            8.53963797e-7,
+            9.67490905e-7,
+            0.,
+            2.43783006e-7,
+            3.27328848e-7,
+            3.93763173e-7,
+        ];
+        let mut rows = vec![super::Row::default()];
+        for (time, rate) in ends.into_iter().zip(rain_rates) {
+            let previous = rows.last().unwrap();
+            rows.push(super::Row {
+                time,
+                excess: previous.excess + (time - previous.time) * rate,
+                ..Default::default()
+            });
+        }
+        let peak = super::characteristic_peak(
+            &rows,
+            1.26862359,
+            25.8999996,
+            0.0171146989,
+            0.0154834203 / 3802.06445,
+        );
+        assert!((peak - 5.01891964e-6).abs() < 3e-10, "{peak}");
+    }
+
     #[test]
     fn recession_uses_final_wet_interval_and_combined_depth() {
         // Four endpoints including a dry tail. A different infiltration
