@@ -29,11 +29,9 @@ The example has one overland flow element (OFE) and 1,095 climate days. The CSV 
 
 The audited openWEPP default branch is the ecohydrology reset. Its own plan distinguishes active baseline qualification from the later work preserved on archived main. The three imported crates contain 25,852 lines of Rust including their tests, and their sources are unmodified at the pin. License and attribution travel with them under `third_party/openwepp`. [openWEPP source](https://github.com/rogerlew/openWEPP/tree/ce22bcd2248800d7cd254a8ee5e6c3177e09ffb2/crates) · [Reset and archive history](https://github.com/rogerlew/openWEPP/blob/ce22bcd2248800d7cd254a8ee5e6c3177e09ffb2/docs/specifications/ecohydrology-incremental-delivery.md) · [Bun rewrite](https://bun.com/blog/bun-in-rust) · [Bun implementation PR](https://github.com/oven-sh/bun/pull/30412)
 
-## Build toward the first hillslope
+## Roadmap
 
-1. Translate `grna.for`, `depsto.for` and `reid.for` around the existing `newton.for` translation. Pass the rainfall interval arrays and current soil storage explicitly. Keep the legacy ponding transitions, storage caps and runoff cutoff. Replay a storm before designing a general process interface.
-2. Follow `main → contin` for the continuous driver. Connect the existing input readers, daily climate, winter, soil and vegetation updates, `irs`, water balance, `route` and `sloss` in source order. Use plain Rust structs for the storm, soil layers and OFE state. Preserve default REAL as f32 in new direct translations and explicit double intermediates where the source uses them.
-3. Get the example through one day, one wet event and then three years. Compare daily and event rows by day and OFE. Start with precipitation and runoff, then soil water, lateral flow, snow water and sediment. Record the first divergence and keep translating independent routines. Add multiple OFEs before crossing the hillslope-pass boundary into `wshdrv`.
+The next target is runoff from a real storm on a single OFE. The roadmap names the reference event, the routines to connect and the subsequent hillslope and watershed milestones. [Translation roadmap](ROADMAP.md)
 
 The Forest reference and the four example input files are pinned to the upstream default branch at `b96bfced25b7388e930100693f5549df93375a99`. Its `newton.for` uses bracket expansion and bisection despite its historical name. The Rust solver preserves the numerical branches and omits the optional Fortran warning-file probe. [Forest source](https://github.com/wepp-in-the-woods/wepp-forest/tree/b96bfced25b7388e930100693f5549df93375a99/src)
 
