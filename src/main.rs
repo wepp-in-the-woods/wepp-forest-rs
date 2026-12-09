@@ -3,11 +3,23 @@ use openwepp_input_contract::parsers::{climate, management, slope, soil};
 use std::{env, error::Error, fs, path::Path, process::ExitCode};
 use wepp_forest_rs::infiltration::cumulative_infiltration_m;
 
-const USAGE: &str = "wepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man\nwepp-forest-rs forcing CLIMATE.cli\nwepp-forest-rs infiltration EFFECTIVE_TIME_S PREVIOUS_M KS_M_S SUCTION_M";
+const USAGE: &str = "wepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man\nwepp-forest-rs forcing CLIMATE.cli\nwepp-forest-rs infiltration EFFECTIVE_TIME_S PREVIOUS_M KS_M_S SUCTION_M\nwepp-forest-rs event";
 
 fn run() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = env::args().skip(1).collect();
     match args.as_slice() {
+        [cmd] if cmd == "event" => {
+            let (rows, storm, runoff) = wepp_forest_rs::event::replay()?;
+            println!("time_s,liquid_m,infiltration_m,excess_m");
+            for row in rows {
+                println!(
+                    "{},{},{},{}",
+                    row.time, row.liquid, row.infiltration, row.excess
+                );
+            }
+            println!("storm_mm,wat_q_mm");
+            println!("{},{}", storm * 1000., runoff * 1000.);
+        }
         [cmd] if cmd == "--help" || cmd == "-h" => println!("{USAGE}"),
         [cmd, slp, cli, sol, man] if cmd == "inputs" => {
             let slope = slope::parse_slope_file(

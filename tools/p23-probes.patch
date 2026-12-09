@@ -1,0 +1,93 @@
+--- a/src/irs.for
++++ b/src/irs.for
+@@ -377,6 +377,10 @@
+           call wepp_observe('IR_UP',year,sdate,0,iplane,0,
+      1      ui_HUrunf,sum(ui_SUrunf))
+           if (xmxint(iplane).gt.aveks(iplane)) then
++            if(year.eq.1.and.sdate.eq.94)then
++              write(*,*) 'SOIL ',ks(iplane),sm(iplane),rrc(iplane),
++     1         avgslp(iplane),slplen(iplane)
++            endif
+             call grna(nowcrp(iplane),aveksm,avedep,nstemp,tf,re,effdrr,
+      1          durre)
+           call wepp_observe('IR_GA',year,sdate,0,iplane,0,
+@@ -430,6 +434,8 @@
+      1          eplane(ibpln,iepln,slplen,alphay,m,ealpha)
+ c
+ c             reduce runoff volume due to recession infiltration
++              if(year.eq.1.and.sdate.eq.94)write(*,*) 'ROUTE ',m,
++     1           ealpha,drlast,f(nstemp-1),runtmp(kplane)
+               call qinf(m,ealpha,efflen(kplane),aveks(kplane),drlast,
+      1                  f(nstemp-1),runtmp(kplane))
+           call wepp_observe('IR_QINF',year,sdate,0,iplane,0,
+--- a/src/grna.for
++++ b/src/grna.for
+@@ -186,6 +186,13 @@
+ c******************************************************************
+ c
+ c new 10/11/91 reza  10/93  dcf
++      include 'pmxtil.inc'
++      include 'pmxtls.inc'
++      include 'cupdate.inc'
++      if(year.eq.1.and.sdate.eq.94)then
++        write(*,*) 'LAYERS ',(ul(l,iplane),frzw(l,iplane),
++     1   st(l,iplane),l=1,2),sscmin(iplane)
++      endif
+       storge = 0.0
+       perest = 0.0
+ c     total infiltration FF should be <= (ul-st-avedep) reza 10/11/91
+@@ -622,5 +629,10 @@
+       end if
+ c
+ 
++      if(year.eq.1.and.sdate.eq.94)then
++        do i=1,k
++          write(*,*) 'ROW ',tf(i),rcum(i),ff(i),retemp(i)
++        enddo
++      endif
+       return
+       end
+--- a/src/disag.for
++++ b/src/disag.for
+@@ -157,6 +157,7 @@
+ c         Use the connected segment's hourly melt support, not the
+ c         receiving OFE's shape scaled to the upstream daily total.
+           meltstep=hrmlt(:,iplane)
++          if(year.eq.1.and.sdate.eq.94)write(*,*) 'MELT ',meltstep
+           meltscale=wmlavg
+           if(ivers.ne.3.and.iuprun(iplane).gt.0.and.
+      1       iplane.gt.1) then
+--- a/src/idat.for
++++ b/src/idat.for
+@@ -318,6 +318,9 @@
+ cd      totint = plaint(iplane) + resint(iplane)
+ cd    End modifying.
+       xy = 0.0
++      if(abs(pwmelt-0.0042).lt.1.e-8)write(*,*) 'INTERCEPT ',
++     1  (rmogt(ijk,iplane),ijk=1,3),tlive(iplane),cancov(iplane),
++     1  rescov(iplane),snodpy(iplane),pintlv(iplane)
+       do 60 jj = 2, nf
+         if (totint.gt.0.0) then
+           dtime = tr(jj) - tr(jj-1)
+--- a/src/frcfac.for
++++ b/src/frcfac.for
+@@ -211,6 +211,9 @@
+ c       introduced by living grasses, small grains, and alfalfa
+ c
+         idplnt = itype(nowcrp,iplane)
++        if(year.eq.1.and.sdate.eq.94)write(*,*) 'COVER ',rroinr,
++     1    inrcov(iplane),rilcov(iplane),canhgt(iplane),hmax(idplnt),
++     1    flivmx(idplnt),width(iplane),rspace(iplane)
+ c
+         if (hmax(idplnt).gt.0.0) then
+           frlive(iplane) = (canhgt(iplane)/hmax(idplnt)) *
+--- a/src/rdat.for
++++ b/src/rdat.for
+@@ -99,6 +99,7 @@
+       if (conseq(nowcrp,iplane).eq.0) then
+         alpha(iplane) = sqrt(avgslp(iplane)*8.0*accgav/frcteq(iplane))
+         len = slplen(iplane)
++        write(*,*) 'FRICTION ',accgav,frcteq(iplane)
+ c
+ c     else - use contour slope and length 
+ c          Fixed bug 1-22-2010 dcf - parentheses on sqrt now applies to whole expression
