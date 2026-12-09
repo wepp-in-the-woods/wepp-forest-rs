@@ -2,7 +2,7 @@
 use openwepp_climate_runtime_adapter::{
     SharedClimateDailyForcing, build_forest_climate_runtime_request,
 };
-use openwepp_input_contract::parsers::{climate, slope, watershed_channel as channel};
+use openwepp_input_contract::parsers::{chaninp, climate, slope, watershed_channel as channel};
 use std::{
     error::Error,
     fs,
@@ -244,6 +244,18 @@ impl Reach {
         Ok((out, volume, self.storage - initial))
     }
 }
+// WSHCHR scans positive-time endpoints first, then compares the entering
+// endpoint using strict greater-than. A zero-flow day retains time zero.
+fn peak_time(out: &Rates, peak: f32) -> usize {
+    if peak == 0. {
+        return 0;
+    }
+    out.iter()
+        .skip(1)
+        .position(|q| *q == peak)
+        .map_or(0, |index| (index + 1) * DT as usize)
+}
+
 pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
     let control = fs::read_to_string(deck)?;
     let lines: Vec<_> = control.lines().map(str::trim).collect();
@@ -253,16 +265,22 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
     let params =
         channel::parse_watershed_channel_from_path(dir.join(names[1]), Default::default())?;
     let section = &params.channels[0];
+    let routing = chaninp::parse_chaninp_from_path(
+        dir.join("chan.inp"),
+        chaninp::ChaninpParseOptions::strict(params.ipeak, params.nchan),
+        &[element].into(),
+    )?
+    .options
+    .ok_or("expected MC4 channel routing options")?;
     if section.ishape != 2
         || params.ipeak != 4
-        || fs::read_to_string(dir.join("chan.inp"))?
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            != ["3", "600", "0", "1", "4"]
+        || routing.dtchr_norm_s != DT as i32
+        || routing.cbase_m3_s_m2 != 0.
+        || routing.ichnum_norm != [element]
+        || !matches!(routing.ichout, 1 | 3)
     {
         return Err(
-            "expected element 4 MC4 with Forest default channel shape override at 600 seconds"
-                .into(),
+            "expected one parabolic MC4 channel at 600 seconds with peak or timestep output".into(),
         );
     }
     let slopes = slope::parse_slope_file(
@@ -404,7 +422,13 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
             ebe,
             "{year},{j},{element},{volume},{peak},{mass},{export},{detached},{deposited}"
         )?;
-        if peak < EPS {
+        if routing.ichout == 1 {
+            writeln!(
+                ts,
+                "{year} {j} {element} 1 {} {peak:.2e}",
+                peak_time(&out, peak)
+            )?;
+        } else if peak < EPS {
             writeln!(ts, "{year} {j} {element} 1 86400 {:.2e}", volume / 86400.)?;
         } else {
             for (i, q) in out.iter().enumerate().skip(1) {
@@ -424,6 +448,17 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn peak_time_preserves_the_wshchr_endpoint_tie_order() {
+        let mut flow = [0.; N + 1];
+        assert_eq!(peak_time(&flow, 0.), 0);
+        flow[0] = 0.2;
+        assert_eq!(peak_time(&flow, 0.2), 0);
+        flow[2] = 0.2;
+        flow[3] = 0.2;
+        assert_eq!(peak_time(&flow, 0.2), 1200);
+    }
+
     fn matched_water_fixture() -> (Geometry, [(f64, f64, f64, f64); 5]) {
         // Low-gradient P23, measured HBP class supplies and CHNRT outlet water.
         let geometry = Geometry {

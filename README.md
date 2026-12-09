@@ -549,6 +549,7 @@ input is 89.0. Forest bounds that value before computing 0.493412 kg/m²
 initial biomass. With the same bound, Rust completes the 2,192-day history,
 including all 144 element records. Across P1, P165, P23 and P11 the scheduled
 element reports reproduce Forest's precipitation column on all 1,539 keys.
+
 ### Subtle-shipowner watershed boundary
 
 The local WEPPcloud archive has 37 hillslopes feeding 15 channels in their original left, right and top slots. The replay verifies the SHA-256 manifest of 316 source files, recreates all 37 binary passes with the dated Forest hillslope executable at `b96bfced`, and runs its matching watershed executable. Supply the original archive with `--source /path/to/wepp/runs` when it is outside the default `/wc1/runs/su/subtle-shipowner/wepp/runs`.
@@ -558,3 +559,13 @@ python3 tools/replay_subtle_network.py ../wepp-forest /tmp/subtle-network-new
 ```
 
 Rust `pass-boundary` reads 202,723 distinct hill, receiving element and date combinations over 1986–2000. The replay compares each surface volume against the corresponding single-OFE WAT runoff depth times area, using WSHPAS's 1 mm surface-event threshold. There are 857 positive handoffs. The largest difference from the printed WAT fields is 0.001144 m³ on 1996 day 38 for hill 27 feeding element 41. The dated watershed produced 5,479 outlet dates, 3,101 positive daily volumes and 3,716.32 kg summed daily printed sediment. The Rust watershed command reports the 15-channel routing limitation before creating routed output. The boundary CSV contains only direct hillslope contributions at each receiving element.
+
+### Palouse harvest daily channel peaks
+
+The six-year `palouse-harvest-local-20261202` project sends hills 2, 3 and 1 into a single channel in that order. Its `chan.inp` selects the daily peak time and rate (`ichout=1`) at a 600 s routing interval. WSHCHR scans the positive-time samples first, then accepts the entering discharge if it is strictly greater. A day with zero discharge reports a peak time of 0 s.
+
+```sh
+python3 tools/replay_palouse_network.py ../wepp-forest /tmp/palouse-network-new --candidate-watershed /tmp/rec-fix-both
+```
+
+The replay verifies input manifest SHA-256 `eba24418ac0c1998040ccb4a06410b8a56beed22d26abc4f0abccdeb85f561be` from the local WEPPcloud archive, regenerates the three dated Forest passes, and compares all 2,192 days through 2013-12-31. Rust and both Forest watersheds sum to 0.27 kg in daily printed sediment. The unrounded Rust export is 0.268709 kg. The largest daily volume discrepancy occurs on 2008-01-07, with 43.69 m³ outflow and 10.58 m³ loss in Rust versus 46.64 m³ and 7.51 m³ in both references. A candidate TRNLOS probe traced this to conductivity at 8.02490e-8 m/s versus 1.30720e-7 m/s in Rust, with 54.87 m³ runon and 0.000341444 m suction in both. The Rust pass producer reports unsupported dynamic conductivity on all three original hills.

@@ -78,7 +78,7 @@ pub fn histories(deck: &Path) -> Result<(i32, Vec<Shard>), Box<dyn Error>> {
     let slots = [channel.nhleft, channel.nhrght, channel.nhtop];
     let mut sorted = slots;
     sorted.sort();
-    if topology.summary.channel_count != 1 || sorted != [1, 2, 3] {
+    if topology.nhill != 3 || topology.summary.channel_count != 1 || sorted != [1, 2, 3] {
         return Err("expected three distinct hillslopes feeding one channel".into());
     }
     let shards = slots

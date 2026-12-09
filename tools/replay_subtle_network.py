@@ -15,7 +15,7 @@ SOURCE = Path("/wc1/runs/su/subtle-shipowner/wepp/runs")
 INPUT_DIGEST = "e5d99cfb50fce701877d1775f402b4efa4aa3b735c1ae35518a46db13247ee1f"
 
 
-def stage(source, destination):
+def stage(source, destination, input_digest=INPUT_DIGEST):
     runs = destination / "runs"
     runs.mkdir(parents=True)
     (destination / "output").mkdir()
@@ -28,8 +28,8 @@ def stage(source, destination):
         inputs.append(f"{hashlib.sha256(local.read_bytes()).hexdigest()}  {path.name}\n")
     manifest = "".join(inputs).encode()
     (destination / "inputs.sha256").write_bytes(manifest)
-    if hashlib.sha256(manifest).hexdigest() != INPUT_DIGEST:
-        raise ValueError("local project inputs differ from the pinned subtle-shipowner archive")
+    if hashlib.sha256(manifest).hexdigest() != input_digest:
+        raise ValueError("local project inputs differ from the pinned archive")
     return runs
 
 
@@ -87,6 +87,15 @@ def boundaries(runs, path):
     return dict(hill_days=size, surface_events=wet, max_surface_delta_m3=worst)
 
 
+def extract_binaries(forest, dest):
+    for name in ("wepp_261207_hill", "wepp_261207"):
+        binary = dest / name
+        with binary.open("wb") as stream:
+            subprocess.run(["git", "-C", forest, "show", f"{PIN}:release/{name}"],
+                           stdout=stream, check=True)
+        binary.chmod(0o755)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("forest", type=Path)
@@ -98,12 +107,7 @@ def main():
     runs = stage(args.source, dest)
     subprocess.run(["cargo", "build", "--release", "--locked"], cwd=ROOT, check=True)
     rust = ROOT / "target/release/wepp-forest-rs"
-    for name in ("wepp_261207_hill", "wepp_261207"):
-        binary = dest / name
-        with binary.open("wb") as stream:
-            subprocess.run(["git", "-C", args.forest, "show", f"{PIN}:release/{name}"],
-                           stdout=stream, check=True)
-        binary.chmod(0o755)
+    extract_binaries(args.forest, dest)
     for hill in range(1, 38):
         reference(dest / "wepp_261207_hill", runs / f"p{hill}.run", "HILLSLOPE",
                   dest / f"p{hill}.log")
