@@ -6,6 +6,7 @@ The source tree defaults to /wc1/runs. Each digest pins the sorted sha256sum
 manifest for the original model and support files. Outputs go to fresh scratch.
 """
 import argparse
+import csv
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -87,6 +88,13 @@ def main():
         key, actual, reference = peaks["peak_mm_h"]
         if abs(actual - reference) > 0.00051:
             raise ValueError(f"mdobre element peak at {key}: {actual} vs {reference} mm/h")
+        # P1 exercised both the pure return and mixed rain/return paths of MIXPEAK.
+        with (dest/"hand-to-mouth-drought"/"element.csv").open() as stream:
+            peaks = {(int(r["simulation_year"]), int(r["julian_day"])): float(r["peak_mm_h"])
+                     for r in csv.DictReader(stream)}
+        for day, expected in [((1, 9), 3.883), ((44, 9), 5.254)]:
+            if abs(peaks[day] - expected) > 0.00051:
+                raise ValueError(f"hand-to-mouth-drought {day} peak {peaks[day]} mm/h")
 
 
 if __name__ == "__main__":

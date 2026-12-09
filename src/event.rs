@@ -55,17 +55,23 @@ pub fn alpha(surface: &Surface) -> f32 {
     (surface.slope * 8. * 9.807 / equivalent_friction(surface)).sqrt()
 }
 pub fn approximate_peak(surface: &Surface, rows: &[Row], storm: f32) -> f32 {
-    peak_with_return(surface, rows, storm, 0., 0.)
+    peak_with_return(surface, rows, storm, 0., 0., 3.63e-8)
 }
 
-// Forest IRS: daily WATBAL surplus augments positive excess intervals before
-// HDRIVE. APPMTH receives total runoff and the original maximum excess rate.
+// MIXPEAK adds the maximum hourly return to the physical rainfall peak.
+pub fn mixed_peak(surface: &Surface, rows: &[Row], rain_depth: f32, max_hourly_return: f32) -> f32 {
+    let peak = peak_with_return(surface, rows, rain_depth, 0., 0., 0.) + max_hourly_return / 3600.;
+    if peak < 3.6e-8 { 3.63e-8 } else { peak }
+}
+
+// IRS adds daily WATBAL surplus to positive excess intervals before HDRIVE.
 pub fn peak_with_return(
     surface: &Surface,
     rows: &[Row],
     storm: f32,
     surplus: f32,
     rain_duration: f32,
+    floor: f32,
 ) -> f32 {
     let runoff = storm + surplus;
     if runoff < 1e-8 {
@@ -98,7 +104,8 @@ pub fn peak_with_return(
             surface.length_m,
             runoff,
             surplus / duration,
-        );
+        )
+        .max(floor);
     }
     let mean = runoff / duration;
     let alpha = (surface.slope * 8. * 9.807 / equivalent_friction(surface)).sqrt();
@@ -117,7 +124,7 @@ pub fn peak_with_return(
     } else {
         1.
     };
-    (mean * factor).max(3.63e-8)
+    (mean * factor).max(floor)
 }
 
 fn characteristic_peak(
@@ -228,7 +235,7 @@ fn characteristic_peak(
         }
         previous = discharge;
     }
-    (maximum as f32).max(3.63e-8)
+    maximum as f32
 }
 
 pub fn replay() -> Result<(Vec<Row>, f32, f32), Box<dyn Error>> {

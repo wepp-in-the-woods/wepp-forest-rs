@@ -606,6 +606,7 @@ pub fn run_output(
             let area = plane.fwidth as f32 * length;
             let subsurface_runon = transfer.lateral_volume / area;
             let mut returnflow = 0.;
+            let mut max_hourly_return = 0_f32;
             let mut daily_fin = if hourly_balance {
                 fin
             } else {
@@ -654,6 +655,7 @@ pub fn run_output(
                 lateral += lat;
                 returnflow += overflow;
                 if hourly_balance {
+                    max_hourly_return = max_hourly_return.max(overflow);
                     transfer.hourly_volume[hour] = (lat + overflow) * area;
                 }
             }
@@ -681,11 +683,15 @@ pub fn run_output(
                     storm_volume / effective,
                     surplus_depth,
                     duration,
+                    3.63e-8,
                 )
             } else {
                 event::approximate_peak(&surface, &rows, storm_volume / effective)
             };
-            let event_duration = if rain_peak > 0. {
+            let event_duration = if !multiple_ofes && hourly_balance && returnflow > 0. && irs_day {
+                let peak = event::mixed_peak(&surface, &rows, q - returnflow, max_hourly_return);
+                (q / peak).min(86400.)
+            } else if rain_peak > 0. {
                 (peak_volume / effective / rain_peak).clamp(1., 86400.)
             } else if duration > 0. {
                 duration
