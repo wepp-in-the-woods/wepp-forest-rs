@@ -1,0 +1,229 @@
+//! Forest b96bfced SCON and EVAP.
+//! The stage-one deficit, stage-two deficit and drying time persist across days.
+use super::{plant::Plant, soil::Layer};
+use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Day;
+
+pub(super) struct DailyEt {
+    albedo: f32,
+    limit: f32,
+    stage_one: f32,
+    stage_two: f32,
+    drying_time: f32,
+}
+
+impl DailyEt {
+    pub(super) fn new(surface: &Layer, albedo: f32) -> Self {
+        let transfer =
+            4.165 + 2.456 * surface.sand - 1.703 * surface.clay - 4. * surface.sand.powi(2);
+        Self {
+            albedo,
+            limit: 0.009 * (transfer.max(3.) - 3.).powf(0.42),
+            stage_one: 0.,
+            stage_two: 0.,
+            drying_time: 0.,
+        }
+    }
+
+    fn soil_demand(&mut self, fin: &mut f32, demand: f32) -> f32 {
+        let infiltration = *fin;
+        let recharge = if self.stage_one < self.limit {
+            self.stage_two = 0.;
+            infiltration
+        } else if infiltration >= self.stage_two {
+            let recharge = infiltration - self.stage_two;
+            *fin = recharge;
+            self.stage_one = self.limit;
+            self.drying_time = 0.;
+            self.stage_two = 0.;
+            recharge
+        } else {
+            self.drying_time += 1.;
+            let drying = 0.0035 * self.drying_time.sqrt() - self.stage_two;
+            let soil = if infiltration > 0. {
+                let wetting = 0.8 * infiltration;
+                if drying > wetting {
+                    drying + infiltration
+                } else {
+                    wetting
+                }
+            } else {
+                drying
+            }
+            .min(demand);
+            self.stage_two += soil - infiltration;
+            self.drying_time = (self.stage_two / 0.0035).powi(2);
+            return soil;
+        };
+        self.stage_one = (self.stage_one - recharge).max(0.) + demand;
+        let excess = self.stage_one - self.limit;
+        if excess > 0. {
+            self.stage_two = 0.6 * excess;
+            self.drying_time = (self.stage_two / 0.0035).powi(2);
+            demand - 0.4 * excess
+        } else {
+            demand
+        }
+    }
+
+    /// Returns potential transpiration, soil evaporation and residue evaporation (m).
+    pub(super) fn evaporate(
+        &mut self,
+        plant: &Plant,
+        day: &Day,
+        elevation: f32,
+        potential_radiation_mj: f32,
+        infiltration: &mut f32,
+        intercepted: f32,
+        layers: &mut [Layer],
+        wind_supplied: bool,
+    ) -> (f32, f32, f32) {
+        let bare = (-0.5 * (plant.standing + plant.residue + 0.1)).exp();
+        let albedo = if plant.lai > 0. {
+            0.23 * (1. - bare) + self.albedo * bare
+        } else {
+            self.albedo
+        };
+        let t = (day.tmax as f32 + day.tmin as f32) / 2.;
+        let eo = if wind_supplied {
+            penman(
+                t,
+                day.tdpt as f32,
+                day.rad as f32,
+                day.vwind as f32,
+                elevation,
+                potential_radiation_mj / 0.04184,
+                albedo,
+            )
+        } else {
+            let tk = t + 273.;
+            let delta = (21.255 - 5304. / tk).exp() * 5304. / tk.powi(2);
+            0.00128 * (day.rad as f32 * (1. - albedo) / 58.3) * (delta / (delta + 0.68))
+        };
+        let soil = self.soil_demand(infiltration, (eo * bare - intercepted).max(0.));
+        let ep = if plant.lai > 3. {
+            eo
+        } else {
+            plant.lai * eo / 3.
+        };
+        let mut es = (soil + intercepted).max(0.);
+        if eo < es + ep {
+            es = eo - ep;
+        }
+        let mut remaining = es - intercepted;
+        if remaining < 0. {
+            layers[0].st -= remaining;
+            return (ep, 0., intercepted + remaining);
+        }
+        es = remaining;
+        let mut top = 0.;
+        for layer in layers {
+            let bottom = top + layer.dz;
+            let available = if bottom > 0.10 {
+                layer.st * (0.10 - top) / (bottom - top)
+            } else {
+                layer.st
+            };
+            let draw = available.max(0.).min(remaining);
+            layer.st -= draw;
+            if layer.st < 1e-10 {
+                layer.st = 0.;
+            }
+            remaining -= draw;
+            if remaining == 0. || bottom >= 0.10 {
+                break;
+            }
+            top = bottom;
+        }
+        (ep, es - remaining, intercepted)
+    }
+}
+
+fn penman(
+    t: f32,
+    dew: f32,
+    radiation: f32,
+    wind: f32,
+    elevation: f32,
+    potential: f32,
+    albedo: f32,
+) -> f32 {
+    let tk = t + 273.;
+    let saturation = 0.1 * (54.879 - 5.029 * tk.ln() - 6790.5 / tk).exp();
+    let humidity = (17.27 * dew / (237.3 + dew)).exp() / (17.27 * t / (237.3 + t)).exp();
+    let vapor = saturation * humidity.min(1.);
+    let slope = saturation * (6790.5 / tk - 5.029) / tk;
+    let gamma = 0.00066 * (101.3 - 0.01055 * elevation);
+    let ra = radiation / 23.9;
+    let longwave = (0.34 - 0.14 * vapor.sqrt()) * 4.9e-9 * tk.powi(4);
+    let net = (ra * (1. - albedo) - longwave * (0.9 * ra / (potential / 23.9) + 0.1)).max(0.);
+    (slope * net / (2.501 - 0.0022 * t) + gamma * (2.7 + 1.63 * wind) * (saturation - vapor))
+        * 0.001
+        / (slope + gamma)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn p326_january_first_potential_et() {
+        // EVAP entry and return in release/wepp_261207_hill on 2020/001.
+        let bare = (-0.5_f32 * (0.379434019 + 0.1)).exp();
+        let eo = penman(
+            4.70000029,
+            3.,
+            82.,
+            8.8,
+            420.,
+            274.493683,
+            0.23 * (1. - bare) + 0.09 * bare,
+        );
+        assert!((eo - 0.000971482485).abs() < 1e-8);
+        let ep = 2.32028675 * eo / 3.;
+        assert!((ep - 0.00075137266).abs() < 1e-8);
+    }
+
+    #[test]
+    fn p962_bare_field_january_first() {
+        // 2008/001 EVAP on the original P962 deck, before crop emergence.
+        let eo = penman((1.1 - 10.6) / 2., -7.6, 104., 3.2, 801., 237.420441, 0.16);
+        assert!((eo - 0.000489178405).abs() < 1e-8);
+        let soil = eo * (-0.5_f32 * (1.00111842 + 0.1)).exp();
+        assert!((soil - 0.000282073597).abs() < 1e-8);
+    }
+
+    #[test]
+    fn p326_stage_two_after_partial_wetting() {
+        // 2020/053 EVAP entry and return in the pinned hillslope release.
+        let mut state = DailyEt {
+            albedo: 0.09,
+            limit: 0.00960199162,
+            stage_one: 0.0100609101,
+            stage_two: 0.000275351107,
+            drying_time: 0.0061892434,
+        };
+        let mut fin = 0.000134699862;
+        let soil = state.soil_demand(&mut fin, 0.000334237004);
+        assert!((soil - 0.000334237004).abs() < 1e-9);
+        assert!((state.stage_two - 0.000474888249).abs() < 1e-9);
+        assert!((state.drying_time - 0.0184097029).abs() < 1e-7);
+    }
+
+    #[test]
+    fn stage_transition_and_wetting() {
+        let mut state = DailyEt {
+            albedo: 0.09,
+            limit: 0.01,
+            stage_one: 0.009,
+            stage_two: 0.,
+            drying_time: 0.,
+        };
+        assert!((state.soil_demand(&mut 0., 0.003) - 0.0022).abs() < 1e-8);
+        assert!((state.stage_two - 0.0012).abs() < 1e-8);
+        let mut wetting = 0.0062;
+        assert!((state.soil_demand(&mut wetting, 0.001) - 0.001).abs() < 1e-8);
+        assert!((state.stage_one - 0.006).abs() < 1e-8);
+        assert_eq!(state.stage_two, 0.);
+        assert!((wetting - 0.005).abs() < 1e-8);
+    }
+}

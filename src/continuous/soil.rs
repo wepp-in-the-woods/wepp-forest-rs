@@ -1,4 +1,4 @@
-//! Forest b96bfced INPUT, SCON, INFPAR, PURK/PERC and WATBAL_HOURLY.
+//! Forest b96bfced INPUT, SCON, INFPAR, PURK/PERC and WATBAL and WATBAL_HOURLY.
 use openwepp_input_contract::parsers::soil::{DisturbedPolicy, SoilProfile};
 use std::error::Error;
 #[derive(Clone)]
@@ -30,13 +30,18 @@ pub struct Column {
     floor: Option<f32>,
 }
 impl Column {
-    pub fn new(profile: &SoilProfile, index: usize) -> Result<Self, Box<dyn Error>> {
-        Self::build(profile, index, false)
+    pub fn new(profile: &SoilProfile, index: usize, hourly: bool) -> Result<Self, Box<dyn Error>> {
+        Self::build(profile, index, false, hourly)
     }
     pub(super) fn channel(profile: &SoilProfile) -> Result<Self, Box<dyn Error>> {
-        Self::build(profile, 0, true)
+        Self::build(profile, 0, true, true)
     }
-    fn build(profile: &SoilProfile, index: usize, channel: bool) -> Result<Self, Box<dyn Error>> {
+    fn build(
+        profile: &SoilProfile,
+        index: usize,
+        channel: bool,
+        hourly: bool,
+    ) -> Result<Self, Box<dyn Error>> {
         let soil = profile.ofes.get(index).ok_or("missing OFE soil")?;
         let floor = match &soil.policy {
             Some(DisturbedPolicy::V9003 {
@@ -45,17 +50,13 @@ impl Column {
                 ..
             }) => ksatadj.then_some(*lkeff_mm_h as f32),
             Some(DisturbedPolicy::V9002 { ksatadj: false, .. }) => None,
-            None if channel
-                && profile.datver == openwepp_input_contract::parsers::soil::SoilDatver::V7778 =>
-            {
+            None if profile.datver == openwepp_input_contract::parsers::soil::SoilDatver::V7778 => {
                 None
             }
             _ => return Err("unsupported conductivity policy".into()),
         };
         if profile.ksflag && !channel {
-            return Err(
-                "hourly hillslope driver supports fixed conductivity inputs (ksflag=0)".into(),
-            );
+            return Err("hillslope driver supports fixed conductivity inputs (ksflag=0)".into());
         }
         let horizons = &soil.layers;
         let last = horizons.last().ok_or("empty soil")?;
@@ -135,7 +136,8 @@ impl Column {
                 cpm,
                 ul,
                 fc,
-                st: ((soil.sat as f32 * por * cpm - wp) * dz).max(0.),
+                st: ((soil.sat.min(if hourly { 1. } else { 0.95 }) as f32 * por * cpm - wp) * dz)
+                    .max(0.),
                 ice: 0.,
                 sand,
                 clay,
@@ -206,6 +208,12 @@ impl Column {
         self.layers.iter().map(|l| l.st + l.ice + l.wp * l.dz).sum()
     }
     pub fn percolate(&mut self, input: f32) -> f32 {
+        self.percolate_step(input, true)
+    }
+    pub fn percolate_daily(&mut self, input: f32) -> f32 {
+        self.percolate_step(input.max(0.), false)
+    }
+    fn percolate_step(&mut self, input: f32, hourly: bool) -> f32 {
         self.layers[0].st += input / 2.;
         self.layers[1].st += input - input / 2.;
         let mut deep = 0.;
@@ -217,21 +225,28 @@ impl Column {
             }
             let bottom = i + 1 == self.layers.len();
             let sat = (l.st + l.ice) / l.ul;
-            let fx = if bottom
-                || sat >= 0.95
-                || self.layers[i + 1].st + self.layers[i + 1].ice >= 0.95 * self.layers[i + 1].ul
+            let fx = if sat >= 0.95
+                || (hourly
+                    && (bottom
+                        || self.layers[i + 1].st + self.layers[i + 1].ice
+                            >= 0.95 * self.layers[i + 1].ul))
             {
                 1.
             } else {
                 sat.powf(l.hk).max(0.002)
             };
-            let k = if bottom {
+            let k = if bottom && !hourly {
+                l.ks * 2. / (l.ks + self.bed_k) * self.bed_k
+            } else if bottom {
                 (l.dz + self.bed_depth) / (l.dz / l.ks + self.bed_depth / self.bed_k)
             } else {
                 l.frost_k
             };
-            let sep = (86400. * fx * k).min(vv) / 24.;
+            let sep = (86400. * fx * k).min(vv) / if hourly { 24. } else { 1. };
             self.layers[i].st -= sep;
+            if !hourly && self.layers[i].st < 1e-10 {
+                self.layers[i].st = 0.;
+            }
             if bottom {
                 deep = sep;
             } else {
@@ -239,6 +254,61 @@ impl Column {
             }
         }
         deep
+    }
+    // WATBAL daily (soil versions >=7778). FCDEP counts the wet layers
+    // contiguous from the surface. The conductivity mean includes every wet layer.
+    pub fn drain_daily(&mut self, input: f32, slope: f32, length: f32) -> (f32, f32) {
+        for i in (1..self.layers.len()).rev() {
+            let layer = &mut self.layers[i];
+            let limit = if input > 1e-6 {
+                (layer.ul - layer.ice).max(0.)
+            } else {
+                layer.ul
+            };
+            let excess = (layer.st - limit).max(0.);
+            layer.st -= excess;
+            self.layers[i - 1].st += excess;
+        }
+        let wet = |l: &Layer| l.st >= (l.threshold - l.ice).max(0.);
+        let depth: f32 = self
+            .layers
+            .iter()
+            .take_while(|l| wet(l))
+            .map(|l| l.dz)
+            .sum();
+        let mut lateral = 0.;
+        if depth > 0. {
+            let mut thickness = 0.;
+            let mut transmissivity = 0.;
+            for l in self.layers.iter().filter(|l| wet(l)) {
+                thickness += l.dz;
+                let sat = if l.ul > l.ice {
+                    l.st / (l.ul - l.ice)
+                } else {
+                    1.
+                };
+                let fx = if sat < 0.95 {
+                    sat.powf(l.hk).max(0.002)
+                } else {
+                    1.
+                };
+                transmissivity += l.ks * fx * l.dz;
+            }
+            let requested =
+                depth * (86400. * (transmissivity / thickness)) * slope.atan().sin() / length;
+            let mut remaining = requested;
+            for l in &mut self.layers {
+                let available = (l.st - (l.threshold - l.ice).max(0.)).max(0.);
+                let draw = available.min(remaining);
+                l.st -= draw;
+                remaining -= draw;
+            }
+            lateral = requested - remaining;
+        }
+        let l = &mut self.layers[0];
+        let excess = (l.st - (l.ul - l.ice).max(0.)).max(0.);
+        l.st -= excess;
+        (lateral, excess)
     }
     pub fn drain(&mut self, slope: f32, length: f32) -> (f32, f32) {
         for i in (1..self.layers.len()).rev() {
@@ -271,5 +341,37 @@ impl Column {
         };
         l.st -= surface;
         (lateral - left, surface)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use openwepp_input_contract::parsers::soil as input;
+
+    #[test]
+    fn daily_bottom_seepage_matches_p326_purk_entry() {
+        // Measured in the dated Forest executable at PURK on 2020/001.
+        let profile = input::parse_soil(
+            include_str!("../../examples/delicate-game/p1.sol"),
+            input::SoilParserOptions {
+                mode: input::ParserMode::Compatibility,
+                allow_legacy_aliases: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let mut column = Column::new(&profile, 0, false).unwrap();
+        column.bed_k = 0.01 / 3.6e6;
+        let bottom = column.layers.last_mut().unwrap();
+        bottom.st = 0.0326283425;
+        bottom.fc = 0.0299665108;
+        bottom.ul = 0.0944454744;
+        bottom.hk = 5.32549715;
+        bottom.ks = 2.49999994e-5;
+        let initial = column.total();
+        let seepage = column.percolate_daily(0.);
+        assert!((seepage - 1.67115741e-6).abs() < 1e-11);
+        assert!((column.total() + seepage - initial).abs() < 1e-7);
     }
 }

@@ -11,9 +11,18 @@ pub struct Plant {
     pub residue: f32,
     pub standing: f32,
 }
+// INFILE bounds the initial canopy fraction before INITGR inverts the cover curve.
+fn initial_biomass(cover: f32, coefficient: f32) -> f32 {
+    if coefficient > 0. {
+        (-(1. - cover.min(0.999)).ln() / coefficient).max(0.)
+    } else {
+        0.
+    }
+}
+
 impl Plant {
     pub fn new(crop: &PlantCroplandData, cover: f32, residue: f32, depth: f32) -> Self {
-        let mass = -(1. - cover).ln() / crop.canopy_line[0] as f32;
+        let mass = initial_biomass(cover, crop.canopy_line[0] as f32);
         let mut p = Self {
             mass,
             cover,
@@ -186,5 +195,17 @@ impl ResidueCover {
         let standing_cover = (self.standing / self.harvest_mass).min(1.) * self.basal;
         let cover = |mass: f32| (1. - (-self.cf * mass).exp() + standing_cover).min(0.999);
         (cover(self.ridge_mass), cover(self.rill_mass))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::initial_biomass;
+
+    #[test]
+    fn refuge_initial_canopy_uses_forest_input_bound() {
+        // P1 original input and dated Forest INITGR biomass in kg/m².
+        assert!((initial_biomass(89., 14.) - 0.493412018).abs() < 1e-7);
+        assert_eq!(initial_biomass(0.5, 0.), 0.);
     }
 }

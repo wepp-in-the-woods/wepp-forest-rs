@@ -1,0 +1,83 @@
+"""Replay archived WEPPcloud P1 hillslopes. Run after cargo build --release --locked.
+
+python3 tools/replay_local.py ../wepp-forest /tmp/new-local-replay
+
+The source tree defaults to /wc1/runs. Each digest pins the sorted sha256sum
+manifest for the original model and support files. Outputs go to fresh scratch.
+"""
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+
+from replay_real import BINARY, PIN, ROOT, replay
+
+COMMON_SUPPORT = "chan.inp chntyp.txt gwcoeff.txt pmetpara.txt wepp_ui.txt".split()
+# Project, first calendar year, years, OFEs, additional files, input manifest digest.
+CASES = [
+    ("rlew-international-refuge", 2000, 6, 1, ["snow.txt"],
+     "04a29cf509b7b6321101cfcbfe8f83b04bb5a0c6f602361a99a41a589308d44d"),
+    ("subtle-shipowner", 1986, 15, 1,
+     "crop cropReferenceNumbers.dat fert palouse.air pest tc.txt wq-selected-hillslopes.txt "
+     "p1.chm p1.chmmgt p1.wq".split(),
+     "06e5684a45c969ea2e35836e4948b757e0f3abfda26ae3f160810a99d72db6a7"),
+    ("mdobre-foursquare-fovea", 2020, 6, 3, ["snow.txt", "tc.txt"],
+     "e7d91a885716de4d5c5ade02aae6733de259614173dc30257d4755e5bc4345e4"),
+]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("forest", type=Path, help="Forest Git checkout containing the pinned release")
+    parser.add_argument("destination", type=Path, help="fresh output directory")
+    parser.add_argument("--archive", type=Path, default=Path("/wc1/runs"))
+    parser.add_argument("--rust", type=Path, default=ROOT/"target/release/wepp-forest-rs")
+    parser.add_argument("--validate", action="store_true",
+                        help="require pinned Forest completions and the two passing Rust histories")
+    args = parser.parse_args()
+    dest = args.destination.resolve()
+    rust = args.rust.resolve(strict=True)
+    dest.mkdir(parents=True)
+    forest = dest/BINARY
+    forest.write_bytes(subprocess.check_output(["git", "-C", args.forest, "show", f"{PIN}:release/{BINARY}"]))
+    forest.chmod(0o755)
+    report = dict(forest_pin=PIN, forest_sha256=sha256(forest.read_bytes()).hexdigest(),
+                  rust_sha256=sha256(rust.read_bytes()).hexdigest(), cases={})
+    for project, start, years, ofes, extras, digest in CASES:
+        source = args.archive.resolve()/project[:2]/project/"wepp/runs"
+        work = dest/project
+        support = COMMON_SUPPORT + extras
+        names = sorted([f"p1.{ext}" for ext in ("run", "cli", "man", "slp", "sol")] + support)
+        try:
+            files = {name: (source/name).read_bytes() for name in names}
+        except FileNotFoundError as exc:
+            result = dict(status="incomplete original input", missing=exc.filename)
+        else:
+            manifest = "".join(f"{sha256(data).hexdigest()}  {name}\n" for name, data in files.items())
+            if sha256(manifest.encode()).hexdigest() != digest:
+                raise ValueError(f"{project} archived inputs differ from {digest}")
+            def extract(path, target):
+                target.write_bytes(files[Path(path).name])
+            result = replay((project, 1, start, years, ofes, support), work, forest, rust, extract)
+            (work/"inputs.sha256").write_text(manifest)
+        result.update(source=str(source), input_manifest_sha256=digest)
+        report["cases"][project] = result
+        print(project, result["status"], result.get("first", result.get("rust_signature", "")), flush=True)
+    (dest/"report.json").write_text(json.dumps(report, indent=2) + "\n")
+    if args.validate:
+        counts = {"rlew-international-refuge": (2192, 144, 0),
+                  "mdobre-foursquare-fovea": (6576, 603, 60),
+                  "subtle-shipowner": (5479, 397, 39)}
+        for name, expected in counts.items():
+            case = report["cases"][name]
+            for mode, n in zip(("daily", "element", "outlet"), expected, strict=True):
+                comp = case.get("comparison", {}).get(mode, {})
+                if comp.get("forest") != n:
+                    raise ValueError(f"{name}: incomplete Forest {mode} history")
+                if name != "subtle-shipowner" and (comp.get("rust") != n or comp["missing"] or comp["extra"]):
+                    raise ValueError(f"{name}: Rust {mode} key regression")
+
+
+if __name__ == "__main__":
+    main()

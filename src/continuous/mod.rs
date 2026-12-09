@@ -1,5 +1,6 @@
 //! Continuous no-irrigation Forest hillslope.
 pub mod channel_water;
+mod daily_et;
 mod erosion;
 mod frost;
 mod hbp;
@@ -12,7 +13,7 @@ use openwepp_climate_runtime_adapter::{
     SharedClimateDailyForcing, build_forest_climate_runtime_request,
 };
 use openwepp_input_contract::parsers::{
-    climate, management::*, pmetpara, slope, snow, soil as input,
+    climate, gwcoeff, management::*, pmetpara, slope, snow, soil as input, wepp_ui,
 };
 use std::{error::Error, fs, io::Write, path::Path};
 
@@ -91,12 +92,14 @@ pub fn run_output(
     };
     let years = years.parse::<usize>()?;
     let dir = path.parent().unwrap_or(Path::new("."));
-    if !fs::read_to_string(dir.join("wepp_ui.txt"))?
-        .trim()
-        .is_empty()
-    {
-        return Err("expected default hourly wepp_ui.txt".into());
-    }
+    let hourly_balance = wepp_ui::parse_wepp_ui_from_path(
+        dir.join("wepp_ui.txt"),
+        wepp_ui::WeppUiParserOptions {
+            mode: wepp_ui::WeppUiParserMode::Compatibility,
+            ..Default::default()
+        },
+    )?
+    .wepp_ui_file_present;
     let climate = climate::parse_climate_file(
         dir.join(cli),
         climate::ParserMode::Compatibility(Default::default()),
@@ -121,7 +124,7 @@ pub fn run_output(
         dir.join("pmetpara.txt"),
         pmetpara::PmetparaParseOptions {
             mode: pmetpara::ParseMode::Compatibility,
-            require_sidecar: true,
+            require_sidecar: false,
         },
     )?;
     let snow_params = snow::parse_snow_file(
@@ -164,7 +167,7 @@ pub fn run_output(
             .sum();
         let gradient = (rise / distance).max(0.000001);
         let geo = solar::geometry(climate.metadata.deglat as f32, gradient, plane.azm as f32);
-        let mut column = soil::Column::new(&profile, index)?;
+        let mut column = soil::Column::new(&profile, index, hourly_balance)?;
         let initial = &mg.registries.initials[mg.schedule.ofe_initial_refs[index] - 1].data;
         let InitialScenarioData::Cropland(ini) = initial else {
             return Err("expected cropland initial conditions".into());
@@ -172,6 +175,8 @@ pub fn run_output(
         if ini.base_line[4] != 0. || ini.thaw_line[1] != 0. {
             return Err("initial soil frost and thaw are unsupported".into());
         }
+        let mut daily_et =
+            daily_et::DailyEt::new(&column.layers[0], profile.ofes[index].salb as f32);
         let mut pack = winter::Snow::default();
         pack.depth = ini.thaw_line[0] as f32;
         pack.density = snow_params.newsnw as f32;
@@ -206,8 +211,14 @@ pub fn run_output(
             {
                 return Err("unsupported crop growth, residue decay or scheduled operation".into());
             }
-            let p = pm.lookup_record(&scenario.meta.name, pmetpara::ParseMode::Compatibility)?;
-            crops.push((crop, p.kcb as f32, p.rawp as f32));
+            let coefficients = if pm.sidecar_present {
+                let p =
+                    pm.lookup_record(&scenario.meta.name, pmetpara::ParseMode::Compatibility)?;
+                Some((p.kcb as f32, p.rawp as f32))
+            } else {
+                None
+            };
+            crops.push((crop, coefficients));
         }
         let rough = (ini.residue_line[3] as f32).max(0.006);
         let mut cumulative_rain = ini.residue_line[0] as f32 / 1000.;
@@ -251,7 +262,7 @@ pub fn run_output(
                          previous_temp: &mut f32|
               -> Result<Daily, Box<dyn Error>> {
             let w = (spacing - width) / spacing;
-            let (crop, kcb, rawp) = crops[year - 1];
+            let (crop, coefficients) = crops[year - 1];
             let (inter, rill) = cover_state.advance(&mut plant, w);
             let cover = w * inter + (1. - w) * rill;
             let sky = solar::sunmap(d.rad as f32, julian, geo);
@@ -420,23 +431,56 @@ pub fn run_output(
             let area = plane.fwidth as f32 * length;
             let subsurface_runon = transfer.lateral_volume / area;
             let mut returnflow = 0.;
-            for hour in 1..=24 {
-                deep += column.percolate(fin / 24. + transfer.hourly_volume[hour - 1] / area);
-                if hour == 24 {
-                    (ep, es) = plant.evaporation(
-                        &d,
-                        elevation,
-                        sky.rpoth_mj_m2,
-                        kcb,
-                        rawp,
-                        interception,
-                        &mut column.layers,
-                    );
+            let mut daily_fin = if hourly_balance {
+                fin
+            } else {
+                liquid - interception
+                    + subsurface_runon
+                    + (transfer.surface_volume - storm_volume) / length
+            };
+            let substeps = if hourly_balance { 24 } else { 1 };
+            for hour in 0..substeps {
+                if hourly_balance {
+                    deep += column.percolate(fin / 24. + transfer.hourly_volume[hour] / area);
+                } else {
+                    deep = column.percolate_daily(daily_fin);
                 }
-                let (lat, overflow) = column.drain(gradient, length);
+                if hour + 1 == substeps {
+                    if let Some((kcb, rawp)) = coefficients {
+                        (ep, es) = plant.evaporation(
+                            d,
+                            elevation,
+                            sky.rpoth_mj_m2,
+                            kcb,
+                            rawp,
+                            interception,
+                            &mut column.layers,
+                        );
+                    } else {
+                        let (potential, soil_evap, residue_evap) = daily_et.evaporate(
+                            &plant,
+                            d,
+                            elevation,
+                            sky.rpoth_mj_m2,
+                            &mut daily_fin,
+                            interception,
+                            &mut column.layers,
+                            climate.mode.iwind == 0,
+                        );
+                        ep = potential;
+                        es = soil_evap + residue_evap;
+                    }
+                }
+                let (lat, overflow) = if hourly_balance {
+                    column.drain(gradient, length)
+                } else {
+                    column.drain_daily(daily_fin, gradient, length)
+                };
                 lateral += lat;
                 returnflow += overflow;
-                transfer.hourly_volume[hour - 1] = (lat + overflow) * area;
+                if hourly_balance {
+                    transfer.hourly_volume[hour] = (lat + overflow) * area;
+                }
             }
             let surface_volume = storm_volume + returnflow * length;
             q = surface_volume / total_length;
@@ -512,24 +556,18 @@ pub fn run_output(
     let mut groundwater = 0.;
     let mut previous_base = 0.;
     let mut previous_seepage = 0.;
-    let mut coefficients = [0_f32; 2];
+    let mut groundwater_rates = None;
     if binary || mode == Output::Boundary {
-        let config = fs::read_to_string(dir.join("gwcoeff.txt"))?;
-        let values: Vec<f32> = config
-            .lines()
-            .filter_map(|line| line.split_whitespace().next())
-            .map(str::parse)
-            .collect::<Result<_, _>>()?;
-        let [depth, base, seepage, _threshold] = values.as_slice() else {
-            return Err("expected four groundwater parameters".into());
-        };
-        groundwater = depth / 1000.
-            * slope
-                .ofes
-                .iter()
-                .map(|plane| plane.fwidth as f32 * plane.slplen as f32)
-                .sum::<f32>();
-        coefficients = [*base, *seepage];
+        let config = gwcoeff::parse_gwcoeff_from_path(
+            dir.join("gwcoeff.txt"),
+            gwcoeff::GwcoeffParseOptions::compatibility(),
+        )?;
+        if let (Some(depth), Some(base), Some(seepage)) =
+            (config.igwstrd, config.bfcoeff, config.dscoeff)
+        {
+            groundwater = depth as f32 / 1000. * area;
+            groundwater_rates = Some((base as f32, seepage as f32));
+        }
         if !binary {
             writeln!(
                 out,
@@ -619,7 +657,12 @@ pub fn run_output(
         let mut sediment = 0.;
         let mut inflow = 0.;
         let event_day = days.iter().any(|day| day.q > 0.);
+        // CONTIN retains WARAIN across OFEs for the current day.
+        let mut element_rain_mm = 0.;
         for (index, day) in days.iter().enumerate() {
+            if !day.melt {
+                element_rain_mm = day.water[0];
+            }
             let peak = day.q / day.duration;
             (widths[index], sediment) = erosion::route(
                 &slope.ofes[index],
@@ -641,10 +684,13 @@ pub fn run_output(
                 }
                 gradient += day.surface.slope * len;
                 if index + 1 == days.len() {
-                    groundwater =
-                        groundwater + transfer.recharge_volume - previous_base - previous_seepage;
-                    previous_base = coefficients[0] * groundwater;
-                    previous_seepage = coefficients[1] * groundwater;
+                    if let Some((base, seepage)) = groundwater_rates {
+                        groundwater = groundwater + transfer.recharge_volume
+                            - previous_base
+                            - previous_seepage;
+                        previous_base = base * groundwater;
+                        previous_seepage = seepage * groundwater;
+                    }
                     let width = slope.ofes[index].fwidth as f32;
                     let event = day.q >= 0.001;
                     let volume = if event {
@@ -718,7 +764,13 @@ pub fn run_output(
                 continue;
             }
             write!(out, "{},{year},{julian}", index + 1)?;
-            for value in day.water {
+            // Scheduled CONTIN rows print rain after winter partitioning.
+            // SEDOUT event rows and daily WAT use total precipitation.
+            let mut water = day.water;
+            if mode == Output::Element && !event_day {
+                water[0] = element_rain_mm;
+            }
+            for value in water {
                 write!(out, ",{}", value)?;
             }
             writeln!(out, ",{},{},{}", widths[index], sediment, peak * 3.6e6)?;

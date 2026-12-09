@@ -532,3 +532,20 @@ OFE 1 on August 25, 2025, where EVAPPM receives NaN dew point from climate
 line 2079. The Charleston road benchmark is a separate 16-year,
 three-OFE comparison. Forest produced 17,532 daily OFE rows and 441 outlet
 events. The baseline Rust executable stopped at its CLIGEN 4.31 header.
+
+The daily balance now runs P326 from 2020 through 2025 using the five
+archived files. On January 1, 2020, the dated executable entered EVAP from
+WATBAL. Rust reproduces 0.751373 mm transpiration, 0.220110 mm residue
+evaporation and 0.001671157 mm deep percolation. The full history has all
+2,192 daily keys, 151 element records and seven outlet events. Maximum daily
+runoff difference is 0.000866 mm on December 18, 2025. That event's element
+peak is 34.258 mm/h in Rust and 18.068 mm/h in Forest. P962 now reaches its
+annual management schedule.
+
+For locally mounted original projects, run
+`python3 tools/replay_local.py ../wepp-forest NEW_DIR --validate`.
+Each manifest pins the project inputs and sidecars. The refuge P1 canopy
+input is 89.0. Forest bounds that value before computing 0.493412 kg/m²
+initial biomass. With the same bound, Rust completes the 2,192-day history,
+including all 144 element records. Across P1, P165, P23 and P11 the scheduled
+element reports reproduce Forest's precipitation column on all 1,539 keys.
