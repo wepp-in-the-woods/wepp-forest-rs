@@ -1,5 +1,5 @@
 //! Forest b96bfced WINTER, HR_TMP, STMTIM, SNOWD and MELT. The decks
-//! have ksflag=0, which bypasses FROSTN even on days below freezing.
+//! with ksflag=1 advance the channel frost column before SNOWD each hour.
 use super::solar::*;
 use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Day;
 use openwepp_input_contract::parsers::snow::SnowParseOutput;
@@ -25,6 +25,7 @@ impl Snow {
         params: &SnowParseOutput,
         previous_temp: &mut f32,
         first_day: bool,
+        mut frost_hour: impl FnMut(f32, f32, f32, f32, f32),
     ) -> [f32; 24] {
         let mut out = [0.; 24];
         let dur = (day.stmdur as f32 * 0.00027778).round().clamp(1., 24.);
@@ -45,6 +46,7 @@ impl Snow {
             let hour = index + 1;
             let h = hour as f32;
             let mut temp = hrtmp(hour, sky.halfdy, hi, lo);
+            let surface_air = temp;
             let radiation = if hi - lo <= 1. {
                 temp = avg;
                 day.rad as f32 * 0.04184 / 24.
@@ -61,6 +63,7 @@ impl Snow {
                 }
             }
             *previous_temp = temp;
+            frost_hour(temp, surface_air, radiation, self.depth, self.density);
             let precip_m = (day.prcp * 1000.) as f32 * 0.001;
             let water = if precip_m > 0.0001 && h >= start && h < start + dur {
                 precip_m / dur

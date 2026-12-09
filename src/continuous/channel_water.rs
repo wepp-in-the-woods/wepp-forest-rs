@@ -6,11 +6,14 @@ use openwepp_input_contract::parsers::{management::*, pmetpara, snow, soil};
 use std::{error::Error, fs, path::Path};
 pub struct Water {
     column: Column,
+    frost: Option<super::frost::Frost>,
+    albedo: f32,
     pack: Snow,
     plant: Plant,
     snow: snow::SnowParseOutput,
     geo: solar::AspectGeometry,
     previous_temp: f32,
+    previous_ks: f32,
     kcb: f32,
     rawp: f32,
     rough: f32,
@@ -32,6 +35,7 @@ impl Water {
         azm: f32,
         latitude: f32,
         elev: f32,
+        monthly: &openwepp_input_contract::parsers::climate::ClimateMonthlyStats,
     ) -> Result<Self, Box<dyn Error>> {
         let profile = soil::parse_soil(
             &fs::read_to_string(dir.join(soilname))?,
@@ -68,13 +72,29 @@ impl Water {
         )?;
         let mut pack = Snow::default();
         pack.density = snow.newsnw as f32;
+        use openwepp_input_contract::parsers::frost;
+        let frost = if profile.ksflag {
+            Some(super::frost::Frost::new(
+                &column,
+                monthly,
+                frost::parse_frost_from_path(
+                    dir.join("frost.txt"),
+                    frost::ParseMode::Compatibility,
+                )?,
+            ))
+        } else {
+            None
+        };
         Ok(Self {
+            frost,
+            albedo: profile.ofes[0].salb as f32,
             column,
             pack,
             plant,
             snow,
             geo: solar::geometry(latitude, slope, azm),
             previous_temp: 0.,
+            previous_ks: 0.,
             kcb: pars.kcb as f32,
             rawp: pars.rawp as f32,
             kinetic_energy: ini.residue_line[0] as f32 * 15.,
@@ -100,7 +120,37 @@ impl Water {
     ) -> Result<(f32, f32), Box<dyn Error>> {
         let sky = solar::sunmap(d.rad as f32, j as i32, self.geo);
         let rain = d.prcp as f32;
-        let (liquid, dur, shape) = if d.tmin <= 0. || self.pack.depth > 0. {
+        let (avks, sm) = self.column.hydraulic();
+        let top = &self.column.layers[0];
+        let wetfront =
+            (0.147 - 0.15 * top.sand.powi(2) - 0.0003 * top.clay * top.density).max(0.005);
+        let sc = 0.736 + 0.19 * top.sand;
+        let crust = (sc / (1. + (45.19 - 46.68 * sc) / (100. * wetfront))).max(0.20);
+        let cke = (-0.0028 + 0.0113 * top.sand + 0.125 * top.clay / self.cec).clamp(0.0001, 0.01);
+        let exponent = (-cke * self.kinetic_energy * (1. - self.rough.min(0.04) / 0.04)).max(-25.);
+        let sealing = crust + (1. - crust) * exponent.exp();
+        let ks = if let Some(f) = &self.frost {
+            f.conductivity(&mut self.column, sealing)
+        } else {
+            avks * sealing
+        };
+        let trace = std::env::var_os("WEPP_CHANNEL_FROST_TRACE").is_some();
+        if trace && let Some(f) = &self.frost {
+            let (depth, ice, _) = f.observation();
+            eprintln!(
+                "INFPAR {} {j} {depth} {ice} {} {ks} {sm} {} {}",
+                d.year, self.previous_ks, self.column.layers[0].st, self.column.layers[1].st
+            );
+        }
+        self.previous_ks = ks;
+        let warm_rain = self.pack.depth <= 0. && d.tmin >= 0. && rain > 0.;
+        let (liquid, dur, shape) = if d.tmin <= 0.
+            || self.pack.depth > 0.
+            || self.frost.as_ref().is_some_and(|f| f.frozen())
+        {
+            if let Some(f) = &mut self.frost {
+                f.ingress(&self.column);
+            }
             let hourly = self.pack.step(
                 d,
                 j as i32,
@@ -110,12 +160,39 @@ impl Water {
                 &self.snow,
                 &mut self.previous_temp,
                 first,
+                |t, raw_air, r, s, rho| {
+                    if let Some(f) = &mut self.frost {
+                        f.hour(
+                            j,
+                            t,
+                            raw_air,
+                            r,
+                            sky.cloud_fraction,
+                            d.vwind as f32,
+                            self.albedo,
+                            self.rough,
+                            s,
+                            rho,
+                        );
+                    }
+                },
             );
-            (
-                hourly.iter().sum(),
-                hourly.iter().filter(|&&v| v > 0.).count() as f32 * 3600.,
-                event::melt_shape(&hourly)?,
-            )
+            if let Some(f) = &mut self.frost {
+                f.finish(&mut self.column);
+            }
+            if warm_rain {
+                (
+                    rain,
+                    d.stmdur as f32,
+                    forest_event_shape(rain, d.stmdur as f32, d.timep as f32, d.ip as f32)?,
+                )
+            } else {
+                (
+                    hourly.iter().sum(),
+                    hourly.iter().filter(|&&v| v > 0.).count() as f32 * 3600.,
+                    event::melt_shape(&hourly)?,
+                )
+            }
         } else {
             self.pack.end_winter();
             (
@@ -124,15 +201,6 @@ impl Water {
                 forest_event_shape(rain, d.stmdur as f32, d.timep as f32, d.ip as f32)?,
             )
         };
-        let (avks, sm) = self.column.hydraulic();
-        let top = &self.column.layers[0];
-        let wetfront =
-            (0.147 - 0.15 * top.sand.powi(2) - 0.0003 * top.clay * top.density).max(0.005);
-        let sc = 0.736 + 0.19 * top.sand;
-        let crust = (sc / (1. + (45.19 - 46.68 * sc) / (100. * wetfront))).max(0.20);
-        let cke = (-0.0028 + 0.0113 * top.sand + 0.125 * top.clay / self.cec).clamp(0.0001, 0.01);
-        let exponent = (-cke * self.kinetic_energy * (1. - self.rough.min(0.04) / 0.04)).max(-25.);
-        let ks = avks * (crust + (1. - crust) * exponent.exp());
         if liquid > 0. && d.tmin >= 0. {
             for pair in shape.windows(2) {
                 let hours = (pair[1].0 - pair[0].0) / 3600.;
@@ -161,7 +229,7 @@ impl Water {
                 .iter()
                 .map(|l| l.ks)
                 .fold(f32::INFINITY, f32::min);
-            let (_, excess, runoff) = event::solve_plane(
+            let (_, excess, runoff) = event::solve_plane_with_runon(
                 &shape,
                 dur,
                 ks,
@@ -172,14 +240,16 @@ impl Water {
                 depression,
                 self.length,
                 (self.slope * 8. * 9.807 / 1.11).sqrt(),
+                runon / self.area,
             )?;
             local = excess * self.area;
             if local > 0. {
-                routed = runon + runoff * self.area;
+                routed = runoff * self.area;
             }
         }
         if local == 0. && runon > 0.001 {
-            let mut td = hill_duration.max(dur);
+            // WSHCQI assigns runon duration before WSHIRS constructs a melt event.
+            let mut td = hill_duration.max(if warm_rain { d.stmdur as f32 } else { 0. });
             if td <= 0. {
                 td = 86400.;
             }
@@ -204,6 +274,10 @@ impl Water {
             }
             let (_, overflow) = self.column.drain(self.slope, self.length);
             routed += overflow * self.area;
+        }
+        if trace && let Some(f) = &self.frost {
+            let (_, _, ice) = f.observation();
+            eprintln!("END {} {j} {}", d.year, ice * 1000.);
         }
         Ok((local, runon + local - routed))
     }

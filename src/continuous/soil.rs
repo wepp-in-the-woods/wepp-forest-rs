@@ -18,6 +18,7 @@ pub struct Layer {
     pub density: f32,
     pub clay: f32,
     pub ks: f32,
+    pub frost_k: f32,
     lateral_k: f32,
     threshold: f32,
     hk: f32,
@@ -139,6 +140,7 @@ impl Column {
                 sand,
                 clay,
                 ks: 1. / inv_k,
+                frost_k: 1. / inv_k,
                 organic: om,
                 rock,
                 density: bd,
@@ -215,16 +217,18 @@ impl Column {
             }
             let bottom = i + 1 == self.layers.len();
             let sat = (l.st + l.ice) / l.ul;
-            let fx =
-                if bottom || sat >= 0.95 || self.layers[i + 1].st >= 0.95 * self.layers[i + 1].ul {
-                    1.
-                } else {
-                    sat.powf(l.hk).max(0.002)
-                };
+            let fx = if bottom
+                || sat >= 0.95
+                || self.layers[i + 1].st + self.layers[i + 1].ice >= 0.95 * self.layers[i + 1].ul
+            {
+                1.
+            } else {
+                sat.powf(l.hk).max(0.002)
+            };
             let k = if bottom {
                 (l.dz + self.bed_depth) / (l.dz / l.ks + self.bed_depth / self.bed_k)
             } else {
-                l.ks
+                l.frost_k
             };
             let sep = (86400. * fx * k).min(vv) / 24.;
             self.layers[i].st -= sep;

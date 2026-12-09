@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import shutil
-from outlet_compare import compare, compare_rust
+from outlet_compare import compare, compare_rust, series
 from run_m4 import assemble, fixture, write_passes
 
 from replay_p1 import ROOT, PIN, BINARY
@@ -19,6 +19,45 @@ def record_hill(rows, row, hill):
     if key in rows or not all(math.isfinite(float(row[f])) for f in fields):
         raise ValueError(f"duplicate or nonfinite hillslope record {key}")
     rows[key] = row
+
+
+def check_frost(lane, work, balance):
+    """Exercise freeze, overnight conductivity and spring recovery on the routed deck."""
+    entry, end = {}, {}
+    for line in (lane/"frost.trace").read_text().splitlines():
+        tag, year, day, *fields = line.split()
+        records = {"INFPAR": entry, "END": end}[tag]
+        key = int(year), int(day)
+        values = tuple(map(float, fields))
+        if key in records or not all(map(math.isfinite, values)):
+            raise ValueError(f"invalid frost trace {line}")
+        records[key] = values
+    reference = {(int(row[2]), int(row[1])): float(row[14]) for row in balance}
+    if entry.keys() != reference.keys() or end.keys() != reference.keys():
+        raise ValueError("incomplete channel frost trace")
+    depth, ice, incoming, ks = entry[1, 2][:4]
+    for measured, expected in zip((depth, ice, incoming, ks, entry[1, 3][2]),
+                                  (0.0143533833, 0.00270682015, 5.96046235e-8,
+                                   1.33399614e-9, ks), strict=True):
+        if not math.isclose(measured, expected, rel_tol=2e-5):
+            raise ValueError(f"day 2 INFPAR {measured} versus {expected}")
+    # Day 60 has a known sub-millimetre residual. Day 61 must thaw completely.
+    for day, tolerance in [(1, 0.005), (2, 0.005), (60, 1.), (61, 0.005)]:
+        key = 1, day
+        print(lane.name, "day", day, "ending ice mm Rust/Forest", end[key][0], reference[key])
+        if abs(end[key][0] - reference[key]) > tolerance:
+            raise ValueError(f"freeze/thaw regression on {key}")
+    daily = series(lane/"routed/chanwb.out", "daily")
+    ref = series(work/"runs/chanwb.out", "daily")
+    for idx in (1, 2, 4):
+        if daily[1, 2, 4, 1][idx] != ref[1, 2, 4, 1][idx]:
+            raise ValueError("day 2 channel water balance regression")
+    rise = (1, 2, 4, 1, 2400)
+    actual = series(lane/"routed/chan.out", "timestep")[rise]
+    expected = series(work/"runs/chan.out", "timestep")[rise]
+    print(lane.name, "day 2 Ks in/out", incoming, ks, "rise at 2400 s", actual, expected)
+    if actual != expected:
+        raise ValueError("day 2 hydrograph rise regression")
 
 
 def main():
@@ -134,7 +173,10 @@ def main():
             else:
                 for hill in range(1, 4):
                     shutil.copyfile(work/f"output/H{hill}.hbp", lane/f"output/H{hill}.hbp")
-            subprocess.run([rust, "watershed", lr/"pw0.run", lane/"routed"], check=True)
+            with (lane/"frost.trace").open("w") as trace:
+                subprocess.run([rust, "watershed", lr/"pw0.run", lane/"routed"], check=True,
+                               env={**env, "WEPP_CHANNEL_FROST_TRACE": "1"}, stderr=trace)
+            check_frost(lane, work, runon)
             compare_rust(work, lane)
 
 

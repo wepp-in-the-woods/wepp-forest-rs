@@ -128,13 +128,32 @@ The reference directories are `baseline` and `sediment`. Each additional directo
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Forest → Forest | 58,182.34 | 49,313.32 | 170.69 | 0.03587 | 1,102.57 |
 | Rust → Forest | 58,182.33 | 49,313.32 | 170.69 | 0.03585 | 1,102.43 |
-| Forest → Rust | 58,594.73 | 49,619.17 | 174.319 | 0.036103 | 1,102.573 |
-| Rust → Rust | 58,594.73 | 49,619.18 | 174.318 | 0.036080 | 1,102.435 |
+| Forest → Rust | 58,212.73 | 49,359.85 | 173.687 | 0.036062 | 1,102.573 |
+| Rust → Rust | 58,212.73 | 49,359.87 | 173.686 | 0.036039 | 1,102.435 |
 
 Rust passes retain the existing upstream runon residuals of 0.000344 and 0.003299 m³. With the Forest watershed both cases retain the reference peak times and every timestep key. Maximum printed daily outflow differences are 0.01 m³. The largest printed outlet sediment difference is 0.71 kg on P23 year 2/day 242.
 
-For the baseline the first printed maximum is 0.0253 m³/s at year 1/day 2, 3,000 s in Forest and 0.0252 at 2,400 s in Rust. On P23 both first maxima occur at year 3/day 164, 3,000 s, with 0.0485 and 0.0487 m³/s respectively. Forest prints 137,946 and 119,213 timestep rows. The all-Rust runs print 147,241 and 128,222. The comparator counts missing and extra keys separately and computes hydrograph residuals on matching timesteps.
+### M5 channel freeze and thaw
 
-**First routing discrepancy.** Both cases match Forest's day 1 printed balance. The channel is a fallow 7778 soil with `ksflag=1`. On year 1/day 2 Forest's frozen upper layer reduces effective conductivity to 1.33399614e-9 m/s. Rust currently advances the snowpack and the unfrozen soil column. The resulting transmission loss is 7.74 m³ versus 2.48 m³. For P23 the day ends with 1,789.27 m³ discharge and 36.20 m³ storage versus 1,794.46 and 36.24 m³. Later differences affect which days print a full hydrograph.
+The fallow channel uses format 7778 and `ksflag=1`. SOIL/INFPAR reads yesterday’s coarse-layer liquid and fine-layer ice before WINTER advances the current weather. The Rust column exchanges liquid between the water balance and fine cells, freezes from the surface, and thaws from the upper and lower fronts. FRSOIL weights fine-cell conductivities by thickness. INFPAR uses vertical conductivity through the upper two frozen-affected layers. WSHIRS/TRNLOS supplies the resulting loss to the 600 s router. The same column persists through both year transitions.
 
-**Supported channel.** The two decks use element 4, MC4, a 600 s timestep and Forest's default shape override. Water routing uses the parabolic Manning section, interval and exponential hillslope inflows, and carryover of interior discharge across grid changes. Sediment routing distributes the lateral load over ten segments and checks class transport capacity and critical shear. The pinned P23 probe found zero detachment or material deposition in those segments. On year 3/day 153 all five outlet classes exited through case IV. The Rust command reports an error for channel bed detachment or sediment overload. Active frozen-soil water redistribution and general eroding or depositing channels remain outside the validated scope.
+Run `python3 tools/replay_m4.py ../wepp-forest NEW_DIR` to rebuild both reference watersheds and test the freeze and thaw. Each Rust routing lane saves `frost.trace`. Set `WEPP_CHANNEL_FROST_TRACE=1` on the watershed CLI for the same stderr records. INFPAR records contain year, Julian day, upper-layer frozen thickness and available frozen water (m), incoming and updated Ks (m/s), suction (m), and available liquid in the first two layers (m). END records give year, day and total profile ice (mm).
+
+| P23 year 1 observation | Forest release | Rust with Forest passes |
+| --- | ---: | ---: |
+| Day 2 entering upper-layer frozen thickness (m) | 0.0143533833 | 0.0143533828 |
+| Day 2 entering upper-layer frozen water (m) | 0.00270682015 | 0.00270682026 |
+| Day 2 incoming Ks (m/s) | 5.96046235e-8 | 5.960435e-8 |
+| Day 2 updated Ks, carried to day 3 (m/s) | 1.33399614e-9 | 1.333992e-9 |
+| Ending profile ice on days 1, 2, 60, 61 (mm) | 4.15, 6.92, 28.38, 0.00 | 4.15, 6.92, 27.58, 0.00 |
+
+The release values at INFPAR and TRNLOS came from debugger probes of the pinned executable. Both engines print 1,764.82 m³ outflow and 35.96 m³ storage on P23 day 1. On day 2 they print 1,797.38 m³ inflow, 2.48 m³ loss, 1,794.46 m³ outflow and 36.24 m³ storage. Discharge rises from 0.0207 m³/s at 1,800 s to 0.0208 at 2,400 s. Baseline day 2 has the same conductivity and loss, with 2,182.46 m³ outflow and 39.55 m³ storage.
+
+| Forest passes into Rust | Pre-M5 outflow sum (m³) | M5 sum (m³) | Maximum daily loss / outflow error (m³) | Missing / extra timestep keys before | Missing / extra now |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| P1/P2/P3 | 58,594.73 | 58,212.73 | 6.41 / 6.18 | 429 / 9,724 | 2,717 / 5,148 |
+| P1/P2/P23 | 49,619.17 | 49,359.85 | 6.75 / 6.45 | 858 / 9,867 | 1,144 / 4,290 |
+
+All eight lanes have the same 1,095 daily keys. Both maximum errors above occur in year 3 on day 243. For baseline the first outflow difference at print precision is 0.01 m³ on year 1/day 3. Both decks first differ in loss on day 28. On P23 Forest loses 1.63 m³ and Rust loses 0.01 m³. QINF receives the same wet duration (15,401.4 s) and combined runoff depth (0.838477 m). Its terminal infiltration rate is 1.24312e-7 m/s in Forest and 6.87e-11 m/s in Rust. The routing coefficient `ealpha` is 0.387319 versus 1.18702. These differences precede the Muskingum–Cunge update. Later discrepancies also include a 0.80 mm profile-ice error on day 60. The all-Rust P23 year 3/day 153 volume and peak moved from 174.31758 m³ and 0.03607992 m³/s to 173.68613 and 0.03603900.
+
+**Supported channel.** The two decks use element 4, MC4, a 600 s timestep and Forest's default shape override. Water routing uses the parabolic Manning section, interval and exponential hillslope inflows, and carryover of interior discharge across grid changes. Sediment routing distributes the lateral load over ten segments and checks class transport capacity and critical shear. The pinned P23 probe found zero detachment or material deposition in those segments. On year 3/day 153 all five outlet classes exited through case IV. The Rust command reports an error for channel bed detachment or sediment overload. General eroding or depositing channels require separate validation.

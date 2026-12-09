@@ -12,11 +12,11 @@ The first delivery target is a continuous forest hillslope run that takes an exi
 | **4. A routed watershed** | Write hillslope passes, read them through the watershed input path and connect `wshdrv`, channel routing and sediment transport. Reuse openWEPP’s pass and channel readers. | Drive a small channel network with Rust-generated passes. Compare contributing hillslope volumes, outlet hydrograph and sediment against a same-build Fortran replay. |
 | **5. Broader Forest coverage** | Expand from the first forest decks into disturbed and post-fire soils, roads, management, impoundments and water quality as their callers come online. | Replay representative existing decks. Track the earliest material differences by run, date, OFE or channel, field and units. Use those cases to prioritize fixes. |
 
-## M4 routed comparison
+## M5 channel frost
 
-Both three-hillslope decks now execute with either HBP producer and either watershed consumer. Run `python3 tools/replay_m4.py ../wepp-forest NEW_DIR` for the comparison or `python3 tools/run_m4.py INPUT_RUNS NEW_DIR` for a standalone Rust run. The maximum daily outflow difference attributable to the hillslope producer is 0.01 m³ at Forest print precision. The all-Rust P23 outlet on year 3/day 153 delivers 174.318 m³ and 1,102.435 kg. Forest delivers 170.69 m³ and 1,102.57 kg. [Full matrix and scope](README.md#m4-channel-outlet-replay)
+Both M4 decks now route either producer’s HBP through a weather-driven fallow channel soil column. Run `python3 tools/replay_m4.py ../wepp-forest NEW_DIR` for the eight-run comparison or `python3 tools/run_m4.py --case sediment ../wepp-forest NEW_DIR` for the standalone P23 watershed.
 
-The first P23 hillslope surface-volume difference above 0.001 m³ occurs on year 1/day 170 in slot 3, at 12.724617 m³ in Rust and 12.726161 m³ in Forest. Channel-local water begins diverging independently on year 1/day 2. The pinned probe enters INFPAR with 0.0143533833 m frozen thickness and 0.00270682015 m frozen water in layer 1. Connecting FROSTN, FRWATC and frozen conductivity to the channel column is the next hydrology task. Follow the daily loss and 600 s hydrograph comparison as that state comes online. General sediment overload and bed-erosion branches still require decks that exercise them.
+P23 day 2 matches the release at printed precision for transmission loss (2.48 m³), outflow (1,794.46 m³), storage (36.24 m³) and the 2,400 s rise (0.0208 m³/s). Both columns thaw by day 61. Rust has 27.58 mm ice on day 60 against 28.38 mm in Forest. Three-year outflow with Forest passes exceeds the reference by 30.39 m³ on baseline and 46.53 m³ on P23. The next channel-water investigation starts with the day-28 terminal infiltration rate and friction coefficient entering QINF. General sediment overload and bed erosion need separate decks. [Full matrix and probe results](README.md#m5-channel-freeze-and-thaw)
 
 ## M3 measured histories
 

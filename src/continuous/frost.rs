@@ -1,0 +1,1597 @@
+//! Adapted from openWEPP ce22bcd, hydrology/support_helpers_mod/coupling/frost.rs.
+use super::soil::Column;
+use openwepp_input_contract::parsers::frost::FrostParseOutput;
+const WB11_ZERO_THRESHOLD: f64 = 1e-12;
+const FROST_RUNTIME_TILLAGE_DEPTH_M: f64 = 0.20;
+const FROST_RUNTIME_KFTILL_W_M_K: f64 = 1.75;
+const FROST_RUNTIME_KFUTIL_W_M_K: f64 = 2.1;
+const FROST_RUNTIME_LATENT_HEAT_WATER_J_M3: f64 = 3.35e8;
+const FROST_RUNTIME_SECONDS_PER_HOUR: f64 = 3_600.0;
+const FROST_RUNTIME_UNFROZEN_LOWER_HEAT_PATH_M: f64 = 1.0;
+const FROST_RUNTIME_UNFROZEN_CONDUCTIVITY_FALLBACK_W_M_K: f64 = 0.2;
+const FROST_RUNTIME_SOIL_DAMPING_DEPTH_M: f64 = 2.0;
+const FROST_RUNTIME_SHALLOW_FRONT_MIN_CONDUCTION_PATH_M: f64 = 0.005;
+const SIMIMPL29_MIN_CONDUCTIVE_SNOW_DEPTH_M: f64 = 0.001;
+#[derive(Debug, Clone, Default)]
+struct FrostLayerWaterState {
+    layer_index: usize,
+    fine_layer_count: usize,
+    saxton: Saxton,
+    fine_layer_thickness_m: f64,
+    dg_m: f64,
+    bulk_density_kg_m3: f64,
+    thetdr: f64,
+    theta_m: f64,
+    upper_limit_m: f64,
+    frozen_depth_m: f64,
+    frzw_m: f64,
+}
+
+#[derive(Debug, Clone, Default)]
+struct FrostFineLayerState {
+    layer_index: usize,
+    fine_layer_thickness_m: f64,
+    fgfrst: f64,
+    slfsd_m: f64,
+    slsic_m: f64,
+    slsw_theta: f64,
+}
+
+#[derive(Debug, Clone, Default)]
+struct FrostLayerExchangeState {
+    layer_index: usize,
+    st_m: f64,
+    yst_m: f64,
+    nwfrzz_m: f64,
+    frozen_m: f64,
+    frzw_m: f64,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct FrostDepthSummary {
+    frdp: f64,
+    thdp: f64,
+    tfrdp: f64,
+    tthawd: f64,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct ActiveFrostTmpadjContext {
+    wind_m_s: f64,
+    albedo: f64,
+    canopy_height_m: f64,
+    random_roughness_m: f64,
+}
+
+#[derive(Clone, Copy)]
+struct FrostSeasonalTemperatureCurve {
+    annual_mean_c: f64,
+    amplitude_c: f64,
+    phase_shift_days: f64,
+}
+pub(super) struct Frost {
+    fine: Vec<FrostFineLayerState>,
+    layers: Vec<FrostLayerWaterState>,
+    exchange: Vec<FrostLayerExchangeState>,
+    curve: FrostSeasonalTemperatureCurve,
+    controls: FrostParseOutput,
+    ponded: f64,
+    bottom_water: f64,
+}
+const TMPADJ_WIND_MEASUREMENT_HEIGHT_M: f64 = 2.0;
+
+#[derive(Debug, Clone, Copy)]
+#[allow(clippy::struct_field_names)]
+struct TmpadjAerodynamicRoughness {
+    displacement_m: f64,
+    wind_roughness_m: f64,
+    transfer_roughness_m: f64,
+}
+
+#[derive(Debug, Clone, Copy)]
+#[allow(clippy::struct_field_names)]
+struct TmpadjGradientDepths {
+    total_m: f64,
+    tilled_m: f64,
+    untilled_m: f64,
+}
+
+impl Frost {
+    fn fine_layer_unfrozen_depth_m(fine: &FrostFineLayerState) -> f64 {
+        (fine.fine_layer_thickness_m - fine.slfsd_m).max(0.0)
+    }
+
+    // FRWATC(1) distributes the change in coarse-layer storage since the
+    // previous winter update. A withdrawal can pass to the next fine cell.
+    fn ingress_layer(
+        fine: &mut [FrostFineLayerState],
+        e: &mut FrostLayerExchangeState,
+        l: &FrostLayerWaterState,
+        shortfall: &mut f64,
+    ) {
+        if e.st_m == 0. {
+            e.nwfrzz_m = 0.;
+            for f in fine {
+                f.slsw_theta = l.thetdr;
+            }
+            return;
+        }
+        let mut delta = e.st_m - e.yst_m;
+        if delta.abs() <= 1e-7 && *shortfall == 0. {
+            return;
+        }
+        if delta < 0. {
+            let debit = e.nwfrzz_m.min(-delta);
+            e.nwfrzz_m -= debit;
+            delta += debit;
+            for f in fine.iter_mut() {
+                let dz = Self::fine_layer_unfrozen_depth_m(f);
+                if dz > 0.001 && delta < 0. {
+                    let debit = ((f.slsw_theta - l.saxton.fc as f64) * dz)
+                        .max(0.)
+                        .min(-delta);
+                    f.slsw_theta -= debit / dz;
+                    delta += debit;
+                }
+            }
+        } else if e.frozen_m >= 0.001 {
+            let room = (l.upper_limit_m / l.dg_m * e.frozen_m - e.frzw_m - e.nwfrzz_m).max(0.);
+            let fill = (delta / l.dg_m * e.frozen_m).min(room);
+            delta -= fill;
+            e.nwfrzz_m += fill;
+            if delta < 1e-5 {
+                e.nwfrzz_m += delta;
+                delta = 0.;
+            }
+        }
+        let open = l.dg_m - e.frozen_m;
+        let change = if open > 0.001 { delta / open } else { 0. };
+        if change.abs() > 1e-5 || *shortfall > 0. {
+            for f in fine {
+                let dz = Self::fine_layer_unfrozen_depth_m(f);
+                if dz > 0.001 {
+                    let theta = f.slsw_theta + change - *shortfall / dz;
+                    *shortfall = (l.thetdr - theta).max(0.) * dz;
+                    f.slsw_theta = theta.max(l.thetdr);
+                }
+            }
+        }
+    }
+
+    fn push_frost_segment(segments: &mut Vec<(bool, f64)>, frozen: bool, length_m: f64) {
+        if length_m <= WB11_ZERO_THRESHOLD {
+            return;
+        }
+        if let Some((last_frozen, last_length_m)) = segments.last_mut()
+            && *last_frozen == frozen
+        {
+            *last_length_m += length_m;
+            return;
+        }
+        segments.push((frozen, length_m));
+    }
+
+    fn derived_frost_depths_from_fine_state(
+        fine_layers: &[FrostFineLayerState],
+    ) -> FrostDepthSummary {
+        let mut segments = Vec::new();
+        for fine in fine_layers {
+            let frozen_m = fine.slfsd_m.clamp(0.0, fine.fine_layer_thickness_m);
+            let thawed_m = (fine.fine_layer_thickness_m - frozen_m).max(0.0);
+            let flag = fine.fgfrst.round();
+            if frozen_m <= WB11_ZERO_THRESHOLD && fine.slsic_m > 0. && flag == 3. {
+                // MLTTP may snap the geometric retreat before the remaining
+                // ice has melted. Its flag keeps the lower front at cell bottom.
+                Self::push_frost_segment(&mut segments, false, fine.fine_layer_thickness_m);
+                segments.push((true, 0.));
+            } else if frozen_m <= WB11_ZERO_THRESHOLD {
+                Self::push_frost_segment(&mut segments, false, fine.fine_layer_thickness_m);
+            } else if frozen_m >= fine.fine_layer_thickness_m - WB11_ZERO_THRESHOLD {
+                Self::push_frost_segment(&mut segments, true, fine.fine_layer_thickness_m);
+            } else if (flag - 3.0).abs() <= WB11_ZERO_THRESHOLD {
+                Self::push_frost_segment(&mut segments, false, thawed_m);
+                Self::push_frost_segment(&mut segments, true, frozen_m);
+            } else {
+                Self::push_frost_segment(&mut segments, true, frozen_m);
+                Self::push_frost_segment(&mut segments, false, thawed_m);
+            }
+        }
+
+        let mut cursor_m = 0.0;
+        let mut index = 0usize;
+        while index < segments.len() && !segments[index].0 {
+            cursor_m += segments[index].1;
+            index += 1;
+        }
+        if index >= segments.len() {
+            return FrostDepthSummary {
+                frdp: 0.0,
+                thdp: 0.0,
+                tfrdp: 0.0,
+                tthawd: 0.0,
+            };
+        }
+
+        let thdp_m = cursor_m;
+        let mut top_frozen_m = 0.0;
+        while index < segments.len() && segments[index].0 {
+            top_frozen_m += segments[index].1;
+            cursor_m += segments[index].1;
+            index += 1;
+        }
+
+        let mut top_thawed_m = 0.0;
+        while index < segments.len() && !segments[index].0 {
+            top_thawed_m += segments[index].1;
+            cursor_m += segments[index].1;
+            index += 1;
+        }
+
+        let mut bottom_frost_depth_m = thdp_m + top_frozen_m;
+        let has_sandwich = segments[index..].iter().any(|(frozen, _)| *frozen);
+        while index < segments.len() {
+            cursor_m += segments[index].1;
+            if segments[index].0 {
+                bottom_frost_depth_m = cursor_m;
+            }
+            index += 1;
+        }
+
+        if has_sandwich {
+            let tfrdp_m = thdp_m + top_frozen_m;
+            FrostDepthSummary {
+                frdp: bottom_frost_depth_m,
+                thdp: thdp_m,
+                tfrdp: tfrdp_m,
+                tthawd: tfrdp_m + top_thawed_m,
+            }
+        } else {
+            FrostDepthSummary {
+                frdp: thdp_m + top_frozen_m,
+                thdp: thdp_m,
+                tfrdp: 0.0,
+                tthawd: 0.0,
+            }
+        }
+    }
+
+    fn refresh_fine_frost_flag(fine: &mut FrostFineLayerState) {
+        fine.slfsd_m = fine.slfsd_m.clamp(0.0, fine.fine_layer_thickness_m);
+        if fine.slfsd_m <= WB11_ZERO_THRESHOLD {
+            fine.slfsd_m = 0.0;
+            fine.slsic_m = 0.0;
+            fine.fgfrst = 0.0;
+        } else if fine.slfsd_m >= fine.fine_layer_thickness_m - WB11_ZERO_THRESHOLD {
+            fine.slfsd_m = fine.fine_layer_thickness_m;
+            fine.fgfrst = 1.0;
+        } else if (fine.fgfrst.round() - 3.0).abs() <= WB11_ZERO_THRESHOLD {
+            fine.fgfrst = 3.0;
+        } else {
+            fine.fgfrst = 2.0;
+        }
+    }
+
+    // FRWATC(0). The dry-point correction carries a deficit to the next
+    // unfrozen cell, including across a coarse-layer boundary.
+    fn aggregate_active_layers_from_fine_state(
+        fine: &mut [FrostFineLayerState],
+        exchange: &mut [FrostLayerExchangeState],
+        layers: &mut [FrostLayerWaterState],
+    ) {
+        let mut deficit = 0.;
+        let mut start = 0;
+        for (e, l) in exchange.iter_mut().zip(layers) {
+            let end = start + l.fine_layer_count;
+            let mut depth = 0.;
+            let mut ice = 0.;
+            let mut liquid = 0.;
+            for f in &mut fine[start..end] {
+                depth += f.slfsd_m;
+                ice += f.slsic_m;
+                let open = Self::fine_layer_unfrozen_depth_m(f);
+                if open > 0.001 {
+                    let theta = f.slsw_theta - deficit / open;
+                    deficit = (l.thetdr - theta).max(0.) * open;
+                    f.slsw_theta = theta.max(l.thetdr);
+                    liquid += (f.slsw_theta - l.thetdr) * open;
+                }
+            }
+            l.frozen_depth_m = depth;
+            l.frzw_m = ice - l.thetdr * depth;
+            l.theta_m = liquid + e.nwfrzz_m;
+            e.frozen_m = depth;
+            e.frzw_m = l.frzw_m;
+            e.st_m = l.theta_m;
+            e.yst_m = e.st_m;
+            if depth < 0.001 {
+                e.nwfrzz_m = 0.;
+            }
+            start = end;
+        }
+    }
+    fn refreeze_frozen_zone_liquid(
+        fine_layers: &mut [FrostFineLayerState],
+        exchange_layers: &mut [FrostLayerExchangeState],
+        water_layers: &[FrostLayerWaterState],
+        mut energy_j_m2: f64,
+    ) -> f64 {
+        for exchange_layer in exchange_layers {
+            if energy_j_m2 <= WB11_ZERO_THRESHOLD || exchange_layer.nwfrzz_m <= WB11_ZERO_THRESHOLD
+            {
+                continue;
+            }
+            let Some(water_layer) = water_layers
+                .iter()
+                .find(|layer| layer.layer_index == exchange_layer.layer_index)
+            else {
+                continue;
+            };
+            for fine in fine_layers
+                .iter_mut()
+                .filter(|fine| fine.layer_index == exchange_layer.layer_index)
+            {
+                if energy_j_m2 <= WB11_ZERO_THRESHOLD
+                    || exchange_layer.nwfrzz_m <= WB11_ZERO_THRESHOLD
+                {
+                    break;
+                }
+                if fine.slfsd_m <= WB11_ZERO_THRESHOLD {
+                    continue;
+                }
+                let layer_capacity_m = water_layer.upper_limit_m / water_layer.dg_m * fine.slfsd_m;
+                let fine_capacity_m = (layer_capacity_m - fine.slsic_m).max(0.0);
+                if fine_capacity_m <= WB11_ZERO_THRESHOLD {
+                    continue;
+                }
+                let energy_limited_m = energy_j_m2 / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3;
+                let frozen_m = exchange_layer
+                    .nwfrzz_m
+                    .min(fine_capacity_m)
+                    .min(energy_limited_m);
+                if frozen_m <= WB11_ZERO_THRESHOLD {
+                    continue;
+                }
+                fine.slsic_m += frozen_m;
+                exchange_layer.nwfrzz_m -= frozen_m;
+                energy_j_m2 -= frozen_m * FROST_RUNTIME_LATENT_HEAT_WATER_J_M3;
+            }
+            if exchange_layer.nwfrzz_m <= WB11_ZERO_THRESHOLD {
+                exchange_layer.nwfrzz_m = 0.0;
+            }
+        }
+        energy_j_m2
+    }
+
+    fn frost_surface_heat_path(
+        frdp_m: f64,
+        snow_depth_m: f64,
+        snow_conductivity_w_m_k: f64,
+        residue_depth_m: f64,
+        residue_conductivity_w_m_k: f64,
+        apply_shallow_front_minimum: bool,
+        shallow_front_minimum_path_m: f64,
+    ) -> (f64, f64, f64) {
+        let effective_frdp_m = if apply_shallow_front_minimum {
+            frdp_m.max(shallow_front_minimum_path_m.max(0.0))
+        } else {
+            frdp_m
+        };
+        let tilled_frozen_depth_m = effective_frdp_m.min(FROST_RUNTIME_TILLAGE_DEPTH_M);
+        let untilled_frozen_depth_m = (effective_frdp_m - tilled_frozen_depth_m).max(0.0);
+        let mut resistance_m2_c_w = 0.0;
+        let mut total_frozen_path_m = 0.0;
+        if snow_depth_m > SIMIMPL29_MIN_CONDUCTIVE_SNOW_DEPTH_M
+            && snow_conductivity_w_m_k > WB11_ZERO_THRESHOLD
+        {
+            resistance_m2_c_w += snow_depth_m / snow_conductivity_w_m_k;
+            total_frozen_path_m += snow_depth_m;
+        }
+        if residue_depth_m > SIMIMPL29_MIN_CONDUCTIVE_SNOW_DEPTH_M
+            && residue_conductivity_w_m_k > WB11_ZERO_THRESHOLD
+        {
+            resistance_m2_c_w += residue_depth_m / residue_conductivity_w_m_k;
+            total_frozen_path_m += residue_depth_m;
+        }
+        if tilled_frozen_depth_m > WB11_ZERO_THRESHOLD {
+            resistance_m2_c_w += tilled_frozen_depth_m / FROST_RUNTIME_KFTILL_W_M_K;
+            total_frozen_path_m += tilled_frozen_depth_m;
+        }
+        if untilled_frozen_depth_m > WB11_ZERO_THRESHOLD {
+            resistance_m2_c_w += untilled_frozen_depth_m / FROST_RUNTIME_KFUTIL_W_M_K;
+            total_frozen_path_m += untilled_frozen_depth_m;
+        }
+
+        if resistance_m2_c_w <= WB11_ZERO_THRESHOLD {
+            resistance_m2_c_w = 0.5 / FROST_RUNTIME_KFTILL_W_M_K;
+        }
+        let ksrf_w_m_k = total_frozen_path_m.max(0.005) / resistance_m2_c_w;
+        (resistance_m2_c_w, total_frozen_path_m, ksrf_w_m_k)
+    }
+
+    fn shallow_front_minimum_conduction_path_m(fine_layers: &[FrostFineLayerState]) -> f64 {
+        fine_layers
+            .first()
+            .map(|fine| fine.fine_layer_thickness_m / 2.0)
+            .filter(|path| path.is_finite() && *path > WB11_ZERO_THRESHOLD)
+            .unwrap_or(FROST_RUNTIME_SHALLOW_FRONT_MIN_CONDUCTION_PATH_M)
+    }
+
+    fn legacy_tmpfun(
+        annual_mean_c: f64,
+        amplitude_c: f64,
+        monthly_mean_c: &[f64; 12],
+        phase_shift_days: f64,
+    ) -> f64 {
+        let mut square_error = 0.0;
+        for (index, observed) in monthly_mean_c.iter().enumerate() {
+            let tday = 15.0 + index as f64 * 30.5;
+            let estimated = annual_mean_c
+                + amplitude_c * ((std::f64::consts::TAU / 365.0) * (tday - phase_shift_days)).sin();
+            square_error += (estimated - observed).powi(2);
+        }
+        (square_error / 12.0).sqrt()
+    }
+    fn fit_legacy_tmpcft_curve(
+        monthly_max_c: &[f64; 12],
+        monthly_min_c: &[f64; 12],
+    ) -> FrostSeasonalTemperatureCurve {
+        let mut monthly_mean_c = [0.0; 12];
+        let mut annual_mean_c = 0.0;
+        let mut maximum_mean_c = f64::NEG_INFINITY;
+        let mut minimum_mean_c = f64::INFINITY;
+        for (index, value) in monthly_mean_c.iter_mut().enumerate() {
+            *value = f64::midpoint(monthly_max_c[index], monthly_min_c[index]);
+            annual_mean_c += *value;
+            maximum_mean_c = maximum_mean_c.max(*value);
+            minimum_mean_c = minimum_mean_c.min(*value);
+        }
+        annual_mean_c /= 12.0;
+        let amplitude_c = (maximum_mean_c - minimum_mean_c) / 2.0;
+        if amplitude_c <= WB11_ZERO_THRESHOLD {
+            return FrostSeasonalTemperatureCurve {
+                annual_mean_c,
+                amplitude_c,
+                phase_shift_days: 0.0,
+            };
+        }
+
+        let mut phase_shift_days = 0.0;
+        let mut delta_phase_days: f64 = 1.0;
+        let mut iteration = 0;
+        while delta_phase_days.abs() > 0.00001 && iteration < 20 {
+            let mut first_derivative = 0.0;
+            let mut second_derivative = 0.0;
+            iteration += 1;
+            for (index, observed) in monthly_mean_c.iter().enumerate() {
+                let tday = 15.0 + index as f64 * 30.5;
+                let theta = (std::f64::consts::TAU / 365.0) * (tday - phase_shift_days);
+                first_derivative -=
+                    (annual_mean_c + amplitude_c * theta.sin() - observed) * theta.cos();
+                second_derivative -= (std::f64::consts::TAU / 365.0)
+                    * ((annual_mean_c - observed) * theta.sin()
+                        - amplitude_c * (2.0 * theta).cos());
+            }
+            if second_derivative < 0.0 {
+                phase_shift_days += 365.0 / 2.0;
+            } else if second_derivative.abs() > WB11_ZERO_THRESHOLD {
+                delta_phase_days = -first_derivative / second_derivative;
+                phase_shift_days += delta_phase_days;
+            } else {
+                iteration = 20;
+                break;
+            }
+            phase_shift_days %= 365.0;
+            if phase_shift_days < 0.0 {
+                phase_shift_days += 365.0;
+            }
+        }
+
+        if iteration >= 20 || !phase_shift_days.is_finite() {
+            let mut minimum_error =
+                Self::legacy_tmpfun(annual_mean_c, amplitude_c, &monthly_mean_c, 0.0);
+            phase_shift_days = 0.0;
+            for day in 1..=365 {
+                let candidate = day as f64;
+                let error =
+                    Self::legacy_tmpfun(annual_mean_c, amplitude_c, &monthly_mean_c, candidate);
+                if error < minimum_error {
+                    minimum_error = error;
+                    phase_shift_days = candidate;
+                }
+            }
+        }
+
+        FrostSeasonalTemperatureCurve {
+            annual_mean_c,
+            amplitude_c,
+            phase_shift_days,
+        }
+    }
+
+    fn seasonal_lower_front_temperature_c(
+        seasonal_curve: FrostSeasonalTemperatureCurve,
+        sdate: f64,
+        frdp_m: f64,
+    ) -> f64 {
+        let tmpdp = frdp_m + FROST_RUNTIME_UNFROZEN_LOWER_HEAT_PATH_M;
+        seasonal_curve.annual_mean_c
+            + seasonal_curve.amplitude_c
+                * (-tmpdp / FROST_RUNTIME_SOIL_DAMPING_DEPTH_M).exp()
+                * ((std::f64::consts::TAU / 365.0) * (sdate - seasonal_curve.phase_shift_days)
+                    - tmpdp / FROST_RUNTIME_SOIL_DAMPING_DEPTH_M)
+                    .sin()
+    }
+
+    fn unfrozen_soil_conductivity_w_m_k(
+        slsw_theta: f64,
+        bulk_density_kg_m3: f64,
+        ksoilf: f64,
+    ) -> f64 {
+        let moisture_factor = 0.5096 + 7.4493 * slsw_theta - 8.7484 * slsw_theta.powi(2);
+        let density_factor = 0.001_413_9 * bulk_density_kg_m3 - 1.0588;
+        let conductivity_w_m_k = moisture_factor * density_factor * ksoilf;
+        if conductivity_w_m_k.is_finite() && conductivity_w_m_k > WB11_ZERO_THRESHOLD {
+            conductivity_w_m_k
+        } else {
+            0.0
+        }
+    }
+
+    fn lower_front_unfrozen_conductivity_w_m_k(
+        fine_layers: &[FrostFineLayerState],
+        water_layers: &[FrostLayerWaterState],
+        frdp_m: f64,
+        ksoilf: f64,
+    ) -> f64 {
+        let path_top_m = frdp_m.max(0.0);
+        let path_bottom_m = path_top_m + FROST_RUNTIME_UNFROZEN_LOWER_HEAT_PATH_M;
+        let mut cursor_m = 0.0;
+        let mut resistance_m2_c_w = 0.0;
+
+        for fine in fine_layers {
+            let fine_top_m = cursor_m;
+            let fine_bottom_m = fine_top_m + fine.fine_layer_thickness_m;
+            cursor_m = fine_bottom_m;
+
+            let overlap_m =
+                (fine_bottom_m.min(path_bottom_m) - fine_top_m.max(path_top_m)).max(0.0);
+            if overlap_m <= WB11_ZERO_THRESHOLD {
+                continue;
+            }
+            let Some(water_layer) = water_layers
+                .iter()
+                .find(|layer| layer.layer_index == fine.layer_index)
+            else {
+                continue;
+            };
+            let conductivity_w_m_k = Self::unfrozen_soil_conductivity_w_m_k(
+                fine.slsw_theta,
+                water_layer.bulk_density_kg_m3,
+                ksoilf,
+            );
+            if conductivity_w_m_k > WB11_ZERO_THRESHOLD {
+                resistance_m2_c_w += overlap_m / conductivity_w_m_k;
+            }
+        }
+
+        if resistance_m2_c_w > WB11_ZERO_THRESHOLD {
+            1.0 / resistance_m2_c_w
+        } else {
+            FROST_RUNTIME_UNFROZEN_CONDUCTIVITY_FALLBACK_W_M_K
+        }
+    }
+
+    fn lower_front_heat_w_m2(
+        seasonal_curve: FrostSeasonalTemperatureCurve,
+        sdate: f64,
+        frdp_m: f64,
+        fine_layers: &[FrostFineLayerState],
+        water_layers: &[FrostLayerWaterState],
+        ksoilf: f64,
+    ) -> f64 {
+        let tmpbl_c = Self::seasonal_lower_front_temperature_c(seasonal_curve, sdate, frdp_m);
+        if tmpbl_c <= 0.0 {
+            0.0
+        } else {
+            Self::lower_front_unfrozen_conductivity_w_m_k(fine_layers, water_layers, frdp_m, ksoilf)
+                * tmpbl_c
+                / FROST_RUNTIME_UNFROZEN_LOWER_HEAT_PATH_M
+        }
+    }
+
+    fn freeze_fine_front_step(
+        fine_layers: &mut [FrostFineLayerState],
+        water_layers: &[FrostLayerWaterState],
+        mut energy_j_m2: f64,
+        watbtm_m: &mut f64,
+    ) -> (f64, bool) {
+        for index in 0..fine_layers.len() {
+            if energy_j_m2 <= WB11_ZERO_THRESHOLD {
+                break;
+            }
+            let water_layer = &water_layers[fine_layers[index].layer_index - 1];
+            let unfrozen_depth_m =
+                (fine_layers[index].fine_layer_thickness_m - fine_layers[index].slfsd_m).max(0.0);
+            if unfrozen_depth_m <= WB11_ZERO_THRESHOLD {
+                Self::refresh_fine_frost_flag(&mut fine_layers[index]);
+                continue;
+            }
+            let water_per_m = fine_layers[index].slsw_theta;
+            if water_per_m <= WB11_ZERO_THRESHOLD {
+                continue;
+            }
+            let energy_limited_depth_m =
+                energy_j_m2 / (FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 * water_per_m);
+            let freeze_depth_m = unfrozen_depth_m.min(energy_limited_depth_m);
+            if freeze_depth_m <= WB11_ZERO_THRESHOLD {
+                continue;
+            }
+            // FRZNG accumulates ice in a thin incipient front before advancing it.
+            let fine = &mut fine_layers[index];
+            if fine.slfsd_m < 0.001
+                && freeze_depth_m < 0.001
+                && unfrozen_depth_m - freeze_depth_m >= 0.001
+            {
+                let water = freeze_depth_m * water_per_m;
+                fine.slsic_m += water;
+                fine.slsw_theta -= water / unfrozen_depth_m;
+                if fine.slsw_theta < water_layer.thetdr {
+                    let correction = ((water_layer.thetdr - fine.slsw_theta) * unfrozen_depth_m)
+                        .min(fine.slsic_m);
+                    fine.slsw_theta += correction / unfrozen_depth_m;
+                    fine.slsic_m -= correction;
+                }
+                let candidate = (fine.slsic_m / 0.5).min(fine.fine_layer_thickness_m);
+                if candidate > fine.fine_layer_thickness_m - 0.0001 {
+                    let rest = fine.slsw_theta * unfrozen_depth_m;
+                    fine.slfsd_m = fine.fine_layer_thickness_m;
+                    fine.fgfrst = 1.;
+                    if let Some(next) = fine_layers.get_mut(index + 1) {
+                        next.slsw_theta += rest / next.fine_layer_thickness_m;
+                    } else {
+                        *watbtm_m += rest;
+                    }
+                    return (0., true);
+                }
+                if candidate > 0.001 && candidate > fine.slfsd_m {
+                    fine.slsw_theta *= unfrozen_depth_m / (fine.fine_layer_thickness_m - candidate);
+                    fine.slfsd_m = candidate;
+                }
+                fine.fgfrst = 2.;
+                return (0., true);
+            }
+            let freeze_depth_m = if unfrozen_depth_m - freeze_depth_m < 0.001 {
+                unfrozen_depth_m
+            } else {
+                freeze_depth_m
+            };
+            fine_layers[index].slsic_m += water_per_m * freeze_depth_m;
+            fine_layers[index].slfsd_m += freeze_depth_m;
+            energy_j_m2 -= FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 * water_per_m * freeze_depth_m;
+            Self::refresh_fine_frost_flag(&mut fine_layers[index]);
+            return (energy_j_m2, true);
+        }
+        (energy_j_m2, false)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn freeze_fine_front_with_resistance_feedback(
+        fine_layers: &mut [FrostFineLayerState],
+        exchange_layers: &mut [FrostLayerExchangeState],
+        water_layers: &[FrostLayerWaterState],
+        frzflg: f64,
+        surface_temp_c: f64,
+        lower_front_heat_w_m2: f64,
+        snow_depth_m: f64,
+        snow_conductivity_w_m_k: f64,
+        residue_depth_m: f64,
+        residue_conductivity_w_m_k: f64,
+        watbtm_m: &mut f64,
+        ksoil: f64,
+        ponded: &mut f64,
+    ) {
+        let mut remaining_seconds = FROST_RUNTIME_SECONDS_PER_HOUR;
+        if *ponded > 1e-5 {
+            let snow_r = if snow_depth_m > 0.001 {
+                snow_depth_m / snow_conductivity_w_m_k
+            } else {
+                0.
+            };
+            let flux = -surface_temp_c / (snow_r + fine_layers[0].fine_layer_thickness_m / 1.75);
+            if flux > 0. {
+                let frozen =
+                    (*ponded).min(flux * remaining_seconds / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3);
+                *ponded -= frozen;
+                fine_layers[0].slsic_m += frozen;
+                remaining_seconds -= frozen * FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 / flux;
+            }
+        }
+        while remaining_seconds > WB11_ZERO_THRESHOLD {
+            let depth = Self::derived_frost_depths_from_fine_state(fine_layers);
+            let (resistance_m2_c_w, _, _) = Self::frost_surface_heat_path(
+                Self::tmpadj_freezing_gradient_depth_m(depth),
+                snow_depth_m,
+                snow_conductivity_w_m_k,
+                residue_depth_m,
+                residue_conductivity_w_m_k,
+                surface_temp_c < 0.0,
+                Self::shallow_front_minimum_conduction_path_m(fine_layers),
+            );
+            let resistance_m2_c_w = if depth.frdp < 0.001 {
+                let k = Self::unfrozen_soil_conductivity_w_m_k(
+                    fine_layers[0].slsw_theta,
+                    water_layers[0].bulk_density_kg_m3,
+                    ksoil,
+                );
+                resistance_m2_c_w + fine_layers[0].fine_layer_thickness_m / 4. / k.max(1e-12)
+            } else {
+                resistance_m2_c_w
+            };
+            let signed_surface_flux_w_m2 = surface_temp_c / resistance_m2_c_w;
+            let signed_net_flux_w_m2 = signed_surface_flux_w_m2 + lower_front_heat_w_m2;
+            let freeze_flux_w_m2 = if (frzflg - 2.0).abs() <= WB11_ZERO_THRESHOLD {
+                (-signed_surface_flux_w_m2).max(0.0)
+            } else {
+                (-signed_net_flux_w_m2).max(0.0)
+            };
+            if freeze_flux_w_m2 <= WB11_ZERO_THRESHOLD {
+                break;
+            }
+
+            let energy_for_remaining_hour_j_m2 = freeze_flux_w_m2 * remaining_seconds;
+            let after_refreeze_j_m2 = if depth.frdp < 1e-5 {
+                Self::refreeze_frozen_zone_liquid(
+                    fine_layers,
+                    exchange_layers,
+                    water_layers,
+                    energy_for_remaining_hour_j_m2,
+                )
+            } else {
+                energy_for_remaining_hour_j_m2
+            };
+            let refreeze_consumed_j_m2 = energy_for_remaining_hour_j_m2 - after_refreeze_j_m2;
+            if refreeze_consumed_j_m2 > WB11_ZERO_THRESHOLD {
+                remaining_seconds =
+                    (remaining_seconds - refreeze_consumed_j_m2 / freeze_flux_w_m2).max(0.0);
+                if remaining_seconds <= WB11_ZERO_THRESHOLD
+                    || after_refreeze_j_m2 <= WB11_ZERO_THRESHOLD
+                {
+                    break;
+                }
+            }
+
+            let (after_front_j_m2, advanced) = Self::freeze_fine_front_step(
+                fine_layers,
+                water_layers,
+                after_refreeze_j_m2,
+                watbtm_m,
+            );
+            let front_consumed_j_m2 = after_refreeze_j_m2 - after_front_j_m2;
+            if front_consumed_j_m2 > WB11_ZERO_THRESHOLD {
+                remaining_seconds =
+                    (remaining_seconds - front_consumed_j_m2 / freeze_flux_w_m2).max(0.0);
+            }
+            if !advanced
+                || remaining_seconds <= WB11_ZERO_THRESHOLD
+                || after_front_j_m2 <= WB11_ZERO_THRESHOLD
+                || front_consumed_j_m2 <= WB11_ZERO_THRESHOLD
+            {
+                break;
+            }
+        }
+    }
+
+    // MLTTP / MLTBTM share the phase change and water partitioning rules.
+    fn thaw_front(
+        fine: &mut [FrostFineLayerState],
+        exchange: &mut [FrostLayerExchangeState],
+        layers: &[FrostLayerWaterState],
+        energy: f64,
+        top: bool,
+        held: &mut f64,
+    ) -> (f64, bool) {
+        let active = |f: &FrostFineLayerState| f.slsic_m > 1e-12;
+        let Some(i) = (if top {
+            fine.iter().position(active)
+        } else {
+            fine.iter().rposition(active)
+        }) else {
+            return (energy, false);
+        };
+        let f = &mut fine[i];
+        let layer = &layers[f.layer_index - 1];
+        let e = &mut exchange[f.layer_index - 1];
+        let melted = (energy / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3).min(f.slsic_m);
+        let ratio = melted / f.slsic_m;
+        let thickness = f.slfsd_m;
+        let mut retreat = ratio * thickness;
+        if retreat < 0.001 {
+            retreat = 0.;
+        }
+        if thickness - retreat < 0.001 {
+            retreat = thickness;
+        }
+        let mut liquid = f.slsw_theta * (f.fine_layer_thickness_m - thickness);
+        f.slsic_m -= melted;
+        f.slfsd_m -= retreat;
+        let mut displaced = 0.;
+        if ratio >= 1. || retreat > 0.001 || f.fine_layer_thickness_m - thickness > 0.001 {
+            liquid += melted;
+        } else {
+            displaced = melted;
+        }
+        if ratio >= 1. || (retreat <= 0.001 && f.slsic_m < 1e-5) {
+            liquid += f.slsic_m;
+            f.slsic_m = 0.;
+            f.slfsd_m = 0.;
+            f.fgfrst = 0.;
+        } else if retreat > 0.001 {
+            f.fgfrst = if top { 3. } else { 2. };
+        }
+        let open = f.fine_layer_thickness_m - f.slfsd_m;
+        if open > 0.001 {
+            if e.nwfrzz_m <= 1e-5 {
+                liquid += e.nwfrzz_m;
+                e.nwfrzz_m = 0.;
+                e.frozen_m = 0.;
+            } else if e.frozen_m > 0.001 && thickness > 0.001 {
+                let room = (layer.upper_limit_m / layer.dg_m * thickness - f.slsic_m).max(0.);
+                let release = (e.nwfrzz_m / e.frozen_m * thickness).min(room) * retreat / thickness;
+                liquid += release;
+                e.nwfrzz_m -= release;
+                e.frozen_m -= retreat;
+                if top && (e.frozen_m < 0.001 || e.nwfrzz_m < 1e-5) {
+                    liquid += e.nwfrzz_m;
+                    e.frozen_m = 0.;
+                    e.nwfrzz_m = 0.;
+                }
+            }
+        }
+        if open > 1e-12 {
+            f.slsw_theta = liquid / open;
+        }
+        let at_boundary = if top { i == 0 } else { i + 1 == fine.len() };
+        if at_boundary {
+            if retreat > 0.001 {
+                fine[i].slsw_theta += *held / retreat;
+                *held = 0.;
+            }
+            *held += displaced;
+        } else {
+            let adjacent = if top { i - 1 } else { i + 1 };
+            fine[adjacent].slsw_theta += displaced / fine[adjacent].fine_layer_thickness_m;
+        }
+        (
+            (energy - melted * FROST_RUNTIME_LATENT_HEAT_WATER_J_M3).max(0.),
+            melted > 0.,
+        )
+    }
+    fn thaw_fine_bottom_with_resistance_feedback(
+        fine_layers: &mut [FrostFineLayerState],
+        exchange_layers: &mut [FrostLayerExchangeState],
+        water_layers: &[FrostLayerWaterState],
+        seasonal_curve: FrostSeasonalTemperatureCurve,
+        sdate: f64,
+        ksoilf: f64,
+        watbtm_m: &mut f64,
+    ) {
+        let mut remaining_seconds = FROST_RUNTIME_SECONDS_PER_HOUR;
+        while remaining_seconds > WB11_ZERO_THRESHOLD {
+            let depth = Self::derived_frost_depths_from_fine_state(fine_layers);
+            let bottom_flux_w_m2 = Self::lower_front_heat_w_m2(
+                seasonal_curve,
+                sdate,
+                depth.frdp,
+                fine_layers,
+                water_layers,
+                ksoilf,
+            );
+            if bottom_flux_w_m2 <= WB11_ZERO_THRESHOLD {
+                break;
+            }
+            let energy_j_m2 = bottom_flux_w_m2 * remaining_seconds;
+            let (remaining_energy_j_m2, thawed) = Self::thaw_front(
+                fine_layers,
+                exchange_layers,
+                water_layers,
+                energy_j_m2,
+                false,
+                watbtm_m,
+            );
+            let consumed_j_m2 = energy_j_m2 - remaining_energy_j_m2;
+            if consumed_j_m2 > WB11_ZERO_THRESHOLD {
+                remaining_seconds = (remaining_seconds - consumed_j_m2 / bottom_flux_w_m2).max(0.0);
+            }
+            if !thawed
+                || consumed_j_m2 <= WB11_ZERO_THRESHOLD
+                || remaining_energy_j_m2 <= WB11_ZERO_THRESHOLD
+            {
+                break;
+            }
+        }
+    }
+
+    fn thaw_surface_heat_path(
+        fine_layers: &[FrostFineLayerState],
+        water_layers: &[FrostLayerWaterState],
+        ksoil: f64,
+        depth_summary: FrostDepthSummary,
+        snow_depth_m: f64,
+        snow_conductivity_w_m_k: f64,
+        residue_depth_m: f64,
+        residue_conductivity_w_m_k: f64,
+    ) -> f64 {
+        let mut resistance_m2_c_w = 0.0;
+        if snow_depth_m > SIMIMPL29_MIN_CONDUCTIVE_SNOW_DEPTH_M
+            && snow_conductivity_w_m_k > WB11_ZERO_THRESHOLD
+        {
+            resistance_m2_c_w += snow_depth_m / snow_conductivity_w_m_k;
+        }
+        if residue_depth_m > SIMIMPL29_MIN_CONDUCTIVE_SNOW_DEPTH_M
+            && residue_conductivity_w_m_k > WB11_ZERO_THRESHOLD
+        {
+            resistance_m2_c_w += residue_depth_m / residue_conductivity_w_m_k;
+        }
+        if depth_summary.thdp < 0.001 {
+            return resistance_m2_c_w + fine_layers[0].fine_layer_thickness_m / 2. / 1.75;
+        }
+        let mut remaining = depth_summary.thdp;
+        for f in fine_layers {
+            let path = remaining.min(f.fine_layer_thickness_m);
+            let l = &water_layers[f.layer_index - 1];
+            let k =
+                Self::unfrozen_soil_conductivity_w_m_k(f.slsw_theta, l.bulk_density_kg_m3, ksoil);
+            resistance_m2_c_w += path / if k > 0. { k } else { 1.75 };
+            remaining -= path;
+            if remaining <= 0. {
+                break;
+            }
+        }
+        resistance_m2_c_w
+    }
+
+    fn thaw_fine_top_with_resistance_feedback(
+        fine_layers: &mut [FrostFineLayerState],
+        exchange_layers: &mut [FrostLayerExchangeState],
+        water_layers: &[FrostLayerWaterState],
+        surface_temp_c: f64,
+        snow_depth_m: f64,
+        snow_conductivity_w_m_k: f64,
+        residue_depth_m: f64,
+        residue_conductivity_w_m_k: f64,
+        ksoil: f64,
+        ponded: &mut f64,
+    ) {
+        if surface_temp_c <= WB11_ZERO_THRESHOLD {
+            return;
+        }
+        let mut remaining_seconds = FROST_RUNTIME_SECONDS_PER_HOUR;
+
+        while remaining_seconds > WB11_ZERO_THRESHOLD {
+            let depth = Self::derived_frost_depths_from_fine_state(fine_layers);
+            let resistance_m2_c_w = Self::thaw_surface_heat_path(
+                fine_layers,
+                water_layers,
+                ksoil,
+                depth,
+                snow_depth_m,
+                snow_conductivity_w_m_k,
+                residue_depth_m,
+                residue_conductivity_w_m_k,
+            );
+            let top_flux_w_m2 = surface_temp_c / resistance_m2_c_w;
+            if top_flux_w_m2 <= WB11_ZERO_THRESHOLD {
+                break;
+            }
+            let energy_j_m2 = top_flux_w_m2 * remaining_seconds;
+            let (remaining_energy_j_m2, thawed) = Self::thaw_front(
+                fine_layers,
+                exchange_layers,
+                water_layers,
+                energy_j_m2,
+                true,
+                ponded,
+            );
+            let consumed_j_m2 = energy_j_m2 - remaining_energy_j_m2;
+            if consumed_j_m2 > WB11_ZERO_THRESHOLD {
+                remaining_seconds = (remaining_seconds - consumed_j_m2 / top_flux_w_m2).max(0.0);
+            }
+            if !thawed
+                || consumed_j_m2 <= WB11_ZERO_THRESHOLD
+                || remaining_energy_j_m2 <= WB11_ZERO_THRESHOLD
+            {
+                break;
+            }
+        }
+    }
+
+    fn select_frost_branch(
+        signed_surface_flux_w_m2: f64,
+        lower_front_heat_w_m2: f64,
+        signed_net_flux_w_m2: f64,
+        depth_summary: FrostDepthSummary,
+    ) -> f64 {
+        let sandwich_active = depth_summary.tthawd > 0.001 || depth_summary.thdp > 0.001;
+        if sandwich_active {
+            if signed_surface_flux_w_m2 < -WB11_ZERO_THRESHOLD {
+                2.0
+            } else if signed_surface_flux_w_m2 > WB11_ZERO_THRESHOLD {
+                3.0
+            } else if lower_front_heat_w_m2 > WB11_ZERO_THRESHOLD {
+                4.0
+            } else {
+                0.0
+            }
+        } else if depth_summary.frdp <= WB11_ZERO_THRESHOLD {
+            if signed_net_flux_w_m2 < -WB11_ZERO_THRESHOLD {
+                1.0
+            } else {
+                0.0
+            }
+        } else if signed_surface_flux_w_m2 > WB11_ZERO_THRESHOLD {
+            3.0
+        } else if signed_net_flux_w_m2 < -WB11_ZERO_THRESHOLD {
+            1.0
+        } else if lower_front_heat_w_m2 > WB11_ZERO_THRESHOLD {
+            4.0
+        } else {
+            0.0
+        }
+    }
+
+    fn snow_k(rho: f64, factor: f64) -> f64 {
+        let d = rho / 1000.;
+        (if rho < 156. {
+            0.023 + 0.234 * d
+        } else {
+            0.138 - 1.01 * d + 3.233 * d * d
+        }) * factor
+    }
+    fn surface(
+        hourly_air_temp_c: f64,
+        hourly_rad_mj_m2: f64,
+        cloud_fraction: f64,
+        tmpadj: ActiveFrostTmpadjContext,
+        snow_depth_m: f64,
+        snow_k: f64,
+        depth_summary: FrostDepthSummary,
+    ) -> f64 {
+        let residue_depth_m = 0.;
+        let residue_conductivity_w_m_k = 0.05;
+        const TMPADJ_STEFAN_BOLTZMANN_W_M2_K4: f64 = 5.6697e-8;
+        const TMPADJ_VON_KARMAN: f64 = 0.4;
+        const TMPADJ_AIR_DENSITY_KG_M3: f64 = 1.2;
+        const TMPADJ_AIR_HEAT_CAPACITY_J_KG_K: f64 = 1012.0;
+        const TMPADJ_SURFACE_EMISSIVITY: f64 = 1.0;
+        const TMPADJ_SNOW_ALBEDO: f64 = 0.5;
+        let albedo = if snow_depth_m > 0.01 {
+            TMPADJ_SNOW_ALBEDO
+        } else {
+            tmpadj.albedo
+        };
+        let incoming_shortwave_w_m2 = (hourly_rad_mj_m2 / FROST_RUNTIME_SECONDS_PER_HOUR) * 1.0e6;
+        let air_temp_k = hourly_air_temp_c + 273.16;
+        let atmospheric_emissivity = (1.0 - 0.84 * cloud_fraction)
+            * (1.0 - 0.261 * (7.77e-4 * hourly_air_temp_c.powi(2)).exp())
+            + (0.84 * cloud_fraction);
+
+        let roughness = Self::tmpadj_aerodynamic_roughness(
+            snow_depth_m,
+            tmpadj.canopy_height_m,
+            tmpadj.random_roughness_m,
+        );
+        let convective_heat_transfer_j_m3_k = (TMPADJ_VON_KARMAN.powi(2)
+            * TMPADJ_AIR_DENSITY_KG_M3
+            * TMPADJ_AIR_HEAT_CAPACITY_J_KG_K)
+            / (((TMPADJ_WIND_MEASUREMENT_HEIGHT_M - roughness.displacement_m
+                + roughness.transfer_roughness_m)
+                / roughness.transfer_roughness_m)
+                .ln()
+                * ((TMPADJ_WIND_MEASUREMENT_HEIGHT_M - roughness.displacement_m
+                    + roughness.wind_roughness_m)
+                    / roughness.wind_roughness_m)
+                    .ln());
+        let longwave_transfer_w_m2_k =
+            4.0 * TMPADJ_SURFACE_EMISSIVITY * TMPADJ_STEFAN_BOLTZMANN_W_M2_K4 * air_temp_k.powi(3);
+        let net_radiation_w_m2 = (1.0 - albedo) * incoming_shortwave_w_m2
+            + (atmospheric_emissivity - TMPADJ_SURFACE_EMISSIVITY)
+                * TMPADJ_STEFAN_BOLTZMANN_W_M2_K4
+                * air_temp_k.powi(4);
+
+        let gradient_depths = Self::tmpadj_gradient_depths(hourly_air_temp_c, depth_summary);
+
+        let mut gradient_depth_m = gradient_depths.total_m;
+        let mut tilled_gradient_depth_m = gradient_depths.tilled_m;
+        let untilled_gradient_depth_m = gradient_depths.untilled_m;
+        let mut system_depth_m = snow_depth_m + residue_depth_m + gradient_depth_m;
+        let snow_conductivity_w_m_k = if snow_depth_m < 0.0001 { 1.0 } else { snow_k };
+        let residue_conductivity_w_m_k = if residue_depth_m < 0.0001 {
+            1.0
+        } else {
+            residue_conductivity_w_m_k
+        };
+        let mut tilled_conductivity_w_m_k = if tilled_gradient_depth_m < 0.0001 {
+            1.0
+        } else {
+            FROST_RUNTIME_KFTILL_W_M_K
+        };
+        let untilled_conductivity_w_m_k = if untilled_gradient_depth_m < 0.0001 {
+            1.0
+        } else {
+            FROST_RUNTIME_KFUTIL_W_M_K
+        };
+        if system_depth_m < 0.0001 {
+            tilled_conductivity_w_m_k = FROST_RUNTIME_KFTILL_W_M_K;
+            gradient_depth_m = 0.001;
+            tilled_gradient_depth_m = 0.001;
+            system_depth_m = snow_depth_m + residue_depth_m + gradient_depth_m;
+        }
+
+        let numerator = (snow_conductivity_w_m_k
+            * residue_conductivity_w_m_k
+            * tilled_conductivity_w_m_k
+            * untilled_conductivity_w_m_k)
+            * (snow_depth_m + residue_depth_m + gradient_depth_m);
+        let denominator = (snow_conductivity_w_m_k
+            * residue_conductivity_w_m_k
+            * tilled_conductivity_w_m_k
+            * untilled_gradient_depth_m)
+            + (snow_conductivity_w_m_k
+                * residue_conductivity_w_m_k
+                * tilled_gradient_depth_m
+                * untilled_conductivity_w_m_k)
+            + (snow_conductivity_w_m_k
+                * residue_depth_m
+                * tilled_conductivity_w_m_k
+                * untilled_conductivity_w_m_k)
+            + (snow_depth_m
+                * residue_conductivity_w_m_k
+                * tilled_conductivity_w_m_k
+                * untilled_conductivity_w_m_k);
+        let effective_conductivity_w_m_k = if denominator.abs() > 0.0001 {
+            numerator / denominator
+        } else {
+            0.0
+        };
+
+        let turbulent_exchange_w_m2_k =
+            longwave_transfer_w_m2_k + convective_heat_transfer_j_m3_k * tmpadj.wind_m_s;
+        let surface_temp_c = if system_depth_m > 0.0 {
+            (net_radiation_w_m2 + turbulent_exchange_w_m2_k * hourly_air_temp_c)
+                / (turbulent_exchange_w_m2_k + effective_conductivity_w_m_k / system_depth_m)
+        } else {
+            (net_radiation_w_m2 + turbulent_exchange_w_m2_k * hourly_air_temp_c)
+                / turbulent_exchange_w_m2_k
+        };
+        if surface_temp_c > 0.0 && snow_depth_m > 0.001 {
+            0.0
+        } else {
+            surface_temp_c
+        }
+    }
+
+    fn tmpadj_aerodynamic_roughness(
+        snow_depth_m: f64,
+        canopy_height_m: f64,
+        random_roughness_m: f64,
+    ) -> TmpadjAerodynamicRoughness {
+        let mut displacement_m = 0.77 * canopy_height_m;
+        if displacement_m >= TMPADJ_WIND_MEASUREMENT_HEIGHT_M {
+            displacement_m = 0.77 * TMPADJ_WIND_MEASUREMENT_HEIGHT_M;
+        }
+        let wind_roughness_m = if snow_depth_m < 0.01 && canopy_height_m > 0.0 {
+            0.13 * canopy_height_m
+        } else if snow_depth_m < 0.01 {
+            random_roughness_m
+        } else if snow_depth_m > canopy_height_m {
+            0.0002
+        } else {
+            0.13 * (canopy_height_m - snow_depth_m)
+        }
+        .clamp(0.001, 0.26);
+        TmpadjAerodynamicRoughness {
+            displacement_m,
+            wind_roughness_m,
+            transfer_roughness_m: 0.2 * wind_roughness_m,
+        }
+    }
+
+    fn tmpadj_gradient_depths(
+        hourly_air_temp_c: f64,
+        depth_summary: FrostDepthSummary,
+    ) -> TmpadjGradientDepths {
+        let gradient_depth_m = Self::tmpadj_gradient_depth_m(hourly_air_temp_c, depth_summary);
+        Self::tmpadj_split_gradient_depth(gradient_depth_m)
+    }
+
+    fn tmpadj_gradient_depth_m(hourly_air_temp_c: f64, depth_summary: FrostDepthSummary) -> f64 {
+        if hourly_air_temp_c < 0.0 {
+            return Self::tmpadj_freezing_gradient_depth_m(depth_summary);
+        }
+        if depth_summary.thdp > 0.001 && (depth_summary.tfrdp > 0.001 || depth_summary.frdp > 0.001)
+        {
+            depth_summary.thdp
+        } else {
+            0.0
+        }
+    }
+
+    fn tmpadj_freezing_gradient_depth_m(depth_summary: FrostDepthSummary) -> f64 {
+        if depth_summary.tfrdp > 0.001 {
+            if depth_summary.thdp > 0.001 {
+                0.0
+            } else {
+                depth_summary.tfrdp
+            }
+        } else if depth_summary.frdp > 0.001 && depth_summary.thdp <= 0.001 {
+            depth_summary.frdp
+        } else {
+            0.0
+        }
+    }
+
+    fn tmpadj_split_gradient_depth(gradient_depth_m: f64) -> TmpadjGradientDepths {
+        let (mut tilled_m, mut untilled_m) = if gradient_depth_m <= FROST_RUNTIME_TILLAGE_DEPTH_M {
+            (gradient_depth_m, 0.0)
+        } else {
+            (
+                FROST_RUNTIME_TILLAGE_DEPTH_M,
+                gradient_depth_m - FROST_RUNTIME_TILLAGE_DEPTH_M,
+            )
+        };
+        if tilled_m < 0.001 {
+            tilled_m = 0.0;
+        }
+        if untilled_m < 0.001 {
+            untilled_m = 0.0;
+        }
+        TmpadjGradientDepths {
+            total_m: if gradient_depth_m < 0.001 {
+                0.0
+            } else {
+                gradient_depth_m
+            },
+            tilled_m,
+            untilled_m,
+        }
+    }
+}
+
+impl Frost {
+    pub(super) fn new(
+        column: &Column,
+        monthly: &openwepp_input_contract::parsers::climate::ClimateMonthlyStats,
+        controls: FrostParseOutput,
+    ) -> Self {
+        let mut layers = Vec::new();
+        let mut exchange = Vec::new();
+        let mut fine = Vec::new();
+        for (i, l) in column.layers.iter().enumerate() {
+            let n = if i < 2 {
+                controls.fine_top
+            } else {
+                controls.fine_bot
+            } as usize;
+            let layer = FrostLayerWaterState {
+                layer_index: i + 1,
+                fine_layer_count: n,
+                saxton: Saxton::new(l),
+                fine_layer_thickness_m: l.dz as f64 / n as f64,
+                dg_m: l.dz.into(),
+                bulk_density_kg_m3: l.density.into(),
+                thetdr: l.wp.into(),
+                theta_m: l.st.into(),
+                upper_limit_m: l.ul.into(),
+                ..Default::default()
+            };
+            exchange.push(FrostLayerExchangeState {
+                layer_index: i + 1,
+                yst_m: l.st.into(),
+                st_m: l.st.into(),
+                ..Default::default()
+            });
+            for _ in 0..n {
+                fine.push(FrostFineLayerState {
+                    layer_index: i + 1,
+                    fine_layer_thickness_m: layer.fine_layer_thickness_m,
+                    slsw_theta: layer.thetdr + layer.theta_m / layer.dg_m,
+                    ..Default::default()
+                });
+            }
+            layers.push(layer);
+        }
+        Self {
+            layers,
+            fine,
+            exchange,
+            curve: Self::fit_legacy_tmpcft_curve(&monthly.obmaxt, &monthly.obmint),
+            controls,
+            ponded: 0.,
+            bottom_water: 0.,
+        }
+    }
+    pub(super) fn observation(&self) -> (f64, f64, f64) {
+        (
+            self.layers[0].frozen_depth_m,
+            self.layers[0].frzw_m,
+            self.fine.iter().map(|f| f.slsic_m).sum(),
+        )
+    }
+    pub(super) fn frozen(&self) -> bool {
+        Self::derived_frost_depths_from_fine_state(&self.fine).frdp > 0.
+            || self.fine[0].slsic_m >= 1e-5
+    }
+    pub(super) fn ingress(&mut self, col: &Column) {
+        let mut start = 0;
+        let frozen = self.frozen();
+        let mut shortfall = 0.;
+        for ((e, l), soil) in self.exchange.iter_mut().zip(&self.layers).zip(&col.layers) {
+            let end = start + l.fine_layer_count;
+            e.st_m = soil.st.into();
+            if !frozen {
+                for f in &mut self.fine[start..end] {
+                    f.slsw_theta = l.thetdr + e.st_m / l.dg_m;
+                }
+            } else {
+                Self::ingress_layer(&mut self.fine[start..end], e, l, &mut shortfall);
+            }
+            start = end;
+        }
+    }
+    pub(super) fn hour(
+        &mut self,
+        day: u16,
+        air: f32,
+        raw_air: f32,
+        rad: f32,
+        cloud: f32,
+        wind: f32,
+        albedo: f32,
+        rough: f32,
+        snow: f32,
+        density: f32,
+    ) {
+        let depth = Self::derived_frost_depths_from_fine_state(&self.fine);
+        if air >= 0. && depth.frdp < 0.001 && self.fine[0].slsic_m < 0.00001 {
+            return;
+        }
+        let snow = snow as f64;
+        let snow_k = Self::snow_k(density.into(), self.controls.ksnowf);
+        let temp = Self::surface(
+            raw_air.into(),
+            rad.into(),
+            cloud.into(),
+            ActiveFrostTmpadjContext {
+                wind_m_s: wind.into(),
+                albedo: albedo.into(),
+                canopy_height_m: 0.,
+                random_roughness_m: rough.into(),
+            },
+            snow,
+            snow_k,
+            depth,
+        );
+        let (r, _, _) = Self::frost_surface_heat_path(
+            Self::tmpadj_freezing_gradient_depth_m(depth),
+            snow,
+            snow_k,
+            0.,
+            0.05,
+            temp < 0.,
+            Self::shallow_front_minimum_conduction_path_m(&self.fine),
+        );
+        let q = Self::lower_front_heat_w_m2(
+            self.curve,
+            day.into(),
+            depth.frdp,
+            &self.fine,
+            &self.layers,
+            self.controls.ksoilf,
+        );
+        let flux = if temp.abs() < 0.01 { 0. } else { temp / r };
+        let branch = Self::select_frost_branch(flux, q, flux + q, depth);
+        if branch == 1. || branch == 2. {
+            Self::freeze_fine_front_with_resistance_feedback(
+                &mut self.fine,
+                &mut self.exchange,
+                &self.layers,
+                branch,
+                temp,
+                q,
+                snow,
+                snow_k,
+                0.,
+                0.05,
+                &mut self.bottom_water,
+                self.controls.ksoilf,
+                &mut self.ponded,
+            );
+        }
+        if branch == 3. {
+            Self::thaw_fine_top_with_resistance_feedback(
+                &mut self.fine,
+                &mut self.exchange,
+                &self.layers,
+                temp,
+                snow,
+                snow_k,
+                0.,
+                0.05,
+                self.controls.ksoilf,
+                &mut self.ponded,
+            );
+        }
+        if branch >= 2. {
+            Self::thaw_fine_bottom_with_resistance_feedback(
+                &mut self.fine,
+                &mut self.exchange,
+                &self.layers,
+                self.curve,
+                day.into(),
+                self.controls.ksoilf,
+                &mut self.bottom_water,
+            );
+        }
+        if branch != 0. && self.controls.wint_red == 1 {
+            self.redistribute();
+        }
+    }
+    fn redistribute(&mut self) {
+        for i in 0..self.fine.len() - 1 {
+            let (above, below) = self.fine.split_at_mut(i + 1);
+            let a = &mut above[i];
+            let b = &mut below[0];
+            if a.fgfrst != 0. || b.fgfrst != 0. {
+                continue;
+            }
+            let la = &self.layers[a.layer_index - 1];
+            let lb = &self.layers[b.layer_index - 1];
+            let ta = a.slsw_theta as f32;
+            let tb = b.slsw_theta as f32;
+            let k = (la.saxton.conductivity(ta) + lb.saxton.conductivity(tb)) / 2.;
+            let dz = a.fine_layer_thickness_m;
+            let transfer = (-k
+                * (1. + (la.saxton.potential(ta) - lb.saxton.potential(tb)) / dz as f32)
+                / 2.) as f64
+                * 3600.;
+            let (w, d, limit, other) = if transfer > 0. {
+                (b, a, lb.thetdr, la.thetdr)
+            } else {
+                (a, b, la.thetdr, lb.thetdr)
+            };
+            let dw = w.fine_layer_thickness_m;
+            let dd = d.fine_layer_thickness_m;
+            let delta = transfer.abs();
+            if w.slsw_theta <= limit {
+                continue;
+            }
+            if delta / dw >= w.slsw_theta - limit || d.slsw_theta + delta / dd >= w.slsw_theta {
+                let avg = (w.slsw_theta * dw + d.slsw_theta * dd) / (dw + dd);
+                if avg > other {
+                    let drained = (w.slsw_theta - avg.max(limit)) * dw;
+                    w.slsw_theta -= drained / dw;
+                    d.slsw_theta += drained / dd;
+                }
+            } else {
+                w.slsw_theta -= delta / dw;
+                d.slsw_theta += delta / dd;
+            }
+        }
+    }
+    pub(super) fn finish(&mut self, col: &mut Column) {
+        Self::aggregate_active_layers_from_fine_state(
+            &mut self.fine,
+            &mut self.exchange,
+            &mut self.layers,
+        );
+        for (s, l) in col.layers.iter_mut().zip(&self.layers) {
+            s.ice = l.frzw_m as f32;
+            s.st = l.theta_m as f32;
+        }
+    }
+    pub(super) fn conductivity(&self, col: &mut Column, sealing: f32) -> f32 {
+        let mut start = 0;
+        let mut arithmetic = Vec::with_capacity(col.layers.len());
+        for (l, profile) in col.layers.iter_mut().zip(&self.layers) {
+            let mut resistance = 0.;
+            let mut weighted = 0.;
+            let end = start + profile.fine_layer_count;
+            for f in &self.fine[start..end] {
+                let k = if f.slsic_m > 0.001 {
+                    let theta = profile.saxton.por - (f.slsic_m / f.fine_layer_thickness_m) as f32;
+                    let floor = l.ks * self.controls.kfactor1 as f32;
+                    if theta <= 0.01 {
+                        floor
+                    } else {
+                        profile.saxton.conductivity(theta).max(floor)
+                    }
+                } else {
+                    l.ks
+                };
+                let dz = f.fine_layer_thickness_m as f32;
+                weighted += dz * k;
+                if k.abs() > 1e-12 {
+                    resistance += dz / k;
+                }
+            }
+            arithmetic.push(weighted / l.dz);
+            l.frost_k = if resistance > 0. {
+                l.dz / resistance
+            } else {
+                weighted / l.dz
+            };
+            start = end;
+        }
+        let a = &col.layers[0];
+        let b = &col.layers[1];
+        let mut ks = if self.layers[0].frozen_depth_m > 0. {
+            (a.dz + b.dz) / (a.dz / a.frost_k + b.dz / b.frost_k)
+        } else {
+            sealing * (a.dz + b.dz) / (a.dz / arithmetic[0] + b.dz / arithmetic[1])
+        };
+        for (l, mean) in col.layers.iter().zip(arithmetic) {
+            if l.st < 0.95 * (l.ul - l.ice) {
+                break;
+            }
+            ks = ks.min(l.frost_k).min(mean);
+        }
+        ks
+    }
+}
+// Forest SAXPAR, SAXFUN and FRSOIL. Ice is total ice per unit fine-cell depth.
+#[derive(Clone, Debug, Default)]
+struct Saxton {
+    fc: f32,
+    wp: f32,
+    por: f32,
+    b: f32,
+    k: f32,
+    entry: f32,
+}
+impl Saxton {
+    fn new(l: &super::soil::Layer) -> Self {
+        let (s, c, o) = (l.sand, l.clay, l.organic);
+        let w = -0.024 * s + 0.487 * c + 0.006 * o + 0.005 * s * o - 0.013 * c * o
+            + 0.068 * s * c
+            + 0.031;
+        let wp = (1.14 * w - 0.02).max(1e-16);
+        let t = -0.251 * s + 0.195 * c + 0.011 * o + 0.006 * s * o - 0.027 * c * o
+            + 0.452 * s * c
+            + 0.299;
+        let fc = t + 1.283 * t * t - 0.374 * t - 0.015;
+        let d = 0.278 * s + 0.034 * c + 0.022 * o - 0.018 * s * o - 0.027 * c * o - 0.584 * s * c
+            + 0.078;
+        let por = fc + 1.636 * d - 0.107 - 0.097 * s + 0.043;
+        let b = (1500f32 / 33.).ln() / (fc / wp).ln();
+        let k = 1930. * (por - fc).powf(3. - 1. / b) / 3.6e6;
+        let s33 = 1.636 * d - 0.107;
+        let e = -21.67 * s - 27.93 * c - 81.97 * s33
+            + 71.12 * s * s33
+            + 8.29 * c * s33
+            + 14.05 * s * c
+            + 27.16;
+        Self {
+            fc,
+            wp,
+            por,
+            b,
+            k,
+            entry: e + 0.02 * e * e - 0.113 * e - 0.70,
+        }
+    }
+    fn conductivity(&self, theta: f32) -> f32 {
+        self.k * (theta / self.por).clamp(0., 1.).powf(3. + 2. * self.b)
+    }
+    fn potential(&self, theta: f32) -> f32 {
+        let p = if theta <= self.wp {
+            1500.
+        } else if theta < self.fc {
+            (33. * (self.fc / theta).powf(self.b)).min(1500.)
+        } else if theta >= self.por {
+            0.
+        } else {
+            33. - (33. - self.entry) * (theta - self.fc) / (self.por - self.fc)
+        };
+        -p / 10.
+    }
+}

@@ -290,12 +290,39 @@ pub fn solve_plane(
     duration: f32,
     ks: f32,
     suction: f32,
+    storage: f32,
+    min_perc: f32,
+    interception_m: f32,
+    depression: f32,
+    length: f32,
+    alpha: f32,
+) -> Result<(Vec<Row>, f32, f32), Box<dyn Error>> {
+    solve_plane_with_runon(
+        shape,
+        duration,
+        ks,
+        suction,
+        storage,
+        min_perc,
+        interception_m,
+        depression,
+        length,
+        alpha,
+        0.,
+    )
+}
+pub(crate) fn solve_plane_with_runon(
+    shape: &[(f32, f32)],
+    duration: f32,
+    ks: f32,
+    suction: f32,
     mut storage: f32,
     min_perc: f32,
     interception_m: f32,
     depression: f32,
     length: f32,
     alpha: f32,
+    runon: f32,
 ) -> Result<(Vec<Row>, f32, f32), Box<dyn Error>> {
     let mut times = vec![0.];
     let mut rates = Vec::new();
@@ -391,10 +418,10 @@ pub fn solve_plane(
         });
     }
     let (storm, wet_duration, terminal_rate) = surface_excess(&mut rows, depression, times.len());
-    let mut runoff = storm;
+    let mut runoff = storm + runon;
     if storm > 0. && terminal_rate > 0. {
         let exponent = 1.5;
-        let velocity = storm / wet_duration;
+        let velocity = runoff / wet_duration;
         let relative_time =
             (length / (alpha * velocity.powf(exponent - 1.))).powf(1. / exponent) / wet_duration;
         let relative_rate = terminal_rate / velocity;

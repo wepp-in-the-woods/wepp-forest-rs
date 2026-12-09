@@ -1,6 +1,7 @@
 //! Continuous no-irrigation Forest hillslope.
 pub mod channel_water;
 mod erosion;
+mod frost;
 mod hbp;
 mod plant;
 mod soil;
@@ -300,6 +301,7 @@ pub fn run_output(
                     snow_params,
                     previous_temp,
                     year == 1 && julian == 1,
+                    |_, _, _, _, _| {},
                 );
             } else {
                 pack.end_winter();

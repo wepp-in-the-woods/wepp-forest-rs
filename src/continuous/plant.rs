@@ -60,9 +60,13 @@ impl Plant {
             / (dlt + gma * (1. + 0.34 * wind));
         let adjust = (0.04 * (wind - 2.) - 0.004 * (ed / vapor(hi) * 100. - 45.))
             * (self.height / 3.).powf(0.3);
-        let kcbadj = kcb + adjust;
+        let kcbadj = if self.lai > 0. && self.root > 0. {
+            kcb + adjust
+        } else {
+            0.
+        };
         let shade = (-0.45 * self.lai).exp();
-        let etke = kcbadj * shade;
+        let etke = if kcbadj > 0. { kcbadj * shade } else { 1.2 };
         let l = &layers[0];
         let tew = 1000. * (l.theta_fc - 0.3 * l.wp) * l.dz;
         let rew = 57.856 * (l.theta_fc - l.wp) + 0.280;

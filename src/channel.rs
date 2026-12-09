@@ -291,6 +291,7 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
         plane.azm as f32,
         cli.metadata.deglat as f32,
         cli.metadata.elev as f32,
+        &cli.monthly,
     )?;
     fs::create_dir(output)?;
     let mut wb = BufWriter::new(fs::File::create(output.join("chanwb.out"))?);
