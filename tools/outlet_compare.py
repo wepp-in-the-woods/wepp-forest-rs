@@ -46,7 +46,7 @@ def timestep_peaks(rows, days):
     return peaks
 
 
-def compare(reference, candidate, rust=False):
+def compare(reference, candidate, rust=False, timestep_differences=None):
     for kind, name in [("daily", "runs/chanwb.out"), ("timestep", "runs/chan.out"),
                        ("event", "output/ebe_pw0.txt")]:
         a = series(reference/name, kind)
@@ -95,6 +95,12 @@ def compare(reference, candidate, rust=False):
             if abs(event[2]-1102.57) > 0.25 or abs(event[1]-0.03587) > 0.001:
                 raise ValueError(f"lost or mistimed P23 outlet event {event}")
         if kind == "timestep":
+            if timestep_differences is not None:
+                with timestep_differences.open("w", newline="") as stream:
+                    writer = csv.writer(stream)
+                    writer.writerow(("year", "day", "element", "channel", "second", "present_in"))
+                    for key in sorted(a.keys() ^ b.keys()):
+                        writer.writerow((*key, "reference" if key in a else "rust"))
             before = timestep_peaks(a, reference_days)
             after = timestep_peaks(b, candidate_days)
             print("daily first printed peak times differing", sum(before[k] != after[k] for k in before))
@@ -105,8 +111,8 @@ def compare(reference, candidate, rust=False):
                 print(label, "first printed peak", peak, rows[peak])
 
 
-def compare_rust(reference, candidate):
-    compare(reference, candidate, rust=True)
+def compare_rust(reference, candidate, timestep_differences=None):
+    compare(reference, candidate, rust=True, timestep_differences=timestep_differences)
 
 
 def daily_error_changes(before, after, reference, output):

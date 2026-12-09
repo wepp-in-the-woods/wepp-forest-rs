@@ -424,8 +424,7 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn limited_detachment_at_matched_forest_water() {
+    fn matched_water_fixture() -> (Geometry, [(f64, f64, f64, f64); 5]) {
         // Low-gradient P23, measured HBP class supplies and CHNRT outlet water.
         let geometry = Geometry {
             width: 0.7,
@@ -442,6 +441,62 @@ mod tests {
             (0.0009843, 1.6, 0.2550801650, 0.0636730013),
             (0.0006562, 2.65, 0.4647198180, 0.0812372008),
         ];
+        (geometry, particles)
+    }
+
+    #[test]
+    fn enddet_at_matched_forest_water() {
+        let (geometry, particles) = matched_water_fixture();
+        for (erodibility, volume, peak, classes, expected_kg, width, trials) in [
+            (
+                0.003,
+                79.45327759,
+                0.009688227437,
+                [1.24971390, 5.51493142, 8.65186537, 18.00990528, 29.81821080],
+                67.73875324,
+                1.02092719,
+                &[(2542.197, 0.00663674157, 0.00575808)][..],
+            ),
+            (
+                0.01,
+                1412.473633,
+                0.01717187464,
+                [0.; 5],
+                1322.53133445,
+                1.32720852,
+                &[
+                    (2566.808, 0.0103692506, 0.022767),
+                    (2603.350, 0.0103681944, 0.000201),
+                ][..],
+            ),
+        ] {
+            let mut hills = std::array::from_fn(|_| Hill::default());
+            hills[1].classes = classes;
+            let mut bed = Bed::new(900., 0.0001, erodibility, 2.29669996);
+            let before = bed.clone();
+            let (export, _, _) = sediment(
+                &geometry, &hills, volume, peak, 0.0105, 0.03, &particles, &mut bed,
+            )
+            .unwrap();
+            assert!((export - expected_kg).abs() < 0.002, "{export}");
+            assert_eq!(bed.enddet_trials.len(), trials.len());
+            for (&(segment, position, fifth_flux, error), &(x, capacity, relative)) in
+                bed.enddet_trials.iter().zip(trials)
+            {
+                assert_eq!(segment, 9);
+                assert!((position - x).abs() < 0.02, "{position}");
+                assert!((fifth_flux - capacity * width).abs() < 2e-8);
+                assert!((error - relative).abs() < 2e-6);
+            }
+            assert_eq!(bed.depth_ft[9], before.depth_ft[9]);
+            assert_eq!(bed.bottom[9], before.bottom[9]);
+            assert_eq!(bed.erodible_width[9], before.erodible_width[9]);
+        }
+    }
+
+    #[test]
+    fn limited_detachment_at_matched_forest_water() {
+        let (geometry, particles) = matched_water_fixture();
         for (volume, peak, classes, depth, accepted_depth, forest_kg) in [
             // Year 1/day 201, CASE12 II. Year 2/day 88, CASE34 IV.
             (
@@ -604,6 +659,8 @@ struct Bed {
     side_ft: f64,
     erodibility: f64,
     trace: bool,
+    #[cfg(test)]
+    enddet_trials: Vec<(usize, f64, f64, f64)>,
 }
 
 impl Bed {
@@ -614,6 +671,8 @@ impl Bed {
             bottom: [bottom; 11],
             side_ft: side_m * 3.281,
             erodibility,
+            #[cfg(test)]
+            enddet_trials: Vec::new(),
             trace: std::env::var_os("WEPP_CHANNEL_SEDIMENT_TRACE").is_some(),
         }
     }
@@ -1002,18 +1061,61 @@ fn sediment(
             previous = [0.; 5];
         }
         let mut accepted_flux = None;
-        if remaining > 0. {
-            if case34 && (0..5).all(|k| cap[k] <= supply[k]) {
+        if case34 {
+            if (0..5).all(|k| cap[k] <= supply[k]) {
                 return Err(format!("unsupported CASE34 case III in segment {i}").into());
             }
-            if case34 && previous.iter().any(|rate| *rate > 0.) {
-                let potential: [f64; 5] =
-                    std::array::from_fn(|k| supply[k] + previous[k] * dx / (2. * w));
-                let capacity = super::channel_capacity::ws18_trncap(shear, &potential, &diam, &spg);
-                if (0..5).all(|k| capacity[k] <= potential[k]) {
-                    return Err(format!("unsupported ENDDET transition in segment {i}").into());
+            let mut potential: [f64; 5] =
+                std::array::from_fn(|k| supply[k] + previous[k] * dx / (2. * w));
+            let mut capacity = super::channel_capacity::ws18_trncap(shear, &potential, &diam, &spg);
+            if (0..5).all(|k| capacity[k] <= potential[k]) {
+                // openWEPP ce22bcd ws27_case4_enddet_bracket_closure.
+                // Positions here are spans measured from the upper endpoint.
+                let mut low = 0.;
+                let mut high = dx;
+                let mut span = dx;
+                let mut propose = true;
+                for evaluation in 1..=4 {
+                    if propose {
+                        span = (0..5)
+                            .filter(|&k| potential[k] > capacity[k] && previous[k].abs() > 1e-12)
+                            .map(|k| 2. * (capacity[k] * w - flux[k] - side[k] * dx) / previous[k])
+                            .fold(dx, f64::min)
+                            .max(low);
+                    }
+                    potential = std::array::from_fn(|k| {
+                        (flux[k] + side[k] * dx + previous[k] * span / 2.) / w
+                    });
+                    capacity = super::channel_capacity::ws18_trncap(shear, &potential, &diam, &spg);
+                    let total = capacity.iter().sum::<f64>();
+                    let error = (total - potential.iter().sum::<f64>()).abs();
+                    #[cfg(test)]
+                    bed.enddet_trials
+                        .push((i, upper_x + span, capacity[4] * w, error / total));
+                    if bed.trace {
+                        eprintln!(
+                            "SED enddet segment={i} evaluation={evaluation} position_ft={} tapered_detachment_kg={} width_ft={w} potential={potential:?} capacity={capacity:?} relative_error={}",
+                            upper_x + span,
+                            previous.iter().sum::<f64>() * span * 0.5 * duration * 0.4536,
+                            error / total
+                        );
+                    }
+                    if evaluation == 4 || (total > 1e-12 && error < 0.01 * total) {
+                        break;
+                    }
+                    propose = (0..5).all(|k| capacity[k] <= potential[k]);
+                    if propose {
+                        high = span;
+                    } else {
+                        low = span;
+                        span = (low + high) / 2.;
+                    }
                 }
+                lower_capacity = std::array::from_fn(|k| capacity[k] * w);
+                accepted_flux = Some(lower_capacity);
             }
+        }
+        if remaining > 0. && accepted_flux.is_none() {
             // Forest DETACH and openWEPP ce22bcd ws23_detach_case4_iterative_closure.
             // Every DCAP evaluation starts from the same endpoint geometry.
             let evaluate = |excess, max_rate| -> Result<_, Box<dyn Error>> {
@@ -1088,7 +1190,6 @@ fn sediment(
             );
         }
         for k in 0..5 {
-            let added = (previous[k] + downstream[k]) * remaining / 2.;
             let supplied = start_flux[k] + side[k] * remaining;
             if let Some(accepted) = accepted_flux {
                 flux[k] = accepted[k];
@@ -1096,6 +1197,7 @@ fn sediment(
                 detached += exchange.max(0.);
                 deposited += (-exchange).max(0.);
             } else {
+                let added = (previous[k] + downstream[k]) * remaining / 2.;
                 flux[k] = supplied + added;
                 detached += added * duration * 0.4536;
             }

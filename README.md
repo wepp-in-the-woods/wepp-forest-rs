@@ -442,3 +442,44 @@ python3 tools/replay_m5.py "$out/m4" "$out/floor" --shallow --candidate-watershe
 python3 tools/replay_m5.py "$out/m4" "$out/flat" --deposition --candidate-watershed /tmp/rec-fix-both
 python3 tools/replay_m5.py "$out/m4" "$out/limited" --limited --candidate-watershed /tmp/rec-fix-both
 ```
+
+### M5 detachment ending inside a channel segment
+
+The sensitivity decks start from the 0.002 limited control. Only the matching erodibility fields in the channel and soil inputs change. CASE34 first tests capacity against upstream plus full-segment lateral supply, then against that supply plus the full-span tapered upstream detachment. When the second comparison saturates every class, ENDDET shortens the detaching span. The trace records each trial's ending position, upstream tapered contribution (kg), potential and TRNCAP capacity (lb/s/ft), and summed relative load error. The accepted class flux is capacity times flow width. All five lower rates are zero and the lower endpoint retains its entering geometry. The mass budget uses accepted flux minus upstream and lateral supply over the event duration.
+
+With candidate water on 2/88 (0.003), segment 9 ends detaching at 2542.20 ft on its first evaluation. Its accepted fifth capacity is 0.00663674 lb/s/ft and the tenth segment exports 67.74 kg. With Rust water and the same passes, volume is 79.704895 versus 79.453278 m³, peak is 0.009719627 versus 0.009688227 m³/s, and the first trial ends at 2545.32 ft. On 1/7 (0.01), the matched-water trials end at 2566.81 and 2603.35 ft with relative errors 0.022767 and 0.000201. Fifth capacity changes from 0.01036925 to 0.01036819 lb/s/ft. Both Rust lanes reproduce the two-evaluation exits at segment 9 on 1/7 and 1/10 and at segment 10 on 1/14 and 1/15. Rust and both Forest references print 1322.53 kg on 1/7 and 1101.72 kg on 1/10.
+
+Three-year masses in kg. Printed outlet sums use the daily two-decimal values. Forest accumulates positive and negative segment exchange after summing classes. Rust accumulates positive and negative exchange per class, including partial segments in CASE12.
+
+| Erodibility | Watershed / passes | Raw outlet | Printed outlet | Gross entrainment | Gross deposition |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 0.003 | Release / Forest | 12795.449942 | 12795.48 | 11064.312 | 7865.459 |
+| 0.003 | Candidate / Forest | 12810.359532 | 12810.34 | 11063.376 | 7849.614 |
+| 0.003 | Rust / Forest | 12810.579054 | 12810.57 | 11074.282 | 7860.301 |
+| 0.003 | Rust / Rust | 12810.701372 | 12810.71 | 11074.284 | 7860.742 |
+| 0.01 | Release / Forest | 27457.793185 | 27457.80 | 25726.666 | 7865.459 |
+| 0.01 | Candidate / Forest | 27470.490531 | 27470.50 | 25723.520 | 7849.614 |
+| 0.01 | Rust / Forest | 27470.714492 | 27470.70 | 25734.469 | 7860.351 |
+| 0.01 | Rust / Rust | 27470.829787 | 27470.82 | 25734.463 | 7860.792 |
+
+For both pass producers and both sensitivities the largest printed difference from the release is +6.06 kg on 2/240 (47.89 versus 41.83 kg). Against the candidate the largest is on 2/88, +0.25 kg at 0.003 and +0.26 kg at 0.01. All lanes agree on positive-export dates. Each lane matches its own 0.002 daily and timestep water files byte for byte. All 1095 daily keys agree across implementations. Rust emits 118498 timestep keys, with 572 missing and 429 extra versus the release and 286 missing and 286 extra versus the candidate. Each comparison records the individual differing timestep keys and every daily printed mass in CSV.
+
+Run from the Rust checkout. GDB supplies the raw Forest masses. The default reference is the b96bfced release. The separate candidate executable is from 2219599f.
+
+```bash
+out=$(mktemp -d /tmp/enddet-validation.XXXXXX)
+cargo build --release --locked
+cargo test --workspace --locked
+python3 tools/replay_event.py
+python3 tools/replay_p1.py ../wepp-forest "$out/p1"
+python3 tools/replay_continuous.py ../wepp-forest "$out/m2"
+python3 tools/replay_m3.py ../wepp-forest "$out/m3"
+python3 tools/run_m4.py --case sediment ../wepp-forest "$out/standalone"
+python3 tools/replay_m4.py ../wepp-forest "$out/m4" --candidate-watershed /tmp/rec-fix-both
+for mode in shallow deposition limited; do
+    python3 tools/replay_m5.py "$out/m4" "$out/$mode" --"$mode" --candidate-watershed /tmp/rec-fix-both
+done
+for v in 0.003 0.01; do
+    python3 -u tools/replay_m5.py "$out/m4" "$out/enddet-$v" --enddet "$v" --limited-control "$out/limited" --candidate-watershed /tmp/rec-fix-both
+done
+```
