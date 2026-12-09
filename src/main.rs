@@ -1,0 +1,83 @@
+use openwepp_climate_runtime_adapter::{SharedClimateDailyForcing, build_climate_runtime_request};
+use openwepp_input_contract::parsers::{climate, management, slope, soil};
+use std::{env, error::Error, fs, path::Path, process::ExitCode};
+use wepp_forest_rs::infiltration::cumulative_infiltration_m;
+
+const USAGE: &str = "wepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man\nwepp-forest-rs forcing CLIMATE.cli\nwepp-forest-rs infiltration EFFECTIVE_TIME_S PREVIOUS_M KS_M_S SUCTION_M";
+
+fn run() -> Result<(), Box<dyn Error>> {
+    let args: Vec<_> = env::args().skip(1).collect();
+    match args.as_slice() {
+        [cmd] if cmd == "--help" || cmd == "-h" => println!("{USAGE}"),
+        [cmd, slp, cli, sol, man] if cmd == "inputs" => {
+            let slope = slope::parse_slope_file(
+                Path::new(slp),
+                slope::SlopeParserOptions::compatibility(),
+            )?;
+            let climate = climate::parse_climate_file(
+                cli,
+                climate::ParserMode::Compatibility(Default::default()),
+            )?;
+            let soil = soil::parse_soil(
+                &fs::read_to_string(sol)?,
+                soil::SoilParserOptions {
+                    mode: soil::ParserMode::Compatibility,
+                    allow_legacy_aliases: true,
+                    ..Default::default()
+                },
+            )?;
+            let management =
+                management::parse_management_from_path(man, management::ParseMode::Compatibility)?;
+            println!(
+                "slope_ofes={} climate_days={} soil_profiles={} management_ofes={}",
+                slope.ofe_count,
+                climate.daily_records.len(),
+                soil.ofes.len(),
+                management.topology_count
+            );
+        }
+        [cmd, cli] if cmd == "forcing" => {
+            let climate = climate::parse_climate_file(
+                cli,
+                climate::ParserMode::Compatibility(Default::default()),
+            )?;
+            let forcing = build_climate_runtime_request(&climate)?;
+            let stdout = std::io::stdout();
+            let mut out = stdout.lock();
+            use std::io::Write;
+            writeln!(out, "year,month,day,precip_m,duration_s,peak_intensity_m_s")?;
+            for day in forcing.daily_forcing {
+                let (year, month, day, precip, duration, peak) = match day {
+                    SharedClimateDailyForcing::NoBreakpoint(d) => {
+                        (d.year, d.mon, d.day, d.prcp, d.stmdur, d.mxint)
+                    }
+                    SharedClimateDailyForcing::Breakpoint(d) => {
+                        (d.year, d.mon, d.day, d.prcp, d.stmdur, d.mxint)
+                    }
+                };
+                writeln!(out, "{year},{month},{day},{precip},{duration},{peak}")?;
+            }
+        }
+        [cmd, time, previous, ks, suction] if cmd == "infiltration" => {
+            let depth = cumulative_infiltration_m(
+                time.parse()?,
+                previous.parse()?,
+                ks.parse()?,
+                suction.parse()?,
+            );
+            println!("{depth}");
+        }
+        _ => return Err(USAGE.into()),
+    }
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("{err}");
+            ExitCode::FAILURE
+        }
+    }
+}

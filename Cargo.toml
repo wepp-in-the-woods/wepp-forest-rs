@@ -1,0 +1,24 @@
+[package]
+name = "wepp-forest-rs"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+openwepp-climate-runtime-adapter = { path = "third_party/openwepp/crates/openwepp-climate-runtime-adapter" }
+openwepp-input-contract = { path = "third_party/openwepp/crates/openwepp-input-contract" }
+
+[workspace]
+members = ["third_party/openwepp/crates/*"]
+resolver = "3"
+
+# Metadata inherited by the imported openWEPP crates.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+repository = "https://github.com/rogerlew/openWEPP"
+
+[workspace.lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage)"] }
