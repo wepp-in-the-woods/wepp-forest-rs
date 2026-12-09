@@ -548,9 +548,8 @@ growth, harvest and residue carry. Both engines produce 6,210 daily rows,
 408 element rows and zero runoff events. On June 1, 2008 (day 153), the
 release gives LAI 0.005754, root depth 0.029175 m and biomass 0.0009022
 kg/m². The largest soil-water difference against the unrounded reference
-is 0.00289 mm on August 11, 2012. P26 stops at slope initialization on
-OFE 3 in both engines. The dated reference divides by zero in PROFIL at
-two coincident profile ordinates. Charleston now reads its 4.31 CLIGEN and
+is 0.00289 mm on August 11, 2012. The dated P26 reference divides by zero in PROFIL on OFE 3 at two
+coincident profile ordinates. Rust reports a slope-point ordering error. Charleston now reads its 4.31 CLIGEN and
 97.3 management files and reaches the fallow road-blading schedule.
 
 For locally mounted original projects, run
@@ -593,4 +592,4 @@ The six-year `palouse-harvest-local-20261202` project sends hills 2, 3 and 1 int
 python3 tools/replay_palouse_network.py ../wepp-forest /tmp/palouse-network-new --candidate-watershed /tmp/rec-fix-both
 ```
 
-The replay verifies input manifest SHA-256 `eba24418ac0c1998040ccb4a06410b8a56beed22d26abc4f0abccdeb85f561be` from the local WEPPcloud archive, regenerates the three dated Forest passes, and compares all 2,192 days through 2013-12-31. Rust and both Forest watersheds sum to 0.27 kg in daily printed sediment. The unrounded Rust export is 0.268709 kg. The largest daily volume discrepancy occurs on 2008-01-07, with 43.69 m³ outflow and 10.58 m³ loss in Rust versus 46.64 m³ and 7.51 m³ in both references. A candidate TRNLOS probe traced this to conductivity at 8.02490e-8 m/s versus 1.30720e-7 m/s in Rust, with 54.87 m³ runon and 0.000341444 m suction in both. The Rust pass producer reports unsupported dynamic conductivity on all three original hills.
+The replay verifies input manifest SHA-256 `eba24418ac0c1998040ccb4a06410b8a56beed22d26abc4f0abccdeb85f561be` from the local WEPPcloud archive, regenerates the three dated Forest passes, and compares all 2,192 days through 2013-12-31. Rust and both Forest watersheds sum to 0.27 kg in daily printed sediment. The unrounded Rust export is 0.268709 kg. The largest daily volume discrepancy occurs on 2008-01-07, with 43.69 m³ outflow and 10.58 m³ loss in Rust versus 46.64 m³ and 7.51 m³ in both references. A candidate TRNLOS probe traced this to conductivity at 8.02490e-8 m/s versus 1.30720e-7 m/s in Rust, with 54.87 m³ runon and 0.000341444 m suction in both. Rust pass production currently stops at the management schedules on hills 1 and 3 and at the two crop slots on hill 2.
