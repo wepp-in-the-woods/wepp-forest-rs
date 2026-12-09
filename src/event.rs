@@ -35,11 +35,20 @@ fn equivalent_friction(surface: &Surface) -> f32 {
     let relative_roughness = (surface.roughness_m / surface.initial_roughness_m).min(1.);
     let initial = (3.024 - 5.042 * (-161. * surface.initial_roughness_m).exp()).exp();
     let rough = 0.5 * initial.powf(1.128) * (-3.088 * (1. - relative_roughness)).exp();
-    let live = surface.canopy_height_m / surface.max_height_m * surface.max_live_friction;
+    let live = if surface.max_height_m > 0. {
+        surface.canopy_height_m / surface.max_height_m * surface.max_live_friction
+    } else {
+        0.
+    };
     let interrill =
         rough.max(4.07) - 4.07 + 14.5 * surface.interrill_cover.powf(1.5544) + 4.07 + live;
     let rill = 4.5 * surface.rill_cover.powf(1.5544) + live + 1.11;
-    interrill + surface.rill_width_m / surface.rill_spacing_m * (rill - interrill)
+    let fraction = surface.rill_width_m / surface.rill_spacing_m;
+    if fraction < 1. {
+        interrill + fraction * (rill - interrill)
+    } else {
+        interrill
+    }
 }
 
 pub fn alpha(surface: &Surface) -> f32 {
@@ -418,8 +427,28 @@ pub(crate) fn solve_plane_with_runon(
         });
     }
     let (storm, wet_duration, terminal_rate) = surface_excess(&mut rows, depression, times.len());
-    let mut runoff = storm + runon;
-    if storm > 0. && terminal_rate > 0. {
+    let runoff = if storm > 0. {
+        if runon > 0. && std::env::var_os("WEPP_CHANNEL_RECESSION_TRACE").is_some() {
+            eprintln!(
+                "QINF {alpha} {length} {ks} {wet_duration} {terminal_rate} {}",
+                storm + runon
+            );
+        }
+        recession_runoff(storm + runon, wet_duration, terminal_rate, length, alpha)
+    } else {
+        runon
+    };
+    Ok((rows, storm, runoff))
+}
+
+fn recession_runoff(
+    mut runoff: f32,
+    wet_duration: f32,
+    terminal_rate: f32,
+    length: f32,
+    alpha: f32,
+) -> f32 {
+    if terminal_rate > 0. {
         let exponent = 1.5;
         let velocity = runoff / wet_duration;
         let relative_time =
@@ -436,7 +465,7 @@ pub(crate) fn solve_plane_with_runon(
         };
         runoff *= factor;
     }
-    Ok((rows, storm, runoff))
+    runoff
 }
 
 /// DEPSTO retains and infiltrates water in depressions between bursts of
@@ -519,6 +548,35 @@ fn surface_excess(rows: &mut [Row], depression: f32, forcing_points: usize) -> (
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn recession_uses_final_wet_interval_and_combined_depth() {
+        // Four endpoints including a dry tail. A different infiltration
+        // increment on each interval exposes endpoint/interval confusion.
+        let mut rows: Vec<_> = [
+            (0., 0., 0.),
+            (10., 0.002, 0.),
+            (20., 0.003, 0.004),
+            (30., 0.0035, 0.004),
+        ]
+        .into_iter()
+        .map(|(time, infiltration, excess)| super::Row {
+            time,
+            infiltration,
+            excess,
+            liquid: infiltration + excess,
+            ..Default::default()
+        })
+        .collect();
+        let (storm, wet, rate) = super::surface_excess(&mut rows, 0., 4);
+        assert_eq!((storm, wet), (0.004, 10.));
+        assert!((rate - 0.0001).abs() < 1e-10);
+        // At unit velocity and terminal rate the dimensionless QINF
+        // solutions for relative times 1 and 4 are 0.62202 and 0.1.
+        assert!((super::recession_runoff(1., 1., 1., 1., 1.) - 0.6220237).abs() < 1e-6);
+        assert!((super::recession_runoff(1., 1., 1., 8., 1.) - 0.1).abs() < 1e-7);
+        assert_eq!(super::recession_runoff(1., 1., 0., 8., 1.), 1.);
+    }
+
     #[test]
     fn p23_recession() {
         let (rows, storm, q) = super::replay().unwrap();

@@ -16,7 +16,8 @@ pub struct Water {
     previous_ks: f32,
     kcb: f32,
     rawp: f32,
-    rough: f32,
+    surface: event::Surface,
+    cover_state: super::plant::ResidueCover,
     kinetic_energy: f32,
     cec: f32,
     area: f32,
@@ -63,6 +64,25 @@ impl Water {
             },
         )?;
         let pars = pm.lookup_record(&scenario.meta.name, pmetpara::ParseMode::Compatibility)?;
+        let (spacing, rill_width) = super::plant::rill_geometry(ini);
+        let PlantScenarioData::Cropland(residue) = &mg.registries.plants[ini.iresd - 1].data else {
+            return Err("expected cropland residue".into());
+        };
+        let cover_state = super::plant::ResidueCover::new(ini, residue);
+        let rough = (ini.residue_line[3] as f32).max(0.006);
+        let surface = event::Surface {
+            canopy_height_m: 0.,
+            initial_roughness_m: rough,
+            roughness_m: rough,
+            interrill_cover: ini.base_line[5] as f32,
+            rill_cover: ini.residue_line[2] as f32,
+            max_height_m: crop.growth_line[7] as f32,
+            max_live_friction: crop.growth_line[4] as f32,
+            rill_spacing_m: spacing,
+            rill_width_m: rill_width,
+            length_m: length,
+            slope,
+        };
         let plant = Plant::new(crop, ini.base_line[1] as f32, 0., 0.);
         let snow = snow::parse_snow_file(
             dir.join("snow.txt"),
@@ -99,7 +119,8 @@ impl Water {
             rawp: pars.rawp as f32,
             kinetic_energy: ini.residue_line[0] as f32 * 15.,
             cec: profile.ofes[0].layers[0].cec_meq_100g as f32,
-            rough: ini.residue_line[3] as f32,
+            surface,
+            cover_state,
             area: length * width,
             length,
             slope,
@@ -118,6 +139,11 @@ impl Water {
         runon: f32,
         hill_duration: f32,
     ) -> Result<(f32, f32), Box<dyn Error>> {
+        let ridge_fraction =
+            (self.surface.rill_spacing_m - self.surface.rill_width_m) / self.surface.rill_spacing_m;
+        (self.surface.interrill_cover, self.surface.rill_cover) =
+            self.cover_state.advance(&mut self.plant, ridge_fraction);
+        self.surface.canopy_height_m = self.plant.height;
         let sky = solar::sunmap(d.rad as f32, j as i32, self.geo);
         let rain = d.prcp as f32;
         let (avks, sm) = self.column.hydraulic();
@@ -127,7 +153,9 @@ impl Water {
         let sc = 0.736 + 0.19 * top.sand;
         let crust = (sc / (1. + (45.19 - 46.68 * sc) / (100. * wetfront))).max(0.20);
         let cke = (-0.0028 + 0.0113 * top.sand + 0.125 * top.clay / self.cec).clamp(0.0001, 0.01);
-        let exponent = (-cke * self.kinetic_energy * (1. - self.rough.min(0.04) / 0.04)).max(-25.);
+        let exponent =
+            (-cke * self.kinetic_energy * (1. - self.surface.roughness_m.min(0.04) / 0.04))
+                .max(-25.);
         let sealing = crust + (1. - crust) * exponent.exp();
         let ks = if let Some(f) = &self.frost {
             f.conductivity(&mut self.column, sealing)
@@ -170,7 +198,7 @@ impl Water {
                             sky.cloud_fraction,
                             d.vwind as f32,
                             self.albedo,
-                            self.rough,
+                            self.surface.roughness_m,
                             s,
                             rho,
                         );
@@ -211,8 +239,10 @@ impl Water {
                 }
             }
         }
-        let depression =
-            (0.112 * self.rough + 3.1 * self.rough.powi(2) - 1.2 * self.rough * self.slope).max(0.);
+        let depression = (0.112 * self.surface.roughness_m
+            + 3.1 * self.surface.roughness_m.powi(2)
+            - 1.2 * self.surface.roughness_m * self.slope)
+            .max(0.);
         let mut local = 0.;
         let mut routed = 0.;
         if liquid > 0. && shape.iter().any(|r| r.1 > ks) {
@@ -239,7 +269,7 @@ impl Water {
                 0.,
                 depression,
                 self.length,
-                (self.slope * 8. * 9.807 / 1.11).sqrt(),
+                event::alpha(&self.surface),
                 runon / self.area,
             )?;
             local = excess * self.area;
@@ -252,6 +282,9 @@ impl Water {
             let mut td = hill_duration.max(if warm_rain { d.stmdur as f32 } else { 0. });
             if td <= 0. {
                 td = 86400.;
+            }
+            if std::env::var_os("WEPP_CHANNEL_RECESSION_TRACE").is_some() {
+                eprintln!("TRNLOS {} {j} {ks} {sm} {td} {runon} {liquid}", d.year);
             }
             let t = td * ks / sm;
             let pot =

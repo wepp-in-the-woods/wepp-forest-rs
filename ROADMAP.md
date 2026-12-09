@@ -16,7 +16,9 @@ The first delivery target is a continuous forest hillslope run that takes an exi
 
 Both M4 decks now route either producer’s HBP through a weather-driven fallow channel soil column. Run `python3 tools/replay_m4.py ../wepp-forest NEW_DIR` for the eight-run comparison or `python3 tools/run_m4.py --case sediment ../wepp-forest NEW_DIR` for the standalone P23 watershed.
 
-P23 day 2 matches the release at printed precision for transmission loss (2.48 m³), outflow (1,794.46 m³), storage (36.24 m³) and the 2,400 s rise (0.0208 m³/s). Both columns thaw by day 61. Rust has 27.58 mm ice on day 60 against 28.38 mm in Forest. Three-year outflow with Forest passes exceeds the reference by 30.39 m³ on baseline and 46.53 m³ on P23. The next channel-water investigation starts with the day-28 terminal infiltration rate and friction coefficient entering QINF. General sediment overload and bed erosion need separate decks. [Full matrix and probe results](README.md#m5-channel-freeze-and-thaw)
+The day-28 QINF caller and Green-Ampt precision defects have independent before/after tests in Forest candidate `2219599fb`. The candidate and Rust give 0.01 m³ loss, 525.34 m³ outflow and 15.52 m³ storage on P23. The dated release remains the three-year comparator. Pass `--candidate-watershed PATH` to the M4 replay to compare both references with each producer.
+
+The day-2 loss and 2,400 s rise still match, and both columns thaw by day 61. The next channel-water discrepancy above 0.05 m³ against the candidate is on year 1/day 61, when TRNLOS uses 31,932 s in Rust and 86,400 s in Forest. Year 3/day 243 reaches the same branch with different soil suction. General sediment overload and bed erosion require separate decks. [Measured histories and exact replay commands](README.md#m5-channel-recession)
 
 ## M3 measured histories
 

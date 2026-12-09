@@ -83,3 +83,35 @@ def compare(reference, candidate, rust=False):
 
 def compare_rust(reference, candidate):
     compare(reference, candidate, rust=True)
+
+
+def daily_error_changes(before, after, reference, output):
+    """Compare printed daily errors with one hillslope producer and one reference."""
+    writer = csv.writer(output)
+    writer.writerow(("case", "year", "day", "field", "reference_m3", "before_m3",
+                     "after_m3", "change_in_absolute_error_m3", "result"))
+    for case in ("baseline", "sediment"):
+        truth = series(reference/case/"runs/chanwb.out", "daily")
+        path = f"{case}-forest-rust/routed/chanwb.out"
+        old, new = series(before/path, "daily"), series(after/path, "daily")
+        if len(truth) != 1095 or truth.keys() != old.keys() or truth.keys() != new.keys():
+            raise ValueError(f"incomplete {case} comparison")
+        for key, row in sorted(truth.items()):
+            for i, field in ((1, "outflow"), (2, "storage"), (4, "loss")):
+                target, previous, current = (round(v * 100) for v in (row[i], old[key][i], new[key][i]))
+                change = abs(current - target) - abs(previous - target)
+                result = "improved" if change < 0 else "worsened" if change > 0 else "unchanged"
+                writer.writerow((case, *key[:2], field, row[i], old[key][i], new[key][i],
+                                 change / 100, result))
+
+
+if __name__ == "__main__":
+    import argparse
+    from pathlib import Path
+    import sys
+
+    parser = argparse.ArgumentParser(description=daily_error_changes.__doc__)
+    for name in ("before", "after", "reference"):
+        parser.add_argument(name, type=Path)
+    args = parser.parse_args()
+    daily_error_changes(args.before, args.after, args.reference, sys.stdout)

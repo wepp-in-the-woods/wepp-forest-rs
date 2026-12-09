@@ -1,7 +1,7 @@
 //! Established perennial branch of Forest INIT1/INITGR/GROW, EVAPPM and SWU.
 use super::soil::Layer;
 use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Day;
-use openwepp_input_contract::parsers::management::PlantCroplandData;
+use openwepp_input_contract::parsers::management::{InitialCroplandData, PlantCroplandData};
 pub struct Plant {
     pub mass: f32,
     pub cover: f32,
@@ -123,5 +123,68 @@ impl Plant {
             }
         }
         used
+    }
+}
+
+// INFILE sets the starting geometry before FRCFAC blends the rill and
+// interrill portions of each metre of surface.
+pub(super) fn rill_geometry(ini: &InitialCroplandData) -> (f32, f32) {
+    let spacing = if ini.residue_line[4] > 0. {
+        ini.residue_line[4] as f32
+    } else {
+        1.
+    };
+    let width = if ini.thaw_line[4] > 0. {
+        ini.thaw_line[4] as f32
+    } else if ini.rtyp == 1 {
+        0.15
+    } else {
+        spacing
+    };
+    (spacing, width.min(spacing))
+}
+
+// DECOMP and COVCAL on the zero-production cropland paths.
+pub(super) struct ResidueCover {
+    ridge_mass: f32,
+    rill_mass: f32,
+    standing: f32,
+    cf: f32,
+    standing_fraction: f32,
+    basal: f32,
+    harvest_mass: f32,
+}
+impl ResidueCover {
+    pub(super) fn new(ini: &InitialCroplandData, res: &PlantCroplandData) -> Self {
+        let cf = res.canopy_line[4] as f32;
+        let mass = |fraction: f64| -(1. - (fraction as f32).min(0.999)).ln() / cf;
+        let space = res.residue_line[4] as f32;
+        #[allow(clippy::approx_constant)] // INIT1 uses 3.14 for the stem area.
+        let basal = 3.14 * (res.canopy_line[9] as f32).powi(2) / (4. * space * space);
+        let harvest_mass = -(1f32 - 0.95).ln() / res.canopy_line[0] as f32
+            * (res.canopy_line[7] / res.growth_line[7]) as f32;
+        Self {
+            ridge_mass: mass(ini.base_line[5]),
+            rill_mass: mass(ini.residue_line[2]),
+            standing: 0.,
+            cf,
+            standing_fraction: res.growth_line[3] as f32,
+            basal,
+            harvest_mass,
+        }
+    }
+    pub(super) fn mass(&self, ridge_fraction: f32) -> f32 {
+        ridge_fraction * self.ridge_mass + (1. - ridge_fraction) * self.rill_mass
+    }
+    pub(super) fn advance(&mut self, plant: &mut Plant, ridge_fraction: f32) -> (f32, f32) {
+        let prior = self.standing.max(0.00001);
+        self.standing = prior * self.standing_fraction;
+        self.ridge_mass = self.ridge_mass.max(0.00001) + (prior - self.standing);
+        self.rill_mass = self.rill_mass.max(0.00001) + (prior - self.standing);
+        plant.residue = self.mass(ridge_fraction);
+        plant.standing = self.standing;
+        let standing_cover = (self.standing / self.harvest_mass).min(1.) * self.basal;
+        let cover = |mass: f32| (1. - (-self.cf * mass).exp() + standing_cover).min(0.999);
+        (cover(self.ridge_mass), cover(self.rill_mass))
     }
 }

@@ -226,30 +226,14 @@ pub fn run_output(
         if crops.len() != years {
             return Err("management rotation ended early".into());
         }
-        let spacing = if ini.residue_line[4] <= 0. {
-            1.
-        } else {
-            ini.residue_line[4] as f32
-        };
-        let width = if ini.thaw_line[4] > 0. {
-            ini.thaw_line[4] as f32
-        } else if ini.rtyp == 1 {
-            0.15
-        } else {
-            spacing
-        };
-        let rill = (ini.residue_line[2] as f32).min(0.999);
-        let inter = (ini.base_line[5] as f32).min(0.999);
+        let (spacing, width) = plant::rill_geometry(ini);
         let w = (spacing - width) / spacing;
 
         let PlantScenarioData::Cropland(res) = &mg.registries.plants[ini.iresd - 1].data else {
             return Err("expected crop residue".into());
         };
-        let cf = res.canopy_line[4] as f32;
-        let mut ridge_mass = -(1. - inter).ln() / cf;
-        let mut rill_mass = -(1. - rill).ln() / cf;
-        let mut standing = 0f32;
-        let residue = w * ridge_mass + (1. - w) * rill_mass;
+        let mut cover_state = plant::ResidueCover::new(ini, res);
+        let residue = cover_state.mass(w);
         let mut plant = plant::Plant::new(
             crops[0].0,
             ini.base_line[1] as f32,
@@ -268,22 +252,7 @@ pub fn run_output(
               -> Result<Daily, Box<dyn Error>> {
             let w = (spacing - width) / spacing;
             let (crop, kcb, rawp) = crops[year - 1];
-            // DECOMP's standing-mass floor and daily transfer are active even
-            // when the specified decay and biomass production rates are zero.
-            let prior = standing.max(0.00001);
-            standing = prior * res.growth_line[3] as f32;
-            ridge_mass = ridge_mass.max(0.00001) + (prior - standing);
-            rill_mass = rill_mass.max(0.00001) + (prior - standing);
-            plant.residue = w * ridge_mass + (1. - w) * rill_mass;
-            plant.standing = standing;
-            let space = res.residue_line[4] as f32;
-            #[allow(clippy::approx_constant)] // INIT1 uses 3.14 for the stem area.
-            let basal = 3.14 * (res.canopy_line[9] as f32).powi(2) / (4. * space * space);
-            let harvest_mass = -(1f32 - 0.95).ln() / res.canopy_line[0] as f32
-                * (res.canopy_line[7] / res.growth_line[7]) as f32;
-            let standing_cover = (standing / harvest_mass).min(1.) * basal;
-            let inter = (1. - (-cf * ridge_mass).exp() + standing_cover).min(0.999);
-            let rill = (1. - (-cf * rill_mass).exp() + standing_cover).min(0.999);
+            let (inter, rill) = cover_state.advance(&mut plant, w);
             let cover = w * inter + (1. - w) * rill;
             let sky = solar::sunmap(d.rad as f32, julian, geo);
             let warm_rain = pack.depth <= 0. && d.tmin >= 0. && d.prcp > 0.;

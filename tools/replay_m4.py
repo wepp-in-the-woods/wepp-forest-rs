@@ -24,8 +24,17 @@ def record_hill(rows, row, hill):
 def check_frost(lane, work, balance):
     """Exercise freeze, overnight conductivity and spring recovery on the routed deck."""
     entry, end = {}, {}
+    first_recession = None
+    date_key = None
     for line in (lane/"frost.trace").read_text().splitlines():
+        if line.startswith("TRNLOS "):
+            continue
+        if line.startswith("QINF "):
+            if first_recession is None:
+                first_recession = date_key, tuple(map(float, line.split()[1:]))
+            continue
         tag, year, day, *fields = line.split()
+        date_key = int(year), int(day)
         records = {"INFPAR": entry, "END": end}[tag]
         key = int(year), int(day)
         values = tuple(map(float, fields))
@@ -52,6 +61,17 @@ def check_frost(lane, work, balance):
     for idx in (1, 2, 4):
         if daily[1, 2, 4, 1][idx] != ref[1, 2, 4, 1][idx]:
             raise ValueError("day 2 channel water balance regression")
+    if work.name == "sediment":
+        # Independent P23 probe of the corrected Forest caller and ponding solve.
+        expected_args = (0.38731882, 894., 1.87596011e-12, 15401.418, 4.33647077e-11, 0.838475585)
+        if first_recession is None or first_recession[0] != (1, 28) or not all(
+            math.isclose(a, b, rel_tol=3e-5)
+            for a, b in zip(first_recession[1], expected_args, strict=True)
+        ):
+            raise ValueError(f"first P23 recession operands: {first_recession}")
+        row = daily[1, 28, 4, 1]
+        if (row[4], row[1], row[2]) != (0.01, 525.34, 15.52):
+            raise ValueError(f"P23 day 28 recession balance: {row}")
     rise = (1, 2, 4, 1, 2400)
     actual = series(lane/"routed/chan.out", "timestep")[rise]
     expected = series(work/"runs/chan.out", "timestep")[rise]
@@ -64,6 +84,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("forest", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("--candidate-watershed", type=Path,
+                        help="also route the same passes with a local Forest candidate")
     args = parser.parse_args()
     dest = args.destination.resolve()
     dest.mkdir(parents=True)
@@ -175,9 +197,23 @@ def main():
                     shutil.copyfile(work/f"output/H{hill}.hbp", lane/f"output/H{hill}.hbp")
             with (lane/"frost.trace").open("w") as trace:
                 subprocess.run([rust, "watershed", lr/"pw0.run", lane/"routed"], check=True,
-                               env={**env, "WEPP_CHANNEL_FROST_TRACE": "1"}, stderr=trace)
+                               env={**env, "WEPP_CHANNEL_FROST_TRACE": "1",
+                                    "WEPP_CHANNEL_RECESSION_TRACE": "1"}, stderr=trace)
             check_frost(lane, work, runon)
             compare_rust(work, lane)
+            if args.candidate_watershed:
+                target = dest/"candidate"/producer/case
+                cr = assemble(runs, target)
+                for hill in range(1, 4):
+                    shutil.copyfile(lane/f"output/H{hill}.hbp", target/f"output/H{hill}.hbp")
+                with (cr/"pw0.run").open() as control, (target/"watershed.log").open("w") as log:
+                    subprocess.run([args.candidate_watershed.resolve()], cwd=cr, env=env,
+                                   stdin=control, stdout=log, stderr=subprocess.STDOUT,
+                                   check=True, timeout=90)
+                if "COMPLETED WATERSHED SIMULATION SUCCESSFULLY" not in (target/"watershed.log").read_text():
+                    raise RuntimeError(f"incomplete candidate watershed {target}")
+                print("Forest candidate", producer, case)
+                compare_rust(target, lane)
 
 
 
