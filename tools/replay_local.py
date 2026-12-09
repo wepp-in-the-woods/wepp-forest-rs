@@ -22,6 +22,8 @@ CASES = [
      "crop cropReferenceNumbers.dat fert palouse.air pest tc.txt wq-selected-hillslopes.txt "
      "p1.chm p1.chmmgt p1.wq".split(),
      "06e5684a45c969ea2e35836e4948b757e0f3abfda26ae3f160810a99d72db6a7"),
+    ("hand-to-mouth-drought", 1980, 45, 1, ["snow.txt", "tc.txt"],
+     "928c3174848c1aa3fa707d17dd0fa312a7bdd320955959d937f3b0f2fa2fd6c4"),
     ("mdobre-foursquare-fovea", 2020, 6, 3, ["snow.txt", "tc.txt"],
      "e7d91a885716de4d5c5ade02aae6733de259614173dc30257d4755e5bc4345e4"),
 ]
@@ -34,7 +36,7 @@ def main():
     parser.add_argument("--archive", type=Path, default=Path("/wc1/runs"))
     parser.add_argument("--rust", type=Path, default=ROOT/"target/release/wepp-forest-rs")
     parser.add_argument("--validate", action="store_true",
-                        help="require pinned Forest completions and the two passing Rust histories")
+                        help="require pinned Forest completions and supported Rust histories")
     args = parser.parse_args()
     dest = args.destination.resolve()
     rust = args.rust.resolve(strict=True)
@@ -67,6 +69,7 @@ def main():
     (dest/"report.json").write_text(json.dumps(report, indent=2) + "\n")
     if args.validate:
         counts = {"rlew-international-refuge": (2192, 144, 0),
+                  "hand-to-mouth-drought": (16437, 1287, 219),
                   "mdobre-foursquare-fovea": (6576, 603, 60),
                   "subtle-shipowner": (5479, 397, 39)}
         for name, expected in counts.items():

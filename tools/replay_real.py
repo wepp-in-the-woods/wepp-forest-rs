@@ -12,7 +12,11 @@ import subprocess
 from replay_m3 import FIELDS as M3_FIELDS, records
 from replay_p1 import BINARY, PIN, ROOT
 
-FIELDS = {**M3_FIELDS, "element": [*M3_FIELDS["element"], ("precipitation_mm", "Precip", .00051)]}
+FIELDS = {
+    **M3_FIELDS,
+    "daily": [*M3_FIELDS["daily"], ("liquid_input_mm", "RM", .00501)],
+    "element": [*M3_FIELDS["element"], ("precipitation_mm", "Precip", .00051)],
+}
 
 SUPPORT = "chan.inp chntyp.txt gwcoeff.txt pmetpara.txt snow.txt wepp_ui.txt".split()
 # Project, hillslope, first calendar year, duration, OFEs, archived support.
@@ -22,6 +26,7 @@ CASES = [
     ("srivas42_claustrophobic_shortcut_p326", 326, 2020, 6, 1, []),
     ("srivas42_claustrophobic_shortcut_p325", 325, 2020, 6, 5, []),
     ("dumbfounded_patentee_p962", 962, 2008, 17, 1, []),
+    ("srivas42_claustrophobic_shortcut_p26", 26, 2020, 6, 5, []),
     ("up_pedantry_h5", 5, 2020, 6, 3, SUPPORT),
     (CHARLESTON, 1, 1, 16, 3, SUPPORT + ["tc.txt"]),
 ]
@@ -127,6 +132,14 @@ def replay(case, work, forest, rust, extract):
 
         with path.open() as stream:
             actual = records(csv.DictReader(stream), key, [v[0] for v in FIELDS[mode]])
+        if number == 325 and mode == "daily" and project == "srivas42_claustrophobic_shortcut_p325":
+            # On the first mixed snow/bare date, CONTIN carries WARAIN from
+            # the bare upstream plane across the two snow-covered planes.
+            field = next(i for i, column in enumerate(FIELDS[mode]) if column[1] == "RM")
+            result["mixed_snow_rain_mm"] = {
+                str(ofe): [values[("2020-01-31", ofe)][field] for values in (actual, reference)]
+                for ofe in (4, 5) if ("2020-01-31", ofe) in actual
+            }
         comparison = compare(mode, actual, reference)
         result["comparison"][mode] = comparison
         if comparison["first"]:
@@ -156,7 +169,12 @@ def validate(cases, require_complete):
     if h5["forest_exit"] != -signal.SIGFPE or "SIGFPE" not in h5.get("forest_signature", ""):
         raise ValueError("H5: expected pinned Forest SIGFPE")
 
-    for name in {"delicate_game_pw0", *require_complete}:
+    mixed = cases["srivas42_claustrophobic_shortcut_p325"].get("mixed_snow_rain_mm", {})
+    if len(mixed) != 2 or any(abs(a - b) > .00501 for a, b in mixed.values()):
+        raise ValueError(f"P325 liquid input on January 31, 2020 differs from Forest: {mixed}")
+
+    for name in {"delicate_game_pw0", "srivas42_claustrophobic_shortcut_p325",
+                 "srivas42_claustrophobic_shortcut_p326", *require_complete}:
         case = cases[name]
         if "rust_signature" in case or case["status"] == "reference failure":
             raise ValueError(f"{name}: comparison incomplete: {case.get('rust_signature', case['status'])}")
