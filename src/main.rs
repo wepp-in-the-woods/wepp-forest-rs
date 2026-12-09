@@ -1,6 +1,7 @@
 use openwepp_climate_runtime_adapter::{SharedClimateDailyForcing, build_climate_runtime_request};
 use openwepp_input_contract::parsers::{climate, management, slope, soil};
 use std::{env, error::Error, fs, path::Path, process::ExitCode};
+mod pass_boundary;
 use wepp_forest_rs::infiltration::cumulative_infiltration_m;
 
 const USAGE: &str = "wepp-forest-rs run DECK.run [--output daily|element|outlet] [--trace YEAR JULIAN_DAY]\nwepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man\nwepp-forest-rs forcing CLIMATE.cli\nwepp-forest-rs infiltration EFFECTIVE_TIME_S PREVIOUS_M KS_M_S SUCTION_M\nwepp-forest-rs event";
@@ -8,10 +9,14 @@ const USAGE: &str = "wepp-forest-rs run DECK.run [--output daily|element|outlet]
 fn run() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = env::args().skip(1).collect();
     match args.as_slice() {
+        [cmd, deck] if cmd == "pass-boundary" => {
+            pass_boundary::read(Path::new(deck), &mut std::io::stdout().lock())?;
+        }
         [cmd, deck, rest @ ..] if cmd == "run" => {
             let (mode, rest) = match rest {
                 [flag, view, tail @ ..] if flag == "--output" => (
                     match view.as_str() {
+                        "boundary" => wepp_forest_rs::continuous::Output::Boundary,
                         "element" => wepp_forest_rs::continuous::Output::Element,
                         "outlet" => wepp_forest_rs::continuous::Output::Outlet,
                         "daily" => wepp_forest_rs::continuous::Output::Daily,

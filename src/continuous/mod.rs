@@ -19,6 +19,7 @@ struct Transfer {
     surface_volume: f32,
     storm_volume: f32,
     lateral_volume: f32,
+    recharge_volume: f32,
 
     length: f32,
     conductivity: f32,
@@ -56,6 +57,7 @@ pub fn run(
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Output {
+    Boundary,
     Daily,
     Element,
     Outlet,
@@ -474,6 +476,7 @@ pub fn run_output(
             transfer.surface_volume = surface_volume;
             transfer.storm_volume = storm_volume;
             transfer.lateral_volume = lateral * area;
+            transfer.recharge_volume += deep * plane.fwidth as f32 * length;
             plant.update(crop);
             ep = plant.uptake(&mut column.layers, ep, crop.residue_line[3] as f32);
             Ok(Daily {
@@ -512,7 +515,32 @@ pub fn run_output(
     let mut trace_written = false;
     let mut expected = (climate.metadata.ibyear, 1, 1);
     let last_year = expected.0 + i32::try_from(years)? - 1;
-    if mode == Output::Outlet {
+    let mut groundwater = 0.;
+    let mut previous_base = 0.;
+    let mut previous_seepage = 0.;
+    let mut coefficients = [0_f32; 2];
+    if mode == Output::Boundary {
+        let config = fs::read_to_string(dir.join("gwcoeff.txt"))?;
+        let values: Vec<f32> = config
+            .lines()
+            .filter_map(|line| line.split_whitespace().next())
+            .map(str::parse)
+            .collect::<Result<_, _>>()?;
+        let [depth, base, seepage, _threshold] = values.as_slice() else {
+            return Err("expected four groundwater parameters".into());
+        };
+        groundwater = depth / 1000.
+            * slope
+                .ofes
+                .iter()
+                .map(|plane| plane.fwidth as f32 * plane.slplen as f32)
+                .sum::<f32>();
+        coefficients = [*base, *seepage];
+        writeln!(
+            out,
+            "year,day,surface_m3,lateral_m3,baseflow_m3,sediment_kg"
+        )?;
+    } else if mode == Output::Outlet {
         writeln!(
             out,
             "simulation_year,julian_day,runoff_mm,sed_delivery_kg_m"
@@ -606,6 +634,37 @@ pub fn run_output(
                 &mut boundary,
             )?;
             inflow = f64::from(peak * day.effective);
+            if mode == Output::Boundary {
+                if index + 1 == days.len() {
+                    groundwater =
+                        groundwater + transfer.recharge_volume - previous_base - previous_seepage;
+                    previous_base = coefficients[0] * groundwater;
+                    previous_seepage = coefficients[1] * groundwater;
+                    let width = slope.ofes[index].fwidth as f32;
+                    let event = day.q >= 0.001;
+                    let volume = if event {
+                        transfer.surface_volume * width
+                    } else {
+                        0.
+                    };
+                    let mass = if event {
+                        sediment * f64::from(width)
+                    } else {
+                        0.
+                    };
+                    let lateral = if event || transfer.lateral_volume > 0.01 {
+                        transfer.lateral_volume
+                    } else {
+                        0.
+                    };
+                    writeln!(
+                        out,
+                        "{},{julian},{volume},{lateral},{previous_base},{mass}",
+                        d.year
+                    )?;
+                }
+                continue;
+            }
             if mode == Output::Outlet {
                 if event_day && index + 1 == days.len() {
                     writeln!(out, "{year},{julian},{},{}", day.water[1], sediment)?;

@@ -102,6 +102,8 @@ pub struct HbpPayloadBlock {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HbpLatestEventPayload {
+    pub runoff_volume_m3: f64,
+    pub subsurface_flow_volume_m3: f64,
     pub sim_year_index: u32,
     pub calendar_year: i32,
     pub julian_day: u16,

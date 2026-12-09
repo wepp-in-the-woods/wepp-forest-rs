@@ -100,3 +100,18 @@ python3 tools/replay_p1.py ../wepp-forest /tmp/wepp-rs-p1-first-run
 ```
 
 This runs the pinned release binary `wepp_261207_hill` (SHA-256 `3679bc0e6b9d33338d1e6f7ca3cc6799e6f3c4f41692b4c922874fda961e2ef7`) on the same four inputs with the original run control and side files. It joins Rust forcing to the legacy WAT rows in calendar order and checks precipitation at WAT's printed precision (0.01 mm). The initial replay matched all 1,095 dates. The helper retains both outputs, including the legacy runoff, soil-water and erosion files for subsequent translations. Storm duration and peak intensity currently have Rust output only.
+## M4 channel inlet replay
+
+From the Rust checkout, run `python3 tools/replay_m4.py ../wepp-forest /tmp/wepp-m4-results` with a new destination. The script extracts the paired Linux x86-64 release executables and inputs from the pinned Forest Git object. It rebuilds P1/P2/P3 and P1/P2/P23 in separate directories and compares 3,285 physical hillslope-day records per case. The P23 replay also checks the source hillslope, date and delivered mass on year 3/day 153.
+
+Use `target/release/wepp-forest-rs run DECK.run --output boundary` to generate daily hillslope fluxes directly from inputs. Use `target/release/wepp-forest-rs pass-boundary pw0.run` to read Forest passes at the upstream channel boundary. Both report water volumes in m³ and delivered sediment in kg. The replay obtains routed outlet values from Forest.
+
+| Quantity | P1/P2/P3 | P1/P2/P23 |
+| --- | ---: | ---: |
+| Maximum absolute Rust upstream runon difference (m³) | 0.000344 | 0.003299 |
+| Forest timestep peak (m³/s) | 0.0253 | 0.0485 |
+| Forest year/day and seconds at first printed maximum | 1/2, 3000 | 3/164, 3000 |
+| Forest integrated daily outflow (m³) | 58,182.34 | 49,313.32 |
+| Forest average annual sediment discharge (tonnes/yr) | 0.0 | 3.2 |
+
+On P23 year 3/day 153 the Rust hillslope delivers 1,102.428 kg to element 4. The Forest pass gives 1,102.566 kg and the fresh Forest outlet EBE gives 1,102.57 kg. Rust watershed outlet routing and native pass writing remain open.

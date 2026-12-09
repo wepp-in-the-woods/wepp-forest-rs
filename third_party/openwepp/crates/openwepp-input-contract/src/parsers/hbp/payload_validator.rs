@@ -297,7 +297,11 @@ fn parse_runoff_event_payload(
     let duration_seconds = read_payload_f64(cursor)?;
     let _time_of_concentration_hours = read_payload_f64(cursor)?;
     let _overland_flow_alpha = read_payload_f64(cursor)?;
-    read_payload_i64_values(cursor, 6)?;
+    let _runoff_depth = read_payload_i64(cursor)?;
+    let runoff_volume_m3 = scaled_i64_to_nonnegative_volume(read_payload_i64(cursor)?)?;
+    let _subsurface_depth = read_payload_i64(cursor)?;
+    let subsurface_flow_volume_m3 = scaled_i64_to_nonnegative_volume(read_payload_i64(cursor)?)?;
+    read_payload_i64_values(cursor, 2)?;
     let peak_runoff_m3_s = read_payload_f64(cursor)?;
     let total_detachment_scaled = read_payload_i64(cursor)?;
     let total_deposition_scaled = read_payload_i64(cursor)?;
@@ -339,6 +343,8 @@ fn parse_runoff_event_payload(
     let deep_seepage_volume_m3 = scaled_i64_to_nonnegative_volume(read_payload_i64(cursor)?)?;
 
     Ok(HbpLatestEventState::EventPayload(HbpLatestEventPayload {
+        runoff_volume_m3,
+        subsurface_flow_volume_m3,
         sim_year_index: header.sim_year_index,
         calendar_year: header.calendar_year,
         julian_day: header.julian_day,

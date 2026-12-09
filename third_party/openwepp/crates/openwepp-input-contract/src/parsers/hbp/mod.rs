@@ -63,6 +63,17 @@ pub(super) fn parse_hbp_from_bytes_internal(
     source_path: &Path,
     options: HbpParseOptions,
 ) -> Result<(HbpParseResult, Option<HbpLatestEventState>), HbpParseError> {
+    let mut latest = None;
+    let parsed = visit_hbp_days(bytes, source_path, options, |day| latest = Some(day))?;
+    Ok((parsed, latest))
+}
+
+pub fn visit_hbp_days(
+    bytes: &[u8],
+    source_path: &Path,
+    options: HbpParseOptions,
+    mut visit: impl FnMut(HbpLatestEventState),
+) -> Result<HbpParseResult, HbpParseError> {
     let (resolved_path, path_resolution, warnings) = resolve_path(source_path)?;
 
     let layout = parse_layout(bytes)?;
@@ -76,10 +87,9 @@ pub(super) fn parse_hbp_from_bytes_internal(
         });
     }
 
-    let mut latest_event_state = None;
     for entry in &layout.entries {
         let payload_validation = validate_payload(bytes, &layout, entry)?;
-        latest_event_state = Some(payload_validation.latest_event_state);
+        visit(payload_validation.latest_event_state);
     }
 
     let year_entries = layout
@@ -157,30 +167,27 @@ pub(super) fn parse_hbp_from_bytes_internal(
         HbpSchemaProfile::Schema1x
     };
 
-    Ok((
-        HbpParseResult {
-            resolved_path,
-            path_resolution,
-            schema_profile,
-            schema_major: layout.schema_major,
-            schema_minor: layout.schema_minor,
-            hillslope_id: layout.hillslope_id,
-            nyear: layout.nyear,
-            begin_year: layout.begin_year,
-            npart: layout.npart,
-            particle_diameter_m: layout.particle_diameter_m.clone(),
-            nofe: layout.nofe,
-            max_layers: layout.max_layers,
-            simulation_mode: layout.simulation_mode,
-            record_count: layout.entries.len() as u32,
-            block_count: layout.payload_blocks.len() as u32,
-            year_entries,
-            directory_entries,
-            payload_blocks,
-            warnings,
-        },
-        latest_event_state,
-    ))
+    Ok(HbpParseResult {
+        resolved_path,
+        path_resolution,
+        schema_profile,
+        schema_major: layout.schema_major,
+        schema_minor: layout.schema_minor,
+        hillslope_id: layout.hillslope_id,
+        nyear: layout.nyear,
+        begin_year: layout.begin_year,
+        npart: layout.npart,
+        particle_diameter_m: layout.particle_diameter_m.clone(),
+        nofe: layout.nofe,
+        max_layers: layout.max_layers,
+        simulation_mode: layout.simulation_mode,
+        record_count: layout.entries.len() as u32,
+        block_count: layout.payload_blocks.len() as u32,
+        year_entries,
+        directory_entries,
+        payload_blocks,
+        warnings,
+    })
 }
 
 pub fn parse_hbp_from_bytes(
