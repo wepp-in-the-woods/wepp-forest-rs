@@ -276,7 +276,7 @@ On day 1 the hillslopes deliver zero sediment. Rust and candidate export 13.73 k
 
 With Forest passes on 3/153, Rust receives 1,102.566 kg from hillslopes, entrains 1.192 kg from the bed and exports 1,103.765 kg after Forest's flux and concentration conversions. The candidate prints 1,103.77 kg at 172.51 m³ and the release prints 1,103.75 kg at 170.69 m³. Rust passes produce 1,103.63 kg. Cumulative Rust bed detachment is 458.37 kg in both pass lanes. The low-shear deck produces byte-identical Rust daily and timestep water files to its respective control.
 
-The replay covers incision in a deep bed and transport below capacity. A heavily loaded inlet over a flatter reach would exercise deposition and the within-segment deposition-to-detachment transition. A shallow erodible layer would exercise exhaustion and lateral widening. Those paths and capacity-limited detachment require additional implementations and fixtures.
+The replay covers incision in a deep bed and transport below capacity. A heavily loaded inlet over a flatter reach would exercise deposition and the within-segment deposition-to-detachment transition. Capacity-limited detachment and overload deposition require additional implementations and fixtures.
 
 The validation run used the following commands from the Rust checkout, followed by the two replay commands at the start of this section.
 
@@ -289,3 +289,33 @@ python3 tools/replay_continuous.py ../wepp-forest /tmp/bed-m5/continuous
 python3 tools/replay_m3.py ../wepp-forest /tmp/bed-m5/m3
 python3 tools/run_m4.py --case sediment ../wepp-forest /tmp/bed-m5/p23-final
 ```
+
+### P23 shallow floor and widening
+
+Run these commands from the Rust checkout with fresh output directories. The M4 replay generates the three HBP files for each pass producer and checks the below-critical controls. The M5 replay runs the deep low-shear control and then changes only the channel floor depth from 900 to 0.003 m. Side depth stays at 0.00010 m. Omit the candidate option on both commands for a dated-release-only comparison.
+
+```bash
+cargo build --release --locked
+cargo test --workspace --locked
+python3 tools/replay_m4.py ../wepp-forest /tmp/channel-floor/m4 --candidate-watershed /tmp/rec-fix-both
+python3 tools/replay_m5.py /tmp/channel-floor/m4 /tmp/channel-floor/final --shallow --candidate-watershed /tmp/rec-fix-both
+```
+
+CHNRT carries the upper inlet geometry and each lower endpoint across events. The ten-segment loop carries the accepted lower flux and class rates to the next segment. DCAP cuts off remaining floor depth below 0.005 ft. When the potential incision consumes the available floor within an event, only the remaining exposure above critical shear drives widening. After exhaustion, HYDCHN uses the rectangular bottom for flow and DCAP uses the erodible width for side shear and the area removed. The replay checks the following candidate probe values against the Rust entry trace (feet, Forest endpoint indices).
+
+| Year 1 day | Endpoint | Remaining depth | Erodible width |
+| ---: | ---: | ---: | ---: |
+| 14 | 11 | 0.00527015 | |
+| 15 | 2 | 0.00805839 | |
+| 15 | 6 | 0.00619224 | |
+| 15 | 11 | 0 | 0.807677 |
+| 16 | 11 | 0 | 0.807956 |
+
+| Shallow pass producer | Raw Rust export (kg, six decimals) | Sum of daily exports rounded to 0.01 kg | Entrained (kg, six decimals) |
+| --- | ---: | ---: | ---: |
+| Forest | 9792.158270 | 9792.14 | 195.559824 |
+| Rust | 9792.719823 | 9792.68 | 195.559825 |
+
+With Forest passes, all 1,095 Rust exports agree with both references to 0.01 kg. Day 1 stays at 13.73 kg and day 14 stays at 8.66 kg. Day 15 is the first printed change, from 8.34 to 7.58 kg. Day 16 exports 5.96 kg. Year 3/day 153 falls from 1,103.77 to 1,102.57 kg, including 0.000533 kg of newly entrained material. Both Forest loss reports print 65.2 kg mean annual channel soil loss. The two Forest builds produce different hydrographs, and each preserves its own printed daily outlet volumes and peaks across the depth change. Both Rust water files match their respective deep control byte for byte.
+
+With Rust passes, year 3/day 153 exports 1,102.44 kg. Twelve daily masses differ from each Forest reference. The largest difference is year 2/day 242 at 40.21 versus 39.50 kg. All positive-export dates agree. Each shallow Rust lane saves its daily comparison CSVs, unrounded event exports and segment trace. The fixture exercises transport below capacity throughout the transition.

@@ -307,7 +307,12 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
         "year,day,element,volume_m3,peak_m3_s,inlet_sediment_kg,outlet_sediment_kg,detached_kg,deposited_kg"
     )?;
     let particles = water.particles()?;
-    let mut bed = Bed::new(section.chnedm, section.chnk);
+    let mut bed = Bed::new(
+        section.chnedm,
+        section.chneds,
+        section.chnk,
+        f64::from(g.width) * 3.281,
+    );
     let mut reach = Reach::default();
     let years: i32 = names[8].parse()?;
     let mut count = 0;
@@ -368,7 +373,10 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
             inlet + local - volume - delta - loss
         )?;
         if bed.trace {
-            eprintln!("SED event year={year} day={j}");
+            eprintln!(
+                "SED event year={year} day={j} depth_ft={:?} erodible_width_ft={:?} bottom_ft={:?}",
+                bed.depth_ft, bed.erodible_width, bed.bottom
+            );
         }
         let (export, detached, deposited) = sediment(
             &g,
@@ -409,12 +417,25 @@ mod tests {
     #[test]
     fn day_one_first_segment_detaches_from_the_floor() {
         // Corrected Forest P23 probe, first lower endpoint (CHNRT i=2).
-        let (w, shear) = sediment_section(0.07214502, 0.019930875, 0.0105, 0.03, 0.04, 2.2967);
+        let (w, shear) =
+            sediment_section(0.07214502, 0.019930875, 0.0105, 0.03, 0.04, 2.2967, false);
         assert!((w - 0.40668133).abs() < 1e-6);
         assert!((shear - 0.10096408).abs() < 1e-6);
-        let mut bed = Bed::new(900., 1e-6);
+        let mut bed = Bed::new(900., 0.0001, 1e-6, 2.2967);
         let depth = bed.depth_ft[1];
-        let rate = bed.rate(1, shear, 0.0105, w, 86399.9765, 1.).unwrap();
+        let rate = bed
+            .rate(
+                1,
+                shear,
+                0.0105,
+                w,
+                86399.9765,
+                1.,
+                0.07214502,
+                0.019930875,
+                0.03,
+            )
+            .unwrap();
         assert!((rate - 3.2964e-8).abs() < 1e-11);
         assert!(bed.depth_ft[1] < depth);
         assert_eq!(bed.depth_ft[2], depth);
@@ -500,23 +521,31 @@ mod tests {
     }
 }
 
-// Forest CHNCON keeps separate upper inlet and lower segment floor depths.
+// In this single reach CHNRT starts a new profile at the inlet (B, index 0).
+// Each subsequent segment inherits its upstream flux/rate and updates its own
+// lower endpoint (A, indices 1..=10) once on the accepted detachment path.
 struct Bed {
     depth_ft: [f32; 11],
+    erodible_width: [f32; 11],
+    bottom: [f64; 11],
+    side_ft: f64,
     erodibility: f64,
     trace: bool,
 }
 
 impl Bed {
-    fn new(depth_m: f64, erodibility: f64) -> Self {
+    fn new(depth_m: f64, side_m: f64, erodibility: f64, bottom: f64) -> Self {
         Self {
             depth_ft: [depth_m as f32 * 3.281; 11],
+            erodible_width: [0.; 11],
+            bottom: [bottom; 11],
+            side_ft: side_m * 3.281,
             erodibility,
             trace: std::env::var_os("WEPP_CHANNEL_SEDIMENT_TRACE").is_some(),
         }
     }
 
-    // DCAP deep-floor path, adapted from openWEPP ce22bcd routing/
+    // DCAP incision and widening, adapted from openWEPP ce22bcd routing/
     // 01_ws22_ws23_ws26_detachment.rs. The triangular event lasts 2*RUNDUR.
     fn rate(
         &mut self,
@@ -526,18 +555,73 @@ impl Bed {
         width: f64,
         duration: f64,
         excess: f64,
+        q: f64,
+        sf: f64,
+        bare: f64,
     ) -> Result<f64, Box<dyn Error>> {
-        if shear <= critical || excess <= 0. {
+        if shear <= critical || excess <= 0. || self.erodibility == 0. {
             return Ok(0.);
         }
-        let exposed = 1. - critical / shear;
-        let rate = excess * self.erodibility * (shear - critical) * exposed;
-        let depth = self.depth_ft[i] - (rate * 2. * duration / 96.) as f32;
-        if depth < 0.005 {
-            return Err("unsupported channel floor exhaustion and widening".into());
+        let interval = 2. * duration;
+        let exposure = interval * (1. - critical / shear);
+        let incision = excess * self.erodibility * (shear - critical);
+        let depth = f64::from(self.depth_ft[i]);
+        let floor_time = depth * 96. / incision;
+        let was_rectangular = depth <= 1e-4;
+        let ab = q * bare / (1.49 * sf.sqrt());
+        if depth > 0. {
+            self.erodible_width[i] = width as f32;
+        } else if self.erodible_width[i] == 0. {
+            self.erodible_width[i] =
+                sediment_section(q, sf, critical, bare, bare, width, false).0 as f32;
         }
-        self.depth_ft[i] = depth;
-        Ok(rate * width)
+        let erodible = f64::from(self.erodible_width[i]);
+        if floor_time >= exposure {
+            let remaining = self.depth_ft[i] - (incision * exposure / 96.) as f32;
+            self.depth_ft[i] = if remaining < 0.005 { 0. } else { remaining };
+            return Ok(incision * exposure / interval * width);
+        }
+        let xb = inverse_table((ab / erodible.powf(8. / 3.)).min(9999.99), &H, &X);
+        let log = xb.ln();
+        let distribution = if xb < 0.02 {
+            0.13 * xb / 0.02
+        } else {
+            (0.12692 - 0.51634 * log - 0.40825 * log.powi(2) - 0.03442 * log.powi(3)).exp()
+        };
+        let side_shear = shear * distribution - critical;
+        if side_shear <= 0. {
+            self.depth_ft[i] = 0.;
+            return Ok(depth * erodible * 96. / interval);
+        }
+        const F: [f64; 17] = [
+            1000., 33.872, 12.571, 7.303, 5.1102, 3.9575, 3.2659, 2.8419, 2.504, 2.2818, 2.1194,
+            1.9997, 1.9118, 1.8489, 1.8068, 1.7829, 1.7758,
+        ];
+        let ad = ab.powf(0.375) * 62.4 * sf / critical;
+        if ad <= F[16] {
+            return Ok(0.);
+        }
+        let xcf = inverse_table(
+            ad.min(999.999),
+            &F,
+            &[
+                0., 0.02, 0.04, 0.06, 0.08, 0.10, 0.12, 0.14, 0.16, 0.18, 0.20, 0.22, 0.24, 0.26,
+                0.28, 0.30, 0.32,
+            ],
+        );
+        let limit = ab.powf(0.375) * (xcf * (1. - 2. * xcf) / xcf.powf(8. / 3.)).powf(0.375);
+        if limit <= erodible {
+            return Ok(0.);
+        }
+        let speed = excess * 2. * self.erodibility * side_shear / 96.;
+        let tstar = (exposure - floor_time) * speed / (limit - erodible);
+        let growth = (limit - erodible) * -(-1.0176 * tstar).exp_m1() / 1.0176;
+        self.erodible_width[i] = (erodible + growth) as f32;
+        self.depth_ft[i] = 0.;
+        if (i > 0 || was_rectangular) && erodible + growth > width {
+            self.bottom[i] = f64::from(self.erodible_width[i]);
+        }
+        Ok((growth * self.side_ft + depth * erodible) * 96. / interval)
     }
 }
 
@@ -550,6 +634,19 @@ fn inverse_table(value: f64, keys: &[f64], points: &[f64]) -> f64 {
     points[i] + (value - keys[i]) / (keys[i + 1] - keys[i]) * (points[i + 1] - points[i])
 }
 
+const X: [f64; 27] = [
+    0., 0.01, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12, 0.14, 0.16, 0.18, 0.20, 0.22, 0.24, 0.26, 0.28,
+    0.30, 0.32, 0.34, 0.36, 0.38, 0.40, 0.42, 0.44, 0.46, 0.48, 0.50,
+];
+const G: [f64; 16] = [
+    100000., 32.91, 15.487, 7.307, 4.849, 3.713, 3.075, 2.676, 2.408, 2.222, 2.089, 1.994, 1.928,
+    1.884, 1.858, 1.84866,
+];
+const H: [f64; 27] = [
+    0., 0.000474, 0.00154, 0.00509, 0.0104, 0.0177, 0.0269, 0.0384, 0.0524, 0.0693, 0.0897, 0.114,
+    0.1432, 0.1782, 0.2207, 0.2724, 0.3361, 0.4159, 0.5176, 0.6506, 0.8307, 1.0858, 1.4722, 2.1212,
+    3.4264, 7.3566, 10000.,
+];
 fn sediment_section(
     q: f64,
     sf: f64,
@@ -557,24 +654,12 @@ fn sediment_section(
     bare: f64,
     rough: f64,
     bottom: f64,
+    rectangular: bool,
 ) -> (f64, f64) {
-    const X: [f64; 27] = [
-        0., 0.01, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12, 0.14, 0.16, 0.18, 0.20, 0.22, 0.24, 0.26,
-        0.28, 0.30, 0.32, 0.34, 0.36, 0.38, 0.40, 0.42, 0.44, 0.46, 0.48, 0.50,
-    ];
-    const G: [f64; 16] = [
-        100000., 32.91, 15.487, 7.307, 4.849, 3.713, 3.075, 2.676, 2.408, 2.222, 2.089, 1.994,
-        1.928, 1.884, 1.858, 1.84866,
-    ];
-    const H: [f64; 27] = [
-        0., 0.000474, 0.00154, 0.00509, 0.0104, 0.0177, 0.0269, 0.0384, 0.0524, 0.0693, 0.0897,
-        0.114, 0.1432, 0.1782, 0.2207, 0.2724, 0.3361, 0.4159, 0.5176, 0.6506, 0.8307, 1.0858,
-        1.4722, 2.1212, 3.4264, 7.3566, 10000.,
-    ];
     let base = q / (1.49 * sf.sqrt());
     let ap = (base * bare).powf(0.375);
     let glc = ap * 62.4 * sf / critical;
-    let (width, xb) = if glc > G[15] {
+    let (width, xb) = if !rectangular && glc > G[15] {
         let lc = inverse_table(glc.min(G[0]), &G, &X);
         let b = 0.5 - lc;
         let r = -0.34707 * b.powi(3) - 0.54213 * b * b + 0.66383 * b;
@@ -631,7 +716,7 @@ fn sediment(
     };
     let length = f64::from(g.length) * 3.281;
     let dx = length / 10.;
-    let width = f64::from(g.width) * 3.281;
+
     let sf = f64::from(g.slope).atan().sin();
     let diam = particles.map(|p| p.0);
     let spg = particles.map(|p| p.1);
@@ -649,7 +734,15 @@ fn sediment(
         qe
     };
     if inlet_q > 0.00001 {
-        let (w, shear) = sediment_section(inlet_q, sf, critical, bare, f64::from(g.rough), width);
+        let (w, shear) = sediment_section(
+            inlet_q,
+            sf,
+            critical,
+            bare,
+            f64::from(g.rough),
+            bed.bottom[0],
+            bed.depth_ft[0] <= 1e-4,
+        );
         let load = flux.map(|f| f / w);
         let cap = super::channel_capacity::ws18_trncap(shear, &load, &diam, &spg);
         upper_capacity = std::array::from_fn(|k| cap[k] * w);
@@ -662,7 +755,7 @@ fn sediment(
                 }
             })
             .fold(1., f64::min);
-        let rate = bed.rate(0, shear, critical, w, duration, excess)?;
+        let rate = bed.rate(0, shear, critical, w, duration, excess, inlet_q, sf, bare)?;
         previous = particles.map(|p| rate * p.2);
     }
     for i in 1..=10 {
@@ -671,7 +764,15 @@ fn sediment(
         } else {
             qe
         };
-        let (w, shear) = sediment_section(q, sf, critical, bare, f64::from(g.rough), width);
+        let (w, shear) = sediment_section(
+            q,
+            sf,
+            critical,
+            bare,
+            f64::from(g.rough),
+            bed.bottom[i],
+            bed.depth_ft[i] <= 1e-4,
+        );
         let supply: [f64; 5] = std::array::from_fn(|k| (flux[k] + side[k] * dx) / w);
         let cap = super::channel_capacity::ws18_trncap(shear, &supply, &diam, &spg);
         // CHNRT selects CASE34 when every upper load is below capacity or
@@ -700,7 +801,7 @@ fn sediment(
         let rate = if equilibrium {
             0.
         } else {
-            bed.rate(i, shear, critical, w, duration, 1.)?
+            bed.rate(i, shear, critical, w, duration, 1., q, sf, bare)?
         };
         let downstream = particles.map(|p| rate * p.2);
         if bed.trace {
