@@ -511,3 +511,24 @@ On 1/211 the candidate routes 65.6253 m³ with a peak of 0.0157367 m³/s. Effect
 Forest accumulates gross exchange after summing classes in each segment. Rust separates positive and negative class exchanges. Both Rust runs preserve all 1,095 event dates and all positive-export dates. Against the candidate, two Forest-pass daily masses differ at print precision (−0.03 kg on 2/88 and −0.01 kg on 3/153). Matched-water sediment tests reproduce the candidate's 63.003045 and 148.429390 kg within 0.001 kg. Five Rust-pass daily masses differ, with the largest difference +0.13 kg on 2/242.
 
 Each Rust run emits 118,927 timestep keys, with 429 fewer than the candidate and 858 fewer than the release. The comparator records every differing key and per-event mass difference. Against the candidate, first printed daily peak times differ on 142 days with Forest passes and 141 with Rust passes. Maximum outlet volume differences are 0.33 m³ for both producers. Maximum peak differences are 0.00000562 and 0.00001662 m³/s respectively. Summed signed printed daily water balances are −74.78 m³ for the release, −56.07 for the candidate, −56.15 for Rust with Forest passes and −56.14 for Rust with Rust passes.
+
+### M5 archived hillslope replay
+
+Build with `cargo build --release --locked`, then run
+`python3 tools/replay_real.py ../wepp-forest NEW_DIR --validate`.
+The tool extracts the dated hillslope executable and the listed input blobs
+from Forest b96bfced. Each engine gets its own copy. NEW_DIR/report.json
+includes executable hashes, missing and extra dates, and the largest paired
+values per field. See the case list in the script for the archived sidecars.
+
+At e334e66 the three-year delicate-game P165 run matched all 1,095 daily and
+72 element keys with zero outlet events. On year 1 day 139 the two-decimal
+Forest WAT prints 95.40 mm of soil water versus 95.405045 mm in Rust.
+Increasing only the reference output precision gave 95.4049835 mm.
+P326 and P962 completed 2,192 and 6,210 days in Forest, with seven and zero
+outlet events respectively. Both Rust runs stopped opening wepp_ui.txt.
+Its absence selects daily WATBAL in Forest. H5 is a reference failure on
+OFE 1 on August 25, 2025, where EVAPPM receives NaN dew point from climate
+line 2079. The Charleston road benchmark is a separate 16-year,
+three-OFE comparison. Forest produced 17,532 daily OFE rows and 441 outlet
+events. The baseline Rust executable stopped at its CLIGEN 4.31 header.
