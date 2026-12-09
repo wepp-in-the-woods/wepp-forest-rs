@@ -77,6 +77,7 @@ struct Geometry {
     slope: f32,
     rough: f32,
     focal: f32,
+    critical_outlet: bool,
 }
 impl Geometry {
     fn depth(&self, q: f32) -> f32 {
@@ -275,6 +276,7 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
         slope: gradient,
         rough: section.chnn as f32,
         focal: plane.fwidth as f32 * section.chnz as f32 / 8.,
+        critical_outlet: section.icntrl == 1 && section.ienslp == 1,
     };
     let cli = climate::parse_climate_file(
         dir.join(names[5]),
@@ -447,6 +449,7 @@ mod tests {
             width: 0.7,
             length: 894.,
             slope: 0.019934835,
+            critical_outlet: true,
             rough: 0.04,
             focal: 0.7 * 19.99 / 8.,
         };
@@ -502,6 +505,7 @@ mod tests {
             length: 894.,
             width: 0.7,
             slope: 0.02,
+            critical_outlet: true,
             rough: 0.04,
             focal: 0.7 * 19.99 / 8.,
         };
@@ -524,6 +528,7 @@ mod tests {
 // In this single reach CHNRT starts a new profile at the inlet (B, index 0).
 // Each subsequent segment inherits its upstream flux/rate and updates its own
 // lower endpoint (A, indices 1..=10) once on the accepted detachment path.
+#[derive(Clone)]
 struct Bed {
     depth_ft: [f32; 11],
     erodible_width: [f32; 11],
@@ -690,6 +695,52 @@ fn sediment_section(
     (width, 62.4 * (base * bare / area).powf(1.5) * sf)
 }
 
+fn sediment_friction_slope(
+    g: &Geometry,
+    qe: f64,
+    effective_length: f64,
+    has_lateral: bool,
+) -> impl FnMut(f64, f64) -> f64 + '_ {
+    let sf = f64::from(g.slope).atan().sin();
+    let bank_slope = f64::from(8. * g.focal / g.width);
+    let critical_depth =
+        move |flow: f64| (2. * 1.56 * flow.powi(2) / (32.2 * bank_slope.powi(2))).powf(0.2);
+    let section_factor =
+        (bank_slope.powf(2.5) / (2. * (1. + bank_slope.powi(2)).sqrt())).powf(2. / 3.);
+    let critical_slope = move |flow: f64| {
+        (flow * f64::from(g.rough) / (1.49 * section_factor * critical_depth(flow).powf(8. / 3.)))
+            .powi(2)
+    };
+    let outlet_depth = critical_depth(qe);
+    let normalized = sf * effective_length / outlet_depth;
+    let mut previous_ssf = 0.;
+    move |flow: f64, position: f64| {
+        if !g.critical_outlet
+            || !has_lateral
+            || position >= 1.
+            || flow <= 0.
+            || sf >= critical_slope(qe)
+            || sf >= critical_slope(flow)
+            || normalized > 20.
+        {
+            return sf;
+        }
+        if position <= 0.90001 {
+            let coefficients = if normalized <= 1.2 {
+                [0.2777, -3.3110, 9.1683, -8.9551]
+            } else if normalized <= 4.8 {
+                [2.6002, -8.0678, 15.6502, -11.7998]
+            } else {
+                [3.8532, -12.9501, 21.1788, -12.1143]
+            };
+            let [constant, linear, quadratic, cubic] = coefficients;
+            previous_ssf =
+                constant + position * (linear + position * (quadratic + position * cubic));
+        }
+        (sf - previous_ssf * outlet_depth / effective_length).max(0.00006)
+    }
+}
+
 // Channel sediment is integrated over the ten CHNRT segments. Source rates
 // use RUNDUR (volume/peak) and the actual lateral contributing span.
 fn sediment(
@@ -717,7 +768,7 @@ fn sediment(
     let length = f64::from(g.length) * 3.281;
     let dx = length / 10.;
 
-    let sf = f64::from(g.slope).atan().sin();
+    let mut friction_slope = sediment_friction_slope(g, qe, (1. + ratio) * length, lateral > 0.);
     let diam = particles.map(|p| p.0);
     let spg = particles.map(|p| p.1);
     let mut flux = h[2].classes.map(|m| m * 2.2064 / duration);
@@ -728,12 +779,15 @@ fn sediment(
     let mut upper_capacity = [0.; 5];
     let mut previous = [0.; 5];
     let mut detached = 0.;
+    let mut deposited = 0.;
+    let mut upper_width = 0.;
     let inlet_q = if lateral > 0. {
         qe * ratio / (1. + ratio)
     } else {
         qe
     };
     if inlet_q > 0.00001 {
+        let sf = friction_slope(inlet_q, ratio / (1. + ratio));
         let (w, shear) = sediment_section(
             inlet_q,
             sf,
@@ -744,6 +798,7 @@ fn sediment(
             bed.depth_ft[0] <= 1e-4,
         );
         let load = flux.map(|f| f / w);
+        upper_width = w;
         let cap = super::channel_capacity::ws18_trncap(shear, &load, &diam, &spg);
         upper_capacity = std::array::from_fn(|k| cap[k] * w);
         let excess = (0..5)
@@ -757,6 +812,11 @@ fn sediment(
             .fold(1., f64::min);
         let rate = bed.rate(0, shear, critical, w, duration, excess, inlet_q, sf, bare)?;
         previous = particles.map(|p| rate * p.2);
+        if excess <= 0. {
+            previous = std::array::from_fn(|k| {
+                (particles[k].3 * w / inlet_q * (upper_capacity[k] - flux[k])).min(0.)
+            });
+        }
     }
     for i in 1..=10 {
         let q = if lateral > 0. {
@@ -764,6 +824,7 @@ fn sediment(
         } else {
             qe
         };
+        let sf = friction_slope(q, (ratio + i as f64 / 10.) / (1. + ratio));
         let (w, shear) = sediment_section(
             q,
             sf,
@@ -778,52 +839,119 @@ fn sediment(
         // CHNRT selects CASE34 when every upper load is below capacity or
         // every upper detachment rate is positive. In CASE12 an immobile
         // class can hold the transition at the lower endpoint (xdemax=x[i]).
-        let case34 =
-            (0..5).all(|k| upper_capacity[k] > flux[k]) || previous.iter().all(|&v| v > 0.);
-        let lower_capacity: [f64; 5] = std::array::from_fn(|k| cap[k] * w);
-        let mut equilibrium = false;
-        if !case34 {
+        let mut lower_capacity: [f64; 5] = std::array::from_fn(|k| cap[k] * w);
+        let lower_x = ratio * length + i as f64 * dx;
+        let upper_x = ratio * length + (i - 1) as f64 * dx;
+        let lateral_q = qe / ((1. + ratio) * length);
+        let phi = particles.map(|p| p.3 * (w + upper_width) * 0.5 / lateral_q);
+        let gradient: [f64; 5] =
+            std::array::from_fn(|k| (lower_capacity[k] - upper_capacity[k]) / dx);
+        if i == 1 && inlet_q < 0.001 {
             for k in 0..5 {
-                let gradient = (lower_capacity[k] - upper_capacity[k]) / dx;
-                let change = if lateral > 0. {
-                    gradient - side[k]
-                } else {
-                    gradient
-                };
-                if change <= 0. && previous[k] == 0. {
-                    if flux[k] != 0. || side[k] != 0. {
-                        return Err(format!("unsupported channel deposition in segment {i}").into());
-                    }
-                    equilibrium = true;
+                if gradient[k] < side[k] {
+                    previous[k] = phi[k] / (1. + phi[k]) * (gradient[k] - side[k]);
                 }
             }
         }
-        let rate = if equilibrium {
-            0.
-        } else {
-            bed.rate(i, shear, critical, w, duration, 1., q, sf, bare)?
-        };
-        let downstream = particles.map(|p| rate * p.2);
+        let case34 =
+            (0..5).all(|k| upper_capacity[k] > flux[k]) || previous.iter().all(|&v| v > 0.);
+        let mut remaining = dx;
+        let mut start_flux = flux;
+        let mut downstream = [0.; 5];
+        if !case34 {
+            if lateral <= 0. && flux.iter().any(|v| *v > 0.) {
+                return Err("unsupported deposition without lateral inflow".into());
+            }
+            let mut transitions = [upper_x; 5];
+            for k in 0..5 {
+                let gradient = gradient[k];
+                let phi = phi[k];
+                let change = gradient - side[k];
+                let steady = phi / (1. + phi) * change;
+                let power = (upper_x / lower_x).powf(1. + phi);
+                let power = if power < 1e-30 { 0. } else { power };
+                let dl = if lateral > 0. {
+                    steady * (1. - power)
+                } else {
+                    gradient
+                } + previous[k] * power;
+                if dl <= 0. {
+                    transitions[k] = lower_x;
+                    start_flux[k] = lower_capacity[k] - dl * lower_x / phi;
+                    downstream[k] = dl;
+                } else if previous[k] != 0. {
+                    transitions[k] = if lateral > 0. {
+                        upper_x * (1. - previous[k] / steady).abs().powf(1. / (1. + phi))
+                    } else {
+                        upper_x * (1. - previous[k] / gradient)
+                    };
+                    start_flux[k] = upper_capacity[k] + gradient * (transitions[k] - upper_x);
+                }
+            }
+            let end = transitions
+                .iter()
+                .copied()
+                .fold(upper_x, f64::max)
+                .min(lower_x);
+            remaining = lower_x - end;
+            for k in 0..5 {
+                start_flux[k] += side[k] * (end - transitions[k]);
+                let change = start_flux[k] - flux[k] - side[k] * (end - upper_x);
+                deposited += (-change).max(0.) * duration * 0.4536;
+                detached += change.max(0.) * duration * 0.4536;
+            }
+            if bed.trace {
+                eprintln!(
+                    "SED case12 segment={i} upper_ft={upper_x} lower_ft={lower_x} transitions_ft={transitions:?} upper_capacity_lb_s={upper_capacity:?} fall_ft_s={:?} transition_flux_lb_s={start_flux:?}",
+                    particles.map(|p| p.3)
+                );
+            }
+            previous = [0.; 5];
+        }
+        if remaining > 0. {
+            if case34 && (0..5).all(|k| cap[k] <= supply[k]) {
+                return Err(format!("unsupported CASE34 case III in segment {i}").into());
+            }
+            if case34 && previous.iter().any(|rate| *rate > 0.) {
+                let potential: [f64; 5] =
+                    std::array::from_fn(|k| supply[k] + previous[k] * dx / (2. * w));
+                let capacity = super::channel_capacity::ws18_trncap(shear, &potential, &diam, &spg);
+                if (0..5).all(|k| capacity[k] <= potential[k]) {
+                    return Err(format!("unsupported ENDDET transition in segment {i}").into());
+                }
+            }
+            let mut trial = bed.clone();
+            let rate = trial.rate(i, shear, critical, w, duration, 1., q, sf, bare)?;
+            downstream = particles.map(|p| rate * p.2);
+            let potential: [f64; 5] = std::array::from_fn(|k| {
+                (start_flux[k]
+                    + side[k] * remaining
+                    + (previous[k] + downstream[k]) * remaining / 2.)
+                    / w
+            });
+            let capacity = super::channel_capacity::ws18_trncap(shear, &potential, &diam, &spg);
+            if (0..5).any(|k| potential[k] > capacity[k]) {
+                return Err(
+                    format!("unsupported capacity-limited detachment in segment {i}").into(),
+                );
+            }
+            lower_capacity = std::array::from_fn(|k| capacity[k] * w);
+            *bed = trial;
+        }
         if bed.trace {
             eprintln!(
-                "SED segment={i} q_cfs={q} shear_psf={shear} critical_psf={critical} width_ft={w} upstream_lb_s={flux:?} lateral_lb_s_ft={side:?} capacity_lb_s_ft={cap:?} detached_lb_s_ft={downstream:?}"
+                "SED segment={i} q_cfs={q} shear_psf={shear} critical_psf={critical} width_ft={w} upstream_lb_s={flux:?} lateral_lb_s_ft={side:?} capacity_lb_s_ft={cap:?} downstream_rate_lb_s_ft={downstream:?}"
             );
         }
         for k in 0..5 {
-            let added = (previous[k] + downstream[k]) * dx / 2.;
-            flux[k] = supply[k] * w + added;
-            if flux[k] > cap[k] * w {
-                return Err(format!(
-                    "unsupported capacity-limited transport in segment {i}, class {}",
-                    k + 1
-                )
-                .into());
-            }
+            let added = (previous[k] + downstream[k]) * remaining / 2.;
+            flux[k] = start_flux[k] + side[k] * remaining + added;
             detached += added * duration * 0.4536;
         }
         previous = downstream;
+        upper_width = w;
         upper_capacity = lower_capacity;
     }
     let export = flux.iter().sum::<f64>() / qe * f64::from(volume) * 35.319837 * 0.4536;
-    Ok((export, detached, 0.))
+    Ok((export, detached, deposited))
 }

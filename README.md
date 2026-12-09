@@ -199,7 +199,7 @@ python3 tools/outlet_compare.py /tmp/rec-before /tmp/rec-side-by-side /tmp/rec-s
 
 The M4 replay saves QINF operands and TRNLOS inputs in each Rust lane’s `frost.trace`. For standalone diagnostics set `WEPP_CHANNEL_RECESSION_TRACE=1`. The two CSVs list improved, worsened and unchanged dates for each quantity and reference. M1’s maximum interval error was 0.00001934 mm. M3’s P23 maximum daily runoff error against the dated hillslope was 0.0002438 mm.
 
-**Supported channel.** The two decks use element 4, MC4, a 600 s timestep and Forest's default shape override. Water routing uses the parabolic Manning section, interval and exponential hillslope inflows, and carryover of interior discharge across grid changes. Sediment routing distributes the lateral load over ten segments and checks class transport capacity and critical shear. The pinned P23 probe found zero detachment or material deposition in those segments. On year 3/day 153 all five outlet classes exited through case IV. The Rust command reports an error for channel bed detachment or sediment overload. General eroding or depositing channels require separate validation.
+**Supported channel.** The two decks use element 4, MC4, a 600 s timestep and Forest's default shape override. Water routing uses the parabolic Manning section, interval and exponential hillslope inflows, and carryover of interior discharge across grid changes. Sediment routing distributes the lateral load over ten segments and checks class transport capacity and critical shear. The pinned P23 probe found zero detachment or material deposition in those segments. On year 3/day 153 all five outlet classes exited through case IV. The M5 replays below cover bed detachment, widening and deposition.
 
 ### Channel transmission with matched hillslope passes
 
@@ -276,7 +276,7 @@ On day 1 the hillslopes deliver zero sediment. Rust and candidate export 13.73 k
 
 With Forest passes on 3/153, Rust receives 1,102.566 kg from hillslopes, entrains 1.192 kg from the bed and exports 1,103.765 kg after Forest's flux and concentration conversions. The candidate prints 1,103.77 kg at 172.51 m³ and the release prints 1,103.75 kg at 170.69 m³. Rust passes produce 1,103.63 kg. Cumulative Rust bed detachment is 458.37 kg in both pass lanes. The low-shear deck produces byte-identical Rust daily and timestep water files to its respective control.
 
-The replay covers incision in a deep bed and transport below capacity. A heavily loaded inlet over a flatter reach would exercise deposition and the within-segment deposition-to-detachment transition. Capacity-limited detachment and overload deposition require additional implementations and fixtures.
+The deep control covers incision and transport below capacity. The low-gradient replay below exercises deposition and the within-segment return to detachment.
 
 The validation run used the following commands from the Rust checkout, followed by the two replay commands at the start of this section.
 
@@ -319,3 +319,47 @@ CHNRT carries the upper inlet geometry and each lower endpoint across events. Th
 With Forest passes, all 1,095 Rust exports agree with both references to 0.01 kg. Day 1 stays at 13.73 kg and day 14 stays at 8.66 kg. Day 15 is the first printed change, from 8.34 to 7.58 kg. Day 16 exports 5.96 kg. Year 3/day 153 falls from 1,103.77 to 1,102.57 kg, including 0.000533 kg of newly entrained material. Both Forest loss reports print 65.2 kg mean annual channel soil loss. The two Forest builds produce different hydrographs, and each preserves its own printed daily outlet volumes and peaks across the depth change. Both Rust water files match their respective deep control byte for byte.
 
 With Rust passes, year 3/day 153 exports 1,102.44 kg. Twelve daily masses differ from each Forest reference. The largest difference is year 2/day 242 at 40.21 versus 39.50 kg. All positive-export dates agree. Each shallow Rust lane saves its daily comparison CSVs, unrounded event exports and segment trace. The fixture exercises transport below capacity throughout the transition.
+
+### Low-gradient P23 channel deposition
+
+The low-gradient replay stages a fresh deep, 0.5 Pa deck for each executable and pass producer. It sets the ten slope ordinates to 0.0010. The dated Forest release is the default reference. The candidate option adds the corrected watershed build using the same three Forest HBP files. The Rust lanes run the normal `watershed` command for all 1,095 dates.
+
+```bash
+cargo build --release --locked
+cargo test --workspace --locked
+out=/tmp/deposition-dec09/verified
+python3 tools/replay_event.py
+python3 tools/replay_p1.py ../wepp-forest "$out/p1"
+python3 tools/replay_continuous.py ../wepp-forest "$out/continuous"
+python3 tools/replay_m3.py ../wepp-forest "$out/m3"
+python3 tools/replay_m4.py ../wepp-forest "$out/m4" --candidate-watershed /tmp/rec-fix-both
+python3 tools/replay_m5.py "$out/m4" "$out/floor" --shallow --candidate-watershed /tmp/rec-fix-both
+python3 tools/replay_m5.py "$out/m4" "$out/flat" --deposition --candidate-watershed /tmp/rec-fix-both
+```
+
+| Watershed and passes | Day 138 volume (m³) | Day 138 export (kg) | Raw export (kg) | Sum of daily rounded exports (kg) | Gross detachment (kg) | Gross deposition (kg) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dated Forest, Forest passes | 97.27 | 86.98 | | 1734.83 | | |
+| Corrected Forest, Forest passes | 97.61 | 87.34 | | 1750.68 | | |
+| Rust, Forest passes | 97.6094 | 86.67 | 1741.055374 | 1741.05 | 14.880736 | 7870.424619 |
+| Rust, Rust passes | 97.6086 | 86.67 | 1741.174256 | 1741.16 | 14.882175 | 7870.868593 |
+
+On year 1/day 138 the upper endpoint carries zero sediment in all five classes. The 532.422 kg hillslope delivery enters laterally. The table gives the first segment operands with Rust water and identical Forest passes. Flux is in lb/s, lateral supply in lb/s/ft and settling velocity in ft/s. The first lower endpoint is 293.3214 ft from the inlet. All five upper capacities are zero.
+
+| Class | Lateral supply | Settling velocity | First lower capacity | First lower flux | Outlet flux |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1.12427e-6 | 1.14406e-5 | 0.000329772 | 0.000329772 | 0.003297715 |
+| 2 | 4.96134e-6 | 0.000294954 | 0.000212095 | 0.000622811 | 0.006940184 |
+| 3 | 7.78339e-6 | 0.00140408 | 0.000529987 | 0.000694616 | 0.010435900 |
+| 4 | 1.62021e-5 | 0.0636730 | 0.000112247 | 0.000122828 | 0.005419512 |
+| 5 | 2.68250e-5 | 0.0812372 | 2.45280e-9 | 0.000014072 | 0.001074135 |
+
+The CASE12 class update follows openWEPP `ce22bcd`, `02_ws20_segment_routing.rs`, with the CHNRT endpoint order. Each lower endpoint inherits the preceding segment's accepted flux, capacity and signed exchange rate. For case I the lower flux includes the suspended load above transport capacity. For case II each class receives lateral supply after its deposition ends. Detachment resumes over the distance downstream of the last class transition. The replay checks all ten day-138 segments and the first and last class fluxes. It also checks year 1/day 201, when the last class stops depositing at 2645.36 ft and leaves 287.86 ft for detachment. CASE34 case IV uses the trapezoidal integral of the two endpoint rates. Candidate debugger breakpoints recorded zero entries to case III, ENDDET or the capacity-limited DETACH iteration in this fixture.
+
+Gross rates sum positive and negative class mass changes separately, accounting for lateral supply before converting to kg. On day 138 the Rust class balance gives 446.135 kg deposited and 0.382 kg gained. The outlet uses Forest's original flux-to-concentration conversion factors. The replay retains per-segment traces, daily water and mass, and daily differences from both references.
+
+With identical passes the candidate's first lower discharge on day 138 is 0.050874 ft³/s against Rust's 0.049017 ft³/s. Setting the candidate CHNRT peak and duration to the Rust values in a debugger reproduces all five Rust outlet fluxes within 3e-9 lb/s. On year 3/day 164, FRICHN gives a first-segment friction slope of 0.00082155 at the Rust peak. This selects a 2.2967 ft wide section. Using the bed slope there selected a 0.5626 ft wide section. The critical-outlet friction calculation reproduces the matched-water candidate export of 155.98915 kg. The candidate with its own water prints 156.65 kg.
+
+The largest same-pass difference from the release is year 2/day 240 at 47.74 versus 41.83 kg and 59.27 versus 53.34 m³. Against the candidate it is year 2/day 219 at 147.79 versus 149.27 kg, with peaks of 0.02606 versus 0.02766 m³/s. The Rust-pass lane has the same two worst dates and printed masses. The largest absolute volume differences are 5.93 m³ against the release on 2/240 and 0.33 m³ against the candidate on 3/327.
+
+The same debugger check on those two dates isolates the water-routing contribution. At entry to CHNRT, set `peakot(4)` to the Rust daily peak and `rundur(4)` to Rust volume divided by peak. Read the five outlet fluxes `gstl(1:5)` after segment ten. Converting their sum with Rust volume and Forest's concentration factors gives 47.73883 kg for the release on 2/240 and 147.78547 kg for the candidate on 2/219. Both are within 0.00003 kg of the Rust watershed exports.

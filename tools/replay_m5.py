@@ -4,6 +4,7 @@ import json
 import re
 import csv
 import os
+from math import isclose
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -12,6 +13,7 @@ import subprocess
 
 from replay_m4 import BINARY, ROOT
 from run_m4 import assemble
+from outlet_compare import compare_rust
 
 
 def forest_events(path):
@@ -48,7 +50,40 @@ def check_transition(trace, daily):
         raise ValueError("missing transition or incorrect outlet export")
 
 
-def run(m4, dest, candidate, shallow=False):
+def check_deposition(trace, daily, records):
+    event = None
+    endpoints = []
+    resumed = False
+    for line in trace.read_text().splitlines():
+        if line.startswith("SED event "):
+            event = tuple(map(int, re.search(r"year=(\d+) day=(\d+)", line).groups()))
+        elif event in ((1, 138), (1, 201)) and line.startswith("SED case12 "):
+            segment = int(re.search(r"segment=(\d+)", line)[1])
+            lower = float(re.search(r"lower_ft=(\S+)", line)[1])
+            transitions = json.loads(re.search(r"transitions_ft=(\[[^\]]+\])", line)[1])
+            if event == (1, 138):
+                flux = json.loads(re.search(r"transition_flux_lb_s=(\[[^\]]+\])", line)[1])
+                if segment != len(endpoints) + 1 or max(transitions) != lower:
+                    raise ValueError(f"unexpected day-138 transition: {line}")
+                endpoints.append(flux)
+            elif segment == 10:
+                resumed = isclose(max(transitions), 2645.3573, abs_tol=0.01) and max(transitions) < lower
+    if len(endpoints) != 10 or not resumed or daily[1, 138] != Decimal("86.67"):
+        raise ValueError("missing day-138 deposition or day-201 return to detachment")
+    event = next(row for row in records if (row["year"], row["day"]) == ("1", "138"))
+    if not (isclose(float(event["deposited_kg"]), 446.13454, abs_tol=0.0001)
+            and isclose(float(event["detached_kg"]), 0.38187, abs_tol=0.0001)):
+        raise ValueError(f"day-138 class exchange changed: {event}")
+    if daily[3, 164] != Decimal("155.99"):
+        raise ValueError("year 3/day 164 critical-outlet friction slope regression")
+    for actual, expected in zip((endpoints[0], endpoints[-1]), (
+            (0.000329772, 0.000622811, 0.000694616, 0.000122828, 0.000014072),
+            (0.00329771522, 0.0069401837, 0.0104359025, 0.00541951042, 0.0010741353)), strict=True):
+        if not all(isclose(a, b, abs_tol=5e-9) for a, b in zip(actual, expected, strict=True)):
+            raise ValueError(f"day-138 class flux {actual}, expected {expected}")
+
+
+def run(m4, dest, candidate, shallow=False, deposition=False):
     rust = ROOT / "target/release/wepp-forest-rs"
     source = m4 / "sediment"
     refs = {}
@@ -58,6 +93,12 @@ def run(m4, dest, candidate, shallow=False):
             continue
         lane = dest / name
         runs = assemble(source / "runs", lane)
+        if deposition:
+            path = runs / "pw0.slp"
+            data, count = re.subn(rb"(,\s*)[\d.]+", rb"\g<1>0.0010", path.read_bytes())
+            if count != 10:
+                raise ValueError(f"expected ten slope ordinates in {path}")
+            path.write_bytes(data)
         for ext, row in [("chn", "0.04 1e-06 19.0 900.00000 0.00010"),
                          ("sol", "Bidart_1 MPM 2 0.02 0.75 4649000 1e-06 19.0")]:
             path = runs / f"pw0.{ext}"
@@ -93,7 +134,7 @@ def run(m4, dest, candidate, shallow=False):
             refs[name] = forest_events(lane / "output/ebe_pw0.txt")
             continue
         command = [rust, "watershed", runs / "pw0.run", lane / "routed"]
-        if shallow:
+        if shallow or deposition:
             with (lane / "sediment.trace").open("w") as trace:
                 subprocess.run(command, check=True, stderr=trace,
                                env={**os.environ, "WEPP_CHANNEL_SEDIMENT_TRACE": "1"})
@@ -102,7 +143,7 @@ def run(m4, dest, candidate, shallow=False):
         control = m4 / ("sediment-rust-rust" if name == "rust-pass" else "sediment-forest-rust")
         if shallow:
             control = dest / "deep" / name
-        for output in ("chanwb.out", "chan.out"):
+        for output in (() if deposition else ("chanwb.out", "chan.out")):
             if (lane / "routed" / output).read_bytes() != (control / "routed" / output).read_bytes():
                 raise ValueError(f"{name} changed {output}")
         with (lane / "routed/water_events.csv").open() as stream:
@@ -115,14 +156,19 @@ def run(m4, dest, candidate, shallow=False):
             check_transition(lane / "sediment.trace", daily)
             if any(daily != reference for reference in refs.values()):
                 raise ValueError("shallow Forest-pass daily exports differ at printed precision")
+        if deposition and name == "forest-pass":
+            check_deposition(lane / "sediment.trace", daily, records)
         first = records[0]
-        if (daily[1, 1], daily[1, 2]) != (Decimal("13.73"), Decimal("13.91")) or not (
-                float(first["inlet_sediment_kg"]) == 0 and 13.72 < float(first["detached_kg"]) < 13.74):
+        if not deposition and ((daily[1, 1], daily[1, 2]) != (Decimal("13.73"), Decimal("13.91")) or not (
+                float(first["inlet_sediment_kg"]) == 0 and 13.72 < float(first["detached_kg"]) < 13.74)):
             raise ValueError(f"day-one bed detachment regression: {first}")
         print(name, "raw kg", sum(Decimal(r["outlet_sediment_kg"]) for r in records),
-              "detached kg", sum(Decimal(r["detached_kg"]) for r in records))
+              "detached kg", sum(Decimal(r["detached_kg"]) for r in records),
+              "deposited kg", sum(Decimal(r["deposited_kg"]) for r in records))
         print(name, "total kg", sum(daily.values()), "day 3/153 kg", daily[3, 153])
         for ref, expected in refs.items():
+            if deposition:
+                compare_rust(dest / ref, lane)
             if expected.keys() != daily.keys():
                 raise ValueError(f"{ref} event dates differ")
             differences = {k: daily[k] - expected[k] for k in daily}
@@ -142,10 +188,12 @@ if __name__ == "__main__":
     parser.add_argument("m4", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--candidate-watershed", type=Path)
-    parser.add_argument("--shallow", action="store_true", help="use the 0.003 m floor")
+    variant = parser.add_mutually_exclusive_group()
+    variant.add_argument("--shallow", action="store_true", help="use the 0.003 m floor")
+    variant.add_argument("--deposition", action="store_true", help="use ten 0.0010 slope ordinates")
     args = parser.parse_args()
     candidate = args.candidate_watershed.resolve() if args.candidate_watershed else None
     destination = args.destination.resolve()
     if args.shallow:
         run(args.m4.resolve(), destination / "deep", candidate)
-    run(args.m4.resolve(), destination, candidate, args.shallow)
+    run(args.m4.resolve(), destination, candidate, args.shallow, args.deposition)
