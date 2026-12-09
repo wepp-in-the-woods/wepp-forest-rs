@@ -182,6 +182,22 @@ pub fn run_output(
         let mut pack = winter::Snow::default();
         pack.depth = ini.thaw_line[0] as f32;
         pack.density = snow_params.newsnw as f32;
+        let albedo = profile.ofes[index].salb as f32;
+        let cec = profile.ofes[index].layers[0].cec_meq_100g as f32;
+        let mut kinetic_energy = ini.residue_line[0] as f32 * 15.;
+        let mut frost = if profile.ksflag {
+            use openwepp_input_contract::parsers::frost as params;
+            Some(frost::Frost::new(
+                &column,
+                &climate.monthly,
+                params::parse_frost_from_path(
+                    dir.join("frost.txt"),
+                    params::ParseMode::Compatibility,
+                )?,
+            ))
+        } else {
+            None
+        };
         let mut crops = Vec::new();
         for slot in mg
             .schedule
@@ -270,11 +286,54 @@ pub fn run_output(
             let sky = solar::sunmap(d.rad as f32, julian, geo);
             // CONTIN carries WARAIN across the OFEs on this date.
             transfer.warm_rain |= pack.depth <= 0. && d.tmin >= 0. && d.prcp > 0.;
-            let winter = d.tmin <= 0. || pack.depth > 0.;
+            let density = till_density
+                + density_gain * cumulative_rain / (0.01 + cumulative_rain)
+                + density_gap * (1. - (-0.005 * age).exp());
+            consolidating &= density < column.layers[0].density;
+            if consolidating {
+                current_rough = (rough
+                    * (-buried_factor * (cumulative_rain * 1000. / decay_scale).powf(0.6)).exp())
+                .max(0.006);
+            }
+            let (mut ks, suction) = column.hydraulic();
+            if let Some(f) = &frost {
+                let warm = d.tmax + d.tmin > 0.;
+                let rain = d.prcp as f32;
+                let effective_cover = if warm && rain > 0.001 {
+                    let canopy = plant.cover * (-0.3358 * plant.height / 2.).exp();
+                    canopy + cover - canopy * cover
+                } else {
+                    cover
+                };
+                let sealing = soil::sealing(&column.layers[0], cec, kinetic_energy, current_rough);
+                ks = f.conductivity(
+                    &mut column,
+                    sealing,
+                    effective_cover,
+                    if warm { rain } else { 0. },
+                    1.81,
+                    f.cropland_floor(crop.canopy_line[9] as f32, crop.residue_line[7] as f32),
+                );
+            }
+            let winter =
+                d.tmin <= 0. || pack.depth > 0. || frost.as_ref().is_some_and(|f| f.frozen());
             let mut hourly = [0.; 24];
             let rain_m = (d.prcp * 1000.) as f32 * 0.001;
             let storm_duration = (d.stmdur / 3600.) as f32 * 3600.;
             if winter {
+                if let Some(f) = &mut frost {
+                    f.ingress(&column);
+                }
+                // RES_DP converts the single residue register to a thermal depth.
+                let diameter = res.canopy_line[9] as f32;
+                let density_factor = if (0.03..=0.06).contains(&diameter) {
+                    0.174
+                } else if (0.001..0.007).contains(&diameter) {
+                    0.3
+                } else {
+                    0.6
+                };
+                let residue_depth = plant.residue / (100. * density_factor);
                 hourly = pack.step(
                     d,
                     julian,
@@ -284,8 +343,28 @@ pub fn run_output(
                     snow_params,
                     previous_temp,
                     year == 1 && julian == 1,
-                    |_, _, _, _, _| {},
+                    |air, raw_air, radiation, snow, density| {
+                        if let Some(f) = &mut frost {
+                            f.hour(
+                                julian as u16,
+                                air,
+                                raw_air,
+                                radiation,
+                                sky.cloud_fraction,
+                                d.vwind as f32,
+                                albedo,
+                                current_rough,
+                                plant.height,
+                                residue_depth,
+                                snow,
+                                density,
+                            );
+                        }
+                    },
                 );
+                if let Some(f) = &mut frost {
+                    f.finish(&mut column);
+                }
             } else {
                 pack.end_winter();
             }
@@ -303,15 +382,8 @@ pub fn run_output(
                     rain_m,
                 )
             };
-            let (ks, suction) = column.hydraulic();
-            let density = till_density
-                + density_gain * cumulative_rain / (0.01 + cumulative_rain)
-                + density_gap * (1. - (-0.005 * age).exp());
-            consolidating &= density < column.layers[0].density;
-            if consolidating {
-                current_rough = (rough
-                    * (-buried_factor * (cumulative_rain * 1000. / decay_scale).powf(0.6)).exp())
-                .max(0.006);
+            if frost.is_some() && !melt_event && rain_m > 0. {
+                soil::accumulate_rain_energy(&mut kinetic_energy, &shape);
             }
             if cumulative_rain > 0.01 {
                 age += 1.;

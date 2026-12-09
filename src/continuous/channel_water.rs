@@ -148,20 +148,20 @@ impl Water {
         let rain = d.prcp as f32;
         let (avks, sm) = self.column.hydraulic();
         let top = &self.column.layers[0];
-        let wetfront =
-            (0.147 - 0.15 * top.sand.powi(2) - 0.0003 * top.clay * top.density).max(0.005);
-        let sc = 0.736 + 0.19 * top.sand;
-        let crust = (sc / (1. + (45.19 - 46.68 * sc) / (100. * wetfront))).max(0.20);
-        let cke = (-0.0028 + 0.0113 * top.sand + 0.125 * top.clay / self.cec).clamp(0.0001, 0.01);
-        let exponent =
-            (-cke * self.kinetic_energy * (1. - self.surface.roughness_m.min(0.04) / 0.04))
-                .max(-25.);
-        let sealing = crust + (1. - crust) * exponent.exp();
+        let sealing =
+            super::soil::sealing(top, self.cec, self.kinetic_energy, self.surface.roughness_m);
         let ks = if let Some(f) = &self.frost {
             let cover = ridge_fraction * self.surface.interrill_cover
                 + (1. - ridge_fraction) * self.surface.rill_cover;
             let warm_precip = if d.tmax + d.tmin > 0. { rain } else { 0. };
-            f.conductivity(&mut self.column, sealing, cover, warm_precip)
+            f.conductivity(
+                &mut self.column,
+                sealing,
+                cover,
+                warm_precip,
+                1.,
+                f.cropland_floor(0., 0.),
+            )
         } else {
             avks * sealing
         };
@@ -202,6 +202,8 @@ impl Water {
                             d.vwind as f32,
                             self.albedo,
                             self.surface.roughness_m,
+                            0.,
+                            0.,
                             s,
                             rho,
                         );
@@ -233,14 +235,7 @@ impl Water {
             )
         };
         if liquid > 0. && d.tmin >= 0. {
-            for pair in shape.windows(2) {
-                let hours = (pair[1].0 - pair[0].0) / 3600.;
-                let intensity = (pair[0].1 * 3600.).min(0.0765);
-                if intensity > 0. {
-                    self.kinetic_energy +=
-                        ((3.812 + 0.3796 * intensity.ln()) * hours * intensity * 10000.).max(0.);
-                }
-            }
+            super::soil::accumulate_rain_energy(&mut self.kinetic_energy, &shape);
         }
         let depression = (0.112 * self.surface.roughness_m
             + 3.1 * self.surface.roughness_m.powi(2)

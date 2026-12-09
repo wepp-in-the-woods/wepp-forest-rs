@@ -55,8 +55,14 @@ impl Column {
             }
             _ => return Err("unsupported conductivity policy".into()),
         };
-        if profile.ksflag && !channel {
-            return Err("hillslope driver supports fixed conductivity inputs (ksflag=0)".into());
+        if profile.ksflag
+            && !channel
+            && (!hourly
+                || profile.datver != openwepp_input_contract::parsers::soil::SoilDatver::V7778)
+        {
+            return Err(
+                "internal hillslope conductivity adjustments require hourly V7778 soil".into(),
+            );
         }
         let horizons = &soil.layers;
         let last = horizons.last().ok_or("empty soil")?;
@@ -341,6 +347,25 @@ impl Column {
         };
         l.st -= surface;
         (lateral - left, surface)
+    }
+}
+
+// Forest INFPAR cropland crust reduction and IDAT rainfall energy.
+pub(super) fn sealing(top: &Layer, cec: f32, kinetic_energy: f32, roughness: f32) -> f32 {
+    let wetfront = (0.147 - 0.15 * top.sand.powi(2) - 0.0003 * top.clay * top.density).max(0.005);
+    let sc = 0.736 + 0.19 * top.sand;
+    let crust = (sc / (1. + (45.19 - 46.68 * sc) / (100. * wetfront))).max(0.20);
+    let cke = (-0.0028 + 0.0113 * top.sand + 0.125 * top.clay / cec).clamp(0.0001, 0.01);
+    let exponent = (-cke * kinetic_energy * (1. - roughness.min(0.04) / 0.04)).max(-25.);
+    crust + (1. - crust) * exponent.exp()
+}
+pub(super) fn accumulate_rain_energy(total: &mut f32, shape: &[(f32, f32)]) {
+    for pair in shape.windows(2) {
+        let hours = (pair[1].0 - pair[0].0) / 3600.;
+        let intensity = (pair[0].1 * 3600.).min(0.0765);
+        if intensity > 0. {
+            *total += ((3.812 + 0.3796 * intensity.ln()) * hours * intensity * 10000.).max(0.);
+        }
     }
 }
 

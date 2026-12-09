@@ -1058,9 +1058,9 @@ impl Frost {
         snow_depth_m: f64,
         snow_k: f64,
         depth_summary: FrostDepthSummary,
+        residue_depth_m: f64,
+        residue_conductivity_w_m_k: f64,
     ) -> f64 {
-        let residue_depth_m = 0.;
-        let residue_conductivity_w_m_k = 0.05;
         const TMPADJ_STEFAN_BOLTZMANN_W_M2_K4: f64 = 5.6697e-8;
         const TMPADJ_VON_KARMAN: f64 = 0.4;
         const TMPADJ_AIR_DENSITY_KG_M3: f64 = 1.2;
@@ -1351,6 +1351,8 @@ impl Frost {
         wind: f32,
         albedo: f32,
         rough: f32,
+        canopy_height: f32,
+        residue_depth: f32,
         snow: f32,
         density: f32,
     ) {
@@ -1360,6 +1362,7 @@ impl Frost {
         }
         let snow = snow as f64;
         let snow_k = Self::snow_k(density.into(), self.controls.ksnowf);
+        let residue_k = 0.05 * self.controls.kresf;
         let temp = Self::surface(
             raw_air.into(),
             rad.into(),
@@ -1367,19 +1370,21 @@ impl Frost {
             ActiveFrostTmpadjContext {
                 wind_m_s: wind.into(),
                 albedo: albedo.into(),
-                canopy_height_m: 0.,
+                canopy_height_m: canopy_height.into(),
                 random_roughness_m: rough.into(),
             },
             snow,
             snow_k,
             depth,
+            residue_depth.into(),
+            residue_k,
         );
         let (r, _, _) = Self::frost_surface_heat_path(
             Self::tmpadj_freezing_gradient_depth_m(depth),
             snow,
             snow_k,
-            0.,
-            0.05,
+            residue_depth.into(),
+            residue_k,
             temp < 0.,
             Self::shallow_front_minimum_conduction_path_m(&self.fine),
         );
@@ -1403,8 +1408,8 @@ impl Frost {
                 q,
                 snow,
                 snow_k,
-                0.,
-                0.05,
+                residue_depth.into(),
+                residue_k,
                 &mut self.bottom_water,
                 self.controls.ksoilf,
                 &mut self.ponded,
@@ -1418,8 +1423,8 @@ impl Frost {
                 temp,
                 snow,
                 snow_k,
-                0.,
-                0.05,
+                residue_depth.into(),
+                residue_k,
                 self.controls.ksoilf,
                 &mut self.ponded,
             );
@@ -1492,12 +1497,25 @@ impl Frost {
             s.st = l.theta_m as f32;
         }
     }
+    // GETFREEZECOND selects the frozen conductivity floor by cropland stem
+    // diameter and maximum perennial root mass.
+    pub(super) fn cropland_floor(&self, diameter: f32, root_mass_max: f32) -> f32 {
+        if diameter > 0.1 {
+            self.controls.kfactor3 as f32
+        } else if root_mass_max > 0. {
+            self.controls.kfactor2 as f32
+        } else {
+            self.controls.kfactor1 as f32
+        }
+    }
     pub(super) fn conductivity(
         &self,
         col: &mut Column,
         sealing: f32,
         cover: f32,
         warm_precip: f32,
+        crop_factor: f32,
+        freeze_factor: f32,
     ) -> f32 {
         let mut start = 0;
         let mut arithmetic = Vec::with_capacity(col.layers.len());
@@ -1508,7 +1526,7 @@ impl Frost {
             for f in &self.fine[start..end] {
                 let k = if f.slsic_m > 0.001 {
                     let theta = profile.saxton.por - (f.slsic_m / f.fine_layer_thickness_m) as f32;
-                    let floor = l.ks * self.controls.kfactor1 as f32;
+                    let floor = l.ks * freeze_factor;
                     if theta <= 0.01 {
                         floor
                     } else {
@@ -1537,10 +1555,7 @@ impl Frost {
             (a.dz + b.dz) / (a.dz / a.frost_k + b.dz / b.frost_k)
         } else {
             let avks = (a.dz + b.dz) / (a.dz / arithmetic[0] + b.dz / arithmetic[1]);
-            let bare = sealing * avks;
-            let covered =
-                ((0.0534 + 0.01179 * avks * 3.6e6) * warm_precip * 1000. / 3.6e6).max(0.5 * avks);
-            (bare * (1. - cover) + covered * cover).max(bare)
+            adjusted_conductivity(avks, sealing, cover, warm_precip, crop_factor)
         };
         for (l, mean) in col.layers.iter().zip(arithmetic) {
             if l.st < 0.95 * (l.ul - l.ice) {
@@ -1549,6 +1564,34 @@ impl Frost {
             ks = ks.min(l.frost_k).min(mean);
         }
         ks
+    }
+}
+// Forest INFPAR applies the perennial multiplier before testing wet layers
+// for a limiting conductivity.
+fn adjusted_conductivity(
+    avks: f32,
+    sealing: f32,
+    cover: f32,
+    warm_precip: f32,
+    crop_factor: f32,
+) -> f32 {
+    let bare = sealing * avks;
+    let covered = ((0.0534 + 0.01179 * avks * 3.6e6) * warm_precip * 1000. / 3.6e6).max(0.5 * avks);
+    (bare * (1. - cover) + covered * cover).max(bare) * crop_factor
+}
+#[cfg(test)]
+mod conductivity_tests {
+    use super::adjusted_conductivity;
+
+    #[test]
+    fn hand_to_mouth_established_perennial_first_runoff() {
+        // P1, January 9 1980. The 0.1 m roughness gives no crust reduction.
+        // The pinned Forest INFPAR exit was 5.43530086e-6 m/s.
+        let canopy = 0.3 * (-0.3358 * 0.441495538_f32 / 2.).exp();
+        let residue = 0.999000072;
+        let cover = canopy + residue - canopy * residue;
+        let actual = adjusted_conductivity(2.91738934e-6, 1., cover, 0.0610000044, 1.81);
+        assert!((actual - 5.43530086e-6).abs() < 2e-12);
     }
 }
 // Forest SAXPAR, SAXFUN and FRSOIL. Ice is total ice per unit fine-cell depth.
