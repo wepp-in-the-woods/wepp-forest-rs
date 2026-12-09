@@ -67,18 +67,22 @@ def check_deposition(trace, daily, records):
                     raise ValueError(f"unexpected day-138 transition: {line}")
                 endpoints.append(flux)
             elif segment == 10:
-                resumed = isclose(max(transitions), 2645.3573, abs_tol=0.01) and max(transitions) < lower
-    if len(endpoints) != 10 or not resumed or daily[1, 138] != Decimal("86.67"):
+                resumed = isclose(max(transitions), 2644.68042, abs_tol=0.01) and max(transitions) < lower
+    if len(endpoints) != 10 or not resumed or daily[1, 138] != Decimal("87.34"):
         raise ValueError("missing day-138 deposition or day-201 return to detachment")
     event = next(row for row in records if (row["year"], row["day"]) == ("1", "138"))
-    if not (isclose(float(event["deposited_kg"]), 446.13454, abs_tol=0.0001)
-            and isclose(float(event["detached_kg"]), 0.38187, abs_tol=0.0001)):
+    if not (isclose(float(event["deposited_kg"]), 445.454879, abs_tol=0.0001)
+            and isclose(float(event["detached_kg"]), 0.373709, abs_tol=0.0001)):
         raise ValueError(f"day-138 class exchange changed: {event}")
-    if daily[3, 164] != Decimal("155.99"):
+    if daily[3, 164] != Decimal("156.65"):
         raise ValueError("year 3/day 164 critical-outlet friction slope regression")
+    for (year, day), peak in [((1, 138), 0.0144037092), ((2, 219), 0.02766)]:
+        event = next(row for row in records if (int(row["year"]), int(row["day"])) == (year, day))
+        if not isclose(float(event["peak_m3_s"]), peak, abs_tol=0.000005):
+            raise ValueError(f"parabolic routing peak changed: {event}")
     for actual, expected in zip((endpoints[0], endpoints[-1]), (
-            (0.000329772, 0.000622811, 0.000694616, 0.000122828, 0.000014072),
-            (0.00329771522, 0.0069401837, 0.0104359025, 0.00541951042, 0.0010741353)), strict=True):
+            (0.000342249107, 0.000659276899, 0.000733680453, 0.000135283161, 0.0000151683921),
+            (0.00342249101, 0.00727061217, 0.0109246080, 0.00566407631, 0.00113202453)), strict=True):
         if not all(isclose(a, b, abs_tol=5e-9) for a, b in zip(actual, expected, strict=True)):
             raise ValueError(f"day-138 class flux {actual}, expected {expected}")
 
@@ -167,8 +171,7 @@ def run(m4, dest, candidate, shallow=False, deposition=False):
               "deposited kg", sum(Decimal(r["deposited_kg"]) for r in records))
         print(name, "total kg", sum(daily.values()), "day 3/153 kg", daily[3, 153])
         for ref, expected in refs.items():
-            if deposition:
-                compare_rust(dest / ref, lane)
+            compare_rust(dest / ref, lane)
             if expected.keys() != daily.keys():
                 raise ValueError(f"{ref} event dates differ")
             differences = {k: daily[k] - expected[k] for k in daily}

@@ -1,5 +1,6 @@
 """Compare Forest printed channel series on their native keys and precision."""
 import csv
+from collections import defaultdict
 from datetime import date
 from math import floor, isfinite, log10
 
@@ -28,6 +29,21 @@ def series(path, kind):
             raise ValueError(f"{path} invalid or repeated row {line}")
         rows[key] = row
     return rows
+
+
+def timestep_peaks(rows, days):
+    hydrographs = defaultdict(dict)
+    for (*day, second), (flow,) in rows.items():
+        hydrographs[tuple(day)][second] = flow
+    if hydrographs.keys() != days:
+        raise ValueError("timestep output and daily water balance cover different days")
+    full_day = set(range(600, 86401, 600))
+    peaks = {}
+    for day, flows in hydrographs.items():
+        if flows.keys() != {86400} and flows.keys() != full_day:
+            raise ValueError(f"incomplete 600-second hydrograph on {day}")
+        peaks[day] = max(sorted(flows), key=flows.get)
+    return peaks
 
 
 def compare(reference, candidate, rust=False):
@@ -68,14 +84,22 @@ def compare(reference, candidate, rust=False):
             print("column", i, "max abs", abs(a[worst][i]-b[worst][i]), worst,
                   "first beyond print rounding", (first, a[first][i], b[first][i]) if first else None)
         if kind == "daily":
+            reference_days, candidate_days = a.keys(), b.keys()
             print("sum of daily outflows m3", sum(row[1] for row in b.values()),
                   "day 2 outflow/storage", b[1, 2, 4, 1][1:3])
+            print("maximum absolute printed daily balance m3 (reference, candidate)",
+                  max(abs(row[-1]) for row in a.values()), max(abs(row[-1]) for row in b.values()))
         if kind == "event" and "sediment" in candidate.name:
             event = b[3, 153, 4]
             print("year 3/day 153 outlet volume/peak/mass", event)
             if abs(event[2]-1102.57) > 0.25 or abs(event[1]-0.03587) > 0.001:
                 raise ValueError(f"lost or mistimed P23 outlet event {event}")
         if kind == "timestep":
+            before = timestep_peaks(a, reference_days)
+            after = timestep_peaks(b, candidate_days)
+            print("daily first printed peak times differing", sum(before[k] != after[k] for k in before))
+            for day in ((1, 138, 4, 1), (2, 219, 4, 1)):
+                print("first printed peak seconds", day, before[day], after[day])
             for label, rows in [("Forest", a), ("candidate", b)]:
                 peak = max(sorted(rows), key=rows.get)
                 print(label, "first printed peak", peak, rows[peak])

@@ -320,7 +320,7 @@ With Forest passes, all 1,095 Rust exports agree with both references to 0.01 kg
 
 With Rust passes, year 3/day 153 exports 1,102.44 kg. Twelve daily masses differ from each Forest reference. The largest difference is year 2/day 242 at 40.21 versus 39.50 kg. All positive-export dates agree. Each shallow Rust lane saves its daily comparison CSVs, unrounded event exports and segment trace. The fixture exercises transport below capacity throughout the transition.
 
-### Low-gradient P23 channel deposition
+### Low-gradient P23 channel deposition at `f67ef2d`
 
 The low-gradient replay stages a fresh deep, 0.5 Pa deck for each executable and pass producer. It sets the ten slope ordinates to 0.0010. The dated Forest release is the default reference. The candidate option adds the corrected watershed build using the same three Forest HBP files. The Rust lanes run the normal `watershed` command for all 1,095 dates.
 
@@ -363,3 +363,48 @@ With identical passes the candidate's first lower discharge on day 138 is 0.0508
 The largest same-pass difference from the release is year 2/day 240 at 47.74 versus 41.83 kg and 59.27 versus 53.34 m³. Against the candidate it is year 2/day 219 at 147.79 versus 149.27 kg, with peaks of 0.02606 versus 0.02766 m³/s. The Rust-pass lane has the same two worst dates and printed masses. The largest absolute volume differences are 5.93 m³ against the release on 2/240 and 0.33 m³ against the candidate on 3/327.
 
 The same debugger check on those two dates isolates the water-routing contribution. At entry to CHNRT, set `peakot(4)` to the Rust daily peak and `rundur(4)` to Rust volume divided by peak. Read the five outlet fluxes `gstl(1:5)` after segment ten. Converting their sum with Rust volume and Forest's concentration factors gives 47.73883 kg for the release on 2/240 and 147.78547 kg for the candidate on 2/219. Both are within 0.00003 kg of the Rust watershed exports.
+
+### Fixed-parameter routing width
+
+For the parabolic reach, area is `(8/3) y sqrt(y f)` and its derivative with respect to depth is the water-surface width `B = 4 sqrt(y f)`. The deck width of 0.7 m determines the focal height of 1.749125 m. The reference discharge determines depth and hence the width used for both celerity and `cx = (1 − qref/(B ck slope dx))/2`. One set of coefficients routes all 144 steps that day. The fixed MC calculation in openWEPP `ce22bcd`, `kernel/diagnostics.rs::compute_muskingum_cunge_state`, uses conductivity and event duration. Forest WSHCHR provides the spatial discretization and recurrence for this deck.
+
+| Forest-pass event | qref (m³/s) | depth / width (m) | ck (m/s) | segments / dx (m) | cx | c0 (1/s) | c1 / c2 / c3 | first peak (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| 1/138 | 0.00764914 | 0.074610 / 1.44500 | 0.155484 | 9 / 99.3333 | 0.328631 | 0.000685951 | 0.123539 / 0.699603 / 0.176858 | 6000 |
+| 2/219 | 0.01634307 | 0.106015 / 1.72248 | 0.193546 | 7 / 127.7143 | 0.308077 | 0.000660872 | 0.127826 / 0.665220 / 0.206954 | 5400 |
+
+The candidate MANN writes the width during each Newton iteration. On a cache hit within 1e-6 m³/s it restores depth alone. A breakpoint at `mann.for:149` recorded 165 hits from the low-gradient WSHCHR reference-depth call. On 1/207 the caller still held 0.7 m at a cached depth of 0.001228326 m. Rust derives width from its converged depth on every call. At zero reference flow it returns zero depth and bypasses the width division. A live grid retains its previous reference for recession. Interior discharge, outlet and storage carry forward across grid changes. On 3/104 the dry grid had zero celerity and 101 segments. On 3/105 a reference flow of 9.387435e-6 m³/s gave 0.307352 m width and 69 segments. The dry-to-pulse unit regression checks the 1,500 s inflow, the three-segment grid at 1.08744 m width, the 3,000 s peak and integrated volume.
+
+| Low-gradient watershed / passes | 1/138 peak (m³/s) / export (kg) | 2/219 peak (m³/s) / export (kg) | Raw three-year export (kg) | Sum at daily print precision (kg) |
+| --- | --- | --- | ---: | ---: |
+| Dated Forest / Forest | 0.01435 / 86.98 | 0.02765 / 149.20 | 1734.828562 | 1734.83 |
+| Corrected Forest / Forest | 0.01440 / 87.34 | 0.02766 / 149.27 | 1750.674991 | 1750.68 |
+| Rust / Forest | 0.014403712 / 87.343911 | 0.027657442 / 149.271694 | 1750.679716 | 1750.69 |
+| Rust / Rust | 0.014403591 / 87.343085 | 0.027657516 / 149.272385 | 1750.800877 | 1750.81 |
+
+Forest raw totals come from the five `tgsd` classes at `sedout.for:530`, summed for element 4 and converted with 0.4536 kg/lb. All 1,095 values round to the corresponding EBE values. With Forest passes the two candidate residuals are 56.73 versus 56.71 kg on 2/88 and 162.22 versus 162.23 kg on 3/153. The corresponding volumes are 79.705 versus 79.45 m³ and 168.373 versus 168.39 m³. With Rust passes three printed masses differ, with the largest difference on 2/242 at 26.72 versus 26.59 kg. Against the release both producers differ on 21 printed masses, with the largest difference on 2/240 at 47.89 versus 41.83 kg.
+
+All daily keys match for water and sediment. Each Rust low-gradient timestep file contains 118,498 unique keys across 821 full days and 274 single-row days. Against the candidate Rust emits full 600 s grids on 1/242 and 1/246 where Forest prints only the daily row. The reverse occurs on 2/289 and 2/290, giving 286 missing and 286 extra keys. Against the release the counts are 572 missing and 429 extra. Counting the earliest maximum at native print precision, the Rust lanes differ from the candidate on 100 and 99 daily peak times and from the release on 116 and 117. All four runs agree on the two diagnostic peak times. For both producers the largest printed timestep discharge differences are 0.00004 m³/s against the candidate and 0.00097 m³/s against the release. The largest daily volume differences are 0.33 and 5.93 m³ respectively. The largest absolute printed daily water balance is 1.90 m³ in all four runs.
+
+The sediment regression uses independent candidate CASE12 endpoint probes at the new operating points. On 1/138 class-wise integration gives 445.454879 kg deposited and 0.373709 kg gained. The regression checks the first and final five-class fluxes through all ten segments. On 1/201 the last transition is at 2644.68042 ft. The 3/164 FRICHN check gives 156.65 kg. For the steeper deep and shallow controls, changing width moves daily peaks by at most 0.00002951 m³/s and daily volumes by at most 0.0006 m³. The deep daily-rounded totals remain 10054.83 and 10055.36 kg, and the shallow totals remain 9792.14 and 9792.68 kg (Forest and Rust passes respectively). Both variants retain the same water files for their respective pass producer.
+
+Using the unrounded Rust exports, hillslope delivery plus gross detachment minus deposition and outlet export has a maximum daily residual of 0.0073 kg on 3/153 in both lanes. The three-year residual is −0.0634 kg for each producer with Forest's original mass conversion factors.
+
+Reproduce from the Rust checkout with a fresh output directory. The candidate option adds the second reference to the default dated-release comparison.
+
+```bash
+out=/tmp/mc-width-verified
+cargo build --release --locked
+cargo test --workspace --locked
+python3 tools/replay_event.py
+python3 tools/replay_p1.py ../wepp-forest "$out/p1"
+python3 tools/replay_continuous.py ../wepp-forest "$out/continuous"
+python3 tools/replay_m3.py ../wepp-forest "$out/m3"
+python3 tools/run_m4.py --case sediment ../wepp-forest "$out/standalone"
+python3 tools/replay_m4.py ../wepp-forest "$out/m4" --candidate-watershed /tmp/rec-fix-both
+python3 tools/replay_m5.py "$out/m4" "$out/floor-final" --shallow --candidate-watershed /tmp/rec-fix-both
+python3 tools/replay_m5.py "$out/m4" "$out/flat-final" --deposition --candidate-watershed /tmp/rec-fix-both
+CARGO_TARGET_DIR="$out/clean-target" cargo build --release --locked
+WEPP_MC_TRACE=1 "$out/clean-target/release/wepp-forest-rs" watershed "$out/flat-final/forest-pass/runs/pw0.run" "$out/clean-replay" 2>"$out/mc.trace"
+diff -qr "$out/flat-final/forest-pass/routed" "$out/clean-replay"
+```

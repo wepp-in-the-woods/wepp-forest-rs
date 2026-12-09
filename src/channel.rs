@@ -80,6 +80,10 @@ struct Geometry {
     critical_outlet: bool,
 }
 impl Geometry {
+    fn top_width(&self, depth: f32) -> f32 {
+        4. * (self.focal * depth).sqrt()
+    }
+
     fn depth(&self, q: f32) -> f32 {
         if q <= 0. {
             return 0.;
@@ -87,7 +91,7 @@ impl Geometry {
         let mut y = 1.;
         let s = self.focal;
         for _ in 0..20 {
-            let b = 4. * (y * s).sqrt();
+            let b = self.top_width(y);
             let area = 2. * b * y / 3.;
             let ap = self.perimeter(y);
             let rh = area / ap;
@@ -170,9 +174,9 @@ impl Reach {
             self.prev_ref = qref;
         }
         let y = g.depth(qref);
+        let top_width = g.top_width(y);
         let ck = if y > 0. {
-            let b = 4. * (g.focal * y).sqrt();
-            (2.5 / y - 4. / (3. * g.perimeter(y)) * (1. + b / y).sqrt()) * qref / b
+            (2.5 / y - 4. / (3. * g.perimeter(y)) * (1. + top_width / y).sqrt()) * qref / top_width
         } else {
             0.
         };
@@ -181,7 +185,7 @@ impl Reach {
         let (tk, cx) = if qref > EPS && ck > 1e-12 {
             (
                 dx / ck,
-                (0.5 * (1. - qref / (g.width * ck * g.slope * dx))).max(-10.),
+                (0.5 * (1. - qref / (top_width * ck * g.slope * dx))).max(-10.),
             )
         } else {
             (0., 0.)
@@ -190,6 +194,12 @@ impl Reach {
         let c1 = (DT - 2. * tk * cx) * c0;
         let c2 = (DT + 2. * tk * cx) * c0;
         let c3 = 1. - c1 - c2;
+        if std::env::var_os("WEPP_MC_TRACE").is_some() {
+            eprintln!(
+                "MC qref={qref} depth={y} focal={} width={top_width} ck={ck} n={n} dx={dx} cx={cx} c0={c0} c1={c1} c2={c2} c3={c3}",
+                g.focal
+            );
+        }
         let mut nodes = vec![0.; n + 1];
         for (j, v) in nodes.iter_mut().enumerate() {
             *v = if start == 0 {
@@ -510,7 +520,9 @@ mod tests {
             focal: 0.7 * 19.99 / 8.,
         };
         let mut r = Reach::default();
-        r.route(&g, &Default::default(), 0., 0.).unwrap();
+        let (dry, volume, change) = r.route(&g, &Default::default(), 0., 0.).unwrap();
+        assert!(dry.iter().all(|q| *q == 0.));
+        assert_eq!((volume, change), (0., 0.));
         let (out, vol, _) = r
             .route(&g, &[Hill::default(), Hill::default(), hill], 0., 0.)
             .unwrap();
@@ -520,8 +532,10 @@ mod tests {
             .max_by(|a, b| a.1.total_cmp(b.1))
             .unwrap();
         assert_eq!(peak.0, 5);
-        assert!((*peak.1 - 0.020222).abs() < 1e-5);
-        assert!((vol - 30.2942).abs() < 0.002, "{vol} {peak:?}");
+        assert_eq!(r.nodes.len(), 4);
+        assert!((g.top_width(g.depth(r.prev_ref)) - 1.08744).abs() < 1e-5);
+        assert!((*peak.1 - 0.020251).abs() < 1e-5, "{peak:?} {vol}");
+        assert!((vol - 30.3267).abs() < 0.002, "{vol} {peak:?}");
     }
 }
 
