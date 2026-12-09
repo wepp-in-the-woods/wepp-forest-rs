@@ -251,3 +251,41 @@ python3 -u tools/replay_m4.py ../wepp-forest /tmp/trans-verified --candidate-wat
 python tools/outlet_compare.py /tmp/rec-side-by-side /tmp/trans-verified /tmp/trans-verified >/tmp/trans-v-release.csv
 python tools/outlet_compare.py /tmp/rec-side-by-side /tmp/trans-verified /tmp/trans-verified/candidate/forest >/tmp/trans-v-candidate.csv
 ```
+
+## M5 channel bed detachment
+
+The watershed command routes deep, erodible natural channel beds through ten segments. The P23 sensitivity deck changes critical shear from 19.0 to 0.5 Pa in both channel and soil input. Start with fresh directories. The first command stages both control decks and produces their real passes from the pinned sources. The second copies the P23 inputs and passes, checks the two input substitutions, and runs the sensitivity case from day one. The dated Forest release is the default reference. Supply the candidate on both commands for the corrected comparison.
+
+```bash
+python3 tools/replay_m4.py ../wepp-forest /tmp/bed-m5/final --candidate-watershed /tmp/rec-fix-both
+python3 tools/replay_m5.py /tmp/bed-m5/final /tmp/bed-m5/final-m5 --candidate-watershed /tmp/rec-fix-both
+```
+
+Three-year sums below use the 1,095 daily outlet exports rounded to 0.01 kg before summation. The dated pair comes from Forest `b96bfced`. Candidate `2219599f` consumes identical Forest hillslope passes.
+
+| Deck and pass producer | Rust outlet (kg) | Dated Forest (kg, Forest passes) | Candidate (kg, Forest passes) |
+| --- | ---: | ---: | ---: |
+| Baseline, Forest passes | 0.00 | 0.00 | 0.00 |
+| P23 control, Forest passes | 9,596.62 | 9,596.61 | 9,596.62 |
+| P23 low shear, Forest passes | 10,054.83 | 10,054.82 | 10,054.83 |
+| P23 low shear, Rust passes | 10,055.36 | | |
+
+All daily keys match. Baseline and control match the candidate on every printed sediment value. In the eroding same-pass lane, eight daily masses differ from the candidate by 0.01 kg. The first largest difference is year 1/day 45 at 2.87 versus 2.86 kg. Five of the eight differences cross the printed zero threshold (1/352, 2/25, 2/89, 3/327 and 3/328). Against the dated release, 31 masses differ and the largest discrepancy is 0.02 kg, first on 1/201 at 43.04 versus 43.02 kg. With Rust passes the largest candidate difference is 0.71 kg on 2/242.
+
+On day 1 the hillslopes deliver zero sediment. Rust and candidate export 13.73 kg at 1,764.82 m³ and export 13.91 kg the next day. A scratch candidate CHNRT probe at the first lower endpoint (Fortran index 2) measured 0.0721450 ft³/s, 0.100964 lb/ft² effective shear, 0.0105 lb/ft² critical shear and 0.406681 ft flow and erodible width. The upstream and lateral loads were zero for all five classes. Lower capacities in lb/s/ft were 0.070598, 0.050220, 0.122425, 0.039902 and 0.012923. CASE12 selected case 2 at the first endpoint. The next nine selected CASE34 case 4. DETACH integrates the upstream and downstream class detachment rates over each segment. DCAP reduces remaining floor depth using twice the runoff duration and the fraction of that interval above critical shear. Set `WEPP_CHANNEL_SEDIMENT_TRACE=1` when running the watershed command to see the operands by event, segment and particle class.
+
+With Forest passes on 3/153, Rust receives 1,102.566 kg from hillslopes, entrains 1.192 kg from the bed and exports 1,103.765 kg after Forest's flux and concentration conversions. The candidate prints 1,103.77 kg at 172.51 m³ and the release prints 1,103.75 kg at 170.69 m³. Rust passes produce 1,103.63 kg. Cumulative Rust bed detachment is 458.37 kg in both pass lanes. The low-shear deck produces byte-identical Rust daily and timestep water files to its respective control.
+
+The replay covers incision in a deep bed and transport below capacity. A heavily loaded inlet over a flatter reach would exercise deposition and the within-segment deposition-to-detachment transition. A shallow erodible layer would exercise exhaustion and lateral widening. Those paths and capacity-limited detachment require additional implementations and fixtures.
+
+The validation run used the following commands from the Rust checkout, followed by the two replay commands at the start of this section.
+
+```bash
+cargo build --release --locked
+cargo test --workspace --locked
+python3 tools/replay_event.py
+python3 tools/replay_p1.py ../wepp-forest /tmp/bed-m5/p1
+python3 tools/replay_continuous.py ../wepp-forest /tmp/bed-m5/continuous
+python3 tools/replay_m3.py ../wepp-forest /tmp/bed-m5/m3
+python3 tools/run_m4.py --case sediment ../wepp-forest /tmp/bed-m5/p23-final
+```

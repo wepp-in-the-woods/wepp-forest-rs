@@ -18,7 +18,9 @@ Both M4 decks now route either producer’s HBP through a weather-driven fallow 
 
 The day-28 QINF caller and Green-Ampt precision defects have independent before/after tests in Forest candidate `2219599fb`. The candidate and Rust give 0.01 m³ loss, 525.34 m³ outflow and 15.52 m³ storage on P23. The dated release remains the three-year comparator. Pass `--candidate-watershed PATH` to the M4 replay to compare both references with each producer.
 
-The day-2 loss and 2,400 s rise still match, and both columns thaw by day 61. The next channel-water discrepancy above 0.05 m³ against the candidate is on year 1/day 61, when TRNLOS uses 31,932 s in Rust and 86,400 s in Forest. Year 3/day 243 reaches the same branch with different soil suction. General sediment overload and bed erosion require separate decks. [Measured histories and exact replay commands](README.md#m5-channel-recession)
+The day-2 rise at 2,400 s, day-28 recession and day-61 thaw match their controls. On day 61 the channel uses 86,400 s for transmission loss, and on year 3/day 243 suction is 0.000341444 m. The positive incoming storm on 1/210 uses 13,788 s. With Forest passes, total P23 outflow is 49,319.34 m³ in Rust and 49,319.66 m³ in the candidate. The first daily discrepancy above 0.05 m³ is day 64, with losses of 1.46 and 1.53 m³. The 286 missing candidate timestep keys fall equally on days 261 and 262 of year 1. Both engines print zero daily outflow on those dates.
+
+The P23 low-shear deck now routes bed detachment with either pass producer. Same-pass Rust and candidate outlet exports sum to 10,054.83 kg over three years. Remaining sediment work includes capacity-limited detachment, deposition and widening after exhaustion of the erodible layer. [Commands and event comparisons](README.md#m5-channel-bed-detachment)
 
 ## M3 measured histories
 

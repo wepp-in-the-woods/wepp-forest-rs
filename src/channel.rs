@@ -307,6 +307,7 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
         "year,day,element,volume_m3,peak_m3_s,inlet_sediment_kg,outlet_sediment_kg,detached_kg,deposited_kg"
     )?;
     let particles = water.particles()?;
+    let mut bed = Bed::new(section.chnedm, section.chnk);
     let mut reach = Reach::default();
     let years: i32 = names[8].parse()?;
     let mut count = 0;
@@ -366,6 +367,9 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
             reach.storage,
             inlet + local - volume - delta - loss
         )?;
+        if bed.trace {
+            eprintln!("SED event year={year} day={j}");
+        }
         let (export, detached, deposited) = sediment(
             &g,
             &h,
@@ -374,6 +378,7 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
             section.chntcr * 0.021,
             section.chnnbr,
             &particles,
+            &mut bed,
         )?;
         writeln!(
             ebe,
@@ -401,6 +406,20 @@ mod tests {
     use super::*;
     // P23 generated HBP inputs and printed losses on year 1, days 1 and 2.
     // Supplying measured loss isolates the MC routing and midnight state.
+    #[test]
+    fn day_one_first_segment_detaches_from_the_floor() {
+        // Corrected Forest P23 probe, first lower endpoint (CHNRT i=2).
+        let (w, shear) = sediment_section(0.07214502, 0.019930875, 0.0105, 0.03, 0.04, 2.2967);
+        assert!((w - 0.40668133).abs() < 1e-6);
+        assert!((shear - 0.10096408).abs() < 1e-6);
+        let mut bed = Bed::new(900., 1e-6);
+        let depth = bed.depth_ft[1];
+        let rate = bed.rate(1, shear, 0.0105, w, 86399.9765, 1.).unwrap();
+        assert!((rate - 3.2964e-8).abs() < 1e-11);
+        assert!(bed.depth_ft[1] < depth);
+        assert_eq!(bed.depth_ft[2], depth);
+    }
+
     #[test]
     fn subsurface_hydrograph_with_measured_channel_loss() {
         let g = Geometry {
@@ -481,6 +500,111 @@ mod tests {
     }
 }
 
+// Forest CHNCON keeps separate upper inlet and lower segment floor depths.
+struct Bed {
+    depth_ft: [f32; 11],
+    erodibility: f64,
+    trace: bool,
+}
+
+impl Bed {
+    fn new(depth_m: f64, erodibility: f64) -> Self {
+        Self {
+            depth_ft: [depth_m as f32 * 3.281; 11],
+            erodibility,
+            trace: std::env::var_os("WEPP_CHANNEL_SEDIMENT_TRACE").is_some(),
+        }
+    }
+
+    // DCAP deep-floor path, adapted from openWEPP ce22bcd routing/
+    // 01_ws22_ws23_ws26_detachment.rs. The triangular event lasts 2*RUNDUR.
+    fn rate(
+        &mut self,
+        i: usize,
+        shear: f64,
+        critical: f64,
+        width: f64,
+        duration: f64,
+        excess: f64,
+    ) -> Result<f64, Box<dyn Error>> {
+        if shear <= critical || excess <= 0. {
+            return Ok(0.);
+        }
+        let exposed = 1. - critical / shear;
+        let rate = excess * self.erodibility * (shear - critical) * exposed;
+        let depth = self.depth_ft[i] - (rate * 2. * duration / 96.) as f32;
+        if depth < 0.005 {
+            return Err("unsupported channel floor exhaustion and widening".into());
+        }
+        self.depth_ft[i] = depth;
+        Ok(rate * width)
+    }
+}
+
+// Forest HYDCHN uses linear inverse lookup on the tabulated section factors.
+fn inverse_table(value: f64, keys: &[f64], points: &[f64]) -> f64 {
+    let i = keys
+        .windows(2)
+        .position(|k| (value - k[0]) * (value - k[1]) <= 0.)
+        .unwrap();
+    points[i] + (value - keys[i]) / (keys[i + 1] - keys[i]) * (points[i + 1] - points[i])
+}
+
+fn sediment_section(
+    q: f64,
+    sf: f64,
+    critical: f64,
+    bare: f64,
+    rough: f64,
+    bottom: f64,
+) -> (f64, f64) {
+    const X: [f64; 27] = [
+        0., 0.01, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12, 0.14, 0.16, 0.18, 0.20, 0.22, 0.24, 0.26,
+        0.28, 0.30, 0.32, 0.34, 0.36, 0.38, 0.40, 0.42, 0.44, 0.46, 0.48, 0.50,
+    ];
+    const G: [f64; 16] = [
+        100000., 32.91, 15.487, 7.307, 4.849, 3.713, 3.075, 2.676, 2.408, 2.222, 2.089, 1.994,
+        1.928, 1.884, 1.858, 1.84866,
+    ];
+    const H: [f64; 27] = [
+        0., 0.000474, 0.00154, 0.00509, 0.0104, 0.0177, 0.0269, 0.0384, 0.0524, 0.0693, 0.0897,
+        0.114, 0.1432, 0.1782, 0.2207, 0.2724, 0.3361, 0.4159, 0.5176, 0.6506, 0.8307, 1.0858,
+        1.4722, 2.1212, 3.4264, 7.3566, 10000.,
+    ];
+    let base = q / (1.49 * sf.sqrt());
+    let ap = (base * bare).powf(0.375);
+    let glc = ap * 62.4 * sf / critical;
+    let (width, xb) = if glc > G[15] {
+        let lc = inverse_table(glc.min(G[0]), &G, &X);
+        let b = 0.5 - lc;
+        let r = -0.34707 * b.powi(3) - 0.54213 * b * b + 0.66383 * b;
+        let w = ap / r.powf(0.625) * (0.73 - 1.46 * lc);
+        (
+            w,
+            inverse_table(((ap / w).powf(8. / 3.)).min(9999.99), &H, &X),
+        )
+    } else {
+        let h = base * rough / bottom.powf(8. / 3.);
+        let xb = if h <= 0.114 {
+            let mut x = 0.2;
+            for _ in 0..25 {
+                let next = ((1. - 2. * x) * h).powf(0.6);
+                let done = (1. - x / next).abs() <= 0.001;
+                x = next;
+                if done {
+                    break;
+                }
+            }
+            x
+        } else {
+            inverse_table(h.min(9999.99), &H, &X)
+        };
+        (bottom, xb)
+    };
+    let area = width * width * xb / (1. - 2. * xb);
+    (width, 62.4 * (base * bare / area).powf(1.5) * sf)
+}
+
 // Channel sediment is integrated over the ten CHNRT segments. Source rates
 // use RUNDUR (volume/peak) and the actual lateral contributing span.
 fn sediment(
@@ -491,6 +615,7 @@ fn sediment(
     critical: f64,
     bare: f64,
     particles: &[(f64, f64, f64, f64); 5],
+    bed: &mut Bed,
 ) -> Result<(f64, f64, f64), Box<dyn Error>> {
     if volume <= 0.001 || peak <= 0. {
         return Ok((0., 0., 0.));
@@ -515,40 +640,89 @@ fn sediment(
         (h[0].classes[k] + h[1].classes[k]) * 35.31984 * 0.06241818 / (duration * length)
     });
 
+    let mut upper_capacity = [0.; 5];
+    let mut previous = [0.; 5];
+    let mut detached = 0.;
+    let inlet_q = if lateral > 0. {
+        qe * ratio / (1. + ratio)
+    } else {
+        qe
+    };
+    if inlet_q > 0.00001 {
+        let (w, shear) = sediment_section(inlet_q, sf, critical, bare, f64::from(g.rough), width);
+        let load = flux.map(|f| f / w);
+        let cap = super::channel_capacity::ws18_trncap(shear, &load, &diam, &spg);
+        upper_capacity = std::array::from_fn(|k| cap[k] * w);
+        let excess = (0..5)
+            .map(|k| {
+                if cap[k] <= 1e-8 {
+                    0.
+                } else {
+                    1. - load[k] / cap[k]
+                }
+            })
+            .fold(1., f64::min);
+        let rate = bed.rate(0, shear, critical, w, duration, excess)?;
+        previous = particles.map(|p| rate * p.2);
+    }
     for i in 1..=10 {
         let q = if lateral > 0. {
             qe * (ratio + i as f64 / 10.) / (1. + ratio)
         } else {
             qe
         };
-        // HYDCHN low-shear natural section uses the rectangular bed width.
-        let n = f64::from(g.rough);
-        let mut y = 1.;
-        for _ in 0..20 {
-            let a = width * y;
-            let r = a / (width + 2. * y);
-            let qi = 1.49 * sf.sqrt() / n * a * r.powf(2. / 3.);
-            let dy = (q / qi - 1.) / (1. / y + 2. / 3. * (width / (width + 2. * y)).powi(2) / r);
-            y += dy;
-            if dy.abs() < 1e-7 {
-                break;
+        let (w, shear) = sediment_section(q, sf, critical, bare, f64::from(g.rough), width);
+        let supply: [f64; 5] = std::array::from_fn(|k| (flux[k] + side[k] * dx) / w);
+        let cap = super::channel_capacity::ws18_trncap(shear, &supply, &diam, &spg);
+        // CHNRT selects CASE34 when every upper load is below capacity or
+        // every upper detachment rate is positive. In CASE12 an immobile
+        // class can hold the transition at the lower endpoint (xdemax=x[i]).
+        let case34 =
+            (0..5).all(|k| upper_capacity[k] > flux[k]) || previous.iter().all(|&v| v > 0.);
+        let lower_capacity: [f64; 5] = std::array::from_fn(|k| cap[k] * w);
+        let mut equilibrium = false;
+        if !case34 {
+            for k in 0..5 {
+                let gradient = (lower_capacity[k] - upper_capacity[k]) / dx;
+                let change = if lateral > 0. {
+                    gradient - side[k]
+                } else {
+                    gradient
+                };
+                if change <= 0. && previous[k] == 0. {
+                    if flux[k] != 0. || side[k] != 0. {
+                        return Err(format!("unsupported channel deposition in segment {i}").into());
+                    }
+                    equilibrium = true;
+                }
             }
         }
-        let shear = 62.4 * (q / (width * y) * bare / (1.49 * sf.sqrt())).powf(1.5) * sf;
-        let supply: [f64; 5] = std::array::from_fn(|k| (flux[k] + side[k] * dx) / width);
-        let cap = super::channel_capacity::ws18_trncap(shear, &supply, &diam, &spg);
-        // DCAP returns zero below critical shear. DETACH carries the
-        // supplied load when each class fits its transport capacity.
-        if shear > critical {
-            return Err(format!("unhandled channel detachment in segment {i}").into());
+        let rate = if equilibrium {
+            0.
+        } else {
+            bed.rate(i, shear, critical, w, duration, 1.)?
+        };
+        let downstream = particles.map(|p| rate * p.2);
+        if bed.trace {
+            eprintln!(
+                "SED segment={i} q_cfs={q} shear_psf={shear} critical_psf={critical} width_ft={w} upstream_lb_s={flux:?} lateral_lb_s_ft={side:?} capacity_lb_s_ft={cap:?} detached_lb_s_ft={downstream:?}"
+            );
         }
         for k in 0..5 {
-            if supply[k] > cap[k] {
-                return Err(format!("unhandled deposition in segment {i}, class {}", k + 1).into());
+            let added = (previous[k] + downstream[k]) * dx / 2.;
+            flux[k] = supply[k] * w + added;
+            if flux[k] > cap[k] * w {
+                return Err(format!(
+                    "unsupported capacity-limited transport in segment {i}, class {}",
+                    k + 1
+                )
+                .into());
             }
-            flux[k] = supply[k] * width;
+            detached += added * duration * 0.4536;
         }
+        previous = downstream;
+        upper_capacity = lower_capacity;
     }
     let export = flux.iter().sum::<f64>() / qe * f64::from(volume) * 35.319837 * 0.4536;
-    Ok((export, 0., 0.))
+    Ok((export, detached, 0.))
 }
