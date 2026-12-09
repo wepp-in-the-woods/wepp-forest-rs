@@ -424,6 +424,59 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn limited_detachment_at_matched_forest_water() {
+        // Low-gradient P23, measured HBP class supplies and CHNRT outlet water.
+        let geometry = Geometry {
+            width: 0.7,
+            length: 894.,
+            slope: 0.001,
+            rough: 0.04,
+            focal: 1.749125,
+            critical_outlet: true,
+        };
+        let particles = [
+            (6.562e-6, 2.6, 0.0182000001, 1.14406283e-5),
+            (3.281e-5, 2.65, 0.1360000163, 0.000294953698),
+            (9.843e-5, 1.8, 0.1260000005, 0.00140408055),
+            (0.0009843, 1.6, 0.2550801650, 0.0636730013),
+            (0.0006562, 2.65, 0.4647198180, 0.0812372008),
+        ];
+        for (volume, peak, classes, depth, accepted_depth, forest_kg) in [
+            // Year 1/day 201, CASE12 II. Year 2/day 88, CASE34 IV.
+            (
+                44.17327118,
+                0.005570152309,
+                [0.84298967, 3.72007578, 5.83608230, 12.14851205, 20.11376077],
+                2952.584,
+                2952.5837,
+                32.99597943,
+            ),
+            (
+                79.45327759,
+                0.009688227437,
+                [1.24971390, 5.51493142, 8.65186537, 18.00990528, 29.81821080],
+                2952.5833,
+                2952.583,
+                67.69711602,
+            ),
+        ] {
+            let mut hills = std::array::from_fn(|_| Hill::default());
+            hills[1].classes = classes;
+            let mut bed = Bed::new(900., 0.0001, 0.002, 2.29669996);
+            bed.depth_ft[10] = depth;
+            let (export, _, _) = sediment(
+                &geometry, &hills, volume, peak, 0.0105, 0.03, &particles, &mut bed,
+            )
+            .unwrap();
+            assert!(
+                (export - forest_kg).abs() < 2e-5,
+                "{export} versus {forest_kg}"
+            );
+            assert_eq!(bed.depth_ft[10], accepted_depth);
+        }
+    }
+
     // P23 generated HBP inputs and printed losses on year 1, days 1 and 2.
     // Supplying measured loss isolates the MC routing and midnight state.
     #[test]
@@ -443,6 +496,7 @@ mod tests {
                 w,
                 86399.9765,
                 1.,
+                f64::INFINITY,
                 0.07214502,
                 0.019930875,
                 0.03,
@@ -574,6 +628,7 @@ impl Bed {
         width: f64,
         duration: f64,
         excess: f64,
+        max_rate: f64,
         q: f64,
         sf: f64,
         bare: f64,
@@ -596,6 +651,7 @@ impl Bed {
         }
         let erodible = f64::from(self.erodible_width[i]);
         if floor_time >= exposure {
+            let incision = incision.min(max_rate * interval / exposure);
             let remaining = self.depth_ft[i] - (incision * exposure / 96.) as f32;
             self.depth_ft[i] = if remaining < 0.005 { 0. } else { remaining };
             return Ok(incision * exposure / interval * width);
@@ -609,8 +665,9 @@ impl Bed {
         };
         let side_shear = shear * distribution - critical;
         if side_shear <= 0. {
-            self.depth_ft[i] = 0.;
-            return Ok(depth * erodible * 96. / interval);
+            let removed = depth.min(max_rate * width * interval / (96. * erodible));
+            self.depth_ft[i] = (depth - removed) as f32;
+            return Ok(removed * erodible * 96. / interval);
         }
         const F: [f64; 17] = [
             1000., 33.872, 12.571, 7.303, 5.1102, 3.9575, 3.2659, 2.8419, 2.504, 2.2818, 2.1194,
@@ -635,6 +692,17 @@ impl Bed {
         let speed = excess * 2. * self.erodibility * side_shear / 96.;
         let tstar = (exposure - floor_time) * speed / (limit - erodible);
         let growth = (limit - erodible) * -(-1.0176 * tstar).exp_m1() / 1.0176;
+        let erosion = growth * self.side_ft + depth * erodible;
+        let limit_area = max_rate * width * interval / 96.;
+        if limit_area < depth * erodible {
+            self.depth_ft[i] = (depth - limit_area / erodible) as f32;
+            return Ok(max_rate * width);
+        }
+        let growth = if erosion > limit_area {
+            (limit_area - depth * erodible) / self.side_ft
+        } else {
+            growth
+        };
         self.erodible_width[i] = (erodible + growth) as f32;
         self.depth_ft[i] = 0.;
         if (i > 0 || was_rectangular) && erodible + growth > width {
@@ -824,7 +892,18 @@ fn sediment(
                 }
             })
             .fold(1., f64::min);
-        let rate = bed.rate(0, shear, critical, w, duration, excess, inlet_q, sf, bare)?;
+        let rate = bed.rate(
+            0,
+            shear,
+            critical,
+            w,
+            duration,
+            excess,
+            f64::INFINITY,
+            inlet_q,
+            sf,
+            bare,
+        )?;
         previous = particles.map(|p| rate * p.2);
         if excess <= 0. {
             previous = std::array::from_fn(|k| {
@@ -922,6 +1001,7 @@ fn sediment(
             }
             previous = [0.; 5];
         }
+        let mut accepted_flux = None;
         if remaining > 0. {
             if case34 && (0..5).all(|k| cap[k] <= supply[k]) {
                 return Err(format!("unsupported CASE34 case III in segment {i}").into());
@@ -934,20 +1014,70 @@ fn sediment(
                     return Err(format!("unsupported ENDDET transition in segment {i}").into());
                 }
             }
-            let mut trial = bed.clone();
-            let rate = trial.rate(i, shear, critical, w, duration, 1., q, sf, bare)?;
-            downstream = particles.map(|p| rate * p.2);
-            let potential: [f64; 5] = std::array::from_fn(|k| {
-                (start_flux[k]
-                    + side[k] * remaining
-                    + (previous[k] + downstream[k]) * remaining / 2.)
-                    / w
-            });
-            let capacity = super::channel_capacity::ws18_trncap(shear, &potential, &diam, &spg);
+            // Forest DETACH and openWEPP ce22bcd ws23_detach_case4_iterative_closure.
+            // Every DCAP evaluation starts from the same endpoint geometry.
+            let evaluate = |excess, max_rate| -> Result<_, Box<dyn Error>> {
+                let mut trial = bed.clone();
+                let rate = trial.rate(
+                    i, shear, critical, w, duration, excess, max_rate, q, sf, bare,
+                )?;
+                let rates = particles.map(|p| rate * p.2);
+                let potential: [f64; 5] = std::array::from_fn(|k| {
+                    (start_flux[k]
+                        + side[k] * remaining
+                        + (previous[k] + rates[k]) * remaining / 2.)
+                        / w
+                });
+                let capacity = super::channel_capacity::ws18_trncap(shear, &potential, &diam, &spg);
+                Ok((trial, rates, potential, capacity))
+            };
+            let (mut trial, rates, mut potential, mut capacity) = evaluate(1., f64::INFINITY)?;
+            downstream = rates;
             if (0..5).any(|k| potential[k] > capacity[k]) {
-                return Err(
-                    format!("unsupported capacity-limited detachment in segment {i}").into(),
-                );
+                if bed.trace {
+                    eprintln!(
+                        "SED limited segment={i} case34={case34} span_ft={remaining} width_ft={w} start={start_flux:?} lateral={side:?} previous={previous:?} potential={potential:?} capacity={capacity:?} depth_ft={}",
+                        bed.depth_ft[i]
+                    );
+                }
+                let mut excess = capacity.iter().sum::<f64>() / potential.iter().sum::<f64>();
+                for _ in 0..20 {
+                    (trial, downstream, potential, capacity) = evaluate(excess.max(0.), 1000.)?;
+                    if bed.trace {
+                        eprintln!(
+                            "SED trial excess={excess} potential={potential:?} capacity={capacity:?} depth_ft={}",
+                            trial.depth_ft[i]
+                        );
+                    }
+                    let total = capacity.iter().sum::<f64>();
+                    let load = potential.iter().sum::<f64>();
+                    if (total - load).abs() < 0.01 * total {
+                        break;
+                    }
+                    let sumdf = downstream.iter().sum::<f64>() / w;
+                    let required: f64 = (0..5)
+                        .map(|k| {
+                            ((capacity[k] * w - start_flux[k] - side[k] * remaining) * 2.
+                                / remaining
+                                - previous[k])
+                                / w
+                        })
+                        .sum();
+                    let ratio = required / sumdf;
+                    excess *= if sumdf.abs() > 1e-8 && ratio.is_finite() && ratio > 0. {
+                        ratio
+                    } else {
+                        total / load
+                    };
+                }
+                let accepted: [f64; 5] = std::array::from_fn(|k| capacity[k] * w);
+                if bed.trace {
+                    eprintln!(
+                        "SED accepted flux={accepted:?} depth_ft={}",
+                        trial.depth_ft[i]
+                    );
+                }
+                accepted_flux = Some(accepted);
             }
             lower_capacity = std::array::from_fn(|k| capacity[k] * w);
             *bed = trial;
@@ -959,8 +1089,16 @@ fn sediment(
         }
         for k in 0..5 {
             let added = (previous[k] + downstream[k]) * remaining / 2.;
-            flux[k] = start_flux[k] + side[k] * remaining + added;
-            detached += added * duration * 0.4536;
+            let supplied = start_flux[k] + side[k] * remaining;
+            if let Some(accepted) = accepted_flux {
+                flux[k] = accepted[k];
+                let exchange = (flux[k] - supplied) * duration * 0.4536;
+                detached += exchange.max(0.);
+                deposited += (-exchange).max(0.);
+            } else {
+                flux[k] = supplied + added;
+                detached += added * duration * 0.4536;
+            }
         }
         previous = downstream;
         upper_width = w;

@@ -87,10 +87,93 @@ def check_deposition(trace, daily, records):
             raise ValueError(f"day-138 class flux {actual}, expected {expected}")
 
 
-def run(m4, dest, candidate, shallow=False, deposition=False):
+def check_limited(trace, daily):
+    expected = {(1, 201): (False, [0.99236733]), (2, 88): (True, [0.98215547, 0.46955432])}
+    trials = {}
+    accepted = {}
+    for line in trace.read_text().splitlines():
+        if line.startswith("SED event "):
+            event = tuple(map(int, re.search(r"year=(\d+) day=(\d+)", line).groups()))
+            prior = event[0], event[1] - 1
+            if prior in accepted:
+                floor = json.loads(re.search(r"depth_ft=(\[[^\]]+\])", line)[1])[-1]
+                if floor != accepted[prior]:
+                    raise ValueError(f"accepted depth did not persist after {prior}")
+        elif line.startswith("SED limited "):
+            if event not in expected or event in trials:
+                raise ValueError(f"unexpected limited event {event}")
+            case34 = str(expected[event][0]).lower()
+            if not line.startswith(f"SED limited segment=10 case34={case34} "):
+                raise ValueError(f"incorrect DETACH entry: {line}")
+            span = float(re.search(r"span_ft=(\S+)", line)[1])
+            expected_span = 288.533725 if event == (1, 201) else 293.3214
+            if not isclose(span, expected_span, abs_tol=1e-5):
+                raise ValueError(f"detaching span changed on {event}: {span}")
+            trials[event] = []
+        elif line.startswith("SED trial "):
+            trials[event].append(float(re.search(r"excess=(\S+)", line)[1]))
+        elif line.startswith("SED accepted "):
+            accepted[event] = float(re.search(r"depth_ft=(\S+)", line)[1])
+    if trials.keys() != expected.keys() or accepted.keys() != expected.keys():
+        raise ValueError("missing limited events")
+    for key, (_, values) in expected.items():
+        if not all(isclose(a, b, abs_tol=2e-6) for a, b in zip(trials[key], values, strict=True)):
+            raise ValueError(f"trial excess changed on {key}: {trials[key]}")
+    # At this f32 depth each extra trial incision is several representable steps.
+    if accepted[2, 88] != 2952.583 or daily[2, 88] != Decimal("67.96") or daily[1, 201] != Decimal("33.00"):
+        raise ValueError("accepted floor depth or capacity-limited outlet flux changed")
+
+
+def forest_mass(lane, binary, daily):
+    log = lane / "mass.log"
+    with log.open("w") as output:
+        subprocess.run(["gdb", "-nx", "-batch", binary, "-x", ROOT / "tools/m5-channel-mass.gdb"],
+                       cwd=lane / "runs", stdout=output, stderr=subprocess.STDOUT, check=True,
+                       env={k: v for k, v in os.environ.items()
+                            if k not in ("WEPP_WQ_CONFIG", "WEPP_WQ_BUDGET_FILE")})
+    raw = {}
+    for line in log.read_text().splitlines():
+        if line.startswith("MASS "):
+            _, year, day, volume, peak, mass, detached, deposited = line.split()
+            key = int(year), int(day)
+            if key in raw or key not in daily:
+                raise ValueError(f"invalid CHNRT key {key}")
+            raw[key] = Decimal(mass)
+    if not raw or "COMPLETED WATERSHED SIMULATION SUCCESSFULLY" not in log.read_text():
+        raise ValueError(f"incomplete Forest probe in {log}")
+    # No CHNRT call on dry days. Validate all raw exports against EBE.
+    for key, printed in daily.items():
+        if raw.setdefault(key, Decimal(0)).quantize(Decimal(".01")) != printed:
+            raise ValueError(f"raw mass mismatch on {key} in {log}")
+    with (lane / "raw-mass.csv").open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["year", "day", "outlet_sediment_kg"])
+        for key in sorted(raw):
+            writer.writerow([*key, raw[key]])
+    totals = sum(raw.values()), Decimal(detached), Decimal(deposited)
+    print(lane, "raw outlet, gross segment entrainment/deposition kg", *totals)
+    return totals
+
+
+def compare_mass_history(lane, control, label):
+    def load(path):
+        with path.open() as stream:
+            return {(int(r["year"]), int(r["day"])): Decimal(r["outlet_sediment_kg"])
+                    for r in csv.DictReader(stream)}
+    before, after = load(control), load(lane)
+    if len(after) != 1095 or after.keys() != before.keys():
+        raise ValueError(f"incomplete raw mass comparison for {label}")
+    delta = {key: value - before[key] for key, value in after.items()}
+    worst = max(delta, key=lambda key: abs(delta[key]))
+    print(label, "raw cumulative change kg", sum(delta.values()), "largest daily change kg",
+          delta[worst], worst, "from", before[worst], "to", after[worst])
+
+
+def run(m4, dest, candidate, shallow=False, deposition=False, limited=False, probe=False):
     rust = ROOT / "target/release/wepp-forest-rs"
     source = m4 / "sediment"
     refs = {}
+    reference_totals = {}
     for name, binary in [("release", m4 / BINARY.removesuffix("_hill")),
                          ("candidate", candidate), ("forest-pass", rust), ("rust-pass", rust)]:
         if binary is None:
@@ -111,6 +194,10 @@ def run(m4, dest, candidate, shallow=False, deposition=False):
             if data.count(old) != 1:
                 raise ValueError(f"unexpected critical shear input in {path}")
             new = old.replace(b"19.0", b"0.5")
+            if limited:
+                if new.count(b"1e-06 0.5") != 1:
+                    raise ValueError(f"unexpected erodibility in {path}")
+                new = new.replace(b"1e-06 0.5", b"0.002 0.5")
             if shallow and ext == "chn":
                 new = new.replace(b"900.00000", b"0.00300")
             path.write_bytes(data.replace(old, new))
@@ -135,7 +222,16 @@ def run(m4, dest, candidate, shallow=False, deposition=False):
                 mass = forest_events(lane / "output/ebe_pw0.txt")
                 if mass.keys() != deep_mass.keys() or next((k for k in mass if mass[k] != deep_mass[k]), None) != (1, 15):
                     raise ValueError(f"{name} floor sensitivity timing changed")
+            if limited:
+                for output in ("chan.out", "chanwb.out"):
+                    if (runs / output).read_bytes() != (dest / "control" / name / "runs" / output).read_bytes():
+                        raise ValueError(f"{name} changed {output}")
             refs[name] = forest_events(lane / "output/ebe_pw0.txt")
+            if probe:
+                reference_totals[name] = forest_mass(lane, binary, refs[name])
+                if limited:
+                    compare_mass_history(lane / "raw-mass.csv", dest / "control" / name / "raw-mass.csv",
+                                         f"{name} versus low-gradient control")
             continue
         command = [rust, "watershed", runs / "pw0.run", lane / "routed"]
         if shallow or deposition:
@@ -147,7 +243,9 @@ def run(m4, dest, candidate, shallow=False, deposition=False):
         control = m4 / ("sediment-rust-rust" if name == "rust-pass" else "sediment-forest-rust")
         if shallow:
             control = dest / "deep" / name
-        for output in (() if deposition else ("chanwb.out", "chan.out")):
+        if limited:
+            control = dest / "control" / name
+        for output in (() if deposition and not limited else ("chanwb.out", "chan.out")):
             if (lane / "routed" / output).read_bytes() != (control / "routed" / output).read_bytes():
                 raise ValueError(f"{name} changed {output}")
         with (lane / "routed/water_events.csv").open() as stream:
@@ -160,8 +258,21 @@ def run(m4, dest, candidate, shallow=False, deposition=False):
             check_transition(lane / "sediment.trace", daily)
             if any(daily != reference for reference in refs.values()):
                 raise ValueError("shallow Forest-pass daily exports differ at printed precision")
-        if deposition and name == "forest-pass":
+        if deposition and not limited and name == "forest-pass":
             check_deposition(lane / "sediment.trace", daily, records)
+        if limited and name == "forest-pass":
+            check_limited(lane / "sediment.trace", daily)
+        if probe:
+            totals = [sum(Decimal(row[field]) for row in records)
+                      for field in ("outlet_sediment_kg", "detached_kg", "deposited_kg")]
+            if limited:
+                compare_mass_history(lane / "routed/water_events.csv", control / "routed/water_events.csv",
+                                     f"{name} versus low-gradient control")
+            for ref, values in reference_totals.items():
+                compare_mass_history(lane / "routed/water_events.csv", dest / ref / "raw-mass.csv",
+                                     f"{name} versus {ref}")
+                print(name, ref, "raw outlet, entrainment, deposition differences kg",
+                      *[a - b for a, b in zip(totals, values, strict=True)])
         first = records[0]
         if not deposition and ((daily[1, 1], daily[1, 2]) != (Decimal("13.73"), Decimal("13.91")) or not (
                 float(first["inlet_sediment_kg"]) == 0 and 13.72 < float(first["detached_kg"]) < 13.74)):
@@ -194,9 +305,12 @@ if __name__ == "__main__":
     variant = parser.add_mutually_exclusive_group()
     variant.add_argument("--shallow", action="store_true", help="use the 0.003 m floor")
     variant.add_argument("--deposition", action="store_true", help="use ten 0.0010 slope ordinates")
+    variant.add_argument("--limited", action="store_true", help="raise low-gradient channel erodibility to 0.002")
     args = parser.parse_args()
     candidate = args.candidate_watershed.resolve() if args.candidate_watershed else None
     destination = args.destination.resolve()
     if args.shallow:
         run(args.m4.resolve(), destination / "deep", candidate)
-    run(args.m4.resolve(), destination, candidate, args.shallow, args.deposition)
+    if args.limited:
+        run(args.m4.resolve(), destination / "control", candidate, deposition=True, probe=True)
+    run(args.m4.resolve(), destination, candidate, args.shallow, args.deposition or args.limited, args.limited, probe=args.limited)

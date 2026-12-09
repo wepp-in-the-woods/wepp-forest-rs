@@ -408,3 +408,37 @@ CARGO_TARGET_DIR="$out/clean-target" cargo build --release --locked
 WEPP_MC_TRACE=1 "$out/clean-target/release/wepp-forest-rs" watershed "$out/flat-final/forest-pass/runs/pw0.run" "$out/clean-replay" 2>"$out/mc.trace"
 diff -qr "$out/flat-final/forest-pass/routed" "$out/clean-replay"
 ```
+
+### M5 capacity-limited channel detachment
+
+The numerical sensitivity deck raises channel erodibility from 0.000001 to 0.002 in both channel and soil inputs. It uses the low-gradient P23 deck with ten 0.0010 slope ordinates, 0.5 Pa critical shear, a 900 m floor and a 0.00010 m side layer. The watershed command reaches the capacity limit twice in 1,095 days, both times at the outlet. DETACH reevaluates DCAP and five-class TRNCAP from the entering geometry until the summed load is within 1% of capacity or 20 constrained trials have run. It carries forward the final class capacities as flux after multiplying by width, the final DCAP rates as endpoint exchange, and the final trial geometry.
+
+On 1/201, CASE12 II resumes detachment over the final 288.534 ft. With Forest passes, Rust's class-five potential and capacity are 0.003946563 and 0.003860652 lb/s/ft. A single constrained trial uses excess 0.9923673 and the outlet exports 33.00 kg. On 2/88, CASE34 IV uses the full 293.3214 ft. Rust routes 79.704895 m³ at 0.009719627 m³/s and uses excesses 0.9821555 and 0.4695543. At candidate water (79.453278 m³ and 0.0096882274 m³/s), Rust gives 0.007480173 versus 0.007141112 lb/s/ft, excesses 0.9804639 and 0.4164353, and export 67.697123 kg. Forest gives 67.697116 kg. The first constrained trial with routed Rust water would leave 2952.5825 ft of floor. The accepted trial leaves 2952.583 ft, which the replay checks again at entry the next day. CASE34 III and ENDDET remain unsupported.
+
+| Watershed / passes | 1/1 kg | 1/201 kg | 2/88 kg | 3/153 kg | Three-year raw kg | Sum of daily rounded kg | Gross entrainment kg | Gross deposition kg |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Dated Forest / Forest | 591.91 | 33.00 | 67.70 | 157.30 | 9111.075983 | 9111.07 | 7379.939 | 7865.459 |
+| Corrected Forest / Forest | 591.91 | 33.00 | 67.70 | 162.23 | 9126.298134 | 9126.30 | 7379.314 | 7849.614 |
+| Rust / Forest | 591.91 | 33.00 | 67.96 | 162.22 | 9126.531521 | 9126.52 | 7390.272 | 7860.339 |
+| Rust / Rust | 591.91 | 33.00 | 67.96 | 162.21 | 9126.653959 | 9126.65 | 7390.273 | 7860.779 |
+
+The replay reads Forest's five outlet class masses and cumulative channel erosion and deposition at CHNRT exit with GDB. Forest sums signed exchange over classes before accumulating gross segment totals. Rust accumulates positive and negative class changes separately, including the partial segment in CASE12. On the low-gradient control the corresponding entrainment/deposition totals in kg are 3.691/7865.460 (release), 3.691/7849.615 (candidate), 14.382/7860.301 (Rust with Forest passes), and 14.382/7860.742 (Rust passes).
+
+Both Rust lanes differ from the dated release on 36 printed daily masses, with the largest difference on 2/240 (47.89 versus 41.83 kg). Against the corrected candidate, 5 and 7 printed days differ for Forest and Rust passes respectively. The largest difference for each is 0.26 kg on 2/88. Positive-export dates match across all four runs. Each lane produces byte-identical daily and timestep water files to its own low-gradient control. Across implementations the maximum daily volume differences are 5.93 m³ against the release and 0.33 m³ against the candidate. All daily keys match. Of the 118,498 Rust timestep keys, the comparisons report 572 missing and 429 extra against the release and 286 missing and 286 extra against the candidate. Maximum absolute timestep flow differences on common keys are 0.00097 and 0.00004 m³/s respectively.
+
+Run from the Rust checkout with a fresh output directory and GDB available. The limited replay stages and verifies its low-gradient control, writes daily mass comparisons, and records the trial trace for each pass producer.
+
+```bash
+out=/tmp/cap-m5-replay
+cargo build --release --locked
+cargo test --workspace --locked
+python3 tools/replay_event.py
+python3 tools/replay_p1.py ../wepp-forest "$out/p1"
+python3 tools/replay_continuous.py ../wepp-forest "$out/m2"
+python3 tools/replay_m3.py ../wepp-forest "$out/m3"
+python3 tools/run_m4.py --case sediment ../wepp-forest "$out/standalone"
+python3 tools/replay_m4.py ../wepp-forest "$out/m4" --candidate-watershed /tmp/rec-fix-both
+python3 tools/replay_m5.py "$out/m4" "$out/floor" --shallow --candidate-watershed /tmp/rec-fix-both
+python3 tools/replay_m5.py "$out/m4" "$out/flat" --deposition --candidate-watershed /tmp/rec-fix-both
+python3 tools/replay_m5.py "$out/m4" "$out/limited" --limited --candidate-watershed /tmp/rec-fix-both
+```
