@@ -483,3 +483,31 @@ for v in 0.003 0.01; do
     python3 -u tools/replay_m5.py "$out/m4" "$out/enddet-$v" --enddet "$v" --limited-control "$out/limited" --candidate-watershed /tmp/rec-fix-both
 done
 ```
+
+### M5 constant discharge with top-fed P23 sediment
+
+The `--top-fed` replay uses the deep, low-gradient deposition deck and changes the hillslope slots in `pw0.str` to `2 1 3`. H3 supplies sediment at the inlet. The comparison runs the pinned Forest release (`b96bfced`), the corrected Forest candidate (`2219599f`), then the Rust watershed with Forest passes and Rust passes. The side-fed control is `--deposition`.
+
+```sh
+out=$(mktemp -d /tmp/constant-discharge.XXXXXX)
+cargo build --release --locked
+cargo test --workspace --locked
+python3 tools/replay_m4.py ../wepp-forest "$out/m4" --candidate-watershed /tmp/rec-fix-both
+python3 tools/replay_m5.py "$out/m4" "$out/top" --top-fed --candidate-watershed /tmp/rec-fix-both
+target/release/wepp-forest-rs watershed "$out/top/forest-pass/runs/pw0.run" "$out/direct"
+```
+
+CHNERO selects constant discharge for nonpositive effective lateral volume and for a top/lateral ratio above 100,000. CHNRT uses bed slope in the reach and retains the outlet control slope at the last endpoint. The constant-discharge branch follows Forest's CHNC12 and CHNCST. It integrates the entering load with linear capacity and lateral sediment supply. An under-capacity class carries its supply until it reaches capacity or the cohort resumes detachment. DETACH uses the distance downstream of the last class crossing.
+
+On 1/211 the candidate routes 65.6253 m³ with a peak of 0.0157367 m³/s. Effective lateral volume is −0.33181 m³. At 0.555819 ft³/s the first 293.321 ft bring class two from 0.0171602 to 0.0147741 lb/s under exponential settling toward 0.00444754 lb/s. Class one stays at equilibrium. The ten-segment trace checks all five fluxes at the first and final endpoints. At segment ten detachment resumes over the last 289.82 ft and all five outlet exchange rates are positive. The replay covers 350 constant-discharge class updates on 1/211, 1/219, 2/135, 2/240, 2/242, 3/204 and 3/236.
+
+| Watershed and pass producer | 1/211 kg | 3/153 kg | Sum of daily printed kg | Raw export kg | Gross entrainment kg | Gross deposition kg |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Forest release | 53.00 | 149.27 | 1692.54 | 1692.569454 | 5.951 | 7917.814 |
+| Forest candidate | 53.29 | 148.43 | 1693.40 | 1693.425760 | 5.742 | 7916.750 |
+| Rust with Forest passes | 53.29 | 148.42 | 1693.36 | 1693.389100 | 6.323 | 7917.368 |
+| Rust with Rust passes | 53.29 | 148.41 | 1693.50 | 1693.509897 | 6.322 | 7917.808 |
+
+Forest accumulates gross exchange after summing classes in each segment. Rust separates positive and negative class exchanges. Both Rust runs preserve all 1,095 event dates and all positive-export dates. Against the candidate, two Forest-pass daily masses differ at print precision (−0.03 kg on 2/88 and −0.01 kg on 3/153). Matched-water sediment tests reproduce the candidate's 63.003045 and 148.429390 kg within 0.001 kg. Five Rust-pass daily masses differ, with the largest difference +0.13 kg on 2/242.
+
+Each Rust run emits 118,927 timestep keys, with 429 fewer than the candidate and 858 fewer than the release. The comparator records every differing key and per-event mass difference. Against the candidate, first printed daily peak times differ on 142 days with Forest passes and 141 with Rust passes. Maximum outlet volume differences are 0.33 m³ for both producers. Maximum peak differences are 0.00000562 and 0.00001662 m³/s respectively. Summed signed printed daily water balances are −74.78 m³ for the release, −56.07 for the candidate, −56.15 for Rust with Forest passes and −56.14 for Rust with Rust passes.

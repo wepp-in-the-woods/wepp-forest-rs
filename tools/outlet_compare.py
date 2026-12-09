@@ -87,6 +87,8 @@ def compare(reference, candidate, rust=False, timestep_differences=None):
             reference_days, candidate_days = a.keys(), b.keys()
             print("sum of daily outflows m3", sum(row[1] for row in b.values()),
                   "day 2 outflow/storage", b[1, 2, 4, 1][1:3])
+            print("signed cumulative printed daily balance m3 (reference, candidate)",
+                  sum(row[-1] for row in a.values()), sum(row[-1] for row in b.values()))
             print("maximum absolute printed daily balance m3 (reference, candidate)",
                   max(abs(row[-1]) for row in a.values()), max(abs(row[-1]) for row in b.values()))
         if kind == "event" and "sediment" in candidate.name:

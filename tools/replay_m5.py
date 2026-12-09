@@ -4,7 +4,7 @@ import json
 import re
 import csv
 import os
-from math import isclose
+from math import exp, isclose, isfinite
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -124,6 +124,10 @@ def check_limited(trace, daily):
         raise ValueError("accepted floor depth or capacity-limited outlet flux changed")
 
 
+def trace_array(line, field):
+    return json.loads(re.search(rf"{field}=(\[[^\]]+\])", line)[1])
+
+
 def check_enddet(trace, erodibility):
     """Verify CASE IV search exits and the five-class handoff on natural water."""
     expected = ({(2, 88, 9): 1} if erodibility == "0.003" else
@@ -131,8 +135,6 @@ def check_enddet(trace, erodibility):
     counts = {}
     accepted = {}
     checked = set()
-    def array(line, field):
-        return json.loads(re.search(rf"{field}=(\[[^\]]+\])", line)[1])
     with trace.open() as lines:
         for line in lines:
             if line.startswith("SED event "):
@@ -144,19 +146,55 @@ def check_enddet(trace, erodibility):
                 if evaluation != counts[key]:
                     raise ValueError(f"incorrect trial sequence at {key}")
                 width = float(re.search(r"width_ft=(\S+)", line)[1])
-                accepted[key] = [cap * width for cap in array(line, "capacity")]
+                accepted[key] = [cap * width for cap in trace_array(line, "capacity")]
             elif line.startswith("SED segment="):
                 segment = int(re.search(r"segment=(\d+)", line)[1])
                 key = (*event, segment)
-                if key in accepted and array(line, "downstream_rate_lb_s_ft") != [0.] * 5:
+                if key in accepted and trace_array(line, "downstream_rate_lb_s_ft") != [0.] * 5:
                     raise ValueError(f"nonzero lower rate at {key}")
                 upstream = (*event, segment - 1)
                 if upstream in accepted:
-                    if array(line, "upstream_lb_s") != accepted[upstream]:
+                    if trace_array(line, "upstream_lb_s") != accepted[upstream]:
                         raise ValueError(f"incorrect downstream flux from {upstream}")
                     checked.add(upstream)
     if counts != expected or checked != {k for k in expected if k[2] < 10}:
         raise ValueError(f"unexpected ENDDET history {counts}, handoffs {checked}")
+
+
+def check_top_fed(trace, daily):
+
+    event = None
+    seen = set()
+    case12 = set()
+    constant = set()
+    first = [0.0038886026, 0.00444754 + (0.0171602 - 0.00444754) * exp(-0.000708729 * 293.321),
+             0.0167361032, 0.00604330469, 0.00110008859]
+    outlet = [0.00388906384, 0.00640639057, 0.0107154874, 0.00604976527, 0.00111185922]
+    for line in trace.read_text().splitlines():
+        if line.startswith("SED event "):
+            event = tuple(map(int, re.search(r"year=(\d+) day=(\d+)", line).groups()))
+        elif line.startswith("SED case12 "):
+            case12.add((event, int(re.search(r"segment=(\d+)", line)[1])))
+        elif line.startswith("SED constant "):
+            flux = trace_array(line, "lower_flux_lb_s")
+            if len(flux) != 5 or not all(isfinite(v) and v >= 0 for v in flux):
+                raise ValueError(f"invalid constant-discharge flux: {line}")
+            segment = int(re.search(r"segment=(\d+)", line)[1])
+            constant.add((event, segment))
+            if event == (1, 211) and segment in (1, 10):
+                target = first if segment == 1 else outlet
+                if not all(isclose(a, b, abs_tol=5e-8) for a, b in zip(flux, target, strict=True)):
+                    raise ValueError(f"day-211 flux mismatch: {line}")
+                seen.add(segment)
+        elif event == (1, 211) and line.startswith("SED segment=10 "):
+            if not all(v > 0 for v in trace_array(line, "downstream_rate_lb_s_ft")):
+                raise ValueError("expected resumed outlet detachment")
+            seen.add("detachment")
+    days = [(1, 211), (1, 219), (2, 135), (2, 240), (2, 242), (3, 204), (3, 236)]
+    if case12 & constant != {(day, segment) for day in days for segment in range(1, 11)}:
+        raise ValueError("constant-discharge CASE12 event coverage changed")
+    if seen != {1, 10, "detachment"} or daily[1, 211] != Decimal("53.29"):
+        raise ValueError("day-211 constant-flow handoff changed")
 
 
 def forest_mass(lane, binary, daily):
@@ -204,7 +242,7 @@ def compare_mass_history(lane, control, label):
           delta[worst], worst, "from", before[worst], "to", after[worst])
 
 
-def run(m4, dest, candidate, shallow=False, deposition=False, limited=False, probe=False, erodibility="0.002", control_dir=None):
+def run(m4, dest, candidate, shallow=False, deposition=False, limited=False, probe=False, erodibility="0.002", control_dir=None, top_fed=False):
     rust = ROOT / "target/release/wepp-forest-rs"
     source = m4 / "sediment"
     refs = {}
@@ -227,6 +265,13 @@ def run(m4, dest, candidate, shallow=False, deposition=False, limited=False, pro
                 path.write_bytes(data.replace(field, b" " + erodibility.encode() + b" 0.5"))
         else:
             runs = assemble(source / "runs", lane)
+            if top_fed:
+                path = runs / "pw0.str"
+                row = b"2    2 3 1   0 0 0   0 0 0"
+                data = path.read_bytes()
+                if data.count(row) != 1:
+                    raise ValueError(f"unexpected topology in {path}")
+                path.write_bytes(data.replace(row, row.replace(b"2 3 1", b"2 1 3")))
             if deposition:
                 path = runs / "pw0.slp"
                 data, count = re.subn(rb"(,\s*)[\d.]+", rb"\g<1>0.0010", path.read_bytes())
@@ -312,7 +357,12 @@ def run(m4, dest, candidate, shallow=False, deposition=False, limited=False, pro
             check_transition(lane / "sediment.trace", daily)
             if any(daily != reference for reference in refs.values()):
                 raise ValueError("shallow Forest-pass daily exports differ at printed precision")
-        if deposition and not limited and name == "forest-pass":
+        if top_fed and any(not isfinite(mass) or mass < 0 for mass in
+                           (float(r["outlet_sediment_kg"]) for r in records)):
+            raise ValueError(f"{name} produced invalid outlet mass")
+        if top_fed and name == "forest-pass":
+            check_top_fed(lane / "sediment.trace", daily)
+        if deposition and not top_fed and not limited and name == "forest-pass":
             check_deposition(lane / "sediment.trace", daily, records)
         if limited and erodibility == "0.002" and name == "forest-pass":
             check_limited(lane / "sediment.trace", daily)
@@ -339,7 +389,7 @@ def run(m4, dest, candidate, shallow=False, deposition=False, limited=False, pro
         print(name, "total kg", sum(daily.values()), "day 3/153 kg", daily[3, 153])
         for ref, expected in refs.items():
             compare_rust(dest / ref, lane, lane / f"{ref}-timestep-key-differences.csv"
-                         if erodibility != "0.002" else None)
+                         if top_fed or erodibility != "0.002" else None)
             if expected.keys() != daily.keys():
                 raise ValueError(f"{ref} event dates differ")
             differences = {k: daily[k] - expected[k] for k in daily}
@@ -362,6 +412,7 @@ if __name__ == "__main__":
     variant = parser.add_mutually_exclusive_group()
     variant.add_argument("--shallow", action="store_true", help="use the 0.003 m floor")
     variant.add_argument("--deposition", action="store_true", help="use ten 0.0010 slope ordinates")
+    variant.add_argument("--top-fed", action="store_true", help="route the deposition deck with H3 at the top")
     variant.add_argument("--limited", action="store_true", help="raise low-gradient channel erodibility to 0.002")
     variant.add_argument("--enddet", choices=["0.003", "0.01"], help="route a limited-deck erodibility sensitivity")
     parser.add_argument("--limited-control", type=Path, help="completed --limited output for water and mass comparisons")
@@ -378,4 +429,4 @@ if __name__ == "__main__":
         run(args.m4.resolve(), destination, candidate, deposition=True, limited=True, probe=True,
             erodibility=args.enddet, control_dir=args.limited_control.resolve())
     else:
-        run(args.m4.resolve(), destination, candidate, args.shallow, args.deposition or args.limited, args.limited, probe=args.limited)
+        run(args.m4.resolve(), destination, candidate, args.shallow, args.deposition or args.limited or args.top_fed, args.limited, probe=args.limited or args.top_fed, top_fed=args.top_fed)

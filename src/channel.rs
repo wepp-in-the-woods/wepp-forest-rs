@@ -445,6 +445,83 @@ mod tests {
     }
 
     #[test]
+    fn top_fed_day_211_and_high_ratio_fallback() {
+        let (geometry, particles) = matched_water_fixture();
+        let volume = 65.6253_f32;
+        let peak = 0.015736727;
+        let duration = f64::from(volume / peak);
+        let mut hills = std::array::from_fn(|_| Hill::default());
+        hills[2].classes = [0.00388860, 0.0171602, 0.0269211, 0.0560395, 0.0927822]
+            .map(|load| load * duration / 2.2064);
+        let route = |hills: &[Hill; 3]| {
+            let mut bed = Bed::new(900., 0.0001, 1e-6, 2.29669996);
+            sediment(
+                &geometry, hills, volume, peak, 0.0105, 0.03, &particles, &mut bed,
+            )
+            .unwrap()
+        };
+        hills[2].surface = volume + 0.33181;
+        let (export, detached, deposited) = route(&hills);
+        assert!((export - 53.2913).abs() < 0.001);
+        assert!(detached > 0. && deposited > 319.);
+        hills[2].surface = volume - 0.0001;
+        assert_eq!(route(&hills), (export, detached, deposited));
+        hills[0].classes[0] = 1.;
+        let (out, gain, loss) = route(&hills);
+        let supplied = out - export - (gain - detached) + (loss - deposited);
+        assert!((supplied - 1.).abs() < 0.001, "{supplied}");
+    }
+
+    #[test]
+    fn top_fed_residual_events_at_matched_water() {
+        // Forest-pass H3 delivery and corrected CHNRT volume, peak and mass.
+        let (geometry, particles) = matched_water_fixture();
+        for (surface, classes, volume, peak, expected) in [
+            (
+                72.98796,
+                [1.24971390, 5.51493142, 8.65186537, 18.00990528, 29.81821080],
+                79.29335785,
+                0.01112651639,
+                63.0030448454,
+            ),
+            (
+                165.1528,
+                [21.786707, 96.143764, 150.831039, 313.973081, 519.831491],
+                168.3677521,
+                0.0310582146,
+                148.429389949,
+            ),
+        ] {
+            let mut hills = std::array::from_fn(|_| Hill::default());
+            hills[2].surface = surface;
+            hills[2].classes = classes;
+            let mut bed = Bed::new(900., 0.0001, 1e-6, 2.29669996);
+            let (export, _, _) = sediment(
+                &geometry, &hills, volume, peak, 0.0105, 0.03, &particles, &mut bed,
+            )
+            .unwrap();
+            assert!(
+                (export - expected).abs() < 0.001,
+                "{export} versus {expected}"
+            );
+        }
+    }
+
+    #[test]
+    fn constant_flow_crossings_and_settling_limits() {
+        assert_eq!(constant_flow_phase(2., 1., 2., 3., 0., 1.), (0., 1., 0.));
+        assert_eq!(constant_flow_phase(2., 2., 1., 3., 0., 0.), (1., 2., 0.));
+        // Passive for the first foot, then deposition at constant capacity.
+        let (stop, mass, rate) = constant_flow_phase(2., 1., 2., 2., 1., 1.);
+        assert_eq!(stop, 2.);
+        assert!((mass - (3. - (-1_f64).exp())).abs() < 1e-14);
+        assert!((rate + mass - 2.).abs() < 1e-14);
+        let (_, mass, rate) = constant_flow_phase(3., 2., 1., 0., 0., 1e9);
+        assert!((mass - 1. / 3e9).abs() < 1e-23);
+        assert!((rate + 1. / 3.).abs() < 1e-14);
+    }
+
+    #[test]
     fn enddet_at_matched_forest_water() {
         let (geometry, particles) = matched_water_fixture();
         for (erodibility, volume, peak, classes, expected_kg, width, trials) in [
@@ -841,6 +918,7 @@ fn sediment_friction_slope(
     qe: f64,
     effective_length: f64,
     has_lateral: bool,
+    bare: f64,
 ) -> impl FnMut(f64, f64) -> f64 + '_ {
     let sf = f64::from(g.slope).atan().sin();
     let bank_slope = f64::from(8. * g.focal / g.width);
@@ -856,6 +934,9 @@ fn sediment_friction_slope(
     let normalized = sf * effective_length / outlet_depth;
     let mut previous_ssf = 0.;
     move |flow: f64, position: f64| {
+        if !has_lateral && position >= 1. && g.critical_outlet && sf < critical_slope(qe) {
+            return critical_slope(qe) * (bare / f64::from(g.rough)).powi(2);
+        }
         if !g.critical_outlet
             || !has_lateral
             || position >= 1.
@@ -882,6 +963,57 @@ fn sediment_friction_slope(
     }
 }
 
+// Forest case12.for CHNC12/CHNCST. Return the position, transported
+// flux and bed exchange at cessation (or at the downstream boundary).
+fn constant_flow_phase(
+    dx: f64,
+    entering: f64,
+    upper: f64,
+    lower: f64,
+    source: f64,
+    decay: f64,
+) -> (f64, f64, f64) {
+    let gap = entering - upper;
+    let slope = (lower - upper) / dx - source;
+    let capacity_at = |x: f64| upper * (1. - x / dx) + lower * (x / dx);
+    let (span, load, capacity) = if gap < 0. {
+        if slope >= 0. || gap / slope >= dx {
+            return (0., entering, 0.);
+        }
+        let crossing = gap / slope;
+        let cap = capacity_at(crossing);
+        (dx - crossing, cap, cap)
+    } else {
+        if slope > 0. {
+            let linear = gap / slope;
+            let z = decay * linear;
+            let crossing = if z == 0. { linear } else { z.ln_1p() / decay };
+            if crossing < dx {
+                return (crossing, capacity_at(crossing), 0.);
+            }
+        }
+        (dx, entering, upper)
+    };
+    let z = decay * span;
+    let e = (-z).exp();
+    let (r, h, j) = if z < 0.01 {
+        let (mut r, mut h, mut j, mut term) = (1., 0., 0., 1.);
+        for n in 1..=12 {
+            term *= -z / f64::from(n + 1);
+            r += term;
+            h -= term;
+            j -= f64::from(n) * term;
+        }
+        (r, h, j)
+    } else {
+        let r = -(-z).exp_m1() / z;
+        (r, 1. - r, r - e)
+    };
+    let mass = load * e + capacity * j + lower * h + source * span * r;
+    let end_gap = (load - capacity) * e - (lower - capacity - source * span) * r;
+    (dx, mass, -decay * end_gap)
+}
+
 // Channel sediment is integrated over the ten CHNRT segments. Source rates
 // use RUNDUR (volume/peak) and the actual lateral contributing span.
 fn sediment(
@@ -900,8 +1032,11 @@ fn sediment(
     let duration = f64::from(volume / peak);
     let qe = f64::from(peak) * 35.31984;
     let topvol = h[2].surface;
-    let lateral = volume - topvol;
-    let ratio = if lateral > 0. && topvol / lateral <= 1e5 {
+    let mut lateral = volume - topvol;
+    if lateral > 0. && topvol / lateral > 1e5 {
+        lateral = 0.;
+    }
+    let ratio = if lateral > 0. {
         f64::from(topvol / lateral)
     } else {
         0.
@@ -909,7 +1044,8 @@ fn sediment(
     let length = f64::from(g.length) * 3.281;
     let dx = length / 10.;
 
-    let mut friction_slope = sediment_friction_slope(g, qe, (1. + ratio) * length, lateral > 0.);
+    let mut friction_slope =
+        sediment_friction_slope(g, qe, (1. + ratio) * length, lateral > 0., bare);
     let diam = particles.map(|p| p.0);
     let spg = particles.map(|p| p.1);
     let mut flux = h[2].classes.map(|m| m * 2.2064 / duration);
@@ -994,11 +1130,15 @@ fn sediment(
         let mut lower_capacity: [f64; 5] = std::array::from_fn(|k| cap[k] * w);
         let lower_x = ratio * length + i as f64 * dx;
         let upper_x = ratio * length + (i - 1) as f64 * dx;
-        let lateral_q = qe / ((1. + ratio) * length);
-        let phi = particles.map(|p| p.3 * (w + upper_width) * 0.5 / lateral_q);
+        let settling_discharge = if lateral > 0. {
+            qe / ((1. + ratio) * length)
+        } else {
+            q
+        };
+        let phi = particles.map(|p| p.3 * (w + upper_width) * 0.5 / settling_discharge);
         let gradient: [f64; 5] =
             std::array::from_fn(|k| (lower_capacity[k] - upper_capacity[k]) / dx);
-        if i == 1 && inlet_q < 0.001 {
+        if lateral > 0. && i == 1 && inlet_q < 0.001 {
             for k in 0..5 {
                 if gradient[k] < side[k] {
                     previous[k] = phi[k] / (1. + phi[k]) * (gradient[k] - side[k]);
@@ -1011,32 +1151,36 @@ fn sediment(
         let mut start_flux = flux;
         let mut downstream = [0.; 5];
         if !case34 {
-            if lateral <= 0. && flux.iter().any(|v| *v > 0.) {
-                return Err("unsupported deposition without lateral inflow".into());
-            }
             let mut transitions = [upper_x; 5];
             for k in 0..5 {
+                if lateral <= 0. {
+                    let (stop, mass, rate) = constant_flow_phase(
+                        dx,
+                        flux[k],
+                        upper_capacity[k],
+                        lower_capacity[k],
+                        side[k],
+                        phi[k],
+                    );
+                    transitions[k] = if stop == dx { lower_x } else { upper_x + stop };
+                    start_flux[k] = mass;
+                    downstream[k] = rate;
+                    continue;
+                }
                 let gradient = gradient[k];
                 let phi = phi[k];
                 let change = gradient - side[k];
                 let steady = phi / (1. + phi) * change;
                 let power = (upper_x / lower_x).powf(1. + phi);
                 let power = if power < 1e-30 { 0. } else { power };
-                let dl = if lateral > 0. {
-                    steady * (1. - power)
-                } else {
-                    gradient
-                } + previous[k] * power;
+                let dl = steady * (1. - power) + previous[k] * power;
                 if dl <= 0. {
                     transitions[k] = lower_x;
                     start_flux[k] = lower_capacity[k] - dl * lower_x / phi;
                     downstream[k] = dl;
                 } else if previous[k] != 0. {
-                    transitions[k] = if lateral > 0. {
-                        upper_x * (1. - previous[k] / steady).abs().powf(1. / (1. + phi))
-                    } else {
-                        upper_x * (1. - previous[k] / gradient)
-                    };
+                    transitions[k] =
+                        upper_x * (1. - previous[k] / steady).abs().powf(1. / (1. + phi));
                     start_flux[k] = upper_capacity[k] + gradient * (transitions[k] - upper_x);
                 }
             }
@@ -1201,6 +1345,11 @@ fn sediment(
                 flux[k] = supplied + added;
                 detached += added * duration * 0.4536;
             }
+        }
+        if bed.trace && lateral <= 0. {
+            eprintln!(
+                "SED constant segment={i} lower_flux_lb_s={flux:?} detaching_span_ft={remaining}"
+            );
         }
         previous = downstream;
         upper_width = w;
