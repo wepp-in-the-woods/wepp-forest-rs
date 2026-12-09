@@ -204,8 +204,11 @@ impl Frost {
             index += 1;
         }
         if index >= segments.len() {
+            // FROSTN retains an active surface front while incipient ice
+            // occupies the first cell, even before its thickness advances.
+            let active_surface = fine_layers.first().is_some_and(|cell| cell.fgfrst != 0.);
             return FrostDepthSummary {
-                frdp: 0.0,
+                frdp: if active_surface { 0.005 } else { 0. },
                 thdp: 0.0,
                 tfrdp: 0.0,
                 tthawd: 0.0,
@@ -1489,7 +1492,13 @@ impl Frost {
             s.st = l.theta_m as f32;
         }
     }
-    pub(super) fn conductivity(&self, col: &mut Column, sealing: f32) -> f32 {
+    pub(super) fn conductivity(
+        &self,
+        col: &mut Column,
+        sealing: f32,
+        cover: f32,
+        warm_precip: f32,
+    ) -> f32 {
         let mut start = 0;
         let mut arithmetic = Vec::with_capacity(col.layers.len());
         for (l, profile) in col.layers.iter_mut().zip(&self.layers) {
@@ -1527,7 +1536,11 @@ impl Frost {
         let mut ks = if self.layers[0].frozen_depth_m > 0. {
             (a.dz + b.dz) / (a.dz / a.frost_k + b.dz / b.frost_k)
         } else {
-            sealing * (a.dz + b.dz) / (a.dz / arithmetic[0] + b.dz / arithmetic[1])
+            let avks = (a.dz + b.dz) / (a.dz / arithmetic[0] + b.dz / arithmetic[1]);
+            let bare = sealing * avks;
+            let covered =
+                ((0.0534 + 0.01179 * avks * 3.6e6) * warm_precip * 1000. / 3.6e6).max(0.5 * avks);
+            (bare * (1. - cover) + covered * cover).max(bare)
         };
         for (l, mean) in col.layers.iter().zip(arithmetic) {
             if l.st < 0.95 * (l.ul - l.ice) {

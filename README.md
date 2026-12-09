@@ -200,3 +200,54 @@ python3 tools/outlet_compare.py /tmp/rec-before /tmp/rec-side-by-side /tmp/rec-s
 The M4 replay saves QINF operands and TRNLOS inputs in each Rust lane’s `frost.trace`. For standalone diagnostics set `WEPP_CHANNEL_RECESSION_TRACE=1`. The two CSVs list improved, worsened and unchanged dates for each quantity and reference. M1’s maximum interval error was 0.00001934 mm. M3’s P23 maximum daily runoff error against the dated hillslope was 0.0002438 mm.
 
 **Supported channel.** The two decks use element 4, MC4, a 600 s timestep and Forest's default shape override. Water routing uses the parabolic Manning section, interval and exponential hillslope inflows, and carryover of interior discharge across grid changes. Sediment routing distributes the lateral load over ten segments and checks class transport capacity and critical shear. The pinned P23 probe found zero detachment or material deposition in those segments. On year 3/day 153 all five outlet classes exited through case IV. The Rust command reports an error for channel bed detachment or sediment overload. General eroding or depositing channels require separate validation.
+
+### Channel transmission with matched hillslope passes
+
+The control is Rust `214d757`. Both Rust runs and the candidate watershed consume the identical three daily HBP histories from `release/wepp_261207` at Forest `b96bfced`. The second Forest reference is `2219599f` on `fix/channel-qinf-endpoint`, built as `/tmp/rec-fix-both` (SHA-256 `a85d47a2274d64aaa8e57043862095bd16e5161476cc569017f335e9e01d44dc`).
+
+| P23 year/day | Engine | Runon (m³) | Duration (s) | Suction (m) | Loss (m³) | Outflow (m³) | Storage (m³) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 1/61 | Rust before | 138.264 | 31,932 | 0.000341444 | 1.47 | 137.01 | 6.10 |
+| 1/61 | Rust after | 138.264 | 86,400 | 0.000341444 | 1.57 | 136.91 | 6.10 |
+| 1/61 | Forest candidate | 138.264 | 86,400 | 0.000341444 | 1.58 | 136.90 | 6.10 |
+| 1/61 | Forest release | 138.264 | | | 1.58 | 136.90 | 6.10 |
+| 3/243 | Rust before | 25.477 | 86,400 | 0.006956784 | 10.30 | 15.50 | 0.83 |
+| 3/243 | Rust after | 25.477 | 86,400 | 0.000341444 | 5.76 | 19.81 | 1.00 |
+| 3/243 | Forest candidate | 25.477 | 86,400 | 0.000341444 | 5.76 | 19.81 | 1.00 |
+| 3/243 | Forest release | 25.477 | | | 4.12 | 21.38 | 1.06 |
+
+On day 61 the local 0.7 mm rainfall has a climate duration of 8.87 hours. WSHDRV clears DUR each day. For non-breakpoint climate, STMGET reads STMDUR and WSHCQI runs before WSHIRS/IDAT creates the local time series. WSHRED gives each incoming hillslope zero event duration on day 61. Slow flow supplies the full-day runon. A debugger probe of WSHCQI on day 210 instead measured inlet durations of 0, 0 and 13,788 s. Rust now uses that finite storm duration. Both dates had zero local DUR and irrigation duration at the probe.
+
+The year-3 traced state explains why the same correction also changes suction. Longer infiltration on preceding rain days supplies more liquid to the hourly balance. Rust now sums local input and incoming depth before subtracting runoff depth, as WATBAL_HOURLY does. INFPAR reads the first two liquid stores before WINTER and the day's hourly updates. With the duration repair alone, year 3/day 243 already reaches the saturation clamp, but loss is only 4.51 m³. Three observations account for the remaining difference.
+
+- On day 236 the omission of conductivity under residue gives Ks of 5.960435e-8 m/s versus 5.964576e-8 in the candidate. The resulting 0.0022 mm infiltration difference enters the top layers. The fallow channel now weights bare and covered conductivity by surface cover before applying the saturated-layer limit.
+- On day 241 GRNA still has ponded infiltration in the final 72 s, even though depression storage absorbs the excess. QINF needs that interval's infiltration rate. REID counts 4,244.661 s of discharged excess. The candidate rate is 7.34435e-8 m/s. On day 242 the revised Rust top layer holds 0.02179281 m against 0.02179284 m, just below the clamp. On day 243 the stores are 0.02351108 and 0.03229400 m against 0.02351068 and 0.03229400 m. The candidate's raw saturation is 0.379329, above the rock-adjusted pore limit of 0.370777. The 0.99 saturation clamp and wetting-front potential of 0.092089 m give suction of 0.000341444 m.
+- On day 133 a flagged surface cell could hold ice with zero resolved front thickness. The old branch stopped thawing it and retained roughly 0.357 mm through summer. FROSTN's 5 mm effective front keeps that cell eligible for the heat calculation. Available thaw energy melts the ice into liquid. On day 243 the extra 0.357 mm of available soil storage across 625.8 m² accounts for about 0.22 m³ of channel water.
+
+Day 2 still reproduces the freeze response and day 28 retains the measured QINF endpoint rate of 4.33647e-11 m/s and the printed loss/outflow/storage of 0.01/525.34/15.52 m³. Both profiles thaw completely on day 61. The remaining printed 0.01 m³ day-61 difference follows a day-60 ending ice difference (27.58 mm Rust, 26.73 mm Forest).
+
+| Deck and pass producer | Three-year outflow (m³), Rust before → after | Candidate (m³) | Release (m³) |
+|---|---:|---:|---:|
+| Baseline, Forest | 58,210.65 → 58,182.34 | 58,182.28 | 58,182.34 |
+| Baseline, Rust | 58,210.65 → 58,182.35 | 58,182.26 | 58,182.33 |
+| P23, Forest | 49,342.03 → 49,319.34 | 49,319.66 | 49,313.32 |
+| P23, Rust | 49,342.05 → 49,319.33 | 49,319.65 | 49,313.30 |
+
+All twelve watershed runs cover 1,095 daily keys. For either pass producer, Rust baseline timestep coverage changed from 141,092 to 137,660 rows against 137,946 candidate and release rows. P23 changed from 122,645 to 118,355 against 118,641 candidate and 119,213 release rows. Both decks now have 286 missing and zero extra candidate timestep keys. P23 has 858 missing and zero extra release keys. Against the candidate the first daily loss, outflow or storage error exceeding 0.05 m³ is year 1/day 64 on both histories. Loss is 1.46 versus 1.53 m³. Against the release the first such error is the independently corrected day-28 recession on both decks.
+
+With fixed Forest passes, P23 loss error improved on 200 dates and worsened on 10 against the candidate (189 and 20 against the release). Outflow error improved on 257 and worsened on eight against the candidate (241 and 24 against the release). The P23 hillslope producer contributes separate differences. H3 surface volume first differs by over 0.001 m³ on year 1/day 210 (18.033304 Rust, 18.034363 Forest), with a maximum of 0.002631 m³ on day 216. Year 3/day 153 still delivers 1,102.57 kg at the Rust outlet with Forest passes and 1,102.44 kg with Rust passes.
+
+Reproduction from the Rust checkout uses fresh output directories. The before replay is `/tmp/rec-side-by-side` from `214d757`.
+
+```sh
+cargo build --release --locked
+cargo test --workspace --locked
+python3 tools/replay_event.py
+python3 tools/replay_p1.py ../wepp-forest /tmp/trans-v-p1
+python3 tools/replay_continuous.py ../wepp-forest /tmp/trans-v-m2
+python3 tools/replay_m3.py ../wepp-forest /tmp/trans-v-m3
+python3 tools/run_m4.py --case sediment ../wepp-forest /tmp/trans-v-p23
+python3 -u tools/replay_m4.py ../wepp-forest /tmp/trans-verified --candidate-watershed /tmp/rec-fix-both
+python tools/outlet_compare.py /tmp/rec-side-by-side /tmp/trans-verified /tmp/trans-verified >/tmp/trans-v-release.csv
+python tools/outlet_compare.py /tmp/rec-side-by-side /tmp/trans-verified /tmp/trans-verified/candidate/forest >/tmp/trans-v-candidate.csv
+```

@@ -23,11 +23,13 @@ def record_hill(rows, row, hill):
 
 def check_frost(lane, work, balance):
     """Exercise freeze, overnight conductivity and spring recovery on the routed deck."""
-    entry, end = {}, {}
+    entry, end, transmission = {}, {}, {}
     first_recession = None
     date_key = None
     for line in (lane/"frost.trace").read_text().splitlines():
         if line.startswith("TRNLOS "):
+            _, year, day, ks, suction, duration, runon, liquid = line.split()
+            transmission[int(year), int(day)] = float(duration), float(suction)
             continue
         if line.startswith("QINF "):
             if first_recession is None:
@@ -72,6 +74,16 @@ def check_frost(lane, work, balance):
         row = daily[1, 28, 4, 1]
         if (row[4], row[1], row[2]) != (0.01, 525.34, 15.52):
             raise ValueError(f"P23 day 28 recession balance: {row}")
+    if lane.name == "sediment-forest-rust":
+        # Same Forest HBP shards. Day 210 has a contributing surface event.
+        for key, expected in [((1, 61), 86400), ((1, 210), 13788), ((3, 243), 86400)]:
+            if transmission[key][0] != expected:
+                raise ValueError(f"P23 runon duration {key}: {transmission[key]}")
+        if not math.isclose(transmission[3, 243][1], 0.000341444, rel_tol=2e-5):
+            raise ValueError(f"P23 day 243 suction: {transmission[3, 243]}")
+        row = daily[3, 243, 4, 1]
+        if (row[4], row[1], row[2]) != (5.76, 19.81, 1.00):
+            raise ValueError(f"P23 day 243 transmission balance: {row}")
     rise = (1, 2, 4, 1, 2400)
     actual = series(lane/"routed/chan.out", "timestep")[rise]
     expected = series(work/"runs/chan.out", "timestep")[rise]

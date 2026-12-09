@@ -158,7 +158,10 @@ impl Water {
                 .max(-25.);
         let sealing = crust + (1. - crust) * exponent.exp();
         let ks = if let Some(f) = &self.frost {
-            f.conductivity(&mut self.column, sealing)
+            let cover = ridge_fraction * self.surface.interrill_cover
+                + (1. - ridge_fraction) * self.surface.rill_cover;
+            let warm_precip = if d.tmax + d.tmin > 0. { rain } else { 0. };
+            f.conductivity(&mut self.column, sealing, cover, warm_precip)
         } else {
             avks * sealing
         };
@@ -278,8 +281,9 @@ impl Water {
             }
         }
         if local == 0. && runon > 0.001 {
-            // WSHCQI assigns runon duration before WSHIRS constructs a melt event.
-            let mut td = hill_duration.max(if warm_rain { d.stmdur as f32 } else { 0. });
+            // On this non-breakpoint deck WSHCQI runs before IDAT constructs
+            // the local rain or melt event. Only incoming events have a duration.
+            let mut td = hill_duration;
             if td <= 0. {
                 td = 86400.;
             }
@@ -291,7 +295,7 @@ impl Water {
                 (sm * (t + (2. * t).sqrt() - 0.02987 * t.powf(0.7913)) + depression) * self.area;
             routed = (runon + liquid * self.area - pot).max(0.);
         }
-        let fin = liquid + (runon - routed) / self.area;
+        let fin = liquid + runon / self.area - routed / self.area;
         for h in 1..=24 {
             self.column.percolate(fin / 24.);
             if h == 24 {

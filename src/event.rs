@@ -529,9 +529,13 @@ fn surface_excess(rows: &mut [Row], depression: f32, forcing_points: usize) -> (
                 last_raw = raw;
             }
         }
+        // GRNA updates NSTEMP for raw excess before DEPSTO. REID
+        // counts only intervals with excess left after depression storage.
+        if raw > previous_raw || r.excess > prev.excess {
+            terminal_rate = rate;
+        }
         if r.excess > prev.excess {
             wet_duration = wet_duration + r.time - prev.time;
-            terminal_rate = rate;
             storm = r.excess;
         }
         previous_raw = raw;
