@@ -1,0 +1,632 @@
+//! Continuous no-irrigation Forest hillslope.
+mod erosion;
+mod plant;
+mod soil;
+mod solar;
+mod winter;
+use crate::event;
+use openwepp_climate_runtime_adapter::{
+    SharedClimateDailyForcing, build_forest_climate_runtime_request,
+};
+use openwepp_input_contract::parsers::{
+    climate, management::*, pmetpara, slope, snow, soil as input,
+};
+use std::{error::Error, fs, io::Write, path::Path};
+
+#[derive(Clone, Default)]
+struct Transfer {
+    hourly_volume: [f32; 24],
+    surface_volume: f32,
+    storm_volume: f32,
+    lateral_volume: f32,
+
+    length: f32,
+    conductivity: f32,
+    suction: f32,
+    storage: f32,
+    percolation: f32,
+    depression: f32,
+    alpha_integral: f32,
+}
+
+struct Daily {
+    surface: event::Surface,
+    rows: Vec<event::Row>,
+    top: soil::Layer,
+    root: f64,
+    canopy: f32,
+    age: f64,
+    effective: f32,
+    duration: f32,
+    melt: bool,
+    q: f32,
+    upstream: f32,
+    water: [f32; 13],
+}
+
+/// Read the positional input-file block after the output prompts. Output names
+/// and extensions are arbitrary in a WEPP deck.
+pub fn run(
+    path: &Path,
+    trace: Option<(usize, i32)>,
+    out: &mut impl Write,
+) -> Result<(), Box<dyn Error>> {
+    run_output(path, trace, Output::Daily, out)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Output {
+    Daily,
+    Element,
+    Outlet,
+}
+
+pub fn run_output(
+    path: &Path,
+    trace: Option<(usize, i32)>,
+    mode: Output,
+    out: &mut impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let control = fs::read_to_string(path)?;
+    let lines: Vec<_> = control
+        .lines()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+    if lines.len() < 12 || lines.get(2..4) != Some(&["1", "1"][..]) {
+        return Err("expected a continuous hillslope run control".into());
+    }
+    let [man, slp, cli, sol, "0", years, "0"] = &lines[lines.len() - 7..] else {
+        return Err("expected single hillslope input block and no irrigation".into());
+    };
+    let years = years.parse::<usize>()?;
+    let dir = path.parent().unwrap_or(Path::new("."));
+    if !fs::read_to_string(dir.join("wepp_ui.txt"))?
+        .trim()
+        .is_empty()
+    {
+        return Err("expected default hourly wepp_ui.txt".into());
+    }
+    let climate = climate::parse_climate_file(
+        dir.join(cli),
+        climate::ParserMode::Compatibility(Default::default()),
+    )?;
+    let forcing = build_forest_climate_runtime_request(&climate)?;
+    let slope =
+        slope::parse_slope_file(&dir.join(slp), slope::SlopeParserOptions::compatibility())?;
+    let profile = input::parse_soil(
+        &fs::read_to_string(dir.join(sol))?,
+        input::SoilParserOptions {
+            mode: input::ParserMode::Compatibility,
+            allow_legacy_aliases: true,
+            ..Default::default()
+        },
+    )?;
+    let mg = parse_management_from_path(dir.join(man), ParseMode::Compatibility)?;
+    if mg.topology_count != slope.ofes.len() || profile.ofes.len() != slope.ofes.len() || years == 0
+    {
+        return Err("management rotation does not cover this hillslope run".into());
+    }
+    let mut pm = pmetpara::parse_pmetpara_file(
+        dir.join("pmetpara.txt"),
+        pmetpara::PmetparaParseOptions {
+            mode: pmetpara::ParseMode::Compatibility,
+            require_sidecar: true,
+        },
+    )?;
+    let snow_params = snow::parse_snow_file(
+        dir.join("snow.txt"),
+        snow::SnowParseOptions {
+            mode: snow::ParseMode::Compatibility,
+        },
+    )?;
+
+    let mut steps = Vec::new();
+    let mut initials = Vec::new();
+    let mut widths = Vec::new();
+    let elevation = climate.metadata.elev as f32;
+    let mut total_length = 0.;
+    for (index, plane) in slope.ofes.iter().enumerate() {
+        let length = plane.slplen as f32;
+        total_length += length;
+        // PROFIL integrates elevation from the outlet back to the divide.
+        let distance = match plane.distance_mode {
+            slope::DistanceMode::Absolute => length,
+            _ => 1.,
+        };
+        let rise: f32 = plane
+            .points
+            .windows(2)
+            .rev()
+            .map(|p| {
+                (p[1].xinput as f32 - p[0].xinput as f32)
+                    * (p[0].slpinp as f32 + p[1].slpinp as f32)
+                    / 2.
+            })
+            .sum();
+        let gradient = (rise / distance).max(0.000001);
+        let geo = solar::geometry(climate.metadata.deglat as f32, gradient, plane.azm as f32);
+        let mut column = soil::Column::new(&profile, index)?;
+        let initial = &mg.registries.initials[mg.schedule.ofe_initial_refs[index] - 1].data;
+        let InitialScenarioData::Cropland(ini) = initial else {
+            return Err("expected cropland initial conditions".into());
+        };
+        if ini.base_line[4] != 0. || ini.thaw_line[1] != 0. {
+            return Err("initial soil frost and thaw are unsupported".into());
+        }
+        let mut pack = winter::Snow::default();
+        pack.depth = ini.thaw_line[0] as f32;
+        pack.density = snow_params.newsnw as f32;
+        let mut crops = Vec::new();
+        for slot in mg
+            .schedule
+            .slots
+            .iter()
+            .filter(|slot| slot.ofe_index == index)
+            .take(years)
+        {
+            let [index] = slot.yearly_refs.as_slice() else {
+                return Err("expected one perennial crop per year".into());
+            };
+            let YearlyScenarioData::Cropland(y) = &mg.registries.yearlies[index - 1].data else {
+                return Err("expected cropland rotation".into());
+            };
+            let YearlyCroplandBranch::Perennial(perennial) = &y.branch else {
+                return Err("expected perennial management".into());
+            };
+            let scenario = &mg.registries.plants[y.itype - 1];
+            let PlantScenarioData::Cropland(crop) = &scenario.data else {
+                return Err("expected cropland plant".into());
+            };
+            if perennial.jdplt != 0
+                || perennial.jdstop != 0
+                || perennial.jdharv != 0
+                || perennial.mgtopt != 3
+                || y.tilseq + y.conset + y.drset != 0
+                || crop.canopy_line[2] != 0.
+                || crop.residue_line[0] != 0.
+            {
+                return Err("unsupported crop growth, residue decay or scheduled operation".into());
+            }
+            let p = pm.lookup_record(&scenario.meta.name, pmetpara::ParseMode::Compatibility)?;
+            crops.push((crop, p.kcb as f32, p.rawp as f32));
+        }
+        let rough = (ini.residue_line[3] as f32).max(0.006);
+        let mut cumulative_rain = ini.residue_line[0] as f32 / 1000.;
+        let top = &column.layers[0];
+        let till_density = ini.base_line[0] as f32 * 1000.;
+        let density_gain =
+            (1650. - 2900. * top.clay + 3000. * top.clay.powi(2) - 0.92 * till_density).max(0.);
+        let density_gap = top.density - till_density - density_gain;
+        let mut age = ini.base_line[2] as f32;
+        let mut consolidating = true;
+        let mut current_rough = rough;
+        let decay_scale = (63. + 62.7 * (top.organic * 50.).ln() + 1570. * top.clay
+            - 0.25 * (top.clay * 100.).powi(2))
+        .max(30.);
+        let buried_factor = (1. - 0.5 * ini.terminal_line[1] as f32).max(0.3);
+        if crops.len() != years {
+            return Err("management rotation ended early".into());
+        }
+        let spacing = if ini.residue_line[4] <= 0. {
+            1.
+        } else {
+            ini.residue_line[4] as f32
+        };
+        let width = if ini.thaw_line[4] > 0. {
+            ini.thaw_line[4] as f32
+        } else if ini.rtyp == 1 {
+            0.15
+        } else {
+            spacing
+        };
+        let rill = (ini.residue_line[2] as f32).min(0.999);
+        let inter = (ini.base_line[5] as f32).min(0.999);
+        let w = (spacing - width) / spacing;
+
+        let PlantScenarioData::Cropland(res) = &mg.registries.plants[ini.iresd - 1].data else {
+            return Err("expected crop residue".into());
+        };
+        let cf = res.canopy_line[4] as f32;
+        let mut ridge_mass = -(1. - inter).ln() / cf;
+        let mut rill_mass = -(1. - rill).ln() / cf;
+        let mut standing = 0f32;
+        let residue = w * ridge_mass + (1. - w) * rill_mass;
+        let mut plant = plant::Plant::new(
+            crops[0].0,
+            ini.base_line[1] as f32,
+            residue,
+            column.layers.iter().map(|l| l.dz).sum(),
+        );
+        widths.push(width.min(spacing));
+        initials.push(ini);
+        let snow_params = &snow_params;
+        let step = move |d: &openwepp_climate_runtime_adapter::SharedNoBreakpointForcing,
+                         year: usize,
+                         julian: i32,
+                         width: f32,
+                         transfer: &mut Transfer,
+                         previous_temp: &mut f32|
+              -> Result<Daily, Box<dyn Error>> {
+            let w = (spacing - width) / spacing;
+            let (crop, kcb, rawp) = crops[year - 1];
+            // DECOMP's standing-mass floor and daily transfer are active even
+            // when the specified decay and biomass production rates are zero.
+            let prior = standing.max(0.00001);
+            standing = prior * res.growth_line[3] as f32;
+            ridge_mass = ridge_mass.max(0.00001) + (prior - standing);
+            rill_mass = rill_mass.max(0.00001) + (prior - standing);
+            plant.residue = w * ridge_mass + (1. - w) * rill_mass;
+            plant.standing = standing;
+            let space = res.residue_line[4] as f32;
+            #[allow(clippy::approx_constant)] // INIT1 uses 3.14 for the stem area.
+            let basal = 3.14 * (res.canopy_line[9] as f32).powi(2) / (4. * space * space);
+            let harvest_mass = -(1f32 - 0.95).ln() / res.canopy_line[0] as f32
+                * (res.canopy_line[7] / res.growth_line[7]) as f32;
+            let standing_cover = (standing / harvest_mass).min(1.) * basal;
+            let inter = (1. - (-cf * ridge_mass).exp() + standing_cover).min(0.999);
+            let rill = (1. - (-cf * rill_mass).exp() + standing_cover).min(0.999);
+            let cover = w * inter + (1. - w) * rill;
+            let sky = solar::sunmap(d.rad as f32, julian, geo);
+            let warm_rain = pack.depth <= 0. && d.tmin >= 0. && d.prcp > 0.;
+            let winter = d.tmin <= 0. || pack.depth > 0.;
+            let mut hourly = [0.; 24];
+            let rain_m = (d.prcp * 1000.) as f32 * 0.001;
+            let storm_duration = (d.stmdur / 3600.) as f32 * 3600.;
+            if winter {
+                hourly = pack.step(
+                    d,
+                    julian,
+                    sky,
+                    geo.radlat,
+                    plant.cover,
+                    snow_params,
+                    previous_temp,
+                    year == 1 && julian == 1,
+                );
+            } else {
+                pack.end_winter();
+            }
+            let melt_event = winter && !warm_rain;
+            let (shape, liquid) = if melt_event {
+                (event::melt_shape(&hourly)?, hourly.iter().sum())
+            } else {
+                (
+                    openwepp_climate_runtime_adapter::forest_event_shape(
+                        rain_m,
+                        storm_duration,
+                        d.timep as f32,
+                        d.ip as f32,
+                    )?,
+                    rain_m,
+                )
+            };
+            let (ks, suction) = column.hydraulic();
+            let density = till_density
+                + density_gain * cumulative_rain / (0.01 + cumulative_rain)
+                + density_gap * (1. - (-0.005 * age).exp());
+            consolidating &= density < column.layers[0].density;
+            if consolidating {
+                current_rough = (rough
+                    * (-buried_factor * (cumulative_rain * 1000. / decay_scale).powf(0.6)).exp())
+                .max(0.006);
+            }
+            if cumulative_rain > 0.01 {
+                age += 1.;
+            }
+            if d.tmax + d.tmin > 0. {
+                cumulative_rain += rain_m;
+            }
+            let surface = event::Surface {
+                canopy_height_m: plant.height,
+                initial_roughness_m: rough,
+                interrill_cover: inter,
+                max_height_m: crop.growth_line[7] as f32,
+                max_live_friction: crop.growth_line[4] as f32,
+                rill_cover: rill,
+                rill_spacing_m: spacing,
+                rill_width_m: width,
+                roughness_m: current_rough,
+                length_m: length,
+                slope: gradient,
+            };
+            // IDAT reads TLIVE (zero in this zero-production cropland branch).
+            let interception = if pack.depth > 0. || (melt_event && liquid <= 0.0001) {
+                0.
+            } else {
+                event::interception(plant.residue, cover).min(liquid)
+            };
+            let layers: Vec<_> = column.layers.iter().map(|l| [l.ul, l.ice, l.st]).collect();
+            let min_perc = column
+                .layers
+                .iter()
+                .map(|l| l.ks)
+                .fold(f32::INFINITY, f32::min);
+            let duration = if melt_event {
+                hourly.iter().filter(|v| **v > 0.).count() as f32 * 3600.
+            } else {
+                storm_duration
+            };
+            let prior_length = if transfer.surface_volume > 0. {
+                transfer.length
+            } else {
+                0.
+            };
+            let mut effective = length + prior_length;
+            let average =
+                |local: f32, prior: f32| (local * length + prior * prior_length) / effective;
+            let depression = (0.112 * current_rough + 3.1 * current_rough.powi(2)
+                - 1.2 * current_rough * gradient)
+                .max(0.);
+            let capacity = layers
+                .iter()
+                .take(2)
+                .map(|[limit, ice, water]| (limit - ice - water).max(0.))
+                .sum();
+            transfer.storage = average(capacity, transfer.storage);
+            transfer.depression = average(depression, transfer.depression);
+            transfer.percolation = average(min_perc, transfer.percolation);
+            transfer.conductivity = average(ks, transfer.conductivity);
+            transfer.suction = average(suction, transfer.suction);
+            let alpha = event::alpha(&surface);
+            transfer.alpha_integral = if prior_length == 0. {
+                0.
+            } else {
+                transfer.alpha_integral
+            } + (effective.powf(5. / 3.) - prior_length.powf(5. / 3.))
+                / alpha.powf(2. / 3.);
+            let equivalent_alpha = if prior_length == 0. {
+                alpha
+            } else {
+                (effective / transfer.alpha_integral).powf(1.5) * effective
+            };
+            let maximum_intensity = if melt_event {
+                shape.iter().map(|pair| pair.1).fold(0., f32::max)
+            } else {
+                d.mxint as f32
+            };
+            let (rows, storm, mut q) = if maximum_intensity > transfer.conductivity {
+                event::solve_plane(
+                    &shape,
+                    duration,
+                    transfer.conductivity,
+                    transfer.suction,
+                    transfer.storage,
+                    transfer.percolation,
+                    interception,
+                    transfer.depression,
+                    effective,
+                    equivalent_alpha,
+                )?
+            } else {
+                (vec![event::Row::default()], 0., 0.)
+            };
+            if storm == 0. && prior_length > 0. && duration > 0. && suction > 0. {
+                let time = duration * ks / suction;
+                let potential = (suction
+                    * (time + (2. * time).sqrt() - 0.02987 * time.powf(0.7913))
+                    + depression)
+                    * length;
+                let available = transfer.surface_volume + (liquid - interception) * length;
+                q = ((available - potential) / effective).max(0.);
+                if available < potential {
+                    effective = (length * available / potential).max(f32::MIN_POSITIVE);
+                }
+            }
+            if trace == Some((year, julian)) {
+                eprintln!(
+                    "hourly_liquid_m={hourly:?}\ninterception_m={interception} ks_m_s={ks} suction_m={suction} layers_ul_ice_st_m={layers:?}"
+                );
+                eprintln!("time_s,liquid_m,infiltration_m,excess_m");
+                for r in &rows {
+                    eprintln!("{},{},{},{}", r.time, r.liquid, r.infiltration, r.excess);
+                }
+            }
+            let storm_volume = q * effective;
+            let fin = liquid - interception + (transfer.storm_volume - storm_volume) / length;
+            let mut lateral = 0.;
+            let mut deep = 0.;
+            let mut ep = 0.;
+            let mut es = 0.;
+            let surface_runon = transfer.surface_volume / length;
+            let area = plane.fwidth as f32 * length;
+            let subsurface_runon = transfer.lateral_volume / area;
+            let mut returnflow = 0.;
+            for hour in 1..=24 {
+                deep += column.percolate(fin / 24. + transfer.hourly_volume[hour - 1] / area);
+                if hour == 24 {
+                    (ep, es) = plant.evaporation(
+                        &d,
+                        elevation,
+                        sky.rpoth_mj_m2,
+                        kcb,
+                        rawp,
+                        interception,
+                        &mut column.layers,
+                    );
+                }
+                let (lat, overflow) = column.drain(gradient, length);
+                lateral += lat;
+                returnflow += overflow;
+                transfer.hourly_volume[hour - 1] = (lat + overflow) * area;
+            }
+            let surface_volume = storm_volume + returnflow * length;
+            q = surface_volume / total_length;
+            let rain_peak = event::approximate_peak(&surface, &rows, storm_volume / effective);
+            let event_duration = if rain_peak > 0. {
+                (storm_volume / effective / rain_peak).clamp(1., 86400.)
+            } else if duration > 0. {
+                duration
+            } else {
+                86400.
+            };
+            let root_fraction = if plant.root > 0.6 {
+                0.42
+            } else if plant.root > 0.3 {
+                0.45
+            } else if plant.root > 0.15 {
+                0.6
+            } else {
+                1.
+            };
+            let upstream_volume = transfer.surface_volume;
+            transfer.length = effective;
+            transfer.surface_volume = surface_volume;
+            transfer.storm_volume = storm_volume;
+            transfer.lateral_volume = lateral * area;
+            plant.update(crop);
+            ep = plant.uptake(&mut column.layers, ep, crop.residue_line[3] as f32);
+            Ok(Daily {
+                surface,
+                rows,
+                top: column.layers[0].clone(),
+                root: root_fraction * crop.residue_line[7],
+                canopy: plant.cover,
+                age: age.into(),
+                effective,
+                duration: event_duration,
+                melt: melt_event,
+                q,
+                upstream: upstream_volume,
+                water: [
+                    (d.prcp * 1000.) as f32,
+                    q * 1000.,
+                    pack.swe() * 1000.,
+                    lateral * 1000.,
+                    column.total() * 1000.,
+                    liquid * 1000.,
+                    storm * 1000.,
+                    ep * 1000.,
+                    es * 1000.,
+                    deep * 1000.,
+                    surface_runon * 1000.,
+                    subsurface_runon * 1000.,
+                    surface_volume / length * 1000.,
+                ],
+            })
+        };
+        steps.push(step);
+    }
+    let mut year = 0;
+    let mut julian = 0;
+    let mut trace_written = false;
+    let mut expected = (climate.metadata.ibyear, 1, 1);
+    let last_year = expected.0 + i32::try_from(years)? - 1;
+    if mode == Output::Outlet {
+        writeln!(
+            out,
+            "simulation_year,julian_day,runoff_mm,sed_delivery_kg_m"
+        )?;
+    } else {
+        writeln!(
+            out,
+            "ofe,simulation_year,julian_day,precipitation_mm,runoff_mm,snow_water_mm,lateral_flow_mm,soil_water_total_mm,liquid_input_mm,storm_runoff_mm,transpiration_mm,evaporation_mm,deep_percolation_mm,surface_runon_mm,subsurface_runon_mm,qofe_mm,rill_width_m,sed_leave_kg_m,peak_mm_h"
+        )?;
+    }
+
+    let mut previous_temp = 0.;
+    for forcing_day in &forcing.daily_forcing {
+        let SharedClimateDailyForcing::NoBreakpoint(d) = forcing_day else {
+            return Err("expected CLIGEN no-breakpoint forcing".into());
+        };
+        if expected.0 > last_year {
+            break;
+        }
+        if (d.year, d.mon, d.day) != expected {
+            return Err(format!(
+                "climate sequence expected {expected:?}, read {:?}",
+                (d.year, d.mon, d.day)
+            )
+            .into());
+        }
+        if (d.mon, d.day) == (1, 1) {
+            year += 1;
+            julian = 0;
+        }
+        let leap = d.year % 4 == 0 && (d.year % 100 != 0 || d.year % 400 == 0);
+        let days = [
+            31,
+            28 + i32::from(leap),
+            31,
+            30,
+            31,
+            30,
+            31,
+            31,
+            30,
+            31,
+            30,
+            31,
+        ];
+        if d.day < days[(d.mon - 1) as usize] {
+            expected.2 += 1;
+        } else if d.mon < 12 {
+            expected = (d.year, d.mon + 1, 1);
+        } else {
+            expected = (d.year + 1, 1, 1);
+        }
+        julian += 1;
+
+        trace_written |= trace == Some((year, julian));
+        let mut transfer = Transfer::default();
+        let mut days = Vec::new();
+        for (step, width) in steps.iter_mut().zip(&widths) {
+            days.push(step(
+                d,
+                year,
+                julian,
+                *width,
+                &mut transfer,
+                &mut previous_temp,
+            )?);
+        }
+        for index in (1..days.len()).rev() {
+            if days[index].upstream > 0. && days[index].q > 0. {
+                days[index - 1].duration = days[index].duration;
+            }
+        }
+        for index in 1..days.len() {
+            if days[index].upstream > 0. && days[index].q == 0. {
+                days[index].duration = days[index - 1].duration;
+            }
+        }
+        let mut boundary = None;
+        let mut sediment = 0.;
+        let mut inflow = 0.;
+        let event_day = days.iter().any(|day| day.q > 0.);
+        for (index, day) in days.iter().enumerate() {
+            let peak = day.q / day.duration;
+            (widths[index], sediment) = erosion::route(
+                &slope.ofes[index],
+                &profile.ofes[index],
+                initials[index],
+                day,
+                inflow,
+                sediment,
+                &mut boundary,
+            )?;
+            inflow = f64::from(peak * day.effective);
+            if mode == Output::Outlet {
+                if event_day && index + 1 == days.len() {
+                    writeln!(out, "{year},{julian},{},{}", day.water[1], sediment)?;
+                }
+                continue;
+            }
+            if mode == Output::Element && !event_day && d.day != 1 && d.day != 15 {
+                continue;
+            }
+            write!(out, "{},{year},{julian}", index + 1)?;
+            for value in day.water {
+                write!(out, ",{}", value)?;
+            }
+            writeln!(out, ",{},{},{}", widths[index], sediment, peak * 3.6e6)?;
+        }
+    }
+    if expected.0 <= last_year {
+        return Err("climate ended before requested years".into());
+    }
+    if trace.is_some() && !trace_written {
+        return Err("trace date is outside the simulation".into());
+    }
+    Ok(())
+}

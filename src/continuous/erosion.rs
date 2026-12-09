@@ -1,0 +1,254 @@
+//! Forest event assembly using openWEPP ce22bcd direct_runtime kernels (third_party/openwepp).
+#[path = "../../third_party/openwepp/erosion/erosion_adjustments.rs"]
+#[allow(dead_code)]
+mod adjustments;
+#[path = "../../third_party/openwepp/erosion/erosion_enrichment.rs"]
+#[allow(dead_code)]
+mod enrichment;
+#[path = "../../third_party/openwepp/erosion/erosion_continuity.rs"]
+#[allow(dead_code)]
+mod erosion_continuity;
+#[path = "../../third_party/openwepp/erosion/erosion_operands.rs"]
+mod operands;
+use adjustments::*;
+use enrichment::*;
+use erosion_continuity::*;
+use openwepp_input_contract::parsers::{
+    management::InitialCroplandData, slope::SlopeOfe, soil::SoilOfe,
+};
+use operands::*;
+#[derive(Clone)]
+pub struct Boundary {
+    cover: ErosionRillCoverInputs,
+    width: f64,
+    slopes: ErosionShearSlopes,
+    shear: (f64, f64, f64),
+    transport: (f64, f64, f64),
+}
+const WB11_ZERO_THRESHOLD: f64 = 1e-12;
+#[derive(Debug)]
+pub enum DirectRuntimeError {
+    DirectDomainViolation { field: &'static str },
+    NegativeDirectValue { field: &'static str },
+    DirectClosureToleranceExceeded { field: &'static str },
+    MissingDirectUpstream { upstream: &'static str },
+}
+impl std::fmt::Display for DirectRuntimeError {
+    fn fmt(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::DirectDomainViolation { field } => write!(fmt, "Invalid erosion operand {field}"),
+            Self::NegativeDirectValue { field } => write!(fmt, "Negative erosion operand {field}"),
+            Self::DirectClosureToleranceExceeded { field } => {
+                write!(fmt, "Erosion closure tolerance exceeded for {field}")
+            }
+            Self::MissingDirectUpstream { upstream } => {
+                write!(fmt, "Missing erosion input {upstream}")
+            }
+        }
+    }
+}
+impl std::error::Error for DirectRuntimeError {}
+fn validate_finite(field: &'static str, value: f64) -> Result<(), DirectRuntimeError> {
+    if value.is_finite() {
+        Ok(())
+    } else {
+        Err(DirectRuntimeError::DirectDomainViolation { field })
+    }
+}
+fn validate_nonnegative_direct_m(
+    field: &'static str,
+    value: f64,
+) -> Result<(), DirectRuntimeError> {
+    validate_finite(field, value)?;
+    if value >= 0. {
+        Ok(())
+    } else {
+        Err(DirectRuntimeError::NegativeDirectValue { field })
+    }
+}
+pub fn route(
+    plane: &SlopeOfe,
+    soil: &SoilOfe,
+    ini: &InitialCroplandData,
+    day: &super::Daily,
+    inflow: f64,
+    incoming_load: f64,
+    boundary: &mut Option<Boundary>,
+) -> Result<(f32, f64), DirectRuntimeError> {
+    let surface = &day.surface;
+    let top = &day.top;
+    let (runoff, peak, melt) = (day.q, day.q / day.duration, day.melt);
+    let width = surface.rill_width_m as f64;
+    if runoff <= 0. && inflow <= 0. {
+        *boundary = None;
+        return Ok((width as f32, 0.));
+    }
+    let spacing = surface.rill_spacing_m as f64;
+    let gradient = surface.slope as f64;
+    let sand = f64::from(top.sand);
+    let clay = f64::from(top.clay);
+    let silt = 1. - sand - clay;
+    let orgmat = f64::from(top.organic);
+    let classes = erosion_particle_composition(&ErosionTextureInputs {
+        sand,
+        clay,
+        silt,
+        orgmat,
+    })?;
+    let slopes = ErosionShearSlopes {
+        cnslp: gradient,
+        slpend: if runoff > 0. {
+            plane.points.last().unwrap().slpinp
+        } else {
+            plane.points[0].slpinp
+        },
+    };
+    let cover = ErosionRillCoverInputs {
+        rilcov: surface.rill_cover.into(),
+        canhgt_m: surface.canopy_height_m.into(),
+        hmax_m: surface.max_height_m.into(),
+        flivmx: surface.max_live_friction.into(),
+    };
+    let discharge = f64::from(peak * day.effective);
+    let hydraulics = erosion_rill_hydraulics(
+        if discharge > 0. { discharge } else { inflow } * spacing,
+        &slopes,
+        &cover,
+        width,
+        spacing,
+        ini.rtyp == 1,
+    )?;
+    let transport =
+        erosion_transport_coefficients(hydraulics.shrsol_pa, hydraulics.shrend_pa, &classes, sand)?;
+    let rough = f64::from(surface.roughness_m);
+    let baselines = erosion_consolidation_baselines(&ErosionConsolidationInputs {
+        sand,
+        silt,
+        orgmat,
+        thetfc: top.theta_fc.into(),
+        rock_fragment_fraction: top.rock.into(),
+        ki: soil.ki,
+        kr: soil.kr,
+        shcrit: soil.shcrit,
+    })?;
+    let adj = erosion_adjustment_factors(&ErosionAdjustmentInputs {
+        canopy_cover_fraction: day.canopy.into(),
+        canopy_height_m: cover.canhgt_m,
+        interrill_cover_fraction: surface.interrill_cover.into(),
+        live_root_mass_kg_m2: day.root,
+        dead_root_mass_kg_m2: ini.terminal_line[0],
+        buried_residue_mass_kg_m2: ini.terminal_line[1],
+        days_since_disturbance: day.age,
+        avg_slope: gradient,
+        ridge_height_m: ini.residue_line[1],
+        rill_spacing_m: spacing,
+        random_roughness_m: rough,
+        baselines,
+        frost_regime: ErosionFrostRegime::Unfrozen,
+    })?;
+    let intervals = day
+        .rows
+        .windows(2)
+        .filter(|pair| pair[1].time > pair[0].time)
+        .map(|pair| {
+            let dt = pair[1].time - pair[0].time;
+            ErosionExcessInterval {
+                duration_s: dt.into(),
+                rainfall_intensity_m_s: ((pair[1].liquid - pair[0].liquid) / dt).max(0.).into(),
+                excess_m: (pair[1].excess - pair[0].excess).max(0.).into(),
+                snowmelt_active: melt,
+            }
+        })
+        .collect::<Vec<_>>();
+    let intensity = erosion_effective_intensity(&intervals)?;
+    let duration = f64::from(day.duration);
+    let width = hydraulics.width_m;
+    let detachment = erosion_detinr(
+        soil.ki,
+        adj.kiadjf,
+        intensity.effint_m_s,
+        runoff.into(),
+        intensity.effdrr_s,
+        erosion_interrill_delivery_ratio(true, rough, &classes)?,
+        spacing,
+        width,
+    )?;
+    let (diameter, gravity) = erosion_effective_particle(&classes)?;
+    let points = plane
+        .points
+        .iter()
+        .map(|point| (point.xinput, point.slpinp))
+        .collect::<Vec<_>>();
+    let segments = derive_wave1_slope_segments(&points, plane.slplen, gradient)?;
+    let inter_ofe = if let Some(previous) = boundary.as_ref().filter(|_| inflow > 0.) {
+        let top = inflow * spacing;
+        let end = erosion_sheart(
+            top,
+            previous.slopes.slpend,
+            &previous.cover,
+            previous.width,
+            spacing,
+        )?;
+        let average = erosion_sheart(
+            top,
+            previous.slopes.cnslp,
+            &previous.cover,
+            previous.width,
+            spacing,
+        )?;
+        let kt = erosion_trcoef(end, &classes, sand)?;
+        Some(Wave1InterOfeContinuity {
+            shrspv_pa: average,
+            tcprev_kg_s_m: kt * average.powf(1.5),
+            ktrprv: erosion_trcoef((end + average) / 2., &classes, sand)? / kt,
+            prior_shear_last: previous.shear,
+            prior_transport_last: previous.transport,
+        })
+    } else {
+        None
+    };
+    let result = compute_direct_wave1_continuity_quantum(
+        &DirectWave1ContinuityInputs {
+            enabled: true,
+            segments,
+            inter_ofe,
+            peakro_m_s: peak.into(),
+            runoff_depth_m: runoff.into(),
+            qin_m2_s: inflow,
+            efflen_m: day.effective.into(),
+            slplen_m: plane.slplen,
+            cntlen_m: plane.slplen,
+            rspace_m: spacing,
+            width_m: width,
+            field_width_m: plane.fwidth,
+            effdrn_s: duration,
+            effdrr_s: if intensity.effdrr_s > 0. {
+                intensity.effdrr_s
+            } else {
+                duration
+            },
+            kr_s_m: soil.kr,
+            kradjf: adj.kradjf,
+            shcrit_pa: soil.shcrit,
+            tcadjf: adj.tcadjf,
+            detinr_kg_s_m2: detachment,
+            shrsol_pa: hydraulics.shrsol_pa,
+            tcend_kg_s_m: transport.tcend_kg_s_m,
+            ktrato: transport.ktrato,
+            veleff_m_s: erosion_falvel(gravity, diameter),
+            beta: if melt { 1. } else { 0.5 },
+            strldn: incoming_load * spacing / (duration * width * transport.tcend_kg_s_m),
+            theta_suppressed: melt,
+            ..DirectWave1ContinuityInputs::zero()
+        },
+        true,
+    )?;
+    *boundary = Some(Boundary {
+        cover,
+        width,
+        slopes,
+        shear: result.end_shear_coefficients,
+        transport: result.end_transport_coefficients,
+    });
+    Ok((width as f32, result.exported_sediment_kg_m))
+}

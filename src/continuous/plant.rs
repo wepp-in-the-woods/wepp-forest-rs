@@ -1,0 +1,123 @@
+//! Established perennial branch of Forest INIT1/INITGR/GROW, EVAPPM and SWU.
+use super::soil::Layer;
+use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Day;
+use openwepp_input_contract::parsers::management::PlantCroplandData;
+pub struct Plant {
+    pub mass: f32,
+    pub cover: f32,
+    pub height: f32,
+    pub lai: f32,
+    pub root: f32,
+    pub residue: f32,
+    pub standing: f32,
+}
+impl Plant {
+    pub fn new(crop: &PlantCroplandData, cover: f32, residue: f32, depth: f32) -> Self {
+        let mass = -(1. - cover).ln() / crop.canopy_line[0] as f32;
+        let mut p = Self {
+            mass,
+            cover,
+            height: 0.,
+            lai: 0.,
+            root: depth.min(crop.residue_line[5] as f32),
+            residue,
+            standing: 0.,
+        };
+        p.update(crop);
+        p
+    }
+    pub fn update(&mut self, crop: &PlantCroplandData) {
+        self.cover = 1. - (-crop.canopy_line[0] as f32 * self.mass).exp();
+        self.height =
+            (1. - (-crop.canopy_line[1] as f32 * self.mass).exp()) * crop.growth_line[7] as f32;
+        self.lai = crop.terminal_line[1] as f32 * self.mass
+            / (self.mass + 0.2756 * (-13.6 * self.mass).exp());
+    }
+    pub fn evaporation(
+        &self,
+        day: &Day,
+        elev: f32,
+        potential_rad: f32,
+        kcb: f32,
+        rawp: f32,
+        resint: f32,
+        layers: &mut [Layer],
+    ) -> (f32, f32) {
+        let (hi, lo) = (day.tmax as f32, day.tmin as f32);
+        let t = (hi + lo) / 2.;
+        let vapor = |v: f32| 0.6108 * (17.27 * v / (v + 237.3)).exp();
+        let ed = vapor(day.tdpt as f32);
+        let ee = (vapor(hi) + vapor(lo)) / 2.;
+        let ra = day.rad as f32 / 23.9;
+        let rso = potential_rad / 0.04184 / 23.9;
+        let rbo =
+            (0.34 - 0.14 * ed.sqrt()) * 4.9e-9 * ((hi + 273.2).powi(4) + (lo + 273.2).powi(4)) / 2.
+                * (1.35 * ra / rso - 0.35);
+        let wind = day.vwind as f32 * 4.87 / (67.8f32 * 10. - 5.42).ln();
+        let dlt = 4098. / (t + 237.3).powi(2) * vapor(t);
+        let gma = 0.000665 * 101.3 * (1. - 0.0065 * elev / 293.).powf(5.26);
+        let eto = (0.408 * dlt * (ra * 0.77 - rbo) + gma * 900. / (t + 273.) * (ee - ed) * wind)
+            / (dlt + gma * (1. + 0.34 * wind));
+        let adjust = (0.04 * (wind - 2.) - 0.004 * (ed / vapor(hi) * 100. - 45.))
+            * (self.height / 3.).powf(0.3);
+        let kcbadj = kcb + adjust;
+        let shade = (-0.45 * self.lai).exp();
+        let etke = kcbadj * shade;
+        let l = &layers[0];
+        let tew = 1000. * (l.theta_fc - 0.3 * l.wp) * l.dz;
+        let rew = 57.856 * (l.theta_fc - l.wp) + 0.280;
+        let wfevp = 1000. * (l.st + 0.7 * l.wp * l.dz);
+        let kr = if tew - wfevp <= rew {
+            1.
+        } else {
+            (wfevp / (tew - rew)).powi(2)
+        };
+        let mut taw = 0.;
+        let mut wf = 0.;
+        let mut top = 0.;
+        for l in layers.iter() {
+            let dz = (self.root - top).min(l.dz);
+            taw += 1000. * (l.theta_fc - l.wp) * dz;
+            if top + l.dz >= self.root {
+                // Complete the root-zone sum with a partial terminal layer.
+                wf += l.st * 1000. * dz / l.dz;
+                break;
+            }
+            wf += 1000. * l.st;
+            top += l.dz;
+        }
+        let deficit = taw * (1. - rawp - 0.04 * (5. - kcbadj * eto));
+        let ks = if deficit <= 0. {
+            1.
+        } else {
+            (wf / deficit).min(1.)
+        };
+        let ep = eto * ks * kcbadj * (1. - shade) * 0.001;
+        let pot = eto * etke * 0.001;
+        let es = if pot > resint {
+            let ke = (etke * kr)
+                .min((-0.5 * ((self.standing + self.residue) + 0.1)).exp() * (1.2 + adjust));
+            ke * (pot - resint) / etke + resint
+        } else {
+            pot
+        };
+        let draw = (es - resint).min(layers[0].st);
+        layers[0].st -= draw;
+        (ep, draw + resint)
+    }
+    pub fn uptake(&self, layers: &mut [Layer], ep: f32, tolerance: f32) -> f32 {
+        let mut used = 0.;
+        let mut z = 0.;
+        for l in layers {
+            z += l.dz;
+            let target = (1. - (-3.065 * z.min(self.root) / self.root).exp()) * ep / 0.953346;
+            let draw = ((target - used) * (l.st / (tolerance * l.ul)).min(1.)).clamp(0., l.st);
+            l.st -= draw;
+            used += draw;
+            if z >= self.root {
+                break;
+            }
+        }
+        used
+    }
+}

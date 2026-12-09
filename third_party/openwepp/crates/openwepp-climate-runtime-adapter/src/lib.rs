@@ -304,8 +304,25 @@ impl Error for SharedClimateRuntimeInputError {}
 pub fn build_climate_runtime_request(
     climate: &ClimateFile,
 ) -> Result<SharedClimateRuntimeRequest, SharedClimateRuntimeInputError> {
-    let iclig = resolve_iclig(climate.datver)?;
+    build_with_iclig(climate, resolve_iclig(climate.datver)?)
+}
 
+/// Forest b96bfced INFILE uses the unadjusted CLIGEN peak for version 4 and later.
+pub fn build_forest_climate_runtime_request(
+    climate: &ClimateFile,
+) -> Result<SharedClimateRuntimeRequest, SharedClimateRuntimeInputError> {
+    let iclig = if climate.datver >= 4. {
+        0
+    } else {
+        resolve_iclig(climate.datver)?
+    };
+    build_with_iclig(climate, iclig)
+}
+
+fn build_with_iclig(
+    climate: &ClimateFile,
+    iclig: i32,
+) -> Result<SharedClimateRuntimeRequest, SharedClimateRuntimeInputError> {
     if climate.mode.itemp != 1 {
         return Err(SharedClimateRuntimeInputError::UnsupportedItemp {
             itemp: climate.mode.itemp,
@@ -531,6 +548,55 @@ fn adapt_breakpoint(
         wind: day.wind,
         tdpt: day.tdpt,
     })
+}
+
+/// Forest DISAG/CONST/DBLEX with default REAL rounding. The root iteration
+/// inside EQROOT is double precision, with REAL input and output.
+pub fn forest_event_shape(
+    depth: f32,
+    duration: f32,
+    timep: f32,
+    ip: f32,
+) -> Result<Vec<(f32, f32)>, SharedClimateRuntimeInputError> {
+    if duration <= 0. || depth <= 0. {
+        return Ok(Vec::new());
+    }
+    let peak = ip.clamp(1., 60.);
+    let tp = if timep <= 0. { 0.01 } else { timep.min(0.99) };
+    let u = solve_eqroot((1f32 / peak) as f64)? as f32;
+    for n in (2..=10).rev() {
+        let df = 1. / n as f32;
+        let mut fq = 0.;
+        let mut prev = 0.;
+        let mut shape = Vec::with_capacity(n);
+        for i in 1..=n {
+            fq += df;
+            let (end, rate) = if peak == 1. {
+                (fq, 1.)
+            } else {
+                let b = u / tp;
+                let a = peak * (-u).exp();
+                let d = u / (1. - tp);
+                let end = if i == n {
+                    1.
+                } else if fq <= tp {
+                    (1. / b) * (1. + (b / a) * fq).ln()
+                } else {
+                    tp - (1. / d) * (1. - (d / peak) * (fq - tp)).ln()
+                };
+                (end, df / (end - prev))
+            };
+            if end * duration - prev * duration < 300. {
+                break;
+            }
+            shape.push((end * duration, rate * depth / duration));
+            prev = end;
+        }
+        if shape.len() == n {
+            return Ok(shape);
+        }
+    }
+    Ok(vec![(duration, depth / duration)])
 }
 
 #[allow(clippy::similar_names)]

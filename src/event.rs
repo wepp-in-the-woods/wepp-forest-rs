@@ -1,4 +1,4 @@
-//! P23 single-plane melt path from Forest b96bfced DISAG, IDAT, IRS,
+//! Single-plane rainfall and melt paths from Forest b96bfced DISAG, IDAT, IRS,
 //! GRNA, REID, RDAT and QINF (Stone, Meyer and Forest contributors).
 use crate::infiltration::cumulative_infiltration_m;
 use openwepp_climate_runtime_adapter::{SharedClimateDailyForcing, build_climate_runtime_request};
@@ -10,20 +10,179 @@ use state::*;
 
 #[derive(Default, Clone, Copy)]
 pub struct Row {
+    pub ponding_periods: usize,
     pub time: f32,
     pub liquid: f32,
     pub infiltration: f32,
     pub excess: f32,
 }
 
-fn equivalent_friction() -> f32 {
-    let relative_roughness = (ROUGHNESS_M / INITIAL_ROUGHNESS_M).min(1.);
-    let initial = (3.024 - 5.042 * (-161. * INITIAL_ROUGHNESS_M).exp()).exp();
+pub struct Surface {
+    pub canopy_height_m: f32,
+    pub initial_roughness_m: f32,
+    pub interrill_cover: f32,
+    pub max_height_m: f32,
+    pub max_live_friction: f32,
+    pub rill_cover: f32,
+    pub rill_spacing_m: f32,
+    pub rill_width_m: f32,
+    pub roughness_m: f32,
+    pub length_m: f32,
+    pub slope: f32,
+}
+
+fn equivalent_friction(surface: &Surface) -> f32 {
+    let relative_roughness = (surface.roughness_m / surface.initial_roughness_m).min(1.);
+    let initial = (3.024 - 5.042 * (-161. * surface.initial_roughness_m).exp()).exp();
     let rough = 0.5 * initial.powf(1.128) * (-3.088 * (1. - relative_roughness)).exp();
-    let live = CANOPY_HEIGHT_M / MAX_HEIGHT_M * MAX_LIVE_FRICTION;
-    let interrill = rough.max(4.07) - 4.07 + 14.5 * INTERRILL_COVER.powf(1.5544) + 4.07 + live;
-    let rill = 4.5 * RILL_COVER.powf(1.5544) + live + 1.11;
-    interrill + RILL_WIDTH_M / RILL_SPACING_M * (rill - interrill)
+    let live = surface.canopy_height_m / surface.max_height_m * surface.max_live_friction;
+    let interrill =
+        rough.max(4.07) - 4.07 + 14.5 * surface.interrill_cover.powf(1.5544) + 4.07 + live;
+    let rill = 4.5 * surface.rill_cover.powf(1.5544) + live + 1.11;
+    interrill + surface.rill_width_m / surface.rill_spacing_m * (rill - interrill)
+}
+
+pub fn alpha(surface: &Surface) -> f32 {
+    (surface.slope * 8. * 9.807 / equivalent_friction(surface)).sqrt()
+}
+pub fn approximate_peak(surface: &Surface, rows: &[Row], storm: f32) -> f32 {
+    if storm < 1e-8 {
+        return 0.;
+    }
+    if rows.last().is_some_and(|row| row.ponding_periods > 1) {
+        return characteristic_peak(rows, alpha(surface), surface.length_m, storm);
+    }
+    let mut duration = 0.;
+    let mut maximum = 0f32;
+    for interval in rows.windows(2) {
+        let excess = interval[1].excess - interval[0].excess;
+        let step = interval[1].time - interval[0].time;
+        if excess > 0. && step > 0. {
+            duration += step;
+            maximum = maximum.max(excess / step);
+        }
+    }
+    if duration == 0. {
+        return 0.;
+    }
+    let mean = storm / duration;
+    let alpha = (surface.slope * 8. * 9.807 / equivalent_friction(surface)).sqrt();
+    let time = (surface.length_m / (alpha * mean.sqrt())).powf(2. / 3.) / duration;
+    let ratio = mean / maximum;
+    let factor = if time >= 1. {
+        time.powf(-1.5)
+    } else if ratio < 1. {
+        let coeff = 0.6 * (1. - ratio);
+        let dividing_time = (1. - (1. - 4. * coeff * ratio).sqrt()) / (2. * coeff);
+        if time > dividing_time {
+            1. / time
+        } else {
+            (1. - coeff * time) / ratio
+        }
+    } else {
+        1.
+    };
+    (mean * factor).max(3.63e-8)
+}
+
+fn characteristic_peak(rows: &[Row], alpha: f32, length: f32, storm: f32) -> f32 {
+    let last = rows
+        .windows(2)
+        .rposition(|pair| pair[1].excess > pair[0].excess)
+        .map_or(0, |i| i + 1);
+    let mut times = vec![0f64];
+    let mut cumulative = vec![0f64];
+    let mut rates = Vec::new();
+    for pair in rows[..=last].windows(2) {
+        let dt = pair[1].time - pair[0].time;
+        if dt <= 0. {
+            continue;
+        }
+        let rate = ((pair[1].excess - pair[0].excess) / dt).max(1e-10);
+        rates.push(f64::from(rate));
+        times.push(pair[1].time.into());
+        cumulative.push(cumulative.last().unwrap() + f64::from(rate * dt));
+    }
+    let mut maximum = 0f64;
+    let mut volume = 0.;
+    let mut previous = 0.;
+    let mut prior_origin = 0.;
+    for end in 1..times.len() + 200 {
+        let index = end.min(times.len() - 1);
+        let recession = (end - index) as f64 * 60.;
+        let mut lower = 0.;
+        let mut upper = times[index];
+        let mut origin = 0.;
+        let mut depth = cumulative[index];
+        for iteration in 0..64 {
+            let start = times[..index]
+                .partition_point(|time| *time <= origin)
+                .saturating_sub(1);
+            let from = cumulative[start] + rates[start] * (origin - times[start]);
+            let mut integral = 0.;
+            let mut derivative = 0.;
+            let mut previous_depth = 0f64;
+            for step in start..index {
+                let next = (cumulative[step + 1] - from).max(0.);
+                integral += (next.powf(1.5) - previous_depth.powf(1.5)) / rates[step];
+                derivative += (next.sqrt() - previous_depth.sqrt()) / rates[step];
+                previous_depth = next;
+            }
+            depth = previous_depth;
+            let travel = f64::from(alpha) * (integral + 1.5 * recession * depth.sqrt());
+            let residual = travel - f64::from(length);
+            if iteration == 0 && residual <= 0. {
+                break;
+            }
+            if iteration == 0 {
+                origin = if prior_origin > 0. && prior_origin < upper {
+                    prior_origin
+                } else {
+                    0.5 * upper
+                };
+                continue;
+            }
+            if residual.abs() < 0.005 * f64::from(length) || upper - lower < 1e-5 {
+                break;
+            }
+            if residual > 0. {
+                lower = origin;
+            } else {
+                upper = origin;
+            }
+            let slope = 1.5
+                * f64::from(alpha)
+                * rates[start]
+                * (derivative
+                    + if depth > 0. {
+                        0.5 * recession / depth.sqrt()
+                    } else {
+                        0.
+                    });
+            let next = origin + residual / slope;
+            origin = if next <= lower {
+                (lower + origin) * 0.5
+            } else if next < upper {
+                next
+            } else {
+                (upper + origin) * 0.5
+            };
+        }
+        prior_origin = origin;
+        let discharge = f64::from(alpha / length) * depth.powf(1.5);
+        maximum = maximum.max(discharge);
+        let dt = if recession > 0. {
+            60.
+        } else {
+            times[index] - times[index - 1]
+        };
+        volume += 0.5 * (previous + discharge) * dt;
+        if volume >= 0.95 * f64::from(storm) {
+            break;
+        }
+        previous = discharge;
+    }
+    (maximum as f32).max(3.63e-8)
 }
 
 pub fn replay() -> Result<(Vec<Row>, f32, f32), Box<dyn Error>> {
@@ -39,50 +198,141 @@ pub fn replay() -> Result<(Vec<Row>, f32, f32), Box<dyn Error>> {
     if (day.year, day.mon, day.day) != (1, 4, 4) || (day.prcp - melt as f64).abs() > 1e-9 {
         return Err("winter capture and climate day differ".into());
     }
-    let duration = 3600. * HOURLY_MELT_M.iter().filter(|depth| **depth > 0.).count() as f32;
-    let intensity = melt / duration;
-    let average = |value: f32| value * LENGTH_M / LENGTH_M;
-    let ks = average(KS_M_S);
-    let suction = average(SUCTION_M);
-    let depression = average(
-        (0.112 * ROUGHNESS_M + 3.1 * ROUGHNESS_M * ROUGHNESS_M - 1.2 * ROUGHNESS_M * SLOPE).max(0.),
-    );
-    if depression > 0. || intensity <= ks {
-        return Err("outside the captured IRS branch".into());
+    let surface = Surface {
+        canopy_height_m: CANOPY_HEIGHT_M,
+        initial_roughness_m: INITIAL_ROUGHNESS_M,
+        interrill_cover: INTERRILL_COVER,
+        max_height_m: MAX_HEIGHT_M,
+        max_live_friction: MAX_LIVE_FRICTION,
+        rill_cover: RILL_COVER,
+        rill_spacing_m: RILL_SPACING_M,
+        rill_width_m: RILL_WIDTH_M,
+        roughness_m: ROUGHNESS_M,
+        length_m: LENGTH_M,
+        slope: SLOPE,
+    };
+    let shape = melt_shape(&HOURLY_MELT_M)?;
+    solve(
+        &surface,
+        &shape,
+        HOURLY_MELT_M.iter().filter(|v| **v > 0.).count() as f32 * 3600.,
+        KS_M_S,
+        SUCTION_M,
+        &LAYERS_UL_FROZEN_ST_M,
+        MIN_PERC_M_S,
+        interception(RESIDUE_KG_M2, RESIDUE_COVER),
+    )
+}
+
+pub fn interception(mass: f32, cover: f32) -> f32 {
+    let dead = (mass * 10000.).min(8000.);
+    cover * ((0.000627 * dead - 3.73349e-8 * dead.powi(2)) / 1000.)
+}
+
+/// DISAG counts wet hours and locates the first peak within that support.
+pub fn melt_shape(hourly: &[f32; 24]) -> Result<Vec<(f32, f32)>, Box<dyn Error>> {
+    let wet: Vec<_> = hourly.iter().copied().filter(|v| *v > 0.).collect();
+    if wet.is_empty() {
+        return Ok(vec![]);
     }
-    let mut storage = average(
-        LAYERS_UL_FROZEN_ST_M
+    let count = wet.len() as f32;
+    let duration = count * 3600.;
+    let depth: f32 = wet.iter().sum();
+    let peak = wet.iter().copied().fold(0., f32::max);
+    let index = wet.iter().position(|&v| v == peak).unwrap() + 1;
+    Ok(openwepp_climate_runtime_adapter::forest_event_shape(
+        depth,
+        duration,
+        index as f32 / count,
+        peak / (depth / count),
+    )?)
+}
+
+/// IDAT, GRNA, REID and QINF for a single OFE. The hyetograph gives each
+/// interval's ending second and its intensity in metres per second.
+pub fn solve(
+    surface: &Surface,
+    shape: &[(f32, f32)],
+    duration: f32,
+    ks: f32,
+    suction: f32,
+    layers: &[[f32; 3]],
+    min_perc: f32,
+    interception_m: f32,
+) -> Result<(Vec<Row>, f32, f32), Box<dyn Error>> {
+    let average = |value: f32| value * surface.length_m / surface.length_m;
+    let ks = average(ks);
+    let suction = average(suction);
+    let rough = surface.roughness_m;
+    let depression = (0.112 * rough + 3.1 * rough * rough - 1.2 * rough * surface.slope).max(0.);
+    let storage = average(
+        layers
             .iter()
+            .take(2)
             .map(|[limit, ice, water]| ((limit - ice).max(0.) - water).max(0.))
             .sum(),
     );
+    solve_plane(
+        shape,
+        duration,
+        ks,
+        suction,
+        storage,
+        average(min_perc),
+        interception_m,
+        depression,
+        surface.length_m,
+        alpha(surface),
+    )
+}
+pub fn solve_plane(
+    shape: &[(f32, f32)],
+    duration: f32,
+    ks: f32,
+    suction: f32,
+    mut storage: f32,
+    min_perc: f32,
+    interception_m: f32,
+    depression: f32,
+    length: f32,
+    alpha: f32,
+) -> Result<(Vec<Row>, f32, f32), Box<dyn Error>> {
     let mut times = vec![0.];
-    let mut grid = 300.;
-    let mut fraction = 0.;
-    for _ in 0..10 {
-        fraction += 0.1;
-        let boundary = fraction * duration;
+    let mut rates = Vec::new();
+
+    let grid_step = if duration <= 1800. {
+        60.
+    } else if duration <= 3600. {
+        120.
+    } else if duration <= 7200. {
+        180.
+    } else if duration <= 21600. {
+        300.
+    } else {
+        600.
+    };
+    let mut grid = grid_step;
+    for &(boundary, rate) in shape {
         while grid < boundary - 54. {
             times.push(grid);
-            grid += 300.;
+            rates.push(rate);
+            grid += grid_step;
         }
         if (grid - boundary).abs() <= 54. {
-            grid += 300.;
+            grid += grid_step;
         }
         times.push(boundary);
+        rates.push(rate);
     }
     let mut rows = vec![Row::default()];
-    let dead_mass = (RESIDUE_KG_M2 * 10000.).min(8000.);
-    let mut remaining =
-        (RESIDUE_COVER * ((0.000627 * dead_mass - 3.73349e-8 * dead_mass.powi(2)) / 1000.)) as f64;
+    let mut remaining = interception_m as f64;
     let mut pond = None;
-    let mut wet_duration = 0.;
-    let mut terminal_rate = 0.;
+    let mut ponding_periods = 0;
     for (index, interval) in times.windows(2).enumerate() {
         let start = interval[0];
         let end = interval[1];
         let dt = end - start;
-        let mut rate = intensity;
+        let mut rate = rates[index];
         if remaining > 0. {
             let input = (rate * dt) as f64;
             rate = ((input - remaining).max(0.) as f32) / dt;
@@ -90,15 +340,17 @@ pub fn replay() -> Result<(Vec<Row>, f32, f32), Box<dyn Error>> {
         }
         let mut prev = *rows.last().unwrap();
         let liquid = prev.liquid + rate * dt;
-        storage += average(MIN_PERC_M_S) * dt;
+        storage += min_perc * dt;
         let was_ponded = pond.is_some();
         if !was_ponded && rate > ks {
             let threshold = ks * suction / (rate - ks);
             if liquid - prev.excess - threshold > 0.0001 {
+                ponding_periods += 1;
                 let onset = ((threshold - prev.liquid + prev.excess) / rate + start).max(start);
                 if onset > start {
                     let infiltration = (prev.infiltration + rate * (onset - start)).min(storage);
                     prev = Row {
+                        ponding_periods,
                         time: onset,
                         liquid: prev.liquid + infiltration - prev.infiltration,
                         infiltration,
@@ -106,8 +358,12 @@ pub fn replay() -> Result<(Vec<Row>, f32, f32), Box<dyn Error>> {
                     };
                     rows.push(prev);
                 }
-                let ratio = ((prev.liquid - rows[index].excess) / suction) as f64;
-                let shift = ((suction / ks) as f64 * (ratio - (1. + ratio).ln())) as f32;
+                let shift = if suction > 0. {
+                    let ratio = ((prev.liquid - rows[index].excess) / suction) as f64;
+                    ((suction / ks) as f64 * (ratio - (1. + ratio).ln())) as f32
+                } else {
+                    0.
+                };
                 pond = Some((onset, shift));
             }
         }
@@ -126,31 +382,21 @@ pub fn replay() -> Result<(Vec<Row>, f32, f32), Box<dyn Error>> {
         } else {
             prev.excess
         };
-        if excess > prev.excess {
-            wet_duration = wet_duration + end - prev.time;
-            terminal_rate = ((infiltration - prev.infiltration) / (end - prev.time)).max(0.);
-        }
         rows.push(Row {
+            ponding_periods,
             time: end,
             liquid,
             infiltration,
             excess,
         });
     }
-    let last = rows.last_mut().unwrap();
-    let storm = if last.excess < 0.0001 {
-        0.
-    } else {
-        last.excess
-    };
-    last.infiltration = last.liquid - last.excess;
+    let (storm, wet_duration, terminal_rate) = surface_excess(&mut rows, depression, times.len());
     let mut runoff = storm;
     if storm > 0. && terminal_rate > 0. {
         let exponent = 1.5;
-        let alpha = (SLOPE * 8. * 9.807 / equivalent_friction()).sqrt();
         let velocity = storm / wet_duration;
         let relative_time =
-            (LENGTH_M / (alpha * velocity.powf(exponent - 1.))).powf(1. / exponent) / wet_duration;
+            (length / (alpha * velocity.powf(exponent - 1.))).powf(1. / exponent) / wet_duration;
         let relative_rate = terminal_rate / velocity;
         let ratio = (relative_rate + 1.) / relative_rate;
         let factor = if relative_time >= ratio.powf(1. / exponent) {
@@ -164,6 +410,84 @@ pub fn replay() -> Result<(Vec<Row>, f32, f32), Box<dyn Error>> {
         runoff *= factor;
     }
     Ok((rows, storm, runoff))
+}
+
+/// DEPSTO retains and infiltrates water in depressions between bursts of
+/// excess. REID counts intervals with positive surface excess after storage.
+fn surface_excess(rows: &mut [Row], depression: f32, forcing_points: usize) -> (f32, f32, f32) {
+    // GRNA's gate is indexed by the original forcing grid even when ponding
+    // inserted an extra endpoint.
+    if rows[forcing_points - 1].excess <= 0. {
+        return (0., 0., 0.);
+    }
+    let final_excess = rows.last().unwrap().excess;
+    let mut depth = 0.;
+    let mut filled = false;
+    let mut first_dry = true;
+    let mut capacity_count = 0.;
+    let mut last_raw = 0.;
+    let mut retained_rate = 0.;
+    let mut previous_rate = 0.;
+    let mut previous_raw = 0.;
+    let mut wet_duration = 0.;
+    let mut terminal_rate = 0.;
+    let mut storm = 0.;
+    for i in 1..rows.len() {
+        let prev = rows[i - 1];
+        let r = &mut rows[i];
+        let dt = r.time - prev.time;
+        let rate = ((r.infiltration - prev.infiltration) / dt).max(0.);
+        let raw = r.excess;
+        if depression > 0. && raw > 0. {
+            if depression >= final_excess {
+                r.excess = 0.;
+            } else if !filled {
+                let stored = raw - last_raw + depth;
+                if stored <= depression {
+                    r.excess = prev.excess;
+                    if raw > previous_raw {
+                        first_dry = true;
+                    } else {
+                        if first_dry {
+                            capacity_count += (stored - depth) / depression;
+                            depth = stored;
+                            retained_rate = previous_rate;
+                            first_dry = false;
+                        }
+                        depth = (depth - retained_rate * dt).max(0.);
+                        last_raw = raw;
+                    }
+                } else {
+                    capacity_count += (depression - depth) / depression;
+                    r.excess = raw - depression * capacity_count;
+                    filled = true;
+                    first_dry = false;
+                }
+            } else if raw > previous_raw {
+                r.excess = raw - depression * capacity_count;
+            } else {
+                retained_rate = previous_rate;
+                depth = (depression - retained_rate * dt).max(0.);
+                filled = false;
+                r.excess = prev.excess;
+                last_raw = raw;
+            }
+        }
+        if r.excess > prev.excess {
+            wet_duration = wet_duration + r.time - prev.time;
+            terminal_rate = rate;
+            storm = r.excess;
+        }
+        previous_raw = raw;
+        previous_rate = rate;
+    }
+    let last = rows.last_mut().unwrap();
+    last.infiltration = last.liquid - storm;
+    (
+        if storm < 0.0001 { 0. } else { storm },
+        wet_duration,
+        terminal_rate,
+    )
 }
 
 #[cfg(test)]

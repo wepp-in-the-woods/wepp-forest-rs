@@ -2,7 +2,7 @@
 
 The first delivery target is a continuous forest hillslope run that takes an existing WEPP deck and produces daily water balance and event sediment results close to the dated Forest executable. The next target is a watershed fed by Rust-generated hillslope passes.
 
-**Working today** — Four input readers, CLIGEN forcing, a ponded infiltration solver and a connected P23 event replay. The three-year delicate-game P1 replay matches Fortran daily precipitation on all 1,095 dates. P23 supplies the positive runoff comparison. [Run the replays](README.md)
+**Working today** — The continuous CLI routes surface water, hourly return flow, lateral drainage and sediment through P11 in slope order. It carries temporary rill width into subsequent events. P1 passes all five daily tolerances. P23 reproduces all 99 outlet event dates, and P11 reproduces all 28 across 2000–2015. [Reproduction commands](README.md#m3-erosion-and-multi-ofe-replay)
 
 | Milestone | Work to connect | First observable result |
 | --- | --- | --- |
@@ -12,11 +12,27 @@ The first delivery target is a continuous forest hillslope run that takes an exi
 | **4. A routed watershed** | Write hillslope passes, read them through the watershed input path and connect `wshdrv`, channel routing and sediment transport. Reuse openWEPP’s pass and channel readers. | Drive a small channel network with Rust-generated passes. Compare contributing hillslope volumes, outlet hydrograph and sediment against a same-build Fortran replay. |
 | **5. Broader Forest coverage** | Expand from the first forest decks into disturbed and post-fire soils, roads, management, impoundments and water quality as their callers come online. | Replay representative existing decks. Track the earliest material differences by run, date, OFE or channel, field and units. Use those cases to prioritize fixes. |
 
+## M3 measured histories
+
+The release executable produced 1,095 daily rows and 165 element rows for P23, and 17,532 daily rows and 1,230 element rows for P11, including all four leap days. Daily, element and outlet keys matched the pinned executable in both runs. The erosion solver uses the openWEPP `ce22bcd` particle, shear, erodibility and spatial continuity kernels under `third_party/openwepp/erosion`. The daily driver supplies Forest soil, cover, profile and event operands. Flow ending within an OFE deposits its remaining load there.
+
+| Event | Quantity | Rust | Forest |
+| --- | --- | ---: | ---: |
+| P23 year 3/day 153 | WAT Q (mm) | 15.298834 | 15.298950 |
+| P23 year 3/day 153 | Rill width (m) | 0.16113679 | 0.161136776 (probe) |
+| P23 year 3/day 153 | Element sediment leaving (kg/m) | 26.00065 | 26.004 |
+| P11 2013/271, OFEs 1–3 | WAT Q (mm) | 13.44849, 12.21778, 15.69225 | 13.44521, 12.21734, 15.69194 |
+| P11 2013/271, OFEs 1–3 | Element sediment leaving (kg/m) | 0.012068, 0.012068, 0.003247 | 0.012, 0.012, 0.003 |
+
+P23 year 3/day 153 accumulates 19.266278 mm liquid and 3.625798 mm infiltration by 9,600 seconds. Forest gives 19.26628 and 3.6257864 mm. Width first grows on year 2/day 219. The revised maximum daily Q difference is 0.000304 mm, down from the M2 value of 0.093447 mm. The first daily miss remains year 1/day 126 at 5.809765 versus 5.809712 mm. Entering GRNA, the second layer holds 0.004326029 m in Rust and 0.00432604318 m in the pinned-source probe. Conductivity is 3.1430396e-8 versus 3.14305098e-8 m/s. Storm runoff differs by less than 0.000002 mm before recession infiltration.
+
+On P11 the first daily miss is OFE 2 soil water on February 12, 2000 at 363.86496 versus 363.87 mm. The maximum daily runoff difference is 0.003277 mm on September 28, 2013. All P11 element sediment values agree within 0.000501 kg/m. Peak discharge and daily storage still exceed their comparison tolerances on some dates. Watershed routing is the next milestone.
+
 ## First event replay
 
-Milestone 1 executes P23 OFE 1, year 1, day 94 through the melt, interception, ponded infiltration and recession-infiltration branches. Run `python3 tools/replay_event.py` for the interval and WAT comparison. Milestone 2 will supply the captured winter, vegetation and soil operands from evolving state.
+Milestone 1 executes P23 OFE 1, year 1, day 94 through the melt, interception, ponded infiltration and recession-infiltration branches. Run `python3 tools/replay_event.py` for the interval and WAT comparison. The continuous `run` command supplies winter, vegetation and soil operands from evolving state.
 
-The pinned `wepp_261207_hill` completed `tests/fixtures/delicate_game_pw0/runs/p23.run`. For simulation year **1**, Julian day **94**, OFE **1**, its daily water balance reports **4.20 mm precipitation**, **4.20 mm rainfall plus irrigation and snowmelt**, **0.04380913 mm runoff** and **0.00 mm ending snow water**. That runoff is the end-of-day comparison. The interval solver needs the actual soil state and rainfall supplied to it by its caller. Capture those operands in a scratch reference run so the storm translation can proceed while the continuous driver is under construction. [Pinned P23 inputs](https://github.com/wepp-in-the-woods/wepp-forest/blob/b96bfced25b7388e930100693f5549df93375a99/tests/fixtures/delicate_game_pw0/runs/p23.run)
+The pinned `wepp_261207_hill` completed `tests/fixtures/delicate_game_pw0/runs/p23.run`. For simulation year **1**, Julian day **94**, OFE **1**, its daily water balance reports **4.20 mm precipitation**, **4.20 mm rainfall plus irrigation and snowmelt**, **0.04380913 mm runoff** and **0.00 mm ending snow water**. That runoff is the end-of-day comparison. The M1 scratch capture supplies independent entering operands and interval depths for comparison with the continuous driver. [Pinned P23 inputs](https://github.com/wepp-in-the-woods/wepp-forest/blob/b96bfced25b7388e930100693f5549df93375a99/tests/fixtures/delicate_game_pw0/runs/p23.run)
 
 ## Work that can start together
 

@@ -3,11 +3,36 @@ use openwepp_input_contract::parsers::{climate, management, slope, soil};
 use std::{env, error::Error, fs, path::Path, process::ExitCode};
 use wepp_forest_rs::infiltration::cumulative_infiltration_m;
 
-const USAGE: &str = "wepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man\nwepp-forest-rs forcing CLIMATE.cli\nwepp-forest-rs infiltration EFFECTIVE_TIME_S PREVIOUS_M KS_M_S SUCTION_M\nwepp-forest-rs event";
+const USAGE: &str = "wepp-forest-rs run DECK.run [--output daily|element|outlet] [--trace YEAR JULIAN_DAY]\nwepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man\nwepp-forest-rs forcing CLIMATE.cli\nwepp-forest-rs infiltration EFFECTIVE_TIME_S PREVIOUS_M KS_M_S SUCTION_M\nwepp-forest-rs event";
 
 fn run() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = env::args().skip(1).collect();
     match args.as_slice() {
+        [cmd, deck, rest @ ..] if cmd == "run" => {
+            let (mode, rest) = match rest {
+                [flag, view, tail @ ..] if flag == "--output" => (
+                    match view.as_str() {
+                        "element" => wepp_forest_rs::continuous::Output::Element,
+                        "outlet" => wepp_forest_rs::continuous::Output::Outlet,
+                        "daily" => wepp_forest_rs::continuous::Output::Daily,
+                        _ => return Err("expected daily, element or outlet".into()),
+                    },
+                    tail,
+                ),
+                tail => (wepp_forest_rs::continuous::Output::Daily, tail),
+            };
+            let trace = match rest {
+                [] => None,
+                [flag, y, j] if flag == "--trace" => Some((y.parse()?, j.parse()?)),
+                _ => return Err(USAGE.into()),
+            };
+            wepp_forest_rs::continuous::run_output(
+                Path::new(deck),
+                trace,
+                mode,
+                &mut std::io::stdout().lock(),
+            )?;
+        }
         [cmd] if cmd == "event" => {
             let (rows, storm, runoff) = wepp_forest_rs::event::replay()?;
             println!("time_s,liquid_m,infiltration_m,excess_m");
