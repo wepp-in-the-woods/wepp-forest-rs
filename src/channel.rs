@@ -84,14 +84,12 @@ impl Geometry {
         4. * (self.focal * depth).sqrt()
     }
 
-    fn depth(&self, q: f32) -> f32 {
-        if q <= 0. {
-            return 0.;
-        }
+    fn normal_depth(&self, q: f32, width: &mut f32) -> f32 {
         let mut y = 1.;
         let s = self.focal;
         for _ in 0..20 {
             let b = self.top_width(y);
+            *width = b;
             let area = 2. * b * y / 3.;
             let ap = self.perimeter(y);
             let rh = area / ap;
@@ -109,12 +107,47 @@ impl Geometry {
         let s = self.focal;
         2. * (y * (s + y)).sqrt() + 2. * s * ((1. + y / s).sqrt() + (y / s).sqrt()).ln()
     }
-    fn area(&self, q: f32) -> f32 {
-        let y = self.depth(q);
-        8. / 3. * y * (y * self.focal).sqrt()
+}
+
+// MANN saves its last discharge and depth for the current channel. Adjacent
+// calls in the same reach reuse the solution within 1e-6 m³/s, including
+// the last storage call on one day and first call on the next in a lone reach.
+#[derive(Default)]
+struct Manning {
+    channel: usize,
+    previous: Option<(f32, f32)>,
+    width: f32,
+}
+
+impl Manning {
+    fn select(&mut self, channel: usize) {
+        if self.channel != channel {
+            self.channel = channel;
+            self.previous = None;
+        }
     }
-    fn storage(&self, up: f32, down: f32) -> f32 {
-        0.5 * (self.area(up) + self.area(down)) * self.length
+
+    fn depth(&mut self, g: &Geometry, q: f32) -> f32 {
+        if let Some((prior, y)) = self.previous
+            && (q - prior).abs() <= 1e-6
+        {
+            return y;
+        }
+        let y = g.normal_depth(q, &mut self.width);
+        self.previous = Some((q, y));
+        y
+    }
+
+    fn area(&mut self, g: &Geometry, q: f32) -> f32 {
+        if q <= 0. {
+            return 0.;
+        }
+        let y = self.depth(g, q);
+        8. / 3. * y * (y * g.focal).sqrt()
+    }
+
+    fn storage(&mut self, g: &Geometry, up: f32, down: f32) -> f32 {
+        0.5 * (self.area(g, up) + self.area(g, down)) * g.length
     }
 }
 #[derive(Default)]
@@ -136,7 +169,7 @@ impl Reach {
         local: f32,
         loss: f32,
     ) -> Result<(Rates, f32, f32), Box<dyn Error>> {
-        self.route_network(g, h, local, loss, &[])
+        self.route_network(g, h, local, loss, &[], &mut Manning::default())
     }
 
     fn route_network(
@@ -146,7 +179,12 @@ impl Reach {
         local: f32,
         loss: f32,
         upstream: &[&Rates],
+        manning: &mut Manning,
     ) -> Result<(Rates, f32, f32), Box<dyn Error>> {
+        // WSHCHR starts each day with the channel bottom width. A fresh
+        // MANN solve updates BW in each Newton iteration; a cached depth
+        // returns immediately and leaves the caller's BW intact.
+        manning.width = g.width;
         let start = usize::from(!self.nodes.is_empty());
         let mut top = [0.; N + 1];
         let mut side = [0.; N + 1];
@@ -182,6 +220,11 @@ impl Reach {
         } else {
             self.prev_outlet
         };
+        let initial = if start == 0 {
+            manning.storage(g, top[0], q0)
+        } else {
+            self.storage
+        };
         let mut qref = self.prev_peak.max(q0);
         for i in 0..=N {
             qref = qref.max(top[i]).max(top[i] + 0.5 * side[i]);
@@ -193,7 +236,7 @@ impl Reach {
         if qref > EPS {
             self.prev_ref = qref;
         }
-        let y = g.depth(qref);
+        let y = manning.depth(g, qref);
         let top_width = g.top_width(y);
         let ck = if y > 0. {
             (2.5 / y - 4. / (3. * g.perimeter(y)) * (1. + top_width / y).sqrt()) * qref / top_width
@@ -205,7 +248,7 @@ impl Reach {
         let (tk, cx) = if qref > EPS && ck > 1e-12 {
             (
                 dx / ck,
-                (0.5 * (1. - qref / (top_width * ck * g.slope * dx))).max(-10.),
+                (0.5 * (1. - qref / (manning.width * ck * g.slope * dx))).max(-10.),
             )
         } else {
             (0., 0.)
@@ -250,17 +293,12 @@ impl Reach {
         let volume = (f64::from(DT)
             * (out[1..].iter().map(|&v| f64::from(v)).sum::<f64>()
                 + 0.5 * (f64::from(q0) - f64::from(out[N])))) as f32;
-        let initial = if start == 0 {
-            g.storage(top[0], q0)
-        } else {
-            self.storage
-        };
         self.nodes = nodes;
         self.prev_top = top[N];
         self.prev_side = side[N];
         self.prev_outlet = out[N];
         self.prev_peak = out[1..].iter().copied().fold(0., f32::max);
-        self.storage = g.storage(top[N], out[N]);
+        self.storage = manning.storage(g, top[N], out[N]);
         Ok((out, volume, self.storage - initial))
     }
 }
@@ -449,6 +487,7 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
         "year,day,element,volume_m3,peak_m3_s,inlet_sediment_kg,outlet_sediment_kg,detached_kg,deposited_kg"
     )?;
     let years: i32 = names[8].parse()?;
+    let mut manning = Manning::default();
     let mut count = 0;
     // WINTER saves its last hourly temperature across channel calls.
     let mut weather = wepp_forest_rs::continuous::channel_water::WeatherMemory::default();
@@ -548,10 +587,15 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
             )?;
             let (local, loss) = (flux.local_m3, flux.loss_m3);
             let upstream_rates = upstream.iter().map(|v| &v.out).collect::<Vec<_>>();
-            let (out, volume, delta) =
-                state
-                    .reach
-                    .route_network(&state.geometry, &h, local, loss, &upstream_rates)?;
+            manning.select(channel_id);
+            let (out, volume, delta) = state.reach.route_network(
+                &state.geometry,
+                &h,
+                local,
+                loss,
+                &upstream_rates,
+                &mut manning,
+            )?;
             let peak = out.iter().copied().fold(0., f32::max);
             if !out.iter().all(|v| v.is_finite())
                 || ![volume, state.reach.storage, loss]
@@ -1048,7 +1092,9 @@ mod tests {
             .unwrap();
         assert_eq!(peak.0, 5);
         assert_eq!(r.nodes.len(), 4);
-        assert!((g.top_width(g.depth(r.prev_ref)) - 1.08744).abs() < 1e-5);
+        let mut iteration_width = g.width;
+        let depth = g.normal_depth(r.prev_ref, &mut iteration_width);
+        assert!((g.top_width(depth) - 1.08744).abs() < 1e-5);
         assert!((*peak.1 - 0.020251).abs() < 1e-5, "{peak:?} {vol}");
         assert!((vol - 30.3267).abs() < 0.002, "{vol} {peak:?}");
     }

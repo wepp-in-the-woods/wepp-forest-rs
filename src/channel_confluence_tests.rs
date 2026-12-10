@@ -26,6 +26,7 @@ fn subtle_shipowner_first_confluence() {
         })
     };
     let mut reach = Reach::default();
+    let mut manning = Manning::default();
     let left = continued(&[0.000429929525, 0.000429929525, 0.000429929583]);
     let right = continued(&[0.000344809116, 0.000344809087]);
     let (_, volume, _) = reach
@@ -35,6 +36,7 @@ fn subtle_shipowner_first_confluence() {
             0.,
             0.97959137,
             &[&left, &right],
+            &mut manning,
         )
         .unwrap();
     assert!((volume - 76.5061).abs() < 0.0002);
@@ -69,6 +71,7 @@ fn subtle_shipowner_first_confluence() {
             0.,
             0.698669434,
             &[&left, &right],
+            &mut manning,
         )
         .unwrap();
     for (index, expected) in [(0, 0.000885487185), (4, 0.00166489393), (12, 0.00225049676)] {
@@ -80,4 +83,48 @@ fn subtle_shipowner_first_confluence() {
     }
     assert!((volume - 191.544).abs() < 0.001);
     assert!((reach.storage - 1.51943).abs() < 0.0001);
+}
+
+#[test]
+fn mann_reuses_the_last_depth_only_within_the_same_channel() {
+    // Forest b96bfced subtle-shipowner element 41, 1990 day 153.
+    let g = Geometry {
+        width: 0.8,
+        length: 1425.8,
+        slope: 0.0301611945,
+        rough: 0.04,
+        focal: 0.8 * 19.99 / 8.,
+        critical_outlet: true,
+    };
+    let mut manning = Manning::default();
+    manning.select(41);
+    let qref = 1.02660749235e-6;
+    let inlet = 4.87944902261e-8;
+    let y = manning.depth(&g, qref);
+    assert!((y - 0.000536902517).abs() < 1e-9);
+    assert_eq!(manning.depth(&g, inlet), y);
+    assert!((manning.storage(&g, inlet, 0.) - 0.0334385112).abs() < 1e-7);
+    manning.select(42);
+    assert!(manning.depth(&g, inlet) < y);
+}
+
+#[test]
+fn top_fed_day_204_cached_depth_preserves_the_cunge_width() {
+    let g = Geometry {
+        width: 0.7,
+        length: 894.,
+        slope: 0.001,
+        rough: 0.04,
+        focal: 0.7 * 19.99 / 8.,
+        critical_outlet: true,
+    };
+    // MANN entering this day retains its final solution from day 203.
+    // WSHCHR has already restored BW to the channel bottom width.
+    let mut manning = Manning {
+        channel: 1,
+        previous: Some((5.59924728805e-7, 0.000918719684705)),
+        width: g.width,
+    };
+    assert_eq!(manning.depth(&g, 2.79962364402e-7), 0.000918719684705);
+    assert_eq!(manning.width, 0.7);
 }
