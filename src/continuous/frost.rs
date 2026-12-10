@@ -783,6 +783,10 @@ impl Frost {
             };
             let signed_surface_flux_w_m2 = surface_temp_c / resistance_m2_c_w;
             let signed_net_flux_w_m2 = signed_surface_flux_w_m2 + lower_front_heat_w_m2;
+            // FRZNG checks QHTOUT + QDRY before advancing either freezing front.
+            if signed_net_flux_w_m2 > 0.0 {
+                break;
+            }
             let freeze_flux_w_m2 = if (frzflg - 2.0).abs() <= WB11_ZERO_THRESHOLD {
                 (-signed_surface_flux_w_m2).max(0.0)
             } else {
@@ -1960,6 +1964,47 @@ mod tests {
         assert_eq!(resistance(snow), resistance(0.));
         assert!(resistance(f32::from_bits(snow.to_bits() + 1)) > resistance(0.));
         assert!((-0.809505105 / resistance(snow) + 283.32678).abs() < 0.001);
+    }
+
+    #[test]
+    fn top_freezing_stops_only_when_net_heat_is_positive() {
+        // FRZNG branch 2 on P143: a thawed surface over a frozen layer.
+        let surface = FrostFineLayerState {
+            layer_index: 1,
+            fine_layer_thickness_m: 0.01,
+            slsw_theta: 0.25,
+            ..Default::default()
+        };
+        let frozen = FrostFineLayerState {
+            slfsd_m: 0.01,
+            slsic_m: 0.0025,
+            fgfrst: 1.,
+            ..surface.clone()
+        };
+        // Bare surface: half a cell of frozen-soil thermal resistance.
+        // This temperature gives exactly -1 W/m² at the first update.
+        let temperature = -0.005 / FROST_RUNTIME_KFTILL_W_M_K;
+        for (lower_heat, freezes) in [(1.25, false), (1., true), (0.75, true)] {
+            let mut cells = [surface.clone(), frozen.clone()];
+            let mut ponded = 0.;
+            let mut bottom_water = 0.;
+            Frost::freeze_fine_front_with_resistance_feedback(
+                &mut cells,
+                &mut [FrostLayerExchangeState::default()],
+                &[FrostLayerWaterState::default()],
+                2.,
+                temperature,
+                lower_heat,
+                0.,
+                1.,
+                0.,
+                1.,
+                &mut bottom_water,
+                1.,
+                &mut ponded,
+            );
+            assert_eq!(cells[0].slsic_m > 0., freezes, "lower heat {lower_heat}");
+        }
     }
 
     #[test]
