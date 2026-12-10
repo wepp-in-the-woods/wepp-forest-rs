@@ -733,6 +733,40 @@ mod tests {
     }
 
     #[test]
+    fn critical_outlet_uses_the_last_segment_when_its_coordinate_rounds_short() {
+        // Candidate 2219599f, 1987/027 element 51. The final CHNRT station
+        // is 1665.40259 ft while its effective length is 1665.40271 ft.
+        let geometry = Geometry {
+            width: 0.305,
+            length: 217.3,
+            slope: 0.08231,
+            rough: 0.04,
+            focal: 0.305 * 19.99 / 8.,
+            critical_outlet: true,
+        };
+        let effective = 1665.40271_f32;
+        let position = 1665.40259_f32 / effective;
+        assert!(position < 1.);
+        let mut slope =
+            sediment_friction_slope(&geometry, 0.83449614, effective.into(), true, 0.03);
+        assert!((slope(0.834496021, position.into(), true) - 0.0334999524).abs() < 1e-7);
+    }
+
+    #[test]
+    fn confluence_lengths_follow_the_offset_coordinates() {
+        // Subtle-shipowner, 1998/014 element 47, b96bfced CHNRT.
+        let top = 5371.7978515625_f32;
+        let volume = 5372.64794921875_f32;
+        let length = 392.1;
+        let x = segment_positions_ft(length, length * (1. + top / (volume - top)));
+        assert_eq!(x[0], 8_129_314.5);
+        assert_eq!(x[1] - x[0], 129.);
+        assert_eq!(x[2] - x[1], 128.5);
+        assert_eq!(x[10] - x[9], 127.5);
+        assert_eq!(x[10], 8_130_600.5);
+    }
+
+    #[test]
     fn top_fed_day_211_and_high_ratio_fallback() {
         let (geometry, particles) = matched_water_fixture();
         let volume = 65.6253_f32;
@@ -1207,7 +1241,7 @@ fn sediment_friction_slope(
     effective_length: f64,
     has_lateral: bool,
     bare: f64,
-) -> impl FnMut(f64, f64) -> f64 + '_ {
+) -> impl FnMut(f64, f64, bool) -> f64 + '_ {
     let sf = f64::from(g.slope).atan().sin();
     let bank_slope = f64::from(8. * g.focal / g.width);
     let critical_depth =
@@ -1221,8 +1255,8 @@ fn sediment_friction_slope(
     let outlet_depth = critical_depth(qe);
     let normalized = sf * effective_length / outlet_depth;
     let mut previous_ssf = 0.;
-    move |flow: f64, position: f64| {
-        if position >= 1. && g.critical_outlet {
+    move |flow: f64, position: f64, at_outlet: bool| {
+        if at_outlet && g.critical_outlet {
             // FSLPAR: when normal depth is below critical, route with bed
             // slope up to the last endpoint, then use the critical control.
             let control_slope = critical_slope(qe);
@@ -1235,7 +1269,7 @@ fn sediment_friction_slope(
         }
         if !g.critical_outlet
             || !has_lateral
-            || position >= 1.
+            || at_outlet
             || flow <= 0.
             || sf >= critical_slope(qe)
             || sf >= critical_slope(flow)
@@ -1337,6 +1371,20 @@ struct ReachSediment {
     downstream_mass_kg: [f64; 5],
 }
 
+// CHNCON accumulates the interior distances in metres and sets the last
+// point to the surveyed length. CHNERO shifts each point before converting
+// to feet. At confluences the offset can exceed the channel length by 10⁴.
+fn segment_positions_ft(length_m: f32, effective_length_m: f32) -> [f32; 11] {
+    let mut positions_m = [0.; 11];
+    let step = length_m / 10.;
+    for i in 1..10 {
+        positions_m[i] = positions_m[i - 1] + step;
+    }
+    positions_m[10] = length_m;
+    let offset_m = effective_length_m - length_m;
+    positions_m.map(|x| (x + offset_m) * 3.281)
+}
+
 fn sediment_reach(
     g: &Geometry,
     h: &[Hill; 3],
@@ -1353,28 +1401,25 @@ fn sediment_reach(
         return Ok(ReachSediment::default());
     }
     let duration = f64::from(volume / peak);
-    let qe = f64::from(peak) * 35.31984;
+    let qe = peak * 35.31984;
     let topvol = h[2].surface + upstream_volume_m3;
     let mut lateral = volume - topvol;
     if lateral > 0. && topvol / lateral > 1e5 {
         lateral = 0.;
     }
-    let ratio = if lateral > 0. {
-        f64::from(topvol / lateral)
-    } else {
-        0.
-    };
-    let length = f64::from(g.length) * 3.281;
-    let dx = length / 10.;
-
+    let ratio = if lateral > 0. { topvol / lateral } else { 0. };
+    let effective_m = g.length * (1. + ratio);
+    let x = segment_positions_ft(g.length, effective_m);
+    let span = f64::from(x[10] - x[0]);
+    let effective_ft = effective_m * 3.281;
     let mut friction_slope =
-        sediment_friction_slope(g, qe, (1. + ratio) * length, lateral > 0., bare);
+        sediment_friction_slope(g, qe.into(), effective_ft.into(), lateral > 0., bare);
     let diam = particles.map(|p| p.0);
     let spg = particles.map(|p| p.1);
     let mut flux: [f64; 5] =
         std::array::from_fn(|k| (h[2].classes[k] + upstream_mass_kg[k]) * 2.2064 / duration);
     let side: [f64; 5] = std::array::from_fn(|k| {
-        (h[0].classes[k] + h[1].classes[k]) * 35.31984 * 0.06241818 / (duration * length)
+        (h[0].classes[k] + h[1].classes[k]) * 35.31984 * 0.06241818 / (duration * span)
     });
 
     let mut upper_capacity = [0.; 5];
@@ -1383,12 +1428,12 @@ fn sediment_reach(
     let mut deposited = 0.;
     let mut upper_width = 0.;
     let inlet_q = if lateral > 0. {
-        qe * ratio / (1. + ratio)
+        f64::from(qe * x[0] / effective_ft)
     } else {
-        qe
+        f64::from(qe)
     };
     if inlet_q > 0.00001 {
-        let sf = friction_slope(inlet_q, ratio / (1. + ratio));
+        let sf = friction_slope(inlet_q, f64::from(x[0] / effective_ft), false);
         let (w, shear) = sediment_section(
             inlet_q,
             sf,
@@ -1431,12 +1476,15 @@ fn sediment_reach(
         }
     }
     for i in 1..=10 {
+        let upper_x = f64::from(x[i - 1]);
+        let lower_x = f64::from(x[i]);
+        let dx = lower_x - upper_x;
         let q = if lateral > 0. {
-            qe * (ratio + i as f64 / 10.) / (1. + ratio)
+            f64::from(qe * x[i] / effective_ft)
         } else {
-            qe
+            f64::from(qe)
         };
-        let sf = friction_slope(q, (ratio + i as f64 / 10.) / (1. + ratio));
+        let sf = friction_slope(q, f64::from(x[i] / effective_ft), i == 10);
         let (w, shear) = sediment_section(
             q,
             sf,
@@ -1452,10 +1500,8 @@ fn sediment_reach(
         // every upper detachment rate is positive. In CASE12 an immobile
         // class can hold the transition at the lower endpoint (xdemax=x[i]).
         let mut lower_capacity: [f64; 5] = std::array::from_fn(|k| cap[k] * w);
-        let lower_x = ratio * length + i as f64 * dx;
-        let upper_x = ratio * length + (i - 1) as f64 * dx;
         let settling_discharge = if lateral > 0. {
-            qe / ((1. + ratio) * length)
+            f64::from(qe / effective_ft)
         } else {
             q
         };
@@ -1679,11 +1725,11 @@ fn sediment_reach(
         upper_width = w;
         upper_capacity = lower_capacity;
     }
-    let export = flux.iter().sum::<f64>() / qe * f64::from(volume) * 35.319837 * 0.4536;
+    let export = flux.iter().sum::<f64>() / f64::from(qe) * f64::from(volume) * 35.319837 * 0.4536;
     // CHNRT writes SEDCON in kg/m³ (REAL) for the next channel while
     // daily reported export uses GGS in pounds. Preserve both conversions.
     let downstream_mass_kg = flux.map(|rate| {
-        let concentration = (rate / qe) as f32 * 16.020973;
+        let concentration = (rate / f64::from(qe)) as f32 * 16.020973;
         f64::from(volume * concentration)
     });
     Ok(ReachSediment {
