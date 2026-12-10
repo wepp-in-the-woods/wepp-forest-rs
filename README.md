@@ -607,3 +607,18 @@ python3 tools/replay_palouse_network.py ../wepp-forest /tmp/palouse-network-new 
 ```
 
 The replay verifies input manifest SHA-256 `eba24418ac0c1998040ccb4a06410b8a56beed22d26abc4f0abccdeb85f561be` from the local WEPPcloud archive, regenerates the three dated Forest passes, and compares all 2,192 days through 2013-12-31. Rust and both Forest watersheds sum to 0.27 kg in daily printed sediment. The unrounded Rust export is 0.268709 kg. The largest daily volume discrepancy occurs on 2008-01-07, with 43.69 m³ outflow and 10.58 m³ loss in Rust versus 46.64 m³ and 7.51 m³ in both references. A candidate TRNLOS probe traced this to conductivity at 8.02490e-8 m/s versus 1.30720e-7 m/s in Rust, with 54.87 m³ runon and 0.000341444 m suction in both. Rust pass production currently stops at the management schedules on hills 1 and 3 and at the two crop slots on hill 2.
+
+The archived replay also compares transpiration, soil plus residue evaporation,
+and deep percolation. Its `water_history` section uses millimetres over
+each individual OFE. From the second day onward it sums precipitation and
+runon, subtracts runoff leaving the OFE, lateral flow, evaporation,
+transpiration and deep drainage, then subtracts the change in reported soil
+and snow storage. Forest irrigation and tile drainage are included when
+present. Interception carry is outside these reported stores.
+
+On P325 OFE 5, May 11, 2022, the preceding day's final snow storage is
+6.13828 mm in Rust and 6.14 mm in Forest. Both end May 11 with zero snow
+and report only the day's 2.50 mm precipitation as liquid input. The
+signed residual is +6.13835 mm in Rust and +6.13005 mm from the printed
+Forest values. The dated code restores the upstream warm-rain value and
+clears local melt in CONTIN after WINTER changes the local snowpack.

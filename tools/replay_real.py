@@ -4,6 +4,7 @@ import csv
 from datetime import date, timedelta
 import hashlib
 import json
+from math import fsum
 from pathlib import Path
 import shutil
 import signal
@@ -47,6 +48,67 @@ def forest_records(path, mode, start, count):
         rows = (dict(zip(header, parts, strict=True)) for line in stream
                 if (parts := line.split()) and parts[0].isdigit())
         return records(rows, key, [v[1] for v in FIELDS[mode]])
+
+
+def water_history(forest_path, rust_path):
+    """Compare physical fluxes in mm/OFE and track the balance visible in each output."""
+    def summarize(rows):
+        prior = {}
+        totals = {}
+        flux = {}
+        for key, precip, inputs, exports, soil, snow, ep, evap, deep in rows:
+            day, ofe = key
+            flux[key] = (ep, evap, deep)
+            store = soil + snow
+            # Starting stores and interception carry are absent from the CSV.
+            # Difference end-of-day soil + snow stores from the second day.
+            if ofe in prior:
+                state = totals[ofe]
+                delta = store - prior[ofe]
+                residual = precip + inputs - exports - delta
+                state["soil_snow_change_mm"] += delta
+                state["signed_residual_mm"] += residual
+                if abs(residual) > abs(state["largest_daily_residual_mm"][1]):
+                    state["largest_daily_residual_mm"] = [day, residual]
+            else:
+                totals[ofe] = dict(soil_snow_change_mm=0., signed_residual_mm=0.,
+                                   largest_daily_residual_mm=[None, 0.])
+            prior[ofe] = store
+        return totals, flux
+
+    def native(stream):
+        header = next(line.split() for line in stream if line.lstrip().startswith("OFE "))
+        for line in stream:
+            values = line.split()
+            if not values or not values[0].isdigit():
+                continue
+            row = dict(zip(header, values, strict=True))
+            key = (date(int(row["Y"]), 1, 1) + timedelta(days=int(row["J"])-1), int(row["OFE"]))
+            ep, es, er, deep = (float(row[name]) for name in ("Ep", "Es", "Er", "Dp"))
+            imports = fsum(float(row[name]) for name in ("Irr", "SubRIn", "UpStrmQ"))
+            exports = fsum(float(row[name]) for name in ("QOFE", "latqcc", "Tile")) + ep + es + er + deep
+            yield (key[0].isoformat(), key[1]), float(row["P"]), imports, exports, float(row["SoilWaterTotal"]), float(row["Snow-Water"]), ep, es + er, deep
+
+    def port(stream, start):
+        for row in csv.DictReader(stream):
+            day = date(start + int(row["simulation_year"]) - 1, 1, 1) + timedelta(days=int(row["julian_day"])-1)
+            ep, evap, deep = (float(row[name]) for name in ("transpiration_mm", "evaporation_mm", "deep_percolation_mm"))
+            imports = float(row["subsurface_runon_mm"]) + float(row["surface_runon_mm"])
+            exports = float(row["qofe_mm"]) + float(row["lateral_flow_mm"]) + ep + evap + deep
+            yield (day.isoformat(), int(row["ofe"])), float(row["precipitation_mm"]), imports, exports, float(row["soil_water_total_mm"]), float(row["snow_water_mm"]), ep, evap, deep
+
+    with forest_path.open() as stream:
+        reference, native_flux = summarize(native(stream))
+    start = date.fromisoformat(min(native_flux)[0]).year
+    with rust_path.open() as stream:
+        actual, rust_flux = summarize(port(stream, start))
+    if rust_flux.keys() != native_flux.keys():
+        return {"status": "incomplete daily keys"}
+    largest = {}
+    for i, name in enumerate(("transpiration_mm", "soil_and_residue_evaporation_mm", "deep_percolation_mm")):
+        worst = max(native_flux, key=lambda key: abs(rust_flux[key][i] - native_flux[key][i]))
+        largest[name] = (worst, rust_flux[worst][i], native_flux[worst][i])
+    return dict(forest=reference, rust=actual, largest=largest)
 
 
 def compare(mode, actual, reference):
@@ -140,6 +202,8 @@ def replay(case, work, forest, rust, extract):
                 str(ofe): [values[("2020-01-31", ofe)][field] for values in (actual, reference)]
                 for ofe in (4, 5) if ("2020-01-31", ofe) in actual
             }
+        if mode == "daily":
+            result["water_history"] = water_history(output/f"H{number}.{ext}.dat", path)
         comparison = compare(mode, actual, reference)
         result["comparison"][mode] = comparison
         if comparison["first"]:
