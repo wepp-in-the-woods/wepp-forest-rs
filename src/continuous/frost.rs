@@ -730,7 +730,7 @@ impl Frost {
                 energy_j_m2 / (FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 * water_per_m);
             let freeze_depth_m = unfrozen_depth_m.min(energy_limited_depth_m);
             if freeze_depth_m <= WB11_ZERO_THRESHOLD {
-                continue;
+                return (0., false);
             }
             // FRZNG accumulates ice in a thin incipient front before advancing it.
             let fine = &mut fine_layers[index];
@@ -2475,6 +2475,37 @@ mod tests {
         assert_eq!(after.tfrdp, 0.);
         assert_eq!(after.tthawd, before.thdp);
         assert_eq!(after.frdp, before.frdp);
+    }
+
+    #[test]
+    fn p130_freezing_remainder_stops_at_the_current_front() {
+        let mut cells = [
+            FrostFineLayerState {
+                layer_index: 1,
+                fine_layer_thickness_m: 0.01,
+                slsw_theta: 0.51088554,
+                slfsd_m: 0.008775706,
+                slsic_m: 0.0024343329,
+                fgfrst: 2.,
+                ..Default::default()
+            },
+            FrostFineLayerState {
+                layer_index: 1,
+                fine_layer_thickness_m: 0.01,
+                slsw_theta: 0.30236176,
+                ..Default::default()
+            },
+        ];
+        let remainder_j_m2 = 0.00013609114;
+        let result = Frost::freeze_fine_front_step(
+            &mut cells,
+            &[FrostLayerWaterState::default()],
+            remainder_j_m2,
+            &mut 0.,
+        );
+        assert_eq!(cells[1].slsic_m, 0.);
+        assert_eq!(cells[1].fgfrst, 0.);
+        assert_eq!(result, (0., false));
     }
 
     #[test]
