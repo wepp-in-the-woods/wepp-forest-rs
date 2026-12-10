@@ -50,7 +50,8 @@ impl Column {
                 lkeff_mm_h,
                 ..
             }) => ksatadj.then_some(*lkeff_mm_h as f32),
-            Some(DisturbedPolicy::V9002 { ksatadj: false, .. }) => None,
+            // V9002 uses the V9003 saturation curve with no lower limit.
+            Some(DisturbedPolicy::V9002 { ksatadj, .. }) => ksatadj.then_some(0.),
             None if profile.datver == openwepp_input_contract::parsers::soil::SoilDatver::V7778 => {
                 None
             }

@@ -19,6 +19,10 @@ COMMON_SUPPORT = "chan.inp chntyp.txt gwcoeff.txt pmetpara.txt wepp_ui.txt".spli
 CASES = [
     ("unwritten-default", 1983, 38, 1, [],
      "bc10c8d88e26fd1127780d78577f0e40a68690c48eee2b65fe8b513d1e768e22"),
+    ("incorporate-cerebrum", 2002, 22, 1, ["tc.txt"],
+     "777c8d2abf8b6ff21ad19b01a5f74adb45f2b632488d36dea17e000eacc9df82"),
+    ("mdobre-arcane-conformation", 1980, 45, 1, ["snow.txt"],
+     "7fcefc712e1bfb907541b87823e1975be1122d85d035b81d7c6a0bd8498b58af"),
     ("rlew-international-refuge", 2000, 6, 1, ["snow.txt"],
      "04a29cf509b7b6321101cfcbfe8f83b04bb5a0c6f602361a99a41a589308d44d"),
     ("subtle-shipowner", 1986, 15, 1,
@@ -72,6 +76,8 @@ def main():
     (dest/"report.json").write_text(json.dumps(report, indent=2) + "\n")
     if args.validate:
         counts = {"unwritten-default": (13880, 914, 2),
+                  "incorporate-cerebrum": (8035, 1942, 1517),
+                  "mdobre-arcane-conformation": (16437, 3192, 2242),
                   "rlew-international-refuge": (2192, 144, 0),
                   "hand-to-mouth-drought": (16437, 1287, 219),
                   "mdobre-foursquare-fovea": (6576, 603, 60),
