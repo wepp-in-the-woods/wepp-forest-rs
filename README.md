@@ -696,6 +696,46 @@ Forest passes, Rust preserves every outlet date and every positive printed
 sediment-export date. The producer loop records the first unsupported
 management schedule separately for each Rust hillslope pass.
 
+### Fractious-injustice watershed
+
+The original Pullman, Washington project has 145 hillslopes and 63 channels.
+The replay stages 1,177 local inputs, including the archived chemical and management sidecars, from
+`/wc1/runs/fr/fractious-injustice/wepp/runs` and verifies manifest SHA-256
+`8b5eb8958ffdf27b645513366a039574f1195da42990545ea45ad65c6c954fb6`.
+It generates both sets of hillslope passes and records producer failures
+by hill. For a routing stop, `result.json` includes the actual error, the
+next outlet date, and water, peak and sediment comparisons on the complete
+preceding dates. The local project files stay outside the repository.
+
+```sh
+python3 tools/replay_fractious_network.py ../wepp-forest NEW_DIR --candidate-watershed /tmp/rec-fix-both
+```
+
+The dated Forest pair at `b96bfced` completed 1986–2024 with 14,245 outlet
+dates at element 208, 14,192 positive daily volumes and 173 positive daily
+printed sediment exports. The daily printed exports sum to 6,673,843.87 kg.
+On 1992-07-19 native CHNRT entered CASE34 III at channel 11, element 156,
+endpoint 11. All five downstream capacity values were at or below their
+potential loads. The fifth capacity was zero. The other four capacities
+were each 2.0958627e−31 lb/s. At Rust checkpoint `cb7b833` the same native
+passes reached the matching stop in segment 10 after 2,391 outlet dates.
+On the first date Rust routed 62.30 m³ at the outlet and Forest routed
+61.30 m³. The two runs had the same 38 positive printed sediment days in
+the common history. The largest daily printed export difference there was
+0.07 kg on 1989-03-06. Supply `--require-complete` to make any incomplete
+Rust history fail the command.
+
+To repeat the branch measurement after staging the deck, run the dated
+executable under GDB. At this binary address the count of downstream
+capacities at or below potential load equals the number of particle classes.
+
+```sh
+(cd NEW_DIR/forest/runs && gdb -nx -batch ../../wepp_261207 \
+    -ex 'break *0x40ef00' -ex 'run < pw0.run' -ex 'bt 3' \
+    -ex 'print tcl(1:5)' -ex 'print potld(1:5)' -ex 'disable 1' \
+    -ex finish -ex 'print cases' -ex continue)
+```
+
 ### Palouse harvest daily channel peaks
 
 The six-year `palouse-harvest-local-20261202` project sends hills 2, 3 and 1 into a single channel in that order. Its `chan.inp` selects the daily peak time and rate (`ichout=1`) at a 600 s routing interval. WSHCHR scans the positive-time samples first, then accepts the entering discharge if it is strictly greater. A day with zero discharge reports a peak time of 0 s.

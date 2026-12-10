@@ -8,16 +8,20 @@ def rows(path):
         return [parts for line in stream if (parts := line.split()) and parts[0].isdigit()]
 
 
-def comparison(rust, native, start, stop, element, channel):
+def comparison(rust, native, start, stop, element, channel, *, prefix_days=None):
     days = (stop - start).days
+    compared = days if prefix_days is None else prefix_days
+    if not 0 < compared <= days:
+        raise ValueError("invalid comparison period")
     report = {}
     for name, fields in [("chan.out", ("peak_time_s", "peak_m3_s")),
                          ("chanwb.out", ("inflow_m3", "outflow_m3", "storage_m3",
                                          "baseflow_m3", "loss_m3", "balance_m3"))]:
         actual, expected = rows(rust / name), rows(native / "runs" / name)
-        if len(expected) != days or len(actual) != len(expected):
+        if len(expected) != days or len(actual) != compared:
             raise ValueError(f"incomplete {name}")
-        for n, (left, right) in enumerate(zip(actual, expected)):
+        expected = expected[:compared]
+        for n, (left, right) in enumerate(zip(actual, expected, strict=True)):
             when = start + timedelta(days=n)
             key = [str(when.year), str(when.timetuple().tm_yday), str(element), str(channel)]
             if left[:4] != key or right[:4] != key:
@@ -34,9 +38,10 @@ def comparison(rust, native, start, stop, element, channel):
     native_events = rows(native / "output/ebe_pw0.txt")
     with (rust / "water_events.csv").open() as stream:
         actual = list(csv.DictReader(stream))
-    if len(actual) != days or len(native_events) != days:
+    if len(actual) != compared or len(native_events) != days:
         raise ValueError("incomplete sediment series")
-    for n, (event, ref) in enumerate(zip(actual, native_events)):
+    native_events = native_events[:compared]
+    for n, (event, ref) in enumerate(zip(actual, native_events, strict=True)):
         when = start + timedelta(days=n)
         if (event["year"], event["day"], event["element"]) != (
                 str(when.year), str(when.timetuple().tm_yday), str(element)) or (
