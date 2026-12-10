@@ -27,6 +27,7 @@ struct CropPhase<'a> {
     crop: &'a PlantCroplandData,
     coefficients: Option<(f32, f32)>,
     annual: Option<(&'a YearlyAnnualFallowData, Option<&'a SurfaceScenario>)>,
+    perennial_dates: Option<&'a YearlyPerennialData>,
     fallow: bool,
     heat_units: f32,
     last_day: usize,
@@ -246,9 +247,7 @@ pub fn run_output(
                 }
                 let annual = match &y.branch {
                     YearlyCroplandBranch::Perennial(p)
-                        if p.jdplt == 0
-                            && p.jdstop == 0
-                            && p.jdharv == 0
+                        if p.jdstop == 0
                             && p.mgtopt == 3
                             && y.tilseq == 0
                             && ((crop.canopy_line[2] == 0. && crop.residue_line[0] == 0.)
@@ -294,7 +293,12 @@ pub fn run_output(
                 } else {
                     heat_units::gdmax(1, 365, &climate.monthly, crop.canopy_line[3] as f32)?
                 };
+                let perennial_dates = match &y.branch {
+                    YearlyCroplandBranch::Perennial(p) => Some(p),
+                    _ => None,
+                };
                 phases.push(CropPhase {
+                    perennial_dates,
                     crop,
                     coefficients,
                     annual,
@@ -354,16 +358,17 @@ pub fn run_output(
             cover_state.set_row_width(res, annual::row_width(annual, first.crop));
         }
         let residue = cover_state.mass(w);
-        let mut plant = if first.annual.is_some() {
-            plant::Plant::unplanted(residue)
-        } else {
-            plant::Plant::new(
-                first.crop,
-                ini.base_line[1] as f32,
-                residue,
-                column.layers.iter().map(|l| l.dz).sum(),
-            )
-        };
+        let mut plant =
+            if first.annual.is_some() || first.perennial_dates.is_some_and(|p| p.jdplt > 0) {
+                plant::Plant::unplanted(residue)
+            } else {
+                plant::Plant::new(
+                    first.crop,
+                    ini.base_line[1] as f32,
+                    residue,
+                    column.layers.iter().map(|l| l.dz).sum(),
+                )
+            };
         let operations = &mg.registries.operations;
         let plants = &mg.registries.plants;
         let mut soil_management = first
@@ -371,10 +376,11 @@ pub fn run_output(
             .is_some()
             .then(|| tillage::SoilState::new(&mut column.layers, ini));
         let mut perennial = (first.annual.is_none()
-            && crops
-                .iter()
-                .flatten()
-                .any(|phase| phase.crop.canopy_line[2] != 0. || phase.crop.residue_line[0] != 0.))
+            && crops.iter().flatten().any(|phase| {
+                phase.crop.canopy_line[2] != 0.
+                    || phase.crop.residue_line[0] != 0.
+                    || phase.perennial_dates.is_some_and(|p| p.jdplt > 0)
+            }))
         .then(|| perennial::Perennial::new(&plant, first.crop, first.heat_units));
         let active_growth = first.annual.is_some() || perennial.is_some();
         let mut annual_state = annual::Annual::default();
@@ -410,6 +416,7 @@ pub fn run_output(
                 coefficients,
                 annual,
                 fallow,
+                perennial_dates,
                 heat_units,
                 ..
             } = *crops[year - 1]
@@ -513,7 +520,11 @@ pub fn run_output(
                     sealing,
                     effective_cover,
                     if warm { rain } else { 0. },
-                    if annual.is_some() { 1. } else { 1.81 },
+                    match perennial_dates {
+                        None => 1.,
+                        Some(p) if p.jdplt == 0 => 1.81,
+                        Some(_) => perennial.as_ref().unwrap().conductivity_factor(crop),
+                    },
                     f.cropland_floor(crop.canopy_line[9] as f32, crop.residue_line[7] as f32),
                 );
             }
@@ -876,7 +887,9 @@ pub fn run_output(
             transfer.lateral_volume = lateral * area;
             transfer.recharge_volume += deep * plane.fwidth as f32 * length;
             let prior_cover = plant.cover;
-            let prior_roots = annual_state.root_15;
+            let prior_roots = perennial
+                .as_ref()
+                .map_or(annual_state.root_15, |s| s.root_15);
             let dead_root = if active_growth {
                 cover_state.dead_root() as f64
             } else {
@@ -917,11 +930,15 @@ pub fn run_output(
                         heat_units,
                     );
                 }
-            } else if let Some(state) = &mut perennial {
+            } else if let (Some(state), Some(dates)) = (&mut perennial, perennial_dates) {
                 state.step(
                     &mut plant,
                     &mut cover_state,
                     crop,
+                    dates,
+                    julian as usize,
+                    heat_units,
+                    depth,
                     d.tmin as f32,
                     d.tmax as f32,
                     d.rad as f32,
@@ -966,7 +983,7 @@ pub fn run_output(
                 surface,
                 rows,
                 top: column.layers[0].clone(),
-                root: if annual.is_some() {
+                root: if annual.is_some() || perennial_dates.is_some_and(|p| p.jdplt > 0) {
                     prior_roots.into()
                 } else {
                     root_fraction * crop.residue_line[7]

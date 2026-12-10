@@ -566,8 +566,13 @@ growth, harvest and residue carry. Both engines produce 6,210 daily rows,
 release gives LAI 0.005754, root depth 0.029175 m and biomass 0.0009022
 kg/m². The largest soil-water difference against the unrounded reference
 is 0.00289 mm on August 11, 2012. The dated P26 reference divides by zero in PROFIL on OFE 3 at two
-coincident profile ordinates. Rust reports a slope-point ordering error. Charleston now reads its 4.31 CLIGEN and
-97.3 management files and reaches the fallow road-blading schedule.
+coincident profile ordinates. Rust reports a slope-point ordering error. Charleston reads its 4.31 CLIGEN and 97.3 management files. Its road OFE
+has a day-152 blade operation. FILL and FOREST plant on day 121 each year.
+Native PTGRP clears structural biomass and root mass at planting while
+retaining living interception mass. On year 1 day 123, FILL and FOREST
+start with 0.000143818 and 0.00756563 kg/m² of aboveground biomass.
+Their roots reach 0.000678843 and 0.00998663 m. The day-258 date enables
+senescence after the heat threshold. In year 3 this occurs on day 342.
 
 For locally mounted original projects, run
 `python3 tools/replay_local.py ../wepp-forest NEW_DIR --validate`.

@@ -1,6 +1,6 @@
-//! Established, uncut cropland perennials in Forest STMGET, PTGRP and GROW.
+//! Uncut cropland perennials in Forest STMGET, PTGRP and GROW.
 use super::plant::{Plant, ResidueCover};
-use openwepp_input_contract::parsers::management::PlantCroplandData;
+use openwepp_input_contract::parsers::management::{PlantCroplandData, YearlyPerennialData};
 
 #[derive(Default)]
 pub(super) struct Perennial {
@@ -13,13 +13,48 @@ pub(super) struct Perennial {
     burned: bool,
     recovery: usize,
     pub live_mass: f32,
+    root_mass: f32,
+    pub root_15: f32,
+    peak_mass: f32,
+    peak_cover: f32,
+    senescence_days: usize,
+    partition_on_freeze: bool,
 }
 
 impl Perennial {
     pub fn new(plant: &Plant, crop: &PlantCroplandData, season: f32) -> Self {
+        let root_mass = if plant.root > 0. {
+            crop.residue_line[7] as f32
+        } else {
+            0.
+        };
         Self {
+            root_mass,
+            root_15: root_mass
+                * if plant.root > 0.6 {
+                    0.42
+                } else if plant.root > 0.3 {
+                    0.45
+                } else if plant.root > 0.15 {
+                    0.6
+                } else {
+                    1.
+                },
             heat: season * plant.lai / crop.terminal_line[1] as f32,
             ..Self::default()
+        }
+    }
+
+    // INFPAR scales conductivity during perennial establishment until half
+    // the mature root mass is present.
+    pub(super) fn conductivity_factor(&self, crop: &PlantCroplandData) -> f32 {
+        let mature = crop.residue_line[7] as f32;
+        if self.root_mass > 0.5 * mature {
+            1.81
+        } else if mature > 0. {
+            1. + 1.62 * self.root_mass / mature
+        } else {
+            1.
         }
     }
 
@@ -52,12 +87,36 @@ impl Perennial {
         plant: &mut Plant,
         residue: &mut ResidueCover,
         crop: &PlantCroplandData,
+        dates: &YearlyPerennialData,
+        day: usize,
+        season: f32,
+        depth: f32,
         low: f32,
         high: f32,
         radiation: f32,
         water_stress: f32,
     ) {
         let (mean_low, mean_high) = self.temperatures(low, high);
+        if day < dates.jdplt {
+            return;
+        }
+        if day == dates.jdplt {
+            self.frozen = false;
+            self.partition_on_freeze = true;
+            self.heat = 0.;
+            self.root_mass = 0.;
+            self.root_15 = 0.;
+            self.senescence_days = 0;
+            plant.mass = 0.;
+            plant.root = 0.;
+            plant.update(crop);
+            return;
+        }
+        let row_width = if dates.rw > 0. {
+            dates.rw as f32
+        } else {
+            crop.residue_line[4] as f32
+        };
         if self.burned {
             if mean_high > crop.residue_line[9] as f32 {
                 self.recovery = 0;
@@ -73,6 +132,11 @@ impl Perennial {
         }
         if mean_low <= crop.terminal_line[0] as f32 {
             if !self.frozen {
+                if self.partition_on_freeze && plant.mass > 0. {
+                    residue.partition(crop, row_width, self.peak_mass);
+                    self.partition_on_freeze = false;
+                }
+                self.senescence_days = 0;
                 residue.add_standing(plant.mass);
                 self.frozen = true;
                 self.heat = 0.;
@@ -89,6 +153,26 @@ impl Perennial {
         if self.heat < crop.canopy_line[5] as f32 {
             return;
         }
+        let fraction = (self.heat / season).min(1.);
+        if dates.jdharv > 0 && day >= dates.jdharv && fraction >= crop.growth_line[0] as f32 {
+            if self.senescence_days == 0 {
+                residue.partition(crop, row_width, self.peak_mass);
+            }
+            self.senescence_days += 1;
+            let period = match crop.residue_line[8] as usize {
+                0 => 14,
+                days => days,
+            };
+            if self.senescence_days <= period {
+                let previous = plant.mass;
+                plant.cover -= self.peak_cover * (1. - crop.canopy_line[8] as f32) / period as f32;
+                plant.mass -= self.peak_mass * (1. - crop.growth_line[1] as f32) / period as f32;
+                plant.lai = crop.terminal_line[1] as f32 * plant.mass
+                    / (plant.mass + 0.2756 * (-13.6 * plant.mass).exp());
+                residue.add_flat(previous - plant.mass);
+            }
+            return;
+        }
         let stress = (1.5708 * degree / (crop.residue_line[2] as f32 - base))
             .sin()
             .max(0.)
@@ -100,11 +184,45 @@ impl Perennial {
         };
         let par = 0.02092 * radiation * (1. - (-ext * (plant.lai + 0.05)).exp());
         let gain = 0.0001 * crop.canopy_line[2] as f32 * par * stress;
+        let previous = plant.mass;
         plant.mass += gain;
         self.live_mass += gain;
         plant.update(crop);
         if plant.cover >= 1. {
             plant.cover = 0.999;
+        }
+        self.peak_mass = plant.mass;
+        self.peak_cover = plant.cover;
+        let max_mass = crop.residue_line[7] as f32;
+        let max_depth = crop.residue_line[5] as f32;
+        if self.root_mass >= max_mass {
+            plant.root = max_depth.min(depth);
+        } else {
+            let previous_root = self.root_mass;
+            self.root_mass = (previous_root
+                + (plant.mass - previous) * crop.residue_line[6] as f32)
+                .min(max_mass);
+            let increment = self.root_mass - previous_root;
+            let min_depth = max_depth
+                * 0.5
+                * (1. + (3.03 * fraction / crop.growth_line[0] as f32 - 1.47).sin());
+            plant.root = (plant.root + increment / max_mass * max_depth)
+                .max(min_depth)
+                .min(depth);
+            if increment > 0. {
+                if plant.root <= 0.15 {
+                    self.root_15 = self.root_mass;
+                } else {
+                    let fraction = if plant.root <= 0.30 {
+                        0.6
+                    } else if plant.root <= 0.60 {
+                        0.45
+                    } else {
+                        0.42
+                    };
+                    self.root_15 += increment * fraction;
+                }
+            }
         }
     }
 }
@@ -140,7 +258,28 @@ mod tests {
         let mut residue = ResidueCover::new(&ini, &crop);
         let mut state = Perennial::new(&plant, &crop, 913.599976);
         assert!((state.heat - 237.983826).abs() < 0.0001);
-        state.step(&mut plant, &mut residue, &crop, -10.6, 1.1, 104., 1.);
+        let dates = YearlyPerennialData {
+            jdplt: 0,
+            jdharv: 0,
+            jdstop: 0,
+            rw: 0.,
+            mgtopt: 3,
+            cut_days: vec![],
+            grazing_cycles: vec![],
+        };
+        state.step(
+            &mut plant,
+            &mut residue,
+            &crop,
+            &dates,
+            1,
+            913.6,
+            1.8,
+            -10.6,
+            1.1,
+            104.,
+            1.,
+        );
         residue.cover(&mut plant, 1.);
         assert_eq!(plant.mass, 0.);
         assert!((plant.standing - 0.0495105125).abs() < 1e-7);
@@ -150,10 +289,126 @@ mod tests {
         state.highs = [25.; 6];
         state.days = 6;
         state.frozen = false;
-        state.step(&mut plant, &mut residue, &crop, 14.4, 26.7, 610., 1.);
+        state.step(
+            &mut plant,
+            &mut residue,
+            &crop,
+            &dates,
+            139,
+            913.6,
+            1.8,
+            14.4,
+            26.7,
+            610.,
+            1.,
+        );
         assert!((plant.mass - 0.00127596).abs() < 1e-8);
         assert!((plant.cover - 0.0177048).abs() < 1e-7);
         assert!((plant.lai - 0.0421984).abs() < 1e-7);
         assert_eq!(plant.root, 0.3);
+    }
+    #[test]
+    fn charleston_fill_establishment_and_senescence() {
+        let crop = PlantCroplandData {
+            crunit: String::new(),
+            canopy_line: [14., 23., 15., 2., 5., 10., 0., 0.15, 0.5, 0.006],
+            growth_line: [0.85, 0.25, 0.5, 0.99, 5., 0., 0.42, 0.6],
+            mfocod: 2,
+            residue_line: [0.0074, 0.0074, 12., 0.1, 0.3, 0.2, 0.33, 0.15, 14., 32.],
+            terminal_line: [-40., 2., 0.],
+            rcc: None,
+            routing: None,
+        };
+        let ini = InitialCroplandData {
+            base_line: [1.4, 0.2, 500., 500., 0., 0.5],
+            iresd: 2,
+            imngmt: 2,
+            residue_line: [1000., 0.1, 0.5, 0.05, 0.],
+            rtyp: 1,
+            thaw_line: [0., 0., 0.1, 0.2, 0.],
+            terminal_line: [0.001, 0.003],
+            understory_line: None,
+        };
+        let dates = YearlyPerennialData {
+            jdplt: 121,
+            jdharv: 258,
+            jdstop: 0,
+            rw: 0.,
+            mgtopt: 3,
+            cut_days: vec![],
+            grazing_cycles: vec![],
+        };
+        let mut plant = Plant::unplanted(0.);
+        let mut residue = ResidueCover::new(&ini, &crop);
+        let mut state = Perennial::new(&plant, &crop, 4018.6499);
+        state.step(
+            &mut plant,
+            &mut residue,
+            &crop,
+            &dates,
+            121,
+            4018.6499,
+            0.6,
+            5.,
+            22.,
+            500.,
+            1.,
+        );
+        state.step(
+            &mut plant,
+            &mut residue,
+            &crop,
+            &dates,
+            122,
+            4018.6499,
+            0.6,
+            10.8,
+            28.8,
+            548.,
+            1.,
+        );
+        // Dated Forest GROW exit on 1/122, including new roots in the top 15 cm.
+        assert!((plant.mass - 0.000143817699).abs() < 1e-9);
+        assert!((plant.root - 0.000678843295).abs() < 1e-9);
+        assert!((state.root_15 - 4.74598419e-5).abs() < 1e-10);
+        // On 3/342 the heat threshold is crossed after the senescence date.
+        state.heat = 3412.69946;
+        state.peak_mass = 0.264976174;
+        state.peak_cover = 0.975514293;
+        plant.mass = state.peak_mass;
+        plant.cover = state.peak_cover;
+        state.step(
+            &mut plant,
+            &mut residue,
+            &crop,
+            &dates,
+            342,
+            4018.6499,
+            0.6,
+            -3.4,
+            16.1,
+            124.,
+            1.,
+        );
+        assert!((plant.mass - 0.250781029).abs() < 1e-7);
+        assert!((plant.cover - 0.940674484).abs() < 1e-7);
+        assert!((plant.lai - 1.9299643).abs() < 1e-6);
+        // Planting resets structural biomass while IDAT's TLIVE carries over.
+        let interception_mass = state.live_mass;
+        state.step(
+            &mut plant,
+            &mut residue,
+            &crop,
+            &dates,
+            121,
+            4018.6499,
+            0.6,
+            5.,
+            22.,
+            500.,
+            1.,
+        );
+        assert_eq!((plant.mass, plant.root, state.root_15), (0., 0., 0.));
+        assert_eq!(state.live_mass, interception_mass);
     }
 }
