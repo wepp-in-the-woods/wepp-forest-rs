@@ -50,6 +50,7 @@ struct Transfer {
     alpha_integral: f32,
     excess_duration: f32,
     group_origin: Option<f64>,
+    storm_duration: f32,
     melt_length: f32,
     melt_volume: [f32; 24],
 }
@@ -650,6 +651,10 @@ pub fn run_output(
                 (plant_int, residue_int) =
                     interception::allocate(liquid, carry, requested, residue);
             }
+            // ROCHEK uses the interception stores after IDAT, before WATBAL
+            // debits any carried interception on a dry receiver.
+            let runon_supply =
+                interception::remaining(event_liquid, carry, plant_int, residue_int) as f32;
             if plant_int < 1e-8 && carry > 1e-8 {
                 if plant.root > 0. && plant.lai > 0. {
                     plant_int = carry;
@@ -731,15 +736,18 @@ pub fn run_output(
             } else {
                 (vec![event::Row::default()], 0., 0.)
             };
-            if storm == 0. && prior_length > 0. && duration > 0. && suction > 0. {
-                let time = duration * ks / suction;
+            // IRS clears P and interval rainfall on a locally dry plane,
+            // leaving the preceding IDAT duration available to ROCHEK.
+            if event_liquid > 0. {
+                transfer.storm_duration = duration;
+            }
+            if storm == 0. && prior_length > 0. && transfer.storm_duration > 0. && suction > 0. {
+                let time = transfer.storm_duration * ks / suction;
                 let potential = (suction
                     * (time + (2. * time).sqrt() - 0.02987 * time.powf(0.7913))
                     + depression)
                     * length;
-                let available = transfer.surface_volume
-                    + interception::remaining(event_liquid, carry, plant_int, residue_int) as f32
-                        * length;
+                let available = transfer.surface_volume + runon_supply * length;
                 q = ((available - potential) / effective).max(0.);
                 if available < potential {
                     effective = (length * available / potential).max(f32::MIN_POSITIVE);

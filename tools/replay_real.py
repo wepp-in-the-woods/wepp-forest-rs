@@ -202,6 +202,12 @@ def replay(case, work, forest, rust, extract):
 
         with path.open() as stream:
             actual = records(csv.DictReader(stream), key, [v[0] for v in FIELDS[mode]])
+        if project == CHARLESTON and mode == "daily":
+            q = [field[0] for field in FIELDS[mode]].index("runoff_mm")
+            native_wet, rust_wet = ({key for key, row in table.items() if row[q] > 0.}
+                                    for table in (reference, actual))
+            result["positive_ofe_runoff"] = dict(forest=len(native_wet), rust=len(rust_wet),
+                missing=sorted(native_wet-rust_wet), extra=sorted(rust_wet-native_wet))
         if project in MIXED_SNOW_PROJECTS and mode == "daily":
             columns = [column[1] for column in FIELDS[mode]]
             def pair(day, ofe, name):
@@ -259,7 +265,11 @@ def validate(cases, require_complete):
 
     # The EBE report prints outlet delivery to 0.1 kg/m. Mixed rain and
     # WATBAL return on 10/229 drive detachment across the connected group.
-    charleston = cases[Path(CHARLESTON).name]["comparison"]["outlet"]
+    road = cases[Path(CHARLESTON).name]
+    events = road["positive_ofe_runoff"]
+    if events["forest"] != 654 or events["missing"] or events["extra"]:
+        raise ValueError(f"Charleston positive OFE runoff keys: {events}")
+    charleston = road["comparison"]["outlet"]
     key, actual, reference = charleston["largest"]["sed_delivery_kg_m"]
     if abs(actual - reference) > .05001:
         raise ValueError(f"Charleston outlet sediment at {key}: {actual} vs {reference} kg/m")
