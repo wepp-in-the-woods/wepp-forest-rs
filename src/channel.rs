@@ -1532,7 +1532,7 @@ fn sediment_reach(
                         side[k],
                         phi[k],
                     );
-                    transitions[k] = if stop == dx { lower_x } else { upper_x + stop };
+                    transitions[k] = f64::from((upper_x + stop) as f32);
                     start_flux[k] = mass;
                     downstream[k] = rate;
                     continue;
@@ -1549,8 +1549,11 @@ fn sediment_reach(
                     start_flux[k] = lower_capacity[k] - dl * lower_x / phi;
                     downstream[k] = dl;
                 } else if previous[k] != 0. {
-                    transitions[k] =
+                    // CASE12 stores each crossing in REAL XDE before computing
+                    // GSTDE and choosing the start of detachment (XDEMAX).
+                    let crossing =
                         upper_x * (1. - previous[k] / steady).abs().powf(1. / (1. + phi));
+                    transitions[k] = f64::from(crossing as f32);
                     start_flux[k] = upper_capacity[k] + gradient * (transitions[k] - upper_x);
                 }
             }

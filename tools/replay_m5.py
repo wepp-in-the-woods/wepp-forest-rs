@@ -108,8 +108,10 @@ def check_limited(trace, daily):
             if not line.startswith(f"SED limited segment=10 case34={case34} "):
                 raise ValueError(f"incorrect DETACH entry: {line}")
             span = float(re.search(r"span_ft=(\S+)", line)[1])
-            expected_span = 288.533725 if event == (1, 201) else 293.3214
-            if not isclose(span, expected_span, abs_tol=1e-5):
+            # Candidate 2219599f, DETACH entry: X(11) minus XDEMAX (ft).
+            lower_station = 2933.2138671875
+            last_crossing = 2644.680419921875 if event == (1, 201) else 2639.892822265625
+            if span != lower_station - last_crossing:
                 raise ValueError(f"detaching span changed on {event}: {span}")
             trials[event] = []
         elif line.startswith("SED trial "):
