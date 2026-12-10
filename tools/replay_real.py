@@ -251,6 +251,13 @@ def validate(cases, require_complete):
         if abs(actual - reference) > tolerance:
             raise ValueError(f"P325 {field} regression at {key}: {actual} vs {reference}")
 
+    # The EBE report prints outlet delivery to 0.1 kg/m. Mixed rain and
+    # WATBAL return on 10/229 drive detachment across the connected group.
+    charleston = cases[Path(CHARLESTON).name]["comparison"]["outlet"]
+    key, actual, reference = charleston["largest"]["sed_delivery_kg_m"]
+    if abs(actual - reference) > .05001:
+        raise ValueError(f"Charleston outlet sediment at {key}: {actual} vs {reference} kg/m")
+
     h5 = cases["up_pedantry_h5"]
     if h5["forest_exit"] != -signal.SIGFPE or "SIGFPE" not in h5.get("forest_signature", ""):
         raise ValueError("H5: expected pinned Forest SIGFPE")

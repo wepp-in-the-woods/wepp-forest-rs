@@ -811,15 +811,16 @@ pub fn run_output(
             let surface_volume = storm_volume + returnflow * length;
             q = surface_volume / total_length;
             let surplus_depth = returnflow * length / effective;
-            // IRS synthesizes constant excess for an isolated return-only OFE.
-            // Single-OFE hourly runs use MIXPEAK and the hourly return profile.
+            // IRS adds WATBAL return to the equivalent-plane peak solve on
+            // a wet multi-OFE day, including when GRNA already produced runoff.
+            // A single hourly OFE uses MIXPEAK's separate return component.
             let irs_day = if melt_event {
                 liquid > 0.0001
             } else {
                 rain_m > 0.
             };
-            let return_only = multiple_ofes && prior_length == 0. && storm == 0. && irs_day;
-            let route_surplus = surplus_depth > 1e-6 && (!hourly_balance || return_only);
+            let route_surplus =
+                surplus_depth > 1e-6 && (!hourly_balance || (multiple_ofes && irs_day));
             let peak_volume = if route_surplus {
                 surface_volume
             } else {
