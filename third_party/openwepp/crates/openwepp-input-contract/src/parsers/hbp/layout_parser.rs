@@ -14,6 +14,7 @@ struct ParsedMetadata {
     nyear: u32,
     begin_year: i32,
     npart: u16,
+    area_m2: f64,
     particle_diameter_m: Vec<f64>,
     nofe: u16,
     max_layers: u16,
@@ -184,7 +185,7 @@ fn parse_metadata(
     let simulation_mode = read_u8(cursor, "dimension")?;
 
     read_string(cursor, "metadata")?;
-    read_i64(cursor, "metadata")?;
+    let area_m2 = read_i64(cursor, "metadata")? as f64 * 1e-9;
     let particle_diameter_m = parse_particle_diameters(cursor, npart)?;
     read_f64(cursor, "metadata")?;
     read_f64(cursor, "metadata")?;
@@ -199,6 +200,7 @@ fn parse_metadata(
         nyear,
         begin_year,
         npart,
+        area_m2,
         particle_diameter_m,
         nofe,
         max_layers,
@@ -1020,6 +1022,7 @@ fn build_layout(
         nyear: metadata.nyear,
         begin_year: metadata.begin_year,
         npart: metadata.npart,
+        area_m2: metadata.area_m2,
         particle_diameter_m: metadata.particle_diameter_m,
         nofe: metadata.nofe,
         max_layers: metadata.max_layers,

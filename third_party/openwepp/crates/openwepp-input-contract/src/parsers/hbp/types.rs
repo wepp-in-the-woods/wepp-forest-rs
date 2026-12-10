@@ -152,6 +152,7 @@ pub enum HbpLatestEventState {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HbpParseResult {
+    pub area_m2: f64,
     pub resolved_path: PathBuf,
     pub path_resolution: HbpPathResolution,
     pub schema_profile: HbpSchemaProfile,

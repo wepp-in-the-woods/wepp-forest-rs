@@ -1,14 +1,17 @@
 use openwepp_input_contract::parsers::{hbp, watershed_structure as structure};
 use std::{error::Error, fs, io::Write, path::Path};
 
-pub type Shard = (i32, Vec<hbp::HbpLatestEventState>);
-struct Network {
-    topology: structure::WatershedStructureFile,
+pub struct Shard {
+    pub area_m2: f32,
+    pub days: Vec<hbp::HbpLatestEventState>,
+}
+pub struct Network {
+    pub topology: structure::WatershedStructureFile,
     passes: Vec<std::path::PathBuf>,
 }
 
 impl Network {
-    fn open(deck: &Path) -> Result<Self, Box<dyn Error>> {
+    pub fn open(deck: &Path) -> Result<Self, Box<dyn Error>> {
         let control = fs::read_to_string(deck)?;
         let lines: Vec<_> = control.lines().map(str::trim).collect();
         if lines.get(2..4) != Some(&["1", "2"]) {
@@ -46,10 +49,10 @@ impl Network {
         Ok(Self { topology, passes })
     }
 
-    fn shard(&self, id: i32) -> Result<Shard, Box<dyn Error>> {
+    pub fn shard(&self, id: i32) -> Result<Shard, Box<dyn Error>> {
         let path = &self.passes[id as usize - 1];
         let mut days = Vec::new();
-        hbp::visit_hbp_days(
+        let meta = hbp::visit_hbp_days(
             &fs::read(path)?,
             path,
             hbp::HbpParseOptions {
@@ -64,28 +67,11 @@ impl Network {
             };
             day != 366 || year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
         });
-        Ok((id, days))
+        Ok(Shard {
+            area_m2: meta.area_m2 as f32,
+            days,
+        })
     }
-}
-
-pub fn histories(deck: &Path) -> Result<(i32, Vec<Shard>), Box<dyn Error>> {
-    let network = Network::open(deck)?;
-    let topology = &network.topology;
-    let [channel] = topology.rows.as_slice() else {
-        return Err(format!("watershed routing supports one channel; deck has {} hillslopes, {} channels and {} impoundments",
-            topology.nhill, topology.summary.channel_count, topology.summary.impoundment_count).into());
-    };
-    let slots = [channel.nhleft, channel.nhrght, channel.nhtop];
-    let mut sorted = slots;
-    sorted.sort();
-    if topology.nhill != 3 || topology.summary.channel_count != 1 || sorted != [1, 2, 3] {
-        return Err("expected three distinct hillslopes feeding one channel".into());
-    }
-    let shards = slots
-        .into_iter()
-        .map(|id| network.shard(id))
-        .collect::<Result<_, _>>()?;
-    Ok((channel.element_id, shards))
 }
 
 pub fn read(deck: &Path, out: &mut impl Write) -> Result<(), Box<dyn Error>> {
@@ -100,7 +86,7 @@ pub fn read(deck: &Path, out: &mut impl Write) -> Result<(), Box<dyn Error>> {
             .into_iter()
             .filter(|id| *id > 0)
         {
-            let (_, days) = network.shard(id)?;
+            let days = network.shard(id)?.days;
             for day in days {
                 let (year, day, surface, lateral, base, sediment) = match day {
                     hbp::HbpLatestEventState::EventPayload(event) => (

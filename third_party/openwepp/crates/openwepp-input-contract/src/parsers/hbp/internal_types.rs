@@ -53,6 +53,7 @@ pub(super) struct Layout {
     pub(super) nyear: u32,
     pub(super) begin_year: i32,
     pub(super) npart: u16,
+    pub(super) area_m2: f64,
     pub(super) particle_diameter_m: Vec<f64>,
     pub(super) nofe: u16,
     pub(super) max_layers: u16,

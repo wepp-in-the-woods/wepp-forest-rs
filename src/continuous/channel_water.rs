@@ -4,6 +4,20 @@ use crate::event;
 use openwepp_climate_runtime_adapter::{SharedNoBreakpointForcing as Day, forest_event_shape};
 use openwepp_input_contract::parsers::{management::*, pmetpara, snow, soil};
 use std::{error::Error, fs, path::Path};
+/// State shared by WSHDRV while processing a sequence of channel planes.
+#[derive(Default)]
+pub struct WeatherMemory {
+    last_hourly_temp: f32,
+    local_duration: f32,
+    warm_rain: bool,
+}
+impl WeatherMemory {
+    pub fn start_day(&mut self) {
+        self.local_duration = 0.;
+        self.warm_rain = false;
+    }
+}
+
 pub struct Water {
     column: Column,
     frost: Option<super::frost::Frost>,
@@ -12,7 +26,6 @@ pub struct Water {
     plant: Plant,
     snow: snow::SnowParseOutput,
     geo: solar::AspectGeometry,
-    previous_temp: f32,
     previous_ks: f32,
     kcb: f32,
     rawp: f32,
@@ -28,6 +41,7 @@ pub struct Water {
 impl Water {
     pub fn new(
         dir: &Path,
+        channel_index: usize,
         soilname: &str,
         man: &str,
         length: f32,
@@ -45,14 +59,37 @@ impl Water {
                 ..Default::default()
             },
         )?;
-        let column = Column::channel(&profile)?;
+        let column = Column::channel(&profile, channel_index)?;
         let mg = parse_management_from_path(dir.join(man), ParseMode::Compatibility)?;
-        let InitialScenarioData::Cropland(ini) =
-            &mg.registries.initials[mg.schedule.ofe_initial_refs[0] - 1].data
+        let InitialScenarioData::Cropland(ini) = &mg.registries.initials[mg
+            .schedule
+            .ofe_initial_refs
+            .get(channel_index)
+            .ok_or("missing channel management initial")?
+            - 1]
+        .data
         else {
             return Err("expected fallow initial conditions".into());
         };
-        let scenario = &mg.registries.plants[0];
+        let mut schedule = mg
+            .schedule
+            .slots
+            .iter()
+            .filter(|slot| slot.ofe_index == channel_index);
+        let first = schedule.next().ok_or("missing channel management slot")?;
+        let [id] = first.yearly_refs.as_slice() else {
+            return Err("expected one fallow rotation per channel".into());
+        };
+        if schedule.any(|slot| slot.yearly_refs != first.yearly_refs) {
+            return Err("changing channel management is unsupported".into());
+        }
+        let YearlyScenarioData::Cropland(yearly) = &mg.registries.yearlies[id - 1].data else {
+            return Err("expected cropland fallow channel management".into());
+        };
+        if yearly.imngmt != 3 || yearly.tilseq != 0 || yearly.drset != 0 || yearly.conset != 0 {
+            return Err("expected unmanaged fallow channels".into());
+        }
+        let scenario = &mg.registries.plants[yearly.itype - 1];
         let PlantScenarioData::Cropland(crop) = &scenario.data else {
             return Err("expected fallow".into());
         };
@@ -107,18 +144,17 @@ impl Water {
         };
         Ok(Self {
             frost,
-            albedo: profile.ofes[0].salb as f32,
+            albedo: profile.ofes[channel_index].salb as f32,
             column,
             pack,
             plant,
             snow,
             geo: solar::geometry(latitude, slope, azm),
-            previous_temp: 0.,
             previous_ks: 0.,
             kcb: pars.kcb as f32,
             rawp: pars.rawp as f32,
             kinetic_energy: ini.residue_line[0] as f32 * 15.,
-            cec: profile.ofes[0].layers[0].cec_meq_100g as f32,
+            cec: profile.ofes[channel_index].layers[0].cec_meq_100g as f32,
             surface,
             cover_state,
             area: length * width,
@@ -137,8 +173,13 @@ impl Water {
         j: u16,
         first: bool,
         runon: f32,
-        hill_duration: f32,
-    ) -> Result<(f32, f32), Box<dyn Error>> {
+        upstream_duration: f32,
+        weather: &mut WeatherMemory,
+    ) -> Result<(f32, f32, f32), Box<dyn Error>> {
+        let mut incoming_duration = upstream_duration.max(weather.local_duration);
+        if incoming_duration <= 0. && runon > 0. {
+            incoming_duration = 86400.;
+        }
         let ridge_fraction =
             (self.surface.rill_spacing_m - self.surface.rill_width_m) / self.surface.rill_spacing_m;
         (self.surface.interrill_cover, self.surface.rill_cover) =
@@ -174,7 +215,7 @@ impl Water {
             );
         }
         self.previous_ks = ks;
-        let warm_rain = self.pack.depth <= 0. && d.tmin >= 0. && rain > 0.;
+        weather.warm_rain |= self.pack.depth <= 0. && d.tmin >= 0. && rain > 0.;
         let (liquid, dur, shape) = if d.tmin <= 0.
             || self.pack.depth > 0.
             || self.frost.as_ref().is_some_and(|f| f.frozen())
@@ -189,7 +230,7 @@ impl Water {
                 self.geo.radlat,
                 0.,
                 &self.snow,
-                &mut self.previous_temp,
+                &mut weather.last_hourly_temp,
                 first,
                 |t, raw_air, r, s, rho| {
                     if let Some(f) = &mut self.frost {
@@ -213,7 +254,7 @@ impl Water {
             if let Some(f) = &mut self.frost {
                 f.finish(&mut self.column);
             }
-            if warm_rain {
+            if weather.warm_rain {
                 (
                     rain,
                     d.stmdur as f32,
@@ -276,12 +317,7 @@ impl Water {
             }
         }
         if local == 0. && runon > 0.001 {
-            // On this non-breakpoint deck WSHCQI runs before IDAT constructs
-            // the local rain or melt event. Only incoming events have a duration.
-            let mut td = hill_duration;
-            if td <= 0. {
-                td = 86400.;
-            }
+            let td = incoming_duration;
             if std::env::var_os("WEPP_CHANNEL_RECESSION_TRACE").is_some() {
                 eprintln!("TRNLOS {} {j} {ks} {sm} {td} {runon} {liquid}", d.year);
             }
@@ -311,6 +347,13 @@ impl Water {
             let (_, _, ice) = f.observation();
             eprintln!("END {} {j} {}", d.year, ice * 1000.);
         }
-        Ok((local, runon + local - routed))
+        if liquid > 0. {
+            weather.local_duration = dur;
+        }
+        let mut water_duration = incoming_duration.max(weather.local_duration);
+        if water_duration <= 0. && routed > 0. {
+            water_duration = 86400.;
+        }
+        Ok((local, runon + local - routed, water_duration))
     }
 }

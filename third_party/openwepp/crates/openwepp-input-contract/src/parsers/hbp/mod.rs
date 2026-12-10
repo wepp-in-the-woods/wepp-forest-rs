@@ -168,6 +168,7 @@ pub fn visit_hbp_days(
     };
 
     Ok(HbpParseResult {
+        area_m2: layout.area_m2,
         resolved_path,
         path_resolution,
         schema_profile,

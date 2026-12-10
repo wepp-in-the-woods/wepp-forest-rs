@@ -33,8 +33,8 @@ impl Column {
     pub fn new(profile: &SoilProfile, index: usize, hourly: bool) -> Result<Self, Box<dyn Error>> {
         Self::build(profile, index, false, hourly)
     }
-    pub(super) fn channel(profile: &SoilProfile) -> Result<Self, Box<dyn Error>> {
-        Self::build(profile, 0, true, true)
+    pub(super) fn channel(profile: &SoilProfile, index: usize) -> Result<Self, Box<dyn Error>> {
+        Self::build(profile, index, true, true)
     }
     fn build(
         profile: &SoilProfile,

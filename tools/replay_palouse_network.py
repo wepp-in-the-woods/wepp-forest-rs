@@ -1,12 +1,12 @@
 """Replay the local six-year Palouse harvest watershed with daily peak output."""
 import argparse
-import csv
-from datetime import date, timedelta
+from datetime import date
 import json
 from pathlib import Path
 import shutil
 import subprocess
 
+from peak_series import comparison as compare_peaks
 from replay_p1 import ROOT
 from replay_subtle_network import extract_binaries, reference, stage
 
@@ -14,50 +14,8 @@ SOURCE = Path("/wc1/runs/pa/palouse-harvest-local-20261202/wepp/runs")
 DIGEST = "eba24418ac0c1998040ccb4a06410b8a56beed22d26abc4f0abccdeb85f561be"
 
 
-def rows(path):
-    with path.open() as stream:
-        return [parts for line in stream if (parts := line.split()) and parts[0].isdigit()]
-
-
 def comparison(rust, native):
-    report = {}
-    for name, fields in [("chan.out", ("peak_time_s", "peak_m3_s")),
-                         ("chanwb.out", ("inflow_m3", "outflow_m3", "storage_m3",
-                                         "baseflow_m3", "loss_m3", "balance_m3"))]:
-        actual, expected = rows(rust / name), rows(native / "runs" / name)
-        if len(expected) != 2192 or len(actual) != len(expected):
-            raise ValueError(f"incomplete {name}")
-        for n, (left, right) in enumerate(zip(actual, expected)):
-            when = date(2008, 1, 1) + timedelta(days=n)
-            key = [str(when.year), str(when.timetuple().tm_yday), "4", "1"]
-            if left[:4] != key or right[:4] != key:
-                raise ValueError(f"{name} key mismatch at {when}")
-        for col, field in enumerate(fields, 4):
-            deltas = [abs(float(a[col]) - float(b[col])) for a, b in zip(actual, expected)]
-            idx = deltas.index(max(deltas))
-            report[field] = dict(differing=sum(v != 0 for v in deltas),
-                                 worst_date=str(date(2008, 1, 1) + timedelta(days=idx)),
-                                 rust=float(actual[idx][col]), forest=float(expected[idx][col]))
-            if field == "balance_m3":
-                report[field]["sum"] = [sum(float(row[col]) for row in side)
-                                        for side in (actual, expected)]
-    native_events = rows(native / "output/ebe_pw0.txt")
-    with (rust / "water_events.csv").open() as stream:
-        actual = list(csv.DictReader(stream))
-    if len(actual) != 2192 or len(native_events) != 2192:
-        raise ValueError("incomplete sediment series")
-    for n, (event, ref) in enumerate(zip(actual, native_events)):
-        when = date(2008, 1, 1) + timedelta(days=n)
-        if (event["year"], event["day"], event["element"]) != (
-                str(when.year), str(when.timetuple().tm_yday), "4") or (
-                int(ref[2]) + 2007, int(ref[1]), int(ref[0]), int(ref[-1])) != (
-                when.year, when.month, when.day, 4):
-            raise ValueError(f"outlet keys differ at {when}")
-    export = [float(row["outlet_sediment_kg"]) for row in actual]
-    report.update(days=len(actual), raw_export_kg=sum(export),
-                  rust_printed_export_kg=round(sum(round(mass, 2) for mass in export), 2),
-                  forest_printed_export_kg=round(sum(float(row[6]) for row in native_events), 2))
-    return report
+    return compare_peaks(rust, native, date(2008, 1, 1), date(2014, 1, 1), 4, 1)
 
 
 def main():

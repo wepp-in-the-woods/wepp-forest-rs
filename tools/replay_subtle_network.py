@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from peak_series import comparison
 from replay_p1 import PIN, ROOT
 
 SOURCE = Path("/wc1/runs/su/subtle-shipowner/wepp/runs")
@@ -101,6 +102,7 @@ def main():
     parser.add_argument("forest", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--source", type=Path, default=SOURCE)
+    parser.add_argument("--candidate-watershed", type=Path)
     args = parser.parse_args()
     dest = args.destination.resolve()
     dest.mkdir(parents=True, exist_ok=False)
@@ -123,13 +125,40 @@ def main():
         raise ValueError("incomplete Forest outlet dates or incorrect outlet element")
     report.update(reference_days=len(events), positive_outflow_days=sum(float(r[4]) > 0 for r in events),
                   printed_export_kg=round(sum(float(r[6]) for r in events), 2))
-    routing = subprocess.run([rust, "watershed", deck, dest / "routed"], capture_output=True, text=True)
-    report.update(rust_watershed_exit=routing.returncode, rust_watershed_error=routing.stderr.strip())
+    for producer in ("forest", "rust"):
+        folder = dest if producer == "forest" else dest / producer
+        if producer == "rust":
+            rust_runs = stage(args.source, folder)
+            errors = {}
+            for hill in range(1, 38):
+                path = folder / f"output/H{hill}.hbp"
+                with path.open("wb") as stream:
+                    result = subprocess.run([rust, "write-pass", rust_runs / f"p{hill}.run", str(hill)],
+                                            stdout=stream, stderr=subprocess.PIPE, text=True)
+                if result.returncode:
+                    path.unlink()
+                    errors[hill] = result.stderr.strip()
+            if errors:
+                report[producer] = dict(pass_production_failures=errors)
+                continue
+        routed = folder / "routed"
+        subprocess.run([rust, "watershed", folder / "runs/pw0.run", routed], check=True)
+        report[producer] = {}
+        for name, binary in [("release", dest / "wepp_261207"), ("candidate", args.candidate_watershed)]:
+            if binary is None:
+                continue
+            if producer == "forest" and name == "release":
+                native = dest
+            else:
+                native = folder / name
+                native_runs = stage(args.source, native)
+                for hill in range(1, 38):
+                    pass_file = f"output/H{hill}.hbp"
+                    shutil.copyfile(folder / pass_file, native / pass_file)
+                reference(binary.resolve(), native_runs / "pw0.run", "WATERSHED", native / "pw0.log")
+            report[producer][name] = comparison(routed, native, date(1986,1,1), date(2001,1,1), 52, 15)
     (dest / "result.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report))
-    if routing.returncode and (routing.returncode != 1 or routing.stderr.strip() !=
-            "watershed routing supports one channel; deck has 37 hillslopes, 15 channels and 0 impoundments"):
-        raise RuntimeError("unexpected watershed failure, see result.json")
 
 
 if __name__ == "__main__":

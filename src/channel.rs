@@ -128,12 +128,24 @@ struct Reach {
     storage: f32,
 }
 impl Reach {
+    #[cfg(test)]
     fn route(
         &mut self,
         g: &Geometry,
         h: &[Hill; 3],
         local: f32,
         loss: f32,
+    ) -> Result<(Rates, f32, f32), Box<dyn Error>> {
+        self.route_network(g, h, local, loss, &[])
+    }
+
+    fn route_network(
+        &mut self,
+        g: &Geometry,
+        h: &[Hill; 3],
+        local: f32,
+        loss: f32,
+        upstream: &[&Rates],
     ) -> Result<(Rates, f32, f32), Box<dyn Error>> {
         let start = usize::from(!self.nodes.is_empty());
         let mut top = [0.; N + 1];
@@ -156,6 +168,14 @@ impl Reach {
         h[2].distribute(h[2].surface, start, &mut top)?;
         for v in &mut top[start..] {
             *v += h[2].slow() / 86400.;
+        }
+        // WSHCHR admits each upstream channel at the head, including
+        // tributaries listed in the left and right channel slots. After
+        // the first day the carried midnight endpoint is already complete.
+        for flow in upstream {
+            for i in start..=N {
+                top[i] += flow[i];
+            }
         }
         let q0 = if start == 0 {
             top[0] + side[0]
@@ -244,6 +264,10 @@ impl Reach {
         Ok((out, volume, self.storage - initial))
     }
 }
+#[cfg(test)]
+#[path = "channel_confluence_tests.rs"]
+mod confluence_tests;
+
 // WSHCHR scans positive-time endpoints first, then compares the entering
 // endpoint using strict greater-than. A zero-flow day retains time zero.
 fn peak_time(out: &Rates, peak: f32) -> usize {
@@ -256,38 +280,26 @@ fn peak_time(out: &Rates, peak: f32) -> usize {
         .map_or(0, |index| (index + 1) * DT as usize)
 }
 
-pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
-    let control = fs::read_to_string(deck)?;
-    let lines: Vec<_> = control.lines().map(str::trim).collect();
-    let dir = deck.parent().unwrap_or(Path::new("."));
-    let (element, shards) = super::pass_boundary::histories(deck)?;
-    let names = &lines[lines.len() - 9..];
-    let params =
-        channel::parse_watershed_channel_from_path(dir.join(names[1]), Default::default())?;
-    let section = &params.channels[0];
-    let routing = chaninp::parse_chaninp_from_path(
-        dir.join("chan.inp"),
-        chaninp::ChaninpParseOptions::strict(params.ipeak, params.nchan),
-        &[element].into(),
-    )?
-    .options
-    .ok_or("expected MC4 channel routing options")?;
-    if section.ishape != 2
-        || params.ipeak != 4
-        || routing.dtchr_norm_s != DT as i32
-        || routing.cbase_m3_s_m2 != 0.
-        || routing.ichnum_norm != [element]
-        || !matches!(routing.ichout, 1 | 3)
-    {
-        return Err(
-            "expected one parabolic MC4 channel at 600 seconds with peak or timestep output".into(),
-        );
-    }
-    let slopes = slope::parse_slope_file(
-        &dir.join(names[4]),
-        slope::SlopeParserOptions::compatibility(),
-    )?;
-    let plane = &slopes.ofes[0];
+struct ChannelState {
+    geometry: Geometry,
+    water: wepp_forest_rs::continuous::channel_water::Water,
+    particles: [(f64, f64, f64, f64); 5],
+    bed: Bed,
+    reach: Reach,
+    hills: [i32; 3],
+    parents: Vec<usize>,
+    area: f32,
+}
+
+struct RoutedDay {
+    out: Rates,
+    volume: f32,
+    duration: f32,
+    classes: [f64; 5],
+    held_base: f32,
+}
+
+fn geometry(plane: &slope::SlopeOfe, section: &channel::ChannelDefinition) -> Geometry {
     let gradient = plane
         .points
         .windows(2)
@@ -298,31 +310,129 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
         })
         .sum::<f32>()
         / plane.points.last().unwrap().xinput as f32;
-    let g = Geometry {
+    Geometry {
         width: plane.fwidth as f32,
         length: plane.slplen as f32,
         slope: gradient,
         rough: section.chnn as f32,
         focal: plane.fwidth as f32 * section.chnz as f32 / 8.,
         critical_outlet: section.icntrl == 1 && section.ienslp == 1,
-    };
+    }
+}
+pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
+    use openwepp_input_contract::parsers::gwcoeff;
+    let control = fs::read_to_string(deck)?;
+    let lines: Vec<_> = control.lines().map(str::trim).collect();
+    let dir = deck.parent().unwrap_or(Path::new("."));
+    let network = super::pass_boundary::Network::open(deck)?;
+    let topology = &network.topology;
+    if topology.summary.impoundment_count > 0 {
+        return Err("watershed impoundment routing is unsupported".into());
+    }
+    let names = &lines[lines.len() - 9..];
+    let params = channel::parse_watershed_channel_from_path(
+        dir.join(names[1]),
+        channel::WatershedChannelParseOptions {
+            expected_channel_count: Some(topology.rows.len()),
+            ..Default::default()
+        },
+    )?;
+    let routing = chaninp::parse_chaninp_from_path(
+        dir.join("chan.inp"),
+        chaninp::ChaninpParseOptions::strict(params.ipeak, params.nchan),
+        &topology.rows.iter().map(|r| r.element_id).collect(),
+    )?
+    .options
+    .ok_or("expected MC4 channel routing options")?;
+    if params.channels.iter().any(|c| c.ishape != 2)
+        || params.ipeak != 4
+        || routing.dtchr_norm_s != DT as i32
+        || routing.cbase_m3_s_m2 != 0.
+        || !matches!(routing.ichout, 1 | 3)
+    {
+        return Err(
+            "expected parabolic MC4 channels at 600 seconds with peak or timestep output".into(),
+        );
+    }
+    let groundwater = gwcoeff::parse_gwcoeff_from_path(
+        dir.join("gwcoeff.txt"),
+        gwcoeff::GwcoeffParseOptions::compatibility(),
+    )?;
+    let shards = (1..=topology.nhill)
+        .map(|id| network.shard(id as i32))
+        .collect::<Result<Vec<_>, _>>()?;
+    let slopes = slope::parse_slope_file(
+        &dir.join(names[4]),
+        slope::SlopeParserOptions::compatibility(),
+    )?;
+    if slopes.ofes.len() != topology.rows.len() {
+        return Err("channel slope count differs from network".into());
+    }
     let cli = climate::parse_climate_file(
         dir.join(names[5]),
         climate::ParserMode::Compatibility(Default::default()),
     )?;
     let forcing = build_forest_climate_runtime_request(&cli)?;
-    let mut water = wepp_forest_rs::continuous::channel_water::Water::new(
-        dir,
-        names[6],
-        names[3],
-        g.length,
-        g.width,
-        g.slope,
-        plane.azm as f32,
-        cli.metadata.deglat as f32,
-        cli.metadata.elev as f32,
-        &cli.monthly,
-    )?;
+    let mut channels: Vec<ChannelState> = Vec::new();
+    for (index, row) in topology.rows.iter().enumerate() {
+        let plane = &slopes.ofes[index];
+        let section = &params.channels[index];
+        let g = geometry(plane, section);
+        let water = wepp_forest_rs::continuous::channel_water::Water::new(
+            dir,
+            index,
+            names[6],
+            names[3],
+            g.length,
+            g.width,
+            g.slope,
+            slopes.ofes[0].azm as f32,
+            cli.metadata.deglat as f32,
+            cli.metadata.elev as f32,
+            &cli.monthly,
+        )?;
+        let particles = water.particles()?;
+        let bed = Bed::new(
+            section.chnedm,
+            section.chneds,
+            section.chnk,
+            f64::from(g.width) * 3.281,
+        );
+        let hills = [row.nhleft, row.nhrght, row.nhtop];
+        let parents = [row.nctop, row.ncleft, row.ncrght]
+            .into_iter()
+            .filter(|id| *id > 0)
+            .map(|id| {
+                (id as usize)
+                    .checked_sub(topology.nhill + 1)
+                    .filter(|i| *i < index)
+                    .ok_or("channel references missing or unprocessed upstream channel")
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let hill_area = |hill: i32| {
+            if hill > 0 {
+                shards[hill as usize - 1].area_m2
+            } else {
+                0.
+            }
+        };
+        let upper_area = if parents.is_empty() {
+            hill_area(hills[2])
+        } else {
+            parents.iter().map(|&i| channels[i].area).sum()
+        };
+        let area = upper_area + (hill_area(hills[0]) + hill_area(hills[1]) + g.length * g.width);
+        channels.push(ChannelState {
+            geometry: g,
+            water,
+            particles,
+            bed,
+            reach: Reach::default(),
+            hills,
+            parents,
+            area,
+        });
+    }
     fs::create_dir(output)?;
     let mut wb = BufWriter::new(fs::File::create(output.join("chanwb.out"))?);
     let mut ts = BufWriter::new(fs::File::create(output.join("chan.out"))?);
@@ -336,16 +446,10 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
         ebe,
         "year,day,element,volume_m3,peak_m3_s,inlet_sediment_kg,outlet_sediment_kg,detached_kg,deposited_kg"
     )?;
-    let particles = water.particles()?;
-    let mut bed = Bed::new(
-        section.chnedm,
-        section.chneds,
-        section.chnk,
-        f64::from(g.width) * 3.281,
-    );
-    let mut reach = Reach::default();
     let years: i32 = names[8].parse()?;
     let mut count = 0;
+    // WINTER saves its last hourly temperature across channel calls.
+    let mut weather = wepp_forest_rs::continuous::channel_water::WeatherMemory::default();
     for (day_index, d) in forcing.daily_forcing.iter().enumerate() {
         let SharedClimateDailyForcing::NoBreakpoint(d) = d else {
             return Err("unsupported breakpoint climate".into());
@@ -353,7 +457,6 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
         if d.year >= cli.metadata.ibyear + years {
             break;
         }
-        let mut h = [Hill::default(), Hill::default(), Hill::default()];
         let mut j = d.day;
         let leap = d.year % 4 == 0 && (d.year % 100 != 0 || d.year % 400 == 0);
         for days in [
@@ -375,69 +478,143 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
         {
             j += days;
         }
-        for (i, (_, shard)) in shards.iter().enumerate() {
-            let (key, hill) =
-                Hill::decode(shard.get(day_index).ok_or("HBP ended before climate")?)?;
-            if key != (d.year, j as u16) {
-                return Err("HBP calendar differs from climate".into());
+        // WSHDRV initializes DUR once per day. WSHCQI on the next channel
+        // reads the local rainfall or melt duration left by IDAT.
+        weather.start_day();
+        let mut results: Vec<RoutedDay> = Vec::with_capacity(channels.len());
+        for (index, state) in channels.iter_mut().enumerate() {
+            let element = topology.rows[index].element_id;
+            let channel_id = index + 1;
+            let section = &params.channels[index];
+            let mut h = std::array::from_fn(|_| Hill::default());
+            for (hill, &id) in h.iter_mut().zip(&state.hills) {
+                if id == 0 {
+                    continue;
+                }
+                let record = shards[id as usize - 1]
+                    .days
+                    .get(day_index)
+                    .ok_or("HBP ended before climate")?;
+                let (key, decoded) = Hill::decode(record)?;
+                if key != (d.year, j as u16) {
+                    return Err("HBP calendar differs from climate".into());
+                }
+                *hill = decoded;
             }
-            h[i] = hill;
-        }
-        let inlet = h.iter().map(|v| v.surface + v.slow()).sum::<f32>();
-        let duration = h.iter().map(|v| v.duration).fold(0., f32::max);
-        let (local, loss) = water.step(d, j as u16, count == 0, inlet, duration)?;
-        let (out, volume, delta) = reach.route(&g, &h, local, loss)?;
-        let peak = out.iter().copied().fold(0., f32::max);
-        if !out.iter().all(|v| v.is_finite())
-            || ![volume, reach.storage, loss].iter().all(|v| v.is_finite())
-        {
-            return Err(format!("nonfinite routed quantity on {}/{j}", d.year).into());
-        }
-        let year = d.year;
-        let mass = h.iter().flat_map(|v| v.classes).sum::<f64>();
-        writeln!(
-            wb,
-            "{year} {j} {element} 1 {:.2} {volume:.2} {:.2} 0.00 {loss:.2} {:.2}",
-            inlet + local,
-            reach.storage,
-            inlet + local - volume - delta - loss
-        )?;
-        if bed.trace {
-            eprintln!(
-                "SED event year={year} day={j} depth_ft={:?} erodible_width_ft={:?} bottom_ft={:?}",
-                bed.depth_ft, bed.erodible_width, bed.bottom
-            );
-        }
-        let (export, detached, deposited) = sediment(
-            &g,
-            &h,
-            volume,
-            peak,
-            section.chntcr * 0.021,
-            section.chnnbr,
-            &particles,
-            &mut bed,
-        )?;
-        writeln!(
-            ebe,
-            "{year},{j},{element},{volume},{peak},{mass},{export},{detached},{deposited}"
-        )?;
-        if routing.ichout == 1 {
-            writeln!(
-                ts,
-                "{year} {j} {element} 1 {} {peak:.2e}",
-                peak_time(&out, peak)
+            let upstream = state
+                .parents
+                .iter()
+                .map(|&i| &results[i])
+                .collect::<Vec<_>>();
+            let upstream_base = upstream.iter().map(|v| v.held_base).sum::<f32>();
+            let mut held_base = 0.;
+            if let Some(threshold) = groundwater.bftharea {
+                if state.area / 10000. < threshold as f32 {
+                    held_base = upstream_base + h.iter().map(|v| v.base).sum::<f32>();
+                    for hill in &mut h {
+                        hill.base = 0.;
+                    }
+                } else {
+                    h[2].base += upstream_base;
+                }
+            } else {
+                for hill in &mut h {
+                    hill.base = 0.;
+                }
+            }
+            let upstream_volume = upstream.iter().map(|v| v.volume).sum::<f32>();
+            let inlet = h.iter().map(|v| v.surface + v.slow()).sum::<f32>() + upstream_volume;
+            let duration = h
+                .iter()
+                .map(|v| v.duration)
+                .chain(upstream.iter().map(|v| v.duration))
+                .fold(0., f32::max);
+            let (local, loss, duration) =
+                state
+                    .water
+                    .step(d, j as u16, count == 0, inlet, duration, &mut weather)?;
+            let upstream_rates = upstream.iter().map(|v| &v.out).collect::<Vec<_>>();
+            let (out, volume, delta) =
+                state
+                    .reach
+                    .route_network(&state.geometry, &h, local, loss, &upstream_rates)?;
+            let peak = out.iter().copied().fold(0., f32::max);
+            if !out.iter().all(|v| v.is_finite())
+                || ![volume, state.reach.storage, loss]
+                    .iter()
+                    .all(|v| v.is_finite())
+            {
+                return Err(format!(
+                    "nonfinite routed quantity on {}/{j} element {element}",
+                    d.year
+                )
+                .into());
+            }
+            let year = d.year;
+            if state.bed.trace {
+                eprintln!(
+                    "SED event year={year} day={j} element={element} depth_ft={:?} erodible_width_ft={:?} bottom_ft={:?}",
+                    state.bed.depth_ft, state.bed.erodible_width, state.bed.bottom
+                );
+            }
+            let incoming_classes =
+                std::array::from_fn(|k| upstream.iter().map(|v| v.classes[k]).sum::<f64>());
+            let sediment = sediment_reach(
+                &state.geometry,
+                &h,
+                upstream_volume,
+                incoming_classes,
+                volume,
+                peak,
+                section.chntcr * 0.021,
+                section.chnnbr,
+                &state.particles,
+                &mut state.bed,
             )?;
-        } else if peak < EPS {
-            writeln!(ts, "{year} {j} {element} 1 86400 {:.2e}", volume / 86400.)?;
-        } else {
-            for (i, q) in out.iter().enumerate().skip(1) {
-                writeln!(ts, "{year} {j} {element} 1 {} {q:.2e}", i * 600)?;
+            if routing.ichnum_norm.contains(&element) {
+                let mass = incoming_classes.iter().sum::<f64>()
+                    + h.iter().flat_map(|v| v.classes).sum::<f64>();
+                writeln!(
+                    ebe,
+                    "{year},{j},{element},{volume},{peak},{mass},{},{},{}",
+                    sediment.export_kg, sediment.detached_kg, sediment.deposited_kg
+                )?;
+                writeln!(
+                    wb,
+                    "{year} {j} {element} {channel_id} {:.2} {volume:.2} {:.2} 0.00 {loss:.2} {:.2}",
+                    inlet + local,
+                    state.reach.storage,
+                    inlet + local - volume - delta - loss
+                )?;
+                if routing.ichout == 1 {
+                    writeln!(
+                        ts,
+                        "{year} {j} {element} {channel_id} {} {peak:.2e}",
+                        peak_time(&out, peak)
+                    )?;
+                } else if peak < EPS {
+                    writeln!(
+                        ts,
+                        "{year} {j} {element} {channel_id} 86400 {:.2e}",
+                        volume / 86400.
+                    )?;
+                } else {
+                    for (i, q) in out.iter().enumerate().skip(1) {
+                        writeln!(ts, "{year} {j} {element} {channel_id} {} {q:.2e}", i * 600)?;
+                    }
+                }
             }
+            results.push(RoutedDay {
+                out,
+                volume,
+                duration,
+                classes: sediment.downstream_mass_kg,
+                held_base,
+            });
         }
         count += 1;
     }
-    if shards.iter().any(|(_, s)| s.len() != count) {
+    if shards.iter().any(|shard| shard.days.len() != count) {
         return Err("incomplete pass history".into());
     }
     ts.flush()?;
@@ -477,6 +654,73 @@ mod tests {
             (0.0006562, 2.65, 0.4647198180, 0.0812372008),
         ];
         (geometry, particles)
+    }
+
+    #[test]
+    fn subtle_shipowner_outlet_at_matched_confluence_water() {
+        // Forest b96bfced CHNRT, 1986/016: channels 50 and 51 feed element 52.
+        let (_, particles) = matched_water_fixture();
+        let geometry = Geometry {
+            width: 0.4,
+            length: 319.7,
+            slope: 0.03326023,
+            rough: 0.04,
+            focal: 0.4 * 19.99 / 8.,
+            critical_outlet: true,
+        };
+        let left_volume = 5863.77148_f32;
+        let left = [
+            3.35859622e-5_f32,
+            0.000250971963,
+            0.000232518156,
+            0.000470720639,
+            0.000857585925,
+        ];
+        let right_volume = 274.887909_f32;
+        let right = [
+            1.7740007e-5_f32,
+            0.00013256268,
+            0.000122815458,
+            0.000248633267,
+            0.000452974491,
+        ];
+        let incoming =
+            std::array::from_fn(|k| f64::from(left_volume * left[k] + right_volume * right[k]));
+        let hills = std::array::from_fn(|_| Hill::default());
+        let volume = 6323.33203;
+        let mut bed = Bed::new(900., 0.0001, 1e-6, 1.31239998);
+        let result = sediment_reach(
+            &geometry,
+            &hills,
+            left_volume + right_volume,
+            incoming,
+            volume,
+            0.30562216,
+            19. * 0.021,
+            0.03,
+            &particles,
+            &mut bed,
+        )
+        .unwrap();
+        let concentration = [
+            5.41458612e-5_f32,
+            0.00040460634,
+            0.000374855852,
+            0.000758875685,
+            0.0013825635,
+        ];
+        for (mass, expected) in result.downstream_mass_kg.into_iter().zip(concentration) {
+            assert!(
+                (mass - f64::from(volume * expected)).abs() < 0.001,
+                "{mass} vs {}",
+                volume * expected
+            );
+        }
+        assert!(
+            (result.export_kg - 18.81).abs() < 0.005,
+            "{}",
+            result.export_kg
+        );
     }
 
     #[test]
@@ -969,8 +1213,16 @@ fn sediment_friction_slope(
     let normalized = sf * effective_length / outlet_depth;
     let mut previous_ssf = 0.;
     move |flow: f64, position: f64| {
-        if !has_lateral && position >= 1. && g.critical_outlet && sf < critical_slope(qe) {
-            return critical_slope(qe) * (bare / f64::from(g.rough)).powi(2);
+        if position >= 1. && g.critical_outlet {
+            // FSLPAR: when normal depth is below critical, route with bed
+            // slope up to the last endpoint, then use the critical control.
+            let control_slope = critical_slope(qe);
+            if sf > control_slope {
+                return control_slope;
+            }
+            if !has_lateral && sf < control_slope {
+                return control_slope * (bare / f64::from(g.rough)).powi(2);
+            }
         }
         if !g.critical_outlet
             || !has_lateral
@@ -1051,6 +1303,7 @@ fn constant_flow_phase(
 
 // Channel sediment is integrated over the ten CHNRT segments. Source rates
 // use RUNDUR (volume/peak) and the actual lateral contributing span.
+#[cfg(test)]
 fn sediment(
     g: &Geometry,
     h: &[Hill; 3],
@@ -1061,12 +1314,38 @@ fn sediment(
     particles: &[(f64, f64, f64, f64); 5],
     bed: &mut Bed,
 ) -> Result<(f64, f64, f64), Box<dyn Error>> {
+    let result = sediment_reach(
+        g, h, 0., [0.; 5], volume, peak, critical, bare, particles, bed,
+    )?;
+    Ok((result.export_kg, result.detached_kg, result.deposited_kg))
+}
+
+#[derive(Default)]
+struct ReachSediment {
+    export_kg: f64,
+    detached_kg: f64,
+    deposited_kg: f64,
+    downstream_mass_kg: [f64; 5],
+}
+
+fn sediment_reach(
+    g: &Geometry,
+    h: &[Hill; 3],
+    upstream_volume_m3: f32,
+    upstream_mass_kg: [f64; 5],
+    volume: f32,
+    peak: f32,
+    critical: f64,
+    bare: f64,
+    particles: &[(f64, f64, f64, f64); 5],
+    bed: &mut Bed,
+) -> Result<ReachSediment, Box<dyn Error>> {
     if volume <= 0.001 || peak <= 0. {
-        return Ok((0., 0., 0.));
+        return Ok(ReachSediment::default());
     }
     let duration = f64::from(volume / peak);
     let qe = f64::from(peak) * 35.31984;
-    let topvol = h[2].surface;
+    let topvol = h[2].surface + upstream_volume_m3;
     let mut lateral = volume - topvol;
     if lateral > 0. && topvol / lateral > 1e5 {
         lateral = 0.;
@@ -1083,7 +1362,8 @@ fn sediment(
         sediment_friction_slope(g, qe, (1. + ratio) * length, lateral > 0., bare);
     let diam = particles.map(|p| p.0);
     let spg = particles.map(|p| p.1);
-    let mut flux = h[2].classes.map(|m| m * 2.2064 / duration);
+    let mut flux: [f64; 5] =
+        std::array::from_fn(|k| (h[2].classes[k] + upstream_mass_kg[k]) * 2.2064 / duration);
     let side: [f64; 5] = std::array::from_fn(|k| {
         (h[0].classes[k] + h[1].classes[k]) * 35.31984 * 0.06241818 / (duration * length)
     });
@@ -1391,5 +1671,16 @@ fn sediment(
         upper_capacity = lower_capacity;
     }
     let export = flux.iter().sum::<f64>() / qe * f64::from(volume) * 35.319837 * 0.4536;
-    Ok((export, detached, deposited))
+    // CHNRT writes SEDCON in kg/m³ (REAL) for the next channel while
+    // daily reported export uses GGS in pounds. Preserve both conversions.
+    let downstream_mass_kg = flux.map(|rate| {
+        let concentration = (rate / qe) as f32 * 16.020973;
+        f64::from(volume * concentration)
+    });
+    Ok(ReachSediment {
+        export_kg: export,
+        detached_kg: detached,
+        deposited_kg: deposited,
+        downstream_mass_kg,
+    })
 }
