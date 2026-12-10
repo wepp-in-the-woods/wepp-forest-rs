@@ -55,6 +55,30 @@ struct FrostDepthSummary {
     tthawd: f64,
 }
 
+// MLTBTM branch 4 transmits signed surface heat through the frost layer
+// while the lower front retreats. Other bottom thaw branches use QDRY alone.
+struct BottomOnlyThaw {
+    surface_temperature_c: f64,
+    initial_resistance: f64,
+    initial_depth_m: f64,
+}
+
+impl BottomOnlyThaw {
+    fn surface_flux(&self, depth_m: f64) -> f64 {
+        let till = FROST_RUNTIME_TILLAGE_DEPTH_M;
+        let lost_resistance = (self.initial_depth_m.min(till) - depth_m.min(till))
+            / FROST_RUNTIME_KFTILL_W_M_K
+            + ((self.initial_depth_m - till).max(0.) - (depth_m - till).max(0.))
+                / FROST_RUNTIME_KFUTIL_W_M_K;
+        let resistance = self.initial_resistance - lost_resistance;
+        if resistance.abs() > 1e-10 {
+            self.surface_temperature_c / resistance
+        } else {
+            0.
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 struct ActiveFrostTmpadjContext {
     wind_m_s: f64,
@@ -894,19 +918,27 @@ impl Frost {
         seasonal_curve: FrostSeasonalTemperatureCurve,
         sdate: f64,
         ksoilf: f64,
+        mut lower_flux_w_m2: f64,
+        surface: Option<BottomOnlyThaw>,
         watbtm_m: &mut f64,
     ) {
         let mut remaining_seconds = FROST_RUNTIME_SECONDS_PER_HOUR;
+        let mut lower_depth = Self::derived_frost_depths_from_fine_state(fine_layers).frdp;
         while remaining_seconds > WB11_ZERO_THRESHOLD {
             let depth = Self::derived_frost_depths_from_fine_state(fine_layers);
-            let bottom_flux_w_m2 = Self::lower_front_heat_w_m2(
-                seasonal_curve,
-                sdate,
-                depth.frdp,
-                fine_layers,
-                water_layers,
-                ksoilf,
-            );
+            if lower_depth - depth.frdp > 0.1 {
+                lower_depth = depth.frdp;
+                lower_flux_w_m2 = Self::lower_front_heat_w_m2(
+                    seasonal_curve,
+                    sdate,
+                    depth.frdp,
+                    fine_layers,
+                    water_layers,
+                    ksoilf,
+                );
+            }
+            let bottom_flux_w_m2 =
+                lower_flux_w_m2 + surface.as_ref().map_or(0., |s| s.surface_flux(depth.frdp));
             if bottom_flux_w_m2 <= WB11_ZERO_THRESHOLD {
                 break;
             }
@@ -1480,6 +1512,12 @@ impl Frost {
                 self.curve,
                 day.into(),
                 self.controls.ksoilf,
+                q,
+                (branch == 4.).then_some(BottomOnlyThaw {
+                    surface_temperature_c: if temp.abs() < 0.01 { 0. } else { temp },
+                    initial_resistance: r,
+                    initial_depth_m: depth.frdp,
+                }),
                 &mut self.bottom_water,
             );
         }
@@ -1719,5 +1757,23 @@ impl Saxton {
             33. - (33. - self.entry) * (theta - self.fc) / (self.por - self.fc)
         };
         -p / 10.
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bottom_thaw_accounts_for_surface_cooling() {
+        // Palouse 2008/6 at 08:00, from FROSTN in the pinned candidate.
+        let cooling = BottomOnlyThaw {
+            surface_temperature_c: -5.28435,
+            initial_resistance: 5.28435 / 13.81777,
+            initial_depth_m: 0.01211,
+        };
+        let melt_flux = 14.35958 + cooling.surface_flux(0.01211);
+        assert!((melt_flux - 0.54181).abs() < 1e-5);
+        assert!(cooling.surface_flux(0.01) < cooling.surface_flux(0.01211));
     }
 }
