@@ -928,6 +928,7 @@ impl Frost {
         top: bool,
         held: &mut f32,
     ) -> (f32, bool) {
+        const NEGLIGIBLE_ICE_M: f32 = 1e-5;
         let f = &mut fine[i];
         let layer = &layers[f.layer_index - 1];
         let e = &mut exchange[f.layer_index - 1];
@@ -961,7 +962,7 @@ impl Frost {
         } else {
             displaced = melted;
         }
-        if ratio >= 1. || (retreat <= 0.001 && f.slsic_m < 1e-5) {
+        if ratio >= 1. || (retreat <= 0.001 && f.slsic_m < NEGLIGIBLE_ICE_M) {
             liquid += f.slsic_m;
             f.slsic_m = 0.;
             f.slfsd_m = 0.;
@@ -1002,8 +1003,10 @@ impl Frost {
             let adjacent = if top { i - 1 } else { i + 1 };
             fine[adjacent].slsw_theta += displaced / fine[adjacent].fine_layer_thickness_m;
         }
+        let remaining_ice = fine[i].slsic_m;
+        let has_trace_ice = remaining_ice > 0. && remaining_ice < NEGLIGIBLE_ICE_M;
         (
-            if !top && energy < required_energy {
+            if energy < required_energy && (!top || has_trace_ice) {
                 0.
             } else {
                 (energy - melted * FROST_RUNTIME_LATENT_HEAT_WATER_J_M3).max(0.)
@@ -2421,6 +2424,34 @@ mod tests {
         assert_eq!(cells[0].slsic_m, 0.00159934734);
         assert_eq!(cells[0].slfsd_m, 0.00539371883);
         assert_eq!(cells[0].slsw_theta, 0.296520293);
+    }
+
+    #[test]
+    fn p121_partial_thaw_preserves_ice_at_a_zero_thickness_front() {
+        let mut cells = [FrostFineLayerState {
+            layer_index: 1,
+            fine_layer_thickness_m: 0.01,
+            fgfrst: 3.,
+            slfsd_m: 0.00120074,
+            slsic_m: 0.00018945054,
+            slsw_theta: 0.339217,
+            ..Default::default()
+        }];
+        let mut ponded = 0.;
+        let (remaining, thawed) = Frost::thaw_front(
+            &mut cells,
+            &mut [FrostLayerExchangeState::default()],
+            &[FrostLayerWaterState::default()],
+            0,
+            61_837.46,
+            true,
+            &mut ponded,
+        );
+        assert!(thawed);
+        assert_eq!(remaining, 0.);
+        assert_eq!(cells[0].slfsd_m, 0.);
+        assert_eq!(cells[0].slsic_m, 4.861105e-6);
+        assert_eq!(cells[0].fgfrst, 3.);
     }
 
     #[test]
