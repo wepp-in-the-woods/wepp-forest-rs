@@ -610,7 +610,7 @@ peak is 5.25428 mm/h in Rust and 5.254 mm/h in Forest. Both return
 16,437 daily rows and 219 outlet events. On mdobre P1, the three-OFE run
 reproduces all 603 element peaks within 0.00051 mm/h.
 
-### Subtle-shipowner watershed boundary
+### Subtle-shipowner watershed
 
 The local WEPPcloud archive has 37 hillslopes feeding 15 channels in their original left, right and top slots. The replay verifies the SHA-256 manifest of 316 source files, recreates all 37 binary passes with the dated Forest hillslope executable at `b96bfced`, and runs its matching watershed executable. Supply the original archive with `--source /path/to/wepp/runs` when it is outside the default `/wc1/runs/su/subtle-shipowner/wepp/runs`.
 
@@ -618,7 +618,12 @@ The local WEPPcloud archive has 37 hillslopes feeding 15 channels in their origi
 python3 tools/replay_subtle_network.py ../wepp-forest /tmp/subtle-network-new
 ```
 
-Rust `pass-boundary` reads 202,723 distinct hill, receiving element and date combinations over 1986–2000. The replay compares each surface volume against the corresponding single-OFE WAT runoff depth times area, using WSHPAS's 1 mm surface-event threshold. There are 857 positive handoffs. The largest difference from the printed WAT fields is 0.001144 m³ on 1996 day 38 for hill 27 feeding element 41. The dated watershed produced 5,479 outlet dates, 3,101 positive daily volumes and 3,716.32 kg summed daily printed sediment. The Rust watershed command reports the 15-channel routing limitation before creating routed output. The boundary CSV contains only direct hillslope contributions at each receiving element.
+Rust `pass-boundary` reads 202,723 distinct hill, receiving element and date combinations over 1986–2000. The replay compares each surface volume against the corresponding single-OFE WAT runoff depth times area, using WSHPAS's 1 mm surface-event threshold. There are 857 positive handoffs. The largest difference from the printed WAT fields is 0.001144 m³ on 1996 day 38 for hill 27 feeding element 41. The dated watershed produced 5,479 outlet dates, 3,101 positive daily volumes and 3,716.32 kg summed daily printed sediment. The boundary CSV contains the direct hillslope contributions to each element.
+The watershed command routes all 15 channels, carrying timestep discharge,
+soil drainage and five sediment classes through the confluences. With dated
+Forest passes, Rust preserves every outlet date and every positive printed
+sediment-export date. The producer loop records the first unsupported
+management schedule separately for each Rust hillslope pass.
 
 ### Palouse harvest daily channel peaks
 
@@ -656,6 +661,25 @@ The P23 limited 2/88 replay now routes 79.70469 m³ at 0.009719603 m³/s.
 Its second DETACH trial has excess 0.4695104. Holding water at the earlier
 79.704895 m³ and 0.009719627 m³/s reproduces excess 0.4695545. Both trials
 leave an accepted floor depth of 2952.583 ft and print 67.96 kg at the outlet.
+
+Rust now produces all three original Palouse passes. The six-year run has
+2,192 outlet keys with either producer. With Rust passes the Rust, release
+and candidate watersheds each sum to 0.28 kg printed export. With Forest
+passes all three sum to 0.27 kg. The corresponding Rust raw exports are
+0.278467 and 0.268703 kg. The replay reports daily peak time, rate,
+transmission loss, storage, signed water balance and sediment separately
+for each producer/consumer pairing.
+
+Two post-fire P1 archives exercise the V9002 saturation adjustment without
+a lower conductivity limit. On January 1, 2002, incorporate-cerebrum enters
+INFPAR at 4.1666676e-6 m/s and leaves at 1.5998314e-6 m/s. Rust computes
+1.5998312e-6 m/s. All 8,035 daily and 1,517 outlet records match by date.
+On mdobre-arcane-conformation, Forest's near-uniform melt distribution
+produces a runoff event on February 13, 1991. Using Forest precision in
+EQROOT and DBLEX restores that date and all 2,242 outlet keys across
+1980–2024. On October 14, 1980 the Rust peak falls from 4.2883 to
+2.9363 mm/h and sediment from 75.053 to 58.793 kg/m. The dated release
+prints 2.935 mm/h and 58.763 kg/m.
 
 The archived replay also compares transpiration, soil plus residue evaporation,
 and deep percolation. Its `water_history` section uses millimetres over
