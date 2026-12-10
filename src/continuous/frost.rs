@@ -30,12 +30,19 @@ struct FrostLayerWaterState {
 
 #[derive(Debug, Clone, Default)]
 struct FrostFineLayerState {
+    bottom_depth_m: f32,
     layer_index: usize,
     fine_layer_thickness_m: f32,
     fgfrst: f32,
     slfsd_m: f32,
     slsic_m: f32,
     slsw_theta: f32,
+}
+
+impl FrostFineLayerState {
+    fn active_front(&self) -> bool {
+        self.fgfrst != 0. || self.slsic_m > 0.
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -267,39 +274,39 @@ impl Frost {
         let mut top_frozen_m = 0.0;
         while index < segments.len() && segments[index].0 {
             top_frozen_m += segments[index].1;
-            cursor_m += segments[index].1;
             index += 1;
         }
 
         let mut top_thawed_m = 0.0;
         while index < segments.len() && !segments[index].0 {
             top_thawed_m += segments[index].1;
-            cursor_m += segments[index].1;
             index += 1;
         }
 
-        let mut bottom_frost_depth_m = thdp_m + top_frozen_m;
-        let has_sandwich = segments[index..].iter().any(|(frozen, _)| *frozen);
-        while index < segments.len() {
-            cursor_m += segments[index].1;
-            if segments[index].0 {
-                bottom_frost_depth_m = cursor_m;
-            }
-            index += 1;
-        }
-
-        // WATDST counts the thawed interval below incipient surface ice
-        // as internal thaw, even before that ice gains geometric thickness.
         let surface = &fine_layers[0];
-        if thdp_m > 0. && surface.fgfrst == 2. && surface.slfsd_m == 0. && surface.slsic_m > 0. {
-            return FrostDepthSummary {
-                frdp: bottom_frost_depth_m,
-                thdp: 0.,
-                tfrdp: 0.,
-                tthawd: thdp_m,
+        let incipient_surface =
+            thdp_m > 0. && surface.fgfrst == 2. && surface.slfsd_m == 0. && surface.slsic_m > 0.;
+        if incipient_surface || segments[index..].iter().any(|(frozen, _)| *frozen) {
+            // WATDST uses the deepest flagged cell's position within its soil
+            // layer. Summing segment lengths can move LOCATE across a boundary.
+            let bottom = fine_layers
+                .iter()
+                .rev()
+                .find(|cell| cell.fgfrst != 0.)
+                .expect("separated frozen layers have a flagged cell");
+            let bottom_frost_depth_m = if bottom.fgfrst == 2. {
+                bottom.bottom_depth_m + bottom.slfsd_m - bottom.fine_layer_thickness_m
+            } else {
+                bottom.bottom_depth_m
             };
-        }
-        if has_sandwich {
+            if incipient_surface {
+                return FrostDepthSummary {
+                    frdp: bottom_frost_depth_m,
+                    thdp: 0.,
+                    tfrdp: 0.,
+                    tthawd: thdp_m,
+                };
+            }
             let tfrdp_m = thdp_m + top_frozen_m;
             FrostDepthSummary {
                 frdp: bottom_frost_depth_m,
@@ -904,20 +911,11 @@ impl Frost {
         fine: &mut [FrostFineLayerState],
         exchange: &mut [FrostLayerExchangeState],
         layers: &[FrostLayerWaterState],
+        i: usize,
         energy: f32,
         top: bool,
         held: &mut f32,
     ) -> (f32, bool) {
-        // MLTTP/MLTBTM resolve a flagged front even when restoration to
-        // wilting point consumed all its ice in FRZNG.
-        let active = |f: &FrostFineLayerState| f.fgfrst != 0. || f.slsic_m > 0.;
-        let Some(i) = (if top {
-            fine.iter().position(active)
-        } else {
-            fine.iter().rposition(active)
-        }) else {
-            return (energy, false);
-        };
         let f = &mut fine[i];
         let layer = &layers[f.layer_index - 1];
         let e = &mut exchange[f.layer_index - 1];
@@ -1022,10 +1020,17 @@ impl Frost {
                 break;
             }
             let energy_j_m2 = bottom_flux_w_m2 * remaining_seconds;
+            let Some(index) = fine_layers
+                .iter()
+                .rposition(FrostFineLayerState::active_front)
+            else {
+                break;
+            };
             let (remaining_energy_j_m2, thawed) = Self::thaw_front(
                 fine_layers,
                 exchange_layers,
                 water_layers,
+                index,
                 energy_j_m2,
                 false,
                 watbtm_m,
@@ -1099,18 +1104,27 @@ impl Frost {
         }
         let mut remaining_seconds = FROST_RUNTIME_SECONDS_PER_HOUR;
 
+        let mut carried_resistance = None;
         while remaining_seconds > WB11_ZERO_THRESHOLD {
-            let depth = Self::derived_frost_depths_from_fine_state(fine_layers);
-            let resistance_m2_c_w = Self::thaw_surface_heat_path(
-                fine_layers,
-                water_layers,
-                ksoil,
-                depth,
-                snow_depth_m,
-                snow_conductivity_w_m_k,
-                residue_depth_m,
-                residue_conductivity_w_m_k,
-            );
+            let Some(index) = fine_layers
+                .iter()
+                .position(FrostFineLayerState::active_front)
+            else {
+                break;
+            };
+            let previous_thickness = fine_layers[index].slfsd_m;
+            let resistance_m2_c_w = carried_resistance.unwrap_or_else(|| {
+                Self::thaw_surface_heat_path(
+                    fine_layers,
+                    water_layers,
+                    ksoil,
+                    Self::derived_frost_depths_from_fine_state(fine_layers),
+                    snow_depth_m,
+                    snow_conductivity_w_m_k,
+                    residue_depth_m,
+                    residue_conductivity_w_m_k,
+                )
+            });
             let top_flux_w_m2 = surface_temp_c / resistance_m2_c_w;
             if top_flux_w_m2 <= WB11_ZERO_THRESHOLD {
                 break;
@@ -1120,6 +1134,7 @@ impl Frost {
                 fine_layers,
                 exchange_layers,
                 water_layers,
+                index,
                 energy_j_m2,
                 true,
                 ponded,
@@ -1133,6 +1148,32 @@ impl Frost {
                 || remaining_energy_j_m2 <= WB11_ZERO_THRESHOLD
             {
                 break;
+            }
+            // MLTTP extends the existing resistance after clearing a cell.
+            if !fine_layers[index].active_front() {
+                let mut resistance = resistance_m2_c_w;
+                for (offset, cell) in fine_layers[index..].iter().enumerate() {
+                    let path = if offset == 0 {
+                        previous_thickness - cell.slfsd_m
+                    } else if cell.fgfrst == 0. || cell.fgfrst == 3. {
+                        Self::fine_layer_unfrozen_depth_m(cell)
+                    } else {
+                        0.
+                    };
+                    let layer = &water_layers[cell.layer_index - 1];
+                    let k = Self::unfrozen_soil_conductivity_w_m_k(
+                        cell.slsw_theta,
+                        layer.bulk_density_kg_m3,
+                        ksoil,
+                    );
+                    if k > 0. {
+                        resistance += path / k;
+                    }
+                    if offset > 0 && cell.active_front() {
+                        break;
+                    }
+                }
+                carried_resistance = Some(resistance);
             }
         }
     }
@@ -1398,6 +1439,7 @@ impl Frost {
         let mut layers = Vec::new();
         let mut exchange = Vec::new();
         let mut fine = Vec::new();
+        let mut layer_top_m = 0.;
         for (i, l) in column.layers.iter().enumerate() {
             let n = if i < 2 {
                 controls.fine_top
@@ -1423,14 +1465,16 @@ impl Frost {
                 soil_water_m: l.st + l.wp * l.dz,
                 ..Default::default()
             });
-            for _ in 0..n {
+            for cell in 1..=n {
                 fine.push(FrostFineLayerState {
+                    bottom_depth_m: layer.fine_layer_thickness_m * cell as f32 + layer_top_m,
                     layer_index: i + 1,
                     fine_layer_thickness_m: layer.fine_layer_thickness_m,
                     slsw_theta: layer.thetdr + layer.theta_m / layer.dg_m,
                     ..Default::default()
                 });
             }
+            layer_top_m += l.dz;
             layers.push(layer);
         }
         Self {
@@ -1877,7 +1921,7 @@ mod conductivity_tests {
             }];
             let mut exchange = [FrostLayerExchangeState::default()];
             let mut held = 0.;
-            Frost::thaw_front(&mut cell, &mut exchange, &layer, 1., true, &mut held);
+            Frost::thaw_front(&mut cell, &mut exchange, &layer, 0, 1., true, &mut held);
             assert_eq!(Frost::derived_frost_depths_from_fine_state(&cell).frdp, 0.);
             assert_eq!(cell[0].slsic_m, 0.);
             assert!((cell[0].slsw_theta - 0.147395298).abs() < 1e-12);
@@ -2030,6 +2074,77 @@ mod tests {
     }
 
     #[test]
+    fn separated_frost_ends_at_the_indexed_soil_cell_boundary() {
+        // January 1, 1999. LOCATE starts the lower heat path in cell 8
+        // of layer 2 when the last frozen cell ends at 170 mm.
+        let layer = FrostLayerWaterState {
+            dg_m: 0.1,
+            fine_layer_count: 10,
+            ..Default::default()
+        };
+        let layers = [layer.clone(), layer];
+        let mut cells = Vec::new();
+        for i in 0..20 {
+            let mut cell = FrostFineLayerState {
+                layer_index: i / 10 + 1,
+                bottom_depth_m: 0.01 * (i % 10 + 1) as f32 + 0.1 * (i / 10) as f32,
+                fine_layer_thickness_m: 0.01,
+                ..Default::default()
+            };
+            if i == 0 || (5..17).contains(&i) {
+                cell.fgfrst = 1.;
+                cell.slfsd_m = 0.01;
+            }
+            cells.push(cell);
+        }
+        let front = Frost::derived_frost_depths_from_fine_state(&cells);
+        assert_eq!(front.frdp, 0.17);
+        assert_eq!(Frost::locate_heat_path_cell(&layers, front.frdp, false), 17);
+    }
+
+    #[test]
+    fn surface_thaw_carries_resistance_across_a_zero_thickness_front() {
+        let cell = FrostFineLayerState {
+            layer_index: 1,
+            fine_layer_thickness_m: 0.01,
+            fgfrst: 2.,
+            slsic_m: 0.00001,
+            ..Default::default()
+        };
+        let mut cells = [
+            cell.clone(),
+            FrostFineLayerState {
+                slfsd_m: 0.01,
+                slsic_m: 0.001,
+                fgfrst: 1.,
+                ..cell
+            },
+        ];
+        // Zero retreat in the first cell adds zero resistance. The same
+        // 10 W/m² flux therefore supplies both cells for the whole hour.
+        let temp = 10. * 0.005 / 1.75;
+        let mut ponded = 0.;
+        Frost::thaw_fine_top_with_resistance_feedback(
+            &mut cells,
+            &mut [FrostLayerExchangeState::default()],
+            &[FrostLayerWaterState {
+                bulk_density_kg_m3: 1300.,
+                ..Default::default()
+            }],
+            temp,
+            0.,
+            1.,
+            0.,
+            1.,
+            1.,
+            &mut ponded,
+        );
+        assert_eq!(cells[0].slsic_m, 0.);
+        let expected = 0.00101 - 36000. / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3;
+        assert!((cells[1].slsic_m - expected).abs() < 1e-9);
+    }
+
+    #[test]
     fn incipient_surface_ice_caps_the_thawed_interval_above_deeper_frost() {
         // P143 on 2023/065. The top cell refreezes between hours 23 and 24.
         let mut cells = [
@@ -2039,6 +2154,7 @@ mod tests {
             },
             FrostFineLayerState {
                 fine_layer_thickness_m: 0.01,
+                bottom_depth_m: 0.02,
                 fgfrst: 3.,
                 slfsd_m: 0.00405,
                 slsic_m: 0.00055,
@@ -2145,6 +2261,7 @@ mod tests {
             layer_index: 1,
             fine_layer_thickness_m: 0.01,
             slfsd_m: 0.01,
+            bottom_depth_m: 0.1,
             slsic_m: 0.0024148987,
             slsw_theta: 0.23316997,
             fgfrst: 1.,
