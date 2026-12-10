@@ -251,7 +251,11 @@ impl Frost {
             } else if frozen_m >= fine.fine_layer_thickness_m - WB11_ZERO_THRESHOLD {
                 Self::push_frost_segment(&mut segments, true, fine.fine_layer_thickness_m);
             } else if (flag - 3.0).abs() <= WB11_ZERO_THRESHOLD {
-                Self::push_frost_segment(&mut segments, false, thawed_m);
+                if let Some((false, length_m)) = segments.last_mut() {
+                    *length_m = (*length_m + fine.fine_layer_thickness_m) - frozen_m;
+                } else {
+                    Self::push_frost_segment(&mut segments, false, thawed_m);
+                }
                 Self::push_frost_segment(&mut segments, true, frozen_m);
             } else {
                 Self::push_frost_segment(&mut segments, true, frozen_m);
@@ -2425,6 +2429,33 @@ mod tests {
         assert_eq!(cells[0].slsic_m, 0.);
         let expected = 0.00101 - 36000. / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3;
         assert!((cells[1].slsic_m - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn p2_partial_thaw_keeps_the_heat_path_in_cell_eleven() {
+        let mut cells = vec![
+            FrostFineLayerState {
+                fine_layer_thickness_m: 0.01,
+                ..Default::default()
+            };
+            12
+        ];
+        cells[4].fgfrst = 3.;
+        cells[4].slfsd_m = 0.0060492363;
+        for cell in &mut cells[5..11] {
+            cell.fgfrst = 1.;
+            cell.slfsd_m = cell.fine_layer_thickness_m;
+        }
+        let layers = vec![
+            FrostLayerWaterState {
+                fine_layer_count: 10,
+                dg_m: 0.1,
+                ..Default::default()
+            };
+            2
+        ];
+        let front = Frost::derived_frost_depths_from_fine_state(&cells);
+        assert_eq!(Frost::locate_heat_path_cell(&layers, front.frdp, false), 10);
     }
 
     #[test]
