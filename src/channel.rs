@@ -37,31 +37,26 @@ impl Inflow for Hill {
             }
         } else {
             let a = f64::from(volume / (self.peak * td));
-            let (mut lo, mut hi) = (0., 1. / a);
-            for _ in 0..60 {
-                let u = (lo + hi) / 2.;
-                if -(-u).exp_m1() / u > a {
-                    lo = u;
-                } else {
-                    hi = u;
-                }
-            }
-            let u = ((lo + hi) / 2.) as f32;
+            let u = openwepp_climate_runtime_adapter::solve_eqroot(a)? as f32;
             let tc = td / 2.67;
             let mut shape = [0.; N + 1];
+            let mut sum = 0.;
             for (i, v) in shape.iter_mut().enumerate().skip(start) {
                 let t = i as f32 * DT;
                 if t <= td {
-                    *v = self.peak
-                        * (if t <= tc {
-                            u / tc * (t - tc)
-                        } else {
-                            u / (td - tc) * (tc - t)
-                        })
-                        .exp();
+                    let exponent = if t <= tc {
+                        u / tc * (t - tc)
+                    } else {
+                        u / (td - tc) * (tc - t)
+                    };
+                    *v = self.peak * f64::from(exponent).exp() as f32;
+                    sum += *v;
                 }
             }
-            let sum = shape[1..].iter().sum::<f32>() * DT;
+            if start == 0 {
+                sum -= shape[0];
+            }
+            let sum = sum * DT;
             if sum > 1e-32 {
                 for (i, v) in q.iter_mut().enumerate().skip(start) {
                     *v += shape[i] * (volume / sum);
@@ -94,7 +89,9 @@ impl Geometry {
             let ap = self.perimeter(y);
             let rh = area / ap;
             let ry = b / ap - 2. * area / (ap * ap) * (1. + s / y).sqrt();
-            let qi = self.slope.sqrt() / self.rough * area * rh.powf(2. / 3.);
+            let qi = self.slope.sqrt() / self.rough
+                * area
+                * f64::from(rh).powf(f64::from(2_f32 / 3.)) as f32;
             let dy = (q / qi - 1.) / (b / area + 2. / 3. * ry / rh);
             y += dy;
             if dy.abs() / y.max(1.) < 1e-6 {
@@ -105,7 +102,10 @@ impl Geometry {
     }
     fn perimeter(&self, y: f32) -> f32 {
         let s = self.focal;
-        2. * (y * (s + y)).sqrt() + 2. * s * ((1. + y / s).sqrt() + (y / s).sqrt()).ln()
+        // Forest portable_math.c evaluates real32 logarithms, powers and
+        // exponentials in double, then rounds once back to real32.
+        let log_arg = (1. + y / s).sqrt() + (y / s).sqrt();
+        2. * (y * (s + y)).sqrt() + 2. * s * f64::from(log_arg).ln() as f32
     }
 }
 
@@ -190,9 +190,13 @@ impl Reach {
         let mut side = [0.; N + 1];
         top[0] = self.prev_top;
         side[0] = self.prev_side;
-        let slow = h[0].slow() + h[1].slow();
+        let side_lateral = h[0].lateral + h[1].lateral;
+        let side_base = h[0].base + h[1].base;
+        let slow = side_lateral + side_base;
         let surf = h[0].surface + h[1].surface;
-        let vol = slow + surf + local - loss;
+        // WSHCQI adds each subsurface volume to the surface total before
+        // admitting baseflow, while WSHCHR adds the two daily rates separately.
+        let vol = surf + h[0].lateral + h[1].lateral + side_base + local - loss;
         if vol <= slow || surf <= 0. {
             side[start..].fill(vol / 86400.);
         } else {
@@ -200,12 +204,14 @@ impl Reach {
                 hill.distribute(hill.surface * ((vol - slow) / surf), start, &mut side)?;
             }
             for v in &mut side[start..] {
-                *v += slow / 86400.;
+                *v += side_lateral / 86400.;
+                *v += side_base / 86400.;
             }
         }
         h[2].distribute(h[2].surface, start, &mut top)?;
         for v in &mut top[start..] {
-            *v += h[2].slow() / 86400.;
+            *v += h[2].lateral / 86400.;
+            *v += h[2].base / 86400.;
         }
         // WSHCHR admits each upstream channel at the head, including
         // tributaries listed in the left and right channel slots. After

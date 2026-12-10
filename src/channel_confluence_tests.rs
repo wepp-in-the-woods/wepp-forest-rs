@@ -128,3 +128,21 @@ fn top_fed_day_204_cached_depth_preserves_the_cunge_width() {
     assert_eq!(manning.depth(&g, 2.79962364402e-7), 0.000918719684705);
     assert_eq!(manning.width, 0.7);
 }
+
+#[test]
+fn palouse_shaped_hill_inflow_on_2009_day_349() {
+    // CHRQIN and WSHCHR at the head of the original harvest channel.
+    let hill = Hill {
+        surface: 159.707763672,
+        duration: 14400.,
+        peak: 0.015020401217,
+        lateral: 4.69304990768,
+        base: 7.05019378662,
+        ..Hill::default()
+    };
+    let mut q = [0.; N + 1];
+    hill.distribute(hill.surface, 1, &mut q).unwrap();
+    let endpoint = |i: usize| q[i] + hill.lateral / 86400. + hill.base / 86400.;
+    assert_eq!(endpoint(1), 0.00863360147923);
+    assert_eq!(endpoint(2), 0.00926137901843);
+}

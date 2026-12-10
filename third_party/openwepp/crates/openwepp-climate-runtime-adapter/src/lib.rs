@@ -773,7 +773,8 @@ fn build_dblex_shape(
 }
 
 #[allow(clippy::many_single_char_names)]
-fn solve_eqroot(a: f64) -> Result<f64, SharedClimateRuntimeInputError> {
+/// WEPP's EQROOT iteration for storm disaggregation and shaped channel inflow.
+pub fn solve_eqroot(a: f64) -> Result<f64, SharedClimateRuntimeInputError> {
     if !(a > 0.0 && a <= 1.0) {
         return Err(SharedClimateRuntimeInputError::DisaggregationRootSolveDomain { a });
     }
