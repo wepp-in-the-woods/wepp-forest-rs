@@ -15,8 +15,8 @@ The first delivery target is a continuous forest hillslope run that takes an exi
 ## M5 original project replays
 
 The hillslope driver now runs P326 with Forest’s daily water balance and P962
-with its corn/soybean management history. P325 covers five OFEs with mixed
-snow and bare ground against the OFE-local winter reference b84898a. The 45-year hand-to-mouth-drought P1 tests hourly
+with its corn/soybean management history. The five-OFE P325 hillslope and
+three-OFE Charleston road benchmark use b84898a for mixed snow and bare ground. The 45-year hand-to-mouth-drought P1 tests hourly
 adjusted conductivity and return flow. Palouse routes all three original passes from either producer. The
 subtle-shipowner watershed routes 37 dated hillslope passes through
 15 channels and preserves all 5,479 outlet dates. Open paths include

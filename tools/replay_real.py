@@ -22,17 +22,18 @@ FIELDS = {
 
 SUPPORT = "chan.inp chntyp.txt gwcoeff.txt pmetpara.txt snow.txt wepp_ui.txt".split()
 # Project, hillslope, first calendar year, duration, OFEs, archived support.
-MIXED_PROJECT = "srivas42_claustrophobic_shortcut_p325"
+P325 = "srivas42_claustrophobic_shortcut_p325"
 MIXED_PIN = "b84898a8f992a818bf0a4fcc82d6610329b4bcb0"
 # Complete source tree identities from the selected Forest commit.
 MIXED_TREES = {"src": "253001bd1e0ae799e4d55ad466abe7179046f7de",
                "fpm-src": "12a3cfed1b3e0f6a05554f8f38adddf65c9c4952"}
 MIXED_BINARY_SHA256 = "0bbcd01bc1418954f2ca5af5e946c8e86f0b7f91fe07909e21f3bcbcea1db502"
 CHARLESTON = "roads_native_accounting/watchlist/roads-broad-charleston_cap"
+MIXED_SNOW_PROJECTS = {P325, CHARLESTON}
 CASES = [
     ("delicate_game_pw0", 165, 1, 3, 1, SUPPORT),
     ("srivas42_claustrophobic_shortcut_p326", 326, 2020, 6, 1, []),
-    (MIXED_PROJECT, 325, 2020, 6, 5, []),
+    (P325, 325, 2020, 6, 5, []),
     ("dumbfounded_patentee_p962", 962, 2008, 17, 1, []),
     ("srivas42_claustrophobic_shortcut_p26", 26, 2020, 6, 5, []),
     ("up_pedantry_h5", 5, 2020, 6, 3, SUPPORT),
@@ -201,20 +202,25 @@ def replay(case, work, forest, rust, extract):
 
         with path.open() as stream:
             actual = records(csv.DictReader(stream), key, [v[0] for v in FIELDS[mode]])
-        if project == MIXED_PROJECT and mode == "daily":
+        if project in MIXED_SNOW_PROJECTS and mode == "daily":
             columns = [column[1] for column in FIELDS[mode]]
             def pair(day, ofe, name):
                 return [rows[day, ofe][columns.index(name)] for rows in (actual, reference)]
-            result["mixed_snow_rain_mm"] = {
-                str(ofe): pair("2020-01-31", ofe, "RM") for ofe in (4, 5)
-            }
-            result["may_11_ofe5_mm"] = {
-                "opening_snow": pair("2022-05-10", 5, "Snow-Water"),
-                "closing_snow": pair("2022-05-11", 5, "Snow-Water"),
-                "precipitation": pair("2022-05-11", 5, "P"),
-                "liquid": pair("2022-05-11", 5, "RM"),
-                "closing_soil": pair("2022-05-11", 5, "SoilWaterTotal"),
-            }
+            if project == P325:
+                result["mixed_snow_rain_mm"] = {
+                    str(ofe): pair("2020-01-31", ofe, "RM") for ofe in (4, 5)
+                }
+                result["may_11_ofe5_mm"] = {
+                    "opening_snow": pair("2022-05-10", 5, "Snow-Water"),
+                    "closing_snow": pair("2022-05-11", 5, "Snow-Water"),
+                    "precipitation": pair("2022-05-11", 5, "P"),
+                    "liquid": pair("2022-05-11", 5, "RM"),
+                    "closing_soil": pair("2022-05-11", 5, "SoilWaterTotal"),
+                }
+            else:
+                result["year9_day60_liquid_mm"] = {
+                    str(ofe): pair("0009-03-01", ofe, "RM") for ofe in (1, 2, 3)
+                }
         if mode == "daily":
             result["water_history"] = water_history(output/f"H{number}.{ext}.dat", path)
         comparison = compare(mode, actual, reference)
@@ -262,9 +268,15 @@ def validate(cases, require_complete):
     if h5["forest_exit"] != -signal.SIGFPE or "SIGFPE" not in h5.get("forest_signature", ""):
         raise ValueError("H5: expected pinned Forest SIGFPE")
 
-    case = cases[MIXED_PROJECT]
-    if case["reference"]["commit"] != MIXED_PIN:
-        raise ValueError("P325 requires the local winter-release comparator")
+    case = cases[P325]
+    for project in MIXED_SNOW_PROJECTS:
+        if cases[Path(project).name]["reference"]["commit"] != MIXED_PIN:
+            raise ValueError(f"{project} requires the local winter-release comparator")
+    charleston = cases[Path(CHARLESTON).name]
+    for ofe, expected in (("1", 35.50), ("2", 51.80), ("3", 51.80)):
+        pair = charleston["year9_day60_liquid_mm"][ofe]
+        if any(abs(value - expected) > .00501 for value in pair):
+            raise ValueError(f"Charleston year 9 day 60 OFE {ofe} liquid (Rust, Forest): {pair}")
     for ofe, expected in (("4", 2.53), ("5", 6.39)):
         if any(abs(value - expected) > .00501 for value in case["mixed_snow_rain_mm"][ofe]):
             raise ValueError(f"P325 liquid input on 2020-01-31 OFE {ofe}")
@@ -300,7 +312,7 @@ def validate(cases, require_complete):
 
 
 def mixed_binary(repo, destination, supplied):
-    binary = destination/"wepp_p325_hill"
+    binary = destination/"wepp_mixed_snow_hill"
     if supplied:
         shutil.copyfile(supplied, binary)
         digest = hashlib.sha256(binary.read_bytes()).hexdigest()
@@ -362,9 +374,10 @@ def main():
     }
     for case in CASES:
         name = Path(case[0]).name
-        ref = selected if name == MIXED_PROJECT else binary
+        mixed = case[0] in MIXED_SNOW_PROJECTS
+        ref = selected if mixed else binary
         result = replay(case, dest/name, ref, rust, extract)
-        result["reference"] = {"commit": MIXED_PIN if name == MIXED_PROJECT else PIN,
+        result["reference"] = {"commit": MIXED_PIN if mixed else PIN,
                                "binary": ref.name, "sha256": hashlib.sha256(ref.read_bytes()).hexdigest()}
         report["cases"][name] = result
         print(name, result["status"], result.get("first", result.get("rust_signature", "")), flush=True)

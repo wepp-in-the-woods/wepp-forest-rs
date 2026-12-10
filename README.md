@@ -517,7 +517,7 @@ Each Rust run emits 118,927 timestep keys, with 429 fewer than the candidate and
 Build with `cargo build --release --locked`, then run
 `python3 tools/replay_real.py ../wepp-forest NEW_DIR --validate`.
 The original inputs and dated hillslope executable come from Forest
-`b96bfced25b7388e930100693f5549df93375a99`. P325 uses the mixed-snow
+`b96bfced25b7388e930100693f5549df93375a99`. P325 and the Charleston road benchmark use the mixed-snow
 reference `b84898a8f992a818bf0a4fcc82d6610329b4bcb0`. The replay
 reconstructs its sources from the archived `src` and `fpm-src` trees and
 `tools/p325-local-winter-water.patch`, verifies both complete Git tree IDs,
@@ -538,7 +538,7 @@ outlet events respectively. Both Rust runs stopped opening wepp_ui.txt.
 Its absence selects daily WATBAL in Forest. H5 is a reference failure on
 OFE 1 on August 25, 2025, where EVAPPM receives NaN dew point from climate
 line 2079. The Charleston road benchmark is a separate 16-year,
-three-OFE comparison. Forest produced 17,532 daily OFE rows and 441 outlet
+three-OFE comparison. The dated Forest release produced 17,532 daily OFE rows and 441 outlet
 events. The baseline Rust executable stopped at its CLIGEN 4.31 header.
 
 The daily balance now runs P326 from 2020 through 2025 using the five
@@ -575,9 +575,14 @@ Their roots reach 0.000678843 and 0.00998663 m. The day-258 date enables
 senescence after the heat threshold. In year 3 this occurs on day 342.
 On year 1 day 297 the incoming sediment deposits within OFE 3. Integrating
 the deposition rate through that steep segment closes the numerical flux
-check. Both engines produce all 17,532 daily rows, 2,394 element records
-and 441 outlet dates. On year 10, August 17, road-surface sediment leaving
-OFE 1 is 3.281 kg/m in Rust against 6.900 kg/m in Forest.
+check. The Charleston replay compares all 16 years against the selected
+mixed-snow reference, with 17,532 daily OFE rows, 2,394 element rows and 441
+outlet dates in each engine. On year 9 day 60, bare OFE 1 receives 35.50 mm
+of rain. OFEs 2 and 3 each release 16.30 mm of stored snow, bringing liquid
+input to 51.80 mm in both Rust and Forest b84898a. The historical b96bfced
+executable reported 35.50 mm on those snow-covered OFEs.
+At Rust d9316fc on year 10, August 17, road-surface sediment leaving OFE 1
+was 3.281 kg/m against 6.900 kg/m in Forest.
 
 For locally mounted original projects, run
 `python3 tools/replay_local.py ../wepp-forest NEW_DIR --validate`.
