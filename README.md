@@ -573,6 +573,11 @@ retaining living interception mass. On year 1 day 123, FILL and FOREST
 start with 0.000143818 and 0.00756563 kg/m² of aboveground biomass.
 Their roots reach 0.000678843 and 0.00998663 m. The day-258 date enables
 senescence after the heat threshold. In year 3 this occurs on day 342.
+On year 1 day 297 the incoming sediment deposits within OFE 3. Integrating
+the deposition rate through that steep segment closes the numerical flux
+check. Both engines produce all 17,532 daily rows, 2,394 element records
+and 441 outlet dates. On year 10, August 17, road-surface sediment leaving
+OFE 1 is 3.281 kg/m in Rust against 6.900 kg/m in Forest.
 
 For locally mounted original projects, run
 `python3 tools/replay_local.py ../wepp-forest NEW_DIR --validate`.

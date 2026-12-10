@@ -272,7 +272,7 @@ def validate(cases, require_complete):
             raise ValueError("P325 OFE 5 snow release lost before water balance")
 
     for name in {"delicate_game_pw0", "srivas42_claustrophobic_shortcut_p325",
-                 "srivas42_claustrophobic_shortcut_p326", "dumbfounded_patentee_p962", *require_complete}:
+                 "srivas42_claustrophobic_shortcut_p326", "dumbfounded_patentee_p962", Path(CHARLESTON).name, *require_complete}:
         case = cases[name]
         if "rust_signature" in case or case["status"] == "reference failure":
             raise ValueError(f"{name}: comparison incomplete: {case.get('rust_signature', case['status'])}")
