@@ -18,6 +18,8 @@ from replay_p1 import stage_executable
 COMMON_SUPPORT = "chan.inp chntyp.txt gwcoeff.txt pmetpara.txt wepp_ui.txt".split()
 # Project, first calendar year, years, OFEs, additional files, input manifest digest.
 CASES = [
+    ("nonstop-shroud", 1990, 31, 1, ["snow.txt"],
+     "e09689e2c68998a232c5e813297ab4ee371520ade79c9278db9a1439cc8607f2"),
     ("unwritten-default", 1983, 38, 1, [],
      "bc10c8d88e26fd1127780d78577f0e40a68690c48eee2b65fe8b513d1e768e22"),
     ("incorporate-cerebrum", 2002, 22, 1, ["tc.txt"],
@@ -76,7 +78,8 @@ def main():
         print(project, result["status"], result.get("first", result.get("rust_signature", "")), flush=True)
     (dest/"report.json").write_text(json.dumps(report, indent=2) + "\n")
     if args.validate:
-        counts = {"unwritten-default": (13880, 914, 2),
+        counts = {"nonstop-shroud": (11323, 914, 183),
+                  "unwritten-default": (13880, 914, 2),
                   "incorporate-cerebrum": (8035, 1942, 1517),
                   "mdobre-arcane-conformation": (16437, 3192, 2242),
                   "rlew-international-refuge": (2192, 144, 0),
