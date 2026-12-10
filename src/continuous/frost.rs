@@ -808,6 +808,7 @@ impl Frost {
                 remaining_seconds -= frozen * FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 / flux;
             }
         }
+        let mut entering_bottom_front = frzflg == 1.;
         while remaining_seconds > WB11_ZERO_THRESHOLD {
             let depth = Self::derived_frost_depths_from_fine_state(fine_layers);
             let (resistance_m2_c_w, _, _) = Self::frost_surface_heat_path(
@@ -842,6 +843,17 @@ impl Frost {
             };
             if freeze_flux_w_m2 <= WB11_ZERO_THRESHOLD {
                 break;
+            }
+
+            // FRZNG restores the dry-point concentration when LOCATE revisits
+            // a fully frozen cell at the start of bottom freezing.
+            if entering_bottom_front {
+                let index = Self::locate_heat_path_cell(water_layers, depth.frdp, false);
+                let cell = &mut fine_layers[index];
+                if cell.fgfrst == 1. && cell.slfsd_m == cell.fine_layer_thickness_m {
+                    cell.slsw_theta = water_layers[cell.layer_index - 1].thetdr;
+                }
+                entering_bottom_front = false;
             }
 
             let energy_for_remaining_hour_j_m2 = freeze_flux_w_m2 * remaining_seconds;
@@ -2120,6 +2132,57 @@ mod tests {
     }
 
     #[test]
+    fn bottom_freezing_restores_the_revisited_full_cell_to_dry_point() {
+        // P143, 1986/042 hour 3: LOCATE selects the tenth frozen 10 mm cell.
+        let layer = FrostLayerWaterState {
+            layer_index: 1,
+            dg_m: 0.1,
+            fine_layer_count: 10,
+            thetdr: 0.12987293,
+            ..Default::default()
+        };
+        let cell = FrostFineLayerState {
+            layer_index: 1,
+            fine_layer_thickness_m: 0.01,
+            slfsd_m: 0.01,
+            slsic_m: 0.0024148987,
+            slsw_theta: 0.23316997,
+            fgfrst: 1.,
+        };
+        for (branch, temperature, expected) in [
+            (1., -1., layer.thetdr),
+            (1., 1., cell.slsw_theta),
+            (2., -1., cell.slsw_theta),
+        ] {
+            let mut cells = vec![cell.clone(); 10];
+            let mut bottom_water = 0.;
+            let mut ponded = 0.;
+            Frost::freeze_fine_front_with_resistance_feedback(
+                &mut cells,
+                &mut [FrostLayerExchangeState::default()],
+                std::slice::from_ref(&layer),
+                branch,
+                temperature,
+                0.,
+                0.,
+                1.,
+                0.,
+                1.,
+                &mut bottom_water,
+                1.,
+                &mut ponded,
+            );
+            assert_eq!(cells[9].slsw_theta, expected);
+            assert!(cells[..9].iter().all(|c| c.slsw_theta == cell.slsw_theta));
+            assert!(
+                cells
+                    .iter()
+                    .all(|c| c.slsic_m == cell.slsic_m && c.slfsd_m == cell.slfsd_m)
+            );
+        }
+    }
+
+    #[test]
     fn ponded_water_refreezes_through_surface_residue() {
         // Forest P143, 1994/365 hour 16. A 6.90 mm residue layer covers frozen soil.
         let initial_pond = 0.00045586625;
@@ -2138,7 +2201,11 @@ mod tests {
             Frost::freeze_fine_front_with_resistance_feedback(
                 &mut cells,
                 &mut [FrostLayerExchangeState::default()],
-                &[FrostLayerWaterState::default()],
+                &[FrostLayerWaterState {
+                    fine_layer_count: 1,
+                    dg_m: 0.01,
+                    ..Default::default()
+                }],
                 1.,
                 -2.2532547,
                 0.,
