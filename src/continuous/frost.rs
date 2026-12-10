@@ -241,6 +241,12 @@ impl Frost {
                 Self::push_frost_segment(&mut segments, false, fine.fine_layer_thickness_m);
                 segments.push((true, 0.));
             } else if frozen_m <= WB11_ZERO_THRESHOLD {
+                if flag == 2.
+                    && fine.slsic_m > 0.
+                    && segments.last().is_some_and(|&(frozen, _)| !frozen)
+                {
+                    segments.push((true, 0.));
+                }
                 Self::push_frost_segment(&mut segments, false, fine.fine_layer_thickness_m);
             } else if frozen_m >= fine.fine_layer_thickness_m - WB11_ZERO_THRESHOLD {
                 Self::push_frost_segment(&mut segments, true, fine.fine_layer_thickness_m);
@@ -2408,6 +2414,36 @@ mod tests {
         assert_eq!(cells[0].slsic_m, 0.);
         let expected = 0.00101 - 36000. / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3;
         assert!((cells[1].slsic_m - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn p47_residual_ice_preserves_the_lower_frost_boundary() {
+        let mut cells = [
+            FrostFineLayerState {
+                fine_layer_thickness_m: 0.01,
+                bottom_depth_m: 0.01,
+                fgfrst: 2.,
+                slfsd_m: 0.0056738914,
+                slsic_m: 0.001310817,
+                ..Default::default()
+            },
+            FrostFineLayerState {
+                fine_layer_thickness_m: 0.01,
+                bottom_depth_m: 0.02,
+                fgfrst: 2.,
+                slsic_m: 0.000004349843,
+                ..Default::default()
+            },
+        ];
+        let depth = Frost::derived_frost_depths_from_fine_state(&cells);
+        assert_eq!(depth.tfrdp, cells[0].slfsd_m);
+        assert_eq!(depth.tthawd, 0.01);
+        assert_eq!(depth.frdp, 0.01);
+
+        cells[1].slsic_m = 0.;
+        let depth = Frost::derived_frost_depths_from_fine_state(&cells);
+        assert_eq!(depth.frdp, cells[0].slfsd_m);
+        assert_eq!(depth.tthawd, 0.);
     }
 
     #[test]
