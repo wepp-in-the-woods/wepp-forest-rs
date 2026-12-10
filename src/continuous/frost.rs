@@ -117,6 +117,7 @@ pub(super) struct Frost {
     ponded: f32,
     bottom_water: f32,
     frozen_at_ingress: bool,
+    ran_this_day: bool,
     cycles: u32,
     cycle_armed: bool,
     frost_free_days: u8,
@@ -1512,6 +1513,7 @@ impl Frost {
             ponded: 0.,
             bottom_water: 0.,
             frozen_at_ingress: false,
+            ran_this_day: false,
             cycles: 0,
             cycle_armed: false,
             frost_free_days: 0,
@@ -1581,6 +1583,7 @@ impl Frost {
             || self.fine[0].slsic_m >= 1e-5
     }
     pub(super) fn ingress(&mut self, col: &Column) {
+        self.ran_this_day = false;
         let mut start = 0;
         let frozen = self.frozen();
         self.frozen_at_ingress = frozen;
@@ -1640,6 +1643,7 @@ impl Frost {
             }
             Self::reset_unfrozen_cells(&mut self.fine, &mut self.exchange, &self.layers);
         }
+        self.ran_this_day = true;
         let snow = snow as f32;
         let snow_k = Self::snow_k(density.into(), self.controls.ksnowf as f32);
         let residue_k = 0.05 * self.controls.kresf as f32;
@@ -1789,6 +1793,10 @@ impl Frost {
         }
     }
     pub(super) fn finish(&mut self, col: &mut Column) {
+        // WINTER can process snow for a whole day without calling FROSTN.
+        if !self.ran_this_day {
+            return;
+        }
         Self::aggregate_active_layers_from_fine_state(
             &mut self.fine,
             &mut self.exchange,
@@ -1970,8 +1978,7 @@ mod conductivity_tests {
         assert!(!thawed.surface_frozen());
     }
 
-    #[test]
-    fn thawed_p2_percolation_uses_the_arithmetic_conductivity() {
+    fn p1_column_and_frost() -> (crate::continuous::soil::Column, super::Frost) {
         use super::Frost;
         use crate::continuous::soil::Column;
         use openwepp_input_contract::parsers::{climate, frost, soil};
@@ -1983,24 +1990,54 @@ mod conductivity_tests {
             },
         )
         .unwrap();
-        let mut column = Column::new(&profile, 0, true).unwrap();
+        let column = Column::new(&profile, 0, true).unwrap();
         let monthly = climate::ClimateMonthlyStats {
             obmaxt: [8.; 12],
             obmint: [-2.; 12],
             radave: [0.; 12],
             obrain: [0.; 12],
         };
-        let mut state = Frost::new(
+        let state = Frost::new(
             &column,
             &monthly,
             frost::FrostParseOutput::defaults_for_missing_file(frost::ParseMode::Compatibility),
         );
+        (column, state)
+    }
+
+    #[test]
+    fn inactive_frost_day_preserves_available_water_after_an_active_day() {
+        let (mut column, mut state) = p1_column_and_frost();
+        state.ingress(&column);
+        state.hour(46, -3., -3., 0., 0., 1., 0.2, 0.006, 0., 0., 0., 0.);
+        state.finish(&mut column);
+
+        // Start a thawed day beneath snow, as on P143 in February 1997.
+        // A small positive stock exposes a lossy round trip through concentration.
+        for cell in &mut state.fine {
+            cell.fgfrst = 0.;
+            cell.slfsd_m = 0.;
+            cell.slsic_m = 0.;
+        }
+        column.layers[0].st = 1e-10;
+        state.ingress(&column);
+        for _ in 0..24 {
+            state.hour(47, 5., 5., 0., 0., 1., 0.2, 0.006, 0., 0., 0.05, 300.);
+        }
+        state.finish(&mut column);
+        assert_eq!(column.layers[0].st, 1e-10);
+    }
+
+    #[test]
+    fn thawed_p2_percolation_uses_the_arithmetic_conductivity() {
+        let (mut column, mut state) = p1_column_and_frost();
         // Frozen at SOIL entry, fully thawed before the first PERC on
         // Palouse P2, 2008/052. GDB values of SSC and SSCV in m/s.
         state.fine[0].fgfrst = 2.;
         state.fine[0].slfsd_m = 0.005;
         state.fine[0].slsic_m = 0.001;
         state.ingress(&column);
+        state.hour(52, 0., 0., 0., 1., 0., 0.2, 0.006, 0., 0., 0.05, 300.);
         column.layers[0].frost_mean_k = 2.43e-6;
         column.layers[0].frost_k = 2.69976e-10;
         state.finish(&mut column);
