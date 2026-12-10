@@ -1002,6 +1002,7 @@ impl Frost {
         mut lower_flux_w_m2: f32,
         surface: Option<BottomOnlyThaw>,
         watbtm_m: &mut f32,
+        ponded: &mut f32,
     ) {
         let mut remaining_seconds = FROST_RUNTIME_SECONDS_PER_HOUR;
         let mut lower_depth = Self::derived_frost_depths_from_fine_state(fine_layers).frdp;
@@ -1039,6 +1040,10 @@ impl Frost {
                 false,
                 watbtm_m,
             );
+            if index == 0 && !fine_layers[0].active_front() {
+                fine_layers[0].slsw_theta += *ponded / fine_layers[0].fine_layer_thickness_m;
+                *ponded = 0.;
+            }
             let consumed_j_m2 = energy_j_m2 - remaining_energy_j_m2;
             if consumed_j_m2 > WB11_ZERO_THRESHOLD {
                 remaining_seconds = (remaining_seconds - consumed_j_m2 / bottom_flux_w_m2).max(0.0);
@@ -1728,6 +1733,7 @@ impl Frost {
                     initial_depth_m: depth.frdp,
                 }),
                 &mut self.bottom_water,
+                &mut self.ponded,
             );
         }
         if branch != 0. && self.controls.wint_red == 1 {
@@ -2320,6 +2326,46 @@ mod tests {
         );
         let expected_ice = 0.0027 - 10. * 3599. / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3;
         assert!((cells[6].slsic_m - expected_ice).abs() < 1e-9);
+    }
+
+    #[test]
+    fn bottom_thaw_returns_surface_pond_when_the_last_ice_melts() {
+        let thickness = 0.01;
+        let ice = 0.0001;
+        let frozen_thickness = 0.002;
+        let initial_pond = 0.00022115337;
+        let mut ponded = initial_pond;
+        let mut bottom_water = 0.;
+        let mut cells = [FrostFineLayerState {
+            layer_index: 1,
+            fine_layer_thickness_m: thickness,
+            bottom_depth_m: thickness,
+            fgfrst: 2.,
+            slfsd_m: frozen_thickness,
+            slsic_m: ice,
+            slsw_theta: 0.2,
+            ..Default::default()
+        }];
+        Frost::thaw_fine_bottom_with_resistance_feedback(
+            &mut cells,
+            &mut [FrostLayerExchangeState::default()],
+            &[FrostLayerWaterState::default()],
+            FrostSeasonalTemperatureCurve {
+                annual_mean_c: 0.,
+                amplitude_c: 0.,
+                phase_shift_days: 0.,
+            },
+            6.,
+            1.,
+            ice * FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 / FROST_RUNTIME_SECONDS_PER_HOUR,
+            None,
+            &mut bottom_water,
+            &mut ponded,
+        );
+        let expected = 0.2 * (thickness - frozen_thickness) + ice + initial_pond;
+        assert!(!cells[0].active_front());
+        assert_eq!(ponded, 0.);
+        assert!((cells[0].slsw_theta * thickness - expected).abs() < 1e-9);
     }
 
     #[test]
