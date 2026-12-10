@@ -71,6 +71,8 @@ struct Daily {
     ridge_height: f64,
     effective: f32,
     equivalent_runoff: f32,
+    group_forcing: Option<event::PeakForcing>,
+    terminating_ponds: Option<bool>,
     duration: f32,
     melt: bool,
     irs_weather: bool,
@@ -842,17 +844,21 @@ pub fn run_output(
             let saved_origin = *inverse_origin;
             let mut candidate = saved_origin;
             let augmented = route_surplus || (mixed && surplus_depth > 1e-6);
-            let (rain_peak, excess_duration) = event::peak_with_origin(
-                if augmented { alpha } else { equivalent_alpha },
-                effective,
-                length,
-                &rows,
-                storm_volume / effective,
-                if augmented { surplus_depth } else { 0. },
-                surplus_duration,
-                3.63e-8,
-                &mut candidate,
-            );
+            let forcing = event::PeakForcing {
+                alpha: if augmented { alpha } else { equivalent_alpha },
+                length: effective,
+                local_length: length,
+                storm: storm_volume / effective,
+                surplus: if augmented { surplus_depth } else { 0. },
+                rain_duration: surplus_duration,
+            };
+            let ponds = event::multiple_ponds(&rows);
+            let (rain_peak, excess_duration) = forcing.solve(&rows, ponds, 3.63e-8, &mut candidate);
+            // On total reinfiltration ROCHEK backs KPLANE up one OFE. If
+            // GRNA ran on the receiver, TP(2) is now the receiver's flag.
+            let terminating_ponds =
+                (prior_length > 0. && storm == 0. && q == 0. && rows.len() > 1).then_some(ponds);
+            let group_forcing = (multiple_ofes && storm > 0. && q > 0.).then_some(forcing);
             if q > 0. {
                 transfer.group_origin = Some(candidate);
             }
@@ -998,6 +1004,8 @@ pub fn run_output(
                 age: age.into(),
                 effective,
                 equivalent_runoff: surface_volume / effective,
+                group_forcing,
+                terminating_ponds,
                 duration: event_duration,
                 melt: melt_event,
                 irs_weather: irs_day,
@@ -1106,9 +1114,9 @@ pub fn run_output(
 
         trace_written |= trace == Some((year, julian));
         let mut transfer = Transfer::default();
-        let mut days = Vec::new();
+        let mut days: Vec<Daily> = Vec::new();
         for (step, width) in steps.iter_mut().zip(&widths) {
-            days.push(step(
+            let day = step(
                 d,
                 year,
                 julian,
@@ -1116,7 +1124,18 @@ pub fn run_output(
                 &mut transfer,
                 &mut previous_temp,
                 &mut inverse_origin,
-            )?);
+            )?;
+            if let Some(ponds) = day.terminating_ponds
+                && let Some(source) = days.last_mut()
+                && let Some(forcing) = source.group_forcing
+                && ponds != event::multiple_ponds(&source.rows)
+            {
+                let mut candidate = inverse_origin;
+                let (peak, _) = forcing.solve(&source.rows, ponds, 3.63e-8, &mut candidate);
+                source.duration = ((forcing.storm + forcing.surplus) / peak).clamp(1., 86400.);
+                transfer.group_origin = Some(candidate);
+            }
+            days.push(day);
         }
         if let Some(origin) = transfer.group_origin {
             inverse_origin = origin;

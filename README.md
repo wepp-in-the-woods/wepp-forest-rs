@@ -592,6 +592,37 @@ initial biomass. With the same bound, Rust completes the 2,192-day history,
 including all 144 element records. Across P1, P165, P23 and P11 the scheduled
 element reports reproduce Forest's precipitation column on all 1,539 keys.
 
+Clogging-starch P11 and meaningful-starvation P35 replay the original local
+WEPPcloud decks. Clogging-starch is the source project for the M3 P11
+coefficient-ownership fixture, which combines three archived soil blocks.
+With its own soil and support files, P11 now completes all 17,532 daily OFE
+rows, 1,413 element records and 94 outlet events. Its 2015/017 OFE 3 had
+previously stopped in the deposition flux check.
+
+On meaningful-starvation P35, OFE 4 absorbs the flow from OFE 3 on
+year 2/day 184. Forest IRS computes the group's peak using the previous
+OFE's flow and the receiving OFE's ponding flag. Rust now gives 0.04356
+mm/h for OFE 3, compared with 0.05753 before and 0.044 in Forest.
+On 54/209 the two terminating groups give 0.13068 and 0.04356 mm/h at
+OFEs 1 and 3 (Forest 0.131 and 0.044). The same selection changes the
+M3 P11 control peak on 2003/066 from 15.58552 to 14.73180 mm/h, against
+14.733. Charleston 7/173 OFE 2 reproduces 9.738 mm/h in the selected
+local-winter reference.
+
+P35 uses Forest b84898a for the OFE-local winter release, as do P325 and
+Charleston. On year 1/day 104, OFE 3 is bare and OFE 4 receives 62.87 mm
+of rainfall and local melt. The selected Forest comparator and Rust match
+all 182,620 daily OFE keys, 21,320 element keys and 1,999 outlet keys.
+The maximum daily runoff difference is 0.02421 mm on 29/211 at OFE 4.
+On 28/137 Rust retains the CLIGEN 4.12 h rain duration on bare OFE 5.
+In the selected reference, DISAG updates the shared duration to 13 h for
+OFE 2's melt. The three subsequent bare OFEs inherit that duration and
+its peak-intensity parameters. OFE 5 receives 12.5 mm of rain and zero
+surface runon. Its 3.55754 mm of daily runoff peaks at 0.86348 mm/h in
+Rust and 0.274 mm/h in Forest. `replay_local.py --mixed-snow-hill PATH` accepts the
+verified b84898a executable. Both original decks retain separate input
+SHA-256 manifests.
+
 On P325, each OFE selects bare-ground rain or local winter release using
 its own entering snowpack. On January 31, 2020 the bare planes receive 2.20 mm.
 Snow-covered OFEs 4 and 5 receive 2.5285 and 6.3898 mm of liquid. All

@@ -69,17 +69,15 @@ pub(crate) fn mixed_peak_from_origin(
     mut origin: f64,
 ) -> f32 {
     // MIXPEAK saves and restores PSIINV state around the rain-only calculation.
-    let (rain_peak, _) = peak_with_origin(
-        alpha(surface),
-        surface.length_m,
-        surface.length_m,
-        rows,
-        rain_depth,
-        0.,
-        0.,
-        0.,
-        &mut origin,
-    );
+    let (rain_peak, _) = PeakForcing {
+        alpha: alpha(surface),
+        length: surface.length_m,
+        local_length: surface.length_m,
+        storm: rain_depth,
+        surplus: 0.,
+        rain_duration: 0.,
+    }
+    .solve(rows, multiple_ponds(rows), 0., &mut origin);
     let peak = rain_peak + max_hourly_return / 3600.;
     if peak < 3.6e-8 { 3.63e-8 } else { peak }
 }
@@ -95,86 +93,102 @@ pub fn peak_with_return(
     rain_duration: f32,
     floor: f32,
 ) -> (f32, f32) {
-    peak_with_origin(
+    PeakForcing {
         alpha,
         length,
-        length,
-        rows,
+        local_length: length,
         storm,
         surplus,
         rain_duration,
-        floor,
-        &mut 0.,
-    )
+    }
+    .solve(rows, multiple_ponds(rows), floor, &mut 0.)
 }
 
-pub(crate) fn peak_with_origin(
-    alpha: f32,
-    length: f32,
-    local_length: f32,
-    rows: &[Row],
-    storm: f32,
-    surplus: f32,
-    rain_duration: f32,
-    floor: f32,
-    origin: &mut f64,
-) -> (f32, f32) {
-    let runoff = storm + surplus;
-    if runoff < 1e-8 {
-        return (0., 0.);
-    }
-    let mut duration = 0.;
-    let mut maximum = 0f32;
-    for interval in rows.windows(2) {
-        let excess = interval[1].excess - interval[0].excess;
-        let step = interval[1].time - interval[0].time;
-        if excess > 0. && step > 0. {
-            duration += step;
-            maximum = maximum.max(excess / step);
-        }
-    }
-    if duration == 0. || storm == 0. {
-        if surplus <= 1e-6 {
+#[derive(Clone, Copy)]
+pub(crate) struct PeakForcing {
+    pub alpha: f32,
+    pub length: f32,
+    pub local_length: f32,
+    pub storm: f32,
+    pub surplus: f32,
+    pub rain_duration: f32,
+}
+pub(crate) fn multiple_ponds(rows: &[Row]) -> bool {
+    rows.last().is_some_and(|row| row.ponding_periods > 1)
+}
+impl PeakForcing {
+    pub fn solve(
+        self,
+        rows: &[Row],
+        use_characteristics: bool,
+        floor: f32,
+        origin: &mut f64,
+    ) -> (f32, f32) {
+        let Self {
+            alpha,
+            length,
+            local_length,
+            storm,
+            surplus,
+            rain_duration,
+        } = self;
+        let runoff = storm + surplus;
+        if runoff < 1e-8 {
             return (0., 0.);
         }
-        duration = if rain_duration > 0. {
-            rain_duration
-        } else {
-            86400.
-        };
-        maximum = surplus / duration;
-    } else if rows.last().is_some_and(|row| row.ponding_periods > 1) {
-        return (
-            characteristic_peak(
-                rows,
-                alpha,
-                length,
-                local_length,
-                runoff,
-                surplus / duration,
-                origin,
-            )
-            .max(floor),
-            duration,
-        );
-    }
-    let mean = runoff / duration;
-    let time = (length / (alpha * mean.sqrt())).powf(2. / 3.) / duration;
-    let ratio = mean / maximum;
-    let factor = if time >= 1. {
-        time.powf(-1.5)
-    } else if ratio < 1. {
-        let coeff = 0.6 * (1. - ratio);
-        let dividing_time = (1. - (1. - 4. * coeff * ratio).sqrt()) / (2. * coeff);
-        if time > dividing_time {
-            1. / time
-        } else {
-            (1. - coeff * time) / ratio
+        let mut duration = 0.;
+        let mut maximum = 0f32;
+        for interval in rows.windows(2) {
+            let excess = interval[1].excess - interval[0].excess;
+            let step = interval[1].time - interval[0].time;
+            if excess > 0. && step > 0. {
+                duration += step;
+                maximum = maximum.max(excess / step);
+            }
         }
-    } else {
-        1.
-    };
-    ((mean * factor).max(floor), duration)
+        if duration == 0. || storm == 0. {
+            if surplus <= 1e-6 {
+                return (0., 0.);
+            }
+            duration = if rain_duration > 0. {
+                rain_duration
+            } else {
+                86400.
+            };
+            maximum = surplus / duration;
+        } else if use_characteristics {
+            return (
+                characteristic_peak(
+                    rows,
+                    alpha,
+                    length,
+                    local_length,
+                    runoff,
+                    surplus / duration,
+                    origin,
+                )
+                .max(floor),
+                duration,
+            );
+        }
+        let mean = runoff / duration;
+        let time = (length / (alpha * mean.sqrt())).powf(2. / 3.) / duration;
+        let ratio = mean / maximum;
+        let factor = if time >= 1. {
+            time.powf(-1.5)
+        } else if ratio < 1. {
+            let coeff = 0.6 * (1. - ratio);
+            let dividing_time = (1. - (1. - 4. * coeff * ratio).sqrt()) / (2. * coeff);
+            if time > dividing_time {
+                1. / time
+            } else {
+                (1. - coeff * time) / ratio
+            }
+        } else {
+            1.
+        };
+        ((mean * factor).max(floor), duration)
+    }
 }
 
 fn characteristic_peak(
