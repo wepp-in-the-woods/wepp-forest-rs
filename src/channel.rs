@@ -553,7 +553,7 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
             let year = d.year;
             if state.bed.trace {
                 eprintln!(
-                    "SED event year={year} day={j} element={element} depth_ft={:?} erodible_width_ft={:?} bottom_ft={:?}",
+                    "SED event year={year} day={j} depth_ft={:?} erodible_width_ft={:?} bottom_ft={:?} element={element}",
                     state.bed.depth_ft, state.bed.erodible_width, state.bed.bottom
                 );
             }
