@@ -290,6 +290,31 @@ python3 tools/replay_m3.py ../wepp-forest /tmp/bed-m5/m3
 python3 tools/run_m4.py --case sediment ../wepp-forest /tmp/bed-m5/p23-final
 ```
 
+### CASE34 III in the fractious-injustice watershed
+
+The archived 145-hillslope, 63-channel project reaches CASE34 III over its original 1986–2024 climate history. On July 19, 1992 the dated Forest release reached outlet segment 10 of channel 11 (element 156). All five upper rates and lateral supplies were zero. The first four classes retained a flux of 2.75061e−31 lb/s per class. The fifth reached zero capacity at the lower endpoint, 475.41687 ft from the origin.
+
+On February 18, 1995 all five classes deposited in the last segment of element 147. The release supplied 45.8696463 lb/s from upstream and 2.41136136 lb/s laterally. The accepted flux was 42.63242538 lb/s. The 4,837.44 s effective duration gives 27,324.69 lb of net deposition. With the native segment operands, Rust reproduces the five onset stations and the accepted rates at Forest REAL precision.
+
+Native traces with dated passes recorded 102 CASE34 III segments on 20 dates in the dated release and 103 on 21 dates in candidate `2219599f`. Each reference reached eight interior segments. Across the 1,025 class evaluations in the two traces, the Rust equations reproduced every defined onset station, lower flux and lower exchange rate at native precision. The alternate onset equation for five positive upper detachment rates with all upper loads equal to capacity has an analytical regression. It awaits an original-deck observation.
+
+All four same-pass comparisons cover 14,245 daily outlet keys from January 1, 1986 through December 31, 2024. The table gives the sum of unrounded daily outlet exports and the sum after daily rounding to 0.01 kg. Native unrounded masses use SEDOUT's ordered sum of the five REAL class loads and its 0.4536 kg/lb conversion.
+
+| Hillslope passes | Watershed | Raw export (kg) | Sum of daily rounded exports (kg) | Positive export dates at printed precision |
+| --- | --- | ---: | ---: | ---: |
+| Dated Forest | Dated Forest | 6,673,843.930 | 6,673,843.87 | 173 |
+| Dated Forest | Candidate Forest | 6,673,848.345 | 6,673,848.35 | 173 |
+| Dated Forest | Rust | 6,673,874.154 | 6,673,874.11 | 173 |
+| Rust | Dated Forest | 21,284,370.709 | 21,284,370.69 | 168 |
+| Rust | Candidate Forest | 21,284,385.740 | 21,284,385.70 | 168 |
+| Rust | Rust | 21,284,613.319 | 21,284,613.21 | 168 |
+
+All three watersheds agree on which dates have positive printed exports for each pass producer. With dated passes the largest positive Rust daily differences were +10.83 kg against the release and +9.21 kg against the candidate on January 10, 1995. The corresponding daily exports were 979,653.21, 979,642.38 and 979,644.00 kg in Rust, release and candidate order. The largest negative differences were −1.89 kg on January 10, 1999 against the release and −1.59 kg on February 15, 1997 against the candidate. With Rust passes the largest positive difference was +54.11 kg on March 2, 2001 against both references (122,948.93 versus 122,894.82 kg). The largest negative differences were −13.77 and −13.71 kg respectively on March 6, 1989.
+
+At outlet element 208, Rust accumulated 3,106.565 kg entrainment and 22.654 kg deposition with dated passes. The release accumulated 3,107.091 and 24.630 kg, and the candidate 3,105.807 and 22.046 kg. With Rust passes the corresponding pairs were 3,039.523 and 6,594.513 kg in Rust, 3,039.416 and 6,595.082 kg in the release, and 3,038.652 and 6,595.418 kg in the candidate. Rust separates positive and negative class exchange in each segment. Forest first sums the signed exchange across classes, then adds the segment total to entrainment or deposition.
+
+The largest daily water-volume differences occurred on December 27, 2023. With dated passes Rust routed 238.71 m³ and both references routed 203.30 m³. With Rust passes the corresponding volumes were 236.07 and 200.57 m³. The sums of signed printed daily water balances were −53.45, −53.80 and −53.70 m³ with dated passes, and −61.13, −60.99 and −61.40 m³ with Rust passes, in Rust, release and candidate order.
+
 ### P23 shallow floor and widening
 
 Run these commands from the Rust checkout with fresh output directories. The M4 replay generates the three HBP files for each pass producer and checks the below-critical controls. The M5 replay runs the deep low-shear control and then changes only the channel floor depth from 900 to 0.003 m. Side depth stays at 0.00010 m. Omit the candidate option on both commands for a dated-release-only comparison.
