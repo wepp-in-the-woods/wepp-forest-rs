@@ -726,9 +726,10 @@ impl Frost {
             if water_per_m <= WB11_ZERO_THRESHOLD {
                 continue;
             }
-            let energy_limited_depth_m =
-                energy_j_m2 / (FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 * water_per_m);
-            let freeze_depth_m = unfrozen_depth_m.min(energy_limited_depth_m);
+            let required_energy_j_m2 =
+                FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 * water_per_m * unfrozen_depth_m;
+            let frozen_fraction = (energy_j_m2 / required_energy_j_m2).min(1.);
+            let freeze_depth_m = frozen_fraction * unfrozen_depth_m;
             if freeze_depth_m <= WB11_ZERO_THRESHOLD {
                 return (0., false);
             }
@@ -2516,6 +2517,28 @@ mod tests {
         assert_eq!(cells[1].slsic_m, 0.);
         assert_eq!(cells[1].fgfrst, 0.);
         assert_eq!(result, (0., false));
+    }
+
+    #[test]
+    fn freezing_fraction_rounds_the_remaining_depth_before_the_one_mm_check() {
+        let mut cells = [FrostFineLayerState {
+            layer_index: 1,
+            fine_layer_thickness_m: 0.01,
+            slfsd_m: 0.003,
+            slsw_theta: 0.2,
+            slsic_m: 0.0006,
+            fgfrst: 2.,
+            ..Default::default()
+        }];
+        let mut bottom_water = 0.;
+        Frost::freeze_fine_front_step(
+            &mut cells,
+            &[FrostLayerWaterState::default()],
+            401_999.97,
+            &mut bottom_water,
+        );
+        assert_eq!(cells[0].slfsd_m, cells[0].fine_layer_thickness_m);
+        assert_eq!(cells[0].fgfrst, 1.);
     }
 
     #[test]
