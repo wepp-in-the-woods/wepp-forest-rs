@@ -734,6 +734,23 @@ fn surface_excess(rows: &mut [Row], depression: f32, forcing_points: usize) -> (
 #[cfg(test)]
 mod tests {
     #[test]
+    fn charleston_dry_receiver_inherits_upstream_excess_shape() {
+        // Native ROCHEK/IRS, year 2/day 351, OFE2. A single upstream
+        // return event lasts two hours. The dry receiver passes part of it.
+        let incoming = super::ExcessProfile {
+            duration: 7200.00098,
+            end: 7200.00098,
+            maximum: 3.05074337e-7,
+        };
+        let (peak, outgoing) =
+            incoming.runon(0.00219653547, 0.000461218704, 65.5299988, 1.46573007);
+        assert!((outgoing.maximum - 6.4058149e-8).abs() < 1e-14);
+        assert!((peak * 3.6e6 - 0.23060936).abs() < 1e-6);
+        assert_eq!(outgoing.duration, 0.);
+        assert_eq!(outgoing.end, incoming.end);
+    }
+
+    #[test]
     fn p326_daily_return_flow_hdrive_peak() {
         // TF and RE at IRS on 2025/352 before adding WATBAL return flow.
         let ends = [

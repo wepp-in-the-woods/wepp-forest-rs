@@ -36,6 +36,7 @@ struct CropPhase<'a> {
 #[derive(Clone, Default)]
 struct Transfer {
     hourly_volume: [f32; 24],
+    hourly_return_volume: [f32; 24],
     surface_volume: f32,
     storm_volume: f32,
     lateral_volume: f32,
@@ -778,10 +779,35 @@ pub fn run_output(
             } else {
                 throughfall + subsurface_runon + (transfer.surface_volume - storm_volume) / length
             };
+            // WATBAL_HOURLY debits routed upstream return in the hours that
+            // delivered it. Only an unfunded deficit is drawn from soil.
+            let incoming_return = if hourly_balance && fin < 0. {
+                transfer
+                    .hourly_return_volume
+                    .iter()
+                    .map(|&v| f64::from(v))
+                    .sum::<f64>()
+                    / f64::from(area)
+            } else {
+                0.
+            };
+            let funded = incoming_return.min(-f64::from(fin)).max(0.);
+            let return_fraction = if funded > 0. {
+                funded / incoming_return
+            } else {
+                0.
+            };
             let substeps = if hourly_balance { 24 } else { 1 };
             for hour in 0..substeps {
                 if hourly_balance {
-                    deep += column.percolate(fin / 24. + transfer.hourly_volume[hour] / area);
+                    let hour_input = if funded > 0. {
+                        let available = f64::from(transfer.hourly_volume[hour])
+                            - return_fraction * f64::from(transfer.hourly_return_volume[hour]);
+                        ((f64::from(fin) + funded) / 24. + available / f64::from(area)) as f32
+                    } else {
+                        fin / 24. + transfer.hourly_volume[hour] / area
+                    };
+                    deep += column.percolate(hour_input);
                 } else {
                     deep = column.percolate_daily(daily_fin);
                 }
@@ -821,6 +847,7 @@ pub fn run_output(
                 if hourly_balance {
                     max_hourly_return = max_hourly_return.max(overflow);
                     transfer.hourly_volume[hour] = (lat + overflow) * area;
+                    transfer.hourly_return_volume[hour] = overflow * area;
                 }
             }
             let surface_volume = storm_volume + returnflow * length;

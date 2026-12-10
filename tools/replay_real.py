@@ -224,6 +224,9 @@ def replay(case, work, forest, rust, extract):
                     "closing_soil": pair("2022-05-11", 5, "SoilWaterTotal"),
                 }
             else:
+                result["dry_receiver_runoff_mm"] = {
+                    day: pair(day, 2, "Q") for day in ("0002-12-17", "0016-03-01")
+                }
                 result["year9_day60_liquid_mm"] = {
                     str(ofe): pair("0009-03-01", ofe, "RM") for ofe in (1, 2, 3)
                 }
@@ -269,6 +272,9 @@ def validate(cases, require_complete):
     events = road["positive_ofe_runoff"]
     if events["forest"] != 654 or events["missing"] or events["extra"]:
         raise ValueError(f"Charleston positive OFE runoff keys: {events}")
+    for day, expected in (("0002-12-17", .4612187), ("0016-03-01", 6.297779)):
+        if any(abs(value - expected) > .00005 for value in road["dry_receiver_runoff_mm"][day]):
+            raise ValueError(f"Charleston OFE 2 runoff on {day}: {road['dry_receiver_runoff_mm'][day]}")
     charleston = road["comparison"]["outlet"]
     key, actual, reference = charleston["largest"]["sed_delivery_kg_m"]
     if abs(actual - reference) > .05001:
