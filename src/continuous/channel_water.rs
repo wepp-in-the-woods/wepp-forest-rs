@@ -18,6 +18,13 @@ impl WeatherMemory {
     }
 }
 
+pub struct WaterFlux {
+    pub local_m3: f32,
+    pub loss_m3: f32,
+    pub duration_s: f32,
+    pub subsurface_m3: f32,
+}
+
 pub struct Water {
     column: Column,
     frost: Option<super::frost::Frost>,
@@ -174,8 +181,9 @@ impl Water {
         first: bool,
         runon: f32,
         upstream_duration: f32,
+        subrunon_m3: f32,
         weather: &mut WeatherMemory,
-    ) -> Result<(f32, f32, f32), Box<dyn Error>> {
+    ) -> Result<WaterFlux, Box<dyn Error>> {
         let mut incoming_duration = upstream_duration.max(weather.local_duration);
         if incoming_duration <= 0. && runon > 0. {
             incoming_duration = 86400.;
@@ -326,7 +334,18 @@ impl Water {
                 (sm * (t + (2. * t).sqrt() - 0.02987 * t.powf(0.7913)) + depression) * self.area;
             routed = (runon + liquid * self.area - pot).max(0.);
         }
-        let fin = liquid + runon / self.area - routed / self.area;
+        // WATBAL_HOURLY adds drainage from upstream channel soil columns
+        // to infiltration on the receiving channel.
+        if std::env::var_os("WEPP_CHANNEL_RECESSION_TRACE").is_some() && subrunon_m3 > 0. {
+            eprintln!(
+                "SUBRIN {} {j} length_m={} volume_m3={subrunon_m3} depth_mm={}",
+                d.year,
+                self.length,
+                subrunon_m3 / self.area * 1000.
+            );
+        }
+        let fin = (liquid + runon / self.area - routed / self.area) + subrunon_m3 / self.area;
+        let mut lateral_depth = 0.;
         for h in 1..=24 {
             self.column.percolate(fin / 24.);
             if h == 24 {
@@ -340,7 +359,8 @@ impl Water {
                     &mut self.column.layers,
                 );
             }
-            let (_, overflow) = self.column.drain(self.slope, self.length);
+            let (lateral, overflow) = self.column.drain(self.slope, self.length);
+            lateral_depth += lateral;
             routed += overflow * self.area;
         }
         if trace && let Some(f) = &self.frost {
@@ -354,6 +374,11 @@ impl Water {
         if water_duration <= 0. && routed > 0. {
             water_duration = 86400.;
         }
-        Ok((local, runon + local - routed, water_duration))
+        Ok(WaterFlux {
+            local_m3: local,
+            loss_m3: runon + local - routed,
+            duration_s: water_duration,
+            subsurface_m3: lateral_depth * self.area,
+        })
     }
 }
