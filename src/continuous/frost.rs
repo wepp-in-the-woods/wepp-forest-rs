@@ -101,6 +101,7 @@ pub(super) struct Frost {
     controls: FrostParseOutput,
     ponded: f64,
     bottom_water: f64,
+    frozen_at_ingress: bool,
 }
 /// End-of-day winter state for the schema 2 hillslope binary pass.
 pub(super) struct PassFrost {
@@ -1361,6 +1362,7 @@ impl Frost {
             controls,
             ponded: 0.,
             bottom_water: 0.,
+            frozen_at_ingress: false,
         }
     }
     pub(super) fn pass_state(&self, infiltration_enabled: bool) -> PassFrost {
@@ -1402,6 +1404,7 @@ impl Frost {
     pub(super) fn ingress(&mut self, col: &Column) {
         let mut start = 0;
         let frozen = self.frozen();
+        self.frozen_at_ingress = frozen;
         let mut shortfall = 0.;
         for ((e, l), soil) in self.exchange.iter_mut().zip(&self.layers).zip(&col.layers) {
             let end = start + l.fine_layer_count;
@@ -1573,7 +1576,13 @@ impl Frost {
             &mut self.exchange,
             &mut self.layers,
         );
+        // PERC selects vertical SSCV only while the profile is frozen.
+        // FRSOIL supplied both depth-weighted means before today's WINTER.
+        let thawed = self.frozen_at_ingress && !self.frozen();
         for (s, l) in col.layers.iter_mut().zip(&self.layers) {
+            if thawed {
+                s.frost_k = s.frost_mean_k;
+            }
             s.ice = l.frzw_m as f32;
             s.st = l.theta_m as f32;
         }
@@ -1599,7 +1608,6 @@ impl Frost {
         freeze_factor: f32,
     ) -> f32 {
         let mut start = 0;
-        let mut arithmetic = Vec::with_capacity(col.layers.len());
         for (l, profile) in col.layers.iter_mut().zip(&self.layers) {
             let mut resistance = 0.;
             let mut weighted = 0.;
@@ -1622,7 +1630,7 @@ impl Frost {
                     resistance += dz / k;
                 }
             }
-            arithmetic.push(weighted / l.dz);
+            l.frost_mean_k = weighted / l.dz;
             l.frost_k = if resistance > 0. {
                 l.dz / resistance
             } else {
@@ -1635,14 +1643,14 @@ impl Frost {
         let mut ks = if self.layers[0].frozen_depth_m > 0. {
             (a.dz + b.dz) / (a.dz / a.frost_k + b.dz / b.frost_k)
         } else {
-            let avks = (a.dz + b.dz) / (a.dz / arithmetic[0] + b.dz / arithmetic[1]);
+            let avks = (a.dz + b.dz) / (a.dz / a.frost_mean_k + b.dz / b.frost_mean_k);
             adjusted_conductivity(avks, sealing, cover, warm_precip, crop_factor)
         };
-        for (l, mean) in col.layers.iter().zip(arithmetic) {
+        for l in &col.layers {
             if l.st < 0.95 * (l.ul - l.ice) {
                 break;
             }
-            ks = ks.min(l.frost_k).min(mean);
+            ks = ks.min(l.frost_k).min(l.frost_mean_k);
         }
         ks
     }
@@ -1689,6 +1697,48 @@ mod conductivity_tests {
             assert_eq!(cell[0].slsic_m, 0.);
             assert!((cell[0].slsw_theta - 0.147395298).abs() < 1e-12);
         }
+    }
+
+    #[test]
+    fn thawed_p2_percolation_uses_the_arithmetic_conductivity() {
+        use super::Frost;
+        use crate::continuous::soil::Column;
+        use openwepp_input_contract::parsers::{climate, frost, soil};
+        let profile = soil::parse_soil(
+            include_str!("../../examples/delicate-game/p1.sol"),
+            soil::SoilParserOptions {
+                mode: soil::ParserMode::Compatibility,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let mut column = Column::new(&profile, 0, true).unwrap();
+        let monthly = climate::ClimateMonthlyStats {
+            obmaxt: [8.; 12],
+            obmint: [-2.; 12],
+            radave: [0.; 12],
+            obrain: [0.; 12],
+        };
+        let mut state = Frost::new(
+            &column,
+            &monthly,
+            frost::FrostParseOutput::defaults_for_missing_file(frost::ParseMode::Compatibility),
+        );
+        // Frozen at SOIL entry, fully thawed before the first PERC on
+        // Palouse P2, 2008/052. GDB values of SSC and SSCV in m/s.
+        state.fine[0].fgfrst = 2.;
+        state.fine[0].slfsd_m = 0.005;
+        state.fine[0].slsic_m = 0.001;
+        state.ingress(&column);
+        column.layers[0].frost_mean_k = 2.43e-6;
+        column.layers[0].frost_k = 2.69976e-10;
+        state.finish(&mut column);
+        assert_eq!(column.layers[0].frost_k, 2.69976e-10);
+        state.fine[0].fgfrst = 0.;
+        state.fine[0].slfsd_m = 0.;
+        state.fine[0].slsic_m = 0.;
+        state.finish(&mut column);
+        assert_eq!(column.layers[0].frost_k, 2.43e-6);
     }
 
     #[test]
