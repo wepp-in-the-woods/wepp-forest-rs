@@ -162,8 +162,15 @@ impl Column {
                 + 100. * om * (sand / 2.).powi(2);
             let por = (2650. - bd) / 2650. * (1. - oca / 100.);
             let cpm = 1. - rock * bd / (rock * bd + 2650. * (1. - rock));
-            let wp = (raw_wp * cpm).max(0.01);
-            let theta_fc = (raw_fc * cpm).max(0.01);
+            let mut wp = raw_wp * cpm;
+            let mut theta_fc = raw_fc * cpm;
+            if theta_fc / por > 0.83 {
+                let limit = por * 0.83;
+                wp /= theta_fc / limit;
+                theta_fc = limit;
+            }
+            let wp = wp.max(0.01);
+            let theta_fc = theta_fc.max(0.01);
             let ul = (por - wp) * dz;
             let fc = (theta_fc - wp) * dz;
             if !(fc > 0. && ul > fc) {
@@ -425,6 +432,29 @@ pub(super) fn accumulate_rain_energy(total: &mut f32, shape: &[(f32, f32)]) {
 mod tests {
     use super::*;
     use openwepp_input_contract::parsers::soil as input;
+
+    #[test]
+    fn p113_dense_horizon_matches_native_storage_limits() {
+        let profile = input::parse_soil(
+            "7778\nAny comments:\n1 1\n'P113' 'SIL' 3 0.16 0.75 5227050 0.0136 3.5\n\
+             200 1.15 32.4 1 0.273 0.118 14 15 4.5 17.5 0\n\
+             990 1.15 32.4 1 0.273 0.118 14 15 4.5 17.5 0\n\
+             1600 1.65 9.72 1 0.328 0.198 7 29.5 0.25 20 0\n1 10000 0.01\n",
+            input::SoilParserOptions {
+                mode: input::ParserMode::Compatibility,
+                allow_legacy_aliases: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let column = Column::new(&profile, 0, true).unwrap();
+        assert_eq!(column.layers[0].theta_fc, 0.273);
+        assert_eq!(column.layers[0].wp, 0.118);
+        for layer in &column.layers[6..10] {
+            assert!((layer.fc - 0.023301503).abs() < 1e-8);
+            assert!((layer.ul - 0.035343133).abs() < 1e-8);
+        }
+    }
 
     #[test]
     fn hourly_lateral_flow_draws_from_frozen_adjusted_stock() {
