@@ -920,10 +920,13 @@ impl Frost {
         let layer = &layers[f.layer_index - 1];
         let e = &mut exchange[f.layer_index - 1];
         let melted = (energy / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3).min(f.slsic_m);
-        let ratio = if melted == f.slsic_m {
-            1.
+        // MLTTP and MLTBTM form the full cell's heat requirement before
+        // dividing. The rounding affects the 1 mm retreat threshold below.
+        let required_energy = FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 * f.slsic_m;
+        let ratio = if energy < required_energy {
+            energy / required_energy
         } else {
-            melted / f.slsic_m
+            1.
         };
         let thickness = f.slfsd_m;
         let mut retreat = ratio * thickness;
@@ -2109,6 +2112,33 @@ mod tests {
         let front = Frost::derived_frost_depths_from_fine_state(&cells);
         assert_eq!(front.frdp, 0.17);
         assert_eq!(Frost::locate_heat_path_cell(&layers, front.frdp, false), 17);
+    }
+
+    #[test]
+    fn partial_thaw_at_one_millimetre_advances_the_front() {
+        // One tenth of this cell's latent heat gives exactly the minimum
+        // retreat in Forest's default REAL evaluation of MLTTP and MLTBTM.
+        for top in [true, false] {
+            let mut cells = [FrostFineLayerState {
+                layer_index: 1,
+                fine_layer_thickness_m: 0.01,
+                slfsd_m: 0.01,
+                slsic_m: 0.001009,
+                fgfrst: 1.,
+                ..Default::default()
+            }];
+            let mut held = 0.;
+            Frost::thaw_front(
+                &mut cells,
+                &mut [FrostLayerExchangeState::default()],
+                &[FrostLayerWaterState::default()],
+                0,
+                33_801.5,
+                top,
+                &mut held,
+            );
+            assert_eq!(cells[0].slfsd_m, 0.01_f32 - 0.001);
+        }
     }
 
     #[test]
