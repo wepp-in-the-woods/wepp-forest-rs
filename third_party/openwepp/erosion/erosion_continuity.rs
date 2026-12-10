@@ -398,6 +398,9 @@ struct Wave1RouteGrid {
     /// zones prevent diagnostic quadrature from spanning coefficient,
     /// critical-shear, or analytic/RK4 branch boundaries.
     diagnostic_zone: Vec<u32>,
+    // Independent integral of DEPEQS + interrill supply over each full
+    // deposition cell. A steep analytic boundary layer can be sub-grid.
+    deposition_integral: Vec<f64>,
     next_diagnostic_zone: u32,
     /// Index of the last grid point with a committed load (0-based).
     ilast: usize,
@@ -412,6 +415,7 @@ impl Wave1RouteGrid {
             region: vec![Wave1PointRegion::Untouched; DIRECT_WAVE1_GRID_POINTS],
             clamped: vec![false; DIRECT_WAVE1_GRID_POINTS],
             diagnostic_zone: vec![0; DIRECT_WAVE1_GRID_POINTS],
+            deposition_integral: vec![0.; DIRECT_WAVE1_GRID_POINTS],
             next_diagnostic_zone: 1,
             ilast: 0,
         }
@@ -458,6 +462,11 @@ fn wave1_integrate_rate_block(rates: &[f64]) -> f64 {
 }
 
 fn wave1_flux_run_residual(grid: &Wave1RouteGrid, theta: f64, start: usize, end: usize) -> f64 {
+    if grid.region[end] == Wave1PointRegion::Deposition {
+        return (start + 1..=end)
+            .map(|i| ((grid.load[i] - grid.load[i - 1]) - grid.deposition_integral[i]).abs())
+            .sum();
+    }
     let rates: Vec<f64> = (start..=end)
         .map(|index| grid.detach[index] + theta)
         .collect();
@@ -1052,6 +1061,36 @@ pub fn wave1_depend(
     xdend
 }
 
+// Simpson refinement of the analytic *rate*, independent of the committed
+// point loads. Endpoints matter for steep deposition near a flow-end front.
+fn deposition_rate_integral(rate: impl Fn(f64) -> f64, left: f64, right: f64) -> f64 {
+    fn refine(
+        rate: &impl Fn(f64) -> f64,
+        left: f64,
+        right: f64,
+        samples: [f64; 3],
+        depth: u8,
+    ) -> f64 {
+        let mid = f64::midpoint(left, right);
+        let quarter = rate(f64::midpoint(left, mid));
+        let three_quarter = rate(f64::midpoint(mid, right));
+        let [a, b, c] = samples;
+        let width = right - left;
+        let coarse = width / 6. * (a + 4. * b + c);
+        let fine = width / 12. * (a + 4. * quarter + 2. * b + 4. * three_quarter + c);
+        if !fine.is_finite() {
+            return fine;
+        }
+        if depth == 0 || (fine - coarse).abs() <= 1e-8 * fine.abs().max(1e-12) {
+            return fine + (fine - coarse) / 15.;
+        }
+        refine(rate, left, mid, [a, quarter, b], depth - 1)
+            + refine(rate, mid, right, [b, three_quarter, c], depth - 1)
+    }
+    let samples = [rate(left), rate(f64::midpoint(left, right)), rate(right)];
+    refine(&rate, left, right, samples, 16)
+}
+
 /// `depos.for`: write the analytic deposition profile
 /// `G = Tc - D(x)*(x + qostar)/phi` over grid points in `[xb, xe]`, with
 /// the monotonic guard for `theta <= 0` and the `G >= 0` clamp; leaves
@@ -1132,6 +1171,15 @@ fn wave1_depos(
                     wave1_grid_x(i - 1),
                     i == ibeg,
                 );
+                if grid.diagnostic_zone[i] != 0 && !grid.clamped[i] {
+                    grid.deposition_integral[i] = deposition_rate_integral(
+                        |xi| {
+                            wave1_depeqs(xb, cdep, atc, btc, phi, theta, xi, ktrato, qostar) + theta
+                        },
+                        wave1_grid_x(i - 1),
+                        x,
+                    );
+                }
             } else {
                 grid.load[i] = 0.0;
                 grid.tcap[i] = 0.0;
@@ -2320,6 +2368,7 @@ fn wave1_totals(
     // Independent matched-order discretization diagnostic (TOL-SED-008).
     // This remains separate from the exact publication mass identity above.
     let (flux_residual, flux_scale) = wave1_flux_closure(grid, drivers.theta);
+    validate_finite("erosion.wave1.flux_closure", flux_residual)?;
     let flux_gate_scale = flux_scale.max(WAVE1_CLOSURE_ABS_FLOOR);
     if flux_residual > WAVE1_FLUX_CLOSURE_REL_TOL * flux_gate_scale {
         return Err(DirectRuntimeError::DirectClosureToleranceExceeded {
@@ -2699,4 +2748,55 @@ pub fn derive_wave1_slope_segments(
         segments.push(DirectWave1SlopeSegment { xu, xl, a, b });
     }
     Ok(segments)
+}
+
+#[cfg(test)]
+mod deposition_flux_tests {
+    use super::*;
+
+    #[test]
+    fn resolved_rate_tracks_the_steep_charleston_deposition_front() {
+        // Year 1/day 297, OFE 3. The two full grid cells before surface flow ends.
+        let mut grid = Wave1RouteGrid::new();
+        let loads = [
+            0.3808084608199621,
+            0.19945240167622452,
+            0.019164174969485585,
+        ];
+        let xb = 0.05;
+        let phi = -151.7918774865256;
+        let qostar = -0.07106297428953354;
+        for (i, load) in (5..=7).zip(loads) {
+            grid.load[i] = load;
+            grid.region[i] = Wave1PointRegion::Deposition;
+            if i > 5 {
+                grid.diagnostic_zone[i] = 1;
+                grid.deposition_integral[i] = deposition_rate_integral(
+                    |x| {
+                        wave1_depeqs(
+                            xb,
+                            -7.695413203521205,
+                            0.,
+                            -13.72880587316308,
+                            phi,
+                            0.,
+                            x,
+                            1.3045598818319963,
+                            qostar,
+                        )
+                    },
+                    wave1_grid_x(i - 1),
+                    wave1_grid_x(i),
+                );
+            }
+        }
+        let (residual, scale) = wave1_flux_closure(&grid, 0.);
+        assert!((scale - (loads[0] - loads[2])).abs() < 1e-14);
+        assert!(residual < 1e-9);
+        // Equal and opposite errors around an interior point still violate
+        // this independent per-cell diagnostic while the boundary balance holds.
+        grid.load[6] += 0.01;
+        let (residual, scale) = wave1_flux_closure(&grid, 0.);
+        assert!(residual > WAVE1_FLUX_CLOSURE_REL_TOL * scale);
+    }
 }
