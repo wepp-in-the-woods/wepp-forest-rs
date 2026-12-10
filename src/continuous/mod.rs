@@ -41,6 +41,7 @@ struct Transfer {
 }
 
 struct Daily {
+    frost: Option<frost::PassFrost>,
     layers: Vec<soil::Layer>,
     snow_depth: f32,
     snow_density: f32,
@@ -816,6 +817,10 @@ pub fn run_output(
                 ep = plant.uptake(&mut column.layers, ep, crop.residue_line[3] as f32);
             }
             Ok(Daily {
+                frost: frost
+                    .as_ref()
+                    .filter(|_| binary)
+                    .map(|f| f.pass_state(hourly_balance || fin + subsurface_runon > 0.)),
                 layers: if binary {
                     column.layers.clone()
                 } else {

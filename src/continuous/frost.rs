@@ -78,6 +78,18 @@ pub(super) struct Frost {
     ponded: f64,
     bottom_water: f64,
 }
+/// End-of-day winter state for the schema 2 hillslope binary pass.
+pub(super) struct PassFrost {
+    pub depth: f32,
+    pub thaw: f32,
+    pub top_frost: f32,
+    pub top_thaw: f32,
+    pub total_thickness: f32,
+    pub ponded: f32,
+    pub bottom_water: f32,
+    pub layers: Vec<(f32, f32)>, // frozen thickness and newly infiltrated water (m)
+}
+
 const TMPADJ_WIND_MEASUREMENT_HEIGHT_M: f64 = 2.0;
 
 #[derive(Debug, Clone, Copy)]
@@ -793,7 +805,9 @@ impl Frost {
         top: bool,
         held: &mut f64,
     ) -> (f64, bool) {
-        let active = |f: &FrostFineLayerState| f.slsic_m > 1e-12;
+        // MLTTP/MLTBTM resolve a flagged front even when restoration to
+        // wilting point consumed all its ice in FRZNG.
+        let active = |f: &FrostFineLayerState| f.fgfrst != 0. || f.slsic_m > 0.;
         let Some(i) = (if top {
             fine.iter().position(active)
         } else {
@@ -805,7 +819,11 @@ impl Frost {
         let layer = &layers[f.layer_index - 1];
         let e = &mut exchange[f.layer_index - 1];
         let melted = (energy / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3).min(f.slsic_m);
-        let ratio = melted / f.slsic_m;
+        let ratio = if melted == f.slsic_m {
+            1.
+        } else {
+            melted / f.slsic_m
+        };
         let thickness = f.slfsd_m;
         let mut retreat = ratio * thickness;
         if retreat < 0.001 {
@@ -1313,6 +1331,31 @@ impl Frost {
             bottom_water: 0.,
         }
     }
+    pub(super) fn pass_state(&self, infiltration_enabled: bool) -> PassFrost {
+        let depths = Self::derived_frost_depths_from_fine_state(&self.fine);
+        let layers = self
+            .exchange
+            .iter()
+            .map(|layer| {
+                let new_water = if infiltration_enabled && depths.frdp > 0.001 {
+                    layer.nwfrzz_m as f32
+                } else {
+                    0.
+                };
+                (layer.frozen_m as f32, new_water)
+            })
+            .collect();
+        PassFrost {
+            depth: depths.frdp as f32,
+            thaw: depths.thdp as f32,
+            top_frost: depths.tfrdp as f32,
+            top_thaw: depths.tthawd as f32,
+            total_thickness: self.fine.iter().map(|layer| layer.slfsd_m as f32).sum(),
+            ponded: self.ponded as f32,
+            bottom_water: self.bottom_water as f32,
+            layers,
+        }
+    }
     pub(super) fn observation(&self) -> (f64, f64, f64) {
         (
             self.layers[0].frozen_depth_m,
@@ -1582,6 +1625,33 @@ fn adjusted_conductivity(
 #[cfg(test)]
 mod conductivity_tests {
     use super::adjusted_conductivity;
+
+    #[test]
+    fn thaw_clears_an_incipient_front_at_wilting_point() {
+        // Nonstop-shroud P1, December 24 1993. FRZNG can return its
+        // entire ice donor to a fine cell at the wilting point.
+        use super::{Frost, FrostFineLayerState, FrostLayerExchangeState, FrostLayerWaterState};
+        for ice in [0., 1e-19] {
+            let mut cell = [FrostFineLayerState {
+                layer_index: 1,
+                fgfrst: 2.,
+                slsic_m: ice,
+                slsw_theta: 0.147395298,
+                fine_layer_thickness_m: 0.01,
+                ..Default::default()
+            }];
+            let layer = [FrostLayerWaterState {
+                dg_m: 0.1,
+                ..Default::default()
+            }];
+            let mut exchange = [FrostLayerExchangeState::default()];
+            let mut held = 0.;
+            Frost::thaw_front(&mut cell, &mut exchange, &layer, 1., true, &mut held);
+            assert_eq!(Frost::derived_frost_depths_from_fine_state(&cell).frdp, 0.);
+            assert_eq!(cell[0].slsic_m, 0.);
+            assert!((cell[0].slsw_theta - 0.147395298).abs() < 1e-12);
+        }
+    }
 
     #[test]
     fn hand_to_mouth_established_perennial_first_runoff() {

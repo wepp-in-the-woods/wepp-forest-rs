@@ -75,6 +75,11 @@ pub(super) struct Record {
     pub fractions: [f64; 5],
     pub area: f32,
 }
+// WATBAL/WATBAL_HOURLY report residual water separately in the
+// unfrozen and frozen parts of each layer. Both stores are depths in m.
+fn water_stores(st: f32, ice: f32, wp: f32, dz: f32, frozen: f32) -> (f32, f32) {
+    (st + wp * (dz - frozen), ice + wp * frozen)
+}
 pub(super) fn states(days: &[Daily], groundwater: f32) -> Bytes {
     let mut b = Bytes::new();
     for &(id, repr, unit, rank, _) in REGISTRY {
@@ -92,10 +97,23 @@ pub(super) fn states(days: &[Daily], groundwater: f32) -> Bytes {
         for d in days.iter().filter(|_| rank > 0) {
             let mut bottom = 0.;
             for i in 0..if rank == 2 { 10 } else { 1 } {
+                let frost = d.frost.as_ref();
+                let active = frost.is_some_and(|f| f64::from(f.depth) > 0.001);
+                let (frozen, new_water) = frost
+                    .and_then(|f| f.layers.get(i))
+                    .copied()
+                    .unwrap_or_default();
                 let v = match id {
                     1 => d.layers.len() as f32,
                     200 => d.snow_depth,
                     201 if d.snow_depth > 0. => d.snow_density,
+                    202 => frost.filter(|_| active).map_or(0., |f| f.depth),
+                    203 => frost.map_or(0., |f| f.thaw.max(0.)),
+                    204 => frost.map_or(0., |f| f.top_frost.max(0.)),
+                    205 => frost.map_or(0., |f| f.top_thaw.max(0.)),
+                    206 => frost.map_or(0., |f| f.total_thickness.max(0.)),
+                    207 => frost.map_or(0., |f| f.ponded.max(0.)),
+                    208 => frost.map_or(0., |f| f.bottom_water.max(0.)),
                     _ => {
                         if let Some(l) = d.layers.get(i) {
                             bottom += l.dz;
@@ -107,9 +125,11 @@ pub(super) fn states(days: &[Daily], groundwater: f32) -> Bytes {
                                 6 => l.wp,
                                 7 => l.theta_fc,
                                 100 => l.st,
-                                101 => l.ice,
-                                900 => l.st + l.wp * l.dz,
-                                901 => l.ice,
+                                101 if active => l.ice,
+                                102 if active => frozen,
+                                210 => new_water,
+                                900 => water_stores(l.st, l.ice, l.wp, l.dz, frozen).0,
+                                901 if active => water_stores(l.st, l.ice, l.wp, l.dz, frozen).1,
                                 _ => 0.,
                             }
                         } else {
@@ -292,5 +312,19 @@ impl Writer {
         let c = crc(&b);
         b[pos..pos + 4].copy_from_slice(&c.to_le_bytes());
         out.write_all(&b)
+    }
+}
+
+#[cfg(test)]
+mod frozen_pass_tests {
+    use super::*;
+
+    #[test]
+    fn first_frozen_day_partitions_residual_water() {
+        // Native HBP fields 100, 101, 102, 900, 901 for both OFEs in
+        // dm-anisotropy-validation P1, year 1/day 1. Depths in m.
+        let (liquid, frozen) = water_stores(0.003491875, 0.001183637, 0.106, 0.1, 0.02);
+        assert!((liquid - 0.011971874).abs() < 2e-9);
+        assert!((frozen - 0.003303637).abs() < 1e-9);
     }
 }
