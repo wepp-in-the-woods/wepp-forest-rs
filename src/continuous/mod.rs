@@ -442,7 +442,10 @@ pub fn run_output(
                     (ev, op)
                 });
             let (inter, rill) = if active_growth {
-                cover_state.decay(mean, rain_m, &column.layers);
+                let frozen_depths = frost
+                    .as_ref()
+                    .map_or([0.; 2], frost::Frost::top_layer_frozen_depths_m);
+                cover_state.decay(mean, rain_m, &column.layers, frozen_depths);
                 cover_state.flatten();
                 if let Some((_, op)) = operation {
                     if op.pcode == 10 {

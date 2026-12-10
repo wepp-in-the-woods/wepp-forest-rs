@@ -1436,6 +1436,9 @@ impl Frost {
             layers,
         }
     }
+    pub(super) fn top_layer_frozen_depths_m(&self) -> [f32; 2] {
+        [self.layers[0].frozen_depth_m, self.layers[1].frozen_depth_m]
+    }
     pub(super) fn observation(&self) -> (f32, f32, f32) {
         (
             self.layers[0].frozen_depth_m,

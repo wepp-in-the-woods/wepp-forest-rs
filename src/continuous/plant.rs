@@ -220,10 +220,22 @@ impl ResidueCover {
         self.basal = stem_area / (space * row_width);
     }
 
-    pub(super) fn decay(&mut self, temp: f32, rain: f32, layers: &[Layer]) {
+    pub(super) fn decay(
+        &mut self,
+        temp: f32,
+        rain: f32,
+        layers: &[Layer],
+        frozen_depths: [f32; 2],
+    ) {
         let top = &layers[..2];
         let depth: f32 = top.iter().map(|l| l.dz).sum();
-        let water = top.iter().map(|l| l.st + l.wp * l.dz).sum::<f32>() / depth;
+        // DECOMP reads SOILW from WATBAL: dry-point water is liquid only over unfrozen thickness.
+        let water = top
+            .iter()
+            .zip(frozen_depths)
+            .map(|(layer, frozen)| layer.st + layer.wp * (layer.dz - frozen))
+            .sum::<f32>()
+            / depth;
         let por = top.iter().map(|l| l.por * l.dz / depth).sum::<f32>();
         let (stand_idx, flat_idx) = decay_indices(temp, rain, water, por);
         self.standing *= (-stand_idx * self.surface_rate).exp();
@@ -394,6 +406,46 @@ fn decay_indices(temp: f32, rain: f32, water: f32, porosity: f32) -> (f32, f32) 
 #[cfg(test)]
 mod annual_tests {
     use super::*;
+
+    #[test]
+    fn frozen_soil_limits_flat_residue_decay() {
+        use super::super::soil::Column;
+        use openwepp_input_contract::parsers::soil;
+
+        let profile = soil::parse_soil(
+            include_str!("../../examples/delicate-game/p1.sol"),
+            soil::SoilParserOptions {
+                mode: soil::ParserMode::Compatibility,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let mut column = Column::new(&profile, 0, true).unwrap();
+        // P143 on 1998/360. Each top layer is 100 mm thick.
+        for (layer, stored) in column.layers.iter_mut().zip([0.000579161, 0.000895521]) {
+            layer.dz = 0.1;
+            layer.wp = 0.129873;
+            layer.por = 0.49713;
+            layer.st = stored;
+        }
+        for (frozen, expected_index) in [([0.1, 0.1], 0.02472_f32), ([0., 0.], 0.06576)] {
+            let mut cover = ResidueCover {
+                cohorts: vec![Cohort {
+                    ridge: 1.,
+                    ..Default::default()
+                }],
+                roots: [0.; 3],
+                standing: 0.,
+                standing_fraction: 0.,
+                basal: 0.,
+                harvest_mass: 0.,
+                surface_rate: 0.03,
+                root_rate: 0.03,
+            };
+            cover.decay(1.05, 0., &column.layers, frozen);
+            assert!((cover.cohorts[0].ridge - (-0.03 * expected_index).exp()).abs() < 1e-6);
+        }
+    }
 
     #[test]
     fn p962_first_day_decay() {
