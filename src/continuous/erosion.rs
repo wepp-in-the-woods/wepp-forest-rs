@@ -242,7 +242,12 @@ pub fn route(
             enrichment: Some(Box::new(Wave1EnrichmentInputs {
                 classes,
                 fidel: classes.map(|p| p.frac),
-                tcf1: erosion_yalin_with_class_shares(hydraulics.shrsol_pa, &classes, sand)?.1,
+                tcf1: erosion_yalin_with_class_shares(
+                    0.5 * (hydraulics.shrend_pa + hydraulics.shrsol_pa),
+                    &classes,
+                    sand,
+                )?
+                .1,
                 ssasol: erosion_surface_soil_ssa(sand, silt, clay, orgmat)?,
                 inflow_fractions: boundary.as_ref().map(|b| b.fractions),
             })),
