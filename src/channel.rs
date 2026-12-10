@@ -292,6 +292,7 @@ struct ChannelState {
 }
 
 struct RoutedDay {
+    effective_length_m: f32,
     subsurface_m3: f32,
     out: Rates,
     volume: f32,
@@ -531,6 +532,10 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
                 .chain(upstream.iter().map(|v| v.duration))
                 .fold(0., f32::max);
             let subrunon_m3 = upstream.iter().map(|v| v.subsurface_m3).sum();
+            let upstream_length = upstream
+                .iter()
+                .map(|v| v.effective_length_m)
+                .fold(0., f32::max);
             let flux = state.water.step(
                 d,
                 j as u16,
@@ -538,6 +543,7 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
                 inlet,
                 duration,
                 subrunon_m3,
+                upstream_length,
                 &mut weather,
             )?;
             let (local, loss) = (flux.local_m3, flux.loss_m3);
@@ -613,6 +619,7 @@ pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
                 }
             }
             results.push(RoutedDay {
+                effective_length_m: flux.effective_length_m,
                 out,
                 volume,
                 duration: flux.duration_s,

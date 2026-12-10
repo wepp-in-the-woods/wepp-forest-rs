@@ -9,7 +9,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from peak_series import comparison
+from peak_series import comparison, rows
 from replay_p1 import PIN, ROOT
 
 SOURCE = Path("/wc1/runs/su/subtle-shipowner/wepp/runs")
@@ -144,6 +144,14 @@ def main():
         routed = folder / "routed"
         subprocess.run([rust, "watershed", folder / "runs/pw0.run", routed], check=True)
         report[producer] = {}
+        if producer == "forest":
+            # QINF on 1992/268 used the 2337.30005 m connected path at
+            # element 52. Candidate WSHCHR prints the resulting volumes.
+            anchor = next(row for row in rows(routed / "chanwb.out")
+                          if row[:4] == ["1992", "268", "52", "15"])
+            outflow, loss = float(anchor[5]), float(anchor[8])
+            if abs(outflow - 24.24) > 0.02 or abs(loss - 1.35) > 0.02:
+                raise ValueError(f"connected channel recession changed on 1992/268: {anchor}")
         for name, binary in [("release", dest / "wepp_261207"), ("candidate", args.candidate_watershed)]:
             if binary is None:
                 continue

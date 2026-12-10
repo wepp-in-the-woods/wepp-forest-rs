@@ -19,6 +19,7 @@ impl WeatherMemory {
 }
 
 pub struct WaterFlux {
+    pub effective_length_m: f32,
     pub local_m3: f32,
     pub loss_m3: f32,
     pub duration_s: f32,
@@ -182,6 +183,7 @@ impl Water {
         runon: f32,
         upstream_duration: f32,
         subrunon_m3: f32,
+        upstream_length_m: f32,
         weather: &mut WeatherMemory,
     ) -> Result<WaterFlux, Box<dyn Error>> {
         let mut incoming_duration = upstream_duration.max(weather.local_duration);
@@ -290,6 +292,8 @@ impl Water {
             + 3.1 * self.surface.roughness_m.powi(2)
             - 1.2 * self.surface.roughness_m * self.slope)
             .max(0.);
+        // WSHCQI extends the longest contributing channel flow path.
+        let mut effective_length_m = self.length + upstream_length_m;
         let mut local = 0.;
         let mut routed = 0.;
         if liquid > 0. && shape.iter().any(|r| r.1 > ks) {
@@ -315,7 +319,7 @@ impl Water {
                 perc,
                 0.,
                 depression,
-                self.length,
+                effective_length_m,
                 event::alpha(&self.surface),
                 runon / self.area,
             )?;
@@ -332,7 +336,13 @@ impl Water {
             let t = td * ks / sm;
             let pot =
                 (sm * (t + (2. * t).sqrt() - 0.02987 * t.powf(0.7913)) + depression) * self.area;
-            routed = (runon + liquid * self.area - pot).max(0.);
+            let available = runon + liquid * self.area;
+            if available < pot {
+                // TRNLOS case 4. Only the wetted part of this channel
+                // contributes effective length to the downstream reach.
+                effective_length_m = self.length * available / pot;
+            }
+            routed = (available - pot).max(0.);
         }
         // WATBAL_HOURLY adds drainage from upstream channel soil columns
         // to infiltration on the receiving channel.
@@ -375,6 +385,7 @@ impl Water {
             water_duration = 86400.;
         }
         Ok(WaterFlux {
+            effective_length_m,
             local_m3: local,
             loss_m3: runon + local - routed,
             duration_s: water_duration,
