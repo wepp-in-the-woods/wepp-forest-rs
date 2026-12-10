@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 
 from replay_m3 import FIELDS as M3_FIELDS, records
-from replay_p1 import BINARY, PIN, ROOT
+from replay_p1 import BINARY, PIN, ROOT, stage_executable
 
 FIELDS = {
     **M3_FIELDS,
@@ -336,7 +336,7 @@ def main():
     args = parser.parse_args()
     dest = args.destination.resolve()
     dest.mkdir(parents=True)
-    rust = args.rust.resolve(strict=True)
+    rust = stage_executable(args.rust.resolve(strict=True), dest / "wepp-forest-rs")
 
     def extract(path, target):
         with target.open("wb") as stream:

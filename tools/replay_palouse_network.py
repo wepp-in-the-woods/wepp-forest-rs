@@ -7,8 +7,7 @@ import shutil
 import subprocess
 
 from peak_series import comparison as compare_peaks
-from replay_p1 import ROOT
-from replay_subtle_network import extract_binaries, reference, stage
+from replay_subtle_network import reference, stage, stage_watershed_engines
 
 SOURCE = Path("/wc1/runs/pa/palouse-harvest-local-20261202/wepp/runs")
 DIGEST = "eba24418ac0c1998040ccb4a06410b8a56beed22d26abc4f0abccdeb85f561be"
@@ -27,12 +26,7 @@ def main():
     args = parser.parse_args()
     dest = args.destination.resolve()
     dest.mkdir(parents=True, exist_ok=False)
-    extract_binaries(args.forest, dest)
-    subprocess.run(["cargo", "build", "--release", "--locked"], cwd=ROOT, check=True)
-    rust = ROOT / "target/release/wepp-forest-rs"
-    consumers = {"release": dest / "wepp_261207"}
-    if args.candidate_watershed:
-        consumers["candidate"] = args.candidate_watershed.resolve()
+    rust, consumers = stage_watershed_engines(args.forest, dest, args.candidate_watershed)
     report = {}
     for producer in ("forest", "rust"):
         folder = dest / producer

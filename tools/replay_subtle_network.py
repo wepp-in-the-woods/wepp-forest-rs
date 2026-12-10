@@ -10,7 +10,7 @@ import shutil
 import subprocess
 
 from peak_series import comparison, rows
-from replay_p1 import PIN, ROOT
+from replay_p1 import PIN, ROOT, stage_executable
 
 SOURCE = Path("/wc1/runs/su/subtle-shipowner/wepp/runs")
 INPUT_DIGEST = "e5d99cfb50fce701877d1775f402b4efa4aa3b735c1ae35518a46db13247ee1f"
@@ -97,6 +97,20 @@ def extract_binaries(forest, dest):
         binary.chmod(0o755)
 
 
+def stage_watershed_engines(forest, destination, candidate):
+    extract_binaries(forest, destination)
+    subprocess.run(["cargo", "build", "--release", "--locked"], cwd=ROOT, check=True)
+    rust = stage_executable(ROOT / "target/release/wepp-forest-rs", destination / "wepp-forest-rs")
+    consumers = {"release": destination / "wepp_261207"}
+    if candidate:
+        consumers["candidate"] = stage_executable(candidate.resolve(), destination / "candidate-wepp")
+    paths = {"rust": rust, "forest_hillslope": destination / "wepp_261207_hill", **consumers}
+    manifest = {role: {"name": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+                for role, path in paths.items()}
+    (destination / "executables.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    return rust, consumers
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("forest", type=Path)
@@ -107,9 +121,7 @@ def main():
     dest = args.destination.resolve()
     dest.mkdir(parents=True, exist_ok=False)
     runs = stage(args.source, dest)
-    subprocess.run(["cargo", "build", "--release", "--locked"], cwd=ROOT, check=True)
-    rust = ROOT / "target/release/wepp-forest-rs"
-    extract_binaries(args.forest, dest)
+    rust, consumers = stage_watershed_engines(args.forest, dest, args.candidate_watershed)
     for hill in range(1, 38):
         reference(dest / "wepp_261207_hill", runs / f"p{hill}.run", "HILLSLOPE",
                   dest / f"p{hill}.log")
@@ -152,9 +164,7 @@ def main():
             outflow, loss = float(anchor[5]), float(anchor[8])
             if abs(outflow - 24.24) > 0.02 or abs(loss - 1.35) > 0.02:
                 raise ValueError(f"connected channel recession changed on 1992/268: {anchor}")
-        for name, binary in [("release", dest / "wepp_261207"), ("candidate", args.candidate_watershed)]:
-            if binary is None:
-                continue
+        for name, binary in consumers.items():
             if producer == "forest" and name == "release":
                 native = dest
             else:

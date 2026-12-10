@@ -12,6 +12,13 @@ FIXTURE = "tests/fixtures/delicate_game_pw0/runs"
 BINARY = "wepp_261207_hill"
 
 
+def stage_executable(source, destination):
+    """Keep every producer and consumer lane on a single executable build."""
+    shutil.copyfile(source, destination)
+    destination.chmod(0o555)
+    return destination
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("forest", type=Path, help="local wepp-forest Git repository")

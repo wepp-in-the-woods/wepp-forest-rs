@@ -13,6 +13,7 @@ from pathlib import Path
 import subprocess
 
 from replay_real import BINARY, PIN, ROOT, replay
+from replay_p1 import stage_executable
 
 COMMON_SUPPORT = "chan.inp chntyp.txt gwcoeff.txt pmetpara.txt wepp_ui.txt".split()
 # Project, first calendar year, years, OFEs, additional files, input manifest digest.
@@ -46,8 +47,8 @@ def main():
                         help="require pinned Forest completions and supported Rust histories")
     args = parser.parse_args()
     dest = args.destination.resolve()
-    rust = args.rust.resolve(strict=True)
     dest.mkdir(parents=True)
+    rust = stage_executable(args.rust.resolve(strict=True), dest / "wepp-forest-rs")
     forest = dest/BINARY
     forest.write_bytes(subprocess.check_output(["git", "-C", args.forest, "show", f"{PIN}:release/{BINARY}"]))
     forest.chmod(0o755)
