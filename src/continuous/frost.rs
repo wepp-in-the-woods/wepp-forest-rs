@@ -721,6 +721,8 @@ impl Frost {
             };
             fine_layers[index].slsic_m += water_per_m * freeze_depth_m;
             fine_layers[index].slfsd_m += freeze_depth_m;
+            // FRZNG reorients partial ice to the top when freezing advances.
+            fine_layers[index].fgfrst = 2.;
             energy_j_m2 -= FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 * water_per_m * freeze_depth_m;
             Self::refresh_fine_frost_flag(&mut fine_layers[index]);
             return (energy_j_m2, true);
@@ -1964,6 +1966,34 @@ mod tests {
         assert_eq!(resistance(snow), resistance(0.));
         assert!(resistance(f32::from_bits(snow.to_bits() + 1)) > resistance(0.));
         assert!((-0.809505105 / resistance(snow) + 283.32678).abs() < 0.001);
+    }
+
+    #[test]
+    fn refreezing_a_bottom_frozen_cell_advances_from_the_surface() {
+        // P143, January 19, 2011. The surface thaws before evening refreezing.
+        let cell = FrostFineLayerState {
+            layer_index: 1,
+            fine_layer_thickness_m: 0.01,
+            slsw_theta: 0.35,
+            slfsd_m: 0.0036,
+            slsic_m: 0.00067,
+            fgfrst: 3.,
+            ..Default::default()
+        };
+        for (advance_m, expected_flag) in [(0.00034, 2.), (0.0064, 1.)] {
+            let energy = FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 * cell.slsw_theta * advance_m;
+            let mut cells = [cell.clone()];
+            let mut bottom_water = 0.;
+            let (_, advanced) = Frost::freeze_fine_front_step(
+                &mut cells,
+                &[FrostLayerWaterState::default()],
+                energy,
+                &mut bottom_water,
+            );
+            assert!(advanced);
+            assert_eq!(cells[0].fgfrst, expected_flag);
+            assert!(Frost::derived_frost_depths_from_fine_state(&cells).surface_frozen());
+        }
     }
 
     #[test]
