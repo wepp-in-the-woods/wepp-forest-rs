@@ -92,7 +92,8 @@ def main():
         with (dest/"hand-to-mouth-drought"/"element.csv").open() as stream:
             peaks = {(int(r["simulation_year"]), int(r["julian_day"])): float(r["peak_mm_h"])
                      for r in csv.DictReader(stream)}
-        for day, expected in [((1, 9), 3.883), ((44, 9), 5.254)]:
+        for day, expected in [((1, 9), 3.883), ((16, 10), 24.417),
+                              ((42, 363), 22.054), ((44, 9), 5.254)]:
             if abs(peaks[day] - expected) > 0.00051:
                 raise ValueError(f"hand-to-mouth-drought {day} peak {peaks[day]} mm/h")
 

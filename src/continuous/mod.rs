@@ -332,7 +332,8 @@ pub fn run_output(
                          julian: i32,
                          width: f32,
                          transfer: &mut Transfer,
-                         previous_temp: &mut f32|
+                         previous_temp: &mut f32,
+                         inverse_origin: &mut f64|
               -> Result<Daily, Box<dyn Error>> {
             let w = (spacing - width) / spacing;
             let (crop, coefficients, annual) = crops[year - 1];
@@ -717,22 +718,37 @@ pub fn run_output(
             } else {
                 duration
             };
-            let (rain_peak, excess_duration) = event::peak_with_return(
-                if route_surplus {
-                    alpha
-                } else {
-                    equivalent_alpha
-                },
+            let mixed = !multiple_ofes && hourly_balance && returnflow > 0. && irs_day;
+            // A connected multi-OFE runoff group has a single IRS peak solve.
+            // Its per-OFE evaluations cannot advance the shared inverse state.
+            let mut independent_origin = 0.;
+            let inverse_origin = if multiple_ofes {
+                &mut independent_origin
+            } else {
+                inverse_origin
+            };
+            let saved_origin = *inverse_origin;
+            let augmented = route_surplus || (mixed && surplus_depth > 1e-6);
+            let (rain_peak, excess_duration) = event::peak_with_origin(
+                if augmented { alpha } else { equivalent_alpha },
                 effective,
                 &rows,
                 storm_volume / effective,
-                if route_surplus { surplus_depth } else { 0. },
+                if augmented { surplus_depth } else { 0. },
                 surplus_duration,
                 3.63e-8,
+                inverse_origin,
             );
             transfer.excess_duration = excess_duration;
-            let event_duration = if !multiple_ofes && hourly_balance && returnflow > 0. && irs_day {
-                let peak = event::mixed_peak(&surface, &rows, q - returnflow, max_hourly_return);
+            let event_duration = if mixed {
+                let peak = event::mixed_peak_from_origin(
+                    &surface,
+                    &rows,
+                    q - returnflow,
+                    max_hourly_return,
+                    saved_origin,
+                );
+
                 (q / peak).min(86400.)
             } else if rain_peak > 0. {
                 (peak_volume / effective / rain_peak).clamp(1., 86400.)
@@ -871,6 +887,7 @@ pub fn run_output(
     let mut year = 0;
     let mut julian = 0;
     let mut trace_written = false;
+    let mut inverse_origin = 0.;
     let mut expected = (climate.metadata.ibyear, 1, 1);
     let last_year = expected.0 + i32::try_from(years)? - 1;
     let mut groundwater = 0.;
@@ -960,6 +977,7 @@ pub fn run_output(
                 *width,
                 &mut transfer,
                 &mut previous_temp,
+                &mut inverse_origin,
             )?);
         }
         for index in (1..days.len()).rev() {

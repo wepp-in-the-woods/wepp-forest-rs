@@ -56,7 +56,18 @@ pub fn alpha(surface: &Surface) -> f32 {
 }
 // MIXPEAK adds the maximum hourly return to the physical rainfall peak.
 pub fn mixed_peak(surface: &Surface, rows: &[Row], rain_depth: f32, max_hourly_return: f32) -> f32 {
-    let (rain_peak, _) = peak_with_return(
+    mixed_peak_from_origin(surface, rows, rain_depth, max_hourly_return, 0.)
+}
+
+pub(crate) fn mixed_peak_from_origin(
+    surface: &Surface,
+    rows: &[Row],
+    rain_depth: f32,
+    max_hourly_return: f32,
+    mut origin: f64,
+) -> f32 {
+    // MIXPEAK saves and restores PSIINV state around the rain-only calculation.
+    let (rain_peak, _) = peak_with_origin(
         alpha(surface),
         surface.length_m,
         rows,
@@ -64,6 +75,7 @@ pub fn mixed_peak(surface: &Surface, rows: &[Row], rain_depth: f32, max_hourly_r
         0.,
         0.,
         0.,
+        &mut origin,
     );
     let peak = rain_peak + max_hourly_return / 3600.;
     if peak < 3.6e-8 { 3.63e-8 } else { peak }
@@ -79,6 +91,28 @@ pub fn peak_with_return(
     surplus: f32,
     rain_duration: f32,
     floor: f32,
+) -> (f32, f32) {
+    peak_with_origin(
+        alpha,
+        length,
+        rows,
+        storm,
+        surplus,
+        rain_duration,
+        floor,
+        &mut 0.,
+    )
+}
+
+pub(crate) fn peak_with_origin(
+    alpha: f32,
+    length: f32,
+    rows: &[Row],
+    storm: f32,
+    surplus: f32,
+    rain_duration: f32,
+    floor: f32,
+    origin: &mut f64,
 ) -> (f32, f32) {
     let runoff = storm + surplus;
     if runoff < 1e-8 {
@@ -106,7 +140,7 @@ pub fn peak_with_return(
         maximum = surplus / duration;
     } else if rows.last().is_some_and(|row| row.ponding_periods > 1) {
         return (
-            characteristic_peak(rows, alpha, length, runoff, surplus / duration).max(floor),
+            characteristic_peak(rows, alpha, length, runoff, surplus / duration, origin).max(floor),
             duration,
         );
     }
@@ -135,6 +169,7 @@ fn characteristic_peak(
     length: f32,
     storm: f32,
     surplus_rate: f32,
+    prior_origin: &mut f64,
 ) -> f32 {
     let last = rows
         .windows(2)
@@ -161,14 +196,18 @@ fn characteristic_peak(
     let mut maximum = 0f64;
     let mut volume = 0.;
     let mut previous = 0.;
-    let mut prior_origin = 0.;
-    for end in 1..times.len() + 200 {
-        let index = end.min(times.len() - 1);
-        let recession = (end - index) as f64 * 60.;
+    let end_of_excess = *times.last().unwrap();
+    let depth_at = |time: f64, prior_origin: &mut f64| {
+        let upper_time = time.min(end_of_excess);
+        let index = times
+            .partition_point(|t| *t < upper_time)
+            .min(times.len() - 1);
+        let recession = (time - end_of_excess).max(0.);
+        let end_integral = cumulative[index] - rates[index - 1] * (times[index] - upper_time);
         let mut lower = 0.;
-        let mut upper = times[index];
+        let mut upper = upper_time;
         let mut origin = 0.;
-        let mut depth = cumulative[index];
+        let mut depth = end_integral;
         for iteration in 0..64 {
             let start = times[..index]
                 .partition_point(|time| *time <= origin)
@@ -178,7 +217,12 @@ fn characteristic_peak(
             let mut derivative = 0.;
             let mut previous_depth = 0f64;
             for step in start..index {
-                let next = (cumulative[step + 1] - from).max(0.);
+                let total = if step + 1 == index {
+                    end_integral
+                } else {
+                    cumulative[step + 1]
+                };
+                let next = (total - from).max(0.);
                 integral += (next.powf(1.5) - previous_depth.powf(1.5)) / rates[step];
                 derivative += (next.sqrt() - previous_depth.sqrt()) / rates[step];
                 previous_depth = next;
@@ -190,8 +234,8 @@ fn characteristic_peak(
                 break;
             }
             if iteration == 0 {
-                origin = if prior_origin > 0. && prior_origin < upper {
-                    prior_origin
+                origin = if *prior_origin > 0. && *prior_origin < upper {
+                    *prior_origin
                 } else {
                     0.5 * upper
                 };
@@ -223,16 +267,28 @@ fn characteristic_peak(
                 (upper + origin) * 0.5
             };
         }
-        prior_origin = origin;
+        // PHI can resolve a characteristic from the divide without calling
+        // PSIINV. Its previous inverse origin survives those samples.
+        if origin > 0. {
+            *prior_origin = origin;
+        }
+        depth
+    };
+    for end in 1..times.len() + 199 {
+        let index = end.min(times.len() - 1);
+        let time = times[index] + (end - index) as f64 * 60.;
+        let depth = depth_at(time, prior_origin);
         let discharge = f64::from(alpha / length) * depth.powf(1.5);
         maximum = maximum.max(discharge);
-        let dt = if recession > 0. {
+        let dt = if end > index {
             60.
         } else {
             times[index] - times[index - 1]
         };
         volume += 0.5 * (previous + discharge) * dt;
-        if volume >= 0.95 * f64::from(storm) {
+        if volume >= 0.95 * f64::from(storm) || end + 1 == times.len() + 199 {
+            // HDRIVE performs one additional HDEPTH call after the volume cutoff.
+            depth_at(time + 60., prior_origin);
             break;
         }
         previous = discharge;
@@ -635,6 +691,7 @@ mod tests {
             25.8999996,
             0.0171146989,
             0.0154834203 / 3802.06445,
+            &mut 0.,
         );
         assert!((peak - 5.01891964e-6).abs() < 3e-10, "{peak}");
     }
