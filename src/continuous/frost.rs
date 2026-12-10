@@ -1727,7 +1727,7 @@ impl Frost {
             );
         }
         if branch != 0. && self.controls.wint_red == 1 {
-            self.redistribute();
+            Self::redistribute(&mut self.fine, &self.layers);
         }
         // WATDST updates FGCYCL after a completed freezing or thawing hour.
         if branch != 0. {
@@ -1746,16 +1746,16 @@ impl Frost {
             );
         }
     }
-    fn redistribute(&mut self) {
-        for i in 0..self.fine.len() - 1 {
-            let (above, below) = self.fine.split_at_mut(i + 1);
+    fn redistribute(fine: &mut [FrostFineLayerState], layers: &[FrostLayerWaterState]) {
+        for i in 0..fine.len().saturating_sub(1) {
+            let (above, below) = fine.split_at_mut(i + 1);
             let a = &mut above[i];
             let b = &mut below[0];
             if a.fgfrst != 0. || b.fgfrst != 0. {
                 continue;
             }
-            let la = &self.layers[a.layer_index - 1];
-            let lb = &self.layers[b.layer_index - 1];
+            let la = &layers[a.layer_index - 1];
+            let lb = &layers[b.layer_index - 1];
             let ta = a.slsw_theta as f32;
             let tb = b.slsw_theta as f32;
             let k = (la.saxton.conductivity(ta) + lb.saxton.conductivity(tb)) / 2.;
@@ -2084,6 +2084,59 @@ impl Saxton {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn p143_hour_24_transfers_water_upward_across_the_soil_layer_boundary() {
+        // WATDST, P143 on 2011/036. Native SAXPAR coefficients and liquid
+        // concentrations at the 0.20 m interface just before the pair update.
+        let upper = Saxton {
+            wp: 0.12984154,
+            fc: 0.28768063,
+            por: 0.40425983,
+            b: 4.797661,
+            k: 1.3294339e-6,
+            entry: 10.510325,
+        };
+        let lower = Saxton {
+            wp: 0.13198991,
+            fc: 0.28949845,
+            por: 0.40512201,
+            b: 4.859426,
+            k: 1.2918299e-6,
+            entry: 10.495566,
+        };
+        let layers = [upper, lower].map(|saxton| FrostLayerWaterState {
+            thetdr: saxton.wp,
+            saxton,
+            ..Default::default()
+        });
+        let mut cells = [
+            FrostFineLayerState {
+                layer_index: 1,
+                fine_layer_thickness_m: 0.01,
+                slsw_theta: 0.289414555,
+                ..Default::default()
+            },
+            FrostFineLayerState {
+                layer_index: 2,
+                fine_layer_thickness_m: 0.02,
+                slsw_theta: 0.291766763,
+                ..Default::default()
+            },
+        ];
+        let initial = cells.each_ref().map(|cell| cell.slsw_theta);
+        Frost::redistribute(&mut cells, &layers);
+        let gain_m = (cells[0].slsw_theta - initial[0]) * cells[0].fine_layer_thickness_m;
+        let loss_m = (initial[1] - cells[1].slsw_theta) * cells[1].fine_layer_thickness_m;
+        assert!(
+            (gain_m - 2.49415e-6).abs() < 1e-8,
+            "upper cell gain {gain_m} m"
+        );
+        assert!(
+            (gain_m - loss_m).abs() < 5e-10,
+            "gain {gain_m} m, loss {loss_m} m"
+        );
+    }
 
     #[test]
     fn one_millimetre_snow_pack_retains_the_bare_conduction_path() {
