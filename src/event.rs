@@ -54,28 +54,35 @@ fn equivalent_friction(surface: &Surface) -> f32 {
 pub fn alpha(surface: &Surface) -> f32 {
     (surface.slope * 8. * 9.807 / equivalent_friction(surface)).sqrt()
 }
-pub fn approximate_peak(surface: &Surface, rows: &[Row], storm: f32) -> f32 {
-    peak_with_return(surface, rows, storm, 0., 0., 3.63e-8)
-}
-
 // MIXPEAK adds the maximum hourly return to the physical rainfall peak.
 pub fn mixed_peak(surface: &Surface, rows: &[Row], rain_depth: f32, max_hourly_return: f32) -> f32 {
-    let peak = peak_with_return(surface, rows, rain_depth, 0., 0., 0.) + max_hourly_return / 3600.;
+    let (rain_peak, _) = peak_with_return(
+        alpha(surface),
+        surface.length_m,
+        rows,
+        rain_depth,
+        0.,
+        0.,
+        0.,
+    );
+    let peak = rain_peak + max_hourly_return / 3600.;
     if peak < 3.6e-8 { 3.63e-8 } else { peak }
 }
 
-// IRS adds daily WATBAL surplus to positive excess intervals before HDRIVE.
+// Forest IRS: daily WATBAL surplus augments positive excess intervals before
+// HDRIVE. APPMTH receives total runoff and the original maximum excess rate.
 pub fn peak_with_return(
-    surface: &Surface,
+    alpha: f32,
+    length: f32,
     rows: &[Row],
     storm: f32,
     surplus: f32,
     rain_duration: f32,
     floor: f32,
-) -> f32 {
+) -> (f32, f32) {
     let runoff = storm + surplus;
     if runoff < 1e-8 {
-        return 0.;
+        return (0., 0.);
     }
     let mut duration = 0.;
     let mut maximum = 0f32;
@@ -89,7 +96,7 @@ pub fn peak_with_return(
     }
     if duration == 0. || storm == 0. {
         if surplus <= 1e-6 {
-            return 0.;
+            return (0., 0.);
         }
         duration = if rain_duration > 0. {
             rain_duration
@@ -98,18 +105,13 @@ pub fn peak_with_return(
         };
         maximum = surplus / duration;
     } else if rows.last().is_some_and(|row| row.ponding_periods > 1) {
-        return characteristic_peak(
-            rows,
-            alpha(surface),
-            surface.length_m,
-            runoff,
-            surplus / duration,
-        )
-        .max(floor);
+        return (
+            characteristic_peak(rows, alpha, length, runoff, surplus / duration).max(floor),
+            duration,
+        );
     }
     let mean = runoff / duration;
-    let alpha = (surface.slope * 8. * 9.807 / equivalent_friction(surface)).sqrt();
-    let time = (surface.length_m / (alpha * mean.sqrt())).powf(2. / 3.) / duration;
+    let time = (length / (alpha * mean.sqrt())).powf(2. / 3.) / duration;
     let ratio = mean / maximum;
     let factor = if time >= 1. {
         time.powf(-1.5)
@@ -124,7 +126,7 @@ pub fn peak_with_return(
     } else {
         1.
     };
-    (mean * factor).max(floor)
+    ((mean * factor).max(floor), duration)
 }
 
 fn characteristic_peak(

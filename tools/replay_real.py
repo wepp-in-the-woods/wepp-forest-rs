@@ -165,6 +165,15 @@ def validate(cases, require_complete):
         if actual != expected or case["forest_exit"]:
             raise ValueError(f"{name}: expected Forest daily/element/outlet {expected}, got {actual}")
 
+    # Maximum absolute residual over every archived ELEMENT key. Includes
+    # late return (2020/032), connected melt (2020/040), equivalent-plane
+    # HDRIVE (2021/261), and the shortened infiltration front (2023/308).
+    p325 = cases["srivas42_claustrophobic_shortcut_p325"]["comparison"]["element"]
+    for field, tolerance in (("peak_mm_h", .00054), ("sed_leave_kg_m", .00078)):
+        key, actual, reference = p325["largest"][field]
+        if abs(actual - reference) > tolerance:
+            raise ValueError(f"P325 {field} regression at {key}: {actual} vs {reference}")
+
     h5 = cases["up_pedantry_h5"]
     if h5["forest_exit"] != -signal.SIGFPE or "SIGFPE" not in h5.get("forest_signature", ""):
         raise ValueError("H5: expected pinned Forest SIGFPE")

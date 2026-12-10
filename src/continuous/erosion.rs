@@ -82,7 +82,7 @@ pub fn route(
 ) -> Result<(f32, f64), DirectRuntimeError> {
     let surface = &day.surface;
     let top = &day.top;
-    let (runoff, peak, melt) = (day.q, day.q / day.duration, day.melt);
+    let (runoff, peak, melt) = (day.equivalent_runoff, day.q / day.duration, day.melt);
     let width = surface.rill_width_m as f64;
     if runoff <= 0. && inflow <= 0. {
         *boundary = None;

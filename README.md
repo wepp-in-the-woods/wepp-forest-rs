@@ -564,8 +564,22 @@ On P325, the upper bare OFEs on January 31, 2020 supply the day's warm-rain
 flag to snow-covered OFEs 4 and 5. Both receive 2.20 mm of liquid. Treating
 their winter calculations independently gave 2.5285 and 6.3898 mm. All
 10,960 OFE/day keys, 1,810 element keys and 233 outlet keys match Forest.
-The largest remaining peak difference on this build is September 18, 2021,
-OFE 1, at 15.367 versus 3.502 mm/h.
+On September 18, 2021, IRS routes the connected 101.1 m plane. The dated
+Forest executable gives a shared runoff duration of 238.652 s. Using that
+plane's length and hydraulic coefficient reduces the Rust OFE 1 peak from
+15.367 to 3.50235 mm/h against Forest's 3.502. On February 9, 2020 the
+connected OFEs melt across five distinct hours, yielding an outlet peak
+of 1.25734 mm/h against 1.257. On February 1 the outlet receives 4.223 mm
+of late return water with zero erosion peak in both engines.
+
+On November 4, 2023 the shortened flow path at OFE 5 gives an effective
+conductivity of 1.74937e-5 m/s, above the maximum rainfall intensity of
+9.03363e-6 m/s. Forest and Rust skip infiltration-excess runoff there.
+On December 3 of that year, the erosion calculation uses the equivalent
+plane's runoff depth and Rust exports 11.50045 kg/m against 11.500 kg/m.
+Across all P325 element records the largest peak difference is 0.000530
+mm/h on December 3, 2023 at OFE 4. The largest sediment difference is
+0.000766 kg/m on December 18, 2025 at OFE 5.
 
 The 45-year hand-to-mouth-drought P1 run exercises adjusted conductivity
 and the hourly MIXPEAK calculation. On January 9, 2023 its rain excess is

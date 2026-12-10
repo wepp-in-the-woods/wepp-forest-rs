@@ -35,6 +35,9 @@ struct Transfer {
     percolation: f32,
     depression: f32,
     alpha_integral: f32,
+    excess_duration: f32,
+    melt_length: f32,
+    melt_volume: [f32; 24],
 }
 
 struct Daily {
@@ -52,8 +55,10 @@ struct Daily {
     age: f64,
     ridge_height: f64,
     effective: f32,
+    equivalent_runoff: f32,
     duration: f32,
     melt: bool,
+    irs_weather: bool,
     q: f32,
     upstream: f32,
     water: [f32; 13],
@@ -460,8 +465,31 @@ pub fn run_output(
                 pack.end_winter();
             }
             let melt_event = winter && !transfer.warm_rain;
-            let (shape, liquid) = if melt_event {
-                (event::melt_shape(&hourly)?, hourly.iter().sum())
+            let liquid = if melt_event {
+                hourly.iter().sum()
+            } else {
+                rain_m
+            };
+            // Forest DISAG averages hourly melt across the hydraulically
+            // connected OFEs. WATBAL still receives the local daily depth.
+            if transfer.surface_volume == 0. {
+                transfer.melt_length = 0.;
+                transfer.melt_volume = [0.; 24];
+            }
+            transfer.melt_length += length;
+            for (volume, depth) in transfer.melt_volume.iter_mut().zip(hourly) {
+                *volume += depth * length;
+            }
+            let connected = melt_event && liquid > 0. && transfer.melt_length > length;
+            let event_hourly = if connected {
+                transfer
+                    .melt_volume
+                    .map(|volume| volume / transfer.melt_length)
+            } else {
+                hourly
+            };
+            let (shape, event_liquid) = if melt_event {
+                (event::melt_shape(&event_hourly)?, event_hourly.iter().sum())
             } else {
                 (
                     openwepp_climate_runtime_adapter::forest_event_shape(
@@ -517,7 +545,7 @@ pub fn run_output(
                 .map(|l| l.ks)
                 .fold(f32::INFINITY, f32::min);
             let duration = if melt_event {
-                hourly.iter().filter(|v| **v > 0.).count() as f32 * 3600.
+                event_hourly.iter().filter(|v| **v > 0.).count() as f32 * 3600.
             } else {
                 storm_duration
             };
@@ -527,8 +555,15 @@ pub fn run_output(
                 0.
             };
             let mut effective = length + prior_length;
-            let average =
-                |local: f32, prior: f32| (local * length + prior * prior_length) / effective;
+            // IRS and GRNA accumulate full OFE lengths even when ROCHEK
+            // shortened the hydraulic distance reached by incoming flow.
+            let accumulate = |value: f32, prior: f32| {
+                if prior_length > 0. {
+                    prior + value * length
+                } else {
+                    value * length
+                }
+            };
             let depression = (0.112 * current_rough + 3.1 * current_rough.powi(2)
                 - 1.2 * current_rough * gradient)
                 .max(0.);
@@ -537,11 +572,11 @@ pub fn run_output(
                 .take(2)
                 .map(|[limit, ice, water]| (limit - ice - water).max(0.))
                 .sum();
-            transfer.storage = average(capacity, transfer.storage);
-            transfer.depression = average(depression, transfer.depression);
-            transfer.percolation = average(min_perc, transfer.percolation);
-            transfer.conductivity = average(ks, transfer.conductivity);
-            transfer.suction = average(suction, transfer.suction);
+            transfer.storage = accumulate(capacity, transfer.storage);
+            transfer.depression = accumulate(depression, transfer.depression);
+            transfer.percolation = accumulate(min_perc, transfer.percolation);
+            transfer.conductivity = accumulate(ks, transfer.conductivity);
+            transfer.suction = accumulate(suction, transfer.suction);
             let alpha = event::alpha(&surface);
             transfer.alpha_integral = if prior_length == 0. {
                 0.
@@ -559,16 +594,16 @@ pub fn run_output(
             } else {
                 d.mxint as f32
             };
-            let (rows, storm, mut q) = if maximum_intensity > transfer.conductivity {
+            let (rows, storm, mut q) = if maximum_intensity > (transfer.conductivity / effective) {
                 event::solve_plane(
                     &shape,
                     duration,
-                    transfer.conductivity,
-                    transfer.suction,
-                    transfer.storage,
-                    transfer.percolation,
+                    transfer.conductivity / effective,
+                    transfer.suction / effective,
+                    transfer.storage / effective,
+                    transfer.percolation / effective,
                     interception,
-                    transfer.depression,
+                    transfer.depression / effective,
                     effective,
                     equivalent_alpha,
                 )?
@@ -581,7 +616,7 @@ pub fn run_output(
                     * (time + (2. * time).sqrt() - 0.02987 * time.powf(0.7913))
                     + depression)
                     * length;
-                let available = transfer.surface_volume + (liquid - interception) * length;
+                let available = transfer.surface_volume + (event_liquid - interception) * length;
                 q = ((available - potential) / effective).max(0.);
                 if available < potential {
                     effective = (length * available / potential).max(f32::MIN_POSITIVE);
@@ -676,18 +711,25 @@ pub fn run_output(
             } else {
                 storm_volume
             };
-            let rain_peak = if route_surplus {
-                event::peak_with_return(
-                    &surface,
-                    &rows,
-                    storm_volume / effective,
-                    surplus_depth,
-                    duration,
-                    3.63e-8,
-                )
+            let surplus_duration = if prior_length > 0. {
+                duration.max(transfer.excess_duration)
             } else {
-                event::approximate_peak(&surface, &rows, storm_volume / effective)
+                duration
             };
+            let (rain_peak, excess_duration) = event::peak_with_return(
+                if route_surplus {
+                    alpha
+                } else {
+                    equivalent_alpha
+                },
+                effective,
+                &rows,
+                storm_volume / effective,
+                if route_surplus { surplus_depth } else { 0. },
+                surplus_duration,
+                3.63e-8,
+            );
+            transfer.excess_duration = excess_duration;
             let event_duration = if !multiple_ofes && hourly_balance && returnflow > 0. && irs_day {
                 let peak = event::mixed_peak(&surface, &rows, q - returnflow, max_hourly_return);
                 (q / peak).min(86400.)
@@ -796,8 +838,10 @@ pub fn run_output(
                 canopy: prior_cover,
                 age: age.into(),
                 effective,
+                equivalent_runoff: surface_volume / effective,
                 duration: event_duration,
                 melt: melt_event,
+                irs_weather: irs_day,
                 q,
                 upstream: upstream_volume,
                 water: [
@@ -928,22 +972,27 @@ pub fn run_output(
         let mut sediment = 0.;
         let mut inflow = 0.;
         let event_day = days.iter().any(|day| day.q > 0.);
+        // CONTIN calls IRS for rain or melt anywhere on the hillslope.
+        // A later WATBAL return still contributes water without an erosion event.
+        let irs_active = days.iter().any(|day| day.irs_weather);
         // CONTIN retains WARAIN across OFEs for the current day.
         let mut element_rain_mm = 0.;
         for (index, day) in days.iter().enumerate() {
             if !day.melt {
                 element_rain_mm = day.water[0];
             }
-            let peak = day.q / day.duration;
-            (widths[index], sediment) = erosion::route(
-                &slope.ofes[index],
-                &profile.ofes[index],
-                initials[index],
-                day,
-                inflow,
-                sediment,
-                &mut boundary,
-            )?;
+            let peak = if irs_active { day.q / day.duration } else { 0. };
+            if irs_active {
+                (widths[index], sediment) = erosion::route(
+                    &slope.ofes[index],
+                    &profile.ofes[index],
+                    initials[index],
+                    day,
+                    inflow,
+                    sediment,
+                    &mut boundary,
+                )?;
+            }
             inflow = f64::from(peak * day.effective);
             if binary || mode == Output::Boundary {
                 let len = slope.ofes[index].slplen as f32;
