@@ -1,6 +1,8 @@
 //! Cropland PTGRA, GROW, RTPART and RESUP in Forest b96bfced.
 use super::plant::{Plant, ResidueCover};
-use openwepp_input_contract::parsers::management::{PlantCroplandData, YearlyAnnualFallowData};
+use openwepp_input_contract::parsers::management::{
+    PlantCroplandData, SurfaceScenario, YearlyAnnualFallowData,
+};
 
 // TILAGE uses the living crop's plant spacing for an unspecified row width.
 pub(super) fn row_width(dates: &YearlyAnnualFallowData, crop: &PlantCroplandData) -> f32 {
@@ -11,6 +13,26 @@ pub(super) fn row_width(dates: &YearlyAnnualFallowData, crop: &PlantCroplandData
     }
 }
 
+// NOWUP changes the active yearly scenario after this day's outputs.
+pub(super) fn switch_day(
+    harvest: usize,
+    next: &YearlyAnnualFallowData,
+    surface: Option<&SurfaceScenario>,
+) -> usize {
+    let mut switch = next.jdplt.saturating_sub(1);
+    if let Some(surface) = surface {
+        for event in &surface.operations {
+            let before = event.mdate.saturating_sub(1);
+            if before < switch && before > harvest {
+                switch = before;
+            }
+        }
+    }
+    if next.jdharv < next.jdplt {
+        switch = switch.max(next.jdharv);
+    }
+    if switch == 0 { harvest } else { switch }
+}
 #[derive(Default)]
 pub(super) struct Annual {
     heat: f32,
@@ -39,6 +61,7 @@ impl Annual {
         temp: f32,
         radiation: f32,
         depth: f32,
+        required_heat: f32,
     ) {
         if day == dates.jdplt || day == dates.jdharv {
             if day == dates.jdharv {
@@ -62,7 +85,12 @@ impl Annual {
             plant.lai = 0.;
             return;
         }
-        if day < dates.jdplt || day > dates.jdharv {
+        let growing = if dates.jdplt < dates.jdharv {
+            day >= dates.jdplt && day <= dates.jdharv
+        } else {
+            day >= dates.jdplt || day <= dates.jdharv
+        };
+        if !growing {
             return;
         }
         let canopy = crop.canopy_line.map(|v| v as f32);
@@ -73,7 +101,7 @@ impl Annual {
         if self.heat < canopy[5] {
             return;
         }
-        let fraction = (self.heat / growth[5]).min(1.);
+        let fraction = (self.heat / required_heat).min(1.);
         let previous = if self.harvest_index > 0. {
             self.heat_fraction
         } else {
@@ -196,7 +224,17 @@ mod tests {
         plant.mass = 0.00114580616;
         plant.lai = 0.00731502101;
         let mut residue = ResidueCover::new(&ini, &crop);
-        state.step(&mut plant, &mut residue, &crop, &dates, 182, 25., 643., 1.8);
+        state.step(
+            &mut plant,
+            &mut residue,
+            &crop,
+            &dates,
+            182,
+            25.,
+            643.,
+            1.8,
+            1700.,
+        );
         assert!((plant.mass - 0.00286760461).abs() < 1e-8);
         assert!((plant.lai - 0.0184627343).abs() < 1e-7);
         assert!((plant.cover - 0.0102667212).abs() < 1e-7);

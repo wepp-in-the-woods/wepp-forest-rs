@@ -21,7 +21,7 @@ pub(super) fn check_sequence(
                 )
             })?;
         let OperationScenarioData::Cropland(op) = &index.data;
-        if !(1..=4).contains(&op.pcode) {
+        if !(1..=4).contains(&op.pcode) && op.pcode != 10 {
             return Err(format!(
                 "unsupported residue management code {} on day {}",
                 op.pcode, event.mdate

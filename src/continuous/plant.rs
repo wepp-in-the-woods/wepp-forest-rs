@@ -173,6 +173,7 @@ struct Cohort {
     buried: f32,
     cf: f32,
     mfocod: usize,
+    diameter: f32,
 }
 pub(super) struct ResidueCover {
     cohorts: Vec<Cohort>,
@@ -200,6 +201,7 @@ impl ResidueCover {
                 buried: ini.terminal_line[1] as f32,
                 cf,
                 mfocod: res.mfocod,
+                diameter: res.canopy_line[9] as f32,
             }],
             roots: [ini.terminal_line[0] as f32, 0., 0.],
             standing: 0.,
@@ -250,10 +252,56 @@ impl ResidueCover {
         self.cohorts[0].ridge += mass;
         self.cohorts[0].rill += mass;
     }
+    pub(super) fn thermal_depth(&self, w: f32) -> f32 {
+        self.cohorts
+            .iter()
+            .map(|c| {
+                let factor = if (0.03..=0.06).contains(&c.diameter) {
+                    0.174
+                } else if (0.001..0.007).contains(&c.diameter) {
+                    0.3
+                } else {
+                    0.6
+                };
+                (w * c.ridge + (1. - w) * c.rill) / (100. * factor)
+            })
+            .sum()
+    }
+
+    // DECOMP updates IRESD(1) before RESUP code 10 shifts the surface
+    // masses. Buried and root masses retain their original slots.
+    pub(super) fn add_residue(&mut self, added: &PlantCroplandData, mass: f32) {
+        let mut buried = [0.; 3];
+        for (x, c) in buried.iter_mut().zip(&self.cohorts) {
+            *x = c.buried;
+        }
+        self.surface_rate = added.residue_line[0] as f32;
+        self.root_rate = added.residue_line[1] as f32;
+        self.standing_fraction = added.growth_line[3] as f32;
+        self.cohorts[0].cf = added.canopy_line[4] as f32;
+        self.cohorts[0].mfocod = added.mfocod;
+        self.cohorts[0].diameter = added.canopy_line[9] as f32;
+        if self.cohorts.len() == 3 {
+            let last = self.cohorts.pop().unwrap();
+            self.cohorts[1].ridge += last.ridge;
+            self.cohorts[1].rill += last.rill;
+        }
+        let new = Cohort {
+            ridge: mass,
+            rill: mass,
+            ..self.cohorts[0]
+        };
+        self.cohorts.insert(0, new);
+        buried[0] = 1e-5;
+        for (c, b) in self.cohorts.iter_mut().zip(buried) {
+            c.buried = b;
+        }
+    }
     pub(super) fn partition(&mut self, crop: &PlantCroplandData, row_width: f32, peak_mass: f32) {
         let new = Cohort {
             cf: crop.canopy_line[4] as f32,
             mfocod: crop.mfocod,
+            diameter: crop.canopy_line[9] as f32,
             buried: 1e-5,
             ..Cohort::default()
         };
