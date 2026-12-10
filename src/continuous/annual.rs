@@ -51,6 +51,42 @@ pub(super) struct Annual {
 }
 
 impl Annual {
+    // INIT1 retains cover for an annual already growing across 1 January.
+    // Its initial living dry matter is independent of the TLIVE interception pool.
+    pub(super) fn establish(
+        &mut self,
+        plant: &mut Plant,
+        crop: &PlantCroplandData,
+        cover: f32,
+        heat_units: f32,
+        depth: f32,
+    ) {
+        plant.cover = cover.min(0.999);
+        plant.mass = super::plant::initial_biomass(plant.cover, crop.canopy_line[0] as f32);
+        plant.height =
+            (1. - (-crop.canopy_line[1] as f32 * plant.mass).exp()) * crop.growth_line[7] as f32;
+        let max_lai = crop.terminal_line[1] as f32;
+        plant.lai = max_lai * plant.mass / (plant.mass + 0.5512 * (-6.8 * plant.mass).exp());
+        self.heat = heat_units * plant.lai / max_lai;
+        let critical = crop.canopy_line[5] as f32;
+        if self.heat < critical {
+            self.heat = critical + 0.1;
+        }
+        let ratio = crop.residue_line[6] as f32;
+        plant.root = (ratio * plant.height).min(depth);
+        self.root_mass = ratio * plant.mass;
+        let top_fraction = if plant.root > 0.60 {
+            0.42
+        } else if plant.root > 0.30 {
+            0.45
+        } else if plant.root > 0.15 {
+            0.6
+        } else {
+            1.
+        };
+        self.root_15 = top_fraction * self.root_mass;
+        self.water_stress = 1.;
+    }
     pub fn step(
         &mut self,
         plant: &mut Plant,

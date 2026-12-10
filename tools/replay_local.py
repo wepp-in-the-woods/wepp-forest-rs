@@ -17,6 +17,8 @@ from replay_real import BINARY, PIN, ROOT, replay
 COMMON_SUPPORT = "chan.inp chntyp.txt gwcoeff.txt pmetpara.txt wepp_ui.txt".split()
 # Project, first calendar year, years, OFEs, additional files, input manifest digest.
 CASES = [
+    ("unwritten-default", 1983, 38, 1, [],
+     "bc10c8d88e26fd1127780d78577f0e40a68690c48eee2b65fe8b513d1e768e22"),
     ("rlew-international-refuge", 2000, 6, 1, ["snow.txt"],
      "04a29cf509b7b6321101cfcbfe8f83b04bb5a0c6f602361a99a41a589308d44d"),
     ("subtle-shipowner", 1986, 15, 1,
@@ -69,7 +71,8 @@ def main():
         print(project, result["status"], result.get("first", result.get("rust_signature", "")), flush=True)
     (dest/"report.json").write_text(json.dumps(report, indent=2) + "\n")
     if args.validate:
-        counts = {"rlew-international-refuge": (2192, 144, 0),
+        counts = {"unwritten-default": (13880, 914, 2),
+                  "rlew-international-refuge": (2192, 144, 0),
                   "hand-to-mouth-drought": (16437, 1287, 219),
                   "mdobre-foursquare-fovea": (6576, 603, 60),
                   "subtle-shipowner": (5479, 397, 39)}
@@ -81,6 +84,18 @@ def main():
                     raise ValueError(f"{name}: incomplete Forest {mode} history")
                 if name != "subtle-shipowner" and (comp.get("rust") != n or comp["missing"] or comp["extra"]):
                     raise ValueError(f"{name}: Rust {mode} key regression")
+
+        with (dest/"unwritten-default"/"daily.csv").open() as stream:
+            start = next(csv.DictReader(stream))
+        # Native first-day WAT prints 0.09 mm transpiration from established winter wheat.
+        if abs(float(start["transpiration_mm"]) - 0.09) > 0.00501:
+            raise ValueError("unwritten-default first-day winter crop transpiration regression")
+
+        with (dest/"unwritten-default"/"element.csv").open() as stream:
+            tilled = next(r for r in csv.DictReader(stream)
+                          if r["simulation_year"] == "1" and r["julian_day"] == "244")
+        if float(tilled["rill_width_m"]) != 0:
+            raise ValueError("unwritten-default lost the September 1 tillage width reset")
 
         # The dated multi-OFE return-only event on 2020-01-11 prints 0.044 mm/h.
         # Check every element peak against the existing M3 comparison precision.

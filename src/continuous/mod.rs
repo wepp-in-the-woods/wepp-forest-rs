@@ -382,6 +382,17 @@ pub fn run_output(
             annual_state.water_stress = 1.;
         }
         let depth: f32 = column.layers.iter().map(|l| l.dz).sum();
+        if let Some((dates, _)) = first.annual {
+            if !first.fallow && dates.jdplt > dates.jdharv && ini.base_line[1] > 0. {
+                annual_state.establish(
+                    &mut plant,
+                    first.crop,
+                    ini.base_line[1] as f32,
+                    first.heat_units,
+                    depth,
+                );
+            }
+        }
         widths.push(width.min(spacing));
         initials.push(ini);
         let snow_params = &snow_params;
@@ -1107,6 +1118,8 @@ pub fn run_output(
             if !day.melt {
                 element_rain_mm = day.water[0];
             }
+            // SOIL may reset the rill at tillage even on a dry day without IRS.
+            widths[index] = day.surface.rill_width_m;
             let peak = if irs_active { day.q / day.duration } else { 0. };
             if irs_active {
                 (widths[index], sediment) = erosion::route(

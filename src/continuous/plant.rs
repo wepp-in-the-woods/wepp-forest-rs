@@ -12,7 +12,7 @@ pub struct Plant {
     pub standing: f32,
 }
 // INFILE bounds the initial canopy fraction before INITGR inverts the cover curve.
-fn initial_biomass(cover: f32, coefficient: f32) -> f32 {
+pub(super) fn initial_biomass(cover: f32, coefficient: f32) -> f32 {
     if coefficient > 0. {
         (-(1. - cover.min(0.999)).ln() / coefficient).max(0.)
     } else {
