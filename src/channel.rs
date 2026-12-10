@@ -236,7 +236,7 @@ impl Reach {
             qref = qref.max(top[i]).max(top[i] + 0.5 * side[i]);
         }
         qref *= 0.5;
-        if qref <= EPS && self.nodes.iter().any(|q| *q != 0.) {
+        if qref <= EPS && self.nodes.iter().skip(1).any(|q| *q != 0.) {
             qref = self.prev_ref;
         }
         if qref > EPS {
@@ -286,9 +286,20 @@ impl Reach {
         let mut out = [0.; N + 1];
         out[0] = q0;
         for t in 1..=N {
-            let c4 = 2. * (0.5 * (side[t - 1] / g.length + side[t] / g.length)) * dx * DT * c0;
-            let mut old = nodes[0];
+            let lateral = 0.5 * (side[t - 1] / g.length + side[t] / g.length);
+            let old_inlet = nodes[0];
             nodes[0] = top[t];
+            // WSHCHR only advances an empty MC4 interior when there is
+            // incoming water. Withdrawing lateral flow from dry nodes
+            // would create an artificial negative profile before the storm.
+            if top[t - 1].max(top[t]).max(out[t - 1]) <= 0.
+                && lateral <= 0.
+                && nodes[1..].iter().all(|&q| q == 0.)
+            {
+                continue;
+            }
+            let c4 = 2. * lateral * dx * DT * c0;
+            let mut old = old_inlet;
             for j in 1..=n {
                 let v = c1 * nodes[j - 1] + c2 * old + c3 * nodes[j] + c4;
                 old = nodes[j];

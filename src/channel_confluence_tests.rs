@@ -146,3 +146,41 @@ fn palouse_shaped_hill_inflow_on_2009_day_349() {
     assert_eq!(endpoint(1), 0.00863360147923);
     assert_eq!(endpoint(2), 0.00926137901843);
 }
+
+#[test]
+fn empty_confluence_with_lateral_loss_before_a_short_pulse() {
+    // Subtle-shipowner 1987 day 116. WSHCHR at element 43 starts with
+    // 31 dry segments after day 115. Element 38 supplies one wet endpoint.
+    let geometry = Geometry {
+        width: 0.305,
+        length: 187.3,
+        slope: 0.028655,
+        rough: 0.04,
+        focal: 0.305 * 19.99 / 8.,
+        critical_outlet: true,
+    };
+    let mut reach = Reach {
+        nodes: vec![0.; 32],
+        prev_ref: 1.04523181221e-8,
+        ..Reach::default()
+    };
+    let mut upstream = [0.; N + 1];
+    upstream[47] = 1.07876037e-8;
+    let hills = [0.007176004, 0.00196636, 0.].map(|base| Hill {
+        base,
+        ..Hill::default()
+    });
+    let (out, volume, _) = reach
+        .route_network(
+            &geometry,
+            &hills,
+            0.,
+            0.00914883614,
+            &[&upstream],
+            &mut Manning::default(),
+        )
+        .unwrap();
+    assert_eq!(out[47], 1.0637784e-8);
+    assert_eq!(volume, 6.38267056e-6);
+    assert_eq!(out.iter().filter(|q| **q > 0.).count(), 1);
+}
