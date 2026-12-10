@@ -20,9 +20,11 @@ snow and bare ground against the OFE-local winter reference b84898a. The 45-year
 adjusted conductivity and return flow. Palouse routes all three original passes from either producer. The
 subtle-shipowner watershed routes 37 dated hillslope passes through
 15 channels and preserves all 5,479 outlet dates. Open paths include
-herbicide management on the subtle-shipowner hillslopes, fallow road
-management and the remaining water and peak-time differences at natural
-channel outlets. [Measured outputs and replay commands](README.md#m5-archived-hillslope-replay)
+herbicide management on the subtle-shipowner hillslopes and the remaining
+water and peak-time differences at natural channel outlets. The Charleston
+road benchmark completes all 16 years. On the unchanged fractious-injustice
+deck the dated executable enters CASE34 III on 1992/201 at channel 11,
+element 156. The Rust watershed currently stops at that segment. [Measured outputs and replay commands](README.md#m5-archived-hillslope-replay)
 
 ## M5 channel frost
 
