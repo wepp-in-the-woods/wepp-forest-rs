@@ -11,6 +11,8 @@ mod erosion_continuity;
 #[path = "../../third_party/openwepp/erosion/erosion_operands.rs"]
 mod operands;
 use adjustments::*;
+pub(super) use adjustments::{ErosionFrostRegime, ErosionIfrostCarry};
+
 use enrichment::*;
 use erosion_continuity::*;
 use openwepp_input_contract::parsers::{
@@ -24,8 +26,6 @@ pub struct Boundary {
     pub dep: f64,
     pub radius: f64,
     pub friction: f64,
-    cover: ErosionRillCoverInputs,
-    width: f64,
     slopes: ErosionShearSlopes,
     shear: (f64, f64, f64),
     transport: (f64, f64, f64),
@@ -36,7 +36,6 @@ pub enum DirectRuntimeError {
     DirectDomainViolation { field: &'static str },
     NegativeDirectValue { field: &'static str },
     DirectClosureToleranceExceeded { field: &'static str },
-    MissingDirectUpstream { upstream: &'static str },
 }
 impl std::fmt::Display for DirectRuntimeError {
     fn fmt(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -45,9 +44,6 @@ impl std::fmt::Display for DirectRuntimeError {
             Self::NegativeDirectValue { field } => write!(fmt, "Negative erosion operand {field}"),
             Self::DirectClosureToleranceExceeded { field } => {
                 write!(fmt, "Erosion closure tolerance exceeded for {field}")
-            }
-            Self::MissingDirectUpstream { upstream } => {
-                write!(fmt, "Missing erosion input {upstream}")
             }
         }
     }
@@ -71,6 +67,37 @@ fn validate_nonnegative_direct_m(
         Err(DirectRuntimeError::NegativeDirectValue { field })
     }
 }
+pub(super) fn daily_frost(
+    frost: Option<&mut super::frost::Frost>,
+    top: &super::soil::Layer,
+    carry: &mut ErosionIfrostCarry,
+) -> Result<ErosionFrostRegime, DirectRuntimeError> {
+    let Some(frost) = frost else {
+        return Ok(ErosionFrostRegime::Unfrozen);
+    };
+    let (depth, thaw, frozen_thickness, cycles) = frost.entering_soil_frost();
+    let unfrozen = (top.dz - frozen_thickness) / top.dz;
+    let available = if unfrozen > 0.01 {
+        top.st / unfrozen
+    } else {
+        top.st
+    };
+    let water = (available + top.wp * top.dz) / top.dz;
+    let (regime, next) = resolve_erosion_frost_regime(
+        &ErosionFrostInputs {
+            frost_depth_m: depth.into(),
+            thaw_depth_m: thaw.into(),
+            surface_layer_water: water.into(),
+            surface_layer_thetfc: top.theta_fc.into(),
+            porosity: top.por,
+            freeze_cycles: cycles,
+        },
+        *carry,
+    )?;
+    *carry = next;
+    Ok(regime)
+}
+
 pub fn route(
     plane: &SlopeOfe,
     soil: &SoilOfe,
@@ -78,6 +105,7 @@ pub fn route(
     day: &super::Daily,
     inflow: f64,
     incoming_load: f64,
+    top_width: &mut f64,
     boundary: &mut Option<Boundary>,
 ) -> Result<(f32, f64), DirectRuntimeError> {
     let surface = &day.surface;
@@ -144,7 +172,7 @@ pub fn route(
         rill_spacing_m: spacing,
         random_roughness_m: rough,
         baselines,
-        frost_regime: ErosionFrostRegime::Unfrozen,
+        frost_regime: day.erosion_frost,
     })?;
     let intervals = day
         .rows
@@ -180,33 +208,33 @@ pub fn route(
         .map(|point| (point.xinput, point.slpinp))
         .collect::<Vec<_>>();
     let segments = derive_wave1_slope_segments(&points, plane.slplen, gradient)?;
-    let inter_ofe = if let Some(previous) = boundary.as_ref().filter(|_| inflow > 0.) {
-        let top = inflow * spacing;
-        let end = erosion_sheart(
-            top,
-            previous.slopes.slpend,
-            &previous.cover,
-            previous.width,
-            spacing,
-        )?;
-        let average = erosion_sheart(
-            top,
-            previous.slopes.cnslp,
-            &previous.cover,
-            previous.width,
-            spacing,
-        )?;
-        let kt = erosion_trcoef(end, &classes, sand)?;
-        Some(Wave1InterOfeContinuity {
-            shrspv_pa: average,
-            tcprev_kg_s_m: kt * average.powf(1.5),
-            ktrprv: erosion_trcoef((end + average) / 2., &classes, sand)? / kt,
-            prior_shear_last: previous.shear,
-            prior_transport_last: previous.transport,
-        })
-    } else {
-        None
-    };
+    let inter_ofe =
+        if let Some(previous) = boundary.as_ref().filter(|_| inflow > 0. && discharge > 0.) {
+            // PARAM uses the donor's slopes with the receiver's cover and
+            // separately evolving upper rill width (SHEART's WDHTOP).
+            let mut upper_shear = |slope| {
+                erosion_sheart(
+                    inflow * spacing,
+                    slope,
+                    &cover,
+                    top_width,
+                    spacing,
+                    ini.rtyp == 1,
+                )
+            };
+            let end = upper_shear(previous.slopes.slpend)?;
+            let average = upper_shear(previous.slopes.cnslp)?;
+            let kt = erosion_trcoef(end, &classes, sand)?;
+            Some(Wave1InterOfeContinuity {
+                shrspv_pa: average,
+                tcprev_kg_s_m: kt * average.powf(1.5),
+                ktrprv: erosion_trcoef((end + average) / 2., &classes, sand)? / kt,
+                prior_shear_last: previous.shear,
+                prior_transport_last: previous.transport,
+            })
+        } else {
+            None
+        };
     let result = compute_direct_wave1_continuity_quantum(
         &DirectWave1ContinuityInputs {
             enabled: true,
@@ -245,6 +273,7 @@ pub fn route(
             veleff_m_s: erosion_falvel(gravity, diameter),
             beta: if melt { 1. } else { 0.5 },
             strldn: incoming_load * spacing / (duration * width * transport.tcend_kg_s_m),
+            surface_frozen: day.surface_frozen,
             theta_suppressed: melt,
             ..DirectWave1ContinuityInputs::zero()
         },
@@ -265,8 +294,6 @@ pub fn route(
         dep: result.total_deposition_kg,
         radius: hydraulics.shrsol_pa * friction / (1.11 * 9810. * gradient),
         friction,
-        cover,
-        width,
         slopes,
         shear: result.end_shear_coefficients,
         transport: result.end_transport_coefficients,

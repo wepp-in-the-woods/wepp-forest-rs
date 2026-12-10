@@ -36,6 +36,7 @@ struct CropPhase<'a> {
 #[derive(Clone, Default)]
 struct Transfer {
     hourly_volume: [f32; 24],
+    hourly_return_volume: [f32; 24],
     surface_volume: f32,
     storm_volume: f32,
     lateral_volume: f32,
@@ -48,13 +49,16 @@ struct Transfer {
     percolation: f32,
     depression: f32,
     alpha_integral: f32,
-    excess_duration: f32,
+    excess: event::ExcessProfile,
     group_origin: Option<f64>,
+    storm_duration: f32,
     melt_length: f32,
     melt_volume: [f32; 24],
 }
 
 struct Daily {
+    erosion_frost: erosion::ErosionFrostRegime,
+    surface_frozen: bool,
     frost: Option<frost::PassFrost>,
     layers: Vec<soil::Layer>,
     snow_depth: f32,
@@ -71,6 +75,8 @@ struct Daily {
     ridge_height: f64,
     effective: f32,
     equivalent_runoff: f32,
+    group_forcing: Option<event::PeakForcing>,
+    terminating_ponds: Option<bool>,
     duration: f32,
     melt: bool,
     irs_weather: bool,
@@ -171,6 +177,7 @@ pub fn run_output(
     let mut steps = Vec::new();
     let mut initials = Vec::new();
     let mut widths = Vec::new();
+    let mut top_widths = Vec::new();
     let elevation = climate.metadata.elev as f32;
     let mut total_length = 0.;
     let multiple_ofes = slope.ofes.len() > 1;
@@ -400,8 +407,10 @@ pub fn run_output(
             }
         }
         widths.push(width.min(spacing));
+        top_widths.push(f64::from(width.min(spacing)));
         initials.push(ini);
         let snow_params = &snow_params;
+        let mut ifrost = erosion::ErosionIfrostCarry::unfrozen();
         let step = move |d: &openwepp_climate_runtime_adapter::SharedNoBreakpointForcing,
                          year: usize,
                          julian: i32,
@@ -504,6 +513,8 @@ pub fn run_output(
                 }
                 (rough, ini.residue_line[1])
             };
+            let erosion_frost =
+                erosion::daily_frost(frost.as_mut(), &column.layers[0], &mut ifrost)?;
             let (mut ks, suction) = column.hydraulic();
             if let Some(f) = &frost {
                 let warm = d.tmax + d.tmin > 0.;
@@ -641,6 +652,10 @@ pub fn run_output(
                 (plant_int, residue_int) =
                     interception::allocate(liquid, carry, requested, residue);
             }
+            // ROCHEK uses the interception stores after IDAT, before WATBAL
+            // debits any carried interception on a dry receiver.
+            let runon_supply =
+                interception::remaining(event_liquid, carry, plant_int, residue_int) as f32;
             if plant_int < 1e-8 && carry > 1e-8 {
                 if plant.root > 0. && plant.lai > 0. {
                     plant_int = carry;
@@ -722,15 +737,18 @@ pub fn run_output(
             } else {
                 (vec![event::Row::default()], 0., 0.)
             };
-            if storm == 0. && prior_length > 0. && duration > 0. && suction > 0. {
-                let time = duration * ks / suction;
+            // IRS clears P and interval rainfall on a locally dry plane,
+            // leaving the preceding IDAT duration available to ROCHEK.
+            if event_liquid > 0. {
+                transfer.storm_duration = duration;
+            }
+            if storm == 0. && prior_length > 0. && transfer.storm_duration > 0. && suction > 0. {
+                let time = transfer.storm_duration * ks / suction;
                 let potential = (suction
                     * (time + (2. * time).sqrt() - 0.02987 * time.powf(0.7913))
                     + depression)
                     * length;
-                let available = transfer.surface_volume
-                    + interception::remaining(event_liquid, carry, plant_int, residue_int) as f32
-                        * length;
+                let available = transfer.surface_volume + runon_supply * length;
                 q = ((available - potential) / effective).max(0.);
                 if available < potential {
                     effective = (length * available / potential).max(f32::MIN_POSITIVE);
@@ -761,10 +779,35 @@ pub fn run_output(
             } else {
                 throughfall + subsurface_runon + (transfer.surface_volume - storm_volume) / length
             };
+            // WATBAL_HOURLY debits routed upstream return in the hours that
+            // delivered it. Only an unfunded deficit is drawn from soil.
+            let incoming_return = if hourly_balance && fin < 0. {
+                transfer
+                    .hourly_return_volume
+                    .iter()
+                    .map(|&v| f64::from(v))
+                    .sum::<f64>()
+                    / f64::from(area)
+            } else {
+                0.
+            };
+            let funded = incoming_return.min(-f64::from(fin)).max(0.);
+            let return_fraction = if funded > 0. {
+                funded / incoming_return
+            } else {
+                0.
+            };
             let substeps = if hourly_balance { 24 } else { 1 };
             for hour in 0..substeps {
                 if hourly_balance {
-                    deep += column.percolate(fin / 24. + transfer.hourly_volume[hour] / area);
+                    let hour_input = if funded > 0. {
+                        let available = f64::from(transfer.hourly_volume[hour])
+                            - return_fraction * f64::from(transfer.hourly_return_volume[hour]);
+                        ((f64::from(fin) + funded) / 24. + available / f64::from(area)) as f32
+                    } else {
+                        fin / 24. + transfer.hourly_volume[hour] / area
+                    };
+                    deep += column.percolate(hour_input);
                 } else {
                     deep = column.percolate_daily(daily_fin);
                 }
@@ -804,27 +847,29 @@ pub fn run_output(
                 if hourly_balance {
                     max_hourly_return = max_hourly_return.max(overflow);
                     transfer.hourly_volume[hour] = (lat + overflow) * area;
+                    transfer.hourly_return_volume[hour] = overflow * area;
                 }
             }
             let surface_volume = storm_volume + returnflow * length;
             q = surface_volume / total_length;
             let surplus_depth = returnflow * length / effective;
-            // IRS synthesizes constant excess for an isolated return-only OFE.
-            // Single-OFE hourly runs use MIXPEAK and the hourly return profile.
+            // IRS adds WATBAL return to the equivalent-plane peak solve on
+            // a wet multi-OFE day, including when GRNA already produced runoff.
+            // A single hourly OFE uses MIXPEAK's separate return component.
             let irs_day = if melt_event {
                 liquid > 0.0001
             } else {
                 rain_m > 0.
             };
-            let return_only = multiple_ofes && prior_length == 0. && storm == 0. && irs_day;
-            let route_surplus = surplus_depth > 1e-6 && (!hourly_balance || return_only);
+            let route_surplus =
+                surplus_depth > 1e-6 && (!hourly_balance || (multiple_ofes && irs_day));
             let peak_volume = if route_surplus {
                 surface_volume
             } else {
                 storm_volume
             };
             let surplus_duration = if prior_length > 0. {
-                duration.max(transfer.excess_duration)
+                duration.max(transfer.excess.duration)
             } else {
                 duration
             };
@@ -839,21 +884,35 @@ pub fn run_output(
             let saved_origin = *inverse_origin;
             let mut candidate = saved_origin;
             let augmented = route_surplus || (mixed && surplus_depth > 1e-6);
-            let (rain_peak, excess_duration) = event::peak_with_origin(
-                if augmented { alpha } else { equivalent_alpha },
-                effective,
-                length,
-                &rows,
-                storm_volume / effective,
-                if augmented { surplus_depth } else { 0. },
-                surplus_duration,
-                3.63e-8,
-                &mut candidate,
-            );
+            let forcing = event::PeakForcing {
+                alpha: if augmented { alpha } else { equivalent_alpha },
+                length: effective,
+                local_length: length,
+                storm: storm_volume / effective,
+                surplus: if augmented { surplus_depth } else { 0. },
+                rain_duration: surplus_duration,
+            };
+            let ponds = event::multiple_ponds(&rows);
+            let (rain_peak, excess_profile) =
+                if storm == 0. && prior_length > 0. && storm_volume > 0. && !augmented {
+                    transfer.excess.runon(
+                        transfer.surface_volume / prior_length,
+                        storm_volume / effective,
+                        effective,
+                        alpha,
+                    )
+                } else {
+                    forcing.solve(&rows, ponds, 3.63e-8, &mut candidate)
+                };
+            // On total reinfiltration ROCHEK backs KPLANE up one OFE. If
+            // GRNA ran on the receiver, TP(2) is now the receiver's flag.
+            let terminating_ponds =
+                (prior_length > 0. && storm == 0. && q == 0. && rows.len() > 1).then_some(ponds);
+            let group_forcing = (multiple_ofes && storm > 0. && q > 0.).then_some(forcing);
             if q > 0. {
                 transfer.group_origin = Some(candidate);
             }
-            transfer.excess_duration = excess_duration;
+            transfer.excess = excess_profile;
             let event_duration = if mixed {
                 let peak = event::mixed_peak_from_origin(
                     &surface,
@@ -968,6 +1027,9 @@ pub fn run_output(
                 ep = plant.uptake(&mut column.layers, ep, crop.residue_line[3] as f32);
             }
             Ok(Daily {
+                erosion_frost,
+                // PARAM reads the front depths after today's WINTER step.
+                surface_frozen: frost.as_ref().is_some_and(frost::Frost::surface_frozen),
                 frost: frost
                     .as_ref()
                     .filter(|_| binary)
@@ -995,6 +1057,8 @@ pub fn run_output(
                 age: age.into(),
                 effective,
                 equivalent_runoff: surface_volume / effective,
+                group_forcing,
+                terminating_ponds,
                 duration: event_duration,
                 melt: melt_event,
                 irs_weather: irs_day,
@@ -1103,9 +1167,9 @@ pub fn run_output(
 
         trace_written |= trace == Some((year, julian));
         let mut transfer = Transfer::default();
-        let mut days = Vec::new();
+        let mut days: Vec<Daily> = Vec::new();
         for (step, width) in steps.iter_mut().zip(&widths) {
-            days.push(step(
+            let day = step(
                 d,
                 year,
                 julian,
@@ -1113,7 +1177,18 @@ pub fn run_output(
                 &mut transfer,
                 &mut previous_temp,
                 &mut inverse_origin,
-            )?);
+            )?;
+            if let Some(ponds) = day.terminating_ponds
+                && let Some(source) = days.last_mut()
+                && let Some(forcing) = source.group_forcing
+                && ponds != event::multiple_ponds(&source.rows)
+            {
+                let mut candidate = inverse_origin;
+                let (peak, _) = forcing.solve(&source.rows, ponds, 3.63e-8, &mut candidate);
+                source.duration = ((forcing.storm + forcing.surplus) / peak).clamp(1., 86400.);
+                transfer.group_origin = Some(candidate);
+            }
+            days.push(day);
         }
         if let Some(origin) = transfer.group_origin {
             inverse_origin = origin;
@@ -1138,6 +1213,9 @@ pub fn run_output(
         let irs_active = days.iter().any(|day| day.irs_weather);
         for (index, day) in days.iter().enumerate() {
             // SOIL may reset the rill at tillage even on a dry day without IRS.
+            if day.surface.rill_width_m == 0. {
+                top_widths[index] = 0.;
+            }
             widths[index] = day.surface.rill_width_m;
             let peak = if irs_active { day.q / day.duration } else { 0. };
             if irs_active {
@@ -1148,6 +1226,7 @@ pub fn run_output(
                     day,
                     inflow,
                     sediment,
+                    &mut top_widths[index],
                     &mut boundary,
                 )?;
             }

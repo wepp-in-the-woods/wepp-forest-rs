@@ -821,6 +821,144 @@ mod tests {
     }
 
     #[test]
+    fn fractious_1992_day_201_case3_preserves_classes_at_capacity() {
+        // Dated and candidate CHNRT element 156, endpoint 11. Effective
+        // lateral volume is -0.491458088 m³; all five upper exchange rates are zero.
+        let stations = [427.8751526, 475.4168701];
+        let width = 1.31239998_f32;
+        let potential = 2.095862699e-31_f32;
+        let entering = 2.750610231e-31_f32;
+        let upper_capacity = [
+            0.00018576927,
+            7.40075557e-5,
+            0.000184847566,
+            3.98906741e-5,
+            1.74907655e-9,
+        ];
+        let phi = [0.0738138333, 1.90301311, 9.05899525, 410.812225, 524.134888];
+        for k in 0..5 {
+            let class = DepositionClass {
+                entering_flux: entering,
+                upper_capacity_flux: upper_capacity[k] * width,
+                lower_capacity: if k < 4 { potential } else { 0. },
+                potential,
+                lateral_supply: 0.,
+                upper_exchange: 0.,
+                phi: phi[k],
+            };
+            let (onset, load, rate) = class.at_outlet(stations, width, false, false);
+            assert_eq!(rate, 0.);
+            if k < 4 {
+                assert_eq!(load, entering);
+            } else {
+                assert_eq!(onset, stations[1]);
+                assert_eq!(load, 0.);
+            }
+        }
+    }
+
+    #[test]
+    fn fractious_1995_day_49_routes_all_five_depositing_classes() {
+        // Forest element 147, lower endpoint 11. QLAT = 0.004016525 ft³/s/ft.
+        let stations = [830.8026123, 880.0175781];
+        let wfu = 1.17928052;
+        let wfl = 1.360351324;
+        let entering = [2.44866872, 11.058959, 16.9523239, 12.7711802, 2.63851452];
+        let upper = [2.68137884, 12.109951, 18.5633926, 13.9848938, 2.88926649];
+        let lower = [1.42931855, 1.03721619, 2.6276083, 0.345278919, 0.122184791];
+        let potential = [1.89738536, 8.3892622, 13.135747, 9.98783779, 2.08134031];
+        let supply = [
+            0.0026910929,
+            0.00718044629,
+            0.0186306443,
+            0.0165760145,
+            0.00391830783,
+        ];
+        let du = [
+            2.35899176e-08,
+            1.76276274e-07,
+            1.63314837e-07,
+            3.30622015e-07,
+            6.02346347e-07,
+        ];
+        let phi = [
+            0.00361692999,
+            0.0932489783,
+            0.443897128,
+            20.1300888,
+            25.6829758,
+        ];
+        let onsets = [856.807861, 842.794495, 843.440674, 841.678223, 841.820312];
+        let rates = [
+            -2.61690116e-06,
+            -0.00105765532,
+            -0.00714349281,
+            -0.198776498,
+            -0.0466056354,
+        ];
+        let loads = [2.58108085, 11.392378, 17.7363087, 9.15951893, 1.76313889];
+        let mut deposition = 0.;
+        for k in 0..5 {
+            let class = DepositionClass {
+                entering_flux: entering[k],
+                upper_capacity_flux: upper[k] * wfu,
+                lower_capacity: lower[k],
+                potential: potential[k],
+                lateral_supply: supply[k],
+                upper_exchange: du[k],
+                phi: phi[k],
+            };
+            let (station, load, rate) = class.at_outlet(stations, wfl, false, true);
+            assert_eq!(station, onsets[k]);
+            assert!((load - loads[k]).abs() < 2e-6, "class {k}: {load}");
+            assert!((rate - rates[k]).abs() < 1e-7, "class {k}: {rate}");
+            deposition += (entering[k] + supply[k] * (stations[1] - stations[0]) - load)
+                * 4837.4418945
+                * 0.4536;
+        }
+        // 27,324.6886 lb using the model's reported mass factor of 0.4536.
+        assert!((deposition - 12394.47875).abs() < 0.01, "{deposition}");
+    }
+
+    #[test]
+    fn case3_interior_onset_integrates_the_remaining_span() {
+        // Capacity declines from 4 to 2 lb/s over 10 ft. The unbalanced
+        // incoming class crosses it 5/3 ft from the inlet; its excess then
+        // satisfies E' = 0.25 - 0.25 E with zero excess at the crossing.
+        let class = DepositionClass {
+            entering_flux: 3.5,
+            upper_capacity_flux: 4.,
+            lower_capacity: 1.,
+            potential: 2.,
+            lateral_supply: 0.05,
+            upper_exchange: 0.1,
+            phi: 0.25,
+        };
+        let (onset, load, rate) = class.at_outlet([10., 20.], 2., false, false);
+        let excess = 1. - (-25_f32 / 12.).exp();
+        assert!((onset - (10. + 5. / 3.)).abs() < 1e-6);
+        assert!((load - (2. + excess)).abs() < 1e-6);
+        assert!((rate + 0.25 * excess).abs() < 1e-6);
+
+        // For the all-at-capacity cohort, onset is at 12 ft. With positive
+        // lateral water the native exchange uses the (12/20)^3 power.
+        let lateral = DepositionClass {
+            entering_flux: 3.,
+            upper_capacity_flux: 3.,
+            lower_capacity: 1.,
+            potential: 3.5,
+            lateral_supply: 0.4,
+            upper_exchange: 0.2,
+            phi: 2.,
+        };
+        let (onset, load, rate) = lateral.at_outlet([10., 20.], 2., true, true);
+        assert_eq!(onset, 12.);
+        let expected_rate = -(1. - 0.6_f32.powi(3)) / 3.;
+        assert!((rate - expected_rate).abs() < 1e-6);
+        assert!((load - (2. - 10. * expected_rate)).abs() < 1e-6);
+    }
+
+    #[test]
     fn confluence_lengths_follow_the_offset_coordinates() {
         // Subtle-shipowner, 1998/014 element 47, b96bfced CHNRT.
         let top = 5371.7978515625_f32;
@@ -1394,9 +1532,25 @@ fn constant_flow_phase(
         }
         (dx, entering, upper)
     };
+    let (mass, rate) = constant_deposition(span, load, capacity, lower, source, decay);
+    (dx, mass, rate)
+}
+
+// CHNCST integrates G' = decay * (T - G) + source for linear capacity T.
+fn constant_deposition(
+    span: f64,
+    load: f64,
+    capacity: f64,
+    lower: f64,
+    source: f64,
+    decay: f64,
+) -> (f64, f64) {
+    if span == 0. {
+        return (load, -decay * (load - capacity));
+    }
     let z = decay * span;
     let e = (-z).exp();
-    let (r, h, j) = if z < 0.01 {
+    let (r, h, j) = if z.abs() < 0.01 {
         let (mut r, mut h, mut j, mut term) = (1., 0., 0., 1.);
         for n in 1..=12 {
             term *= -z / f64::from(n + 1);
@@ -1411,7 +1565,100 @@ fn constant_flow_phase(
     };
     let mass = load * e + capacity * j + lower * h + source * span * r;
     let end_gap = (load - capacity) * e - (lower - capacity - source * span) * r;
-    (dx, mass, -decay * end_gap)
+    (mass, -decay * end_gap)
+}
+
+// Forest CASE34 III and openWEPP WS20: detachment at the upper boundary
+// can turn into deposition at a different station for each particle class.
+struct DepositionClass {
+    entering_flux: f32,       // lb/s
+    upper_capacity_flux: f32, // lb/s
+    lower_capacity: f32,      // lb/s/ft of flow width
+    potential: f32,           // lb/s/ft of flow width
+    lateral_supply: f32,      // lb/s/ft of channel length
+    upper_exchange: f32,      // lb/s/ft of channel length
+    phi: f32,                 // dimensionless for lateral inflow, 1/ft for constant discharge
+}
+
+impl DepositionClass {
+    fn at_outlet(
+        &self,
+        stations: [f32; 2],
+        width: f32,
+        all_at_capacity: bool,
+        lateral: bool,
+    ) -> (f32, f32, f32) {
+        let Self {
+            entering_flux: entering,
+            upper_capacity_flux: upper_capacity,
+            lower_capacity,
+            potential,
+            lateral_supply: source,
+            upper_exchange: du,
+            phi,
+        } = *self;
+        let [x0, x1] = stations;
+        if potential <= lower_capacity {
+            return (x1, potential * width, 0.);
+        }
+        let lower_flux = lower_capacity * width;
+        let dx = x1 - x0;
+        let gradient = (lower_flux - upper_capacity) / dx;
+        let (numerator, denominator) = if all_at_capacity {
+            (dx * du, 2. * source + du)
+        } else {
+            (upper_capacity - entering, du / 2. + source - gradient)
+        };
+        let start = if denominator.abs() > 1e-12 {
+            x0 + numerator / denominator
+        } else {
+            x0
+        };
+        if lateral {
+            let ratio = if x1.abs() <= 1e-12 { 0. } else { start / x1 };
+            let exponent = 1. + phi;
+            let power = if ratio > 0. && (exponent * ratio.log10()).abs() > 30. {
+                0.
+            } else {
+                ratio.powf(exponent)
+            };
+            let rate = if exponent.abs() > 1e-12 {
+                phi / exponent * (gradient - source) * (1. - power)
+            } else {
+                0.
+            };
+            let den = phi * width;
+            let load_per_width = if den.abs() > 1e-12 {
+                lower_capacity - rate * x1 / den
+            } else {
+                lower_capacity
+            };
+            (start, load_per_width * width, rate)
+        } else {
+            // The pinned Forest constant-discharge branch starts at capacity at
+            // the onset station. Interpolate in double as in CASE34 and CHNCST.
+            let fraction = f64::from(start - x0) / f64::from(dx);
+            let c0 = f64::from(upper_capacity);
+            let c1 = f64::from(lower_flux);
+            let start_load = ((1. - fraction) * c0 + fraction * c1) as f32;
+            let distance = x1 - start;
+            let (mass, rate) = if f64::from(source) <= (c1 - c0) / f64::from(dx) {
+                (start_load + source * distance, 0.)
+            } else {
+                let (load, rate) = constant_deposition(
+                    distance.into(),
+                    start_load.into(),
+                    start_load.into(),
+                    c1,
+                    source.into(),
+                    phi.into(),
+                );
+                (load as f32, rate as f32)
+            };
+            // CASE34 hands GSL (lb/s/ft) to CHNRT, which forms GSTL in REAL.
+            (start, (mass / width) * width, rate)
+        }
+    }
 }
 
 // Channel sediment is integrated over the ten CHNRT segments. Source rates
@@ -1648,10 +1895,35 @@ fn sediment_reach(
             previous = [0.; 5];
         }
         let mut accepted_flux = None;
-        if case34 {
-            if (0..5).all(|k| cap[k] <= supply[k]) {
-                return Err(format!("unsupported CASE34 case III in segment {i}").into());
+        if case34 && (0..5).all(|k| cap[k] as f32 <= supply[k] as f32) {
+            let all_at_capacity = previous.iter().all(|rate| *rate > 0.)
+                && (0..5).all(|k| {
+                    (flux[k] / upper_width) as f32 == (upper_capacity[k] / upper_width) as f32
+                });
+            let mut crossings = [None; 5];
+            let accepted = std::array::from_fn(|k| {
+                let class = DepositionClass {
+                    entering_flux: flux[k] as f32,
+                    upper_capacity_flux: upper_capacity[k] as f32,
+                    lower_capacity: cap[k] as f32,
+                    potential: supply[k] as f32,
+                    lateral_supply: side[k] as f32,
+                    upper_exchange: previous[k] as f32,
+                    phi: phi[k] as f32,
+                };
+                let (start, load, rate) =
+                    class.at_outlet([x[i - 1], x[i]], w as f32, all_at_capacity, lateral > 0.);
+                crossings[k] = (class.potential > class.lower_capacity).then_some(start);
+                downstream[k] = rate.into();
+                f64::from(load)
+            });
+            if bed.trace {
+                eprintln!(
+                    "SED case3 segment={i} onset_ft={crossings:?} outlet_lb_s={accepted:?} rate_lb_s_ft={downstream:?}"
+                );
             }
+            accepted_flux = Some(accepted);
+        } else if case34 {
             let mut potential: [f64; 5] =
                 std::array::from_fn(|k| supply[k] + previous[k] * dx / (2. * w));
             let mut capacity = super::channel_capacity::ws18_trncap(shear, &potential, &diam, &spg);

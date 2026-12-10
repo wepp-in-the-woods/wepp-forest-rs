@@ -15,8 +15,8 @@ The first delivery target is a continuous forest hillslope run that takes an exi
 ## M5 original project replays
 
 The hillslope driver now runs P326 with Forest’s daily water balance and P962
-with its corn/soybean management history. P325 covers five OFEs with mixed
-snow and bare ground against the OFE-local winter reference b84898a. The 45-year hand-to-mouth-drought P1 tests hourly
+with its corn/soybean management history. The five-OFE P325 hillslope and
+three-OFE Charleston road benchmark use b84898a for mixed snow and bare ground. The 45-year hand-to-mouth-drought P1 tests hourly
 adjusted conductivity and return flow. Palouse routes all three original passes from either producer. The
 subtle-shipowner watershed routes 37 dated hillslope passes through
 15 channels and preserves all 5,479 outlet dates. Open paths include
@@ -24,7 +24,7 @@ herbicide management on the subtle-shipowner hillslopes and the remaining
 water and peak-time differences at natural channel outlets. The Charleston
 road benchmark completes all 16 years. On the unchanged fractious-injustice
 deck the dated executable enters CASE34 III on 1992/201 at channel 11,
-element 156. The Rust watershed currently stops at that segment. [Measured outputs and replay commands](README.md#m5-archived-hillslope-replay)
+element 156. Rust now completes all 14,245 dates with either pass producer. With Rust passes, the frozen-soil correction at `47a8a6b` reduced the summed daily printed Rust outlet export from 21.28 million kg to 6,819,527.94 kg. The largest remaining same-pass daily gap against candidate Forest is 552.40 kg on January 10, 1995. [Measured outputs and replay commands](README.md#case34-iii-in-the-fractious-injustice-watershed)
 
 ## M5 channel frost
 
@@ -34,7 +34,7 @@ The day-28 QINF caller and Green-Ampt precision defects have independent before/
 
 The day-2 rise at 2,400 s, day-28 recession and day-61 thaw match their controls. On day 61 the channel uses 86,400 s for transmission loss, and on year 3/day 243 suction is 0.000341444 m. The positive incoming storm on 1/210 uses 13,788 s. With Forest passes, total P23 outflow is 49,319.34 m³ in Rust and 49,319.66 m³ in the candidate. The first daily discrepancy above 0.05 m³ is day 64, with losses of 1.46 and 1.53 m³. The 286 missing candidate timestep keys fall equally on days 261 and 262 of year 1. Both engines print zero daily outflow on those dates.
 
-The P23 low-shear deck now routes bed detachment with either pass producer. Same-pass Rust and candidate outlet exports sum to 10,054.83 kg over three years. The shallow floor exhausts first at the downstream endpoint. With Forest passes the three-year sum falls to 9,792.14 kg. The low-gradient fixtures cover deposition and capacity-limited detachment at the outlet. At erodibilities of 0.003 and 0.01, CASE34 IV now locates the end of detachment inside a segment. The top-fed P23 replay covers constant-discharge deposition and the return to detachment at the outlet. CASE34 III remains open. [Commands and event comparisons](README.md#m5-channel-bed-detachment)
+The P23 low-shear deck now routes bed detachment with either pass producer. Same-pass Rust and candidate outlet exports sum to 10,054.83 kg over three years. The shallow floor exhausts first at the downstream endpoint. With Forest passes the three-year sum falls to 9,792.14 kg. The low-gradient fixtures cover deposition and capacity-limited detachment at the outlet. At erodibilities of 0.003 and 0.01, CASE34 IV now locates the end of detachment inside a segment. The top-fed P23 replay covers constant-discharge deposition and the return to detachment at the outlet. The original 39-year fractious-injustice watershed now exercises CASE34 III, including deposition in all five classes and a constant-discharge endpoint. An original deck for the alternate all-at-capacity onset remains open. [Commands and event comparisons](README.md#m5-channel-bed-detachment)
 
 ## M3 measured histories
 

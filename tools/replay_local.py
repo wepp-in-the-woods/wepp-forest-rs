@@ -1,4 +1,4 @@
-"""Replay archived WEPPcloud P1 hillslopes. Run after cargo build --release --locked.
+"""Replay archived WEPPcloud hillslopes. Run after cargo build --release --locked.
 
 python3 tools/replay_local.py ../wepp-forest /tmp/new-local-replay
 
@@ -12,30 +12,34 @@ import json
 from pathlib import Path
 import subprocess
 
-from replay_real import BINARY, PIN, ROOT, replay
+from replay_real import BINARY, MIXED_PIN, MIXED_TREES, PIN, ROOT, mixed_binary, replay
 from replay_p1 import stage_executable
 
 COMMON_SUPPORT = "chan.inp chntyp.txt gwcoeff.txt pmetpara.txt wepp_ui.txt".split()
-# Project, first calendar year, years, OFEs, additional files, input manifest digest.
+# Project, hillslope number, first calendar year, years, OFEs, additional files, input manifest digest.
 CASES = [
-    ("nonstop-shroud", 1990, 31, 1, ["snow.txt"],
+    ("nonstop-shroud", 1, 1990, 31, 1, ["snow.txt"],
      "e09689e2c68998a232c5e813297ab4ee371520ade79c9278db9a1439cc8607f2"),
-    ("unwritten-default", 1983, 38, 1, [],
+    ("unwritten-default", 1, 1983, 38, 1, [],
      "bc10c8d88e26fd1127780d78577f0e40a68690c48eee2b65fe8b513d1e768e22"),
-    ("incorporate-cerebrum", 2002, 22, 1, ["tc.txt"],
+    ("incorporate-cerebrum", 1, 2002, 22, 1, ["tc.txt"],
      "777c8d2abf8b6ff21ad19b01a5f74adb45f2b632488d36dea17e000eacc9df82"),
-    ("mdobre-arcane-conformation", 1980, 45, 1, ["snow.txt"],
+    ("mdobre-arcane-conformation", 1, 1980, 45, 1, ["snow.txt"],
      "7fcefc712e1bfb907541b87823e1975be1122d85d035b81d7c6a0bd8498b58af"),
-    ("rlew-international-refuge", 2000, 6, 1, ["snow.txt"],
+    ("rlew-international-refuge", 1, 2000, 6, 1, ["snow.txt"],
      "04a29cf509b7b6321101cfcbfe8f83b04bb5a0c6f602361a99a41a589308d44d"),
-    ("subtle-shipowner", 1986, 15, 1,
+    ("subtle-shipowner", 1, 1986, 15, 1,
      "crop cropReferenceNumbers.dat fert palouse.air pest tc.txt wq-selected-hillslopes.txt "
      "p1.chm p1.chmmgt p1.wq".split(),
      "06e5684a45c969ea2e35836e4948b757e0f3abfda26ae3f160810a99d72db6a7"),
-    ("hand-to-mouth-drought", 1980, 45, 1, ["snow.txt", "tc.txt"],
+    ("hand-to-mouth-drought", 1, 1980, 45, 1, ["snow.txt", "tc.txt"],
      "928c3174848c1aa3fa707d17dd0fa312a7bdd320955959d937f3b0f2fa2fd6c4"),
-    ("mdobre-foursquare-fovea", 2020, 6, 3, ["snow.txt", "tc.txt"],
+    ("mdobre-foursquare-fovea", 1, 2020, 6, 3, ["snow.txt", "tc.txt"],
      "e7d91a885716de4d5c5ade02aae6733de259614173dc30257d4755e5bc4345e4"),
+    ("clogging-starch", 11, 2000, 16, 3, ["snow.txt", "tc.txt"],
+     "ceda1c82faf0dace0b309f335f8539ff1ff8d59a96069e2313ba54857380337c"),
+    ("meaningful-starvation", 35, 1, 100, 5, ["snow.txt", "tc.txt"],
+     "9d61938bc7bc987934be81c6972e20c3d4fe848752beedb64638df30ab93a29f"),
 ]
 
 
@@ -45,6 +49,7 @@ def main():
     parser.add_argument("destination", type=Path, help="fresh output directory")
     parser.add_argument("--archive", type=Path, default=Path("/wc1/runs"))
     parser.add_argument("--rust", type=Path, default=ROOT/"target/release/wepp-forest-rs")
+    parser.add_argument("--mixed-snow-hill", type=Path, help="pinned b84898a hillslope for P35; defaults to a verified source build")
     parser.add_argument("--validate", action="store_true",
                         help="require pinned Forest completions and supported Rust histories")
     args = parser.parse_args()
@@ -54,13 +59,15 @@ def main():
     forest = dest/BINARY
     forest.write_bytes(subprocess.check_output(["git", "-C", args.forest, "show", f"{PIN}:release/{BINARY}"]))
     forest.chmod(0o755)
-    report = dict(forest_pin=PIN, forest_sha256=sha256(forest.read_bytes()).hexdigest(),
+    mixed = mixed_binary(args.forest, dest, args.mixed_snow_hill)
+    report = dict(forest_pin=PIN, mixed_snow_reference=dict(commit=MIXED_PIN, source_trees=MIXED_TREES), forest_sha256=sha256(forest.read_bytes()).hexdigest(),
                   rust_sha256=sha256(rust.read_bytes()).hexdigest(), cases={})
-    for project, start, years, ofes, extras, digest in CASES:
+    for project, hill, start, years, ofes, extras, digest in CASES:
+        reference = mixed if project == "meaningful-starvation" else forest
         source = args.archive.resolve()/project[:2]/project/"wepp/runs"
         work = dest/project
         support = COMMON_SUPPORT + extras
-        names = sorted([f"p1.{ext}" for ext in ("run", "cli", "man", "slp", "sol")] + support)
+        names = sorted([f"p{hill}.{ext}" for ext in ("run", "cli", "man", "slp", "sol")] + support)
         try:
             files = {name: (source/name).read_bytes() for name in names}
         except FileNotFoundError as exc:
@@ -71,14 +78,18 @@ def main():
                 raise ValueError(f"{project} archived inputs differ from {digest}")
             def extract(path, target):
                 target.write_bytes(files[Path(path).name])
-            result = replay((project, 1, start, years, ofes, support), work, forest, rust, extract)
+            result = replay((project, hill, start, years, ofes, support), work, reference, rust, extract)
             (work/"inputs.sha256").write_text(manifest)
-        result.update(source=str(source), input_manifest_sha256=digest)
+        result["reference"] = dict(commit=MIXED_PIN if reference == mixed else PIN, binary=reference.name,
+                                   sha256=sha256(reference.read_bytes()).hexdigest())
+        result.update(source=str(source), hillslope=hill, input_manifest_sha256=digest)
         report["cases"][project] = result
         print(project, result["status"], result.get("first", result.get("rust_signature", "")), flush=True)
     (dest/"report.json").write_text(json.dumps(report, indent=2) + "\n")
     if args.validate:
-        counts = {"nonstop-shroud": (11323, 914, 183),
+        counts = {"clogging-starch": (17532, 1413, 94),
+                  "meaningful-starvation": (182620, 21320, 1999),
+                  "nonstop-shroud": (11323, 914, 183),
                   "unwritten-default": (13880, 914, 2),
                   "incorporate-cerebrum": (8035, 1942, 1517),
                   "mdobre-arcane-conformation": (16437, 3192, 2242),
@@ -94,6 +105,29 @@ def main():
                     raise ValueError(f"{name}: incomplete Forest {mode} history")
                 if name != "subtle-shipowner" and (comp.get("rust") != n or comp["missing"] or comp["extra"]):
                     raise ValueError(f"{name}: Rust {mode} key regression")
+
+        p35 = dest/"meaningful-starvation"
+        if report["cases"]["meaningful-starvation"]["reference"]["commit"] != MIXED_PIN:
+            raise ValueError("P35 requires the OFE-local winter comparator")
+        # On 1/104 OFE 3 is bare. OFE 4 releases its own snow before WATBAL.
+        with (p35/"daily.csv").open() as stream:
+            melt = next(row for row in csv.DictReader(stream) if row["simulation_year"] == "1"
+                        and row["julian_day"] == "104" and row["ofe"] == "4")
+        if abs(float(melt["liquid_input_mm"]) - 62.87) > .00501:
+            raise ValueError("P35 lost local melt on year 1/day 104")
+        with (p35/"element.csv").open() as stream:
+            # ELEMENT rounds peak (mm/h) and sediment leaving (kg/m) to three decimals.
+            expected = {(2, 184, 3): (0.044, 0.), (54, 209, 1): (0.131, 0.001),
+                        (54, 209, 3): (0.044, 0.)}
+            for row in csv.DictReader(stream):
+                key = tuple(int(row[field]) for field in ("simulation_year", "julian_day", "ofe"))
+                if key in expected:
+                    peak, sediment = expected.pop(key)
+                    if (abs(float(row["peak_mm_h"]) - peak) > .00051 or
+                            abs(float(row["sed_leave_kg_m"]) - sediment) > .000501):
+                        raise ValueError(f"meaningful-starvation P35 {key}: group-ending peak or sediment differs")
+            if expected:
+                raise ValueError(f"missing P35 element records: {sorted(expected)}")
 
         with (dest/"unwritten-default"/"daily.csv").open() as stream:
             start = next(csv.DictReader(stream))

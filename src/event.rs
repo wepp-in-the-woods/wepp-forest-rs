@@ -69,17 +69,15 @@ pub(crate) fn mixed_peak_from_origin(
     mut origin: f64,
 ) -> f32 {
     // MIXPEAK saves and restores PSIINV state around the rain-only calculation.
-    let (rain_peak, _) = peak_with_origin(
-        alpha(surface),
-        surface.length_m,
-        surface.length_m,
-        rows,
-        rain_depth,
-        0.,
-        0.,
-        0.,
-        &mut origin,
-    );
+    let (rain_peak, _) = PeakForcing {
+        alpha: alpha(surface),
+        length: surface.length_m,
+        local_length: surface.length_m,
+        storm: rain_depth,
+        surplus: 0.,
+        rain_duration: 0.,
+    }
+    .solve(rows, multiple_ponds(rows), 0., &mut origin);
     let peak = rain_peak + max_hourly_return / 3600.;
     if peak < 3.6e-8 { 3.63e-8 } else { peak }
 }
@@ -95,69 +93,130 @@ pub fn peak_with_return(
     rain_duration: f32,
     floor: f32,
 ) -> (f32, f32) {
-    peak_with_origin(
+    let (peak, excess) = PeakForcing {
         alpha,
         length,
-        length,
-        rows,
+        local_length: length,
         storm,
         surplus,
         rain_duration,
-        floor,
-        &mut 0.,
-    )
+    }
+    .solve(rows, multiple_ponds(rows), floor, &mut 0.);
+    (peak, excess.duration)
 }
 
-pub(crate) fn peak_with_origin(
-    alpha: f32,
-    length: f32,
-    local_length: f32,
-    rows: &[Row],
-    storm: f32,
-    surplus: f32,
-    rain_duration: f32,
-    floor: f32,
-    origin: &mut f64,
-) -> (f32, f32) {
-    let runoff = storm + surplus;
-    if runoff < 1e-8 {
-        return (0., 0.);
-    }
-    let mut duration = 0.;
-    let mut maximum = 0f32;
-    for interval in rows.windows(2) {
-        let excess = interval[1].excess - interval[0].excess;
-        let step = interval[1].time - interval[0].time;
-        if excess > 0. && step > 0. {
-            duration += step;
-            maximum = maximum.max(excess / step);
-        }
-    }
-    if duration == 0. || storm == 0. {
-        if surplus <= 1e-6 {
-            return (0., 0.);
-        }
-        duration = if rain_duration > 0. {
-            rain_duration
-        } else {
-            86400.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct ExcessProfile {
+    pub duration: f32,
+    end: f32,
+    maximum: f32,
+}
+
+impl ExcessProfile {
+    // IRS case 3 retains the upstream time axis and scales its rates
+    // by the new runoff depth divided by the upstream runoff depth.
+    pub fn runon(self, upstream: f32, runoff: f32, length: f32, alpha: f32) -> (f32, Self) {
+        let maximum = self.maximum / upstream * runoff;
+        let profile = Self {
+            maximum,
+            duration: 0.,
+            end: self.end,
         };
-        maximum = surplus / duration;
-    } else if rows.last().is_some_and(|row| row.ponding_periods > 1) {
-        return (
-            characteristic_peak(
-                rows,
-                alpha,
-                length,
-                local_length,
-                runoff,
-                surplus / duration,
-                origin,
-            )
-            .max(floor),
-            duration,
-        );
+        let peak = if self.end > 0. && maximum > 0. {
+            approximate_rate(runoff, self.end, maximum, length, alpha).max(3.63e-8)
+        } else {
+            0.
+        };
+        (peak, profile)
     }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct PeakForcing {
+    pub alpha: f32,
+    pub length: f32,
+    pub local_length: f32,
+    pub storm: f32,
+    pub surplus: f32,
+    pub rain_duration: f32,
+}
+pub(crate) fn multiple_ponds(rows: &[Row]) -> bool {
+    rows.last().is_some_and(|row| row.ponding_periods > 1)
+}
+impl PeakForcing {
+    pub fn solve(
+        self,
+        rows: &[Row],
+        use_characteristics: bool,
+        floor: f32,
+        origin: &mut f64,
+    ) -> (f32, ExcessProfile) {
+        let Self {
+            alpha,
+            length,
+            local_length,
+            storm,
+            surplus,
+            rain_duration,
+        } = self;
+        let runoff = storm + surplus;
+        if runoff < 1e-8 {
+            return (0., ExcessProfile::default());
+        }
+        let mut duration = 0.;
+        let mut maximum = 0f32;
+        let mut end = 0.;
+        for interval in rows.windows(2) {
+            let excess = interval[1].excess - interval[0].excess;
+            let step = interval[1].time - interval[0].time;
+            if excess > 0. && step > 0. {
+                end = interval[1].time;
+                duration += step;
+                maximum = maximum.max(excess / step);
+            }
+        }
+        if duration == 0. || storm == 0. {
+            if surplus <= 1e-6 {
+                return (0., ExcessProfile::default());
+            }
+            duration = if rain_duration > 0. {
+                rain_duration
+            } else {
+                86400.
+            };
+            maximum = surplus / duration;
+            end = duration;
+        } else if use_characteristics {
+            return (
+                characteristic_peak(
+                    rows,
+                    alpha,
+                    length,
+                    local_length,
+                    runoff,
+                    surplus / duration,
+                    origin,
+                )
+                .max(floor),
+                ExcessProfile {
+                    duration,
+                    maximum,
+                    end,
+                },
+            );
+        }
+        (
+            approximate_rate(runoff, duration, maximum, length, alpha).max(floor),
+            ExcessProfile {
+                duration,
+                maximum,
+                end,
+            },
+        )
+    }
+}
+
+fn approximate_rate(runoff: f32, duration: f32, maximum: f32, length: f32, alpha: f32) -> f32 {
     let mean = runoff / duration;
     let time = (length / (alpha * mean.sqrt())).powf(2. / 3.) / duration;
     let ratio = mean / maximum;
@@ -174,7 +233,7 @@ pub(crate) fn peak_with_origin(
     } else {
         1.
     };
-    ((mean * factor).max(floor), duration)
+    mean * factor
 }
 
 fn characteristic_peak(
@@ -674,6 +733,23 @@ fn surface_excess(rows: &mut [Row], depression: f32, forcing_points: usize) -> (
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn charleston_dry_receiver_inherits_upstream_excess_shape() {
+        // Native ROCHEK/IRS, year 2/day 351, OFE2. A single upstream
+        // return event lasts two hours. The dry receiver passes part of it.
+        let incoming = super::ExcessProfile {
+            duration: 7200.00098,
+            end: 7200.00098,
+            maximum: 3.05074337e-7,
+        };
+        let (peak, outgoing) =
+            incoming.runon(0.00219653547, 0.000461218704, 65.5299988, 1.46573007);
+        assert!((outgoing.maximum - 6.4058149e-8).abs() < 1e-14);
+        assert!((peak * 3.6e6 - 0.23060936).abs() < 1e-6);
+        assert_eq!(outgoing.duration, 0.);
+        assert_eq!(outgoing.end, incoming.end);
+    }
+
     #[test]
     fn p326_daily_return_flow_hdrive_peak() {
         // TF and RE at IRS on 2025/352 before adding WATBAL return flow.

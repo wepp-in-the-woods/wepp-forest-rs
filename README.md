@@ -290,6 +290,46 @@ python3 tools/replay_m3.py ../wepp-forest /tmp/bed-m5/m3
 python3 tools/run_m4.py --case sediment ../wepp-forest /tmp/bed-m5/p23-final
 ```
 
+### CASE34 III in the fractious-injustice watershed
+
+The archived 145-hillslope, 63-channel project reaches CASE34 III over its original 1986–2024 climate history. On July 19, 1992 the dated Forest release reached outlet segment 10 of channel 11 (element 156). All five upper rates and lateral supplies were zero. The first four classes retained a flux of 2.75061e−31 lb/s per class. The fifth reached zero capacity at the lower endpoint, 475.41687 ft from the origin.
+
+On February 18, 1995 all five classes deposited in the last segment of element 147. The release supplied 45.8696463 lb/s from upstream and 2.41136136 lb/s laterally. The accepted flux was 42.63242538 lb/s. The 4,837.44 s effective duration gives 27,324.69 lb of net deposition. With the native segment operands, Rust reproduces the five onset stations and the accepted rates at Forest REAL precision.
+
+Native traces with dated passes recorded 102 CASE34 III segments on 20 dates in the dated release and 103 on 21 dates in candidate `2219599f`. Each reference reached eight interior segments. Across the 1,025 class evaluations in the two traces, the Rust equations reproduced every defined onset station, lower flux and lower exchange rate at native precision. The alternate onset equation for five positive upper detachment rates with all upper loads equal to capacity has an analytical regression. It awaits an original-deck observation.
+
+#### Frozen-soil correction at `47a8a6b49ffdc17a127ba66fa21f9d82c23fa2d1`
+
+Across all 145 hills, the pass-boundary totals were approximately 10,326,684 kg for Rust and 10,179,934 kg for dated Forest, summed from per-hill values at their reported precision. The largest signed differences (Rust minus Forest) were −129,560 kg on hill 143, +113,540 kg on hill 140 and +73,482 kg on hill 2.
+
+All four same-pass comparisons covered 14,245 dates from January 1, 1986 through December 31, 2024. The last three columns sum daily outlet exports rounded to 0.01 kg.
+
+| Hillslope passes | Rust raw (kg) | Rust printed (kg) | Dated Forest printed (kg) | Candidate Forest printed (kg) |
+| --- | ---: | ---: | ---: | ---: |
+| Rust | 6,819,527.992 | 6,819,527.94 | 6,820,046.48 | 6,820,047.07 |
+| Dated Forest | 6,673,874.154 | 6,673,874.11 | 6,673,843.87 | 6,673,848.35 |
+
+On Rust passes, the largest daily sediment difference against Forest candidate `2219599f` occurred on January 10, 1995. Rust exported 981,574.60 kg and the candidate exported 982,127.00 kg. The joint report is archived locally at `/workdir/m5-fractious-joint-checked/result.json`.
+
+#### Historical replay before the frozen-soil correction
+
+All four same-pass comparisons cover 14,245 daily outlet keys from January 1, 1986 through December 31, 2024. The table gives the sum of unrounded daily outlet exports and the sum after daily rounding to 0.01 kg. Native unrounded masses use SEDOUT's ordered sum of the five REAL class loads and its 0.4536 kg/lb conversion.
+
+| Hillslope passes | Watershed | Raw export (kg) | Sum of daily rounded exports (kg) | Positive export dates at printed precision |
+| --- | --- | ---: | ---: | ---: |
+| Dated Forest | Dated Forest | 6,673,843.930 | 6,673,843.87 | 173 |
+| Dated Forest | Candidate Forest | 6,673,848.345 | 6,673,848.35 | 173 |
+| Dated Forest | Rust | 6,673,874.154 | 6,673,874.11 | 173 |
+| Rust | Dated Forest | 21,284,370.709 | 21,284,370.69 | 168 |
+| Rust | Candidate Forest | 21,284,385.740 | 21,284,385.70 | 168 |
+| Rust | Rust | 21,284,613.319 | 21,284,613.21 | 168 |
+
+All three watersheds agree on which dates have positive printed exports for each pass producer. With dated passes the largest positive Rust daily differences were +10.83 kg against the release and +9.21 kg against the candidate on January 10, 1995. The corresponding daily exports were 979,653.21, 979,642.38 and 979,644.00 kg in Rust, release and candidate order. The largest negative differences were −1.89 kg on January 10, 1999 against the release and −1.59 kg on February 15, 1997 against the candidate. With Rust passes the largest positive difference was +54.11 kg on March 2, 2001 against both references (122,948.93 versus 122,894.82 kg). The largest negative differences were −13.77 and −13.71 kg respectively on March 6, 1989.
+
+At outlet element 208, Rust accumulated 3,106.565 kg entrainment and 22.654 kg deposition with dated passes. The release accumulated 3,107.091 and 24.630 kg, and the candidate 3,105.807 and 22.046 kg. With Rust passes the corresponding pairs were 3,039.523 and 6,594.513 kg in Rust, 3,039.416 and 6,595.082 kg in the release, and 3,038.652 and 6,595.418 kg in the candidate. Rust separates positive and negative class exchange in each segment. Forest first sums the signed exchange across classes, then adds the segment total to entrainment or deposition.
+
+The largest daily water-volume differences occurred on December 27, 2023. With dated passes Rust routed 238.71 m³ and both references routed 203.30 m³. With Rust passes the corresponding volumes were 236.07 and 200.57 m³. The sums of signed printed daily water balances were −53.45, −53.80 and −53.70 m³ with dated passes, and −61.13, −60.99 and −61.40 m³ with Rust passes, in Rust, release and candidate order.
+
 ### P23 shallow floor and widening
 
 Run these commands from the Rust checkout with fresh output directories. The M4 replay generates the three HBP files for each pass producer and checks the below-critical controls. The M5 replay runs the deep low-shear control and then changes only the channel floor depth from 900 to 0.003 m. Side depth stays at 0.00010 m. Omit the candidate option on both commands for a dated-release-only comparison.
@@ -517,7 +557,7 @@ Each Rust run emits 118,927 timestep keys, with 429 fewer than the candidate and
 Build with `cargo build --release --locked`, then run
 `python3 tools/replay_real.py ../wepp-forest NEW_DIR --validate`.
 The original inputs and dated hillslope executable come from Forest
-`b96bfced25b7388e930100693f5549df93375a99`. P325 uses the mixed-snow
+`b96bfced25b7388e930100693f5549df93375a99`. P325 and the Charleston road benchmark use the mixed-snow
 reference `b84898a8f992a818bf0a4fcc82d6610329b4bcb0`. The replay
 reconstructs its sources from the archived `src` and `fpm-src` trees and
 `tools/p325-local-winter-water.patch`, verifies both complete Git tree IDs,
@@ -538,7 +578,7 @@ outlet events respectively. Both Rust runs stopped opening wepp_ui.txt.
 Its absence selects daily WATBAL in Forest. H5 is a reference failure on
 OFE 1 on August 25, 2025, where EVAPPM receives NaN dew point from climate
 line 2079. The Charleston road benchmark is a separate 16-year,
-three-OFE comparison. Forest produced 17,532 daily OFE rows and 441 outlet
+three-OFE comparison. The dated Forest release produced 17,532 daily OFE rows and 441 outlet
 events. The baseline Rust executable stopped at its CLIGEN 4.31 header.
 
 The daily balance now runs P326 from 2020 through 2025 using the five
@@ -575,9 +615,14 @@ Their roots reach 0.000678843 and 0.00998663 m. The day-258 date enables
 senescence after the heat threshold. In year 3 this occurs on day 342.
 On year 1 day 297 the incoming sediment deposits within OFE 3. Integrating
 the deposition rate through that steep segment closes the numerical flux
-check. Both engines produce all 17,532 daily rows, 2,394 element records
-and 441 outlet dates. On year 10, August 17, road-surface sediment leaving
-OFE 1 is 3.281 kg/m in Rust against 6.900 kg/m in Forest.
+check. The Charleston replay compares all 16 years against the selected
+mixed-snow reference, with 17,532 daily OFE rows, 2,394 element rows and 441
+outlet dates in each engine. On year 9 day 60, bare OFE 1 receives 35.50 mm
+of rain. OFEs 2 and 3 each release 16.30 mm of stored snow, bringing liquid
+input to 51.80 mm in both Rust and Forest b84898a. The historical b96bfced
+executable reported 35.50 mm on those snow-covered OFEs.
+At Rust d9316fc on year 10, August 17, road-surface sediment leaving OFE 1
+was 3.281 kg/m against 6.900 kg/m in Forest.
 
 For locally mounted original projects, run
 `python3 tools/replay_local.py ../wepp-forest NEW_DIR --validate`.
@@ -586,6 +631,37 @@ input is 89.0. Forest bounds that value before computing 0.493412 kg/m²
 initial biomass. With the same bound, Rust completes the 2,192-day history,
 including all 144 element records. Across P1, P165, P23 and P11 the scheduled
 element reports reproduce Forest's precipitation column on all 1,539 keys.
+
+Clogging-starch P11 and meaningful-starvation P35 replay the original local
+WEPPcloud decks. Clogging-starch is the source project for the M3 P11
+coefficient-ownership fixture, which combines three archived soil blocks.
+With its own soil and support files, P11 now completes all 17,532 daily OFE
+rows, 1,413 element records and 94 outlet events. Its 2015/017 OFE 3 had
+previously stopped in the deposition flux check.
+
+On meaningful-starvation P35, OFE 4 absorbs the flow from OFE 3 on
+year 2/day 184. Forest IRS computes the group's peak using the previous
+OFE's flow and the receiving OFE's ponding flag. Rust now gives 0.04356
+mm/h for OFE 3, compared with 0.05753 before and 0.044 in Forest.
+On 54/209 the two terminating groups give 0.13068 and 0.04356 mm/h at
+OFEs 1 and 3 (Forest 0.131 and 0.044). The same selection changes the
+M3 P11 control peak on 2003/066 from 15.58552 to 14.73180 mm/h, against
+14.733. Charleston 7/173 OFE 2 reproduces 9.738 mm/h in the selected
+local-winter reference.
+
+P35 uses Forest b84898a for the OFE-local winter release, as do P325 and
+Charleston. On year 1/day 104, OFE 3 is bare and OFE 4 receives 62.87 mm
+of rainfall and local melt. The selected Forest comparator and Rust match
+all 182,620 daily OFE keys, 21,320 element keys and 1,999 outlet keys.
+The maximum daily runoff difference is 0.02421 mm on 29/211 at OFE 4.
+On 28/137 Rust retains the CLIGEN 4.12 h rain duration on bare OFE 5.
+In the selected reference, DISAG updates the shared duration to 13 h for
+OFE 2's melt. The three subsequent bare OFEs inherit that duration and
+its peak-intensity parameters. OFE 5 receives 12.5 mm of rain and zero
+surface runon. Its 3.55754 mm of daily runoff peaks at 0.86348 mm/h in
+Rust and 0.274 mm/h in Forest. `replay_local.py --mixed-snow-hill PATH` accepts the
+verified b84898a executable. Both original decks retain separate input
+SHA-256 manifests.
 
 On P325, each OFE selects bare-ground rain or local winter release using
 its own entering snowpack. On January 31, 2020 the bare planes receive 2.20 mm.
@@ -634,6 +710,46 @@ soil drainage and five sediment classes through the confluences. With dated
 Forest passes, Rust preserves every outlet date and every positive printed
 sediment-export date. The producer loop records the first unsupported
 management schedule separately for each Rust hillslope pass.
+
+### Fractious-injustice watershed
+
+The original Pullman, Washington project has 145 hillslopes and 63 channels.
+The replay stages 1,177 local inputs, including the archived chemical and management sidecars, from
+`/wc1/runs/fr/fractious-injustice/wepp/runs` and verifies manifest SHA-256
+`8b5eb8958ffdf27b645513366a039574f1195da42990545ea45ad65c6c954fb6`.
+It generates both sets of hillslope passes and records producer failures
+by hill. For a routing stop, `result.json` includes the actual error, the
+next outlet date, and water, peak and sediment comparisons on the complete
+preceding dates. The local project files stay outside the repository.
+
+```sh
+python3 tools/replay_fractious_network.py ../wepp-forest NEW_DIR --candidate-watershed /tmp/rec-fix-both
+```
+
+The dated Forest pair at `b96bfced` completed 1986–2024 with 14,245 outlet
+dates at element 208, 14,192 positive daily volumes and 173 positive daily
+printed sediment exports. The daily printed exports sum to 6,673,843.87 kg.
+On 1992-07-19 native CHNRT entered CASE34 III at channel 11, element 156,
+endpoint 11. All five downstream capacity values were at or below their
+potential loads. The fifth capacity was zero. The other four capacities
+were each 2.0958627e−31 lb/s. At Rust checkpoint `cb7b833` the same native
+passes reached the matching stop in segment 10 after 2,391 outlet dates.
+On the first date Rust routed 62.30 m³ at the outlet and Forest routed
+61.30 m³. The two runs had the same 38 positive printed sediment days in
+the common history. The largest daily printed export difference there was
+0.07 kg on 1989-03-06. Supply `--require-complete` to make any incomplete
+Rust history fail the command.
+
+To repeat the branch measurement after staging the deck, run the dated
+executable under GDB. At this binary address the count of downstream
+capacities at or below potential load equals the number of particle classes.
+
+```sh
+(cd NEW_DIR/forest/runs && gdb -nx -batch ../../wepp_261207 \
+    -ex 'break *0x40ef00' -ex 'run < pw0.run' -ex 'bt 3' \
+    -ex 'print tcl(1:5)' -ex 'print potld(1:5)' -ex 'disable 1' \
+    -ex finish -ex 'print cases' -ex continue)
+```
 
 ### Palouse harvest daily channel peaks
 
