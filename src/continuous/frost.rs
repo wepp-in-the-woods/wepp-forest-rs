@@ -949,7 +949,11 @@ impl Frost {
             retreat = thickness;
         }
         let mut liquid = f.slsw_theta * (f.fine_layer_thickness_m - thickness);
-        f.slsic_m -= melted;
+        if top && ratio < 1. && retreat > 0.001 {
+            f.slsic_m *= 1. - ratio;
+        } else {
+            f.slsic_m -= melted;
+        }
         f.slfsd_m -= retreat;
         let mut displaced = 0.;
         if ratio >= 1. || retreat > 0.001 || f.fine_layer_thickness_m - thickness > 0.001 {
@@ -2387,6 +2391,32 @@ mod tests {
         assert!(!cells[0].active_front());
         assert_eq!(ponded, 0.);
         assert!((cells[0].slsw_theta * thickness - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn p116_partial_surface_thaw_matches_the_native_remaining_ice() {
+        let mut cells = [FrostFineLayerState {
+            layer_index: 1,
+            fine_layer_thickness_m: 0.01,
+            fgfrst: 3.,
+            slfsd_m: 0.00657684123,
+            slsic_m: 0.00195016712,
+            slsw_theta: 0.296520293,
+            ..Default::default()
+        }];
+        let mut ponded = 0.;
+        Frost::thaw_front(
+            &mut cells,
+            &mut [FrostLayerExchangeState::default()],
+            &[FrostLayerWaterState::default()],
+            0,
+            117_524.648,
+            true,
+            &mut ponded,
+        );
+        assert_eq!(cells[0].slsic_m, 0.00159934734);
+        assert_eq!(cells[0].slfsd_m, 0.00539371883);
+        assert_eq!(cells[0].slsw_theta, 0.296520293);
     }
 
     #[test]
