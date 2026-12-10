@@ -608,6 +608,21 @@ python3 tools/replay_palouse_network.py ../wepp-forest /tmp/palouse-network-new 
 
 The replay verifies input manifest SHA-256 `eba24418ac0c1998040ccb4a06410b8a56beed22d26abc4f0abccdeb85f561be` from the local WEPPcloud archive, regenerates the three dated Forest passes, and compares all 2,192 days through 2013-12-31. Rust and both Forest watersheds sum to 0.27 kg in daily printed sediment. The unrounded Rust export is 0.268709 kg. On 2008-01-06 at 08:00, cold surface conditions contributed −13.81777 W/m² to a bottom thaw receiving 14.35958 W/m² from below. The signed MLTBTM heat balance increased Rust's end-of-day ice from 1.667 to 2.048 mm (Forest 2.07 mm). On the next day outflow moved from 43.69 to 46.44 m³ and loss from 10.58 to 7.73 m³, against 46.64 m³ and 7.51 m³ in both references. The largest remaining daily volume differences are 0.34 m³ against the candidate on 2012-12-10 and 0.47 m³ against the dated release on 2008-06-22. Across six years the sum of absolute outflow residuals against the candidate fell from 12.80 to 4.62 m³. On the P23 baseline the largest additional residual is 0.05 m³ on 3/344. The preceding frozen conductivity moved from 3.695e-8 to 1.389e-11 m/s, matching the candidate, while the amount of overflow from saturated soil still differs.
 
+Palouse hillslopes 1 and 3 use the same established, uncut bromegrass management.
+On January 1, 2008 the plant transfers 0.0495105 kg/m² of live biomass to
+standing residue when mean minimum temperature falls below 1.1 °C. On day
+139, cumulative heat crosses the 30 °C·day emergence threshold. At the
+start of day 140, Rust and the dated Forest trace give 0.00127596 kg/m²
+biomass, canopy fraction 0.0177048 and leaf area index 0.0421984.
+
+Both Rust hillslopes generate six-year binary passes and preserve all 2,192
+daily keys, 144 and 145 element keys, and one and two outlet events
+respectively. On December 15, 2009 P1 runoff is 5.54335 mm against
+5.54541 mm in Forest. P3 gives 8.33828 mm against 8.11942 mm. On that
+date P3 enters GRNA with conductivity 3.07571e-10 m/s in Rust and
+4.35476e-10 m/s in Forest. The largest soil-water differences are +2.03 mm
+on P1 and +1.81 mm on P3 on October 22, 2008.
+
 The archived replay also compares transpiration, soil plus residue evaporation,
 and deep percolation. Its `water_history` section uses millimetres over
 each individual OFE. From the second day onward it sums precipitation and

@@ -1,0 +1,159 @@
+//! Established, uncut cropland perennials in Forest STMGET, PTGRP and GROW.
+use super::plant::{Plant, ResidueCover};
+use openwepp_input_contract::parsers::management::PlantCroplandData;
+
+#[derive(Default)]
+pub(super) struct Perennial {
+    lows: [f32; 6],
+    highs: [f32; 6],
+    days: usize,
+    means: (f32, f32),
+    heat: f32,
+    frozen: bool,
+    burned: bool,
+    recovery: usize,
+    pub live_mass: f32,
+}
+
+impl Perennial {
+    pub fn new(plant: &Plant, crop: &PlantCroplandData, season: f32) -> Self {
+        Self {
+            heat: season * plant.lai / crop.terminal_line[1] as f32,
+            ..Self::default()
+        }
+    }
+
+    fn temperatures(&mut self, low: f32, high: f32) -> (f32, f32) {
+        // STMGET starts IDTOT at zero. Day six belongs to the initial average.
+        if self.days < 6 {
+            self.lows[self.days] = low;
+            self.highs[self.days] = high;
+            let n = self.days as f32;
+            self.days += 1;
+            self.means = (
+                (self.means.0 * n + low) / self.days as f32,
+                (self.means.1 * n + high) / self.days as f32,
+            );
+        } else {
+            self.lows[5] = low;
+            self.highs[5] = high;
+            self.lows.copy_within(1..6, 0);
+            self.highs.copy_within(1..6, 0);
+            self.means = (
+                self.lows[..5].iter().sum::<f32>() / 5.,
+                self.highs[..5].iter().sum::<f32>() / 5.,
+            );
+        }
+        self.means
+    }
+
+    pub fn step(
+        &mut self,
+        plant: &mut Plant,
+        residue: &mut ResidueCover,
+        crop: &PlantCroplandData,
+        low: f32,
+        high: f32,
+        radiation: f32,
+        water_stress: f32,
+    ) {
+        let (mean_low, mean_high) = self.temperatures(low, high);
+        if self.burned {
+            if mean_high > crop.residue_line[9] as f32 {
+                self.recovery = 0;
+                return;
+            }
+            if self.recovery < 5 {
+                self.recovery += 1;
+                return;
+            }
+            self.burned = false;
+        } else if mean_high > crop.residue_line[9] as f32 {
+            self.burned = true;
+        }
+        if mean_low <= crop.terminal_line[0] as f32 {
+            if !self.frozen {
+                residue.add_standing(plant.mass);
+                self.frozen = true;
+                self.heat = 0.;
+                self.live_mass = 0.;
+                plant.mass = 0.;
+                plant.update(crop);
+            }
+            return;
+        }
+        self.frozen = false;
+        let base = crop.canopy_line[3] as f32;
+        let degree = ((low + high) / 2. - base).max(0.);
+        self.heat += degree;
+        if self.heat < crop.canopy_line[5] as f32 {
+            return;
+        }
+        let stress = (1.5708 * degree / (crop.residue_line[2] as f32 - base))
+            .sin()
+            .max(0.)
+            .min(water_stress);
+        let ext = if crop.growth_line[2] > 0. {
+            crop.growth_line[2] as f32
+        } else {
+            0.65
+        };
+        let par = 0.02092 * radiation * (1. - (-ext * (plant.lai + 0.05)).exp());
+        let gain = 0.0001 * crop.canopy_line[2] as f32 * par * stress;
+        plant.mass += gain;
+        self.live_mass += gain;
+        plant.update(crop);
+        if plant.cover >= 1. {
+            plant.cover = 0.999;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use openwepp_input_contract::parsers::management::InitialCroplandData;
+
+    #[test]
+    fn palouse_bromegrass_freezes_and_resumes_growth_after_emergence() {
+        let crop = PlantCroplandData {
+            crunit: String::new(),
+            canopy_line: [14., 23., 35., 10., 5., 30., 0.1, 0.152, 0.7, 0.0022],
+            growth_line: [0.85, 0.9, 0.65, 0.99, 12., 0., 0.9, 0.51],
+            residue_line: [0.009, 0.009, 25., 0., 0.006, 0.3, 0.33, 0.34, 14., 32.],
+            mfocod: 2,
+            terminal_line: [1.1, 9., 0.],
+            rcc: None,
+            routing: None,
+        };
+        let ini = InitialCroplandData {
+            base_line: [1.2, 0.5, 200., 92., 0., 0.5],
+            iresd: 1,
+            imngmt: 2,
+            residue_line: [500., 0.02, 0.5, 0.02, 0.],
+            rtyp: 1,
+            thaw_line: [0., 0., 0.1, 0.2, 0.],
+            terminal_line: [0.2, 0.],
+            understory_line: None,
+        };
+        let mut plant = Plant::new(&crop, 0.5, 0., 1.8);
+        let mut residue = ResidueCover::new(&ini, &crop);
+        let mut state = Perennial::new(&plant, &crop, 913.599976);
+        assert!((state.heat - 237.983826).abs() < 0.0001);
+        state.step(&mut plant, &mut residue, &crop, -10.6, 1.1, 104., 1.);
+        residue.cover(&mut plant, 1.);
+        assert_eq!(plant.mass, 0.);
+        assert!((plant.standing - 0.0495105125).abs() < 1e-7);
+        // PTGRP and GROW operands on 2008/139 before crossing the heat threshold.
+        state.heat = 25.8;
+        state.lows = [9.; 6];
+        state.highs = [25.; 6];
+        state.days = 6;
+        state.frozen = false;
+        state.step(&mut plant, &mut residue, &crop, 14.4, 26.7, 610., 1.);
+        assert!((plant.mass - 0.00127596).abs() < 1e-8);
+        assert!((plant.cover - 0.0177048).abs() < 1e-7);
+        assert!((plant.lai - 0.0421984).abs() < 1e-7);
+        assert_eq!(plant.root, 0.3);
+    }
+}

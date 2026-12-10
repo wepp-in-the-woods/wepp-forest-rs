@@ -29,7 +29,7 @@ pub(super) fn required(
     }
 }
 
-fn gdmax(
+pub(super) fn gdmax(
     start: usize,
     end: usize,
     monthly: &ClimateMonthlyStats,

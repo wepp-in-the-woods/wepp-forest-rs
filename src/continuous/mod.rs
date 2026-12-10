@@ -7,6 +7,7 @@ mod frost;
 mod hbp;
 mod heat_units;
 mod interception;
+mod perennial;
 mod plant;
 mod soil;
 mod solar;
@@ -250,8 +251,8 @@ pub fn run_output(
                             && p.jdharv == 0
                             && p.mgtopt == 3
                             && y.tilseq == 0
-                            && crop.canopy_line[2] == 0.
-                            && crop.residue_line[0] == 0. =>
+                            && ((crop.canopy_line[2] == 0. && crop.residue_line[0] == 0.)
+                                || crop.terminal_line[2] <= 0.) =>
                     {
                         None
                     }
@@ -288,8 +289,10 @@ pub fn run_output(
                         heat_by_type[y.itype - 1] = Some(value);
                         value
                     }
+                } else if crop.growth_line[5] > 0. {
+                    crop.growth_line[5] as f32
                 } else {
-                    0.
+                    heat_units::gdmax(1, 365, &climate.monthly, crop.canopy_line[3] as f32)?
                 };
                 phases.push(CropPhase {
                     crop,
@@ -367,7 +370,17 @@ pub fn run_output(
             .annual
             .is_some()
             .then(|| tillage::SoilState::new(&mut column.layers, ini));
+        let mut perennial = (first.annual.is_none()
+            && crops
+                .iter()
+                .flatten()
+                .any(|phase| phase.crop.canopy_line[2] != 0. || phase.crop.residue_line[0] != 0.))
+        .then(|| perennial::Perennial::new(&plant, first.crop, first.heat_units));
+        let active_growth = first.annual.is_some() || perennial.is_some();
         let mut annual_state = annual::Annual::default();
+        if perennial.is_some() {
+            annual_state.water_stress = 1.;
+        }
         let depth: f32 = column.layers.iter().map(|l| l.dz).sum();
         widths.push(width.min(spacing));
         initials.push(ini);
@@ -401,7 +414,7 @@ pub fn run_output(
                     let OperationScenarioData::Cropland(op) = &operations[ev.op_ref - 1].data;
                     (ev, op)
                 });
-            let (inter, rill) = if annual.is_some() {
+            let (inter, rill) = if active_growth {
                 cover_state.decay(mean, rain_m, &column.layers);
                 cover_state.flatten();
                 if let Some((_, op)) = operation {
@@ -589,12 +602,15 @@ pub fn run_output(
                 length_m: length,
                 slope: gradient,
             };
-            // IDAT reads TLIVE (zero in this zero-production cropland branch).
+            // IDAT intercepts water on live tissue accumulated since establishment.
             let carry = annual_state.carry;
             let mut plant_int = 0.;
             let mut residue_int = 0.;
             if liquid > 0. && (!melt_event || liquid > 0.0001) {
-                let requested = event::interception(annual_state.live_mass, plant.cover);
+                let live_mass = perennial
+                    .as_ref()
+                    .map_or(annual_state.live_mass, |p| p.live_mass);
+                let requested = event::interception(live_mass, plant.cover);
                 let residue = if pack.depth <= 0. {
                     event::interception(plant.residue, cover)
                 } else {
@@ -846,17 +862,17 @@ pub fn run_output(
             transfer.recharge_volume += deep * plane.fwidth as f32 * length;
             let prior_cover = plant.cover;
             let prior_roots = annual_state.root_15;
-            let dead_root = if annual.is_some() {
+            let dead_root = if active_growth {
                 cover_state.dead_root() as f64
             } else {
                 ini.terminal_line[0]
             };
-            let buried_residue = if annual.is_some() {
+            let buried_residue = if active_growth {
                 cover_state.buried() as f64
             } else {
                 ini.terminal_line[1]
             };
-            if annual.is_some() && trace == Some((year, julian)) {
+            if active_growth && trace == Some((year, julian)) {
                 eprintln!(
                     "before_growth ofe={} canopy={} height_m={} lai={} root_m={} biomass_kg_m2={} standing_kg_m2={} flat_kg_m2={} buried_kg_m2={} interrill_cover={} roughness_m={}",
                     index + 1,
@@ -886,6 +902,18 @@ pub fn run_output(
                         heat_units,
                     );
                 }
+            } else if let Some(state) = &mut perennial {
+                state.step(
+                    &mut plant,
+                    &mut cover_state,
+                    crop,
+                    d.tmin as f32,
+                    d.tmax as f32,
+                    d.rad as f32,
+                    annual_state.water_stress,
+                );
+            }
+            if active_growth {
                 annual_state.carry = (plant_int - ep).max(0.);
                 if ep > 0. && plant.root > 0. {
                     let demand = (ep - plant_int).max(0.);

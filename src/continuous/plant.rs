@@ -248,6 +248,9 @@ impl ResidueCover {
             .map(|c| w * c.ridge + (1. - w) * c.rill)
             .sum()
     }
+    pub(super) fn add_standing(&mut self, mass: f32) {
+        self.standing += mass;
+    }
     pub(super) fn add_flat(&mut self, mass: f32) {
         self.cohorts[0].ridge += mass;
         self.cohorts[0].rill += mass;
