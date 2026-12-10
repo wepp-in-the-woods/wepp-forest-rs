@@ -88,7 +88,9 @@ def check_deposition(trace, daily, records):
 
 
 def check_limited(trace, daily):
-    expected = {(1, 201): (False, [0.99236733]), (2, 88): (True, [0.98215547, 0.46955432])}
+    # Routed day 2/88 water: 79.70469 m3 and 0.009719603 m3/s. The
+    # matched native-water regression independently checks DETACH with Forest inputs.
+    expected = {(1, 201): (False, [0.99236733]), (2, 88): (True, [0.98215407, 0.46951041])}
     trials = {}
     accepted = {}
     for line in trace.read_text().splitlines():

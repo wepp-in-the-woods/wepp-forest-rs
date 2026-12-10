@@ -154,7 +154,7 @@ pub fn route(
             let dt = pair[1].time - pair[0].time;
             ErosionExcessInterval {
                 duration_s: dt.into(),
-                rainfall_intensity_m_s: ((pair[1].liquid - pair[0].liquid) / dt).max(0.).into(),
+                rainfall_intensity_m_s: pair[0].rainfall_rate.into(),
                 excess_m: (pair[1].excess - pair[0].excess).max(0.).into(),
                 snowmelt_active: melt,
             }

@@ -13,6 +13,8 @@ pub struct Row {
     pub ponding_periods: usize,
     pub time: f32,
     pub liquid: f32,
+    /// GRNA RRATE at this endpoint, used by REID on the following interval (m/s).
+    pub rainfall_rate: f32,
     pub infiltration: f32,
     pub excess: f32,
 }
@@ -70,6 +72,7 @@ pub(crate) fn mixed_peak_from_origin(
     let (rain_peak, _) = peak_with_origin(
         alpha(surface),
         surface.length_m,
+        surface.length_m,
         rows,
         rain_depth,
         0.,
@@ -95,6 +98,7 @@ pub fn peak_with_return(
     peak_with_origin(
         alpha,
         length,
+        length,
         rows,
         storm,
         surplus,
@@ -107,6 +111,7 @@ pub fn peak_with_return(
 pub(crate) fn peak_with_origin(
     alpha: f32,
     length: f32,
+    local_length: f32,
     rows: &[Row],
     storm: f32,
     surplus: f32,
@@ -140,7 +145,16 @@ pub(crate) fn peak_with_origin(
         maximum = surplus / duration;
     } else if rows.last().is_some_and(|row| row.ponding_periods > 1) {
         return (
-            characteristic_peak(rows, alpha, length, runoff, surplus / duration, origin).max(floor),
+            characteristic_peak(
+                rows,
+                alpha,
+                length,
+                local_length,
+                runoff,
+                surplus / duration,
+                origin,
+            )
+            .max(floor),
             duration,
         );
     }
@@ -167,6 +181,7 @@ fn characteristic_peak(
     rows: &[Row],
     alpha: f32,
     length: f32,
+    local_length: f32,
     storm: f32,
     surplus_rate: f32,
     prior_origin: &mut f64,
@@ -197,7 +212,7 @@ fn characteristic_peak(
     let mut volume = 0.;
     let mut previous = 0.;
     let end_of_excess = *times.last().unwrap();
-    let depth_at = |time: f64, prior_origin: &mut f64| {
+    let depth_at = |time: f64, length: f32, prior_origin: &mut f64| {
         let upper_time = time.min(end_of_excess);
         let index = times
             .partition_point(|t| *t < upper_time)
@@ -277,7 +292,7 @@ fn characteristic_peak(
     for end in 1..times.len() + 199 {
         let index = end.min(times.len() - 1);
         let time = times[index] + (end - index) as f64 * 60.;
-        let depth = depth_at(time, prior_origin);
+        let depth = depth_at(time, length, prior_origin);
         let discharge = f64::from(alpha / length) * depth.powf(1.5);
         maximum = maximum.max(discharge);
         let dt = if end > index {
@@ -287,8 +302,8 @@ fn characteristic_peak(
         };
         volume += 0.5 * (previous + discharge) * dt;
         if volume >= 0.95 * f64::from(storm) || end + 1 == times.len() + 199 {
-            // HDRIVE performs one additional HDEPTH call after the volume cutoff.
-            depth_at(time + 60., prior_origin);
+            // HDRIVE probes at RDAT's local LEN after the volume cutoff.
+            depth_at(time + 60., local_length, prior_origin);
             break;
         }
         previous = discharge;
@@ -476,6 +491,7 @@ pub(crate) fn solve_plane_with_runon(
             rate = ((input - remaining).max(0.) as f32) / dt;
             remaining = (remaining - input).max(0.);
         }
+        rows.last_mut().unwrap().rainfall_rate = rate;
         let mut prev = *rows.last().unwrap();
         let liquid = prev.liquid + rate * dt;
         storage += min_perc * dt;
@@ -490,6 +506,9 @@ pub(crate) fn solve_plane_with_runon(
                     prev = Row {
                         ponding_periods,
                         time: onset,
+                        // GRNA copies R(I), the next forcing rate, at the extra
+                        // ponding endpoint even inside the current interval.
+                        rainfall_rate: rates.get(index + 1).copied().unwrap_or(0.),
                         liquid: prev.liquid + infiltration - prev.infiltration,
                         infiltration,
                         excess: prev.excess,
@@ -523,6 +542,7 @@ pub(crate) fn solve_plane_with_runon(
         rows.push(Row {
             ponding_periods,
             time: end,
+            rainfall_rate: 0.,
             liquid,
             infiltration,
             excess,
@@ -688,6 +708,7 @@ mod tests {
         let peak = super::characteristic_peak(
             &rows,
             1.26862359,
+            25.8999996,
             25.8999996,
             0.0171146989,
             0.0154834203 / 3802.06445,

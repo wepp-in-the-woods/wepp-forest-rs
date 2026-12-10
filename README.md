@@ -545,11 +545,20 @@ The daily balance now runs P326 from 2020 through 2025 using the five
 archived files. On January 1, 2020, the dated executable entered EVAP from
 WATBAL. Rust reproduces 0.751373 mm transpiration, 0.220110 mm residue
 evaporation and 0.001671157 mm deep percolation. The full history has all
-2,192 daily keys, 151 element records and seven outlet events. Maximum daily
-runoff difference is 0.000866 mm on December 18, 2025. On that event, 15.48342 mm of daily return flow joins 3,802.06 seconds of
-positive storm excess. Including it in HDRIVE changes the peak from 34.258
-to 18.06894 mm/h and exported sediment from 0.19436 to 0.03332 kg/m.
-Forest prints 18.068 mm/h and 0.033 kg/m.
+2,192 daily keys, 151 element records and seven outlet events. The maximum daily
+runoff difference is 0.0000304 mm on December 27, 2022. On December 18,
+2025, 15.48342 mm of daily return flow joins 3,802.06 seconds of positive
+storm excess. Including it in HDRIVE changes the peak from 34.258
+to 18.06813 mm/h and exported sediment from 0.19436 to 0.03331 kg/m.
+Forest prints 18.068 mm/h and 0.033 kg/m. INPUT accumulates the 0.2 m
+boundaries before differencing them for the water balance. In the reference
+the fourth and tenth layers are 0.200000018 and 0.200000048 m thick.
+On February 10, 2022 the resulting P326 storage is 960.03534 mm in Rust.
+Forest holds 960.03497 mm and prints 960.03 mm. The Rust boundary output
+and archived-format Forest pass agree on all 2,192 dates, including three
+positive surface-volume days and 136 lateral-flow days. On December 18,
+2025 the surface volumes are 116.181305 and 116.18 m³, and the five-class
+sediment totals are 8.730301 and 8.730207 kg (Rust and Forest).
 
 P962 runs its 17-year corn/soybean rotation, including tillage, planting,
 growth, harvest and residue carry. Both engines produce 6,210 daily rows,
@@ -585,9 +594,14 @@ conductivity of 1.74937e-5 m/s, above the maximum rainfall intensity of
 9.03363e-6 m/s. Forest and Rust skip infiltration-excess runoff there.
 On December 3 of that year, the erosion calculation uses the equivalent
 plane's runoff depth and Rust exports 11.50045 kg/m against 11.500 kg/m.
-Across all P325 element records the largest peak difference is 0.000530
-mm/h on December 3, 2023 at OFE 4. The largest sediment difference is
-0.000766 kg/m on December 18, 2025 at OFE 5.
+The connected group enters HDRIVE with the previous
+inverse-characteristic origin at 1,916.551 s. Rust now gives 97.97089 mm/h
+on OFE 4. On December 18, 2025 GRNA copies the next forcing rate to the
+inserted ponding endpoint. With that rate, OFE 3 effective rain intensity
+is 8.494397e-6 m/s (Forest 8.494395e-6) and outlet delivery is 18.522527 kg/m
+(Forest 18.522524). Across all 1,810 P325 element records the largest peak
+difference is 0.00050018 mm/h and the largest delivery difference is
+0.00047904 kg/m against the selected Forest b84898a executable.
 
 The 45-year hand-to-mouth-drought P1 run exercises adjusted conductivity
 and the hourly MIXPEAK calculation. On January 9, 2023 its rain excess is
@@ -630,6 +644,18 @@ respectively. On December 15, 2009 P1 runoff is 5.54335 mm against
 date P3 enters GRNA with conductivity 3.07571e-10 m/s in Rust and
 4.35476e-10 m/s in Forest. The largest soil-water differences are +2.03 mm
 on P1 and +1.81 mm on P3 on October 22, 2008.
+
+On February 15, 2012 at 24:00 the Palouse channel snow depth is exactly 1 mm
+in Forest default REAL. At that depth FROSTN excludes snow from thermal
+resistance. The candidate gives a surface temperature of −0.809505 °C and
+heat flux of −283.327 W/m² over a 5 mm soil path. Both references print
+2.09 mm of frozen water. The same threshold occurs in the P23 sediment
+control on 3/52 hour 2 and 3/60 hour 10.
+
+The P23 limited 2/88 replay now routes 79.70469 m³ at 0.009719603 m³/s.
+Its second DETACH trial has excess 0.4695104. Holding water at the earlier
+79.704895 m³ and 0.009719627 m³/s reproduces excess 0.4695545. Both trials
+leave an accepted floor depth of 2952.583 ft and print 67.96 kg at the outlet.
 
 The archived replay also compares transpiration, soil plus residue evaporation,
 and deep percolation. Its `water_history` section uses millimetres over

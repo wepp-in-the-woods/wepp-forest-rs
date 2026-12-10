@@ -67,62 +67,95 @@ impl Column {
             );
         }
         let horizons = &soil.layers;
-        let last = horizons.last().ok_or("empty soil")?;
-        let depth = (last.depth_mm + 200.).min(1800.);
-        let cells = depth.round() as usize / 200;
+        // INPUT holds distances in default REAL metres. It rounds the
+        // accumulated 0.2-m boundaries to millimetres to select the final cell.
+        let mut depths: Vec<f32> = horizons.iter().map(|h| h.depth_mm as f32).collect();
+        let sum = depths.iter().sum::<f32>();
+        let last_depth = depths.last_mut().ok_or("empty soil")?;
+        *last_depth += (200. - sum).max(0.) + 200.;
+        for depth in &mut depths {
+            *depth = depth.min(1800.) * 0.001;
+        }
+        let cells = (depths.last().unwrap() * 1000.).round() as usize / 200;
+        let mut thicknesses: Vec<f32> = depths
+            .iter()
+            .enumerate()
+            .map(|(i, &z)| if i == 0 { z } else { z - depths[i - 1] })
+            .collect();
+        let mut conductivities = horizons
+            .iter()
+            .map(|h| {
+                h.ksat_mm_h
+                    .ok_or("missing conductivity")
+                    .map(|v| (v as f32).max(0.000000108) / 3.6e6)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
         let mut layers = Vec::new();
+        let mut boundaries = vec![0_f32; cells + 1];
+        for i in 1..=cells {
+            boundaries[i] = boundaries[i - 1] + 0.2;
+        }
+        // INPUT loop 100 uses SLAYTH as left by the final iteration of loop 90.
+        let last_width = if cells > 1 {
+            boundaries[cells] - boundaries[cells - 1]
+        } else {
+            0.2
+        };
+        let mut horizon_index = 0;
         for cell in 0..cells {
-            let top = cell as f32 * 200.;
-            let mut prev = 0.;
-            let mut v = [0f32; 10];
-            for (i, h) in horizons.iter().enumerate() {
-                let bottom = if i + 1 == horizons.len() {
-                    depth as f32
-                } else {
-                    h.depth_mm as f32
-                };
-                let weight = (bottom.min(top + 200.) - top.max(prev)).max(0.) / 200.;
-                prev = bottom;
-                let ks = if cell == 0 {
-                    horizons[0].ksat_mm_h
-                } else {
-                    h.ksat_mm_h
+            let cell_top = boundaries[cell];
+            let cell_bottom = boundaries[cell + 1];
+            let input_width = if cell + 1 == cells { last_width } else { 0.2 };
+            let mut left = input_width;
+            let mut v = [0f32; 8];
+            let mut inverse_conductivity = 0.;
+            let mut lateral_conductivity = 0.;
+            while left > 0. && horizon_index < horizons.len() {
+                let h = &horizons[horizon_index];
+                let thickness = thicknesses[horizon_index].min(left);
+                let weight = thickness / input_width;
+                // INPUT mutates the conductivity of each horizon intersecting
+                // the first 0.2 m, including its remainder in the next cell.
+                if cell == 0 {
+                    conductivities[horizon_index] = conductivities[0];
                 }
-                .ok_or("missing conductivity")?
-                .max(0.000000108)
-                    / 3.6e6;
+                let ks = conductivities[horizon_index];
                 let props = [
-                    h.sand_pct / 100.,
-                    h.clay_pct / 100.,
-                    h.orgmat_pct.min(10.) / 100.,
-                    h.cec_meq_100g,
-                    h.bulk_density_g_cm3
-                        .ok_or("missing density")?
-                        .clamp(0.8, 2.)
-                        * 1000.,
-                    h.rock_frag_pct.min(85.) / 100.,
-                    h.fc_measured.ok_or("missing field capacity")?,
-                    h.wp_measured.ok_or("missing wilting point")?,
-                    1. / ks,
-                    ks * h.anisotropy_ratio.ok_or("missing anisotropy")?,
+                    h.sand_pct as f32 / 100.,
+                    h.clay_pct as f32 / 100.,
+                    (h.orgmat_pct as f32).min(10.) / 100.,
+                    h.cec_meq_100g as f32,
+                    (h.bulk_density_g_cm3.ok_or("missing density")? as f32).clamp(0.8, 2.) * 1000.,
+                    (h.rock_frag_pct as f32).min(85.) / 100.,
+                    h.fc_measured.ok_or("missing field capacity")? as f32,
+                    h.wp_measured.ok_or("missing wilting point")? as f32,
                 ];
                 for (sum, value) in v.iter_mut().zip(props) {
-                    *sum += weight * value as f32;
+                    *sum += weight * value;
+                }
+                inverse_conductivity += thickness / ks;
+                lateral_conductivity +=
+                    thickness * ks * h.anisotropy_ratio.ok_or("missing anisotropy")? as f32;
+                if thicknesses[horizon_index] <= left {
+                    left -= thickness;
+                    horizon_index += 1;
+                    if left.abs() <= 0.001 {
+                        break;
+                    }
+                } else {
+                    thicknesses[horizon_index] -= thickness;
+                    if thicknesses[horizon_index].abs() <= 0.001 {
+                        horizon_index += 1;
+                    }
+                    break;
                 }
             }
-            let [
-                sand,
-                clay,
-                om,
-                cec,
-                bd,
-                rock,
-                raw_fc,
-                raw_wp,
-                inv_k,
-                lateral_k,
-            ] = v;
-            let dz = if cell == 0 { 0.1 } else { 0.2 };
+            let [sand, clay, om, cec, bd, rock, raw_fc, raw_wp] = v;
+            let dz = if cell == 0 {
+                0.1
+            } else {
+                cell_bottom - cell_top
+            };
             let solcon = ((cec - om * (142. + 170. * dz)) / (100. * clay)).clamp(0.15, 0.65);
             let oca = 3.8 + 1.9 * clay * clay - 3.365 * sand
                 + 12.6 * solcon * clay
@@ -149,13 +182,13 @@ impl Column {
                 ice: 0.,
                 sand,
                 clay,
-                ks: 1. / inv_k,
-                frost_k: 1. / inv_k,
-                frost_mean_k: 1. / inv_k,
+                ks: last_width / inverse_conductivity,
+                frost_k: last_width / inverse_conductivity,
+                frost_mean_k: last_width / inverse_conductivity,
                 organic: om,
                 rock,
                 density: bd,
-                lateral_k,
+                lateral_k: lateral_conductivity / last_width,
                 threshold: fc + oca / 100. * dz,
                 hk: -2.655 / (fc / ul).log10(),
             };
@@ -327,18 +360,34 @@ impl Column {
             self.layers[i - 1].st += excess;
         }
         let mut transmissivity = 0.;
+        let mut wet_depth = 0.;
+        let mut conducting_depth = 0.;
         let mut drainable = 0.;
         for (i, l) in self.layers.iter().enumerate() {
-            if l.st >= l.threshold && self.layers.get(i + 1).is_none_or(|b| b.st >= b.ul) {
+            if self.layers.get(i + 1).is_some_and(|b| b.st / b.ul < 1.) {
+                continue;
+            }
+            let threshold = (l.threshold - l.ice).max(0.);
+            if l.st >= threshold {
+                wet_depth += l.dz;
+                drainable += l.st - threshold;
+            }
+            if l.st >= l.threshold {
+                conducting_depth += l.dz;
                 transmissivity +=
                     l.lateral_k * ((l.st - l.threshold) / (l.ul - l.threshold)).min(1.) * l.dz;
-                drainable += l.st - l.threshold;
             }
         }
-        let lateral = (3600. * transmissivity * slope.atan().sin() / length).min(drainable);
+        let lateral = if conducting_depth > 0. {
+            (wet_depth * (3600. * (transmissivity / conducting_depth)) * slope.atan().sin()
+                / length)
+                .min(drainable)
+        } else {
+            0.
+        };
         let mut left = lateral;
         for l in &mut self.layers {
-            let draw = (l.st - l.threshold).max(0.).min(left);
+            let draw = (l.st - (l.threshold - l.ice).max(0.)).max(0.).min(left);
             l.st -= draw;
             left -= draw;
         }
@@ -376,6 +425,57 @@ pub(super) fn accumulate_rain_energy(total: &mut f32, shape: &[(f32, f32)]) {
 mod tests {
     use super::*;
     use openwepp_input_contract::parsers::soil as input;
+
+    #[test]
+    fn hourly_lateral_flow_draws_from_frozen_adjusted_stock() {
+        let profile = input::parse_soil(
+            include_str!("../../examples/delicate-game/p1.sol"),
+            input::SoilParserOptions {
+                mode: input::ParserMode::Compatibility,
+                allow_legacy_aliases: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let mut column = Column::new(&profile, 0, true).unwrap();
+        column.layers.truncate(2);
+        for l in &mut column.layers {
+            l.ul = 0.1;
+            l.threshold = 0.05;
+            l.lateral_k = 1e-6;
+        }
+        column.layers[0].st = 0.045;
+        column.layers[0].ice = 0.01;
+        column.layers[1].st = 0.1;
+        // Both layers supply wet thickness. Only the lower one sets the
+        // conductivity mean. WATBAL_HOURLY withdraws from the top one first.
+        let expected = 0.2 * 3600. * 1e-6 / 2_f32.sqrt();
+        let (lateral, surface) = column.drain(1., 1.);
+        assert!((lateral - expected).abs() < 1e-9);
+        assert!((column.layers[0].st - (0.045 - expected)).abs() < 1e-8);
+        assert_eq!(column.layers[1].st, 0.1);
+        assert_eq!(surface, 0.);
+    }
+
+    #[test]
+    fn accumulated_profile_boundaries_match_p326() {
+        let mut profile = input::parse_soil(
+            include_str!("../../examples/delicate-game/p1.sol"),
+            input::SoilParserOptions {
+                mode: input::ParserMode::Compatibility,
+                allow_legacy_aliases: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        profile.ofes[0].layers.last_mut().unwrap().depth_mm = 1800.;
+        let column = Column::new(&profile, 0, false).unwrap();
+        // DG and SSC from the original 1.8-m P326 profile. Both decks supply
+        // 20 mm/h in the first horizon.
+        assert_eq!(column.layers[3].dz, 0.200000018);
+        assert_eq!(column.layers[9].dz, 0.200000048);
+        assert_eq!(column.layers[0].ks, 5.55555698e-6);
+    }
 
     #[test]
     fn daily_bottom_seepage_matches_p326_purk_entry() {

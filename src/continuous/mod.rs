@@ -48,6 +48,7 @@ struct Transfer {
     depression: f32,
     alpha_integral: f32,
     excess_duration: f32,
+    group_origin: Option<f64>,
     melt_length: f32,
     melt_volume: [f32; 24],
 }
@@ -819,24 +820,28 @@ pub fn run_output(
             let mixed = !multiple_ofes && hourly_balance && returnflow > 0. && irs_day;
             // A connected multi-OFE runoff group has a single IRS peak solve.
             // Its per-OFE evaluations cannot advance the shared inverse state.
-            let mut independent_origin = 0.;
-            let inverse_origin = if multiple_ofes {
-                &mut independent_origin
-            } else {
-                inverse_origin
-            };
+            if prior_length == 0.
+                && let Some(origin) = transfer.group_origin.take()
+            {
+                *inverse_origin = origin;
+            }
             let saved_origin = *inverse_origin;
+            let mut candidate = saved_origin;
             let augmented = route_surplus || (mixed && surplus_depth > 1e-6);
             let (rain_peak, excess_duration) = event::peak_with_origin(
                 if augmented { alpha } else { equivalent_alpha },
                 effective,
+                length,
                 &rows,
                 storm_volume / effective,
                 if augmented { surplus_depth } else { 0. },
                 surplus_duration,
                 3.63e-8,
-                inverse_origin,
+                &mut candidate,
             );
+            if q > 0. {
+                transfer.group_origin = Some(candidate);
+            }
             transfer.excess_duration = excess_duration;
             let event_duration = if mixed {
                 let peak = event::mixed_peak_from_origin(
@@ -1092,6 +1097,9 @@ pub fn run_output(
                 &mut previous_temp,
                 &mut inverse_origin,
             )?);
+        }
+        if let Some(origin) = transfer.group_origin {
+            inverse_origin = origin;
         }
         for index in (1..days.len()).rev() {
             if days[index].upstream > 0. && days[index].q > 0. {
