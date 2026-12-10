@@ -11,6 +11,8 @@ mod erosion_continuity;
 #[path = "../../third_party/openwepp/erosion/erosion_operands.rs"]
 mod operands;
 use adjustments::*;
+pub(super) use adjustments::{ErosionFrostRegime, ErosionIfrostCarry};
+
 use enrichment::*;
 use erosion_continuity::*;
 use openwepp_input_contract::parsers::{
@@ -34,7 +36,6 @@ pub enum DirectRuntimeError {
     DirectDomainViolation { field: &'static str },
     NegativeDirectValue { field: &'static str },
     DirectClosureToleranceExceeded { field: &'static str },
-    MissingDirectUpstream { upstream: &'static str },
 }
 impl std::fmt::Display for DirectRuntimeError {
     fn fmt(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -43,9 +44,6 @@ impl std::fmt::Display for DirectRuntimeError {
             Self::NegativeDirectValue { field } => write!(fmt, "Negative erosion operand {field}"),
             Self::DirectClosureToleranceExceeded { field } => {
                 write!(fmt, "Erosion closure tolerance exceeded for {field}")
-            }
-            Self::MissingDirectUpstream { upstream } => {
-                write!(fmt, "Missing erosion input {upstream}")
             }
         }
     }
@@ -69,6 +67,37 @@ fn validate_nonnegative_direct_m(
         Err(DirectRuntimeError::NegativeDirectValue { field })
     }
 }
+pub(super) fn daily_frost(
+    frost: Option<&mut super::frost::Frost>,
+    top: &super::soil::Layer,
+    carry: &mut ErosionIfrostCarry,
+) -> Result<ErosionFrostRegime, DirectRuntimeError> {
+    let Some(frost) = frost else {
+        return Ok(ErosionFrostRegime::Unfrozen);
+    };
+    let (depth, thaw, frozen_thickness, cycles) = frost.entering_soil_frost();
+    let unfrozen = (top.dz - frozen_thickness) / top.dz;
+    let available = if unfrozen > 0.01 {
+        top.st / unfrozen
+    } else {
+        top.st
+    };
+    let water = (available + top.wp * top.dz) / top.dz;
+    let (regime, next) = resolve_erosion_frost_regime(
+        &ErosionFrostInputs {
+            frost_depth_m: depth.into(),
+            thaw_depth_m: thaw.into(),
+            surface_layer_water: water.into(),
+            surface_layer_thetfc: top.theta_fc.into(),
+            porosity: top.por,
+            freeze_cycles: cycles,
+        },
+        *carry,
+    )?;
+    *carry = next;
+    Ok(regime)
+}
+
 pub fn route(
     plane: &SlopeOfe,
     soil: &SoilOfe,
@@ -143,7 +172,7 @@ pub fn route(
         rill_spacing_m: spacing,
         random_roughness_m: rough,
         baselines,
-        frost_regime: ErosionFrostRegime::Unfrozen,
+        frost_regime: day.erosion_frost,
     })?;
     let intervals = day
         .rows
@@ -244,6 +273,7 @@ pub fn route(
             veleff_m_s: erosion_falvel(gravity, diameter),
             beta: if melt { 1. } else { 0.5 },
             strldn: incoming_load * spacing / (duration * width * transport.tcend_kg_s_m),
+            surface_frozen: day.surface_frozen,
             theta_suppressed: melt,
             ..DirectWave1ContinuityInputs::zero()
         },

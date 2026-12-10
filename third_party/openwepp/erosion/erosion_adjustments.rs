@@ -13,16 +13,10 @@
 //! prior-`ifrost` tracking that resolves the frost regime — are runtime
 //! wiring supplied by the caller, not part of these producers.
 //!
-//! Winter boundary (confirmed hold): the freeze-thaw factors are `1.0`
-//! when the surface is unfrozen and `(0, 0, 1)` when the surface is frozen
-//! (erosion is zeroed there by the solver's `surface_frozen` path anyway),
-//! but the **actively-thawing** regime needs the winter `fcycle`
-//! freeze-thaw cycle counter, which is absent from the direct runtime
-//! (produced only in the legacy winter subsystem). The thawing regime is
-//! therefore **fail-closed** here — a typed error naming the missing
-//! producer — so the eventual production enable is safe by construction:
-//! correct wherever the thaw branch is inert, a loud typed failure (never
-//! fabricated `1.0`) where it is not.
+//! SOIL uses the frost profile entering the day. In the thawing branch,
+//! water content and accumulated one-centimetre thaw cycles determine the
+//! interrill, rill and critical-shear multipliers. PARAM later uses the
+//! post-WINTER surface condition when calculating event detachment.
 
 // Legacy symbol continuity: the `kconsd`/`*crat` and
 // `ckiaft`/`ckraft`/`ckiasc`/`ckrasc` subfactor names are the pinned
@@ -144,16 +138,15 @@ pub fn erosion_consolidation_baselines(
 }
 
 /// Frost regime for the freeze-thaw adjustment branch (`soil.for:866`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ErosionFrostRegime {
     /// Surface unfrozen and at/below field capacity: factors are `1.0`.
     Unfrozen,
     /// Surface frozen (`frdp > 0 && thdp <= 0`): interrill/rill factors
-    /// are `0.0`, `tcaft = 1.0` (erosion is zeroed by the solver anyway).
+    /// are zero before the composite floors and `tcaft` is one.
     FrozenSurface,
-    /// Actively thawing (`ifrost == 2`): the matric-potential + `fcycle`
-    /// branch — **blocked** (winter `fcycle` absent). Fail-closed.
-    Thawing,
+    /// Actively thawing soil retains its cycle count and matric tension.
+    Thawing { cycles: u32, tension_kpa: f32 },
 }
 
 /// The `ifrost` state carried between days (`soil.for` `ifrost(iplane)`).
@@ -186,6 +179,8 @@ pub struct ErosionFrostInputs {
     pub surface_layer_water: f64,
     /// Surface-layer field capacity — `thetfc(1)`.
     pub surface_layer_thetfc: f64,
+    pub porosity: f32,
+    pub freeze_cycles: u32,
 }
 
 /// `soil.for:866-872`: resolve the erosion frost regime and the new
@@ -195,8 +190,7 @@ pub struct ErosionFrostInputs {
 /// - `frdp > 0 && thdp <= 0` → `FrozenSurface` (`ifrost = 1`).
 /// - else `pwater <= thetfc` → `Unfrozen` (`ifrost = 0`).
 /// - else if the prior surface was frozen/thawing (`ifrost > 0`) →
-///   `Thawing` (`ifrost = 2`, the winter-`fcycle` branch — fail-closed
-///   downstream in [`erosion_adjustment_factors`]).
+///   `Thawing` (`ifrost = 2`, using the winter freeze-cycle count and surface water tension).
 /// - else → `Unfrozen`.
 ///
 /// Fail-closed: the depths / water / field capacity must be finite **and
@@ -210,6 +204,7 @@ pub fn resolve_erosion_frost_regime(
     for (field, value) in [
         ("erosion.frost.frost_depth_m", inputs.frost_depth_m),
         ("erosion.frost.thaw_depth_m", inputs.thaw_depth_m),
+        ("erosion.frost.porosity", f64::from(inputs.porosity)),
         (
             "erosion.frost.surface_layer_water",
             inputs.surface_layer_water,
@@ -234,7 +229,21 @@ pub fn resolve_erosion_frost_regime(
     } else if inputs.surface_layer_water <= inputs.surface_layer_thetfc {
         (ErosionFrostRegime::Unfrozen, ErosionIfrostCarry(0))
     } else if prior_ifrost.0 > 0 {
-        (ErosionFrostRegime::Thawing, ErosionIfrostCarry(2))
+        let water = inputs.surface_layer_water as f32;
+        let por = inputs.porosity;
+        let slope = (100. * (inputs.surface_layer_thetfc as f32 - por)) / 1.518514;
+        let tension = if water < por {
+            10_f32.powf(100. * (por - water) / slope.abs())
+        } else {
+            1.
+        };
+        (
+            ErosionFrostRegime::Thawing {
+                cycles: inputs.freeze_cycles,
+                tension_kpa: tension,
+            },
+            ErosionIfrostCarry(2),
+        )
     } else {
         (ErosionFrostRegime::Unfrozen, ErosionIfrostCarry(0))
     };
@@ -242,18 +251,31 @@ pub fn resolve_erosion_frost_regime(
 }
 
 /// Freeze-thaw adjustment factors `(ckiaft, ckraft, tcaft)`.
-fn erosion_freeze_thaw_factors(
-    regime: ErosionFrostRegime,
-) -> Result<(f64, f64, f64), DirectRuntimeError> {
+fn erosion_freeze_thaw_factors(regime: ErosionFrostRegime) -> (f64, f64, f64) {
     match regime {
-        ErosionFrostRegime::Unfrozen => Ok((1.0, 1.0, 1.0)),
-        ErosionFrostRegime::FrozenSurface => Ok((0.0, 0.0, 1.0)),
-        // The thawing branch needs the winter `fcycle` freeze-thaw cycle
-        // counter (matric-potential `acyc`), absent from the direct
-        // runtime. Fail-closed rather than fabricate `1.0`.
-        ErosionFrostRegime::Thawing => Err(DirectRuntimeError::MissingDirectUpstream {
-            upstream: "winter fcycle freeze-thaw cycle counter (soil.for ifrost==2 thaw branch)",
-        }),
+        ErosionFrostRegime::Unfrozen => (1.0, 1.0, 1.0),
+        ErosionFrostRegime::FrozenSurface => (0.0, 0.0, 1.0),
+        ErosionFrostRegime::Thawing {
+            cycles,
+            tension_kpa,
+        } => {
+            let n = cycles as f32;
+            let cycle_factor: f32 = if cycles <= 10 {
+                1. + 0.0586 * n - 0.0027 * (n * n)
+            } else {
+                1.31
+            };
+            let interrill = cycle_factor * (-cycle_factor.ln() * tension_kpa / 33.).exp();
+            let (rill, shear) = if tension_kpa > 10. {
+                (1., 1.)
+            } else {
+                (
+                    2. * 0.933_f32.powf(tension_kpa),
+                    0.875 + 0.0543 * tension_kpa.ln(),
+                )
+            };
+            (interrill.into(), rill.into(), shear.into())
+        }
     }
 }
 
@@ -425,13 +447,12 @@ pub struct ErosionAdjustmentFactors {
 
 /// `soil.for:925-1100` (cropland branch): compute `kiadjf`/`kradjf`/
 /// `tcadjf` from the resolved daily state and the consolidation baselines.
-/// Fail-closed on NaN / negative inputs and on the actively-thawing frost
-/// regime (winter `fcycle` block).
+/// Rejects nonfinite and negative inputs.
 pub fn erosion_adjustment_factors(
     inputs: &ErosionAdjustmentInputs,
 ) -> Result<ErosionAdjustmentFactors, DirectRuntimeError> {
     validate_adjustment_inputs(inputs)?;
-    let (ckiaft, ckraft, tcaft) = erosion_freeze_thaw_factors(inputs.frost_regime)?;
+    let (ckiaft, ckraft, tcaft) = erosion_freeze_thaw_factors(inputs.frost_regime);
 
     // Consolidation age (`produc = bconsd·daydis`) and the sealing blend.
     let produc = inputs.baselines.bconsd * inputs.days_since_disturbance;
@@ -560,4 +581,40 @@ fn validate_adjustment_inputs(inputs: &ErosionAdjustmentInputs) -> Result<(), Di
     validate_finite("erosion.adjust.tccrat", inputs.baselines.tccrat)?;
     validate_finite("erosion.adjust.bconsd", inputs.baselines.bconsd)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod frost_erosion_tests {
+    use super::*;
+
+    #[test]
+    fn fractious_p141_thaws_under_wet_soil() {
+        // SOIL entry, 1986/024, after a frozen surface on day 23.
+        let surface = ErosionFrostInputs {
+            frost_depth_m: 0.,
+            thaw_depth_m: 0.,
+            surface_layer_water: f64::from((0.0161449406_f32 + 0.129872933 * 0.1) / 0.1),
+            surface_layer_thetfc: 0.282728553_f32.into(),
+            porosity: 0.493922532,
+            freeze_cycles: 1,
+        };
+        let (regime, carry) =
+            resolve_erosion_frost_regime(&surface, ErosionIfrostCarry(1)).unwrap();
+        assert_eq!(carry, ErosionIfrostCarry(2));
+        let (interrill, rill, shear) = erosion_freeze_thaw_factors(regime);
+        assert!((interrill - 1.0072397).abs() < 1e-6);
+        assert_eq!((rill, shear), (1., 1.));
+        let (dry, reset) = resolve_erosion_frost_regime(
+            &ErosionFrostInputs {
+                surface_layer_water: surface.surface_layer_thetfc,
+                ..surface
+            },
+            carry,
+        )
+        .unwrap();
+        assert_eq!(
+            (dry, reset),
+            (ErosionFrostRegime::Unfrozen, ErosionIfrostCarry(0))
+        );
+    }
 }

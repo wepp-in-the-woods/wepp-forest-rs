@@ -55,6 +55,8 @@ struct Transfer {
 }
 
 struct Daily {
+    erosion_frost: erosion::ErosionFrostRegime,
+    surface_frozen: bool,
     frost: Option<frost::PassFrost>,
     layers: Vec<soil::Layer>,
     snow_depth: f32,
@@ -406,6 +408,7 @@ pub fn run_output(
         top_widths.push(f64::from(width.min(spacing)));
         initials.push(ini);
         let snow_params = &snow_params;
+        let mut ifrost = erosion::ErosionIfrostCarry::unfrozen();
         let step = move |d: &openwepp_climate_runtime_adapter::SharedNoBreakpointForcing,
                          year: usize,
                          julian: i32,
@@ -508,6 +511,8 @@ pub fn run_output(
                 }
                 (rough, ini.residue_line[1])
             };
+            let erosion_frost =
+                erosion::daily_frost(frost.as_mut(), &column.layers[0], &mut ifrost)?;
             let (mut ks, suction) = column.hydraulic();
             if let Some(f) = &frost {
                 let warm = d.tmax + d.tmin > 0.;
@@ -977,6 +982,9 @@ pub fn run_output(
                 ep = plant.uptake(&mut column.layers, ep, crop.residue_line[3] as f32);
             }
             Ok(Daily {
+                erosion_frost,
+                // PARAM reads the front depths after today's WINTER step.
+                surface_frozen: frost.as_ref().is_some_and(frost::Frost::surface_frozen),
                 frost: frost
                     .as_ref()
                     .filter(|_| binary)

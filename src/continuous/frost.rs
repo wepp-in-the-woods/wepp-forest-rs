@@ -57,6 +57,11 @@ struct FrostDepthSummary {
     tfrdp: f32,
     tthawd: f32,
 }
+impl FrostDepthSummary {
+    fn surface_frozen(self) -> bool {
+        self.frdp > 0. && self.thdp <= 0.
+    }
+}
 
 // MLTBTM branch 4 transmits signed surface heat through the frost layer
 // while the lower front retreats. Other bottom thaw branches use QDRY alone.
@@ -105,6 +110,9 @@ pub(super) struct Frost {
     ponded: f32,
     bottom_water: f32,
     frozen_at_ingress: bool,
+    cycles: u32,
+    cycle_armed: bool,
+    frost_free_days: u8,
 }
 /// End-of-day winter state for the schema 2 hillslope binary pass.
 pub(super) struct PassFrost {
@@ -1373,6 +1381,9 @@ impl Frost {
             ponded: 0.,
             bottom_water: 0.,
             frozen_at_ingress: false,
+            cycles: 0,
+            cycle_armed: false,
+            frost_free_days: 0,
         }
     }
     pub(super) fn pass_state(&self, infiltration_enabled: bool) -> PassFrost {
@@ -1406,6 +1417,30 @@ impl Frost {
             self.layers[0].frzw_m,
             self.fine.iter().map(|f| f.slsic_m).sum(),
         )
+    }
+    // SOIL reads yesterday's cycle count; CONTIN resets it before today's WINTER.
+    pub(super) fn entering_soil_frost(&mut self) -> (f32, f32, f32, u32) {
+        let front = Self::derived_frost_depths_from_fine_state(&self.fine);
+        let cycles = self.cycles;
+        if front.frdp > 0. {
+            self.frost_free_days = 0;
+        } else {
+            self.frost_free_days = (self.frost_free_days + 1).min(51);
+            if self.frost_free_days > 50 {
+                self.cycles = 0;
+                self.cycle_armed = false;
+            }
+        }
+        (
+            front.frdp,
+            front.thdp,
+            self.layers[0].frozen_depth_m,
+            cycles,
+        )
+    }
+
+    pub(super) fn surface_frozen(&self) -> bool {
+        Self::derived_frost_depths_from_fine_state(&self.fine).surface_frozen()
     }
     pub(super) fn frozen(&self) -> bool {
         Self::derived_frost_depths_from_fine_state(&self.fine).frdp > 0.
@@ -1559,6 +1594,14 @@ impl Frost {
         }
         if branch != 0. && self.controls.wint_red == 1 {
             self.redistribute();
+        }
+        // WATDST updates FGCYCL after a completed freezing or thawing hour.
+        if branch != 0. {
+            let thaw = Self::derived_frost_depths_from_fine_state(&self.fine).thdp;
+            if self.cycle_armed && thaw > 0.01 {
+                self.cycles += 1;
+            }
+            self.cycle_armed = thaw <= 0.01;
         }
         // FROSTN calls FRWATC(0) immediately when the last front thaws.
         if depth.frdp > 0. && branch >= 2. && !self.frozen() {
@@ -1772,6 +1815,25 @@ mod conductivity_tests {
             assert_eq!(cell[0].slsic_m, 0.);
             assert!((cell[0].slsw_theta - 0.147395298).abs() < 1e-12);
         }
+    }
+
+    #[test]
+    fn p143_surface_thaws_while_the_lower_front_remains_frozen() {
+        use super::FrostDepthSummary;
+        // Dated Forest PARAM on consecutive 1998/362 and 363 events.
+        let front = FrostDepthSummary {
+            frdp: 0.200000018,
+            thdp: 0.,
+            tfrdp: 0.,
+            tthawd: 0.,
+        };
+        assert!(front.surface_frozen());
+        let thawed = FrostDepthSummary {
+            frdp: 0.190000013,
+            thdp: 0.016202865,
+            ..front
+        };
+        assert!(!thawed.surface_frozen());
     }
 
     #[test]
