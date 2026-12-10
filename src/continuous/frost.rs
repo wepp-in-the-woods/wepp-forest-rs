@@ -764,7 +764,15 @@ impl Frost {
             } else {
                 0.
             };
-            let flux = -surface_temp_c / (snow_r + fine_layers[0].fine_layer_thickness_m / 1.75);
+            // FRZNG uses snow and residue resistance (dmfrsn) above the first soil cell.
+            let residue_r =
+                if residue_depth_m > 0.001 && residue_conductivity_w_m_k > WB11_ZERO_THRESHOLD {
+                    residue_depth_m / residue_conductivity_w_m_k
+                } else {
+                    0.
+                };
+            let soil_r = fine_layers[0].fine_layer_thickness_m / FROST_RUNTIME_KFTILL_W_M_K;
+            let flux = -surface_temp_c / (snow_r + residue_r + soil_r);
             if flux > 0. {
                 let frozen =
                     (*ponded).min(flux * remaining_seconds / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3);
@@ -2034,6 +2042,42 @@ mod tests {
             assert!(advanced);
             assert_eq!(cells[0].fgfrst, expected_flag);
             assert!(Frost::derived_frost_depths_from_fine_state(&cells).surface_frozen());
+        }
+    }
+
+    #[test]
+    fn ponded_water_refreezes_through_surface_residue() {
+        // Forest P143, 1994/365 hour 16. A 6.90 mm residue layer covers frozen soil.
+        let initial_pond = 0.00045586625;
+        for (residue_depth, expected_pond) in [(0.006899558, 0.00028736825), (0.001, 0.)] {
+            let mut ponded = initial_pond;
+            let mut cells = [FrostFineLayerState {
+                layer_index: 1,
+                fine_layer_thickness_m: 0.01,
+                slfsd_m: 0.01,
+                slsic_m: 0.0022492523,
+                fgfrst: 1.,
+                ..Default::default()
+            }];
+            let initial_ice = cells[0].slsic_m;
+            let mut bottom_water = 0.;
+            Frost::freeze_fine_front_with_resistance_feedback(
+                &mut cells,
+                &mut [FrostLayerExchangeState::default()],
+                &[FrostLayerWaterState::default()],
+                1.,
+                -2.2532547,
+                0.,
+                0.,
+                1.,
+                residue_depth,
+                0.05,
+                &mut bottom_water,
+                1.,
+                &mut ponded,
+            );
+            assert!((ponded - expected_pond).abs() < 1e-9);
+            assert!((cells[0].slsic_m - initial_ice - (initial_pond - ponded)).abs() < 1e-9);
         }
     }
 
