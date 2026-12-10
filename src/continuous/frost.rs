@@ -1003,7 +1003,11 @@ impl Frost {
             fine[adjacent].slsw_theta += displaced / fine[adjacent].fine_layer_thickness_m;
         }
         (
-            (energy - melted * FROST_RUNTIME_LATENT_HEAT_WATER_J_M3).max(0.),
+            if !top && energy < required_energy {
+                0.
+            } else {
+                (energy - melted * FROST_RUNTIME_LATENT_HEAT_WATER_J_M3).max(0.)
+            },
             melted > 0.,
         )
     }
@@ -2417,6 +2421,31 @@ mod tests {
         assert_eq!(cells[0].slsic_m, 0.00159934734);
         assert_eq!(cells[0].slfsd_m, 0.00539371883);
         assert_eq!(cells[0].slsw_theta, 0.296520293);
+    }
+
+    #[test]
+    fn p30_partial_bottom_thaw_spends_the_remaining_hour() {
+        let mut cells = [FrostFineLayerState {
+            layer_index: 1,
+            fine_layer_thickness_m: 0.01,
+            slfsd_m: 0.0024084216,
+            slsic_m: 0.00018228588,
+            fgfrst: 2.,
+            ..Default::default()
+        }];
+        let mut held = 0.;
+        let (remaining, thawed) = Frost::thaw_front(
+            &mut cells,
+            &mut [FrostLayerExchangeState::default()],
+            &[FrostLayerWaterState::default()],
+            0,
+            27_241.373,
+            false,
+            &mut held,
+        );
+        assert!(thawed);
+        assert!(cells[0].slsic_m > 0.);
+        assert_eq!(remaining, 0.);
     }
 
     #[test]
