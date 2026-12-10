@@ -2041,6 +2041,16 @@ mod conductivity_tests {
     }
 
     #[test]
+    fn p127_fifth_layer_matches_forest_saxton_wilting_point() {
+        let (mut column, _) = p1_column_and_frost();
+        let layer = &mut column.layers[0];
+        layer.sand = 0.09210001;
+        layer.clay = 0.248;
+        layer.organic = 0.008625003;
+        assert_eq!(super::Saxton::new(layer).wp, 0.152307242);
+    }
+
+    #[test]
     fn thawed_p2_percolation_uses_the_arithmetic_conductivity() {
         let (mut column, mut state) = p1_column_and_frost();
         // Frozen at SOIL entry, fully thawed before the first PERC on
@@ -2088,7 +2098,7 @@ impl Saxton {
         let w = -0.024 * s + 0.487 * c + 0.006 * o + 0.005 * s * o - 0.013 * c * o
             + 0.068 * s * c
             + 0.031;
-        let wp = (1.14 * w - 0.02).max(1e-16);
+        let wp = (w + 0.14 * w - 0.02).max(1e-16);
         let t = -0.251 * s + 0.195 * c + 0.011 * o + 0.006 * s * o - 0.027 * c * o
             + 0.452 * s * c
             + 0.299;
