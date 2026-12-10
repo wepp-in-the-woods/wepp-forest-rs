@@ -1419,6 +1419,25 @@ impl Frost {
             start = end;
         }
     }
+    // FROSTN initializes an unfrozen fine mesh from the latest coarse
+    // soil-water state. That state may include a thaw earlier today.
+    fn reset_unfrozen_cells(
+        fine: &mut [FrostFineLayerState],
+        exchange: &mut [FrostLayerExchangeState],
+        layers: &[FrostLayerWaterState],
+    ) {
+        let mut cells = fine.iter_mut();
+        for (e, layer) in exchange.iter_mut().zip(layers) {
+            let soil_water = e.st_m + layer.thetdr * layer.dg_m;
+            for cell in (&mut cells).take(layer.fine_layer_count) {
+                cell.fgfrst = 0.;
+                cell.slfsd_m = 0.;
+                cell.slsic_m = 0.;
+                cell.slsw_theta = soil_water / layer.dg_m;
+            }
+            e.yst_m = e.st_m;
+        }
+    }
     pub(super) fn hour(
         &mut self,
         day: u16,
@@ -1435,8 +1454,11 @@ impl Frost {
         density: f32,
     ) {
         let depth = Self::derived_frost_depths_from_fine_state(&self.fine);
-        if air >= 0. && depth.frdp < 0.001 && self.fine[0].slsic_m < 0.00001 {
-            return;
+        if depth.frdp < 0.001 && self.fine[0].slsic_m < 0.00001 {
+            if air >= 0. {
+                return;
+            }
+            Self::reset_unfrozen_cells(&mut self.fine, &mut self.exchange, &self.layers);
         }
         let snow = snow as f64;
         let snow_k = Self::snow_k(density.into(), self.controls.ksnowf);
@@ -1526,6 +1548,14 @@ impl Frost {
         }
         if branch != 0. && self.controls.wint_red == 1 {
             self.redistribute();
+        }
+        // FROSTN calls FRWATC(0) immediately when the last front thaws.
+        if depth.frdp > 0. && branch >= 2. && !self.frozen() {
+            Self::aggregate_active_layers_from_fine_state(
+                &mut self.fine,
+                &mut self.exchange,
+                &mut self.layers,
+            );
         }
     }
     fn redistribute(&mut self) {
@@ -1671,6 +1701,40 @@ fn adjusted_conductivity(
 #[cfg(test)]
 mod conductivity_tests {
     use super::adjusted_conductivity;
+
+    #[test]
+    fn nonstop_shroud_refreezes_from_the_thawed_layer_mean() {
+        use super::{Frost, FrostFineLayerState, FrostLayerExchangeState, FrostLayerWaterState};
+        // Forest FROSTN 2002/062 hour 12 and 13, following complete thaw.
+        // Nine dry cells and one moist cell make up the upper 0.10 m.
+        let wp = 0.147395298;
+        let mut fine = vec![
+            FrostFineLayerState {
+                layer_index: 1,
+                fine_layer_thickness_m: 0.01,
+                slsw_theta: wp,
+                ..Default::default()
+            };
+            10
+        ];
+        fine[9].slsw_theta = 0.168957606;
+        let mut layers = [FrostLayerWaterState {
+            layer_index: 1,
+            fine_layer_count: 10,
+            thetdr: wp,
+            dg_m: 0.1,
+            ..Default::default()
+        }];
+        let mut exchange = [FrostLayerExchangeState::default()];
+        Frost::aggregate_active_layers_from_fine_state(&mut fine, &mut exchange, &mut layers);
+        assert!((exchange[0].st_m - 0.000215623077).abs() < 1e-10);
+        Frost::reset_unfrozen_cells(&mut fine, &mut exchange, &layers);
+        assert!(
+            fine.iter()
+                .all(|c| (c.slsw_theta - 0.149551511).abs() < 2e-8)
+        );
+        assert_eq!(exchange[0].yst_m, exchange[0].st_m);
+    }
 
     #[test]
     fn thaw_clears_an_incipient_front_at_wilting_point() {
