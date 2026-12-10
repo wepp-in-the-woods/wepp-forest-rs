@@ -401,6 +401,7 @@ struct Wave1RouteGrid {
     // Independent integral of DEPEQS + interrill supply over each full
     // deposition cell. A steep analytic boundary layer can be sub-grid.
     deposition_integral: Vec<f64>,
+    detachment_midpoint_rate: Vec<f64>,
     next_diagnostic_zone: u32,
     /// Index of the last grid point with a committed load (0-based).
     ilast: usize,
@@ -416,6 +417,7 @@ impl Wave1RouteGrid {
             clamped: vec![false; DIRECT_WAVE1_GRID_POINTS],
             diagnostic_zone: vec![0; DIRECT_WAVE1_GRID_POINTS],
             deposition_integral: vec![0.; DIRECT_WAVE1_GRID_POINTS],
+            detachment_midpoint_rate: vec![0.; DIRECT_WAVE1_GRID_POINTS],
             next_diagnostic_zone: 1,
             ilast: 0,
         }
@@ -431,8 +433,8 @@ impl Wave1RouteGrid {
 /// Integrate point rates on a uniform Wave-1 grid block using quadrature
 /// commensurate with the RK4 detachment march. Even interval counts use
 /// Simpson 1/3 pairs; odd counts of at least three reserve the final three
-/// intervals for Simpson 3/8. A one-interval region necessarily uses the
-/// trapezoid rule.
+/// intervals for Simpson 3/8. Single detachment intervals use the
+/// midpoint reconstructed during the march.
 fn wave1_integrate_rate_block(rates: &[f64]) -> f64 {
     let intervals = rates.len().saturating_sub(1);
     if intervals == 0 {
@@ -466,6 +468,13 @@ fn wave1_flux_run_residual(grid: &Wave1RouteGrid, theta: f64, start: usize, end:
         return (start + 1..=end)
             .map(|i| ((grid.load[i] - grid.load[i - 1]) - grid.deposition_integral[i]).abs())
             .sum();
+    }
+    if end == start + 1 {
+        let left_rate = grid.detach[start] + theta;
+        let right_rate = grid.detach[end] + theta;
+        let integrated =
+            WAVE1_GRID_DX / 6. * (left_rate + 4. * grid.detachment_midpoint_rate[end] + right_rate);
+        return ((grid.load[end] - grid.load[start]) - integrated).abs();
     }
     let rates: Vec<f64> = (start..=end)
         .map(|index| grid.detach[index] + theta)
@@ -1303,6 +1312,21 @@ fn wave1_erod_march(
             grid.region[i] = Wave1PointRegion::Detachment;
             grid.diagnostic_zone[i] =
                 wave1_diagnostic_interval_zone(diagnostic_zone, xb, wave1_grid_x(i - 1), i == ibeg);
+            // An isolated full cell has no stored midpoint for the Simpson
+            // check. Cubic Hermite interpolation reconstructs its midpoint
+            // load independently of the RK4 stage loads.
+            if grid.diagnostic_zone[i] != 0 {
+                let xmid = x_from + 0.5 * dx;
+                let start_rate = grid.detach[i - 1] + drivers.theta;
+                let end_rate = wave1_continuity_rate(dcap, tcap, drivers.theta, ldnew);
+                let mid_load = 0.5 * (ld_from + ldnew) + dx / 8. * (start_rate - end_rate);
+                let mid_shear = wave1_march_shear(seg.a * xmid * xmid + seg.b * xmid + seg.c);
+                let mid_dcap = wave1_detachment_capacity(eata, drivers.taucn, mid_shear);
+                let mid_tcap =
+                    wave1_transport_capacity(seg.atc, seg.btc, seg.ctc, drivers.ktrato, xmid);
+                grid.detachment_midpoint_rate[i] =
+                    wave1_continuity_rate(mid_dcap, mid_tcap, drivers.theta, mid_load);
+            }
             if tcap > 0.0 {
                 ldrat = 1.0 - grid.load[i] / tcap;
                 kflag = 1;
@@ -2751,8 +2775,58 @@ pub fn derive_wave1_slope_segments(
 }
 
 #[cfg(test)]
-mod deposition_flux_tests {
+mod flux_tests {
     use super::*;
+
+    #[test]
+    fn isolated_detachment_cell_preserves_flux_in_the_p68_spring_melt() {
+        // The short above-critical section on 1993/065 contains a single
+        // complete grid cell. No interrill source or sediment enters the OFE.
+        let drivers = Wave1Drivers {
+            eta: 1.8530247555642418,
+            taucn: 0.683442998212362,
+            theta: 0.,
+            phi: 370.72814692045165,
+            ktrato: 0.8909826512084158,
+            qostar: 0.,
+            qout_m2_s: 0.00018668136476662767,
+            pkro: 6.222712158887589e-7,
+            beta: 1.,
+        };
+        let seg = Wave1SegmentCoefficients {
+            xu: 0.2857,
+            xl: 0.6429,
+            a: -1.0632152281495253,
+            b: 1.5687507947714217,
+            c: 0.,
+            atc: -1.0632152281495253,
+            btc: 1.5687507947714217,
+            ctc: 0.,
+        };
+        let mut grid = Wave1RouteGrid::new();
+        grid.ilast = 63;
+        grid.load[63] = 5.551969841769462e-6;
+        grid.detach[63] = 0.0019660338543161715;
+        grid.region[63] = Wave1PointRegion::Detachment;
+        let initial = grid.load[63];
+        wave1_erod_march(
+            &mut grid,
+            &seg,
+            drivers.eta,
+            &drivers,
+            0.63,
+            0.64,
+            64,
+            initial,
+            1,
+        );
+        let (residual, scale) = wave1_flux_closure(&grid, drivers.theta);
+        assert!((grid.load[64] - 4.177844770843912e-5).abs() < 1e-15);
+        assert!(scale > 3.6e-5 && residual < 1e-10);
+        grid.load[64] *= 1.01;
+        let (residual, scale) = wave1_flux_closure(&grid, drivers.theta);
+        assert!(residual > WAVE1_FLUX_CLOSURE_REL_TOL * scale);
+    }
 
     #[test]
     fn resolved_rate_tracks_the_steep_charleston_deposition_front() {
