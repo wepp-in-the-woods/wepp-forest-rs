@@ -1072,17 +1072,26 @@ impl Frost {
         if depth_summary.thdp < 0.001 {
             return resistance_m2_c_w + fine_layers[0].fine_layer_thickness_m / 2. / 1.75;
         }
-        let mut remaining = depth_summary.thdp;
-        for f in fine_layers {
-            let path = remaining.min(f.fine_layer_thickness_m);
-            let l = &water_layers[f.layer_index - 1];
-            let k =
-                Self::unfrozen_soil_conductivity_w_m_k(f.slsw_theta, l.bulk_density_kg_m3, ksoil);
+        // MLTTP starts above the profile bottom and checks the previous
+        // cell for residual ice before accumulating the initial resistance.
+        let mut working = Self::locate_heat_path_cell(water_layers, depth_summary.thdp, false)
+            .min(fine_layers.len().saturating_sub(2));
+        if working > 0 && fine_layers[working - 1].slsic_m > 0. {
+            working -= 1;
+        }
+        for (i, cell) in fine_layers[..=working].iter().enumerate() {
+            let path = if i == working {
+                Self::fine_layer_unfrozen_depth_m(cell)
+            } else {
+                cell.fine_layer_thickness_m
+            };
+            let layer = &water_layers[cell.layer_index - 1];
+            let k = Self::unfrozen_soil_conductivity_w_m_k(
+                cell.slsw_theta,
+                layer.bulk_density_kg_m3,
+                ksoil,
+            );
             resistance_m2_c_w += path / if k > 0. { k } else { 1.75 };
-            remaining -= path;
-            if remaining <= 0. {
-                break;
-            }
         }
         resistance_m2_c_w
     }
@@ -2100,6 +2109,46 @@ mod tests {
         let front = Frost::derived_frost_depths_from_fine_state(&cells);
         assert_eq!(front.frdp, 0.17);
         assert_eq!(Frost::locate_heat_path_cell(&layers, front.frdp, false), 17);
+    }
+
+    #[test]
+    fn initial_thaw_resistance_includes_unfrozen_thickness_in_the_working_cell() {
+        // P143, 1986/021 hour 16: the first cell is thawed and the second
+        // contains 4.436 mm of ice-bearing soil at its top.
+        let layer = FrostLayerWaterState {
+            dg_m: 0.1,
+            fine_layer_count: 10,
+            bulk_density_kg_m3: 1300.,
+            ..Default::default()
+        };
+        let mut cells = vec![
+            FrostFineLayerState {
+                layer_index: 1,
+                fine_layer_thickness_m: 0.01,
+                slsw_theta: 0.32,
+                ..Default::default()
+            };
+            10
+        ];
+        cells[1].fgfrst = 2.;
+        cells[1].slfsd_m = 0.004435734;
+        cells[1].slsic_m = 0.001006759;
+        let k = Frost::unfrozen_soil_conductivity_w_m_k(0.32, 1300., 1.);
+        for (residual_ice, expected_path) in [(0., 0.02 - cells[1].slfsd_m), (0.00001, 0.01)] {
+            // MLTTP steps back if the preceding cell still contains ice.
+            cells[0].slsic_m = residual_ice;
+            let resistance = Frost::thaw_surface_heat_path(
+                &cells,
+                std::slice::from_ref(&layer),
+                1.,
+                Frost::derived_frost_depths_from_fine_state(&cells),
+                0.,
+                1.,
+                0.,
+                1.,
+            );
+            assert!((resistance * k - expected_path).abs() < 1e-8);
+        }
     }
 
     #[test]
