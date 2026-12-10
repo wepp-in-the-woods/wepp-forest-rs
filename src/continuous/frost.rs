@@ -288,6 +288,17 @@ impl Frost {
             index += 1;
         }
 
+        // WATDST counts the thawed interval below incipient surface ice
+        // as internal thaw, even before that ice gains geometric thickness.
+        let surface = &fine_layers[0];
+        if thdp_m > 0. && surface.fgfrst == 2. && surface.slfsd_m == 0. && surface.slsic_m > 0. {
+            return FrostDepthSummary {
+                frdp: bottom_frost_depth_m,
+                thdp: 0.,
+                tfrdp: 0.,
+                tthawd: thdp_m,
+            };
+        }
         if has_sandwich {
             let tfrdp_m = thdp_m + top_frozen_m;
             FrostDepthSummary {
@@ -1966,6 +1977,36 @@ mod tests {
         assert_eq!(resistance(snow), resistance(0.));
         assert!(resistance(f32::from_bits(snow.to_bits() + 1)) > resistance(0.));
         assert!((-0.809505105 / resistance(snow) + 283.32678).abs() < 0.001);
+    }
+
+    #[test]
+    fn incipient_surface_ice_caps_the_thawed_interval_above_deeper_frost() {
+        // P143 on 2023/065. The top cell refreezes between hours 23 and 24.
+        let mut cells = [
+            FrostFineLayerState {
+                fine_layer_thickness_m: 0.01,
+                ..Default::default()
+            },
+            FrostFineLayerState {
+                fine_layer_thickness_m: 0.01,
+                fgfrst: 3.,
+                slfsd_m: 0.00405,
+                slsic_m: 0.00055,
+                ..Default::default()
+            },
+        ];
+        let before = Frost::derived_frost_depths_from_fine_state(&cells);
+        assert!((before.thdp - 0.01595).abs() < 1e-8);
+        assert!(!before.surface_frozen());
+
+        cells[0].fgfrst = 2.;
+        cells[0].slsic_m = 0.0000625;
+        let after = Frost::derived_frost_depths_from_fine_state(&cells);
+        assert!(after.surface_frozen());
+        assert_eq!(after.thdp, 0.);
+        assert_eq!(after.tfrdp, 0.);
+        assert_eq!(after.tthawd, before.thdp);
+        assert_eq!(after.frdp, before.frdp);
     }
 
     #[test]
