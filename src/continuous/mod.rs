@@ -48,7 +48,7 @@ struct Transfer {
     percolation: f32,
     depression: f32,
     alpha_integral: f32,
-    excess_duration: f32,
+    excess: event::ExcessProfile,
     group_origin: Option<f64>,
     storm_duration: f32,
     melt_length: f32,
@@ -842,7 +842,7 @@ pub fn run_output(
                 storm_volume
             };
             let surplus_duration = if prior_length > 0. {
-                duration.max(transfer.excess_duration)
+                duration.max(transfer.excess.duration)
             } else {
                 duration
             };
@@ -866,7 +866,17 @@ pub fn run_output(
                 rain_duration: surplus_duration,
             };
             let ponds = event::multiple_ponds(&rows);
-            let (rain_peak, excess_duration) = forcing.solve(&rows, ponds, 3.63e-8, &mut candidate);
+            let (rain_peak, excess_profile) =
+                if storm == 0. && prior_length > 0. && storm_volume > 0. && !augmented {
+                    transfer.excess.runon(
+                        transfer.surface_volume / prior_length,
+                        storm_volume / effective,
+                        effective,
+                        alpha,
+                    )
+                } else {
+                    forcing.solve(&rows, ponds, 3.63e-8, &mut candidate)
+                };
             // On total reinfiltration ROCHEK backs KPLANE up one OFE. If
             // GRNA ran on the receiver, TP(2) is now the receiver's flag.
             let terminating_ponds =
@@ -875,7 +885,7 @@ pub fn run_output(
             if q > 0. {
                 transfer.group_origin = Some(candidate);
             }
-            transfer.excess_duration = excess_duration;
+            transfer.excess = excess_profile;
             let event_duration = if mixed {
                 let peak = event::mixed_peak_from_origin(
                     &surface,

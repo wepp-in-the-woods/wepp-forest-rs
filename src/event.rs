@@ -93,7 +93,7 @@ pub fn peak_with_return(
     rain_duration: f32,
     floor: f32,
 ) -> (f32, f32) {
-    PeakForcing {
+    let (peak, excess) = PeakForcing {
         alpha,
         length,
         local_length: length,
@@ -101,7 +101,34 @@ pub fn peak_with_return(
         surplus,
         rain_duration,
     }
-    .solve(rows, multiple_ponds(rows), floor, &mut 0.)
+    .solve(rows, multiple_ponds(rows), floor, &mut 0.);
+    (peak, excess.duration)
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct ExcessProfile {
+    pub duration: f32,
+    end: f32,
+    maximum: f32,
+}
+
+impl ExcessProfile {
+    // IRS case 3 retains the upstream time axis and scales its rates
+    // by the new runoff depth divided by the upstream runoff depth.
+    pub fn runon(self, upstream: f32, runoff: f32, length: f32, alpha: f32) -> (f32, Self) {
+        let maximum = self.maximum / upstream * runoff;
+        let profile = Self {
+            maximum,
+            duration: 0.,
+            end: self.end,
+        };
+        let peak = if self.end > 0. && maximum > 0. {
+            approximate_rate(runoff, self.end, maximum, length, alpha).max(3.63e-8)
+        } else {
+            0.
+        };
+        (peak, profile)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -123,7 +150,7 @@ impl PeakForcing {
         use_characteristics: bool,
         floor: f32,
         origin: &mut f64,
-    ) -> (f32, f32) {
+    ) -> (f32, ExcessProfile) {
         let Self {
             alpha,
             length,
@@ -134,21 +161,23 @@ impl PeakForcing {
         } = self;
         let runoff = storm + surplus;
         if runoff < 1e-8 {
-            return (0., 0.);
+            return (0., ExcessProfile::default());
         }
         let mut duration = 0.;
         let mut maximum = 0f32;
+        let mut end = 0.;
         for interval in rows.windows(2) {
             let excess = interval[1].excess - interval[0].excess;
             let step = interval[1].time - interval[0].time;
             if excess > 0. && step > 0. {
+                end = interval[1].time;
                 duration += step;
                 maximum = maximum.max(excess / step);
             }
         }
         if duration == 0. || storm == 0. {
             if surplus <= 1e-6 {
-                return (0., 0.);
+                return (0., ExcessProfile::default());
             }
             duration = if rain_duration > 0. {
                 rain_duration
@@ -156,6 +185,7 @@ impl PeakForcing {
                 86400.
             };
             maximum = surplus / duration;
+            end = duration;
         } else if use_characteristics {
             return (
                 characteristic_peak(
@@ -168,27 +198,42 @@ impl PeakForcing {
                     origin,
                 )
                 .max(floor),
-                duration,
+                ExcessProfile {
+                    duration,
+                    maximum,
+                    end,
+                },
             );
         }
-        let mean = runoff / duration;
-        let time = (length / (alpha * mean.sqrt())).powf(2. / 3.) / duration;
-        let ratio = mean / maximum;
-        let factor = if time >= 1. {
-            time.powf(-1.5)
-        } else if ratio < 1. {
-            let coeff = 0.6 * (1. - ratio);
-            let dividing_time = (1. - (1. - 4. * coeff * ratio).sqrt()) / (2. * coeff);
-            if time > dividing_time {
-                1. / time
-            } else {
-                (1. - coeff * time) / ratio
-            }
-        } else {
-            1.
-        };
-        ((mean * factor).max(floor), duration)
+        (
+            approximate_rate(runoff, duration, maximum, length, alpha).max(floor),
+            ExcessProfile {
+                duration,
+                maximum,
+                end,
+            },
+        )
     }
+}
+
+fn approximate_rate(runoff: f32, duration: f32, maximum: f32, length: f32, alpha: f32) -> f32 {
+    let mean = runoff / duration;
+    let time = (length / (alpha * mean.sqrt())).powf(2. / 3.) / duration;
+    let ratio = mean / maximum;
+    let factor = if time >= 1. {
+        time.powf(-1.5)
+    } else if ratio < 1. {
+        let coeff = 0.6 * (1. - ratio);
+        let dividing_time = (1. - (1. - 4. * coeff * ratio).sqrt()) / (2. * coeff);
+        if time > dividing_time {
+            1. / time
+        } else {
+            (1. - coeff * time) / ratio
+        }
+    } else {
+        1.
+    };
+    mean * factor
 }
 
 fn characteristic_peak(
