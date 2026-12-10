@@ -34,7 +34,6 @@ struct CropPhase<'a> {
 
 #[derive(Clone, Default)]
 struct Transfer {
-    warm_rain: bool,
     hourly_volume: [f32; 24],
     surface_volume: f32,
     storm_volume: f32,
@@ -470,8 +469,8 @@ pub fn run_output(
             }
             let cover = w * inter + (1. - w) * rill;
             let sky = solar::sunmap(d.rad as f32, julian, geo);
-            // CONTIN carries WARAIN across the OFEs on this date.
-            transfer.warm_rain |= pack.depth <= 0. && d.tmin >= 0. && d.prcp > 0.;
+            // Forest b84898a CONTIN checks this OFE before WINTER changes its pack.
+            let warm_rain = pack.depth <= 0. && d.tmin >= 0. && d.prcp > 0.;
             let (initial_rough, ridge_height) = if let Some(state) = &mut soil_management {
                 current_rough = state.roughness;
                 age = state.disturbance_days;
@@ -560,7 +559,7 @@ pub fn run_output(
             } else {
                 pack.end_winter();
             }
-            let melt_event = winter && !transfer.warm_rain;
+            let melt_event = winter && !warm_rain;
             let liquid = if melt_event {
                 hourly.iter().sum()
             } else {
@@ -1112,12 +1111,7 @@ pub fn run_output(
         // CONTIN calls IRS for rain or melt anywhere on the hillslope.
         // A later WATBAL return still contributes water without an erosion event.
         let irs_active = days.iter().any(|day| day.irs_weather);
-        // CONTIN retains WARAIN across OFEs for the current day.
-        let mut element_rain_mm = 0.;
         for (index, day) in days.iter().enumerate() {
-            if !day.melt {
-                element_rain_mm = day.water[0];
-            }
             // SOIL may reset the rill at tillage even on a dry day without IRS.
             widths[index] = day.surface.rill_width_m;
             let peak = if irs_active { day.q / day.duration } else { 0. };
@@ -1226,8 +1220,8 @@ pub fn run_output(
             // Scheduled CONTIN rows print rain after winter partitioning.
             // SEDOUT event rows and daily WAT use total precipitation.
             let mut water = day.water;
-            if mode == Output::Element && !event_day {
-                water[0] = element_rain_mm;
+            if mode == Output::Element && !event_day && day.melt {
+                water[0] = 0.;
             }
             for value in water {
                 write!(out, ",{}", value)?;

@@ -516,10 +516,18 @@ Each Rust run emits 118,927 timestep keys, with 429 fewer than the candidate and
 
 Build with `cargo build --release --locked`, then run
 `python3 tools/replay_real.py ../wepp-forest NEW_DIR --validate`.
-The tool extracts the dated hillslope executable and the listed input blobs
-from Forest b96bfced. Each engine gets its own copy. NEW_DIR/report.json
-includes executable hashes, missing and extra dates, and the largest paired
-values per field. See the case list in the script for the archived sidecars.
+The original inputs and dated hillslope executable come from Forest
+`b96bfced25b7388e930100693f5549df93375a99`. P325 uses the mixed-snow
+reference `b84898a8f992a818bf0a4fcc82d6610329b4bcb0`. The replay
+reconstructs its sources from the archived `src` and `fpm-src` trees and
+`tools/p325-local-winter-water.patch`, verifies both complete Git tree IDs,
+then builds with `make -C src -j8 FC=/usr/bin/gfortran wepp_hill`.
+A checkout containing the dated commit suffices. To run with the original
+verified binary instead, append `--mixed-snow-hill /path/to/wepp_hill`.
+Its SHA-256 is `0bbcd01bc1418954f2ca5af5e946c8e86f0b7f91fe07909e21f3bcbcea1db502`.
+Each case records its actual reference commit and executable hash in
+`NEW_DIR/report.json`. The remaining archived cases use the dated hillslope.
+The channel reference `2219599f` applies to watershed replays.
 
 At e334e66 the three-year delicate-game P165 run matched all 1,095 daily and
 72 element keys with zero outlet events. On year 1 day 139 the two-decimal
@@ -560,10 +568,10 @@ initial biomass. With the same bound, Rust completes the 2,192-day history,
 including all 144 element records. Across P1, P165, P23 and P11 the scheduled
 element reports reproduce Forest's precipitation column on all 1,539 keys.
 
-On P325, the upper bare OFEs on January 31, 2020 supply the day's warm-rain
-flag to snow-covered OFEs 4 and 5. Both receive 2.20 mm of liquid. Treating
-their winter calculations independently gave 2.5285 and 6.3898 mm. All
-10,960 OFE/day keys, 1,810 element keys and 233 outlet keys match Forest.
+On P325, each OFE selects bare-ground rain or local winter release using
+its own entering snowpack. On January 31, 2020 the bare planes receive 2.20 mm.
+Snow-covered OFEs 4 and 5 receive 2.5285 and 6.3898 mm of liquid. All
+10,960 OFE/day keys, 1,810 element keys and 233 outlet keys match the mixed-snow reference.
 On September 18, 2021, IRS routes the connected 101.1 m plane. The dated
 Forest executable gives a shared runoff duration of 238.652 s. Using that
 plane's length and hydraulic coefficient reduces the Rust OFE 1 peak from
@@ -631,9 +639,9 @@ transpiration and deep drainage, then subtracts the change in reported soil
 and snow storage. Forest irrigation and tile drainage are included when
 present. Interception carry is outside these reported stores.
 
-On P325 OFE 5, May 11, 2022, the preceding day's final snow storage is
-6.13828 mm in Rust and 6.14 mm in Forest. Both end May 11 with zero snow
-and report only the day's 2.50 mm precipitation as liquid input. The
-signed residual is +6.13835 mm in Rust and +6.13005 mm from the printed
-Forest values. The dated code restores the upstream warm-rain value and
-clears local melt in CONTIN after WINTER changes the local snowpack.
+On May 11, 2022, P325 OFE 5 receives 2.50 mm of precipitation and exhausts
+6.13828 mm of snow water. Rust routes 8.638279 mm of liquid and ends the
+day with 947.1296 mm of soil water. The selected Forest reference prints
+8.64 and 947.13 mm, respectively. Over six years the largest daily signed
+soil-plus-snow residual on OFE 5 is +0.000308 mm in Rust and +0.020053 mm
+in Forest's rounded WAT output.

@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import signal
 import subprocess
+import tempfile
 
 from replay_m3 import FIELDS as M3_FIELDS, records
 from replay_p1 import BINARY, PIN, ROOT
@@ -21,11 +22,17 @@ FIELDS = {
 
 SUPPORT = "chan.inp chntyp.txt gwcoeff.txt pmetpara.txt snow.txt wepp_ui.txt".split()
 # Project, hillslope, first calendar year, duration, OFEs, archived support.
+MIXED_PROJECT = "srivas42_claustrophobic_shortcut_p325"
+MIXED_PIN = "b84898a8f992a818bf0a4fcc82d6610329b4bcb0"
+# Complete source tree identities from the selected Forest commit.
+MIXED_TREES = {"src": "253001bd1e0ae799e4d55ad466abe7179046f7de",
+               "fpm-src": "12a3cfed1b3e0f6a05554f8f38adddf65c9c4952"}
+MIXED_BINARY_SHA256 = "0bbcd01bc1418954f2ca5af5e946c8e86f0b7f91fe07909e21f3bcbcea1db502"
 CHARLESTON = "roads_native_accounting/watchlist/roads-broad-charleston_cap"
 CASES = [
     ("delicate_game_pw0", 165, 1, 3, 1, SUPPORT),
     ("srivas42_claustrophobic_shortcut_p326", 326, 2020, 6, 1, []),
-    ("srivas42_claustrophobic_shortcut_p325", 325, 2020, 6, 5, []),
+    (MIXED_PROJECT, 325, 2020, 6, 5, []),
     ("dumbfounded_patentee_p962", 962, 2008, 17, 1, []),
     ("srivas42_claustrophobic_shortcut_p26", 26, 2020, 6, 5, []),
     ("up_pedantry_h5", 5, 2020, 6, 3, SUPPORT),
@@ -194,13 +201,19 @@ def replay(case, work, forest, rust, extract):
 
         with path.open() as stream:
             actual = records(csv.DictReader(stream), key, [v[0] for v in FIELDS[mode]])
-        if number == 325 and mode == "daily" and project == "srivas42_claustrophobic_shortcut_p325":
-            # On the first mixed snow/bare date, CONTIN carries WARAIN from
-            # the bare upstream plane across the two snow-covered planes.
-            field = next(i for i, column in enumerate(FIELDS[mode]) if column[1] == "RM")
+        if project == MIXED_PROJECT and mode == "daily":
+            columns = [column[1] for column in FIELDS[mode]]
+            def pair(day, ofe, name):
+                return [rows[day, ofe][columns.index(name)] for rows in (actual, reference)]
             result["mixed_snow_rain_mm"] = {
-                str(ofe): [values[("2020-01-31", ofe)][field] for values in (actual, reference)]
-                for ofe in (4, 5) if ("2020-01-31", ofe) in actual
+                str(ofe): pair("2020-01-31", ofe, "RM") for ofe in (4, 5)
+            }
+            result["may_11_ofe5_mm"] = {
+                "opening_snow": pair("2022-05-10", 5, "Snow-Water"),
+                "closing_snow": pair("2022-05-11", 5, "Snow-Water"),
+                "precipitation": pair("2022-05-11", 5, "P"),
+                "liquid": pair("2022-05-11", 5, "RM"),
+                "closing_soil": pair("2022-05-11", 5, "SoilWaterTotal"),
             }
         if mode == "daily":
             result["water_history"] = water_history(output/f"H{number}.{ext}.dat", path)
@@ -242,9 +255,21 @@ def validate(cases, require_complete):
     if h5["forest_exit"] != -signal.SIGFPE or "SIGFPE" not in h5.get("forest_signature", ""):
         raise ValueError("H5: expected pinned Forest SIGFPE")
 
-    mixed = cases["srivas42_claustrophobic_shortcut_p325"].get("mixed_snow_rain_mm", {})
-    if len(mixed) != 2 or any(abs(a - b) > .00501 for a, b in mixed.values()):
-        raise ValueError(f"P325 liquid input on January 31, 2020 differs from Forest: {mixed}")
+    case = cases[MIXED_PROJECT]
+    if case["reference"]["commit"] != MIXED_PIN:
+        raise ValueError("P325 requires the local winter-release comparator")
+    for ofe, expected in (("4", 2.53), ("5", 6.39)):
+        if any(abs(value - expected) > .00501 for value in case["mixed_snow_rain_mm"][ofe]):
+            raise ValueError(f"P325 liquid input on 2020-01-31 OFE {ofe}")
+    release = case["may_11_ofe5_mm"]
+    for field, expected in (("opening_snow", 6.14), ("closing_snow", 0.), ("precipitation", 2.50),
+                            ("liquid", 8.64), ("closing_soil", 947.13)):
+        if any(abs(value - expected) > .00501 for value in release[field]):
+            raise ValueError(f"P325 2022-05-11 {field} (Rust, Forest): {release[field]}")
+    for rain, opening, closing, liquid in zip(release["precipitation"], release["opening_snow"],
+                                               release["closing_snow"], release["liquid"], strict=True):
+        if abs(rain + opening - closing - liquid) > .020001:
+            raise ValueError("P325 OFE 5 snow release lost before water balance")
 
     for name in {"delicate_game_pw0", "srivas42_claustrophobic_shortcut_p325",
                  "srivas42_claustrophobic_shortcut_p326", "dumbfounded_patentee_p962", *require_complete}:
@@ -267,11 +292,43 @@ def validate(cases, require_complete):
         raise ValueError(f"P165: soil water exceeds observed 0.00505 mm envelope")
 
 
+def mixed_binary(repo, destination, supplied):
+    binary = destination/"wepp_p325_hill"
+    if supplied:
+        shutil.copyfile(supplied, binary)
+        digest = hashlib.sha256(binary.read_bytes()).hexdigest()
+        if digest != MIXED_BINARY_SHA256:
+            raise ValueError(f"Unexpected mixed-snow executable SHA-256 {digest}")
+    else:
+        command = ["git", "-C", repo, "archive", PIN, *MIXED_TREES]
+        with tempfile.TemporaryDirectory(dir=destination) as folder:
+            archive = Path(folder)/"source.tar"
+            with archive.open("wb") as stream:
+                subprocess.run(command, stdout=stream, check=True)
+            subprocess.run(["tar", "-xf", archive, "-C", folder], check=True)
+            git = ["git", "-C", folder]
+            subprocess.run([*git, "init", "--quiet"], check=True)
+            subprocess.run([*git, "apply", ROOT/"tools/p325-local-winter-water.patch"], check=True)
+            subprocess.run([*git, "add", "--force", *MIXED_TREES], check=True)
+            root_tree = subprocess.check_output([*git, "write-tree"], text=True).strip()
+            for name, expected in MIXED_TREES.items():
+                tree = subprocess.check_output([*git, "rev-parse", f"{root_tree}:{name}"], text=True).strip()
+                if tree != expected:
+                    raise ValueError(f"{name}: reconstructed tree differs from {MIXED_PIN}: {tree}")
+            with (destination/"mixed-snow-build.log").open("w") as log:
+                subprocess.run(["make", "-C", Path(folder)/"src", "-j8", "FC=/usr/bin/gfortran",
+                                "wepp_hill"], stdout=log, stderr=subprocess.STDOUT, check=True)
+            shutil.copyfile(Path(folder)/"src/wepp_hill", binary)
+    binary.chmod(0o755)
+    return binary
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("forest", type=Path)
     parser.add_argument("destination", type=Path, help="fresh scratch directory")
     parser.add_argument("--rust", type=Path, default=ROOT/"target/release/wepp-forest-rs")
+    parser.add_argument("--mixed-snow-hill", type=Path, help="verified b84898a hillslope executable; default builds from pinned source")
     parser.add_argument("--validate", action="store_true", help="check reference histories and passing Rust controls")
     parser.add_argument("--require-complete", action="append", default=[],
                         choices=[Path(c[0]).name for c in CASES],
@@ -288,12 +345,20 @@ def main():
     binary = dest/BINARY
     extract(f"release/{BINARY}", binary)
     binary.chmod(0o755)
-    report = dict(forest_pin=PIN, forest_binary=BINARY,
+    selected = mixed_binary(args.forest, dest, args.mixed_snow_hill)
+    report = dict(archive_pin=PIN, forest_pin=PIN, forest_binary=BINARY,
                   forest_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
                   rust_sha256=hashlib.sha256(rust.read_bytes()).hexdigest(), cases={})
+    report["mixed_snow_reference"] = {
+        "commit": MIXED_PIN, "source_trees": MIXED_TREES,
+        "origin": "verified executable" if args.mixed_snow_hill else "rebuilt from archived sources and pinned patch",
+    }
     for case in CASES:
         name = Path(case[0]).name
-        result = replay(case, dest/name, binary, rust, extract)
+        ref = selected if name == MIXED_PROJECT else binary
+        result = replay(case, dest/name, ref, rust, extract)
+        result["reference"] = {"commit": MIXED_PIN if name == MIXED_PROJECT else PIN,
+                               "binary": ref.name, "sha256": hashlib.sha256(ref.read_bytes()).hexdigest()}
         report["cases"][name] = result
         print(name, result["status"], result.get("first", result.get("rust_signature", "")), flush=True)
     (dest/"report.json").write_text(json.dumps(report, indent=2) + "\n")

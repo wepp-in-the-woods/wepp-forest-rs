@@ -1,0 +1,59 @@
+diff --git a/src/contin.for b/src/contin.for
+index 6f6b10d88ddafb623715f702de7570f0c38153cc..e0d74225a3d53202fd2421ab531bd895cd2eb6f0 100755
+--- a/src/contin.for
++++ b/src/contin.for
+@@ -778,7 +778,6 @@ c           if temperature less than zero then todays precip is snowfall
+ c
+             snow = 0.0
+             nomelt = 0
+-            warain = 0.0
+ c
+             do 180 iplane = 1, nplane
+ c
+@@ -819,6 +818,9 @@ c
+             endif
+ c
+ c
++c             Bare-ground rainfall belongs to this OFE. The adjacent
++c             plane can have snow that WINTER releases on the same day.
++              warain = 0.0
+               rain(iplane) = prcp
+               if(snodpy(iplane).le.0.0 .and. tmin.ge.0.0 .and.
+      1          rain(iplane).gt.0.0) warain = rain(iplane)
+@@ -883,7 +885,6 @@ c               if (rain(iplane).gt.0.0)
+                 rain(iplane) = 0.0
+                 norain(iplane) = 0
+                 wntflg(iplane) = 1
+-                if (wmelt(iplane).gt.0.0001) nomelt = 1
+                 if (warain.le.0.0) xmxint(iplane) = 0.0
+               else
+                 wntflg(iplane) = 0
+@@ -894,17 +895,24 @@ c XXX         Isn't the following statement going to mess up the
+ c             rainfall distribution on an adjacent OFE of a
+ c             multiple OFE hillslope where rainfall may be
+ c             falling on bare soil???   dcf  5/17/94
+-c
+-              if(norain(iplane).eq.0 .and. nomelt.eq.0)
+-     1           ninten(iplane) = 0
+ c
+               tave = avdatm
+ c
++              if (wntflg(iplane).eq.1) then
++                call wepp_observe('WIN_RELEASE',year,sdate,0,iplane,
++     1            0,wmelt(iplane),warain)
++              endif
+               if(tmin.ge.0.0 .and. warain.gt.0.0)then
+                 rain(iplane) = warain
+                 norain(iplane) = 1
+                 wmelt(iplane) = 0.0
+-                nomelt = 0
++              endif
++              if (wmelt(iplane).gt.0.0001) nomelt = 1
++              if(norain(iplane).eq.0 .and. nomelt.eq.0)
++     1           ninten(iplane) = 0
++              if (wntflg(iplane).eq.1) then
++                call wepp_observe('WIN_ROUTED',year,sdate,0,iplane,
++     1            0,wmelt(iplane),rain(iplane))
+               endif
+ cd    Added by S. Dun, 11/06/2007 for checking the effective hydraulic condictivity
+ cd    write(60, 1550) year,mon,day,iplane,ks(iplane),dpress(iplane)
