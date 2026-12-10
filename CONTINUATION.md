@@ -9,16 +9,16 @@ Work in /workdir/wepp-forest-rs with one integration owner. This prompt replaces
 - Give each helper a fresh, minimal brief with the SHA, relevant paths, one question, a round allowance, and a return condition. Ask for a result, decisive numbers, and a reproducible command or diff in at most 150 words. Assign each experiment to one agent.
 - The owner owns integration and publication. For a scientific behavior change or a decision to push, a stronger model reviews the narrow diff and independently checks the decisive observation against the reference. A capable supervising owner can do this directly. If the owner is running on a lighter model, reserve one assignment for that review. If the evidence conflicts, record the disagreement and hold promotion.
 
-## Next decision: Fractious hill 143
+## Next decision: January 9 thaw on Fractious hill 143
 
-Private main incorporated candidate `47a8a6b` at `e8e5914` and preserved the earlier continuation commit. The promotion is complete. Start from this merge or a verified descendant. Read AGENTS.md and the Fractious checkpoint section in README.md.
+The promoted model checkpoint is `e8e5914`. Across 14,245 matched pass dates, the largest daily Rust-minus-Forest sediment deficit on hill 143 was −130,564.51 kg on January 10, 1999. The five class differences were −7,171.26, −19,127.71, −49,647.15, −44,175.44 and −10,442.95 kg. Rust produced 681.645 m³ of surface runoff and Forest produced 643.166 m³.
 
-Identify the first model state that explains the largest daily sediment deficit on hill 143, then stop with the measured discriminator. Begin with the completed 145-hill joint replay at `/workdir/m5-fractious-joint-checked`. Its native and Rust pass producers cover 14,245 dates. Across the full history hill 143 supplied about 129,560 kg less sediment in Rust. The 552.40 kg gap on January 10, 1995 is a separate same-pass watershed comparison.
+The January 10 morning SOIL trace already identifies the erosion switch. Rust entered with frost/thaw depths of 0.10361/0 m and set both interrill and rill freeze factors to zero. Forest entered at 0.10899/0.06405 m and retained both factors at one. Later, PARAM saw a thawed surface in both runs. The post-WINTER frost/thaw depths were 0.10000/0.06000 m in Rust and 0.10000/0.07000 m in Forest. Reuse the original deck, probe and daily traces in `/workdir/h143-checkpoint.vYRwe4`.
 
-1. Verify the executable hashes and input manifest in the joint report. Compare the two staged H143 passes by date. Report the worst signed sediment difference, its five class contributions, and the surface volume in m³ from each producer. Reuse the existing reports and passes.
-2. An earlier diagnostic build points to January 10, 1999 (1999/010). Test that lead against the promoted run. On that earlier build Rust entered SOIL with a 0.10361 m frost front and zero thaw depth, while Forest entered with a 0.10899 m front and 0.06405 m thaw depth. Check whether this switches the morning erodibility adjustment on the identified date. Record the post-WINTER state separately because PARAM reads it later.
-3. If a trace is needed, rerun only the original P143 deck with its own sidecars and one date-filtered probe. Preserve the model inputs and label any matched-operand experiment. Use b96bfced for the dated hill control, b84898a for mixed-snow behavior, and 2219599f for the independent watershed comparison.
-4. Finish with the promoted SHA, date, first divergent operand, both measured values and units, evidence path and one next action. The completed watershed matrix is available for a future behavior change.
+1. Compare only hill 143 on January 9, 1999 (1999/009), using the original inputs and dated Forest hillslope control b96bfced. Preserve the preceding weather and soil history to initialize both models. Use scratch for instrumentation.
+2. Capture the entering state, then the frost and thaw depths after each hourly winter update. Align records by hour and routine boundary, including hours when an update is skipped. Check the closing state against the January 10 morning SOIL observations above.
+3. If the January 9 entering states already differ, record that boundary and the preceding date needed to continue. Otherwise locate the first hourly update that creates a different surface classification or thaw depth large enough to explain the January 10 switch. Compare its entering operands and outgoing state in both engines.
+4. Stop after recording the date, hour, routine, both depths in metres, and one discriminating next check. This checkpoint requires no watershed replay or model change.
 
 ## Weekly quota warnings
 
