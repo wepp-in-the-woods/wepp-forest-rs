@@ -578,11 +578,14 @@ impl Frost {
         sdate: f32,
         frdp_m: f32,
     ) -> f32 {
+        // FROSTN and MLTBTM use 3.14 here, after TMPCFT fits the monthly curve.
+        #[allow(clippy::approx_constant)]
+        const PHASE_PER_DAY: f32 = 2.0 * 3.14 / 365.0;
         let tmpdp = frdp_m + FROST_RUNTIME_UNFROZEN_LOWER_HEAT_PATH_M;
         seasonal_curve.annual_mean_c
             + seasonal_curve.amplitude_c
                 * (-tmpdp / FROST_RUNTIME_SOIL_DAMPING_DEPTH_M).exp()
-                * ((std::f32::consts::TAU / 365.0) * (sdate - seasonal_curve.phase_shift_days)
+                * (PHASE_PER_DAY * (sdate - seasonal_curve.phase_shift_days)
                     - tmpdp / FROST_RUNTIME_SOIL_DAMPING_DEPTH_M)
                     .sin()
     }
@@ -602,6 +605,34 @@ impl Frost {
         }
     }
 
+    // Forest LOCATE uses millimetres, with two 100 mm soil layers above
+    // the 200 mm layers. Return the index in the flattened fine-cell array.
+    fn locate_heat_path_cell(layers: &[FrostLayerWaterState], depth_m: f32, ending: bool) -> usize {
+        let mm = depth_m * 1000.;
+        if mm < 10. {
+            return 0;
+        }
+        let (index, within_mm) = if mm < 200. {
+            ((mm / 100.) as usize, mm % 100.)
+        } else {
+            ((mm / 200.) as usize + 1, mm % 200.)
+        };
+        let offset: usize = layers.iter().take(index).map(|l| l.fine_layer_count).sum();
+        let Some(layer) = layers.get(index) else {
+            return offset.saturating_sub(1);
+        };
+        if ending && within_mm < 1. {
+            return offset - 1;
+        }
+        let cell_mm = layer.dg_m * 1000. / layer.fine_layer_count as f32;
+        let cell = ((within_mm / cell_mm) as usize).min(layer.fine_layer_count - 1);
+        if ending && within_mm % cell_mm < 1. {
+            offset + cell.saturating_sub(1)
+        } else {
+            offset + cell
+        }
+    }
+
     fn lower_front_unfrozen_conductivity_w_m_k(
         fine_layers: &[FrostFineLayerState],
         water_layers: &[FrostLayerWaterState],
@@ -610,19 +641,15 @@ impl Frost {
     ) -> f32 {
         let path_top_m = frdp_m.max(0.0);
         let path_bottom_m = path_top_m + FROST_RUNTIME_UNFROZEN_LOWER_HEAT_PATH_M;
-        let mut cursor_m = 0.0;
+        let profile_depth: f32 = water_layers.iter().map(|layer| layer.dg_m).sum();
+        let start = Self::locate_heat_path_cell(water_layers, path_top_m, false);
+        let end = if path_bottom_m > profile_depth - 0.001 {
+            fine_layers.len().saturating_sub(1)
+        } else {
+            Self::locate_heat_path_cell(water_layers, path_bottom_m, true)
+        };
         let mut resistance_m2_c_w = 0.0;
-
-        for fine in fine_layers {
-            let fine_top_m = cursor_m;
-            let fine_bottom_m = fine_top_m + fine.fine_layer_thickness_m;
-            cursor_m = fine_bottom_m;
-
-            let overlap_m =
-                (fine_bottom_m.min(path_bottom_m) - fine_top_m.max(path_top_m)).max(0.0);
-            if overlap_m <= WB11_ZERO_THRESHOLD {
-                continue;
-            }
+        for fine in fine_layers.iter().take(end + 1).skip(start) {
             let Some(water_layer) = water_layers
                 .iter()
                 .find(|layer| layer.layer_index == fine.layer_index)
@@ -635,7 +662,7 @@ impl Frost {
                 ksoilf,
             );
             if conductivity_w_m_k > WB11_ZERO_THRESHOLD {
-                resistance_m2_c_w += overlap_m / conductivity_w_m_k;
+                resistance_m2_c_w += fine.fine_layer_thickness_m / conductivity_w_m_k;
             }
         }
 
@@ -2046,6 +2073,50 @@ mod tests {
             assert_eq!(cells[0].fgfrst, expected_flag);
             assert!(Frost::derived_frost_depths_from_fine_state(&cells).surface_frozen());
         }
+    }
+
+    #[test]
+    fn lower_heat_path_uses_full_endpoint_cells() {
+        let mut layers = Vec::new();
+        let mut cells = Vec::new();
+        for index in 1..=7 {
+            let dz = if index <= 2 { 0.1 } else { 0.2 };
+            layers.push(FrostLayerWaterState {
+                layer_index: index,
+                fine_layer_count: 10,
+                dg_m: dz,
+                bulk_density_kg_m3: 1300.,
+                ..Default::default()
+            });
+            cells.extend(vec![
+                FrostFineLayerState {
+                    layer_index: index,
+                    fine_layer_thickness_m: dz / 10.,
+                    slsw_theta: 0.25,
+                    ..Default::default()
+                };
+                10
+            ]);
+        }
+        let k = Frost::unfrozen_soil_conductivity_w_m_k(0.25, 1300., 1.);
+        // FROSTN sums whole cells. LOCATE backs up at an ending boundary
+        // within 1 mm. The last case runs past the 1.2 m profile bottom.
+        for (front, included_depth) in [(0.005, 1.02), (0.0205, 1.), (0.1005, 1.), (0.4, 0.8)] {
+            let actual = Frost::lower_front_unfrozen_conductivity_w_m_k(&cells, &layers, front, 1.);
+            assert!((actual - k / included_depth).abs() < 2e-6, "front {front}");
+        }
+    }
+
+    #[test]
+    fn lower_front_temperature_matches_forest_seasonal_phase() {
+        // P143 on January 19, 2011 with the frost front at 5 mm.
+        let curve = FrostSeasonalTemperatureCurve {
+            annual_mean_c: 8.608333,
+            amplitude_c: 10.125,
+            phase_shift_days: 110.66612,
+        };
+        let temp = Frost::seasonal_lower_front_temperature_c(curve, 19., 0.005);
+        assert!((temp - 3.258688).abs() < 2e-6);
     }
 
     #[test]
