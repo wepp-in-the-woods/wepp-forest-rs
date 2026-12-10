@@ -133,7 +133,8 @@ pub fn route(
     };
     let cover = ErosionRillCoverInputs {
         rilcov: surface.rill_cover.into(),
-        canhgt_m: surface.canopy_height_m.into(),
+        // CONTIN calls FRCFAC again after growth, immediately before PARAM.
+        canhgt_m: day.post_growth_canopy_height_m.into(),
         hmax_m: surface.max_height_m.into(),
         flivmx: surface.max_live_friction.into(),
     };
@@ -161,7 +162,7 @@ pub fn route(
     })?;
     let adj = erosion_adjustment_factors(&ErosionAdjustmentInputs {
         canopy_cover_fraction: day.canopy.into(),
-        canopy_height_m: cover.canhgt_m,
+        canopy_height_m: surface.canopy_height_m.into(),
         interrill_cover_fraction: surface.interrill_cover.into(),
         live_root_mass_kg_m2: day.root,
         dead_root_mass_kg_m2: day.dead_root,
