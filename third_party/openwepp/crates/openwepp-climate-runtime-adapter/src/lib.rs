@@ -563,7 +563,14 @@ pub fn forest_event_shape(
     }
     let peak = ip.clamp(1., 60.);
     let tp = if timep <= 0. { 0.01 } else { timep.min(0.99) };
-    let u = solve_eqroot((1f32 / peak) as f64)? as f32;
+    // EQROOT's near-unity expression uses the REAL input before DBLEX
+    // uses the rounded root in its interval-by-interval logarithms.
+    let inverse_peak = 1. / peak;
+    let u = if inverse_peak >= 0.999 {
+        1.5 - (6. * inverse_peak - 3.75).sqrt()
+    } else {
+        solve_eqroot(f64::from(inverse_peak))? as f32
+    };
     for n in (2..=10).rev() {
         let df = 1. / n as f32;
         let mut fq = 0.;
@@ -574,15 +581,17 @@ pub fn forest_event_shape(
             let (end, rate) = if peak == 1. {
                 (fq, 1.)
             } else {
+                // The dated Forest build evaluates logf and expf in double
+                // and rounds their results back to REAL (portable_math.c).
                 let b = u / tp;
-                let a = peak * (-u).exp();
+                let a = peak * f64::from(-u).exp() as f32;
                 let d = u / (1. - tp);
                 let end = if i == n {
                     1.
                 } else if fq <= tp {
-                    (1. / b) * (1. + (b / a) * fq).ln()
+                    (1. / b) * f64::from(1. + (b / a) * fq).ln() as f32
                 } else {
-                    tp - (1. / d) * (1. - (d / peak) * (fq - tp)).ln()
+                    tp - (1. / d) * f64::from(1. - (d / peak) * (fq - tp)).ln() as f32
                 };
                 (end, df / (end - prev))
             };
@@ -1202,5 +1211,32 @@ mod tests {
                 value
             } if value < 0.0
         ));
+    }
+}
+
+#[cfg(test)]
+mod forest_melt_tests {
+    use super::forest_event_shape;
+
+    #[test]
+    fn eight_equal_melt_hours_reproduce_arcane_disag_intensities() {
+        // P1 1980/288. Summing the hourly depths puts IP one ULP above 1.
+        let wet = [0.00317500019_f32; 8];
+        let depth: f32 = wet.iter().sum();
+        let duration = 28_800.;
+        let shape = forest_event_shape(depth, duration, 0.125, wet[0] / (depth / 8.)).unwrap();
+        assert_eq!(shape.len(), 7);
+        for ((end, rate), (time, intensity)) in shape.iter().zip([
+            (0.125, 1.14285719),
+            (0.270833313, 0.979592025),
+            (0.416666687, 0.979591608),
+            (0.5625, 0.979592025),
+            (0.708333373, 0.979591608),
+            (0.854166806, 0.979591191),
+            (1., 0.9795928),
+        ]) {
+            assert!((end / duration - time).abs() < 2e-7);
+            assert!((rate * duration / depth - intensity).abs() < 2e-7);
+        }
     }
 }
