@@ -24,8 +24,6 @@ pub struct Boundary {
     pub dep: f64,
     pub radius: f64,
     pub friction: f64,
-    cover: ErosionRillCoverInputs,
-    width: f64,
     slopes: ErosionShearSlopes,
     shear: (f64, f64, f64),
     transport: (f64, f64, f64),
@@ -78,6 +76,7 @@ pub fn route(
     day: &super::Daily,
     inflow: f64,
     incoming_load: f64,
+    top_width: &mut f64,
     boundary: &mut Option<Boundary>,
 ) -> Result<(f32, f64), DirectRuntimeError> {
     let surface = &day.surface;
@@ -180,33 +179,33 @@ pub fn route(
         .map(|point| (point.xinput, point.slpinp))
         .collect::<Vec<_>>();
     let segments = derive_wave1_slope_segments(&points, plane.slplen, gradient)?;
-    let inter_ofe = if let Some(previous) = boundary.as_ref().filter(|_| inflow > 0.) {
-        let top = inflow * spacing;
-        let end = erosion_sheart(
-            top,
-            previous.slopes.slpend,
-            &previous.cover,
-            previous.width,
-            spacing,
-        )?;
-        let average = erosion_sheart(
-            top,
-            previous.slopes.cnslp,
-            &previous.cover,
-            previous.width,
-            spacing,
-        )?;
-        let kt = erosion_trcoef(end, &classes, sand)?;
-        Some(Wave1InterOfeContinuity {
-            shrspv_pa: average,
-            tcprev_kg_s_m: kt * average.powf(1.5),
-            ktrprv: erosion_trcoef((end + average) / 2., &classes, sand)? / kt,
-            prior_shear_last: previous.shear,
-            prior_transport_last: previous.transport,
-        })
-    } else {
-        None
-    };
+    let inter_ofe =
+        if let Some(previous) = boundary.as_ref().filter(|_| inflow > 0. && discharge > 0.) {
+            // PARAM uses the donor's slopes with the receiver's cover and
+            // separately evolving upper rill width (SHEART's WDHTOP).
+            let mut upper_shear = |slope| {
+                erosion_sheart(
+                    inflow * spacing,
+                    slope,
+                    &cover,
+                    top_width,
+                    spacing,
+                    ini.rtyp == 1,
+                )
+            };
+            let end = upper_shear(previous.slopes.slpend)?;
+            let average = upper_shear(previous.slopes.cnslp)?;
+            let kt = erosion_trcoef(end, &classes, sand)?;
+            Some(Wave1InterOfeContinuity {
+                shrspv_pa: average,
+                tcprev_kg_s_m: kt * average.powf(1.5),
+                ktrprv: erosion_trcoef((end + average) / 2., &classes, sand)? / kt,
+                prior_shear_last: previous.shear,
+                prior_transport_last: previous.transport,
+            })
+        } else {
+            None
+        };
     let result = compute_direct_wave1_continuity_quantum(
         &DirectWave1ContinuityInputs {
             enabled: true,
@@ -265,8 +264,6 @@ pub fn route(
         dep: result.total_deposition_kg,
         radius: hydraulics.shrsol_pa * friction / (1.11 * 9810. * gradient),
         friction,
-        cover,
-        width,
         slopes,
         shear: result.end_shear_coefficients,
         transport: result.end_transport_coefficients,

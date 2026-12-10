@@ -654,27 +654,28 @@ pub struct ErosionRillHydraulics {
     pub shrend_pa: f64,
 }
 
-/// Cropland rill friction (`frcfac.for:218-236`): `frcsol = 1.11`,
-/// `frccov = 4.5*rilcov^1.5544`, `frlive = (canhgt/hmax)*flivmx`,
-/// `frctrl = frccov + frlive + frcsol`. Fail-closed: cover inputs must be
-/// finite and nonnegative (NaN / negative cover or height is a typed
-/// domain error, not a silent zero-cover fallthrough). The legacy zero
-/// branches (`rilcov <= 0` → no cover friction; `hmax <= 0` → no live
-/// friction) are preserved for the exact-zero case only.
-/// `sheart.for`: shear at a given discharge/slope in the CURRENT rill
-/// width and friction context, with NO width growth — the inter-OFE
-/// boundary shear basis (`param.for:187-189`). Returns the shear floored
-/// at the legacy 1e-6 Pa.
+/// `param.for` calls `sheart.for` on the preceding OFE's slope while
+/// retaining the receiving OFE's cover, spacing and upper rill width.
 pub fn erosion_sheart(
     q_m2_s: f64,
     slope: f64,
     cover: &ErosionRillCoverInputs,
-    width_m: f64,
+    top_width_m: &mut f64,
     rspace_m: f64,
+    temporary_rill: bool,
 ) -> Result<f64, DirectRuntimeError> {
     let (frcsol, frctrl) =
         erosion_rill_friction(cover.rilcov, cover.canhgt_m, cover.hmax_m, cover.flivmx)?;
-    let (shear_pa, _) = erosion_shears(q_m2_s, slope, width_m, rspace_m, false, frcsol, frctrl)?;
+    let (shear_pa, width) = erosion_shears(
+        q_m2_s,
+        slope,
+        *top_width_m,
+        rspace_m,
+        temporary_rill,
+        frcsol,
+        frctrl,
+    )?;
+    *top_width_m = width;
     Ok(shear_pa.max(1.0e-6))
 }
 
@@ -942,4 +943,29 @@ pub fn erosion_detinr(
     let detinr = ki * kiadjf * effint_m_s * qi * intdr * rspace_m / width_m;
     validate_finite("erosion.detinr", detinr)?;
     Ok(detinr)
+}
+
+#[cfg(test)]
+mod rill_boundary_tests {
+    use super::*;
+
+    #[test]
+    fn charleston_receiver_uses_upper_rill_width_and_current_cover() {
+        // Forest SHEART on OFE 2, year 1/day 297. The donor's toe rill
+        // was 0.259769469 m wide; WDHTOP on the receiving plane is smaller.
+        let cover = ErosionRillCoverInputs {
+            rilcov: 0.205085039,
+            canhgt_m: 0.580396831,
+            hmax_m: 0.6,
+            flivmx: 5.,
+        };
+        let mut top = 0.17067264;
+        let shear =
+            erosion_sheart(2.60117918e-6, 0.0399999991, &cover, &mut top, 1., true).unwrap();
+        assert!((shear - 0.0530612431).abs() < 1e-6);
+        assert_eq!(top, 0.17067264);
+        let q = 0.01_f64;
+        erosion_sheart(q, 0.04, &cover, &mut top, 1., true).unwrap();
+        assert!((top - 1.13 * q.powf(0.303)).abs() < 1e-12);
+    }
 }

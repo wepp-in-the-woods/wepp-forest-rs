@@ -171,6 +171,7 @@ pub fn run_output(
     let mut steps = Vec::new();
     let mut initials = Vec::new();
     let mut widths = Vec::new();
+    let mut top_widths = Vec::new();
     let elevation = climate.metadata.elev as f32;
     let mut total_length = 0.;
     let multiple_ofes = slope.ofes.len() > 1;
@@ -400,6 +401,7 @@ pub fn run_output(
             }
         }
         widths.push(width.min(spacing));
+        top_widths.push(f64::from(width.min(spacing)));
         initials.push(ini);
         let snow_params = &snow_params;
         let step = move |d: &openwepp_climate_runtime_adapter::SharedNoBreakpointForcing,
@@ -1138,6 +1140,9 @@ pub fn run_output(
         let irs_active = days.iter().any(|day| day.irs_weather);
         for (index, day) in days.iter().enumerate() {
             // SOIL may reset the rill at tillage even on a dry day without IRS.
+            if day.surface.rill_width_m == 0. {
+                top_widths[index] = 0.;
+            }
             widths[index] = day.surface.rill_width_m;
             let peak = if irs_active { day.q / day.duration } else { 0. };
             if irs_active {
@@ -1148,6 +1153,7 @@ pub fn run_output(
                     day,
                     inflow,
                     sediment,
+                    &mut top_widths[index],
                     &mut boundary,
                 )?;
             }
