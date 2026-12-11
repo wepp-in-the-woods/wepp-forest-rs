@@ -49,7 +49,6 @@ impl FrostFineLayerState {
 struct FrostLayerExchangeState {
     // FRWATC retains total unfrozen water separately from available water ST.
     soil_water_m: f32,
-    layer_index: usize,
     st_m: f32,
     yst_m: f32,
     nwfrzz_m: f32,
@@ -403,57 +402,39 @@ impl Frost {
             start = end;
         }
     }
-    fn refreeze_frozen_zone_liquid(
-        fine_layers: &mut [FrostFineLayerState],
-        exchange_layers: &mut [FrostLayerExchangeState],
-        water_layers: &[FrostLayerWaterState],
-        mut energy_j_m2: f32,
+    // Forest FRZNW. Refreezing fills pores within the existing frozen zone.
+    fn refreeze_cell(
+        cell: &mut FrostFineLayerState,
+        exchange: &mut FrostLayerExchangeState,
+        layer: &FrostLayerWaterState,
+        surface_flux: f32,
+        lower_flux: f32,
+        seconds: f32,
     ) -> f32 {
-        for exchange_layer in exchange_layers {
-            if energy_j_m2 <= WB11_ZERO_THRESHOLD || exchange_layer.nwfrzz_m <= WB11_ZERO_THRESHOLD
-            {
-                continue;
-            }
-            let Some(water_layer) = water_layers
-                .iter()
-                .find(|layer| layer.layer_index == exchange_layer.layer_index)
-            else {
-                continue;
-            };
-            for fine in fine_layers
-                .iter_mut()
-                .filter(|fine| fine.layer_index == exchange_layer.layer_index)
-            {
-                if energy_j_m2 <= WB11_ZERO_THRESHOLD
-                    || exchange_layer.nwfrzz_m <= WB11_ZERO_THRESHOLD
-                {
-                    break;
-                }
-                if fine.slfsd_m <= WB11_ZERO_THRESHOLD {
-                    continue;
-                }
-                let layer_capacity_m = water_layer.upper_limit_m / water_layer.dg_m * fine.slfsd_m;
-                let fine_capacity_m = (layer_capacity_m - fine.slsic_m).max(0.0);
-                if fine_capacity_m <= WB11_ZERO_THRESHOLD {
-                    continue;
-                }
-                let energy_limited_m = energy_j_m2 / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3;
-                let frozen_m = exchange_layer
-                    .nwfrzz_m
-                    .min(fine_capacity_m)
-                    .min(energy_limited_m);
-                if frozen_m <= WB11_ZERO_THRESHOLD {
-                    continue;
-                }
-                fine.slsic_m += frozen_m;
-                exchange_layer.nwfrzz_m -= frozen_m;
-                energy_j_m2 -= frozen_m * FROST_RUNTIME_LATENT_HEAT_WATER_J_M3;
-            }
-            if exchange_layer.nwfrzz_m <= WB11_ZERO_THRESHOLD {
-                exchange_layer.nwfrzz_m = 0.0;
-            }
+        if seconds <= 0. || surface_flux >= 0. || surface_flux + lower_flux >= 0. {
+            return 0.;
         }
-        energy_j_m2
+        let reserve = exchange.nwfrzz_m;
+        let share = if exchange.frozen_m > 0. {
+            reserve.min(reserve / exchange.frozen_m * cell.slfsd_m)
+        } else {
+            reserve
+        };
+        let room = layer.upper_limit_m / layer.dg_m * cell.slfsd_m - cell.slsic_m;
+        let available = share.min(room);
+        if available <= 0. {
+            return 0.;
+        }
+        let cooling = -surface_flux;
+        let latent = FROST_RUNTIME_LATENT_HEAT_WATER_J_M3;
+        let (amount, used) = if latent * available >= cooling * seconds {
+            (cooling * seconds / latent, seconds)
+        } else {
+            (available, latent * available / cooling)
+        };
+        cell.slsic_m += amount;
+        exchange.nwfrzz_m -= amount;
+        used
     }
 
     fn frost_surface_heat_path(
@@ -824,21 +805,21 @@ impl Frost {
         ponded: &mut f32,
     ) {
         let mut remaining_seconds = FROST_RUNTIME_SECONDS_PER_HOUR;
-        if *ponded > 1e-5 {
-            let snow_r = if snow_depth_m > 0.001 {
-                snow_depth_m / snow_conductivity_w_m_k
+        let snow_r = if snow_depth_m > 0.001 {
+            snow_depth_m / snow_conductivity_w_m_k
+        } else {
+            0.
+        };
+        let residue_r =
+            if residue_depth_m > 0.001 && residue_conductivity_w_m_k > WB11_ZERO_THRESHOLD {
+                residue_depth_m / residue_conductivity_w_m_k
             } else {
                 0.
             };
-            // FRZNG uses snow and residue resistance (dmfrsn) above the first soil cell.
-            let residue_r =
-                if residue_depth_m > 0.001 && residue_conductivity_w_m_k > WB11_ZERO_THRESHOLD {
-                    residue_depth_m / residue_conductivity_w_m_k
-                } else {
-                    0.
-                };
+        let cover_resistance = snow_r + residue_r;
+        if *ponded > 1e-5 {
             let soil_r = fine_layers[0].fine_layer_thickness_m / FROST_RUNTIME_KFTILL_W_M_K;
-            let flux = -surface_temp_c / (snow_r + residue_r + soil_r);
+            let flux = -surface_temp_c / (cover_resistance + soil_r);
             if flux > 0. {
                 let frozen =
                     (*ponded).min(flux * remaining_seconds / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3);
@@ -848,8 +829,47 @@ impl Frost {
             }
         }
         let mut entering_bottom_front = frzflg == 1.;
+        let mut next_cell = None;
         while remaining_seconds > WB11_ZERO_THRESHOLD {
             let depth = Self::derived_frost_depths_from_fine_state(fine_layers);
+            // FRZNG revisits the cells following a completed front cell.
+            // It calls FRZNW before skipping fully frozen cells, and also
+            // checks the first non-full cell before further front advance.
+            let working = fine_layers
+                .iter()
+                .position(|c| c.fine_layer_thickness_m - c.slfsd_m > WB11_ZERO_THRESHOLD);
+            let revisit = if let Some(start) = next_cell {
+                let end = working.map_or(fine_layers.len(), |index| index + 1);
+                start..end.max(start)
+            } else if depth.frdp < 1e-5 {
+                0..1
+            } else {
+                0..0
+            };
+            for cell in &mut fine_layers[revisit] {
+                let i = cell.layer_index - 1;
+                if cell.slfsd_m <= 0. || exchange_layers[i].nwfrzz_m <= 1e-5 {
+                    continue;
+                }
+                let z = cell.bottom_depth_m;
+                let resistance = cover_resistance
+                    + z.min(FROST_RUNTIME_TILLAGE_DEPTH_M) / FROST_RUNTIME_KFTILL_W_M_K
+                    + (z - FROST_RUNTIME_TILLAGE_DEPTH_M).max(0.) / FROST_RUNTIME_KFUTIL_W_M_K;
+                if resistance > WB11_ZERO_THRESHOLD {
+                    remaining_seconds -= Self::refreeze_cell(
+                        cell,
+                        &mut exchange_layers[i],
+                        &water_layers[i],
+                        surface_temp_c / resistance,
+                        lower_front_heat_w_m2,
+                        remaining_seconds,
+                    );
+                }
+                if remaining_seconds <= WB11_ZERO_THRESHOLD {
+                    return;
+                }
+            }
+            next_cell = working.map(|index| index + 1);
             let (resistance_m2_c_w, _, _) = Self::frost_surface_heat_path(
                 Self::tmpadj_freezing_gradient_depth_m(depth),
                 snow_depth_m,
@@ -896,34 +916,13 @@ impl Frost {
             }
 
             let energy_for_remaining_hour_j_m2 = freeze_flux_w_m2 * remaining_seconds;
-            let after_refreeze_j_m2 = if depth.frdp < 1e-5 {
-                Self::refreeze_frozen_zone_liquid(
-                    fine_layers,
-                    exchange_layers,
-                    water_layers,
-                    energy_for_remaining_hour_j_m2,
-                )
-            } else {
-                energy_for_remaining_hour_j_m2
-            };
-            let refreeze_consumed_j_m2 = energy_for_remaining_hour_j_m2 - after_refreeze_j_m2;
-            if refreeze_consumed_j_m2 > WB11_ZERO_THRESHOLD {
-                remaining_seconds =
-                    (remaining_seconds - refreeze_consumed_j_m2 / freeze_flux_w_m2).max(0.0);
-                if remaining_seconds <= WB11_ZERO_THRESHOLD
-                    || after_refreeze_j_m2 <= WB11_ZERO_THRESHOLD
-                {
-                    break;
-                }
-            }
-
             let (after_front_j_m2, advanced) = Self::freeze_fine_front_step(
                 fine_layers,
                 water_layers,
-                after_refreeze_j_m2,
+                energy_for_remaining_hour_j_m2,
                 watbtm_m,
             );
-            let front_consumed_j_m2 = after_refreeze_j_m2 - after_front_j_m2;
+            let front_consumed_j_m2 = energy_for_remaining_hour_j_m2 - after_front_j_m2;
             if front_consumed_j_m2 > WB11_ZERO_THRESHOLD {
                 remaining_seconds =
                     (remaining_seconds - front_consumed_j_m2 / freeze_flux_w_m2).max(0.0);
@@ -1527,7 +1526,6 @@ impl Frost {
                 ..Default::default()
             };
             exchange.push(FrostLayerExchangeState {
-                layer_index: i + 1,
                 yst_m: l.st.into(),
                 st_m: l.st,
                 soil_water_m: l.st + l.wp * l.dz,
@@ -2516,6 +2514,92 @@ mod tests {
                 Frost::ingress_layer(&mut cells, &mut exchange[0], &water[0], &mut 0.);
             }
         }
+    }
+
+    #[test]
+    fn grand_lake_frozen_zone_refreezing_is_energy_limited() {
+        let mut cell = FrostFineLayerState {
+            slsic_m: 0.00156662625,
+            slfsd_m: 0.01,
+            ..Default::default()
+        };
+        let mut exchange = FrostLayerExchangeState {
+            nwfrzz_m: 0.0101016723,
+            frozen_m: 0.0981653109,
+            ..Default::default()
+        };
+        let layer = FrostLayerWaterState {
+            dg_m: 0.1,
+            upper_limit_m: 0.047787484,
+            ..Default::default()
+        };
+        let used = Frost::refreeze_cell(
+            &mut cell,
+            &mut exchange,
+            &layer,
+            -5.69920731,
+            0.,
+            1301.30615,
+        );
+        assert_eq!(used, 1301.30615);
+        assert!((cell.slsic_m - 0.00158876483).abs() < 1e-9);
+        assert!((exchange.nwfrzz_m - 0.0100795338).abs() < 1e-9);
+        assert_eq!(exchange.frozen_m, 0.0981653109);
+    }
+
+    #[test]
+    fn advancing_front_refreezes_reserve_in_the_next_frozen_cell() {
+        let mut cells = [
+            FrostFineLayerState {
+                layer_index: 1,
+                bottom_depth_m: 0.01,
+                fine_layer_thickness_m: 0.01,
+                slsw_theta: 0.2,
+                slfsd_m: 0.0099,
+                fgfrst: 2.,
+                slsic_m: 0.002,
+                ..Default::default()
+            },
+            FrostFineLayerState {
+                layer_index: 1,
+                bottom_depth_m: 0.02,
+                fine_layer_thickness_m: 0.01,
+                slfsd_m: 0.01,
+                fgfrst: 1.,
+                slsic_m: 0.002,
+                ..Default::default()
+            },
+        ];
+        let mut exchange = [FrostLayerExchangeState {
+            nwfrzz_m: 0.001,
+            frozen_m: 0.0199,
+            ..Default::default()
+        }];
+        let layer = FrostLayerWaterState {
+            layer_index: 1,
+            fine_layer_count: 2,
+            dg_m: 0.02,
+            upper_limit_m: 0.008,
+            ..Default::default()
+        };
+        Frost::freeze_fine_front_with_resistance_feedback(
+            &mut cells,
+            &mut exchange,
+            &[layer],
+            2.,
+            -1.,
+            0.,
+            0.,
+            1.,
+            0.,
+            1.,
+            &mut 0.,
+            1.,
+            &mut 0.,
+        );
+        let share = 0.001 / 0.0199 * 0.01;
+        assert!((exchange[0].nwfrzz_m - (0.001 - share)).abs() < 1e-9);
+        assert!((cells[1].slsic_m - (0.002 + share)).abs() < 1e-9);
     }
 
     #[test]

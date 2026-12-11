@@ -724,12 +724,18 @@ original decks.
 
 With `High sev fire-sandy loam.sol` and its archived bed conductivity of
 0.00036 mm/h, first-day deep percolation is 0.017279426 mm in Rust and
-0.01727943 mm in corrected Forest. Over the three years Rust produces
-10.66368 mm of deep percolation and Forest produces 9.45567 mm. The largest
-daily runoff difference for this soil occurs on 2021-04-02, with 16.12640 mm
-in Rust and 20.20114 mm in Forest. The
-[Forest work-package](https://github.com/wepp-in-the-woods/wepp-forest/blob/aebc25480/docs/work-packages/20261211_legacy_restrictive_percolation/package.md)
+0.01727943 mm in corrected Forest. The
+[restrictive-bed work-package](https://github.com/wepp-in-the-woods/wepp-forest/blob/aebc25480/docs/work-packages/20261211_legacy_restrictive_percolation/package.md)
 documents the boundary calculation and its reproducer.
+
+On 2021-04-02 both models received 21.68 mm of snowmelt. Correcting
+refreezing of infiltrated water in frozen soil reduced the daily runoff gap
+from 4.07474 mm to 0.06202 mm (Rust 16.084707 mm, Forest 16.02269 mm).
+Across 1,096 days, cumulative runoff is 141.19538 mm in Rust and 140.57550 mm
+in Forest. The largest remaining daily gap occurs on 2021-03-07, with
+5.8741245 mm in Rust and 5.736631 mm in Forest. The
+[refreezing work-package](https://github.com/wepp-in-the-woods/wepp-forest/blob/9abd7ac3a/docs/work-packages/20261211_frozen_zone_refreezing/package.md)
+includes the March 29 fine-cell regression and replay instructions.
 
 The local replay includes two further hillslopes with downstream OFEs. The
 table records the largest observed differences for the indicated quantities
