@@ -756,10 +756,7 @@ impl Frost {
             }
             // FRZNG accumulates ice in a thin incipient front before advancing it.
             let fine = &mut fine_layers[index];
-            if fine.slfsd_m < 0.001
-                && freeze_depth_m < 0.001
-                && unfrozen_depth_m - freeze_depth_m >= 0.001
-            {
+            if fine.slfsd_m < 0.001 && freeze_depth_m < 0.001 && frozen_fraction < 1. {
                 let water = freeze_depth_m * water_per_m;
                 fine.slsic_m += water;
                 fine.slsw_theta -= water / unfrozen_depth_m;
@@ -788,16 +785,11 @@ impl Frost {
                 fine.fgfrst = 2.;
                 return (0., true);
             }
-            let freeze_depth_m = if unfrozen_depth_m - freeze_depth_m < 0.001 {
-                unfrozen_depth_m
-            } else {
-                freeze_depth_m
-            };
             fine_layers[index].slsic_m += water_per_m * freeze_depth_m;
             fine_layers[index].slfsd_m += freeze_depth_m;
             // FRZNG reorients partial ice to the top when freezing advances.
             fine_layers[index].fgfrst = 2.;
-            energy_j_m2 -= FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 * water_per_m * freeze_depth_m;
+            energy_j_m2 = (energy_j_m2 - required_energy_j_m2).max(0.);
             Self::refresh_fine_frost_flag(&mut fine_layers[index]);
             return (energy_j_m2, true);
         }
@@ -2442,6 +2434,37 @@ mod tests {
     }
 
     #[test]
+    fn freeze_front_uses_only_available_cooling_near_a_cell_boundary() {
+        // Forest FRZNG work package 20261211_freeze_front_energy.
+        let layers = [FrostLayerWaterState::default()];
+        let latent = FROST_RUNTIME_LATENT_HEAT_WATER_J_M3;
+        for advance in [0.0009, 0.0011, 0.00195, 0.0022] {
+            let mut cells = [FrostFineLayerState {
+                layer_index: 1,
+                fine_layer_thickness_m: 0.01,
+                fgfrst: 2.,
+                slfsd_m: 0.008,
+                slsic_m: 0.002,
+                slsw_theta: 0.25,
+                ..Default::default()
+            }];
+            let energy = advance * 0.25 * latent;
+            for hour in [1., 2.] {
+                let prior_ice = cells[0].slsic_m;
+                let (remaining, _) =
+                    Frost::freeze_fine_front_step(&mut cells, &layers, energy, &mut 0.);
+                let depth = (0.008 + hour * advance).min(0.01);
+                let ice = cells[0].slsic_m;
+                assert!((cells[0].slfsd_m - depth).abs() < 2e-8);
+                assert_eq!(cells[0].fgfrst, if depth == 0.01 { 1. } else { 2. });
+                assert!((ice - depth * 0.25).abs() < 5e-10);
+                assert!(remaining >= 0.);
+                assert!(((ice - prior_ice) * latent - (energy - remaining)).abs() < 0.2);
+            }
+        }
+    }
+
+    #[test]
     fn thaw_returns_held_water_to_the_whole_open_cell() {
         // Forest's two-hour surface control, also mirrored at the bottom.
         for held_at_top in [true, false] {
@@ -2724,7 +2747,7 @@ mod tests {
     }
 
     #[test]
-    fn freezing_fraction_rounds_the_remaining_depth_before_the_one_mm_check() {
+    fn one_mm_remaining_stays_partial_at_the_available_cooling() {
         let mut cells = [FrostFineLayerState {
             layer_index: 1,
             fine_layer_thickness_m: 0.01,
@@ -2741,8 +2764,9 @@ mod tests {
             401_999.97,
             &mut bottom_water,
         );
-        assert_eq!(cells[0].slfsd_m, cells[0].fine_layer_thickness_m);
-        assert_eq!(cells[0].fgfrst, 1.);
+        assert!((cells[0].slfsd_m - 0.009).abs() < 1e-9);
+        assert!((cells[0].slsic_m - 0.0018).abs() < 5e-10);
+        assert_eq!(cells[0].fgfrst, 2.);
     }
 
     #[test]
