@@ -251,6 +251,38 @@ pub struct PondSediment {
     pub diameter_mm: [f32; 5],
 }
 
+/// One IMPINT size bin. Diameters are equivalent settling diameters in mm.
+pub struct PondSedimentBin {
+    pub lower_mm: f32,
+    pub upper_mm: f32,
+    pub mass_lb: f32,
+}
+
+/// Physical median diameter of exported or suspended large aggregates
+/// (Forest src/impmai.for). Supply just this class's bins, fine to coarse,
+/// and its total mass, as accumulated by the corresponding sediment path.
+pub fn large_aggregate_median_mm(bins: &[PondSedimentBin], class_mass_lb: f32) -> Option<f32> {
+    let scale = (0.6_f32 / 1.65).sqrt();
+    if class_mass_lb <= 0.001 {
+        return Some(bins.first()?.lower_mm / scale);
+    }
+
+    let mut cumulative_lb = 0.;
+    let mut previous_fraction = 0.;
+    for bin in bins {
+        cumulative_lb += bin.mass_lb;
+        let fraction = cumulative_lb / class_mass_lb;
+        if fraction >= 0.5 {
+            let position = (0.5 - previous_fraction) / (fraction - previous_fraction);
+            let lower = bin.lower_mm.log10();
+            let settling_mm = 10_f32.powf(lower + position * (bin.upper_mm.log10() - lower));
+            return Some(settling_mm / scale);
+        }
+        previous_fraction = fraction;
+    }
+    None
+}
+
 /// Mix connected channels at the WSHIMP inlet. The caller supplies their
 /// combined water volume as computed by WSHIQI.
 pub fn channel_sediment_inflow(channels: &[ChannelSediment], volume_m3: f32) -> PondSediment {
@@ -285,6 +317,28 @@ pub fn channel_sediment_inflow(channels: &[ChannelSediment], volume_m3: f32) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn large_aggregate_median_uses_the_occupied_bins_bounds() {
+        // Four log-spaced bins from IMPINT, with 0.4 mm physical diameter
+        // at the boundary between the second and third bins.
+        let scale = (0.6_f32 / 1.65).sqrt();
+        let ratio = (0.4 * scale / 0.0408).sqrt();
+        let median = |masses: [f32; 4]| {
+            let bins = std::array::from_fn::<_, 4, _>(|i| PondSedimentBin {
+                lower_mm: 0.0408 * ratio.powi(i as i32),
+                upper_mm: 0.0408 * ratio.powi(i as i32 + 1),
+                mass_lb: masses[i],
+            });
+            large_aggregate_median_mm(&bins, masses.iter().sum()).unwrap()
+        };
+        let finest = 0.0408 / scale;
+        assert!((median([0., 1., 0., 0.]) - 0.25652318).abs() < 1e-6);
+        assert!((median([0.25, 0., 0.75, 0.]) - 0.4 * ratio.powf(1. / 3.)).abs() < 1e-6);
+        assert!((median([0.5, 0., 0.5, 0.]) - finest * ratio).abs() < 1e-6);
+        assert_eq!(median([0., 0.001, 0., 0.]), finest);
+        assert_eq!(large_aggregate_median_mm(&[], 0.), None);
+    }
 
     #[test]
     fn mean_stage_matches_the_1980_culvert_replay() {
