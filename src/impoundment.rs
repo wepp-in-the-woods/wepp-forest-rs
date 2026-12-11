@@ -356,6 +356,36 @@ pub enum PondParticle {
     Sand,
 }
 
+/// Inlet concentration maxima for one pond, in mg/L. Forest src/impmai.for,
+/// impmon.for, impyr.for and impeos.for.
+#[derive(Default)]
+pub struct PondInletPeaks {
+    month: f32,
+    year: f32,
+    simulation: f32,
+}
+
+impl PondInletPeaks {
+    pub fn observe(&mut self, inlet: &PondSediment) {
+        let concentration = inlet.concentration_mg_l;
+        self.month = self.month.max(concentration);
+        self.year = self.year.max(concentration);
+        self.simulation = self.simulation.max(concentration);
+    }
+
+    pub fn close_month(&mut self) -> f32 {
+        std::mem::take(&mut self.month)
+    }
+
+    pub fn close_year(&mut self) -> f32 {
+        std::mem::take(&mut self.year)
+    }
+
+    pub fn simulation_peak(&self) -> f32 {
+        self.simulation
+    }
+}
+
 /// Monthly, annual or simulation trapping efficiency from period sediment masses.
 /// Forest src/impmon.for, impyr.for and impeos.for report N/A for zero inflow.
 pub fn pond_trapping_efficiency_percent(incoming_kg: f32, exported_kg: f32) -> Option<f32> {
@@ -572,6 +602,28 @@ mod tests {
                 assert!((bins.iter().sum::<f32>() - 500.).abs() < 1e-4);
             }
         }
+    }
+
+    #[test]
+    fn pond_inlet_peaks_close_each_reporting_period_independently() {
+        let mut peaks = PondInletPeaks::default();
+        for (months, annual) in [([778.06, 100.], 778.06), ([10., 0.], 10.)] {
+            for monthly in months {
+                if monthly > 0. {
+                    for concentration_mg_l in [monthly, monthly / 2.] {
+                        peaks.observe(&PondSediment {
+                            concentration_mg_l,
+                            fraction: [1., 0., 0., 0., 0.],
+                            diameter_mm: [0.002; 5],
+                        });
+                    }
+                }
+                assert_eq!(peaks.close_month(), monthly);
+            }
+            assert_eq!(peaks.close_year(), annual);
+        }
+        assert_eq!(peaks.close_year(), 0.);
+        assert_eq!(peaks.simulation_peak(), 778.06);
     }
 
     #[test]
