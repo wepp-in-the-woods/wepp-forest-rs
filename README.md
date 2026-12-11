@@ -656,6 +656,18 @@ to 0.6801084 mm. The local replay checks that Rust delivers 1.00 mm of rain
 plus each OFE's own opening snow water when the downstream packs empty.
 [Forest work-package and P325 reproducer](https://github.com/wepp-in-the-woods/wepp-forest/blob/421330687/docs/work-packages/20261211_local_winter_release/package.md)
 
+On December 9, 2004, the P10 rainfall-excess calculation produced 0.0702 mm
+before depression storage and zero local storm runoff. Downstream runon and
+soil-water return still supplied runoff. Forest IRS cleared the local excess
+duration and used the 8.8-hour rain duration for the return-flow peak. Rust
+had reused the excess intervals on the receivers and propagated a 1.297-hour
+effective duration through the five connected OFEs. Using only intervals
+that produced local storm runoff changes the last OFE's peak from 38.713 to
+5.706 mm/h and its sediment from 95.537 to 113.105 kg/m. The replay checks
+peak and sediment on all five OFEs. Across 2,180 outlet events the largest
+remaining sediment difference is 0.04965 kg/m against Forest's one-decimal
+outlet report.
+
 The manifest pins the five original model inputs and six support files per
 deck. Both models matched every daily OFE, element and outlet key. P1 added
 25,568 daily OFE records and seven outlet events. P10 added 40,175 daily OFE

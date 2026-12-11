@@ -80,6 +80,25 @@ def validate_equestrian_snow_release(daily_csv):
         raise ValueError("equestrian-bonheur P10 runoff on March 9 differs from corrected Forest")
 
 
+def validate_equestrian_return_flow_peak(element_csv):
+    # P10, December 9, 2004. Local excess is retained on the surface.
+    # All five connected OFEs use the final plane's 8.8-hour duration.
+    expected = {1: (5.455, .482), 2: (5.528, 11.151), 3: (5.616, 36.048),
+                4: (5.677, 69.539), 5: (5.706, 113.105)}
+    with element_csv.open() as stream:
+        for row in csv.DictReader(stream):
+            if (row["simulation_year"], row["julian_day"]) != ("3", "344"):
+                continue
+            ofe = int(row["ofe"])
+            peak, sediment = expected.pop(ofe)
+            if (float(row["storm_runoff_mm"]) != 0.
+                    or abs(float(row["peak_mm_h"]) - peak) > .00051
+                    or abs(float(row["sed_leave_kg_m"]) - sediment) > .000501):
+                raise ValueError(f"equestrian-bonheur December 9 return-flow peak or sediment on OFE {ofe}")
+    if expected:
+        raise ValueError(f"missing equestrian-bonheur December 9 OFEs: {sorted(expected)}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("forest", type=Path, help="Forest Git checkout containing the pinned release")
@@ -154,6 +173,7 @@ def main():
                 elif comp.get("rust") != n or comp["missing"] or comp["extra"]:
                     raise ValueError(f"{name}: Rust {mode} key regression")
 
+        validate_equestrian_return_flow_peak(dest/"equestrian-bonheur"/"element.csv")
         validate_equestrian_snow_release(dest/"equestrian-bonheur"/"daily.csv")
         validate_arcane_events(dest/"mdobre-arcane-conformation"/"element.csv")
 
