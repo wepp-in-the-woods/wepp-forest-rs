@@ -578,6 +578,41 @@ pub struct ChannelSediment {
     pub diameter_ft: [f32; 5],
 }
 
+/// Sediment published by WSHIMP after daily pond routing.
+pub struct PondSedimentRelease {
+    pub downstream: ChannelSediment,
+    pub event_load_lb: [f32; 5],
+    pub fraction: [f32; 5],
+}
+
+impl PondSedimentRelease {
+    /// All arrays use watershed class order. Fractions and median diameters
+    /// come from the pond solver. Forest src/wshimp.for.
+    pub fn from_export(
+        volume_m3: f32,
+        class_mass_kg: [f32; 5],
+        fraction: [f32; 5],
+        diameter_mm: [f32; 5],
+    ) -> Option<Self> {
+        if volume_m3 <= 0. {
+            return None;
+        }
+        Some(Self {
+            downstream: ChannelSediment {
+                volume_m3,
+                concentration_kg_m3: class_mass_kg.map(|kg| kg / volume_m3),
+                diameter_ft: diameter_mm.map(|mm| mm * (3.281 / 1000.)),
+            },
+            event_load_lb: class_mass_kg.map(|kg| kg / 0.4536),
+            fraction,
+        })
+    }
+
+    pub fn counts_as_outlet_event(&self, is_watershed_outlet: bool) -> bool {
+        is_watershed_outlet && self.downstream.volume_m3 >= 0.001
+    }
+}
+
 pub struct PondSediment {
     pub concentration_mg_l: f32,
     pub fraction: [f32; 5],
@@ -882,6 +917,32 @@ mod tests {
                 let bins = inlet.aggregate_inlet_concentrations(class, &edges).unwrap();
                 assert!((bins[3] / 500. - expected).abs() < 1e-6);
                 assert!((bins.iter().sum::<f32>() - 500.).abs() < 1e-4);
+            }
+        }
+    }
+
+    #[test]
+    fn trace_pond_releases_publish_each_sediment_class() {
+        let concentrations = [0.20, 0.10, 0.08, 0.04, 0.02];
+        let fractions = concentrations.map(|c| c / 0.44);
+        let diameters = [0.002, 0.010, 0.030, 0.480, 0.200];
+        assert!(PondSedimentRelease::from_export(0., [0.; 5], fractions, diameters).is_none());
+        for volume in [0.000999, 0.001, 0.001001] {
+            let mass = concentrations.map(|c| c * volume);
+            let release =
+                PondSedimentRelease::from_export(volume, mass, fractions, diameters).unwrap();
+            assert_eq!(release.fraction, fractions);
+            assert!(!release.counts_as_outlet_event(false));
+            assert_eq!(release.counts_as_outlet_event(true), volume >= 0.001);
+            for i in 0..5 {
+                assert!(
+                    (release.downstream.concentration_kg_m3[i] * volume - mass[i]).abs() < 1e-10
+                );
+                assert!((release.event_load_lb[i] * 0.4536 - mass[i]).abs() < 1e-10);
+                assert_eq!(
+                    release.downstream.diameter_ft[i],
+                    diameters[i] * (3.281 / 1000.)
+                );
             }
         }
     }
