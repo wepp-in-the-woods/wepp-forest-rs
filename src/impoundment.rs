@@ -1,6 +1,60 @@
 //! Impoundment inlets, hydraulic step accounting and sediment-fill reporting.
 //! Class order is clay, silt, small aggregates, large aggregates, sand.
 
+/// One stage-discharge function prepared by Forest src/impint.for.
+#[derive(Clone, Copy, Default)]
+pub struct RatingTerm {
+    pub a: f32,
+    pub b: f32,
+    pub c: f32,
+    pub d: f32,
+    pub e: f32,
+    pub adjustment_ft: f32,
+}
+
+/// The 15 outlet functions for one interval in the Forest transition table.
+pub struct OutletRegime {
+    pub lower_ft: f32,
+    pub upper_ft: f32,
+    pub floor_ft: f32,
+    pub terms: [RatingTerm; 15],
+}
+
+impl OutletRegime {
+    /// Forest src/impflo.for, IMPRATE. Discharge is in cubic feet per second.
+    pub fn discharge_cfs(&self, stage_ft: f32, tailwater_ft: f32) -> f32 {
+        let stage = stage_ft.max(self.floor_ft);
+        let head = |t: RatingTerm| stage - t.adjustment_ft;
+        let power = |t: RatingTerm| t.b * head(t).powf(t.c);
+        let pipe = |t: RatingTerm| {
+            if tailwater_ft > t.a {
+                t.b * (stage - (t.adjustment_ft + tailwater_ft - t.a)).powf(t.c)
+            } else {
+                power(t)
+            }
+        };
+        let inlet = |t: RatingTerm| t.a * (head(t) / t.b).powf(t.c);
+        let submerged = |t: RatingTerm| t.a * ((head(t) / t.b + t.c) / t.d).sqrt();
+        let [weir, orifice, drop_pipe, inlet1, sub1, pipe1, inlet2, sub2, pipe2, rockfill, spillway, barrier, riser, riser_orifice, riser_pipe] =
+            self.terms;
+        let x = head(spillway);
+        let y = stage - barrier.d;
+        power(weir).min(power(orifice)).min(pipe(drop_pipe))
+            + inlet(inlet1).min(submerged(sub1)).min(pipe(pipe1))
+            + inlet(inlet2).min(submerged(sub2)).min(pipe(pipe2))
+            + (inlet(rockfill) + rockfill.d * (stage - rockfill.e).powf(1.5))
+            + (spillway.a
+                + spillway.b * x
+                + spillway.c * x.powi(2)
+                + spillway.d * x.powi(3)
+                + spillway.e * x.powi(4))
+            + (barrier.a * head(barrier) + (barrier.b + barrier.c * y) * y.powf(1.5))
+            + (riser.a / (riser.b + riser.c / head(riser).powf(1.5)))
+                .min(riser_orifice.a * head(riser_orifice).sqrt())
+                .min(power(riser_pipe))
+    }
+}
+
 /// Daily outlet accounting for Forest src/impmai.for and src/impflo.for.
 /// The hydraulic solver supplies each accepted duration and closing discharge.
 pub struct PondOutletDay {
@@ -16,6 +70,21 @@ impl PondOutletDay {
             outflow_cfs: opening_outflow_cfs,
             released_ft3: 0.,
         }
+    }
+
+    /// Initialize the first day from storage with WSHIMP's zero tailwater.
+    /// Supply prepared regimes in ascending transition order, as in IMPINT.
+    pub fn from_opening_stage(stage_ft: f32, bed_ft: f32, regimes: &[OutletRegime]) -> Self {
+        let mut rate = 0.;
+        if stage_ft > bed_ft {
+            if let Some(regime) = regimes
+                .iter()
+                .find(|r| stage_ft >= r.lower_ft && stage_ft <= r.upper_ft)
+            {
+                rate = regime.discharge_cfs(stage_ft, 0.);
+            }
+        }
+        Self::new(rate)
     }
 
     /// Limit the proposed step to the next change in inlet rate or midnight.
@@ -176,6 +245,63 @@ pub fn channel_sediment_inflow(channels: &[ChannelSediment], volume_m3: f32) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opening_storage_rates_the_1980_culvert_without_inflow() {
+        // IMPINT's prepared regime 3, 1980 culvert replay in Forest work
+        // package 20261210_pond_opening_rating. Coefficient rows are a..e, ha.
+        let rows = [
+            [0., 0., 1., 0., 0., 0.],
+            [0., 0., 1., 0., 0., 0.],
+            [0., 1e8, 1., 0., 0., -200.],
+            [0.249753162, 0.519025326, 1.5625, 0., 0., 3.281],
+            [0.249753162, 1.00004876, -0.895, 0.0289, 0., 3.281],
+            [17.0050278, 0.419046998, 0.5, 0., 0., 0.600029528],
+            [0., 1., 1., 0., 0., 0.],
+            [1e8, 1., 1e8, 1., 0., 0.],
+            [0., 1e8, 1., 0., 0., -100.],
+            [0., 1., 1., 0., 0., 0.],
+            [0.; 6],
+            [0.; 6],
+            [0., 1., 1., 0., 0., -0.01],
+            [0.; 6],
+            [0., 0., 1., 0., 0., 0.],
+        ];
+        let terms = rows.map(|[a, b, c, d, e, adjustment_ft]| RatingTerm {
+            a,
+            b,
+            c,
+            d,
+            e,
+            adjustment_ft,
+        });
+        // An inactive culvert regime followed by the observed active regime.
+        let mut inactive = terms;
+        inactive[3].a = 0.;
+        inactive[3].adjustment_ft = 0.;
+        inactive[4].adjustment_ft = -1.;
+        inactive[5].adjustment_ft = 0.;
+        let regimes = [
+            OutletRegime {
+                lower_ft: 0.,
+                upper_ft: 3.281,
+                floor_ft: 0.,
+                terms: inactive,
+            },
+            OutletRegime {
+                lower_ft: 3.281,
+                upper_ft: 20.,
+                floor_ft: 5.,
+                terms,
+            },
+        ];
+        let opening =
+            |stage, bed| PondOutletDay::from_opening_stage(stage, bed, &regimes).outflow_cfs;
+        assert!((opening(2.438 * 3.281, 0.) - 1.139858).abs() < 0.000001);
+        assert_eq!(opening(0.5 * 3.281, 0.), 0.);
+        assert_eq!(opening(3.281, 0.), 0.);
+        assert_eq!(opening(8., 8.), 0.);
+    }
 
     #[test]
     fn pond_release_follows_the_accepted_step() {
