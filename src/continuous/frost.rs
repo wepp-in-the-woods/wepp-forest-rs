@@ -386,8 +386,19 @@ impl Frost {
             e.st_m = l.theta_m;
             e.soil_water_m = total_liquid + e.nwfrzz_m;
             e.yst_m = e.st_m;
-            if depth < 0.001 {
-                e.nwfrzz_m = 0.;
+            if depth < 0.001 && e.nwfrzz_m > 0. && l.dg_m >= WB11_ZERO_THRESHOLD {
+                // FRWATC already counted the reserve in the layer totals.
+                let cells = &mut fine[start..end];
+                let open: f32 = cells.iter().map(Self::fine_layer_unfrozen_depth_m).sum();
+                if open > 0. {
+                    let change = e.nwfrzz_m / open;
+                    for cell in cells {
+                        if Self::fine_layer_unfrozen_depth_m(cell) > 0. {
+                            cell.slsw_theta += change;
+                        }
+                    }
+                    e.nwfrzz_m = 0.;
+                }
             }
             start = end;
         }
@@ -2466,6 +2477,45 @@ mod tests {
         assert!(!cells[0].active_front());
         assert_eq!(ponded, 0.);
         assert!((cells[0].slsw_theta * thickness - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn retiring_frozen_zone_liquid_survives_an_unchanged_exchange() {
+        for (frozen, reserve) in [(0.000543284, 0.000054328), (0.0014, 0.00014), (0., 0.0001)] {
+            let mut cells = [0., frozen].map(|thickness| FrostFineLayerState {
+                fine_layer_thickness_m: 0.01,
+                slfsd_m: thickness,
+                slsic_m: 0.25 * thickness,
+                slsw_theta: 0.25,
+                ..Default::default()
+            });
+            let mut water = [FrostLayerWaterState {
+                dg_m: 0.02,
+                fine_layer_count: 2,
+                thetdr: 0.1,
+                ..Default::default()
+            }];
+            let mut exchange = [FrostLayerExchangeState {
+                nwfrzz_m: reserve,
+                ..Default::default()
+            }];
+            let open = 0.02 - frozen;
+            for _ in 0..2 {
+                Frost::aggregate_active_layers_from_fine_state(
+                    &mut cells,
+                    &mut exchange,
+                    &mut water,
+                );
+                assert!((exchange[0].soil_water_m - (0.25 * open + reserve)).abs() < 1e-9);
+                assert!((exchange[0].st_m - (0.15 * open + reserve)).abs() < 1e-9);
+                let retained = if frozen < 0.001 { 0. } else { reserve };
+                assert_eq!(exchange[0].nwfrzz_m, retained);
+                for cell in &cells {
+                    assert!((cell.slsw_theta - (0.25 + (reserve - retained) / open)).abs() < 1e-7);
+                }
+                Frost::ingress_layer(&mut cells, &mut exchange[0], &water[0], &mut 0.);
+            }
+        }
     }
 
     #[test]
