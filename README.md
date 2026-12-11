@@ -679,6 +679,21 @@ keys. The largest daily runoff difference over 120 years is 0.000015 mm. Tahoe m
 29 outlet keys with this correction.
 [Forest wind-height regression and Middlebourne replay](https://github.com/wepp-in-the-woods/wepp-forest/blob/1ae4b17f0/docs/work-packages/20261211_snowmelt_wind_height/package.md)
 
+Four more original P1 decks use the same Forest snowmelt reference. The
+precipitation column is the mean of the archived daily forcing over the
+simulated period. Both models reproduced the same daily, element and outlet
+dates on all four hillslopes.
+
+| Project | CLIGEN station | Period | Precipitation (mm/year) | Outlet events | Largest daily runoff difference (mm) |
+| --- | --- | --- | ---: | ---: | ---: |
+| Addicted-reservist | Alpine, Arizona | Synthetic years 1–100 | 569 | 100 | 0.002367 |
+| Shut-chlorofluorocarbon | Walden, Colorado | 1990–2010 | 662 | 0 | 0 |
+| Warming-championship | Headworks Portland Water, Oregon | 1980–2003 | 3,295 | 221 | 0.000080 |
+| Barred-pro | Alta, Utah | 1986–2024 | 1,140 | 222 | 0.000641 |
+
+At Alpine, the largest difference occurred on synthetic year 5, day 215.
+Forest reported 3.780760 mm of runoff and Rust reported 3.7831266 mm.
+
 The local replay includes two further hillslopes with downstream OFEs. The
 table records the largest observed differences for the indicated quantities
 at Rust `1353a69` against Forest `522319df2`. The dated comparator used by

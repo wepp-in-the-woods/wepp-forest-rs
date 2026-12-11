@@ -23,6 +23,14 @@ SNOWMELT_PIN = "1ae4b17f0fa0d945b4b853ddbb7586feef9d5630"
 COMMON_SUPPORT = "chan.inp chntyp.txt gwcoeff.txt pmetpara.txt wepp_ui.txt".split()
 # Project, hillslope number, first calendar year, years, OFEs, additional files, input manifest digest.
 CASES = [
+    ("addicted-reservist", 1, 1, 100, 1, ["tc.txt"],
+     "cfe55615fbef2782c4817111872b73743b0a756aa4803a904ad1b8d2e8f97a79"),
+    ("shut-chlorofluorocarbon", 1, 1990, 21, 1, ["snow.txt", "tc.txt"],
+     "4b91afe98253b67ce71bb84374d5e408b9a57f912ba557048e7326e6680452cb"),
+    ("warming-championship", 1, 1980, 24, 1, ["snow.txt", "tc.txt", "phosphorus.txt"],
+     "6ac8ef01112f64e87d513aea971669501de069901865b635cbe9589fec846c0a"),
+    ("barred-pro", 1, 1986, 39, 1, ["snow.txt", "tc.txt"],
+     "e934fbf062c917987b4e3ae9d00dff65773af9307841131020016c51bf20bc55"),
     ("declassified-ruse", 22, 1, 30, 1, ["tc.txt"],
      "d1e3c045e11a51cc970e4844bd2153af7a4774c70bdc5b0a40f60156b389c5ea"),
     ("august-settler", 130, 1980, 44, 1, ["snow.txt"],
@@ -160,9 +168,12 @@ def main():
     forest.chmod(0o755)
     mixed = mixed_binary(args.forest, dest, args.mixed_snow_hill)
     snowmelt = build_snowmelt_reference(args.forest, dest)
-    references = {"august-settler": (snowmelt, SNOWMELT_PIN),
-                  "plastic-bundling": (snowmelt, SNOWMELT_PIN),
-                  "meaningful-starvation": (mixed, MIXED_PIN)}
+    references = dict.fromkeys(
+        ("august-settler", "plastic-bundling", "addicted-reservist",
+         "shut-chlorofluorocarbon", "warming-championship", "barred-pro"),
+        (snowmelt, SNOWMELT_PIN),
+    )
+    references["meaningful-starvation"] = (mixed, MIXED_PIN)
     report = dict(forest_pin=PIN, mixed_snow_reference=dict(commit=MIXED_PIN, source_trees=MIXED_TREES), forest_sha256=sha256(forest.read_bytes()).hexdigest(),
                   rust_sha256=sha256(rust.read_bytes()).hexdigest(), cases={})
     for project, hill, start, years, ofes, extras, digest in CASES:
@@ -190,7 +201,11 @@ def main():
         print(project, result["status"], result.get("first", result.get("rust_signature", "")), flush=True)
     (dest/"report.json").write_text(json.dumps(report, indent=2) + "\n")
     if args.validate:
-        counts = {"declassified-ruse": (10957, 729, 9),
+        counts = {"addicted-reservist": (36524, 2493, 100),
+                  "shut-chlorofluorocarbon": (7670, 504, 0),
+                  "warming-championship": (8766, 780, 221),
+                  "barred-pro": (14245, 1144, 222),
+                  "declassified-ruse": (10957, 729, 9),
                   "august-settler": (16071, 1081, 29),
                   "plastic-bundling": (43829, 2951, 75),
                   "awake-versatility": (25568, 1694, 7),
