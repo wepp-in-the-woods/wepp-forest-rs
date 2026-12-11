@@ -1012,7 +1012,7 @@ impl Frost {
         let at_boundary = if top { i == 0 } else { i + 1 == fine.len() };
         if at_boundary {
             if retreat > 0.001 {
-                fine[i].slsw_theta += *held / retreat;
+                fine[i].slsw_theta += *held / open;
                 *held = 0.;
             }
             *held += displaced;
@@ -2439,6 +2439,48 @@ mod tests {
         assert!(!cells[0].active_front());
         assert_eq!(ponded, 0.);
         assert!((cells[0].slsw_theta * thickness - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn thaw_returns_held_water_to_the_whole_open_cell() {
+        // Forest's two-hour surface control, also mirrored at the bottom.
+        for held_at_top in [true, false] {
+            let mut cell = [FrostFineLayerState {
+                layer_index: 1,
+                fine_layer_thickness_m: 0.01,
+                fgfrst: 1.,
+                slfsd_m: 0.01,
+                slsic_m: 0.0025,
+                slsw_theta: 0.25,
+                ..Default::default()
+            }];
+            let mut exchange = [FrostLayerExchangeState::default()];
+            let mut held = 0.;
+            let mut opposite = 0.;
+            // Weak melt is held at the boundary. Melt from the opposite
+            // face opens the cell before the strong pulse returns the water.
+            for (same_face, flux) in [(true, 8.), (false, 35.), (true, 60.)] {
+                Frost::thaw_front(
+                    &mut cell,
+                    &mut exchange,
+                    &[FrostLayerWaterState::default()],
+                    0,
+                    flux * 3600.,
+                    same_face == held_at_top,
+                    if same_face { &mut held } else { &mut opposite },
+                );
+                let c = &cell[0];
+                let liquid = c.slsw_theta * (c.fine_layer_thickness_m - c.slfsd_m);
+                assert!((liquid + c.slsic_m + held + opposite - 0.0025).abs() < 1e-9);
+                if flux == 60. {
+                    assert_eq!(held, 0.);
+                } else {
+                    assert!(
+                        (held - 8. * 3600. / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3).abs() < 1e-10
+                    );
+                }
+            }
+        }
     }
 
     #[test]
