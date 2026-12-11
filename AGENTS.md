@@ -5,3 +5,13 @@ Search the pinned openWEPP tree for the implementation before translating a rout
 Land working translations even while their callers are under construction. Describe what the executable actually runs. Use a real deck as soon as pieces connect. When a number differs, save the input, date, quantity and both values so the next person can reproduce it. Keep moving on independent code.
 
 Build with Cargo. The sample and the side-by-side replay command are in README.md.
+
+## Comparing the models
+
+Use the production requirements to choose decks. Favor large differences in runoff, erosion and water balance across climates, soils and management. Check the soil version, parameter overrides, sidecars and hourly balance mode. Use pond cases when the task concerns ponds. The archived production deck inventory and staging code are in `tools/replay_local.py`.
+
+Record both source revisions and replay the entire preceding history for stateful events. Match rows by OFE, calendar year and Julian day. Record units, output precision, the largest daily difference and the full-period total. To trace an event, compare entering stocks and forcing first, then the updates within the day. Supply identical inputs to a single production routine in both models to distinguish an implementation difference from sensitivity to earlier state. Keep instrumentation and experimental substitutions in scratch copies.
+
+For a Rust defect, check the correction against native Forest with a focused regression and the affected deck. Run `cargo test --workspace --locked`, rebuild the release executable for the replay, and commit the verified change. Keep historical replay results tied to their revisions. A smaller runoff gap alone does not establish physical correctness.
+
+During an incongruence hunt, halt and report a confirmed Forest defect with the first reproducible input, routine, output and violated invariant. When authorized to patch Forest, resolve its default branch from the remote HEAD, use an isolated checkout, and follow its AGENTS.md. Put a bounded production-routine reproducer, parent failure, corrected result and deck impact in a Forest work-package. Review the Rust equivalent. Verify the remote default commit after landing Forest, and report the Rust commit and whether it was pushed. Compare unexpected gate failures against the parent before attributing them to the patch.
