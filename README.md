@@ -694,6 +694,28 @@ dates on all four hillslopes.
 At Alpine, the largest difference occurred on synthetic year 5, day 215.
 Forest reported 3.780760 mm of runoff and Rust reported 3.7831266 mm.
 
+The 23 archived local hillslopes use three soil formats according to their
+`.sol` headers: nine V7778, ten V9002 and four V9003. The separate
+delicate-game P1 and P165 fixtures also exercise V9003.
+
+| V9003 local deck | Soil conductivity adjustment | Period | Outlet events |
+| --- | --- | --- | ---: |
+| Apochromatic-eelgrass P23 | High-severity forest fire, enabled, 0.1 mm/h lower limit | 2020–2022 | 159 |
+| Srivas42-polymorphous-wok P36 | High-severity forest fire, enabled, 0.1 mm/h lower limit | 2007–2022 | 277 |
+| Backward-susurration P1 | Low-severity forest fire, disabled | 2020–2022 | 0 |
+| Doubting-miscarriage P1 | Tall grass, disabled | 2020–2022 | 0 |
+
+Both models matched all daily, element and outlet keys for these four
+decks. The largest daily runoff difference was on P36 on May 15, 2014
+(Forest 25.248620 mm, Rust 25.248596 mm).
+
+Two other archived formats exposed limits of end-to-end coverage. Forest
+completed the V7777 single-input-acceptance P1 run for 2020–2021. Rust
+rejected a nonfinite dew point on December 10, 2025 in the longer climate
+file. Forest completed the V9005 mipa-rap P1 run with its archived
+`p1.cov` sidecar. Rust stopped at the unsupported soil conductivity
+policy. Both probes used their original input data.
+
 The local replay includes two further hillslopes with downstream OFEs. The
 table records the largest observed differences for the indicated quantities
 at Rust `1353a69` against Forest `522319df2`. The dated comparator used by

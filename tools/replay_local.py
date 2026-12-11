@@ -23,6 +23,14 @@ SNOWMELT_PIN = "1ae4b17f0fa0d945b4b853ddbb7586feef9d5630"
 COMMON_SUPPORT = "chan.inp chntyp.txt gwcoeff.txt pmetpara.txt wepp_ui.txt".split()
 # Project, hillslope number, first calendar year, years, OFEs, additional files, input manifest digest.
 CASES = [
+    ("apochromatic-eelgrass", 23, 2020, 3, 1, ["snow.txt"],
+     "ac4b186fe28be09dbbbc1b0f8ef1b4be641dcd69f707a695e89da37cb5185536"),
+    ("srivas42-polymorphous-wok", 36, 2007, 16, 1, ["snow.txt"],
+     "21edb1f2420abf218b040797c3044823f79fee322818e564e0f5f7831540e986"),
+    ("backward-susurration", 1, 2020, 3, 1, ["snow.txt"],
+     "bc6dc8e12704f70bcacce156031790363a90d6733bc637d7f36ecfdc3f208c96"),
+    ("doubting-miscarriage", 1, 2020, 3, 1, ["snow.txt"],
+     "fa17e4564bc0cfeaad67f68c7e367eedea53a6c9a712d383f127824008f6f466"),
     ("addicted-reservist", 1, 1, 100, 1, ["tc.txt"],
      "cfe55615fbef2782c4817111872b73743b0a756aa4803a904ad1b8d2e8f97a79"),
     ("shut-chlorofluorocarbon", 1, 1990, 21, 1, ["snow.txt", "tc.txt"],
@@ -170,7 +178,9 @@ def main():
     snowmelt = build_snowmelt_reference(args.forest, dest)
     references = dict.fromkeys(
         ("august-settler", "plastic-bundling", "addicted-reservist",
-         "shut-chlorofluorocarbon", "warming-championship", "barred-pro"),
+         "shut-chlorofluorocarbon", "warming-championship", "barred-pro",
+         "apochromatic-eelgrass", "srivas42-polymorphous-wok",
+         "backward-susurration", "doubting-miscarriage"),
         (snowmelt, SNOWMELT_PIN),
     )
     references["meaningful-starvation"] = (mixed, MIXED_PIN)
@@ -201,7 +211,11 @@ def main():
         print(project, result["status"], result.get("first", result.get("rust_signature", "")), flush=True)
     (dest/"report.json").write_text(json.dumps(report, indent=2) + "\n")
     if args.validate:
-        counts = {"addicted-reservist": (36524, 2493, 100),
+        counts = {"apochromatic-eelgrass": (1096, 219, 159),
+                  "srivas42-polymorphous-wok": (5844, 644, 277),
+                  "backward-susurration": (1096, 72, 0),
+                  "doubting-miscarriage": (1096, 72, 0),
+                  "addicted-reservist": (36524, 2493, 100),
                   "shut-chlorofluorocarbon": (7670, 504, 0),
                   "warming-championship": (8766, 780, 221),
                   "barred-pro": (14245, 1144, 222),
