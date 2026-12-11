@@ -268,6 +268,19 @@ impl PondStageArea {
     }
 }
 
+/// Accepted sediment-routing interval volumes, in cubic feet (Forest IMPMAI).
+pub struct PondRoutingVolumes {
+    pub opening: f32,
+    pub closing: f32,
+    pub inflow: f32,
+    pub outflow: f32,
+}
+
+pub struct PondBinFlux {
+    pub deposited_lb: f32,
+    pub exported_lb: f32,
+}
+
 /// Suspended sediment in one active IMPMAI size subclass.
 pub struct SuspendedSedimentBin {
     pub concentration_lb_ft3: f32,
@@ -315,6 +328,59 @@ pub struct PondCleanoutMass {
 }
 
 impl PondCleanoutMass {
+    /// Apply the empirical deposition estimate, route the available subclass
+    /// mass and retain the closing suspension. Forest src/impmai.for, IMPBINMASS.
+    pub fn route_bin(
+        &mut self,
+        volumes: &PondRoutingVolumes,
+        bin: &mut SuspendedSedimentBin,
+        inlet_lb_ft3: f32,
+        proposed_deposition_lb: f32,
+    ) -> PondBinFlux {
+        let c0 = f64::from(bin.concentration_lb_ft3);
+        let v1 = f64::from(volumes.closing);
+        let outlet = f64::from(volumes.outflow);
+        let available =
+            f64::from(volumes.opening) * c0 + f64::from(volumes.inflow) * f64::from(inlet_lb_ft3);
+        let mut deposited = f64::from(proposed_deposition_lb.max(0.)).min(available) as f32;
+        let left = (available - f64::from(deposited)).max(0.);
+        bin.concentration_lb_ft3 = 0.;
+        let exported = if v1 > 0. {
+            let c1 = (left - 0.5 * outlet * c0) / (v1 + 0.5 * outlet);
+            bin.concentration_lb_ft3 = c1.max(0.) as f32;
+            left.min(0.5 * outlet * (c0 + f64::from(bin.concentration_lb_ft3))) as f32
+        } else if outlet > 0. {
+            left as f32
+        } else {
+            deposited = available as f32;
+            0.
+        };
+        self.record_deposition_lb(deposited);
+        PondBinFlux {
+            deposited_lb: deposited,
+            exported_lb: exported,
+        }
+    }
+
+    /// Daily infiltration and evaporation have no particulate outlet. Return
+    /// deposition (lb) for the bed-volume calculation when the pond dries.
+    pub fn apply_water_loss_to_bin(
+        &mut self,
+        bin: &mut SuspendedSedimentBin,
+        before_ft3: f32,
+        after_ft3: f32,
+    ) -> f32 {
+        let mass = bin.concentration_lb_ft3 * before_ft3;
+        if after_ft3 > 0. {
+            bin.concentration_lb_ft3 = mass / after_ft3;
+            0.
+        } else {
+            bin.concentration_lb_ft3 = 0.;
+            self.record_deposition_lb(mass);
+            mass
+        }
+    }
+
     /// Record the model's subclass deposition before conversion to bed volume.
     pub fn record_deposition_lb(&mut self, mass: f32) {
         self.bed_lb += f64::from(mass);
@@ -696,9 +762,18 @@ pub fn hillslope_sediment_inflow(
     diameter_m: [f32; 5],
 ) -> PondSediment {
     let volume = hillslope_water_inflow(hill).0;
+    let load = hill.classes.iter().sum::<f64>();
+    let shares = fraction.iter().map(|&x| f64::from(x)).sum::<f64>();
+    let fraction = if shares > 0. {
+        fraction.map(|x| (f64::from(x) / shares) as f32)
+    } else if load > 0. && volume > 0. {
+        hill.classes.map(|x| (x / load) as f32)
+    } else {
+        fraction
+    };
     PondSediment {
         concentration_mg_l: if volume > 0. {
-            (hill.classes.iter().sum::<f64>() / f64::from(volume) * 1000.) as f32
+            (load / f64::from(volume) * 1000.) as f32
         } else {
             0.
         },
@@ -931,6 +1006,66 @@ mod tests {
         let surface = pond.stage_after_bed_change(initial, bed, 0.);
         let volume_m3 = pond.water_volume_ft3(surface, 0.) / 3.281_f32.powi(3);
         assert!((volume_m3 - 854.867676).abs() < 0.001);
+    }
+
+    #[test]
+    fn rounded_pass_fractions_allocate_the_entire_hillslope_load() {
+        let hill = crate::pass_day::HillDay {
+            surface: 1.,
+            classes: [1., 0., 0., 0., 3.],
+            ..Default::default()
+        };
+        let rounded = [0.062400, 0.088529, 0.28147, 0.46871, 0.098885];
+        let inflow = hillslope_sediment_inflow(&hill, rounded, [0.; 5]);
+        assert!((inflow.fraction.iter().sum::<f32>() - 1.).abs() < 1e-7);
+        let inferred = hillslope_sediment_inflow(&hill, [0.; 5], [0.; 5]);
+        assert_eq!(inferred.fraction, [0.25, 0., 0., 0., 0.75]);
+    }
+
+    #[test]
+    fn pond_bin_routes_only_available_mass() {
+        let mut balance = PondCleanoutMass::default();
+        for (v1, out, potential, expected) in [
+            (8., 4., 3., [1.7, 7.4, 3.]),
+            (8., 4., 30., [0., 0., 24.]),
+            (8., 4., 23., [0., 1., 23.]),
+            (0., 4., 3., [0., 21., 3.]),
+            (0., 0., 3., [0., 0., 24.]),
+        ] {
+            let v = PondRoutingVolumes {
+                opening: 10.,
+                closing: v1,
+                inflow: 2.,
+                outflow: out,
+            };
+            let mut bin = SuspendedSedimentBin {
+                concentration_lb_ft3: 2.,
+                settling_stage_ft: 2.,
+                settling_velocity_ft_s: 0.,
+            };
+            let flux = balance.route_bin(&v, &mut bin, 2., potential);
+            assert_eq!(
+                [
+                    bin.concentration_lb_ft3,
+                    flux.exported_lb,
+                    flux.deposited_lb
+                ],
+                expected
+            );
+            assert!(
+                (v1 * bin.concentration_lb_ft3 + flux.exported_lb + flux.deposited_lb - 24.).abs()
+                    < 3e-6
+            );
+        }
+        let mut bin = SuspendedSedimentBin {
+            concentration_lb_ft3: 2.,
+            settling_stage_ft: 2.,
+            settling_velocity_ft_s: 0.,
+        };
+        assert_eq!(balance.apply_water_loss_to_bin(&mut bin, 4., 2.), 0.);
+        assert_eq!(bin.concentration_lb_ft3, 4.);
+        assert_eq!(balance.apply_water_loss_to_bin(&mut bin, 2., 0.), 8.);
+        assert_eq!(bin.concentration_lb_ft3, 0.);
     }
 
     #[test]
