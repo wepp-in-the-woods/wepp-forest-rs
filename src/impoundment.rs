@@ -348,12 +348,28 @@ impl PondAggregate {
     }
 }
 
+#[derive(Clone, Copy)]
+pub enum PondParticle {
+    Clay,
+    Silt,
+    Aggregate(PondAggregate),
+    Sand,
+}
+
 impl PondSediment {
-    /// Allocate this class's inlet concentration (mg/L) across IMPINT's
-    /// ordered equivalent-diameter bin edges (mm). Forest WSHIMP and IMPAGG.
     pub fn aggregate_inlet_concentrations(
         &self,
         aggregate: PondAggregate,
+        edges_mm: &[f32],
+    ) -> Option<Vec<f32>> {
+        self.inlet_concentrations(PondParticle::Aggregate(aggregate), edges_mm)
+    }
+
+    /// Distribute one class's inlet concentration (mg/L) across IMPINT's
+    /// ordered settling-diameter bin edges (mm). Forest WSHIMP and IMPBINS.
+    pub fn inlet_concentrations(
+        &self,
+        particle: PondParticle,
         edges_mm: &[f32],
     ) -> Option<Vec<f32>> {
         if edges_mm.len() < 2
@@ -363,11 +379,19 @@ impl PondSediment {
         {
             return None;
         }
-        let class = match aggregate {
-            PondAggregate::Small => 2,
-            PondAggregate::Large => 3,
+        let (class, scale) = match particle {
+            PondParticle::Clay => (0, 1.),
+            PondParticle::Silt => (1, 1.),
+            PondParticle::Aggregate(aggregate) => (
+                match aggregate {
+                    PondAggregate::Small => 2,
+                    PondAggregate::Large => 3,
+                },
+                aggregate.settling_scale(),
+            ),
+            PondParticle::Sand => (4, 1.),
         };
-        let median = self.diameter_mm[class] * aggregate.settling_scale();
+        let median = self.diameter_mm[class] * scale;
         let concentration = self.concentration_mg_l * self.fraction[class];
         let count = edges_mm.len() - 1;
         let mut bins = vec![concentration / (2. * count as f32); count];
@@ -517,6 +541,28 @@ mod tests {
                 assert!((bins.iter().sum::<f32>() - 500.).abs() < 1e-4);
             }
         }
+    }
+
+    #[test]
+    fn mineral_inlet_bins_conserve_each_class_at_physical_diameter_limits() {
+        // January 1980 PASS silt median, including WSHIMP's length conversion.
+        let inlet = PondSediment {
+            concentration_mg_l: 80.,
+            fraction: [0.2, 0.5, 0., 0., 0.3],
+            diameter_mm: [0.001, (0.000004 * 3.281) * (1000. / 3.281), 0., 0., 1.],
+        };
+        for (class, edges, expected) in [
+            (PondParticle::Clay, [0.001, 0.002, 0.004], [12., 4.]),
+            (PondParticle::Sand, [0.063, 0.2, 1.], [6., 18.]),
+        ] {
+            assert_eq!(inlet.inlet_concentrations(class, &edges).unwrap(), expected);
+        }
+        assert_eq!(
+            inlet
+                .inlet_concentrations(PondParticle::Silt, &[0.004, 0.006, 0.010, 0.02, 0.04])
+                .unwrap(),
+            [25., 5., 5., 5.]
+        );
     }
 
     #[test]
