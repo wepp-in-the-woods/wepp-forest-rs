@@ -556,7 +556,7 @@ pub fn erosion_yalin_with_class_shares(
         if delta > 0.0 {
             let sigma = delta * 2.45 * class.spg.powf(-0.4) * ycrit.sqrt();
             deltas[index] = delta;
-            p[index] = yalcon * delta * (1.0 - (1.0 + sigma).ln() / sigma);
+            p[index] = yalcon * delta * crate::yalin_factor(sigma);
             t += delta;
         }
     }

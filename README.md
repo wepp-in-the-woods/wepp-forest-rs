@@ -737,6 +737,18 @@ in Forest. The largest remaining daily gap occurs on 2021-03-07, with
 [refreezing work-package](https://github.com/wepp-in-the-woods/wepp-forest/blob/9abd7ac3a/docs/work-packages/20261211_frozen_zone_refreezing/package.md)
 includes the March 29 fine-cell regression and replay instructions.
 
+On Hangman P181, March 31, 2009 (day 90), legacy Forest 260803 routed
+1.40132979e-12 nondimensional sediment load into enrichment at OFE 5,
+segment 2, with zero incoming and interrill sediment. In class 1, positive
+excess shear gave sigma 2.07994060e-4 but negative transport capacity.
+The normalized transport coefficient was −5.29437720e-8. Replaying the
+same inputs with the [stable Forest Yalin factor](https://github.com/wepp-in-the-woods/wepp-forest/commit/ba9f2ad91)
+changed that coefficient to +2.53742996e-7. OFE 6 received zero sediment
+and the 17-year replay completed with class-supply checks enabled.
+Rust hillslope and channel capacity now share this stable evaluation;
+the Rust Hangman check uses the captured sigma because the executable
+does not support the full management schedule.
+
 The local replay includes two further hillslopes with downstream OFEs. The
 table records the largest observed differences for the indicated quantities
 at Rust `1353a69` against Forest `522319df2`. The dated comparator used by

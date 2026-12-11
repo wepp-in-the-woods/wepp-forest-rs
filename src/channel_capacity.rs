@@ -97,11 +97,7 @@ fn ws18_trncap_initial_state(
             p[k] = 0.0;
         } else {
             let sigma = delta_k * 2.45 * crspg[k].powf(-0.4) * ycrit.sqrt();
-            if sigma <= WS10_ZERO_THRESHOLD {
-                p[k] = 0.0;
-            } else {
-                p[k] = WS18_YALCON * delta_k * (1.0 - ((1.0 / sigma) * (1.0 + sigma).ln()));
-            }
+            p[k] = WS18_YALCON * delta_k * wepp_forest_rs::yalin_factor(sigma);
         }
         delta[k] = delta_k;
         t += delta_k;
