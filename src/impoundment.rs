@@ -203,26 +203,83 @@ pub fn settle_no_flow_day(
     bed_ft: f32,
     bins: &mut [SuspendedSedimentBin],
 ) -> f32 {
-    if surface_ft > bed_ft {
-        let volume = geometry.water_volume_ft3(surface_ft, bed_ft);
-        for bin in bins.iter_mut() {
-            bin.settling_stage_ft -= bin.settling_velocity_ft_s * 24. * 3600.;
-            if bin.settling_stage_ft <= bed_ft {
-                bin.settling_stage_ft = bed_ft;
-                bin.concentration_lb_ft3 = 0.;
-            } else {
+    PondCleanoutMass::default().settle_no_flow_day(geometry, surface_ft, bed_ft, bins)
+}
+
+/// One detailed cleanout event in the Forest ENDCHN loss report.
+pub struct PondCleanoutEvent {
+    pub number: u32,
+    pub volume_m3: f32,
+    pub julian_day: u16,
+    pub calendar_year: i32,
+    pub bed_stage_m: f32,
+}
+
+impl std::fmt::Display for PondCleanoutEvent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "No. {:3} cleaned out {:10.2} m^3 sediment at Day {:3} of Year {:4} sed-stage={:8.2} m",
+            self.number, self.volume_m3, self.julian_day, self.calendar_year, self.bed_stage_m
+        )
+    }
+}
+
+/// Simulated deposition only. An initial bed has geometry but no simulated
+/// input mass. Forest src/impmai.for and src/impday.for.
+#[derive(Default)]
+pub struct PondCleanoutMass {
+    bed_lb: f64,
+    removed_lb: f64,
+}
+
+impl PondCleanoutMass {
+    /// Record the model's subclass deposition before conversion to bed volume.
+    pub fn record_deposition_lb(&mut self, mass: f32) {
+        self.bed_lb += f64::from(mass);
+    }
+
+    pub fn clean_out(&mut self) {
+        self.removed_lb += std::mem::take(&mut self.bed_lb);
+    }
+
+    pub fn stored_kg(&self, cumulative_in_kg: f32, cumulative_export_kg: f32) -> f32 {
+        (f64::from(cumulative_in_kg) - f64::from(cumulative_export_kg) - self.removed_lb * 0.4536)
+            as f32
+    }
+
+    /// Settle suspended bins and credit the same deposited mass to the bed.
+    pub fn settle_no_flow_day(
+        &mut self,
+        geometry: &PondStageArea,
+        surface_ft: f32,
+        bed_ft: f32,
+        bins: &mut [SuspendedSedimentBin],
+    ) -> f32 {
+        if surface_ft > bed_ft {
+            let volume = geometry.water_volume_ft3(surface_ft, bed_ft);
+            for bin in bins.iter_mut() {
+                bin.settling_stage_ft -= bin.settling_velocity_ft_s * 24. * 3600.;
                 let mass = bin.concentration_lb_ft3 * volume;
-                let settling_volume = geometry.water_volume_ft3(bin.settling_stage_ft, bed_ft);
-                let deposited = mass / settling_volume
-                    * bin.settling_velocity_ft_s
-                    * geometry.area_ft2(bin.settling_stage_ft)
-                    * 24.
-                    * 3600.;
-                bin.concentration_lb_ft3 = (mass - deposited.min(mass)) / volume;
+                if bin.settling_stage_ft <= bed_ft {
+                    self.record_deposition_lb(mass);
+                    bin.settling_stage_ft = bed_ft;
+                    bin.concentration_lb_ft3 = 0.;
+                } else {
+                    let settling_volume = geometry.water_volume_ft3(bin.settling_stage_ft, bed_ft);
+                    let deposited = mass / settling_volume
+                        * bin.settling_velocity_ft_s
+                        * geometry.area_ft2(bin.settling_stage_ft)
+                        * 24.
+                        * 3600.;
+                    let deposited = deposited.min(mass);
+                    self.record_deposition_lb(deposited);
+                    bin.concentration_lb_ft3 = (mass - deposited) / volume;
+                }
             }
         }
+        bins.iter().map(|bin| bin.concentration_lb_ft3).sum()
     }
-    bins.iter().map(|bin| bin.concentration_lb_ft3).sum()
 }
 
 /// Overtopping day counts for one pond (Forest IMPDAY, IMPYR and IMPEOS).
@@ -666,6 +723,50 @@ mod tests {
         assert_eq!(pond_outlet_peak_mg_l(0., 5., &[], 0.), 0.);
         assert_eq!(pond_outlet_peak_mg_l(0., 5., &[1., 3., 2.], 2.), 3.);
         assert_eq!(pond_outlet_peak_mg_l(0., 5., &[1.], 2.), 2.);
+    }
+
+    #[test]
+    fn cleanout_report_matches_january_1980_replay() {
+        let event = PondCleanoutEvent {
+            number: 1,
+            volume_m3: 0.01,
+            julian_day: 2,
+            calendar_year: 1980,
+            bed_stage_m: 0.,
+        };
+        assert_eq!(event.to_string(),
+            "No.   1 cleaned out       0.01 m^3 sediment at Day   2 of Year 1980 sed-stage=    0.00 m");
+        let mut balance = PondCleanoutMass::default();
+        balance.record_deposition_lb(20.893393 / 0.4536);
+        balance.clean_out();
+        assert_eq!(format!("{:.2}", balance.stored_kg(21.06, 0.)), "0.17");
+    }
+
+    #[test]
+    fn cleanout_removes_only_accumulated_bed_mass_once() {
+        let mut balance = PondCleanoutMass::default();
+        let geometry = PondStageArea {
+            base_area_ft2: 1.,
+            coefficient: 0.,
+            exponent: 1.,
+        };
+        let bin = |velocity| SuspendedSedimentBin {
+            concentration_lb_ft3: 1.,
+            settling_stage_ft: 2.,
+            settling_velocity_ft_s: velocity,
+        };
+        let mut bins = [bin(1.), bin(0.)];
+        // Two pounds settle and two remain suspended.
+        let remaining = balance.settle_no_flow_day(&geometry, 2., 0., &mut bins);
+        assert_eq!(remaining, 1.);
+        balance.record_deposition_lb(3.); // deposition during routed inflow
+        assert_eq!(balance.stored_kg(12., 2.), 10.);
+        balance.clean_out();
+        balance.clean_out();
+        assert_eq!(balance.stored_kg(12., 2.), (10.0_f64 - 5. * 0.4536) as f32);
+        balance.record_deposition_lb(1.);
+        balance.clean_out();
+        assert_eq!(balance.stored_kg(12., 2.), (10.0_f64 - 6. * 0.4536) as f32);
     }
 
     #[test]
