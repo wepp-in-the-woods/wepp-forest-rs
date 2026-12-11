@@ -332,17 +332,17 @@ impl Reach {
             qref = qref.max(top[i]).max(top[i] + 0.5 * side[i]);
         }
         qref *= 0.5;
-        if qref <= EPS && self.nodes.iter().skip(1).any(|q| *q != 0.) {
+        if qref <= EPS && self.prev_ref > qref && self.nodes.iter().skip(1).any(|q| *q != 0.) {
             qref = self.prev_ref;
         }
-        if qref > EPS {
+        if qref > 0. {
             self.prev_ref = qref;
         }
         let y = manning.depth(g, qref);
         let ck = g.celerity(qref, y);
         let n = (g.length / if ck > 0. { DT * ck } else { 1. }).clamp(1., 101.) as usize;
         let dx = g.length / n as f32;
-        let (tk, cx) = if qref > EPS && ck > 1e-12 {
+        let (tk, cx) = if qref > 0. && ck > 0. {
             let denominator = g.top_width(y) * ck * g.slope * dx;
             let weight = if denominator.abs() > 1e-12 {
                 (0.5 * (1. - qref / denominator)).max(-10.)

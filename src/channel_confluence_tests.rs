@@ -224,9 +224,9 @@ fn empty_confluence_with_lateral_loss_before_a_short_pulse() {
             &mut Manning::default(),
         )
         .unwrap();
-    assert!((out[47] - 1.06377724e-8).abs() < 1e-14);
-    assert!((volume - 6.38266346e-6).abs() < 6e-12);
-    assert_eq!(out.iter().filter(|q| **q > 0.).count(), 1);
+    // The trace pulse attenuates below the published-outlet cutoff.
+    assert_eq!(out, [0.; N + 1]);
+    assert_eq!(volume, 0.);
 }
 
 #[test]
@@ -309,4 +309,68 @@ fn midnight_only_mc4_export_counts_half_an_interval() {
     assert!(out[1..].iter().all(|&q| q == 0.));
     assert_eq!(volume, 0.5 * DT * out[0]);
     assert_eq!(peak_time(&out, out[0]), 0);
+}
+
+#[test]
+fn trace_pulse_crosses_old_threshold_without_instant_outflow() {
+    let geometry = Geometry {
+        width: 3.,
+        length: 5000.,
+        slope: 0.001,
+        rough: 0.05,
+        focal: 0.375,
+        critical_outlet: false,
+    };
+    let hills = std::array::from_fn(|_| Hill::default());
+    // Native MC4 driver cases 12, 14, 13, respectively (600-second grid).
+    for (volume, store) in [
+        (7.19999e-5, 7.19283271e-5),
+        (7.2e-5, 7.19285745e-5),
+        (7.20001e-5, 7.19286400e-5),
+    ] {
+        let mut reach = Reach::default();
+        let mut manning = Manning::default();
+        reach.route(&geometry, &hills, 0., 0.).unwrap();
+        let mut inlet = [0.; N + 1];
+        inlet[138..144].fill(volume / 3600.);
+        let (out, exported, _) = reach
+            .route_network(&geometry, &hills, 0., 0., &[&inlet], &mut manning)
+            .unwrap();
+        assert_eq!(out, [0.; N + 1]);
+        assert_eq!(exported, 0.);
+        assert!((reach.storage - store).abs() < 2e-10);
+        assert_eq!(reach.prev_ref, inlet[138] * 0.5);
+        let interior = reach.nodes.clone();
+        reach.route(&geometry, &hills, 0., 0.).unwrap();
+        assert_eq!(reach.prev_ref, inlet[138] * 0.5);
+        assert_ne!(reach.nodes, interior);
+    }
+}
+
+#[test]
+fn short_reach_delivers_trace_pulse_after_transit() {
+    let geometry = Geometry {
+        width: 3.,
+        length: 6.,
+        slope: 0.001,
+        rough: 0.05,
+        focal: 0.375,
+        critical_outlet: false,
+    };
+    let hills = std::array::from_fn(|_| Hill::default());
+    let mut inlet = [0.; N + 1];
+    inlet[138..144].fill(7.19999e-5 / 3600.);
+    let (out, volume, _) = Reach::default()
+        .route_network(
+            &geometry,
+            &hills,
+            0.,
+            0.,
+            &[&inlet],
+            &mut Manning::default(),
+        )
+        .unwrap();
+    assert!((volume - 3.40670049e-5).abs() < 2e-10);
+    let first = out.iter().position(|&rate| rate > 0.).unwrap();
+    assert_eq!(first, 141);
 }
