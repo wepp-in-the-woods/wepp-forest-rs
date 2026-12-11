@@ -2,7 +2,7 @@
 //! port. The flow composition `frcflw` is per-quantum solver state,
 //! blended at every enrichment call point (`enrich.for` do-10),
 //! re-proportioned through each deposition region (do-30 analytic
-//! per-class solution + the label-50 `sedmax` reproportion loop), and
+//! per-class solution and supply-constrained redistribution), and
 //! summarized at the OFE end as the specific-surface-area enrichment
 //! ratio (`iendfg` arm). Source-intent: `enrich.for` +
 //! `route.for:235/250/448/473` call points. The TOTAL load remains the
@@ -19,14 +19,8 @@ const ENRICH_MAX_PHI: f64 = 100_000.0;
 const ENRICH_PKRO_ZERO: f64 = 1.0e-15;
 /// Legacy `term4a` underflow floor (`enrich.for`: 1e-8).
 const ENRICH_TERM4A_FLOOR: f64 = 1.0e-8;
-/// Legacy per-class load floor after normalization (`enrich.for`: 1e-15).
-const ENRICH_GEND_FLOOR: f64 = 1.0e-15;
 /// Legacy `ldtop` activation threshold for the do-10 blend (1e-5).
 const ENRICH_BLEND_LDTOP_MIN: f64 = 1.0e-5;
-/// Documented deviation: the legacy label-50 reproportion loop
-/// (`go to 50` while any class caps at `sedmax`) has no iteration bound;
-/// a bounded port fails closed instead of spinning.
-const ENRICH_MAX_REPROPORTION_ITERS: usize = 64;
 /// Legacy SSA constants (`enrich.for:187-190`), m²/g-class scale.
 const SSA_SAND: f64 = 0.05;
 const SSA_SILT: f64 = 4.0;
@@ -66,6 +60,64 @@ pub struct Wave1EnrichmentState {
     pub xdetst: f64,
     /// Specific-surface-area enrichment ratio, set by the terminal call.
     pub enrichment_ratio: Option<f64>,
+}
+
+// Forest ENRCLASSES. Each redistribution fixes at least one class at its
+// supply limit. Uncapped classes keep their relative analytic weights.
+fn allocate_classes(
+    target: f64,
+    mut weights: [f64; CLASS_COUNT],
+    supply: [f64; CLASS_COUNT],
+) -> Result<[f64; CLASS_COUNT], DirectRuntimeError> {
+    let mut fractions = [0.; CLASS_COUNT];
+    if target <= 0. {
+        return Ok(fractions);
+    }
+    let supply = supply.map(|value| value.max(0.));
+    let total = supply.iter().sum::<f64>();
+    if target - total > CLASS_COUNT as f64 * f64::EPSILON * target || total == 0. {
+        return Err(DirectRuntimeError::ClassSupplyDeficit {
+            routed: target,
+            supply,
+        });
+    }
+    let feasible = target.min(total);
+    // Allocate in fractions of the target so a trace target does not
+    // underflow when split into otherwise representable class fractions.
+    let mut capacity = supply.map(|cap| cap.min(feasible) / feasible);
+    let mut remaining = 1.;
+    for _ in 0..CLASS_COUNT {
+        for (w, cap) in weights.iter_mut().zip(capacity) {
+            if cap == 0. {
+                *w = 0.;
+            }
+        }
+        let mut sum = weights.iter().sum::<f64>();
+        if sum == 0. {
+            weights = core::array::from_fn(|i| if capacity[i] > 0. { supply[i] } else { 0. });
+            sum = weights.iter().sum();
+        }
+        if remaining <= 0. || sum == 0. {
+            break;
+        }
+        let shares = weights.map(|w| remaining * (w / sum));
+        let mut capped = false;
+        for i in 0..CLASS_COUNT {
+            if shares[i] > capacity[i] {
+                fractions[i] = capacity[i];
+                capacity[i] = 0.;
+                capped = true;
+            }
+        }
+        if !capped {
+            for i in 0..CLASS_COUNT {
+                fractions[i] += shares[i];
+            }
+            break;
+        }
+        remaining = 1. - fractions.iter().sum::<f64>();
+    }
+    Ok(fractions)
 }
 
 impl Wave1EnrichmentState {
@@ -116,11 +168,9 @@ impl Wave1EnrichmentState {
 
     /// One deposition-region enrichment call (`route.for:235/250/448`
     /// sites): do-10 blend, then the do-30 per-class analytic
-    /// re-proportion over `[xtop, xbot]` with the label-50 `sedmax`
-    /// reproportion. Caller updates `lddend`/`xdetst` afterwards, exactly
+    /// re-proportion over `[xtop, xbot]` with the class supply limits.
+    /// Caller updates `lddend`/`xdetst` afterwards, exactly
     /// like the legacy call sites.
-    // Single straight-line port of the `enrich.for` do-30 + label-50
-    // block; splitting it would scatter the legacy control flow.
     #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
     pub fn deposition_region(
         &mut self,
@@ -145,7 +195,7 @@ impl Wave1EnrichmentState {
         let mut gend = [0.0_f64; CLASS_COUNT];
         let mut gu = [0.0_f64; CLASS_COUNT];
         let mut ftheta = [0.0_f64; CLASS_COUNT];
-        let mut sumg = 0.0;
+        let mut supply = [0.; CLASS_COUNT];
         for index in 0..CLASS_COUNT {
             let tmpvr1 = operands.ktrato * inputs.tcf1[index];
             let aa = tmpvr1 * operands.atc;
@@ -179,80 +229,10 @@ impl Wave1EnrichmentState {
             let survivor_load = gu[index] - coef1 * tmpvr5 - coef2 * tmpvr3 - term3;
             gend[index] = (term1 + term2 + term3 + survivor_factor * survivor_load).max(0.0);
             validate_finite("erosion.enrich.gend", gend[index])?;
-            sumg += gend[index];
+            supply[index] = gu[index] + ftheta[index] * (xbot - xtop);
         }
 
-        if sumg > 0.0 {
-            // Normalize to the routed total (`enrich.for` do-40): the
-            // TOTAL load stays authority; the class solve only shapes it.
-            let mut sedmax = [0.0_f64; CLASS_COUNT];
-            let mut floor_applied = false;
-            for index in 0..CLASS_COUNT {
-                gend[index] *= ldbot / sumg;
-                if gend[index] < ENRICH_GEND_FLOOR {
-                    gend[index] = ENRICH_GEND_FLOOR;
-                    floor_applied = true;
-                }
-                sedmax[index] = gu[index] + ftheta[index] * (xbot - xtop);
-            }
-            // The pinned absolute floor can inflate a trace-load class
-            // vector above `ldbot`. Restore the routed total before the
-            // label-50 caps so its remaining-mass redistribution cannot
-            // manufacture negative class mass. Keep the ordinary no-floor
-            // path bitwise unchanged.
-            if floor_applied {
-                let floored_total: f64 = gend.iter().sum();
-                let mass_scale = ldbot / floored_total;
-                for class_load in &mut gend {
-                    *class_load *= mass_scale;
-                }
-            }
-            // Label-50 reproportion: cap classes at their maximum
-            // available mass; redistribute the shortfall over the
-            // uncapped classes proportionally; iterate until stable.
-            let mut iterations = 0;
-            loop {
-                let mut ratbot = 0.0;
-                let mut total = 0.0;
-                let mut capped = false;
-                for index in 0..CLASS_COUNT {
-                    if gend[index] > sedmax[index] {
-                        gend[index] = sedmax[index];
-                        capped = true;
-                    } else if gend[index] < sedmax[index] {
-                        ratbot += gend[index];
-                    }
-                    total += gend[index];
-                }
-                if !capped {
-                    break;
-                }
-                if ratbot > 0.0 {
-                    let shortfall = ldbot - total;
-                    for index in 0..CLASS_COUNT {
-                        if gend[index] < sedmax[index] {
-                            gend[index] += shortfall * gend[index] / ratbot;
-                        }
-                    }
-                }
-                iterations += 1;
-                if iterations >= ENRICH_MAX_REPROPORTION_ITERS {
-                    return Err(DirectRuntimeError::DirectDomainViolation {
-                        field: "erosion.enrich.reproportion_iterations",
-                    });
-                }
-            }
-            let total: f64 = gend.iter().sum();
-            if total > 0.0 {
-                for (index, fraction) in self.frcflw.iter_mut().enumerate() {
-                    *fraction = gend[index] / total;
-                }
-            } else {
-                self.frcflw = [0.0; CLASS_COUNT];
-            }
-        } else {
-            self.frcflw = [0.0; CLASS_COUNT];
-        }
+        self.frcflw = allocate_classes(ldbot, gend, supply)?;
         Ok(())
     }
 
@@ -354,4 +334,61 @@ pub fn erosion_surface_soil_ssa(
         + (sand * SSA_SAND + silt * SSA_SILT + clay * SSA_CLAY) / (1.0 + orgmat);
     validate_finite("erosion.enrich.ssasol", ssasol)?;
     Ok(ssasol)
+}
+
+#[cfg(test)]
+mod class_supply_tests {
+    use super::*;
+
+    #[test]
+    fn hangman_trace_load_keeps_the_analytic_composition() {
+        let weights = [8.93712101e-12, 7.32028869e-18, 0., 0., 0.];
+        let supply = [
+            1.07654927e-11,
+            8.88360108e-16,
+            7.78493423e-16,
+            7.78493423e-16,
+            7.78493423e-16,
+        ];
+        let fractions = allocate_classes(9.68801941e-17, weights, supply).unwrap();
+        let total: f64 = weights.iter().sum();
+        for (fraction, weight) in fractions.into_iter().zip(weights) {
+            assert!((fraction - weight / total).abs() <= f64::EPSILON);
+        }
+    }
+
+    #[test]
+    fn caps_and_zero_weights_respect_the_available_mass() {
+        for (weights, capacity, expected) in [
+            (
+                [8., 1., 1., 0., 0.],
+                [0.2, 0.3, 1., 0., 0.],
+                [0.2, 0.3, 0.5, 0., 0.],
+            ),
+            ([0.; 5], [1., 0., 3., 0., 0.], [0.25, 0., 0.75, 0., 0.]),
+            (
+                [1., 0., 0., 0., 0.],
+                [0.25, 0.25, 0.5, 0., 0.],
+                [0.25, 0.25, 0.5, 0., 0.],
+            ),
+        ] {
+            for target in [1., 1e-35] {
+                let caps = capacity.map(|v| target * v);
+                let actual = allocate_classes(target, weights, caps).unwrap();
+                for i in 0..5 {
+                    assert!((actual[i] - expected[i]).abs() <= f64::EPSILON);
+                    assert!(actual[i] >= 0. && actual[i] * target <= caps[i] * (1. + f64::EPSILON));
+                }
+            }
+        }
+        let smallest = f64::from_bits(1);
+        assert_eq!(
+            allocate_classes(smallest, [1., 1., 0., 0., 0.], [smallest; 5]).unwrap(),
+            [0.5, 0.5, 0., 0., 0.]
+        );
+        assert_eq!(allocate_classes(0., [1.; 5], [0.; 5]).unwrap(), [0.; 5]);
+        assert!(allocate_classes(1e-35, [1.; 5], [0.; 5]).is_err());
+        assert!(allocate_classes(1., [1.; 5], [0.1; 5]).is_err());
+        assert!(allocate_classes(1., [1.; 5], [1. - f64::EPSILON, 0., 0., 0., 0.]).is_ok());
+    }
 }

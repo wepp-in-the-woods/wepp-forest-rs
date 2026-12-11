@@ -33,6 +33,7 @@ pub struct Boundary {
 const WB11_ZERO_THRESHOLD: f64 = 1e-12;
 #[derive(Debug)]
 pub enum DirectRuntimeError {
+    ClassSupplyDeficit { routed: f64, supply: [f64; 5] },
     DirectDomainViolation { field: &'static str },
     NegativeDirectValue { field: &'static str },
     DirectClosureToleranceExceeded { field: &'static str },
@@ -40,6 +41,12 @@ pub enum DirectRuntimeError {
 impl std::fmt::Display for DirectRuntimeError {
     fn fmt(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::ClassSupplyDeficit { routed, supply } => {
+                write!(
+                    fmt,
+                    "ENRICH class supply deficit for routed load {routed:e}, class supplies {supply:?}"
+                )
+            }
             Self::DirectDomainViolation { field } => write!(fmt, "Invalid erosion operand {field}"),
             Self::NegativeDirectValue { field } => write!(fmt, "Negative erosion operand {field}"),
             Self::DirectClosureToleranceExceeded { field } => {
