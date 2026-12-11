@@ -491,6 +491,28 @@ struct ChannelState {
     area: f32,
 }
 
+// WSHCQI reports baseflow where it first enters the channel network.
+fn channel_baseflow(
+    hills: &mut [Hill; 3],
+    upstream: f32,
+    area_m2: f32,
+    threshold_ha: Option<f32>,
+) -> (f32, f32) {
+    let local = hills.iter().map(|hill| hill.base).sum::<f32>();
+    let held = match threshold_ha {
+        None => 0.,
+        Some(threshold) if area_m2 / 10000. < threshold => upstream + local,
+        Some(_) => {
+            hills[2].base += upstream;
+            return (0., local + upstream);
+        }
+    };
+    for hill in hills {
+        hill.base = 0.;
+    }
+    (held, 0.)
+}
+
 struct RoutedDay {
     effective_length_m: f32,
     subsurface_m3: f32,
@@ -718,21 +740,12 @@ pub fn run(
                 .map(|&i| &results[i])
                 .collect::<Vec<_>>();
             let upstream_base = upstream.iter().map(|v| v.held_base).sum::<f32>();
-            let mut held_base = 0.;
-            if let Some(threshold) = groundwater.bftharea {
-                if state.area / 10000. < threshold as f32 {
-                    held_base = upstream_base + h.iter().map(|v| v.base).sum::<f32>();
-                    for hill in &mut h {
-                        hill.base = 0.;
-                    }
-                } else {
-                    h[2].base += upstream_base;
-                }
-            } else {
-                for hill in &mut h {
-                    hill.base = 0.;
-                }
-            }
+            let (held_base, admitted_base) = channel_baseflow(
+                &mut h,
+                upstream_base,
+                state.area,
+                groundwater.bftharea.map(|v| v as f32),
+            );
             let upstream_volume = upstream.iter().map(|v| v.volume).sum::<f32>();
             let inlet = h.iter().map(|v| v.surface + v.slow()).sum::<f32>() + upstream_volume;
             let duration = h
@@ -809,7 +822,7 @@ pub fn run(
                 )?;
                 writeln!(
                     wb,
-                    "{year} {j} {element} {channel_id} {:.2} {volume:.2} {:.2} 0.00 {loss:.2} {:.2}",
+                    "{year} {j} {element} {channel_id} {:.2} {volume:.2} {:.2} {admitted_base:.2} {loss:.2} {:.2}",
                     inlet + local,
                     state.reach.storage,
                     inlet + local - volume - delta - loss

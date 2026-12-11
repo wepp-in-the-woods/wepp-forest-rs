@@ -429,3 +429,31 @@ fn mc4_acceptance_preserves_positive_rates_and_shared_midnight() {
     assert_eq!(dry[0], 0.25);
     assert!(dry[1..].iter().all(|&q| q == 0.));
 }
+
+#[test]
+fn baseflow_is_reported_once_at_the_admitting_channel() {
+    let hills = |base| {
+        [base, 0., 0.].map(|base| Hill {
+            base,
+            lateral: 12.,
+            ..Hill::default()
+        })
+    };
+    for pulse in [100., 0., 200.] {
+        let mut head = hills(pulse);
+        let (held, admitted) = channel_baseflow(&mut head, 0., 40000., Some(5.));
+        assert_eq!((held, admitted), (pulse, 0.));
+        assert_eq!(head[0].base, 0.);
+        let mut middle = hills(0.4 * pulse);
+        let (held, admitted) = channel_baseflow(&mut middle, held, 50000., Some(5.));
+        assert_eq!((held, admitted), (0., 1.4 * pulse));
+        assert_eq!(middle[2].base, pulse);
+        assert_eq!(
+            channel_baseflow(&mut hills(0.), held, 60000., Some(5.)),
+            (0., 0.)
+        );
+    }
+    let mut disabled = hills(100.);
+    assert_eq!(channel_baseflow(&mut disabled, 0., 50000., None), (0., 0.));
+    assert_eq!(disabled[0].base, 0.);
+}
