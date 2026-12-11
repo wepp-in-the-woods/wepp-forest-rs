@@ -339,14 +339,18 @@ impl ResidueCover {
     pub(super) fn harvest(&mut self, mass: f32, part: f32, roots: f32) {
         self.add_flat(mass * (1. - part));
         self.standing += mass * part;
-        self.roots[2] += self.roots[1];
-        self.roots[1] = self.roots[0];
-        self.roots[0] = roots;
+        self.transfer_roots(roots);
     }
 
     pub(super) fn herbicide(&mut self, mass: f32, roots: f32) {
         self.standing += mass;
-        self.roots = [roots, self.roots[0], self.roots[1]];
+        self.transfer_roots(roots);
+    }
+
+    fn transfer_roots(&mut self, roots: f32) {
+        self.roots[2] += self.roots[1];
+        self.roots[1] = self.roots[0];
+        self.roots[0] = roots;
     }
 
     pub(super) fn flatten(&mut self) {

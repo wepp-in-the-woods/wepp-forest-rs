@@ -303,6 +303,19 @@ mod tests {
     }
 
     #[test]
+    fn herbicide_preserves_older_dead_roots_on_subtle_p1() {
+        let (crop, mut ini, _) = corn_fixture();
+        // Root pools just before the 1988/115 treatment (kg/m²).
+        ini.terminal_line[0] = 0.0524070635;
+        let mut residue = ResidueCover::new(&ini, &crop);
+        residue.herbicide(0., 0.0745444447);
+        residue.herbicide(0., 0.133717701);
+        let before = residue.dead_root();
+        residue.herbicide(0., 0.0290106498);
+        assert!((residue.dead_root() - (before + 0.0290106498)).abs() < 1e-7);
+    }
+
+    #[test]
     fn p962_corn_growth_at_full_water_supply() {
         // GROW entry and return, P962 2008/182, dated Forest release.
         let (crop, ini, dates) = corn_fixture();
