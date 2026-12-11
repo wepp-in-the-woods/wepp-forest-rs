@@ -18,7 +18,7 @@ import subprocess
 from replay_real import BINARY, MIXED_PIN, MIXED_TREES, PIN, ROOT, mixed_binary, replay
 from replay_p1 import stage_executable
 
-SNOW_DENSITY_PIN = "d90359b3c3a61325f21784b6c53ba94e2f7305f3"
+SNOWMELT_PIN = "1ae4b17f0fa0d945b4b853ddbb7586feef9d5630"
 
 COMMON_SUPPORT = "chan.inp chntyp.txt gwcoeff.txt pmetpara.txt wepp_ui.txt".split()
 # Project, hillslope number, first calendar year, years, OFEs, additional files, input manifest digest.
@@ -126,20 +126,20 @@ def validate_tahoe_snow(daily_csv):
         raise ValueError(f"missing Tahoe P130 days: {sorted(expected)}")
 
 
-def build_snow_density_reference(repo, dest):
-    # P130 needs the mass-conserving fresh-snow conversion in this revision.
+def build_snowmelt_reference(repo, dest):
+    # Includes the snowfall density and wind-height corrections.
     with tempfile.TemporaryDirectory(dir=dest) as tmp:
         with tempfile.TemporaryFile() as archive:
-            subprocess.run(["git", "-C", repo, "archive", SNOW_DENSITY_PIN, "src", "fpm-src"],
+            subprocess.run(["git", "-C", repo, "archive", SNOWMELT_PIN, "src", "fpm-src"],
                            stdout=archive, check=True)
             archive.seek(0)
             subprocess.run(["tar", "-xf", "-", "-C", tmp], stdin=archive, check=True)
         src = Path(tmp) / "src"
-        with (dest / "snow-density-build.log").open("w") as log:
+        with (dest / "snowmelt-build.log").open("w") as log:
             subprocess.run(["make", "-C", src, "-j8", "FC=/usr/bin/gfortran", "wepp_hill"],
                            env={**os.environ, "PATH": "/usr/bin:/bin:" + os.environ["PATH"]},
                            stdout=log, stderr=subprocess.STDOUT, check=True)
-        return Path(shutil.copy2(src / "wepp_hill", dest / "wepp_snow_density_hill"))
+        return Path(shutil.copy2(src / "wepp_hill", dest / "wepp_snowmelt_hill"))
 
 
 def main():
@@ -159,8 +159,9 @@ def main():
     forest.write_bytes(subprocess.check_output(["git", "-C", args.forest, "show", f"{PIN}:release/{BINARY}"]))
     forest.chmod(0o755)
     mixed = mixed_binary(args.forest, dest, args.mixed_snow_hill)
-    snow_density = build_snow_density_reference(args.forest, dest)
-    references = {"august-settler": (snow_density, SNOW_DENSITY_PIN),
+    snowmelt = build_snowmelt_reference(args.forest, dest)
+    references = {"august-settler": (snowmelt, SNOWMELT_PIN),
+                  "plastic-bundling": (snowmelt, SNOWMELT_PIN),
                   "meaningful-starvation": (mixed, MIXED_PIN)}
     report = dict(forest_pin=PIN, mixed_snow_reference=dict(commit=MIXED_PIN, source_trees=MIXED_TREES), forest_sha256=sha256(forest.read_bytes()).hexdigest(),
                   rust_sha256=sha256(rust.read_bytes()).hexdigest(), cases={})
@@ -190,8 +191,8 @@ def main():
     (dest/"report.json").write_text(json.dumps(report, indent=2) + "\n")
     if args.validate:
         counts = {"declassified-ruse": (10957, 729, 9),
-                  "august-settler": (16071, 1082, 30),
-                  "plastic-bundling": (43829, 2953, 77),
+                  "august-settler": (16071, 1081, 29),
+                  "plastic-bundling": (43829, 2951, 75),
                   "awake-versatility": (25568, 1694, 7),
                   "equestrian-bonheur": (40175, 12800, 2180),
                   "clogging-starch": (17532, 1413, 94),
@@ -206,8 +207,8 @@ def main():
                   "subtle-shipowner": (5479, 397, 39)}
         # Known Middlebourne event-date gaps; allow event parity to improve.
         event_key_limits = {
-            ("plastic-bundling", "element"): (7, 0),
-            ("plastic-bundling", "outlet"): (8, 0),
+            ("plastic-bundling", "element"): (6, 0),
+            ("plastic-bundling", "outlet"): (7, 0),
         }
         for name, expected in counts.items():
             case = report["cases"][name]
