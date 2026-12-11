@@ -844,7 +844,7 @@ The following tests cover the December 10 Forest work packages through `9a5d097f
 
 Six work packages address paths outside the Rust executable. Straight-bank depth (`a4b6caa2f`) and dry triangular wave speed (`48e9bf901`) need other cross sections. Dry-node storage (`5399a7214`), midnight peak (`22f588993`), and conservative cell storage and outlet publication (`67da34c4b`) address kinematic-wave routing. Rust checks the shared outlet convention for MC4 in `midnight_only_mc4_export_counts_half_an_interval` and `peak_time_preserves_the_wshchr_endpoint_tie_order`. The impoundment-to-channel handoff (`bfcf5b06d`) requires an impoundment release hydrograph.
 
-The Rust library computes the five incoming sediment fractions and representative
+The Rust library computes channel-fed pond inlet volume and peak, including trace flows and minute-sampled SCS hydrograph superposition. It also computes the five incoming sediment fractions and representative
 diameters for channel-fed ponds using Forest's corrected WSHIMP calculation
 (`f10a09592`). The regression `channel_order_preserves_clay_and_sand_loads`
 covers swapped channels, an unequal third inflow and clear water. The watershed

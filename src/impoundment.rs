@@ -1,5 +1,60 @@
-//! Channel sediment entering an impoundment, from Forest src/wshimp.for.
+//! Channel water and sediment entering an impoundment.
 //! Class order is clay, silt, small aggregates, large aggregates, sand.
+
+/// Daily channel state consumed by WSHIQI and WSHSCS.
+#[derive(Default, Clone, Copy)]
+pub struct PondChannelFlow {
+    pub volume_m3: f32,
+    pub peak_m3_s: f32,
+    pub watershed_area_m2: f32,
+    pub runoff_depth_m: f32,
+}
+
+/// Return the inlet volume and peak for the left, right and top channels.
+/// Unconnected slots use the default zero flow. Source: Forest src/wshiqi.for.
+pub fn channel_water_inflow(channels: [PondChannelFlow; 3]) -> (f32, f32) {
+    let volume = channels.iter().map(|c| c.volume_m3).sum::<f32>();
+    let mut peak = volume / 86400.;
+    let mut count = 0;
+    let mut peaks = [0.; 3];
+    let mut base_minutes = [0.; 3];
+    for channel in channels.iter().filter(|c| c.volume_m3 > 0.) {
+        let q = channel.peak_m3_s.max(channel.volume_m3 / 86400.);
+        peaks[count] = q;
+        peak = peak.max(q);
+        base_minutes[count] =
+            33.333 * (channel.watershed_area_m2 / 1e6) * (channel.runoff_depth_m * 1e3) / q;
+        count += 1;
+    }
+    if count > 1 {
+        // WSHSCS samples each triangle at whole minutes. Its first sample
+        // at or after time-to-peak takes the channel peak exactly.
+        let minutes = base_minutes.iter().copied().fold(0., f32::max).min(1440.) as usize;
+        let mut discharge = [0_f32; 3];
+        let mut peaked = [false; 3];
+        for minute in 1..=minutes {
+            let mut combined = 0.;
+            for i in 0..count {
+                let base = base_minutes[i];
+                if minute as f32 > base {
+                    continue;
+                }
+                let crest = base / 2.67;
+                if (minute as f32) < crest {
+                    discharge[i] += peaks[i] / crest;
+                } else if !peaked[i] {
+                    discharge[i] = peaks[i];
+                    peaked[i] = true;
+                } else {
+                    discharge[i] = (discharge[i] - peaks[i] / (base - crest)).max(0.);
+                }
+                combined += discharge[i];
+            }
+            peak = peak.max(combined);
+        }
+    }
+    (volume, peak)
+}
 
 #[derive(Clone, Copy)]
 pub struct ChannelSediment {
@@ -48,6 +103,41 @@ pub fn channel_sediment_inflow(channels: &[ChannelSediment], volume_m3: f32) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn flow(volume: f32, peak: f32) -> PondChannelFlow {
+        PondChannelFlow {
+            volume_m3: volume,
+            peak_m3_s: peak,
+            watershed_area_m2: 10000.,
+            runoff_depth_m: volume / 10000.,
+        }
+    }
+
+    #[test]
+    fn trace_pond_peaks_match_native_inlet() {
+        let dry = flow(0., 9e-6);
+        for q in [11e-6, 1e-5, 9e-6, 2e-8] {
+            let volume = q * 86400.;
+            let (v, p) = channel_water_inflow([dry, flow(volume, q), dry]);
+            assert_eq!(v, volume);
+            assert!((p - q).abs() <= q * 2e-7);
+        }
+        assert_eq!(channel_water_inflow([dry; 3]), (0., 0.));
+        let (v, p) = channel_water_inflow([flow(0.7776, 9e-6); 3]);
+        assert!((v - 2.3328).abs() < 5e-7 && (p - 27e-6).abs() < 5e-12);
+        assert_eq!(channel_water_inflow([dry, dry, flow(0.01, 9e-6)]).1, 9e-6);
+        assert_eq!(
+            channel_water_inflow([flow(0.7776, 0.), dry, dry]).1,
+            0.7776 / 86400.
+        );
+    }
+
+    #[test]
+    fn unequal_channel_hydrographs_match_native_superposition() {
+        let (v, p) = channel_water_inflow([flow(10., 0.001), flow(0.2, 9e-6), flow(0.4, 9e-6)]);
+        assert!((v - 10.6).abs() < 2e-6);
+        assert!((p - 0.00100608275).abs() < 2e-10);
+    }
 
     #[test]
     fn channel_order_preserves_clay_and_sand_loads() {
