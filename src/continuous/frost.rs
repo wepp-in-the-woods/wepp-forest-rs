@@ -660,7 +660,24 @@ impl Frost {
         let path_top_m = frdp_m.max(0.0);
         let path_bottom_m = path_top_m + FROST_RUNTIME_UNFROZEN_LOWER_HEAT_PATH_M;
         let profile_depth: f32 = water_layers.iter().map(|layer| layer.dg_m).sum();
-        let start = Self::locate_heat_path_cell(water_layers, path_top_m, false);
+        // Forest lower_heat_start uses the frozen cell's lower face.
+        // Reconstructing its depth can move LOCATE by one whole cell.
+        let front = if path_top_m > 0. {
+            fine_layers.iter().rposition(|cell| cell.fgfrst != 0.)
+        } else {
+            None
+        };
+        let start = match front {
+            Some(i) => {
+                let c = &fine_layers[i];
+                if c.fgfrst == 2. && c.slfsd_m < c.fine_layer_thickness_m {
+                    i
+                } else {
+                    i + 1
+                }
+            }
+            None => Self::locate_heat_path_cell(water_layers, path_top_m, false),
+        };
         let end = if path_bottom_m > profile_depth - 0.001 {
             fine_layers.len().saturating_sub(1)
         } else {
@@ -2743,6 +2760,46 @@ mod tests {
         for (front, included_depth) in [(0.005, 1.02), (0.0205, 1.), (0.1005, 1.), (0.4, 0.8)] {
             let actual = Frost::lower_front_unfrozen_conductivity_w_m_k(&cells, &layers, front, 1.);
             assert!((actual - k / included_depth).abs() < 2e-6, "front {front}");
+        }
+    }
+
+    #[test]
+    fn lower_heat_path_at_subtle_shipowner_frost_face() {
+        let layers = [FrostLayerWaterState {
+            layer_index: 1,
+            fine_layer_count: 10,
+            dg_m: 0.1,
+            bulk_density_kg_m3: 1300.,
+            ..Default::default()
+        }];
+        let mut cells = vec![
+            FrostFineLayerState {
+                layer_index: 1,
+                fine_layer_thickness_m: 0.01,
+                slsw_theta: 0.25,
+                ..Default::default()
+            };
+            10
+        ];
+        let k = Frost::unfrozen_soil_conductivity_w_m_k(0.25, 1300., 1.);
+        // Dec 10, 1995: cell 1 frozen at its bottom, cells 2 and 3 full.
+        cells[0].fgfrst = 3.;
+        cells[0].slfsd_m = 0.0058336174;
+        cells[1].fgfrst = 1.;
+        cells[1].slfsd_m = 0.01;
+        for (flag, ice_depth, front, path) in [
+            (1., 0.01, 0.03_f32.next_down(), 0.07),
+            (1., 0.01, 0.03, 0.07),
+            (2., 0.004, 0.024, 0.08),
+            (3., 0.004, 0.03_f32.next_down(), 0.07),
+        ] {
+            cells[2].fgfrst = flag;
+            cells[2].slfsd_m = ice_depth;
+            let actual = Frost::lower_front_unfrozen_conductivity_w_m_k(&cells, &layers, front, 1.);
+            assert!(
+                (actual - k / path).abs() < 0.0001,
+                "front {front}, flag {flag}"
+            );
         }
     }
 
