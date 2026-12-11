@@ -545,6 +545,8 @@ pub fn run_output(
                     f.cropland_floor(crop.canopy_line[9] as f32, crop.residue_line[7] as f32),
                 );
             }
+            let min_perc =
+                column.storm_percolation(frost.as_ref().is_some_and(|f| f.has_frost_front()));
             let winter =
                 d.tmin <= 0. || pack.depth > 0. || frost.as_ref().is_some_and(|f| f.frozen());
             let mut hourly = [0.; 24];
@@ -672,11 +674,6 @@ pub fn run_output(
             let interception = -interception::remaining(0., carry, plant_int, residue_int) as f32;
             let throughfall = interception::remaining(liquid, carry, plant_int, residue_int) as f32;
             let layers: Vec<_> = column.layers.iter().map(|l| [l.ul, l.ice, l.st]).collect();
-            let min_perc = column
-                .layers
-                .iter()
-                .map(|l| l.ks)
-                .fold(f32::INFINITY, f32::min);
             let duration = if melt_event {
                 event_hourly.iter().filter(|v| **v > 0.).count() as f32 * 3600.
             } else {

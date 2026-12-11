@@ -1605,9 +1605,11 @@ impl Frost {
     pub(super) fn surface_frozen(&self) -> bool {
         Self::derived_frost_depths_from_fine_state(&self.fine).surface_frozen()
     }
-    pub(super) fn frozen(&self) -> bool {
+    pub(super) fn has_frost_front(&self) -> bool {
         Self::derived_frost_depths_from_fine_state(&self.fine).frdp > 0.
-            || self.fine[0].slsic_m >= 1e-5
+    }
+    pub(super) fn frozen(&self) -> bool {
+        self.has_frost_front() || self.fine[0].slsic_m >= 1e-5
     }
     pub(super) fn ingress(&mut self, col: &Column) {
         self.ran_this_day = false;

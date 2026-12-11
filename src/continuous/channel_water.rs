@@ -216,6 +216,9 @@ impl Water {
         } else {
             avks * sealing
         };
+        let perc = self
+            .column
+            .storm_percolation(self.frost.as_ref().is_some_and(|f| f.has_frost_front()));
         let trace = std::env::var_os("WEPP_CHANNEL_FROST_TRACE").is_some();
         if trace && let Some(f) = &self.frost {
             let (depth, ice, _) = f.observation();
@@ -298,7 +301,7 @@ impl Water {
         let mut local = 0.;
         let mut routed = 0.;
         if liquid > 0. && shape.iter().any(|r| r.1 > ks) {
-            let (storage, perc) = infiltration_limits(&self.column);
+            let storage = infiltration_storage(&self.column);
             let (_, excess, runoff) = event::solve_plane_with_runon(
                 &shape,
                 dur,
@@ -385,19 +388,13 @@ impl Water {
 
 // WSHIRS calls GRNA with the receiving channel's soil, even when an upstream
 // reach contributes to the effective routing length.
-fn infiltration_limits(column: &Column) -> (f32, f32) {
-    let storage = column
+fn infiltration_storage(column: &Column) -> f32 {
+    column
         .layers
         .iter()
         .take(2)
         .map(|layer| (layer.ul - layer.st - layer.ice).max(0.))
-        .sum();
-    let percolation = column
-        .layers
-        .iter()
-        .map(|layer| layer.ks)
-        .fold(f32::INFINITY, f32::min);
-    (storage, percolation)
+        .sum()
 }
 
 #[cfg(test)]
@@ -428,26 +425,38 @@ mod tests {
         column.layers[0].ice = 0.001;
         column.layers[1].st = 0.04;
         column.layers[2].ks = 1e-6;
-        let (storage, drainage) = infiltration_limits(&column);
-        for length in [100., 1000.] {
-            let (_, excess, _) = event::solve_plane_with_runon(
-                &[(500., 2e-5), (1000., 2e-5)],
-                1000.,
-                1e-4,
-                0.,
-                storage,
-                drainage,
-                0.,
-                0.,
-                length,
-                1.,
-                0.,
-            )
-            .unwrap();
-            assert!(
-                (excess * 1000. - 15.).abs() < 0.0001,
-                "length {length}, excess {excess}"
-            );
+        let storage = infiltration_storage(&column);
+        for layer in &mut column.layers {
+            layer.frost_k = layer.ks;
+        }
+        for (frozen, vertical, expected_mm) in [
+            (false, 0., 15.),
+            (true, 7.19169746e-9, 15.992808),
+            (true, 0., 16.),
+            (false, 0., 15.),
+        ] {
+            column.layers[2].frost_k = vertical;
+            let drainage = column.storm_percolation(frozen);
+            for length in [100., 1000.] {
+                let (_, excess, _) = event::solve_plane_with_runon(
+                    &[(500., 2e-5), (1000., 2e-5)],
+                    1000.,
+                    1e-4,
+                    0.,
+                    storage,
+                    drainage,
+                    0.,
+                    0.,
+                    length,
+                    1.,
+                    0.,
+                )
+                .unwrap();
+                assert!(
+                    (excess * 1000. - expected_mm).abs() < 0.0001,
+                    "length {length}, excess {excess}"
+                );
+            }
         }
     }
 }

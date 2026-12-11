@@ -31,6 +31,14 @@ pub struct Column {
     floor: Option<f32>,
 }
 impl Column {
+    // SOIL snapshots the limiting conductivity for GRNA before WINTER.
+    pub(super) fn storm_percolation(&self, frozen: bool) -> f32 {
+        self.layers
+            .iter()
+            .map(|l| if frozen { l.frost_k } else { l.ks })
+            .fold(f32::INFINITY, f32::min)
+    }
+
     pub fn new(profile: &SoilProfile, index: usize, hourly: bool) -> Result<Self, Box<dyn Error>> {
         Self::build(profile, index, false, hourly)
     }
