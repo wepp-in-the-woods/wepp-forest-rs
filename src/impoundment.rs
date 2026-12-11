@@ -356,7 +356,29 @@ pub enum PondParticle {
     Sand,
 }
 
+/// Daily net change in pond sediment mass (Forest src/impday.for).
+pub struct PondDailyRetention {
+    pub total_kg: f32,
+    pub class_kg: [f32; 5],
+}
+
 impl PondSediment {
+    /// Negative retention records release from storage. The routing solver
+    /// accumulates total and class exports separately, before report rounding.
+    pub fn daily_retention(
+        &self,
+        inflow_volume_ft3: f32,
+        exported_kg: f32,
+        class_exports_kg: [f32; 5],
+    ) -> PondDailyRetention {
+        let concentration_lb_ft3 = self.concentration_mg_l * 0.00006241778465;
+        let incoming_kg = concentration_lb_ft3 * inflow_volume_ft3 * 0.4536;
+        PondDailyRetention {
+            total_kg: incoming_kg - exported_kg,
+            class_kg: std::array::from_fn(|i| self.fraction[i] * incoming_kg - class_exports_kg[i]),
+        }
+    }
+
     pub fn aggregate_inlet_concentrations(
         &self,
         aggregate: PondAggregate,
@@ -541,6 +563,26 @@ mod tests {
                 assert!((bins.iter().sum::<f32>() - 500.).abs() < 1e-4);
             }
         }
+    }
+
+    #[test]
+    fn daily_retention_includes_sediment_released_from_storage() {
+        let inlet = PondSediment {
+            concentration_mg_l: 1000.,
+            fraction: [0.75, 0., 0., 0., 0.25],
+            diameter_mm: [0.; 5],
+        };
+        // One cubic metre of inflow, using Forest's rounded unit conversions.
+        let gain = inlet.daily_retention(3.281_f32.powi(3), 0.25, [0.25, 0., 0., 0., 0.]);
+        assert!((gain.total_kg - 0.75).abs() < 0.001);
+        assert!((gain.class_kg[0] - 0.50).abs() < 0.001);
+        assert!((gain.class_kg[4] - 0.25).abs() < 0.001);
+
+        // January 2, 1980 pulse replay at the sediment report's precision.
+        let release = inlet.daily_retention(0., 0.04, [0.04, 0., 0., 0., 0.]);
+        assert_eq!(release.total_kg, -0.04);
+        assert_eq!(release.class_kg, [-0.04, 0., 0., 0., 0.]);
+        assert_eq!(release.total_kg, release.class_kg.iter().sum::<f32>());
     }
 
     #[test]
