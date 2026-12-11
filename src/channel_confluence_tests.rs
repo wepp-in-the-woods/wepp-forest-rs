@@ -142,7 +142,8 @@ fn palouse_shaped_hill_inflow_on_2009_day_349() {
         ..Hill::default()
     };
     let mut q = [0.; N + 1];
-    hill.distribute(hill.surface, 1, &mut q).unwrap();
+    hill.distribute(hill.surface, 1, &mut q, SourceSampling::Point)
+        .unwrap();
     let endpoint = |i: usize| q[i] + hill.lateral / 86400. + hill.base / 86400.;
     assert_eq!(endpoint(1), 0.00863360147923);
     assert_eq!(endpoint(2), 0.00926137901843);

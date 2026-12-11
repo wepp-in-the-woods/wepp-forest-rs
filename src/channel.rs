@@ -14,11 +14,30 @@ const DT: f32 = 600.;
 const EPS: f32 = 1e-8;
 type Rates = [f32; N + 1];
 use wepp_forest_rs::pass_day::HillDay as Hill;
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum SourceSampling {
+    #[default]
+    Point,
+    IntervalAverage,
+}
+
 trait Inflow {
-    fn distribute(&self, volume: f32, start: usize, q: &mut Rates) -> Result<(), Box<dyn Error>>;
+    fn distribute(
+        &self,
+        volume: f32,
+        start: usize,
+        q: &mut Rates,
+        sampling: SourceSampling,
+    ) -> Result<(), Box<dyn Error>>;
 }
 impl Inflow for Hill {
-    fn distribute(&self, volume: f32, start: usize, q: &mut Rates) -> Result<(), Box<dyn Error>> {
+    fn distribute(
+        &self,
+        volume: f32,
+        start: usize,
+        q: &mut Rates,
+        sampling: SourceSampling,
+    ) -> Result<(), Box<dyn Error>> {
         if let Some(sources) = &self.sources {
             let all = f64::from(sources.storm_volume) + f64::from(sources.return_volume);
             if all <= 0. || sources.return_volume <= 0. {
@@ -26,7 +45,7 @@ impl Inflow for Hill {
             }
             let rain = (f64::from(volume) * f64::from(sources.storm_volume) / all) as f32;
             let returned = (f64::from(volume) * f64::from(sources.return_volume) / all) as f32;
-            distribute_storm(rain, self.duration, sources.storm_peak, start, q)?;
+            distribute_storm(rain, self.duration, sources.storm_peak, start, q, sampling)?;
             if returned > 0. {
                 if !(0.0..=86400.).contains(&self.duration) {
                     return Err("invalid return storm duration".into());
@@ -52,7 +71,7 @@ impl Inflow for Hill {
             }
             return Ok(());
         }
-        distribute_storm(volume, self.duration, self.peak, start, q)
+        distribute_storm(volume, self.duration, self.peak, start, q, sampling)
     }
 }
 fn distribute_storm(
@@ -61,6 +80,7 @@ fn distribute_storm(
     peak: f32,
     start: usize,
     q: &mut Rates,
+    sampling: SourceSampling,
 ) -> Result<(), Box<dyn Error>> {
     if volume <= 1e-6 {
         return Ok(());
@@ -77,10 +97,30 @@ fn distribute_storm(
             let lo = (i - 1) as f32 * DT;
             *v += (rate * f64::from((td - lo).clamp(0., DT)) / f64::from(DT)) as f32;
         }
+    } else if td < DT {
+        q[1] += volume / DT;
     } else {
         let a = f64::from(volume / (peak * td));
         let u = openwepp_climate_runtime_adapter::solve_eqroot(a)? as f32;
         let tc = td / 2.67;
+        if sampling == SourceSampling::IntervalAverage {
+            // src/chrqin.for. The initial sample averages [-DT, 0].
+            let rise = f64::from(u / tc);
+            let fall = f64::from(u / (td - tc));
+            let peak_time = f64::from(tc);
+            for (i, value) in q.iter_mut().enumerate().skip(start) {
+                let left = (i as f64 - 1.) * f64::from(DT);
+                let right = (i as f64 * f64::from(DT)).min(f64::from(td));
+                if right <= left {
+                    break;
+                }
+                let split = peak_time.clamp(left, right);
+                let area = exponential_area(split - left, peak_time - split, rise)
+                    + exponential_area(right - split, split - peak_time, fall);
+                *value += (f64::from(peak) * area / f64::from(DT)) as f32;
+            }
+            return Ok(());
+        }
         let mut shape = [0.; N + 1];
         let mut sum = 0.;
         for (i, v) in shape.iter_mut().enumerate().skip(start) {
@@ -107,6 +147,16 @@ fn distribute_storm(
     }
     Ok(())
 }
+// Integrated unit-peak exponential on one side of the peak.
+fn exponential_area(span: f64, offset: f64, rate: f64) -> f64 {
+    if span == 0. {
+        return 0.;
+    }
+    let z = rate * span;
+    let mean_factor = if z == 0. { 1. } else { -(-z).exp_m1() / z };
+    span * (-rate * offset).exp() * mean_factor
+}
+
 struct Geometry {
     width: f32,
     length: f32,
@@ -201,6 +251,7 @@ impl Manning {
 }
 #[derive(Default)]
 struct Reach {
+    sampling: SourceSampling,
     nodes: Vec<f32>,
     prev_side: f32,
     prev_top: f32,
@@ -250,14 +301,19 @@ impl Reach {
             side[start..].fill(vol / 86400.);
         } else {
             for hill in &h[..2] {
-                hill.distribute(hill.surface * ((vol - slow) / surf), start, &mut side)?;
+                hill.distribute(
+                    hill.surface * ((vol - slow) / surf),
+                    start,
+                    &mut side,
+                    self.sampling,
+                )?;
             }
             for v in &mut side[start..] {
                 *v += side_lateral / 86400.;
                 *v += side_base / 86400.;
             }
         }
-        h[2].distribute(h[2].surface, start, &mut top)?;
+        h[2].distribute(h[2].surface, start, &mut top, self.sampling)?;
         for v in &mut top[start..] {
             *v += h[2].lateral / 86400.;
             *v += h[2].base / 86400.;
@@ -331,7 +387,10 @@ impl Reach {
         let mut out = [0.; N + 1];
         out[0] = q0;
         for t in 1..=N {
-            let lateral = 0.5 * (side[t - 1] / g.length + side[t] / g.length);
+            let lateral = match self.sampling {
+                SourceSampling::Point => 0.5 * (side[t - 1] / g.length + side[t] / g.length),
+                SourceSampling::IntervalAverage => side[t] / g.length,
+            };
             let old_inlet = nodes[0];
             nodes[0] = top[t];
             // WSHCHR only advances an empty MC4 interior when there is
@@ -425,6 +484,7 @@ pub fn run(
     deck: &Path,
     output: &Path,
     layout: openwepp_input_contract::parsers::hbp::EventLayout,
+    sampling: SourceSampling,
 ) -> Result<(), Box<dyn Error>> {
     use openwepp_input_contract::parsers::gwcoeff;
     let control = fs::read_to_string(deck)?;
@@ -533,7 +593,10 @@ pub fn run(
             water,
             particles,
             bed,
-            reach: Reach::default(),
+            reach: Reach {
+                sampling,
+                ..Reach::default()
+            },
             hills,
             parents,
             area,
@@ -1340,13 +1403,72 @@ mod tests {
             };
             for start in [0, 1] {
                 let mut rates = [0.; N + 1];
-                hill.distribute(storm + 45., start, &mut rates).unwrap();
+                hill.distribute(storm + 45., start, &mut rates, SourceSampling::Point)
+                    .unwrap();
                 assert!((rates.iter().skip(1).sum::<f32>() * DT - storm - 45.).abs() < 1e-5);
                 assert!((rates[1] - (storm / 1200. + 0.01)).abs() < 1e-8);
                 assert_eq!(rates[8], 0.005);
                 assert_eq!(rates[9], 0.);
                 assert_eq!(rates[0], if start == 0 { rates[1] } else { 0. });
             }
+        }
+    }
+
+    #[test]
+    fn slow_interval_averages_match_native_forest() {
+        let hill = Hill {
+            duration: 86400.,
+            surface: 8511.6865234375,
+            peak: 0.1,
+            ..Default::default()
+        };
+        for start in [0, 1] {
+            let mut q = [0.; N + 1];
+            hill.distribute(hill.surface, start, &mut q, SourceSampling::IntervalAverage)
+                .unwrap();
+            // Native CHRQIN replay, 144 intervals. Includes the cell crossing the peak.
+            for (i, expected) in [(1, 0.0970715582), (54, 0.0999757424), (144, 0.0970607251)] {
+                assert!((q[i] - expected).abs() < 2e-8);
+            }
+            let total = q[1..]
+                .iter()
+                .map(|&rate| f64::from(rate) * 600.)
+                .sum::<f64>();
+            assert!((total - f64::from(hill.surface)).abs() < 0.001_f64);
+            assert!((q[0] - if start == 0 { 0.0970175713 } else { 0. }).abs() < 2e-8);
+        }
+    }
+
+    #[test]
+    fn interval_averages_preserve_event_support_and_return_flow() {
+        let mut weights = [0.; 24];
+        weights[23] = 1.;
+        let hill = Hill {
+            duration: 1500.,
+            sources: Some(Box::new(wepp_forest_rs::pass_day::ForestSources {
+                storm_volume: 100.,
+                storm_peak: 0.1,
+                return_volume: 36.,
+                weights,
+            })),
+            ..Default::default()
+        };
+        let mut q = [0.; N + 1];
+        q[0] = 0.25;
+        hill.distribute(136., 1, &mut q, SourceSampling::IntervalAverage)
+            .unwrap();
+        assert_eq!(q[0], 0.25);
+        for (i, expected) in [41.206214, 44.353766, 14.440022].into_iter().enumerate() {
+            assert!(((q[i + 1] - 0.01) * DT - expected).abs() < 0.00003);
+        }
+        assert_eq!(q[4..7], [0.01; 3]);
+        assert_eq!(q[7..], [0.; N - 6]);
+        for sampling in [SourceSampling::Point, SourceSampling::IntervalAverage] {
+            let mut short = [0.; N + 1];
+            distribute_storm(100., 300., 1., 0, &mut short, sampling).unwrap();
+            assert_eq!(short[0], 0.);
+            assert_eq!(short[1], 100. / DT);
+            assert!(short[2..].iter().all(|&v| v == 0.));
         }
     }
 
@@ -1392,7 +1514,8 @@ mod tests {
             ..Default::default()
         };
         let mut q = [0.; N + 1];
-        hill.distribute(30., 1, &mut q).unwrap();
+        hill.distribute(30., 1, &mut q, SourceSampling::Point)
+            .unwrap();
         assert_eq!(&q[..5], &[0., 0.02, 0.02, 0.01, 0.]);
         let g = Geometry {
             length: 894.,

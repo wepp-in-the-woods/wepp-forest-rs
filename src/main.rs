@@ -15,13 +15,29 @@ fn event_layout(args: &[String]) -> Result<EventLayout, Box<dyn Error>> {
     }
 }
 
-const USAGE: &str = "wepp-forest-rs run DECK.run [--output daily|element|outlet|boundary] [--trace YEAR JULIAN_DAY]\nwepp-forest-rs write-pass DECK.run HILL_ID > HILL.hbp\nwepp-forest-rs watershed pw0.run NEW_OUTPUT_DIR [--forest-sources]\nwepp-forest-rs pass-boundary pw0.run [--forest-sources]\nwepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man\nwepp-forest-rs forcing CLIMATE.cli\nwepp-forest-rs infiltration EFFECTIVE_TIME_S PREVIOUS_M KS_M_S SUCTION_M\nwepp-forest-rs event";
+fn watershed_options(
+    args: &[String],
+) -> Result<(EventLayout, channel::SourceSampling), Box<dyn Error>> {
+    let mut layout = EventLayout::HourlySurfaces;
+    let mut sampling = channel::SourceSampling::Point;
+    for arg in args {
+        match arg.as_str() {
+            "--forest-sources" => layout = EventLayout::ForestSources,
+            "--interval-average" => sampling = channel::SourceSampling::IntervalAverage,
+            _ => return Err(format!("unknown watershed option {arg}").into()),
+        }
+    }
+    Ok((layout, sampling))
+}
+
+const USAGE: &str = "wepp-forest-rs run DECK.run [--output daily|element|outlet|boundary] [--trace YEAR JULIAN_DAY]\nwepp-forest-rs write-pass DECK.run HILL_ID > HILL.hbp\nwepp-forest-rs watershed pw0.run NEW_OUTPUT_DIR [--forest-sources] [--interval-average]\nwepp-forest-rs pass-boundary pw0.run [--forest-sources]\nwepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man\nwepp-forest-rs forcing CLIMATE.cli\nwepp-forest-rs infiltration EFFECTIVE_TIME_S PREVIOUS_M KS_M_S SUCTION_M\nwepp-forest-rs event";
 
 fn run() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = env::args().skip(1).collect();
     match args.as_slice() {
         [cmd, deck, out, rest @ ..] if cmd == "watershed" => {
-            channel::run(Path::new(deck), Path::new(out), event_layout(rest)?)?
+            let (layout, sampling) = watershed_options(rest)?;
+            channel::run(Path::new(deck), Path::new(out), layout, sampling)?
         }
         [cmd, deck, id] if cmd == "write-pass" => {
             wepp_forest_rs::continuous::run_output(
