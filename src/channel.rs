@@ -1111,7 +1111,7 @@ mod tests {
                 ],
                 61.487255,
                 0.0087566255,
-                35.8644521204,
+                34.6906815,
             ),
             (
                 72.98796,
@@ -1125,7 +1125,7 @@ mod tests {
                 [21.786707, 96.143764, 150.831039, 313.973081, 519.831491],
                 168.3677521,
                 0.0310582146,
-                148.429389949,
+                148.410416,
             ),
         ] {
             let mut hills = std::array::from_fn(|_| Hill::default());
@@ -2021,6 +2021,27 @@ fn sediment_reach(
                     transitions[k] = f64::from((upper_x + stop) as f32);
                     start_flux[k] = mass;
                     downstream[k] = rate;
+                    continue;
+                }
+                // Forest src/case12.for (3e2f2bf3a). Carry an initially
+                // undersaturated class passively until it reaches capacity.
+                let deficit = upper_capacity[k] - flux[k];
+                if deficit > 0. {
+                    let excess = flux[k] + side[k] * dx - lower_capacity[k];
+                    if cap[k] < supply[k] && excess > 0. && phi[k] > 0. {
+                        let fraction = excess / (deficit + excess) * (dx / lower_x);
+                        let power = 1. + phi[k];
+                        let gap = if fraction * power < 1e-8 {
+                            excess
+                        } else if fraction >= 1. {
+                            excess / power
+                        } else {
+                            -excess * (power * (-fraction).ln_1p()).exp_m1() / (power * fraction)
+                        };
+                        transitions[k] = lower_x;
+                        start_flux[k] = lower_capacity[k] + gap;
+                        downstream[k] = -phi[k] * gap / lower_x;
+                    }
                     continue;
                 }
                 // TRNCAP can allocate exactly the supplied load to a class at
