@@ -757,7 +757,33 @@ Substituting the two Forest layer stocks reproduced its matric suction
 fine-cell ice amounts solely for the conductivity calculation and the two
 layer stocks solely for suction gave 16.022688 mm of routed runoff.
 This localizes the difference to the soil state entering the event.
-The time step that first produced the different stocks remains unresolved.
+Tracing the corrected P23 replay from January 1 exposed a shared defect
+in winter soil-water redistribution. On January 2, 2020 at hour 3, Forest
+moved 0.453096 mm upward between 10 mm cells 4 and 3 of soil layer 1.
+The receiving cell went from 0.145165592 to 0.190475196 m³/m³, while the
+donor fell from 0.202175379 to 0.156865776 m³/m³ in the same pair update.
+The two would meet after a transfer of just 0.285049 mm. To reproduce,
+run the high-severity sandy-loam substitution above and inspect the pair
+inside WATDST before it advances to the next cell. The limiter compares
+the proposed receiver against the donor's **starting** concentration.
+It can accept a transfer that reverses the moisture gradient.
+[Forest WATDST pair update](https://github.com/wepp-in-the-woods/wepp-forest/blob/9abd7ac3a/src/watdst.for#L231-L282)
+
+The first end-of-day layer-water difference above 0.01 mm occurred on
+March 22, 2020 (layer 2, Rust 14.065674 mm, Forest 14.080047 mm).
+On October 11 at hour 7, the two models took different branches at
+cells 9 and 10 of layer 3. Forest averaged the pair. With the Rust
+starting concentrations (0.18391675 and 0.23232502 m³/m³), native Forest
+also accepted the full transfer, leaving 0.23216894 and 0.18407282 m³/m³.
+Across all 28 redistribution calls on March 20, March 22 and October 11,
+Rust supplied with Forest's entering cell states and soil coefficients
+reproduced every outgoing concentration within 9 × 10⁻⁸ m³/m³.
+
+Forcing just the October pair to average in Rust moved April 2, 2021
+runoff from 16.084707 to 16.113184 mm (Forest 16.022690 mm). This
+demonstrates sensitivity to the October redistribution. The share of
+the April runoff difference attributable to the limiter over the full
+soil history remains unresolved.
 
 On Hangman P181, March 31, 2009 (day 90), legacy Forest 260803 routed
 1.40132979e-12 nondimensional sediment load into enrichment at OFE 5,
