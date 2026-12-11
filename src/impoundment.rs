@@ -225,6 +225,32 @@ pub fn settle_no_flow_day(
     bins.iter().map(|bin| bin.concentration_lb_ft3).sum()
 }
 
+/// Overtopping day counts for one pond (Forest IMPDAY, IMPYR and IMPEOS).
+#[derive(Default)]
+pub struct PondOvertopping {
+    year_days: u32,
+    simulation_days: u32,
+}
+
+impl PondOvertopping {
+    /// Call once per day. IMPDAY compares stages after conversion to metres.
+    pub fn record_day(&mut self, maximum_stage_ft: f32, overtopping_stage_ft: f32) {
+        if maximum_stage_ft / 3.281 > overtopping_stage_ft / 3.281 {
+            self.year_days += 1;
+            self.simulation_days += 1;
+        }
+    }
+
+    /// Return the annual report count. Zero means the pond did not overtop this year.
+    pub fn close_year(&mut self) -> u32 {
+        std::mem::take(&mut self.year_days)
+    }
+
+    pub fn simulation_days(&self) -> u32 {
+        self.simulation_days
+    }
+}
+
 /// Current bed level and fill marker for daily and period-end pond reports.
 /// Forest impday.for, impmon.for, impyr.for and impeos.for store stages in feet.
 pub struct PondBedReport {
@@ -640,6 +666,18 @@ mod tests {
         assert_eq!(pond_outlet_peak_mg_l(0., 5., &[], 0.), 0.);
         assert_eq!(pond_outlet_peak_mg_l(0., 5., &[1., 3., 2.], 2.), 3.);
         assert_eq!(pond_outlet_peak_mg_l(0., 5., &[1.], 2.), 2.);
+    }
+
+    #[test]
+    fn annual_overtopping_counts_are_independent_of_prior_years() {
+        let mut pond = PondOvertopping::default();
+        for (stages, annual, cumulative) in [([6., 5.], 1, 1), ([4., 5.], 0, 1), ([6., 7.], 2, 3)] {
+            for stage in stages {
+                pond.record_day(stage, 5.);
+            }
+            assert_eq!(pond.close_year(), annual);
+            assert_eq!(pond.simulation_days(), cumulative);
+        }
     }
 
     #[test]
