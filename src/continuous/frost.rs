@@ -236,8 +236,8 @@ impl Frost {
             let thawed_m = (fine.fine_layer_thickness_m - frozen_m).max(0.0);
             let flag = fine.fgfrst.round();
             if frozen_m <= WB11_ZERO_THRESHOLD && fine.slsic_m > 0. && flag == 3. {
-                // MLTTP may snap the geometric retreat before the remaining
-                // ice has melted. Its flag keeps the lower front at cell bottom.
+                // A zero-thickness cell with ice at its base still locates
+                // the lower front at the cell bottom.
                 Self::push_frost_segment(&mut segments, false, fine.fine_layer_thickness_m);
                 segments.push((true, 0.));
             } else if frozen_m <= WB11_ZERO_THRESHOLD {
@@ -952,11 +952,8 @@ impl Frost {
         };
         let thickness = f.slfsd_m;
         let mut retreat = ratio * thickness;
-        if retreat < 0.001 {
+        if ratio < 1. && retreat < 0.001 {
             retreat = 0.;
-        }
-        if thickness - retreat < 0.001 {
-            retreat = thickness;
         }
         let mut liquid = f.slsw_theta * (f.fine_layer_thickness_m - thickness);
         if top && ratio < 1. && retreat > 0.001 {
@@ -2287,6 +2284,44 @@ mod tests {
     }
 
     #[test]
+    fn partial_thaw_retains_the_energy_limited_frozen_thickness() {
+        for top in [true, false] {
+            for flux in [200., 220., 240.] {
+                let mut cells = [FrostFineLayerState {
+                    layer_index: 1,
+                    fine_layer_thickness_m: 0.01,
+                    slfsd_m: 0.01,
+                    slsic_m: 0.0025,
+                    fgfrst: 1.,
+                    ..Default::default()
+                }];
+                let mut held = 0.;
+                Frost::thaw_front(
+                    &mut cells,
+                    &mut [FrostLayerExchangeState::default()],
+                    &[FrostLayerWaterState::default()],
+                    0,
+                    flux * 3600.,
+                    top,
+                    &mut held,
+                );
+                let expected_ice = (0.0025 - flux * 3600. / 335e6).max(0.);
+                let cell = &cells[0];
+                assert!((cell.slfsd_m - expected_ice / 0.25).abs() < 5e-9);
+                assert!((cell.slsic_m - expected_ice).abs() < 1e-9);
+                assert_eq!(cell.fgfrst != 0., expected_ice > 0.);
+                let liquid = (0.01 - cell.slfsd_m) * cell.slsw_theta;
+                assert!((liquid + held + cell.slsic_m - 0.0025).abs() < 1e-9);
+                if !top && flux == 220. {
+                    let depth = Frost::derived_frost_depths_from_fine_state(&cells);
+                    assert!((depth.frdp - expected_ice / 0.25).abs() < 5e-9);
+                    assert_eq!(Frost::select_frost_branch(60., 0., 60., depth), 3.);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn partial_thaw_at_one_millimetre_advances_the_front() {
         // One tenth of this cell's latent heat gives exactly the minimum
         // retreat in Forest's default REAL evaluation of MLTTP and MLTBTM.
@@ -2575,7 +2610,7 @@ mod tests {
     }
 
     #[test]
-    fn p121_partial_thaw_preserves_ice_at_a_zero_thickness_front() {
+    fn p121_partial_thaw_preserves_the_thickness_of_residual_ice() {
         let mut cells = [FrostFineLayerState {
             layer_index: 1,
             fine_layer_thickness_m: 0.01,
@@ -2597,7 +2632,8 @@ mod tests {
         );
         assert!(thawed);
         assert_eq!(remaining, 0.);
-        assert_eq!(cells[0].slfsd_m, 0.);
+        let expected_depth = 0.00120074 * (4.861105e-6 / 0.00018945054);
+        assert!((cells[0].slfsd_m - expected_depth).abs() < 1e-9);
         assert_eq!(cells[0].slsic_m, 4.861105e-6);
         assert_eq!(cells[0].fgfrst, 3.);
     }
