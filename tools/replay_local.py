@@ -165,6 +165,12 @@ def main():
         key, actual, reference = peaks["peak_mm_h"]
         if abs(actual - reference) > 0.00051:
             raise ValueError(f"mdobre element peak at {key}: {actual} vs {reference} mm/h")
+        # OFE 1's last slope station is 0.9999. Using 1.0 in PROFIL gave
+        # 15.818127 mm at OFE 3 on 2024-01-27 (Forest 15.81427 mm).
+        daily = report["cases"]["mdobre-foursquare-fovea"]["comparison"]["daily"]["largest"]
+        key, actual, reference = daily["qofe_mm"]
+        if abs(actual - reference) > 0.0001:
+            raise ValueError(f"mdobre runoff leaving OFE at {key}: {actual} vs {reference} mm")
         # P1 exercised both the pure return and mixed rain/return paths of MIXPEAK.
         with (dest/"hand-to-mouth-drought"/"element.csv").open() as stream:
             peaks = {(int(r["simulation_year"]), int(r["julian_day"])): float(r["peak_mm_h"])

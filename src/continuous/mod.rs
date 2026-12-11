@@ -186,10 +186,7 @@ pub fn run_output(
         let length = plane.slplen as f32;
         total_length += length;
         // PROFIL integrates elevation from the outlet back to the divide.
-        let distance = match plane.distance_mode {
-            slope::DistanceMode::Absolute => length,
-            _ => 1.,
-        };
+        let distance = plane.points.last().unwrap().xinput as f32;
         let rise: f32 = plane
             .points
             .windows(2)
@@ -200,7 +197,8 @@ pub fn run_output(
                     / 2.
             })
             .sum();
-        let gradient = (rise / distance).max(0.000001);
+        let gradient = rise / distance;
+        let gradient = if gradient <= 0. { 0.000001 } else { gradient };
         let geo = solar::geometry(climate.metadata.deglat as f32, gradient, plane.azm as f32);
         let mut column = soil::Column::new(&profile, index, hourly_balance)?;
         let initial = &mg.registries.initials[mg.schedule.ofe_initial_refs[index] - 1].data;
