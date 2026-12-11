@@ -120,6 +120,14 @@ impl Geometry {
         4. * (self.focal * depth).sqrt()
     }
 
+    fn celerity(&self, q: f32, y: f32) -> f32 {
+        if y <= 0. {
+            return 0.;
+        }
+        (2.5 / y - 4. / (3. * self.perimeter(y)) * (1. + self.focal / y).sqrt()) * q
+            / self.top_width(y)
+    }
+
     fn normal_depth(&self, q: f32, width: &mut f32) -> f32 {
         let mut y = 1.;
         let s = self.focal;
@@ -284,12 +292,7 @@ impl Reach {
             self.prev_ref = qref;
         }
         let y = manning.depth(g, qref);
-        let top_width = g.top_width(y);
-        let ck = if y > 0. {
-            (2.5 / y - 4. / (3. * g.perimeter(y)) * (1. + top_width / y).sqrt()) * qref / top_width
-        } else {
-            0.
-        };
+        let ck = g.celerity(qref, y);
         let n = (g.length / if ck > 0. { DT * ck } else { 1. }).clamp(1., 101.) as usize;
         let dx = g.length / n as f32;
         let (tk, cx) = if qref > EPS && ck > 1e-12 {
@@ -306,8 +309,9 @@ impl Reach {
         let c3 = 1. - c1 - c2;
         if std::env::var_os("WEPP_MC_TRACE").is_some() {
             eprintln!(
-                "MC qref={qref} depth={y} focal={} width={top_width} ck={ck} n={n} dx={dx} cx={cx} c0={c0} c1={c1} c2={c2} c3={c3}",
-                g.focal
+                "MC qref={qref} depth={y} focal={} width={} ck={ck} n={n} dx={dx} cx={cx} c0={c0} c1={c1} c2={c2} c3={c3}",
+                g.focal,
+                g.top_width(y)
             );
         }
         let mut nodes = vec![0.; n + 1];
@@ -1347,6 +1351,39 @@ mod tests {
     }
 
     #[test]
+    fn parabolic_celerity_matches_manning_rating_curve() {
+        // Fractious element 146 on 1986-01-01 and a deeper, narrower section.
+        for (y, focal, slope, rough) in [
+            (0.00200207555_f64, 0.762118757_f64, 0.0972647816_f64, 0.04),
+            (0.6, 0.15, 0.01, 0.035),
+        ] {
+            let g = Geometry {
+                width: 0.305,
+                length: 174.9,
+                slope: slope as f32,
+                rough: rough as f32,
+                focal: focal as f32,
+                critical_outlet: false,
+            };
+            let rating = |depth: f64| {
+                let area = 8. / 3. * depth * (focal * depth).sqrt();
+                let perimeter = 2. * (depth * (focal + depth)).sqrt()
+                    + 2. * focal * (depth / focal).sqrt().asinh();
+                (
+                    area,
+                    slope.sqrt() / rough * area * (area / perimeter).powf(2. / 3.),
+                )
+            };
+            let (a1, q1) = rating(y * (1. - 1e-5));
+            let (a2, q2) = rating(y * (1. + 1e-5));
+            let expected = (q2 - q1) / (a2 - a1);
+            let actual = g.celerity(rating(y).1 as f32, y as f32);
+            assert!((f64::from(actual) - expected).abs() < 1e-6);
+            assert_eq!(g.celerity(0., 0.), 0.);
+        }
+    }
+
+    #[test]
     fn flat_pulse_preserves_partial_bin_and_travel_time() {
         let hill = Hill {
             duration: 1500.,
@@ -1382,8 +1419,8 @@ mod tests {
         let mut iteration_width = g.width;
         let depth = g.normal_depth(r.prev_ref, &mut iteration_width);
         assert!((g.top_width(depth) - 1.08744).abs() < 1e-5);
-        assert!((*peak.1 - 0.020251).abs() < 1e-5, "{peak:?} {vol}");
-        assert!((vol - 30.3267).abs() < 0.002, "{vol} {peak:?}");
+        assert!((*peak.1 - 0.02060341).abs() < 1e-5, "{peak:?} {vol}");
+        assert!((vol - 30.86465).abs() < 0.002, "{vol} {peak:?}");
     }
 }
 

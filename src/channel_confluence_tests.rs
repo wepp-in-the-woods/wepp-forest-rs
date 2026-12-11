@@ -1,6 +1,7 @@
 use super::*;
 
-// WSHCHR in release b96bfced, 1986 days 1 and 2. Element 43 receives
+// Boundary hydrographs from b96bfced, 1986 days 1 and 2, replayed with
+// corrected parabolic WSHCHR celerity. Element 43 receives
 // the endpoint hydrographs of elements 38 and 39 through its left and
 // right channel slots, and slow flow from hillslopes 21 and 22.
 #[test]
@@ -74,14 +75,14 @@ fn subtle_shipowner_first_confluence() {
             &mut manning,
         )
         .unwrap();
-    for (index, expected) in [(0, 0.000885487185), (4, 0.00166489393), (12, 0.00225049676)] {
+    for (index, expected) in [(0, 0.000885487185), (4, 0.00165648735), (12, 0.00225049676)] {
         assert!(
             (flow[index] - expected).abs() < 1e-8,
             "{index}: {}",
             flow[index]
         );
     }
-    assert!((volume - 191.544).abs() < 0.001);
+    assert!((volume - 191.51698).abs() < 0.001);
     assert!((reach.storage - 1.51943).abs() < 0.0001);
 }
 
@@ -180,7 +181,7 @@ fn empty_confluence_with_lateral_loss_before_a_short_pulse() {
             &mut Manning::default(),
         )
         .unwrap();
-    assert_eq!(out[47], 1.0637784e-8);
-    assert_eq!(volume, 6.38267056e-6);
+    assert!((out[47] - 1.06377724e-8).abs() < 1e-14);
+    assert!((volume - 6.38266346e-6).abs() < 6e-12);
     assert_eq!(out.iter().filter(|q| **q > 0.).count(), 1);
 }

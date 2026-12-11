@@ -408,6 +408,8 @@ The same debugger check on those two dates isolates the water-routing contributi
 
 ### Fixed-parameter routing width
 
+The historical measurements below used the earlier Forest wave-speed formula. The corrected parabolic routing uses the focal height in the wetted-perimeter derivative and the water-surface width in `dQ/dA`. On Fractious-injustice element 146, January 1, 1986, this changes wave speed from 0.147919 to 0.136467 m/s. Both engines reproduced the independent Manning derivative. Across 14,245 matched outlet dates with identical hillslope inputs, the summed absolute daily volume difference changed from 82.21 to 81.42 m³. The corresponding sediment difference increased from 27.97 to 576.14 kg. On January 10, 1995 Forest exported 981,360.88 kg and Rust exported 980,803.85 kg at the same printed peak of 6.92 m³/s. [Forest work package](https://github.com/wepp-in-the-woods/wepp-forest/blob/710bda6dd7cf92a0f56b0f75508936fe921dc932/docs/work-packages/20261210_parabolic_wave_speed/package.md)
+
 For the parabolic reach, area is `(8/3) y sqrt(y f)` and its derivative with respect to depth is the water-surface width `B = 4 sqrt(y f)`. The deck width of 0.7 m determines the focal height of 1.749125 m. The reference discharge determines depth and hence the width used for both celerity and `cx = (1 − qref/(B ck slope dx))/2`. One set of coefficients routes all 144 steps that day. The fixed MC calculation in openWEPP `ce22bcd`, `kernel/diagnostics.rs::compute_muskingum_cunge_state`, uses conductivity and event duration. Forest WSHCHR provides the spatial discretization and recurrence for this deck.
 
 | Forest-pass event | qref (m³/s) | depth / width (m) | ck (m/s) | segments / dx (m) | cx | c0 (1/s) | c1 / c2 / c3 | first peak (s) |
