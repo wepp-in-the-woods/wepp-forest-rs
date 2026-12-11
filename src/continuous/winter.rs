@@ -4,6 +4,8 @@ use super::solar::*;
 use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Day;
 use openwepp_input_contract::parsers::snow::SnowParseOutput;
 
+const MAX_SNOW_DENSITY: f32 = 522.;
+
 #[derive(Default)]
 pub struct Snow {
     pub depth: f32,
@@ -27,6 +29,7 @@ impl Snow {
         first_day: bool,
         mut frost_hour: impl FnMut(f32, f32, f32, f32, f32),
     ) -> [f32; 24] {
+        let fresh_density = params.newsnw.min(f64::from(MAX_SNOW_DENSITY)) as f32;
         let mut out = [0.; 24];
         let dur = (day.stmdur as f32 * 0.00027778).round().clamp(1., 24.);
         let start = if dur == 24. {
@@ -71,7 +74,7 @@ impl Snow {
                 0.
             };
             let snow = if temp <= params.rst as f32 {
-                water * 10.
+                water * (1000. / fresh_density)
             } else {
                 0.
             };
@@ -81,7 +84,7 @@ impl Snow {
             }
             if self.depth <= 0. {
                 self.depth = snow;
-                self.density = if snow > 0. { params.newsnw as f32 } else { 0. };
+                self.density = if snow > 0. { fresh_density } else { 0. };
             } else {
                 let old_depth = self.depth;
                 let old_density = self.density;
@@ -91,13 +94,12 @@ impl Snow {
                     } else {
                         1. + (-2. * self.age as f32).exp() * 0.0416667
                     };
-                    self.density = (old_density * settle).min(522.);
+                    self.density = (old_density * settle).min(MAX_SNOW_DENSITY);
                     self.depth = self.depth * old_density / self.density;
                 }
                 if avg >= 0. || snow > 0. {
                     let mixed_depth = self.depth + snow;
-                    self.density =
-                        (self.density * self.depth + params.newsnw as f32 * snow) / mixed_depth;
+                    self.density = (self.density * self.depth + fresh_density * snow) / mixed_depth;
                     self.depth = mixed_depth;
                 }
                 if avg >= 0. {
@@ -151,5 +153,66 @@ impl Snow {
     }
     pub fn end_winter(&mut self) {
         self.active = false;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use openwepp_input_contract::parsers::snow::parse_snow_from_str;
+
+    #[test]
+    fn snowfall_density_changes_depth_and_conserves_water() {
+        let day = Day {
+            day: 1,
+            mon: 1,
+            year: 1,
+            prcp: 0.003,
+            stmdur: 10800.,
+            tmin: -5.,
+            tmax: -5.,
+            tdpt: -5.,
+            timep: 0.,
+            ip: 1.,
+            ninten: 0,
+            avrint: 0.,
+            mxint: 0.,
+            timem: vec![],
+            intsty: vec![],
+            rad: 0.,
+            vwind: 0.,
+            wind: 0.,
+        };
+        let geo = geometry(39.17, 0., 0.);
+        let sky = sunmap(0., 1, geo);
+        for density in [50., 100., 200., 522., 6243.] {
+            let params =
+                parse_snow_from_str(&format!("0\n{density}\n15610\n"), Default::default()).unwrap();
+            let mut pack = Snow::default();
+            let mut previous = -5.;
+            let mut first_layer = None;
+            for j in 1..=2 {
+                let release = pack.step(
+                    &day,
+                    j,
+                    sky,
+                    geo.radlat,
+                    0.,
+                    &params,
+                    &mut previous,
+                    j == 1,
+                    |_, _, _, depth, rho| {
+                        if depth > 0. && first_layer.is_none() {
+                            first_layer = Some((depth, rho));
+                        }
+                    },
+                );
+                assert_eq!(release.iter().sum::<f32>(), 0.);
+                assert!((pack.swe() - j as f32 * 0.003).abs() < 1e-8);
+            }
+            let (depth, rho) = first_layer.unwrap();
+            assert_eq!(rho, (density as f32).min(522.));
+            assert!((depth - 1. / rho).abs() < 1e-8);
+        }
     }
 }

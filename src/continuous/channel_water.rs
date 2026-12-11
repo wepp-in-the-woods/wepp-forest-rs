@@ -136,7 +136,7 @@ impl Water {
             },
         )?;
         let mut pack = Snow::default();
-        pack.density = snow.newsnw as f32;
+        pack.density = 100.; // INIDAT initializes the existing pack separately from fresh snow.
         use openwepp_input_contract::parsers::frost;
         let frost = if profile.ksflag {
             Some(super::frost::Frost::new(

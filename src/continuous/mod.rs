@@ -212,7 +212,7 @@ pub fn run_output(
             daily_et::DailyEt::new(&column.layers[0], profile.ofes[index].salb as f32);
         let mut pack = winter::Snow::default();
         pack.depth = ini.thaw_line[0] as f32;
-        pack.density = snow_params.newsnw as f32;
+        pack.density = 100.; // INIDAT initializes the existing pack separately from fresh snow.
         let albedo = profile.ofes[index].salb as f32;
         let cec = profile.ofes[index].layers[0].cec_meq_100g as f32;
         let mut kinetic_energy = ini.residue_line[0] as f32 * 15.;

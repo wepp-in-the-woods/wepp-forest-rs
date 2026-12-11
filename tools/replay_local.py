@@ -9,11 +9,16 @@ import argparse
 import csv
 from hashlib import sha256
 import json
+import os
+import shutil
+import tempfile
 from pathlib import Path
 import subprocess
 
 from replay_real import BINARY, MIXED_PIN, MIXED_TREES, PIN, ROOT, mixed_binary, replay
 from replay_p1 import stage_executable
+
+SNOW_DENSITY_PIN = "d90359b3c3a61325f21784b6c53ba94e2f7305f3"
 
 COMMON_SUPPORT = "chan.inp chntyp.txt gwcoeff.txt pmetpara.txt wepp_ui.txt".split()
 # Project, hillslope number, first calendar year, years, OFEs, additional files, input manifest digest.
@@ -105,6 +110,38 @@ def validate_equestrian_return_flow_peak(element_csv):
         raise ValueError(f"missing equestrian-bonheur December 9 OFEs: {sorted(expected)}")
 
 
+def validate_tahoe_snow(daily_csv):
+    # The archived density is above the pack ceiling. The first snowfall
+    # still adds exactly its precipitation depth in water equivalent.
+    expected = {(1, 7): ("snow_water_mm", 1., 1e-5),
+                (37, 290): ("runoff_mm", 20.45136, .00005)}
+    with daily_csv.open() as stream:
+        for row in csv.DictReader(stream):
+            key = int(row["simulation_year"]), int(row["julian_day"])
+            if key in expected:
+                field, value, tolerance = expected.pop(key)
+                if abs(float(row[field]) - value) > tolerance:
+                    raise ValueError(f"Tahoe P130 {key} {field} differs from corrected Forest")
+    if expected:
+        raise ValueError(f"missing Tahoe P130 days: {sorted(expected)}")
+
+
+def build_snow_density_reference(repo, dest):
+    # P130 needs the mass-conserving fresh-snow conversion in this revision.
+    with tempfile.TemporaryDirectory(dir=dest) as tmp:
+        with tempfile.TemporaryFile() as archive:
+            subprocess.run(["git", "-C", repo, "archive", SNOW_DENSITY_PIN, "src", "fpm-src"],
+                           stdout=archive, check=True)
+            archive.seek(0)
+            subprocess.run(["tar", "-xf", "-", "-C", tmp], stdin=archive, check=True)
+        src = Path(tmp) / "src"
+        with (dest / "snow-density-build.log").open("w") as log:
+            subprocess.run(["make", "-C", src, "-j8", "FC=/usr/bin/gfortran", "wepp_hill"],
+                           env={**os.environ, "PATH": "/usr/bin:/bin:" + os.environ["PATH"]},
+                           stdout=log, stderr=subprocess.STDOUT, check=True)
+        return Path(shutil.copy2(src / "wepp_hill", dest / "wepp_snow_density_hill"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("forest", type=Path, help="Forest Git checkout containing the pinned release")
@@ -122,10 +159,13 @@ def main():
     forest.write_bytes(subprocess.check_output(["git", "-C", args.forest, "show", f"{PIN}:release/{BINARY}"]))
     forest.chmod(0o755)
     mixed = mixed_binary(args.forest, dest, args.mixed_snow_hill)
+    snow_density = build_snow_density_reference(args.forest, dest)
+    references = {"august-settler": (snow_density, SNOW_DENSITY_PIN),
+                  "meaningful-starvation": (mixed, MIXED_PIN)}
     report = dict(forest_pin=PIN, mixed_snow_reference=dict(commit=MIXED_PIN, source_trees=MIXED_TREES), forest_sha256=sha256(forest.read_bytes()).hexdigest(),
                   rust_sha256=sha256(rust.read_bytes()).hexdigest(), cases={})
     for project, hill, start, years, ofes, extras, digest in CASES:
-        reference = mixed if project == "meaningful-starvation" else forest
+        reference, commit = references.get(project, (forest, PIN))
         source = args.archive.resolve()/project[:2]/project/"wepp/runs"
         work = dest/project
         support = COMMON_SUPPORT + extras
@@ -142,7 +182,7 @@ def main():
                 target.write_bytes(files[Path(path).name])
             result = replay((project, hill, start, years, ofes, support), work, reference, rust, extract)
             (work/"inputs.sha256").write_text(manifest)
-        result["reference"] = dict(commit=MIXED_PIN if reference == mixed else PIN, binary=reference.name,
+        result["reference"] = dict(commit=commit, binary=reference.name,
                                    sha256=sha256(reference.read_bytes()).hexdigest())
         result.update(source=str(source), hillslope=hill, input_manifest_sha256=digest)
         report["cases"][project] = result
@@ -150,7 +190,7 @@ def main():
     (dest/"report.json").write_text(json.dumps(report, indent=2) + "\n")
     if args.validate:
         counts = {"declassified-ruse": (10957, 729, 9),
-                  "august-settler": (16071, 1111, 60),
+                  "august-settler": (16071, 1082, 30),
                   "plastic-bundling": (43829, 2953, 77),
                   "awake-versatility": (25568, 1694, 7),
                   "equestrian-bonheur": (40175, 12800, 2180),
@@ -164,11 +204,8 @@ def main():
                   "hand-to-mouth-drought": (16437, 1287, 219),
                   "mdobre-foursquare-fovea": (6576, 603, 60),
                   "subtle-shipowner": (5479, 397, 39)}
-        # Known event-date gaps on the Tahoe and Middlebourne decks. Both
-        # complete daily histories are required; allow event parity to improve.
+        # Known Middlebourne event-date gaps; allow event parity to improve.
         event_key_limits = {
-            ("august-settler", "element"): (8, 2231),
-            ("august-settler", "outlet"): (8, 2394),
             ("plastic-bundling", "element"): (7, 0),
             ("plastic-bundling", "outlet"): (8, 0),
         }
@@ -195,6 +232,7 @@ def main():
                 elif comp.get("rust") != n or comp["missing"] or comp["extra"]:
                     raise ValueError(f"{name}: Rust {mode} key regression")
 
+        validate_tahoe_snow(dest/"august-settler"/"daily.csv")
         validate_equestrian_return_flow_peak(dest/"equestrian-bonheur"/"element.csv")
         validate_equestrian_snow_release(dest/"equestrian-bonheur"/"daily.csv")
         validate_arcane_events(dest/"mdobre-arcane-conformation"/"element.csv")

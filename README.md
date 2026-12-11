@@ -659,8 +659,13 @@ outlet events in Rust and 60 in Forest, with 52 shared dates. On October 16,
 Middlebourne P1 recorded 69 outlet events in Rust and 77 in Forest. On
 December 30 of simulation year 38, Rust produced zero runoff and Forest
 18.22713 mm. Both Forest references gave the same daily runoff values on
-these events. The event-date gaps remain open; the replay checks that their
-counts do not increase.
+these events. The Middlebourne event-date gap remains open.
+
+For Tahoe the replay now builds Forest `d90359b3c` and requires matching
+daily, element and outlet dates. With the archived density settings, the
+first 1 mm snowfall now supplies 1 mm of water equivalent in both models.
+October 16 runoff is 20.45136 mm in Forest and 20.451363 mm in Rust.
+[Forest density regression and 44-year replay](https://github.com/wepp-in-the-woods/wepp-forest/blob/d90359b3c/docs/work-packages/20261211_snowfall_water_equivalent/package.md)
 
 The local replay includes two further hillslopes with downstream OFEs. The
 table records the largest observed differences for the indicated quantities
