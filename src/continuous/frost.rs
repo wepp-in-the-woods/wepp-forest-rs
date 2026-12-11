@@ -3012,6 +3012,59 @@ mod tests {
     }
 
     #[test]
+    fn bottom_thaw_requires_positive_heat_after_the_first_cell_melts() {
+        // Forest 20261211_bottom_thaw_net_heat. Two 10 mm frozen cells;
+        // melting the lower one halves the resistance to surface cooling.
+        let layers = [FrostLayerWaterState {
+            layer_index: 1,
+            dg_m: 0.1,
+            fine_layer_count: 10,
+            ..Default::default()
+        }];
+        for (temp, upper_ice, lower_theta) in
+            [(-0.20, 0.0025, 0.002), (-0.10, 0.0023774365, 0.014256361)]
+        {
+            let mut cells: Vec<_> = (1..=10)
+                .map(|i| FrostFineLayerState {
+                    layer_index: 1,
+                    bottom_depth_m: i as f32 * 0.01,
+                    fine_layer_thickness_m: 0.01,
+                    slsw_theta: 0.25,
+                    ..Default::default()
+                })
+                .collect();
+            for (cell, ice) in cells.iter_mut().zip([0.0025, 0.00002]) {
+                cell.fgfrst = 1.;
+                cell.slfsd_m = 0.01;
+                cell.slsic_m = ice;
+            }
+            Frost::thaw_fine_bottom_with_resistance_feedback(
+                &mut cells,
+                &mut [FrostLayerExchangeState::default()],
+                &layers,
+                FrostSeasonalTemperatureCurve {
+                    annual_mean_c: 0.,
+                    amplitude_c: 0.,
+                    phase_shift_days: 0.,
+                },
+                1.,
+                1.,
+                30.,
+                Some(BottomOnlyThaw {
+                    surface_temperature_c: temp,
+                    initial_resistance: 0.02 / 1.75,
+                    initial_depth_m: 0.02,
+                }),
+                &mut 0.,
+                &mut 0.,
+            );
+            assert_eq!(cells[1].slsic_m, 0.);
+            assert!((cells[0].slsic_m - upper_ice).abs() < 5e-10);
+            assert!((cells[1].slsw_theta - lower_theta).abs() < 1e-7);
+        }
+    }
+
+    #[test]
     fn bottom_thaw_accounts_for_surface_cooling() {
         // Palouse 2008/6 at 08:00, from FROSTN in the pinned candidate.
         let cooling = BottomOnlyThaw {
