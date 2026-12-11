@@ -716,6 +716,14 @@ file. Forest completed the V9005 mipa-rap P1 run with its archived
 `p1.cov` sidecar. Rust stopped at the unsupported soil conductivity
 policy. Both probes used their original input data.
 
+WEPPpy's [Forest2006 soil library](https://github.com/rogerlew/wepppy/tree/4f5088e1cdc4b06696f00887195446d9a30f8c69/wepppy/wepp/soils/soilsdb/data/Forest2006)
+provides 32 V2006.2 files. All 32 pass the Rust `inputs` command with the
+Apochromatic-eelgrass P23 slope, climate and management. For a controlled
+simulation, replace only P23's soil with `High sev fire-sandy loam.sol`.
+Forest completes the 1,096 days and produces runoff on 19 days. Rust reads
+the quoted soil and texture names, then stops at the unsupported V2006.2
+conductivity policy. This probe is separate from the 23 original decks.
+
 The local replay includes two further hillslopes with downstream OFEs. The
 table records the largest observed differences for the indicated quantities
 at Rust `1353a69` against Forest `522319df2`. The dated comparator used by

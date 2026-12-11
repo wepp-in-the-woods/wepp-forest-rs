@@ -1282,11 +1282,15 @@ fn parse_ofe_header_tokens(
 ) -> Result<Vec<String>, SoilParserError> {
     if matches!(
         datver,
-        SoilDatver::V7778 | SoilDatver::V9002 | SoilDatver::V9003 | SoilDatver::V9005
+        SoilDatver::V2006_2
+            | SoilDatver::V7778
+            | SoilDatver::V9002
+            | SoilDatver::V9003
+            | SoilDatver::V9005
     ) && (datver == SoilDatver::V7778 || line.contains('\'') || line.contains('"'))
     {
         let mut tokens = tokenize_whitespace_and_quotes(line, line_no, field)?;
-        if tokens.len() == 8 {
+        if tokens.len() == 8 && datver != SoilDatver::V2006_2 {
             // Canonical quoted header rows may omit `avke`; normalize to explicit 0.0.
             tokens.push("0.0".to_string());
         }
@@ -1624,6 +1628,11 @@ mod tests {
             parse_soil(&version_2006, SoilParserOptions::default()).expect("2006.2 should parse");
         assert_eq!(parsed.datver, SoilDatver::V2006_2);
         assert!(parsed.restrictive_layer.is_some());
+
+        let named = version_2006.replace("SOIL TEXT", "'High sev fire-sandy loam' 'sandy loam'");
+        let parsed = parse_soil(&named, SoilParserOptions::default()).unwrap();
+        assert_eq!(parsed.ofes[0].slid, "High sev fire-sandy loam");
+        assert_eq!(parsed.ofes[0].texid, "sandy loam");
 
         let version_7777 = soil_input("7777", None, "100 1.2 10 0.30 0.15 50 20 2 10 5");
         let parsed =
