@@ -847,7 +847,7 @@ Six work packages address paths outside the Rust executable. Straight-bank depth
 For a hillslope feeding a pond directly, the Rust library adds lateral subsurface and tile drainage to inlet water and derives sediment mass from surface runoff. It also computes channel-fed pond inlet volume and peak, including trace flows and minute-sampled SCS hydrograph superposition. It also computes the five incoming sediment fractions and representative
 diameters for channel-fed ponds using Forest's corrected WSHIMP calculation
 (`f10a09592`). The regression `channel_order_preserves_clay_and_sand_loads`
-covers swapped channels, an unequal third inflow and clear water. The library also computes sediment-fill
+covers swapped channels, an unequal third inflow and clear water. The library accumulates pond releases over accepted hydraulic steps and limits proposed steps at inlet shutoff and midnight. It also computes sediment-fill
 markers and retains each pond’s first fill date. The watershed
 executable still rejects impoundment decks pending pond hydraulic and settling
 routing.

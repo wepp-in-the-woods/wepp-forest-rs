@@ -1,5 +1,40 @@
-//! Impoundment inlet calculations and sediment-fill reporting.
+//! Impoundment inlets, hydraulic step accounting and sediment-fill reporting.
 //! Class order is clay, silt, small aggregates, large aggregates, sand.
+
+/// Daily outlet accounting for Forest src/impmai.for and src/impflo.for.
+/// The hydraulic solver supplies each accepted duration and closing discharge.
+pub struct PondOutletDay {
+    pub hour: f32,
+    pub outflow_cfs: f32,
+    pub released_ft3: f32,
+}
+
+impl PondOutletDay {
+    pub fn new(opening_outflow_cfs: f32) -> Self {
+        Self {
+            hour: 0.,
+            outflow_cfs: opening_outflow_cfs,
+            released_ft3: 0.,
+        }
+    }
+
+    /// Limit the proposed step to the next change in inlet rate or midnight.
+    pub fn trial_hours(&self, suggested_hours: f32, inlet_end_hour: f32) -> f32 {
+        let mut step = suggested_hours.min(24. - self.hour);
+        if self.hour < inlet_end_hour {
+            step = step.min(inlet_end_hour - self.hour);
+        }
+        step
+    }
+
+    pub fn accept(&mut self, accepted_hours: f32, closing_outflow_cfs: f32) {
+        let end_hour = self.hour + accepted_hours;
+        self.released_ft3 +=
+            (end_hour - self.hour) * 3600. * (closing_outflow_cfs + self.outflow_cfs) / 2.;
+        self.hour = end_hour;
+        self.outflow_cfs = closing_outflow_cfs;
+    }
+}
 
 /// Current bed level and fill marker for daily and period-end pond reports.
 /// Forest impday.for, impmon.for, impyr.for and impeos.for store stages in feet.
@@ -141,6 +176,33 @@ pub fn channel_sediment_inflow(channels: &[ChannelSediment], volume_m3: f32) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pond_release_follows_the_accepted_step() {
+        let mut pond = PondOutletDay::new(0.);
+        assert_eq!(pond.trial_hours(0.1, 24.), 0.1);
+        // An adaptive solver can accept less than its trial step.
+        pond.accept(0.05, 1.);
+        assert_eq!((pond.hour, pond.released_ft3), (0.05, 90.));
+        pond.accept(0.05, 1.);
+        assert_eq!((pond.hour, pond.released_ft3), (0.1, 270.));
+    }
+
+    #[test]
+    fn pond_trials_stop_at_inlet_end_and_midnight() {
+        for end in [0.01, 23.95] {
+            let mut pond = PondOutletDay::new(1.);
+            let first = pond.trial_hours(24., end);
+            assert_eq!(first, end);
+            pond.accept(first, 1.);
+            let last = pond.trial_hours(24., end);
+            assert_eq!(last, 24. - end);
+            pond.accept(last, 1.);
+            assert_eq!(pond.hour, 24.);
+            assert_eq!(pond.released_ft3, 86400.);
+            assert_eq!(pond.trial_hours(0.1, end), 0.);
+        }
+    }
 
     #[test]
     fn direct_hillslope_admits_tile_and_subsurface_water_once() {
