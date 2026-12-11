@@ -298,19 +298,7 @@ impl Water {
         let mut local = 0.;
         let mut routed = 0.;
         if liquid > 0. && shape.iter().any(|r| r.1 > ks) {
-            let storage = self
-                .column
-                .layers
-                .iter()
-                .take(2)
-                .map(|l| (l.ul - l.st - l.ice).max(0.))
-                .sum();
-            let perc = self
-                .column
-                .layers
-                .iter()
-                .map(|l| l.ks)
-                .fold(f32::INFINITY, f32::min);
+            let (storage, perc) = infiltration_limits(&self.column);
             let (_, excess, runoff) = event::solve_plane_with_runon(
                 &shape,
                 dur,
@@ -392,5 +380,74 @@ impl Water {
             duration_s: water_duration,
             subsurface_m3: lateral_depth * self.area,
         })
+    }
+}
+
+// WSHIRS calls GRNA with the receiving channel's soil, even when an upstream
+// reach contributes to the effective routing length.
+fn infiltration_limits(column: &Column) -> (f32, f32) {
+    let storage = column
+        .layers
+        .iter()
+        .take(2)
+        .map(|layer| (layer.ul - layer.st - layer.ice).max(0.))
+        .sum();
+    let percolation = column
+        .layers
+        .iter()
+        .map(|layer| layer.ks)
+        .fold(f32::INFINITY, f32::min);
+    (storage, percolation)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn channel_storage_limits_match_forest_grna_control() {
+        // Forest tests/native/storage_driver.for: 20 mm rain, 4 mm pore
+        // space, and 1 mm drainage in 1000 seconds produce 15 mm runoff.
+        let profile = soil::parse_soil(
+            include_str!("../../examples/delicate-game/p1.sol"),
+            soil::SoilParserOptions {
+                mode: soil::ParserMode::Compatibility,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let mut column = Column::channel(&profile, 0).unwrap();
+        assert!(column.layers.len() > 2);
+        for layer in &mut column.layers {
+            layer.ul = 0.04;
+            layer.st = 0.;
+            layer.ice = 0.;
+            layer.ks = 1e-4;
+        }
+        column.layers[0].st = 0.035;
+        column.layers[0].ice = 0.001;
+        column.layers[1].st = 0.04;
+        column.layers[2].ks = 1e-6;
+        let (storage, drainage) = infiltration_limits(&column);
+        for length in [100., 1000.] {
+            let (_, excess, _) = event::solve_plane_with_runon(
+                &[(500., 2e-5), (1000., 2e-5)],
+                1000.,
+                1e-4,
+                0.,
+                storage,
+                drainage,
+                0.,
+                0.,
+                length,
+                1.,
+                0.,
+            )
+            .unwrap();
+            assert!(
+                (excess * 1000. - 15.).abs() < 0.0001,
+                "length {length}, excess {excess}"
+            );
+        }
     }
 }

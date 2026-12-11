@@ -87,47 +87,81 @@ fn subtle_shipowner_first_confluence() {
 }
 
 #[test]
-fn mann_reuses_the_last_depth_only_within_the_same_channel() {
-    // Forest b96bfced subtle-shipowner element 41, 1990 day 153.
+fn manning_cache_tracks_exact_discharge_and_geometry() {
+    // Forest's element160.in: Fractious-injustice channel 15, 1986 day 1.
     let g = Geometry {
-        width: 0.8,
-        length: 1425.8,
-        slope: 0.0301611945,
+        width: 0.305,
+        length: 100.,
+        slope: 4.48701382e-2,
         rough: 0.04,
-        focal: 0.8 * 19.99 / 8.,
-        critical_outlet: true,
+        focal: 0.762118757,
+        critical_outlet: false,
     };
     let mut manning = Manning::default();
-    manning.select(41);
-    let qref = 1.02660749235e-6;
-    let inlet = 4.87944902261e-8;
-    let y = manning.depth(&g, qref);
-    assert!((y - 0.000536902517).abs() < 1e-9);
-    assert_eq!(manning.depth(&g, inlet), y);
-    assert!((manning.storage(&g, inlet, 0.) - 0.0334385112).abs() < 1e-7);
+    manning.select(15);
+    let inlet = 5.46354443e-7;
+    for q in [1.09270889e-6, 2.27373675e-13] {
+        manning.depth(&g, q);
+    }
+    let inlet_depth = manning.depth(&g, inlet);
+    assert!((inlet_depth - 0.000457412).abs() < 1e-9);
+    assert!((g.celerity(inlet, inlet_depth) - 0.03465145).abs() < 1e-7);
+    assert_eq!(inlet_depth, g.normal_depth(inlet));
+    assert_eq!(manning.depth(&g, 0.), 0.);
+    // Same channel, same flow, different rating inputs.
+    for changed in [
+        Geometry { slope: 0.001, ..g },
+        Geometry { rough: 0.02, ..g },
+        Geometry { focal: 0.375, ..g },
+    ] {
+        assert_eq!(manning.depth(&g, inlet), inlet_depth);
+        assert_eq!(manning.depth(&changed, inlet), changed.normal_depth(inlet));
+    }
     manning.select(42);
-    assert!(manning.depth(&g, inlet) < y);
+    assert_eq!(manning.depth(&g, inlet), inlet_depth);
 }
 
 #[test]
-fn top_fed_day_204_cached_depth_preserves_the_cunge_width() {
+fn parabolic_trace_depth_and_perimeter_match_forest_controls() {
     let g = Geometry {
-        width: 0.7,
-        length: 894.,
+        width: 0.305,
+        length: 100.,
         slope: 0.001,
-        rough: 0.04,
-        focal: 0.7 * 19.99 / 8.,
-        critical_outlet: true,
+        rough: 0.05,
+        focal: 0.375,
+        critical_outlet: false,
     };
-    // MANN entering this day retains its final solution from day 203.
-    // WSHCHR has already restored BW to the channel bottom width.
-    let mut manning = Manning {
-        channel: 1,
-        previous: Some((5.59924728805e-7, 0.000918719684705)),
-        width: g.width,
-    };
-    assert_eq!(manning.depth(&g, 2.79962364402e-7), 0.000918719684705);
-    assert_eq!(manning.width, 0.7);
+    for q in [
+        0.,
+        f32::from_bits(1),
+        1.25816648e-38,
+        2.27373675e-13,
+        0.1,
+        15.,
+    ] {
+        let y = f64::from(g.normal_depth(q));
+        if q == 0. {
+            assert_eq!(y, 0.);
+            continue;
+        }
+        // Integrate the arc length independently in horizontal coordinates.
+        let half_width = 2. * (f64::from(g.focal) * y).sqrt();
+        let perimeter = 2. * half_width / 1024.
+            * (0..1024)
+                .map(|i| {
+                    let x = (f64::from(i) + 0.5) * half_width / 1024.;
+                    (1. + (x / (2. * f64::from(g.focal))).powi(2)).sqrt()
+                })
+                .sum::<f64>();
+        let area = 4. / 3. * half_width * y;
+        let rated = f64::from(g.slope).sqrt() / f64::from(g.rough)
+            * area
+            * (area / perimeter).powf(2. / 3.);
+        assert!((rated / f64::from(q) - 1.).abs() < 1e-6);
+    }
+    let y = 3.59157727e-18;
+    assert!((g.perimeter(y) / 4.64213999e-9 - 1.).abs() < 1e-7);
+    assert!((g.celerity(1.25816648e-38, y as f32) / 1.63503408e-12 - 1.).abs() < 1e-6);
 }
 
 #[test]
@@ -185,4 +219,80 @@ fn empty_confluence_with_lateral_loss_before_a_short_pulse() {
     assert!((out[47] - 1.06377724e-8).abs() < 1e-14);
     assert!((volume - 6.38266346e-6).abs() < 6e-12);
     assert_eq!(out.iter().filter(|q| **q > 0.).count(), 1);
+}
+
+#[test]
+fn native_parabolic_mc4_routes_late_pulse_through_midnight() {
+    // Forest 9a5d097fc tests/native/mc_reference_driver.for, input "4 1 0 144",
+    // with ishape(1)=3 and chnz(1)=1. Day 3 samples are q1(step,1) in m³/s.
+    let g = Geometry {
+        width: 3.,
+        length: 5000.,
+        slope: 0.001,
+        rough: 0.05,
+        focal: 0.375,
+        critical_outlet: false,
+    };
+    let mut reach = Reach::default();
+    let mut manning = Manning::default();
+    let hills = std::array::from_fn(|_| Hill::default());
+    for day in 1..=6 {
+        let mut inlet = [0.; N + 1];
+        if day == 2 {
+            inlet[138..144].fill(100. / 3600.);
+        }
+        let (out, volume, _) = reach
+            .route_network(&g, &hills, 0., 0., &[&inlet], &mut manning)
+            .unwrap();
+        if day == 3 {
+            assert!(
+                (volume - 99.9999008).abs() < 0.0002,
+                "day {day} volume {volume}"
+            );
+            for (step, expected) in [
+                (15, 4.04410194e-8),
+                (30, 2.36827577e-3),
+                (40, 1.19551979e-2),
+                (50, 2.34556105e-3),
+                (65, 2.73734668e-6),
+                (72, 3.35092771e-8),
+            ] {
+                assert!(
+                    (out[step] / expected - 1.).abs() < 5e-5,
+                    "day {day} step {step}: {} vs {expected}",
+                    out[step]
+                );
+            }
+        } else {
+            assert_eq!(out, [0.; N + 1], "day {day}");
+            assert_eq!(volume, 0., "day {day}");
+        }
+    }
+}
+
+#[test]
+fn midnight_only_mc4_export_counts_half_an_interval() {
+    // Forest test_channel_interfaces.py seeds the entering outlet at 1.1e-8
+    // m³/s with no new water. MC4 publishes half the boundary interval.
+    let g = Geometry {
+        width: 3.,
+        length: 5000.,
+        slope: 0.001,
+        rough: 0.05,
+        focal: 0.375,
+        critical_outlet: false,
+    };
+    let mut reach = Reach {
+        nodes: vec![0.; 102],
+        prev_ref: 0.5,
+        prev_outlet: 1.1e-8,
+        ..Reach::default()
+    };
+    *reach.nodes.last_mut().unwrap() = reach.prev_outlet;
+    let hills = std::array::from_fn(|_| Hill::default());
+    let (out, volume, _) = reach.route(&g, &hills, 0., 0.).unwrap();
+    assert_eq!(out[0], 1.1e-8);
+    assert!(out[1..].iter().all(|&q| q == 0.));
+    assert_eq!(volume, 0.5 * DT * out[0]);
+    assert_eq!(peak_time(&out, out[0]), 0);
 }

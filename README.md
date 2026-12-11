@@ -829,3 +829,19 @@ day with 947.1296 mm of soil water. The selected Forest reference prints
 8.64 and 947.13 mm, respectively. Over six years the largest daily signed
 soil-plus-snow residual on OFE 5 is +0.000308 mm in Rust and +0.020053 mm
 in Forest's rounded WAT output.
+
+### Forest channel defect regression coverage
+
+The following tests cover the December 10 Forest work packages through `9a5d097fc` on the Rust watershed executable’s supported path (parabolic MC4, 600-second intervals). Run them with `cargo test --workspace --locked`. [Forest work packages and native reproduction drivers](https://github.com/wepp-in-the-woods/wepp-forest/tree/9a5d097fc/docs/work-packages)
+
+| Forest correction | Rust regression and observation |
+| --- | --- |
+| Channel GRNA soil storage and drainage (`c020c3be8`) | `channel_storage_limits_match_forest_grna_control` checks 15 mm of surface excess at two contributing lengths. |
+| Parabolic Manning cache, trace-flow convergence, perimeter and wave speed (`36cd464a6`, `6927a5116`, `414a79d98`, `710bda6dd`) | `manning_cache_tracks_exact_discharge_and_geometry` replays the three element 160 calls. `parabolic_trace_depth_and_perimeter_match_forest_controls` checks rating closure down to the smallest positive binary32 discharge. `parabolic_celerity_matches_manning_rating_curve` checks the derivative. |
+| Water-surface width for the fixed-reference Cunge coefficient (`ec1cf4471`) | `native_parabolic_mc4_routes_late_pulse_through_midnight` compares the parabolic equivalent against native WSHCHR at six outlet samples and checks volume for all six days. The Forest work package also exercises a trapezoidal reach. |
+| Initially undersaturated sediment in positive lateral inflow (`3e2f2bf3a`) | `top_fed_residual_events_at_matched_water` checks the corrected outlet sediment for two events. |
+| Substep storm, partial final recession, and shallow exponential recession (`ec6e8af0f`, `81fa7c9ee`, `9a5d097fc`) | `interval_averages_preserve_event_support_and_return_flow` and `slow_interval_averages_match_native_forest` check delivered volume, sample timing and midnight handling. |
+
+Six work packages address paths outside the Rust executable. Straight-bank depth (`a4b6caa2f`) and dry triangular wave speed (`48e9bf901`) need other cross sections. Dry-node storage (`5399a7214`), midnight peak (`22f588993`), and conservative cell storage and outlet publication (`67da34c4b`) address kinematic-wave routing. Rust checks the shared outlet convention for MC4 in `midnight_only_mc4_export_counts_half_an_interval` and `peak_time_preserves_the_wshchr_endpoint_tie_order`. The impoundment-to-channel handoff (`bfcf5b06d`) requires an impoundment release hydrograph.
+
+On the three-year M4 sediment deck (P1/P2/P23), both source modes produced 1,095 daily outlet records. The largest volume change from the prior Rust run occurred at element 4, simulation year 2, day 87. Point sampling changed from 0.26612094 to 0.21228656 m³ and interval averaging from 0.26704857 to 0.21321419 m³ with the same three HBP inputs. Use the M4 sediment replay above to assemble the deck.

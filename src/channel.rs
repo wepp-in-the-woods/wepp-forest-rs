@@ -174,48 +174,42 @@ impl Geometry {
         if y <= 0. {
             return 0.;
         }
-        (2.5 / y - 4. / (3. * self.perimeter(y)) * (1. + self.focal / y).sqrt()) * q
+        (2.5 / y - 4. / (3. * self.perimeter(f64::from(y)) as f32) * (1. + self.focal / y).sqrt())
+            * q
             / self.top_width(y)
     }
 
-    fn normal_depth(&self, q: f32, width: &mut f32) -> f32 {
-        let mut y = 1.;
-        let s = self.focal;
-        for _ in 0..20 {
-            let b = self.top_width(y);
-            *width = b;
-            let area = 2. * b * y / 3.;
-            let ap = self.perimeter(y);
-            let rh = area / ap;
-            let ry = b / ap - 2. * area / (ap * ap) * (1. + s / y).sqrt();
-            let qi = self.slope.sqrt() / self.rough
-                * area
-                * f64::from(rh).powf(f64::from(2_f32 / 3.)) as f32;
-            let dy = (q / qi - 1.) / (b / area + 2. / 3. * ry / rh);
-            y += dy;
-            if dy.abs() / y.max(1.) < 1e-6 {
-                break;
-            }
+    // Forest src/mann.for: parabolic_normal_depth and parabolic_perimeter.
+    fn normal_depth(&self, q: f32) -> f32 {
+        if q <= 0. {
+            return 0.;
         }
-        y
+        let focal = f64::from(self.focal);
+        let scale = f64::from(self.slope).sqrt() / f64::from(self.rough);
+        let mut depth = 1.;
+        for _ in 0..32 {
+            let area = (8. / 3.) * depth * (focal * depth).sqrt();
+            let perimeter = self.perimeter(depth);
+            let rated = scale * area * (area / perimeter).powf(2. / 3.);
+            let ratio = f64::from(q) / rated;
+            if (ratio - 1.).abs() <= 1e-8 {
+                return depth as f32;
+            }
+            depth *= ratio.sqrt();
+        }
+        panic!("parabolic Manning depth did not converge for discharge {q}");
     }
-    fn perimeter(&self, y: f32) -> f32 {
-        let s = self.focal;
-        // Forest portable_math.c evaluates real32 logarithms, powers and
-        // exponentials in double, then rounds once back to real32.
-        let log_arg = (1. + y / s).sqrt() + (y / s).sqrt();
-        2. * (y * (s + y)).sqrt() + 2. * s * f64::from(log_arg).ln() as f32
+
+    fn perimeter(&self, depth: f64) -> f64 {
+        let focal = f64::from(self.focal);
+        2. * ((depth * (focal + depth)).sqrt() + focal * (depth / focal).sqrt().asinh())
     }
 }
 
-// MANN saves its last discharge and depth for the current channel. Adjacent
-// calls in the same reach reuse the solution within 1e-6 m³/s, including
-// the last storage call on one day and first call on the next in a lone reach.
 #[derive(Default)]
 struct Manning {
     channel: usize,
-    previous: Option<(f32, f32)>,
-    width: f32,
+    previous: Option<([f32; 4], f32)>,
 }
 
 impl Manning {
@@ -227,14 +221,15 @@ impl Manning {
     }
 
     fn depth(&mut self, g: &Geometry, q: f32) -> f32 {
-        if let Some((prior, y)) = self.previous
-            && (q - prior).abs() <= 1e-6
+        let inputs = [q, g.slope, g.rough, g.focal];
+        if let Some((prior, depth)) = self.previous
+            && prior == inputs
         {
-            return y;
+            return depth;
         }
-        let y = g.normal_depth(q, &mut self.width);
-        self.previous = Some((q, y));
-        y
+        let depth = g.normal_depth(q);
+        self.previous = Some((inputs, depth));
+        depth
     }
 
     fn area(&mut self, g: &Geometry, q: f32) -> f32 {
@@ -281,10 +276,6 @@ impl Reach {
         upstream: &[&Rates],
         manning: &mut Manning,
     ) -> Result<(Rates, f32, f32), Box<dyn Error>> {
-        // WSHCHR starts each day with the channel bottom width. A fresh
-        // MANN solve updates BW in each Newton iteration; a cached depth
-        // returns immediately and leaves the caller's BW intact.
-        manning.width = g.width;
         let start = usize::from(!self.nodes.is_empty());
         let mut top = [0.; N + 1];
         let mut side = [0.; N + 1];
@@ -352,10 +343,13 @@ impl Reach {
         let n = (g.length / if ck > 0. { DT * ck } else { 1. }).clamp(1., 101.) as usize;
         let dx = g.length / n as f32;
         let (tk, cx) = if qref > EPS && ck > 1e-12 {
-            (
-                dx / ck,
-                (0.5 * (1. - qref / (manning.width * ck * g.slope * dx))).max(-10.),
-            )
+            let denominator = g.top_width(y) * ck * g.slope * dx;
+            let weight = if denominator.abs() > 1e-12 {
+                (0.5 * (1. - qref / denominator)).max(-10.)
+            } else {
+                0.
+            };
+            (dx / ck, weight)
         } else {
             (0., 0.)
         };
@@ -1539,8 +1533,7 @@ mod tests {
             .unwrap();
         assert_eq!(peak.0, 5);
         assert_eq!(r.nodes.len(), 4);
-        let mut iteration_width = g.width;
-        let depth = g.normal_depth(r.prev_ref, &mut iteration_width);
+        let depth = g.normal_depth(r.prev_ref);
         assert!((g.top_width(depth) - 1.08744).abs() < 1e-5);
         assert!((*peak.1 - 0.02060341).abs() < 1e-5, "{peak:?} {vol}");
         assert!((vol - 30.86465).abs() < 0.002, "{vol} {peak:?}");
