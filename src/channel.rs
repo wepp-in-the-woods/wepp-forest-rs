@@ -103,46 +103,47 @@ fn distribute_storm(
         let a = f64::from(volume / (peak * td));
         let u = openwepp_climate_runtime_adapter::solve_eqroot(a)? as f32;
         let tc = td / 2.67;
-        if sampling == SourceSampling::IntervalAverage {
-            // src/chrqin.for. The initial sample averages [-DT, 0].
-            let rise = f64::from(u / tc);
-            let fall = f64::from(u / (td - tc));
-            let peak_time = f64::from(tc);
-            for (i, value) in q.iter_mut().enumerate().skip(start) {
-                let left = (i as f64 - 1.) * f64::from(DT);
-                let right = (i as f64 * f64::from(DT)).min(f64::from(td));
-                if right <= left {
-                    break;
+        if sampling == SourceSampling::Point {
+            let mut shape = [0.; N + 1];
+            let mut sum = 0.;
+            for (i, v) in shape.iter_mut().enumerate().skip(start) {
+                let t = i as f32 * DT;
+                if t <= td {
+                    let exponent = if t <= tc {
+                        u / tc * (t - tc)
+                    } else {
+                        u / (td - tc) * (tc - t)
+                    };
+                    *v = peak * f64::from(exponent).exp() as f32;
+                    sum += *v;
                 }
-                let split = peak_time.clamp(left, right);
-                let area = exponential_area(split - left, peak_time - split, rise)
-                    + exponential_area(right - split, split - peak_time, fall);
-                *value += (f64::from(peak) * area / f64::from(DT)) as f32;
             }
-            return Ok(());
-        }
-        let mut shape = [0.; N + 1];
-        let mut sum = 0.;
-        for (i, v) in shape.iter_mut().enumerate().skip(start) {
-            let t = i as f32 * DT;
-            if t <= td {
-                let exponent = if t <= tc {
-                    u / tc * (t - tc)
-                } else {
-                    u / (td - tc) * (tc - t)
-                };
-                *v = peak * f64::from(exponent).exp() as f32;
-                sum += *v;
+            if start == 0 {
+                sum -= shape[0];
+            }
+            let sum = sum * DT;
+            if sum > 1e-32 && f64::from(volume) / f64::from(sum) <= f64::from(f32::MAX) {
+                for (i, v) in q.iter_mut().enumerate().skip(start) {
+                    *v += shape[i] * (volume / sum);
+                }
+                return Ok(());
             }
         }
-        if start == 0 {
-            sum -= shape[0];
-        }
-        let sum = sum * DT;
-        if sum > 1e-32 {
-            for (i, v) in q.iter_mut().enumerate().skip(start) {
-                *v += shape[i] * (volume / sum);
+        // Integrate when point samples cannot represent the event.
+        // src/chrqin.for. The initial sample averages [-DT, 0].
+        let rise = f64::from(u / tc);
+        let fall = f64::from(u / (td - tc));
+        let peak_time = f64::from(tc);
+        for (i, value) in q.iter_mut().enumerate().skip(start) {
+            let left = (i as f64 - 1.) * f64::from(DT);
+            let right = (i as f64 * f64::from(DT)).min(f64::from(td));
+            if right <= left {
+                break;
             }
+            let split = peak_time.clamp(left, right);
+            let area = exponential_area(split - left, peak_time - split, rise)
+                + exponential_area(right - split, split - peak_time, fall);
+            *value += (f64::from(peak) * area / f64::from(DT)) as f32;
         }
     }
     Ok(())
@@ -1529,6 +1530,49 @@ mod tests {
             assert_eq!(short[0], 0.);
             assert_eq!(short[1], 100. / DT);
             assert!(short[2..].iter().all(|&v| v == 0.));
+        }
+    }
+
+    #[test]
+    fn unresolved_point_peak_conserves_volume_in_its_source_interval() {
+        for (volume, peak, duration, cell) in [
+            (60., 10., 599., 1),
+            (60., 10., 600., 1),
+            (60., 10., 601., 1),
+            (60., 40., 3600., 3),
+            (6e11, 1e11, 600., 1),
+        ] {
+            for start in [0, 1] {
+                let mut point = [0.; N + 1];
+                point[0] = 0.25;
+                let mut averaged = point;
+                distribute_storm(
+                    volume,
+                    duration,
+                    peak,
+                    start,
+                    &mut point,
+                    SourceSampling::Point,
+                )
+                .unwrap();
+                distribute_storm(
+                    volume,
+                    duration,
+                    peak,
+                    start,
+                    &mut averaged,
+                    SourceSampling::IntervalAverage,
+                )
+                .unwrap();
+                assert_eq!(point, averaged);
+                assert_eq!(point[0], 0.25);
+                let total = point[1..]
+                    .iter()
+                    .map(|&q| f64::from(q) * f64::from(DT))
+                    .sum::<f64>();
+                assert!((total - f64::from(volume)).abs() <= 3e-7 * f64::from(volume));
+                assert!((point[cell] * DT - volume).abs() <= 3e-7 * volume);
+            }
         }
     }
 
