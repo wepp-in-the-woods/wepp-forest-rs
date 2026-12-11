@@ -145,6 +145,37 @@ pub fn inflow_mean_stage_ft(trace: &[(f32, f32)], inlet_end_hour: f32, peak_stag
     integral / duration
 }
 
+/// Surface area in ft² is `base_area_ft2 + coefficient * stage_ft.powf(exponent)`.
+pub struct PondStageArea {
+    pub base_area_ft2: f32,
+    pub coefficient: f32,
+    pub exponent: f32,
+}
+
+impl PondStageArea {
+    fn volume_to_stage_ft3(&self, stage_ft: f32, intervals: u32) -> f32 {
+        let area = |h: f32| self.base_area_ft2 + self.coefficient * h.powf(self.exponent);
+        let mut volume = 0.;
+        for i in 1..=intervals {
+            let upper = i as f32 * stage_ft / intervals as f32;
+            let lower = (i - 1) as f32 * stage_ft / intervals as f32;
+            volume += (area(upper) + area(lower)) / 2. * (upper - lower);
+        }
+        volume
+    }
+
+    /// Closing water volume used in Forest src/impmai.for's sediment balance.
+    /// Forest integrates the surface with 20 trapezoids and the bed with five.
+    pub fn sediment_water_volume_ft3(&self, surface_ft: f32, bed_ft: f32) -> f32 {
+        let net = self.volume_to_stage_ft3(surface_ft, 20) - self.volume_to_stage_ft3(bed_ft, 5);
+        if surface_ft <= bed_ft || net <= 0. {
+            0.00001
+        } else {
+            net
+        }
+    }
+}
+
 /// Current bed level and fill marker for daily and period-end pond reports.
 /// Forest impday.for, impmon.for, impyr.for and impeos.for store stages in feet.
 pub struct PondBedReport {
@@ -317,6 +348,29 @@ pub fn channel_sediment_inflow(channels: &[ChannelSediment], volume_m3: f32) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sediment_water_volume_preserves_storage_over_a_raised_bed() {
+        // Forest 1980-01-01, raised-bed culvert replay at hour 7.57485151.
+        let pond = PondStageArea {
+            base_area_ft2: 5382.47998,
+            coefficient: 2080.56616,
+            exponent: 0.799996614,
+        };
+        assert!((pond.sediment_water_volume_ft3(6.47277451, 3.93720007) - 33434.5938).abs() < 0.02);
+        assert_eq!(pond.sediment_water_volume_ft3(3.9372, 3.9372), 0.00001);
+        assert_eq!(pond.sediment_water_volume_ft3(3., 3.9372), 0.00001);
+
+        let flat = PondStageArea {
+            base_area_ft2: 1.,
+            coefficient: 0.,
+            exponent: 1.,
+        };
+        assert_eq!(flat.sediment_water_volume_ft3(2., 1.), 1.);
+        assert_eq!(flat.sediment_water_volume_ft3(1., 0.), 1.);
+        let shallow = flat.sediment_water_volume_ft3(0.000001, 0.);
+        assert!((shallow - 0.000001).abs() < 1e-12);
+    }
 
     #[test]
     fn large_aggregate_median_uses_the_occupied_bins_bounds() {
