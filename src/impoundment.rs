@@ -386,6 +386,26 @@ impl PondInletPeaks {
     }
 }
 
+/// Daily outlet concentration peak (mg/L), including the midnight sample
+/// when the outlet is flowing. Forest src/impmai.for.
+pub fn pond_outlet_peak_mg_l(
+    opening_outflow_cfs: f32,
+    opening_mg_l: f32,
+    closing_samples_mg_l: &[f32],
+    mean_mg_l: f32,
+) -> f32 {
+    let opening = if opening_outflow_cfs > 0. {
+        opening_mg_l
+    } else {
+        0.
+    };
+    closing_samples_mg_l
+        .iter()
+        .copied()
+        .fold(opening.max(0.), f32::max)
+        .max(mean_mg_l)
+}
+
 /// Monthly, annual or simulation trapping efficiency from period sediment masses.
 /// Forest src/impmon.for, impyr.for and impeos.for report N/A for zero inflow.
 pub fn pond_trapping_efficiency_percent(incoming_kg: f32, exported_kg: f32) -> Option<f32> {
@@ -602,6 +622,24 @@ mod tests {
                 assert!((bins.iter().sum::<f32>() - 500.).abs() < 1e-4);
             }
         }
+    }
+
+    #[test]
+    fn outlet_peak_includes_opening_concentration_during_discharge() {
+        // January 2 and 3, 1980. Each day's first endpoint is also its
+        // highest closing sample, below the flowing opening concentration.
+        for (rate, opening, first, mean) in [
+            (0.079713, 0.671959, 0.670782, 0.582313),
+            (0.001808, 0.413447, 0.412737, 0.343860),
+        ] {
+            assert_eq!(
+                pond_outlet_peak_mg_l(rate, opening, &[first], mean),
+                opening
+            );
+        }
+        assert_eq!(pond_outlet_peak_mg_l(0., 5., &[], 0.), 0.);
+        assert_eq!(pond_outlet_peak_mg_l(0., 5., &[1., 3., 2.], 2.), 3.);
+        assert_eq!(pond_outlet_peak_mg_l(0., 5., &[1.], 2.), 2.);
     }
 
     #[test]
