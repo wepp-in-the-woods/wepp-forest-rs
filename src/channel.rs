@@ -378,6 +378,7 @@ impl Reach {
             };
         }
         nodes[0] = top[0];
+        let opening_nodes = nodes.clone();
         let mut out = [0.; N + 1];
         out[0] = q0;
         for t in 1..=N {
@@ -408,12 +409,22 @@ impl Reach {
         let volume = (f64::from(DT)
             * (out[1..].iter().map(|&v| f64::from(v)).sum::<f64>()
                 + 0.5 * (f64::from(q0) - f64::from(out[N])))) as f32;
+        // Forest WSHCHR: fixed K and X apply to opening and closing nodes
+        // on the same daily grid, including the upstream boundary.
+        let mut change = 0.;
+        let mut upstream_change = f64::from(nodes[0]) - f64::from(opening_nodes[0]);
+        for j in 1..=n {
+            let downstream_change = f64::from(nodes[j]) - f64::from(opening_nodes[j]);
+            change += f64::from(tk)
+                * (f64::from(cx) * upstream_change + (1. - f64::from(cx)) * downstream_change);
+            upstream_change = downstream_change;
+        }
+        self.storage = (f64::from(initial) + change).max(0.) as f32;
         self.nodes = nodes;
         self.prev_top = top[N];
         self.prev_side = side[N];
         self.prev_outlet = out[N];
         self.prev_peak = out[1..].iter().copied().fold(0., f32::max);
-        self.storage = manning.storage(g, top[N], out[N]);
         Ok((out, volume, self.storage - initial))
     }
 }
@@ -1343,7 +1354,7 @@ mod tests {
             focal: 0.7 * 19.99 / 8.,
         };
         let mut r = Reach::default();
-        for (inflows, loss, volume, storage) in [
+        for (inflows, loss, volume) in [
             (
                 [
                     (125.6349, 712.7118),
@@ -1352,7 +1363,6 @@ mod tests {
                 ],
                 10.86,
                 1764.82,
-                35.96,
             ),
             (
                 [
@@ -1362,7 +1372,6 @@ mod tests {
                 ],
                 2.48,
                 1794.46,
-                36.24,
             ),
         ] {
             let hills = inflows.map(|(lateral, base)| Hill {
@@ -1370,9 +1379,17 @@ mod tests {
                 base,
                 ..Default::default()
             });
-            let (out, v, _) = r.route(&g, &hills, 0., loss).unwrap();
+            let entering = r.prev_top + r.prev_side;
+            let (out, v, delta) = r.route(&g, &hills, 0., loss).unwrap();
             assert!((v - volume).abs() < 0.015, "{v} != {volume}");
-            assert!((r.storage - storage).abs() < 0.01);
+            let today = inflows.iter().map(|(lat, base)| lat + base).sum::<f32>() - loss;
+            let end_rate = today / 86400.;
+            let start_rate = if loss == 2.48 { entering } else { end_rate };
+            let supplied = today + 0.5 * DT * (start_rate - end_rate);
+            assert!((v + delta - supplied).abs() < 0.01);
+            if loss == 10.86 {
+                assert!((r.storage - 35.96).abs() < 0.01);
+            }
             if loss == 2.48 {
                 let first = out.iter().position(|&q| q >= 0.02075).unwrap();
                 assert_eq!(first * 600, 2400);

@@ -65,7 +65,8 @@ fn subtle_shipowner_first_confluence() {
         0.000882508582,
         0.000882510561,
     ]);
-    let (flow, volume, _) = reach
+    let side0 = reach.prev_side;
+    let (flow, volume, delta) = reach
         .route_network(
             &geometry,
             &hills((13.8719206, 0.535343945), (9.89386272, 0.27643308)),
@@ -83,7 +84,14 @@ fn subtle_shipowner_first_confluence() {
         );
     }
     assert!((volume - 191.51698).abs() < 0.001);
-    assert!((reach.storage - 1.51943).abs() < 0.0001);
+    let inlet_volume = left
+        .windows(2)
+        .chain(right.windows(2))
+        .map(|w| 0.5 * f64::from(DT) * (f64::from(w[0]) + f64::from(w[1])))
+        .sum::<f64>();
+    let lateral = 13.8719206 + 0.535343945 + 9.89386272 + 0.27643308 - 0.698669434;
+    let side_volume = lateral + 0.5 * f64::from(DT) * (f64::from(side0) - lateral / 86400.);
+    assert!((inlet_volume + side_volume - f64::from(volume + delta)).abs() < 0.001);
 }
 
 #[test]
@@ -244,6 +252,12 @@ fn native_parabolic_mc4_routes_late_pulse_through_midnight() {
         let (out, volume, _) = reach
             .route_network(&g, &hills, 0., 0., &[&inlet], &mut manning)
             .unwrap();
+        let expected_store = if day == 2 { 100. } else { 0. };
+        assert!(
+            (reach.storage - expected_store).abs() < 0.001,
+            "day {day}: {}",
+            reach.storage
+        );
         if day == 3 {
             assert!(
                 (volume - 99.9999008).abs() < 0.0002,
