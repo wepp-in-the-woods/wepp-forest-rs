@@ -72,8 +72,8 @@ impl PondOutletDay {
         }
     }
 
-    /// Initialize the first day from storage with WSHIMP's zero tailwater.
-    /// Supply prepared regimes in ascending transition order, as in IMPINT.
+    /// Rate the current stage before the daily dry-flow decision (Forest IMPMAI).
+    /// Supply current regimes in ascending transition order and use WSHIMP's zero tailwater.
     pub fn from_opening_stage(stage_ft: f32, bed_ft: f32, regimes: &[OutletRegime]) -> Self {
         let mut rate = 0.;
         if stage_ft > bed_ft {
@@ -85,6 +85,20 @@ impl PondOutletDay {
             }
         }
         Self::new(rate)
+    }
+
+    /// Close a day with IMPMAI's infiltration and pan evaporation losses.
+    /// The updated bed and regimes include any deposition. Return the opening
+    /// stage and outlet state for the next day, before any cleanout.
+    pub fn after_daily_losses(
+        closing_stage_ft: f32,
+        infiltration_ft: f32,
+        pan_evaporation_ft: f32,
+        bed_ft: f32,
+        regimes: &[OutletRegime],
+    ) -> (f32, Self) {
+        let stage = (closing_stage_ft - infiltration_ft - 0.7 * pan_evaporation_ft).max(bed_ft);
+        (stage, Self::from_opening_stage(stage, bed_ft, regimes))
     }
 
     /// Limit the proposed step to the next change in inlet rate or midnight.
@@ -314,8 +328,7 @@ mod tests {
         assert_eq!(inflow_mean_stage_ft(&trace, 30., 8.), 52.5 / 24.);
     }
 
-    #[test]
-    fn opening_storage_rates_the_1980_culvert_without_inflow() {
+    fn culvert_test_regimes() -> [OutletRegime; 3] {
         // IMPINT's prepared regime 3, 1980 culvert replay in Forest work
         // package 20261210_pond_opening_rating. Coefficient rows are a..e, ha.
         let rows = [
@@ -349,7 +362,17 @@ mod tests {
         inactive[3].adjustment_ft = 0.;
         inactive[4].adjustment_ft = -1.;
         inactive[5].adjustment_ft = 0.;
-        let regimes = [
+        // Below full inlet submergence the prepared table still uses the
+        // no-flow regime's nonlimiting submerged-inlet term (Forest IMPINT).
+        let mut low = terms;
+        low[4] = RatingTerm {
+            a: 1e8,
+            b: 1.,
+            c: 1e8,
+            d: 1.,
+            ..Default::default()
+        };
+        [
             OutletRegime {
                 lower_ft: 0.,
                 upper_ft: 3.281,
@@ -358,17 +381,47 @@ mod tests {
             },
             OutletRegime {
                 lower_ft: 3.281,
+                upper_ft: 4.285,
+                floor_ft: 3.281,
+                terms: low,
+            },
+            OutletRegime {
+                lower_ft: 4.285,
                 upper_ft: 20.,
                 floor_ft: 5.,
                 terms,
             },
-        ];
+        ]
+    }
+
+    #[test]
+    fn opening_storage_rates_the_1980_culvert_without_inflow() {
+        let regimes = culvert_test_regimes();
         let opening =
             |stage, bed| PondOutletDay::from_opening_stage(stage, bed, &regimes).outflow_cfs;
         assert!((opening(2.438 * 3.281, 0.) - 1.139858).abs() < 0.000001);
         assert_eq!(opening(0.5 * 3.281, 0.), 0.);
         assert_eq!(opening(3.281, 0.), 0.);
         assert_eq!(opening(8., 8.), 0.);
+    }
+
+    #[test]
+    fn midnight_losses_rerate_the_1980_culvert() {
+        let regimes = culvert_test_regimes();
+        // January 2 begins above the culvert. January 4 begins below it.
+        let infiltration = 0.008640 * 3.281;
+        let (stage, next) =
+            PondOutletDay::after_daily_losses(3.553531, infiltration, 0.001999, 0., &regimes);
+        assert!((stage - 3.523784).abs() < 1e-6);
+        assert!((next.outflow_cfs - 0.076196).abs() < 1e-6);
+        let (stage, mut next) =
+            PondOutletDay::after_daily_losses(3.293427, infiltration, 0.002015, 0., &regimes);
+        assert!((stage - 3.263668).abs() < 1e-6);
+        assert_eq!(next.outflow_cfs, 0.);
+        next.accept(0.1, 0.);
+        assert_eq!(next.released_ft3, 0.);
+        let (stage, next) = PondOutletDay::after_daily_losses(4., 0.1, 0., 4.1, &regimes);
+        assert_eq!((stage, next.outflow_cfs), (4.1, 0.));
     }
 
     #[test]
