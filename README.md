@@ -659,7 +659,7 @@ outlet events in Rust and 60 in Forest, with 52 shared dates. On October 16,
 Middlebourne P1 recorded 69 outlet events in Rust and 77 in Forest. On
 December 30 of simulation year 38, Rust produced zero runoff and Forest
 18.22713 mm. Both Forest references gave the same daily runoff values on
-these events. The Middlebourne event-date gap remains open.
+these events.
 
 At Forest `d90359b3c`, the Tahoe density correction restored matching
 daily, element and outlet dates. With the archived density settings, the
@@ -670,9 +670,12 @@ October 16 runoff is 20.45136 mm in Forest and 20.451363 mm in Rust.
 The local replay builds Forest `1ae4b17f0` for Tahoe and Middlebourne.
 Both models now adjust the CLIGEN wind speed for snowmelt using a real
 one-sixth exponent. On the Middlebourne event above, Forest releases 63.34 mm
-of liquid and produces 10.54492 mm of runoff. Rust releases 42.15422 mm and
-produces zero runoff. Over 120 years Forest has 75 outlet events and Rust has
-68, all on shared dates. Tahoe matches all 16,071 daily, 1,081 element and
+of liquid and produces 10.54492 mm of runoff. At Rust `69874bc`, the corresponding values were
+42.15422 mm and zero runoff. Resetting the perennial senescence-day counter
+at the year boundary, as Forest CONTIN does, restores year 38 winter canopy
+cover to 19.98%. Rust then gives 63.343605 mm of liquid and 10.544918 mm of
+runoff. The two models match all 43,829 daily, 2,951 element and 75 outlet
+keys. The largest daily runoff difference over 120 years is 0.000015 mm. Tahoe matches all 16,071 daily, 1,081 element and
 29 outlet keys with this correction.
 [Forest wind-height regression and Middlebourne replay](https://github.com/wepp-in-the-woods/wepp-forest/blob/1ae4b17f0/docs/work-packages/20261211_snowmelt_wind_height/package.md)
 

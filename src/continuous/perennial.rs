@@ -96,6 +96,10 @@ impl Perennial {
         radiation: f32,
         water_stress: f32,
     ) {
+        // CONTIN clears NCOUNT for every plane at the year boundary.
+        if day == 1 {
+            self.senescence_days = 0;
+        }
         let (mean_low, mean_high) = self.temperatures(low, high);
         if day < dates.jdplt {
             return;

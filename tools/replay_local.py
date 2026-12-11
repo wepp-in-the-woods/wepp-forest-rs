@@ -205,11 +205,6 @@ def main():
                   "hand-to-mouth-drought": (16437, 1287, 219),
                   "mdobre-foursquare-fovea": (6576, 603, 60),
                   "subtle-shipowner": (5479, 397, 39)}
-        # Known Middlebourne event-date gaps; allow event parity to improve.
-        event_key_limits = {
-            ("plastic-bundling", "element"): (6, 0),
-            ("plastic-bundling", "outlet"): (7, 0),
-        }
         for name, expected in counts.items():
             case = report["cases"][name]
             for mode, n in zip(("daily", "element", "outlet"), expected, strict=True):
@@ -225,11 +220,6 @@ def main():
                             {day for day, _ in comp["missing"]} != expected_missing or
                             {day for day, _ in comp["extra"]} != expected_extra):
                         raise ValueError(f"{name}: corrected herbicide {mode} keys changed")
-                elif (name, mode) in event_key_limits:
-                    missing, extra = event_key_limits[name, mode]
-                    if ("rust" not in comp or len(comp["missing"]) > missing
-                            or len(comp["extra"]) > extra):
-                        raise ValueError(f"{name}: Rust {mode} event-date gaps increased")
                 elif comp.get("rust") != n or comp["missing"] or comp["extra"]:
                     raise ValueError(f"{name}: Rust {mode} key regression")
 
