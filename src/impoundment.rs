@@ -24,6 +24,21 @@ impl PondBedReport {
     }
 }
 
+/// Daily volume, peak and inflow duration for a direct hillslope connection.
+/// WSHIQI uses the WSHRED total of subsurface and tile water as a steady
+/// background flow. Groundwater baseflow is admitted separately by channels.
+pub fn hillslope_water_inflow(hill: &crate::pass_day::HillDay) -> (f32, f32, f32) {
+    if hill.lateral > 0. {
+        (
+            hill.surface + hill.lateral,
+            hill.peak.max(hill.surface / 86400.) + hill.lateral / 86400.,
+            86400.,
+        )
+    } else {
+        (hill.surface, hill.peak, hill.duration)
+    }
+}
+
 /// Daily channel state consumed by WSHIQI and WSHSCS.
 #[derive(Default, Clone, Copy)]
 pub struct PondChannelFlow {
@@ -126,6 +141,72 @@ pub fn channel_sediment_inflow(channels: &[ChannelSediment], volume_m3: f32) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn direct_hillslope_admits_tile_and_subsurface_water_once() {
+        use crate::pass_day::HillDay;
+        use openwepp_input_contract::parsers::hbp::{
+            HbpLatestEventState, HbpNoEventKind, HbpNoEventPayload,
+        };
+        let record = HbpLatestEventState::NoEvent(HbpNoEventPayload {
+            sim_year_index: 1,
+            calendar_year: 1980,
+            julian_day: 74,
+            source_event_kind: HbpNoEventKind::Subevent,
+            subsurface_flow_depth_m: Some(0.00055036),
+            subsurface_flow_volume_m3: Some(5.5036),
+            tile_drainage_depth_m: Some(0.006),
+            tile_drainage_volume_m3: Some(60.),
+            baseflow_volume_m3: 0.31605,
+            deep_seepage_volume_m3: 0.,
+        });
+        let (_, mut hill) = HillDay::decode(&record).unwrap();
+        assert_eq!(
+            hillslope_water_inflow(&hill),
+            (65.5036, 65.5036 / 86400., 86400.)
+        );
+        hill.surface = 10.;
+        hill.duration = 600.;
+        hill.peak = 0.05;
+        assert_eq!(
+            hillslope_water_inflow(&hill),
+            (75.5036, 0.05 + 65.5036 / 86400., 86400.)
+        );
+        hill.lateral = 0.;
+        assert_eq!(hillslope_water_inflow(&hill), (10., 0.05, 600.));
+    }
+
+    #[test]
+    fn wet_day_combines_drainage_without_adding_sediment() {
+        use crate::pass_day::HillDay;
+        use openwepp_input_contract::parsers::hbp::{HbpLatestEventPayload, HbpLatestEventState};
+        let record = HbpLatestEventState::EventPayload(HbpLatestEventPayload {
+            sim_year_index: 1,
+            calendar_year: 1980,
+            julian_day: 74,
+            forest_source_components: None,
+            runoff_volume_m3: 10.,
+            duration_seconds: 600.,
+            peak_runoff_m3_s: 0.05,
+            subsurface_flow_volume_m3: 5.5036,
+            tile_drainage_volume_m3: 60.,
+            baseflow_volume_m3: 0.31605,
+            deep_seepage_volume_m3: 0.,
+            sediment_concentration_kg_m3: vec![0.2, 0., 0., 0., 0.],
+            particle_diameter_m: vec![],
+            particle_flow_fraction: vec![],
+            hourly_runoff_volume_m3: vec![],
+            hourly_sediment_mass_kg: vec![],
+            total_detachment_kg: 0.,
+            total_deposition_kg: 0.,
+        });
+        let (_, hill) = HillDay::decode(&record).unwrap();
+        assert_eq!(
+            hillslope_water_inflow(&hill),
+            (75.5036, 0.05 + 65.5036 / 86400., 86400.)
+        );
+        assert_eq!(hill.classes, [2., 0., 0., 0., 0.]);
+    }
 
     fn flow(volume: f32, peak: f32) -> PondChannelFlow {
         PondChannelFlow {

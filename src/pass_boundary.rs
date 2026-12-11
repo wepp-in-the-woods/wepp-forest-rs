@@ -103,7 +103,7 @@ pub fn read(
                         event.calendar_year,
                         event.julian_day,
                         event.runoff_volume_m3,
-                        event.subsurface_flow_volume_m3,
+                        event.subsurface_flow_volume_m3 + event.tile_drainage_volume_m3,
                         event.baseflow_volume_m3,
                         event.sediment_concentration_kg_m3.iter().sum::<f64>()
                             * event.runoff_volume_m3,
@@ -112,7 +112,8 @@ pub fn read(
                         event.calendar_year,
                         event.julian_day,
                         0.,
-                        event.subsurface_flow_volume_m3.unwrap_or(0.),
+                        event.subsurface_flow_volume_m3.unwrap_or(0.)
+                            + event.tile_drainage_volume_m3.unwrap_or(0.),
                         event.baseflow_volume_m3,
                         0.,
                     ),

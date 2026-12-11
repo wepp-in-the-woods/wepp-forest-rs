@@ -35,7 +35,8 @@ impl HillDay {
                             })
                         }),
                         surface: e.runoff_volume_m3 as f32,
-                        lateral: e.subsurface_flow_volume_m3 as f32,
+                        lateral: e.subsurface_flow_volume_m3 as f32
+                            + e.tile_drainage_volume_m3 as f32,
                         base: e.baseflow_volume_m3 as f32,
                         duration: e.duration_seconds as f32,
                         peak: e.peak_runoff_m3_s as f32,
@@ -46,7 +47,8 @@ impl HillDay {
             Event::NoEvent(e) => (
                 (e.calendar_year, e.julian_day),
                 Self {
-                    lateral: e.subsurface_flow_volume_m3.unwrap_or_default() as f32,
+                    lateral: e.subsurface_flow_volume_m3.unwrap_or_default() as f32
+                        + e.tile_drainage_volume_m3.unwrap_or_default() as f32,
                     base: e.baseflow_volume_m3 as f32,
                     ..Self::default()
                 },

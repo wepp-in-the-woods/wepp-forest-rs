@@ -312,7 +312,9 @@ fn parse_runoff_event_payload(
     let runoff_volume_m3 = scaled_i64_to_nonnegative_volume(read_payload_i64(cursor)?)?;
     let _subsurface_depth = read_payload_i64(cursor)?;
     let subsurface_flow_volume_m3 = scaled_i64_to_nonnegative_volume(read_payload_i64(cursor)?)?;
-    read_payload_i64_values(cursor, 2)?;
+    let _tile_depth = read_payload_i64(cursor)?;
+    let tile_drainage_volume_m3 =
+        scaled_i64_to_nonnegative(read_payload_i64(cursor)?, "tile_drainage_volume_m3")?;
     let peak_runoff_m3_s = read_payload_f64(cursor)?;
     let total_detachment_scaled = read_payload_i64(cursor)?;
     let total_deposition_scaled = read_payload_i64(cursor)?;
@@ -364,6 +366,7 @@ fn parse_runoff_event_payload(
         forest_source_components,
         runoff_volume_m3,
         subsurface_flow_volume_m3,
+        tile_drainage_volume_m3,
         sim_year_index: header.sim_year_index,
         calendar_year: header.calendar_year,
         julian_day: header.julian_day,
@@ -465,6 +468,7 @@ mod native_source_tests {
         };
         for profile in [EventLayout::HourlySurfaces, EventLayout::ForestSources] {
             let mut bytes = vec![0; 96];
+            bytes[64..72].copy_from_slice(&60_000_000_000_i64.to_le_bytes());
             for value in [2.5_f64, 1.] {
                 bytes.extend(1_u32.to_le_bytes());
                 bytes.extend(value.to_le_bytes());
@@ -492,6 +496,7 @@ mod native_source_tests {
                 panic!("expected surface event")
             };
             assert_eq!(cursor.pos, bytes.len());
+            assert!((event.tile_drainage_volume_m3 - 60.).abs() < 1e-12);
             assert_eq!(event.baseflow_volume_m3, 1.);
             assert_eq!(event.deep_seepage_volume_m3, 2.);
             if profile == EventLayout::ForestSources {
@@ -573,13 +578,6 @@ fn read_payload_f64(cursor: &mut Cursor<'_>) -> Result<f64, HbpParseError> {
     cursor
         .f64()
         .map_err(|msg| map_cursor_err(HbpFormatErrorCode::HbpE013, "payload", msg))
-}
-
-fn read_payload_i64_values(cursor: &mut Cursor<'_>, count: usize) -> Result<(), HbpParseError> {
-    for _ in 0..count {
-        let _ = read_payload_i64(cursor)?;
-    }
-    Ok(())
 }
 
 fn read_counted_payload_f64_values(
