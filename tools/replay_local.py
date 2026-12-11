@@ -43,6 +43,22 @@ CASES = [
 ]
 
 
+def validate_arcane_events(element_csv):
+    # Forest b25af23d8 ELEMENT output for 1983-09-01 and 2014-02-13.
+    expected = {(4, 244): ("sed_leave_kg_m", "4.764"),
+                (35, 44): ("runoff_mm", "2.944")}
+    with element_csv.open() as stream:
+        for row in csv.DictReader(stream):
+            key = int(row["simulation_year"]), int(row["julian_day"])
+            if key in expected:
+                field, printed = expected.pop(key)
+                if format(float(row[field]), ".3f") != printed:
+                    raise ValueError(f"mdobre-arcane-conformation {key} {field}: "
+                                     f"{row[field]} vs Forest {printed}")
+    if expected:
+        raise ValueError(f"missing mdobre-arcane-conformation events: {sorted(expected)}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("forest", type=Path, help="Forest Git checkout containing the pinned release")
@@ -105,6 +121,8 @@ def main():
                     raise ValueError(f"{name}: incomplete Forest {mode} history")
                 if name != "subtle-shipowner" and (comp.get("rust") != n or comp["missing"] or comp["extra"]):
                     raise ValueError(f"{name}: Rust {mode} key regression")
+
+        validate_arcane_events(dest/"mdobre-arcane-conformation"/"element.csv")
 
         p35 = dest/"meaningful-starvation"
         if report["cases"]["meaningful-starvation"]["reference"]["commit"] != MIXED_PIN:
