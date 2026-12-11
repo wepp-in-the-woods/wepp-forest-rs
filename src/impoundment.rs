@@ -356,6 +356,15 @@ pub enum PondParticle {
     Sand,
 }
 
+/// Monthly, annual or simulation trapping efficiency from period sediment masses.
+/// Forest src/impmon.for, impyr.for and impeos.for report N/A for zero inflow.
+pub fn pond_trapping_efficiency_percent(incoming_kg: f32, exported_kg: f32) -> Option<f32> {
+    if incoming_kg == 0. {
+        return None;
+    }
+    Some(((incoming_kg - exported_kg) / incoming_kg) * 100.)
+}
+
 /// Daily net change in pond sediment mass (Forest src/impday.for).
 pub struct PondDailyRetention {
     pub total_kg: f32,
@@ -563,6 +572,16 @@ mod tests {
                 assert!((bins.iter().sum::<f32>() - 500.).abs() < 1e-4);
             }
         }
+    }
+
+    #[test]
+    fn period_trapping_efficiency_matches_forest_reports() {
+        let january = pond_trapping_efficiency_percent(22.135, 1.10922).unwrap();
+        assert_eq!(format!("{january:.4}"), "94.9888");
+        assert_eq!(pond_trapping_efficiency_percent(0., 0.), None);
+        assert_eq!(pond_trapping_efficiency_percent(0., 1.), None);
+        assert_eq!(pond_trapping_efficiency_percent(2., 3.), Some(-50.));
+        assert_eq!(pond_trapping_efficiency_percent(2., 2.), Some(0.));
     }
 
     #[test]
