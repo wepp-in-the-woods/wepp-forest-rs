@@ -1880,16 +1880,14 @@ impl Frost {
                 };
                 let dz = f.fine_layer_thickness_m as f32;
                 weighted += dz * k;
-                if k.abs() > 1e-12 {
-                    resistance += dz / k;
+                if k > 0. {
+                    resistance += f64::from(dz) / f64::from(k);
+                } else {
+                    resistance = f64::INFINITY;
                 }
             }
             l.frost_mean_k = weighted / l.dz;
-            l.frost_k = if resistance > 0. {
-                l.dz / resistance
-            } else {
-                weighted / l.dz
-            };
+            l.frost_k = (f64::from(l.dz) / resistance) as f32;
             start = end;
         }
         let a = &col.layers[0];
@@ -2031,6 +2029,30 @@ mod conductivity_tests {
             frost::FrostParseOutput::defaults_for_missing_file(frost::ParseMode::Compatibility),
         );
         (column, state)
+    }
+
+    #[test]
+    fn frozen_layer_series_conductivity_retains_resistive_cells() {
+        let (mut column, mut state) = p1_column_and_frost();
+        let n = state.layers[0].fine_layer_count;
+        assert_eq!(n % 2, 0);
+        column.layers[0].ks = 5e-8;
+        state.layers[0].frozen_depth_m = column.layers[0].dz / 2.;
+        for cell in &mut state.fine[..n / 2] {
+            cell.slsic_m = cell.fine_layer_thickness_m * state.layers[0].saxton.por;
+        }
+        for (factor, expected) in [
+            (1e-5, 9.9999e-13),
+            (2e-5, 1.99996e-12),
+            (4e-5, 3.99984e-12),
+            (1e-33, 1e-40),
+            (1e-40, 0.),
+        ] {
+            state.conductivity(&mut column, 1., 0., 0., 1., factor);
+            let actual = f64::from(column.layers[0].frost_k);
+            assert!((actual - expected).abs() <= 2e-5 * expected);
+            assert!((column.layers[0].frost_mean_k - (1. + factor) * 2.5e-8).abs() < 1e-14);
+        }
     }
 
     #[test]
