@@ -153,22 +153,30 @@ pub struct PondStageArea {
 }
 
 impl PondStageArea {
-    fn volume_to_stage_ft3(&self, stage_ft: f32, intervals: u32) -> f32 {
+    /// Water storage above a deposited bed (Forest IMPWATVOL, ft³).
+    pub fn water_volume_ft3(&self, surface_ft: f32, bed_ft: f32) -> f32 {
+        if surface_ft <= bed_ft {
+            return 0.;
+        }
         let area = |h: f32| self.base_area_ft2 + self.coefficient * h.powf(self.exponent);
+        let depth = surface_ft - bed_ft;
         let mut volume = 0.;
-        for i in 1..=intervals {
-            let upper = i as f32 * stage_ft / intervals as f32;
-            let lower = (i - 1) as f32 * stage_ft / intervals as f32;
-            volume += (area(upper) + area(lower)) / 2. * (upper - lower);
+        let mut previous_offset = 0.;
+        let mut previous_area = area(bed_ft);
+        for i in 1..=20 {
+            let offset = i as f32 * depth / 20.;
+            let next_area = area(bed_ft + offset);
+            volume += (previous_area + next_area) / 2. * (offset - previous_offset);
+            previous_area = next_area;
+            previous_offset = offset;
         }
         volume
     }
 
-    /// Closing water volume used in Forest src/impmai.for's sediment balance.
-    /// Forest integrates the surface with 20 trapezoids and the bed with five.
+    /// Closing sediment-balance volume, including IMPMAI's dry-endpoint fallback.
     pub fn sediment_water_volume_ft3(&self, surface_ft: f32, bed_ft: f32) -> f32 {
-        let net = self.volume_to_stage_ft3(surface_ft, 20) - self.volume_to_stage_ft3(bed_ft, 5);
-        if surface_ft <= bed_ft || net <= 0. {
+        let net = self.water_volume_ft3(surface_ft, bed_ft);
+        if net <= 0. {
             0.00001
         } else {
             net
@@ -357,7 +365,25 @@ mod tests {
             coefficient: 2080.56616,
             exponent: 0.799996614,
         };
-        assert!((pond.sediment_water_volume_ft3(6.47277451, 3.93720007) - 33434.5938).abs() < 0.02);
+        // Integral of the fitted power law, independent of the trapezoids.
+        let exact = |surface: f32, bed: f32| {
+            let depth = f64::from(surface) - f64::from(bed);
+            let bed = f64::from(bed);
+            let p = f64::from(pond.exponent) + 1.;
+            f64::from(pond.base_area_ft2) * depth
+                + f64::from(pond.coefficient) * bed.powf(p) * (p * (depth / bed).ln_1p()).exp_m1()
+                    / p
+        };
+        for (stage, tol) in [
+            (6.47277451, 1e-5),
+            (3.93723536, 2e-6),
+            (f32::from_bits(3.93720007_f32.to_bits() + 1), 2e-6),
+        ] {
+            let expected = exact(stage, 3.93720007);
+            let used = pond.sediment_water_volume_ft3(stage, 3.93720007);
+            assert!((f64::from(used) / expected - 1.).abs() < tol);
+        }
+        assert_eq!(pond.water_volume_ft3(3.9372, 3.9372), 0.);
         assert_eq!(pond.sediment_water_volume_ft3(3.9372, 3.9372), 0.00001);
         assert_eq!(pond.sediment_water_volume_ft3(3., 3.9372), 0.00001);
 
