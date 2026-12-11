@@ -5,6 +5,7 @@ use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Day;
 use openwepp_input_contract::parsers::snow::SnowParseOutput;
 
 const MAX_SNOW_DENSITY: f32 = 522.;
+const CLIGEN_WIND_HEIGHT_M: f32 = 10.;
 
 #[derive(Default)]
 pub struct Snow {
@@ -30,6 +31,7 @@ impl Snow {
         mut frost_hour: impl FnMut(f32, f32, f32, f32, f32),
     ) -> [f32; 24] {
         let fresh_density = params.newsnw.min(f64::from(MAX_SNOW_DENSITY)) as f32;
+        let wind_adjustment = 1.57 * CLIGEN_WIND_HEIGHT_M.powf(-1. / 6.);
         let mut out = [0.; 24];
         let dur = (day.stmdur as f32 * 0.00027778).round().clamp(1., 24.);
         let start = if dur == 24. {
@@ -109,9 +111,12 @@ impl Snow {
                     let a = 0.0607 * radiation * (1. - cover);
                     let b =
                         0.025 / 24. * tf - 0.84 * (1. - sky.cloud_fraction) * (1. - cover) / 24.;
-                    // In MELT, -1/6 is integer division, so windh**(-1/6)=1.
                     let c = if wind > 0. {
-                        0.0084 / 24. * wind * (1. - 0.8 * cover) * (0.22 * tf + 0.78 * dew) * 1.57
+                        0.0084 / 24.
+                            * wind
+                            * (1. - 0.8 * cover)
+                            * (0.22 * tf + 0.78 * dew)
+                            * wind_adjustment
                             + 0.8 * cover * 0.045 / 24. * tf
                     } else {
                         0.045 / 24. * tf
@@ -161,9 +166,8 @@ mod tests {
     use super::*;
     use openwepp_input_contract::parsers::snow::parse_snow_from_str;
 
-    #[test]
-    fn snowfall_density_changes_depth_and_conserves_water() {
-        let day = Day {
+    fn snowfall_day() -> Day {
+        Day {
             day: 1,
             mon: 1,
             year: 1,
@@ -182,7 +186,55 @@ mod tests {
             rad: 0.,
             vwind: 0.,
             wind: 0.,
-        };
+        }
+    }
+
+    #[test]
+    fn hourly_melt_uses_cligen_wind_height() {
+        let geo = geometry(39.48, 0., 0.);
+        let sky = sunmap(0., 1, geo);
+        let params = parse_snow_from_str("0\n100\n250\n", Default::default()).unwrap();
+        // Saturated snow releases the full hourly melt. At 5 C with no solar
+        // input or rain, only the temperature and wind terms contribute.
+        for (wind, expected_mm) in [(5.6, 1.3104137), (0., 0.66675)] {
+            let day = Day {
+                prcp: 0.,
+                tmin: 5.,
+                tmax: 5.,
+                tdpt: 5.,
+                vwind: wind,
+                ..snowfall_day()
+            };
+            let mut pack = Snow {
+                depth: 1.,
+                density: 400.,
+                ..Default::default()
+            };
+            let mut previous = 5.;
+            let releases = pack.step(
+                &day,
+                1,
+                sky,
+                geo.radlat,
+                0.,
+                &params,
+                &mut previous,
+                true,
+                |_, _, _, _, _| {},
+            );
+            for release in releases {
+                let mm = release * 1000.;
+                assert!(
+                    (mm - expected_mm).abs() < 0.00001,
+                    "wind={wind}, melt={mm} mm"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn snowfall_density_changes_depth_and_conserves_water() {
+        let day = snowfall_day();
         let geo = geometry(39.17, 0., 0.);
         let sky = sunmap(0., 1, geo);
         for density in [50., 100., 200., 522., 6243.] {

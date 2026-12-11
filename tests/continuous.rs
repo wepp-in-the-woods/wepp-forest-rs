@@ -1,4 +1,4 @@
-//! Pinned P1 WAT rounds snow, lateral flow and full-profile water to 0.01 mm.
+//! P1 WAT with the corrected Forest MELT wind exponent prints snow and soil to 0.01 mm.
 use std::process::Command;
 
 #[test]
@@ -22,11 +22,11 @@ fn carries_snow_and_soil_across_years_from_run_control() {
         assert_eq!(r[4], 0.);
         let stocks = match i {
             0 => Some((4.30, 70.99)),
-            364 => Some((5.77, 16.05)),
-            365 => Some((8.77, 15.82)),
-            729 => Some((2.30, 17.32)),
-            730 => Some((2.30, 16.68)),
-            1094 => Some((0., 18.73)),
+            364 => Some((4.46, 17.16)),
+            365 => Some((7.46, 16.82)),
+            729 => Some((2.30, 17.26)),
+            730 => Some((2.30, 16.63)),
+            1094 => Some((0., 17.96)),
             _ => None,
         };
         if let Some((snow, soil)) = stocks {
