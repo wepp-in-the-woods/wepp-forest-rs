@@ -721,14 +721,12 @@ management schedule separately for each Rust hillslope pass.
 
 #### P1 winter-wheat herbicide disposition
 
-**Confirmed Forest hillslope defect.** In the third simulation year (1988),
+**Corrected in Forest `9bc732337`.** In the third simulation year (1988),
 yearly scenario 6 plants winter wheat on day 274. Its herbicide date, day
-115, passed while scenario 5 was active. `src/ptgra.for` skips growth on
+115, passed while scenario 5 was active. The former `src/ptgra.for` guard skipped growth on
 every day later than a nonzero herbicide date, including days after the new
-wheat planting. The guard is present in the initial tracked version
-(`c70bad57b`, 2020) and reproduces at `b25af23d8`. Rust currently rejects
-this annual management option during intake. The affected Forest growth
-history is unsuitable as a reference for implementing it.
+wheat planting. The guard was present in the initial tracked version
+(`c70bad57b`, 2020) and reproduces at `b25af23d8`. Rust now accepts annual herbicide schedules and tracks termination through the next planting.
 
 To reproduce, stage two copies of the Subtle Shipowner P1 inputs listed in
 `tools/replay_local.py`, each with sibling `runs/` and `output/` directories.
@@ -745,10 +743,7 @@ with `wepp_hill < p1.run` from each `runs/` directory.
 | Dec 29, 1988 runoff (mm) | 1.781 | 1.683 |
 
 Both runs finish all 5,479 days. The first differing printed daily water
-record is day 288 of 1988. A Forest correction should preserve growth
-after the autumn planting in this case and still terminate an actively
-growing crop when its herbicide treatment occurs. Those two controls are
-the acceptance criteria for using Forest as the Rust reference.
+record is day 288 of 1988. Corrected Forest produces identical water, element, outlet and pass files for both schedules. Rust matches all 5,479 daily, 395 element and 37 outlet keys against corrected Forest and generates the binary pass. On November 15 it gives 23.0622% cover and 0.050477 kg/m² biomass. On December 29 it gives 1.683344 mm runoff. The largest remaining daily runoff difference is December 11, 1995, at 4.679610 mm in Rust and 4.996750 mm in Forest. [Forest work-package and model references](https://github.com/wepp-in-the-woods/wepp-forest/blob/9bc732337/docs/work-packages/20261211_annual_herbicide_replant/package.md)
 
 ### Fractious-injustice watershed
 

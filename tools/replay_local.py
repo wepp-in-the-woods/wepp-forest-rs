@@ -119,7 +119,16 @@ def main():
                 comp = case.get("comparison", {}).get(mode, {})
                 if comp.get("forest") != n:
                     raise ValueError(f"{name}: incomplete Forest {mode} history")
-                if name != "subtle-shipowner" and (comp.get("rust") != n or comp["missing"] or comp["extra"]):
+                # Subtle P1 is replayed against the dated release. The corrected
+                # herbicide schedule removes four event dates and adds two.
+                if name == "subtle-shipowner" and mode in ("element", "outlet"):
+                    expected_missing = {"1989-02-21", "1995-12-30", "1996-01-21", "1996-01-23"}
+                    expected_extra = {"1989-02-23", "1997-01-18"}
+                    if (comp.get("rust") != n - 2 or
+                            {day for day, _ in comp["missing"]} != expected_missing or
+                            {day for day, _ in comp["extra"]} != expected_extra):
+                        raise ValueError(f"{name}: corrected herbicide {mode} keys changed")
+                elif comp.get("rust") != n or comp["missing"] or comp["extra"]:
                     raise ValueError(f"{name}: Rust {mode} key regression")
 
         validate_arcane_events(dest/"mdobre-arcane-conformation"/"element.csv")

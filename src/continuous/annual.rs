@@ -1,7 +1,7 @@
 //! Cropland PTGRA, GROW, RTPART and RESUP in Forest b96bfced.
 use super::plant::{Plant, ResidueCover};
 use openwepp_input_contract::parsers::management::{
-    PlantCroplandData, SurfaceScenario, YearlyAnnualFallowData,
+    PlantCroplandData, SurfaceScenario, YearlyAnnualExtension, YearlyAnnualFallowData,
 };
 
 // TILAGE uses the living crop's plant spacing for an unspecified row width.
@@ -35,6 +35,7 @@ pub(super) fn switch_day(
 }
 #[derive(Default)]
 pub(super) struct Annual {
+    herbicide_killed: bool,
     heat: f32,
     heat_fraction: f32,
     harvest_index: f32,
@@ -99,8 +100,17 @@ impl Annual {
         depth: f32,
         required_heat: f32,
     ) {
-        if day == dates.jdplt || day == dates.jdharv {
-            if day == dates.jdharv {
+        let planting = day == dates.jdplt;
+        if self.herbicide_killed && !planting {
+            return;
+        }
+        let treatment = matches!(dates.extension,
+            Some(YearlyAnnualExtension::Herbicide { jdherb }) if jdherb != 0 && day == jdherb);
+        if planting || treatment || day == dates.jdharv {
+            if treatment {
+                // PTGRA clears vegetative dry matter at planting, before treatment.
+                residue.herbicide(if planting { 0. } else { plant.mass }, self.root_15);
+            } else if day == dates.jdharv {
                 if self.senescence_days == 0 {
                     residue.partition(crop, row_width(dates, crop), self.max_mass);
                 }
@@ -110,6 +120,7 @@ impl Annual {
             }
             let carry = self.carry;
             *self = Self {
+                herbicide_killed: treatment && (!planting || day == dates.jdharv),
                 water_stress: 1.,
                 carry,
                 ..Self::default()
@@ -216,9 +227,11 @@ mod tests {
     use super::*;
     use openwepp_input_contract::parsers::management::InitialCroplandData;
 
-    #[test]
-    fn p962_corn_growth_at_full_water_supply() {
-        // GROW entry and return, P962 2008/182, dated Forest release.
+    fn corn_fixture() -> (
+        PlantCroplandData,
+        InitialCroplandData,
+        YearlyAnnualFallowData,
+    ) {
         let crop = PlantCroplandData {
             crunit: String::new(),
             canopy_line: [3.6, 3., 35.00196, 10., 2.3, 55., 0., 0.30404, 0.65, 0.051],
@@ -246,6 +259,53 @@ mod tests {
             resmgt: 6,
             extension: None,
         };
+        (crop, ini, dates)
+    }
+
+    #[test]
+    fn annual_herbicide_kills_only_the_treated_stand() {
+        let (mut crop, ini, mut dates) = corn_fixture();
+        crop.canopy_line[5] = 0.;
+        dates.jdplt = 274;
+        dates.jdharv = 227;
+        dates.resmgt = 1;
+        dates.extension = Some(YearlyAnnualExtension::Herbicide { jdherb: 115 });
+        let mut plant = Plant::unplanted(0.);
+        plant.mass = 0.25;
+        let mut residue = ResidueCover::new(&ini, &crop);
+        let mut state = Annual {
+            root_15: 0.125,
+            ..Annual::default()
+        };
+        let advance = |state: &mut Annual,
+                       plant: &mut Plant,
+                       residue: &mut ResidueCover,
+                       dates: &YearlyAnnualFallowData,
+                       day| {
+            state.step(plant, residue, &crop, dates, day, 25., 643., 1.8, 1700.);
+        };
+        let roots = residue.dead_root();
+        advance(&mut state, &mut plant, &mut residue, &dates, 115);
+        assert_eq!(plant.mass, 0.);
+        assert_eq!(residue.dead_root(), roots + 0.125);
+        residue.cover(&mut plant, 0.5);
+        assert_eq!(plant.standing, 0.25);
+        for day in [116, 1] {
+            advance(&mut state, &mut plant, &mut residue, &dates, day);
+            assert_eq!(plant.mass, 0.);
+        }
+        for treatment in [115, 274] {
+            dates.extension = Some(YearlyAnnualExtension::Herbicide { jdherb: treatment });
+            advance(&mut state, &mut plant, &mut residue, &dates, 274);
+            advance(&mut state, &mut plant, &mut residue, &dates, 275);
+            assert!(plant.mass > 0.);
+        }
+    }
+
+    #[test]
+    fn p962_corn_growth_at_full_water_supply() {
+        // GROW entry and return, P962 2008/182, dated Forest release.
+        let (crop, ini, dates) = corn_fixture();
         let mut state = Annual {
             heat: 202.949997,
             water_stress: 1.00000012,

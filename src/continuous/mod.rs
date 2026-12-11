@@ -265,8 +265,12 @@ pub fn run_output(
                         if matches!(y.imngmt, 1 | 3)
                             && a.jdplt > 0
                             && a.jdharv > 0
-                            && a.extension.is_none()
-                            && a.resmgt == 6
+                            && (matches!((a.resmgt, &a.extension), (6, None))
+                                || (y.imngmt == 1
+                                    && matches!(
+                                        (a.resmgt, &a.extension),
+                                        (1, Some(YearlyAnnualExtension::Herbicide { .. }))
+                                    )))
                             && crop.terminal_line[2] <= 0. =>
                     {
                         let tillage = y.tilseq.checked_sub(1).map(|i| &mg.registries.surfaces[i]);

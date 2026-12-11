@@ -344,6 +344,11 @@ impl ResidueCover {
         self.roots[0] = roots;
     }
 
+    pub(super) fn herbicide(&mut self, mass: f32, roots: f32) {
+        self.standing += mass;
+        self.roots = [roots, self.roots[0], self.roots[1]];
+    }
+
     pub(super) fn flatten(&mut self) {
         let prior = self.standing.max(1e-5);
         self.standing = prior * self.standing_fraction;

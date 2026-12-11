@@ -19,9 +19,7 @@ with its corn/soybean management history. The five-OFE P325 hillslope and
 three-OFE Charleston road benchmark use b84898a for mixed snow and bare ground. The 45-year hand-to-mouth-drought P1 tests hourly
 adjusted conductivity and return flow. Palouse routes all three original passes from either producer. The
 subtle-shipowner watershed routes 37 dated hillslope passes through
-15 channels and preserves all 5,479 outlet dates. Open paths include
-herbicide management on the subtle-shipowner hillslopes and the remaining
-water and peak-time differences at natural channel outlets. The Charleston
+15 channels and preserves all 5,479 outlet dates. P1 now completes its annual herbicide rotation and writes a Rust pass. Open paths include verifying the remaining hillslopes and resolving water and peak-time differences at natural channel outlets. The Charleston
 road benchmark completes all 16 years. On the unchanged fractious-injustice
 deck the dated executable enters CASE34 III on 1992/201 at channel 11,
 element 156. Rust now completes all 14,245 dates with either pass producer. With Rust passes, the frozen-soil correction at `47a8a6b` reduced the summed daily printed Rust outlet export from 21.28 million kg to 6,819,527.94 kg. The largest remaining same-pass daily gap against candidate Forest is 552.40 kg on January 10, 1995. [Measured outputs and replay commands](README.md#case34-iii-in-the-fractious-injustice-watershed)
