@@ -2949,6 +2949,69 @@ mod tests {
     }
 
     #[test]
+    fn bottom_thaw_moves_the_heat_path_endpoint_with_the_front() {
+        // Forest 20261211_retreating_thaw_endpoint control. Two separated
+        // frozen cells put the front at 0.20 m, then 0.05 m in the same hour.
+        let mut layers = Vec::new();
+        let mut cells = Vec::new();
+        let mut top = 0.;
+        for index in 1..=9 {
+            let dz = if index <= 2 { 0.1 } else { 0.2 };
+            layers.push(FrostLayerWaterState {
+                layer_index: index,
+                dg_m: dz,
+                fine_layer_count: 10,
+                bulk_density_kg_m3: 1300.,
+                ..Default::default()
+            });
+            for j in 1..=10 {
+                cells.push(FrostFineLayerState {
+                    layer_index: index,
+                    bottom_depth_m: top + j as f32 * (dz / 10.),
+                    fine_layer_thickness_m: dz / 10.,
+                    slsw_theta: 0.25,
+                    ..Default::default()
+                });
+            }
+            top += dz;
+        }
+        for (i, ice) in [(4, 0.0025), (19, 0.00015)] {
+            cells[i].fgfrst = 1.;
+            cells[i].slfsd_m = 0.01;
+            cells[i].slsic_m = ice;
+        }
+        for theta in [0.10, 0.40] {
+            let mut probe = cells.clone();
+            // 1.10–1.20 m lies inside the old path and below the new path.
+            for cell in &mut probe[65..70] {
+                cell.slsw_theta = theta;
+            }
+            Frost::thaw_fine_bottom_with_resistance_feedback(
+                &mut probe,
+                &mut vec![FrostLayerExchangeState::default(); layers.len()],
+                &layers,
+                FrostSeasonalTemperatureCurve {
+                    annual_mean_c: 5.,
+                    amplitude_c: 0.,
+                    phase_shift_days: 0.,
+                },
+                1.,
+                1.,
+                20.,
+                None,
+                &mut 0.,
+                &mut 0.,
+            );
+            assert_eq!(probe[19].slsic_m, 0.);
+            assert!(
+                (probe[4].slsic_m - 0.00247757509).abs() < 5e-10,
+                "theta {theta}, ice {}",
+                probe[4].slsic_m
+            );
+        }
+    }
+
+    #[test]
     fn bottom_thaw_accounts_for_surface_cooling() {
         // Palouse 2008/6 at 08:00, from FROSTN in the pinned candidate.
         let cooling = BottomOnlyThaw {
