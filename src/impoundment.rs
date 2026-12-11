@@ -1,5 +1,28 @@
-//! Channel water and sediment entering an impoundment.
+//! Impoundment inlet calculations and sediment-fill reporting.
 //! Class order is clay, silt, small aggregates, large aggregates, sand.
+
+/// Current bed level and fill marker for daily and period-end pond reports.
+/// Forest impday.for, impmon.for, impyr.for and impeos.for store stages in feet.
+pub struct PondBedReport {
+    pub depth_m: f32,
+    pub filled: bool,
+}
+
+impl PondBedReport {
+    pub fn from_stages_ft(bed_ft: f32, full_ft: f32) -> Self {
+        Self {
+            depth_m: bed_ft / 3.281,
+            filled: bed_ft > full_ft,
+        }
+    }
+
+    /// Retain the first (simulation year, day of year) across subsequent reports.
+    pub fn record_first_fill(&self, first: &mut Option<(i32, u16)>, year: i32, day: u16) {
+        if self.filled {
+            first.get_or_insert((year, day));
+        }
+    }
+}
 
 /// Daily channel state consumed by WSHIQI and WSHSCS.
 #[derive(Default, Clone, Copy)]
@@ -110,6 +133,31 @@ mod tests {
             peak_m3_s: peak,
             watershed_area_m2: 10000.,
             runoff_depth_m: volume / 10000.,
+        }
+    }
+
+    #[test]
+    fn bed_fill_markers_and_first_date_match_forest() {
+        let mut first = None;
+        for (year, day, depth, filled) in [
+            (1, 1, 0.39, false),
+            (1, 2, 0.41, true),
+            (1, 3, 1.32, true),
+            (1, 4, 0.40, false),
+            (2, 1, 0.50, true),
+        ] {
+            let report = PondBedReport::from_stages_ft(depth * 3.281, 0.40 * 3.281);
+            assert_eq!(report.filled, filled);
+            assert!((report.depth_m - depth).abs() < 1e-6);
+            report.record_first_fill(&mut first, year, day);
+            assert_eq!(
+                first,
+                if (year, day) == (1, 1) {
+                    None
+                } else {
+                    Some((1, 2))
+                }
+            );
         }
     }
 

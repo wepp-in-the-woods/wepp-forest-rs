@@ -847,7 +847,8 @@ Six work packages address paths outside the Rust executable. Straight-bank depth
 The Rust library computes channel-fed pond inlet volume and peak, including trace flows and minute-sampled SCS hydrograph superposition. It also computes the five incoming sediment fractions and representative
 diameters for channel-fed ponds using Forest's corrected WSHIMP calculation
 (`f10a09592`). The regression `channel_order_preserves_clay_and_sand_loads`
-covers swapped channels, an unequal third inflow and clear water. The watershed
+covers swapped channels, an unequal third inflow and clear water. The library also computes sediment-fill
+markers and retains each pond’s first fill date. The watershed
 executable still rejects impoundment decks pending pond hydraulic and settling
 routing.
 
