@@ -1,5 +1,5 @@
 //! Forest b96bfced INPUT, SCON, INFPAR, PURK/PERC and WATBAL and WATBAL_HOURLY.
-use openwepp_input_contract::parsers::soil::{DisturbedPolicy, SoilProfile};
+use openwepp_input_contract::parsers::soil::{DisturbedPolicy, SoilDatver, SoilProfile};
 use std::error::Error;
 #[derive(Clone)]
 pub struct Layer {
@@ -26,10 +26,72 @@ pub struct Layer {
 }
 pub struct Column {
     pub layers: Vec<Layer>,
-    bed_depth: f32,
-    bed_k: f32,
+    bottom: BottomBoundary,
     floor: Option<f32>,
 }
+enum BottomBoundary {
+    Legacy { bed_k: Option<f32> },
+    WithThickness { depth: f32, bed_k: f32 },
+}
+
+impl BottomBoundary {
+    fn conductivity(&self, layer: &Layer, hourly: bool) -> f32 {
+        // PERC uses SSC (the FRSOIL arithmetic mean) at the legacy bottom.
+        let (soil, bed, thickness) = match *self {
+            Self::Legacy { bed_k } => {
+                let soil = layer.frost_mean_k;
+                (soil, bed_k.unwrap_or(soil), None)
+            }
+            Self::WithThickness { depth, bed_k } => (layer.ks, bed_k, hourly.then_some(depth)),
+        };
+        if bed <= 0. || soil <= 0. {
+            return 0.;
+        }
+        if let Some(depth) = thickness {
+            (layer.dz + depth) / (layer.dz / soil + depth / bed)
+        } else {
+            soil * 2. / (soil + bed) * bed
+        }
+    }
+}
+
+// SCON derives these properties from the texture of each remapped layer.
+fn texture_density(sand: f32, clay: f32, om: f32, solcon: f32) -> f32 {
+    ((1.5138 + 0.25 * sand - 13. * sand * om - 6.000001 * clay * om - 0.48 * clay * solcon) * 1000.)
+        .clamp(1000., 1800.)
+}
+
+fn texture_limits(sand: f32, clay: f32, om: f32, solcon: f32, bd: f32) -> (f32, f32) {
+    let dry = 0.00217 + 0.383 * clay - 0.5 * clay.powi(2) * sand.powi(2)
+        + 0.265 * clay * solcon.powi(2)
+        + (-0.06 * clay.powi(2) + 0.108 * clay) * (bd / 1000.).powi(2);
+    (0.2391 - 0.19 * sand + 2.1 * om + 0.72 * dry, dry)
+}
+
+fn texture_conductivity(surface: bool, sand: f32, clay: f32, cec: f32, bd: f32, avke: f32) -> f32 {
+    let mm_h = if !surface {
+        let low = 1.15 + 0.445 * sand;
+        let high = 1.50 + 0.500 * sand;
+        let bt2 = ((0.112 * low).ln() - (8. * high).ln()) / (low - high);
+        let bt1 = (0.0112 * low).ln() - bt2 * low;
+        let ssl = 0.1 + 0.0009 * bd / (0.001 * bd + (bt1 + bt2 * 0.001 * bd).exp());
+        let nonclay = 100. - clay * 100.;
+        (12.7 * nonclay * ssl / (nonclay + (11.45 - 0.097 * nonclay).exp())).max(0.000000108)
+    } else if avke > 0. {
+        avke
+    } else if clay > 0.4 {
+        (0.0066 * (244. / (clay * 100.)).exp()).max(0.2)
+    } else {
+        let sand_term = 0.0086 * (sand * 100.).powf(1.8);
+        if cec > 1. {
+            (-0.265 + sand_term + 11.46 * cec.powf(-0.75)).max(0.2)
+        } else {
+            (11.195 + sand_term).max(0.2)
+        }
+    };
+    mm_h / 3.6e6
+}
+
 impl Column {
     // SOIL snapshots the limiting conductivity for GRNA before WINTER.
     pub(super) fn storm_percolation(&self, frozen: bool) -> f32 {
@@ -52,6 +114,13 @@ impl Column {
         hourly: bool,
     ) -> Result<Self, Box<dyn Error>> {
         let soil = profile.ofes.get(index).ok_or("missing OFE soil")?;
+        let derived = profile.datver == SoilDatver::V2006_2;
+        let legacy_footer = matches!(profile.datver, SoilDatver::V2006_2 | SoilDatver::V7777);
+        if legacy_footer && (!hourly || channel) {
+            return Err(
+                "Legacy restrictive-layer replay requires an hourly cropland hillslope".into(),
+            );
+        }
         let floor = match &soil.policy {
             Some(DisturbedPolicy::V9003 {
                 ksatadj,
@@ -60,21 +129,26 @@ impl Column {
             }) => ksatadj.then_some(*lkeff_mm_h as f32),
             // V9002 uses the V9003 saturation curve with no lower limit.
             Some(DisturbedPolicy::V9002 { ksatadj, .. }) => ksatadj.then_some(0.),
-            None if profile.datver == openwepp_input_contract::parsers::soil::SoilDatver::V7778 => {
-                None
-            }
+            None if legacy_footer || profile.datver == SoilDatver::V7778 => None,
             _ => return Err("unsupported conductivity policy".into()),
         };
         if profile.ksflag
             && !channel
-            && (!hourly
-                || profile.datver != openwepp_input_contract::parsers::soil::SoilDatver::V7778)
+            && (!hourly || (!legacy_footer && profile.datver != SoilDatver::V7778))
         {
-            return Err(
-                "internal hillslope conductivity adjustments require hourly V7778 soil".into(),
-            );
+            return Err("unsupported internal hillslope conductivity adjustment".into());
         }
         let horizons = &soil.layers;
+        if profile.datver == SoilDatver::V7777
+            && horizons.iter().any(|h| {
+                h.bulk_density_g_cm3.unwrap_or(0.) <= 0.
+                    || h.ksat_mm_h.unwrap_or(0.) <= 0.00000010801
+                    || h.fc_measured.unwrap_or(0.) <= 0.
+                    || h.wp_measured.unwrap_or(0.) <= 0.
+            })
+        {
+            return Err("V7777 replay requires measured hydraulic properties".into());
+        }
         // INPUT holds distances in default REAL metres. It rounds the
         // accumulated 0.2-m boundaries to millimetres to select the final cell.
         let mut depths: Vec<f32> = horizons.iter().map(|h| h.depth_mm as f32).collect();
@@ -93,6 +167,9 @@ impl Column {
         let mut conductivities = horizons
             .iter()
             .map(|h| {
+                if derived {
+                    return Ok(0.);
+                }
                 h.ksat_mm_h
                     .ok_or("missing conductivity")
                     .map(|v| (v as f32).max(0.000000108) / 3.6e6)
@@ -109,6 +186,7 @@ impl Column {
         } else {
             0.2
         };
+        let mut saturation = soil.sat.min(if hourly { 1. } else { 0.95 }) as f32;
         let mut horizon_index = 0;
         for cell in 0..cells {
             let cell_top = boundaries[cell];
@@ -128,22 +206,37 @@ impl Column {
                     conductivities[horizon_index] = conductivities[0];
                 }
                 let ks = conductivities[horizon_index];
+                let (density, field_capacity, wilting_point) = if derived {
+                    (0., 0., 0.)
+                } else {
+                    let density = h.bulk_density_g_cm3.ok_or("missing density")? as f32;
+                    (
+                        density.clamp(0.8, 2.) * 1000.,
+                        h.fc_measured.ok_or("missing field capacity")? as f32,
+                        h.wp_measured.ok_or("missing wilting point")? as f32,
+                    )
+                };
                 let props = [
                     h.sand_pct as f32 / 100.,
                     h.clay_pct as f32 / 100.,
                     (h.orgmat_pct as f32).min(10.) / 100.,
                     h.cec_meq_100g as f32,
-                    (h.bulk_density_g_cm3.ok_or("missing density")? as f32).clamp(0.8, 2.) * 1000.,
+                    density,
                     (h.rock_frag_pct as f32).min(85.) / 100.,
-                    h.fc_measured.ok_or("missing field capacity")? as f32,
-                    h.wp_measured.ok_or("missing wilting point")? as f32,
+                    field_capacity,
+                    wilting_point,
                 ];
                 for (sum, value) in v.iter_mut().zip(props) {
                     *sum += weight * value;
                 }
-                inverse_conductivity += thickness / ks;
-                lateral_conductivity +=
-                    thickness * ks * h.anisotropy_ratio.ok_or("missing anisotropy")? as f32;
+                if !derived {
+                    inverse_conductivity += thickness / ks;
+                    if !legacy_footer {
+                        // INPUT accumulates UI_SSH from measured horizon anisotropy.
+                        lateral_conductivity +=
+                            thickness * ks * h.anisotropy_ratio.ok_or("missing anisotropy")? as f32;
+                    }
+                }
                 if thicknesses[horizon_index] <= left {
                     left -= thickness;
                     horizon_index += 1;
@@ -164,7 +257,26 @@ impl Column {
             } else {
                 cell_bottom - cell_top
             };
-            let solcon = ((cec - om * (142. + 170. * dz)) / (100. * clay)).clamp(0.15, 0.65);
+            let solcon = if clay <= 0. {
+                0.15
+            } else {
+                ((cec - om * (142. + 170. * dz)) / (100. * clay)).clamp(0.15, 0.65)
+            };
+            let bd = if derived {
+                texture_density(sand, clay, om, solcon)
+            } else {
+                bd
+            };
+            let (raw_fc, raw_wp) = if derived {
+                texture_limits(sand, clay, om, solcon, bd)
+            } else {
+                (raw_fc, raw_wp)
+            };
+            let ks = if derived {
+                texture_conductivity(cell == 0, sand, clay, cec, bd, soil.avke as f32)
+            } else {
+                last_width / inverse_conductivity
+            };
             let oca = 3.8 + 1.9 * clay * clay - 3.365 * sand
                 + 12.6 * solcon * clay
                 + 100. * om * (sand / 2.).powi(2);
@@ -172,6 +284,23 @@ impl Column {
             let cpm = 1. - rock * bd / (rock * bd + 2650. * (1. - rock));
             let mut wp = raw_wp * cpm;
             let mut theta_fc = raw_fc * cpm;
+            if derived {
+                let al = 10f32.ln();
+                let slope = ((raw_wp.ln() / al - raw_fc.ln() / al)
+                    / (15300f32.ln() / al - 333.3f32.ln() / al))
+                    .abs();
+                let mut near_saturation =
+                    10f32.powf(slope * (15300f32.ln() / al - 1.) + raw_wp.ln() / al) * cpm;
+                if near_saturation >= por {
+                    near_saturation = por * 0.95;
+                }
+                if theta_fc >= near_saturation {
+                    let available = theta_fc - wp;
+                    theta_fc = near_saturation * 0.99;
+                    wp = (theta_fc - available).max(0.01);
+                    theta_fc = theta_fc.max(0.01);
+                }
+            }
             if theta_fc / por > 0.83 {
                 let limit = por * 0.83;
                 wp /= theta_fc / limit;
@@ -184,6 +313,9 @@ impl Column {
             if !(fc > 0. && ul > fc) {
                 return Err("invalid soil water limits".into());
             }
+            if legacy_footer {
+                saturation = saturation.max(wp / (por * cpm));
+            }
             let layer = Layer {
                 dz,
                 wp,
@@ -192,14 +324,13 @@ impl Column {
                 cpm,
                 ul,
                 fc,
-                st: ((soil.sat.min(if hourly { 1. } else { 0.95 }) as f32 * por * cpm - wp) * dz)
-                    .max(0.),
+                st: ((saturation * por * cpm - wp) * dz).max(0.),
                 ice: 0.,
                 sand,
                 clay,
-                ks: last_width / inverse_conductivity,
-                frost_k: last_width / inverse_conductivity,
-                frost_mean_k: last_width / inverse_conductivity,
+                ks,
+                frost_k: ks,
+                frost_mean_k: ks,
                 organic: om,
                 rock,
                 density: bd,
@@ -216,11 +347,18 @@ impl Column {
             return Err("shallow soil profile".into());
         }
         let bed = profile.restrictive_layer.as_ref().filter(|b| b.slflag);
-        let bed_k = bed.map_or(layers.last().unwrap().ks, |b| b.kslast_mm_h as f32 / 3.6e6);
+        let bed_k = bed.map(|b| b.kslast_mm_h as f32 / 3.6e6);
+        let bottom = if legacy_footer {
+            BottomBoundary::Legacy { bed_k }
+        } else {
+            BottomBoundary::WithThickness {
+                depth: bed.map_or(0.01, |b| (b.ui_bdrkth_mm as f32 / 1000.).clamp(0.01, 100.)),
+                bed_k: bed_k.unwrap_or(layers.last().unwrap().ks),
+            }
+        };
         Ok(Self {
             layers,
-            bed_k,
-            bed_depth: bed.map_or(0.01, |b| (b.ui_bdrkth_mm as f32 / 1000.).clamp(0.01, 100.)),
+            bottom,
             floor,
         })
     }
@@ -292,10 +430,8 @@ impl Column {
             } else {
                 sat.powf(l.hk).max(0.002)
             };
-            let k = if bottom && !hourly {
-                l.ks * 2. / (l.ks + self.bed_k) * self.bed_k
-            } else if bottom {
-                (l.dz + self.bed_depth) / (l.dz / l.ks + self.bed_depth / self.bed_k)
+            let k = if bottom {
+                self.bottom.conductivity(l, hourly)
             } else {
                 l.frost_k
             };
@@ -465,6 +601,55 @@ mod tests {
     }
 
     #[test]
+    fn grand_lake_texture_profile_matches_forest_storage_and_seepage() {
+        let profile = input::parse_soil(
+            "2006.2\nForest2006\n1 1\n'High sev fire-sandy loam' 'sandy loam' 1 .1 .75 400000 .00014 2 15\n400 65 10 5 15 25\n1 25 .00036\n",
+            Default::default(),
+        ).unwrap();
+        let mut column = Column::new(&profile, 0, true).unwrap();
+        let mut stores = [0.; 3];
+        for layer in &column.layers {
+            for (store, theta) in stores.iter_mut().zip([layer.por, layer.theta_fc, layer.wp]) {
+                *store += theta * layer.dz * 1000.;
+            }
+        }
+        for (actual, printed) in stores.into_iter().zip([320.02, 138.90, 33.08]) {
+            assert!((actual - printed).abs() <= 0.00501, "{actual} vs {printed}");
+        }
+        assert!((column.percolate(0.) * 24000. - 0.01727943).abs() < 1e-8);
+    }
+
+    #[test]
+    fn legacy_hourly_bottom_uses_bed_conductivity_without_a_thickness() {
+        for (version, layer) in [
+            ("2006.2", "400 65 10 5 15 25"),
+            ("7777", "400 1.2 10 .30 .10 65 10 5 15 25"),
+        ] {
+            for (enabled, ratio, bed) in
+                [(1, 25., 0.00036), (1, -1., 36.), (1, 0., 0.), (0, 0., 0.)]
+            {
+                let data = format!(
+                    "{version}\nprobe\n1 1\n'Soil' 'sandy loam' 1 .1 .75 400000 .00014 2 15\n{layer}\n{enabled} {ratio} {bed}\n"
+                );
+                let profile = input::parse_soil(&data, Default::default()).unwrap();
+                let mut column = Column::new(&profile, 0, true).unwrap();
+                let bottom = column.layers.last_mut().unwrap();
+                bottom.st = bottom.ul;
+                let k = bottom.ks as f64;
+                let expected = if enabled == 0 {
+                    k
+                } else if bed == 0. {
+                    0.
+                } else {
+                    2. / (1. / k + 3.6e6 / bed)
+                };
+                let expected = (expected * 86400.).min(f64::from(bottom.ul - bottom.fc)) / 24.;
+                assert!((f64::from(column.percolate(0.)) - expected).abs() < 1e-9);
+            }
+        }
+    }
+
+    #[test]
     fn hourly_lateral_flow_draws_from_frozen_adjusted_stock() {
         let profile = input::parse_soil(
             include_str!("../../examples/delicate-game/p1.sol"),
@@ -528,7 +713,10 @@ mod tests {
         )
         .unwrap();
         let mut column = Column::new(&profile, 0, false).unwrap();
-        column.bed_k = 0.01 / 3.6e6;
+        column.bottom = BottomBoundary::WithThickness {
+            bed_k: 0.01 / 3.6e6,
+            depth: 0.01,
+        };
         let bottom = column.layers.last_mut().unwrap();
         bottom.st = 0.0326283425;
         bottom.fc = 0.0299665108;

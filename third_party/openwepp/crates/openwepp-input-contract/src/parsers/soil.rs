@@ -285,6 +285,7 @@ pub struct SoilLayer {
 #[derive(Debug, Clone, PartialEq)]
 pub struct RestrictiveLayer {
     pub slflag: bool,
+    /// Second footer field: anisotropy for V2006.2/V7777, bed thickness in mm for later formats.
     pub ui_bdrkth_mm: f64,
     pub kslast_mm_h: f64,
 }
@@ -447,7 +448,7 @@ fn parse_restrictive_footer(
         if let Some((line_no, line)) = cursor.peek_line()
             && line.split_whitespace().count() == 3
         {
-            let trailing_restrictive = parse_restrictive_layer(line, line_no)?;
+            let trailing_restrictive = parse_restrictive_layer(line, line_no, datver)?;
             if trailing_restrictive != per_ofe_restrictive {
                 return Err(SoilParserError::new(
                     SoilErrorCode::SolE006,
@@ -472,7 +473,11 @@ fn parse_restrictive_footer(
                 ));
             }
         };
-        Ok(Some(parse_restrictive_layer(footer_line, footer_line_no)?))
+        Ok(Some(parse_restrictive_layer(
+            footer_line,
+            footer_line_no,
+            datver,
+        )?))
     }
 }
 
@@ -698,7 +703,7 @@ fn maybe_parse_ofe_restrictive_row(
         return Ok(None);
     }
 
-    let restrictive = parse_restrictive_layer(line, line_no)?;
+    let restrictive = parse_restrictive_layer(line, line_no, datver)?;
     cursor.next_line();
     Ok(Some(restrictive))
 }
@@ -1089,7 +1094,11 @@ fn parse_rosetta_layer_row(t: &[&str], line_no: usize) -> Result<SoilLayer, Soil
     })
 }
 
-fn parse_restrictive_layer(row: &str, line_no: usize) -> Result<RestrictiveLayer, SoilParserError> {
+fn parse_restrictive_layer(
+    row: &str,
+    line_no: usize,
+    datver: SoilDatver,
+) -> Result<RestrictiveLayer, SoilParserError> {
     let t = tokens_exact(row, 3, line_no, "slflag,ui_bdrkth,kslast")?;
     let slflag_raw = parse_i32(t[0], line_no, "slflag")?;
     let slflag = match slflag_raw {
@@ -1109,7 +1118,11 @@ fn parse_restrictive_layer(row: &str, line_no: usize) -> Result<RestrictiveLayer
     let kslast_mm_h = parse_f64(t[2], line_no, "kslast")?;
 
     if slflag {
-        validate_positive(ui_bdrkth_mm, line_no, "ui_bdrkth")?;
+        // The legacy footer stores anisotropy here. Forest accepts zero
+        // and treats a negative value as its default ratio of 25.
+        if !matches!(datver, SoilDatver::V2006_2 | SoilDatver::V7777) {
+            validate_positive(ui_bdrkth_mm, line_no, "ui_bdrkth")?;
+        }
         validate_non_negative(kslast_mm_h, line_no, "kslast")?;
     }
 
@@ -1283,11 +1296,14 @@ fn parse_ofe_header_tokens(
     if matches!(
         datver,
         SoilDatver::V2006_2
+            | SoilDatver::V7777
             | SoilDatver::V7778
             | SoilDatver::V9002
             | SoilDatver::V9003
             | SoilDatver::V9005
-    ) && (datver == SoilDatver::V7778 || line.contains('\'') || line.contains('"'))
+    ) && (matches!(datver, SoilDatver::V7777 | SoilDatver::V7778)
+        || line.contains('\'')
+        || line.contains('"'))
     {
         let mut tokens = tokenize_whitespace_and_quotes(line, line_no, field)?;
         if tokens.len() == 8 && datver != SoilDatver::V2006_2 {

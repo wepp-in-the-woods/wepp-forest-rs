@@ -717,12 +717,19 @@ file. Forest completed the V9005 mipa-rap P1 run with its archived
 policy. Both probes used their original input data.
 
 WEPPpy's [Forest2006 soil library](https://github.com/rogerlew/wepppy/tree/4f5088e1cdc4b06696f00887195446d9a30f8c69/wepppy/wepp/soils/soilsdb/data/Forest2006)
-provides 32 V2006.2 files. All 32 pass the Rust `inputs` command with the
-Apochromatic-eelgrass P23 slope, climate and management. For a controlled
-simulation, replace only P23's soil with `High sev fire-sandy loam.sol`.
-Forest completes the 1,096 days and produces runoff on 19 days. Rust reads
-the quoted soil and texture names, then stops at the unsupported V2006.2
-conductivity policy. This probe is separate from the 23 original decks.
+provides 32 V2006.2 files. Substituting each soil independently into the
+Apochromatic-eelgrass P23 slope, climate and management gives 1,096 daily
+Rust outputs per soil. These controlled substitutions supplement the 23
+original decks.
+
+With `High sev fire-sandy loam.sol` and its archived bed conductivity of
+0.00036 mm/h, first-day deep percolation is 0.017279426 mm in Rust and
+0.01727943 mm in corrected Forest. Over the three years Rust produces
+10.66368 mm of deep percolation and Forest produces 9.45567 mm. The largest
+daily runoff difference for this soil occurs on 2021-04-02, with 16.12640 mm
+in Rust and 20.20114 mm in Forest. The
+[Forest work-package](https://github.com/wepp-in-the-woods/wepp-forest/blob/aebc25480/docs/work-packages/20261211_legacy_restrictive_percolation/package.md)
+documents the boundary calculation and its reproducer.
 
 The local replay includes two further hillslopes with downstream OFEs. The
 table records the largest observed differences for the indicated quantities

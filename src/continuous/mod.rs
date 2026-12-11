@@ -216,7 +216,10 @@ pub fn run_output(
         let albedo = profile.ofes[index].salb as f32;
         let cec = profile.ofes[index].layers[0].cec_meq_100g as f32;
         let mut kinetic_energy = ini.residue_line[0] as f32 * 15.;
-        let mut frost = if profile.ksflag {
+        // SCON enables cropland Ks adjustments when it estimates surface conductivity.
+        let estimated_surface_ks = profile.datver == input::SoilDatver::V2006_2
+            && profile.ofes.iter().any(|ofe| ofe.avke <= 0.);
+        let mut frost = if profile.ksflag || estimated_surface_ks {
             use openwepp_input_contract::parsers::frost as params;
             Some(frost::Frost::new(
                 &column,
