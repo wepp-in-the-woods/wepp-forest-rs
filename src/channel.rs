@@ -19,52 +19,93 @@ trait Inflow {
 }
 impl Inflow for Hill {
     fn distribute(&self, volume: f32, start: usize, q: &mut Rates) -> Result<(), Box<dyn Error>> {
-        if volume <= 1e-6 {
+        if let Some(sources) = &self.sources {
+            let all = f64::from(sources.storm_volume) + f64::from(sources.return_volume);
+            if all <= 0. || sources.return_volume <= 0. {
+                return Err("runoff sources have no representable return volume".into());
+            }
+            let rain = (f64::from(volume) * f64::from(sources.storm_volume) / all) as f32;
+            let returned = (f64::from(volume) * f64::from(sources.return_volume) / all) as f32;
+            distribute_storm(rain, self.duration, sources.storm_peak, start, q)?;
+            if returned > 0. {
+                if !(0.0..=86400.).contains(&self.duration) {
+                    return Err("invalid return storm duration".into());
+                }
+                let total = sources.weights.iter().map(|v| f64::from(*v)).sum::<f64>();
+                let highest = sources.weights.iter().copied().fold(0.0_f32, f32::max);
+                if highest <= 0. {
+                    return Err("empty return-flow weights".into());
+                }
+                let support = f64::from(self.duration).max(3600. * total / f64::from(highest));
+                if !support.is_finite() || support <= 0. || support > 86400. {
+                    return Err("invalid return support".into());
+                }
+                let rate = f64::from(returned) / support;
+                if start == 0 {
+                    q[0] = (f64::from(q[0]) + rate) as f32;
+                }
+                for (index, value) in q.iter_mut().enumerate().skip(start.max(1)) {
+                    let hi = index as f64 * f64::from(DT);
+                    let overlap = (hi.min(support) - (hi - f64::from(DT))).max(0.);
+                    *value = (f64::from(*value) + rate * overlap / f64::from(DT)) as f32;
+                }
+            }
             return Ok(());
         }
-        let td = self.duration;
-        if !(td > 0. && td <= 86400.) {
-            return Err("invalid runoff duration".into());
-        }
-        if volume >= self.peak * td - 1e-6 {
-            let rate = f64::from(volume) / f64::from(td);
-            if start == 0 {
-                q[0] += rate as f32;
-            }
-            for (i, v) in q.iter_mut().enumerate().skip(1) {
-                let lo = (i - 1) as f32 * DT;
-                *v += (rate * f64::from((td - lo).clamp(0., DT)) / f64::from(DT)) as f32;
-            }
-        } else {
-            let a = f64::from(volume / (self.peak * td));
-            let u = openwepp_climate_runtime_adapter::solve_eqroot(a)? as f32;
-            let tc = td / 2.67;
-            let mut shape = [0.; N + 1];
-            let mut sum = 0.;
-            for (i, v) in shape.iter_mut().enumerate().skip(start) {
-                let t = i as f32 * DT;
-                if t <= td {
-                    let exponent = if t <= tc {
-                        u / tc * (t - tc)
-                    } else {
-                        u / (td - tc) * (tc - t)
-                    };
-                    *v = self.peak * f64::from(exponent).exp() as f32;
-                    sum += *v;
-                }
-            }
-            if start == 0 {
-                sum -= shape[0];
-            }
-            let sum = sum * DT;
-            if sum > 1e-32 {
-                for (i, v) in q.iter_mut().enumerate().skip(start) {
-                    *v += shape[i] * (volume / sum);
-                }
-            }
-        }
-        Ok(())
+        distribute_storm(volume, self.duration, self.peak, start, q)
     }
+}
+fn distribute_storm(
+    volume: f32,
+    td: f32,
+    peak: f32,
+    start: usize,
+    q: &mut Rates,
+) -> Result<(), Box<dyn Error>> {
+    if volume <= 1e-6 {
+        return Ok(());
+    }
+    if !(td > 0. && td <= 86400.) {
+        return Err("invalid runoff duration".into());
+    }
+    if volume >= peak * td - 1e-6 {
+        let rate = f64::from(volume) / f64::from(td);
+        if start == 0 {
+            q[0] += rate as f32;
+        }
+        for (i, v) in q.iter_mut().enumerate().skip(1) {
+            let lo = (i - 1) as f32 * DT;
+            *v += (rate * f64::from((td - lo).clamp(0., DT)) / f64::from(DT)) as f32;
+        }
+    } else {
+        let a = f64::from(volume / (peak * td));
+        let u = openwepp_climate_runtime_adapter::solve_eqroot(a)? as f32;
+        let tc = td / 2.67;
+        let mut shape = [0.; N + 1];
+        let mut sum = 0.;
+        for (i, v) in shape.iter_mut().enumerate().skip(start) {
+            let t = i as f32 * DT;
+            if t <= td {
+                let exponent = if t <= tc {
+                    u / tc * (t - tc)
+                } else {
+                    u / (td - tc) * (tc - t)
+                };
+                *v = peak * f64::from(exponent).exp() as f32;
+                sum += *v;
+            }
+        }
+        if start == 0 {
+            sum -= shape[0];
+        }
+        let sum = sum * DT;
+        if sum > 1e-32 {
+            for (i, v) in q.iter_mut().enumerate().skip(start) {
+                *v += shape[i] * (volume / sum);
+            }
+        }
+    }
+    Ok(())
 }
 struct Geometry {
     width: f32,
@@ -376,12 +417,16 @@ fn geometry(plane: &slope::SlopeOfe, section: &channel::ChannelDefinition) -> Ge
         critical_outlet: section.icntrl == 1 && section.ienslp == 1,
     }
 }
-pub fn run(deck: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
+pub fn run(
+    deck: &Path,
+    output: &Path,
+    layout: openwepp_input_contract::parsers::hbp::EventLayout,
+) -> Result<(), Box<dyn Error>> {
     use openwepp_input_contract::parsers::gwcoeff;
     let control = fs::read_to_string(deck)?;
     let lines: Vec<_> = control.lines().map(str::trim).collect();
     let dir = deck.parent().unwrap_or(Path::new("."));
-    let network = super::pass_boundary::Network::open(deck)?;
+    let network = super::pass_boundary::Network::open(deck, layout)?;
     let topology = &network.topology;
     if topology.summary.impoundment_count > 0 {
         return Err("watershed impoundment routing is unsupported".into());
@@ -1214,6 +1259,34 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn native_sources_route_storm_and_return_volumes_separately() {
+        let mut weights = [0.; 24];
+        weights[22] = 1.;
+        weights[23] = 0.25;
+        for storm in [0., 30.] {
+            let hill = Hill {
+                duration: if storm == 0. { 0. } else { 1200. },
+                sources: Some(Box::new(wepp_forest_rs::pass_day::ForestSources {
+                    storm_volume: storm,
+                    storm_peak: storm / 1200.,
+                    return_volume: 45.,
+                    weights,
+                })),
+                ..Default::default()
+            };
+            for start in [0, 1] {
+                let mut rates = [0.; N + 1];
+                hill.distribute(storm + 45., start, &mut rates).unwrap();
+                assert!((rates.iter().skip(1).sum::<f32>() * DT - storm - 45.).abs() < 1e-5);
+                assert!((rates[1] - (storm / 1200. + 0.01)).abs() < 1e-8);
+                assert_eq!(rates[8], 0.005);
+                assert_eq!(rates[9], 0.);
+                assert_eq!(rates[0], if start == 0 { rates[1] } else { 0. });
+            }
+        }
+    }
+
     #[test]
     fn flat_pulse_preserves_partial_bin_and_travel_time() {
         let hill = Hill {

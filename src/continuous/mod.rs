@@ -1286,6 +1286,7 @@ pub fn run_output(
                             year: d.year,
                             day: julian as u16,
                             flux: crate::pass_day::HillDay {
+                                sources: None,
                                 surface: volume,
                                 lateral,
                                 base: previous_base,

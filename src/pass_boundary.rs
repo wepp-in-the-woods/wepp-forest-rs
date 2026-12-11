@@ -6,12 +6,13 @@ pub struct Shard {
     pub days: Vec<hbp::HbpLatestEventState>,
 }
 pub struct Network {
+    event_layout: hbp::EventLayout,
     pub topology: structure::WatershedStructureFile,
     passes: Vec<std::path::PathBuf>,
 }
 
 impl Network {
-    pub fn open(deck: &Path) -> Result<Self, Box<dyn Error>> {
+    pub fn open(deck: &Path, event_layout: hbp::EventLayout) -> Result<Self, Box<dyn Error>> {
         let control = fs::read_to_string(deck)?;
         let lines: Vec<_> = control.lines().map(str::trim).collect();
         if lines.get(2..4) != Some(&["1", "2"]) {
@@ -46,18 +47,23 @@ impl Network {
             &source,
             structure::WatershedStructureParseOptions::strict(nhill, rows),
         )?;
-        Ok(Self { topology, passes })
+        Ok(Self {
+            topology,
+            passes,
+            event_layout,
+        })
     }
 
     pub fn shard(&self, id: i32) -> Result<Shard, Box<dyn Error>> {
         let path = &self.passes[id as usize - 1];
         let mut days = Vec::new();
-        let meta = hbp::visit_hbp_days(
+        let meta = hbp::visit_hbp_days_with_event_layout(
             &fs::read(path)?,
             path,
             hbp::HbpParseOptions {
                 expected_hillslope_id: Some(id as u32),
             },
+            self.event_layout,
             |day| days.push(day),
         )?;
         days.retain(|r| {
@@ -74,8 +80,12 @@ impl Network {
     }
 }
 
-pub fn read(deck: &Path, out: &mut impl Write) -> Result<(), Box<dyn Error>> {
-    let network = Network::open(deck)?;
+pub fn read(
+    deck: &Path,
+    out: &mut impl Write,
+    layout: hbp::EventLayout,
+) -> Result<(), Box<dyn Error>> {
+    let network = Network::open(deck, layout)?;
     writeln!(
         out,
         "year,day,element,hill,surface_m3,lateral_m3,baseflow_m3,sediment_kg"

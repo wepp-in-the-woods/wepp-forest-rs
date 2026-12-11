@@ -34,6 +34,7 @@ pub(super) fn validate_payload(
     data: &[u8],
     layout: &Layout,
     entry: &DirectoryEntry,
+    event_layout: EventLayout,
 ) -> Result<PayloadValidationResult, HbpParseError> {
     let payload = extract_payload(data, layout, entry)?;
     let mut cursor = Cursor::new(&payload, 0);
@@ -41,8 +42,16 @@ pub(super) fn validate_payload(
     let header = read_payload_header(&mut cursor)?;
     validate_payload_key(&header, entry)?;
     validate_payload_minor(layout.schema_major, header.payload_schema_minor)?;
+    if event_layout == EventLayout::ForestSources
+        && header.payload_schema_minor != layout.schema_minor
+    {
+        return Err(format_violation(
+            HbpFormatErrorCode::HbpE013,
+            "native Forest payload minor differs from header",
+        ));
+    }
 
-    let latest_event_state = parse_latest_event_state(&mut cursor, layout, &header)?;
+    let latest_event_state = parse_latest_event_state(&mut cursor, layout, &header, event_layout)?;
     let state_ids_seen =
         validate_state_snapshots(&payload, &mut cursor, layout, header.state_snapshot_count)?;
 
@@ -225,11 +234,12 @@ fn parse_latest_event_state(
     cursor: &mut Cursor<'_>,
     layout: &Layout,
     header: &PayloadHeader,
+    event_layout: EventLayout,
 ) -> Result<HbpLatestEventState, HbpParseError> {
     match header.event_kind {
         0 => parse_no_event_payload(cursor, header),
         1 => parse_non_runoff_event_payload(cursor, header),
-        2 => parse_runoff_event_payload(cursor, layout, header),
+        2 => parse_runoff_event_payload(cursor, layout, header, event_layout),
         _ => Err(format_violation(
             HbpFormatErrorCode::HbpE010,
             "unsupported event kind",
@@ -293,6 +303,7 @@ fn parse_runoff_event_payload(
     cursor: &mut Cursor<'_>,
     layout: &Layout,
     header: &PayloadHeader,
+    event_layout: EventLayout,
 ) -> Result<HbpLatestEventState, HbpParseError> {
     let duration_seconds = read_payload_f64(cursor)?;
     let _time_of_concentration_hours = read_payload_f64(cursor)?;
@@ -321,28 +332,36 @@ fn parse_runoff_event_payload(
     // paired hourly surfaces BEFORE the reserved trailing i64s. Strict
     // consumption makes any writer/parser placement divergence a typed
     // failure, never a silent shift.
-    let (hourly_runoff_volume_m3, hourly_sediment_mass_kg) = if header.payload_schema_minor >= 1 {
-        let volumes = read_counted_payload_f64_values(
-            cursor,
-            HOURLY_SURFACE_SLOT_COUNT,
-            "event hourly runoff-volume count mismatch",
-        )?;
-        let sediment = read_counted_payload_f64_values(
-            cursor,
-            HOURLY_SURFACE_SLOT_COUNT,
-            "event hourly sediment-mass count mismatch",
-        )?;
-        validate_hourly_surface(&volumes, "hourly_runoff_volume_m3")?;
-        validate_hourly_surface(&sediment, "hourly_sediment_mass_kg")?;
-        (volumes, sediment)
-    } else {
-        (Vec::new(), Vec::new())
-    };
+    let (hourly_runoff_volume_m3, hourly_sediment_mass_kg) =
+        if header.payload_schema_minor >= 1 && event_layout == EventLayout::HourlySurfaces {
+            let volumes = read_counted_payload_f64_values(
+                cursor,
+                HOURLY_SURFACE_SLOT_COUNT,
+                "event hourly runoff-volume count mismatch",
+            )?;
+            let sediment = read_counted_payload_f64_values(
+                cursor,
+                HOURLY_SURFACE_SLOT_COUNT,
+                "event hourly sediment-mass count mismatch",
+            )?;
+            validate_hourly_surface(&volumes, "hourly_runoff_volume_m3")?;
+            validate_hourly_surface(&sediment, "hourly_sediment_mass_kg")?;
+            (volumes, sediment)
+        } else {
+            (Vec::new(), Vec::new())
+        };
 
     let baseflow_volume_m3 = scaled_i64_to_nonnegative_volume(read_payload_i64(cursor)?)?;
     let deep_seepage_volume_m3 = scaled_i64_to_nonnegative_volume(read_payload_i64(cursor)?)?;
+    let forest_source_components =
+        if event_layout == EventLayout::ForestSources && header.payload_schema_minor == 1 {
+            read_forest_sources(cursor)?
+        } else {
+            None
+        };
 
     Ok(HbpLatestEventState::EventPayload(HbpLatestEventPayload {
+        forest_source_components,
         runoff_volume_m3,
         subsurface_flow_volume_m3,
         sim_year_index: header.sim_year_index,
@@ -366,6 +385,42 @@ fn scaled_i64_to_nonnegative_volume(value: i64) -> Result<f64, HbpParseError> {
     scaled_i64_to_nonnegative(value, "groundwater/baseflow payload volumes")
 }
 
+fn read_forest_sources(cursor: &mut Cursor<'_>) -> Result<Option<Box<[f64; 27]>>, HbpParseError> {
+    let flag = cursor
+        .u8()
+        .map_err(|msg| map_cursor_err(HbpFormatErrorCode::HbpE013, "source flag", msg))?;
+    match flag {
+        0 => return Ok(None),
+        1 => {}
+        _ => {
+            return Err(format_violation(
+                HbpFormatErrorCode::HbpE013,
+                "invalid source flag",
+            ));
+        }
+    }
+    let mut values = Box::new([0.; 27]);
+    for value in values.iter_mut() {
+        *value = read_payload_f64(cursor)?;
+        if !(0.0..=f64::from(f32::MAX)).contains(value) {
+            return Err(format_violation(
+                HbpFormatErrorCode::HbpE013,
+                "invalid source operand",
+            ));
+        }
+    }
+    if values[2] == 0.
+        || !values[3..].iter().any(|v| *v > 0.)
+        || (values[0] == 0. && values[1] != 0.)
+    {
+        return Err(format_violation(
+            HbpFormatErrorCode::HbpE013,
+            "invalid source support",
+        ));
+    }
+    Ok(Some(values))
+}
+
 fn scaled_i64_to_nonnegative(value: i64, field_name: &str) -> Result<f64, HbpParseError> {
     let volume = scaled_i64_to_f64(value)? * SCALE_I64;
     if !volume.is_finite() || volume < 0.0 {
@@ -375,6 +430,120 @@ fn scaled_i64_to_nonnegative(value: i64, field_name: &str) -> Result<f64, HbpPar
         ));
     }
     Ok(volume)
+}
+
+#[cfg(test)]
+mod native_source_tests {
+    use super::*;
+
+    #[test]
+    fn minor_one_profiles_read_their_own_event_tail() {
+        let layout = Layout {
+            schema_major: 2,
+            schema_minor: 1,
+            hillslope_id: 1,
+            nyear: 1,
+            begin_year: 1986,
+            npart: 1,
+            area_m2: 1.,
+            particle_diameter_m: vec![0.001],
+            nofe: 1,
+            max_layers: 1,
+            simulation_mode: 1,
+            years: vec![],
+            entries: vec![],
+            payload_blocks: vec![],
+            raw_payload_blocks: vec![],
+        };
+        let header = PayloadHeader {
+            sim_year_index: 1,
+            calendar_year: 1986,
+            julian_day: 1,
+            event_kind: 2,
+            payload_schema_minor: 1,
+            state_snapshot_count: 0,
+        };
+        for profile in [EventLayout::HourlySurfaces, EventLayout::ForestSources] {
+            let mut bytes = vec![0; 96];
+            for value in [2.5_f64, 1.] {
+                bytes.extend(1_u32.to_le_bytes());
+                bytes.extend(value.to_le_bytes());
+            }
+            if profile == EventLayout::HourlySurfaces {
+                for value in [3_f64, 4.] {
+                    bytes.extend(24_u32.to_le_bytes());
+                    for _ in 0..24 {
+                        bytes.extend(value.to_le_bytes());
+                    }
+                }
+            }
+            bytes.extend(1_000_000_000_i64.to_le_bytes());
+            bytes.extend(2_000_000_000_i64.to_le_bytes());
+            if profile == EventLayout::ForestSources {
+                bytes.push(1);
+                for value in [3_f64, 1., 7.].into_iter().chain([0.25; 24]) {
+                    bytes.extend(value.to_le_bytes());
+                }
+            }
+            let mut cursor = Cursor::new(&bytes, 0);
+            let HbpLatestEventState::EventPayload(event) =
+                parse_runoff_event_payload(&mut cursor, &layout, &header, profile).unwrap()
+            else {
+                panic!("expected surface event")
+            };
+            assert_eq!(cursor.pos, bytes.len());
+            assert_eq!(event.baseflow_volume_m3, 1.);
+            assert_eq!(event.deep_seepage_volume_m3, 2.);
+            if profile == EventLayout::ForestSources {
+                assert_eq!(event.forest_source_components.unwrap()[2], 7.);
+                assert!(event.hourly_runoff_volume_m3.is_empty());
+            } else {
+                assert_eq!(event.hourly_sediment_mass_kg, vec![4.; 24]);
+                assert!(event.forest_source_components.is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn validates_native_source_flag_extent_and_operands() {
+        assert_eq!(
+            read_forest_sources(&mut Cursor::new(&[0], 0)).unwrap(),
+            None
+        );
+        for data in [&[][..], &[2], &[1, 0]] {
+            assert!(read_forest_sources(&mut Cursor::new(data, 0)).is_err());
+        }
+        let mut valid = [0_f64; 27];
+        valid[2] = 4.;
+        valid[26] = 0.001;
+        let encode = |values: &[f64]| {
+            let mut payload = vec![1];
+            for value in values {
+                payload.extend(value.to_le_bytes());
+            }
+            payload
+        };
+        let data = encode(&valid);
+        assert_eq!(
+            *read_forest_sources(&mut Cursor::new(&data, 0))
+                .unwrap()
+                .unwrap(),
+            valid
+        );
+        for (index, value) in [
+            (0, -1.),
+            (1, 1.),
+            (2, 0.),
+            (26, 0.),
+            (26, f64::NAN),
+            (0, f64::INFINITY),
+            (2, f64::MAX),
+        ] {
+            let mut invalid = valid;
+            invalid[index] = value;
+            assert!(read_forest_sources(&mut Cursor::new(&encode(&invalid), 0)).is_err());
+        }
+    }
 }
 
 /// SC-INFILE-HBP-001 §3a hourly-surface time base (24 × 1 h).

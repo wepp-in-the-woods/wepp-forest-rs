@@ -4,14 +4,25 @@ use std::{env, error::Error, fs, path::Path, process::ExitCode};
 mod channel;
 mod channel_capacity;
 mod pass_boundary;
+use openwepp_input_contract::parsers::hbp::EventLayout;
 use wepp_forest_rs::infiltration::cumulative_infiltration_m;
 
-const USAGE: &str = "wepp-forest-rs run DECK.run [--output daily|element|outlet|boundary] [--trace YEAR JULIAN_DAY]\nwepp-forest-rs write-pass DECK.run HILL_ID > HILL.hbp\nwepp-forest-rs watershed pw0.run NEW_OUTPUT_DIR\nwepp-forest-rs pass-boundary pw0.run\nwepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man\nwepp-forest-rs forcing CLIMATE.cli\nwepp-forest-rs infiltration EFFECTIVE_TIME_S PREVIOUS_M KS_M_S SUCTION_M\nwepp-forest-rs event";
+fn event_layout(args: &[String]) -> Result<EventLayout, Box<dyn Error>> {
+    match args {
+        [] => Ok(EventLayout::HourlySurfaces),
+        [flag] if flag == "--forest-sources" => Ok(EventLayout::ForestSources),
+        _ => Err("expected optional --forest-sources".into()),
+    }
+}
+
+const USAGE: &str = "wepp-forest-rs run DECK.run [--output daily|element|outlet|boundary] [--trace YEAR JULIAN_DAY]\nwepp-forest-rs write-pass DECK.run HILL_ID > HILL.hbp\nwepp-forest-rs watershed pw0.run NEW_OUTPUT_DIR [--forest-sources]\nwepp-forest-rs pass-boundary pw0.run [--forest-sources]\nwepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man\nwepp-forest-rs forcing CLIMATE.cli\nwepp-forest-rs infiltration EFFECTIVE_TIME_S PREVIOUS_M KS_M_S SUCTION_M\nwepp-forest-rs event";
 
 fn run() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = env::args().skip(1).collect();
     match args.as_slice() {
-        [cmd, deck, out] if cmd == "watershed" => channel::run(Path::new(deck), Path::new(out))?,
+        [cmd, deck, out, rest @ ..] if cmd == "watershed" => {
+            channel::run(Path::new(deck), Path::new(out), event_layout(rest)?)?
+        }
         [cmd, deck, id] if cmd == "write-pass" => {
             wepp_forest_rs::continuous::run_output(
                 Path::new(deck),
@@ -20,8 +31,12 @@ fn run() -> Result<(), Box<dyn Error>> {
                 &mut std::io::stdout().lock(),
             )?;
         }
-        [cmd, deck] if cmd == "pass-boundary" => {
-            pass_boundary::read(Path::new(deck), &mut std::io::stdout().lock())?;
+        [cmd, deck, rest @ ..] if cmd == "pass-boundary" => {
+            pass_boundary::read(
+                Path::new(deck),
+                &mut std::io::stdout().lock(),
+                event_layout(rest)?,
+            )?;
         }
         [cmd, deck, rest @ ..] if cmd == "run" => {
             let (mode, rest) = match rest {

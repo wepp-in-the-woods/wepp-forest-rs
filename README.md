@@ -122,6 +122,8 @@ python3 tools/run_m4.py /tmp/wepp-m4-results/sediment/runs /tmp/wepp-m4-rust
 
 The command builds with Cargo, copies only the inputs into a new directory, simulates three hillslopes, and routes their passes. The individual commands are `wepp-forest-rs write-pass p3.run 3 > ../output/H3.hbp` and `wepp-forest-rs watershed pw0.run NEW_OUTPUT_DIR`. The binary writes schema 2.0 zlib blocks with 366 slots per year. The router reads physical dates, orders the left, right and top hills by the structure file, and writes daily channel water balance, timestep discharge and `water_events.csv`. The CSV contains unrounded outlet volume, peak and sediment, plus inlet sediment and channel exchange. Water volumes are in m³, flow rates in m³/s and sediment masses in kg.
 
+For passes from the native Forest SRC3 writer, run `wepp-forest-rs watershed pw0.run NEW_OUTPUT_DIR --forest-sources` or `wepp-forest-rs pass-boundary pw0.run --forest-sources`. Forest and openWEPP use different EVENT layouts under the same minor version 1. The flag selects Forest's storm and return-flow fields for the deck; the default reads openWEPP's hourly runoff and sediment arrays. Both modes accept minor-0 passes.
+
 The reference directories are `baseline` and `sediment`. Each additional directory ends in the producer and consumer names. All eight runs produced 1,095 daily balances and 1,095 outlet events. Sums below use daily outflows rounded to the channel file's precision.
 
 | Hillslope → watershed | P1/P2/P3 outflow (m³) | P23 in slot 3 outflow (m³) | P23 year 3/day 153 volume (m³) | Peak (m³/s) | Sediment (kg) |

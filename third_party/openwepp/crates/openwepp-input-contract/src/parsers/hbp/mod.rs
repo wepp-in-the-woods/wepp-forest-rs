@@ -72,6 +72,28 @@ pub fn visit_hbp_days(
     bytes: &[u8],
     source_path: &Path,
     options: HbpParseOptions,
+    visit: impl FnMut(HbpLatestEventState),
+) -> Result<HbpParseResult, HbpParseError> {
+    visit_hbp_days_with_event_layout(
+        bytes,
+        source_path,
+        options,
+        EventLayout::HourlySurfaces,
+        visit,
+    )
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum EventLayout {
+    HourlySurfaces,
+    ForestSources,
+}
+
+pub fn visit_hbp_days_with_event_layout(
+    bytes: &[u8],
+    source_path: &Path,
+    options: HbpParseOptions,
+    event_layout: EventLayout,
     mut visit: impl FnMut(HbpLatestEventState),
 ) -> Result<HbpParseResult, HbpParseError> {
     let (resolved_path, path_resolution, warnings) = resolve_path(source_path)?;
@@ -88,7 +110,7 @@ pub fn visit_hbp_days(
     }
 
     for entry in &layout.entries {
-        let payload_validation = validate_payload(bytes, &layout, entry)?;
+        let payload_validation = validate_payload(bytes, &layout, entry, event_layout)?;
         visit(payload_validation.latest_event_state);
     }
 
