@@ -380,7 +380,7 @@ impl Reach {
         nodes[0] = top[0];
         let opening_nodes = nodes.clone();
         let mut out = [0.; N + 1];
-        out[0] = q0;
+        out[0] = q0.max(0.);
         for t in 1..=N {
             let lateral = match self.sampling {
                 SourceSampling::Point => 0.5 * (side[t - 1] / g.length + side[t] / g.length),
@@ -404,11 +404,8 @@ impl Reach {
                 old = nodes[j];
                 nodes[j] = v;
             }
-            out[t] = if nodes[n] < EPS { 0. } else { nodes[n] };
+            out[t] = nodes[n];
         }
-        let volume = (f64::from(DT)
-            * (out[1..].iter().map(|&v| f64::from(v)).sum::<f64>()
-                + 0.5 * (f64::from(q0) - f64::from(out[N])))) as f32;
         // Forest WSHCHR: fixed K and X apply to opening and closing nodes
         // on the same daily grid, including the upstream boundary.
         let mut change = 0.;
@@ -419,7 +416,15 @@ impl Reach {
                 * (f64::from(cx) * upstream_change + (1. - f64::from(cx)) * downstream_change);
             upstream_change = downstream_change;
         }
-        self.storage = (f64::from(initial) + change).max(0.) as f32;
+        let raw_store = f64::from(initial) + change;
+        if !raw_store.is_finite() || out.iter().any(|q| !q.is_finite()) {
+            return Err("nonfinite raw MC4 storage or outlet discharge".into());
+        }
+        self.storage = accept_mc4_outlet(opening_nodes[n], &mut out, raw_store);
+        let volume = (f64::from(DT)
+            * (out[1..].iter().map(|&v| f64::from(v)).sum::<f64>()
+                + 0.5 * (f64::from(out[0]) - f64::from(out[N])))) as f32;
+
         self.nodes = nodes;
         self.prev_top = top[N];
         self.prev_side = side[N];
@@ -428,6 +433,37 @@ impl Reach {
         Ok((out, volume, self.storage - initial))
     }
 }
+// Forest src/wshchr.for, MC4OUT. The opening outlet was passed to the
+// receiving reach yesterday. Only today's positive-time samples are mutable.
+fn accept_mc4_outlet(raw_opening: f32, out: &mut Rates, raw_store: f64) -> f32 {
+    let weight = |i| {
+        if i == N {
+            0.5 * f64::from(DT)
+        } else {
+            f64::from(DT)
+        }
+    };
+    let mut positive = 0.;
+    let mut negative = 0.;
+    for (i, &q) in out.iter().enumerate().skip(1) {
+        positive += weight(i) * f64::from(q.max(0.));
+        negative += weight(i) * f64::from(q.min(0.));
+    }
+    let opening = 0.5 * f64::from(DT) * (f64::from(raw_opening) - f64::from(out[0]));
+    let scale = if positive > 0. {
+        (1. + (negative + opening + raw_store.min(0.)) / positive).max(0.)
+    } else {
+        0.
+    };
+    let mut correction = opening;
+    for (i, q) in out.iter_mut().enumerate().skip(1) {
+        let raw = f64::from(*q);
+        *q = (scale * raw.max(0.)) as f32;
+        correction += weight(i) * (raw - f64::from(*q));
+    }
+    (raw_store + correction).max(0.) as f32
+}
+
 #[cfg(test)]
 #[path = "channel_confluence_tests.rs"]
 mod confluence_tests;
@@ -784,7 +820,7 @@ pub fn run(
                         "{year} {j} {element} {channel_id} {} {peak:.2e}",
                         peak_time(&out, peak)
                     )?;
-                } else if peak < EPS {
+                } else if peak == 0. {
                     writeln!(
                         ts,
                         "{year} {j} {element} {channel_id} 86400 {:.2e}",
@@ -1552,8 +1588,8 @@ mod tests {
         assert_eq!(r.nodes.len(), 4);
         let depth = g.normal_depth(r.prev_ref);
         assert!((g.top_width(depth) - 1.08744).abs() < 1e-5);
-        assert!((*peak.1 - 0.02060341).abs() < 1e-5, "{peak:?} {vol}");
-        assert!((vol - 30.86465).abs() < 0.002, "{vol} {peak:?}");
+        assert!((*peak.1 - 0.020026214).abs() < 1e-5, "{peak:?} {vol}");
+        assert!((vol - 30.).abs() < 0.002, "{vol} {peak:?}");
     }
 }
 

@@ -224,9 +224,9 @@ fn empty_confluence_with_lateral_loss_before_a_short_pulse() {
             &mut Manning::default(),
         )
         .unwrap();
-    // The trace pulse attenuates below the published-outlet cutoff.
-    assert_eq!(out, [0.; N + 1]);
-    assert_eq!(volume, 0.);
+    // The attenuated positive samples carry a small accepted export.
+    assert!(out.iter().all(|&q| (0. ..1e-8).contains(&q)));
+    assert!(volume > 0. && volume < upstream[47] * DT);
 }
 
 #[test]
@@ -278,8 +278,8 @@ fn native_parabolic_mc4_routes_late_pulse_through_midnight() {
                 );
             }
         } else {
-            assert_eq!(out, [0.; N + 1], "day {day}");
-            assert_eq!(volume, 0., "day {day}");
+            assert!(out.iter().all(|&q| (0. ..1e-8).contains(&q)), "day {day}");
+            assert!(volume < 0.0002, "day {day} volume {volume}");
         }
     }
 }
@@ -336,8 +336,9 @@ fn trace_pulse_crosses_old_threshold_without_instant_outflow() {
         let (out, exported, _) = reach
             .route_network(&geometry, &hills, 0., 0., &[&inlet], &mut manning)
             .unwrap();
-        assert_eq!(out, [0.; N + 1]);
-        assert_eq!(exported, 0.);
+        assert!(out.iter().all(|&q| (0. ..1e-8).contains(&q)));
+        assert!(exported < 0.002 * volume);
+        assert!((exported + reach.storage - volume).abs() < 2e-10);
         assert!((reach.storage - store).abs() < 2e-10);
         assert_eq!(reach.prev_ref, inlet[138] * 0.5);
         let interior = reach.nodes.clone();
@@ -360,7 +361,8 @@ fn short_reach_delivers_trace_pulse_after_transit() {
     let hills = std::array::from_fn(|_| Hill::default());
     let mut inlet = [0.; N + 1];
     inlet[138..144].fill(7.19999e-5 / 3600.);
-    let (out, volume, _) = Reach::default()
+    let mut reach = Reach::default();
+    let (out, volume, _) = reach
         .route_network(
             &geometry,
             &hills,
@@ -370,7 +372,60 @@ fn short_reach_delivers_trace_pulse_after_transit() {
             &mut Manning::default(),
         )
         .unwrap();
-    assert!((volume - 3.40670049e-5).abs() < 2e-10);
+    assert!((volume - 3.17711165e-5).abs() < 2e-10);
+    assert!((volume + reach.storage - 7.19999e-5).abs() < 2e-10);
+    let (recession, drained, _) = reach.route(&geometry, &hills, 0., 0.).unwrap();
+    assert_eq!(recession[0], out[N]);
+    assert!(recession.iter().any(|&q| q > 0. && q < EPS));
+    assert!((volume + drained + reach.storage - 7.19999e-5).abs() < 2e-10);
     let first = out.iter().position(|&rate| rate > 0.).unwrap();
-    assert_eq!(first, 141);
+    assert_eq!(first, 139);
+}
+
+#[test]
+fn midnight_trace_undershoot_leaves_only_supplied_water_for_recession() {
+    // Forest native case 16 puts only the last half-interval on the first day.
+    let g = Geometry {
+        width: 3.,
+        length: 6.,
+        slope: 0.001,
+        rough: 0.05,
+        focal: 0.375,
+        critical_outlet: false,
+    };
+    let hills = std::array::from_fn(|_| Hill::default());
+    let mut reach = Reach::default();
+    let mut manning = Manning::default();
+    reach.route(&g, &hills, 0., 0.).unwrap();
+    let mut inlet = [0.; N + 1];
+    let rate = 7.19999e-5 / 3600.;
+    inlet[N] = rate;
+    let (first, volume, _) = reach
+        .route_network(&g, &hills, 0., 0., &[&inlet], &mut manning)
+        .unwrap();
+    assert_eq!(volume, 0.);
+    assert!((reach.storage - 0.5 * DT * rate).abs() < 1e-11);
+    inlet.fill(0.);
+    inlet[..6].fill(rate);
+    let (second, volume, _) = reach
+        .route_network(&g, &hills, 0., 0., &[&inlet], &mut manning)
+        .unwrap();
+    assert_eq!(first[N], second[0]);
+    assert!((volume - 7.19999e-5).abs() < 2e-10);
+    assert!(reach.storage < 2e-10);
+}
+
+#[test]
+fn mc4_acceptance_preserves_positive_rates_and_shared_midnight() {
+    let mut trace = [1e-10; N + 1];
+    let original = trace;
+    assert_eq!(accept_mc4_outlet(original[0], &mut trace, 1.), 1.);
+    assert_eq!(trace, original);
+
+    // Only the already accepted midnight half-step can leave this reach.
+    let mut dry = [0.; N + 1];
+    dry[0] = 0.25;
+    assert_eq!(accept_mc4_outlet(0., &mut dry, 80.), 5.);
+    assert_eq!(dry[0], 0.25);
+    assert!(dry[1..].iter().all(|&q| q == 0.));
 }
