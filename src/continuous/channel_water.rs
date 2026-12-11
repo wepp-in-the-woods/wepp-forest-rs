@@ -233,6 +233,7 @@ impl Water {
             if let Some(f) = &mut self.frost {
                 f.ingress(&self.column);
             }
+            let residue_depth = self.cover_state.thermal_depth(ridge_fraction);
             let hourly = self.pack.step(
                 d,
                 j as i32,
@@ -254,7 +255,7 @@ impl Water {
                             self.albedo,
                             self.surface.roughness_m,
                             0.,
-                            0.,
+                            residue_depth,
                             s,
                             rho,
                         );

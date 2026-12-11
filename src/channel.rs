@@ -779,6 +779,52 @@ mod tests {
     }
 
     #[test]
+    fn fractious_headwater_near_equilibrium() {
+        // Element 196, January 10, 1995. Adjacent routed volumes straddle a
+        // zero exchange rate for the third sediment class in the first segment.
+        let (_, particles) = matched_water_fixture();
+        let geometry = Geometry {
+            width: 0.5,
+            length: 559.7,
+            slope: 0.03203454,
+            rough: 0.04,
+            focal: 1.249375,
+            critical_outlet: true,
+        };
+        let mut hills: [Hill; 3] = Default::default();
+        hills[0].classes = [
+            842.2095723502955,
+            4612.100581160477,
+            5830.681673978946,
+            3601.73742446663,
+            536.0419591120689,
+        ];
+        hills[1].classes = [
+            3.5135107437630206,
+            19.24065278659015,
+            24.32430676265564,
+            14.434846210735635,
+            2.148319696107619,
+        ];
+        hills[2].classes = [
+            1134.1227574682305,
+            6210.67269272588,
+            7851.619604674501,
+            4851.569988392278,
+            722.0528995653193,
+        ];
+        hills[2].surface = 311.71265;
+        for volume in [1050.2605, 1050.2606] {
+            let mut bed = Bed::new(900., 0.0001, 1e-6, 1.6405);
+            let (export, _, _) = sediment(
+                &geometry, &hills, volume, 0.23922649, 0.399, 0.03, &particles, &mut bed,
+            )
+            .unwrap();
+            assert!((export - 33612.3672).abs() < 0.05, "{volume}: {export}");
+        }
+    }
+
+    #[test]
     fn subtle_shipowner_outlet_at_matched_confluence_water() {
         // Forest b96bfced CHNRT, 1986/016: channels 50 and 51 feed element 52.
         let (_, particles) = matched_water_fixture();
@@ -1050,6 +1096,19 @@ mod tests {
         // Forest-pass H3 delivery and corrected CHNRT volume, peak and mass.
         let (geometry, particles) = matched_water_fixture();
         for (surface, classes, volume, peak, expected) in [
+            (
+                43.072453,
+                [
+                    0.901426749577084,
+                    3.977955947411418,
+                    6.240646789555732,
+                    12.990662353238871,
+                    21.50806920977355,
+                ],
+                61.487255,
+                0.0087566255,
+                35.8644521204,
+            ),
             (
                 72.98796,
                 [1.24971390, 5.51493142, 8.65186537, 18.00990528, 29.81821080],
@@ -1925,6 +1984,17 @@ fn sediment_reach(
                     transitions[k] = f64::from((upper_x + stop) as f32);
                     start_flux[k] = mass;
                     downstream[k] = rate;
+                    continue;
+                }
+                // TRNCAP can allocate exactly the supplied load to a class at
+                // both ends. Its linear capacity then tracks the lateral input
+                // throughout the segment. Subtracting those slopes can leave a
+                // spurious negative deposition rate and delay other classes.
+                if previous[k] == 0.
+                    && upper_capacity[k] == flux[k]
+                    && cap[k] == supply[k]
+                    && side[k] > 0.
+                {
                     continue;
                 }
                 let gradient = gradient[k];
