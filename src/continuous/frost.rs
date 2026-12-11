@@ -1821,15 +1821,22 @@ impl Frost {
             let dw = w.fine_layer_thickness_m;
             let dd = d.fine_layer_thickness_m;
             let delta = transfer.abs();
-            if w.slsw_theta <= limit {
+            if delta == 0. || w.slsw_theta <= limit {
                 continue;
             }
-            if delta / dw >= w.slsw_theta - limit || d.slsw_theta + delta / dd >= w.slsw_theta {
+            let loss = delta / dw;
+            let gain = delta / dd;
+            let reaches_floor = loss >= w.slsw_theta - limit;
+            if reaches_floor || d.slsw_theta + gain >= w.slsw_theta - loss {
                 let avg = (w.slsw_theta * dw + d.slsw_theta * dd) / (dw + dd);
                 if avg > other {
-                    let drained = (w.slsw_theta - avg.max(limit)) * dw;
-                    w.slsw_theta -= drained / dw;
-                    d.slsw_theta += drained / dd;
+                    if reaches_floor && avg < limit {
+                        d.slsw_theta += (w.slsw_theta - limit) * dw / dd;
+                        w.slsw_theta = limit;
+                    } else if reaches_floor || avg > limit {
+                        w.slsw_theta = avg;
+                        d.slsw_theta = avg;
+                    }
                 }
             } else {
                 w.slsw_theta -= delta / dw;
@@ -2198,6 +2205,74 @@ impl Saxton {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn grand_lake_winter_pair_transfers_match_forest() {
+        let saxton = Saxton {
+            wp: 0.058565956,
+            fc: 0.145095065,
+            por: 0.385359764,
+            b: 4.20697021,
+            k: 1.04360251e-5,
+            entry: 1.25709629,
+        };
+        // WATDST hour 3 on 2020-01-02. Include the October 11 near-crossing,
+        // a deeper receiver, and a donor limited by its dry point.
+        for (upper, lower, du, dl, floor, expected) in [
+            (
+                0.145165592,
+                0.202175379,
+                0.01,
+                0.01,
+                0.0557,
+                [0.173670471; 2],
+            ),
+            (
+                0.183916748,
+                0.232325017,
+                0.02,
+                0.02,
+                0.05485,
+                [0.208120897; 2],
+            ),
+            (
+                0.202175379,
+                0.145165592,
+                0.01,
+                0.02,
+                0.0557,
+                [0.16416885; 2],
+            ),
+            (
+                0.145165592,
+                0.202175379,
+                0.01,
+                0.01,
+                0.19,
+                [0.157340974, 0.19],
+            ),
+        ] {
+            let layers = [0.0557, floor].map(|thetdr| FrostLayerWaterState {
+                thetdr,
+                saxton: saxton.clone(),
+                ..Default::default()
+            });
+            let mut cells = [(1, upper, du), (2, lower, dl)].map(
+                |(layer_index, slsw_theta, fine_layer_thickness_m)| FrostFineLayerState {
+                    layer_index,
+                    fine_layer_thickness_m,
+                    slsw_theta,
+                    ..Default::default()
+                },
+            );
+            Frost::redistribute(&mut cells, &layers);
+            for (cell, target) in cells.iter().zip(expected) {
+                assert!((cell.slsw_theta - target).abs() < 1e-7);
+            }
+            let total = cells[0].slsw_theta * du + cells[1].slsw_theta * dl;
+            assert!((total - (upper * du + lower * dl)).abs() < 1e-9);
+        }
+    }
 
     #[test]
     fn p143_hour_24_transfers_water_upward_across_the_soil_layer_boundary() {

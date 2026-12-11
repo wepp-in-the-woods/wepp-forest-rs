@@ -782,8 +782,16 @@ reproduced every outgoing concentration within 9 × 10⁻⁸ m³/m³.
 Forcing just the October pair to average in Rust moved April 2, 2021
 runoff from 16.084707 to 16.113184 mm (Forest 16.022690 mm). This
 demonstrates sensitivity to the October redistribution. The share of
-the April runoff difference attributable to the limiter over the full
-soil history remains unresolved.
+the April runoff difference attributable to that single decision cannot
+be extrapolated to a full replay.
+
+With the limiter corrected throughout the three-year history, April 2,
+2021 runoff was 20.206017 mm in Rust and 20.195360 mm in Forest, a
+0.010657 mm gap. The largest daily gap shifted to March 29, 2021
+(Rust 0.5753338 mm, Forest 0.3991838 mm). The Rust test
+`grand_lake_winter_pair_transfers_match_forest` checks the January and
+October pairs, a downward transfer across unequal thicknesses, and the
+donor dry-point limit. [Forest reproducer and replay results](https://github.com/wepp-in-the-woods/wepp-forest/blob/a99371e77/docs/work-packages/20261211_winter_pair_redistribution/package.md)
 
 On Hangman P181, March 31, 2009 (day 90), legacy Forest 260803 routed
 1.40132979e-12 nondimensional sediment load into enrichment at OFE 5,
