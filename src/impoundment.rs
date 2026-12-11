@@ -328,7 +328,91 @@ pub struct ChannelSediment {
 pub struct PondSediment {
     pub concentration_mg_l: f32,
     pub fraction: [f32; 5],
+    /// Physical class medians, before conversion to the pond settling scale.
     pub diameter_mm: [f32; 5],
+}
+
+/// Aggregate classes whose physical and equivalent settling diameters differ.
+#[derive(Clone, Copy)]
+pub enum PondAggregate {
+    Small,
+    Large,
+}
+
+impl PondAggregate {
+    fn settling_scale(self) -> f32 {
+        match self {
+            Self::Small => (0.8_f32 / 1.65).sqrt(),
+            Self::Large => (0.6_f32 / 1.65).sqrt(),
+        }
+    }
+}
+
+impl PondSediment {
+    /// Allocate this class's inlet concentration (mg/L) across IMPINT's
+    /// ordered equivalent-diameter bin edges (mm). Forest WSHIMP and IMPAGG.
+    pub fn aggregate_inlet_concentrations(
+        &self,
+        aggregate: PondAggregate,
+        edges_mm: &[f32],
+    ) -> Option<Vec<f32>> {
+        if edges_mm.len() < 2
+            || edges_mm[0] <= 0.
+            || !edges_mm.iter().all(|x| x.is_finite())
+            || edges_mm.windows(2).any(|pair| pair[0] >= pair[1])
+        {
+            return None;
+        }
+        let class = match aggregate {
+            PondAggregate::Small => 2,
+            PondAggregate::Large => 3,
+        };
+        let median = self.diameter_mm[class] * aggregate.settling_scale();
+        let concentration = self.concentration_mg_l * self.fraction[class];
+        let count = edges_mm.len() - 1;
+        let mut bins = vec![concentration / (2. * count as f32); count];
+        if median <= edges_mm[0] {
+            bins[0] += concentration / 2.;
+            return Some(bins);
+        }
+        if let Some(i) = edges_mm[1..].iter().position(|&upper| median < upper) {
+            let lower = edges_mm[i].log10();
+            let part = (median.log10() - lower) / (edges_mm[i + 1].log10() - lower);
+            let left = i as f32 + part;
+            let right = count as f32 - left;
+            if left <= 0. {
+                bins[0] += concentration / 2.;
+                return Some(bins);
+            }
+            if right > 0. {
+                bins[..i].fill(concentration / (2. * left));
+                bins[i] = (part / left + (1. - part) / right) * concentration / 2.;
+                bins[i + 1..].fill(concentration / (2. * right));
+                return Some(bins);
+            }
+        }
+        bins[count - 1] += concentration / 2.;
+        Some(bins)
+    }
+}
+
+/// Direct hillslope connection to WSHIMP. The pass supplies physical diameters
+/// in meters and separately records the fractions entering each particle class.
+pub fn hillslope_sediment_inflow(
+    hill: &crate::pass_day::HillDay,
+    fraction: [f32; 5],
+    diameter_m: [f32; 5],
+) -> PondSediment {
+    let volume = hillslope_water_inflow(hill).0;
+    PondSediment {
+        concentration_mg_l: if volume > 0. {
+            (hill.classes.iter().sum::<f64>() / f64::from(volume) * 1000.) as f32
+        } else {
+            0.
+        },
+        fraction,
+        diameter_mm: diameter_m.map(|d| (d * 3.281) * (1000. / 3.281)),
+    }
 }
 
 /// One IMPINT size bin. Diameters are equivalent settling diameters in mm.
@@ -342,7 +426,7 @@ pub struct PondSedimentBin {
 /// (Forest src/impmai.for). Supply just this class's bins, fine to coarse,
 /// and its total mass, as accumulated by the corresponding sediment path.
 pub fn large_aggregate_median_mm(bins: &[PondSedimentBin], class_mass_lb: f32) -> Option<f32> {
-    let scale = (0.6_f32 / 1.65).sqrt();
+    let scale = PondAggregate::Large.settling_scale();
     if class_mass_lb <= 0.001 {
         return Some(bins.first()?.lower_mm / scale);
     }
@@ -397,6 +481,68 @@ pub fn channel_sediment_inflow(channels: &[ChannelSediment], volume_m3: f32) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inlet_aggregates_follow_the_1980_pulse_bin_fractions() {
+        let diameters = [0.000002, 0.00001, 0.000030, 0.000480, 0.0002];
+        let hill = crate::pass_day::HillDay {
+            surface: 1.,
+            classes: [0., 0., 0.5, 0.5, 0.],
+            ..Default::default()
+        };
+        let direct = hillslope_sediment_inflow(&hill, [0., 0., 0.5, 0.5, 0.], diameters);
+        let channels = channel_sediment_inflow(
+            &[ChannelSediment {
+                volume_m3: 1.,
+                concentration_kg_m3: [0., 0., 0.5, 0.5, 0.],
+                diameter_ft: diameters.map(|d| d * 3.281),
+            }],
+            1.,
+        );
+        for inlet in [direct, channels] {
+            for (class, edges, expected) in [
+                (
+                    PondAggregate::Small,
+                    [0.0028, 0.00522450032, 0.00974835176, 0.0199432354, 0.0408],
+                    0.51056374,
+                ),
+                (
+                    PondAggregate::Large,
+                    [0.0408, 0.0992034897, 0.24120909, 0.586489677, 1.42602491],
+                    0.27858311,
+                ),
+            ] {
+                let bins = inlet.aggregate_inlet_concentrations(class, &edges).unwrap();
+                assert!((bins[3] / 500. - expected).abs() < 1e-6);
+                assert!((bins.iter().sum::<f32>() - 500.).abs() < 1e-4);
+            }
+        }
+    }
+
+    #[test]
+    fn aggregate_bin_limits_conserve_class_concentration() {
+        let mut inlet = PondSediment {
+            concentration_mg_l: 8.,
+            fraction: [0., 0., 1., 0., 0.],
+            diameter_mm: [0.; 5],
+        };
+        let edges = [1., 2., 4., 8., 16.];
+        for (median, expected) in [
+            (0., [5., 1., 1., 1.]),
+            (1., [5., 1., 1., 1.]),
+            (4., [2.; 4]),
+            (16., [1., 1., 1., 5.]),
+            (32., [1., 1., 1., 5.]),
+        ] {
+            inlet.diameter_mm[2] = median / PondAggregate::Small.settling_scale();
+            assert_eq!(
+                inlet
+                    .aggregate_inlet_concentrations(PondAggregate::Small, &edges)
+                    .unwrap(),
+                expected
+            );
+        }
+    }
 
     #[test]
     fn no_flow_handoff_uses_only_sediment_still_suspended() {
