@@ -18,6 +18,10 @@ from replay_p1 import stage_executable
 COMMON_SUPPORT = "chan.inp chntyp.txt gwcoeff.txt pmetpara.txt wepp_ui.txt".split()
 # Project, hillslope number, first calendar year, years, OFEs, additional files, input manifest digest.
 CASES = [
+    ("awake-versatility", 1, 1986, 35, 2, ["tc.txt"],
+     "5ab63e5b23d455ee5d93c1c53f9384dbb4667b45bb18a173f864ca0df7196ffc"),
+    ("equestrian-bonheur", 10, 2002, 22, 5, ["tc.txt"],
+     "5bf0a5c81f02cfa46c441c5fe20e27c9eac7df2bfba72a6b6a1325968ba1dd4f"),
     ("nonstop-shroud", 1, 1990, 31, 1, ["snow.txt"],
      "e09689e2c68998a232c5e813297ab4ee371520ade79c9278db9a1439cc8607f2"),
     ("unwritten-default", 1, 1983, 38, 1, [],
@@ -103,7 +107,9 @@ def main():
         print(project, result["status"], result.get("first", result.get("rust_signature", "")), flush=True)
     (dest/"report.json").write_text(json.dumps(report, indent=2) + "\n")
     if args.validate:
-        counts = {"clogging-starch": (17532, 1413, 94),
+        counts = {"awake-versatility": (25568, 1694, 7),
+                  "equestrian-bonheur": (40175, 12800, 2180),
+                  "clogging-starch": (17532, 1413, 94),
                   "meaningful-starvation": (182620, 21320, 1999),
                   "nonstop-shroud": (11323, 914, 183),
                   "unwritten-default": (13880, 914, 2),

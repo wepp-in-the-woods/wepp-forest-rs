@@ -640,6 +640,22 @@ initial biomass. With the same bound, Rust completes the 2,192-day history,
 including all 144 element records. Across P1, P165, P23 and P11 the scheduled
 element reports reproduce Forest's precipitation column on all 1,539 keys.
 
+The local replay includes two further hillslopes with downstream OFEs. The
+table records the largest observed differences for the indicated quantities
+at Rust `1353a69` against Forest `522319df2`. The dated comparator used by
+the local replay (`b96bfced`) gave the same values on these dates.
+
+| Production deck | Date and location | Quantity | Rust | Forest |
+| --- | --- | --- | ---: | ---: |
+| Awake-versatility P1 (1986–2020, 2 OFEs) | 2006-02-04, OFE 2 | Liquid input (mm) | 6.789493 | 4.00 |
+| Equestrian-bonheur P10 (2002–2023, 5 OFEs, low-severity fire soil) | 2023-03-09, OFE 5 | Daily runoff (mm) | 0.680108 | 0.059509 |
+| Equestrian-bonheur P10 | 2004-12-09, hillslope outlet | Sediment delivery (kg/m) | 95.5373 | 113.1 |
+
+The manifest pins the five original model inputs and six support files per
+deck. Both models matched every daily OFE, element and outlet key. P1 added
+25,568 daily OFE records and seven outlet events. P10 added 40,175 daily OFE
+records and 2,180 outlet events.
+
 Clogging-starch P11 and meaningful-starvation P35 replay the original local
 WEPPcloud decks. Clogging-starch is the source project for the M3 P11
 coefficient-ownership fixture, which combines three archived soil blocks.
