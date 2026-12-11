@@ -153,19 +153,22 @@ pub struct PondStageArea {
 }
 
 impl PondStageArea {
+    fn area_ft2(&self, stage_ft: f32) -> f32 {
+        self.base_area_ft2 + self.coefficient * stage_ft.powf(self.exponent)
+    }
+
     /// Water storage above a deposited bed (Forest IMPWATVOL, ft³).
     pub fn water_volume_ft3(&self, surface_ft: f32, bed_ft: f32) -> f32 {
         if surface_ft <= bed_ft {
             return 0.;
         }
-        let area = |h: f32| self.base_area_ft2 + self.coefficient * h.powf(self.exponent);
         let depth = surface_ft - bed_ft;
         let mut volume = 0.;
         let mut previous_offset = 0.;
-        let mut previous_area = area(bed_ft);
+        let mut previous_area = self.area_ft2(bed_ft);
         for i in 1..=20 {
             let offset = i as f32 * depth / 20.;
-            let next_area = area(bed_ft + offset);
+            let next_area = self.area_ft2(bed_ft + offset);
             volume += (previous_area + next_area) / 2. * (offset - previous_offset);
             previous_area = next_area;
             previous_offset = offset;
@@ -182,6 +185,44 @@ impl PondStageArea {
             net
         }
     }
+}
+
+/// Suspended sediment in one active IMPMAI size subclass.
+pub struct SuspendedSedimentBin {
+    pub concentration_lb_ft3: f32,
+    pub settling_stage_ft: f32,
+    pub settling_velocity_ft_s: f32,
+}
+
+/// Settle one no-flow day using the opening geometry, before the daily bed and
+/// water-level adjustments. Return the total suspended concentration (lb/ft³)
+/// to carry into the next hydraulic trace and export integral. Forest src/impmai.for.
+pub fn settle_no_flow_day(
+    geometry: &PondStageArea,
+    surface_ft: f32,
+    bed_ft: f32,
+    bins: &mut [SuspendedSedimentBin],
+) -> f32 {
+    if surface_ft > bed_ft {
+        let volume = geometry.water_volume_ft3(surface_ft, bed_ft);
+        for bin in bins.iter_mut() {
+            bin.settling_stage_ft -= bin.settling_velocity_ft_s * 24. * 3600.;
+            if bin.settling_stage_ft <= bed_ft {
+                bin.settling_stage_ft = bed_ft;
+                bin.concentration_lb_ft3 = 0.;
+            } else {
+                let mass = bin.concentration_lb_ft3 * volume;
+                let settling_volume = geometry.water_volume_ft3(bin.settling_stage_ft, bed_ft);
+                let deposited = mass / settling_volume
+                    * bin.settling_velocity_ft_s
+                    * geometry.area_ft2(bin.settling_stage_ft)
+                    * 24.
+                    * 3600.;
+                bin.concentration_lb_ft3 = (mass - deposited.min(mass)) / volume;
+            }
+        }
+    }
+    bins.iter().map(|bin| bin.concentration_lb_ft3).sum()
 }
 
 /// Current bed level and fill marker for daily and period-end pond reports.
@@ -356,6 +397,31 @@ pub fn channel_sediment_inflow(channels: &[ChannelSediment], volume_m3: f32) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_flow_handoff_uses_only_sediment_still_suspended() {
+        let pond = PondStageArea {
+            base_area_ft2: 1.,
+            coefficient: 0.,
+            exponent: 1.,
+        };
+        let bin = |concentration, fall_per_day: f32| SuspendedSedimentBin {
+            concentration_lb_ft3: concentration,
+            settling_stage_ft: 4.,
+            settling_velocity_ft_s: fall_per_day / 86400.,
+        };
+        let mut bins = [bin(9e-6, 1.), bin(3e-6, 4.), bin(2e-6, 0.)];
+        let partial = settle_no_flow_day(&pond, 4., 0., &mut bins);
+        assert!((partial - 8e-6).abs() < 1e-11);
+        assert!((bins[0].concentration_lb_ft3 - 6e-6).abs() < 1e-11);
+        assert_eq!(bins[1].concentration_lb_ft3, 0.);
+        assert_eq!(bins[2].concentration_lb_ft3, 2e-6);
+        for bin in &mut bins {
+            bin.settling_velocity_ft_s = 1.;
+        }
+        assert_eq!(settle_no_flow_day(&pond, 4., 0., &mut bins), 0.);
+        assert!(bins.iter().all(|bin| bin.concentration_lb_ft3 == 0.));
+    }
 
     #[test]
     fn sediment_water_volume_preserves_storage_over_a_raised_bed() {
