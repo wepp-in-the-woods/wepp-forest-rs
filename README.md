@@ -737,6 +737,28 @@ in Forest. The largest remaining daily gap occurs on 2021-03-07, with
 [refreezing work-package](https://github.com/wepp-in-the-woods/wepp-forest/blob/9abd7ac3a/docs/work-packages/20261211_frozen_zone_refreezing/package.md)
 includes the March 29 fine-cell regression and replay instructions.
 
+The April 2 single-cell experiment and the corrected full replay have
+different starting states. The table gives daily runoff in mm when only
+the indicated event inputs in Rust are replaced with the matching native
+Forest values. Rust retained its meteorology and preceding simulation.
+
+| Inputs supplied by Forest | Before refreezing fix, with one ice cell replaced | After refreezing fix |
+| --- | ---: | ---: |
+| No additional substitution | 20.234680 | 16.084707 |
+| Effective conductivity | 20.228477 | 16.016277 |
+| Matric suction | 20.207468 | 16.091064 |
+| Both | 20.201141 | 16.022700 |
+| Forest reference runoff | 20.201140 | 16.022690 |
+
+In the historical experiment the top 20 cm contained 12.14467 mm of
+available liquid in Rust and 9.22522 mm in Forest before the event.
+Substituting the two Forest layer stocks reproduced its matric suction
+(21.00573 mm). In the corrected replay, substituting the 20 Forest
+fine-cell ice amounts solely for the conductivity calculation and the two
+layer stocks solely for suction gave 16.022688 mm of routed runoff.
+This localizes the difference to the soil state entering the event.
+The time step that first produced the different stocks remains unresolved.
+
 On Hangman P181, March 31, 2009 (day 90), legacy Forest 260803 routed
 1.40132979e-12 nondimensional sediment load into enrichment at OFE 5,
 segment 2, with zero incoming and interrill sediment. In class 1, positive
