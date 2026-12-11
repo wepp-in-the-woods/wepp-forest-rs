@@ -176,6 +176,40 @@ impl PondStageArea {
         volume
     }
 
+    /// Water or settling-front elevation over the excavated bed, in feet.
+    /// Invert Forest IMPWATVOL at REAL precision (src/impmai.for, IMPCLSTAGE).
+    fn stage_after_cleanout(&self, stage: f32, bed: f32) -> f32 {
+        let target = self.water_volume_ft3(stage, bed);
+        if target <= 0. {
+            return 0.;
+        }
+        let (mut lo, mut vlo) = (0., 0.);
+        let mut hi = stage;
+        let mut vhi = self.water_volume_ft3(hi, 0.);
+        while vhi < target {
+            (lo, vlo) = (hi, vhi);
+            hi *= 2.;
+            vhi = self.water_volume_ft3(hi, 0.);
+        }
+        while vhi > target {
+            let mid = lo + (hi - lo) * 0.5;
+            if mid <= lo || mid >= hi {
+                break;
+            }
+            let volume = self.water_volume_ft3(mid, 0.);
+            if volume < target {
+                (lo, vlo) = (mid, volume);
+            } else {
+                (hi, vhi) = (mid, volume);
+            }
+        }
+        if target - vlo < vhi - target {
+            lo
+        } else {
+            hi
+        }
+    }
+
     /// Closing sediment-balance volume, including IMPMAI's dry-endpoint fallback.
     pub fn sediment_water_volume_ft3(&self, surface_ft: f32, bed_ft: f32) -> f32 {
         let net = self.water_volume_ft3(surface_ft, bed_ft);
@@ -241,6 +275,26 @@ impl PondCleanoutMass {
 
     pub fn clean_out(&mut self) {
         self.removed_lb += std::mem::take(&mut self.bed_lb);
+    }
+
+    /// Apply Forest's daily cleanout trigger before rating the opening outlet.
+    pub fn clean_out_if_full(
+        &mut self,
+        geometry: &PondStageArea,
+        surface_ft: &mut f32,
+        bed_ft: &mut f32,
+        full_ft: f32,
+        bins: &mut [SuspendedSedimentBin],
+    ) {
+        if *bed_ft > full_ft {
+            for bin in bins {
+                bin.settling_stage_ft =
+                    geometry.stage_after_cleanout(bin.settling_stage_ft.min(*surface_ft), *bed_ft);
+            }
+            *surface_ft = geometry.stage_after_cleanout(*surface_ft, *bed_ft);
+            *bed_ft = 0.;
+            self.clean_out();
+        }
     }
 
     pub fn stored_kg(&self, cumulative_in_kg: f32, cumulative_export_kg: f32) -> f32 {
@@ -740,6 +794,46 @@ mod tests {
         balance.record_deposition_lb(20.893393 / 0.4536);
         balance.clean_out();
         assert_eq!(format!("{:.2}", balance.stored_kg(21.06, 0.)), "0.17");
+    }
+
+    #[test]
+    fn cleanout_preserves_water_and_settling_volumes() {
+        let pond = PondStageArea {
+            base_area_ft2: 2.,
+            coefficient: 3.,
+            exponent: 1.,
+        };
+        let (mut surface, mut bed) = (3., 1.);
+        let mut bins = [SuspendedSedimentBin {
+            concentration_lb_ft3: 4.,
+            settling_stage_ft: 2.,
+            settling_velocity_ft_s: 0.,
+        }];
+        let mut mass = PondCleanoutMass::default();
+        mass.record_deposition_lb(10.);
+        mass.clean_out_if_full(&pond, &mut surface, &mut bed, 1., &mut bins);
+        assert_eq!((surface, bed, bins[0].settling_stage_ft), (3., 1., 2.));
+        mass.clean_out_if_full(&pond, &mut surface, &mut bed, 0.9, &mut bins);
+        assert_eq!(bed, 0.);
+        assert!((pond.water_volume_ft3(surface, bed) - 16.).abs() < 1e-5);
+        assert!((pond.water_volume_ft3(bins[0].settling_stage_ft, bed) - 6.5).abs() < 1e-5);
+        assert_eq!(bins[0].concentration_lb_ft3, 4.);
+        assert_eq!(mass.stored_kg(10., 0.), (10.0_f64 - 10. * 0.4536) as f32);
+        assert_eq!(pond.stage_after_cleanout(1., 1.), 0.);
+    }
+
+    #[test]
+    fn january_cleanout_keeps_the_pond_volume() {
+        let pond = PondStageArea {
+            base_area_ft2: 5382.47998,
+            coefficient: 2080.56616,
+            exponent: 0.799996614,
+        };
+        let initial = 3.53089643;
+        let bed = 7.63083517e-5;
+        let surface = pond.stage_after_cleanout(initial, bed);
+        let volume_m3 = pond.water_volume_ft3(surface, 0.) / 3.281_f32.powi(3);
+        assert!((volume_m3 - 854.867676).abs() < 0.001);
     }
 
     #[test]
