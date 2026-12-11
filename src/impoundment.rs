@@ -88,8 +88,8 @@ impl PondOutletDay {
     }
 
     /// Close a day with IMPMAI's infiltration and pan evaporation losses.
-    /// The updated bed and regimes include any deposition. Return the opening
-    /// stage and outlet state for the next day, before any cleanout.
+    /// For a fixed bed, return the next opening stage and outlet state.
+    /// Use PondStageArea::apply_deposition when the sediment bed moves.
     pub fn after_daily_losses(
         closing_stage_ft: f32,
         infiltration_ft: f32,
@@ -152,6 +152,13 @@ pub struct PondStageArea {
     pub exponent: f32,
 }
 
+/// IMPMAI mixes routed sediment; during no-flow settling, each subclass
+/// retains its own settling front.
+pub enum PondDepositionDay {
+    Routed,
+    NoFlow,
+}
+
 impl PondStageArea {
     fn area_ft2(&self, stage_ft: f32) -> f32 {
         self.base_area_ft2 + self.coefficient * stage_ft.powf(self.exponent)
@@ -176,27 +183,30 @@ impl PondStageArea {
         volume
     }
 
-    /// Water or settling-front elevation over the excavated bed, in feet.
-    /// Invert Forest IMPWATVOL at REAL precision (src/impmai.for, IMPCLSTAGE).
-    fn stage_after_cleanout(&self, stage: f32, bed: f32) -> f32 {
+    /// Water or settling-front elevation over the updated bed, in feet.
+    /// Invert Forest IMPWATVOL at REAL precision (src/impmai.for, IMPBEDSTAGE).
+    fn stage_after_bed_change(&self, stage: f32, bed: f32, new_bed: f32) -> f32 {
+        if bed == new_bed {
+            return stage.max(new_bed);
+        }
         let target = self.water_volume_ft3(stage, bed);
         if target <= 0. {
-            return 0.;
+            return new_bed;
         }
-        let (mut lo, mut vlo) = (0., 0.);
-        let mut hi = stage;
-        let mut vhi = self.water_volume_ft3(hi, 0.);
+        let (mut lo, mut vlo) = (new_bed, 0.);
+        let mut hi = stage.max(new_bed);
+        let mut vhi = self.water_volume_ft3(hi, new_bed);
         while vhi < target {
             (lo, vlo) = (hi, vhi);
             hi *= 2.;
-            vhi = self.water_volume_ft3(hi, 0.);
+            vhi = self.water_volume_ft3(hi, new_bed);
         }
         while vhi > target {
             let mid = lo + (hi - lo) * 0.5;
             if mid <= lo || mid >= hi {
                 break;
             }
-            let volume = self.water_volume_ft3(mid, 0.);
+            let volume = self.water_volume_ft3(mid, new_bed);
             if volume < target {
                 (lo, vlo) = (mid, volume);
             } else {
@@ -208,6 +218,43 @@ impl PondStageArea {
         } else {
             hi
         }
+    }
+
+    /// Close a deposition step after infiltration and evaporation. Return the
+    /// water surface and bed (ft), and update each settling front.
+    pub fn apply_deposition(
+        &self,
+        surface_after_losses_ft: f32,
+        old_bed_ft: f32,
+        deposited_ft3: f32,
+        day: PondDepositionDay,
+        settling_bins: &mut [SuspendedSedimentBin],
+    ) -> (f32, f32) {
+        let mut bed = old_bed_ft;
+        let mut filled = 0.;
+        if deposited_ft3 > 0. {
+            loop {
+                let next = filled + 0.01 * (self.area_ft2(bed + 0.01) + self.area_ft2(bed)) / 2.;
+                if next > deposited_ft3 {
+                    bed += 0.01 * (deposited_ft3 - filled) / (next - filled);
+                    break;
+                }
+                bed += 0.01;
+                filled = next;
+            }
+        }
+        let stage = self.stage_after_bed_change(surface_after_losses_ft, old_bed_ft, bed);
+        for bin in settling_bins {
+            bin.settling_stage_ft = match day {
+                PondDepositionDay::Routed => stage,
+                PondDepositionDay::NoFlow => self.stage_after_bed_change(
+                    bin.settling_stage_ft.min(surface_after_losses_ft),
+                    old_bed_ft,
+                    bed,
+                ),
+            };
+        }
+        (stage, bed)
     }
 
     /// Closing sediment-balance volume, including IMPMAI's dry-endpoint fallback.
@@ -288,10 +335,13 @@ impl PondCleanoutMass {
     ) {
         if *bed_ft > full_ft {
             for bin in bins {
-                bin.settling_stage_ft =
-                    geometry.stage_after_cleanout(bin.settling_stage_ft.min(*surface_ft), *bed_ft);
+                bin.settling_stage_ft = geometry.stage_after_bed_change(
+                    bin.settling_stage_ft.min(*surface_ft),
+                    *bed_ft,
+                    0.,
+                );
             }
-            *surface_ft = geometry.stage_after_cleanout(*surface_ft, *bed_ft);
+            *surface_ft = geometry.stage_after_bed_change(*surface_ft, *bed_ft, 0.);
             *bed_ft = 0.;
             self.clean_out();
         }
@@ -797,6 +847,53 @@ mod tests {
     }
 
     #[test]
+    fn deposition_preserves_remaining_water_and_settling_volumes() {
+        let pond = PondStageArea {
+            base_area_ft2: 2.,
+            coefficient: 3.,
+            exponent: 1.,
+        };
+        let mut bins = [SuspendedSedimentBin {
+            settling_stage_ft: 1.5,
+            concentration_lb_ft3: 2.,
+            settling_velocity_ft_s: 0.,
+        }];
+        let (stage, bed) =
+            pond.apply_deposition(2., 1., 2.875, PondDepositionDay::NoFlow, &mut bins);
+        assert!((bed - 1.5).abs() < 2e-6);
+        assert!((pond.water_volume_ft3(stage, bed) - 6.5).abs() < 3e-6);
+        assert!((pond.water_volume_ft3(bins[0].settling_stage_ft, bed) - 2.875).abs() < 3e-6);
+        assert_eq!(
+            pond.apply_deposition(2., 1., 0., PondDepositionDay::NoFlow, &mut []),
+            (2., 1.)
+        );
+        let (dry, raised) =
+            pond.apply_deposition(0.9, 1., 2.875, PondDepositionDay::Routed, &mut []);
+        assert_eq!(dry, raised);
+        let (mixed, _) = pond.apply_deposition(2., 1., 2.875, PondDepositionDay::Routed, &mut bins);
+        assert_eq!(bins[0].settling_stage_ft, mixed);
+    }
+
+    #[test]
+    fn january_bed_rise_preserves_post_loss_storage() {
+        let pond = PondStageArea {
+            base_area_ft2: 5382.47998,
+            coefficient: 2080.56616,
+            exponent: 0.799996614,
+        };
+        let conversion = 3.281_f32.powi(3);
+        let (stage, bed) = pond.apply_deposition(
+            3.53089643,
+            0.,
+            1.16852808 * conversion,
+            PondDepositionDay::Routed,
+            &mut [],
+        );
+        assert!((bed - 0.007630835).abs() < 1e-7);
+        assert!((pond.water_volume_ft3(stage, bed) / conversion - 854.877441).abs() < 0.001);
+    }
+
+    #[test]
     fn cleanout_preserves_water_and_settling_volumes() {
         let pond = PondStageArea {
             base_area_ft2: 2.,
@@ -819,7 +916,7 @@ mod tests {
         assert!((pond.water_volume_ft3(bins[0].settling_stage_ft, bed) - 6.5).abs() < 1e-5);
         assert_eq!(bins[0].concentration_lb_ft3, 4.);
         assert_eq!(mass.stored_kg(10., 0.), (10.0_f64 - 10. * 0.4536) as f32);
-        assert_eq!(pond.stage_after_cleanout(1., 1.), 0.);
+        assert_eq!(pond.stage_after_bed_change(1., 1., 0.), 0.);
     }
 
     #[test]
@@ -831,7 +928,7 @@ mod tests {
         };
         let initial = 3.53089643;
         let bed = 7.63083517e-5;
-        let surface = pond.stage_after_cleanout(initial, bed);
+        let surface = pond.stage_after_bed_change(initial, bed, 0.);
         let volume_m3 = pond.water_volume_ft3(surface, 0.) / 3.281_f32.powi(3);
         assert!((volume_m3 - 854.867676).abs() < 0.001);
     }
