@@ -182,7 +182,7 @@ impl Frost {
             delta += debit;
             for f in fine.iter_mut() {
                 let dz = Self::fine_layer_unfrozen_depth_m(f);
-                if dz > 0.001 && delta < 0. {
+                if dz > 0. && delta < 0. {
                     let debit = ((f.slsw_theta - l.saxton.fc as f32) * dz)
                         .max(0.)
                         .min(-delta);
@@ -200,12 +200,12 @@ impl Frost {
                 delta = 0.;
             }
         }
-        let open = l.dg_m - e.frozen_m;
-        let change = if open > 0.001 { delta / open } else { 0. };
+        let open: f32 = fine.iter().map(Self::fine_layer_unfrozen_depth_m).sum();
+        let change = if open > 0. { delta / open } else { 0. };
         if change.abs() > 1e-5 || *shortfall > 0. {
             for f in fine {
                 let dz = Self::fine_layer_unfrozen_depth_m(f);
-                if dz > 0.001 {
+                if dz > 0. {
                     let theta = f.slsw_theta + change - *shortfall / dz;
                     *shortfall = (l.thetdr - theta).max(0.) * dz;
                     f.slsw_theta = theta.max(l.thetdr);
@@ -370,7 +370,7 @@ impl Frost {
                 depth += f.slfsd_m;
                 ice += f.slsic_m;
                 let open = Self::fine_layer_unfrozen_depth_m(f);
-                if open > 0.001 {
+                if open > 0. {
                     let theta = f.slsw_theta - deficit / open;
                     deficit = (l.thetdr - theta).max(0.) * open;
                     f.slsw_theta = theta.max(l.thetdr);
@@ -2431,6 +2431,48 @@ mod tests {
         assert!(!cells[0].active_front());
         assert_eq!(ponded, 0.);
         assert!((cells[0].slsw_theta * thickness - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn thin_unfrozen_cells_exchange_liquid_with_the_water_balance() {
+        // FRWATC: total liquid includes water below the dry point; ST excludes it.
+        for (open, delta, field_capacity) in [
+            (0.0011, 0., 0.30),
+            (0.0009, 0., 0.30),
+            (0.0009, -0.00005, 0.30),
+            (0.0009, -0.00005, 0.22),
+            (0.0009, 0.00005, 0.30),
+            (0., 0., 0.30),
+        ] {
+            let mut fine = vec![
+                FrostFineLayerState {
+                    fine_layer_thickness_m: 0.01,
+                    slfsd_m: 0.01,
+                    slsic_m: 0.0025,
+                    slsw_theta: 0.25,
+                    ..Default::default()
+                };
+                10
+            ];
+            fine[9].slfsd_m -= open;
+            fine[9].slsic_m -= 0.25 * open;
+            let mut layers = [FrostLayerWaterState {
+                dg_m: 0.1,
+                fine_layer_count: 10,
+                thetdr: 0.1,
+                ..Default::default()
+            }];
+            layers[0].saxton.fc = field_capacity;
+            let mut exchange = [FrostLayerExchangeState::default()];
+            Frost::aggregate_active_layers_from_fine_state(&mut fine, &mut exchange, &mut layers);
+            assert!((exchange[0].soil_water_m - open * 0.25).abs() < 1e-9);
+            assert!((exchange[0].st_m - open * 0.15).abs() < 1e-9);
+            exchange[0].st_m += delta;
+            Frost::ingress_layer(&mut fine, &mut exchange[0], &layers[0], &mut 0.);
+            Frost::aggregate_active_layers_from_fine_state(&mut fine, &mut exchange, &mut layers);
+            assert!((exchange[0].soil_water_m - (open * 0.25 + delta)).abs() < 1e-9);
+            assert!((exchange[0].st_m - (open * 0.15 + delta)).abs() < 1e-9);
+        }
     }
 
     #[test]
