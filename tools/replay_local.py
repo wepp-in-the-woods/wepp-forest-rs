@@ -18,6 +18,12 @@ from replay_p1 import stage_executable
 COMMON_SUPPORT = "chan.inp chntyp.txt gwcoeff.txt pmetpara.txt wepp_ui.txt".split()
 # Project, hillslope number, first calendar year, years, OFEs, additional files, input manifest digest.
 CASES = [
+    ("declassified-ruse", 22, 1, 30, 1, ["tc.txt"],
+     "d1e3c045e11a51cc970e4844bd2153af7a4774c70bdc5b0a40f60156b389c5ea"),
+    ("august-settler", 130, 1980, 44, 1, ["snow.txt"],
+     "deeb1ee9317739fcb38745780a14a8a91fd54e6ecb72ccab2292531e21032b5d"),
+    ("plastic-bundling", 1, 1, 120, 1, ["snow.txt", "tc.txt"],
+     "b3d7e68684de63fb9709d2f7f8a38d59d6519be0037155fe719feec538193c89"),
     ("awake-versatility", 1, 1986, 35, 2, ["tc.txt"],
      "5ab63e5b23d455ee5d93c1c53f9384dbb4667b45bb18a173f864ca0df7196ffc"),
     ("equestrian-bonheur", 10, 2002, 22, 5, ["tc.txt"],
@@ -143,7 +149,10 @@ def main():
         print(project, result["status"], result.get("first", result.get("rust_signature", "")), flush=True)
     (dest/"report.json").write_text(json.dumps(report, indent=2) + "\n")
     if args.validate:
-        counts = {"awake-versatility": (25568, 1694, 7),
+        counts = {"declassified-ruse": (10957, 729, 9),
+                  "august-settler": (16071, 1111, 60),
+                  "plastic-bundling": (43829, 2953, 77),
+                  "awake-versatility": (25568, 1694, 7),
                   "equestrian-bonheur": (40175, 12800, 2180),
                   "clogging-starch": (17532, 1413, 94),
                   "meaningful-starvation": (182620, 21320, 1999),
@@ -155,6 +164,14 @@ def main():
                   "hand-to-mouth-drought": (16437, 1287, 219),
                   "mdobre-foursquare-fovea": (6576, 603, 60),
                   "subtle-shipowner": (5479, 397, 39)}
+        # Known event-date gaps on the Tahoe and Middlebourne decks. Both
+        # complete daily histories are required; allow event parity to improve.
+        event_key_limits = {
+            ("august-settler", "element"): (8, 2231),
+            ("august-settler", "outlet"): (8, 2394),
+            ("plastic-bundling", "element"): (7, 0),
+            ("plastic-bundling", "outlet"): (8, 0),
+        }
         for name, expected in counts.items():
             case = report["cases"][name]
             for mode, n in zip(("daily", "element", "outlet"), expected, strict=True):
@@ -170,6 +187,11 @@ def main():
                             {day for day, _ in comp["missing"]} != expected_missing or
                             {day for day, _ in comp["extra"]} != expected_extra):
                         raise ValueError(f"{name}: corrected herbicide {mode} keys changed")
+                elif (name, mode) in event_key_limits:
+                    missing, extra = event_key_limits[name, mode]
+                    if ("rust" not in comp or len(comp["missing"]) > missing
+                            or len(comp["extra"]) > extra):
+                        raise ValueError(f"{name}: Rust {mode} event-date gaps increased")
                 elif comp.get("rust") != n or comp["missing"] or comp["extra"]:
                     raise ValueError(f"{name}: Rust {mode} key regression")
 

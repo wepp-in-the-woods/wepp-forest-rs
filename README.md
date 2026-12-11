@@ -640,6 +640,28 @@ initial biomass. With the same bound, Rust completes the 2,192-day history,
 including all 144 element records. Across P1, P165, P23 and P11 the scheduled
 element reports reproduce Forest's precipitation column on all 1,539 keys.
 
+Three production decks extend the geographic range of the local replay.
+The climate labels below come from the archived CLIGEN station headers.
+Precipitation and freezing-day statistics use the actual daily forcing for
+the replay period. A freezing day has a daily minimum below 0 °C.
+
+| Project and hillslope | Climate station | Replay period | Mean precipitation (mm/year) | June–August share | Freezing days/year |
+| --- | --- | --- | ---: | ---: | ---: |
+| Declassified-ruse P22 | Palma de Mallorca, Spain (39.56° N, 2.63° E) | Simulation years 1–30 | 421 | 8.1% | 0.5 |
+| August-settler P130 | Tahoe, California (39.17° N, 120.15° W) | 1980–2023 | 1,442 | 2.5% | 179 |
+| Plastic-bundling P1 | Middlebourne, West Virginia (39.48° N, 80.87° W) | Simulation years 1–120 | 1,147 | 29.8% | 119 |
+
+At Rust `e8838c9` and Forest `421330687` all 70,857 daily keys matched.
+On Palma P22, Rust and Forest both recorded nine outlet events, and the
+largest daily runoff difference was 0.00002 mm. Tahoe P130 recorded 2,446
+outlet events in Rust and 60 in Forest, with 52 shared dates. On October 16,
+2016, Rust produced 91.23951 mm of runoff and Forest 17.33455 mm.
+Middlebourne P1 recorded 69 outlet events in Rust and 77 in Forest. On
+December 30 of simulation year 38, Rust produced zero runoff and Forest
+18.22713 mm. Both Forest references gave the same daily runoff values on
+these events. The event-date gaps remain open; the replay checks that their
+counts do not increase.
+
 The local replay includes two further hillslopes with downstream OFEs. The
 table records the largest observed differences for the indicated quantities
 at Rust `1353a69` against Forest `522319df2`. The dated comparator used by
