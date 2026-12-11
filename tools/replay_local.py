@@ -63,6 +63,23 @@ def validate_arcane_events(element_csv):
         raise ValueError(f"missing mdobre-arcane-conformation events: {sorted(expected)}")
 
 
+def validate_equestrian_snow_release(daily_csv):
+    # March 8–9, 2023: the bare first OFE receives rain while all four
+    # downstream packs empty. Each OFE routes its own released water.
+    with daily_csv.open() as stream:
+        rows = {(int(r["julian_day"]), int(r["ofe"])): r for r in csv.DictReader(stream)
+                if r["simulation_year"] == "22" and r["julian_day"] in {"67", "68"}}
+    for ofe, expected_snow in enumerate((0., 1.19, 1.47, 1.01, 0.94), start=1):
+        before, event = rows[67, ofe], rows[68, ofe]
+        opening = float(before["snow_water_mm"])
+        if (abs(opening - expected_snow) > .00501 or float(event["snow_water_mm"]) != 0.
+                or float(event["precipitation_mm"]) != 1.
+                or abs(float(event["liquid_input_mm"]) - (1. + opening)) > 1e-5):
+            raise ValueError(f"equestrian-bonheur P10 lost local rain or snowmelt on OFE {ofe}")
+    if abs(float(rows[68, 5]["runoff_mm"]) - 0.6801084) > .00005:
+        raise ValueError("equestrian-bonheur P10 runoff on March 9 differs from corrected Forest")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("forest", type=Path, help="Forest Git checkout containing the pinned release")
@@ -137,6 +154,7 @@ def main():
                 elif comp.get("rust") != n or comp["missing"] or comp["extra"]:
                     raise ValueError(f"{name}: Rust {mode} key regression")
 
+        validate_equestrian_snow_release(dest/"equestrian-bonheur"/"daily.csv")
         validate_arcane_events(dest/"mdobre-arcane-conformation"/"element.csv")
 
         p35 = dest/"meaningful-starvation"

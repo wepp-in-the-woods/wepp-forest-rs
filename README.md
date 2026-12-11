@@ -651,6 +651,11 @@ the local replay (`b96bfced`) gave the same values on these dates.
 | Equestrian-bonheur P10 (2002–2023, 5 OFEs, low-severity fire soil) | 2023-03-09, OFE 5 | Daily runoff (mm) | 0.680108 | 0.059509 |
 | Equestrian-bonheur P10 | 2004-12-09, hillslope outlet | Sediment delivery (kg/m) | 95.5373 | 113.1 |
 
+Forest default-branch commit `421330687` corrected the P10 March 9 runoff
+to 0.6801084 mm. The local replay checks that Rust delivers 1.00 mm of rain
+plus each OFE's own opening snow water when the downstream packs empty.
+[Forest work-package and P325 reproducer](https://github.com/wepp-in-the-woods/wepp-forest/blob/421330687/docs/work-packages/20261211_local_winter_release/package.md)
+
 The manifest pins the five original model inputs and six support files per
 deck. Both models matched every daily OFE, element and outlet key. P1 added
 25,568 daily OFE records and seven outlet events. P10 added 40,175 daily OFE
