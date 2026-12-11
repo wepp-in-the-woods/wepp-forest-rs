@@ -105,6 +105,32 @@ impl PondOutletDay {
     }
 }
 
+/// Sediment-routing mean water level during inflow (Forest src/impmai.for).
+/// Supply the hydraulic trace from hour zero through inlet shutoff or midnight.
+/// For negligible inlet duration Forest uses the solver's daily peak stage.
+pub fn inflow_mean_stage_ft(trace: &[(f32, f32)], inlet_end_hour: f32, peak_stage_ft: f32) -> f32 {
+    if inlet_end_hour < 0.0001 {
+        return peak_stage_ft;
+    }
+    let duration = inlet_end_hour.min(24.);
+    let mut integral = 0.;
+    for step in trace.windows(2) {
+        let (start, opening) = step[0];
+        let (end, closing) = step[1];
+        if start >= duration {
+            break;
+        }
+        let dt = end.min(duration) - start;
+        let change = if end > duration {
+            (closing - opening) * (dt / (end - start))
+        } else {
+            closing - opening
+        };
+        integral += (change / 2. + opening) * dt;
+    }
+    integral / duration
+}
+
 /// Current bed level and fill marker for daily and period-end pond reports.
 /// Forest impday.for, impmon.for, impyr.for and impeos.for store stages in feet.
 pub struct PondBedReport {
@@ -245,6 +271,48 @@ pub fn channel_sediment_inflow(channels: &[ChannelSediment], volume_m3: f32) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mean_stage_matches_the_1980_culvert_replay() {
+        // Forest 20261210_pond_mean_stage, hydout time (h) and stage (ft)
+        // for January 1, with 0.24 m³ tile inflow.
+        let trace = [
+            (0.000000, 7.999078),
+            (0.100000, 7.974002),
+            (0.500000, 7.873702),
+            (2.100000, 7.472619),
+            (6.294580, 6.423539),
+            (7.975589, 6.005008),
+            (9.397617, 5.652319),
+            (10.461585, 5.389474),
+            (11.467978, 5.141841),
+            (14.106353, 4.498498),
+            (14.699800, 4.369301),
+            (14.799800, 4.350626),
+            (15.199800, 4.285159),
+            (15.299800, 4.271132),
+            (15.699800, 4.193840),
+            (16.748444, 4.028812),
+            (18.420923, 3.844567),
+            (20.381084, 3.703791),
+            (22.775822, 3.593701),
+            (23.999998, 3.553531),
+            (24.000000, 3.553531),
+        ];
+        let mean = inflow_mean_stage_ft(&trace, 23.999998, trace[0].1);
+        assert!((mean - 5.264009).abs() < 2e-6);
+    }
+
+    #[test]
+    fn mean_stage_counts_only_time_with_inflow() {
+        let trace = [(0., 8.), (0.25, 8.), (1., 4.), (24., 0.)];
+        assert_eq!(inflow_mean_stage_ft(&trace, 1., 8.), 6.5);
+        assert_eq!(inflow_mean_stage_ft(&trace, 0.25, 8.), 8.);
+        assert_eq!(inflow_mean_stage_ft(&trace, 0., 8.), 8.);
+        assert_eq!(inflow_mean_stage_ft(&trace, 0.00009, 9.), 9.);
+        assert_eq!(inflow_mean_stage_ft(&trace, 0.0001, 9.), 8.);
+        assert_eq!(inflow_mean_stage_ft(&trace, 30., 8.), 52.5 / 24.);
+    }
 
     #[test]
     fn opening_storage_rates_the_1980_culvert_without_inflow() {
