@@ -1464,7 +1464,8 @@ fn parse_management_schedule(
     let rotation_years = parse_positive_required(cursor, "nyears")?;
 
     let derived_total_years = rotation_repeats.saturating_mul(rotation_years);
-    if declared_total_years != derived_total_years {
+    // Forest infile.for reads the legacy inyr header but schedules from nrots and nyears.
+    if matches!(cursor.mode, ParseMode::Strict) && declared_total_years != derived_total_years {
         return Err(ManagementParseError::TotalYearMismatch {
             declared_total_years,
             derived_total_years,
@@ -2990,6 +2991,35 @@ impl<'a> Cursor<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compatibility_reads_all_rotation_slots_despite_legacy_year_header() {
+        let counts = ManagementSectionCounts {
+            ncrop: 2,
+            nop: 0,
+            nini: 1,
+            nseq: 0,
+            ncnt: 0,
+            ndrain: 0,
+            nscen: 2,
+        };
+        // One OFE, initial condition 1, one two-year rotation, two distinct crops.
+        let lines = normalize_lines("1\n1\n1\n2\n1\n1\n1\n2\n");
+        for header in [1, 100] {
+            let mut cursor = Cursor::new(&lines, ParseMode::Compatibility);
+            let parsed = parse_management_schedule(&mut cursor, 1, header, &counts).unwrap();
+            assert_eq!(parsed.schedule.slots.len(), 2);
+            assert_eq!(parsed.schedule.slots[0].yearly_refs, [1]);
+            assert_eq!(parsed.schedule.slots[1].yearly_refs, [2]);
+            assert_eq!(cursor.first_unconsumed_line_number(), None);
+
+            let mut cursor = Cursor::new(&lines, ParseMode::Strict);
+            assert!(matches!(
+                parse_management_schedule(&mut cursor, 1, header, &counts),
+                Err(ManagementParseError::TotalYearMismatch { .. })
+            ));
+        }
+    }
 
     #[test]
     fn road_scenario_counts_blank_description_before_unmarked_landuse() {
