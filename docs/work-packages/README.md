@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Confirmed Forest defect | [Perennial stop leaves live rooting depth](20261212_perennial_stop_root_depth/package.md) | Repair the termination state on authorization and verify the existing Rust behavior. |
 | Closed | [Winter wheat regrowth after a spring burn](20261212_winter_burn_regrowth/package.md) | Retain the spring and autumn burn checks through dormancy, harvest and replanting. |
 | Closed | [Preplant residue burn](20261212_preplant_residue_burn/package.md) | Retain the preplant, in-season and postharvest controls and the two burn-fraction record layouts. |
 | Closed | [Zero-intensity ordinary tillage](20261212_zero_intensity_tillage/package.md) | Retain the paired rotation and independent ridge/rill incorporation regressions. |

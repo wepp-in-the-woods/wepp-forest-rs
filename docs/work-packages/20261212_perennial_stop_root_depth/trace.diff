@@ -1,0 +1,22 @@
+--- a/src/ptgrp.for
++++ b/src/ptgrp.for
+@@ -229,4 +229,9 @@
+ c     If current date (SDATE) is NOT a planting date....
+ c     *** L0 IF ***
++      if(year.eq.5.and.sdate.ge.104.and.sdate.le.131)then
++        write(*,*) 'ROOT_IN',year,sdate,iplane,jdplt(nowcrp,iplane),
++     1    jdstop(nowcrp,iplane),rtd(iplane),rtmass(iplane),
++     1    rtm15(iplane),vdmt(iplane),lai(iplane)
++      endif
+       if (sdate.gt.jdplt(nowcrp,iplane)) then
+ c
+@@ -610,4 +615,9 @@
+       end if
+ c
++      if(year.eq.5.and.sdate.ge.104.and.sdate.le.131)then
++        write(*,*) 'ROOT_OUT',year,sdate,iplane,jdplt(nowcrp,iplane),
++     1    jdstop(nowcrp,iplane),rtd(iplane),rtmass(iplane),
++     1    rtm15(iplane),vdmt(iplane),lai(iplane)
++      endif
+       return
+  1000 format (' HARVEST date ',i3,' plane ',i4,' yield ',f8.3,
