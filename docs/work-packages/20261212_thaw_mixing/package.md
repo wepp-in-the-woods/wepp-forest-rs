@@ -1,8 +1,50 @@
 # Thaw retains pre-melt conductivity after mixing
 
-Confirmed in Forest `2de9d13a68038ce3b7cdba57af5d874a1945bc09` and
-Rust `aaa60721b6763a833d634464b169fce4c91d9913`. Await Forest repair
-authorization. No production changes were made.
+## Repair and verification
+
+Forest [work package and verified remote merge](https://github.com/wepp-in-the-woods/wepp-forest/blob/e6d4b98c07380bd4a0a38ddfdb334e7363912447/docs/work-packages/20261212_thaw_mixing/package.md)
+at `e6d4b98c07380bd4a0a38ddfdb334e7363912447`. Rust
+`3f478d8ace6560d198579164e40a3e615f714a2d` repairs the same issue on
+parent `dfc59c265b5b72c80adc350f50707c67450ccf9c`.
+The pinned openWEPP ce22bcd helper reevaluates its path from depth.
+The port uses Forest fine-cell conductivities. Both repairs preserve
+the resistance above the working cell and recalculate that whole cell
+from its mixed liquid content at each crossing.
+
+The Rust regression failed on the parent. Both models now leave
+2.0211117 mm in cell 2 in the original day 5 probe. The tests also
+cover unchanged moisture, wetting, two crossings in one hour and a
+deeper start. The Forest checker found 15 errors among 28 direct
+transitions before repair and zero among 28 after repair.
+
+~~~bash
+export PATH=/usr/bin:/bin:$PATH
+cargo test --workspace --locked
+cargo build --release --locked
+d=$(mktemp -d)
+python3 docs/work-packages/20261211_agricultural_management/replay.py "$d/ag"
+rust=$PWD/target/release/wepp-forest-rs
+# Use the Forest merge above in the sibling checkout.
+(cd ../wepp-forest && bash docs/work-packages/20261212_thaw_mixing/reproduce.sh "$rust")
+~~~
+
+All 251 Rust tests and 25 schedules passed. Across 19,349 matched days,
+14 Rust schedules changed printed runoff. The largest change was in
+alfalfa with cuttings, OFE 1 year 5 day 359 (0.35904256 to 0.31570905 mm).
+
+The repaired five-year sums are 43.0669134 mm in Forest and 43.08010073 mm
+in Rust. The largest changes occurred on year 5 day 362, from 0.8668929
+to 0.3466767 mm in Forest and 0.7799768 to 0.34988043 mm in Rust.
+On day 348 the new runoff values are 11.05798 and 11.058245 mm.
+The largest remaining gap is 0.0085482 mm on OFE 1 year 5 day 343
+(0.5522696 versus 0.5608178 mm). Start there on the repaired histories
+if the investigation resumes.
+
+## Original investigation
+
+Forest `2de9d13a68038ce3b7cdba57af5d874a1945bc09` and Rust
+`aaa60721b6763a833d634464b169fce4c91d9913` produced the historical
+failures below.
 
 ## First recorded failure
 
