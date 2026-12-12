@@ -998,11 +998,26 @@ pub fn wave1_depend(
         if xdend > xl {
             xdend = f64::midpoint(xu, xl);
         }
-        let ratio = (xu + qostar) / (xdend + qostar);
-        let (ratio, expon) = wave1_undflo(ratio, 1.0 + phi);
-        let f = r1 + r2 * (xdend + qostar) + cdep * ratio.powf(expon);
-        if f >= 0.0 {
-            return xdend;
+        let rate = |x: f64| {
+            let ratio = (xu + qostar) / (x + qostar);
+            let (ratio, expon) = wave1_undflo(ratio, 1.0 + phi);
+            r1 + r2 * (x + qostar) + cdep * ratio.powf(expon)
+        };
+        if rate(xdend) >= 0.0 {
+            // The trial brackets the transition with the depositing inlet.
+            let mut lo = xu;
+            let mut hi = xdend;
+            loop {
+                let mid = f64::midpoint(lo, hi);
+                if mid <= lo || mid >= hi {
+                    return hi;
+                }
+                if rate(mid) < 0.0 {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
         }
     }
 
@@ -2777,6 +2792,29 @@ pub fn derive_wave1_slope_segments(
 #[cfg(test)]
 mod flux_tests {
     use super::*;
+
+    #[test]
+    fn roads_decreasing_flow_first_trial_stays_inside_supply() {
+        // Native REAL inputs on Roads year 8 day 352, OFE 2 segment 2.
+        let [a, b, c, du, phi, k, q] = [
+            8.71553707_f32,
+            10.1555176,
+            0.0439896733,
+            -0.0440510437,
+            -161.456863,
+            1.0072217,
+            -1.75287533,
+        ]
+        .map(f64::from);
+        let cdep = wave1_depc(0., a, b, phi, 0., du, k, q);
+        for xl in [0.05, 0.000099] {
+            let x = wave1_depend(0., xl, a, b, cdep, phi, 0., k, q);
+            let rate = wave1_depeqs(0., cdep, a, b, phi, 0., x, k, q);
+            let load = k * ((a * x + b) * x + c) - rate * (x + q) / phi;
+            assert!((x - 4.66522652e-5).abs() < 4e-12, "{x}");
+            assert!((load - 0.0447845720).abs() < 3e-9, "{load}");
+        }
+    }
 
     #[test]
     fn isolated_detachment_cell_preserves_flux_in_the_p68_spring_melt() {

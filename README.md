@@ -1097,3 +1097,20 @@ In the 2000–2099 WEPPpy P59 replay, Rust runoff rose from 11579.596 to
 on January 1, 2011. Corrected Forest produced 11661.702 mm over the same
 36,525 days and 28.66488 mm on that date. The captured deck and native
 regression are in Forest's `20261211_hourly_lateral_donors` work-package.
+
+### Roads deposition endpoint
+
+The decreasing-flow solver in the hillslope sediment route bisects the interval
+when its first trial has already crossed from deposition to detachment. On the
+16-year Roads erosion-road-cap deck (year 8, day 352, OFE 2, segment 2), the
+native first trial was x=0.0001. The crossing was x=0.0000466522652. The native
+regression checks adjacent single-precision coordinates against an independent
+high-precision rate equation. With matched coefficients, the Rust regression
+checks the location and exported load against the native result.
+
+Rust parent `a00d819` stopped on a class-supply deficit. The corrected run
+completes all 17,532 OFE-days. On that day OFE 2 exports 0.00709597 kg/m in
+Rust and 0.007 kg/m in Forest's three-decimal ELEMENT field. On the last OFE
+the largest difference across printed ELEMENT dates is 11.001 kg/m (simulation
+year 12, day 305, Forest 33.181 and Rust 22.18039). See Forest's
+`20261211_roads_deposition_endpoint` work-package for the full-history inputs.
