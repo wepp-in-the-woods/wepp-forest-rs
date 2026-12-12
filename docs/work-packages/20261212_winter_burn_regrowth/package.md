@@ -1,6 +1,8 @@
 # Terminated winter wheat regrows after a spring burn
 
-**Confirmed Forest defect.** Forest `5efa0f18848156fe35e9f20af51e2bb255562c54` and Rust `ee8890a0b41e826d5b2f2669cc580d7995e0ce9c` resume annual growth after the burn operation has cleared live shoots, roots and cumulative heat. A terminated annual stand must stay inactive until another planting.
+**Closed.** Forest and Rust now remember that the annual stand has ended until it is planted again.
+
+**Parent evidence.** Forest `5efa0f18848156fe35e9f20af51e2bb255562c54` and Rust `ee8890a0b41e826d5b2f2669cc580d7995e0ce9c` resume annual growth after the burn operation has cleared live shoots, roots and cumulative heat. A terminated annual stand must stay inactive until another planting.
 
 ## Input and first affected day
 
@@ -40,4 +42,12 @@ cargo build --release --locked
 python3 "$pkg/replay.py" "$scratch/src/wepp_hill" target/release/wepp-forest-rs "$scratch/decks"
 ~~~
 
-The replay checks native treatment stocks, fall replanting and the control's inactive stand. It exits with “Burned winter wheat resumed development on day 171 before replanting” on the affected revision. Both model logs and daily water outputs are retained. Next action on repair authorization is to test termination through the winter crop's original harvest date and verify that the fall sowing starts a new stand, including burns before or coincident with planting.
+The replay checks native treatment stocks, fall replanting and the control's inactive stand. It exits with “Burned winter wheat resumed development on day 171 before replanting” on the affected revision. Both model logs and daily water outputs are retained.
+
+## Repair and verification
+
+Forest fix `8bc2b1544` landed on the default branch at `88826894e58d5c2390d6bc1cbb6e4ae611dd058a`. Rust was revised from `c783845`. Each implementation reuses its existing stand-termination flag and clears it on planting. The bounded regressions cover a spring burn through the original grain harvest, an autumn burn across January, and growth after the next sowing, including a burn at sowing. [Forest work-package with the bounded parent failure, input archive and paired replay](https://github.com/wepp-in-the-woods/wepp-forest/tree/88826894e58d5c2390d6bc1cbb6e4ae611dd058a/docs/work-packages/20261212_winter_burn_regrowth)
+
+The day-170 burn leaves zero heat, shoots, canopy and live roots. On the repaired deck these values remain zero through day 273. Both models omit the day-227 grain harvest and grow the autumn planting. Full-burn runoff totals are 7.2429405 mm in Forest and 7.2365831 mm in Rust across 365 matched daily keys. The largest daily Rust–Forest difference is −0.0034157 mm on day 25, before the treatment. The zero-consumption burn and herbicide control give identical daily runoff in both models.
+
+All 234 locked workspace tests, 25 agricultural schedules, and harvest and contour checks passed. The nine two-year corn/soybean residue-burn decks retained byte-identical Forest WAT and Rust daily CSV outputs versus the previous repair. Retain the paired winter-wheat replay when changing annual crop termination.

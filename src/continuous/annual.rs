@@ -102,21 +102,15 @@ impl Annual {
         required_heat: f32,
     ) -> Option<(&'static str, f32)> {
         let planting = day == dates.jdplt;
-        let burn_day = match dates.extension {
-            Some(YearlyAnnualExtension::Burn { jdburn, .. }) => Some(jdburn),
-            _ => None,
-        };
-        // PTGRA skips the remainder of a season burned after planting.
-        if (self.stand_ended && !planting)
-            || burn_day.is_some_and(|burn| burn > dates.jdplt && day > burn)
-        {
+        if self.stand_ended && !planting {
             return None;
         }
         let silage = matches!(dates.extension,
             Some(YearlyAnnualExtension::Silage { jdslge }) if jdslge != 0 && day == jdslge);
         let treatment = matches!(dates.extension,
             Some(YearlyAnnualExtension::Herbicide { jdherb }) if jdherb != 0 && day == jdherb);
-        let burn = burn_day == Some(day);
+        let burn = matches!(dates.extension,
+            Some(YearlyAnnualExtension::Burn { jdburn, .. }) if day == jdburn);
         if planting || silage || treatment || day == dates.jdharv || burn {
             let mut harvest = None;
             if silage {
@@ -175,7 +169,7 @@ impl Annual {
             }
             let carry = self.carry;
             *self = Self {
-                stand_ended: silage || (treatment && (!planting || day == dates.jdharv)),
+                stand_ended: silage || ((treatment || burn) && (!planting || day == dates.jdharv)),
                 water_stress: 1.,
                 carry,
                 ..Self::default()
@@ -588,6 +582,65 @@ mod tests {
             assert_eq!(residue.buried(), buried);
             assert_eq!(residue.dead_root(), roots + 0.125);
             assert_eq!(residue.deep_dead_roots(), 0.375);
+        }
+    }
+
+    #[test]
+    fn winter_burn_ends_the_stand_until_the_next_planting() {
+        let (mut crop, ini, mut dates) = corn_fixture();
+        crop.canopy_line[5] = 0.;
+        dates.jdplt = 274;
+        dates.jdharv = 227;
+        dates.resmgt = 2;
+        for (burn, subsequent_days) in [(170, [171, 227]), (300, [1, 227])] {
+            dates.extension = Some(YearlyAnnualExtension::Burn {
+                jdburn: burn,
+                fbmag: 1.,
+                fbrnog: 1.,
+            });
+            let mut state = Annual::default();
+            let mut plant = Plant::unplanted(0.);
+            plant.mass = 0.5;
+            let mut residue = ResidueCover::new(&ini, &crop);
+            for day in [burn, subsequent_days[0], subsequent_days[1]] {
+                assert_eq!(
+                    state.step(
+                        &mut plant,
+                        &mut residue,
+                        &crop,
+                        &dates,
+                        day,
+                        25.,
+                        643.,
+                        1.8,
+                        1700.
+                    ),
+                    None
+                );
+                assert_eq!((state.heat, plant.mass), (0., 0.));
+            }
+            if burn == 300 {
+                // The next phase schedules its residue burn at autumn sowing.
+                dates.extension = Some(YearlyAnnualExtension::Burn {
+                    jdburn: 274,
+                    fbmag: 1.,
+                    fbrnog: 1.,
+                });
+            }
+            for day in [274, 275] {
+                state.step(
+                    &mut plant,
+                    &mut residue,
+                    &crop,
+                    &dates,
+                    day,
+                    25.,
+                    643.,
+                    1.8,
+                    1700.,
+                );
+            }
+            assert!(state.heat > 0. && plant.mass > 0.);
         }
     }
 

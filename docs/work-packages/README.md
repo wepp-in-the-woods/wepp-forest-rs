@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Confirmed Forest defect | [Winter wheat regrowth after a spring burn](20261212_winter_burn_regrowth/package.md) | Repair annual burn termination on authorization and verify the next planting. |
+| Closed | [Winter wheat regrowth after a spring burn](20261212_winter_burn_regrowth/package.md) | Retain the spring and autumn burn checks through dormancy, harvest and replanting. |
 | Closed | [Preplant residue burn](20261212_preplant_residue_burn/package.md) | Retain the preplant, in-season and postharvest controls and the two burn-fraction record layouts. |
 | Closed | [Zero-intensity ordinary tillage](20261212_zero_intensity_tillage/package.md) | Retain the paired rotation and independent ridge/rill incorporation regressions. |
 | Closed | [Standing residue source after flat addition](20261211_standing_residue_source/package.md) | Forest and Rust retain the standing crop through flat amendments. Paired two-year replays verified. |
