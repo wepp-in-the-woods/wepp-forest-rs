@@ -64,6 +64,9 @@ def main():
         print(f"day {day}: silage {cut[day]}, control {control[day]}")
     if cut != control:
         raise SystemExit("Future silage selection changes pre-harvest winter wheat growth")
+    wat = Path("output/H2.wat.dat")
+    water = (args.destination / "silage" / wat).read_bytes()
+    assert water == (args.destination / "control" / wat).read_bytes(), "paired water balances differ"
 
 
 if __name__ == "__main__":

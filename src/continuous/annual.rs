@@ -36,7 +36,7 @@ pub(super) fn switch_day(
 }
 #[derive(Default)]
 pub(super) struct Annual {
-    herbicide_killed: bool,
+    stand_ended: bool,
     heat: f32,
     heat_fraction: f32,
     harvest_index: f32,
@@ -102,25 +102,11 @@ impl Annual {
         required_heat: f32,
     ) -> Option<(&'static str, f32)> {
         let planting = day == dates.jdplt;
-        if self.herbicide_killed && !planting {
+        if self.stand_ended && !planting {
             return None;
         }
-        let silage_date = match dates.extension {
-            Some(YearlyAnnualExtension::Silage { jdslge }) => jdslge,
-            _ => 0,
-        };
-        if silage_date != 0 && day > silage_date {
-            // PTGRA applies the planting update before its post-silage date guard.
-            if planting {
-                self.herbicide_killed = false;
-                self.senescence_days = 0;
-                self.live_mass = 0.;
-                self.harvest_index = 0.;
-                plant.mass = 0.;
-            }
-            return None;
-        }
-        let silage = day == silage_date;
+        let silage = matches!(dates.extension,
+            Some(YearlyAnnualExtension::Silage { jdslge }) if jdslge != 0 && day == jdslge);
         let treatment = matches!(dates.extension,
             Some(YearlyAnnualExtension::Herbicide { jdherb }) if jdherb != 0 && day == jdherb);
         if planting || silage || treatment || day == dates.jdharv {
@@ -173,7 +159,7 @@ impl Annual {
             }
             let carry = self.carry;
             *self = Self {
-                herbicide_killed: treatment && (!planting || day == dates.jdharv),
+                stand_ended: silage || (treatment && (!planting || day == dates.jdharv)),
                 water_stress: 1.,
                 carry,
                 ..Self::default()
@@ -455,6 +441,53 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn winter_silage_termination_lasts_until_replanting() {
+        let (crop, ini, mut dates) = corn_fixture();
+        dates.jdplt = 274;
+        dates.jdharv = 250;
+        dates.resmgt = 3;
+        dates.extension = Some(YearlyAnnualExtension::Silage { jdslge: 227 });
+        let mut plant = Plant::unplanted(0.);
+        plant.height = 1.;
+        plant.mass = 0.5;
+        let mut state = Annual::default();
+        let mut residue = ResidueCover::new(&ini, &crop);
+        let mut step =
+            |day, dates: &YearlyAnnualFallowData, state: &mut Annual, plant: &mut Plant| {
+                state.step(
+                    plant,
+                    &mut residue,
+                    &crop,
+                    dates,
+                    day,
+                    25.,
+                    643.,
+                    1.8,
+                    1700.,
+                )
+            };
+        assert_eq!(
+            step(227, &dates, &mut state, &mut plant).unwrap().0,
+            "silage"
+        );
+        for day in [228, 250, 274] {
+            assert_eq!(step(day, &dates, &mut state, &mut plant), None);
+            assert_eq!(state.heat, 0.);
+        }
+        step(275, &dates, &mut state, &mut plant);
+        assert_eq!(state.heat, 15.);
+        dates.extension = Some(YearlyAnnualExtension::Silage { jdslge: 276 });
+        plant.height = 1.;
+        plant.mass = 0.5;
+        assert_eq!(
+            step(276, &dates, &mut state, &mut plant).unwrap().0,
+            "silage"
+        );
+        step(1, &dates, &mut state, &mut plant);
+        assert_eq!(state.heat, 0.);
     }
 
     #[test]
