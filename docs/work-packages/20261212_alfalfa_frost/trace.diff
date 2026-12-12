@@ -1,0 +1,17 @@
+--- a/src/watbal_hourly.for
++++ b/src/watbal_hourly.for
+@@ -180,0 +181 @@
++      include 'cflgfs.inc'
+@@ -1154,0 +1156,6 @@
++      write(*,*) "FINE",iplane,year,sdate,
++     1 (sum(slsic(1:nfine(i),i,iplane)),i=1,nsl(iplane))
++      write(*,*) 'STOCK',iplane,year,sdate,frdp(iplane),
++     1 watcon(iplane),frozwt,(dg(i,iplane),thetdr(i,iplane),
++     1 frozen(i,iplane),frzw(i,iplane),st(i,iplane),
++     1 soilw(i,iplane),i=1,nsl(iplane))
+--- a/src/infpar.for
++++ b/src/infpar.for
+@@ -695,0 +696,3 @@
++      if(sdate.ge.359) write(*,*) 'HYD',year,sdate,
++     1 ks(iplane),sm(iplane),cancov(iplane),rescov(iplane),
++     1 frzw(1,iplane),st(1,iplane),frozen(1,iplane)
