@@ -318,6 +318,7 @@ mod tests {
         let mut plant = Plant::new(&crop, 0.5, 0., 1.8);
         let mut residue = ResidueCover::new(&ini, &crop);
         let mut state = Perennial::new(&plant, &crop, 913.599976);
+        let live_roots = (plant.root, state.root_mass, state.root_15);
         assert!((state.heat - 237.983826).abs() < 0.0001);
         let dates = YearlyPerennialData {
             jdplt: 0,
@@ -343,6 +344,7 @@ mod tests {
         );
         residue.cover(&mut plant, 1.);
         assert_eq!(plant.mass, 0.);
+        assert_eq!((plant.root, state.root_mass, state.root_15), live_roots);
         assert!((plant.standing - 0.0495105125).abs() < 1e-7);
         // PTGRP and GROW operands on 2008/139 before crossing the heat threshold.
         state.heat = 25.8;
@@ -409,6 +411,7 @@ mod tests {
         let mut state = Perennial::new(&plant, &crop, 1000.);
         let root_mass = state.root_mass;
         let root_15 = state.root_15;
+        let depth_before_cut = plant.root;
         let initial_mass = plant.mass;
         state.live_mass = plant.mass;
         let flat_before = residue.mass(0.5);
@@ -428,7 +431,10 @@ mod tests {
         assert!((exported + plant.mass - initial_mass).abs() < 1e-7);
         assert!((plant.height - crop.canopy_line[7] as f32).abs() < 1e-7);
         assert!((state.live_mass - plant.mass).abs() < 1e-7);
-        assert_eq!((state.root_mass, state.root_15), (root_mass, root_15));
+        assert_eq!(
+            (plant.root, state.root_mass, state.root_15),
+            (depth_before_cut, root_mass, root_15)
+        );
         assert_eq!(residue.mass(0.5), flat_before);
         assert_eq!(residue.dead_root(), dead_roots_before);
 
@@ -480,7 +486,7 @@ mod tests {
             advance(&mut state, &mut plant, &mut residue, &dates, 156),
             None
         );
-        assert_eq!(plant.mass, 0.);
+        assert_eq!((plant.root, plant.mass), (0., 0.));
 
         dates.jdplt = 160;
         dates.jdstop = 0;

@@ -1,6 +1,8 @@
 # Perennial termination leaves the live rooting depth active
 
-**Confirmed Forest defect.** In Forest `88826894e58d5c2390d6bc1cbb6e4ae611dd058a`, PTGRP terminates the alfalfa stand on its scheduled stop date and transfers its roots through RESUP. The live root mass is cleared, but RTD, the crop's current rooting depth in metres, still describes the terminated stand. The subsequent management phase inherits that value until planting resets it. Rust `59b1f36f201b118f1139ea8295389b6317a15920` clears the active root depth in its perennial stop branch.
+**Closed.** The parent evidence below records the original failure.
+
+**Parent behavior.** In Forest `88826894e58d5c2390d6bc1cbb6e4ae611dd058a`, PTGRP terminates the alfalfa stand on its scheduled stop date and transfers its roots through RESUP. The live root mass is cleared, but RTD, the crop's current rooting depth in metres, still describes the terminated stand. The subsequent management phase inherits that value until planting resets it. Rust `59b1f36f201b118f1139ea8295389b6317a15920` clears the active root depth in its perennial stop branch.
 
 ## First reproducible event
 
@@ -33,4 +35,12 @@ cargo build --release --locked
 python3 "$pkg/replay.py" "$scratch/src/wepp_hill" target/release/wepp-forest-rs "$scratch/deck"
 ~~~
 
-The trace brackets PTGRP's daily management update in scratch. The replay saves both models' logs and outputs and exits with “PTGRP retained active root depth after terminating the perennial stand”. Next action on repair authorization is to verify that the stop-date transition clears active depth, preserves the dead-root transfer and keeps living roots through ordinary cuts and winter dormancy.
+The trace brackets PTGRP's daily management update in scratch. The replay saves both models' logs and outputs and exits with “PTGRP retained active root depth after terminating the perennial stand”.
+
+## Repair and validation
+
+Forest fix `0aa9af98b` clears RTD after PTGRP calls RESUP to terminate the stand. The merge on the remote default branch is `6e452014cd92146bc35ef646353462ccaa12cb7f`. The bounded production probe checks cutting, freezing and termination with the same entering live-root stocks as the real stop-day event, and verifies the shallow dead-root transfer. [Forest work-package, archived inputs and reproducer](https://github.com/wepp-in-the-woods/wepp-forest/tree/6e452014cd92146bc35ef646353462ccaa12cb7f/docs/work-packages/20261212_perennial_stop_root_depth)
+
+In the five-year replay, depth falls from 1.80000019 m to zero on year 5/day 105 and stays zero through the next planting on day 130. All eight standard Forest output files, including water balance and yield, were byte-identical to the parent. The maximum and full-period parent-to-repair runoff differences are both 0 mm on this deck. A separate paired replay of all 25 agricultural schedules also produced byte-identical standard Forest outputs for each schedule.
+
+Rust already clears active depth on termination. The updated regressions explicitly check that freezing and cutting preserve the live root system and that active depth remains zero on the following inactive day. Existing checks verify both shallow and deep dead-root transfers. All 234 locked workspace tests, 25 agricultural release replays, harvest checks and contour checks passed.
