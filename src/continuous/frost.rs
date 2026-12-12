@@ -2909,6 +2909,68 @@ mod tests {
     }
 
     #[test]
+    fn freezing_recomputes_resistance_at_the_first_cell_boundary() {
+        // Forest 20261212_freezing_path. The initial half-cell minimum
+        // and dry surface term no longer apply at the 10 mm interface.
+        for (depth, theta, temp, lower, marker, expected_mm) in [
+            (0., 0.096, -0.8218191, 7.6635213, 0., 14.18454),
+            (
+                0.002531686,
+                0.12023791,
+                -0.43494138,
+                7.602699,
+                0.,
+                12.585406,
+            ),
+            (0.005, 0.12023791, -0.43494138, 7.602699, 0., 13.754686),
+            (0., 0.096, -0.39429393, 12.198216, 3.244711e-7, 11.843378),
+        ] {
+            let mut cells: Vec<_> = (1..=10)
+                .map(|i| FrostFineLayerState {
+                    bottom_depth_m: i as f32 * 0.01,
+                    layer_index: 1,
+                    fine_layer_thickness_m: 0.01,
+                    slsw_theta: theta,
+                    ..Default::default()
+                })
+                .collect();
+            cells[0].slfsd_m = depth;
+            cells[0].slsic_m = depth * theta + marker;
+            if cells[0].slsic_m > 0. {
+                cells[0].fgfrst = 2.;
+            }
+            let layer = FrostLayerWaterState {
+                layer_index: 1,
+                fine_layer_count: 10,
+                dg_m: 0.1,
+                fine_layer_thickness_m: 0.01,
+                bulk_density_kg_m3: 1200.,
+                thetdr: 0.096,
+                ..Default::default()
+            };
+            Frost::freeze_fine_front_with_resistance_feedback(
+                &mut cells,
+                &mut [FrostLayerExchangeState::default()],
+                &[layer],
+                1.,
+                temp,
+                lower,
+                0.,
+                1.,
+                0.,
+                0.05,
+                &mut 0.,
+                1.,
+                &mut 0.,
+            );
+            let end: f32 = cells.iter().map(|c| c.slfsd_m).sum();
+            let ice: f32 = cells.iter().map(|c| c.slsic_m).sum();
+            assert!((end * 1000. - expected_mm).abs() < 0.00002, "{end}");
+            assert!((ice - marker - theta * end).abs() < 3e-9);
+        }
+    }
+
+    #[test]
     fn freeze_front_uses_only_available_cooling_near_a_cell_boundary() {
         // Forest FRZNG work package 20261211_freeze_front_energy.
         let layers = [FrostLayerWaterState::default()];
