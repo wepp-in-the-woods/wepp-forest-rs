@@ -1127,3 +1127,14 @@ Rust parent `3a5fa40` stopped in the class-supply check on this deck. The
 corrected executable completes all 17,532 OFE-days. Across the 825 printed
 outlet ELEMENT dates, Forest sediment sums to 78.870 kg/m and Rust to
 72.58416 kg/m. See Forest's `20261211_roads_interior_endpoint` work-package.
+
+### Return flow and the approximate peak
+
+When hourly return flow augments an existing storm, the approximate peak and
+the excess profile passed downslope now use the maximum augmented interval
+rate. The regression replays the native inputs for McMinnville OFE 3 on
+November 28, 2001 and December 17, 2015. The matched-input peaks are 60.383
+and 45.662 mm/h. In the full 16-year replay Rust produces 60.382 and 6.508
+mm/h on those dates. The second event enters peak routing with a different
+profile in Rust. Forest's `20261211_return_flow_peak_rate` work-package
+contains the native interval series and full-history comparison.

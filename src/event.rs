@@ -175,6 +175,11 @@ impl PeakForcing {
                 maximum = maximum.max(excess / step);
             }
         }
+        // IRS augments intervals above its active-rate threshold. Keep
+        // the maximum used by APPMTH and subsequent runon in that frame.
+        if duration > 0. && storm > 0. && surplus > 1e-6 && maximum > 1e-10 {
+            maximum += surplus / duration;
+        }
         if duration == 0. || storm == 0. {
             if surplus <= 1e-6 {
                 return (0., ExcessProfile::default());
@@ -786,6 +791,56 @@ mod tests {
                 "time {time}"
             );
             assert!((row.excess - excess).abs() < 1e-10, "time {time}");
+        }
+    }
+
+    #[test]
+    fn roads_return_flow_updates_the_maximum_used_for_the_approximate_peak() {
+        // Match native IRS runoff, active duration, maximum, and return
+        // depth on OFE 3. APPMTH only needs these profile statistics.
+        for (q, surplus, duration, maximum, alpha, expected) in [
+            (
+                0.0411759093,
+                0.0381002016,
+                2509.96777,
+                1.6470608e-6,
+                1.00535583,
+                60.383237,
+            ),
+            (
+                0.0671076626,
+                0.0340547711,
+                8665.39453,
+                8.94400273e-6,
+                1.44663787,
+                45.6624870,
+            ),
+        ] {
+            let storm = q - surplus;
+            let rows = [
+                super::Row::default(),
+                super::Row {
+                    time: duration * 0.25,
+                    excess: maximum * duration * 0.25,
+                    ..Default::default()
+                },
+                super::Row {
+                    time: duration,
+                    excess: storm,
+                    ..Default::default()
+                },
+            ];
+            let forcing = super::PeakForcing {
+                alpha,
+                length: 49.7900009,
+                local_length: 39.62,
+                storm,
+                surplus,
+                rain_duration: duration,
+            };
+            let (peak, profile) = forcing.solve(&rows, false, 3.63e-8, &mut 0.);
+            assert!((peak * 3.6e6 - expected).abs() < 2e-5, "{peak}");
+            assert!((profile.maximum - (maximum + surplus / duration)).abs() < 1e-11);
         }
     }
 
