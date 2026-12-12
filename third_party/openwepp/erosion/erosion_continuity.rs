@@ -977,14 +977,38 @@ pub fn wave1_depend(
     let r1 = (phi / (1.0 + phi)) * (b * ktrato - theta - (tmpvr1 * qostar));
     let r2 = tmpvr1 * phi / (2.0 + phi);
 
+    let rate = |x: f64| {
+        let ratio = (xu + qostar) / (x + qostar);
+        let (ratio, expon) = wave1_undflo(ratio, 1.0 + phi);
+        r1 + r2 * (x + qostar) + cdep * ratio.powf(expon)
+    };
+    let first_crossing = |mut hi: f64| {
+        let mut lo = xu;
+        loop {
+            let mid = f64::midpoint(lo, hi);
+            if mid <= lo || mid >= hi {
+                return hi;
+            }
+            if rate(mid) < 0.0 {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+    };
+
     let mut xdend;
     if qostar >= 0.0 {
-        xdend = xl;
-        let ratio = (xu + qostar) / (xdend + qostar);
-        let (ratio, expon) = wave1_undflo(ratio, 1.0 + phi);
-        let f = r1 + r2 * (xdend + qostar) + cdep * ratio.powf(expon);
-        if f < 0.0 {
-            return xdend;
+        if rate(xl) < 0.0 {
+            // The integrating-factor-weighted rate has its maximum where
+            // the transport-capacity gradient equals the interrill input.
+            if phi > 0.0 && tmpvr1 < 0.0 {
+                let turn = (theta - b * ktrato) / tmpvr1;
+                if xu < turn && turn < xl && rate(turn) >= 0.0 {
+                    return first_crossing(turn);
+                }
+            }
+            return xl;
         }
         xdend = xu + WAVE1_DEPEND_STEP_POSITIVE;
         if xdend > xl {
@@ -998,26 +1022,8 @@ pub fn wave1_depend(
         if xdend > xl {
             xdend = f64::midpoint(xu, xl);
         }
-        let rate = |x: f64| {
-            let ratio = (xu + qostar) / (x + qostar);
-            let (ratio, expon) = wave1_undflo(ratio, 1.0 + phi);
-            r1 + r2 * (x + qostar) + cdep * ratio.powf(expon)
-        };
         if rate(xdend) >= 0.0 {
-            // The trial brackets the transition with the depositing inlet.
-            let mut lo = xu;
-            let mut hi = xdend;
-            loop {
-                let mid = f64::midpoint(lo, hi);
-                if mid <= lo || mid >= hi {
-                    return hi;
-                }
-                if rate(mid) < 0.0 {
-                    lo = mid;
-                } else {
-                    hi = mid;
-                }
-            }
+            return first_crossing(xdend);
         }
     }
 
@@ -2792,6 +2798,30 @@ pub fn derive_wave1_slope_segments(
 #[cfg(test)]
 mod flux_tests {
     use super::*;
+
+    #[test]
+    fn roads_interior_crossing_ends_deposition_before_capacity_falls() {
+        // Native OFE 3, segment 2, 2002 day 72, matched REAL inputs.
+        let [a, b, c, du, phi, theta, k, q] = [
+            -19.4513416_f32,
+            1.88428104,
+            0.00608531153,
+            -6.09698391,
+            634.658203,
+            0.00290092267,
+            0.992380381,
+            0.0524467565,
+        ]
+        .map(f64::from);
+        let cdep = wave1_depc(0., a, b, phi, theta, du, k, q);
+        for xl in [0.05, 0.08] {
+            let x = wave1_depend(0., xl, a, b, cdep, phi, theta, k, q);
+            let rate = wave1_depeqs(0., cdep, a, b, phi, theta, x, k, q);
+            let load = k * ((a * x + b) * x + c) - rate * (x + q) / phi;
+            assert!((x - 0.0001200181578).abs() < 1e-11, "{x}");
+            assert!((load - 0.006263090298).abs() < 1e-9, "{load}");
+        }
+    }
 
     #[test]
     fn roads_decreasing_flow_first_trial_stays_inside_supply() {

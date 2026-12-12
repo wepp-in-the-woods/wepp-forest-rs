@@ -1114,3 +1114,16 @@ Rust and 0.007 kg/m in Forest's three-decimal ELEMENT field. On the last OFE
 the largest difference across printed ELEMENT dates is 11.001 kg/m (simulation
 year 12, day 305, Forest 33.181 and Rust 22.18039). See Forest's
 `20261211_roads_deposition_endpoint` work-package for the full-history inputs.
+
+### Roads deposition between negative endpoint rates
+
+On March 13, 2002, OFE 3 of the McMinnville generated-soil Roads fixture
+entered a depositing segment with negative rates at both ends. The rate was
+positive inside. The hourly replay uses the interior maximum of the
+integrating-factor-weighted rate to bracket the first crossing. With the
+captured native coefficients the first crossing is at x=0.00012001816 and
+the outgoing nondimensional load is 0.00626309, within available supply.
+Rust parent `3a5fa40` stopped in the class-supply check on this deck. The
+corrected executable completes all 17,532 OFE-days. Across the 825 printed
+outlet ELEMENT dates, Forest sediment sums to 78.870 kg/m and Rust to
+72.58416 kg/m. See Forest's `20261211_roads_interior_endpoint` work-package.
