@@ -1201,3 +1201,35 @@ starts the bundled perennial example with loose soil and a warm first storm.
 Both models receive the same management and rain. Forest prints 31.730 mm
 of runoff and an 82.668 mm/h peak. The Rust parent gave 36.940 mm and
 76.357 mm/h. The corrected executable matches both native printed values.
+
+### Interrill sediment before the first routing grid point
+
+On May 14, 2034 (year 35, day 134), the single-OFE P4 disturbed hillslope
+had zero incoming sediment. The first slope segment crossed critical shear
+at relative distance 0.00877123605, before the first output point at 0.01.
+Below critical shear, the load increases at the interrill supply rate until
+it reaches transport capacity. Forest EROD returned dimensionless load
+0.0000447099337 at the crossing. Rust parent `14d1da7` returned zero because
+the interval contained no grid point. Rust now carries this load into the
+next interval, including when capacity is reached before the next grid point.
+The bounded regression checks the native P4 inputs and a capacity crossing
+inside an interval whose endpoints both support the incoming supply.
+
+Stage P4 (high-severity burned forest on clay loam), P59 and P60 with WEPPpy
+`06a458221`'s disturbed matrix. Use the 2000–2099 McKenzie climate, generated
+V9002 soils, original management, pmetpara.txt and hourly balance sidecar.
+Build with `cargo build --release --locked`. Replay each native and Rust
+hillslope from day one. Compare ELEMENT SedLeave, printed to 0.001 kg/m, with
+daily CSV sed_leave_kg_m by OFE, calendar year and Julian day (year 1 is
+2000). Forest reference is `273fb50d0`.
+
+| P4 sediment (kg/m) | Forest | Rust parent | Corrected Rust |
+|---|---:|---:|---:|
+| May 14, 2034 | 29.310 | 29.163562 | 29.309530 |
+| Sum on all 5,769 printed dates | 6859.791 | 6859.470250 | 6859.765208 |
+
+The largest remaining P4 difference is 0.005131 kg/m on December 31, 2060
+(Forest 16.753, Rust 16.747869). The largest P59 difference is 0.000391
+kg/m. P60 and the three-OFE McMinnville Roads deck agree to Forest's printed
+precision on all matched sediment rows. On McMinnville's 835 printed outlet
+dates Forest sums to 78.555 kg/m and Rust to 78.552332 kg/m.

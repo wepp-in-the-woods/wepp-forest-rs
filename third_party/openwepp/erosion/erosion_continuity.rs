@@ -1386,6 +1386,66 @@ fn wave1_erod_march(
     }
 }
 
+/// Forest EROD/EROSTEP with zero rill detachment: the load grows linearly
+/// with distance until it crosses the (nonnegative) transport capacity.
+fn wave1_interrill_interval(
+    seg: &Wave1SegmentCoefficients,
+    drivers: &Wave1Drivers,
+    xb: f64,
+    xe: f64,
+    ldlast: &mut f64,
+) -> Wave1ErodOutcome {
+    let complete = Wave1ErodOutcome {
+        ndep: false,
+        xdbeg: 0.0,
+    };
+    if drivers.qostar > -1.0 && drivers.qostar < 0.0 && xe > -drivers.qostar {
+        *ldlast = 0.0;
+        return complete;
+    }
+    let incoming = *ldlast;
+    if incoming == 0.0 && drivers.theta == 0.0 {
+        return complete;
+    }
+    let load = |x| incoming + drivers.theta * (x - xb);
+    // The load is positive inside this reach. A negative raw capacity at
+    // an empty inlet therefore selects immediate deposition there.
+    let exceeds = |x| load(x) > ((seg.atc * x + seg.btc) * x + seg.ctc) * drivers.ktrato;
+    // Load minus the unclipped quadratic capacity can peak inside the
+    // interval. Check that extremum before the endpoint for the first crossing.
+    let curvature = drivers.ktrato * seg.atc;
+    let maximum = if curvature > 0.0 {
+        ((drivers.theta - drivers.ktrato * seg.btc) / (2.0 * curvature)).clamp(xb, xe)
+    } else {
+        xb
+    };
+    let mut lower = xb;
+    for upper in [xb, maximum, xe] {
+        if exceeds(upper) {
+            let mut high = upper;
+            loop {
+                let mid = lower + 0.5 * (high - lower);
+                if mid <= lower || mid >= high {
+                    break;
+                }
+                if exceeds(mid) {
+                    high = mid;
+                } else {
+                    lower = mid;
+                }
+            }
+            *ldlast = load(lower);
+            return Wave1ErodOutcome {
+                ndep: true,
+                xdbeg: lower,
+            };
+        }
+        lower = upper;
+    }
+    *ldlast = load(xe);
+    complete
+}
+
 /// `erod.for`: RK4 detachment march over the grid points in `[xb, xe]`,
 /// including the case-4 flow-end handling and the deposition-onset secant
 /// solve (`cross.for`).
@@ -1414,10 +1474,16 @@ fn wave1_erod(
         xdbeg: 0.0,
     };
 
-    // Legacy `erod.for:135-136`: proceed only when the next grid point
-    // exists and lies inside the march interval.
+    // A shear crossing can split the reach before the next output point.
     let ibeg = grid.ilast + 1;
-    if ibeg >= DIRECT_WAVE1_GRID_POINTS || wave1_grid_x(ibeg) > xe {
+    if xe <= xb || ibeg >= DIRECT_WAVE1_GRID_POINTS {
+        return outcome;
+    }
+    if wave1_grid_x(ibeg) > xe {
+        if eata == 0.0 {
+            *dl = 0.0;
+            return wave1_interrill_interval(seg, drivers, xb, xe, ldlast);
+        }
         return outcome;
     }
 
@@ -2798,6 +2864,63 @@ pub fn derive_wave1_slope_segments(
 #[cfg(test)]
 mod flux_tests {
     use super::*;
+
+    #[test]
+    fn below_critical_interval_before_the_first_output_point() {
+        // P4, 2034/134. ROUTE's second EROD call receives the load from
+        // the first reach. Forest 273fb50d0 prints 4.47099337e-5.
+        let mut seg = Wave1SegmentCoefficients {
+            xu: 0.,
+            xl: 0.166700006,
+            a: 0.931863368,
+            b: 1.10191333,
+            c: 0.,
+            atc: 0.931863368,
+            btc: 1.10191333,
+            ctc: 0.,
+        };
+        let mut drivers = Wave1Drivers {
+            eta: 0.00754474290,
+            taucn: 0.0455979183,
+            theta: 0.00509733567,
+            phi: 7.43996000,
+            ktrato: 0.989739954,
+            qostar: 0.,
+            qout_m2_s: 0.001812433,
+            pkro: 2.061926e-5,
+            beta: 0.5,
+        };
+        let mut grid = Wave1RouteGrid::new();
+        let mut dl = 0.;
+        let mut load = 0.;
+        let result = wave1_erod(
+            &mut grid,
+            &seg,
+            0.,
+            &drivers,
+            0.,
+            0.00877123605,
+            &mut dl,
+            &mut load,
+        );
+        assert!(!result.ndep);
+        assert!((load - 4.47099337e-5).abs() < 1e-11);
+        assert_eq!(grid.ilast, 0);
+
+        // Capacity recovers by the endpoint. The first internal crossing
+        // is at .003, where L=.001003 and C-L=10*(x-.003)*(x-.007).
+        drivers.theta = 0.001;
+        drivers.ktrato = 1.;
+        seg.atc = 10.;
+        seg.btc = -0.099;
+        seg.ctc = 0.00121;
+        load = 0.001;
+        let result = wave1_erod(&mut grid, &seg, 0., &drivers, 0., 0.009, &mut dl, &mut load);
+        assert!(result.ndep);
+        assert!((result.xdbeg - 0.003).abs() < 1e-12);
+        assert!((load - 0.001003).abs() < 1e-12);
+        assert_eq!(grid.ilast, 0);
+    }
 
     #[test]
     fn roads_interior_crossing_ends_deposition_before_capacity_falls() {
