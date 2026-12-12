@@ -346,20 +346,6 @@ pub fn run_output(
             );
         }
         let first = crops[0][0];
-        let rough = (ini.residue_line[3] as f32).max(0.006);
-        let mut cumulative_rain = ini.residue_line[0] as f32 / 1000.;
-        let top = &column.layers[0];
-        let till_density = ini.base_line[0] as f32 * 1000.;
-        let density_gain =
-            (1650. - 2900. * top.clay + 3000. * top.clay.powi(2) - 0.92 * till_density).max(0.);
-        let density_gap = top.density - till_density - density_gain;
-        let mut age = ini.base_line[2] as f32;
-        let mut consolidating = true;
-        let mut current_rough = rough;
-        let decay_scale = (63. + 62.7 * (top.organic * 50.).ln() + 1570. * top.clay
-            - 0.25 * (top.clay * 100.).powi(2))
-        .max(30.);
-
         let (spacing, width) = plant::rill_geometry(ini);
         let w = (spacing - width) / spacing;
 
@@ -384,10 +370,7 @@ pub fn run_output(
             };
         let operations = &mg.registries.operations;
         let plants = &mg.registries.plants;
-        let mut soil_management = first
-            .annual
-            .is_some()
-            .then(|| tillage::SoilState::new(&mut column.layers, ini));
+        let mut soil_management = tillage::SoilState::new(&mut column.layers, ini);
         let mut perennial = (first.annual.is_none()
             && crops.iter().flatten().any(|phase| {
                 phase.crop.canopy_line[2] != 0.
@@ -484,44 +467,22 @@ pub fn run_output(
                 cover_state.advance(&mut plant, w)
             };
             let mut width = width;
-            if let Some(state) = &mut soil_management {
-                state.advance(&mut column.layers, operation, cover_state.buried());
-                if operation.is_some_and(|(ev, op)| ev.tildep > 0. && op.effect_line[6] > 0.) {
-                    if ini.rtyp == 1 {
-                        width = 0.;
-                    }
-                    kinetic_energy = 0.;
+            soil_management.advance(&mut column.layers, operation, cover_state.buried());
+            if operation.is_some_and(|(ev, op)| ev.tildep > 0. && op.effect_line[6] > 0.) {
+                if ini.rtyp == 1 {
+                    width = 0.;
                 }
+                kinetic_energy = 0.;
             }
             let cover = w * inter + (1. - w) * rill;
             let sky = solar::sunmap(d.rad as f32, julian, geo);
             // Forest b84898a CONTIN checks this OFE before WINTER changes its pack.
             let warm_rain = pack.depth <= 0. && d.tmin >= 0. && d.prcp > 0.;
-            let (initial_rough, ridge_height) = if let Some(state) = &mut soil_management {
-                current_rough = state.roughness;
-                age = state.disturbance_days;
-                state.end_day(rain_m, mean);
-                (state.initial_roughness, state.ridge_height as f64)
-            } else {
-                let density = till_density
-                    + density_gain * cumulative_rain / (0.01 + cumulative_rain)
-                    + density_gap * (1. - (-0.005 * age).exp());
-                consolidating &= density < column.layers[0].density;
-                if consolidating {
-                    let buried_factor = (1. - 0.5 * cover_state.buried()).max(0.3);
-                    current_rough = (rough
-                        * (-buried_factor * (cumulative_rain * 1000. / decay_scale).powf(0.6))
-                            .exp())
-                    .max(0.006);
-                }
-                if cumulative_rain > 0.01 {
-                    age += 1.;
-                }
-                if d.tmax + d.tmin > 0. {
-                    cumulative_rain += rain_m;
-                }
-                (rough, ini.residue_line[1])
-            };
+            let current_rough = soil_management.roughness;
+            let initial_rough = soil_management.initial_roughness;
+            let ridge_height = f64::from(soil_management.ridge_height);
+            let age = soil_management.disturbance_days;
+            soil_management.end_day(rain_m, mean);
             let erosion_frost =
                 erosion::daily_frost(frost.as_mut(), &column.layers[0], &mut ifrost)?;
             let (mut ks, suction) = column.hydraulic();

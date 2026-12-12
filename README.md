@@ -1164,3 +1164,40 @@ respectively. The largest remaining daily outlet peak and sediment differences
 are on January 29, 2004. Forest prints 69.325 mm/h and 0.860 kg/m against
 28.040852 mm/h and 0.460024 kg/m in Rust. The P4, P59 and P60 100-year
 control CSVs are byte-identical across the two Rust revisions.
+
+### McMinnville perennial soil consolidation and runoff
+
+The daily SOIL consolidation update applies to established perennial cropland
+even on days without tillage. Rust parent `6fcc5a4` updated roughness on that
+path but used the original layer porosity in INFPAR. The continuous driver now
+uses the existing two-layer SoilState update for both perennial and annual
+cropland. On November 12, 2008 (day 317), the McMinnville outlet's entering
+top-layer stocks agreed to 1e−9 m. Its equivalent-plane suction was
+0.00190517970 m in Forest and 0.0019042353 m in the Rust parent. The shared
+update gives 0.0019051797 m in Rust and restores the active excess duration
+from 632.04614 s to 631.85815 s (Forest 631.85791 s).
+
+Use the three-OFE generated-soil Roads deck and full-history replay commands
+in Forest `273fb50d0`'s `20261211_grna_continued_ponding` work-package.
+Match WAT by OFE, calendar year and Julian day, and peaks on the outlet dates
+printed by ELEMENT. Rust simulation year 1 is 2000.
+
+| Outlet result | Forest | Rust parent | Shared soil update |
+|---|---:|---:|---:|
+| November 12, 2008 peak (mm/h) | 106.242 | 106.21321 | 106.24189 |
+| November 22, 2001 runoff (mm) | 37.656970 | 37.656357 | 37.656963 |
+| Total runoff over 5,844 days (mm) | 3811.184650 | 3811.177510 | 3811.184300 |
+
+The largest remaining outlet depth difference is 0.000071 mm on December 8,
+2004 (Forest 7.226702, Rust 7.226631). On the 835 printed outlet dates the
+largest peak difference is 0.000566 mm/h on December 31, 2005 (Forest 1.244,
+Rust 1.2434343). Forest prints peaks to 0.001 mm/h. Rust reports zero outlet
+peak on all other dates. Across the 100-year P4 control, the maximum daily
+runoff difference falls from 0.331120 mm to 0.000129 mm. P59 and P60 retain
+maximum differences of 0.000351 and 0.000188 mm.
+
+The focused test `established_perennial_consolidates_before_the_first_storm`
+starts the bundled perennial example with loose soil and a warm first storm.
+Both models receive the same management and rain. Forest prints 31.730 mm
+of runoff and an 82.668 mm/h peak. The Rust parent gave 36.940 mm and
+76.357 mm/h. The corrected executable matches both native printed values.

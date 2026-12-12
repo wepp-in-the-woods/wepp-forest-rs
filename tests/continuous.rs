@@ -58,3 +58,59 @@ fn scheduled_element_precipitation_matches_forest_rain_partition() {
         assert_eq!(precip, expected);
     }
 }
+
+#[test]
+fn established_perennial_consolidates_before_the_first_storm() {
+    use std::{env, fs, path::Path, time::SystemTime};
+
+    // Start the existing perennial deck with loose surface soil and a warm
+    // storm. Forest 273fb50d0 prints the reference depths in H1.element.dat.
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/delicate-game");
+    let nonce = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let deck = env::temp_dir().join(format!("wepp-perennial-{}-{nonce}", std::process::id()));
+    fs::create_dir(&deck).unwrap();
+    for name in [
+        "p1.run",
+        "p1.sol",
+        "p1.slp",
+        "pmetpara.txt",
+        "snow.txt",
+        "wepp_ui.txt",
+    ] {
+        fs::copy(example.join(name), deck.join(name)).unwrap();
+    }
+    let management = fs::read_to_string(example.join("p1.man"))
+        .unwrap()
+        .replace("1.50000 0.75000 330", "0.90000 0.75000 0")
+        .replace("400.00000 0.04000", "0.00000 0.04000");
+    fs::write(deck.join("p1.man"), management).unwrap();
+    let climate = fs::read_to_string(example.join("p1.cli"))
+        .unwrap()
+        .replacen(
+            " 4.3  6.13 0.00   1.01  -1.4 -14.6",
+            "80.0  1.30 0.10   3.10  15.0   8.0",
+            1,
+        );
+    fs::write(deck.join("p1.cli"), climate).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+        .arg("run")
+        .arg(deck.join("p1.run"))
+        .output()
+        .unwrap();
+    fs::remove_dir_all(deck).unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let csv = String::from_utf8(output.stdout).unwrap();
+    let row: Vec<_> = csv.lines().nth(1).unwrap().split(',').collect();
+    assert_eq!(&row[..4], &["1", "1", "1", "80"]);
+    let runoff: f32 = row[4].parse().unwrap();
+    let peak: f32 = row[18].parse().unwrap();
+    assert!((runoff - 31.730).abs() < 0.0005, "runoff {runoff} mm");
+    assert!((peak - 82.668).abs() < 0.0005, "peak {peak} mm/h");
+}
