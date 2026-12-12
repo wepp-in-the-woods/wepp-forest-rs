@@ -376,15 +376,21 @@ mod tests {
         crop.canopy_line[7] = 0.14999;
         crop.growth_line[7] = 0.80011;
         crop.terminal_line[1] = 6.;
-        let mut plant = Plant::new(&crop, 0., 0., 1.8);
-        plant.mass = 0.0601725802;
-        plant.height = 0.599616826;
-        let mut state = Perennial::new(&plant, &crop, 1000.);
-        state.live_mass = plant.mass;
-        let exported = state.cut(&mut plant, &crop, 1000.);
-        assert!((exported - 0.0511468276).abs() < 1e-7);
-        assert!((plant.mass - 0.00902575068).abs() < 1e-7);
-        assert!((state.live_mass + exported - 0.0601725802).abs() < 1e-7);
+        for (live_before, expected_live) in [
+            (0.0601725802, 0.00902575068),
+            (0.055, 0.0038531724),
+            (0.004, 0.),
+        ] {
+            let mut plant = Plant::new(&crop, 0., 0., 1.8);
+            plant.mass = 0.0601725802;
+            plant.height = 0.599616826;
+            let mut state = Perennial::new(&plant, &crop, 1000.);
+            state.live_mass = live_before;
+            let exported = state.cut(&mut plant, &crop, 1000.);
+            assert!((exported - 0.0511468276).abs() < 1e-7);
+            assert!((plant.mass - 0.00902575068).abs() < 1e-7);
+            assert!((state.live_mass - expected_live).abs() < 1e-7);
+        }
     }
 
     #[test]
@@ -431,6 +437,7 @@ mod tests {
         let mut short_crop = crop.clone();
         short_crop.canopy_line[7] += 0.01;
         let retained = plant.mass;
+        let retained_live = state.live_mass;
         assert_eq!(
             state.step(
                 &mut plant,
@@ -448,6 +455,7 @@ mod tests {
             Some(0.)
         );
         assert_eq!(plant.mass, retained);
+        assert_eq!(state.live_mass, retained_live);
         assert_eq!(
             advance(&mut state, &mut plant, &mut residue, &dates, 154),
             None
