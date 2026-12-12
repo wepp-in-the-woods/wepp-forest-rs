@@ -1,0 +1,13 @@
+--- a/src/idat.for
++++ b/src/idat.for
+@@ -57,0 +58 @@
++      include 'cupdate.inc'
+@@ -184,0 +186,2 @@
++      write(*,*) "RAINKE",year,sdate,rkine(iplane),
++     1 (timem(i),intsty(i),i=1,ninten(iplane))
+--- a/src/soil.for
++++ b/src/soil.for
+@@ -806,0 +807,3 @@
++      write(*,*) "TILL",year,sdate,rrc(iplane),rrinit(iplane),
++     1 rfcum(iplane),smrm(1,iplane)+smrm(2,iplane)+
++     1 smrm(3,iplane),rre(iplane),bd(1,iplane),rkecum(iplane)

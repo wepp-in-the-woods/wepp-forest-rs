@@ -577,19 +577,53 @@ pub(super) fn sealing(top: &Layer, cec: f32, kinetic_energy: f32, roughness: f32
     crust + (1. - crust) * exponent.exp()
 }
 pub(super) fn accumulate_rain_energy(total: &mut f32, shape: &[(f32, f32)]) {
-    for pair in shape.windows(2) {
-        let hours = (pair[1].0 - pair[0].0) / 3600.;
-        let intensity = (pair[0].1 * 3600.).min(0.0765);
-        if intensity > 0. {
-            *total += ((3.812 + 0.3796 * intensity.ln()) * hours * intensity * 10000.).max(0.);
+    // IDAT pairs each rate with the interval ending at its timestamp.
+    // CONTIN adds the completed storm to RKECUM once in REAL precision.
+    let mut start = 0.;
+    let mut storm = 0.;
+    for &(end, rate) in shape {
+        let hours = (end - start) / 3600.;
+        start = end;
+        let intensity = (rate * 3600.).min(0.0765);
+        if hours > 0. && intensity > 0. {
+            storm += ((3.812 + 0.3796 * intensity.ln()) * hours * intensity * 10000.).max(0.);
         }
     }
+    *total += storm;
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use openwepp_input_contract::parsers::soil as input;
+
+    #[test]
+    fn rain_energy_tracks_each_interval_from_time_zero() {
+        // Forest IDAT on the alfalfa replant, year 5 day 105. Each rate
+        // applies up to its paired endpoint, including the long final tail.
+        let shape = [
+            (475.12582, 3.7884702e-6),
+            (826.65424, 5.1204975e-6),
+            (1278.4084, 3.9844676e-6),
+            (1911.3882, 2.843693e-6),
+            (2977.533, 1.688326e-6),
+            (7848., 3.6957445e-7),
+        ];
+        let mut energy = 0.;
+        accumulate_rain_energy(&mut energy, &shape);
+        assert!((energy - 214.63895).abs() < 0.0001, "{energy}");
+    }
+
+    #[test]
+    fn splitting_constant_rain_preserves_energy_and_antecedent_stock() {
+        let rate = 0.01 / 3600.;
+        let mut single = 50.;
+        let mut split = single;
+        accumulate_rain_energy(&mut single, &[(3600., rate)]);
+        accumulate_rain_energy(&mut split, &[(900., rate), (3600., rate)]);
+        assert!(single > 50.);
+        assert_eq!(single, split);
+    }
 
     #[test]
     fn profile_total_includes_shallow_ice_below_the_dry_point() {
