@@ -1,10 +1,39 @@
 # Alfalfa freeze and evaporation
 
-## Confirmed Forest defect in FRZNG
+## Repair and verification
 
-Halted at Forest `f5080644ec1b6450cb24b88a7d5f8b2487ab8731`, Rust
-`6202b1aba21b944c50cba4c02af3c844e39597af`. Await fresh Forest repair
-authorization. The rainfall energy correction below is independent.
+Forest merged the [freezing path work package](https://github.com/wepp-in-the-woods/wepp-forest/blob/2bb3f454a9f1d2f3e1bc0818253a30adbdabe5ae/docs/work-packages/20261212_freezing_path/package.md)
+at `2bb3f454a9f1d2f3e1bc0818253a30adbdabe5ae`. Run
+`bash docs/work-packages/20261212_freezing_path/reproduce.sh /absolute/path/to/wepp-forest-rs`
+from that checkout for both native revisions and the Rust replay.
+FRZNG now rebuilds the path from the actual front at each crossing
+and removes the dry surface term once the working front reaches 1 mm.
+The incoming half-cell minimum still applies to the first step.
+
+The same-input hour 1 and hour 22 controls now end at 14.184540 and
+12.585406 mm in both models. The original 20 inconsistent within-hour
+paths fall to zero in the five-year replay. Continuous hour 22 starts
+with a slightly different stock after the earlier repair.
+
+Rust already updates resistance using current fine-cell geometry.
+Commits `c87fb92` and `794944f` add regressions for the recorded inputs,
+the minimum-depth control, a zero-thickness ice marker, buried frost
+and the tillage boundary. Run the Cargo and agriculture commands below.
+All 248 workspace tests and 25 schedules passed. The release five-year
+CSV was byte-identical to the one before the additional tests.
+
+Across 1,826 daily keys the largest Forest change was +0.072 mm on OFE 1
+year 5 day 348 (11.02191 to 11.09391 mm). Forest runoff totals changed
+from 43.6642694 to 43.7705701 mm. Rust remains at 43.61845306 mm.
+The maximum daily gap is now 0.1564794 mm on year 5 day 362 (Forest
+1.133331 mm, Rust 0.9768516 mm). The next investigation should trace
+entering stocks and forcing on the repaired history before attributing
+that difference. The sections below retain the original evidence.
+
+## Original FRZNG investigation
+
+Forest `f5080644ec1b6450cb24b88a7d5f8b2487ab8731`, Rust
+`6202b1aba21b944c50cba4c02af3c844e39597af`.
 
 ### First observed crossing
 
