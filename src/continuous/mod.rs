@@ -704,14 +704,18 @@ pub fn run_output(
                 length_m: length,
                 slope: gradient,
             };
-            // IDAT intercepts water on live tissue accumulated since establishment.
+            // IDAT uses the live shoots present at the start of the event.
             let carry = annual_state.carry;
             let mut plant_int = 0.;
             let mut residue_int = 0.;
             if liquid > 0. && (!melt_event || liquid > 0.0001) {
-                let live_mass = perennial
-                    .as_ref()
-                    .map_or(annual_state.live_mass, |p| p.live_mass);
+                let live_mass = if active_growth {
+                    perennial
+                        .as_ref()
+                        .map_or(annual_state.live_mass, |p| p.live_mass)
+                } else {
+                    plant.mass
+                };
                 let requested = event::interception(live_mass, plant.cover);
                 let residue = if pack.depth <= 0. {
                     event::interception(plant.residue, cover)
@@ -1092,27 +1096,25 @@ pub fn run_output(
                     )
                     .map(|mass| (crop_type, "cutting", mass));
             }
-            if active_growth {
-                annual_state.carry = (plant_int - ep).max(0.);
-                if ep > 0. && plant.root > 0. {
-                    let demand = (ep - plant_int).max(0.);
-                    let tolerance = if crop.residue_line[3] <= 0. {
-                        0.25
-                    } else {
-                        (crop.residue_line[3] as f32).clamp(0.1, 0.4)
-                    };
-                    let actual = plant.uptake(&mut column.layers, demand, tolerance);
-                    annual_state.water_stress = if demand > 0. { actual / demand } else { 1. };
-                    ep = actual + plant_int - annual_state.carry;
-                } else {
-                    ep = plant_int - annual_state.carry;
-                    if plant_int == 0. {
-                        annual_state.water_stress = 1.;
-                    }
-                }
-            } else {
+            if !active_growth {
                 plant.update(crop);
-                ep = plant.uptake(&mut column.layers, ep, crop.residue_line[3] as f32);
+            }
+            annual_state.carry = (plant_int - ep).max(0.);
+            if ep > 0. && plant.root > 0. {
+                let demand = (ep - plant_int).max(0.);
+                let tolerance = if crop.residue_line[3] <= 0. {
+                    0.25
+                } else {
+                    (crop.residue_line[3] as f32).clamp(0.1, 0.4)
+                };
+                let actual = plant.uptake(&mut column.layers, demand, tolerance);
+                annual_state.water_stress = if demand > 0. { actual / demand } else { 1. };
+                ep = actual + plant_int - annual_state.carry;
+            } else {
+                ep = plant_int - annual_state.carry;
+                if plant_int == 0. {
+                    annual_state.water_stress = 1.;
+                }
             }
             Ok(Daily {
                 contour,

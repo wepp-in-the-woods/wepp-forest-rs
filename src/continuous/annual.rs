@@ -54,7 +54,6 @@ pub(super) struct Annual {
 
 impl Annual {
     // INIT1 retains cover for an annual already growing across 1 January.
-    // Its initial living dry matter is independent of the TLIVE interception pool.
     pub(super) fn establish(
         &mut self,
         plant: &mut Plant,
@@ -65,6 +64,7 @@ impl Annual {
     ) {
         plant.cover = cover.min(0.999);
         plant.mass = super::plant::initial_biomass(plant.cover, crop.canopy_line[0] as f32);
+        self.live_mass = plant.mass;
         plant.height =
             (1. - (-crop.canopy_line[1] as f32 * plant.mass).exp()) * crop.growth_line[7] as f32;
         let max_lai = crop.terminal_line[1] as f32;
@@ -339,6 +339,20 @@ mod tests {
             extension: None,
         };
         (crop, ini, dates)
+    }
+
+    #[test]
+    fn established_wheat_shoots_intercept_the_first_melt_event() {
+        let (mut crop, _, _) = corn_fixture();
+        crop.canopy_line[0] = 5.2;
+        let mut plant = Plant::unplanted(0.);
+        let mut state = Annual::default();
+        for (cover, event_cover, expected_mm) in [(0.2, 0.199973941, 0.05243008), (0., 0., 0.)] {
+            state.establish(&mut plant, &crop, cover, 1700., 1.8);
+            assert_eq!(state.live_mass, plant.mass);
+            let mm = 1000. * crate::event::interception(state.live_mass, event_cover);
+            assert!((mm - expected_mm).abs() < 1e-6);
+        }
     }
 
     #[test]

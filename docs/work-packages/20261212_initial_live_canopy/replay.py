@@ -11,6 +11,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("forest", "rust", "destination"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--bare", action="store_true", help="start with zero live canopy cover")
     args = parser.parse_args()
     work = args.destination.resolve()
     runs = work / "runs"
@@ -21,7 +22,12 @@ def main():
         for name in archive.namelist():
             if name.startswith("donor/"):
                 (runs / Path(name).name).write_bytes(archive.read(name))
-        (runs / "p2.man").write_bytes(archive.read("Agriculture/winter wheat, continuous,no till.man"))
+        management = archive.read("Agriculture/winter wheat, continuous,no till.man")
+        if args.bare:
+            original = b"1.10000 0.20000 90 150"
+            assert management.count(original) == 1
+            management = management.replace(original, b"1.10000 0.00000 90 150")
+        (runs / "p2.man").write_bytes(management)
     deck = runs / "p2.run"
     lines = deck.read_text().splitlines()
     assert lines[-3:] == ["0", "30", "0"]
@@ -36,6 +42,7 @@ def main():
     init, = [row for row in rows if row[0] == "INIT_CANOPY"]
     assert int(init[1]) == 1
     cover, mass, live = map(float, init[2:])
+    assert abs(cover - (0. if args.bare else 0.2)) < 1e-7
     assert math.isclose(mass, -math.log1p(-cover) / 5.2, abs_tol=1e-7)
     event = next(row for row in rows if row[0] == "IDAT_CANOPY")
     assert event[1:4] == ["1", "6", "1"]

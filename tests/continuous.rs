@@ -1,4 +1,4 @@
-//! P1 WAT with the corrected Forest MELT wind exponent prints snow and soil to 0.01 mm.
+//! Forest P1 WAT with initialized canopy interception prints snow and soil to 0.01 mm.
 use std::process::Command;
 
 #[test]
@@ -22,11 +22,11 @@ fn carries_snow_and_soil_across_years_from_run_control() {
         assert_eq!(r[4], 0.);
         let stocks = match i {
             0 => Some((4.30, 71.02)),
-            364 => Some((4.46, 17.16)),
-            365 => Some((7.46, 16.82)),
-            729 => Some((2.30, 17.26)),
-            730 => Some((2.30, 16.63)),
-            1094 => Some((0., 17.96)),
+            364 => Some((4.46, 16.69)),
+            365 => Some((7.46, 16.40)),
+            729 => Some((2.30, 17.06)),
+            730 => Some((2.30, 16.46)),
+            1094 => Some((0., 17.87)),
             _ => None,
         };
         if let Some((snow, soil)) = stocks {
@@ -64,7 +64,7 @@ fn established_perennial_consolidates_before_the_first_storm() {
     use std::{env, fs, path::Path, time::SystemTime};
 
     // Start the existing perennial deck with loose surface soil and a warm
-    // storm. Forest 273fb50d0 prints the reference depths in H1.element.dat.
+    // storm. Forest with initialized live canopy prints the reference depths in H1.element.dat.
     let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/delicate-game");
     let nonce = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
@@ -111,6 +111,6 @@ fn established_perennial_consolidates_before_the_first_storm() {
     assert_eq!(&row[..4], &["1", "1", "1", "80"]);
     let runoff: f32 = row[4].parse().unwrap();
     let peak: f32 = row[18].parse().unwrap();
-    assert!((runoff - 31.730).abs() < 0.0005, "runoff {runoff} mm");
-    assert!((peak - 82.668).abs() < 0.0005, "peak {peak} mm/h");
+    assert!((runoff - 31.425).abs() < 0.0005, "runoff {runoff} mm");
+    assert!((peak - 81.420).abs() < 0.0005, "peak {peak} mm/h");
 }

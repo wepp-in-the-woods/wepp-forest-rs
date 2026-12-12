@@ -29,6 +29,7 @@ impl Perennial {
             0.
         };
         Self {
+            live_mass: plant.mass,
             root_mass,
             root_15: root_mass
                 * if plant.root > 0.6 {
@@ -374,6 +375,8 @@ mod tests {
         let mut plant = Plant::new(&crop, 0.5, 0., 1.8);
         let mut residue = ResidueCover::new(&ini, &crop);
         let mut state = Perennial::new(&plant, &crop, 913.599976);
+        assert!(plant.mass > 0.);
+        assert_eq!(state.live_mass, plant.mass);
         let live_roots = (plant.root, state.root_mass, state.root_15);
         assert!((state.heat - 237.983826).abs() < 0.0001);
         let dates = YearlyPerennialData {
