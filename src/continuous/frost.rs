@@ -56,7 +56,7 @@ struct FrostLayerExchangeState {
     frzw_m: f32,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 struct FrostDepthSummary {
     frdp: f32,
     thdp: f32,
@@ -122,6 +122,7 @@ pub(super) struct Frost {
     controls: FrostParseOutput,
     ponded: f32,
     bottom_water: f32,
+    front_retired: bool,
     frozen_at_ingress: bool,
     daily_exchange: DailyExchange,
     cycles: u32,
@@ -1568,6 +1569,7 @@ impl Frost {
             controls,
             ponded: 0.,
             bottom_water: 0.,
+            front_retired: false,
             frozen_at_ingress: false,
             daily_exchange: DailyExchange::Inactive,
             cycles: 0,
@@ -1575,8 +1577,15 @@ impl Frost {
             frost_free_days: 0,
         }
     }
+    fn front_depths(&self) -> FrostDepthSummary {
+        if self.front_retired {
+            FrostDepthSummary::default()
+        } else {
+            Self::derived_frost_depths_from_fine_state(&self.fine)
+        }
+    }
     pub(super) fn pass_state(&self, infiltration_enabled: bool) -> PassFrost {
-        let depths = Self::derived_frost_depths_from_fine_state(&self.fine);
+        let depths = self.front_depths();
         let layers = self
             .exchange
             .iter()
@@ -1612,7 +1621,7 @@ impl Frost {
     }
     // SOIL reads yesterday's cycle count; CONTIN resets it before today's WINTER.
     pub(super) fn entering_soil_frost(&mut self) -> (f32, f32, f32, u32) {
-        let front = Self::derived_frost_depths_from_fine_state(&self.fine);
+        let front = self.front_depths();
         let cycles = self.cycles;
         if front.frdp > 0. {
             self.frost_free_days = 0;
@@ -1632,10 +1641,10 @@ impl Frost {
     }
 
     pub(super) fn surface_frozen(&self) -> bool {
-        Self::derived_frost_depths_from_fine_state(&self.fine).surface_frozen()
+        self.front_depths().surface_frozen()
     }
     pub(super) fn has_frost_front(&self) -> bool {
-        Self::derived_frost_depths_from_fine_state(&self.fine).frdp > 0.
+        self.front_depths().frdp > 0.
     }
     pub(super) fn frozen(&self) -> bool {
         self.has_frost_front() || self.fine[0].slsic_m >= 1e-5
@@ -1643,6 +1652,10 @@ impl Frost {
     pub(super) fn ingress(&mut self, col: &Column) {
         self.daily_exchange = DailyExchange::Inactive;
         let mut start = 0;
+        // Forest src/winter.for resets the four front depths below 0.1 mm.
+        // Keep the fine cells for the next FROSTN water exchange. Deriving
+        // the front again on warm days would keep WINTER active indefinitely.
+        self.front_retired = self.front_depths().frdp < 0.0001;
         let frozen = self.frozen();
         self.frozen_at_ingress = frozen;
         let mut shortfall = 0.;
@@ -1711,7 +1724,7 @@ impl Frost {
         snow: f32,
         density: f32,
     ) {
-        let depth = Self::derived_frost_depths_from_fine_state(&self.fine);
+        let depth = self.front_depths();
         if depth.frdp < 0.001 && self.fine[0].slsic_m < 0.00001 {
             if air >= 0. {
                 return;
@@ -1723,6 +1736,7 @@ impl Frost {
                 self.daily_exchange == DailyExchange::Inactive,
             );
         }
+        self.front_retired = false;
         self.daily_exchange = DailyExchange::Pending;
         let snow = snow as f32;
         let snow_k = Self::snow_k(density.into(), self.controls.ksnowf as f32);
@@ -1816,7 +1830,7 @@ impl Frost {
         }
         // WATDST updates FGCYCL after a completed freezing or thawing hour.
         if branch != 0. {
-            let thaw = Self::derived_frost_depths_from_fine_state(&self.fine).thdp;
+            let thaw = self.front_depths().thdp;
             if self.cycle_armed && thaw > 0.01 {
                 self.cycles += 1;
             }
@@ -2200,6 +2214,39 @@ mod conductivity_tests {
             let actual = f64::from(column.layers[0].frost_k);
             assert!((actual - expected).abs() <= 2e-5 * expected);
             assert!((column.layers[0].frost_mean_k - (1. + factor) * 2.5e-8).abs() < 1e-14);
+        }
+    }
+
+    #[test]
+    fn winter_retires_a_shallow_front_without_discarding_ice() {
+        // Conventional till, year 5 day 270. CONTIN selects WINTER with
+        // yesterday's depth. WINTER clears the summary before hour 1.
+        for (depth, active) in [(6.42715022e-5, false), (0.0001, true)] {
+            let (mut column, mut state) = p1_column_and_frost();
+            let ice = 6.1699393e-6;
+            state.fine[0].fgfrst = 2.;
+            state.fine[0].slfsd_m = depth;
+            state.fine[0].slsic_m = ice;
+            state.layers[0].frozen_depth_m = depth;
+            column.layers[0].ice = ice;
+            assert!(state.frozen());
+            let stock = column.total();
+            state.ingress(&column);
+            for _ in 0..24 {
+                state.hour(270, 5., 5., 0., 0., 1., 0.2, 0.006, 0., 0., 0., 0.);
+            }
+            state.finish(&mut column);
+            assert_eq!(state.frozen(), active);
+            assert_eq!(
+                state.pass_state(true).depth,
+                if active { depth } else { 0. }
+            );
+            assert_eq!(
+                state.entering_soil_frost().0,
+                if active { depth } else { 0. }
+            );
+            assert_eq!(state.fine[0].slsic_m, ice);
+            assert_eq!(column.total(), stock);
         }
     }
 
