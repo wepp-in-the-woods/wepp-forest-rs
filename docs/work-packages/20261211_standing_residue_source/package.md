@@ -1,6 +1,8 @@
 # Adding flat soybean residue changes the decay rate of standing corn
 
-**Confirmed Forest defect.** At Forest `80d95df43a5d33c23a655382819515042f451c26`, DECOMP computes the standing stock's daily decay using `oratea(iresd(1,iplane))`. Operation 10 adds material to a new flat cohort and changes IRESD(1) to its plant type. Standing corn then decays with the added material's coefficient. Rust `e56b45e81c27d291c7e90c0ba72d8ed3957e9d35` also selects the newest flat cohort's surface rate in `ResidueCover::decay_stocks`.
+**Closed.** Forest and Rust now track the surface cohort that owns standing material.
+
+**Parent evidence.** At Forest `80d95df43a5d33c23a655382819515042f451c26`, DECOMP computes the standing stock's daily decay using `oratea(iresd(1,iplane))`. Operation 10 adds material to a new flat cohort and changes IRESD(1) to its plant type. Standing corn then decays with the added material's coefficient. Rust `e56b45e81c27d291c7e90c0ba72d8ed3957e9d35` also selects the newest flat cohort's surface rate in `ResidueCover::decay_stocks`.
 
 ## First divergence
 
@@ -42,4 +44,10 @@ for case in corn soy; do
 done
 ~~~
 
-**Next action.** On repair authorization, verify standing residue identity through flat additions, daily decay and flattening, and check the destination type of any material laid on the ground.
+## Repair and verification
+
+Forest fix `d74e7021c` landed on the remote default branch at `c2f5fc1ab7ae4504a11569ed9323f8a7cf3cb9ce`. Rust was revised from parent `3d9f4e2`. Both models advance the standing source with each flat addition, retain its crop parameters when the oldest two cohorts merge, and route flattened material to that source. Partitioning a crop establishes a new standing source.
+
+The rebuilt Rust executable reports 0.15705071 kg/m² after day-306 natural fall on both decks. Forest reports 0.158637077 kg/m² after decay and 0.157050714 kg/m² after natural fall on each. The largest daily runoff difference and both full-period totals were 0 mm in each pair of 730 matched rows. The bounded regression also covers three successive additions, a scheduled cut, and subsequent crop partition in Rust.
+
+The locked Cargo workspace passed 230 tests. The release executable completed all 25 agricultural schedules and the harvest and contour checks. For future changes, rerun the Forest package's paired replay with the rebuilt Rust executable. The historical reproducer above remains tied to the parent. [Repaired Forest reproducer and input archive](https://github.com/wepp-in-the-woods/wepp-forest/tree/c2f5fc1ab7ae4504a11569ed9323f8a7cf3cb9ce/docs/work-packages/20261211_standing_residue_source)

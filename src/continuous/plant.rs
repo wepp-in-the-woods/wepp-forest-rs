@@ -201,6 +201,7 @@ pub(super) struct ResidueCover {
     cohorts: Vec<Cohort>,
     roots: Vec<DeadRoots>,
     standing: f32,
+    standing_slot: usize,
     standing_fraction: f32,
     basal: f32,
     harvest_mass: f32,
@@ -230,6 +231,7 @@ impl ResidueCover {
                 rate: res.residue_line[1] as f32,
             }],
             standing: 0.,
+            standing_slot: 0,
             standing_fraction: res.growth_line[3] as f32,
             basal,
             harvest_mass,
@@ -265,7 +267,7 @@ impl ResidueCover {
     }
 
     fn decay_stocks(&mut self, stand_idx: f32, flat_idx: f32) {
-        self.standing *= (-stand_idx * self.cohorts[0].surface_rate).exp();
+        self.standing *= (-stand_idx * self.cohorts[self.standing_slot].surface_rate).exp();
         for c in &mut self.cohorts {
             let flat = (-flat_idx * c.surface_rate).exp();
             c.buried = (c.buried * flat).max(1e-5);
@@ -294,8 +296,8 @@ impl ResidueCover {
         self.standing += mass;
     }
     pub(super) fn add_flat(&mut self, mass: f32) {
-        self.cohorts[0].ridge += mass;
-        self.cohorts[0].rill += mass;
+        self.cohorts[self.standing_slot].ridge += mass;
+        self.cohorts[self.standing_slot].rill += mass;
     }
     pub(super) fn thermal_depth(&self, w: f32) -> f32 {
         self.cohorts
@@ -335,11 +337,16 @@ impl ResidueCover {
     }
 
     pub(super) fn add_residue(&mut self, added: &PlantCroplandData, mass: f32) {
+        if self.standing_slot == 2 {
+            // The pooled oldest cohort must keep the standing crop's parameters.
+            self.cohorts.swap(1, 2);
+        }
         self.start_cohort(added, mass);
-        self.standing_fraction = added.growth_line[3] as f32;
+        self.standing_slot = (self.standing_slot + 1).min(2);
     }
 
     pub(super) fn partition(&mut self, crop: &PlantCroplandData, row_width: f32, peak_mass: f32) {
+        self.standing_slot = 0;
         self.start_cohort(crop, 0.);
         self.standing_fraction = crop.growth_line[3] as f32;
         #[allow(clippy::approx_constant)]
@@ -411,7 +418,7 @@ impl ResidueCover {
     pub(super) fn flatten(&mut self) {
         let prior = self.standing.max(1e-5);
         self.standing = prior * self.standing_fraction;
-        let c = &mut self.cohorts[0];
+        let c = &mut self.cohorts[self.standing_slot];
         c.ridge = c.ridge.max(1e-5) + (prior - self.standing);
         c.rill = c.rill.max(1e-5) + (prior - self.standing);
     }
@@ -433,7 +440,7 @@ impl ResidueCover {
         op: &openwepp_input_contract::parsers::management::OperationCroplandData,
         w: f32,
     ) {
-        let (mfo, _) = super::tillage::intensities(op, self.cohorts[0].mfocod);
+        let (mfo, _) = super::tillage::intensities(op, self.cohorts[self.standing_slot].mfocod);
         let moved = super::tillage::flatten(&mut self.standing, mfo);
         self.add_flat(moved);
         for c in &mut self.cohorts {
@@ -493,6 +500,49 @@ fn decay_indices(temp: f32, rain: f32, water: f32, porosity: f32) -> (f32, f32) 
 mod annual_tests {
     use super::*;
 
+    fn flat_amendment() -> PlantCroplandData {
+        PlantCroplandData {
+            crunit: String::new(),
+            canopy_line: [1.; 10],
+            growth_line: [1.; 8],
+            mfocod: 1,
+            residue_line: [0.015, 0., 1., 1., 1., 1., 1., 1., 1., 1.],
+            terminal_line: [0.; 3],
+            rcc: None,
+            routing: None,
+        }
+    }
+
+    #[test]
+    fn flat_additions_preserve_the_standing_crop_through_the_oldest_slot() {
+        let mut cover = ResidueCover {
+            cohorts: vec![Cohort {
+                surface_rate: 0.0065,
+                ..Default::default()
+            }],
+            roots: vec![],
+            standing: 0.158700317,
+            standing_slot: 0,
+            standing_fraction: 0.99,
+            basal: 0.,
+            harvest_mass: 1.,
+        };
+        let added = flat_amendment();
+        for _ in 0..3 {
+            cover.add_residue(&added, 0.1);
+        }
+        cover.decay_stocks(0.0613139085, 0.);
+        assert!((cover.standing - 0.158637077).abs() < 1e-7);
+        let ridge = cover.cohorts[2].ridge;
+        cover.flatten();
+        assert!((cover.standing - 0.157050714).abs() < 1e-7);
+        cover.cut_standing(0.5);
+        assert!((cover.cohorts[2].ridge - ridge - (0.158637077 - cover.standing)).abs() < 1e-7);
+        assert_eq!(cover.cohorts[0].ridge, 0.1);
+        cover.partition(&added, 1., 1.);
+        assert_eq!(cover.standing_slot, 0);
+    }
+
     #[test]
     fn day_106_mixed_residue_keeps_crop_rates() {
         let input = 0.00570892636;
@@ -511,20 +561,12 @@ mod annual_tests {
                 rate: 0.03,
             }],
             standing: 0.,
+            standing_slot: 0,
             standing_fraction: 0.,
             basal: 0.,
             harvest_mass: 0.,
         };
-        let added = PlantCroplandData {
-            crunit: String::new(),
-            canopy_line: [1.; 10],
-            growth_line: [1.; 8],
-            mfocod: 1,
-            residue_line: [0.015, 0., 1., 1., 1., 1., 1., 1., 1., 1.],
-            terminal_line: [0.; 3],
-            rcc: None,
-            routing: None,
-        };
+        let added = flat_amendment();
         cover.add_residue(&added, input);
         cover.decay_stocks(0., index);
         let older = cover.cohorts[1];
@@ -572,6 +614,7 @@ mod annual_tests {
                             .collect(),
                         roots: vec![],
                         standing: stand,
+                        standing_slot: 0,
                         standing_fraction: 1.,
                         basal: 0.,
                         harvest_mass: 0.,
@@ -625,6 +668,7 @@ mod annual_tests {
                         .collect(),
                     roots: vec![],
                     standing,
+                    standing_slot: 0,
                     standing_fraction: 1.,
                     basal: 0.,
                     harvest_mass: 0.,
@@ -661,6 +705,7 @@ mod annual_tests {
             }],
             roots: vec![],
             standing: 0.13424,
+            standing_slot: 0,
             standing_fraction: 0.99,
             basal: 0.,
             harvest_mass: 0.,
@@ -721,6 +766,7 @@ mod annual_tests {
                     rate: 0.03,
                 }],
                 standing: 0.,
+                standing_slot: 0,
                 standing_fraction: 0.,
                 basal: 0.,
                 harvest_mass: 0.,
