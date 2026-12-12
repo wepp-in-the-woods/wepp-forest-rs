@@ -1111,7 +1111,7 @@ impl Frost {
         snow_conductivity_w_m_k: f32,
         residue_depth_m: f32,
         residue_conductivity_w_m_k: f32,
-    ) -> (usize, f32) {
+    ) -> (usize, f32, Option<f32>) {
         let mut resistance_m2_c_w = 0.0;
         if snow_depth_m > SIMIMPL29_MIN_CONDUCTIVE_SNOW_DEPTH_M
             && snow_conductivity_w_m_k > WB11_ZERO_THRESHOLD
@@ -1127,6 +1127,7 @@ impl Frost {
             return (
                 0,
                 resistance_m2_c_w + fine_layers[0].fine_layer_thickness_m / 2. / 1.75,
+                Some(resistance_m2_c_w),
             );
         }
         // MLTTP starts above the profile bottom and checks the previous
@@ -1150,7 +1151,7 @@ impl Frost {
             );
             resistance_m2_c_w += path / if k > 0. { k } else { 1.75 };
         }
-        (working, resistance_m2_c_w)
+        (working, resistance_m2_c_w, None)
     }
 
     fn thaw_fine_top_with_resistance_feedback(
@@ -1180,8 +1181,8 @@ impl Frost {
                 break;
             };
             let previous_thickness = fine_layers[index].slfsd_m;
-            let resistance_m2_c_w = carried_resistance.unwrap_or_else(|| {
-                let (working, resistance) = Self::thaw_surface_heat_path(
+            let (resistance_m2_c_w, shallow_cover) = carried_resistance.unwrap_or_else(|| {
+                let (working, resistance, cover) = Self::thaw_surface_heat_path(
                     fine_layers,
                     water_layers,
                     ksoil,
@@ -1196,7 +1197,7 @@ impl Frost {
                 if entering_hour && fine_layers[working].slsic_m == 0. {
                     remaining_seconds -= 1.;
                 }
-                resistance
+                (resistance, cover)
             });
             entering_hour = false;
             let top_flux_w_m2 = surface_temp_c / resistance_m2_c_w;
@@ -1223,11 +1224,15 @@ impl Frost {
             {
                 break;
             }
-            // MLTTP extends the existing resistance after clearing a cell.
+            // MLTTP uses the half-cell minimum for the first flux only.
+            // At the first boundary replace it with the whole thawed cell.
             if !fine_layers[index].active_front() {
-                let mut resistance = resistance_m2_c_w;
+                let cover = shallow_cover.filter(|_| index == 0);
+                let mut resistance = cover.unwrap_or(resistance_m2_c_w);
                 for (offset, cell) in fine_layers[index..].iter().enumerate() {
-                    let path = if offset == 0 {
+                    let path = if offset == 0 && cover.is_some() {
+                        cell.fine_layer_thickness_m
+                    } else if offset == 0 {
                         previous_thickness - cell.slfsd_m
                     } else if cell.fgfrst == 0. || cell.fgfrst == 3. {
                         Self::fine_layer_unfrozen_depth_m(cell)
@@ -1242,12 +1247,14 @@ impl Frost {
                     );
                     if k > 0. {
                         resistance += path / k;
+                    } else if offset == 0 && cover.is_some() {
+                        resistance += path / 1.75;
                     }
                     if offset > 0 && cell.active_front() {
                         break;
                     }
                 }
-                carried_resistance = Some(resistance);
+                carried_resistance = Some((resistance, None));
             }
         }
     }
@@ -2647,7 +2654,7 @@ mod tests {
         for (residual_ice, expected_path) in [(0., 0.02 - cells[1].slfsd_m), (0.00001, 0.01)] {
             // MLTTP steps back if the preceding cell still contains ice.
             cells[0].slsic_m = residual_ice;
-            let (_, resistance) = Frost::thaw_surface_heat_path(
+            let (_, resistance, _) = Frost::thaw_surface_heat_path(
                 &cells,
                 std::slice::from_ref(&layer),
                 1.,
@@ -3150,7 +3157,55 @@ mod tests {
     }
 
     #[test]
-    fn surface_thaw_carries_resistance_across_a_zero_thickness_front() {
+    fn thaw_crossing_day79() {
+        let mut cells: Vec<_> = (1..=10)
+            .map(|i| FrostFineLayerState {
+                bottom_depth_m: i as f32 * 0.01,
+                layer_index: 1,
+                fine_layer_thickness_m: 0.01,
+                ..Default::default()
+            })
+            .collect();
+        cells[0].slsw_theta = 0.131873339;
+        cells[0].slsic_m = 0.000880677602;
+        cells[1].slsw_theta = 0.152819306;
+        cells[1].slfsd_m = 0.00506095961;
+        cells[1].slsic_m = 0.000673222006;
+        cells[1].fgfrst = 2.;
+        let layer = FrostLayerWaterState {
+            layer_index: 1,
+            fine_layer_count: 10,
+            dg_m: 0.1,
+            fine_layer_thickness_m: 0.01,
+            bulk_density_kg_m3: 1200.,
+            ..Default::default()
+        };
+        for (depth, flag, expected_mm) in [(0.01, 1., 0.14336183), (0.0095, 3., 0.14125936)] {
+            let mut cells = cells.clone();
+            cells[0].slfsd_m = depth;
+            cells[0].fgfrst = flag;
+            Frost::thaw_fine_top_with_resistance_feedback(
+                &mut cells,
+                &mut [FrostLayerExchangeState::default()],
+                std::slice::from_ref(&layer),
+                15.1642628,
+                0.,
+                1.,
+                0.00541908201,
+                0.05,
+                1.,
+                &mut 0.,
+            );
+            let ice_mm = cells[1].slsic_m * 1000.;
+            // Day 79 hour 10. The independent series resistance and latent heat
+            // calculation is in docs/work-packages/20261212_surface_thaw.
+            assert_eq!(cells[0].slsic_m, 0.);
+            assert!((ice_mm - expected_mm).abs() < 1e-5);
+        }
+    }
+
+    #[test]
+    fn surface_thaw_counts_the_full_cell_after_clearing_a_zero_thickness_front() {
         let cell = FrostFineLayerState {
             layer_index: 1,
             fine_layer_thickness_m: 0.01,
@@ -3167,8 +3222,8 @@ mod tests {
                 ..cell
             },
         ];
-        // Zero retreat in the first cell adds zero resistance. The same
-        // 10 W/m² flux therefore supplies both cells for the whole hour.
+        // The marker melts in 335 s at 10 W/m². The next front lies
+        // beneath 10 mm of thawed soil, including the released water.
         let temp = 10. * 0.005 / 1.75;
         let mut ponded = 0.;
         Frost::thaw_fine_top_with_resistance_feedback(
@@ -3187,7 +3242,9 @@ mod tests {
             &mut ponded,
         );
         assert_eq!(cells[0].slsic_m, 0.);
-        let expected = 0.00101 - 36000. / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3;
+        let k = Frost::unfrozen_soil_conductivity_w_m_k(0.001, 1300., 1.);
+        let expected =
+            0.001 - temp * k / 0.01 * (3600. - 335.) / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3;
         assert!((cells[1].slsic_m - expected).abs() < 1e-9);
     }
 
