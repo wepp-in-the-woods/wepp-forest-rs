@@ -1,0 +1,21 @@
+--- a/src/watbal_hourly.for
++++ b/src/watbal_hourly.for
+@@ -321,4 +321,6 @@
+    10   continue
++        write(*,*) 'OPENWB',sum(soilw(1:nsl(iplane),iplane)),
++     1    snodpy(iplane)*densg(iplane)/1000.,pintlv(iplane)
+ c
+       end if
+ c
+@@ -1146,6 +1148,11 @@
+      1      thetdr(i,iplane)*frozen(i,iplane)
+         frozwt = frozwt + soilf(i,iplane)
+ 95    continue
++      write(*,*) 'DAYWB',iplane,year,sdate,prcp,rm/1000.,
++     1 runoff(iplane),ep(iplane),es(iplane)+eres(iplane),
++     2 sep(iplane),sbrunf(iplane),watcon(iplane)+frozwt,
++     3 snodpy(iplane)*densg(iplane)/1000.,pintlv(iplane),
++     4 watpdg(iplane),watbtm(iplane)
+ c
+ c       -------- Write output to Soil File.
+         tsmf = 0.0

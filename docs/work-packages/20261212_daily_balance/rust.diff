@@ -1,0 +1,20 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -414,6 +414,7 @@
+                 phase.crop.canopy_line[2] != 0. || phase.crop.residue_line[0] != 0.
+                     || p.jdplt > 0 || p.jdstop > 0 || matches!(p.mgtopt, 1 | 2) || phase.surface.is_some())
+         });
++        eprintln!("OPENWB {} {} 0", column.total(), pack.swe());
+         let mut temperatures = perennial::TemperatureHistory::default();
+         let mut perennial = None;
+         let mut annual_state = annual::Annual::default();
+@@ -1126,6 +1127,9 @@
+                     annual_state.water_stress = 1.;
+                 }
+             }
++            let (pond, bottom) = frost.as_ref().map_or((0.,0.), |f| {let p=f.pass_state(true);(p.ponded,p.bottom_water)});
++            eprintln!("DAYWB {} {year} {julian} {rain_m} {liquid} {q} {ep} {es} {deep} {lateral} {} {} {} {pond} {bottom}",
++                      index+1, column.total(), pack.swe(), annual_state.carry);
+             Ok(Daily {
+                 contour,
+                 harvest,
