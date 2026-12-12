@@ -1,0 +1,23 @@
+--- a/src/contin.for
++++ b/src/contin.for
+@@ -1505,6 +1505,8 @@
+             if(index(elementsm,'*').ne.0)
+      1        write(elementsm,'(es7.0)') watcon * 1000
+ c     ELEMENT_SM_END
++                write(*,*) "AGVAL",iplane,year-ibyear+1,
++     1            sdate,tmpvar,ofelod(iplane)
+                 write (33,1200) iplane, day, mon, year - ibyear + 1,
+      1              prcp * 1000.0,
+      1              runoff(iplane) * 1000.0,
+--- a/src/sedout.for
++++ b/src/sedout.for
+@@ -482,6 +482,9 @@
+ c           use lower precision only where it would print stars.
+           call wepp_observe('CE_WRITE',year,sdate,0,iplane,0,
+      1      ofelod(iplane),avsole)
++            if(ifofe.eq.1) write(*,*) "AGVAL",iplane,
++     1        year-ibyear+1,sdate,peakro(iplane)*3.6e06,
++     1        ofelod(iplane)
+ c     ELEMENT_PEAK_BEGIN
+             write(elementpeak,'(f7.3)') peakro(iplane)*3.6e06
+             if(index(elementpeak,'*').ne.0)
