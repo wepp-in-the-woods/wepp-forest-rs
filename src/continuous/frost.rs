@@ -1103,6 +1103,8 @@ impl Frost {
         }
     }
 
+    // Return the starting cell, total resistance and the portion above
+    // the starting cell that remains unchanged when that cell melts.
     fn thaw_surface_heat_path(
         fine_layers: &[FrostFineLayerState],
         water_layers: &[FrostLayerWaterState],
@@ -1112,7 +1114,7 @@ impl Frost {
         snow_conductivity_w_m_k: f32,
         residue_depth_m: f32,
         residue_conductivity_w_m_k: f32,
-    ) -> (usize, f32, Option<f32>) {
+    ) -> (usize, f32, f32) {
         let mut resistance_m2_c_w = 0.0;
         if snow_depth_m > SIMIMPL29_MIN_CONDUCTIVE_SNOW_DEPTH_M
             && snow_conductivity_w_m_k > WB11_ZERO_THRESHOLD
@@ -1128,7 +1130,7 @@ impl Frost {
             return (
                 0,
                 resistance_m2_c_w + fine_layers[0].fine_layer_thickness_m / 2. / 1.75,
-                Some(resistance_m2_c_w),
+                resistance_m2_c_w,
             );
         }
         // MLTTP starts above the profile bottom and checks the previous
@@ -1138,8 +1140,10 @@ impl Frost {
         if working > 0 && fine_layers[working - 1].slsic_m > 0. {
             working -= 1;
         }
+        let mut above = resistance_m2_c_w;
         for (i, cell) in fine_layers[..=working].iter().enumerate() {
             let path = if i == working {
+                above = resistance_m2_c_w;
                 Self::fine_layer_unfrozen_depth_m(cell)
             } else {
                 cell.fine_layer_thickness_m
@@ -1152,7 +1156,7 @@ impl Frost {
             );
             resistance_m2_c_w += path / if k > 0. { k } else { 1.75 };
         }
-        (working, resistance_m2_c_w, None)
+        (working, resistance_m2_c_w, above)
     }
 
     fn thaw_fine_top_with_resistance_feedback(
@@ -1181,9 +1185,8 @@ impl Frost {
             else {
                 break;
             };
-            let previous_thickness = fine_layers[index].slfsd_m;
-            let (resistance_m2_c_w, shallow_cover) = carried_resistance.unwrap_or_else(|| {
-                let (working, resistance, cover) = Self::thaw_surface_heat_path(
+            let (resistance_m2_c_w, above_cell) = carried_resistance.unwrap_or_else(|| {
+                let (working, resistance, above) = Self::thaw_surface_heat_path(
                     fine_layers,
                     water_layers,
                     ksoil,
@@ -1198,7 +1201,10 @@ impl Frost {
                 if entering_hour && fine_layers[working].slsic_m == 0. {
                     remaining_seconds -= 1.;
                 }
-                (resistance, cover)
+                (
+                    resistance,
+                    if working == index { above } else { resistance },
+                )
             });
             entering_hour = false;
             let top_flux_w_m2 = surface_temp_c / resistance_m2_c_w;
@@ -1225,37 +1231,32 @@ impl Frost {
             {
                 break;
             }
-            // MLTTP uses the half-cell minimum for the first flux only.
-            // At the first boundary replace it with the whole thawed cell.
+            // MLTTP mixes meltwater throughout the cleared cell. Replace
+            // the old partial path or starting minimum with the whole cell.
             if !fine_layers[index].active_front() {
-                let cover = shallow_cover.filter(|_| index == 0);
-                let mut resistance = cover.unwrap_or(resistance_m2_c_w);
+                let mut resistance = above_cell;
                 for (offset, cell) in fine_layers[index..].iter().enumerate() {
-                    let path = if offset == 0 && cover.is_some() {
-                        cell.fine_layer_thickness_m
-                    } else if offset == 0 {
-                        previous_thickness - cell.slfsd_m
-                    } else if cell.fgfrst == 0. || cell.fgfrst == 3. {
-                        Self::fine_layer_unfrozen_depth_m(cell)
-                    } else {
-                        0.
-                    };
+                    let above = resistance;
                     let layer = &water_layers[cell.layer_index - 1];
                     let k = Self::unfrozen_soil_conductivity_w_m_k(
                         cell.slsw_theta,
                         layer.bulk_density_kg_m3,
                         ksoil,
                     );
-                    if k > 0. {
-                        resistance += path / k;
-                    } else if offset == 0 && cover.is_some() {
-                        resistance += path / 1.75;
-                    }
-                    if offset > 0 && cell.active_front() {
+                    if !cell.active_front() {
+                        if k > 0. {
+                            resistance += cell.fine_layer_thickness_m / k;
+                        } else if offset == 0 {
+                            resistance += cell.fine_layer_thickness_m / 1.75;
+                        }
+                    } else {
+                        if cell.fgfrst == 3. && k > 0. {
+                            resistance += Self::fine_layer_unfrozen_depth_m(cell) / k;
+                        }
+                        carried_resistance = Some((resistance, above));
                         break;
                     }
                 }
-                carried_resistance = Some((resistance, None));
             }
         }
     }
@@ -3214,6 +3215,93 @@ mod tests {
         assert!(thawed);
         assert!(cells[0].slsic_m > 0.);
         assert_eq!(remaining, 0.);
+    }
+
+    #[test]
+    fn day5_mixed_thaw_path() {
+        let layer = FrostLayerWaterState {
+            layer_index: 1,
+            fine_layer_count: 10,
+            dg_m: 0.1,
+            fine_layer_thickness_m: 0.01,
+            bulk_density_kg_m3: 1200.,
+            ..Default::default()
+        };
+        // Re-enter at the exact same mixed boundary. The original
+        // day 5 case starts in cell 1. Also retain the path above cell 3.
+        for (n, ice) in [
+            (0, 0.259235233 * 0.00225696689),
+            (0, 0.000537114625),
+            (0, 0.00059),
+            (1, 0.00032),
+            (2, 0.00046),
+        ] {
+            let mut cells: Vec<_> = (1..=10)
+                .map(|i| FrostFineLayerState {
+                    bottom_depth_m: i as f32 * 0.01,
+                    layer_index: 1,
+                    fine_layer_thickness_m: 0.01,
+                    ..Default::default()
+                })
+                .collect();
+            for cell in &mut cells[..n] {
+                cell.slsw_theta = 0.22;
+            }
+            cells[n].slsw_theta = 0.259235233;
+            cells[n].slfsd_m = 0.00225696689;
+            cells[n].slsic_m = ice;
+            cells[n].fgfrst = 3.;
+            cells[n + 1].slsw_theta = 0.254438132;
+            cells[n + 1].slfsd_m = 0.01;
+            cells[n + 1].slsic_m = 0.00231112028;
+            cells[n + 1].fgfrst = 1.;
+            let second = cells[n + 1].clone();
+            let layers = std::slice::from_ref(&layer);
+            let path = |cells: &[FrostFineLayerState]| {
+                Frost::thaw_surface_heat_path(
+                    cells,
+                    layers,
+                    1.,
+                    Frost::derived_frost_depths_from_fine_state(cells),
+                    0.,
+                    1.,
+                    0.00537146302,
+                    0.05,
+                )
+                .1
+            };
+            // In the two-crossing case, first clear a fully frozen
+            // surface cell and then visit the partly thawed second cell.
+            let mut boundary = cells.clone();
+            let first_seconds = if n == 1 {
+                cells[0].fgfrst = 1.;
+                cells[0].slfsd_m = 0.01;
+                cells[0].slsic_m = 0.0001;
+                boundary[0].slsw_theta = 0.0001 / 0.01;
+                0.0001 * 335e6 * path(&cells) / 8.82621574
+            } else {
+                0.
+            };
+            let seconds = first_seconds + ice * 335e6 * path(&boundary) / 8.82621574;
+            Frost::thaw_fine_top_with_resistance_feedback(
+                &mut cells,
+                &mut [FrostLayerExchangeState::default()],
+                layers,
+                8.82621574,
+                0.,
+                1.,
+                0.00537146302,
+                0.05,
+                1.,
+                &mut 0.,
+            );
+            let observed = cells[n + 1].slsic_m * 1000.;
+            cells[n + 1] = second;
+            let expected = 1000. * cells[n + 1].slsic_m
+                - 8.82621574 / path(&cells) * (3600. - seconds) / 335000.;
+            assert_eq!(cells[n].slsic_m, 0.);
+            assert!((observed - expected).abs() < 2e-6);
+        }
     }
 
     #[test]
