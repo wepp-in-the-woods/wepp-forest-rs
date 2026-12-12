@@ -15,23 +15,24 @@ pub(super) fn row_width(dates: &YearlyAnnualFallowData, crop: &PlantCroplandData
 
 // NOWUP changes the active yearly scenario after this day's outputs.
 pub(super) fn switch_day(
-    harvest: usize,
-    next: &YearlyAnnualFallowData,
+    current_end: usize,
+    next_planting: usize,
+    next_harvest: usize,
     surface: Option<&SurfaceScenario>,
 ) -> usize {
-    let mut switch = next.jdplt.saturating_sub(1);
+    let mut switch = next_planting.saturating_sub(1);
     if let Some(surface) = surface {
         for event in &surface.operations {
             let before = event.mdate.saturating_sub(1);
-            if before < switch && before > harvest {
+            if before < switch && before >= current_end {
                 switch = before;
             }
         }
     }
-    if next.jdharv < next.jdplt {
-        switch = switch.max(next.jdharv);
+    if next_harvest < next_planting {
+        switch = switch.max(next_harvest);
     }
-    if switch == 0 { harvest } else { switch }
+    switch.max(current_end)
 }
 #[derive(Default)]
 pub(super) struct Annual {
@@ -99,24 +100,32 @@ impl Annual {
         radiation: f32,
         depth: f32,
         required_heat: f32,
-    ) {
+    ) -> Option<f32> {
         let planting = day == dates.jdplt;
         if self.herbicide_killed && !planting {
-            return;
+            return None;
         }
         let treatment = matches!(dates.extension,
             Some(YearlyAnnualExtension::Herbicide { jdherb }) if jdherb != 0 && day == jdherb);
         if planting || treatment || day == dates.jdharv {
+            let mut grain = None;
             if treatment {
                 // PTGRA clears vegetative dry matter at planting, before treatment.
-                residue.herbicide(if planting { 0. } else { plant.mass }, self.root_15);
+                residue.herbicide(
+                    if planting { 0. } else { plant.mass },
+                    self.root_15,
+                    self.root_mass,
+                );
             } else if day == dates.jdharv {
                 if self.senescence_days == 0 {
                     residue.partition(crop, row_width(dates, crop), self.max_mass);
                 }
-                let harvested = self.harvest_index * self.max_mass;
+                // The harvest index uses peak biomass. Only dry matter still
+                // in the stand can leave as grain after senescence.
+                let harvested = (self.harvest_index * self.max_mass).min(plant.mass.max(0.));
+                grain = Some(harvested);
                 let part = crop.canopy_line[7] as f32 / crop.growth_line[7] as f32;
-                residue.harvest(plant.mass - harvested, part, self.root_15);
+                residue.harvest(plant.mass - harvested, part, self.root_15, self.root_mass);
             }
             let carry = self.carry;
             *self = Self {
@@ -130,7 +139,7 @@ impl Annual {
             plant.height = 0.;
             plant.root = 0.;
             plant.lai = 0.;
-            return;
+            return grain;
         }
         let growing = if dates.jdplt < dates.jdharv {
             day >= dates.jdplt && day <= dates.jdharv
@@ -138,7 +147,7 @@ impl Annual {
             day >= dates.jdplt || day <= dates.jdharv
         };
         if !growing {
-            return;
+            return None;
         }
         let canopy = crop.canopy_line.map(|v| v as f32);
         let growth = crop.growth_line.map(|v| v as f32);
@@ -146,7 +155,7 @@ impl Annual {
         let degree_day = (temp - canopy[3]).max(0.);
         self.heat += degree_day;
         if self.heat < canopy[5] {
-            return;
+            return None;
         }
         let fraction = (self.heat / required_heat).min(1.);
         let previous = if self.harvest_index > 0. {
@@ -219,6 +228,7 @@ impl Annual {
                 residue.add_flat(prev - plant.mass);
             }
         }
+        None
     }
 }
 
@@ -226,6 +236,35 @@ impl Annual {
 mod tests {
     use super::*;
     use openwepp_input_contract::parsers::management::InitialCroplandData;
+
+    #[test]
+    fn phase_change_preserves_termination_and_next_phases_first_tillage() {
+        use openwepp_input_contract::parsers::management::{ScenarioMeta, SurfaceOperation};
+        let sequence = SurfaceScenario {
+            meta: ScenarioMeta {
+                name: "spring tillage".into(),
+                description: Default::default(),
+                landuse: 1,
+            },
+            ntill: 3,
+            operations: [105, 106, 130]
+                .map(|mdate| SurfaceOperation {
+                    mdate,
+                    op_ref: 1,
+                    tildep: 0.1,
+                    typtil: 1,
+                })
+                .to_vec(),
+        };
+        // The old alfalfa must live through day 105, its scheduled kill.
+        // The new phase owns the implement on 106 even though planting is on 130.
+        assert_eq!(switch_day(105, 130, 288, Some(&sequence)), 105);
+        // No-till: retain the old scenario through the day before planting.
+        assert_eq!(switch_day(105, 130, 288, None), 129);
+        // A spring implement from the next winter wheat schedule must not
+        // cause an unplanted winter crop to be harvested in summer.
+        assert_eq!(switch_day(100, 293, 183, Some(&sequence)), 183);
+    }
 
     fn corn_fixture() -> (
         PlantCroplandData,
@@ -260,6 +299,44 @@ mod tests {
             extension: None,
         };
         (crop, ini, dates)
+    }
+
+    #[test]
+    fn harvest_accounts_for_grain_and_remaining_shoot_mass() {
+        let (crop, ini, dates) = corn_fixture();
+        for (standing_crop, expected_grain) in [(0.8, 0.5), (0.3, 0.3)] {
+            let mut plant = Plant::unplanted(0.);
+            plant.mass = standing_crop;
+            let mut residue = ResidueCover::new(&ini, &crop);
+            residue.cover(&mut plant, 0.5);
+            let initial_residue = plant.standing + plant.residue;
+            let initial_roots = residue.dead_root();
+            let mut state = Annual {
+                root_mass: 0.5,
+                root_15: 0.125,
+                max_mass: 1.,
+                harvest_index: 0.5,
+                ..Annual::default()
+            };
+            let grain = state.step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &dates,
+                dates.jdharv,
+                20.,
+                500.,
+                1.8,
+                1700.,
+            );
+            assert_eq!(grain, Some(expected_grain));
+            assert_eq!(residue.deep_dead_roots, 0.375);
+            assert!((residue.dead_root() - initial_roots - 0.125).abs() < 1e-6);
+            assert_eq!(plant.mass, 0.);
+            residue.cover(&mut plant, 0.5);
+            let remaining = plant.residue + plant.standing - initial_residue;
+            assert!((standing_crop - expected_grain - remaining).abs() < 1e-6);
+        }
     }
 
     #[test]
@@ -308,10 +385,10 @@ mod tests {
         // Root pools just before the 1988/115 treatment (kg/m²).
         ini.terminal_line[0] = 0.0524070635;
         let mut residue = ResidueCover::new(&ini, &crop);
-        residue.herbicide(0., 0.0745444447);
-        residue.herbicide(0., 0.133717701);
+        residue.herbicide(0., 0.0745444447, 0.0745444447);
+        residue.herbicide(0., 0.133717701, 0.133717701);
         let before = residue.dead_root();
-        residue.herbicide(0., 0.0290106498);
+        residue.herbicide(0., 0.0290106498, 0.0290106498);
         assert!((residue.dead_root() - (before + 0.0290106498)).abs() < 1e-7);
     }
 

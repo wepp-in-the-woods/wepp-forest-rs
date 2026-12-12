@@ -178,6 +178,8 @@ struct Cohort {
 pub(super) struct ResidueCover {
     cohorts: Vec<Cohort>,
     roots: [f32; 3],
+    // Below the top 15 cm, dead roots do not contribute to surface erosion resistance.
+    pub(super) deep_dead_roots: f32,
     standing: f32,
     standing_fraction: f32,
     basal: f32,
@@ -204,6 +206,7 @@ impl ResidueCover {
                 diameter: res.canopy_line[9] as f32,
             }],
             roots: [ini.terminal_line[0] as f32, 0., 0.],
+            deep_dead_roots: 0.,
             standing: 0.,
             standing_fraction: res.growth_line[3] as f32,
             basal,
@@ -241,6 +244,7 @@ impl ResidueCover {
         self.standing *= (-stand_idx * self.surface_rate).exp();
         let flat = (-flat_idx * self.surface_rate).exp();
         let root = (-flat_idx * self.root_rate).exp();
+        self.deep_dead_roots *= root;
         for (c, r) in self.cohorts.iter_mut().zip(&mut self.roots) {
             c.buried = (c.buried * flat).max(1e-5);
             c.ridge = (c.ridge * flat).max(1e-5);
@@ -336,21 +340,37 @@ impl ResidueCover {
         self.harvest_mass =
             (peak_mass * (crop.canopy_line[7] as f32 / crop.growth_line[7] as f32)).max(0.1);
     }
-    pub(super) fn harvest(&mut self, mass: f32, part: f32, roots: f32) {
+    pub(super) fn harvest(&mut self, mass: f32, part: f32, shallow_roots: f32, total_roots: f32) {
         self.add_flat(mass * (1. - part));
         self.standing += mass * part;
-        self.transfer_roots(roots);
+        self.transfer_roots(shallow_roots, total_roots);
     }
 
-    pub(super) fn herbicide(&mut self, mass: f32, roots: f32) {
+    pub(super) fn terminate_perennial(
+        &mut self,
+        crop: &PlantCroplandData,
+        row_width: f32,
+        peak_mass: f32,
+        above_ground: f32,
+        shallow_roots: f32,
+        total_roots: f32,
+    ) {
+        self.partition(crop, row_width, peak_mass);
+        // Termination leaves new dry matter standing, with no transfer to the buried pool.
+        self.cohorts[0].buried = 0.;
+        self.herbicide(above_ground, shallow_roots, total_roots);
+    }
+
+    pub(super) fn herbicide(&mut self, mass: f32, shallow_roots: f32, total_roots: f32) {
         self.standing += mass;
-        self.transfer_roots(roots);
+        self.transfer_roots(shallow_roots, total_roots);
     }
 
-    fn transfer_roots(&mut self, roots: f32) {
+    fn transfer_roots(&mut self, shallow_roots: f32, total_roots: f32) {
+        self.deep_dead_roots += (total_roots - shallow_roots).max(0.);
         self.roots[2] += self.roots[1];
         self.roots[1] = self.roots[0];
-        self.roots[0] = roots;
+        self.roots[0] = shallow_roots;
     }
 
     pub(super) fn flatten(&mut self) {
@@ -444,6 +464,7 @@ mod annual_tests {
                     ..Default::default()
                 }],
                 roots: [0.; 3],
+                deep_dead_roots: 0.25,
                 standing: 0.,
                 standing_fraction: 0.,
                 basal: 0.,
@@ -452,6 +473,7 @@ mod annual_tests {
                 root_rate: 0.03,
             };
             cover.decay(1.05, 0., &column.layers, frozen);
+            assert!((cover.deep_dead_roots - 0.25 * (-0.03 * expected_index).exp()).abs() < 1e-6);
             assert!((cover.cohorts[0].ridge - (-0.03 * expected_index).exp()).abs() < 1e-6);
         }
     }

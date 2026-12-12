@@ -30,7 +30,7 @@ fn watershed_options(
     Ok((layout, sampling))
 }
 
-const USAGE: &str = "wepp-forest-rs run DECK.run [--output daily|element|outlet|boundary] [--trace YEAR JULIAN_DAY]\nwepp-forest-rs write-pass DECK.run HILL_ID > HILL.hbp\nwepp-forest-rs watershed pw0.run NEW_OUTPUT_DIR [--forest-sources] [--interval-average]\nwepp-forest-rs pass-boundary pw0.run [--forest-sources]\nwepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man\nwepp-forest-rs forcing CLIMATE.cli\nwepp-forest-rs infiltration EFFECTIVE_TIME_S PREVIOUS_M KS_M_S SUCTION_M\nwepp-forest-rs event";
+const USAGE: &str = "wepp-forest-rs run DECK.run [--output daily|element|outlet|boundary|harvest] [--trace YEAR JULIAN_DAY]\nwepp-forest-rs write-pass DECK.run HILL_ID > HILL.hbp\nwepp-forest-rs watershed pw0.run NEW_OUTPUT_DIR [--forest-sources] [--interval-average]\nwepp-forest-rs pass-boundary pw0.run [--forest-sources]\nwepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man\nwepp-forest-rs forcing CLIMATE.cli\nwepp-forest-rs infiltration EFFECTIVE_TIME_S PREVIOUS_M KS_M_S SUCTION_M\nwepp-forest-rs event";
 
 fn run() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = env::args().skip(1).collect();
@@ -59,10 +59,15 @@ fn run() -> Result<(), Box<dyn Error>> {
                 [flag, view, tail @ ..] if flag == "--output" => (
                     match view.as_str() {
                         "boundary" => wepp_forest_rs::continuous::Output::Boundary,
+                        "harvest" => wepp_forest_rs::continuous::Output::Harvest,
                         "element" => wepp_forest_rs::continuous::Output::Element,
                         "outlet" => wepp_forest_rs::continuous::Output::Outlet,
                         "daily" => wepp_forest_rs::continuous::Output::Daily,
-                        _ => return Err("expected daily, element, outlet or boundary".into()),
+                        _ => {
+                            return Err(
+                                "expected daily, element, outlet, boundary or harvest".into()
+                            );
+                        }
                     },
                     tail,
                 ),

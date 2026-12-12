@@ -26,12 +26,38 @@ def check_daily(path, years):
             raise ValueError("extra daily rows")
 
 
+def check_harvest(path, expected):
+    with path.open() as stream:
+        rows = csv.DictReader(stream)
+        fields = ["ofe", "simulation_year", "julian_day", "crop_type", "operation",
+                  "harvested_kg_m2"]
+        if rows.fieldnames != fields:
+            raise ValueError("invalid harvest CSV header")
+        actual = []
+        for row in rows:
+            mass = float(row["harvested_kg_m2"])
+            if int(row["ofe"]) != 1 or not math.isfinite(mass) or mass < 0:
+                raise ValueError(f"invalid harvested mass or OFE: {row}")
+            actual.append(tuple(row[key] for key in
+                                ("simulation_year", "julian_day", "crop_type", "operation")))
+        if actual != expected:
+            raise ValueError(f"expected harvests {expected}, found {actual}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path, help="new directory for decks and outputs")
     parser.add_argument("--binary", type=Path,
                         default=PACKAGE.parents[2] / "target/release/wepp-forest-rs")
+    parser.add_argument("--check-harvest", action="store_true",
+                        help="also verify the dated grain harvests and forage cuts")
     args = parser.parse_args()
+    harvests = {}
+    with (PACKAGE / "expected-harvest.csv").open() as stream:
+        for row in csv.DictReader(stream):
+            name = row.pop("management")
+            event = tuple(row[key] for key in ("simulation_year", "julian_day", "crop_type", "operation"))
+            harvests.setdefault(name, []).append(event)
     binary = args.binary.resolve(strict=True)
     args.destination.mkdir(parents=True, exist_ok=False)
     failed = 0
@@ -65,6 +91,18 @@ def main():
                     check_daily(daily, years)
                 except (ValueError, KeyError, TypeError) as exc:
                     error = str(exc)
+            if args.check_harvest and not error:
+                path = root / "harvest.csv"
+                with path.open("w") as stream:
+                    run = subprocess.run([binary, "run", "p2.run", "--output", "harvest"],
+                                         cwd=runs, stdout=stream, stderr=subprocess.PIPE, text=True)
+                if run.returncode:
+                    error = run.stderr.strip() or f"harvest exit {run.returncode}"
+                else:
+                    try:
+                        check_harvest(path, harvests.get(name, []))
+                    except (ValueError, KeyError, TypeError) as exc:
+                        error = str(exc)
             if error:
                 failed += 1
             print(f"{name}: {error or 'complete'}")

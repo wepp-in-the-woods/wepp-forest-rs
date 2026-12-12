@@ -19,6 +19,10 @@ cargo test --workspace --locked
 
 The example has one overland flow element (OFE) and 1,095 climate days. The CSV reports precipitation depth, storm duration and peak rainfall intensity. The infiltration command takes the effective ponded time (s), previous depth (m), effective conductivity (m/s) and suction term (m). For those inputs it returns about 0.011037 m. A full storm needs GRNA to determine when ponding starts and ends.
 
+## Agricultural management
+
+Use `wepp-forest-rs run DECK.run --output harvest` to report each annual grain harvest and perennial forage cut. Rows identify the OFE, simulation year, Julian day, one-based plant type in the management file, operation and exported dry mass in kg/m². Fallow periods have no harvest rows. The [agricultural management package](docs/work-packages/20261211_agricultural_management/package.md) includes the 25-deck replay and crop-operation checks.
+
 ## Continuous hillslope replay
 
 Run these commands from the Rust checkout. The Python comparator requires Linux x86-64 and a local Forest clone containing the reference commit. Give it a fresh destination for each run.

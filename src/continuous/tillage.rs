@@ -154,23 +154,26 @@ impl SoilState {
         state
     }
 
-    pub(super) fn advance(
+    pub(super) fn advance<'a>(
         &mut self,
         layers: &mut [Layer],
-        operation: Option<(&SurfaceOperation, &OperationCroplandData)>,
+        operations: impl Iterator<Item = (&'a SurfaceOperation, &'a OperationCroplandData)> + Clone,
         buried_total: f32,
     ) {
-        let operation = operation.filter(|(event, _)| event.tildep > 0.);
-        if let Some((_, op)) = operation.filter(|(_, op)| op.effect_line[6] > 0.) {
-            self.disturbance_days *= 1. - op.effect_line[5] as f32;
-        } else if self.rainfall > 0.01 {
+        let operations = operations.filter(|(event, _)| event.tildep > 0.);
+        if self.rainfall > 0.01 && !operations.clone().any(|(_, op)| op.effect_line[6] > 0.) {
             self.disturbance_days += 1.;
         }
         for till in &mut self.layers {
             till.age += 1.;
         }
-        if let Some((event, op)) = operation {
+        // Multiple implements can run on the same day. Apply them in file
+        // order and advance consolidation time just once for that day.
+        for (event, op) in operations {
             let disturbed = op.effect_line[5] as f32;
+            if op.effect_line[6] > 0. {
+                self.disturbance_days *= 1. - disturbed;
+            }
             self.initial_ridge = self.initial_ridge.max(op.effect_line[0] as f32).max(0.006);
             let n = if event.typtil == 2 || op.effect_line[6] <= 0. {
                 1
@@ -180,6 +183,7 @@ impl SoilState {
             self.initial_roughness = (op.effect_line[4] as f32 * disturbed
                 + self.roughness * (1. - disturbed))
                 .max(0.006);
+            self.roughness = self.initial_roughness;
             for (layer, till) in layers.iter_mut().zip(&mut self.layers).take(n) {
                 if op.effect_line[6] > 0. {
                     till.age = 0.;
@@ -260,16 +264,30 @@ P962 surface
             tildep: 0.102,
             typtil: 2,
         };
-        state.advance(&mut column.layers, Some((&event, &op)), 0.758150);
+        state.advance(&mut column.layers, std::iter::once((&event, &op)), 0.758150);
         assert!((column.layers[0].density - 800.4).abs() < 1e-4);
         assert!((column.layers[0].por - 0.662410).abs() < 1e-6);
         assert_eq!(column.layers[1].density, 1200.);
         assert_eq!(state.ridge_height, 0.025);
         assert_eq!(state.roughness, 0.015);
         assert_eq!(state.disturbance_days, 0.);
-        state.advance(&mut column.layers, None, 0.758150);
+        state.advance(&mut column.layers, std::iter::empty(), 0.758150);
         assert!((column.layers[0].density - 800.131).abs() < 0.001);
         assert_eq!(state.ridge_height, 0.025);
+
+        // Two implements on one date: the second mixes its roughness with
+        // the surface left by the first. Undisturbed subsoil ages one day.
+        let mut second = op.clone();
+        second.effect_line[4] = 0.025;
+        second.effect_line[5] = 0.5;
+        let age = state.layers[1].age;
+        state.advance(
+            &mut column.layers,
+            [(&event, &op), (&event, &second)].into_iter(),
+            0.758150,
+        );
+        assert!((state.roughness - 0.020).abs() < 1e-7);
+        assert_eq!(state.layers[1].age, age + 1.);
     }
 
     #[test]

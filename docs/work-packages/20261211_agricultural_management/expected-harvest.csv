@@ -1,0 +1,84 @@
+management,simulation_year,julian_day,crop_type,operation
+"Barley, conventional tillage, Palouse.man",1,227,1,grain
+"Barley, mulch tillage, Palouse.man",1,227,1,grain
+"Barley, no till, Palouse.man",1,227,1,grain
+"SprWht,WntrWht,Grbz_AS.man",1,196,2,grain
+"SprWht,WntrWht,Grbz_AS.man",2,227,3,grain
+"SprWht,WntrWht,Grbz_AS.man",3,227,1,grain
+alfalfa with cuttings.man,1,152,2,cutting
+alfalfa with cuttings.man,1,196,2,cutting
+alfalfa with cuttings.man,1,244,2,cutting
+alfalfa with cuttings.man,2,152,2,cutting
+alfalfa with cuttings.man,2,196,2,cutting
+alfalfa with cuttings.man,2,244,2,cutting
+alfalfa with cuttings.man,3,152,2,cutting
+alfalfa with cuttings.man,3,196,2,cutting
+alfalfa with cuttings.man,3,244,2,cutting
+alfalfa with cuttings.man,4,152,2,cutting
+alfalfa with cuttings.man,4,196,2,cutting
+alfalfa with cuttings.man,4,244,2,cutting
+alfalfa with cuttings.man,5,248,2,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- consv till.man",1,288,2,grain
+"corn,soybean,wheat,alfalfa(4yrs)- consv till.man",2,288,3,grain
+"corn,soybean,wheat,alfalfa(4yrs)- consv till.man",3,183,4,grain
+"corn,soybean,wheat,alfalfa(4yrs)- consv till.man",4,152,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- consv till.man",4,196,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- consv till.man",4,244,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- consv till.man",5,152,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- consv till.man",5,196,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- consv till.man",5,244,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- consv till.man",6,152,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- consv till.man",6,196,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- consv till.man",6,244,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- consv till.man",7,152,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- consv till.man",7,196,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- consv till.man",7,244,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- conv till.man",1,288,2,grain
+"corn,soybean,wheat,alfalfa(4yrs)- conv till.man",2,288,3,grain
+"corn,soybean,wheat,alfalfa(4yrs)- conv till.man",3,183,4,grain
+"corn,soybean,wheat,alfalfa(4yrs)- conv till.man",4,152,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- conv till.man",4,196,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- conv till.man",4,244,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- conv till.man",5,152,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- conv till.man",5,196,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- conv till.man",5,244,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- conv till.man",6,152,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- conv till.man",6,196,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- conv till.man",6,244,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- conv till.man",7,152,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- conv till.man",7,196,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- conv till.man",7,244,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- no till.man",1,288,2,grain
+"corn,soybean,wheat,alfalfa(4yrs)- no till.man",2,288,3,grain
+"corn,soybean,wheat,alfalfa(4yrs)- no till.man",3,183,4,grain
+"corn,soybean,wheat,alfalfa(4yrs)- no till.man",4,152,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- no till.man",4,196,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- no till.man",4,244,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- no till.man",5,152,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- no till.man",5,196,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- no till.man",5,244,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- no till.man",6,152,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- no till.man",6,196,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- no till.man",6,244,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- no till.man",7,152,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- no till.man",7,196,5,cutting
+"corn,soybean,wheat,alfalfa(4yrs)- no till.man",7,244,5,cutting
+"corn,soybean-fall moldboard plow.man",1,288,1,grain
+"corn,soybean-fall moldboard plow.man",2,288,2,grain
+"corn,soybean-fall mulch till.man",1,288,1,grain
+"corn,soybean-fall mulch till.man",2,288,2,grain
+"corn,soybean-no till.man",1,288,1,grain
+"corn,soybean-no till.man",2,288,2,grain
+"corn,soybean-spring chisel plow.man",1,288,1,grain
+"corn,soybean-spring chisel plow.man",2,288,2,grain
+corn-fall moldboard plow.man,1,288,1,grain
+corn-fall mulch till.man,1,288,1,grain
+corn-no till.man,1,288,1,grain
+corn-spring chisel plow.man,1,288,1,grain
+soybean-fall moldboard plow.man,1,288,2,grain
+soybean-fall mulch till.man,1,288,2,grain
+soybean-no till.man,1,288,2,grain
+soybean-spring chisel plow.man,1,288,2,grain
+"winter wheat, Conventional till.man",1,213,1,grain
+"winter wheat, continuous,no till.man",1,227,1,grain
+"winter wheat, mulch till.man",1,213,1,grain

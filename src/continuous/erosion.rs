@@ -125,6 +125,13 @@ pub fn route(
     }
     let spacing = surface.rill_spacing_m as f64;
     let gradient = surface.slope as f64;
+    // XINFLO and PARAM route a uniform furrow. Replicate its kg/m export
+    // across the field by contributing area before publishing toe loads.
+    let route_length = day
+        .contour
+        .map_or(plane.slplen, |row| f64::from(row.length));
+    let strip_scale = plane.slplen / route_length;
+    let hydraulic_length = day.contour.map_or(day.effective, |row| row.length);
     let sand = f64::from(top.sand);
     let clay = f64::from(top.clay);
     let silt = 1. - sand - clay;
@@ -132,7 +139,9 @@ pub fn route(
     let classes = particles(top)?;
     let slopes = ErosionShearSlopes {
         cnslp: gradient,
-        slpend: if runoff > 0. {
+        slpend: if day.contour.is_some() {
+            gradient
+        } else if runoff > 0. {
             plane.points.last().unwrap().slpinp
         } else {
             plane.points[0].slpinp
@@ -145,7 +154,7 @@ pub fn route(
         hmax_m: surface.max_height_m.into(),
         flivmx: surface.max_live_friction.into(),
     };
-    let discharge = f64::from(peak * day.effective);
+    let discharge = f64::from(peak * hydraulic_length);
     let hydraulics = erosion_rill_hydraulics(
         if discharge > 0. { discharge } else { inflow } * spacing,
         &slopes,
@@ -175,7 +184,7 @@ pub fn route(
         dead_root_mass_kg_m2: day.dead_root,
         buried_residue_mass_kg_m2: day.buried_residue,
         days_since_disturbance: day.age,
-        avg_slope: gradient,
+        avg_slope: day.contour.map_or(gradient, |row| row.field_grade.into()),
         ridge_height_m: day.ridge_height,
         rill_spacing_m: spacing,
         random_roughness_m: rough,
@@ -210,12 +219,12 @@ pub fn route(
         width,
     )?;
     let (diameter, gravity) = erosion_effective_particle(&classes)?;
-    let points = plane
-        .points
-        .iter()
-        .map(|point| (point.xinput, point.slpinp))
-        .collect::<Vec<_>>();
-    let segments = derive_wave1_slope_segments(&points, plane.slplen, gradient)?;
+    let points = if day.contour.is_some() {
+        vec![(0., gradient), (route_length, gradient)]
+    } else {
+        plane.points.iter().map(|p| (p.xinput, p.slpinp)).collect()
+    };
+    let segments = derive_wave1_slope_segments(&points, route_length, gradient)?;
     let inter_ofe =
         if let Some(previous) = boundary.as_ref().filter(|_| inflow > 0. && discharge > 0.) {
             // PARAM uses the donor's slopes with the receiver's cover and
@@ -263,12 +272,12 @@ pub fn route(
             peakro_m_s: peak.into(),
             runoff_depth_m: runoff.into(),
             qin_m2_s: inflow,
-            efflen_m: day.effective.into(),
-            slplen_m: plane.slplen,
-            cntlen_m: plane.slplen,
+            efflen_m: hydraulic_length.into(),
+            slplen_m: route_length,
+            cntlen_m: route_length,
             rspace_m: spacing,
             width_m: width,
-            field_width_m: plane.fwidth,
+            field_width_m: plane.fwidth * strip_scale,
             effdrn_s: duration,
             effdrr_s: if intensity.effdrr_s > 0. {
                 intensity.effdrr_s
@@ -311,7 +320,7 @@ pub fn route(
         shear: result.end_shear_coefficients,
         transport: result.end_transport_coefficients,
     });
-    Ok((width as f32, result.exported_sediment_kg_m))
+    Ok((width as f32, result.exported_sediment_kg_m * strip_scale))
 }
 
 pub fn particles(
