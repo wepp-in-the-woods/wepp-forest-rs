@@ -1,0 +1,41 @@
+--- a/src/decomp.for
++++ b/src/decomp.for
+@@ -328,6 +328,7 @@
+      1    t1, t2, tmpfac, swatfc, fwatfc, ferind, pszind,
+      1    tmpvr1, tmpvr2, tmpvr3, tmpvr4, tmpvr5, wght1,
+      1    env, rmagy, envinx,sumwat
++      real probe_in, probe_expected
+       integer sametil, i1, i2, numres, i, nowres
+ c
+ c     + + + LOCAL DEFINITIONS + + +
+@@ -600,6 +601,7 @@
+ c       **                                                         **
+ c       *************************************************************
+ c
++        probe_in = rilrm(nowres,iplane)
+         env = exp(-fenvin(nowres,iplane)*tmpvr1)
+ c
+         rilrm(nowres,iplane) = rilrm(nowres,iplane) * env
+@@ -608,6 +610,22 @@
+      1      0.00001
+         if (rigrm(nowres,iplane).lt.0.00001) rigrm(nowres,iplane) =
+      1      0.00001
++        if (iresd(nowres,iplane).gt.0) then
++          probe_expected = max(0.00001, probe_in *
++     1      exp(-fenvin(nowres,iplane)*oratea(iresd(nowres,iplane))
++     1      *ferind*pszind))
++          if (abs(probe_expected-rilrm(nowres,iplane)).gt.
++     1        4*epsilon(probe_in)*max(probe_expected,probe_in)) then
++            write(*,*) 'COHORT year day OFE slot types',year,sdate,
++     1        iplane,nowres,iresd(1,iplane),iresd(nowres,iplane)
++            write(*,*) 'rates index FI PS',oratea(iresd(1,iplane)),
++     1        oratea(iresd(nowres,iplane)),fenvin(nowres,iplane),
++     1        ferind,pszind
++            write(*,*) 'enter actual expected',probe_in,
++     1        rilrm(nowres,iplane),probe_expected
++            stop 41
++          endif
++        endif
+         rmogt(nowres,iplane) = wght1 * rigrm(nowres,iplane) + (1.0-wght1
+      1      ) * rilrm(nowres,iplane)
+ c

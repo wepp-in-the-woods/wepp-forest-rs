@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Confirmed Forest defect | [Mixed residue decay](20261211_mixed_residue_decay/package.md) | Review the first failing DECOMP update before changing either implementation. |
 | Completed | [Alfalfa cut interception](20261211_alfalfa_cut_interception/package.md) | Retain the paired live-stock regression and forage replay. |
 | Completed | [Same-day chisel operations](20261211_ag_chisel_schedule/package.md) | Use the native stock regression and the 25-deck replay for future tillage changes. |
 | Completed | [Agricultural management coverage](20261211_agricultural_management/package.md) | Use the 25-deck replay when changing agricultural growth, tillage or runoff. |
