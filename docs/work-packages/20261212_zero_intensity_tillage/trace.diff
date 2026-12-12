@@ -1,0 +1,22 @@
+--- a/src/decomp.for
++++ b/src/decomp.for
+@@ -800,2 +800,9 @@
+             do 70 nowres = 1, numres
++              if (year.eq.1.and.sdate.eq.305.and.i1.eq.6)
++     1          write(*,*) 'MIX_IN',year,sdate,iplane,nowres,
++     1          iresd(nowres,iplane),cf(iresd(nowres,iplane)),
++     1          mfo(i1,i2,iresd(nowres,iplane)),
++     1          rmfo(i1,i2,iresd(nowres,iplane)),
++     1          rigrm(nowres,iplane),rilrm(nowres,iplane),
++     1          smrm(nowres,iplane)
+ c             ------------ cover from flat residues (on ridges)
+@@ -849,2 +856,9 @@
+               end if
++              if (year.eq.1.and.sdate.eq.305.and.i1.eq.6)
++     1          write(*,*) 'MIX_OUT',year,sdate,iplane,nowres,
++     1          iresd(nowres,iplane),cf(iresd(nowres,iplane)),
++     1          mfo(i1,i2,iresd(nowres,iplane)),
++     1          rmfo(i1,i2,iresd(nowres,iplane)),
++     1          rigrm(nowres,iplane),rilrm(nowres,iplane),
++     1          smrm(nowres,iplane)
+    80       continue
