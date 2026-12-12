@@ -1,0 +1,18 @@
+--- a/src/decomp.for
++++ b/src/decomp.for
+@@ -694,4 +694,7 @@
+       else if (sdate.eq.jdcut(nowcrp,iplane)) then
+ c       ------ "remember" RMAGT
++        write(*,*) 'CUTBEFORE',year,sdate,iplane,numres,
++     1    rmagt(iplane),(rmogt(nowres,iplane),nowres=1,numres),
++     1    (iresd(nowres,iplane),nowres=1,numres)
+         rmagy = rmagt(iplane)
+ c       ------ re-compute standing residue mass
+@@ -708,4 +711,7 @@
+           rmogt(nowres,iplane) = rmogt(nowres,iplane) + tmpvr4
+    40   continue
++        write(*,*) 'CUTAFTER',year,sdate,iplane,numres,
++     1    rmagt(iplane),(rmogt(nowres,iplane),nowres=1,numres),
++     1    (iresd(nowres,iplane),nowres=1,numres)
+ c
+ c     *** L1 ELSE-IF ***

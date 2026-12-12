@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Confirmed Forest defect | [Standing residue cut](20261211_standing_residue_cut/package.md) | Repair the repeated DECOMP transfer on authorization and check the Rust equivalent. |
 | Completed | [Winter wheat after silage](20261211_winter_silage_replant/package.md) | Retain the winter replant and summer post-cut regressions. |
 | Completed | [Annual silage cutter height](20261211_silage_cut_height/package.md) | Retain the same-input PTGRA regression and paired two-year soybean cuts. |
 | Completed | [Senescent canopy mass](20261211_senescent_canopy_mass/package.md) | Retain the soybean shedding regression and the wet-day interception check. |
