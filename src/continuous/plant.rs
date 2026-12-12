@@ -415,6 +415,12 @@ impl ResidueCover {
         c.ridge = c.ridge.max(1e-5) + (prior - self.standing);
         c.rill = c.rill.max(1e-5) + (prior - self.standing);
     }
+    // DECOMP applies the scheduled cut after natural flattening and before tillage.
+    pub(super) fn cut_standing(&mut self, fraction: f32) {
+        let prior = self.standing;
+        self.standing *= 1. - fraction;
+        self.add_flat(prior - self.standing);
+    }
     pub(super) fn till(
         &mut self,
         op: &openwepp_input_contract::parsers::management::OperationCroplandData,
@@ -517,6 +523,42 @@ mod annual_tests {
         cover.decay_stocks(0., index);
         assert_eq!(cover.roots[0].shallow, 0.4);
         assert!((cover.roots[1].deep - previous * (-index * 0.03).exp()).abs() < 1e-8);
+    }
+
+    #[test]
+    fn standing_cut_transfers_only_to_the_newest_surface_cohort() {
+        let standing = 0.00521116005;
+        let inputs = [0.281298608, 0.00277537061, 0.000393048715];
+        for slots in 1..=3 {
+            for fraction in [0., 0.5, 1.] {
+                let mut cover = ResidueCover {
+                    cohorts: inputs[..slots]
+                        .iter()
+                        .map(|&mass| Cohort {
+                            ridge: mass,
+                            rill: mass * 0.5,
+                            buried: 0.1,
+                            ..Default::default()
+                        })
+                        .collect(),
+                    roots: vec![],
+                    standing,
+                    standing_fraction: 1.,
+                    basal: 0.,
+                    harvest_mass: 0.,
+                };
+                let initial = cover.mass(0.8) + standing;
+                cover.cut_standing(fraction);
+                assert_eq!(cover.standing, standing * (1. - fraction));
+                for (i, cohort) in cover.cohorts.iter().enumerate() {
+                    let moved = if i == 0 { standing * fraction } else { 0. };
+                    assert_eq!(cohort.ridge, inputs[i] + moved);
+                    assert_eq!(cohort.rill, inputs[i] * 0.5 + moved);
+                    assert_eq!(cohort.buried, 0.1);
+                }
+                assert!((cover.mass(0.8) + cover.standing - initial).abs() < 1e-7);
+            }
+        }
     }
 
     #[test]

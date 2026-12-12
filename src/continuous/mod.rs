@@ -318,6 +318,9 @@ pub fn run_output(
                             && a.jdplt > 0
                             && a.jdharv > 0
                             && (matches!((a.resmgt, &a.extension), (6, None))
+                                || matches!((a.resmgt, &a.extension),
+                                    (4, Some(YearlyAnnualExtension::Cut { jdcut, frcut }))
+                                    if (1..=366).contains(jdcut) && (0.0..=1.0).contains(frcut))
                                 || (y.imngmt == 1
                                     && matches!(
                                         (a.resmgt, &a.extension),
@@ -484,6 +487,12 @@ pub fn run_output(
                     .map_or([0.; 2], frost::Frost::top_layer_frozen_depths_m);
                 cover_state.decay(mean, rain_m, &column.layers, frozen_depths);
                 cover_state.flatten();
+                if let Some(YearlyAnnualExtension::Cut { jdcut, frcut }) =
+                    annual.and_then(|a| a.extension.as_ref())
+                    && *jdcut == julian as usize
+                {
+                    cover_state.cut_standing(*frcut as f32);
+                }
                 for (_, op) in todays_operations.clone() {
                     if op.pcode == 10 {
                         let mut fields = op

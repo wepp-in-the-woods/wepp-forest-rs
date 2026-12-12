@@ -8,11 +8,10 @@
 +     1    (iresd(nowres,iplane),nowres=1,numres)
          rmagy = rmagt(iplane)
  c       ------ re-compute standing residue mass
-@@ -708,4 +711,7 @@
-           rmogt(nowres,iplane) = rmogt(nowres,iplane) + tmpvr4
-    40   continue
+@@ -710,3 +713,6 @@
 +        write(*,*) 'CUTAFTER',year,sdate,iplane,numres,
 +     1    rmagt(iplane),(rmogt(nowres,iplane),nowres=1,numres),
 +     1    (iresd(nowres,iplane),nowres=1,numres)
  c
  c     *** L1 ELSE-IF ***
+ c     Flat residue removed option modified to be a tillage operation
