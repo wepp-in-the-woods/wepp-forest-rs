@@ -1,0 +1,26 @@
+management,years,forest,rust,rust_daily_rows,rust_error
+"Barley, conventional tillage, Palouse.man",1,complete,complete,365,
+"Barley, mulch tillage, Palouse.man",1,complete,complete,365,
+"Barley, no till, Palouse.man",1,complete,complete,365,
+"SprWht,WntrWht,Grbz_AS.man",3,complete,complete,1095,
+alfalfa with cuttings.man,5,complete,blocked,0,unsupported crop growth or management schedule
+"corn,soybean,wheat,alfalfa(4yrs)- consv till.man",7,complete,blocked,0,unsupported crop growth or management schedule
+"corn,soybean,wheat,alfalfa(4yrs)- conv till.man",7,complete,blocked,0,unsupported crop growth or management schedule
+"corn,soybean,wheat,alfalfa(4yrs)- no till.man",7,complete,blocked,0,unsupported crop growth or management schedule
+"corn,soybean-fall moldboard plow.man",2,complete,complete,730,
+"corn,soybean-fall mulch till.man",2,complete,complete,730,
+"corn,soybean-no till.man",2,complete,complete,730,
+"corn,soybean-spring chisel plow.man",2,complete,complete,730,
+corn-fall moldboard plow.man,1,complete,complete,365,
+corn-fall mulch till.man,1,complete,complete,365,
+corn-no till.man,1,complete,complete,365,
+corn-spring chisel plow.man,1,complete,complete,365,
+fallow tilled 0.5% contours.man,1,complete,blocked,0,unsupported contour or drainage schedule
+fallow tilled.man,1,complete,complete,365,
+soybean-fall moldboard plow.man,1,complete,complete,365,
+soybean-fall mulch till.man,1,complete,complete,365,
+soybean-no till.man,1,complete,complete,365,
+soybean-spring chisel plow.man,1,complete,complete,365,
+"winter wheat, Conventional till.man",1,complete,complete,365,
+"winter wheat, continuous,no till.man",1,complete,complete,365,
+"winter wheat, mulch till.man",1,complete,complete,365,

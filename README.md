@@ -2,6 +2,8 @@
 
 A translation-first Rust port of WEPP Forest. The executable runs the delicate-game P1 and P23 hillslopes and the three-OFE P11 hillslope from day one. It reports daily water balance, rill width and event sediment delivery.
 
+Open development assignments and their replay instructions are in the [work-package index](docs/work-packages/README.md).
+
 ## Run it
 
 From a fresh checkout with Cargo installed, the sample inputs are included.

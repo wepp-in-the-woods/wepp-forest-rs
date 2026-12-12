@@ -6,6 +6,10 @@ Land working translations even while their callers are under construction. Descr
 
 Build with Cargo. The sample and the side-by-side replay command are in README.md.
 
+## Work packages
+
+Start at the [work-package index](docs/work-packages/README.md) for open assignments. Read the linked package before editing. Keep its status, reproducible evidence, and next action current so another agent can resume. For development packages, use the documented physical and management invariants to decide correctness. Use Forest comparisons to investigate differences. Record justified deviations with an independent check.
+
 ## Comparing the models
 
 Use the production requirements to choose decks. Favor large differences in runoff, erosion and water balance across climates, soils and management. Check the soil version, parameter overrides, sidecars and hourly balance mode. Use pond cases when the task concerns ponds. The archived production deck inventory and staging code are in `tools/replay_local.py`.
