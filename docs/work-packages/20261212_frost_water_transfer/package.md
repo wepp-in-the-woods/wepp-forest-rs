@@ -1,8 +1,51 @@
 # Frost exchange drops small daily water changes
 
-Confirmed in Forest `f01414b235784c0ca94c1d354115c13958904304` and Rust
-`c9b53554b063b503308e9039e81f7b161eeecf96`. Await authorization to repair
-Forest. Production sources remain unchanged.
+## Repair and verification
+
+Forest [work package and verified remote merge](https://github.com/wepp-in-the-woods/wepp-forest/blob/2de9d13a68038ce3b7cdba57af5d874a1945bc09/docs/work-packages/20261212_frost_water_transfer/package.md)
+at `2de9d13a68038ce3b7cdba57af5d874a1945bc09`. Rust
+`82324b3afc5aca5cce5cf23b3cb55d31eff31203` repairs the same two
+cutoffs on parent `6ced85b37f6aad7a70f22161a6c6814b7372678c`.
+The pinned openWEPP ce22bcd shadow ingress uses a different allocation
+scheme. This port keeps the Forest reserve and dry-point rules and
+transfers every nonzero depth and concentration change.
+
+Both production probes now return 0.0753273889 m for the day 116 target
+of 0.0753273964 m, one f32 step low. The new Rust regression failed on
+the parent and checks small gains, withdrawals, a dry first cell, frozen
+reserves and unchanged ice. All 250 workspace tests and 25 agricultural
+schedules passed. Use the Forest merge above as the checkout in the
+last command.
+
+~~~bash
+export PATH=/usr/bin:/bin:$PATH
+cargo test --workspace --locked
+cargo build --release --locked
+d=$(mktemp -d)
+python3 docs/work-packages/20261211_agricultural_management/replay.py "$d/ag"
+rust=$PWD/target/release/wepp-forest-rs
+(cd ../wepp-forest && bash docs/work-packages/20261212_frost_water_transfer/reproduce.sh "$rust")
+~~~
+
+Forest skipped zero of 553 qualifying open-layer transfers after repair,
+down from 21. The largest profile transfer error fell from 0.00423713
+to 0.00000844 mm. The additional seven small depth changes also passed.
+Across 19,349 matched days, 11 Rust schedules changed printed runoff.
+The largest change was in alfalfa with cuttings, OFE 1 year 4 day 358
+(2.0566473 to 2.0552344 mm).
+
+The repaired five-year runoff sums are 43.3014281 mm in Forest and
+43.31784528 mm in Rust. Forest changed most on OFE 1 year 5 day 362
+(0.8692129 to 0.8668929 mm) and Rust on day 348 (11.057716 to
+11.05882 mm). The peak gap remains on day 348, now 0.112930 mm
+(Forest 10.94589 mm). Trace that event from the repaired history if
+the investigation resumes.
+
+## Original investigation
+
+Forest `f01414b235784c0ca94c1d354115c13958904304` and Rust
+`c9b53554b063b503308e9039e81f7b161eeecf96` produced the historical
+failures below.
 
 ## First observed transfer
 
