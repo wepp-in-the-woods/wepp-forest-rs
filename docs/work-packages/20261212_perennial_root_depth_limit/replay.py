@@ -81,6 +81,11 @@ def replay(args, label):
           sum(native.values()), sum(port.values()), peak, native[peak], port[peak])
     if violations:
         raise SystemExit("GROW exceeded the alfalfa rooting-depth limit")
+    if label == "shallow":
+        before = rows[7, 288, "ROOT_STEP_IN"]
+        after = rows[7, 288, "ROOT_STEP_OUT"]
+        assert abs(before[0] - 0.599661171) < 1e-7
+        assert after[0] == after[2] and abs(after[1] - 0.539879978) < 1e-7
     _, _, crop_limit, _, soil_depth, _, _ = rows[7, 311, "ROOT_STEP_OUT"]
     assert float(fields["root_m"]) <= min(crop_limit, soil_depth) + 1e-6
 

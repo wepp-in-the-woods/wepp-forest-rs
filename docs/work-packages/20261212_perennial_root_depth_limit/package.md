@@ -1,6 +1,6 @@
 # Perennial growth can exceed the crop's maximum rooting depth
 
-**Confirmed Forest defect.** In Forest `6e452014cd92146bc35ef646353462ccaa12cb7f`, GROW adds root length as a perennial gains root mass. It limits the resulting depth to the soil profile but omits the crop's RDMAX limit on this branch. The model also enforces a heat-based minimum depth during establishment, so accumulated depth can reach RDMAX before root mass reaches its own maximum. Rust `a850cbe41a564c84de8fa0f78e9d843d0b3c61dd` uses the same update in `Perennial::step`.
+**Closed.** The original failure is recorded below. In Forest `6e452014cd92146bc35ef646353462ccaa12cb7f`, GROW adds root length as a perennial gains root mass. It limits the resulting depth to the soil profile but omits the crop's RDMAX limit on this branch. The model also enforces a heat-based minimum depth during establishment, so accumulated depth can reach RDMAX before root mass reaches its own maximum. Rust `a850cbe41a564c84de8fa0f78e9d843d0b3c61dd` uses the same update in `Perennial::step`.
 
 ## Input and first affected update
 
@@ -36,4 +36,12 @@ cargo build --release --locked
 python3 "$pkg/replay.py" "$scratch/src/wepp_hill" target/release/wepp-forest-rs "$scratch/decks"
 ~~~
 
-The scratch trace brackets the root update. The generator preserves both staged decks, model logs and daily output and exits with “GROW exceeded the alfalfa rooting-depth limit” on the affected revision. Next action on repair authorization is to verify both crop-limited and soil-limited growth and check root partitioning at the 0.60 m boundary on the same entering stocks.
+The scratch trace brackets the root update. The generator preserves both staged decks, model logs and daily output and exits with “GROW exceeded the alfalfa rooting-depth limit” on the affected revision.
+
+## Repair and verification
+
+Forest fix `e3969761f`, merge `896d084521059f09261523f895a82ea7ef937942`, bounds the incremental perennial root front to RDMAX before layer partitioning in GROW and the corresponding GROW_RAP grass branch. The Forest work package of the same name contains the standalone rotation, bounded routine probe and parent-failure commands. Rust applies both crop and soil limits before assigning the shallow root fraction in `Perennial::step`.
+
+The focused Rust regression starts with the same root stocks and shoot gain as the Forest probe. Crop-limited and soil-limited cases both finish at 0.60 m with 0.539879978 kg/m² total roots and 0.250365108 kg/m² in the top 15 cm. The deeper control reaches 0.600742936 m and takes the 42% shallow fraction. Run `cargo test --workspace --locked` and rebuild with `cargo build --release --locked`. Use the reproduction above with Forest revision `896d08452` to check the repaired models.
+
+The seven-year rotation reaches exactly the configured single-precision limit on the first affected Forest update, year 7/day 288. The repaired Rust trace enters day 312 at 0.60 m. On the shallow deck the repaired Forest and Rust runoff totals are 198.1315054 and 221.772535535 mm. The largest daily difference between them is 7.2832217 mm (year 7/day 354, Forest 0). The largest parent-to-repair changes are +0.627201 mm in Forest (year 7/day 350) and +0.0152612 mm in Rust (year 7/day 354). Control daily runoff matched each model's parent throughout. All 25 agricultural schedules, dated harvests and the contour checks passed in Rust; the paired native runs produced byte-identical standard output for each schedule.

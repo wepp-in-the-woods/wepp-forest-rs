@@ -263,7 +263,7 @@ impl Perennial {
                 * (1. + (3.03 * fraction / crop.growth_line[0] as f32 - 1.47).sin());
             plant.root = (plant.root + increment / max_mass * max_depth)
                 .max(min_depth)
-                .min(depth);
+                .min(max_depth.min(depth));
             if increment > 0. {
                 if plant.root <= 0.15 {
                     self.root_15 = self.root_mass;
@@ -310,6 +310,62 @@ mod tests {
             understory_line: None,
         };
         (crop, ini)
+    }
+
+    #[test]
+    fn alfalfa_root_increment_respects_crop_and_soil_limits_before_partitioning() {
+        let (mut crop, ini) = bromegrass_fixture();
+        crop.canopy_line[2] = 13.00159;
+        crop.canopy_line[3] = 4.;
+        crop.canopy_line[5] = 0.;
+        crop.residue_line[2] = 20.;
+        crop.residue_line[7] = 0.60002;
+        let dates = YearlyPerennialData {
+            jdplt: 0,
+            jdharv: 0,
+            jdstop: 0,
+            rw: 0.,
+            mgtopt: 3,
+            cut_days: vec![],
+            grazing_cycles: vec![],
+        };
+        // Match Forest GROW's day 288 shoot gain and entering root stocks.
+        let radiation =
+            0.00245859474 / (0.0001 * 13.00159 * 0.02092 * (1. - (-0.65_f32 * 1.05).exp()));
+        for (crop_max, soil, expected_depth, shallow_fraction) in [
+            (0.6, 1.8, 0.6, 0.45),
+            (0.8, 0.6, 0.6, 0.45),
+            (0.8, 1.8, 0.600742936, 0.42),
+        ] {
+            crop.residue_line[5] = crop_max;
+            let mut plant = Plant::new(&crop, 0., 0., soil);
+            plant.mass = 0.125;
+            plant.lai = 1.;
+            plant.root = 0.599661171;
+            let mut state = Perennial {
+                root_mass: 0.539068639,
+                root_15: 0.25,
+                ..Default::default()
+            };
+            let mut residue = ResidueCover::new(&ini, &crop);
+            state.step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &dates,
+                288,
+                1000.,
+                soil,
+                20.,
+                20.,
+                radiation,
+                1.,
+            );
+            assert!((state.root_mass - 0.539879978).abs() < 1e-7);
+            assert!((plant.root - expected_depth).abs() < 1e-7);
+            let increment = state.root_mass - 0.539068639;
+            assert!((state.root_15 - (0.25 + increment * shallow_fraction)).abs() < 1e-7);
+        }
     }
 
     #[test]

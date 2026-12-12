@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Confirmed Forest defect | [Perennial growth exceeds crop rooting-depth limit](20261212_perennial_root_depth_limit/package.md) | Repair the perennial depth update on authorization and check layer partitioning and the Rust equivalent. |
+| Closed | [Perennial growth exceeds crop rooting-depth limit](20261212_perennial_root_depth_limit/package.md) | Forest and Rust now bound incremental root depth before layer partitioning. Seven-year rotation replay verified. |
 | Closed | [Perennial stop leaves live rooting depth](20261212_perennial_stop_root_depth/package.md) | Retain the live-root checks through cutting, dormancy, termination and the preplant interval. |
 | Closed | [Winter wheat regrowth after a spring burn](20261212_winter_burn_regrowth/package.md) | Retain the spring and autumn burn checks through dormancy, harvest and replanting. |
 | Closed | [Preplant residue burn](20261212_preplant_residue_burn/package.md) | Retain the preplant, in-season and postharvest controls and the two burn-fraction record layouts. |
