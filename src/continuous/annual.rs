@@ -112,6 +112,7 @@ impl Annual {
             if treatment {
                 // PTGRA clears vegetative dry matter at planting, before treatment.
                 residue.herbicide(
+                    crop,
                     if planting { 0. } else { plant.mass },
                     self.root_15,
                     self.root_mass,
@@ -125,7 +126,13 @@ impl Annual {
                 let harvested = (self.harvest_index * self.max_mass).min(plant.mass.max(0.));
                 grain = Some(harvested);
                 let part = crop.canopy_line[7] as f32 / crop.growth_line[7] as f32;
-                residue.harvest(plant.mass - harvested, part, self.root_15, self.root_mass);
+                residue.harvest(
+                    crop,
+                    plant.mass - harvested,
+                    part,
+                    self.root_15,
+                    self.root_mass,
+                );
             }
             let carry = self.carry;
             *self = Self {
@@ -330,7 +337,7 @@ mod tests {
                 1700.,
             );
             assert_eq!(grain, Some(expected_grain));
-            assert_eq!(residue.deep_dead_roots, 0.375);
+            assert_eq!(residue.deep_dead_roots(), 0.375);
             assert!((residue.dead_root() - initial_roots - 0.125).abs() < 1e-6);
             assert_eq!(plant.mass, 0.);
             residue.cover(&mut plant, 0.5);
@@ -385,10 +392,10 @@ mod tests {
         // Root pools just before the 1988/115 treatment (kg/m²).
         ini.terminal_line[0] = 0.0524070635;
         let mut residue = ResidueCover::new(&ini, &crop);
-        residue.herbicide(0., 0.0745444447, 0.0745444447);
-        residue.herbicide(0., 0.133717701, 0.133717701);
+        residue.herbicide(&crop, 0., 0.0745444447, 0.0745444447);
+        residue.herbicide(&crop, 0., 0.133717701, 0.133717701);
         let before = residue.dead_root();
-        residue.herbicide(0., 0.0290106498, 0.0290106498);
+        residue.herbicide(&crop, 0., 0.0290106498, 0.0290106498);
         assert!((residue.dead_root() - (before + 0.0290106498)).abs() < 1e-7);
     }
 

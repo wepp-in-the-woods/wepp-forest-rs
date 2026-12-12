@@ -174,18 +174,21 @@ struct Cohort {
     cf: f32,
     mfocod: usize,
     diameter: f32,
+    surface_rate: f32,
+}
+#[derive(Clone, Copy, Default)]
+struct DeadRoots {
+    shallow: f32,
+    deep: f32,
+    rate: f32,
 }
 pub(super) struct ResidueCover {
     cohorts: Vec<Cohort>,
-    roots: [f32; 3],
-    // Below the top 15 cm, dead roots do not contribute to surface erosion resistance.
-    pub(super) deep_dead_roots: f32,
+    roots: Vec<DeadRoots>,
     standing: f32,
     standing_fraction: f32,
     basal: f32,
     harvest_mass: f32,
-    surface_rate: f32,
-    root_rate: f32,
 }
 impl ResidueCover {
     pub(super) fn new(ini: &InitialCroplandData, res: &PlantCroplandData) -> Self {
@@ -203,16 +206,18 @@ impl ResidueCover {
                 buried: ini.terminal_line[1] as f32,
                 cf,
                 mfocod: res.mfocod,
+                surface_rate: res.residue_line[0] as f32,
                 diameter: res.canopy_line[9] as f32,
             }],
-            roots: [ini.terminal_line[0] as f32, 0., 0.],
-            deep_dead_roots: 0.,
+            roots: vec![DeadRoots {
+                shallow: ini.terminal_line[0] as f32,
+                deep: 0.,
+                rate: res.residue_line[1] as f32,
+            }],
             standing: 0.,
             standing_fraction: res.growth_line[3] as f32,
             basal,
             harvest_mass,
-            surface_rate: res.residue_line[0] as f32,
-            root_rate: res.residue_line[1] as f32,
         }
     }
 
@@ -241,22 +246,28 @@ impl ResidueCover {
             / depth;
         let por = top.iter().map(|l| l.por * l.dz / depth).sum::<f32>();
         let (stand_idx, flat_idx) = decay_indices(temp, rain, water, por);
-        self.standing *= (-stand_idx * self.surface_rate).exp();
-        let flat = (-flat_idx * self.surface_rate).exp();
-        let root = (-flat_idx * self.root_rate).exp();
-        self.deep_dead_roots *= root;
-        for (c, r) in self.cohorts.iter_mut().zip(&mut self.roots) {
+        self.decay_stocks(stand_idx, flat_idx);
+    }
+
+    fn decay_stocks(&mut self, stand_idx: f32, flat_idx: f32) {
+        self.standing *= (-stand_idx * self.cohorts[0].surface_rate).exp();
+        for c in &mut self.cohorts {
+            let flat = (-flat_idx * c.surface_rate).exp();
             c.buried = (c.buried * flat).max(1e-5);
             c.ridge = (c.ridge * flat).max(1e-5);
             c.rill = (c.rill * flat).max(1e-5);
-            *r = (*r * root).max(1e-5);
+        }
+        for r in &mut self.roots {
+            let factor = (-flat_idx * r.rate).exp();
+            r.shallow = (r.shallow * factor).max(1e-5);
+            r.deep *= factor;
         }
     }
     pub(super) fn buried(&self) -> f32 {
         self.cohorts.iter().map(|c| c.buried).sum()
     }
     pub(super) fn dead_root(&self) -> f32 {
-        self.roots.iter().sum()
+        self.roots.iter().map(|r| r.shallow).sum()
     }
     pub(super) fn mass(&self, w: f32) -> f32 {
         self.cohorts
@@ -287,63 +298,52 @@ impl ResidueCover {
             .sum()
     }
 
-    // DECOMP updates IRESD(1) before RESUP code 10 shifts the surface
-    // masses. Buried and root masses retain their original slots.
-    pub(super) fn add_residue(&mut self, added: &PlantCroplandData, mass: f32) {
-        let mut buried = [0.; 3];
-        for (x, c) in buried.iter_mut().zip(&self.cohorts) {
-            *x = c.buried;
-        }
-        self.surface_rate = added.residue_line[0] as f32;
-        self.root_rate = added.residue_line[1] as f32;
-        self.standing_fraction = added.growth_line[3] as f32;
-        self.cohorts[0].cf = added.canopy_line[4] as f32;
-        self.cohorts[0].mfocod = added.mfocod;
-        self.cohorts[0].diameter = added.canopy_line[9] as f32;
-        if self.cohorts.len() == 3 {
-            let last = self.cohorts.pop().unwrap();
-            self.cohorts[1].ridge += last.ridge;
-            self.cohorts[1].rill += last.rill;
-        }
-        let new = Cohort {
-            ridge: mass,
-            rill: mass,
-            ..self.cohorts[0]
-        };
-        self.cohorts.insert(0, new);
-        buried[0] = 1e-5;
-        for (c, b) in self.cohorts.iter_mut().zip(buried) {
-            c.buried = b;
-        }
-    }
-    pub(super) fn partition(&mut self, crop: &PlantCroplandData, row_width: f32, peak_mass: f32) {
-        let new = Cohort {
-            cf: crop.canopy_line[4] as f32,
-            mfocod: crop.mfocod,
-            diameter: crop.canopy_line[9] as f32,
-            buried: 1e-5,
-            ..Cohort::default()
-        };
+    fn start_cohort(&mut self, crop: &PlantCroplandData, mass: f32) {
         if self.cohorts.len() == 3 {
             let oldest = self.cohorts.pop().unwrap();
             self.cohorts[1].ridge += oldest.ridge;
             self.cohorts[1].rill += oldest.rill;
             self.cohorts[1].buried += oldest.buried;
         }
-        self.cohorts.insert(0, new);
+        self.cohorts.insert(
+            0,
+            Cohort {
+                ridge: mass,
+                rill: mass,
+                cf: crop.canopy_line[4] as f32,
+                mfocod: crop.mfocod,
+                diameter: crop.canopy_line[9] as f32,
+                surface_rate: crop.residue_line[0] as f32,
+                buried: 1e-5,
+            },
+        );
+    }
+
+    pub(super) fn add_residue(&mut self, added: &PlantCroplandData, mass: f32) {
+        self.start_cohort(added, mass);
+        self.standing_fraction = added.growth_line[3] as f32;
+    }
+
+    pub(super) fn partition(&mut self, crop: &PlantCroplandData, row_width: f32, peak_mass: f32) {
+        self.start_cohort(crop, 0.);
         self.standing_fraction = crop.growth_line[3] as f32;
-        self.surface_rate = crop.residue_line[0] as f32;
-        self.root_rate = crop.residue_line[1] as f32;
         #[allow(clippy::approx_constant)]
         let stem_area = 3.14159 * (crop.canopy_line[9] as f32 / 2.).powi(2);
         self.basal = stem_area / (crop.residue_line[4] as f32 * row_width);
         self.harvest_mass =
             (peak_mass * (crop.canopy_line[7] as f32 / crop.growth_line[7] as f32)).max(0.1);
     }
-    pub(super) fn harvest(&mut self, mass: f32, part: f32, shallow_roots: f32, total_roots: f32) {
+    pub(super) fn harvest(
+        &mut self,
+        crop: &PlantCroplandData,
+        mass: f32,
+        part: f32,
+        shallow_roots: f32,
+        total_roots: f32,
+    ) {
         self.add_flat(mass * (1. - part));
         self.standing += mass * part;
-        self.transfer_roots(shallow_roots, total_roots);
+        self.transfer_roots(crop, shallow_roots, total_roots);
     }
 
     pub(super) fn terminate_perennial(
@@ -358,19 +358,39 @@ impl ResidueCover {
         self.partition(crop, row_width, peak_mass);
         // Termination leaves new dry matter standing, with no transfer to the buried pool.
         self.cohorts[0].buried = 0.;
-        self.herbicide(above_ground, shallow_roots, total_roots);
+        self.herbicide(crop, above_ground, shallow_roots, total_roots);
     }
 
-    pub(super) fn herbicide(&mut self, mass: f32, shallow_roots: f32, total_roots: f32) {
+    pub(super) fn herbicide(
+        &mut self,
+        crop: &PlantCroplandData,
+        mass: f32,
+        shallow_roots: f32,
+        total_roots: f32,
+    ) {
         self.standing += mass;
-        self.transfer_roots(shallow_roots, total_roots);
+        self.transfer_roots(crop, shallow_roots, total_roots);
     }
 
-    fn transfer_roots(&mut self, shallow_roots: f32, total_roots: f32) {
-        self.deep_dead_roots += (total_roots - shallow_roots).max(0.);
-        self.roots[2] += self.roots[1];
-        self.roots[1] = self.roots[0];
-        self.roots[0] = shallow_roots;
+    fn transfer_roots(&mut self, crop: &PlantCroplandData, shallow_roots: f32, total_roots: f32) {
+        if self.roots.len() == 3 {
+            let oldest = self.roots.pop().unwrap();
+            self.roots[1].shallow += oldest.shallow;
+            self.roots[1].deep += oldest.deep;
+        }
+        self.roots.insert(
+            0,
+            DeadRoots {
+                shallow: shallow_roots,
+                deep: (total_roots - shallow_roots).max(0.),
+                rate: crop.residue_line[1] as f32,
+            },
+        );
+    }
+
+    #[cfg(test)]
+    pub(super) fn deep_dead_roots(&self) -> f32 {
+        self.roots.iter().map(|r| r.deep).sum()
     }
 
     pub(super) fn flatten(&mut self) {
@@ -437,6 +457,54 @@ mod annual_tests {
     use super::*;
 
     #[test]
+    fn day_106_mixed_residue_keeps_crop_rates() {
+        let input = 0.00570892636;
+        let index = 0.401634723;
+        let mut cover = ResidueCover {
+            cohorts: vec![Cohort {
+                ridge: input,
+                rill: input,
+                buried: input,
+                surface_rate: 0.009,
+                ..Default::default()
+            }],
+            roots: vec![DeadRoots {
+                shallow: 0.1,
+                deep: 0.2,
+                rate: 0.03,
+            }],
+            standing: 0.,
+            standing_fraction: 0.,
+            basal: 0.,
+            harvest_mass: 0.,
+        };
+        let added = PlantCroplandData {
+            crunit: String::new(),
+            canopy_line: [1.; 10],
+            growth_line: [1.; 8],
+            mfocod: 1,
+            residue_line: [0.015, 0., 1., 1., 1., 1., 1., 1., 1., 1.],
+            terminal_line: [0.; 3],
+            rcc: None,
+            routing: None,
+        };
+        cover.add_residue(&added, input);
+        cover.decay_stocks(0., index);
+        let older = cover.cohorts[1];
+        for stock in [older.rill, older.ridge, older.buried] {
+            assert!((stock - 0.00568832736).abs() < 1e-9);
+        }
+        assert!((cover.cohorts[0].rill - 0.00567463599).abs() < 1e-9);
+        assert_eq!(cover.roots.len(), 1);
+        assert!((cover.dead_root() - 0.1 * (-index * 0.03).exp()).abs() < 1e-8);
+        let previous = cover.deep_dead_roots();
+        cover.transfer_roots(&added, 0.4, 0.5);
+        cover.decay_stocks(0., index);
+        assert_eq!(cover.roots[0].shallow, 0.4);
+        assert!((cover.roots[1].deep - previous * (-index * 0.03).exp()).abs() < 1e-8);
+    }
+
+    #[test]
     fn day_258_chisels_transfer_residue_in_order() {
         use openwepp_input_contract::parsers::management::OperationCroplandData;
 
@@ -452,14 +520,11 @@ mod annual_tests {
                 mfocod: 2,
                 ..Default::default()
             }],
-            roots: [0.; 3],
-            deep_dead_roots: 0.,
+            roots: vec![],
             standing: 0.13424,
             standing_fraction: 0.99,
             basal: 0.,
             harvest_mass: 0.,
-            surface_rate: 0.,
-            root_rate: 0.,
         };
         let w = 0.9;
         let total = cover.standing + cover.mass(w) + cover.buried();
@@ -508,19 +573,21 @@ mod annual_tests {
             let mut cover = ResidueCover {
                 cohorts: vec![Cohort {
                     ridge: 1.,
+                    surface_rate: 0.03,
                     ..Default::default()
                 }],
-                roots: [0.; 3],
-                deep_dead_roots: 0.25,
+                roots: vec![DeadRoots {
+                    shallow: 0.,
+                    deep: 0.25,
+                    rate: 0.03,
+                }],
                 standing: 0.,
                 standing_fraction: 0.,
                 basal: 0.,
                 harvest_mass: 0.,
-                surface_rate: 0.03,
-                root_rate: 0.03,
             };
             cover.decay(1.05, 0., &column.layers, frozen);
-            assert!((cover.deep_dead_roots - 0.25 * (-0.03 * expected_index).exp()).abs() < 1e-6);
+            assert!((cover.deep_dead_roots() - 0.25 * (-0.03 * expected_index).exp()).abs() < 1e-6);
             assert!((cover.cohorts[0].ridge - (-0.03 * expected_index).exp()).abs() < 1e-6);
         }
     }

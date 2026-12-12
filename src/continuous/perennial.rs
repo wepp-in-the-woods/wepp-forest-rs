@@ -472,7 +472,7 @@ mod tests {
         assert_eq!(residue.mass(0.5), flat_before);
         assert_eq!(residue.buried(), buried_before);
         assert!((residue.dead_root() - dead_roots_before - root_15).abs() < 1e-7);
-        assert!((residue.deep_dead_roots + root_15 - root_mass).abs() < 1e-7);
+        assert!((residue.deep_dead_roots() + root_15 - root_mass).abs() < 1e-7);
         assert_eq!(
             (state.root_mass, state.root_15, plant.root, plant.mass),
             (0., 0., 0., 0.)
@@ -491,7 +491,7 @@ mod tests {
         assert_eq!(plant.standing, last_mass);
         assert_eq!(residue.mass(0.5), flat_before);
         assert!((residue.dead_root() - dead_roots_before - root_15).abs() < 1e-7);
-        assert!((residue.deep_dead_roots + root_15 - root_mass).abs() < 1e-7);
+        assert!((residue.deep_dead_roots() + root_15 - root_mass).abs() < 1e-7);
     }
 
     #[test]
