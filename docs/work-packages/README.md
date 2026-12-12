@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Halted at confirmed Forest defect | [Alfalfa cut interception](20261211_alfalfa_cut_interception/package.md) | Await authorization for a Forest repair. |
 | Completed | [Same-day chisel operations](20261211_ag_chisel_schedule/package.md) | Use the native stock regression and the 25-deck replay for future tillage changes. |
 | Completed | [Agricultural management coverage](20261211_agricultural_management/package.md) | Use the 25-deck replay when changing agricultural growth, tillage or runoff. |
 

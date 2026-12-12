@@ -370,6 +370,24 @@ mod tests {
         assert_eq!(plant.root, 0.3);
     }
     #[test]
+    fn alfalfa_first_cut_debits_the_mass_used_for_interception() {
+        // Native PTGRP operands, OFE 1, year 1/day 152, alfalfa with cuttings.
+        let (mut crop, _) = bromegrass_fixture();
+        crop.canopy_line[7] = 0.14999;
+        crop.growth_line[7] = 0.80011;
+        crop.terminal_line[1] = 6.;
+        let mut plant = Plant::new(&crop, 0., 0., 1.8);
+        plant.mass = 0.0601725802;
+        plant.height = 0.599616826;
+        let mut state = Perennial::new(&plant, &crop, 1000.);
+        state.live_mass = plant.mass;
+        let exported = state.cut(&mut plant, &crop, 1000.);
+        assert!((exported - 0.0511468276).abs() < 1e-7);
+        assert!((plant.mass - 0.00902575068).abs() < 1e-7);
+        assert!((state.live_mass + exported - 0.0601725802).abs() < 1e-7);
+    }
+
+    #[test]
     fn cutting_exports_only_available_shoot_mass_and_preserves_regrowth() {
         let (crop, ini) = bromegrass_fixture();
         let mut dates = YearlyPerennialData {
