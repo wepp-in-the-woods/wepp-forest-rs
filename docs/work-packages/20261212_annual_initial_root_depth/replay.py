@@ -46,7 +46,9 @@ def replay(args, case):
     # INIT1 partitions all live roots to the top 15 cm up to and including 0.15 m.
     # The next band through 30 cm splits the stock 60% / 40%.
     fraction = 1.0 if expected <= 0.15000001 else 0.6
-    assert 0 < expected < 0.30 and mass > 0
+    assert 0 < expected < 0.30
+    expected_mass = -math.log1p(-cover) / 5.2 * ratio
+    assert math.isclose(mass, expected_mass, abs_tol=1e-7)
     with (dest / "rust.csv").open("w") as out, (dest / "rust.log").open("w") as err:
         subprocess.run([args.rust.resolve(), "run", deck, "--trace", "1", "1"], cwd=runs,
                        stdout=out, stderr=err, check=True)

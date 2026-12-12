@@ -1,6 +1,6 @@
 # Established annual roots exceed RDMAX on initialization
 
-**Confirmed Forest defect.** Forest `058449198dc5358df7c519553053135babc36bc3` initializes a living annual's roots in INIT1 before the first daily water balance. The initial depth estimate is the root-to-shoot ratio times canopy height. INIT1 caps it at the soil depth and omits the crop maximum rooting depth (RDMAX). The resulting depth also determines how the initial root mass is distributed by layer. Rust `dee1f9af80154bf97b3fc3996e166037fc9df59c` uses the same rule in Annual::establish.
+**Closed.** The original failure follows. Forest `058449198dc5358df7c519553053135babc36bc3` initializes a living annual's roots in INIT1 before the first daily water balance. The initial depth estimate is the root-to-shoot ratio times canopy height. INIT1 caps it at the soil depth and omits the crop maximum rooting depth (RDMAX). The resulting depth also determines how the initial root mass is distributed by layer. Rust `dee1f9af80154bf97b3fc3996e166037fc9df59c` uses the same rule in Annual::establish.
 
 ## First failure and controls
 
@@ -41,4 +41,12 @@ cargo build --release --locked
 python3 "$pkg/replay.py" "$scratch/src/wepp_hill" target/release/wepp-forest-rs "$scratch/decks"
 ~~~
 
-Both controls pass. The shallow case exits with “INIT1 annual rooting depth or layer partition violates the crop limit”. Each case retains its staged inputs, both daily model outputs and the two traces. On repair authorization, check that total live root mass is preserved and the crop and soil depth limits are applied before layer partitioning.
+Both controls pass. The shallow case exits with “INIT1 annual rooting depth or layer partition violates the crop limit”. Each case retains its staged inputs, both daily model outputs and the two traces.
+
+## Verified repair
+
+Forest fix `e9108da18` is included in merge `1fb5dfa07dcbf6f73bdf509e87c39664ef6a9183`. Use that revision in place of the parent in the reproduction command above to check the repaired deck.
+
+Forest INIT1 and Rust Annual::establish now apply both the crop and soil depth limits before assigning the initial live roots to layers. In the 80% canopy case, total live root mass stays at 0.0773768276 kg/m². At the 0.15 m crop limit all of it falls in the top 15 cm. The focused regressions also check a 0.12 m soil-limited case and the 0.151217192 m deeper control with a 60%/40% split. The Forest work package of the same name includes the bounded production INIT1 probe, its parent STOP 1, the input archive reference and the full deck replay.
+
+On the shallow deck, the repaired 365-day runoff totals are 10.952129 mm for Forest and 10.9496899 mm for Rust. The largest change relative to each parent is on OFE 1, day 25. Forest changes from 4.617821 to 4.617367 mm and Rust from 4.6153765 to 4.6149235 mm. Both controls preserve every daily runoff value in each model. Across all 25 archived agricultural schedules, the native standard outputs matched the parent byte for byte. Rust passed all 237 workspace tests, the 25-schedule harvest replay and the contour check.

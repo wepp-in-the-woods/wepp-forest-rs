@@ -75,7 +75,9 @@ impl Annual {
             self.heat = critical + 0.1;
         }
         let ratio = crop.residue_line[6] as f32;
-        plant.root = (ratio * plant.height).min(depth);
+        plant.root = (ratio * plant.height)
+            .min(crop.residue_line[5] as f32)
+            .min(depth);
         self.root_mass = ratio * plant.mass;
         let top_fraction = if plant.root > 0.60 {
             0.42
@@ -339,6 +341,28 @@ mod tests {
             extension: None,
         };
         (crop, ini, dates)
+    }
+
+    #[test]
+    fn established_wheat_partitions_roots_after_limiting_depth() {
+        let (mut crop, _, _) = corn_fixture();
+        crop.canopy_line[0] = 5.2;
+        crop.canopy_line[1] = 3.;
+        crop.growth_line[7] = 1.00001;
+        crop.residue_line[6] = 0.25;
+        for (crop_limit, soil_depth, expected_depth, shallow_fraction) in [
+            (0.15, 1.8, 0.15, 1.),
+            (1.49989, 0.12, 0.12, 1.),
+            (1.49989, 1.8, 0.151217192, 0.6),
+        ] {
+            crop.residue_line[5] = crop_limit;
+            let mut plant = Plant::unplanted(0.);
+            let mut state = Annual::default();
+            state.establish(&mut plant, &crop, 0.8, 1700., soil_depth);
+            assert!((plant.root - expected_depth).abs() < 1e-7);
+            assert!((state.root_mass - 0.0773768276).abs() < 1e-7);
+            assert!((state.root_15 - shallow_fraction * state.root_mass).abs() < 1e-7);
+        }
     }
 
     #[test]
