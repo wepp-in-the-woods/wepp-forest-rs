@@ -2912,18 +2912,28 @@ mod tests {
     fn freezing_recomputes_resistance_at_the_first_cell_boundary() {
         // Forest 20261212_freezing_path. The initial half-cell minimum
         // and dry surface term no longer apply at the 10 mm interface.
-        for (depth, theta, temp, lower, marker, expected_mm) in [
-            (0., 0.096, -0.8218191, 7.6635213, 0., 14.18454),
+        for (depth, theta, temp, lower, marker, branch, expected_mm) in [
+            (0., 0.096, -0.8218191, 7.6635213, 0., 1., 14.18454),
             (
                 0.002531686,
                 0.12023791,
                 -0.43494138,
                 7.602699,
                 0.,
+                1.,
                 12.585406,
             ),
-            (0.005, 0.12023791, -0.43494138, 7.602699, 0., 13.754686),
-            (0., 0.096, -0.39429393, 12.198216, 3.244711e-7, 11.843378),
+            (0.005, 0.12023791, -0.43494138, 7.602699, 0., 1., 13.754686),
+            (
+                0.,
+                0.096,
+                -0.39429393,
+                12.198216,
+                3.244711e-7,
+                1.,
+                11.843378,
+            ),
+            (0., 0.12, -0.5, 7., 0., 2., 12.835821),
         ] {
             let mut cells: Vec<_> = (1..=10)
                 .map(|i| FrostFineLayerState {
@@ -2939,6 +2949,12 @@ mod tests {
             if cells[0].slsic_m > 0. {
                 cells[0].fgfrst = 2.;
             }
+            if branch == 2. {
+                // A new front advances above a separate buried frozen cell.
+                cells[6].fgfrst = 1.;
+                cells[6].slfsd_m = 0.01;
+                cells[6].slsic_m = theta * 0.01;
+            }
             let layer = FrostLayerWaterState {
                 layer_index: 1,
                 fine_layer_count: 10,
@@ -2952,7 +2968,7 @@ mod tests {
                 &mut cells,
                 &mut [FrostLayerExchangeState::default()],
                 &[layer],
-                1.,
+                branch,
                 temp,
                 lower,
                 0.,
@@ -2963,11 +2979,21 @@ mod tests {
                 1.,
                 &mut 0.,
             );
-            let end: f32 = cells.iter().map(|c| c.slfsd_m).sum();
-            let ice: f32 = cells.iter().map(|c| c.slsic_m).sum();
+            let end: f32 = cells[..2].iter().map(|c| c.slfsd_m).sum();
+            let ice: f32 = cells[..2].iter().map(|c| c.slsic_m).sum();
             assert!((end * 1000. - expected_mm).abs() < 0.00002, "{end}");
             assert!((ice - marker - theta * end).abs() < 3e-9);
         }
+    }
+
+    #[test]
+    fn frozen_path_splits_at_tillage_depth_and_counts_cover_once() {
+        // A 210 mm front spans 200 mm tilled and 10 mm untilled soil.
+        let (resistance, length, _) =
+            Frost::frost_surface_heat_path(0.21, 0.02, 0.2, 0.003, 0.05, true, 0.005);
+        let expected = 0.02 / 0.2 + 0.003 / 0.05 + 0.2 / 1.75 + 0.01 / 2.1;
+        assert!((resistance - expected).abs() < 5e-8);
+        assert!((length - 0.233).abs() < 5e-8);
     }
 
     #[test]
