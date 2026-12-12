@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Confirmed in both models | [Surface thaw carries the initial half-cell resistance](20261212_surface_thaw/package.md) | Await Forest repair authorization. Retain the first-step minimum and check the physical path after crossing. |
 | Repaired and verified | [Freezing resistance at cell crossings](20261212_alfalfa_exchange/package.md) | Forest and Rust match the bounded heat budgets. Year 5/day 362 runoff gap is 0.1564794 mm. |
 | Repaired and verified | [Shallow ice omitted from profile water](20261212_alfalfa_frost/package.md) | Both balance modes include shallow ice. Year 5/day 362 runoff remains open. |
 | Repaired and verified | [Residual ice lost at first active frost hour](20261212_first_hour_frost_ice/package.md) | Forest and Rust conserve the year 5/day 5/hour 3 stock. Five-year replay verified. |

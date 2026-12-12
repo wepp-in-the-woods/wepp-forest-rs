@@ -1,0 +1,8 @@
+--- a/src/mlttp.for
++++ b/src/mlttp.for
+@@ -378,0 +379,5 @@
++      write(*,*) "MELT",year,sdate,hour,wklyn,wkflyn,mltime,
++     1 thdp(iplane),qoutdm,qhtout,surtmp(hour),resdep(iplane),
++     1 bdcons(1,iplane),ksoilf,watpdg(iplane),nwfrzz(1,iplane),
++     1 (slsw(i,1,iplane),slsic(i,1,iplane),slfsd(i,1,iplane),
++     1 fgfrst(i,1,iplane),i=1,3)
