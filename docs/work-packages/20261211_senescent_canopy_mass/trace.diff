@@ -1,0 +1,21 @@
+--- a/src/grow.for
++++ b/src/grow.for
+@@ -689,0 +690,3 @@
++          if (year.eq.2.and.sdate.eq.251) write(*,*)
++     1      'ENTER',year,sdate,iplane,itype(nowcrp,iplane),
++     1      vdmy,tlive(iplane)
+@@ -953,0 +957,5 @@
++          if (lanuse(iplane).eq.1.and.vdmy.gt.vdmt(iplane))
++     1      write(*,*) 'SHED',year,sdate,iplane,itype(nowcrp,iplane),
++     1      vdmy,vdmt(iplane),tlive(iplane),vdmy-vdmt(iplane),
++     1      rilrm(1,iplane),rigrm(1,iplane),rmogt(1,iplane)
++c
+--- a/src/idat.for
++++ b/src/idat.for
+@@ -56,0 +57 @@
++      include 'cupdate.inc'
+@@ -295,0 +297,4 @@
++      if (year.eq.2.and.sdate.ge.251.and.sdate.le.254)
++     1  write(*,*) 'CAPACITY',year,sdate,iplane,rain(iplane),
++     1  cancov(iplane),tlive(iplane),vdmt(iplane),plaint(iplane)
++c
