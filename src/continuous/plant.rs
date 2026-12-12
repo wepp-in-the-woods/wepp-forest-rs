@@ -428,6 +428,10 @@ impl ResidueCover {
         self.standing *= 1. - fraction;
         self.add_flat(prior - self.standing);
     }
+    pub(super) fn burn(&mut self, standing_fraction: f32, flat_fraction: f32) {
+        self.standing *= 1. - standing_fraction;
+        self.remove_flat(flat_fraction);
+    }
     pub(super) fn remove_flat(&mut self, fraction: f32) {
         for cohort in &mut self.cohorts {
             cohort.ridge *= 1. - fraction;

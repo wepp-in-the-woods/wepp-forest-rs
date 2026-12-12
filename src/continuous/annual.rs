@@ -102,14 +102,22 @@ impl Annual {
         required_heat: f32,
     ) -> Option<(&'static str, f32)> {
         let planting = day == dates.jdplt;
-        if self.stand_ended && !planting {
+        let burn_day = match dates.extension {
+            Some(YearlyAnnualExtension::Burn { jdburn, .. }) => Some(jdburn),
+            _ => None,
+        };
+        // PTGRA skips the remainder of a season burned after planting.
+        if (self.stand_ended && !planting)
+            || burn_day.is_some_and(|burn| burn > dates.jdplt && day > burn)
+        {
             return None;
         }
         let silage = matches!(dates.extension,
             Some(YearlyAnnualExtension::Silage { jdslge }) if jdslge != 0 && day == jdslge);
         let treatment = matches!(dates.extension,
             Some(YearlyAnnualExtension::Herbicide { jdherb }) if jdherb != 0 && day == jdherb);
-        if planting || silage || treatment || day == dates.jdharv {
+        let burn = burn_day == Some(day);
+        if planting || silage || treatment || day == dates.jdharv || burn {
             let mut harvest = None;
             if silage {
                 if planting {
@@ -153,6 +161,14 @@ impl Annual {
                     crop,
                     plant.mass - harvested,
                     part,
+                    self.root_15,
+                    self.root_mass,
+                );
+            } else if burn {
+                // DECOMP has already consumed the scheduled residue fractions.
+                residue.retain_stubble_and_roots(
+                    crop,
+                    if planting { 0. } else { plant.mass },
                     self.root_15,
                     self.root_mass,
                 );
@@ -525,6 +541,53 @@ mod tests {
             residue.cover(&mut plant, 0.5);
             let remaining = plant.residue + plant.standing - initial_residue;
             assert!((standing_crop - expected_grain - remaining).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn in_season_burn_transfers_shoots_and_roots_after_residue_combustion() {
+        let (crop, ini, mut dates) = corn_fixture();
+        dates.resmgt = 2;
+        dates.extension = Some(YearlyAnnualExtension::Burn {
+            jdburn: 200,
+            fbmag: 1.,
+            fbrnog: 0.75,
+        });
+        let mut plant = Plant::unplanted(0.);
+        plant.mass = 0.25;
+        let mut residue = ResidueCover::new(&ini, &crop);
+        residue.add_standing(0.5);
+        let roots = residue.dead_root();
+        let flat = residue.mass(0.75);
+        let buried = residue.buried();
+        residue.burn(1., 0.75);
+        let mut state = Annual {
+            root_mass: 0.5,
+            root_15: 0.125,
+            ..Annual::default()
+        };
+        for day in [200, 201, dates.jdharv] {
+            assert_eq!(
+                state.step(
+                    &mut plant,
+                    &mut residue,
+                    &crop,
+                    &dates,
+                    day,
+                    25.,
+                    643.,
+                    1.8,
+                    1700.
+                ),
+                None
+            );
+            residue.cover(&mut plant, 0.75);
+            assert_eq!(plant.mass, 0.);
+            assert_eq!(plant.standing, 0.25);
+            assert_eq!(plant.residue, flat * 0.25);
+            assert_eq!(residue.buried(), buried);
+            assert_eq!(residue.dead_root(), roots + 0.125);
+            assert_eq!(residue.deep_dead_roots(), 0.375);
         }
     }
 

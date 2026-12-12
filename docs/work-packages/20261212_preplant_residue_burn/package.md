@@ -1,6 +1,8 @@
 # Scheduled preplant burn leaves carryover residue intact
 
-**Confirmed Forest defect.** At Forest `1f08c29e1ec50c2da42194d01b4a4cbf4e110866`, DECOMP requires the burn date to fall on or after the active phase's harvest date before it applies the scheduled burn fractions. This excludes a spring burn of residue left over from the preceding year's crop. INFILE accepts the management and the simulation completes.
+**Closed.** Forest and Rust now apply the active phase’s burn on its scheduled day.
+
+**Parent evidence.** At Forest `1f08c29e1ec50c2da42194d01b4a4cbf4e110866`, DECOMP requires the burn date to fall on or after the active phase's harvest date before it applies the scheduled burn fractions. This excludes a spring burn of residue left over from the preceding year's crop. INFILE accepts the management and the simulation completes.
 
 ## First reproducible input and invariant
 
@@ -37,4 +39,10 @@ The generator checks the two controls, reports the matched runoff results and ex
 
 Rust `3b14be610851f812ca040603efcde9ed53419404` produces no numeric burn result. With the two fractions on one record, its release executable rejects the Forest-valid deck with `MAN-E-001: invalid token for fbrnog: Manage`. Placing the two fractions on separate lines, which Forest also accepts with identical stocks, reaches the Rust runtime's “unsupported crop growth or management schedule” check. Reproduce with `cargo build --release --locked` and `target/release/wepp-forest-rs run "$scratch/decks/d100-f1/runs/p2.run"`.
 
-**Next action on repair authorization.** Check the management-date rule for carryover surface stocks and isolate residue combustion from PTGRA's live-crop termination behavior. Retain the postharvest control and verify independent standing and flat fractions. Rust requires both parser and runtime coverage for the equivalent operation.
+## Repair and verification
+
+Forest fix `bbbfbaa24` was merged and verified on the remote default branch at `5efa0f18848156fe35e9f20af51e2bb255562c54`. Its bounded regression checks the day before, day of and day after a spring burn with separate ridge and rill stocks across three crop cohorts. The Forest package contains its own deck archive, parent and repaired trace patches, and a replay that checks both releases. [Repaired Forest work-package](https://github.com/wepp-in-the-woods/wepp-forest/tree/5efa0f18848156fe35e9f20af51e2bb255562c54/docs/work-packages/20261212_preplant_residue_burn)
+
+The Rust repair based on `ad155ff` accepts the two fractions on one or two records. It burns existing standing and flat residue after natural fall and before tillage, and handles live annual biomass and roots in the subsequent PTGRA-equivalent step. The parser regression covers both record formats in strict and compatibility modes. A live-crop regression checks the in-season transfer and the rest of that summer growing season.
+
+Both releases passed nine two-year replays spanning preplant, growing-season and postharvest dates, with zero, full and asymmetric consumption. Each compared 730 matched daily runoff rows. The repaired spring 100% burn leaves zero standing and flat mass and preserves each model's buried stock. Forest total runoff is 29.310019 mm and Rust total runoff is 29.276373 mm. The largest daily difference is −0.017414 mm (Rust minus Forest) on year 2/day 1, before the burn. All 233 locked Cargo tests and all 25 agricultural replay schedules passed, including harvest and contour checks. Retain the three-date paired replay for future burn changes.

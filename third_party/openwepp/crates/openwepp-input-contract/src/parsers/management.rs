@@ -2416,11 +2416,28 @@ fn parse_yearly_annual_extension(
         1 => Some(YearlyAnnualExtension::Herbicide {
             jdherb: parse_julian_day(cursor, "jdherb", false)?,
         }),
-        2 => Some(YearlyAnnualExtension::Burn {
-            jdburn: parse_julian_day(cursor, "jdburn", false)?,
-            fbmag: cursor.parse_f64_required("fbmag")?,
-            fbrnog: cursor.parse_f64_required("fbrnog")?,
-        }),
+        2 => {
+            let jdburn = parse_julian_day(cursor, "jdburn", false)?;
+            // Forest reads both burn fractions in one list-directed READ.
+            let fields = cursor.parse_tokens_required("burn fractions")?;
+            let fbmag = parse_f64_token("fbmag", &fields[0])?;
+            let fbrnog = match fields.as_slice() {
+                [_] => cursor.parse_f64_required("fbrnog")?,
+                [_, flat] => parse_f64_token("fbrnog", flat)?,
+                _ => {
+                    return Err(ManagementParseError::RecordArityError {
+                        field: "burn fractions",
+                        observed: fields.len(),
+                        expected: "two burn fractions",
+                    });
+                }
+            };
+            Some(YearlyAnnualExtension::Burn {
+                jdburn,
+                fbmag,
+                fbrnog,
+            })
+        }
         3 => Some(YearlyAnnualExtension::Silage {
             jdslge: parse_julian_day(cursor, "jdslge", false)?,
         }),
@@ -3018,6 +3035,25 @@ mod tests {
                 parse_management_schedule(&mut cursor, 1, header, &counts),
                 Err(ManagementParseError::TotalYearMismatch { .. })
             ));
+        }
+    }
+
+    #[test]
+    fn burn_fractions_on_one_or_two_records_leave_the_next_record_intact() {
+        for values in ["0.25 0.75", "0.25\n0.75"] {
+            let lines = normalize_lines(&format!("100\n{values}\n6\n"));
+            for mode in [ParseMode::Strict, ParseMode::Compatibility] {
+                let mut cursor = Cursor::new(&lines, mode);
+                assert_eq!(
+                    parse_yearly_annual_extension(&mut cursor, 2).unwrap(),
+                    Some(YearlyAnnualExtension::Burn {
+                        jdburn: 100,
+                        fbmag: 0.25,
+                        fbrnog: 0.75
+                    })
+                );
+                assert_eq!(cursor.peek_value(), Some("6"));
+            }
         }
     }
 
