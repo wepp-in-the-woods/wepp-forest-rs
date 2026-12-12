@@ -21,7 +21,7 @@ The example has one overland flow element (OFE) and 1,095 climate days. The CSV 
 
 ## Agricultural management
 
-Use `wepp-forest-rs run DECK.run --output harvest` to report each annual grain harvest and perennial forage cut. Rows identify the OFE, simulation year, Julian day, one-based plant type in the management file, operation and exported dry mass in kg/m². Fallow periods have no harvest rows. The [agricultural management package](docs/work-packages/20261211_agricultural_management/package.md) includes the 25-deck replay and crop-operation checks.
+Use `wepp-forest-rs run DECK.run --output harvest` to report annual grain and silage harvests and perennial forage cuts. Rows identify the OFE, simulation year, Julian day, one-based plant type in the management file, operation and exported dry mass in kg/m². Fallow periods have no harvest rows. The [agricultural management package](docs/work-packages/20261211_agricultural_management/package.md) includes the 25-deck replay and crop-operation checks.
 
 ## Continuous hillslope replay
 

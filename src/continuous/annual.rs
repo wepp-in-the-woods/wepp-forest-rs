@@ -100,18 +100,55 @@ impl Annual {
         radiation: f32,
         depth: f32,
         required_heat: f32,
-    ) -> Option<f32> {
+    ) -> Option<(&'static str, f32)> {
         let planting = day == dates.jdplt;
         if self.herbicide_killed && !planting {
             return None;
         }
+        let silage_date = match dates.extension {
+            Some(YearlyAnnualExtension::Silage { jdslge }) => jdslge,
+            _ => 0,
+        };
+        if silage_date != 0 && day > silage_date {
+            // PTGRA applies the planting update before its post-silage date guard.
+            if planting {
+                self.herbicide_killed = false;
+                self.senescence_days = 0;
+                self.live_mass = 0.;
+                self.harvest_index = 0.;
+                plant.mass = 0.;
+            }
+            return None;
+        }
+        let silage = day == silage_date;
         let treatment = matches!(dates.extension,
             Some(YearlyAnnualExtension::Herbicide { jdherb }) if jdherb != 0 && day == jdherb);
-        if planting || treatment || day == dates.jdharv {
-            let mut grain = None;
-            if treatment {
+        if planting || silage || treatment || day == dates.jdharv {
+            let mut harvest = None;
+            if silage {
+                if planting {
+                    plant.mass = 0.;
+                }
+                if plant.height > 0. && plant.mass > 0. {
+                    let cutter = crop.canopy_line[7] as f32;
+                    let cut = if plant.height <= cutter {
+                        plant.height * 0.05
+                    } else {
+                        cutter
+                    };
+                    let removed = ((plant.height - cut) / plant.height) * plant.mass;
+                    residue.retain_stubble_and_roots(
+                        crop,
+                        plant.mass - removed,
+                        self.root_15,
+                        self.root_mass,
+                    );
+                    harvest = Some(("silage", removed));
+                    plant.mass = 0.;
+                }
+            } else if treatment {
                 // PTGRA clears vegetative dry matter at planting, before treatment.
-                residue.herbicide(
+                residue.retain_stubble_and_roots(
                     crop,
                     if planting { 0. } else { plant.mass },
                     self.root_15,
@@ -124,7 +161,7 @@ impl Annual {
                 // The harvest index uses peak biomass. Only dry matter still
                 // in the stand can leave as grain after senescence.
                 let harvested = (self.harvest_index * self.max_mass).min(plant.mass.max(0.));
-                grain = Some(harvested);
+                harvest = Some(("grain", harvested));
                 let part = crop.canopy_line[7] as f32 / crop.growth_line[7] as f32;
                 residue.harvest(
                     crop,
@@ -141,12 +178,14 @@ impl Annual {
                 carry,
                 ..Self::default()
             };
-            plant.mass = 0.;
+            if !silage {
+                plant.mass = 0.;
+            }
             plant.cover = 0.;
             plant.height = 0.;
             plant.root = 0.;
             plant.lai = 0.;
-            return grain;
+            return harvest;
         }
         let growing = if dates.jdplt < dates.jdharv {
             day >= dates.jdplt && day <= dates.jdharv
@@ -347,6 +386,78 @@ mod tests {
     }
 
     #[test]
+    fn soybean_silage_exports_shoots_and_retains_stubble_and_roots() {
+        let (mut crop, ini, mut dates) = corn_fixture();
+        dates.resmgt = 3;
+        dates.extension = Some(YearlyAnnualExtension::Silage { jdslge: 236 });
+        for (height, cutter, shoots, expected) in [
+            (0.803597808, 0.152, 0.529293001, Some(0.429177579)),
+            (0.803597808, 0.252, 0.529293001, Some(0.363312162)),
+            (0.20, 0.152, 0.529293001, Some(0.127030320)),
+            (0.15, 0.252, 0.529293001, Some(0.502828351)),
+            (0.252, 0.252, 0.529293001, Some(0.502828351)),
+            (0.8, 0.152, 0., None),
+            (0., 0.152, 0.1, None),
+        ] {
+            crop.canopy_line[7] = cutter;
+            let mut plant = Plant::unplanted(0.);
+            plant.mass = shoots;
+            plant.height = height;
+            let mut state = Annual {
+                root_mass: 0.16,
+                root_15: 0.08,
+                ..Annual::default()
+            };
+            let mut residue = ResidueCover::new(&ini, &crop);
+            residue.cover(&mut plant, 0.5);
+            let standing = plant.standing;
+            let roots = residue.dead_root();
+            let event = state.step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &dates,
+                236,
+                20.,
+                500.,
+                1.8,
+                1700.,
+            );
+            residue.cover(&mut plant, 0.5);
+            if let Some(expected) = expected {
+                let (kind, removed) = event.unwrap();
+                assert_eq!(kind, "silage");
+                assert!((removed - expected).abs() < 1e-6);
+                assert!((plant.standing - standing + removed - shoots).abs() < 1e-6);
+                assert!((residue.dead_root() - roots - 0.08).abs() < 1e-6);
+                assert_eq!(plant.mass, 0.);
+            } else {
+                assert_eq!(event, None);
+                assert_eq!(plant.standing, standing);
+                assert_eq!(plant.mass, shoots);
+                assert_eq!(residue.dead_root(), roots);
+            }
+            assert_eq!(plant.height, 0.);
+            for day in [237, dates.jdharv] {
+                assert_eq!(
+                    state.step(
+                        &mut plant,
+                        &mut residue,
+                        &crop,
+                        &dates,
+                        day,
+                        20.,
+                        500.,
+                        1.8,
+                        1700.
+                    ),
+                    None
+                );
+            }
+        }
+    }
+
+    #[test]
     fn harvest_accounts_for_grain_and_remaining_shoot_mass() {
         let (crop, ini, dates) = corn_fixture();
         for (standing_crop, expected_grain) in [(0.8, 0.5), (0.3, 0.3)] {
@@ -374,7 +485,7 @@ mod tests {
                 1.8,
                 1700.,
             );
-            assert_eq!(grain, Some(expected_grain));
+            assert_eq!(grain, Some(("grain", expected_grain)));
             assert_eq!(residue.deep_dead_roots(), 0.375);
             assert!((residue.dead_root() - initial_roots - 0.125).abs() < 1e-6);
             assert_eq!(plant.mass, 0.);
@@ -430,10 +541,10 @@ mod tests {
         // Root pools just before the 1988/115 treatment (kg/m²).
         ini.terminal_line[0] = 0.0524070635;
         let mut residue = ResidueCover::new(&ini, &crop);
-        residue.herbicide(&crop, 0., 0.0745444447, 0.0745444447);
-        residue.herbicide(&crop, 0., 0.133717701, 0.133717701);
+        residue.retain_stubble_and_roots(&crop, 0., 0.0745444447, 0.0745444447);
+        residue.retain_stubble_and_roots(&crop, 0., 0.133717701, 0.133717701);
         let before = residue.dead_root();
-        residue.herbicide(&crop, 0., 0.0290106498, 0.0290106498);
+        residue.retain_stubble_and_roots(&crop, 0., 0.0290106498, 0.0290106498);
         assert!((residue.dead_root() - (before + 0.0290106498)).abs() < 1e-7);
     }
 

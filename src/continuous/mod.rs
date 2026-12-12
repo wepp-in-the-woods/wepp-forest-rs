@@ -322,6 +322,7 @@ pub fn run_output(
                                     && matches!(
                                         (a.resmgt, &a.extension),
                                         (1, Some(YearlyAnnualExtension::Herbicide { .. }))
+                                            | (3, Some(YearlyAnnualExtension::Silage { .. }))
                                     )))
                             && crop.terminal_line[2] <= 0. =>
                     {
@@ -1031,7 +1032,7 @@ pub fn run_output(
                             depth,
                             heat_units,
                         )
-                        .map(|mass| (crop_type, "grain", mass));
+                        .map(|(operation, mass)| (crop_type, operation, mass));
                 }
             } else if let (Some(state), Some(dates)) = (&mut perennial, perennial_dates) {
                 harvest = state

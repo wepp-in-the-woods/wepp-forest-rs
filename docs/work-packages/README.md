@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Confirmed Forest defect | [Annual silage cutter height](20261211_silage_cut_height/package.md) | Repair PTGRA after authorization and verify the paired silage cuts. |
+| Completed | [Annual silage cutter height](20261211_silage_cut_height/package.md) | Retain the same-input PTGRA regression and paired two-year soybean cuts. |
 | Completed | [Senescent canopy mass](20261211_senescent_canopy_mass/package.md) | Retain the soybean shedding regression and the wet-day interception check. |
 | Completed | [Mixed residue decay](20261211_mixed_residue_decay/package.md) | Retain the DECOMP/RESUP regression and the mixed-rotation replay. |
 | Completed | [Alfalfa cut interception](20261211_alfalfa_cut_interception/package.md) | Retain the paired live-stock regression and forage replay. |

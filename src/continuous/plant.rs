@@ -373,10 +373,10 @@ impl ResidueCover {
         self.partition(crop, row_width, peak_mass);
         // Termination leaves new dry matter standing, with no transfer to the buried pool.
         self.cohorts[0].buried = 0.;
-        self.herbicide(crop, above_ground, shallow_roots, total_roots);
+        self.retain_stubble_and_roots(crop, above_ground, shallow_roots, total_roots);
     }
 
-    pub(super) fn herbicide(
+    pub(super) fn retain_stubble_and_roots(
         &mut self,
         crop: &PlantCroplandData,
         mass: f32,
