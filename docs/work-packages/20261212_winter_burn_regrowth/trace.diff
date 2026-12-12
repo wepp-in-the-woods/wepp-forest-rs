@@ -1,0 +1,22 @@
+--- a/src/ptgra.for
++++ b/src/ptgra.for
+@@ -157,4 +157,9 @@
+ c     + + + END SPECIFICATIONS + + +
+ c
++      if(year.eq.1.and.sdate.ge.170.and.sdate.le.275)then
++        write(*,*) 'WHEAT_IN',year,sdate,iplane,jdplt(nowcrp,iplane),
++     1    jdharv(nowcrp,iplane),sumgdd(iplane),vdmt(iplane),
++     1    cancov(iplane),rtmass(iplane),rmagt(iplane)
++      endif
+       intcrp = 0
+ c
+@@ -322,4 +327,9 @@
+       end if
+ c
++      if(year.eq.1.and.sdate.ge.170.and.sdate.le.275)then
++        write(*,*) 'WHEAT_OUT',year,sdate,iplane,jdplt(nowcrp,iplane),
++     1    jdharv(nowcrp,iplane),sumgdd(iplane),vdmt(iplane),
++     1    cancov(iplane),rtmass(iplane),rmagt(iplane)
++      endif
+       return
+  1000 format(' SILAGE HARVEST DATE ',i3,' -- plane ',i2,
