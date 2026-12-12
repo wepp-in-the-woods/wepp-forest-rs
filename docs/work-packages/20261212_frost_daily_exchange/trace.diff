@@ -1,0 +1,37 @@
+--- a/src/frostn.for
++++ b/src/frostn.for
+@@ -709,0 +710,2 @@
++      if(year.eq.5.and.sdate.eq.4) write(*,*) 'ACTIVE',
++     1    year,sdate,hour,fgthwd(iplane)
+--- a/src/winter.for
++++ b/src/winter.for
+@@ -133,0 +134,3 @@
++      integer ii,jj,pass
++      double precision fliq,fice,cliq,cice
++      character*1 exchange
+@@ -400,0 +404,25 @@
++                if(year.eq.5.and.sdate.eq.4.and.iplane.eq.1) then
++                 call get_environment_variable('CHECK_FRWATC',exchange)
++                 do pass=1,2
++                  if(pass.eq.2.and.exchange.ne.'1') exit
++                  if(pass.eq.2) call frwatc(0)
++                  fliq=0.d0
++                  fice=0.d0
++                  cliq=0.d0
++                  cice=0.d0
++                  do ii=1,nsl(iplane)
++                    fliq=fliq+nwfrzz(ii,iplane)
++                    cliq=cliq+soilw(ii,iplane)
++                    cice=cice+frzw(ii,iplane)+dble(thetdr(ii,iplane))
++     1                         *frozen(ii,iplane)
++                    do jj=1,nfine(ii)
++                      fliq=fliq+slsw(jj,ii,iplane)*
++     1                 (dble(dg(ii,iplane))/nfine(ii)
++     1                  -slfsd(jj,ii,iplane))
++                      fice=fice+slsic(jj,ii,iplane)
++                    enddo
++                  enddo
++                  write(*,*) 'HANDOFF',pass,year,sdate,hour,
++     1                   fliq,fice,cliq,cice
++                 enddo
++                endif

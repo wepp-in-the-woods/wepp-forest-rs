@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Confirmed Forest defect | [Daily frost exchange skipped after early last active hour](20261212_frost_daily_exchange/package.md) | First observed on year 5, day 4. Same-input FRWATC check verified. Repair pending authorization. |
 | Fixed in Forest and Rust | [Shallow frost reset changes stored profile water](20261212_shallow_frost_reset/package.md) | Verified cell and profile conservation. Year 5/day 362 has a residual runoff difference of 0.152466 mm. |
 | Fixed in Forest and Rust | [Grazing leaves live shoot mass above total shoot mass](20261212_grazing_live_mass/package.md) | Both implementations debit live forage, with zero-herd, mixed-stock and exhaustion controls. |
 | Fixed in Forest and Rust | [Future pasture area changes first-cycle grazing](20261212_grazing_cycle_area/package.md) | Both grazing intervals verified. Year 5 replant/cutting runoff difference remains open. |
