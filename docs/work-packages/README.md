@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Confirmed Forest defect | [Future pasture area changes first-cycle grazing](20261212_grazing_cycle_area/package.md) | On repair authorization, check active-cycle inputs and forage debits in both intervals. |
+| Fixed in Forest and Rust | [Future pasture area changes first-cycle grazing](20261212_grazing_cycle_area/package.md) | Both grazing intervals verified. Year 5 replant/cutting runoff difference remains open. |
 | Closed | [Established annual roots exceed RDMAX on initialization](20261212_annual_initial_root_depth/package.md) | Both models apply the crop and soil depth limits before partitioning the initial live roots. Production probes and full-year replays verified. |
 | Closed | [Initial live canopy omitted from interception](20261212_initial_live_canopy/package.md) | First-event interception verified for initialized shoots, including the bare-canopy control and perennial water balance. |
 | Closed | [Perennial growth exceeds crop rooting-depth limit](20261212_perennial_root_depth_limit/package.md) | Forest and Rust now bound incremental root depth before layer partitioning. Seven-year rotation replay verified. |

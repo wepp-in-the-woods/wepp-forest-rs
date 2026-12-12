@@ -2,6 +2,19 @@
 use super::plant::{Plant, ResidueCover};
 use openwepp_input_contract::parsers::management::{PlantCroplandData, YearlyPerennialData};
 
+pub(super) fn valid_grazing_cycles(dates: &YearlyPerennialData) -> bool {
+    !dates.grazing_cycles.is_empty()
+        && dates.grazing_cycles.iter().all(|cycle| {
+            [cycle.area, cycle.digest, cycle.bodywt, cycle.animal]
+                .iter()
+                .all(|&value| (value as f32).is_finite())
+                && cycle.area as f32 > 0.
+                && cycle.digest as f32 > 0.
+                && cycle.bodywt >= 0.
+                && cycle.animal >= 0.
+        })
+}
+
 #[derive(Default)]
 pub(super) struct Perennial {
     lows: [f32; 6],
@@ -12,6 +25,7 @@ pub(super) struct Perennial {
     frozen: bool,
     burned: bool,
     recovery: usize,
+    grazing_cycle: Option<usize>,
     pub live_mass: f32,
     root_mass: f32,
     pub root_15: f32,
@@ -105,6 +119,27 @@ impl Perennial {
         exported
     }
 
+    // PTGRP initializes the cycle cursor on the first eligible day and advances
+    // it on the exclusive end date. Growth can continue after the withdrawal.
+    fn graze(&mut self, plant: &mut Plant, dates: &YearlyPerennialData, day: usize, minimum: f32) {
+        let Some(index) = self.grazing_cycle else {
+            self.grazing_cycle = Some(0);
+            return;
+        };
+        let Some(cycle) = dates.grazing_cycles.get(index) else {
+            self.grazing_cycle = Some(0);
+            return;
+        };
+        if day == cycle.gend {
+            self.grazing_cycle = (index + 1 < dates.grazing_cycles.len()).then_some(index + 1);
+        } else if (cycle.gday..cycle.gend).contains(&day) && plant.mass > minimum {
+            let demand = (0.1 * ((cycle.bodywt as f32).powf(0.75) / cycle.digest as f32))
+                * cycle.animal as f32
+                / cycle.area as f32;
+            plant.mass = (plant.mass - demand).max(0.);
+        }
+    }
+
     pub fn step(
         &mut self,
         plant: &mut Plant,
@@ -173,6 +208,9 @@ impl Perennial {
         }
         if dates.mgtopt == 1 && dates.cut_days.contains(&day) {
             return Some(self.cut(plant, crop, season));
+        }
+        if dates.mgtopt == 2 {
+            self.graze(plant, dates, day, crop.canopy_line[6] as f32);
         }
         if self.burned {
             if mean_high > crop.residue_line[9] as f32 {
@@ -311,6 +349,55 @@ mod tests {
             understory_line: None,
         };
         (crop, ini)
+    }
+
+    #[test]
+    fn grazing_debits_the_active_cycles_forage_before_growth() {
+        use openwepp_input_contract::parsers::management::YearlyPerennialGrazingCycle;
+
+        let cycle = |area, digest, gday, gend| YearlyPerennialGrazingCycle {
+            area,
+            digest,
+            gday,
+            gend,
+            animal: 1.,
+            bodywt: 500.,
+        };
+        let mut dates = YearlyPerennialData {
+            jdplt: 0,
+            jdstop: 0,
+            jdharv: 0,
+            rw: 0.,
+            mgtopt: 2,
+            cut_days: vec![],
+            grazing_cycles: vec![cycle(10000., 0.6, 190, 191), cycle(20000., 0.8, 230, 231)],
+        };
+        assert!(valid_grazing_cycles(&dates));
+        let mut state = Perennial::default();
+        let mut plant = Plant::unplanted(0.);
+        plant.mass = 0.483176649;
+        for (day, expected) in [
+            (189, 0.),
+            (190, 0.00176228548),
+            (191, 0.),
+            (230, 0.00066085705),
+            (231, 0.),
+        ] {
+            let entering = plant.mass;
+            state.graze(&mut plant, &dates, day, 0.1);
+            assert!((entering - plant.mass - expected).abs() < 1e-7);
+        }
+
+        // The critical standing mass is a threshold for starting a debit.
+        state.graze(&mut plant, &dates, 189, 0.1);
+        plant.mass = 0.1;
+        state.graze(&mut plant, &dates, 190, 0.1);
+        assert_eq!(plant.mass, 0.1);
+        plant.mass = 0.001;
+        state.graze(&mut plant, &dates, 190, 0.);
+        assert_eq!(plant.mass, 0.);
+        dates.grazing_cycles[0].area = 0.;
+        assert!(!valid_grazing_cycles(&dates));
     }
 
     #[test]

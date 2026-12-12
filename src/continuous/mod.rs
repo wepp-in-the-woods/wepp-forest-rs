@@ -307,7 +307,8 @@ pub fn run_output(
                 }
                 let annual = match &y.branch {
                     YearlyCroplandBranch::Perennial(p)
-                        if matches!(p.mgtopt, 1 | 3)
+                        if matches!(p.mgtopt, 1..=3)
+                            && (p.mgtopt != 2 || perennial::valid_grazing_cycles(p))
                             && ((crop.canopy_line[2] == 0. && crop.residue_line[0] == 0.)
                                 || crop.terminal_line[2] <= 0.) =>
                     {
@@ -411,7 +412,7 @@ pub fn run_output(
         let dynamic_perennials = crops.iter().flatten().any(|phase| {
             matches!(phase.branch, YearlyCroplandBranch::Perennial(p) if
                 phase.crop.canopy_line[2] != 0. || phase.crop.residue_line[0] != 0.
-                    || p.jdplt > 0 || p.jdstop > 0 || p.mgtopt == 1 || phase.surface.is_some())
+                    || p.jdplt > 0 || p.jdstop > 0 || matches!(p.mgtopt, 1 | 2) || phase.surface.is_some())
         });
         let mut perennial = None;
         let mut annual_state = annual::Annual::default();
