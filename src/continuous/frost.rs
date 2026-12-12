@@ -1821,7 +1821,9 @@ impl Frost {
             let dw = w.fine_layer_thickness_m;
             let dd = d.fine_layer_thickness_m;
             let delta = transfer.abs();
-            if delta == 0. || w.slsw_theta <= limit {
+            // The concentration limiter permits no transfer when Darcy flow
+            // selects the drier cell as donor. Averaging would reverse flow.
+            if delta == 0. || w.slsw_theta <= limit || w.slsw_theta <= d.slsw_theta {
                 continue;
             }
             let loss = delta / dw;
@@ -2218,13 +2220,22 @@ mod tests {
         };
         // WATDST hour 3 on 2020-01-02. Include the October 11 near-crossing,
         // a deeper receiver, and a donor limited by its dry point.
-        for (upper, lower, du, dl, floor, expected) in [
+        for (upper, lower, du, dl, floors, expected) in [
+            // January 2, hour 1. Gravity selects the drier upper cell.
+            (
+                0.346876800,
+                0.347741008,
+                0.02,
+                0.02,
+                [0.0548486374; 2],
+                [0.346876800, 0.347741008],
+            ),
             (
                 0.145165592,
                 0.202175379,
                 0.01,
                 0.01,
-                0.0557,
+                [0.0557; 2],
                 [0.173670471; 2],
             ),
             (
@@ -2232,7 +2243,7 @@ mod tests {
                 0.232325017,
                 0.02,
                 0.02,
-                0.05485,
+                [0.0557, 0.05485],
                 [0.208120897; 2],
             ),
             (
@@ -2240,7 +2251,7 @@ mod tests {
                 0.145165592,
                 0.01,
                 0.02,
-                0.0557,
+                [0.0557; 2],
                 [0.16416885; 2],
             ),
             (
@@ -2248,11 +2259,11 @@ mod tests {
                 0.202175379,
                 0.01,
                 0.01,
-                0.19,
+                [0.0557, 0.19],
                 [0.157340974, 0.19],
             ),
         ] {
-            let layers = [0.0557, floor].map(|thetdr| FrostLayerWaterState {
+            let layers = floors.map(|thetdr| FrostLayerWaterState {
                 thetdr,
                 saxton: saxton.clone(),
                 ..Default::default()
