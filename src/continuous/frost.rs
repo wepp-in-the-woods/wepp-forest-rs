@@ -1665,7 +1665,9 @@ impl Frost {
             let (cells, remaining) = fine.split_at_mut(layer.fine_layer_count);
             fine = remaining;
             let theta = if first_call {
-                e.soil_water_m / layer.dg_m
+                // Daily soil water excludes ice carried by the fine cells.
+                let ice: f64 = cells.iter().map(|cell| f64::from(cell.slsic_m)).sum();
+                ((f64::from(e.soil_water_m) + ice) / f64::from(layer.dg_m)) as f32
             } else {
                 let depth = f64::from(layer.dg_m);
                 let thickness = depth / cells.len() as f64;
@@ -2055,6 +2057,45 @@ mod conductivity_tests {
                 assert_eq!((cell.slfsd_m, cell.slsic_m), (0., 0.));
             }
             assert_eq!(exchange[0].nwfrzz_m, 0.0005);
+        }
+    }
+
+    #[test]
+    fn first_active_frost_hour_retains_carried_ice_with_daily_liquid() {
+        use super::{Frost, FrostFineLayerState, FrostLayerExchangeState, FrostLayerWaterState};
+        let layers = [FrostLayerWaterState {
+            dg_m: 0.1,
+            fine_layer_count: 10,
+            ..Default::default()
+        }];
+        let carried_ice = 1.665328e-6;
+        for (top, second) in [
+            (0., 0.),
+            (carried_ice, 0.),
+            (0.25 * carried_ice, 0.75 * carried_ice),
+        ] {
+            let mut fine = vec![
+                FrostFineLayerState {
+                    fine_layer_thickness_m: 0.01,
+                    ..Default::default()
+                };
+                10
+            ];
+            fine[0].slfsd_m = 5.01545146e-5;
+            fine[0].slsic_m = top;
+            fine[1].slsic_m = second;
+            let liquid = 0.0201608799;
+            let mut exchange = [FrostLayerExchangeState {
+                soil_water_m: liquid,
+                ..Default::default()
+            }];
+            Frost::reset_unfrozen_cells(&mut fine, &mut exchange, &layers, true);
+            for cell in fine {
+                let retained = f64::from(cell.slsw_theta) * f64::from(layers[0].dg_m);
+                let expected = f64::from(liquid) + f64::from(top) + f64::from(second);
+                assert!((retained - expected).abs() < 2e-9);
+                assert_eq!((cell.slfsd_m, cell.slsic_m), (0., 0.));
+            }
         }
     }
 

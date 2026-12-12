@@ -2,6 +2,14 @@
 
 **Confirmed Forest defect at `25c2381ce045a3157334365e0e1a7fb4aa387f65`.** When an initialized profile has a shallow front, FROSTN_HOUR resets the fine mesh. On the first active hour of the day it fills the cells from the new coarse **liquid** stock, SOILW, and clears their ice. Residual ice from the preceding day is separately accounted for in the fine mesh. Clearing it must preserve its water equivalent.
 
+## Repair and verification
+
+Forest merge `4404f505a253048be3c305e41ea57f2a74ba3ccc` includes the bounded probe, failing parent result, five-year deck checker and fix. Rust parent `fc112dbe47ea6d20cfda0833de276b79baee23e2` reproduces the same loss in `Frost::reset_unfrozen_cells`. Both repairs sum the layer’s fine-cell ice and daily liquid before writing the uniform concentration. Rust initializes new fine cells with zero ice.
+
+Run `cargo test --workspace --locked` for the focused conservation regression and the surrounding suite (243 passed). The focused regression covers the observed ice in the top cell, the same stock split across two cells, and zero ice. The repaired Forest probe retains 20.16254545 mm against 20.16254527 mm entering. After `cargo build --release --locked`, run the Forest work package’s corrected replay with `--rust "$PWD/target/release/wepp-forest-rs"` from this checkout, supplying absolute paths for the traced Forest executable and fresh destination.
+
+The five-year runoff totals are 43.6642694 mm in Forest and 43.61845306 mm in Rust. The largest of the 1,826 matched daily differences is 0.1095894 mm at OFE 1, year 5, day 362 (1.086441 and 0.9768516 mm). The first-hour water-loss defect is closed. The day-362 runoff difference remains open. The following sections preserve the original investigation at its recorded revisions.
+
 ## First observed input and result
 
 Run the larger-future-pasture agricultural alfalfa deck from January 1, year 1, using the original climate station 454338, soil format 7778 (mukey 68497), hourly balance and donor sidecars. On OFE 1, year 5, day 5, hour 3, the first active frost call sees an initialized mesh, bulk frost depth zero, and a surface ice stock below the 0.01 mm reset threshold. The preceding day’s corrected daily exchange published this same ice stock. Top-layer thickness is 100 mm, frozen thickness is 0.05015451 mm, and dry-point concentration is 0.096. The layer reserve and both boundary stores are zero.
@@ -54,5 +62,3 @@ rg 'CARRY_IN|CARRY_OUT' "$d/five/native.log"
 The trace reports metres. CARRY_IN gives year, day, hour, OFE, layer, liquid, fine ice, reserve, FRZW, frozen thickness, dry point, layer thickness, bulk frost depth and the two boundary stores. CARRY_OUT gives the same key followed by retained fine liquid, ice and reserve.
 
 The largest runoff difference over 1,826 matched days remains year 5/day 362 (Forest 1.086465 mm, Rust 0.9712831 mm). Five-year totals are 43.6643014 and 43.61267945 mm. At that event native INFPAR returns conductivity 4.33944303e-9 m/s and suction 0.119741693 m; Rust reports 4.64785e-9 m/s and 0.119052365 m. The contribution of the much earlier ice loss to this difference is undetermined. Rust at `87708756161193ccbf084c618e3d410aa083d281` also fills the mesh from coarse liquid in the first-call branch of `reset_unfrozen_cells`. An identical-input Rust check is pending.
-
-On repair authorization, test the daily liquid import with and without carried ice, retain the existing intraday conservation and daily-exchange controls, and compare complete deck histories.
