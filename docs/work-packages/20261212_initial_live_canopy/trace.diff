@@ -1,0 +1,15 @@
+--- a/src/init1.for
++++ b/src/init1.for
+@@ -109,0 +110 @@
++      include 'crout.inc'
+@@ -375,0 +377,2 @@
++      write(*,*) 'INIT_CANOPY',iplane,cancov(iplane),
++     1 vdmt(iplane),tlive(iplane)
+--- a/src/idat.for
++++ b/src/idat.for
+@@ -57,0 +58 @@
++      include 'cupdate.inc'
+@@ -295,0 +297,3 @@
++      if (sdate.le.31) write(*,*) 'IDAT_CANOPY',year,sdate,
++     1 iplane,cancov(iplane),vdmt(iplane),tlive(iplane),
++     1 rain(iplane),wmelt(iplane),plaint(iplane)

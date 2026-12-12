@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Confirmed Forest defect | [Initial live canopy omitted from interception](20261212_initial_live_canopy/package.md) | Repair on authorization and verify first-event crop interception for initialized canopies. |
 | Closed | [Perennial growth exceeds crop rooting-depth limit](20261212_perennial_root_depth_limit/package.md) | Forest and Rust now bound incremental root depth before layer partitioning. Seven-year rotation replay verified. |
 | Closed | [Perennial stop leaves live rooting depth](20261212_perennial_stop_root_depth/package.md) | Retain the live-root checks through cutting, dormancy, termination and the preplant interval. |
 | Closed | [Winter wheat regrowth after a spring burn](20261212_winter_burn_regrowth/package.md) | Retain the spring and autumn burn checks through dormancy, harvest and replanting. |
