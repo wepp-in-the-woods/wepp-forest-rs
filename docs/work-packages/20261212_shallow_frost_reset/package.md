@@ -1,6 +1,6 @@
 # Shallow frost reset changes stored profile water
 
-**Confirmed Forest defect at `91054b8669bd0269438057d9cc334c27a51d14a4`.** During the hourly WINTER loop, FROSTN takes its no-frost initialization branch when frost depth falls below 1 mm and the first fine cell holds less than 0.01 mm ice. On an already initialized mesh it clears fine-cell ice and frozen thickness, then fills each fine cell using the coarse layer’s SOILW divided by layer thickness. During an intraday reset that coarse value can differ from the water currently in the fine cells. A change of representation must preserve stored water across this block. There is no precipitation, drainage, thermal update or call to another routine between the two measurements.
+**Repaired in Forest and Rust.** Historical failure at `91054b8669bd0269438057d9cc334c27a51d14a4`.** During the hourly WINTER loop, FROSTN takes its no-frost initialization branch when frost depth falls below 1 mm and the first fine cell holds less than 0.01 mm ice. On an already initialized mesh it clears fine-cell ice and frozen thickness, then fills each fine cell using the coarse layer’s SOILW divided by layer thickness. During an intraday reset that coarse value can differ from the water currently in the fine cells. A change of representation must preserve stored water across this block. There is no precipitation, drainage, thermal update or call to another routine between the two measurements.
 
 ## First observed event
 
@@ -31,6 +31,10 @@ python3 "$ag/replay.py" "$d/src/wepp_hill" "$d/decks"
 rg 'RESET_IN|RESET_OUT' "$d/decks/larger_future_area/native.log"
 ~~~
 
-Rust at `a1e666a` also has a coarse-water reset in `Frost::reset_unfrozen_cells`; its hourly caller additionally checks air temperature. A same-input Rust runtime check is pending. The five-year winter runoff gap that prompted the investigation peaks on year 5, day 362 (Forest 1.087196 mm, Rust 0.40652692 mm). Totals over 1,826 matched days are 43.6473541 mm and 43.03941566 mm. The earlier stock violation is established independently. Its contribution to the later runoff gap is undetermined.
+## Repair and verification
 
-Next action on authorization is to distinguish initial mesh setup and daily water-balance exchange from intraday residual-frost clearing, test mass conservation in a bounded production probe, and replay both histories.
+Forest merge `151095a40924a63493816d6b563c5cf98e4fe25e` and the Rust continuous hillslope runner both import the daily coarse soil water on the first active frost call. Subsequent shallow resets compute the thawed concentration from the layer’s current fine-cell liquid and residual ice. The fine mesh retains 25.552775 mm on the ten-cell input recorded above. A first-call control at the same hour imports 25.451098 mm. The five-year traced Forest run preserves the full profile within 0.000003 mm at all seven observed intraday resets with measurable surface ice.
+
+Rust parent `f789ce4` used the coarse stock for the intraday case. Run `cargo test --workspace --locked` for the identical-input regression in `shallow_reset_preserves_intraday_water_and_imports_the_next_days_stock`. To repeat the deck comparison, build Rust with `cargo build --release --locked`, then run the corrected Forest package’s replay command with `--rust /absolute/path/to/target/release/wepp-forest-rs`. The package includes the parent failure, independent conserved-stock calculation and both routine and full-history reproduction commands. [Forest work package](https://github.com/wepp-in-the-woods/wepp-forest/blob/151095a40924a63493816d6b563c5cf98e4fe25e/docs/work-packages/20261212_shallow_frost_reset/package.md)
+
+On the larger-future-pasture deck the full five-year runoff totals changed from 43.6473541 to 43.6200579 mm in Forest and from 43.03941566 to 43.61267945 mm in Rust. All 1,826 daily keys matched. The largest runoff difference remains on year 5, day 362. Forest produces 1.123749 mm and Rust produces 0.9712831 mm, a gap of 0.1524659 mm (previously 0.68066908 mm). The remaining difference is open.

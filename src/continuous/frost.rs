@@ -1646,21 +1646,36 @@ impl Frost {
             start = end;
         }
     }
-    // FROSTN initializes an unfrozen fine mesh from the latest coarse
-    // soil-water state. That state may include a thaw earlier today.
+    // FROSTN imports the coarse layer on the first active hour of the day.
+    // Later shallow resets homogenize the current fine-cell liquid and ice.
     fn reset_unfrozen_cells(
-        fine: &mut [FrostFineLayerState],
+        mut fine: &mut [FrostFineLayerState],
         exchange: &mut [FrostLayerExchangeState],
         layers: &[FrostLayerWaterState],
+        first_call: bool,
     ) {
-        let mut cells = fine.iter_mut();
         for (e, layer) in exchange.iter_mut().zip(layers) {
-            let soil_water = e.soil_water_m;
-            for cell in (&mut cells).take(layer.fine_layer_count) {
+            let (cells, remaining) = fine.split_at_mut(layer.fine_layer_count);
+            fine = remaining;
+            let theta = if first_call {
+                e.soil_water_m / layer.dg_m
+            } else {
+                let depth = f64::from(layer.dg_m);
+                let thickness = depth / cells.len() as f64;
+                let water: f64 = cells
+                    .iter()
+                    .map(|cell| {
+                        f64::from(cell.slsic_m)
+                            + (thickness - f64::from(cell.slfsd_m)) * f64::from(cell.slsw_theta)
+                    })
+                    .sum();
+                (water / depth) as f32
+            };
+            for cell in cells {
                 cell.fgfrst = 0.;
                 cell.slfsd_m = 0.;
                 cell.slsic_m = 0.;
-                cell.slsw_theta = soil_water / layer.dg_m;
+                cell.slsw_theta = theta;
             }
             e.yst_m = e.st_m;
         }
@@ -1685,7 +1700,12 @@ impl Frost {
             if air >= 0. {
                 return;
             }
-            Self::reset_unfrozen_cells(&mut self.fine, &mut self.exchange, &self.layers);
+            Self::reset_unfrozen_cells(
+                &mut self.fine,
+                &mut self.exchange,
+                &self.layers,
+                !self.ran_this_day,
+            );
         }
         self.ran_this_day = true;
         let snow = snow as f32;
@@ -1976,12 +1996,56 @@ mod conductivity_tests {
         let mut exchange = [FrostLayerExchangeState::default()];
         Frost::aggregate_active_layers_from_fine_state(&mut fine, &mut exchange, &mut layers);
         assert!((exchange[0].st_m - 0.000215623077).abs() < 1e-10);
-        Frost::reset_unfrozen_cells(&mut fine, &mut exchange, &layers);
+        Frost::reset_unfrozen_cells(&mut fine, &mut exchange, &layers, false);
         assert!(
             fine.iter()
                 .all(|c| (c.slsw_theta - 0.149551511).abs() < 2e-8)
         );
         assert_eq!(exchange[0].yst_m, exchange[0].st_m);
+    }
+
+    #[test]
+    fn shallow_reset_preserves_intraday_water_and_imports_the_next_days_stock() {
+        use super::{Frost, FrostFineLayerState, FrostLayerExchangeState, FrostLayerWaterState};
+        let mut fine: Vec<_> = [
+            0.223064452,
+            0.262915760,
+            0.262438029,
+            0.261715204,
+            0.260736823,
+            0.259486228,
+            0.257940561,
+            0.256072491,
+            0.256322533,
+            0.256194144,
+        ]
+        .into_iter()
+        .map(|theta| FrostFineLayerState {
+            slsw_theta: theta,
+            fine_layer_thickness_m: 0.01,
+            ..Default::default()
+        })
+        .collect();
+        fine[0].slfsd_m = 8.41331203e-5;
+        fine[0].slsic_m = 2.67928408e-6;
+        let layers = [FrostLayerWaterState {
+            dg_m: 0.1,
+            fine_layer_count: 10,
+            ..Default::default()
+        }];
+        let mut exchange = [FrostLayerExchangeState {
+            soil_water_m: 0.0254510976,
+            nwfrzz_m: 0.0005,
+            ..Default::default()
+        }];
+        for (first, expected) in [(false, 0.02555277482), (true, 0.0254510976)] {
+            Frost::reset_unfrozen_cells(&mut fine, &mut exchange, &layers, first);
+            for cell in &fine {
+                assert!((cell.slsw_theta * 0.1 - expected).abs() < 3e-9);
+                assert_eq!((cell.slfsd_m, cell.slsic_m), (0., 0.));
+            }
+            assert_eq!(exchange[0].nwfrzz_m, 0.0005);
+        }
     }
 
     #[test]

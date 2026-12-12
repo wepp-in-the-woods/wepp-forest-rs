@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Confirmed Forest defect | [Shallow frost reset changes stored profile water](20261212_shallow_frost_reset/package.md) | First intraday loss reproduced on year 1, day 356, hour 3. Repair pending authorization. |
+| Fixed in Forest and Rust | [Shallow frost reset changes stored profile water](20261212_shallow_frost_reset/package.md) | Verified cell and profile conservation. Year 5/day 362 has a residual runoff difference of 0.152466 mm. |
 | Fixed in Forest and Rust | [Grazing leaves live shoot mass above total shoot mass](20261212_grazing_live_mass/package.md) | Both implementations debit live forage, with zero-herd, mixed-stock and exhaustion controls. |
 | Fixed in Forest and Rust | [Future pasture area changes first-cycle grazing](20261212_grazing_cycle_area/package.md) | Both grazing intervals verified. Year 5 replant/cutting runoff difference remains open. |
 | Closed | [Established annual roots exceed RDMAX on initialization](20261212_annual_initial_root_depth/package.md) | Both models apply the crop and soil depth limits before partitioning the initial live roots. Production probes and full-year replays verified. |
