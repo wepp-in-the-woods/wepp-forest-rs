@@ -1,6 +1,41 @@
 # Shallow ice omitted from reported profile water
 
-**Confirmed Forest reporting defect.** Halted pending fresh authorization for Forest. Replayed Forest `4404f505a253048be3c305e41ea57f2a74ba3ccc` and Rust `f2a9a979d0fa600ece1787a456d0c42da8b3ffd4`. No production changes.
+## Repair and verification
+
+Forest merge `f5080644ec1b6450cb24b88a7d5f8b2487ab8731` includes ice in
+WATBAL and WATBAL_HOURLY at every front depth. The [Forest work package](https://github.com/wepp-in-the-woods/wepp-forest/blob/f5080644ec1b6450cb24b88a7d5f8b2487ab8731/docs/work-packages/20261212_shallow_ice_output/package.md) contains the
+parent and corrected reproduction commands. Four of eight bounded cases
+fail on the parent. All eight pass with the correction.
+
+Across 1,826 days the native layer traces agree and both missing ice
+stocks now appear in FROZWT. The year 3 day 360 water file reports 0.05 mm
+ice and 235.29 mm total. Year 5 day 4 still prints 0.00 mm ice but total
+water rises to 204.89 mm. All other printed water fields and all daily
+runoff values are unchanged. The separate year 5 day 362 runoff difference
+remains open.
+
+Rust `7107cd6b05e20cd2be057b8cd0d59617513c0bb3` retains the calculation
+in Column::total. ST + FRZW + dry point × full thickness equals native
+liquid plus ice for each layer. The regression reads the recorded
+ten-layer stock and compares to independent liquid and fine ice. The
+local p2.sol fixture preserves the donor records with comments removed
+and whitespace normalized. Run from the Rust root with a fresh output
+directory.
+
+~~~bash
+cargo test --workspace --locked
+cargo build --release --locked
+python3 docs/work-packages/20261211_agricultural_management/replay.py "$(mktemp -d)/ag"
+~~~
+
+All 244 tests and all 25 agricultural schedules passed. The release
+five-year CSV matches the investigation byte for byte.
+
+## Original investigation
+
+Replayed Forest `4404f505a253048be3c305e41ea57f2a74ba3ccc` and Rust
+`f2a9a979d0fa600ece1787a456d0c42da8b3ffd4`. The following commands and
+measurements refer to these revisions.
 
 ## First failure
 
