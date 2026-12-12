@@ -1,0 +1,26 @@
+management,days,grain_harvests,cuts,rust_harvest_kg_m2,forest_harvest_kg_m2,rust_runoff_mm,forest_runoff_mm,peak_abs_runoff_diff_year,peak_abs_runoff_diff_day,rust_runoff_on_day_mm,forest_runoff_on_day_mm
+"Barley, conventional tillage, Palouse.man",365,1,0,0.7690612,0.77,6.9358248,6.917541,1,349,6.0018888,5.991356
+"Barley, mulch tillage, Palouse.man",365,1,0,0.7707058,0.771,6.8917604,6.8784154,1,349,5.9778485,5.970287
+"Barley, no till, Palouse.man",365,1,0,0.7709889,0.771,6.5008228,6.504103,1,22,2.9898493,2.99313
+"SprWht,WntrWht,Grbz_AS.man",1095,3,0,1.8540499,1.877,63.8173828,33.5589694,2,1,16.216364,0.0
+alfalfa with cuttings.man,1826,0,13,2.4334065,2.468,102.2320626,96.0325662,4,4,5.147889,3.438431
+"corn,soybean,wheat,alfalfa(4yrs)- consv till.man",2556,3,12,3.3780412,3.402,135.5446971,122.4226246,2,346,1.9752532,0.0
+"corn,soybean,wheat,alfalfa(4yrs)- conv till.man",2556,3,12,3.3671486,3.444,162.0567515,109.4651198,7,317,6.964184,1.25825
+"corn,soybean,wheat,alfalfa(4yrs)- no till.man",2556,3,12,3.4388803,3.45,91.6354967,84.9914097,7,354,7.6338973,5.805465
+"corn,soybean-fall moldboard plow.man",730,2,0,1.2191917,1.219,29.4494968,29.4837069,2,1,10.479376,10.49679
+"corn,soybean-fall mulch till.man",730,2,0,1.2187798,1.219,6.5301493,6.522905,2,346,2.0341814,2.028921
+"corn,soybean-no till.man",730,2,0,1.2231886,1.223,0.0,0.0,1,1,0.0,0.0
+"corn,soybean-spring chisel plow.man",730,2,0,1.2186271,1.219,1.2711711,1.3227751,2,350,1.2711711,1.3014
+corn-fall moldboard plow.man,365,1,0,0.9004348,0.9,3.1692555,3.169262,1,349,3.1692555,3.169262
+corn-fall mulch till.man,365,1,0,0.9001203,0.9,3.0515974,3.051597,1,349,3.0515974,3.051597
+corn-no till.man,365,1,0,0.8991957,0.899,0.0,0.0,1,1,0.0,0.0
+corn-spring chisel plow.man,365,1,0,0.8999258,0.9,0.0,0.0,1,1,0.0,0.0
+fallow tilled 0.5% contours.man,365,0,0,0,0,36.3111857,36.3433625,1,8,7.7272577,7.743384
+fallow tilled.man,365,0,0,0,0,35.9685319,36.0118917,1,8,7.6636534,7.685368
+soybean-fall moldboard plow.man,365,1,0,0.3191705,0.319,9.7675597,9.767113,1,349,4.1094317,4.108774
+soybean-fall mulch till.man,365,1,0,0.3191701,0.319,7.6656619,7.6657221,1,347,0.8356612,0.83572
+soybean-no till.man,365,1,0,0.3191523,0.319,3.7987726,3.798773,1,349,3.7987726,3.798773
+soybean-spring chisel plow.man,365,1,0,0.3191427,0.319,7.6861782,7.686178,1,349,6.2317753,6.231775
+"winter wheat, Conventional till.man",365,1,0,1.0503775,1.05,25.237576,26.3950814,1,359,9.86461,11.07693
+"winter wheat, continuous,no till.man",365,1,0,1.0503775,1.05,7.5278013,7.5341585,1,25,0.6835518,0.6869675
+"winter wheat, mulch till.man",365,1,0,1.0529169,1.053,20.3802948,20.2778559,1,349,7.299998,7.238265
