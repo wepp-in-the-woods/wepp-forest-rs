@@ -399,6 +399,8 @@ impl Column {
         }
         (ks, (limit - sat) * sf)
     }
+    // FRZW (ice) is relative to the dry point of frozen soil. Adding
+    // the full layer dry-point stock restores that offset at any depth.
     pub fn total(&self) -> f32 {
         self.layers.iter().map(|l| l.st + l.ice + l.wp * l.dz).sum()
     }
@@ -588,6 +590,35 @@ pub(super) fn accumulate_rain_energy(total: &mut f32, shape: &[(f32, f32)]) {
 mod tests {
     use super::*;
     use openwepp_input_contract::parsers::soil as input;
+
+    #[test]
+    fn profile_total_includes_shallow_ice_below_the_dry_point() {
+        // OFE 1, year 3, day 360. Use Forest's ten layers and independent
+        // fine-cell ice measurements, including negative top-layer FRZW.
+        let profile = input::parse_soil(
+            include_str!("../../docs/work-packages/20261212_alfalfa_frost/p2.sol"),
+            input::SoilParserOptions {
+                mode: input::ParserMode::Compatibility,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let mut column = Column::new(&profile, 0, true).unwrap();
+        let mut stock = include_str!("../../docs/work-packages/20261212_alfalfa_frost/stock.txt")
+            .split_whitespace()
+            .map(|v| v.parse::<f32>().unwrap());
+        assert!(stock.next().unwrap() < 0.001);
+        let mut expected = 0.0_f64;
+        for layer in &mut column.layers {
+            let [dz, wp, frozen, frzw, st, liquid, ice] =
+                std::array::from_fn(|_| stock.next().unwrap());
+            assert!((frzw + wp * frozen - ice).abs() < 1e-9);
+            (layer.dz, layer.wp, layer.ice, layer.st) = (dz, wp, frzw, st);
+            expected += f64::from(liquid) + f64::from(ice);
+        }
+        assert!(stock.next().is_none());
+        assert!((f64::from(column.total()) - expected).abs() < 5e-8);
+    }
 
     #[test]
     fn p113_dense_horizon_matches_native_storage_limits() {
