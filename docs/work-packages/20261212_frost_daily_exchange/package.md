@@ -1,6 +1,6 @@
 # Daily water balance receives stale frost stocks after the last active hour
 
-**Confirmed Forest defect at `151095a40924a63493816d6b563c5cf98e4fe25e`.** WINTER runs the thermal frost routine only while its frost-depth, temperature or surface-ice criteria are met. FROSTN_HOUR calls FRWATC(0) to publish fine-cell stocks if the hour is 24 or the complete-thaw flag is set. When the last active hour is earlier and the thaw flag is clear, WINTER can return to the daily water balance with stale coarse-layer liquid and ice.
+**Repaired in Forest and Rust.** Historical failure at `151095a40924a63493816d6b563c5cf98e4fe25e`.** WINTER runs the thermal frost routine only while its frost-depth, temperature or surface-ice criteria are met. FROSTN_HOUR calls FRWATC(0) to publish fine-cell stocks if the hour is 24 or the complete-thaw flag is set. When the last active hour is earlier and the thaw flag is clear, WINTER can return to the daily water balance with stale coarse-layer liquid and ice.
 
 ## First observed failing handoff
 
@@ -37,4 +37,12 @@ The checker verifies the active hours, equal entering states and successful same
 
 Over 1,826 matched OFE/year/day rows, baseline Forest runoff totals 43.6200579 mm. With only this one handoff published, the total is 44.0241639 mm. The largest daily change occurs on year 5, day 362, from 1.123749 to 1.432504 mm at WAT output precision. Baseline Rust at `f84b1d9ebcd857fc2fc8d2a8696874042a73f108` produces 0.9712831 mm that day and 43.61267945 mm over the full period. Publishing this handoff alone increases the day-362 gap. Before routing that event, baseline Forest returns conductivity 4.27230429e-9 m/s and suction 0.119550750 m; Rust reports 4.64785e-9 m/s and 0.119052365 m.
 
-Rust calls `Frost::finish` after the hourly loop and aggregates the fine mesh when `ran_this_day` is true. Its call order already covers an early last active hour. On repair authorization, check the exact early-stop and inactive-day cases in both implementations, including days that already published at complete thaw or at hour 24.
+Rust calls `Frost::finish` after the hourly loop and aggregates the fine mesh when `ran_this_day` is true. Its call order already covers an early last active hour.
+
+## Repair verification
+
+Forest merge `25c2381ce045a3157334365e0e1a7fb4aa387f65` publishes the last active fine-cell stocks when frost stops before hour 24. The corrected year-5/day-4 fine and coarse liquid stocks are 202.58824972 and 202.58825272 mm. Both ice stocks are 0.00166533 mm to eight decimal places. The bounded WINTER probe also checks a wholly inactive day, disabled frost, a normal hour-24 publication, an early complete thaw and a subsequent refreeze.
+
+The Rust early-stop path already published at day end. Its parent `574678c` could repeat aggregation after a complete thaw retired the layer’s reserved water. In the same-input regression, the parent supplied 0 m instead of 1e-10 m available water to the daily column. The port now tracks whether the most recent active hour published its fine mesh. It copies published coarse stocks directly and aggregates again if a subsequent active hour changes them. Run `cargo test --workspace --locked` for the early-stop, complete-thaw, reserve and inactive-day controls.
+
+On the five-year deck the repaired runoff totals are 43.6643014 mm in Forest and 43.61267945 mm in Rust over 1,826 matched rows. The largest residual is still on year 5/day 362 (1.086465 versus 0.9712831 mm). Its cause remains open. Build Rust with `cargo build --release --locked` and supply the release binary to the native replay with `--rust`. The Forest package contains the parent repro, corrected routine and deck results, and replay commands. [Forest work package](https://github.com/wepp-in-the-woods/wepp-forest/blob/25c2381ce045a3157334365e0e1a7fb4aa387f65/docs/work-packages/20261212_frost_daily_exchange/package.md)

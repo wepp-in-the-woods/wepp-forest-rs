@@ -107,6 +107,13 @@ struct FrostSeasonalTemperatureCurve {
     amplitude_c: f32,
     phase_shift_days: f32,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DailyExchange {
+    Inactive,
+    Pending,
+    Published,
+}
+
 pub(super) struct Frost {
     fine: Vec<FrostFineLayerState>,
     layers: Vec<FrostLayerWaterState>,
@@ -116,7 +123,7 @@ pub(super) struct Frost {
     ponded: f32,
     bottom_water: f32,
     frozen_at_ingress: bool,
-    ran_this_day: bool,
+    daily_exchange: DailyExchange,
     cycles: u32,
     cycle_armed: bool,
     frost_free_days: u8,
@@ -1555,7 +1562,7 @@ impl Frost {
             ponded: 0.,
             bottom_water: 0.,
             frozen_at_ingress: false,
-            ran_this_day: false,
+            daily_exchange: DailyExchange::Inactive,
             cycles: 0,
             cycle_armed: false,
             frost_free_days: 0,
@@ -1627,7 +1634,7 @@ impl Frost {
         self.has_frost_front() || self.fine[0].slsic_m >= 1e-5
     }
     pub(super) fn ingress(&mut self, col: &Column) {
-        self.ran_this_day = false;
+        self.daily_exchange = DailyExchange::Inactive;
         let mut start = 0;
         let frozen = self.frozen();
         self.frozen_at_ingress = frozen;
@@ -1704,10 +1711,10 @@ impl Frost {
                 &mut self.fine,
                 &mut self.exchange,
                 &self.layers,
-                !self.ran_this_day,
+                self.daily_exchange == DailyExchange::Inactive,
             );
         }
-        self.ran_this_day = true;
+        self.daily_exchange = DailyExchange::Pending;
         let snow = snow as f32;
         let snow_k = Self::snow_k(density.into(), self.controls.ksnowf as f32);
         let residue_k = 0.05 * self.controls.kresf as f32;
@@ -1808,13 +1815,19 @@ impl Frost {
         }
         // FROSTN calls FRWATC(0) immediately when the last front thaws.
         if depth.frdp > 0. && branch >= 2. && !self.frozen() {
-            Self::aggregate_active_layers_from_fine_state(
-                &mut self.fine,
-                &mut self.exchange,
-                &mut self.layers,
-            );
+            self.publish_layers();
         }
     }
+
+    fn publish_layers(&mut self) {
+        Self::aggregate_active_layers_from_fine_state(
+            &mut self.fine,
+            &mut self.exchange,
+            &mut self.layers,
+        );
+        self.daily_exchange = DailyExchange::Published;
+    }
+
     fn redistribute(fine: &mut [FrostFineLayerState], layers: &[FrostLayerWaterState]) {
         for i in 0..fine.len().saturating_sub(1) {
             let (above, below) = fine.split_at_mut(i + 1);
@@ -1868,14 +1881,11 @@ impl Frost {
     }
     pub(super) fn finish(&mut self, col: &mut Column) {
         // WINTER can process snow for a whole day without calling FROSTN.
-        if !self.ran_this_day {
-            return;
+        match self.daily_exchange {
+            DailyExchange::Inactive => return,
+            DailyExchange::Pending => self.publish_layers(),
+            DailyExchange::Published => {}
         }
-        Self::aggregate_active_layers_from_fine_state(
-            &mut self.fine,
-            &mut self.exchange,
-            &mut self.layers,
-        );
         // PERC selects vertical SSCV only while the profile is frozen.
         // FRSOIL supplied both depth-weighted means before today's WINTER.
         let thawed = self.frozen_at_ingress && !self.frozen();
@@ -2165,6 +2175,69 @@ mod conductivity_tests {
             state.hour(47, 5., 5., 0., 0., 1., 0.2, 0.006, 0., 0., 0.05, 300.);
         }
         state.finish(&mut column);
+        assert_eq!(column.layers[0].st, 1e-10);
+    }
+
+    #[test]
+    fn early_last_active_hour_publishes_liquid_and_ice_at_day_end() {
+        let (mut column, mut frost) = p1_column_and_frost();
+        frost.ingress(&column);
+        frost.hour(4, -1., -1., 0., 0., 1., 0.2, 0.006, 0., 0., 0., 0.);
+        // Reproduce a warm, skipped hour following a subthreshold front.
+        for cell in &mut frost.fine {
+            cell.slfsd_m = 0.;
+            cell.slsic_m = 0.;
+            cell.fgfrst = 0.;
+        }
+        frost.fine[0].slsic_m = 1.65622214e-6;
+        for _ in 9..=24 {
+            frost.hour(4, 5., 5., 0., 0., 1., 0.2, 0.006, 0., 0., 0., 0.);
+        }
+        assert_eq!(frost.daily_exchange, super::DailyExchange::Pending);
+        let layer = &frost.layers[0];
+        let available = frost.fine[..layer.fine_layer_count]
+            .iter()
+            .map(|cell| (cell.slsw_theta - layer.thetdr) * cell.fine_layer_thickness_m)
+            .sum::<f32>()
+            + frost.exchange[0].nwfrzz_m;
+        frost.finish(&mut column);
+        assert_eq!(frost.daily_exchange, super::DailyExchange::Published);
+        assert!((column.layers[0].st - available).abs() < 1e-7);
+        assert_eq!(column.layers[0].ice, 1.65622214e-6);
+    }
+
+    #[test]
+    fn complete_thaw_publishes_once_until_frost_resumes() {
+        let (mut column, mut frost) = p1_column_and_frost();
+        frost.fine[0].fgfrst = 2.;
+        frost.fine[0].slfsd_m = 0.005;
+        frost.fine[0].slsic_m = 0.00001;
+        frost.ingress(&column);
+        frost.hour(4, 15., 15., 1., 0., 1., 0.2, 0.006, 0., 0., 0., 0.);
+        assert_eq!(frost.daily_exchange, super::DailyExchange::Published);
+        let published = frost.layers[0].theta_m;
+        frost.finish(&mut column);
+        assert_eq!(column.layers[0].st, published);
+        frost.hour(4, -2., -2., 0., 0., 1., 0.2, 0.006, 0., 0., 0., 0.);
+        assert_eq!(frost.daily_exchange, super::DailyExchange::Pending);
+        frost.finish(&mut column);
+        assert_eq!(frost.daily_exchange, super::DailyExchange::Published);
+    }
+
+    #[test]
+    fn daily_column_receives_the_already_published_reserve() {
+        let (mut column, mut frost) = p1_column_and_frost();
+        let top = &frost.layers[0];
+        for cell in &mut frost.fine[..top.fine_layer_count] {
+            cell.slsw_theta = top.thetdr;
+        }
+        // FRWATC counts this available water before retiring the reserve.
+        // Redistributing it to fine-cell concentration rounds to the dry point.
+        frost.exchange[0].nwfrzz_m = 1e-10;
+        frost.publish_layers();
+        assert_eq!(frost.layers[0].theta_m, 1e-10);
+        assert_eq!(frost.exchange[0].nwfrzz_m, 0.);
+        frost.finish(&mut column);
         assert_eq!(column.layers[0].st, 1e-10);
     }
 
