@@ -1,20 +1,24 @@
 --- a/src/decomp.for
 +++ b/src/decomp.for
-@@ -744,3 +744,8 @@
+@@ -744,3 +744,10 @@
          do while (sdate.eq.mdate(i1,i2))
-+          if (resman(i1,i2).eq.12) then
++          if (resman(i1,i2).eq.12.or.resman(i1,i2).eq.11) then
 +            write(*,*) 'ADD_IN',year,sdate,iplane,wght1,
 +     1        rmagt(iplane),rmogt(1,iplane),rigrm(1,iplane),
-+     1        rilrm(1,iplane),resad(i1,i2)
++     1        rilrm(1,iplane),resman(i1,i2),
++     1        sum(rmogt(:,iplane)),sum(smrm(:,iplane)),
++     1        iresd(1,iplane)
 +          endif
                call wepp_observe('TILL_RESID',year,sdate,iplane,i2,i1,
       1            rmagt(iplane),rmogt(1,iplane))
-@@ -862,3 +867,8 @@
+@@ -862,3 +869,10 @@
            end if
-+          if (resman(i1,i2).eq.12) then
++          if (resman(i1,i2).eq.12.or.resman(i1,i2).eq.11) then
 +            write(*,*) 'ADD_OUT',year,sdate,iplane,wght1,
 +     1        rmagt(iplane),rmogt(1,iplane),rigrm(1,iplane),
-+     1        rilrm(1,iplane),resad(i1,i2)
++     1        rilrm(1,iplane),resman(i1,i2),
++     1        sum(rmogt(:,iplane)),sum(smrm(:,iplane)),
++     1        iresd(1,iplane)
 +          endif
            call wepp_observe('TILL_STOCK',year,sdate,iplane,i2,i1,
       1        rmagt(iplane),rmogt(1,iplane))

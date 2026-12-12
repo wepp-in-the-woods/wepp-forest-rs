@@ -1,6 +1,6 @@
 # Flat residue stock disagrees with its ridge and rill components after disturbed addition
 
-**Confirmed Forest defect.** On default commit `67096e7c19164fe97ec243251838185fad00b65c`, DECOMP operation 12 (residue addition with disturbance) assigns the added mass to the newest cohort. It then lowers the standing stock and adds the flattened amount to both spatial densities, RIGRM and RILRM. It leaves the cohort's aggregate flat density, RMOGT, at the addition amount. The invariant at the end of the operation is `RMOGT = w * RIGRM + (1 - w) * RILRM`, where `w` is the ridge area fraction. The two spatial densities are expressed per unit area of their respective surfaces.
+**Closed.** On default commit `67096e7c19164fe97ec243251838185fad00b65c`, DECOMP operation 12 (residue addition with disturbance) assigns the added mass to the newest cohort. It then lowers the standing stock and adds the flattened amount to both spatial densities, RIGRM and RILRM. It leaves the cohort's aggregate flat density, RMOGT, at the addition amount. The invariant at the end of the operation is `RMOGT = w * RIGRM + (1 - w) * RILRM`, where `w` is the ridge area fraction. The two spatial densities are expressed per unit area of their respective surfaces.
 
 ## First event
 
@@ -32,4 +32,28 @@ The generator uses the committed agricultural management input archive, checks t
 
 At Rust revision `e73122e` the release executable rejects the deck with `unsupported residue management code 12 on day 305`. Reproduce with `cargo build --release --locked` and `target/release/wepp-forest-rs run "$scratch/decks/moldboard/runs/p2.run"`.
 
-**Next action.** On repair authorization, verify the documented disturbance-before-addition order, cohort ownership, and aggregate versus spatial mass before another same-day operation can consume the stocks. Review the Rust equivalent.
+## Landed correction and Rust replay
+
+Forest fix `4d0da82c7` landed on its remote default branch in merge `80d95df43a5d33c23a655382819515042f451c26`. Code 12 now incorporates the existing stocks using their own residue types, then places the added material in a fresh surface cohort. The work-package includes the archived inputs and a twelve-case production-routine probe covering one to three entering cohorts, asymmetric ridge/rill intensities and same-day removal. [Forest work-package](https://github.com/wepp-in-the-woods/wepp-forest/blob/80d95df43a5d33c23a655382819515042f451c26/docs/work-packages/20261211_disturbed_residue_addition/package.md)
+
+The Rust continuous driver accepts code 12 in management versions 98.3 and later and uses the same disturbance-before-addition order. On OFE 1, year 1/day 305, the repaired Forest moldboard run reports 0.100000001 kg/m² for each of the new cohort's aggregate, ridge and rill densities. Total standing, flat and buried stocks after the addition are 0.00007166023, 0.124751233 and 2.24792385 kg/m². Rust matches each within 0.000001 kg/m². A third replay schedules a 50% surface pickup immediately after the addition. It halves the corrected flat stocks and preserves standing and buried mass.
+
+| Full-period runoff over 730 OFE/year/day rows (mm) | Forest parent | Forest repair | Rust repair |
+| --- | ---: | ---: | ---: |
+| Zero residue intensities | 0 | 0 | 0 |
+| Moldboard | 0 | 4.740465 | 4.7265995 |
+| Moldboard then pickup | 0 | 5.595359 | 5.5813575 |
+
+The largest daily increase over the Forest parent occurs on year 1/day 349, at 2.565093 mm for moldboard alone and 3.055410 mm with the pickup. The largest daily difference between repaired models occurs on year 2/day 32 for both treatments: 0.0136865 mm for moldboard alone (2.175372 Forest, 2.1616855 Rust), and 0.0131488 mm with pickup (2.539949 Forest, 2.5268002 Rust).
+
+To verify, repeat the archive and trace build above with Forest revision `80d95df43` in a fresh scratch directory. Then run:
+
+~~~sh
+cargo test --workspace --locked
+cargo build --release --locked
+python3 "$pkg/replay.py" "$scratch/src/wepp_hill" "$scratch/verified" --rust-binary target/release/wepp-forest-rs
+~~~
+
+The script checks native cohort placement and stock conservation, including RESUP's 0.00001 kg/m² initial buried slot. It checks all three Rust first-event stock totals and every daily key. The 25-deck agricultural replay and contour checks also pass.
+
+**Maintenance.** Keep the cohort-order probe and same-day pickup replay with changes to residue addition.

@@ -446,7 +446,7 @@ impl ResidueCover {
                 mfo,
                 rmfo,
                 w,
-                op.pcode == 13,
+                matches!(op.pcode, 12 | 13),
             );
         }
     }

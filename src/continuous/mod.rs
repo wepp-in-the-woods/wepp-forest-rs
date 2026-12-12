@@ -494,7 +494,7 @@ pub fn run_output(
                     cover_state.cut_standing(*frcut as f32);
                 }
                 for (_, op) in todays_operations.clone() {
-                    if op.pcode == 10 {
+                    if matches!(op.pcode, 10 | 12) {
                         let mut fields = op
                             .extension_lines
                             .iter()
@@ -506,6 +506,7 @@ pub fn run_output(
                         let mass = fields
                             .next()
                             .ok_or("missing added residue mass")?
+                            .replace(['d', 'D'], "e")
                             .parse::<f32>()?;
                         let added = kind
                             .checked_sub(1)
@@ -514,6 +515,9 @@ pub fn run_output(
                         let PlantScenarioData::Cropland(added) = &added.data else {
                             return Err("expected cropland added residue".into());
                         };
+                        if op.pcode == 12 {
+                            cover_state.till(op, w);
+                        }
                         cover_state.add_residue(added, mass);
                     } else {
                         if matches!(op.pcode, 11 | 13) {

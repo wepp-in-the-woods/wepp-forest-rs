@@ -22,11 +22,11 @@ pub(super) fn check_sequence(
                 )
             })?;
         let OperationScenarioData::Cropland(op) = &index.data;
-        let removal = matches!(op.pcode, 11 | 13)
+        let residue_management = matches!(op.pcode, 11..=13)
             && management_version
                 .parse::<f64>()
                 .is_ok_and(|version| version >= 98.3);
-        if !matches!(op.pcode, 1..=4 | 10) && !removal {
+        if !matches!(op.pcode, 1..=4 | 10) && !residue_management {
             return Err(format!(
                 "unsupported residue management code {} on day {}",
                 op.pcode, event.mdate
@@ -72,11 +72,11 @@ pub(super) fn mix(
     mfo: f32,
     rmfo: f32,
     w: f32,
-    after_removal: bool,
+    residue_disturbance: bool,
 ) {
     let previous = w * *ridge + (1. - w) * *rill;
     let remaining = |mass: f32, intensity: f32| {
-        if after_removal && intensity == 0. {
+        if residue_disturbance && intensity == 0. {
             return mass;
         }
         let cover = ((1. - (-cf * mass).exp()) * (1. - intensity)).clamp(0., 0.999);
@@ -85,7 +85,7 @@ pub(super) fn mix(
     *ridge = remaining(*ridge, mfo);
     *rill = remaining(*rill, rmfo);
     let after = w * *ridge + (1. - w) * *rill;
-    if after_removal {
+    if residue_disturbance {
         *buried += previous - after;
     } else {
         *buried = *buried + previous - after;
