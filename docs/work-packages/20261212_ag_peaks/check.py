@@ -40,6 +40,15 @@ def native(case):
             daily[key] = (q, events.get(key, 0.), exports.get(key, 0.))
     assert exports.keys() <= daily.keys()
     assert events.keys() <= daily.keys()
+    # The LOSS report independently accumulates profile export and
+    # publishes annual mass to 0.001 kg for these single-OFE decks.
+    width = float((case / "runs/p2.slp").read_text().splitlines()[2].split()[1])
+    years = max(year for _, year, _ in daily)
+    loss = (case / "output/H2.loss.dat").read_text()
+    section = loss.split("A.  AVERAGE ANNUAL SEDIMENT LEAVING PROFILE")[-1]
+    reported = float(section.splitlines()[2].split()[0])
+    calculated = math.fsum(exports.values()) * width / years
+    assert abs(calculated - reported) <= 0.00051, (case, calculated, reported)
     return daily
 
 
