@@ -1,0 +1,26 @@
+--- a/src/grow.for
++++ b/src/grow.for
+@@ -535,4 +535,11 @@
+ c         root mass (rtmass) from root to shoot ratio (rsr) and VDMT.
+ c
++          if(imngmt(nowcrp,iplane).eq.2)then
++            write(*,*) 'ROOT_STEP_IN',year,sdate,iplane,
++     1        itype(nowcrp,iplane),
++     1        rtd(iplane),rtmass(iplane),rdmax(itype(nowcrp,iplane)),
++     1        rtmmax(itype(nowcrp,iplane)),solthk(nsl(iplane),iplane),
++     1        vdmt(iplane)-vdmy,rsr(itype(nowcrp,iplane))
++          endif
+           rtmasy(iplane) = rtmass(iplane)
+ c
+@@ -629,4 +636,11 @@
+           end if
+ c
++          if(imngmt(nowcrp,iplane).eq.2)then
++            write(*,*) 'ROOT_STEP_OUT',year,sdate,iplane,
++     1        itype(nowcrp,iplane),
++     1        rtd(iplane),rtmass(iplane),rdmax(itype(nowcrp,iplane)),
++     1        rtmmax(itype(nowcrp,iplane)),solthk(nsl(iplane),iplane),
++     1        vdmt(iplane)-vdmy,rsr(itype(nowcrp,iplane))
++          endif
+ c         Partition total root mass into soil layers
+           if (rtmass(iplane).gt.rtmasy(iplane)) call
