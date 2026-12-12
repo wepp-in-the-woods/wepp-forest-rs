@@ -230,9 +230,7 @@ impl Annual {
             self.senescence_days += 1;
             if self.senescence_days <= duration as usize {
                 plant.cover -= self.daily_cover_loss;
-                let prev = plant.mass;
-                plant.mass -= self.daily_mass_loss;
-                residue.add_flat(prev - plant.mass);
+                plant.shed_shoots(self.daily_mass_loss, &mut self.live_mass, residue);
             }
         }
         None
@@ -306,6 +304,46 @@ mod tests {
             extension: None,
         };
         (crop, ini, dates)
+    }
+
+    #[test]
+    fn soybean_day_251_shedding_debits_interception_mass() {
+        let (mut crop, ini, dates) = corn_fixture();
+        crop.growth_line[1] = 0.10;
+        crop.growth_line[6] = 0.31;
+        crop.residue_line[8] = 14.;
+        let peak = 0.886479974;
+        for (shoots, live, expected_shoots, expected_live) in [
+            (peak, peak, 0.847158253, 0.847158253),
+            (peak, 0.01, 0.847158253, 0.),
+            (peak, 1., 0.847158253, 0.847158253),
+            (0.02, 0.02, 0., 0.),
+        ] {
+            let mut state = Annual {
+                heat: 100.,
+                max_mass: peak,
+                live_mass: live,
+                ..Default::default()
+            };
+            let mut plant = Plant::unplanted(0.);
+            plant.mass = shoots;
+            let mut residue = ResidueCover::new(&ini, &crop);
+            let before = residue.mass(0.8);
+            state.step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &dates,
+                251,
+                10.,
+                0.,
+                1.,
+                100.,
+            );
+            assert!((plant.mass - expected_shoots).abs() < 1e-7);
+            assert!((residue.mass(0.8) - before - (shoots - expected_shoots)).abs() < 1e-7);
+            assert!((state.live_mass - expected_live).abs() < 1e-7);
+        }
     }
 
     #[test]

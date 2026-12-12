@@ -21,6 +21,21 @@ pub(super) fn initial_biomass(cover: f32, coefficient: f32) -> f32 {
 }
 
 impl Plant {
+    pub(super) fn shed_shoots(
+        &mut self,
+        loss: f32,
+        live_mass: &mut f32,
+        residue: &mut ResidueCover,
+    ) {
+        let previous = self.mass;
+        self.mass = (self.mass - loss).max(0.);
+        let shed = previous - self.mass;
+        if shed > 0. {
+            *live_mass = (*live_mass - shed).clamp(0., self.mass);
+        }
+        residue.add_flat(shed);
+    }
+
     pub(super) fn unplanted(residue: f32) -> Self {
         Self {
             mass: 0.,

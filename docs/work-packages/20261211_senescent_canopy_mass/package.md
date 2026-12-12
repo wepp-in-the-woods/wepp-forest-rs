@@ -1,6 +1,8 @@
 # Shed soybean leaves remain in live canopy interception
 
-**Confirmed Forest defect.** In the seven-year conventional-tillage corn, soybean, wheat and alfalfa rotation, GROW credits shed shoots to flat residue and debits the standing crop’s dry mass (VDMT). Its cropland senescence path carries the pre-shedding live mass (TLIVE) into IDAT, which uses that mass for canopy interception. Live shoots available to intercept water cannot exceed the total shoot dry matter still on the plant.
+**Completed.** Forest patch `a6f903c49` landed on the remote default branch `wepp_260430_negmeltfix_comparator` in merge `484e98574`. The [native work package](https://github.com/wepp-in-the-woods/wepp-forest/blob/484e98574b4d7456888d3b807b34f6f05f8213ff/docs/work-packages/20261211_senescent_canopy_mass/package.md) contains the bounded production driver, parent failure, traced deck and corpus results.
+
+**Parent reproduction.** In the seven-year conventional-tillage corn, soybean, wheat and alfalfa rotation, GROW credits shed shoots to flat residue and debits the standing crop’s dry mass (VDMT). Its cropland senescence path carries the pre-shedding live mass (TLIVE) into IDAT, which uses that mass for canopy interception. Live shoots available to intercept water cannot exceed the total shoot dry matter still on the plant.
 
 ## First transition and first wet day
 
@@ -39,4 +41,17 @@ ENTER reports year, day, OFE, crop type, entering VDMT and TLIVE. SHED reports t
 
 The seven-year replays match 2,556 rows by OFE, calendar year and Julian day. Total runoff is 154.57667648 mm in Forest and 156.86477946 mm in Rust. Native WAT reports runoff in mm with seven fractional digits in scientific notation. The largest daily difference is on year 3/day 318, at 0 and 3.4556673 mm respectively. Both models receive 10.50 mm of melt on that day. Entering event conductivity differs, at 2.03189146e-8 m/s in Forest and 6.5549646e-9 m/s in Rust. The contribution of senescence to that difference remains unmeasured.
 
-Rust’s annual senescence branch in src/continuous/annual.rs makes the same transfer to flat residue while retaining live_mass. The perennial implementation also retains the live stock during shedding. The dated evidence above establishes the soybean case. The hunt stopped at native confirmation. The next action is an authorized Forest repair with a bounded stock regression, Rust verification and a parent-to-corrected deck replay.
+Rust’s annual senescence branch in src/continuous/annual.rs makes the same transfer to flat residue while retaining live_mass. The perennial implementation also retains the live stock during shedding. The dated evidence above establishes the soybean case. These measurements are the pre-repair baseline.
+
+## Corrected stock and replay
+
+Both cropland senescence paths in Rust now debit the actual shed dry mass from live canopy material, bound the result to the surviving shoot stock, and credit the same transfer to flat residue. The soybean regression exercises matching, insufficient and excess entering live stocks. The dated Charleston perennial regression also checks the live mass after shedding. On the day-251 soybean inputs, Rust and corrected Forest both retain **0.847158253 kg/m²**. Native IDAT requests **2.10916973 mm** on day 254 with live mass 0.768514812 kg/m².
+
+| Seven-year rotation, OFE 1, runoff in mm | Parent Forest | Corrected Forest | Parent Rust | Corrected Rust |
+| --- | ---: | ---: | ---: | ---: |
+| Full-period total | 154.57667648 | 154.54666301 | 156.86477946 | 156.84003401 |
+| Year 3/day 318 | 0 | 0 | 3.4556673 | 3.4538422 |
+
+Year 3/day 318 remains the largest daily difference between the corrected models. The largest native change is on year 4/day 358, from 4.474365 to 4.463608 mm. Ten of the 25 native decks changed daily runoff. All 225 tests passed with `cargo test --workspace --locked`. After `cargo build --release --locked`, all 25 agricultural replays passed their scheduled harvest checks and the controlled contour comparison passed.
+
+**Next action.** Retain the paired soybean regression and the full rotation for changes to shedding or interception.

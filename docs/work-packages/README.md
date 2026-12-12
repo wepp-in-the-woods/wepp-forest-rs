@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Confirmed Forest defect | [Senescent canopy mass](20261211_senescent_canopy_mass/package.md) | Repair the shed-mass debit after authorization and replay the mixed rotation. |
+| Completed | [Senescent canopy mass](20261211_senescent_canopy_mass/package.md) | Retain the soybean shedding regression and the wet-day interception check. |
 | Completed | [Mixed residue decay](20261211_mixed_residue_decay/package.md) | Retain the DECOMP/RESUP regression and the mixed-rotation replay. |
 | Completed | [Alfalfa cut interception](20261211_alfalfa_cut_interception/package.md) | Retain the paired live-stock regression and forage replay. |
 | Completed | [Same-day chisel operations](20261211_ag_chisel_schedule/package.md) | Use the native stock regression and the 25-deck replay for future tillage changes. |

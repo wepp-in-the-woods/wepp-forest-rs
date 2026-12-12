@@ -220,12 +220,11 @@ impl Perennial {
                 days => days,
             };
             if self.senescence_days <= period {
-                let previous = plant.mass;
                 plant.cover -= self.peak_cover * (1. - crop.canopy_line[8] as f32) / period as f32;
-                plant.mass -= self.peak_mass * (1. - crop.growth_line[1] as f32) / period as f32;
+                let loss = self.peak_mass * (1. - crop.growth_line[1] as f32) / period as f32;
+                plant.shed_shoots(loss, &mut self.live_mass, residue);
                 plant.lai = crop.terminal_line[1] as f32 * plant.mass
                     / (plant.mass + 0.2756 * (-13.6 * plant.mass).exp());
-                residue.add_flat(previous - plant.mass);
             }
             return None;
         }
@@ -561,6 +560,7 @@ mod tests {
         // On 3/342 the heat threshold is crossed after the senescence date.
         state.heat = 3412.69946;
         state.peak_mass = 0.264976174;
+        state.live_mass = 0.2;
         state.peak_cover = 0.975514293;
         plant.mass = state.peak_mass;
         plant.cover = state.peak_cover;
@@ -577,6 +577,7 @@ mod tests {
             124.,
             1.,
         );
+        assert!((state.live_mass - (0.2 - (0.264976174 - plant.mass))).abs() < 1e-7);
         assert!((plant.mass - 0.250781029).abs() < 1e-7);
         assert!((plant.cover - 0.940674484).abs() < 1e-7);
         assert!((plant.lai - 1.9299643).abs() < 1e-6);
