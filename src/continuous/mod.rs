@@ -14,6 +14,7 @@ mod soil;
 mod solar;
 mod tillage;
 mod winter;
+mod wq;
 use crate::event;
 use openwepp_climate_runtime_adapter::{
     SharedClimateDailyForcing, build_forest_climate_runtime_request,
@@ -88,6 +89,7 @@ struct Transfer {
 }
 
 struct Daily {
+    chemistry: Option<wq::Host>,
     contour: Option<contour::Contour>,
     harvest: Option<(usize, &'static str, f32)>,
     erosion_frost: erosion::ErosionFrostRegime,
@@ -209,6 +211,20 @@ pub fn run_output(
         .map(|p| p.slplen as f32 * p.fwidth as f32)
         .sum::<f32>();
     let mut diam = [0.; 5];
+    let mut quality = wq::Simulation::open(
+        climate.metadata.ibyear,
+        years,
+        slope.ofes.len(),
+        climate
+            .monthly
+            .obmaxt
+            .iter()
+            .chain(&climate.monthly.obmint)
+            .sum::<f64>()
+            / 24.,
+        (climate.monthly.obmaxt[0] + climate.monthly.obmint[0]) as f64 / 2.,
+    )?;
+    let with_quality = quality.is_some();
     let mut steps = Vec::new();
     let mut initials = Vec::new();
     let mut widths = Vec::new();
@@ -408,6 +424,20 @@ pub fn run_output(
         };
         let operations = &mg.registries.operations;
         let plants = &mg.registries.plants;
+        if let Some(sim) = &mut quality {
+            column.flows = Some(Vec::new());
+            sim.add(
+                &column.layers,
+                cover_state.buried(),
+                residue + cover_state.standing,
+                plane.slplen * plane.fwidth / 10000.,
+                profile.ofes[index].salb,
+                crops
+                    .iter()
+                    .flatten()
+                    .map(|p| plants[p.crop_type - 1].meta.name.as_str()),
+            )?;
+        }
         let mut soil_management = tillage::SoilState::new(&mut column.layers, ini);
         let dynamic_perennials = crops.iter().flatten().any(|phase| {
             matches!(phase.branch, YearlyCroplandBranch::Perennial(p) if
@@ -441,6 +471,7 @@ pub fn run_output(
                          year: usize,
                          julian: i32,
                          width: f32,
+                         nutrient_limit: Option<f32>,
                          transfer: &mut Transfer,
                          previous_temp: &mut f32,
                          inverse_origin: &mut f64|
@@ -489,12 +520,21 @@ pub fn run_output(
                     perennial_dates.is_some()
                 );
             }
+            let mut residue_events = Vec::new();
             let (inter, rill) = if active_growth {
+                let previous = cover_state.mass(w) + cover_state.standing;
                 let frozen_depths = frost
                     .as_ref()
                     .map_or([0.; 2], frost::Frost::top_layer_frozen_depths_m);
                 cover_state.decay(mean, rain_m, &column.layers, frozen_depths);
+                if with_quality {
+                    residue_events.push(wq::Residue::Decay(
+                        previous,
+                        cover_state.mass(w) + cover_state.standing,
+                    ));
+                }
                 cover_state.flatten();
+                let previous = cover_state.mass(w) + cover_state.standing;
                 match annual.and_then(|a| a.extension.as_ref()) {
                     Some(YearlyAnnualExtension::Cut { jdcut, frcut })
                         if *jdcut == julian as usize =>
@@ -510,7 +550,14 @@ pub fn run_output(
                     }
                     _ => {}
                 }
+                if with_quality {
+                    residue_events.push(wq::Residue::Remove(
+                        previous,
+                        cover_state.mass(w) + cover_state.standing,
+                    ));
+                }
                 for (_, op) in todays_operations.clone() {
+                    let before = cover_state.mass(w) + cover_state.standing;
                     if matches!(op.pcode, 10 | 12) {
                         let mut fields = op
                             .extension_lines
@@ -533,9 +580,20 @@ pub fn run_output(
                             return Err("expected cropland added residue".into());
                         };
                         if op.pcode == 12 {
+                            let buried = cover_state.buried();
+                            let available = cover_state.mass(w) + cover_state.standing;
                             cover_state.till(op, w);
+                            if with_quality {
+                                residue_events.push(wq::Residue::Bury(
+                                    available,
+                                    cover_state.buried() - buried,
+                                ));
+                            }
                         }
                         cover_state.add_residue(added, mass);
+                        if with_quality {
+                            residue_events.push(wq::Residue::Add(mass));
+                        }
                     } else {
                         if matches!(op.pcode, 11 | 13) {
                             let fraction = op
@@ -548,11 +606,23 @@ pub fn run_output(
                                 .filter(|value| (0.0..=1.0).contains(value))
                                 .ok_or("expected a residue removal fraction between 0 and 1")?;
                             cover_state.remove_flat(fraction as f32);
+                            if with_quality {
+                                residue_events.push(wq::Residue::Remove(
+                                    before,
+                                    cover_state.mass(w) + cover_state.standing,
+                                ));
+                            }
                             if op.pcode == 11 {
                                 continue;
                             }
                         }
+                        let buried = cover_state.buried();
+                        let available = cover_state.mass(w) + cover_state.standing;
                         cover_state.till(op, w);
+                        if with_quality {
+                            residue_events
+                                .push(wq::Residue::Bury(available, cover_state.buried() - buried));
+                        }
                     }
                 }
                 cover_state.cover(&mut plant, w)
@@ -1071,6 +1141,8 @@ pub fn run_output(
                     current_rough
                 );
             }
+            let shoot = plant.mass;
+            annual_state.nutrient_limit = nutrient_limit;
             let mut harvest = None;
             if let Some(a) = annual {
                 if !fallow {
@@ -1102,13 +1174,39 @@ pub fn run_output(
                         d.tmin as f32,
                         d.tmax as f32,
                         d.rad as f32,
-                        annual_state.water_stress,
+                        nutrient_limit.map_or(annual_state.water_stress, |v| {
+                            v.min(annual_state.water_stress)
+                        }),
                     )
                     .map(|mass| (crop_type, "cutting", mass));
             }
             if !active_growth {
                 plant.update(crop);
             }
+            let chemistry = column.flows.as_mut().map(|log| {
+                let (heat, roots) = perennial
+                    .as_ref()
+                    .map_or((annual_state.heat, annual_state.root_mass), |s| {
+                        (s.heat, s.root_mass)
+                    });
+                wq::Host {
+                    crop: plants[crop_type - 1].meta.name.clone(),
+                    root_mm: plant.root as f64 * 1000.,
+                    grazed: perennial.as_ref().map_or(0., |s| s.grazed as f64 * 10000.),
+                    roots: roots as f64 * 10000.,
+                    biomass: (plant.mass + roots) as f64 * 10000.,
+                    prior_shoot: shoot as f64 * 10000.,
+                    heat: if heat_units > 0. {
+                        (heat / heat_units).clamp(0., 1.) as f64
+                    } else {
+                        0.
+                    },
+                    lai: plant.lai as f64,
+                    standing: cover_state.standing as f64 * 10000.,
+                    events: residue_events,
+                    flows: std::mem::take(log),
+                }
+            });
             annual_state.carry = (plant_int - ep).max(0.);
             if ep > 0. && plant.root > 0. {
                 let demand = (ep - plant_int).max(0.);
@@ -1129,6 +1227,7 @@ pub fn run_output(
             Ok(Daily {
                 contour,
                 harvest,
+                chemistry,
                 erosion_frost,
                 // PARAM reads the front depths after today's WINTER step.
                 surface_frozen: frost.as_ref().is_some_and(frost::Frost::surface_frozen),
@@ -1136,7 +1235,7 @@ pub fn run_output(
                     .as_ref()
                     .filter(|_| binary)
                     .map(|f| f.pass_state(hourly_balance || fin + subsurface_runon > 0.)),
-                layers: if binary {
+                layers: if binary || with_quality {
                     column.layers.clone()
                 } else {
                     vec![]
@@ -1282,6 +1381,7 @@ pub fn run_output(
                 year,
                 julian,
                 *width,
+                quality.as_ref().map(|sim| sim.stress(days.len())),
                 &mut transfer,
                 &mut previous_temp,
                 &mut inverse_origin,
@@ -1336,6 +1436,16 @@ pub fn run_output(
                     sediment,
                     &mut top_widths[index],
                     &mut boundary,
+                )?;
+            }
+            if let Some(sim) = &mut quality {
+                sim.advance(
+                    index,
+                    year,
+                    julian,
+                    d,
+                    day,
+                    sediment * slope.ofes[index].fwidth,
                 )?;
             }
             inflow = f64::from(peak * day.effective);
@@ -1452,6 +1562,9 @@ pub fn run_output(
             }
             writeln!(out, ",{},{},{}", widths[index], sediment, peak * 3.6e6)?;
         }
+    }
+    if let Some(sim) = quality {
+        sim.finish()?;
     }
     if expected.0 <= last_year {
         return Err("climate ended before requested years".into());

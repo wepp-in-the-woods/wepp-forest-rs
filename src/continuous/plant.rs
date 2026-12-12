@@ -200,7 +200,7 @@ struct DeadRoots {
 pub(super) struct ResidueCover {
     cohorts: Vec<Cohort>,
     roots: Vec<DeadRoots>,
-    standing: f32,
+    pub(super) standing: f32,
     standing_slot: usize,
     standing_fraction: f32,
     basal: f32,

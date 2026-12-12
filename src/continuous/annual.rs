@@ -37,18 +37,19 @@ pub(super) fn switch_day(
 #[derive(Default)]
 pub(super) struct Annual {
     stand_ended: bool,
-    heat: f32,
+    pub(super) heat: f32,
     heat_fraction: f32,
     harvest_index: f32,
     max_mass: f32,
     max_cover: f32,
-    root_mass: f32,
+    pub(super) root_mass: f32,
     pub root_15: f32,
     pub live_mass: f32,
     senescence_days: usize,
     daily_mass_loss: f32,
     daily_cover_loss: f32,
     pub water_stress: f32,
+    pub nutrient_limit: Option<f32>,
     pub carry: f32,
 }
 
@@ -221,7 +222,8 @@ impl Annual {
             let stress = (1.5708 * degree_day / (root[2] - canopy[3]))
                 .sin()
                 .max(0.)
-                .min(self.water_stress);
+                .min(self.water_stress)
+                .min(self.nutrient_limit.unwrap_or(1.));
             let ext = if growth[2] > 0. { growth[2] } else { 0.65 };
             let radiation = 0.02092 * radiation * (1. - (-ext * (plant.lai + 0.05)).exp());
             let growth_mass = 0.0001 * canopy[2] * radiation;

@@ -8,6 +8,8 @@ publish = false
 flate2 = "1"
 openwepp-climate-runtime-adapter = { path = "third_party/openwepp/crates/openwepp-climate-runtime-adapter" }
 openwepp-input-contract = { path = "third_party/openwepp/crates/openwepp-input-contract" }
+serde = { version = "1.0.230", features = ["derive"] }
+toml = "1.1.8"
 
 [workspace]
 members = ["third_party/openwepp/crates/*"]

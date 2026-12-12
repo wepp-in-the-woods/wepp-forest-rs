@@ -50,13 +50,14 @@ impl TemperatureHistory {
 
 #[derive(Default)]
 pub(super) struct Perennial {
-    heat: f32,
+    pub(super) heat: f32,
+    pub(super) grazed: f32,
     frozen: bool,
     burned: bool,
     recovery: usize,
     grazing_cycle: Option<usize>,
     pub live_mass: f32,
-    root_mass: f32,
+    pub(super) root_mass: f32,
     pub root_15: f32,
     peak_mass: f32,
     peak_cover: f32,
@@ -161,6 +162,7 @@ impl Perennial {
         radiation: f32,
         water_stress: f32,
     ) -> Option<f32> {
+        self.grazed = 0.;
         // CONTIN clears NCOUNT for every plane at the year boundary.
         if day == 1 {
             self.senescence_days = 0;
@@ -217,7 +219,9 @@ impl Perennial {
             return Some(self.cut(plant, crop, season));
         }
         if dates.mgtopt == 2 {
+            let before = plant.mass;
             self.graze(plant, dates, day, crop.canopy_line[6] as f32);
+            self.grazed = before - plant.mass;
         }
         if self.burned {
             if mean_high > crop.residue_line[9] as f32 {

@@ -34,6 +34,13 @@ const USAGE: &str = "wepp-forest-rs run DECK.run [--output daily|element|outlet|
 
 fn run() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = env::args().skip(1).collect();
+    if (env::var_os("WEPP_WQ_CONFIG").is_some()
+        || env::var_os("WEPP_WQ_BUDGET_FILE").is_some()
+        || env::var_os("WEPP_WQ_LAYER_FILE").is_some())
+        && !matches!(args.first().map(String::as_str), Some("run" | "write-pass"))
+    {
+        return Err("WEPP-WQ requires a continuous hillslope run or write-pass".into());
+    }
     match args.as_slice() {
         [cmd, deck, out, rest @ ..] if cmd == "watershed" => {
             let (layout, sampling) = watershed_options(rest)?;

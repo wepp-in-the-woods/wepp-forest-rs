@@ -1,0 +1,337 @@
+"""Stage pinned WQ controls, optionally compare native ledgers."""
+import argparse
+import csv
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+from datetime import date, timedelta
+
+ROOT = Path(__file__).resolve().parents[1]
+FOREST = "48e50aa5b3c6bd3d17d820ca565e981163bf1a7a"
+
+
+def stage(work, forest):
+    work.mkdir(parents=True)
+    fixtures = work / "tests/fixtures"
+    archive = subprocess.check_output(["git", "-C", forest, "archive", FOREST,
+        "tests/fixtures/delicate_game_pw0/runs", "tests/fixtures/wepp_wq_hillslope",
+        "tests/fixtures/mofe_coefficient_ownership/default", "tests/fixtures/wepp_wq_annual_harvest",
+        "tests/fixtures/wepp_wq_indian_head"])
+    subprocess.run(["tar", "-xC", work], input=archive, check=True)
+    shutil.copytree(fixtures / "wepp_wq_indian_head", work / "indian/runs")
+    runs = work / "control/runs"
+    runs.mkdir(parents=True)
+    for src in (fixtures / "delicate_game_pw0/runs").iterdir():
+        if src.name in ("chan.inp", "chntyp.txt", "gwcoeff.txt", "pmetpara.txt",
+                        "snow.txt", "wepp_ui.txt", "tc.txt") or src.name in {
+                            "p1." + ext for ext in ("run", "cli", "man", "sol", "slp")}:
+            shutil.copy(src, runs)
+    deck = runs / "p1.run"
+    deck.write_text(deck.read_text().replace(".pass.dat", ".hbp"))
+    shutil.copytree(fixtures / "wepp_wq_hillslope", runs, dirs_exist_ok=True)
+    cli = runs / "p1.cli"
+    lines = cli.read_text().splitlines()
+    for i in [4, *range(15, len(lines))]:
+        row = lines[i].split()
+        if i == 4:
+            row[4] = "2005"
+        else:
+            row[2] = str(int(row[2]) + 2004)
+        lines[i] = " ".join(row)
+    cli.write_text("\n".join(lines) + "\n")
+    air = runs / "air"
+    lines = air.read_text().splitlines()
+    lines[9], lines[14], lines[15], lines[16], lines[18] = "1", "2", "1", "3", "1 2 3"
+    air.write_text("\n".join(lines) + "\n")
+    for case in ("split", "control"):
+        dest = work / case / "runs"
+        if case == "split":
+            shutil.copytree(runs, dest)
+        path = dest / "manage"
+        lines = path.read_text().splitlines()
+        for i in range(10, 13):
+            row = lines[i].split()
+            row[0] = "2007"
+            if case == "control":
+                row[2] = "28"
+            lines[i] = " ".join(row)
+        path.write_text("\n".join(lines) + "\n")
+    for case in ("indian", "control", "split"):
+        (work / case / "output").mkdir()
+
+    for case in ("annual", "silage"):
+        dest = work / case / "runs"
+        shutil.copytree(runs, dest)
+        shutil.copytree(fixtures / "wepp_wq_annual_harvest", dest, dirs_exist_ok=True)
+        if case == "silage":
+            man = dest / "p1.man"
+            man.write_text(man.read_text().replace("6 \t# Residue management option (resmgt)", "3\n236", 1))
+
+    # Use P11's three real soil profiles, with unequal lengths and chemistry
+    # confined to the first element. Only one upstream spray is scheduled.
+    dest = work / "multi/runs"
+    shutil.copytree(fixtures / "mofe_coefficient_ownership/default", dest)
+    shutil.copytree(fixtures / "wepp_wq_hillslope", dest, dirs_exist_ok=True)
+    slope = dest / "p11.slp"
+    slope.write_text(slope.read_text().replace("5 3.60", "5 7.20", 1))
+    (dest / "cropReferenceNumbers.dat").write_text("Tah_4899 1\nOFE2_Tah 1\nOFE3_Tah 1\n")
+    deck = dest / "p11.run"
+    deck.write_text(deck.read_text().replace("\n16\n0", "\n3\n0"))
+    manage = (dest / "manage").read_text().splitlines()
+    (dest / "quiet").write_text("\n".join(manage[:6]+["0"]+manage[7:10])+"\n")
+    (dest / "manage").write_text("\n".join(manage[:10]+["2000"+s[1:] for s in manage[10:]])+"\n")
+    soil = (dest / "p1.chm").read_text().replace("[1, 1, 1]", "[1, 1, 1, 1, 1]")
+    (dest / "up.chm").write_text(soil)
+    (dest / "down.chm").write_text(soil.split("[[pesticide]]")[0])
+    # Persistent tracer makes sediment and dissolved pesticide observable.
+    pest = dest / "pest"
+    pest.write_text(pest.read_text().replace("1 test 1 1 1 1 1 1 1", "1 test 500 1 50 500 1 1 1"))
+    header, table = (dest / "p1.wq").read_text().split("[[ofe]]")
+    tables = []
+    for i in (3, 1, 2):
+        t = table.replace("id = 1", f"id = {i}").replace("[1, 0, 0]", "[1,0,0,0,0]")
+        t = t.replace("p1.chm", "up.chm" if i == 1 else "down.chm")
+        if i != 1:
+            t = t.replace('"manage"', '"quiet"')
+        tables.append("[[ofe]]" + t)
+    (dest / "p11.wq").write_text(header + "".join(tables))
+
+    for case in ("unfertilized", "limited", "p_limited"):
+        dest = work / case / "runs"
+        shutil.copytree(work / "indian/runs", dest)
+        manage = dest / "p2.chmmgt"
+        lines = manage.read_text().splitlines()
+        manage.write_text("\n".join(lines[:6]+["0"]+lines[7:10])+"\n")
+        if case != "unfertilized":
+            names = ("nitrate_n", "ammonium_n", "organic_n") if case == "limited" else ("labile_p", "organic_p")
+            with (dest / "p2.chm").open("a") as out:
+                print("\n[initial]", file=out)
+                for name in names:
+                    print(name, "=", [0]*10, file=out)
+
+
+    # Mixed inline compost and a second parent compound on the first day.
+    mixed = work/"mixed/runs"
+    shutil.copytree(runs, mixed)
+    with (mixed/"pest").open("a") as out:
+        print("\n2 trace 500 0.4 3 30 0.75 5 0", file=out)
+    manage = mixed/"manage"
+    lines = manage.read_text().splitlines()[:10]
+    lines[6] = "2"
+    lines.extend(["2005 1 1 0 4 0 0 2 0 0 2 0 0 0 0",
+                  "2005 1 1 0 3 0.25 0 10 10 5 0 30 10 50 1"])
+    manage.write_text("\n".join(lines)+"\n")
+    daily = work / "daily/runs"
+    shutil.copytree(runs, daily)
+    (daily / "wepp_ui.txt").unlink()
+    dest = work / "rescue/runs"
+    shutil.copytree(work/"limited/runs", dest)
+    shutil.copy(work/"indian/runs/p2.chmmgt", dest)
+
+
+def read_rows(path):
+    with path.open() as stream:
+        for row in csv.DictReader(stream):
+            values = {k: float(v) for k, v in row.items()}
+            assert all(map(math.isfinite, values.values())), row
+            yield values
+
+
+def key(r):
+    dt = date(*[int(r[k]) for k in ("year", "month", "day")])
+    return int(r["ofe"]), dt.year, dt.timetuple().tm_yday, int(r["species"])
+
+
+def audit(folder, first, years, planes, species):
+    data = {}
+    daily = list(read_rows(folder / "daily.csv"))
+    expected = (date(first+years, 1, 1)-date(first, 1, 1)).days * planes
+    assert len(daily) == expected
+    for r in read_rows(folder / "ledger.csv"):
+        idx = key(r)
+        assert idx not in data and r["julian_day"] == idx[2], idx
+        data[idx] = r
+    assert len(data) == expected * species
+    prior = {}
+    for i, host in enumerate(daily):
+        dt = date(first, 1, 1)+timedelta(days=i//planes)
+        plane = i % planes + 1
+        j = dt.timetuple().tm_yday
+        assert (host["ofe"], host["simulation_year"], host["julian_day"]) == (plane, dt.year-first+1, j)
+        for s in range(1, species+1):
+            r = data[plane, dt.year, j, s]
+            assert r["outlet"] == int(plane == planes)
+            assert r["opening"] == prior.get((plane, s), r["opening"])
+            prior[plane, s] = r["closing"]
+            pools = "plant surface snow mobile ammonium fresh active_organic stable_organic sorbed fixed".split()
+            assert all(r[k] >= 0 for k in pools)
+            assert math.isclose(math.fsum(r[k] for k in pools), r["closing"], rel_tol=1e-12, abs_tol=1e-13)
+            sources = "applied wet dry fixation residue_added surface_in sediment_in lateral_in".split()
+            sinks = "residue_removed runoff sediment lateral_out bottom gas decay harvest grazed".split()
+            assert all(r[k] >= 0 for k in sources+sinks)
+            residual = math.fsum([r["opening"], -r["closing"]]+[r[k] for k in sources]+[-r[k] for k in sinks])
+            assert abs(residual) < 1e-10 and abs(r["scaled_residual"]) < 1e-12, (dt, r)
+            assert math.isclose(r["gas"], r["denitrification"]+r["volatilization"])
+            assert 0 <= r["stress"] <= 1
+            for mass, carrier in [("runoff", "qofe_mm"), ("sediment", "sed_leave_kg_m"),
+                                  ("lateral_out", "lateral_flow_mm"), ("bottom", "deep_percolation_mm")]:
+                assert host[carrier] > 0 or r[mass] == 0, (dt, mass, r[mass])
+            if plane > 1:
+                up = data[plane-1, dt.year, j, s]
+                for src, dst in [("runoff", "surface_in"), ("sediment", "sediment_in"), ("lateral_out", "lateral_in")]:
+                    assert math.isclose(up[src]*up["area_ha"], r[dst]*r["area_ha"], rel_tol=1e-12, abs_tol=1e-15)
+    print(folder.name, len(data), "max residual kg/ha, scaled",
+          *(max(abs(r[k]) for r in data.values()) for k in ("residual", "scaled_residual")))
+    return data
+
+
+def compare(writer, case, data, reference):
+    native = {key(r): r for r in read_rows(reference)}
+    assert data.keys() == native.keys()
+    for species in sorted({k[3] for k in data}):
+        keys = [k for k in data if k[3] == species]
+        for field in "opening closing applied wet dry fixation gas decay harvest runoff sediment lateral_out bottom".split():
+            peak = max(keys, key=lambda k: abs(data[k][field]-native[k][field]))
+            def summary(model):
+                if field == "opening":
+                    return model[keys[0]][field]
+                if field == "closing":
+                    return model[keys[-1]][field]
+                return math.fsum(model[k][field] for k in keys)
+            writer.writerow([case, species, field, summary(native), summary(data), *peak[:3],
+                             native[peak][field], data[peak][field], abs(native[peak][field]-data[peak][field])])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("forest", type=Path)
+    parser.add_argument("destination", type=Path)
+    parser.add_argument("--binary", type=Path, default=ROOT/"target/release/wepp-forest-rs")
+    parser.add_argument("--baseline", type=Path)
+    parser.add_argument("--native", type=Path)
+    parser.add_argument("--washington", action="store_true")
+    args = parser.parse_args()
+    work = args.destination.resolve()
+    stage(work, args.forest)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("WEPP_WQ_")}
+    cases = dict(indian=("p2", 2017, 1, 1, 2), control=("p1", 2005, 3, 1, 3),
+                 multi=("p11", 2000, 3, 3, 3))
+    cases.update({k: cases["control"] for k in ("split", "annual", "silage", "daily")})
+    cases.update({k: cases["indian"] for k in ("unfertilized", "limited", "p_limited")})
+    cases["rescue"] = cases["indian"]
+    cases["mixed"] = ("p1", 2005, 3, 1, 4)
+    if args.washington:
+        import zipfile
+        archive = work/"washington.zip"
+        archive.write_bytes(subprocess.check_output(["git", "-C", args.forest, "show",
+            FOREST+":docs/release-notes/wepp_261210_wqbeta6/washington-decks.zip"]))
+        with zipfile.ZipFile(archive) as z:
+            z.extractall(work)
+        cases.update({"pullman-soiln": ("p2", 1, 30, 1, 2), "pullman-stock": ("p2", 1, 30, 1, 2),
+                      "wilke-season": ("p2", 2023, 2, 1, 2)})
+    binary = args.binary.resolve()
+    biomass = {}
+    with (work/"comparison.csv").open("w", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow("deck species field forest_period rust_period ofe year julian_day forest_day rust_day max_abs_gap".split())
+        for case, (stem, first, years, planes, species) in cases.items():
+            folder = work/case
+            runs = folder/"runs"
+            deck = stem+".run"
+            manifest = stem+".wq"
+            cmd = [binary, "run", deck]
+            if case in ("indian", "control") and args.native:
+                copy = work/(case+"-native")
+                shutil.copytree(folder, copy)
+                native_env = dict(env, WEPP_WQ_CONFIG=str(copy/"runs"/manifest),
+                                  WEPP_WQ_BUDGET_FILE=str(copy/"ledger.csv"))
+                log = subprocess.check_output([args.native.resolve()], cwd=copy/"runs", env=native_env,
+                                              input=(copy/"runs"/deck).read_bytes())
+                (copy/"native.log").write_bytes(log)
+                assert b"WEPP COMPLETED HILLSLOPE SIMULATION SUCCESSFULLY" in log
+            if args.baseline and case in ("indian", "control", "multi", "annual", "silage"):
+                for flags in ([], ["--output", "harvest"]):
+                    old = subprocess.check_output([args.baseline.resolve(), *cmd[1:], *flags], env=env, cwd=runs)
+                    assert old == subprocess.check_output(cmd+flags, env=env, cwd=runs)
+            enabled = dict(env, WEPP_WQ_CONFIG=manifest, WEPP_WQ_BUDGET_FILE=str(folder/"ledger.csv"))
+            if case in ("indian", "control", "multi"):
+                enabled["WEPP_WQ_LAYER_FILE"] = str(folder/"layers.csv")
+            with (folder/"daily.csv").open("wb") as out:
+                subprocess.run(cmd, env=enabled, cwd=runs, stdout=out, check=True)
+            data = audit(folder, first, years, planes, species)
+            if "WEPP_WQ_LAYER_FILE" in enabled:
+                layers = {"indian": 10, "control": 3, "multi": 5}[case]
+                pools = "mobile ammonium fresh active_organic stable_organic sorbed fixed".split()
+                rows = read_rows(folder/"layers.csv")
+                for idx, record in data.items():
+                    sums = dict.fromkeys(pools, 0.)
+                    for layer in range(1, layers+1):
+                        row = next(rows)
+                        assert key(row) == idx and row["layer"] == layer
+                        for k in pools:
+                            sums[k] += row[k]
+                    assert all(math.isclose(record[k], sums[k], abs_tol=1e-12) for k in pools)
+                assert next(rows, None) is None
+            if case in ("indian", "control") and args.native:
+                compare(writer, case, data, work/(case+"-native")/"ledger.csv")
+            def total(field, s):
+                return math.fsum(r[field] for k, r in data.items() if k[3] == s)
+            if case in ("control", "split"):
+                for s in (1, 2, 3):
+                    day = 59 if case == "control" else (44 if s == 3 else 43)
+                    events = [(k, r["applied"], r["operations"]) for k, r in data.items() if k[3] == s and r["operations"]]
+                    assert events == [((1, 2007, day, s), [4, 1, 1][s-1], 1 if s == 3 else 2)]
+                assert data[1, 2005, 1, 3]["opening"] == 4
+                assert total("decay", 3) > 0 and total("denitrification", 1) > 0
+            if case == "mixed":
+                for s, amount in enumerate((4, 1.5, 0, 1.5), 1):
+                    assert math.isclose(total("applied", s), amount)
+                assert total("decay", 4) > 0
+            if case == "indian":
+                n = data[1, 2017, 125, 1]
+                assert math.isclose(n["applied"], 150, abs_tol=1e-5) and n["operations"] == 2
+                assert data[1, 2017, 125, 2]["applied"] == 13.092
+                assert total("applied", 1) == n["applied"]
+                temp = sum(data[1, 2017, j, 1]["top_temp_c"] for j in range(125, 242))/117
+                print("May 5 through Aug 29 mean C", temp)
+                assert abs(temp-17.87) < 3
+                assert all(total(k, 1)>0 for k in ("denitrification", "nitrified", "volatilization", "uptake"))
+                for s in (1, 2):
+                    assert data[1, 2017, 241, s]["harvest"] > 0 and data[1, 2017, 241, s]["plant"] == 0
+            if case in ("annual", "silage"):
+                for year in (2005, 2007):
+                    for s in (1, 2):
+                        assert data[1, year, 236 if case=="silage" else 237, s]["harvest"] > 0
+                assert total("fixation", 1) > 0
+            if case == "multi":
+                assert len({r["area_ha"] for r in data.values()}) > 1
+                assert total("lateral_in", 3)>0 and total("surface_in", 3)>0
+            if case in ("unfertilized", "limited", "p_limited"):
+                assert total("applied", 1) == total("applied", 2) == 0
+            if case.startswith("pullman"):
+                assert total("sediment", 2) > 0 and total("harvest", 1) > 0
+            biomass[case] = max(r["biomass_kg_ha"] for r in data.values())
+    print("Peak biomass kg/ha", biomass)
+    assert biomass["unfertilized"] > max(biomass["limited"], biomass["p_limited"])
+    assert biomass["rescue"] > biomass["limited"]
+    for name, old, new in [("manage", "2007 2 28", "2007 2 30"), ("manage", "0 3 0.5", "0 11 0.5"),
+                           ("p1.wq", "stock_rate = 0.8", "stock_rate = nan"),
+                           ("p1.chm", "ubn =", "typo ="), ("p1.chm", "nitrate_n = [1, 1, 1]", "nitrate_n = [1]"),
+                           ("cropReferenceNumbers.dat", "2823", "9999"), ("pest", "1 test", "2 test"),
+                           ("air", "1 2 3", "1 2 oops")]:
+        runs = work/"control/runs"
+        path = runs/name
+        text = path.read_text()
+        assert old in text
+        path.write_text(text.replace(old, new, 1))
+        invalid = dict(env, WEPP_WQ_CONFIG="p1.wq", WEPP_WQ_BUDGET_FILE=str(work/(name+new.replace("/", "_")+".bad")))
+        result = subprocess.run([binary, "run", "p1.run"], cwd=runs, env=invalid, capture_output=True)
+        path.write_text(text)
+        assert result.returncode and b"panic" not in result.stderr and not result.stdout, (name, result.stderr)
+    print("WQ histories and invalid inputs verified")
+
+
+if __name__ == "__main__":
+    main()

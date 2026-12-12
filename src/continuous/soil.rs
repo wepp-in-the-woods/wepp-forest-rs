@@ -16,6 +16,7 @@ pub struct Layer {
     pub organic: f32,
     pub rock: f32,
     pub density: f32,
+    pub dry_density: f32,
     pub clay: f32,
     pub ks: f32,
     pub frost_k: f32,
@@ -24,7 +25,15 @@ pub struct Layer {
     threshold: f32,
     hk: f32,
 }
+/// Recorded in actual withdrawal order, including hourly redistribution.
+#[derive(Clone, Copy)]
+pub(super) enum Flow {
+    Down(usize, f32),
+    Up(usize, f32),
+    Lateral(usize, f32),
+}
 pub struct Column {
+    pub(super) flows: Option<Vec<Flow>>,
     pub layers: Vec<Layer>,
     bottom: BottomBoundary,
     floor: Option<f32>,
@@ -334,6 +343,16 @@ impl Column {
                 organic: om,
                 rock,
                 density: bd,
+                // SCON BDDRY at wilting point, independent of later tillage.
+                dry_density: bd.max(
+                    1000.
+                        * (-0.024
+                            + 0.001003 * bd
+                            + 1.55 * clay * solcon
+                            + clay.powi(2) * solcon.powi(2)
+                            - 1.1 * solcon.powi(2) * clay
+                            - 1.4 * om),
+                ),
                 lateral_k: lateral_conductivity / last_width,
                 threshold: fc + oca / 100. * dz,
                 hk: -2.655 / (fc / ul).log10(),
@@ -357,6 +376,7 @@ impl Column {
             }
         };
         Ok(Self {
+            flows: None,
             layers,
             bottom,
             floor,
@@ -438,6 +458,11 @@ impl Column {
                 l.frost_k
             };
             let sep = (86400. * fx * k).min(vv) / if hourly { 24. } else { 1. };
+            if let Some(log) = &mut self.flows
+                && sep > 0.
+            {
+                log.push(Flow::Down(i, sep));
+            }
             self.layers[i].st -= sep;
             if !hourly && self.layers[i].st < 1e-10 {
                 self.layers[i].st = 0.;
@@ -462,6 +487,11 @@ impl Column {
             };
             let excess = (layer.st - limit).max(0.);
             layer.st -= excess;
+            if let Some(log) = &mut self.flows
+                && excess > 0.
+            {
+                log.push(Flow::Up(i, excess));
+            }
             self.layers[i - 1].st += excess;
         }
         let wet = |l: &Layer| l.st >= (l.threshold - l.ice).max(0.);
@@ -492,9 +522,14 @@ impl Column {
             let requested =
                 depth * (86400. * (transmissivity / thickness)) * slope.atan().sin() / length;
             let mut remaining = requested;
-            for l in &mut self.layers {
+            for (i, l) in self.layers.iter_mut().enumerate() {
                 let available = (l.st - (l.threshold - l.ice).max(0.)).max(0.);
                 let draw = available.min(remaining);
+                if let Some(log) = &mut self.flows
+                    && draw > 0.
+                {
+                    log.push(Flow::Lateral(i, draw));
+                }
                 l.st -= draw;
                 remaining -= draw;
             }
@@ -516,6 +551,11 @@ impl Column {
             let l = &mut self.layers[i];
             let excess = (l.st - l.ul + l.ice).max(0.);
             l.st -= excess;
+            if let Some(log) = &mut self.flows
+                && excess > 0.
+            {
+                log.push(Flow::Up(i, excess));
+            }
             self.layers[i - 1].st += excess;
         }
         let mut transmissivity = 0.;
@@ -553,6 +593,11 @@ impl Column {
             }
             let l = &mut self.layers[i];
             let draw = (l.st - (l.threshold - l.ice).max(0.)).max(0.).min(left);
+            if let Some(log) = &mut self.flows
+                && draw > 0.
+            {
+                log.push(Flow::Lateral(i, draw));
+            }
             l.st -= draw;
             left -= draw;
         }
