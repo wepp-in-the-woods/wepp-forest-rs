@@ -19,6 +19,29 @@ cargo test --workspace --locked
 
 The example has one overland flow element (OFE) and 1,095 climate days. The CSV reports precipitation depth, storm duration and peak rainfall intensity. The infiltration command takes the effective ponded time (s), previous depth (m), effective conductivity (m/s) and suction term (m). For those inputs it returns about 0.011037 m. A full storm needs GRNA to determine when ponding starts and ends.
 
+## Water quality on continuous hillslopes
+
+Set `WEPP_WQ_CONFIG` to a schema-1 manifest to simulate nitrogen, phosphorus and pesticide fate in Rust. Chemistry uses the hillslope water, crop and sediment state and feeds nutrient limitation back into growth. The usual CSV stays on stdout. Omit all three WQ variables for the original run.
+
+This example extracts the Indian Head wheat control from the pinned neighboring Forest repository. It needs no Fortran build.
+
+```sh
+work=$(mktemp -d "$PWD/wq-example-XXXXXX")
+export TMPDIR="$work"
+cargo build --release --locked
+fixture=tests/fixtures/wepp_wq_indian_head
+git -C ../wepp-forest archive 48e50aa5b3c6bd3d17d820ca565e981163bf1a7a "$fixture" | tar -xC "$work"
+WEPP_WQ_CONFIG="$work/$fixture/p2.wq" \
+WEPP_WQ_BUDGET_FILE="$work/ledger.csv" \
+WEPP_WQ_LAYER_FILE="$work/layers.csv" \
+target/release/wepp-forest-rs run "$work/$fixture/p2.run" > "$work/daily.csv"
+head -3 "$work/ledger.csv"
+```
+
+Manifest paths resolve from its directory, including `cropReferenceNumbers.dat`. Output paths resolve from the working directory and must be new. The daily ledger defaults to `p2.wq.csv` beside `p2.wq`. The layer file is optional. Rows use calendar dates, one-based OFEs and kg per local hectare. Species 1 is elemental N, 2 is elemental P and 2 plus the pesticide ID is parent active ingredient. Multiply by `area_ha` for kg. Use `outlet=1` for surface and lateral delivery and sum bottom leaching separately across OFEs.
+
+See the [input units, budget identity, model choices and limits](docs/work-packages/20261212_wq/package.md). For the full controls run `python3 tools/replay_wq.py ../wepp-forest "$work/check" --washington`. This is a development model with measured differences from Forest, including snow deposition and pesticide initialization.
+
 ## Agricultural management
 
 Use `wepp-forest-rs run DECK.run --output harvest` to report annual grain and silage harvests and perennial forage cuts. Rows identify the OFE, simulation year, Julian day, one-based plant type in the management file, operation and exported dry mass in kg/m². Fallow periods have no harvest rows. Scheduled standing-residue cuts transfer dry matter to flat field residue without exporting a harvest. The [agricultural management package](docs/work-packages/20261211_agricultural_management/package.md) includes the 25-deck replay and crop-operation checks.

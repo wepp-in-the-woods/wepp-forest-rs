@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| In development | [Continuous WEPP-WQ](20261212_wq/package.md) | Couple layer chemistry and verify both histories. |
+| Implemented and replayed | [Continuous WEPP-WQ](20261212_wq/package.md) | Isolate snow deposition and residue turnover in the three-year N comparison. |
 | Repaired and verified | [Daily agricultural water balance](20261212_daily_balance/package.md) | Keep bottom thaw and winter entry regressions. All daily differences below 0.01 mm on 19,349 days. |
 | Repaired and verified | [Cropland interrill sediment delivery](20261212_sediment_delivery/package.md) | All ten exports checked with matched runoff. Preserve the five-class pass regression. |
 | Repaired and verified | [Applied roughness, peak flow and sediment](20261212_ag_peaks/package.md) | All 213 peak events within 0.01 mm/h. Use AVSOLE for total profile export. |
