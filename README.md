@@ -1081,3 +1081,19 @@ On the three-year M4 sediment deck (P1/P2/P23), both source modes produced 1,095
 MC4 daily storage now carries the sum of cell storage changes on the current routing grid. The native parabolic 100 m³ pulse test checks storage at midnight and export on the next day. Across the 1,095-day M4 sediment replay, the largest absolute printed water-balance residual fell from 0.61 to 0.30 m³ in point mode and from 0.69 to 0.20 m³ in interval-average mode. The outlet discharge and event files matched Rust revision `1a45796` byte for byte.
 
 MC4 outlet transfer includes positive trace samples and accounts for the signed raw outlet and available storage before publishing the daily hydrograph. On the six-metre control, the 71.9999 mL pulse now transfers 31.7711 mL on day 2 and 40.2288 mL on day 3. The regression integrates the downstream samples and checks midnight continuity. On the M4 sediment replay the largest change from `0b28458` was at element 4, year 1, day 231. Outflow changed from 3.0930662 to 2.8893151 m³ in point mode and from 3.0727084 to 2.8686395 m³ in interval-average mode.
+
+### Hourly lateral flow on disturbed hillslopes
+
+Hourly drainage debits layers that contributed drainable water under Forest's
+saturated-lateral-flow rule. On P59 (moderately burned tall grass, sandy loam),
+OFE 1, 2000 day 11 hour 13, only the bottom layer qualifies. Forest and Rust
+previously debited layer 2. The common-input regression reconstructs the six
+layer stocks and checks that layer 6 supplies 0.007607 mm while the other five
+retain their water. The existing frozen-layer regression checks the case where
+an upper layer has saturated support and supplies the flow first.
+
+In the 2000–2099 WEPPpy P59 replay, Rust runoff rose from 11579.596 to
+11661.735 mm (parent `4af3d4e`). The largest daily change was +4.296195 mm
+on January 1, 2011. Corrected Forest produced 11661.702 mm over the same
+36,525 days and 28.66488 mm on that date. The captured deck and native
+regression are in Forest's `20261211_hourly_lateral_donors` work-package.

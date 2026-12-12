@@ -21,7 +21,7 @@ fn carries_snow_and_soil_across_years_from_run_control() {
         assert_eq!(&r[..3], &[1., (i / 365 + 1) as f64, (i % 365 + 1) as f64]);
         assert_eq!(r[4], 0.);
         let stocks = match i {
-            0 => Some((4.30, 70.99)),
+            0 => Some((4.30, 71.02)),
             364 => Some((4.46, 17.16)),
             365 => Some((7.46, 16.82)),
             729 => Some((2.30, 17.26)),

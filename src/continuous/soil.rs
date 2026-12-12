@@ -503,6 +503,12 @@ impl Column {
         l.st -= excess;
         (lateral, excess)
     }
+    fn has_lateral_drainage_support(&self, i: usize) -> bool {
+        self.layers
+            .get(i + 1)
+            .is_none_or(|below| below.st / below.ul >= 1.)
+    }
+
     pub fn drain(&mut self, slope: f32, length: f32) -> (f32, f32) {
         for i in (1..self.layers.len()).rev() {
             let l = &mut self.layers[i];
@@ -515,7 +521,7 @@ impl Column {
         let mut conducting_depth = 0.;
         let mut drainable = 0.;
         for (i, l) in self.layers.iter().enumerate() {
-            if self.layers.get(i + 1).is_some_and(|b| b.st / b.ul < 1.) {
+            if !self.has_lateral_drainage_support(i) {
                 continue;
             }
             let threshold = (l.threshold - l.ice).max(0.);
@@ -537,7 +543,13 @@ impl Column {
             0.
         };
         let mut left = lateral;
-        for l in &mut self.layers {
+        // Top-down withdrawal leaves the supporting layer below each donor
+        // at its pre-withdrawal stock when we test eligibility.
+        for i in 0..self.layers.len() {
+            if !self.has_lateral_drainage_support(i) {
+                continue;
+            }
+            let l = &mut self.layers[i];
             let draw = (l.st - (l.threshold - l.ice).max(0.)).max(0.).min(left);
             l.st -= draw;
             left -= draw;
@@ -647,6 +659,61 @@ mod tests {
                 assert!((f64::from(column.percolate(0.)) - expected).abs() < 1e-9);
             }
         }
+    }
+
+    #[test]
+    fn p59_hourly_lateral_flow_uses_the_bottom_donor() {
+        // OFE 1, 2000 day 11 hour 13, before the WATBAL_HOURLY debit.
+        let profile = input::parse_soil(
+            include_str!("../../examples/delicate-game/p1.sol"),
+            input::SoilParserOptions {
+                mode: input::ParserMode::Compatibility,
+                allow_legacy_aliases: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let mut column = Column::new(&profile, 0, true).unwrap();
+        let stocks = [
+            0.0121171102,
+            0.0131035214,
+            0.0213701539,
+            0.0209639203,
+            0.0210208688,
+            0.0378451236,
+        ];
+        let limits = [
+            0.0379507244,
+            0.0379507244,
+            0.0759371147,
+            0.0759371147,
+            0.0759371072,
+            0.0759371072,
+        ];
+        let thresholds = [
+            0.0129780192,
+            0.0129780192,
+            0.0258804355,
+            0.0258804373,
+            0.0258804336,
+            0.0258804336,
+        ];
+        column.layers.resize(stocks.len(), column.layers[0].clone());
+        for (i, layer) in column.layers.iter_mut().enumerate() {
+            layer.st = stocks[i];
+            layer.ice = 0.;
+            layer.threshold = thresholds[i];
+            layer.ul = limits[i];
+            layer.dz = if i < 2 { 0.1 } else { 0.199999988 };
+            layer.lateral_k = 1.07988062e-5;
+        }
+        let (flow, surface) = column.drain(0.368033022_f32.tan(), 87.9000015);
+        assert!((flow - 7.60670946e-6).abs() < 1e-10);
+        assert_eq!(surface, 0.);
+        for (layer, start) in column.layers[..5].iter().zip(stocks) {
+            assert_eq!(layer.st, start);
+        }
+        assert!((stocks[5] - column.layers[5].st - flow).abs() < 3e-9);
     }
 
     #[test]
