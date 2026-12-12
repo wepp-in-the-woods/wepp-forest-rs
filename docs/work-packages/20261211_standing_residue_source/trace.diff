@@ -1,0 +1,17 @@
+--- a/src/decomp.for
++++ b/src/decomp.for
+@@ -585,4 +585,7 @@
+ c
+       tmpvr1 = oratea(iresd(1,iplane)) * ferind * pszind
++      if(year.eq.1.and.sdate.ge.305.and.sdate.le.306)
++     1 write(*,*) 'STAND_IN',year,sdate,iplane,itype(nowcrp,iplane),
++     1 iresd(1,iplane),rmagt(iplane),senvin(iplane),tmpvr1
+       rmagt(iplane) = rmagt(iplane) * exp(-senvin(iplane)*tmpvr1)
+       if (rmagt(iplane).lt.0.00001) rmagt(iplane) = 0.00001
+@@ -647,4 +650,6 @@
+       rmagy = rmagt(iplane)
+       rmagt(iplane) = rmagt(iplane) * fact(iresd(1,iplane))
++      if(year.eq.1.and.sdate.ge.305.and.sdate.le.306)
++     1 write(*,*) 'STAND_OUT',year,sdate,iplane,rmagy,rmagt(iplane)
+ c
+ c     **************************************************************

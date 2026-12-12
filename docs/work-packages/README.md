@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Confirmed Forest defect | [Standing residue source after flat addition](20261211_standing_residue_source/package.md) | Repair standing residue ownership on authorization and verify the Rust equivalent. |
 | Completed | [Disturbed residue addition](20261211_disturbed_residue_addition/package.md) | Retain the spatial-stock, cohort-order and same-day pickup checks. |
 | Completed | [Disturbed residue removal](20261211_disturbed_residue_removal/package.md) | Retain the per-cohort export and burial checks and the three rotation replays. |
 | Completed | [Standing residue cut](20261211_standing_residue_cut/package.md) | Retain the cohort-specific transfer checks and paired rotation. |
