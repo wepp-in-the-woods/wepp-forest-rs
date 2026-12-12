@@ -414,6 +414,7 @@ pub fn run_output(
                 phase.crop.canopy_line[2] != 0. || phase.crop.residue_line[0] != 0.
                     || p.jdplt > 0 || p.jdstop > 0 || matches!(p.mgtopt, 1 | 2) || phase.surface.is_some())
         });
+        let mut temperatures = perennial::TemperatureHistory::default();
         let mut perennial = None;
         let mut annual_state = annual::Annual::default();
         if first_perennial.is_some() && dynamic_perennials {
@@ -449,6 +450,8 @@ pub fn run_output(
                 .iter()
                 .find(|phase| julian as usize <= phase.last_day)
                 .ok_or("crop management schedule ended early")?;
+            // STMGET runs on every day, including annual crops before a perennial.
+            let means = temperatures.observe(d.tmin as f32, d.tmax as f32);
             let (annual, perennial_dates) = phase.dates();
             let CropPhase {
                 mut contour,
@@ -809,7 +812,7 @@ pub fn run_output(
                 }
             };
             let routed_row = if let Some(row) = contour {
-                row.route(&surface, *inverse_origin, solve)?
+                row.route(&surface, *inverse_origin, melt_event, solve)?
             } else {
                 None
             };
@@ -973,11 +976,16 @@ pub fn run_output(
                 alpha: if augmented { alpha } else { equivalent_alpha },
                 length: contour.map_or(effective, |row| row.length),
                 local_length: surface.length_m,
-                storm: storm_volume / effective,
+                // CONRUN solves the crest peak before QINF removes recession water.
+                storm: if contour.is_some() {
+                    storm
+                } else {
+                    storm_volume / effective
+                },
                 surplus: if augmented { surplus_depth } else { 0. },
                 rain_duration: surplus_duration,
             };
-            let ponds = event::multiple_ponds(&rows);
+            let ponds = event::multiple_ponds(&rows) || (contour.is_some() && melt_event);
             let (rain_peak, excess_profile) =
                 if storm == 0. && prior_length > 0. && storm_volume > 0. && !augmented {
                     transfer.excess.runon(
@@ -1090,6 +1098,7 @@ pub fn run_output(
                         julian as usize,
                         heat_units,
                         depth,
+                        means,
                         d.tmin as f32,
                         d.tmax as f32,
                         d.rad as f32,

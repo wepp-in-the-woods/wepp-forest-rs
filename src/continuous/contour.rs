@@ -46,6 +46,7 @@ impl Contour {
         self,
         surface: &event::Surface,
         mut origin: f64,
+        melt: bool,
         solve: impl FnOnce(f32, f32) -> Result<PlaneRunoff, RoutingError>,
     ) -> Result<Option<RoutedRow>, RoutingError> {
         let row = event::Surface {
@@ -69,7 +70,12 @@ impl Contour {
             surplus: 0.,
             rain_duration: 0.,
         };
-        let (peak, _) = forcing.solve(&runoff.0, event::multiple_ponds(&runoff.0), 0., &mut origin);
+        let (peak, _) = forcing.solve(
+            &runoff.0,
+            melt || event::multiple_ponds(&runoff.0),
+            0.,
+            &mut origin,
+        );
         Ok((peak < bankfull).then_some(RoutedRow {
             surface: row,
             runoff,
@@ -138,7 +144,7 @@ mod tests {
         for (input_rate, held) in [(rate * 0.5, true), (rate * 2., false)] {
             let depth = input_rate * 3600.;
             let selected = row
-                .route(&surface, 0., |length, _alpha| {
+                .route(&surface, 0., false, |length, _alpha| {
                     assert_eq!(length, row.length);
                     Ok((
                         vec![

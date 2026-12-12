@@ -16,11 +16,40 @@ pub(super) fn valid_grazing_cycles(dates: &YearlyPerennialData) -> bool {
 }
 
 #[derive(Default)]
-pub(super) struct Perennial {
+pub(super) struct TemperatureHistory {
     lows: [f32; 6],
     highs: [f32; 6],
     days: usize,
     means: (f32, f32),
+}
+impl TemperatureHistory {
+    pub(super) fn observe(&mut self, low: f32, high: f32) -> (f32, f32) {
+        // STMGET starts IDTOT at zero. Day six belongs to the initial average.
+        if self.days < 6 {
+            self.lows[self.days] = low;
+            self.highs[self.days] = high;
+            let n = self.days as f32;
+            self.days += 1;
+            self.means = (
+                (self.means.0 * n + low) / self.days as f32,
+                (self.means.1 * n + high) / self.days as f32,
+            );
+        } else {
+            self.lows[5] = low;
+            self.highs[5] = high;
+            self.lows.copy_within(1..6, 0);
+            self.highs.copy_within(1..6, 0);
+            self.means = (
+                self.lows[..5].iter().sum::<f32>() / 5.,
+                self.highs[..5].iter().sum::<f32>() / 5.,
+            );
+        }
+        self.means
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Perennial {
     heat: f32,
     frozen: bool,
     burned: bool,
@@ -71,30 +100,6 @@ impl Perennial {
         } else {
             1.
         }
-    }
-
-    fn temperatures(&mut self, low: f32, high: f32) -> (f32, f32) {
-        // STMGET starts IDTOT at zero. Day six belongs to the initial average.
-        if self.days < 6 {
-            self.lows[self.days] = low;
-            self.highs[self.days] = high;
-            let n = self.days as f32;
-            self.days += 1;
-            self.means = (
-                (self.means.0 * n + low) / self.days as f32,
-                (self.means.1 * n + high) / self.days as f32,
-            );
-        } else {
-            self.lows[5] = low;
-            self.highs[5] = high;
-            self.lows.copy_within(1..6, 0);
-            self.highs.copy_within(1..6, 0);
-            self.means = (
-                self.lows[..5].iter().sum::<f32>() / 5.,
-                self.highs[..5].iter().sum::<f32>() / 5.,
-            );
-        }
-        self.means
     }
 
     // PTGRP inverts its canopy height equation to obtain the dry mass below the cutter.
@@ -150,6 +155,7 @@ impl Perennial {
         day: usize,
         season: f32,
         depth: f32,
+        means: (f32, f32),
         low: f32,
         high: f32,
         radiation: f32,
@@ -159,7 +165,7 @@ impl Perennial {
         if day == 1 {
             self.senescence_days = 0;
         }
-        let (mean_low, mean_high) = self.temperatures(low, high);
+        let (mean_low, mean_high) = means;
         if day < dates.jdplt {
             return None;
         }
@@ -242,7 +248,30 @@ impl Perennial {
             }
             return None;
         }
-        self.frozen = false;
+        if self.frozen {
+            // PTGRP calls INITGR on thaw. An established overwintering
+            // stand has already emerged, even when its shoots died back.
+            let harvest = match dates.mgtopt {
+                1 => dates
+                    .cut_days
+                    .iter()
+                    .find(|&&d| d >= day)
+                    .or(dates.cut_days.last())
+                    .copied()
+                    .unwrap_or(0),
+                2 => dates
+                    .grazing_cycles
+                    .iter()
+                    .find(|c| c.gend > day)
+                    .map_or(0, |c| c.gend),
+                _ => dates.jdharv,
+            };
+            let threshold = crop.canopy_line[5] as f32;
+            if harvest < dates.jdplt && self.heat < threshold {
+                self.heat = threshold + 0.1;
+            }
+            self.frozen = false;
+        }
         let base = crop.canopy_line[3] as f32;
         let degree = ((low + high) / 2. - base).max(0.);
         self.heat += degree;
@@ -353,6 +382,23 @@ mod tests {
     }
 
     #[test]
+    fn wheat_to_alfalfa_keeps_the_running_temperature_window() {
+        let mut history = TemperatureHistory::default();
+        for _ in 0..184 {
+            history.observe(10., 20.);
+        }
+        // On the tenth day of a new stand the window must still include
+        // day six. Only the first six days of the simulation use startup.
+        for _ in 185..189 {
+            history.observe(10., 20.);
+        }
+        for high in [33.1, 28.2, 36.3, 33.7, 34.2] {
+            history.observe(10., high);
+        }
+        assert!((history.means.1 - 33.1).abs() < 1e-5);
+    }
+
+    #[test]
     fn grazing_debits_the_active_cycles_forage_before_growth() {
         use openwepp_input_contract::parsers::management::YearlyPerennialGrazingCycle;
 
@@ -421,6 +467,49 @@ mod tests {
     }
 
     #[test]
+    fn established_alfalfa_resumes_growth_on_the_first_thaw() {
+        let (mut crop, ini) = bromegrass_fixture();
+        crop.canopy_line[2] = 13.00159;
+        crop.canopy_line[3] = 4.;
+        crop.residue_line[2] = 20.;
+        crop.terminal_line[0] = 0.5;
+        for (jdplt, expected_heat, expected_cover) in [(187, 41.65, 0.00221520662), (0, 11.55, 0.)]
+        {
+            let dates = YearlyPerennialData {
+                jdplt,
+                jdharv: 0,
+                jdstop: 0,
+                rw: 0.,
+                mgtopt: 3,
+                cut_days: vec![],
+                grazing_cycles: vec![],
+            };
+            let mut plant = Plant::new(&crop, 0., 0., 1.8);
+            let mut state = Perennial {
+                frozen: true,
+                ..Default::default()
+            };
+            let mut residue = ResidueCover::new(&ini, &crop);
+            state.step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &dates,
+                278,
+                1000.,
+                1.8,
+                (2., 20.),
+                8.,
+                23.1,
+                201.,
+                1.,
+            );
+            assert!((state.heat - expected_heat).abs() < 1e-5);
+            assert!((plant.cover - expected_cover).abs() < 1e-7);
+        }
+    }
+
+    #[test]
     fn alfalfa_root_increment_respects_crop_and_soil_limits_before_partitioning() {
         let (mut crop, ini) = bromegrass_fixture();
         crop.canopy_line[2] = 13.00159;
@@ -464,6 +553,7 @@ mod tests {
                 288,
                 1000.,
                 soil,
+                (20., 20.),
                 20.,
                 20.,
                 radiation,
@@ -503,6 +593,7 @@ mod tests {
             1,
             913.6,
             1.8,
+            (-10.6, 1.1),
             -10.6,
             1.1,
             104.,
@@ -514,9 +605,7 @@ mod tests {
         assert!((plant.standing - 0.0495105125).abs() < 1e-7);
         // PTGRP and GROW operands on 2008/139 before crossing the heat threshold.
         state.heat = 25.8;
-        state.lows = [9.; 6];
-        state.highs = [25.; 6];
-        state.days = 6;
+
         state.frozen = false;
         state.step(
             &mut plant,
@@ -526,6 +615,7 @@ mod tests {
             139,
             913.6,
             1.8,
+            (14.4, 26.7),
             14.4,
             26.7,
             610.,
@@ -589,7 +679,18 @@ mod tests {
                        dates: &YearlyPerennialData,
                        day| {
             state.step(
-                plant, residue, &crop, dates, day, 1000., 1.8, 15., 25., 550., 1.,
+                plant,
+                residue,
+                &crop,
+                dates,
+                day,
+                1000.,
+                1.8,
+                (15., 25.),
+                15.,
+                25.,
+                550.,
+                1.,
             )
         };
         let exported = advance(&mut state, &mut plant, &mut residue, &dates, 152).unwrap();
@@ -618,6 +719,7 @@ mod tests {
                 153,
                 1000.,
                 1.8,
+                (15., 25.),
                 15.,
                 25.,
                 550.,
@@ -707,6 +809,7 @@ mod tests {
             121,
             4018.6499,
             0.6,
+            (5., 22.),
             5.,
             22.,
             500.,
@@ -720,6 +823,7 @@ mod tests {
             122,
             4018.6499,
             0.6,
+            (10.8, 28.8),
             10.8,
             28.8,
             548.,
@@ -744,6 +848,7 @@ mod tests {
             342,
             4018.6499,
             0.6,
+            (4.133333, 22.3),
             -3.4,
             16.1,
             124.,
@@ -763,6 +868,7 @@ mod tests {
             121,
             4018.6499,
             0.6,
+            (5., 22.),
             5.,
             22.,
             500.,
