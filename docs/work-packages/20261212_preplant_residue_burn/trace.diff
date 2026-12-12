@@ -1,0 +1,24 @@
+--- a/src/decomp.for
++++ b/src/decomp.for
+@@ -668,4 +668,10 @@
+ c     Burning
+ c
++      if(year.eq.2.and.sdate.eq.jdburn(nowcrp,iplane))then
++        write(*,*) 'BURN_IN',year,sdate,iplane,nowcrp,
++     1    jdplt(nowcrp,iplane),jdharv(nowcrp,iplane),
++     1    fbrnag(nowcrp,iplane),fbrnog(nowcrp,iplane),rmagt(iplane),
++     1    sum(rmogt(1:numres,iplane)),sum(smrm(1:numres,iplane))
++      endif
+       if (sdate.eq.jdburn(nowcrp,iplane).and.jdburn(nowcrp,iplane).ge.
+      1    jdharv(nowcrp,iplane)) then
+@@ -730,4 +736,10 @@
+ c
+ c     *********************************************
++      if(year.eq.2.and.sdate.eq.jdburn(nowcrp,iplane))then
++        write(*,*) 'BURN_OUT',year,sdate,iplane,nowcrp,
++     1    jdplt(nowcrp,iplane),jdharv(nowcrp,iplane),
++     1    fbrnag(nowcrp,iplane),fbrnog(nowcrp,iplane),rmagt(iplane),
++     1    sum(rmogt(1:numres,iplane)),sum(smrm(1:numres,iplane))
++      endif
+ c     *  CHANGE IN RESIDUE MASS DUE TO TILLAGE  *
+ c     *********************************************

@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Confirmed Forest defect | [Preplant residue burn](20261212_preplant_residue_burn/package.md) | Repair scheduled carryover residue burning on authorization and check the Rust management path. |
 | Closed | [Zero-intensity ordinary tillage](20261212_zero_intensity_tillage/package.md) | Retain the paired rotation and independent ridge/rill incorporation regressions. |
 | Closed | [Standing residue source after flat addition](20261211_standing_residue_source/package.md) | Forest and Rust retain the standing crop through flat amendments. Paired two-year replays verified. |
 | Completed | [Disturbed residue addition](20261211_disturbed_residue_addition/package.md) | Retain the spatial-stock, cohort-order and same-day pickup checks. |
