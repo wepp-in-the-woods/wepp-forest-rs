@@ -1,0 +1,12 @@
+--- a/src/sloss.for
++++ b/src/sloss.for
+@@ -271,6 +271,9 @@
+         endif
+ c
+         if (avsole.lt.0.0) avsole = 0.0
++        if (avsole.gt.0.0) write(*,*) "EX",year,sdate,
++     1    runoff(iplane),effdrn(iplane),avsole,
++     2    (frcflw(i,nplane),i=1,5)
+ c
+         avsolm = avsolm + avsole
+         avsoly = avsoly + avsole

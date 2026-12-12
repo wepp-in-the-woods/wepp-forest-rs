@@ -1,0 +1,23 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -1311,6 +1311,20 @@
+                 days[index].duration = days[index - 1].duration;
+             }
+         }
++        if days.len() == 1 && days[0].q > 0. {
++            let event = &mut days[0];
++            for line in std::fs::read_to_string("export.txt")?.lines() {
++                let x: Vec<f32> = line.split_whitespace().map(|v| v.parse().unwrap()).collect();
++                if x[0] as usize != year || x[1] as i32 != julian { continue; }
++                let original = (event.q, event.equivalent_runoff, event.duration);
++                (event.q, event.equivalent_runoff, event.duration) = (x[2], x[2], x[3]);
++                let mut out = None;
++                let (_, mass) = erosion::route(&slope.ofes[0], &profile.ofes[0], initials[0],
++                    event, 0., 0., &mut top_widths[0].clone(), &mut out)?;
++                (event.q, event.equivalent_runoff, event.duration) = original;
++                eprintln!("MATCH {year} {julian} {mass} {:?}", out.unwrap().fractions);
++            }
++        }
+         let mut boundary = None;
+         let (mut radius, mut friction, mut gradient, mut det, mut dep) = (0., 0., 0., 0., 0.);
+         let mut sediment = 0.;
