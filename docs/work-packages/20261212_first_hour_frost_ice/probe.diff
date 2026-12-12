@@ -1,0 +1,52 @@
+--- a/probe.for
++++ b/probe.for
+@@ -22,3 +22,3 @@
+       call get_command_argument(1,mode)
+-      firstcall = mode.eq.'first'
++      firstcall = .true.
+       iplane = 1
+@@ -29,23 +29,17 @@
+       solthk(1,1) = dg(1,1)
+-      soilw(1,1) = 0.0254510976
+-      frdp(1) = 8.41331203e-5
+-      slfsd(1,1,1) = frdp(1)
+-      slsic(1,1,1) = 2.67928408e-6
+-      slsw(:,1,1) = (/0.223064452,0.262915760,0.262438029,
+-     1  0.261715204,0.260736823,0.259486228,0.257940561,
+-     1  0.256072491,0.256322533,0.256194144/)
+-      nwfrzz(1,1) = 0.0005
+-      watpdg(1) = 0.0002
+-      watbtm(1) = 0.0003
+-      expected = 0.d0
+-      do j=1,10
+-        expected = expected + slsic(j,1,1)
+-     1    + (dble(dg(1,1))/10-slfsd(j,1,1))*slsw(j,1,1)
+-      enddo
+-      if(firstcall) expected = soilw(1,1)
+-#ifdef PARENT
+-      call frostn(3)
+-#else
++      fsdfg(1) = 1
++      soilw(1,1) = 2.01608799e-2
++      frdp(1) = 0.
++      thetdr(1,1) = 0.096
++      frozen(1,1) = 5.01545146e-5
++      slfsd(1,1,1) = frozen(1,1)
++      slsic(1,1,1) = 1.66532800e-6
++      if (mode.eq.'dry') then
++        slsic(1,1,1) = 0.
++        slfsd(1,1,1) = 0.
++        frozen(1,1) = 0.
++      endif
++      frzw(1,1) = slsic(1,1,1) - thetdr(1,1)*frozen(1,1)
++      expected = dble(soilw(1,1)) + slsic(1,1,1)
+       call frostn_hour(3,firstcall)
+-#endif
+       error stop 'missing reset observation'
+@@ -66,4 +60,4 @@
+       enddo
+-      if(nwfrzz(1,1).ne.0.0005.or.watpdg(1).ne.0.0002.or.
+-     1   watbtm(1).ne.0.0003) stop 5
++      if(nwfrzz(1,1).ne.0..or.watpdg(1).ne.0..or.
++     1   watbtm(1).ne.0.) stop 5
+       stop

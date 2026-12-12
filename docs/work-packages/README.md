@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Confirmed Forest defect | [Residual ice lost at first active frost hour](20261212_first_hour_frost_ice/package.md) | Year 5/day 5/hour 3 reproduced in production FROSTN_HOUR. Repair pending authorization. |
 | Fixed in Forest and Rust | [Daily frost exchange skipped after early last active hour](20261212_frost_daily_exchange/package.md) | Verified the early shutdown, inactive day and already published controls. Year 5/day 362 runoff gap is 0.115182 mm. |
 | Fixed in Forest and Rust | [Shallow frost reset changes stored profile water](20261212_shallow_frost_reset/package.md) | Verified cell and profile conservation. Year 5/day 362 has a residual runoff difference of 0.152466 mm. |
 | Fixed in Forest and Rust | [Grazing leaves live shoot mass above total shoot mass](20261212_grazing_live_mass/package.md) | Both implementations debit live forage, with zero-herd, mixed-stock and exhaustion controls. |

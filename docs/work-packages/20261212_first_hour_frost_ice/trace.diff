@@ -1,0 +1,18 @@
+--- a/src/frostn.for
++++ b/src/frostn.for
+@@ -96,0 +97 @@
++      logical tracecarry
+@@ -265,0 +267,8 @@
++              tracecarry=firstcall.and.fsdfg(iplane).eq.1.and.
++     1          sum(slsic(1:nfine(i),i,iplane)).gt.1.e-10
++              if(tracecarry) write(*,*) 'CARRY_IN',year,sdate,hour,
++     1          iplane,i,soilw(i,iplane),sum(slsic(1:nfine(i),i,
++     1          iplane)),nwfrzz(i,iplane),frzw(i,iplane),
++     1          frozen(i,iplane),thetdr(i,iplane),dgi,frdp(iplane),
++     1          watpdg(iplane),watbtm(iplane)
++
+@@ -289,0 +299,4 @@
++              if(tracecarry) write(*,*) 'CARRY_OUT',year,sdate,hour,
++     1          iplane,i,dble(dgi)*sum(dble(slsw(1:nfine(i),i,
++     1          iplane)))/nfine(i),sum(slsic(1:nfine(i),i,iplane)),
++     1          nwfrzz(i,iplane)
