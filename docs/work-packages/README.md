@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Confirmed Forest defect | [Established annual roots exceed RDMAX on initialization](20261212_annual_initial_root_depth/package.md) | On repair authorization, verify crop- and soil-limited initialization, total root mass and layer allocation in both models. |
 | Closed | [Initial live canopy omitted from interception](20261212_initial_live_canopy/package.md) | First-event interception verified for initialized shoots, including the bare-canopy control and perennial water balance. |
 | Closed | [Perennial growth exceeds crop rooting-depth limit](20261212_perennial_root_depth_limit/package.md) | Forest and Rust now bound incremental root depth before layer partitioning. Seven-year rotation replay verified. |
 | Closed | [Perennial stop leaves live rooting depth](20261212_perennial_stop_root_depth/package.md) | Retain the live-root checks through cutting, dormancy, termination and the preplant interval. |

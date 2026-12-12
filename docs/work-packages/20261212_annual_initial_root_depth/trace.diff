@@ -1,0 +1,9 @@
+--- a/src/init1.for
++++ b/src/init1.for
+@@ -375,2 +375,6 @@
+ c
++      write(*,*) 'INITIAL_ANNUAL_ROOT',iplane,cancov(iplane),
++     1 canhgt(iplane),rsr(itype(nowcrp,iplane)),
++     1 rdmax(itype(nowcrp,iplane)),solthk(nsl(iplane),iplane),
++     1 rtd(iplane),rtmass(iplane),rtm15(iplane),rtm30(iplane)
+       return
