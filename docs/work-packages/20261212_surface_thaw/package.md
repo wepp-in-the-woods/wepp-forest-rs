@@ -1,8 +1,50 @@
 # Surface thaw counts the starting half-cell twice
 
+## Repair and verification
+
+Forest [merged the MLTTP work package](https://github.com/wepp-in-the-woods/wepp-forest/blob/f01414b235784c0ca94c1d354115c13958904304/docs/work-packages/20261212_surface_thaw/package.md)
+at verified remote default `f01414b235784c0ca94c1d354115c13958904304`.
+Rust `4a89b429534c80245a8c8db86f720e77ed56a85d` repairs the same
+calculation relative to `b4826a53fbedaa270a0b0e999a7baa164247a01d`.
+The pinned openWEPP ce22bcd frost helper recomputes a path from depth.
+Here the Forest model retains fine-cell conductivities. Both repairs
+preserve the minimum for the initial flux and replace it at the first
+boundary with cover plus the full cell at its post-thaw conductivity.
+
+The original production probe failed on both parents. At year 1 day 79
+hour 10 the corrected ice is 0.14336186 mm in Forest and 0.14336187 mm
+in Rust. The Rust test includes a 0.5 mm prior thaw. The zero-thickness
+marker test now checks the full 10 mm of soil above the second cell once
+the marker melts. The Forest replay measured 28 direct crossings into
+cell 2 with excess resistance before repair and zero after.
+
+~~~bash
+export PATH=/usr/bin:/bin:$PATH
+cargo test --workspace --locked
+cargo build --release --locked
+d=$(mktemp -d)
+python3 docs/work-packages/20261211_agricultural_management/replay.py "$d/ag"
+rust=$PWD/target/release/wepp-forest-rs
+# In a Forest checkout of the merge linked above
+(cd ../wepp-forest && bash docs/work-packages/20261212_surface_thaw/reproduce.sh "$rust")
+~~~
+
+All 249 tests and 25 schedules passed. Across 19,349 matched days, 13
+Rust schedules changed printed runoff. The largest change was +0.700739 mm
+in conventional winter wheat, OFE 1 year 1 day 359 (9.864604 to 10.565343 mm).
+
+The five-year alfalfa runoff sums are now 43.3047175 mm in Forest and
+43.31715203 mm in Rust. The largest change within each model was year 5
+day 362, from 1.133331 to 0.8692129 mm in Forest and 0.9768516 to
+0.7796599 mm in Rust. The largest remaining intermodel difference is
+0.111846 mm at OFE 1 year 5 day 348 (10.94587 versus 11.057716 mm).
+Trace that event from the repaired history if the investigation resumes.
+
+## Original evidence
+
 Confirmed in Forest `2bb3f454a9f1d2f3e1bc0818253a30adbdabe5ae` and Rust
-`ca8bd1a335d83340ad0c5ce79690492c76e26372`. Await Forest repair authorization.
-Check both implementations against the heat budget before replaying the rotations.
+`ca8bd1a335d83340ad0c5ce79690492c76e26372`. The following values and
+probe commands describe those revisions.
 
 ## First crossing from a shallow start
 
