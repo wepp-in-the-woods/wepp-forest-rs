@@ -1,6 +1,6 @@
 # Same-day chisel operations in Forest
 
-**Halted at a confirmed Forest scheduling defect.** Forest `273fb50d055d819f6e7a4d523f1edb714845d76a`, Rust `ff41798`, OFE 1 of `SprWht,WntrWht,Grbz_AS.man`. The invariant is that each scheduled implement takes effect once on its specified date, in file order. The first violation in this deck is year 1, Julian day 258.
+**Completed.** Forest merged the repair at `8dc51eb25`. The original defect and parent measurements follow. Forest `273fb50d055d819f6e7a4d523f1edb714845d76a`, Rust `ff41798`, OFE 1 of `SprWht,WntrWht,Grbz_AS.man`. The invariant is that each scheduled implement takes effect once on its specified date, in file order. The first violation in this deck is year 1, Julian day 258.
 
 ## Routine and deck evidence
 
@@ -46,6 +46,20 @@ The replay uses soil version 7778, mukey 68497, the archived slope, climate and 
 | Largest absolute daily runoff difference | 1/2/1 | 16.216364 | 0 |
 | Full-period runoff | 1/years 1–3 | 63.81738285 | 33.55896944 |
 
-Native WAT prints Q in scientific notation with seven fractional digits and profile water to 0.01 mm. Rust daily CSV prints round-trippable single-precision values. State and runoff already diverge before the first chisel date. The fraction of the January runoff gap attributable to Forest skipping the implement remains unmeasured.
+Native WAT prints Q in scientific notation with seven fractional digits and profile water to 0.01 mm. Rust daily CSV prints round-trippable single-precision values. State and runoff already diverge before the first chisel date. The corrected full-period comparison below measures the effect of executing the two missing passes.
 
-**Next action.** Await authorization for a Forest repair. Verify the parent failure and corrected same-day execution through both residue and soil updates, with daily aging once, before measuring the deck impact.
+## Verified Forest repair and Rust review
+
+Forest patch `d5764cadd` landed on the remote default branch `wepp_260430_negmeltfix_comparator` at `8dc51eb259896e9bbfd9ee80299142eb7d04a859`. Its self-contained deck and bounded NEWTIL regression reproduce the parent skip and the corrected dispatch. DECOMP and SOIL both execute entries 2, 3 on day 258 and 4, 5 on day 263. The undisturbed primary-layer ages at the respective passes are 458, 458 and 463, 463 days. [Forest work package](https://github.com/wepp-in-the-woods/wepp-forest/blob/8dc51eb259896e9bbfd9ee80299142eb7d04a859/docs/work-packages/20261211_ag_chisel_schedule/package.md)
+
+The Rust hillslope selects every entry matching the day from the active phase in file order. Residue decays and naturally flattens once. Each implement then flattens and mixes the residual pools in turn. SOIL counts the day once and resets only the clocks of disturbed layers. The existing two-implement soil regression checks roughness carryover and undisturbed-layer age. The new Rust regression supplies Forest’s day-258 entering residue stocks, checks both passes’ intermediate and final stocks and balances total dry matter after each pass. Rust production behavior already satisfies this invariant.
+
+| OFE 1 runoff (mm) | Parent Forest | Corrected Forest | Rust |
+| --- | ---: | ---: | ---: |
+| Year 2/day 1 | 0 | 16.21074 | 16.216364 |
+| Year 2/day 32 | — | 9.224340 | 9.256210 |
+| Three-year total | 33.55896944 | 63.86884160 | 63.81738285 |
+
+Year 2/day 1 has the largest daily parent-to-corrected Forest difference. Year 2/day 32 has the largest remaining daily Rust–Forest difference. The Rust run used production source from `53c748c`. All 222 workspace tests passed, as did the release replay of all 25 decks with their scheduled harvest checks and the controlled contour comparison. The edited Rust source passed rustfmt. Workspace-wide formatting reports the same four existing differences in `src/impoundment.rs` as the parent.
+
+**Next action.** Retain the native stock checks and full agricultural corpus as regression coverage.

@@ -437,6 +437,53 @@ mod annual_tests {
     use super::*;
 
     #[test]
+    fn day_258_chisels_transfer_residue_in_order() {
+        use openwepp_input_contract::parsers::management::OperationCroplandData;
+
+        // Forest DECOMP entry, SprWht,WntrWht,Grbz_AS, OFE 1, year 1.
+        // Only the newest cohort is traced. Its ridge and rill intensities
+        // coincide. Supply a known buried stock for the mass-balance check.
+        let mut cover = ResidueCover {
+            cohorts: vec![Cohort {
+                ridge: 0.50797,
+                rill: 0.50797,
+                buried: 0.2,
+                cf: 5.22794,
+                mfocod: 2,
+                ..Default::default()
+            }],
+            roots: [0.; 3],
+            deep_dead_roots: 0.,
+            standing: 0.13424,
+            standing_fraction: 0.99,
+            basal: 0.,
+            harvest_mass: 0.,
+            surface_rate: 0.,
+            root_rate: 0.,
+        };
+        let w = 0.9;
+        let total = cover.standing + cover.mass(w) + cover.buried();
+        for (mfo1, mfo2, standing, flat) in [
+            (0.60, 0.40, 0.034262, 0.16367),
+            (0.57, 0.37, 0.010650, 0.095601),
+        ] {
+            let op = OperationCroplandData {
+                mfo1,
+                mfo2,
+                numof: 0,
+                pcode: 4,
+                cltpos: None,
+                effect_line: vec![0., 0., mfo1, mfo2, 0., 1., 0.],
+                extension_lines: vec![],
+            };
+            cover.till(&op, w);
+            assert!((cover.standing - standing).abs() < 1e-6);
+            assert!((cover.mass(w) - flat).abs() < 6e-6);
+            assert!((cover.standing + cover.mass(w) + cover.buried() - total).abs() < 2e-7);
+        }
+    }
+
+    #[test]
     fn frozen_soil_limits_flat_residue_decay() {
         use super::super::soil::Column;
         use openwepp_input_contract::parsers::soil;
