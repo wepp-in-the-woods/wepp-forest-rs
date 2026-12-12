@@ -74,9 +74,14 @@ man.write_text(text.replace(old, "0.0200 1.0000 0.0500"))
 daily = native(case)
 control = (source / "daily.csv").read_bytes().splitlines()
 variant = subprocess.check_output([rust, "run", case / "runs/p2.run"]).splitlines()
+assert len(control) == len(variant) == 366
 assert control[:135] == variant[:135]
+assert control[135:] != variant[135:], "implement change had no effect after application"
 for key, result in daily.items():
     if key[2] < 135:
         original = pairs[source.name, *key][0]
         if original != result:
             raise AssertionError(("future implement affected Forest", key, original, result))
+assert any(result != pairs[source.name, *key][0] for key, result in daily.items()
+           if key[2] >= 135), "Forest ignored the applied operation"
+assert not misses, "peak difference exceeded 0.01 mm/h"

@@ -327,6 +327,7 @@ P962 surface
             [(&event, &op), (&event, &second)].into_iter(),
             0.758150,
         );
+        assert_eq!(state.initial_roughness, state.roughness);
         assert!((state.roughness - 0.020).abs() < 1e-7);
         assert_eq!(state.layers[1].age, age + 1.);
     }

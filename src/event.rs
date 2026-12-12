@@ -739,6 +739,29 @@ fn surface_excess(rows: &mut [Row], depression: f32, forcing_points: usize) -> (
 #[cfg(test)]
 mod tests {
     #[test]
+    fn fallow_friction_uses_the_initialized_or_blended_surface() {
+        // Same FRCFAC inputs as Forest's applied roughness probe.
+        let mut surface = super::Surface {
+            canopy_height_m: 0.,
+            initial_roughness_m: 0.020,
+            interrill_cover: 2.89505333e-5,
+            max_height_m: 0.,
+            max_live_friction: 0.,
+            rill_cover: 2.89505333e-5,
+            rill_spacing_m: 1.,
+            rill_width_m: 0.15,
+            roughness_m: 0.020,
+            length_m: 135.9,
+            slope: 0.09,
+        };
+        assert!((super::equivalent_friction(&surface) - 10.4256134).abs() < 2e-5);
+        // A 10 mm implement disturbs half of the original 20 mm surface.
+        surface.initial_roughness_m = 0.015;
+        surface.roughness_m = 0.015;
+        assert!((super::equivalent_friction(&surface) - 7.9122200).abs() < 2e-5);
+    }
+
+    #[test]
     fn reponding_uses_excess_at_the_latest_infiltration_endpoint() {
         // Two ponding insertions put the infiltration grid ahead of the
         // forcing grid before the final burst. Reference depths from GRNA.
