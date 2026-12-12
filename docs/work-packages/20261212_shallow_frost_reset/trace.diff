@@ -1,0 +1,40 @@
+--- a/src/frostn.for
++++ b/src/frostn.for
+@@ -175,0 +176,2 @@
++      double precision stock(2),finewat
++      logical logreset
+@@ -250,0 +253,18 @@
++            logreset=hour.gt.1.and.
++     1               slsic(1,1,iplane).gt.1.e-10
++            if(logreset) then
++            stock = 0.d0
++            do i=1,nsl(iplane)
++              finewat=0.d0
++              do j=1,nfine(i)
++                finewat=finewat+dble(slsic(j,i,iplane))
++     1           +(dble(dg(i,iplane))/nfine(i)-slfsd(j,i,iplane))
++     1            *slsw(j,i,iplane)
++              enddo
++              if(i.eq.1) stock(1)=finewat
++              stock(2)=stock(2)+finewat+nwfrzz(i,iplane)
++            enddo
++            stock(2)=stock(2)+watpdg(iplane)+watbtm(iplane)
++            write(*,*) 'RESET_IN',year,sdate,hour,iplane,stock,
++     1       frdp(iplane),slsic(1,1,iplane),soilw(1,iplane)
++            endif
+@@ -269,0 +290,15 @@
++            if(logreset) then
++            stock = 0.d0
++            do i=1,nsl(iplane)
++              finewat=0.d0
++              do j=1,nfine(i)
++                finewat=finewat+dble(slsic(j,i,iplane))
++     1           +(dble(dg(i,iplane))/nfine(i)-slfsd(j,i,iplane))
++     1            *slsw(j,i,iplane)
++              enddo
++              if(i.eq.1) stock(1)=finewat
++              stock(2)=stock(2)+finewat+nwfrzz(i,iplane)
++            enddo
++            stock(2)=stock(2)+watpdg(iplane)+watbtm(iplane)
++            write(*,*) 'RESET_OUT',year,sdate,hour,iplane,stock
++            endif
