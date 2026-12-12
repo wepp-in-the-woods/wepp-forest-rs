@@ -1,6 +1,8 @@
 # Ordinary tillage buries residue at zero incorporation intensity
 
-**Confirmed Forest defect.** Forest `c2f5fc1ab7ae4504a11569ed9323f8a7cf3cb9ce` and Rust `aeae5f137b45386fd8beae7b436f4cf38afaa1b4` move surface mulch to the buried pool during an ordinary implement pass with zero ridge and rill residue intensity. A zero-intensity pass must preserve each incoming surface density and the buried stock through residue incorporation.
+**Closed.** The parent behavior below is preserved as a regression.
+
+**Parent evidence.** Forest `c2f5fc1ab7ae4504a11569ed9323f8a7cf3cb9ce` and Rust `aeae5f137b45386fd8beae7b436f4cf38afaa1b4` move surface mulch to the buried pool during an ordinary implement pass with zero ridge and rill residue intensity. A zero-intensity pass must preserve each incoming surface density and the buried stock through residue incorporation.
 
 ## First reproducible event
 
@@ -33,4 +35,10 @@ cargo build --release --locked
 python3 "$pkg/replay.py" "$scratch/src/wepp_hill" target/release/wepp-forest-rs "$scratch/decks"
 ~~~
 
-The replay preserves both decks and logs and exits with “Zero residue intensity changed surface or buried soybean mass” on the affected Forest revision. Next action on repair authorization is to check ordinary tillage for zero and small positive intensities on each surface, with cover below and above the cap, and verify the Rust equivalent against the same inputs.
+The replay preserves both decks and logs and exits with “Zero residue intensity changed surface or buried soybean mass” on the affected Forest revision.
+
+## Repair and verification
+
+Forest fix `da2ebd3d4` and merge `1f08c29e1ec50c2da42194d01b4a4cbf4e110866` introduce the same remaining-mass equation as the Rust repair based on `a39d1fa`. Both use the entering mass verbatim for zero intensity and compute positive-intensity burial from the area-weighted difference on each surface. The bounded regressions exercise 32 ridge/rill combinations, including small positive incorporation at high cover. The Forest work-package contains its own archive, both trace patches, a parent-failing routine probe and a paired-deck replay that checks the Rust stocks. [Forest work-package](https://github.com/wepp-in-the-woods/wepp-forest/tree/1f08c29e1ec50c2da42194d01b4a4cbf4e110866/docs/work-packages/20261212_zero_intensity_tillage)
+
+On the repaired deck both Forest surface densities remained 1.39999998 kg/m², and the buried soybean stock remained 0.00001000 kg/m². Rust reports the same aggregate flat stock (2.8855343 kg/m²) and buried stock (0.62851208 kg/m²) with or without the extra pass. Both two-year runoff totals and largest daily differences remain zero across 730 matched OFE/year/day rows per variant. All 231 locked workspace tests, 25 release agricultural replays, harvest checks and contour checks passed. Retain the paired replay when revising residue mixing.

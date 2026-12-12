@@ -72,24 +72,25 @@ pub(super) fn mix(
     mfo: f32,
     rmfo: f32,
     w: f32,
-    residue_disturbance: bool,
 ) {
-    let previous = w * *ridge + (1. - w) * *rill;
     let remaining = |mass: f32, intensity: f32| {
-        if residue_disturbance && intensity == 0. {
-            return mass;
+        let i = f64::from(intensity);
+        let x = f64::from(cf) * f64::from(mass);
+        if intensity <= 0. {
+            mass
+        } else if intensity >= 1. {
+            0.
+        } else if x < 1e-8 {
+            (f64::from(mass) * (1. - i)) as f32
+        } else {
+            mass.min((-(i + (1. - i) * (-x).exp()).ln() / f64::from(cf)) as f32)
         }
-        let cover = ((1. - (-cf * mass).exp()) * (1. - intensity)).clamp(0., 0.999);
-        (1. - cover).ln() / -cf
     };
-    *ridge = remaining(*ridge, mfo);
-    *rill = remaining(*rill, rmfo);
-    let after = w * *ridge + (1. - w) * *rill;
-    if residue_disturbance {
-        *buried += previous - after;
-    } else {
-        *buried = *buried + previous - after;
-    }
+    let ridge_after = remaining(*ridge, mfo);
+    let rill_after = remaining(*rill, rmfo);
+    *buried += w * (*ridge - ridge_after) + (1. - w) * (*rill - rill_after);
+    *ridge = ridge_after;
+    *rill = rill_after;
 }
 
 struct TilledLayer {
@@ -233,6 +234,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn residue_incorporation_preserves_zero_and_resolves_small_intensities() {
+        let cf = 5.2_f32;
+        for (ridge0, rill0) in [(1.4_f32, 0.23_f32), (0.23, 1.4)] {
+            for mfo in [0., 0.0001, 0.25, 1.] {
+                for rmfo in [0., 0.0001, 0.25, 1.] {
+                    let (mut ridge, mut rill, mut buried) = (ridge0, rill0, 1e-5);
+                    mix(&mut ridge, &mut rill, &mut buried, cf, mfo, rmfo, 0.75);
+                    let oracle = |mass: f32, intensity: f32| {
+                        let initial_cover = -(-f64::from(cf) * f64::from(mass)).exp_m1();
+                        let cover = initial_cover * (1. - f64::from(intensity));
+                        (-(-cover).ln_1p() / f64::from(cf)) as f32
+                    };
+                    let er = oracle(ridge0, mfo);
+                    let el = oracle(rill0, rmfo);
+                    assert!((ridge - er).abs() < 2e-7 && (rill - el).abs() < 2e-7);
+                    assert!(
+                        (buried - (1e-5 + 0.75 * (ridge0 - er) + 0.25 * (rill0 - el))).abs() < 2e-7
+                    );
+                    if mfo == 0. && rmfo == 0. {
+                        assert_eq!((ridge, rill, buried), (ridge0, rill0, 1e-5));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn p962_first_cultivation_changes_only_the_secondary_tillage_layer() {
         use crate::continuous::soil::Column;
         use openwepp_input_contract::parsers::soil::{SoilParserOptions, parse_soil};
@@ -335,7 +363,6 @@ P962 surface
                 intensity,
                 intensity,
                 0.9746,
-                false,
             );
             assert!((standing - expected.2).abs() < 1e-6);
             assert!((ridge - expected.0).abs() < 1e-6);

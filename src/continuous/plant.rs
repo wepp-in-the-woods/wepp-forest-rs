@@ -445,16 +445,7 @@ impl ResidueCover {
         self.add_flat(moved);
         for c in &mut self.cohorts {
             let (mfo, rmfo) = super::tillage::intensities(op, c.mfocod);
-            super::tillage::mix(
-                &mut c.ridge,
-                &mut c.rill,
-                &mut c.buried,
-                c.cf,
-                mfo,
-                rmfo,
-                w,
-                matches!(op.pcode, 12 | 13),
-            );
+            super::tillage::mix(&mut c.ridge, &mut c.rill, &mut c.buried, c.cf, mfo, rmfo, w);
         }
     }
     pub(super) fn cover(&self, plant: &mut Plant, w: f32) -> (f32, f32) {
@@ -633,7 +624,7 @@ mod annual_tests {
                             }
                             let bare =
                                 intensity + (1. - intensity) * (-f64::from(c.cf * mass)).exp();
-                            (-bare.max(0.001).ln() / f64::from(c.cf)) as f32
+                            (-bare.ln() / f64::from(c.cf)) as f32
                         };
                         let expected_r = remaining(er, if i == 0 { op.mfo1 } else { 0. });
                         let expected_l = remaining(el, if i == 0 { 0. } else { op.effect_line[3] });

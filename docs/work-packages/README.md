@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Confirmed Forest defect | [Zero-intensity ordinary tillage](20261212_zero_intensity_tillage/package.md) | Repair and test residue incorporation on authorization. |
+| Closed | [Zero-intensity ordinary tillage](20261212_zero_intensity_tillage/package.md) | Retain the paired rotation and independent ridge/rill incorporation regressions. |
 | Closed | [Standing residue source after flat addition](20261211_standing_residue_source/package.md) | Forest and Rust retain the standing crop through flat amendments. Paired two-year replays verified. |
 | Completed | [Disturbed residue addition](20261211_disturbed_residue_addition/package.md) | Retain the spatial-stock, cohort-order and same-day pickup checks. |
 | Completed | [Disturbed residue removal](20261211_disturbed_residue_removal/package.md) | Retain the per-cohort export and burial checks and the three rotation replays. |
