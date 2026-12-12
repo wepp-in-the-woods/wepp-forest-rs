@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Halted on confirmed Forest defect | [Hillslope WQ inventory hunt](20261212_wq_hunt/package.md) | Await authorization to correct schema-1 pesticide initialization in Forest. |
 | Implemented and replayed | [Continuous WEPP-WQ](20261212_wq/package.md) | Isolate snow deposition and residue turnover in the three-year N comparison. |
 | Repaired and verified | [Daily agricultural water balance](20261212_daily_balance/package.md) | Keep bottom thaw and winter entry regressions. All daily differences below 0.01 mm on 19,349 days. |
 | Repaired and verified | [Cropland interrill sediment delivery](20261212_sediment_delivery/package.md) | All ten exports checked with matched runoff. Preserve the five-class pass regression. |
