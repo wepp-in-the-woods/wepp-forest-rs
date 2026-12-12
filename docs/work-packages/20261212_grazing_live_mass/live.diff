@@ -1,0 +1,11 @@
+--- a/src/ptgrp.for
++++ b/src/ptgrp.for
+@@ -375,4 +375,8 @@
+      1              iplane),forage_digest(cycle,nowcrp,iplane),tlfood
++                  write(*,*) 'LIVE_IN',year,sdate,iplane,cycle,
++     1              vdmt(iplane),tlive(iplane),tlfood
+                   vdmt(iplane) = vdmt(iplane) - tlfood
+                   if (vdmt(iplane).lt.0.0) vdmt(iplane) = 0.0
++                  write(*,*) 'LIVE_OUT',year,sdate,iplane,cycle,
++     1              vdmt(iplane),tlive(iplane)
+                   write(*,*) 'GRAZE_OUT',year,sdate,iplane,

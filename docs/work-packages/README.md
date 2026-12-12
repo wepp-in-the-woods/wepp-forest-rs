@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Confirmed Forest defect | [Grazing leaves live shoot mass above total shoot mass](20261212_grazing_live_mass/package.md) | Repair the grazing stock update on authorization. The first failure is year 1, day 190. |
 | Fixed in Forest and Rust | [Future pasture area changes first-cycle grazing](20261212_grazing_cycle_area/package.md) | Both grazing intervals verified. Year 5 replant/cutting runoff difference remains open. |
 | Closed | [Established annual roots exceed RDMAX on initialization](20261212_annual_initial_root_depth/package.md) | Both models apply the crop and soil depth limits before partitioning the initial live roots. Production probes and full-year replays verified. |
 | Closed | [Initial live canopy omitted from interception](20261212_initial_live_canopy/package.md) | First-event interception verified for initialized shoots, including the bare-canopy control and perennial water balance. |
