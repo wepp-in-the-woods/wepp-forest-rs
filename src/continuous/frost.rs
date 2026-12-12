@@ -179,7 +179,8 @@ impl Frost {
             return;
         }
         let mut delta = e.st_m - e.yst_m;
-        if delta.abs() <= 1e-7 && *shortfall == 0. {
+        // Aggregation replaces ST from the mesh, so skipped changes are lost.
+        if delta == 0. && *shortfall == 0. {
             return;
         }
         if delta < 0. {
@@ -208,7 +209,7 @@ impl Frost {
         }
         let open: f32 = fine.iter().map(Self::fine_layer_unfrozen_depth_m).sum();
         let change = if open > 0. { delta / open } else { 0. };
-        if change.abs() > 1e-5 || *shortfall > 0. {
+        if change != 0. || *shortfall > 0. {
             for f in fine {
                 let dz = Self::fine_layer_unfrozen_depth_m(f);
                 if dz > 0. {
@@ -2912,6 +2913,65 @@ mod tests {
             Frost::aggregate_active_layers_from_fine_state(&mut fine, &mut exchange, &mut layers);
             assert!((exchange[0].soil_water_m - (open * 0.25 + delta)).abs() < 1e-9);
             assert!((exchange[0].st_m - (open * 0.15 + delta)).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn frost_exchange_preserves_small_daily_storage_changes() {
+        // FRWATC day 116, layer 9. No flux occurs during the round trip.
+        let mut layer = [FrostLayerWaterState {
+            dg_m: 0.200000048,
+            thetdr: 0.0810000002,
+            fine_layer_count: 10,
+            upper_limit_m: 0.09,
+            ..Default::default()
+        }];
+        layer[0].saxton.fc = 0.46;
+        let cells = vec![
+            FrostFineLayerState {
+                fine_layer_thickness_m: layer[0].dg_m / 10.,
+                slsw_theta: 0.457634181,
+                ..Default::default()
+            };
+            10
+        ];
+        for (delta, frozen, dry_first) in [
+            (0., false, false),
+            (3.14414501e-6, false, false),
+            (5.43892384e-7, false, false),
+            (-5.43892384e-7, false, false),
+            (8e-8, false, false),
+            (-8e-8, false, false),
+            (8e-8, true, false),
+            (-8e-8, true, false),
+            (-5.43892384e-7, false, true),
+        ] {
+            let mut fine = cells.clone();
+            let mut exchange = [FrostLayerExchangeState::default()];
+            if frozen {
+                fine[0].slfsd_m = 0.01;
+                fine[0].slsic_m = 0.002;
+                exchange[0].nwfrzz_m = 0.0001;
+            }
+            if dry_first {
+                fine[0].slsw_theta = layer[0].thetdr;
+            }
+            Frost::aggregate_active_layers_from_fine_state(&mut fine, &mut exchange, &mut layer);
+            let initial = exchange[0].st_m;
+            let target = initial + delta;
+            exchange[0].st_m = target;
+            Frost::ingress_layer(&mut fine, &mut exchange[0], &layer[0], &mut 0.);
+            Frost::aggregate_active_layers_from_fine_state(&mut fine, &mut exchange, &mut layer);
+            let returned = exchange[0].st_m;
+            assert!(
+                (returned - target).abs() <= 3e-8,
+                "{initial} -> {target} returned {returned}"
+            );
+            assert!(fine.iter().all(|cell| cell.slsw_theta >= layer[0].thetdr));
+            if frozen {
+                assert_eq!(fine[0].slsic_m, 0.002);
+                assert!((exchange[0].nwfrzz_m - 0.0001 - (target - initial)).abs() < 1e-9);
+            }
         }
     }
 
