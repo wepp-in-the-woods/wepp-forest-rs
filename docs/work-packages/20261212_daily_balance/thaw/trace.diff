@@ -1,0 +1,29 @@
+--- a/src/frostn.for
++++ b/src/frostn.for
+@@ -686,4 +686,10 @@
+ c     **************************************************
+ c
++      if(year.eq.1.and.sdate.eq.129)write(*,*) "ICE",hour,
++     1 slsic(1:2,1,iplane),slfsd(1:2,1,iplane),slsw(2,1,iplane),
++     2 nwfrzz(1,iplane)
++      if(year.eq.1.and.sdate.eq.129)write(*,*) "HEAT",hour,
++     1 frzflg,surtmp(hour),qhtout,qdry,frdp(iplane),resdep(iplane),
++     2 slsw(1,1,iplane),slsw(nfine(1),1,iplane),slsw(1,2,iplane)
+       if (frzflg .eq. 1) then
+ c     bottom freezing
+--- a/src/mltbtm.for
++++ b/src/mltbtm.for
+@@ -419,4 +419,6 @@
+ c     Keep residual frozen thickness when the heat melts only part
+ c     of the ice. A fully melted thin cell retreats its full depth.
++      if(year.eq.1.and.sdate.eq.129)write(*,*) "STEP",hour,
++     1 wkflyn,varfg,mltime,mlteng,htreq,flmlt,decr,eratio
+       if (eratio.lt.1.0.and.decr.lt.0.001) decr = 0.0
+ c
+--- a/src/contin.for
++++ b/src/contin.for
+@@ -876,2 +876,4 @@
+      1            (frdp(iplane).gt.0.0)) then
++                 if(year.eq.5.and.sdate.ge.269.and.sdate.le.274)
++     1            write(*,*) "ENTRY",sdate,frdp(iplane),wntflg(iplane)
+                  call winter(rain(iplane),snoflg)

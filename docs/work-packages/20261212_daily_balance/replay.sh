@@ -7,9 +7,11 @@ mkdir "$1"
 work=$(cd "$1" && pwd)
 export TMPDIR="$work" CARGO_TARGET_DIR="$work/rs/target"
 mkdir "$work/rs" "$work/for"
-git -C "$root" archive 4a65a5e5662d5dc0790762075cd4ac745a8a8678 | tar -x -C "$work/rs"
+revision=${3:-b1a06f820c13a2bcfdc81dae2c460430f6c1e56f}
+git -C "$root" archive "$revision" | tar -x -C "$work/rs"
 git -C "$2" archive 48e50aa5b3c6bd3d17d820ca565e981163bf1a7a src fpm-src | tar -x -C "$work/for"
 patch --fuzz=0 -d "$work/for" -p1 < "$pkg/forest.diff"
+patch --fuzz=0 -d "$work/for" -p1 < "$pkg/thaw/trace.diff"
 (cd "$work/for/src" && make clean && make -j4 wepp_hill)
 cd "$work/rs"
 cargo build --release --locked

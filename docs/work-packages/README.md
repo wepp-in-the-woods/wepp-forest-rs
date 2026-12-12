@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Verified | [Daily agricultural water balance](20261212_daily_balance/package.md) | Both models close on all 19,349 days. Trace layer redistribution on conservation till year 1 day 129 for the remaining ET difference. |
+| Repaired and verified | [Daily agricultural water balance](20261212_daily_balance/package.md) | Keep bottom thaw and winter entry regressions. All daily differences below 0.01 mm on 19,349 days. |
 | Repaired and verified | [Cropland interrill sediment delivery](20261212_sediment_delivery/package.md) | All ten exports checked with matched runoff. Preserve the five-class pass regression. |
 | Repaired and verified | [Applied roughness, peak flow and sediment](20261212_ag_peaks/package.md) | All 213 peak events within 0.01 mm/h. Use AVSOLE for total profile export. |
 | Repaired and verified | [Thaw retains pre-melt conductivity after mixing](20261212_thaw_mixing/package.md) | All 28 qualifying crossings match. The remaining peak runoff gap is 0.0085482 mm on year 5 day 343. |
