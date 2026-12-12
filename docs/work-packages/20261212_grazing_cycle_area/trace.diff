@@ -1,0 +1,13 @@
+--- a/src/ptgrp.for
++++ b/src/ptgrp.for
+@@ -371,4 +371,10 @@
+      1                area(iplane)
++                  write(*,*) 'GRAZE_IN',year,sdate,iplane,
++     1              ngraz(iplane),vdmt(iplane),area(iplane),
++     1              digest(itype(nowcrp,iplane)),tlfood
+                   vdmt(iplane) = vdmt(iplane) - tlfood
+                   if (vdmt(iplane).lt.0.0) vdmt(iplane) = 0.0
++                  write(*,*) 'GRAZE_OUT',year,sdate,iplane,
++     1              ngraz(iplane),vdmt(iplane)
++
+                 end if
