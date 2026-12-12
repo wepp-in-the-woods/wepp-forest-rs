@@ -36,7 +36,7 @@ The script checks the complete OFE/year/day key set, saves both models' inputs a
 
 ## Verified repair
 
-Forest fix `6329a1f62`, merge `5f9478a3fd9007bcc88bf37af21f90852b215171`. To replay the repair, substitute that merge revision for the parent in the command above. INITGR now initializes TLIVE from VDMT whenever it initializes shoots from canopy cover. Its work package of the same name contains a standalone management and donor deck, a bounded production INITGR reproducer for annual and perennial canopies, and a zero-cover control. The production probe fails on parent 896d08452 and passes with the correction.
+Forest fix `6329a1f62`, merge `058449198dc5358df7c519553053135babc36bc3`. To replay the repair, substitute that merge revision for the parent in the command above. INITGR now initializes TLIVE from VDMT whenever it initializes shoots from canopy cover. Its work package of the same name contains a standalone management and donor deck, a bounded production INITGR reproducer for annual and perennial canopies, and a zero-cover control. The production probe fails on parent 896d08452 and passes with the correction.
 
 In the wheat replay, initialized live mass and the mass entering IDAT on day 6 both equal 0.0429122187 kg/m². IDAT computes 0.0524300813 mm of canopy capacity (independent value 0.0524300766 mm). With zero initial canopy all three quantities are zero, and the native parent and repair have byte-identical standard output. Add `--bare` to the reproduction command to run that control.
 
@@ -48,3 +48,7 @@ Rust initializes its interception mass for an established annual and growing per
 | Rust | 7.5278023 | 7.4414209 | 1.5775588 → 1.5335618 |
 
 Among all 25 archived managements, Forest runoff changed on the three winter-wheat schedules only. Rust passed all 236 workspace tests, all 25 schedule and harvest checks, and the contour check. Retain the first-event stock and bare-canopy controls when changing growth initialization or interception.
+
+The Forest P59 hourly lateral-flow regression records the changed entering soil stock after ten days of initialized canopy interception. Hour 13 of January 11 still draws its entire 0.00753106315 mm demand from layer 6.
+
+The Forest suite initially reported six failures and three setup errors. After updating the P59 operand check, that test passed. The other five failures and three errors matched the parent suite (GRNA ponding, percolation guard, two zero-duration checks, roads accounting and three dry-node storage cases). Both host smoke tests, the ablation artifact check and all 34 hillslope watchlist cases passed.
