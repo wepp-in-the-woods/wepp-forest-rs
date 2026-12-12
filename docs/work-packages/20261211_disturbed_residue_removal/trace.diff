@@ -1,0 +1,22 @@
+--- a/src/decomp.for
++++ b/src/decomp.for
+@@ -744,4 +744,9 @@
+               call wepp_observe('TILL_RESID',year,sdate,iplane,i2,i1,
+      1            rmagt(iplane),rmogt(1,iplane))
++          if (resman(i1,i2).eq.11.or.resman(i1,i2).eq.13) then
++            write(*,*) 'REMOVE_IN',year,sdate,iplane,numres,
++     1        rmagt(iplane),(rmogt(nowres,iplane),nowres=1,numres),
++     1        (smrm(nowres,iplane),nowres=1,numres)
++          endif
+           if(manver.lt.98.3.or.resman(i1,i2).le.4.)then
+ c   ********************************************************************
+@@ -906,4 +911,9 @@
+   110     continue
+           end if
++          if (resman(i1,i2).eq.11.or.resman(i1,i2).eq.13) then
++            write(*,*) 'REMOVE_OUT',year,sdate,iplane,numres,
++     1        rmagt(iplane),(rmogt(nowres,iplane),nowres=1,numres),
++     1        (smrm(nowres,iplane),nowres=1,numres)
++          endif
+           call wepp_observe('TILL_STOCK',year,sdate,iplane,i2,i1,
+      1        rmagt(iplane),rmogt(1,iplane))
