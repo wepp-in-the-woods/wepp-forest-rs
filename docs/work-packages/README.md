@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Confirmed in both models | [Frost exchange drops small daily water changes](20261212_frost_water_transfer/package.md) | Await Forest repair authorization. Check both depth and concentration cutoffs against stock conservation. |
 | Repaired and verified | [Surface thaw carries the initial half-cell resistance](20261212_surface_thaw/package.md) | The largest remaining five-year runoff difference is 0.111846 mm at OFE 1, year 5, day 348. |
 | Repaired and verified | [Freezing resistance at cell crossings](20261212_alfalfa_exchange/package.md) | Forest and Rust match the bounded heat budgets. Year 5/day 362 runoff gap is 0.1564794 mm. |
 | Repaired and verified | [Shallow ice omitted from profile water](20261212_alfalfa_frost/package.md) | Both balance modes include shallow ice. Year 5/day 362 runoff remains open. |
