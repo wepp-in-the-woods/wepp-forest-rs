@@ -136,6 +136,7 @@ impl Perennial {
             let demand = (0.1 * ((cycle.bodywt as f32).powf(0.75) / cycle.digest as f32))
                 * cycle.animal as f32
                 / cycle.area as f32;
+            self.live_mass = (self.live_mass - demand).max(0.);
             plant.mass = (plant.mass - demand).max(0.);
         }
     }
@@ -376,6 +377,7 @@ mod tests {
         let mut state = Perennial::default();
         let mut plant = Plant::unplanted(0.);
         plant.mass = 0.483176649;
+        state.live_mass = plant.mass;
         for (day, expected) in [
             (189, 0.),
             (190, 0.00176228548),
@@ -386,16 +388,34 @@ mod tests {
             let entering = plant.mass;
             state.graze(&mut plant, &dates, day, 0.1);
             assert!((entering - plant.mass - expected).abs() < 1e-7);
+            assert_eq!(state.live_mass, plant.mass);
         }
 
         // The critical standing mass is a threshold for starting a debit.
         state.graze(&mut plant, &dates, 189, 0.1);
         plant.mass = 0.1;
+        state.live_mass = 0.05;
         state.graze(&mut plant, &dates, 190, 0.1);
         assert_eq!(plant.mass, 0.1);
+        assert_eq!(state.live_mass, 0.05);
         plant.mass = 0.001;
+        state.live_mass = 0.001;
         state.graze(&mut plant, &dates, 190, 0.);
         assert_eq!(plant.mass, 0.);
+        assert_eq!(state.live_mass, 0.);
+        for (live, herd, total_after, live_after) in [
+            (0.1, 1., 0.481414378, 0.098237716),
+            (0.001, 1., 0.481414378, 0.),
+            (0.1, 0., 0.483176649, 0.1),
+            (0.1, 500., 0., 0.),
+        ] {
+            plant.mass = 0.483176649;
+            state.live_mass = live;
+            dates.grazing_cycles[0].animal = herd;
+            state.graze(&mut plant, &dates, 190, 0.1);
+            assert!((plant.mass - total_after).abs() < 1e-7);
+            assert!((state.live_mass - live_after).abs() < 1e-7);
+        }
         dates.grazing_cycles[0].area = 0.;
         assert!(!valid_grazing_cycles(&dates));
     }
