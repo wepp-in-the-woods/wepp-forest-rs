@@ -587,7 +587,7 @@ pub(crate) fn solve_plane_with_runon(
         if let Some((onset, shift)) = pond {
             infiltration =
                 cumulative_infiltration_m(end - onset + shift, prev.infiltration, ks, suction);
-            if was_ponded && liquid - infiltration - prev.excess < 0.0001 {
+            if was_ponded && liquid - infiltration - prev.excess < 0. {
                 infiltration = liquid - prev.excess;
                 pond = None;
             }
@@ -734,6 +734,38 @@ fn surface_excess(rows: &mut [Row], depression: f32, forcing_points: usize) -> (
 #[cfg(test)]
 mod tests {
     #[test]
+    fn grand_lake_ponded_melt_retains_small_positive_excess() {
+        // Forest GRNA on January 17, 2020. End the melt at 4200 s to
+        // check that a genuinely supply-limited interval can still dry out.
+        let rate = 6.48148202e-8;
+        let (rows, _, _) = super::solve_plane(
+            &[(4200., rate), (18000., 0.)],
+            18000.,
+            4.43301090e-10,
+            2.12892909e-2,
+            6.37010261e-2,
+            3.02052938e-10,
+            0.,
+            0.,
+            1.,
+            1.,
+        )
+        .unwrap();
+        for (time, infiltration, excess) in [
+            (3900., 2.45297066e-4, 7.48073217e-6),
+            (4200., 2.56709871e-4, 1.55123707e-5),
+            (4500., 2.56709871e-4, 1.55123707e-5),
+        ] {
+            let row = rows.iter().find(|row| row.time == time).unwrap();
+            assert!(
+                (row.infiltration - infiltration).abs() < 1e-10,
+                "time {time}"
+            );
+            assert!((row.excess - excess).abs() < 1e-10, "time {time}");
+        }
+    }
+
+    #[test]
     fn charleston_dry_receiver_inherits_upstream_excess_shape() {
         // Native ROCHEK/IRS, year 2/day 351, OFE2. A single upstream
         // return event lasts two hours. The dry receiver passes part of it.
@@ -826,7 +858,7 @@ mod tests {
     fn p23_recession() {
         let (rows, storm, q) = super::replay().unwrap();
         assert_eq!(rows.len(), 61);
-        assert!((storm * 1000. - 0.239420682).abs() < 0.00005);
-        assert!((q * 1000. - 0.04380913).abs() < 0.00005);
+        assert!((storm * 1000. - 0.438419163).abs() < 0.00005);
+        assert!((q * 1000. - 0.200532362).abs() < 0.00005);
     }
 }

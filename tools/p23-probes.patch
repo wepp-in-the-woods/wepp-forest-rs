@@ -36,7 +36,18 @@
        storge = 0.0
        perest = 0.0
  c     total infiltration FF should be <= (ul-st-avedep) reza 10/11/91
-@@ -622,5 +629,10 @@
+@@ -309,2 +316,10 @@
++      if(year.eq.1.and.sdate.eq.94)then
++        write(*,*) 'INPUT ',nf,dur,aveks(iplane),avesm(iplane),
++     1    aveksm,avedep,efflen(iplane),wmelt(iplane)
++        do i=1,nf
++          write(*,*) 'FORCE ',tr(i),rr(i),r(i)
++        enddo
++      endif
++c
+       do 20 i = 2, nf
+         ix = i - 1
+@@ -622,5 +637,10 @@
        end if
  c
  

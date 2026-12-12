@@ -67,11 +67,11 @@ The run directory supplies the named slope, soil, climate and management files, 
 
 For the single-event comparison, run `python3 tools/replay_event.py` from this checkout. Use `cargo run --release --locked -- event` to inspect all 61 interval endpoints. The liquid column accumulates melt reaching the soil after interception. All three depth columns use metres. The final two values use millimetres.
 
-P23, OFE 1, year 1, day 94 receives 4.20 mm precipitation. The openWEPP adapter reads that day from the original climate deck. Forest DISAG selects the captured winter melt distribution for infiltration. Five equal melt hours produce a constant intensity. IDAT subtracts residue interception and IRS enters GRNA because the melt intensity exceeds effective conductivity. Depression storage clamps to zero. NEWTON solves the ponded intervals. REID accumulates the positive excess duration and QINF reduces 0.239420682 mm storm runoff to 0.04380913 mm daily WAT Q. The IR_WB_PRE and IR_WB_POST observations agree.
+P23, OFE 1, year 1, day 94 receives 4.20 mm precipitation. The openWEPP adapter reads that day from the original climate deck. Forest DISAG selects the captured winter melt distribution for infiltration. Five equal melt hours produce a constant intensity. IDAT subtracts residue interception and IRS enters GRNA because the melt intensity exceeds effective conductivity. Depression storage clamps to zero. NEWTON solves the ponded intervals. REID accumulates the positive excess duration and With the corrected GRNA continued-ponding test, QINF reduces 0.438419163 mm of storm runoff to 0.200532362 mm of daily runoff. The original Forest capture at `b96bfced` gave 0.239420682 and 0.04380913 mm, respectively.
 
 The comparator checks interval times to 0.0001 s and each depth to 0.00005 mm, allowing several 1e-8 m NEWTON bracket widths for default REAL arithmetic. It reads the interval and daily references separately from the entering operands in `examples/p23-day94/state.rs`.
 
-To regenerate the reference, run `bash tools/capture_p23.sh /path/to/wepp-forest /tmp/p23-capture` with a new destination. The script extracts Forest b96bfced, builds with gfortran, runs both hillslope executables from day one, and compares their target WAT rows. In `wepp_hill.log`, the MELT through ROUTE records for the event give the operands and interval depths. The complete run uses `tests/fixtures/delicate_game_pw0/runs/p23.run`. The Rust fixture retains its climate header and April 4 record.
+To regenerate the reference, run `bash tools/capture_p23.sh /path/to/wepp-forest /tmp/p23-capture` with a new destination. The script rebuilds the historical capture at `b96bfced`, compares its day-94 WAT row with the dated hillslope executable, and then supplies its exact forcing grid, soil operands and routing coefficients to the native event routines at `0b04bc201`. The new reference CSVs are in `corrected/` under the scratch directory. The complete run uses `tests/fixtures/delicate_game_pw0/runs/p23.run`. The Rust fixture retains its climate header and April 4 record.
 
 ## Imported modules
 
@@ -89,7 +89,7 @@ The audited openWEPP default branch is the ecohydrology reset. Its own plan dist
 
 The continuous driver generates the entering state for P23. Remaining runoff differences and subsequent multi-OFE and erosion work are tracked in the roadmap. [Translation roadmap](ROADMAP.md)
 
-The Forest reference and the four example input files are pinned to the upstream default branch at `b96bfced25b7388e930100693f5549df93375a99`. Its `newton.for` uses bracket expansion and bisection despite its historical name. The Rust solver preserves the numerical branches and omits the optional Fortran warning-file probe. [Forest source](https://github.com/wepp-in-the-woods/wepp-forest/tree/b96bfced25b7388e930100693f5549df93375a99/src)
+The historical event inputs are pinned to Forest at `b96bfced25b7388e930100693f5549df93375a99`. Its `newton.for` uses bracket expansion and bisection despite its historical name. The Rust solver preserves the numerical branches and omits the optional Fortran warning-file probe. [Forest source](https://github.com/wepp-in-the-woods/wepp-forest/tree/b96bfced25b7388e930100693f5549df93375a99/src)
 
 ## Compare with the running Fortran model
 
