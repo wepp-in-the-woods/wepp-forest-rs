@@ -421,6 +421,13 @@ impl ResidueCover {
         self.standing *= 1. - fraction;
         self.add_flat(prior - self.standing);
     }
+    pub(super) fn remove_flat(&mut self, fraction: f32) {
+        for cohort in &mut self.cohorts {
+            cohort.ridge *= 1. - fraction;
+            cohort.rill *= 1. - fraction;
+        }
+    }
+
     pub(super) fn till(
         &mut self,
         op: &openwepp_input_contract::parsers::management::OperationCroplandData,
@@ -431,7 +438,16 @@ impl ResidueCover {
         self.add_flat(moved);
         for c in &mut self.cohorts {
             let (mfo, rmfo) = super::tillage::intensities(op, c.mfocod);
-            super::tillage::mix(&mut c.ridge, &mut c.rill, &mut c.buried, c.cf, mfo, rmfo, w);
+            super::tillage::mix(
+                &mut c.ridge,
+                &mut c.rill,
+                &mut c.buried,
+                c.cf,
+                mfo,
+                rmfo,
+                w,
+                op.pcode == 13,
+            );
         }
     }
     pub(super) fn cover(&self, plant: &mut Plant, w: f32) -> (f32, f32) {
@@ -523,6 +539,72 @@ mod annual_tests {
         cover.decay_stocks(0., index);
         assert_eq!(cover.roots[0].shallow, 0.4);
         assert!((cover.roots[1].deep - previous * (-index * 0.03).exp()).abs() < 1e-8);
+    }
+
+    #[test]
+    fn disturbed_removal_exports_flat_mass_before_incorporation() {
+        use openwepp_input_contract::parsers::management::OperationCroplandData;
+        let stand = 0.158700317;
+        let ridge = [1.41992223, 0.0656119138, 0.2];
+        let soil = [0.00001, 0.628492236, 0.25];
+        for slots in 1..=3 {
+            for fraction in [0., 0.5, 1.] {
+                for strength in [0., 1.] {
+                    let op = OperationCroplandData {
+                        mfo1: 0.25 * strength,
+                        mfo2: 0.,
+                        numof: 0,
+                        pcode: 13,
+                        cltpos: None,
+                        effect_line: vec![0., 0., 0., 0.75 * strength, 0., 0., 0.],
+                        extension_lines: vec![],
+                    };
+                    let mut cover = ResidueCover {
+                        cohorts: (0..slots)
+                            .map(|i| Cohort {
+                                ridge: ridge[i],
+                                rill: 0.5 * ridge[i],
+                                buried: soil[i],
+                                cf: (i + 1) as f32,
+                                mfocod: if i == 0 { 1 } else { 2 },
+                                ..Default::default()
+                            })
+                            .collect(),
+                        roots: vec![],
+                        standing: stand,
+                        standing_fraction: 1.,
+                        basal: 0.,
+                        harvest_mass: 0.,
+                    };
+                    cover.remove_flat(fraction);
+                    cover.till(&op, 0.75);
+                    let kept = stand * (-8.535 * (op.mfo1 as f32).powi(2)).exp();
+                    assert_eq!(cover.standing, kept);
+                    for (i, c) in cover.cohorts.iter().enumerate() {
+                        let moved = if i == 0 { stand - kept } else { 0. };
+                        let er = ridge[i] * (1. - fraction) + moved;
+                        let el = 0.5 * ridge[i] * (1. - fraction) + moved;
+                        let remaining = |mass: f32, intensity: f64| {
+                            if intensity == 0. {
+                                return mass;
+                            }
+                            let bare =
+                                intensity + (1. - intensity) * (-f64::from(c.cf * mass)).exp();
+                            (-bare.max(0.001).ln() / f64::from(c.cf)) as f32
+                        };
+                        let expected_r = remaining(er, if i == 0 { op.mfo1 } else { 0. });
+                        let expected_l = remaining(el, if i == 0 { 0. } else { op.effect_line[3] });
+                        let buried = soil[i] + 0.75 * (er - expected_r) + 0.25 * (el - expected_l);
+                        assert!((c.ridge - expected_r).abs() < 2e-7);
+                        assert!((c.rill - expected_l).abs() < 2e-7);
+                        assert!((c.buried - buried).abs() < 3e-7);
+                        if strength == 0. {
+                            assert_eq!(c.buried, soil[i]);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]

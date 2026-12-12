@@ -303,7 +303,7 @@ pub fn run_output(
                 };
                 let surface = y.tilseq.checked_sub(1).map(|i| &mg.registries.surfaces[i]);
                 if let Some(seq) = surface {
-                    tillage::check_sequence(seq, &mg.registries.operations)?;
+                    tillage::check_sequence(seq, &mg.registries.operations, &mg.datver)?;
                 }
                 let annual = match &y.branch {
                     YearlyCroplandBranch::Perennial(p)
@@ -516,6 +516,21 @@ pub fn run_output(
                         };
                         cover_state.add_residue(added, mass);
                     } else {
+                        if matches!(op.pcode, 11 | 13) {
+                            let fraction = op
+                                .extension_lines
+                                .first()
+                                .and_then(|line| line.split_whitespace().next())
+                                .and_then(|value| {
+                                    value.replace(['d', 'D'], "e").parse::<f64>().ok()
+                                })
+                                .filter(|value| (0.0..=1.0).contains(value))
+                                .ok_or("expected a residue removal fraction between 0 and 1")?;
+                            cover_state.remove_flat(fraction as f32);
+                            if op.pcode == 11 {
+                                continue;
+                            }
+                        }
                         cover_state.till(op, w);
                     }
                 }

@@ -8,6 +8,7 @@ use openwepp_input_contract::parsers::management::{
 pub(super) fn check_sequence(
     seq: &SurfaceScenario,
     operations: &[OperationScenario],
+    management_version: &str,
 ) -> Result<(), String> {
     for event in &seq.operations {
         let index = event
@@ -21,7 +22,11 @@ pub(super) fn check_sequence(
                 )
             })?;
         let OperationScenarioData::Cropland(op) = &index.data;
-        if !(1..=4).contains(&op.pcode) && op.pcode != 10 {
+        let removal = matches!(op.pcode, 11 | 13)
+            && management_version
+                .parse::<f64>()
+                .is_ok_and(|version| version >= 98.3);
+        if !matches!(op.pcode, 1..=4 | 10) && !removal {
             return Err(format!(
                 "unsupported residue management code {} on day {}",
                 op.pcode, event.mdate
@@ -67,16 +72,24 @@ pub(super) fn mix(
     mfo: f32,
     rmfo: f32,
     w: f32,
+    after_removal: bool,
 ) {
     let previous = w * *ridge + (1. - w) * *rill;
     let remaining = |mass: f32, intensity: f32| {
+        if after_removal && intensity == 0. {
+            return mass;
+        }
         let cover = ((1. - (-cf * mass).exp()) * (1. - intensity)).clamp(0., 0.999);
         (1. - cover).ln() / -cf
     };
     *ridge = remaining(*ridge, mfo);
     *rill = remaining(*rill, rmfo);
     let after = w * *ridge + (1. - w) * *rill;
-    *buried = *buried + previous - after;
+    if after_removal {
+        *buried += previous - after;
+    } else {
+        *buried = *buried + previous - after;
+    }
 }
 
 struct TilledLayer {
@@ -322,6 +335,7 @@ P962 surface
                 intensity,
                 intensity,
                 0.9746,
+                false,
             );
             assert!((standing - expected.2).abs() < 1e-6);
             assert!((ridge - expected.0).abs() < 1e-6);
