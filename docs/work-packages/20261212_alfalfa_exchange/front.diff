@@ -1,0 +1,8 @@
+--- a/src/frzng.for
++++ b/src/frzng.for
+@@ -343,0 +344,5 @@
++       if(frzflg.eq.1) write(*,*) "FRONT",year,sdate,hour,
++     1 frdp(iplane),frzdp,wklyn,wkflyn,qoutdm,dmfrsn,vardm,
++     1 qhtout,qdry,fztime,surtmp(hour),bdcons(wklyn,iplane),
++     1 slsw(wkflyn,wklyn,iplane),ksoilf,tilld(iplane),
++     1 dg(1,iplane),nfine(1),thetdr(wklyn,iplane)

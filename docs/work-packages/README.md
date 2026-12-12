@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Active | [Alfalfa freeze and evaporation](20261212_alfalfa_exchange/package.md) | Rain energy fixed in Rust. Trace year 5 day 110 hour 1 freezing. |
+| Confirmed Forest defect | [Excess thermal resistance after freezing the first cell](20261212_alfalfa_exchange/package.md) | Await Forest repair authorization. Rust rainfall energy corrected and verified. |
 | Repaired and verified | [Shallow ice omitted from profile water](20261212_alfalfa_frost/package.md) | Both balance modes include shallow ice. Year 5/day 362 runoff remains open. |
 | Repaired and verified | [Residual ice lost at first active frost hour](20261212_first_hour_frost_ice/package.md) | Forest and Rust conserve the year 5/day 5/hour 3 stock. Five-year replay verified. |
 | Fixed in Forest and Rust | [Daily frost exchange skipped after early last active hour](20261212_frost_daily_exchange/package.md) | Verified the early shutdown, inactive day and already published controls. Year 5/day 362 runoff gap is 0.115182 mm. |
