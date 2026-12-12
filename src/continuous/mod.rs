@@ -725,7 +725,7 @@ pub fn run_output(
             let maximum_intensity = if melt_event {
                 shape.iter().map(|pair| pair.1).fold(0., f32::max)
             } else {
-                d.mxint as f32
+                d.stmget_peak_m_s
             };
             let (rows, storm, mut q) = if maximum_intensity > (transfer.conductivity / effective) {
                 event::solve_plane(

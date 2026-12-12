@@ -63,6 +63,8 @@ pub struct SharedNoBreakpointForcing {
     pub ninten: usize,
     pub avrint: f64,
     pub mxint: f64,
+    /// STMGET storm peak before DISAG averages rainfall into intervals (m/s).
+    pub stmget_peak_m_s: f32,
     pub timem: Vec<f64>,
     pub intsty: Vec<f64>,
     pub tmax: f64,
@@ -418,6 +420,11 @@ fn adapt_no_breakpoint(
         ninten: event_shape.ninten,
         avrint: event_shape.avrint,
         mxint: event_shape.mxint,
+        stmget_peak_m_s: if stmdur_h > 0. {
+            ip as f32 * ((day.prcp as f32 * 0.001) / (stmdur_h as f32 * 3600.))
+        } else {
+            0.
+        },
         timem: event_shape.timem,
         intsty: event_shape.intsty,
         tmax: day.tmax,
@@ -1216,8 +1223,33 @@ mod tests {
 }
 
 #[cfg(test)]
-mod forest_melt_tests {
+mod forest_storm_tests {
     use super::forest_event_shape;
+
+    #[test]
+    fn mcminnville_storm_peak_exceeds_the_outlet_conductivity() {
+        // OFE 3, 2015/351. Native IRS enters GRNA at this conductivity.
+        let record = super::NoBreakpointDay {
+            day: 17,
+            mon: 12,
+            year: 2015,
+            prcp: 97.8,
+            stmdur: 10.3,
+            timep: 0.1,
+            ip: 5.3,
+            tmax: 8.9,
+            tmin: 2.2,
+            rad: 53.,
+            vwind: 10.2,
+            wind: 144.,
+            tdpt: 3.8,
+        };
+        let day = super::adapt_no_breakpoint(&record, 0).unwrap();
+        let conductivity = 1.38297519e-5_f32;
+        assert!(day.mxint < f64::from(conductivity));
+        assert_eq!(day.stmget_peak_m_s, 1.39789663e-5_f32);
+        assert!(day.stmget_peak_m_s > conductivity);
+    }
 
     #[test]
     fn eight_equal_melt_hours_reproduce_arcane_disag_intensities() {

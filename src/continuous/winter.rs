@@ -181,6 +181,7 @@ mod tests {
             ninten: 0,
             avrint: 0.,
             mxint: 0.,
+            stmget_peak_m_s: 0.,
             timem: vec![],
             intsty: vec![],
             rad: 0.,

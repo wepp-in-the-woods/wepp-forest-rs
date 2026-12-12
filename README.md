@@ -1138,3 +1138,29 @@ and 45.662 mm/h. In the full 16-year replay Rust produces 60.382 and 6.508
 mm/h on those dates. The second event enters peak routing with a different
 profile in Rust. Forest's `20261211_return_flow_peak_rate` work-package
 contains the native interval series and full-history comparison.
+
+### McMinnville rainfall intensity at the GRNA entry test
+
+On December 17, 2015 (day 351), the McMinnville road received 97.8 mm in
+10.3 hours with a CLIGEN peak-to-average ratio of 5.3. Forest STMGET
+multiplies this ratio by the mean rain rate before DISAG constructs the
+intervals. IRS compared that peak (1.39789663e-5 m/s) with the equivalent
+conductivity on OFE 3 (1.38297519e-5 m/s) and ran GRNA. Rust parent
+`e936933` compared the largest interval-average intensity with conductivity
+and skipped GRNA. The continuous rain branch now uses the STMGET peak
+with native REAL rounding. Interval averages still drive infiltration after
+the entry test.
+
+Use the three-OFE input archive and staging commands in Forest
+`79b90e26e`'s `20261211_return_flow_peak_rate` work-package. Replay the
+release executable from day one with `run "$scratch/runs/p1.run" --trace 16 351`.
+Over 17,532 OFE-days, the largest outlet peak and sediment changes both
+occur on December 17, 2015. Rust peak changes from 6.507708 to 45.662415 mm/h
+and sediment from 0.608964 to 4.162326 kg/m. Forest prints 45.662 mm/h and
+4.162 kg/m. On the 825 matching outlet ELEMENT dates the sediment totals are
+75.004899 kg/m for the Rust parent, 78.558261 for the correction and 80.762
+for Forest. Runoff totals are 3811.093981, 3811.165103 and 3809.712 mm
+respectively. The largest remaining daily outlet peak and sediment differences
+are on January 29, 2004. Forest prints 69.325 mm/h and 0.860 kg/m against
+28.040852 mm/h and 0.460024 kg/m in Rust. The P4, P59 and P60 100-year
+control CSVs are byte-identical across the two Rust revisions.
