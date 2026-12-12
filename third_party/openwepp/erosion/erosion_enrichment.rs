@@ -35,9 +35,8 @@ pub struct Wave1EnrichmentInputs {
     /// Per-class transport shares at the normalizing shear
     /// (`yalin.for:157` `tcf1`).
     pub tcf1: [f64; CLASS_COUNT],
-    /// Interrill-detached composition. Non-cropland `fidel = frac`
-    /// (`param.for:452-458`) — exact on the enabled no-tillage scope;
-    /// the cropland `drinti` composition is a labeled extension point.
+    /// Delivered interrill composition after class-specific retention
+    /// on cropland (Forest PARAM). Other land uses retain soil fractions.
     pub fidel: [f64; CLASS_COUNT],
     /// Surface-soil specific surface area (`enrich.for:148-151`
     /// `ssasol`), per-OFE.

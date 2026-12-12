@@ -208,13 +208,14 @@ pub fn route(
     let intensity = erosion_effective_intensity(&intervals)?;
     let duration = f64::from(day.duration);
     let width = hydraulics.width_m;
+    let delivery = erosion_interrill_delivery(true, rough, &classes)?;
     let detachment = erosion_detinr(
         soil.ki,
         adj.kiadjf,
         intensity.effint_m_s,
         runoff.into(),
         intensity.effdrr_s,
-        erosion_interrill_delivery_ratio(true, rough, &classes)?,
+        delivery.ratio,
         spacing,
         width,
     )?;
@@ -257,7 +258,7 @@ pub fn route(
             enabled: true,
             enrichment: Some(Box::new(Wave1EnrichmentInputs {
                 classes,
-                fidel: classes.map(|p| p.frac),
+                fidel: delivery.fractions,
                 tcf1: erosion_yalin_with_class_shares(
                     0.5 * (hydraulics.shrend_pa + hydraulics.shrsol_pa),
                     &classes,

@@ -859,21 +859,27 @@ pub fn erosion_rill_hydraulics(
     })
 }
 
-/// Interrill delivery ratio (`param.for:412-459`). Cropland uses the
-/// random-roughness `rif` model with per-class delivery `drinti`;
-/// non-cropland delivers all interrill sediment (`intdr = 1`).
-pub fn erosion_interrill_delivery_ratio(
+/// Forest PARAM computes INTDR and FIDEL from the same delivered mass.
+/// ENRICH uses FIDEL for interrill supply and soil fractions for rill supply.
+pub struct InterrillDelivery {
+    pub ratio: f64,
+    pub fractions: [f64; EROSION_PARTICLE_CLASS_COUNT],
+}
+
+pub fn erosion_interrill_delivery(
     is_cropland: bool,
     rrc_m: f64,
     classes: &[ErosionParticleClass; EROSION_PARTICLE_CLASS_COUNT],
-) -> Result<f64, DirectRuntimeError> {
+) -> Result<InterrillDelivery, DirectRuntimeError> {
     if !is_cropland {
-        return Ok(1.0);
+        return Ok(InterrillDelivery {
+            ratio: 1.0,
+            fractions: classes.map(|class| class.frac),
+        });
     }
     let mut rif = RIF_SLOPE * rrc_m + RIF_INTERCEPT;
     rif = rif.clamp(0.0, 1.0);
-    let mut intdr = 0.0;
-    for class in classes {
+    let delivered = classes.map(|class| {
         let drinti = if class.fall_m_s < 0.01 {
             let bz = 0.1286 + 2209.0 * class.fall_m_s;
             let az = (0.0672 + 659.0 * class.fall_m_s).exp();
@@ -882,10 +888,19 @@ pub fn erosion_interrill_delivery_ratio(
             2.5 * rif - 1.5
         };
         let drinti = drinti.clamp(0.0, 1.0);
-        intdr += class.frac * drinti;
-    }
+        class.frac * drinti
+    });
+    let intdr = delivered.iter().sum();
     validate_finite("erosion.interrill.intdr", intdr)?;
-    Ok(intdr)
+    let fractions = if intdr > 0.0 {
+        delivered.map(|mass| mass / intdr)
+    } else {
+        [0.0; EROSION_PARTICLE_CLASS_COUNT]
+    };
+    Ok(InterrillDelivery {
+        ratio: intdr,
+        fractions,
+    })
 }
 
 /// `param.for:463-518`: interrill detachment rate
@@ -967,5 +982,55 @@ mod rill_boundary_tests {
         let q = 0.01_f64;
         erosion_sheart(q, 0.04, &cover, &mut top, 1., true).unwrap();
         assert!((top - 1.13 * q.powf(0.303)).abs() < 1e-12);
+    }
+}
+
+#[cfg(test)]
+mod delivery_tests {
+    use super::*;
+
+    fn soil() -> [ErosionParticleClass; 5] {
+        erosion_particle_composition(&ErosionTextureInputs {
+            sand: 0.142,
+            clay: 0.14,
+            silt: 0.718,
+            orgmat: 0.025,
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn conventional_alfalfa_delivers_a_finer_mixture() {
+        // Forest PARAM operands on OFE 1, year 6 day 41.
+        let mut classes = soil();
+        let inputs = [
+            (0.0363999978, 3.48693288e-6, 0.0396489725),
+            (0.465999991, 8.98974977e-5, 0.507593989),
+            (0.252000004, 4.27942927e-4, 0.274492890),
+            (0.178799331, 1.94065869e-2, 0.129778147),
+            (0.0668006465, 2.47598998e-2, 0.0484860018),
+        ];
+        for (class, (fraction, fall, _)) in classes.iter_mut().zip(inputs) {
+            class.frac = fraction;
+            class.fall_m_s = fall;
+        }
+        let delivery = erosion_interrill_delivery(true, 0.0118894931, &classes).unwrap();
+        assert!((delivery.ratio - 0.918056548).abs() < 2e-7);
+        assert!((delivery.fractions.iter().sum::<f64>() - 1.).abs() < 1e-12);
+        for (share, (supply, _, expected)) in delivery.fractions.into_iter().zip(inputs) {
+            assert!((share - expected).abs() < 2e-7);
+            assert!(share * delivery.ratio <= supply + 1e-15);
+        }
+    }
+
+    #[test]
+    fn delivery_handles_complete_retention_and_unfiltered_supply() {
+        let classes = soil();
+        let retained = erosion_interrill_delivery(true, 0.05, &classes).unwrap();
+        assert_eq!(retained.ratio, 0.);
+        assert_eq!(retained.fractions, [0.; 5]);
+        let unfiltered = erosion_interrill_delivery(false, 0.05, &classes).unwrap();
+        assert_eq!(unfiltered.ratio, 1.);
+        assert_eq!(unfiltered.fractions, classes.map(|c| c.frac));
     }
 }
