@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Confirmed Forest defect | [Winter wheat after silage](20261211_winter_silage_replant/package.md) | Repair the PTGRA post-cut guard on authorization and verify the Rust equivalent. |
 | Completed | [Annual silage cutter height](20261211_silage_cut_height/package.md) | Retain the same-input PTGRA regression and paired two-year soybean cuts. |
 | Completed | [Senescent canopy mass](20261211_senescent_canopy_mass/package.md) | Retain the soybean shedding regression and the wet-day interception check. |
 | Completed | [Mixed residue decay](20261211_mixed_residue_decay/package.md) | Retain the DECOMP/RESUP regression and the mixed-rotation replay. |

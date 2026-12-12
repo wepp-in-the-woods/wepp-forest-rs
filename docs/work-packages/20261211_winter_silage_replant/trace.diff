@@ -1,0 +1,10 @@
+--- a/src/ptgra.for
++++ b/src/ptgra.for
+@@ -329,2 +329,7 @@
+ c
++      if (year.eq.1.and.sdate.ge.268.and.sdate.le.365) then
++        write(*,*) 'WINTER',year,sdate,iplane,nowcrp,
++     1    jdplt(nowcrp,iplane),jdslge(nowcrp,iplane),
++     1    sumgdd(iplane),vdmt(iplane),cancov(iplane)
++      endif
+       return
