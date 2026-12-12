@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Confirmed in both models | [Thaw retains pre-melt conductivity after mixing](20261212_thaw_mixing/package.md) | Await Forest repair authorization. Check the path against a fresh evaluation at the same boundary. |
 | Repaired and verified | [Frost exchange drops small daily water changes](20261212_frost_water_transfer/package.md) | All 553 qualifying changes reached the mesh. Trace the remaining 0.112930 mm runoff gap on year 5 day 348. |
 | Repaired and verified | [Surface thaw carries the initial half-cell resistance](20261212_surface_thaw/package.md) | The largest remaining five-year runoff difference is 0.111846 mm at OFE 1, year 5, day 348. |
 | Repaired and verified | [Freezing resistance at cell crossings](20261212_alfalfa_exchange/package.md) | Forest and Rust match the bounded heat budgets. Year 5/day 362 runoff gap is 0.1564794 mm. |
