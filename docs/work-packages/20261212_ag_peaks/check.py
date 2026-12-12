@@ -15,12 +15,19 @@ def native(case):
     with (case / "runs/p2.run").open() as deck, (case / "log").open("w") as log:
         subprocess.run([forest], cwd=case / "runs", stdin=deck, stdout=log, check=True)
     events = {}
+    exports = {}
     for line in (case / "log").read_text().splitlines():
         row = line.split()
         if row[:1] == ["AGVAL"]:
             key = tuple(map(int, row[1:4]))
             assert key not in events
-            events[key] = tuple(map(float, row[4:]))
+            events[key] = float(row[4])
+        elif row[:1] == ["AGEXPORT"]:
+            # Single-OFE decks start in year 1. SLOSS includes side export
+            # from held contours in AVSOLE, while OFELOD only goes downslope.
+            key = tuple(map(int, row[1:4]))
+            assert key not in exports
+            exports[key] = float(row[4])
     daily = {}
     for line in (case / "output/H2.wat.dat").read_text().splitlines():
         row = line.split()
@@ -29,7 +36,9 @@ def native(case):
             key = plane, year, day
             q = float(row[5])
             assert key not in daily and (q == 0 or key in events)
-            daily[key] = (q, *events.get(key, (0., 0.)))
+            assert q == 0 or key in exports
+            daily[key] = (q, events.get(key, 0.), exports.get(key, 0.))
+    assert exports.keys() <= daily.keys()
     assert events.keys() <= daily.keys()
     return daily
 
