@@ -575,7 +575,7 @@ pub(crate) fn solve_plane_with_runon(
                     rows.push(prev);
                 }
                 let shift = if suction > 0. {
-                    let ratio = ((prev.liquid - rows[index].excess) / suction) as f64;
+                    let ratio = ((prev.liquid - prev.excess) / suction) as f64;
                     ((suction / ks) as f64 * (ratio - (1. + ratio).ln())) as f32
                 } else {
                     0.
@@ -733,6 +733,30 @@ fn surface_excess(rows: &mut [Row], depression: f32, forcing_points: usize) -> (
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn reponding_uses_excess_at_the_latest_infiltration_endpoint() {
+        // Two ponding insertions put the infiltration grid ahead of the
+        // forcing grid before the final burst. Reference depths from GRNA.
+        let shape = [
+            (300., 8e-6),
+            (600., 1e-6),
+            (1500., 3.5e-6),
+            (1800., 0.),
+            (2100., 12e-6),
+            (18000., 0.),
+        ];
+        let (rows, _, _) =
+            super::solve_plane(&shape, 18000., 1e-6, 0.01, 2., 0., 0., 0., 1., 1.).unwrap();
+        for (time, infiltration, excess) in [
+            (1800., 0.00548392255, 0.000366077293),
+            (2100., 0.00629366282, 0.00315633696),
+        ] {
+            let row = rows.iter().find(|r| r.time == time).unwrap();
+            assert!((row.infiltration - infiltration).abs() < 5e-9, "at {time}");
+            assert!((row.excess - excess).abs() < 5e-9, "at {time}");
+        }
+    }
+
     #[test]
     fn grand_lake_ponded_melt_retains_small_positive_excess() {
         // Forest GRNA on January 17, 2020. End the melt at 4200 s to
