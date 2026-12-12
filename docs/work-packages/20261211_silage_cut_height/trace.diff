@@ -1,0 +1,8 @@
+--- a/src/ptgra.for
++++ b/src/ptgra.for
+@@ -238,2 +238,5 @@
+ #endif
++            write(*,*) 'SILAGE',year,sdate,iplane,nowcrp,
++     1        itype(nowcrp,iplane),canhgt(iplane),vdmt(iplane),
++     1        cuthgt(nowcrp),cuthgt(itype(nowcrp,iplane)),silamt
+             rmagt(iplane)=rmagt(iplane)+vdmt(iplane)-silamt
