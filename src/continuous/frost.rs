@@ -1050,9 +1050,9 @@ impl Frost {
         watbtm_m: &mut f32,
         ponded: &mut f32,
     ) {
-        let mut remaining_seconds = FROST_RUNTIME_SECONDS_PER_HOUR;
+        let mut elapsed = 0.;
         let mut lower_depth = Self::derived_frost_depths_from_fine_state(fine_layers).frdp;
-        while remaining_seconds > WB11_ZERO_THRESHOLD {
+        while elapsed < FROST_RUNTIME_SECONDS_PER_HOUR {
             let depth = Self::derived_frost_depths_from_fine_state(fine_layers);
             if lower_depth - depth.frdp > 0.1 {
                 lower_depth = depth.frdp;
@@ -1070,14 +1070,15 @@ impl Frost {
             if bottom_flux_w_m2 <= WB11_ZERO_THRESHOLD {
                 break;
             }
-            let energy_j_m2 = bottom_flux_w_m2 * remaining_seconds;
+            let energy_j_m2 = bottom_flux_w_m2 * (FROST_RUNTIME_SECONDS_PER_HOUR - elapsed);
             let Some(index) = fine_layers
                 .iter()
                 .rposition(FrostFineLayerState::active_front)
             else {
                 break;
             };
-            let (remaining_energy_j_m2, thawed) = Self::thaw_front(
+            let required = FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 * fine_layers[index].slsic_m;
+            Self::thaw_front(
                 fine_layers,
                 exchange_layers,
                 water_layers,
@@ -1090,16 +1091,13 @@ impl Frost {
                 fine_layers[0].slsw_theta += *ponded / fine_layers[0].fine_layer_thickness_m;
                 *ponded = 0.;
             }
-            let consumed_j_m2 = energy_j_m2 - remaining_energy_j_m2;
-            if consumed_j_m2 > WB11_ZERO_THRESHOLD {
-                remaining_seconds = (remaining_seconds - consumed_j_m2 / bottom_flux_w_m2).max(0.0);
-            }
-            if !thawed
-                || consumed_j_m2 <= WB11_ZERO_THRESHOLD
-                || remaining_energy_j_m2 <= WB11_ZERO_THRESHOLD
-            {
+            // Forest src/mltbtm.for spends the rest of the hour on a
+            // partial melt. A completed cell costs at least one second,
+            // even when dry-point restoration left its flag but no ice.
+            if energy_j_m2 < required {
                 break;
             }
+            elapsed += (required / bottom_flux_w_m2).max(1.);
         }
     }
 
@@ -3190,6 +3188,64 @@ mod tests {
         assert!((cells[0].slfsd_m - expected_depth).abs() < 1e-9);
         assert_eq!(cells[0].slsic_m, 4.861105e-6);
         assert_eq!(cells[0].fgfrst, 3.);
+    }
+
+    #[test]
+    fn bottom_thaw_continues_past_an_empty_frost_flag() {
+        // Conservation till rotation, year 1 day 129 hour 4. FRZNG returned
+        // the second cell's ice to liquid at the dry point, leaving flag 2.
+        let flux = 8.42457962;
+        for trace in [0., 1e-9] {
+            let mut cells = [
+                FrostFineLayerState {
+                    layer_index: 1,
+                    fine_layer_thickness_m: 0.01,
+                    bottom_depth_m: 0.01,
+                    fgfrst: 1.,
+                    slfsd_m: 0.01,
+                    slsic_m: 0.00096,
+                    slsw_theta: 0.096,
+                },
+                FrostFineLayerState {
+                    layer_index: 1,
+                    fine_layer_thickness_m: 0.01,
+                    bottom_depth_m: 0.02,
+                    fgfrst: 2.,
+                    slfsd_m: 0.,
+                    slsic_m: trace,
+                    slsw_theta: 0.096,
+                },
+            ];
+            let mut held = 0.;
+            let mut ponded = 0.;
+            Frost::thaw_fine_bottom_with_resistance_feedback(
+                &mut cells,
+                &mut [FrostLayerExchangeState::default()],
+                &[FrostLayerWaterState {
+                    dg_m: 0.1,
+                    ..Default::default()
+                }],
+                FrostSeasonalTemperatureCurve {
+                    annual_mean_c: 0.,
+                    amplitude_c: 0.,
+                    phase_shift_days: 0.,
+                },
+                129.,
+                1.,
+                flux,
+                None,
+                &mut held,
+                &mut ponded,
+            );
+            assert!(!cells[1].active_front());
+            // MLTBTM spends one second on cell 2. The remaining heat
+            // melts ice in cell 1 without reaching the 1 mm retreat limit.
+            let melt = flux * 3599. / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3;
+            assert!((cells[0].slsic_m - (0.00096 - melt)).abs() < 1e-10);
+            assert_eq!(cells[0].slfsd_m, 0.01);
+            let water = cells[0].slsic_m + cells[1].slsw_theta * 0.01 + held + ponded;
+            assert!((water - (0.00192 + trace)).abs() < 3e-10);
+        }
     }
 
     #[test]
