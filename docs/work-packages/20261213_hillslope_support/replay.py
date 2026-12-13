@@ -14,8 +14,10 @@ sys.path.insert(0, str(REPO / "tools"))
 from stage_hillslope import ROOT, stage
 
 
-def execute(folder, row, binary, config, native):
+def execute(folder, row, binary, config, native, prepare=None):
     deck = stage(row, folder)
+    if prepare is not None:
+        prepare(deck)
     env = {k: v for k, v in os.environ.items() if not k.startswith("WEPP_WQ_")}
     if config:
         env.update(WEPP_WQ_CONFIG=str(deck.parent / config),
@@ -37,7 +39,7 @@ def execute(folder, row, binary, config, native):
     return "ok"
 
 
-def compare(folder, row):
+def compare(folder, row, field="runoff_mm", wat_index=5):
     start = int(row["first_year"])
     ofes = int(row["ofes"])
     end = start + int(row["years"])
@@ -50,7 +52,7 @@ def compare(folder, row):
             v = line.split()
             if v and v[0].isdigit():
                 ofe, day, year = map(int, v[:3])
-                native[ofe, year, day] = float(v[5])
+                native[ofe, year, day] = float(v[wat_index])
     if len(native) != count:
         raise ValueError(f"{wat} has {len(native)} keys, expected {count}")
     biggest = -1.
@@ -58,10 +60,10 @@ def compare(folder, row):
     with (folder / "rust/daily.csv").open() as stream:
         for r in csv.DictReader(stream):
             key = (int(r["ofe"]), int(r["simulation_year"]) + start - 1, int(r["julian_day"]))
-            rust = float(r["runoff_mm"])
+            rust = float(r[field])
             forest = native.pop(key)
             if not (math.isfinite(rust) and math.isfinite(forest)):
-                raise ValueError(f"nonfinite runoff at {key}")
+                raise ValueError(f"nonfinite {field} at {key}")
             rust_total += rust
             forest_total += forest
             delta = abs(rust - forest)

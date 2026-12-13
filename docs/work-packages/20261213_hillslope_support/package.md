@@ -1,7 +1,7 @@
 # Hillslope support and parity
 
-**Halted on a confirmed Forest water loss.** Replay the [34 stops](../20261213_parity_hillslopes/stops.csv)
-against Forest `bebedaa5f1479f811887cfea12086733a0fdda50` with the archived
+**Initial frost repaired in both models.** The original replay of the [34 stops](../20261213_parity_hillslopes/stops.csv)
+used Forest `bebedaa5f1479f811887cfea12086733a0fdda50` with the archived
 inputs. Follow the [release audit](../20261212_release_audit/package.md)
 controls for irrigation supply, storage, energy, tillage, crop response
 and activation dates. Check finite forcing, available soil water and
@@ -101,17 +101,72 @@ definition. Sum `slsw * (dg / nfine - slfsd)` and `slsic` separately
 over cells in metres, then convert each total to mm. The printed trace
 used nine significant digits. Table entries are rounded separately.
 
+## Corrected initial frost
+
+Forest [d89190bc4](https://github.com/wepp-in-the-woods/wepp-forest/tree/d89190bc45d8c565d4d49ac8350be75ac26db3c5)
+corrects the starting cell of each unfrozen layer and removes a read of
+NFINE beyond the bottom of the profile. The
+[Forest work package](https://github.com/wepp-in-the-woods/wepp-forest/blob/wepp_260430_negmeltfix_comparator/docs/work-packages/20261213_initial_frost/package.md)
+reproduces the defect on its default branch parent f5b368350.
+The bounded transfer retains 646.407672 of 646.407671 mm. The corrected
+day-one WAT total is 645.95 mm including 51.82 mm of ice.
+
+Rust `fec46c0807b593e0cb6551e7355d4eb80c357736` replaces the rejection
+of initial depths when the frost column is active. SOIL sees the supplied
+front before the first thermal update. FROSTN initializes ice through
+the final frozen cell once, then assigns each subsequent cell its own
+layer's liquid concentration. Initial thaw depth enters the first heat
+calculation, as in Forest. The direct test uses the same ten entering
+water stocks as the native probe, overwrites prior concentrations with
+NaN and checks cell ownership and each layer's stock. It includes a full
+profile, layer face, unequal cell counts and two partial layers.
+
+Run from the Rust root with `NATIVE` pointing to corrected wepp_hill.
+
+```sh
+cargo test --locked initial_frost
+cargo test --workspace --locked
+cargo build --release --locked
+p=docs/work-packages/20261213_hillslope_support
+python3 -B "$p/frost.py" NEW_DIR "$NATIVE"
+diff "$p/frost.csv" NEW_DIR/frost.csv
+```
+
+The workspace passed 305 tests with three ignored. A separate manual
+release replay of the 1,674 verified decks completed 1,652 controls
+with 11,864,283 OFE-days. All 1,640 previous completions retained their
+row counts. Compare full histories for numerical agreement.
+
+The [daily comparisons](frost.csv)
+match 365 keys per case by OFE, year and Julian day. Each row records
+both depths at the largest absolute difference. Flux sums are mm.
+Sums of daily soil storage are mm-days. WAT Q and Dp have seven
+decimal places in scientific notation, storage and lateral flow 0.01 mm.
+Rust daily CSV uses round-trip decimals.
+
+* With original P2 inputs, Rust day-one soil water is 645.9495 mm.
+  The largest daily storage difference occurs on day 58, 618.3445
+  versus 618.35 mm. Day 8 Q is 2.755651 versus 2.755652 mm, the
+  largest daily Q difference. Annual runoff is 9.69134805 versus
+  9.6913496 mm. The unmodified zero-depth control yields 6.9357136
+  versus 6.9357134 mm.
+* Scratch variations set frost depth to 0.20 m (face), 0.26 m (deep)
+  and 1.80 m (limit), use four lower cells (mixed), omit initial thaw
+  (surface) or change day-one maximum/minimum to 10/4 °C (warm).
+  The full-depth case first differs by more than 0.006 mm in storage on
+  day 24. By day 94 it reaches 593.6517 versus 590.40 mm. The warm
+  case reaches 644.4639 versus 644.41 mm on day 3. Initialization
+  conservation alone does not explain those later differences.
+
 ## Remaining work
 
 The original 34 controls produced 29 native completions. Three coupled
 configurations failed manifest validation, P26 stopped in PROFIL line 57
-on coincident slope points and P5 in EVAPPM line 195. The eleven Rust
-completions above leave 23 baseline stops. They include six irrigation
-cases, five other management cases including this frost case, eight
-sediment supply checks, V9005 RAP, P45's nonfinite peak and the two
-malformed inputs. Keep all guards and original controls for diagnosis.
+on coincident slope points and P5 in EVAPPM line 195. Twelve previously
+rejected Rust decks now complete. The remaining 22 include six irrigation
+cases, four other management cases, eight sediment supply checks,
+V9005 RAP, P45's nonfinite peak and the two malformed inputs.
 
-The next action requires authorization to repair Forest. Check the
-partial layer boundary and the following complete layers, then repeat
-the balance measurement before resuming Rust support. No Forest source
-change has been made in either repository.
+Trace the full-depth day 24 entering ice, liquid, thermal path and fluxes
+from initialization before attributing the later difference. Keep the
+original P2 and control histories alongside those sensitivity cases.

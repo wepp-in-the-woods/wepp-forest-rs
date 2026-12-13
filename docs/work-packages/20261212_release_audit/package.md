@@ -1,5 +1,9 @@
 # First release feature audit
 
+The [later hillslope comparison](../20261213_hillslope_support/package.md#corrected-initial-frost)
+covers initial frost, thaw and daily conductivity support. The results
+below retain the audited revisions.
+
 **Feature inventory complete.** The current
 CLI can run continuous rainfed cropland, disturbed land represented with
 cropland inputs, hillslope chemistry and selected channel networks. It
