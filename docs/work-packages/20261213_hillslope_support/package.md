@@ -1,6 +1,6 @@
 # Hillslope support and parity
 
-**[Sprinkler water repaired and replayed](#corrected-sprinkler-histories).**
+**Halted on [stale Forest irrigation runoff](#stale-furrow-runoff).**
 Initial frost is repaired in both models. The original replay of the [34 stops](../20261213_parity_hillslopes/stops.csv)
 used Forest `bebedaa5f1479f811887cfea12086733a0fdda50` with the archived
 inputs. Follow the [release audit](../20261212_release_audit/package.md)
@@ -311,6 +311,77 @@ replay of the 1,674 archived controls completed 1,655 with 11,865,378
 OFE-days. Only the three sprinkler cases changed completion or row
 count from the initial frost replay.
 
+## Stale furrow runoff
+
+**Hold before porting furrow hydraulics.** Native Forest
+`4f74f9cfb14941148a8b1231c776dff74145b59a` and the P2 decks at Rust
+`074b4283af7e69894bac1d98321c5185b465d28a` reproduce a daily source
+accounting defect. The native executable was built at `863e7d9f1`
+with the same src and fpm-src trees as the merge. No Rust furrow
+implementation has landed.
+
+The [fixed](../../../diagnostics/hillslopes/management/release_audit/furrow-fixed/p2.run),
+[depletion](../../../diagnostics/hillslopes/management/release_audit/furrow-depletion/p2.run)
+and [combined](../../../diagnostics/hillslopes/management/release_audit/furrow-both/p2.run)
+controls select options 4, 5 and 6. Each uses one OFE, V7778 with
+adjusted conductivity, hourly balance and no chemistry. The fixed
+schedule supplies 0.001 m³/s for 3,600 s on day 180. Depletion uses
+0.003 m³/s, a 0.3 trigger and 0.5 fill ratio on days 150–210.
+
+On P2 depletion, OFE 1, year 1 day 150, FURROW assigns 1.50915398 mm
+of irrigation runoff. On **day 151**, immediately after the IRS
+decision in CONTIN, NOIRR, rain, melt and total runoff are zero but
+IRRUND is still 1.50915398 mm. [CSUMIRR](https://github.com/wepp-in-the-woods/wepp-forest/blob/4f74f9cfb14941148a8b1231c776dff74145b59a/src/csumirr.inc#L26)
+defines this as a daily quantity. On a single OFE without inflow
+it must be zero on an unirrigated day and cannot exceed today's runoff.
+The last furrow event on day 208 leaves 3.81942233 mm in this field.
+Combined scheduling leaves 3.50170629 mm from day 203.
+
+FURROW line 389 sets IRRUND. IRRIG lines 208–230 reset supply fields
+but leave IRRUND intact. On days without irrigation, IRS lines 869–871
+clear only IRFRAC, and dry days can skip IRS entirely. SEDOUT lines
+465–480 subtract the stale value and clamp the remainder at zero.
+SUMRUN line 52 counts the melt events under rain/irrigation.
+
+* Day 347 has 4.8800013 mm melt, zero liquid rain and no irrigation.
+  WAT Q is 0.9565762 mm. ELEMENT reports 0.957 mm runoff with QRain
+  and QSnow both zero. Expected QSnow is 0.957 mm.
+* Day 349 has 7 mm meteorological precipitation but zero liquid rain
+  after WINTER and 9.50000156 mm melt. WAT Q is 6.023517 mm. ELEMENT
+  reports 2.204 mm QRain and zero QSnow. Expected QSnow is 6.024 mm.
+  The two daily Q values total 6.9800932 mm. The annual loss report
+  assigns zero runoff to winter. This is a partition error. Total
+  runoff is present in WAT and ELEMENT.
+
+[Receipt](furrow.csv) covers both events and sums all 365 WAT rows
+per schedule. The largest missing QSnow is on day 349 in both failing
+cases. The two control histories pass. WAT Q has seven decimals in
+scientific notation, Irr and RM have two decimals and ELEMENT depths
+three. The daily Irr sum for depletion is 328.71 mm versus 328.70 mm
+in the annual report due to rounding.
+
+From the Rust root, use a fresh scratch directory. The [driver](furrow.py)
+stages all four decks with sidecars. On this revision it writes the CSV
+and exits 1 with four partition failures. A corrected version should
+pass all eight checks. The optional trace prints year, Julian day,
+NOIRR, rain, melt, runoff and IRRUND in metres. All four traced output
+trees matched their clean counterparts byte for byte.
+
+```bash
+export PATH=/usr/bin:/bin:$PATH FC=/usr/bin/gfortran
+p=docs/work-packages/20261213_hillslope_support
+work=$(mktemp -d)
+git -C ../wepp-forest archive 4f74f9cfb src fpm-src | tar -xC "$work"
+make -C "$work/src" clean
+make -C "$work/src" -j8 wepp_hill
+python3 -B "$p/furrow.py" "$work/clean" "$work/src/wepp_hill"
+diff "$p/furrow.csv" "$work/clean/furrow.csv"
+patch -d "$work" -p1 < "$p/furrow-observe.diff"
+make -C "$work/src" -j8 wepp_hill
+python3 -B "$p/furrow.py" "$work/trace" "$work/src/wepp_hill"
+awk '$1=="IR_DAY" && ($3==150 || $3==151 || $3==208 || $3==347 || $3==349)' "$work/trace/furrow-depletion/log"
+```
+
 ## Remaining work
 
 The original 34 controls produced 29 native completions. Three coupled
@@ -320,7 +391,7 @@ rejected Rust decks now complete. The remaining 19 include three furrow
 cases, four other management cases, eight sediment supply checks,
 V9005 RAP, P45's nonfinite peak and the two malformed inputs.
 
-Investigate furrow advance, infiltration and recession separately.
+Await authorization for a Forest repair before resuming furrow parity.
 Trace the full-depth day 24 entering ice, liquid, thermal path and fluxes
 from initialization before attributing the later difference. Keep the
 original P2 and control histories alongside those sensitivity cases.

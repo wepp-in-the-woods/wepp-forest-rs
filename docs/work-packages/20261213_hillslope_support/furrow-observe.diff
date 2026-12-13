@@ -1,0 +1,12 @@
+--- a/src/contin.for
++++ b/src/contin.for
+@@ -1008,6 +1008,9 @@
+               runmax = 0.0
+             end if
+ c
++            write(*,*) 'IR_DAY',year,sdate,noirr,
++     1        rain(1),wmelt(1),runoff(1),irrund(1)
++c
+ c           test to see whether event is too small for sediment routing.
+ c
+             if (runmax.le.0.010.and.pkrmax.le.2.78e-06) then

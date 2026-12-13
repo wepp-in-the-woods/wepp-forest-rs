@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Sprinklers repaired and replayed | [Hillslope support and parity](20261213_hillslope_support/package.md) | Review [the ten sprinkler histories](20261213_hillslope_support/package.md#corrected-sprinkler-histories). The 19 remaining stops include three furrow cases. |
+| Halted on Forest IRRUND | [Hillslope support and parity](20261213_hillslope_support/package.md) | Resolve [stale furrow runoff](20261213_hillslope_support/package.md#stale-furrow-runoff) before porting the three schedules. |
 | Captured | [Diagnostic hillslope inputs](20261213_parity_hillslopes/package.md) | Use the [inventory](../../diagnostics/hillslopes/README.md) for manual replay. |
 | Connected tile supply repaired | [Layer boundary and donor excess](20261213_hourly_tile/package.md) | Trace the independent B2 winter and percolation histories. Matched-input DRAIN checks pass. |
 | Mallorca replayed | [Sediment units and π](20261213_sediment_precision/package.md) | See the [B2 follow-up](20261213_hourly_tile/package.md). |
