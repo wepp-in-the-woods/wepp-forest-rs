@@ -1,13 +1,93 @@
 # Grand Lake P23 freezes an already frozen cell
 
-**On hold for Forest.** In top freezing over bottom thaw (FRZFLG 2),
+**Corrected in Forest and verified in Rust.** When the upper layer
+freezes over a thawing lower front (FRZFLG 2),
 rounding the depth of a cell face can put the starting point back in
 a full cell. With zero unfrozen thickness, zero migration and zero
 advance there is no latent heat demand in that cell. It must consume
 no time. Starting there also changes whether the next cell receives
 front advance or refreezing of stored water.
 
-## First failure
+## Verified correction
+
+The [Forest work package](https://github.com/wepp-in-the-woods/wepp-forest/blob/61bcd8a83c079102be01b9ae9f0ffd0ee5ee490e/docs/work-packages/20261213_freeze_start/package.md)
+includes the committed P23 files and a bounded production FRZNG probe.
+Verified the remote default branch at merge
+`61bcd8a83c079102be01b9ae9f0ffd0ee5ee490e` with the tested source tree.
+The [source change](https://github.com/wepp-in-the-woods/wepp-forest/commit/49313438af961dc5014f3de324314e204c7fcf7e)
+skips fully frozen cells at the upper front before the first heat
+step. It preserves LOCATE, the heat path, partial cells and refreezing
+after a real advance. Starts in a full cell fall from 538 to zero
+in this branch. The corrected history repeats all affected hours.
+The one-hour experiment below remains tied to the parent.
+
+Rust `61436a73f5c53876aee4bc87c5992cec6a73d1e7` passes the already
+selected cell to the advance routine. The existing physical selection
+was correct. The advance now uses the same starting point as the
+refreezing check. Bottom freezing keeps its separate dry-point rule.
+The [matched regression](../../../src/continuous/frost.rs) supplies
+the two measured surface temperatures, thermal resistances, lower
+heat fluxes, active stocks and a 109.9 mm partial-cell control to the
+production routine. It checks native ice and frozen thickness, flag,
+unchanged liquid, reserve and surrounding cells. With no migration,
+the independently available ice equivalent is the absolute surface
+heat flux times 3,600 seconds divided by 335 MJ/m³.
+
+| OFE 1 daily runoff (mm) | Parent Forest | Corrected Forest | Rust |
+|---|---:|---:|---:|
+| 2021/85 | 1.745401 | 0.3136489 | 0.3211129 |
+| 2021/92 | 19.92747 | 16.79530 | 16.804667 |
+| Full period | 168.19546089 | 154.29578829 | 154.379545445 |
+
+The maximum daily gap drops from 3.122803 mm to 0.012133 mm
+(2022/61, Forest 8.432958 and Rust 8.445091). Full-period Rust
+runoff exceeds Forest by 0.083757155 mm. The maximum profile water
+gap drops from 6.33462 to 0.04924 mm and peak from 0.53832 to
+0.00346316 mm/h. No reported sediment leaves the plane.
+
+### Full archive
+
+Replayed all 1,674 inputs with identical [statuses](status.csv).
+The Rust parent was `0d9927ae7194467d6980e9a3f91cef6220b1e4d2`,
+Forest parent `a18d67db0b561fe61ea03df2c2393e4594fc100f` and
+WEPP-WQ `f2a99bf7906db066763f27a8f0bbb65ce84750c3` throughout.
+All 1,672 comparable Rust daily files matched byte for byte.
+In Forest, 66 WAT and 59 ELEMENT files changed across 67 decks.
+[Replacement rows](freeze_impact.csv) include all affected IDs.
+The parent replay exactly matches the previous results through
+[return flow](return_impact.csv).
+
+| Maximum daily runoff gap (mm) | ID | Before | After |
+|---|---:|---:|---:|
+| Low severity fire | 1514 | 3.122803 | 0.012133 |
+| Short grass | 1518 | 2.990977 | 0.023162 |
+| Shrub | 1522 | 2.551715 | 0.0270543 |
+| Skid | 1526 | 0.0325446 | 0.0774766 |
+| Tall grass | 1530 | 2.822481 | 0.044049 |
+
+Across the 67 histories the runoff maximum decreased for 21, increased
+for 12 and stayed unchanged for 34. The largest increase was on
+[skid sandy loam](../../../diagnostics/hillslopes/forest2006/skid-sandy-loam/p23.run)
+on 2022 day 61. Forest changed from 6.175508 to 6.130576 mm while
+Rust gave 6.2080526 mm. Three-year totals were 125.134344771,
+124.969347052 and 125.336226131 mm respectively. Retain the
+difference for separate investigation.
+
+### Repeat the corrected result
+
+Use the [archive recipe](package.md#reproduce) with each pair of
+revisions above. Keep both output trees. The following commands run
+from the Rust repository root with parent and fixed pointing to the
+two scratch directories. Formatting and all 352 Rust tests passed.
+
+```bash
+cargo test --locked --lib grand_lake_top_freezing_starts_below_full_cells
+pkg=docs/work-packages/20261213_archive_parity
+python3 -B "$pkg/rain_impact.py" "$parent/archive" "$fixed/archive" >"$fixed/freeze.csv"
+cmp "$pkg/freeze_impact.csv" "$fixed/freeze.csv"
+```
+
+## First failure on the parent
 
 The [Grand Lake control](../../../diagnostics/hillslopes/forest2006/low-sev-fire-sandy-loam/p23.run)
 is inventory 1514, OFE 1, 2020–2022, soil 2006.2, KSFLAG 1, management
@@ -76,10 +156,9 @@ lookup. The single-hour control leaves a 0.083812 mm period difference.
 
 [Rust](../../../src/continuous/frost.rs) selects the first cell with
 remaining unfrozen thickness in `freeze_fine_front_with_resistance_feedback`.
-It separately revisits cells after completing a front step. Leave this
-path unchanged pending a Forest correction and matched regression.
+It separately revisits cells after completing a front step.
 
-## Reproduce
+## Reproduce the original diagnostic
 
 Use Rust `37566506d93fd1b52296857a445d164c6a3e62bb` for the runner and
 the scripts from this package. From the Rust repository root run

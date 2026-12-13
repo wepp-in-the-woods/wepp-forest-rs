@@ -1,15 +1,14 @@
 # Full archive parity
 
-**On hold for Forest.** [Grand Lake P23](grand_lake.md) reproduces a
-full cell consuming freezing time and changing how the next cell freezes.
-Changing only the 110 mm lookup on 2021 day 77 moves the period runoff
-from 168.19546 to 154.29573 mm. Rust gives 154.37955 mm.
+**In progress.** [Grand Lake P23](grand_lake.md) is corrected in
+Forest and verified in Rust. Its maximum daily runoff gap fell from
+3.122803 to 0.012133 mm. All 1,674 controls have been replayed.
 
 [Tahoe return-flow timing](tahoe.md) is corrected
 in Rust. Reconstruct the latest comparison by replacing rows of
 [metrics.csv](metrics.csv) by ID and field, in order from
 [rain timing](rain_impact.csv), [Charleston heat recovery](heat_impact.csv)
-and [return flow](return_impact.csv). The [nutrient stress comparison](stress/README.md)
+[return flow](return_impact.csv) and [Grand Lake](freeze_impact.csv). The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
 
@@ -110,10 +109,9 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. After authorization, correct the Forest FRZNG starting cell at
-   a fully frozen face. Repeat the [two controls](grand_lake.md),
-   review Rust with the same state and replay the archive. Keep
-   roads 1601, B2, alfalfa and smaller residuals open.
+1. Trace roads 1601. Keep B2, alfalfa, the 0.0774766 mm
+   daily runoff difference on skid sandy loam 1526 and smaller
+   residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on
    [Palouse 1639](stress/README.md) through day 151. Watershed
    routing needs separate checks. The archive does not exercise
