@@ -1,0 +1,25 @@
+--- a/src/frostn.for
++++ b/src/frostn.for
+@@ -184,0 +185 @@
++      logical probe,empty,clearflag
+@@ -691,0 +693,17 @@
++         probe=year.eq.2020.and.sdate.eq.343.and.hour.eq.3
++         if(probe)then
++           inquire(file="empty",exist=empty)
++           inquire(file="clearflag",exist=clearflag)
++           if(empty)then
++             slsw(1,1,iplane)=slsw(1,1,iplane)+slsic(1,1,iplane)
++     1            /(dg(1,iplane)/nfine(1))
++             slsic(1,1,iplane)=0.
++             if(clearflag)fgfrst(1,1,iplane)=0
++           endif
++           do i=1,nsl(iplane)
++             do j=1,nfine(i)
++               write(6,*) "FINE",i,j,fgfrst(j,i,iplane),
++     1           slfsd(j,i,iplane),slsic(j,i,iplane),slsw(j,i,iplane)
++             enddo
++           enddo
++         endif
+@@ -692,0 +711,2 @@
++         if(probe)write(6,*) "DEPTH",thdp(iplane),tfrdp(iplane),
++     1      tthawd(iplane),frdp(iplane),frsttk(iplane)

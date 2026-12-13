@@ -1,0 +1,24 @@
+--- a/src/mlttp.for
++++ b/src/mlttp.for
+@@ -50,0 +51 @@
++      logical zero_marker
+@@ -112,0 +114,11 @@
++      if (year.eq.2020.and.sdate.eq.344.and.hour.eq.13) then
++        inquire(file="zero_marker",exist=zero_marker)
++        if (zero_marker) slsic(4,1,iplane)=0.
++        do j=1,nfine(1)
++          write(6,*) "CELL",j,fgfrst(j,1,iplane),slfsd(j,1,iplane),
++     1      slsic(j,1,iplane),slsw(j,1,iplane)
++        enddo
++        write(6,*) "HEAT",surtmp(hour),bdcons(1,iplane),
++     1    ksoilf,resdep(iplane),thdp(iplane),nwfrzz(1,iplane),
++     1    frozen(1,iplane),dg(1,iplane),nfine(1)
++      endif
+@@ -428,0 +441,2 @@
++      if (year.eq.2020.and.sdate.eq.344.and.hour.eq.13)
++     1  write(6,*) "MELT",wklyn,wkflyn,mltime,htreq,mlteng,qoutdm
+@@ -606,0 +621,4 @@
++      if (year.eq.2020.and.sdate.eq.344.and.hour.eq.13)
++     1   write(6,*) "RESULT",wklyn,wkflyn,flmlt,
++     1     slsic(wkflyn,wklyn,iplane),slfsd(wkflyn,wklyn,iplane),
++     1     slsw(wkflyn,wklyn,iplane)
