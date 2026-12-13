@@ -510,10 +510,11 @@ pub fn run_output(
             annual_state.water_stress = 1.;
         }
         if let Some(dates) = first_annual {
-            if !first.fallow && dates.jdplt > dates.jdharv && ini.base_line[1] > 0. {
+            if !first.fallow && ini.base_line[1] > 0. {
                 annual_state.establish(
                     &mut plant,
                     first.crop,
+                    dates,
                     ini.base_line[1] as f32,
                     first.heat_units,
                     depth,

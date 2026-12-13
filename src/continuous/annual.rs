@@ -62,10 +62,14 @@ impl Annual {
         &mut self,
         plant: &mut Plant,
         crop: &PlantCroplandData,
+        dates: &YearlyAnnualFallowData,
         cover: f32,
         heat_units: f32,
         depth: f32,
     ) {
+        if dates.jdplt < dates.jdharv {
+            return;
+        }
         plant.cover = cover.min(0.999);
         plant.mass = super::plant::initial_biomass(plant.cover, crop.canopy_line[0] as f32);
         self.live_mass = plant.mass;
@@ -75,7 +79,8 @@ impl Annual {
         plant.lai = max_lai * plant.mass / (plant.mass + 0.5512 * (-6.8 * plant.mass).exp());
         self.heat = heat_units * plant.lai / max_lai;
         let critical = crop.canopy_line[5] as f32;
-        if self.heat < critical {
+        // INITGR only forces emergence for a strictly overwintering crop.
+        if dates.jdharv < dates.jdplt && self.heat < critical {
             self.heat = critical + 0.1;
         }
         let ratio = crop.residue_line[6] as f32;
@@ -379,7 +384,8 @@ mod tests {
 
     #[test]
     fn established_wheat_partitions_roots_after_limiting_depth() {
-        let (mut crop, _, _) = corn_fixture();
+        let (mut crop, _, mut dates) = corn_fixture();
+        dates.jdplt = 300;
         crop.canopy_line[0] = 5.2;
         crop.canopy_line[1] = 3.;
         crop.growth_line[7] = 1.00001;
@@ -392,7 +398,7 @@ mod tests {
             crop.residue_line[5] = crop_limit;
             let mut plant = Plant::unplanted(0.);
             let mut state = Annual::default();
-            state.establish(&mut plant, &crop, 0.8, 1700., soil_depth);
+            state.establish(&mut plant, &crop, &dates, 0.8, 1700., soil_depth);
             assert!((plant.root - expected_depth).abs() < 1e-7);
             assert!((state.root_mass - 0.0773768276).abs() < 1e-7);
             assert!((state.root_15 - shallow_fraction * state.root_mass).abs() < 1e-7);
@@ -401,12 +407,13 @@ mod tests {
 
     #[test]
     fn established_wheat_shoots_intercept_the_first_melt_event() {
-        let (mut crop, _, _) = corn_fixture();
+        let (mut crop, _, mut dates) = corn_fixture();
+        dates.jdplt = 300;
         crop.canopy_line[0] = 5.2;
         let mut plant = Plant::unplanted(0.);
         let mut state = Annual::default();
         for (cover, event_cover, expected_mm) in [(0.2, 0.199973941, 0.05243008), (0., 0., 0.)] {
-            state.establish(&mut plant, &crop, cover, 1700., 1.8);
+            state.establish(&mut plant, &crop, &dates, cover, 1700., 1.8);
             assert_eq!(state.live_mass, plant.mass);
             let mm = 1000. * crate::event::interception(state.live_mass, event_cover);
             assert!((mm - expected_mm).abs() < 1e-6);
@@ -570,6 +577,108 @@ mod tests {
         );
         step(1, &dates, &mut state, &mut plant);
         assert_eq!(state.heat, 0.);
+    }
+
+    #[test]
+    fn coincident_dates_retain_input_canopy_without_forcing_emergence() {
+        let (crop, _, mut dates) = corn_fixture();
+        // INIT1 excludes summer crops. INITGR only advances a strictly
+        // overwintering annual to the emergence threshold.
+        for planting in [100, 288, 300] {
+            dates.jdplt = planting;
+            let mut state = Annual::default();
+            let mut plant = Plant::unplanted(0.);
+            state.establish(&mut plant, &crop, &dates, 0.01, 1700., 1.8);
+            match planting {
+                100 => assert_eq!(plant.mass, 0.),
+                288 => {
+                    assert_eq!(plant.cover, 0.01);
+                    assert!(plant.mass > 0. && state.root_mass > 0.);
+                    assert_eq!(state.heat, 1700. * plant.lai / 3.5);
+                    assert!(state.heat < 55.);
+                }
+                _ => assert_eq!(state.heat, 55.1),
+            }
+        }
+    }
+
+    #[test]
+    fn coincident_grain_harvest_closes_shoot_and_root_transfers_then_replants() {
+        // Matched PTGRA and RESUP inputs in Forest fd365afd4, cases 1–4.
+        let (mut crop, ini, mut dates) = corn_fixture();
+        crop.canopy_line[7] = 0.3;
+        crop.growth_line[7] = 1.;
+        dates.jdplt = dates.jdharv;
+        dates.rw = 0.254;
+        for (shoot, peak, index, senesced, grain) in [
+            (3.527_083_4, 3.998_96, 0.392_837_76, true, 1.570_942_5),
+            (0.8, 1., 0.5, false, 0.5),
+            (0.3, 1., 0.5, true, 0.3),
+            (0., 1., 0.5, false, 0.),
+        ] {
+            let mut plant = Plant::unplanted(0.);
+            plant.mass = shoot;
+            let mut residue = ResidueCover::new(&ini, &crop);
+            if senesced {
+                residue.partition(&crop, dates.rw as f32, peak);
+                residue.add_residue(&crop, 0.1);
+            }
+            let buried = residue.buried();
+            let flat = residue.mass(0.5);
+            let standing = residue.standing;
+            let roots = residue.dead_root();
+            let mut state = Annual {
+                live_mass: shoot,
+                root_mass: if shoot > 0. { 0.5 } else { 0. },
+                root_15: if shoot > 0. { 0.125 } else { 0. },
+                max_mass: peak,
+                harvest_index: index,
+                senescence_days: if senesced { 5 } else { 0 },
+                heat: 1200.,
+                ..Annual::default()
+            };
+            let harvest = state.step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &dates,
+                288,
+                20.,
+                500.,
+                1.8,
+                1700.,
+            );
+            assert_eq!(harvest, Some(("grain", grain)));
+            assert!((residue.mass(0.5) - flat - 0.7 * (shoot - grain)).abs() < 1e-6);
+            assert!((residue.standing - standing - 0.3 * (shoot - grain)).abs() < 1e-6);
+            if senesced {
+                assert_eq!(residue.buried(), buried);
+            }
+            let shallow = if shoot > 0. { 0.125 } else { 0. };
+            assert!((residue.dead_root() - roots - shallow).abs() < 1e-6);
+            assert_eq!(residue.deep_dead_roots(), 3. * shallow);
+            assert_eq!((plant.mass, state.live_mass, state.root_mass), (0., 0., 0.));
+            assert_eq!(
+                (state.heat, state.max_mass, state.harvest_index),
+                (0., 0., 0.)
+            );
+            assert_eq!(state.senescence_days, 0);
+            assert_eq!(
+                state.step(
+                    &mut plant,
+                    &mut residue,
+                    &crop,
+                    &dates,
+                    289,
+                    25.,
+                    500.,
+                    1.8,
+                    1700.
+                ),
+                None
+            );
+            assert_eq!(state.heat, 15.);
+        }
     }
 
     #[test]
