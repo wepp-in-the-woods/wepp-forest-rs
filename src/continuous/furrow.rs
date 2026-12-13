@@ -611,11 +611,14 @@ impl Field {
                 return Err("invalid furrow infiltration volume");
             }
             if infiltrated < volume {
+                // Forest src/furrun.for:170 bounds the duration divisor
+                // at the cutoff itself. Its magnitude is undocumented.
+                const LEGACY_FURROW_MIN_PEAK_M_S: f32 = 3.6e-8;
                 let tail = volume - infiltrated;
                 let runoff = tail / self.length / self.width;
                 let peak =
                     (tail / (front.retreat[N] - front.arrival[N]) / self.length / self.width)
-                        .max(3.6e-8);
+                        .max(LEGACY_FURROW_MIN_PEAK_M_S);
                 let duration = (runoff / peak).min(86400.);
                 if !(duration > 0. && duration.is_finite()) {
                     return Err("invalid furrow runoff duration");

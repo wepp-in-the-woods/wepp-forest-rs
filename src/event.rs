@@ -89,10 +89,17 @@ pub(crate) fn mixed_peak_from_origin(
     irs_peak(rain_peak + max_hourly_return / 3600.)
 }
 
-// Forest IRS and MIXPEAK use a strict threshold. The replacement
-// exceeds that threshold, so a maximum with 3.63e-8 changes valid peaks.
-fn irs_peak(peak: f32) -> f32 {
-    if peak < 3.6e-8 { 3.63e-8 } else { peak }
+// Forest src/irs.for:733 and src/mixpeak.for:86 guard the divisor in
+// depth / peak. The higher replacement has no documented physical basis.
+// Preserve the discontinuity for parity. See archive parity roads.md, 1602.
+fn irs_peak(peak_m_s: f32) -> f32 {
+    const LEGACY_CUTOFF_M_S: f32 = 3.6e-8;
+    const LEGACY_REPLACEMENT_M_S: f32 = 3.63e-8;
+    if peak_m_s < LEGACY_CUTOFF_M_S {
+        LEGACY_REPLACEMENT_M_S
+    } else {
+        peak_m_s
+    }
 }
 
 // Forest IRS: daily WATBAL surplus augments positive excess intervals before
@@ -846,6 +853,16 @@ mod tests {
     }
 
     #[test]
+    fn irs_peak_replaces_only_rates_strictly_below_the_legacy_cutoff() {
+        let cutoff = 3.6e-8_f32;
+        let below = f32::from_bits(cutoff.to_bits() - 1);
+        let above = f32::from_bits(cutoff.to_bits() + 1);
+        assert_eq!(super::irs_peak(below), 3.63e-8);
+        assert_eq!(super::irs_peak(cutoff), cutoff);
+        assert_eq!(super::irs_peak(above), above);
+    }
+
+    #[test]
     fn roads_connected_peak_preserves_rates_above_the_irs_threshold() {
         // Forest roads-daily-erosion_road_cap, 1/256. The peak on OFE 3
         // sets the duration for the two upstream planes as well.
@@ -869,8 +886,6 @@ mod tests {
         .collect();
         rows[11].excess = (rows[11].time - rows[10].time) * 3.0722117e-7;
         rows[12].excess = rows[11].excess + (rows[12].time - rows[11].time) * 1.0422376e-6;
-        assert_eq!(super::irs_peak(3.599e-8), 3.63e-8);
-        assert_eq!(super::irs_peak(3.6e-8), 3.6e-8);
         assert_eq!(forcing.solve_irs(&[], false, &mut 0.).0, 0.);
         let mut origin = 1436.329815154412;
         let (peak, _) = forcing.solve_irs(&rows, true, &mut origin);

@@ -6,6 +6,12 @@ Land working translations even while their callers are under construction. Descr
 
 Build with Cargo. The sample and the side-by-side replay command are in README.md.
 
+## Numerical decisions
+
+Avoid magic constants and thresholds. Prefer a physical constraint, an input parameter or a bound derived from the calculation's scale and precision. Name necessary constants, give their units and explain their basis. Never tune a cutoff to close a replay gap.
+
+When reproducing an unexplained Forest rule, isolate it, cite the source routine and record what it changes. Flag any unknown rationale. Test values just below, at and just above a threshold and check the affected physical quantity independently. Investigate discontinuities before treating the rule as a model requirement.
+
 ## Work packages
 
 Start at the [work-package index](docs/work-packages/README.md) for open assignments. Read the linked package before editing. Keep its status, reproducible evidence, and next action current so another agent can resume. For development packages, use the documented physical and management invariants to decide correctness. Use Forest comparisons to investigate differences. Record justified deviations with an independent check.
