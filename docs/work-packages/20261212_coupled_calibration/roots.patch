@@ -1,0 +1,30 @@
+--- a/src/resup.for
++++ b/src/resup.for
+@@ -392,0 +393,3 @@
++        write(*,*) 'ROOT_IN',sdate,iplane,rtmass(iplane),
++     1    rtm15(iplane),rtm30(iplane),rtm60(iplane),
++     1    sum(rtm(:,iplane))
+@@ -405,0 +409,2 @@
++        write(*,*) 'ROOT_OUT',sdate,rtmass(iplane),
++     1    sum(rtm(:,iplane)),rtm(1,iplane)
+--- a/src/contin.for
++++ b/src/contin.for
+@@ -1444,0 +1445,4 @@
++                if(sdate.ge.240.and.sdate.le.242)
++     1           write(*,*) 'TO_WQ',sdate,wq_increment,
++     1            rtmass(iplane),rtd(iplane),sum(smrm(:,iplane)),
++     1            wq_harvest_phase(iplane)
+--- a/lib/SRC/harvestKillOperation.f90
++++ b/lib/SRC/harvestKillOperation.f90
+@@ -36,0 +37 @@
++    write(*,*) 'HARV_IN',julianDay,rootMass(iofe),plantN(iofe),plantP(iofe),sum(soilResidue(:,iofe)),sum(sol_fon(:,iofe)),sum(sol_fop(:,iofe))
+@@ -76,0 +78 @@
++    write(*,*) 'HARV_OUT',julianDay,newResidue(iofe),yieldN(iofe),yieldP(iofe),sum(soilResidue(:,iofe)),sum(sol_fon(:,iofe)),sum(sol_fop(:,iofe))
+--- a/rust/src/continuous/annual.rs
++++ b/rust/src/continuous/annual.rs
+@@ -107,0 +108 @@
++        if day == 241 { eprintln!("ROOT_IN {:?} {:?} {:?} {:?}", self.root_mass,self.root_15,plant.root,residue.dead_root()); }
+--- a/rust/src/continuous/wq/reaction.rs
++++ b/rust/src/continuous/wq/reaction.rs
+@@ -206,0 +207 @@
++                eprintln!("RETURN {} {} {} {} {:?} {} {}", k,s.plant,roots,self.last_roots,weights,h.prior_shoot,yield_kg);

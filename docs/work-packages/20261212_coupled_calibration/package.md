@@ -141,3 +141,99 @@ across eight layers on termination. Forest has no separate root
 transfer in its WQ harvest routine. Trace root fate in the physical
 host before changing either placement or calibration. Existing defaults
 and the original Rust reaction remain unchanged.
+
+## Indian Head termination trace
+
+**Halted on a Forest coupled-host defect.** At OFE 1 on 2017-08-29
+(day 241), incorporated dead roots must enter the coupled residue stock
+once. Forest's physical host records a positive shallow dead-root input
+while the chemical host receives zero. The carbon ledger can close
+because the input is missing on both sides of its accounting boundary.
+
+Full-year replays used Rust 95e1bab and Forest f767af1ed, soil 7778,
+the synthetic June 8 pesticide application and unmodified p2.run options.
+The layer carbon CSV uses 16 decimal places in scientific notation.
+Physical traces below retain the printed single-precision values.
+
+| Quantity at harvest | Forest fitted | Rust fitted |
+| --- | ---: | ---: |
+| Entering live roots, kg dry matter/m² | 0.0781111568 | 0.0834164 |
+| Of which upper 15 cm, kg dry matter/m² | 0.0338298157 | 0.036333103 |
+| Previous rooting depth, m | 1.21988809 | 1.2198881 |
+| Total entering root C, kg/ha at 44% | 343.68909 | 367.03217 |
+| WQ root C received, kg/ha | 0 | 367.03217 |
+
+This is the only root input day, so daily and annual totals coincide.
+The largest individual layer discrepancy is 60.174742 kg C/ha in layer 7.
+At defaults the respective total live root C stocks are 357.04257 and
+367.16566 kg/ha. The same missing transfer occurs.
+
+* Forest src/resup.for lines 392–405 inserts RTM15 into RTM(1) and
+  clears RTMASS and its depth classes. Total RTM rises from 0.222815156
+  to 0.256644964 kg/m², confirming the shallow addition independently.
+  The upper 15 cm alone represents 148.85119 kg C/ha. The deeper
+  194.83790 kg C/ha is outside RTM's shallow accounting.
+* src/contin.for lines 1425–1445 passes the already cleared live roots
+  and zero burial. SMRM is separate from RTM. In the assembled
+  harvestKillOperation.f90, wq_harvest_phase=1 suppresses newResidue.
+  Soil residue stays at 34.1674309 kg dry matter/ha through this call.
+  Plant N and P are 52.0706100 and 10.1198225 kg/ha. Yield removes
+  35.5839691 and 5.87135506. All remaining N and P enter top-layer
+  fresh pools, including the nutrients associated with the roots.
+* Rust annual.rs transfers shallow and deeper roots to physical residue.
+  wq/reaction.rs uses prior live roots once, with no burial that day.
+  It returns 3.325493 kg N/ha and 0.953863 kg P/ha to rooted layers
+  and the balance to surface residue. Its uniform depth weighting
+  also needs review. The upper 15 cm gets about 45.13 kg C/ha
+  by depth versus 159.87 kg C/ha in the physical shallow stock.
+
+Next, after authorization, capture the outgoing Forest root cohorts
+before reset, keep burial separate and test the transfer against the
+host's own masses. Review Rust placement against the same depth bands.
+Avoid using the Rust total as the Forest target. Stocks already differ
+entering harvest. No rate or host changes were made during this trace.
+
+### Reproduce the boundary trace
+
+Use the two native-carbon replay commands above and the library build in
+the Forest package. Set RUST and FOREST to the revisions above, LIB to
+the assembled uninstrumented Forest library directory, and work to the
+paired replay directory. Apply the [trace patch](roots.patch) only in
+scratch. The four traced chemistry budgets and four carbon files matched
+their respective uninstrumented runs byte for byte.
+
+```sh
+set -e
+export PATH=/usr/bin:/bin:$PATH
+t=$(mktemp -d)
+cd "$FOREST"
+mkdir "$t/src" "$t/rust"
+cp -r fpm-src "$t/"
+cp src/{*.for,*.f90,*.inc,*.c,makefile} "$t/src/"
+cp -r src/{wepp_wq,includes_watershed,includes_hill} "$t/src/"
+cp -r "$LIB" "$t/lib"
+cp -r "$RUST"/{Cargo.*,examples,src,third_party} "$t/rust/"
+patch -d "$t" -p1 < "$RUST/docs/work-packages/20261212_coupled_calibration/roots.patch"
+cd "$t/lib"
+gfortran -ffree-line-length-none -O2 -c SRC/harvestKillOperation.f90
+ar r libweppwq.a harvestKillOperation.o
+make -C "$t/src" -j10 FC=/usr/bin/gfortran LINKER=/usr/bin/gfortran WQ_LIBDIR="$t/lib" wepp_hill
+cd "$t/rust"
+cargo build --locked --release
+for mode in paired paired-fit; do
+    base="$work/$mode/indian_spray"
+    dest="$t/$mode"
+    mkdir -p "$dest/output"
+    cp -r "$base-native/runs" "$dest/"
+    cd "$dest/runs"
+    export WEPP_WQ_CONFIG="$PWD/p2.wq"
+    WEPP_WQ_BUDGET_FILE="$dest/ledger.csv" WEPP_WQ_CARBON_FILE="$dest/carbon.csv" "$t/src/wepp_hill" <p2.run >../log
+    WEPP_WQ_BUDGET_FILE="$dest/rust.csv" WEPP_WQ_CARBON_FILE="$dest/rustc.csv" "$t/rust/target/release/wepp-forest-rs" run p2.run >../rustday 2>../rustlog
+    cmp ../ledger.csv "$base-native/ledger.csv"
+    cmp ../carbon.csv "$base-native/carbon.csv"
+    cmp ../rust.csv "$base/ledger.csv"
+    cmp ../rustc.csv "$base/carbon.csv"
+    grep -E 'ROOT_|TO_WQ|HARV_' ../log
+    cat ../rustlog
+done
+```
