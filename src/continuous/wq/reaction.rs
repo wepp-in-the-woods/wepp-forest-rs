@@ -14,6 +14,22 @@ fn fc(l: &Layer) -> f64 {
 fn response(rate: f64) -> f64 {
     -(-rate).exp_m1()
 }
+// SRC/harvestKillOperation and Forest ptgra.for. Grain composition is
+// capped by plant inventory. Silage and cuttings remove a dry mass share.
+fn harvest_nutrient(
+    plant: &mut f64,
+    operation: &str,
+    yield_kg: f64,
+    yield_fraction: f64,
+    biomass: f64,
+) -> f64 {
+    let removal = if operation == "grain" {
+        (yield_kg * yield_fraction).min(0.8 * *plant)
+    } else {
+        *plant * proportion(yield_kg, biomass)
+    };
+    take(plant, removal)
+}
 pub(super) fn proportion(amount: f64, total: f64) -> f64 {
     if total > 0. {
         (amount / total).clamp(0., 1.)
@@ -283,12 +299,13 @@ impl State {
             s.flux.grazed = s.plant * proportion(h.grazed, self.last_biomass);
             s.plant -= s.flux.grazed;
             if let Some((_, op, _)) = day.harvest {
-                let removal = if op == "grain" {
-                    (yield_kg * crop.yield_fraction[k]).min(0.8 * s.plant)
-                } else {
-                    s.plant * proportion(yield_kg, self.last_biomass.max(h.prior_shoot))
-                };
-                s.flux.harvest = take(&mut s.plant, removal);
+                s.flux.harvest = harvest_nutrient(
+                    &mut s.plant,
+                    op,
+                    yield_kg,
+                    crop.yield_fraction[k],
+                    self.last_biomass.max(h.prior_shoot),
+                );
             }
             if terminated {
                 let roots = s.plant * root_share;
@@ -603,6 +620,78 @@ fn exchange(b: &mut Pool, f: &mut Flux, pai: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn grain_and_silage_match_the_native_harvest_with_equal_donors() {
+        // Forest 86924d1f harvestKillOperation with the entering Rust stocks.
+        // Pullman year 1 day 227 reaches the grain cap only for N.
+        // Grand Lake 2005 day 236 uses the same cut fraction for N and P.
+        for (op, biomass, yield_kg, stock, content, exported, returned) in [
+            (
+                "grain",
+                4559.545517,
+                1459.054649,
+                25.25945284,
+                0.023,
+                20.2075634,
+                5.05188942,
+            ),
+            (
+                "grain",
+                4559.545517,
+                1459.054649,
+                5.75496842,
+                0.0022,
+                3.20992041,
+                2.54504824,
+            ),
+            (
+                "silage",
+                1179.689243,
+                857.463181,
+                8.518424644,
+                0.05,
+                6.19166136,
+                2.32676363,
+            ),
+            (
+                "silage",
+                1179.689243,
+                857.463181,
+                2.871137162,
+                0.0051,
+                2.08690095,
+                0.784236193,
+            ),
+        ] {
+            let mut remaining = stock;
+            let removed = harvest_nutrient(&mut remaining, op, yield_kg, content, biomass);
+            assert!((removed - exported).abs() < 2e-6);
+            assert!((remaining - returned).abs() < 2e-6);
+            assert!((remaining + removed - stock).abs() < 1e-14);
+        }
+    }
+
+    #[test]
+    fn indian_head_phosphorus_stress_uses_the_entering_plant_supply() {
+        // Day 132. Forest computeNutrientStress with a common P demand
+        // and the two post-uptake plant stocks from the P-depleted runs.
+        let demand = 0.01591619623;
+        assert_eq!(stress(0.000395479467, demand), 0.);
+        assert!((stress(0.01039908065, demand) - 0.654031813).abs() < 1e-7);
+    }
+
+    #[test]
+    fn indian_head_spray_partitions_before_the_first_decay() {
+        // Day 159 foliage and soil from Forest pesticideApplication and
+        // computePesticideDecay. Native uses 0.693 in place of ln(2).
+        let mut foliage = 0.75 * intercept(0.170710862);
+        let mut soil = 0.75 - foliage;
+        let decay = degrade(&mut foliage, 5.) + degrade(&mut soil, 20.);
+        assert!((foliage - 0.002334808).abs() < 1e-7);
+        assert!((soil - 0.721867025).abs() < 6e-6);
+        assert!((foliage + soil + decay - 0.75).abs() < 1e-15);
+    }
+
     #[test]
     fn humus_releases_share_the_entering_organic_n_stock() {
         // Forest computeNutrientMineralization, 2 C, 20 mm water, 30 mm FC.
