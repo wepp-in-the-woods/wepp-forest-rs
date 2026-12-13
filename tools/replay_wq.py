@@ -213,6 +213,7 @@ def audit(folder, first, years, planes, species):
         data[idx] = r
     assert len(data) == expected * species
     prior = {}
+    snow_n = {}
     for i, host in enumerate(daily):
         dt = date(first, 1, 1)+timedelta(days=i//planes)
         plane = i % planes + 1
@@ -220,6 +221,18 @@ def audit(folder, first, years, planes, species):
         assert (host["ofe"], host["simulation_year"], host["julian_day"]) == (plane, dt.year-first+1, j)
         for s in range(1, species+1):
             r = data[plane, dt.year, j, s]
+            if s == 1:
+                # Reconstruct the mixed snow stock independently from WAT depths.
+                # Retained N follows the remaining snow water, including at New Year.
+                swe, liquid = host["snow_water_mm"], host["liquid_input_mm"]
+                available = snow_n.get(plane, 0.) + r["wet"] + r["dry"]
+                held = available * swe / (swe + liquid) if swe > 0 else 0.
+                assert math.isclose(r["snow"], held, rel_tol=2e-7, abs_tol=1e-10), (dt, plane, r["snow"], held)
+                snow_n[plane] = r["snow"]
+                if folder.name in ("annual", "silage"):
+                    # 2 mg nitrate N/L on all new precipitation, even on melt days.
+                    expected_wet = host["precipitation_mm"] * 0.02
+                    assert math.isclose(r["wet"], expected_wet, rel_tol=1e-7), (dt, r["wet"], expected_wet)
             assert r["outlet"] == int(plane == planes)
             assert r["opening"] == prior.get((plane, s), r["opening"])
             prior[plane, s] = r["closing"]
@@ -422,6 +435,9 @@ def main():
                 for s in (1, 2):
                     assert data[1, 2017, 241, s]["harvest"] > 0 and data[1, 2017, 241, s]["plant"] == 0
             if case in ("annual", "silage"):
+                assert math.isclose(data[1, 2005, 1, 1]["snow"], 0.086, rel_tol=1e-7)
+                assert math.isclose(data[1, 2005, 44, 1]["wet"], 0.046, rel_tol=1e-7)
+                assert data[1, 2005, 44, 1]["snow"] == 0
                 # Day 288 starts winter wheat after the summer harvest.
                 # Preserve the live crop's N limitation across the year boundary.
                 for year, day in [(2005, 297), (2005, 365), (2006, 1)]:

@@ -433,7 +433,7 @@ permission diverges. Keep the ±50% calibration test tied to observations.
 
 ## Missing winter wet deposition
 
-**Halted on a confirmed Forest defect.** Rust 1540b9d5, Forest default
+**Original Forest defect trace.** Rust 1540b9d5, Forest default
 5347dd7f61095e4d633cb04dafdea3f4d7745545 and WEPP-WQ f2a99bf7.
 The earlier [snow comparison](../20261212_wq_hunt/package.md) involved
 storage. This reproducer requires zero snow water on both adjacent
@@ -506,7 +506,55 @@ Forest takes zero and Rust takes 0.200527 annual and 0.200457 silage.
 With matched deposition, the first N factor differences above 1e-5
 move to days 338 and 336 respectively. The residual gap remains open.
 
-Next, with authorization, correct Forest wet inputs and test rain,
-snow accumulation, release and refreeze without double counting melt.
-Preserve liquid pesticide forcing separately. Repeat both histories
-before tracing remaining turnover and transport differences.
+### Winter deposition repair and Rust review
+
+Forest parent 5347dd7f61095e4d633cb04dafdea3f4d7745545,
+[merged repair and production reproducer](https://github.com/wepp-in-the-woods/wepp-forest/blob/86924d1f7728f2d5676e8e0584d0e38326ce1508/docs/work-packages/20261212_winter_deposition/package.md).
+The parent fails the snow-free day 44 check with zero wet N. The
+corrected build records 0.046 kg N/ha. Running wet_input.py against
+both annual histories gave 120 missing days before and zero after.
+
+Reviewed Rust 01f7e39f7bb1ac882450113695542ad6d010c927.
+continuous/mod.rs supplies total precipitation, ending snow water
+and local liquid input in mm at water indices 0, 2 and 5.
+continuous/wq/reaction.rs credits both ions on new precipitation,
+adds dry inputs, mixes stored N and releases the liquid share.
+Species::total includes the snow stock. No runtime change was needed.
+The daily audit in tools/replay_wq.py now reconstructs retained N for
+each OFE using the previous stock and water report, including across
+New Year. Annual and silage check every wet input against 2 mg N/L
+and verify 0.086 kg N/ha stored January 1 and zero held on day 44.
+
+Run the workspace, release and Washington commands under “Winter
+stress correction and Rust check” above with the new Forest host.
+277 workspace tests passed, plus the separate agricultural sediment
+case. All 22 histories and invalid inputs passed.
+
+### Coupled sensitivity with both Forest corrections
+
+For reproduction start with a scratch archive of local Forest
+d636f4e43c2ac2eb9993b7c80d25e957a4d5d393. Apply the src changes for
+winter stress and deposition from Forest 4c46152c through 86924d1f7728f2d5676e8e0584d0e38326ce1508.
+In the local budget module import wq_snow_n from forest_wq_state and
+add sum(wq_snow_n(:,ofe)) to species 1 stock alongside the existing
+microbial term. Build the pair and repeat the uninstrumented annual
+and silage runs with the default coupled manifest described above.
+The research code remains local.
+
+All 1,095 days were replayed. Wet N totals on both decks are
+19.144000 kg N/ha for both hosts. The maximum daily difference was
+4.41e-8 kg N/ha on June 13, 2007 (0.3140000403 and 0.3139999962).
+Both native nutrient budgets passed. Root C is summed across layers
+on OFE 1, 2006 day 227 in kg C/ha. Harvest N covers 2005–07 in kg N/ha.
+
+| History | Forest root C before | Forest root C after | Rust root C | Forest / Rust harvest N |
+| --- | ---: | ---: | ---: | ---: |
+| Annual | 13.288810 | 47.440077 | 54.211011 | 17.371539 / 17.146889 |
+| Silage | 14.136099 | 47.653086 | 53.641684 | 16.170103 / 15.940482 |
+
+On annual day 315 of 2005 Forest still has 0.200 kg plant N/ha
+(printed to 0.001) versus Rust 0.237777. N factors are 0 and 0.366035.
+On silage day 314 these are 0.177 versus 0.210142 and 0 versus
+0.017397. Next trace layer nitrate entering uptake and the prior
+mineralization, immobilization and transport from day 296 onward.
+Agreement between hosts cannot establish the ±50% observation target.
