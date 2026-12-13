@@ -1,0 +1,124 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -310,6 +310,11 @@
+         (climate.monthly.obmaxt[0] + climate.monthly.obmint[0]) as f64 / 2.,
+     )?;
+     let with_quality = quality.is_some();
++    // Scratch control. Forest writes both factors at the end of each day.
++    let replay = std::env::var("REPLAY_STRESS").ok();
++    let mut prior = vec![(1_f32, 1_f32); slope.ofes.len()];
++    let records = std::fs::read_to_string("stress.txt")?;
++    let mut stress = records.lines();
+     let calibrated = heat_units::calibrated(&mg, years, &climate.monthly)?;
+     let mut steps = Vec::new();
+     let mut initials = Vec::new();
+@@ -1631,7 +1636,22 @@
+                 year,
+                 julian,
+                 *width,
+-                quality.as_ref().map(|sim| sim.stress(days.len())),
++                quality.as_ref().map(|sim| {
++                    let i = days.len();
++                    let line = stress.next().expect("missing Forest stress");
++                    let fields: Vec<_> = line.split_whitespace().collect();
++                    let key: [i32; 3] = std::array::from_fn(|k| fields[k].parse().unwrap());
++                    assert_eq!(key, [d.year as i32, julian, i as i32 + 1]);
++                    let (n, p) = prior[i];
++                    prior[i] = (fields[3].parse().unwrap(), fields[4].parse().unwrap());
++                    match replay.as_deref() {
++                        Some("n") => n.min(sim.nutrient(i, 1)),
++                        Some("p") => p.min(sim.nutrient(i, 0)),
++                        Some("both") => n.min(p),
++                        None => sim.stress(i),
++                        _ => panic!("unexpected mode"),
++                    }
++                }),
+                 &mut transfer,
+                 &mut previous_temp,
+                 &mut inverse_origin,
+@@ -1838,6 +1858,7 @@
+         }
+     }
+     if let Some(sim) = quality {
++        assert!(stress.next().is_none());
+         sim.finish()?;
+     }
+     if expected.0 <= last_year {
+--- a/src/continuous/wq/mod.rs
++++ b/src/continuous/wq/mod.rs
+@@ -357,6 +357,9 @@
+         }
+         Ok(self.out.flush()?)
+     }
++    pub fn nutrient(&self, i: usize, k: usize) -> f32 {
++        self.sites[i].species[k].stress as f32
++    }
+     pub fn stress(&self, i: usize) -> f32 {
+         self.sites[i].species[..2]
+             .iter()
+--- a/src/continuous/wq/reaction.rs
++++ b/src/continuous/wq/reaction.rs
+@@ -483,7 +483,12 @@
+                         * limit(a.fresh + a.mobile, 25.).min(limit(b.fresh + b.mobile, 200.)))
+                     .clamp(0.0001, 1.);
+                     self.residue[j] *= 1. - fraction;
+-                    decompose(a, &mut n.flux, fraction, c / 25.);
++                    let demand = if std::env::var_os("OMIT_IMMOB").is_some() {
++                        0.
++                    } else {
++                        c / 25.
++                    };
++                    decompose(a, &mut n.flux, fraction, demand);
+                     decompose(b, &mut p.flux, fraction, c / 200.);
+                     let loss =
+                         denitrification(&config.reaction, l, t, moisture, thermal, self.residue[j]);
+--- a/src/continuous/wq/transport.rs
++++ b/src/continuous/wq/transport.rs
+@@ -219,6 +219,47 @@
+                 matches!(solute, Solute::Pesticide(_)),
+             );
+             f.sediment = load.bound.total() / area;
++            // Single-plane diagnostic of Forest's daily top-to-bottom nitrate pass.
++            if s.id == 1 && std::env::var_os("DAILY_N").is_some() {
++                assert!(outlet && f.lateral_in == 0. && f.surface_in == 0.);
++                let mut down = vec![0.; layers.len()];
++                let mut side = vec![0.; layers.len()];
++                for &flow in &h.flows {
++                    match flow {
++                        Flow::Down(i, m) => down[i] += m as f64 * 1000.,
++                        Flow::Lateral(i, m) => side[i] += m as f64 * 1000.,
++                        Flow::Up(..) => {}
++                        Flow::Tile(..) => panic!("unexpected tile"),
++                    }
++                }
++                for i in 0..layers.len() {
++                    let q = if i == 0 { mm } else { 0. };
++                    let total = down[i] + side[i] + q;
++                    if total <= 0. {
++                        continue;
++                    }
++                    let c = mobile(
++                        solute,
++                        &layers[i],
++                        p,
++                        total,
++                        Pathway::Subsurface,
++                        depths[i],
++                        s.soil[i].mobile,
++                    ) / total;
++                    let factor = if i == 0 { p.get("nperco", 0.2) } else { 1. };
++                    f.runoff += take(&mut s.soil[i].mobile, c * q * factor);
++                    let x = take(&mut s.soil[i].mobile, c * down[i]);
++                    if i + 1 == layers.len() {
++                        f.bottom += x;
++                    } else {
++                        s.soil[i + 1].mobile += x;
++                        f.vertical += x;
++                    }
++                    f.lateral += take(&mut s.soil[i].mobile, c * side[i] * factor);
++                }
++                continue;
++            }
+             let mix = match solute {
+                 Solute::Pesticide(v) => Some(pesticide_mix(
+                     v,

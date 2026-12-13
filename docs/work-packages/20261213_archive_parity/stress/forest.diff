@@ -1,0 +1,27 @@
+--- a/src/contin.for
++++ b/src/contin.for
+@@ -7,6 +7,9 @@
+      1 wq_nstress,wq_pstress,wq_harvest_phase,wq_root_depth_mm,
+      1 wq_precip_mm,wq_liquid_mm,wq_swe_mm
+       use parm, only: nutrient_n=>Nstress,nutrient_p=>Pstress
++      use parm, only: plantN,plantP,cnb,cpt,bio_ms,
++     1 sol_no3,soilTemperature,soilResidue,sol_nh4
++
+ #endif
+ c
+ c     + + + PURPOSE + + +
+@@ -1444,6 +1447,14 @@
+                 call chemical
+                 wq_nstress(iplane)=nutrient_n(iplane)
+                 wq_pstress(iplane)=nutrient_p(iplane)
++                write(6,*) "FOLLOW",year,sdate,iplane,
++     1           wq_nstress(iplane),wq_pstress(iplane),
++     1           plantN(iplane),cnb(iplane)*bio_ms(iplane),
++     1           bio_ms(iplane),wq_root_depth_mm,
++     1           sum(sol_no3(:,iplane)),sum(sol_nh4(:,iplane)),
++     1           soilTemperature(1,iplane),sum(soilResidue(:,iplane)),
++     1           plantP(iplane),cpt(iplane)*bio_ms(iplane),
++     1           vdmt(iplane),rmagt(iplane),lai(iplane)
+               end if
+ #endif
+   210       continue

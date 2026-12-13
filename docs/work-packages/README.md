@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| In progress | [Full archive parity](20261213_archive_parity/package.md) | [Charleston corrected and replayed](20261213_archive_parity/charleston.md). Trace Palouse buried residue sediment on year 28 day 150. |
+| In progress | [Full archive parity](20261213_archive_parity/package.md) | [Coupled crop stress isolated](20261213_archive_parity/stress/README.md). Trace Tahoe P43, P45 and P49 peak flow. |
 | In progress | [Hillslope support and parity](20261213_hillslope_support/package.md) | [Runner time and peak memory measured](20261213_hillslope_support/performance.md). [RAP and V9005 replayed](20261213_hillslope_support/rap_parity.md). [Both models fail on P26 and P5 as expected](20261213_hillslope_support/package.md#expected-input-failures). |
 | Captured | [Diagnostic hillslope inputs](20261213_parity_hillslopes/package.md) | Use the [inventory](../../diagnostics/hillslopes/README.md) for manual replay. |
 | Connected tile supply repaired | [Layer boundary and donor excess](20261213_hourly_tile/package.md) | Trace the independent B2 winter and percolation histories. Matched-input DRAIN checks pass. |
