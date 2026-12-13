@@ -313,8 +313,10 @@ impl Frost {
         }
 
         let surface = &fine_layers[0];
-        let incipient_surface =
-            thdp_m > 0. && surface.fgfrst == 2. && surface.slfsd_m == 0. && surface.slsic_m > 0.;
+        // Forest src/watdst.for:355–361, 427–433, 493–495. Flag 2 puts
+        // the open interval below the surface front, even when FRZNG
+        // returned all its ice to liquid at the dry point.
+        let incipient_surface = thdp_m > 0. && surface.fgfrst == 2. && surface.slfsd_m == 0.;
         if incipient_surface || segments[index..].iter().any(|(frozen, _)| *frozen) {
             // WATDST uses the deepest flagged cell's position within its soil
             // layer. Summing segment lengths can move LOCATE across a boundary.
@@ -3912,6 +3914,69 @@ mod tests {
         let depth = Frost::derived_frost_depths_from_fine_state(&cells);
         assert_eq!(depth.frdp, cells[0].slfsd_m);
         assert_eq!(depth.tthawd, 0.);
+    }
+
+    #[test]
+    fn grand_lake_surface_marker_preserves_the_open_interval_after_dry_point_restoration() {
+        // 1532, 2020/343 hour 3, inputs to Forest WATDST. Cells 7–24
+        // contain the deeper front. The first two layers use 10 mm cells.
+        let mut cells = Vec::new();
+        for i in 1..=24 {
+            let dz = if i <= 20 { 0.01 } else { 0.02 };
+            let (fgfrst, slfsd_m) = match i {
+                1..=6 => (0., 0.),
+                7 => (3., 0.0084613692),
+                _ => (1., dz),
+            };
+            cells.push(FrostFineLayerState {
+                fine_layer_thickness_m: dz,
+                bottom_depth_m: if i <= 20 {
+                    i as f32 * dz
+                } else {
+                    0.2 + (i - 20) as f32 * dz
+                },
+                fgfrst,
+                slfsd_m,
+                ..Default::default()
+            });
+        }
+        for (cell, ice) in cells[6..].iter_mut().zip([
+            1.08162279e-3,
+            1.67712034e-3,
+            1.67712034e-3,
+            1.68761867e-3,
+            1.85130583e-3,
+            1.72896474e-3,
+            1.89949234e-3,
+            1.72263477e-3,
+            1.93384569e-3,
+            1.93358387e-3,
+            1.51775894e-3,
+            2.10706191e-3,
+            2.02278327e-3,
+            1.97756430e-3,
+            3.95840267e-3,
+            3.95311927e-3,
+            3.95689579e-3,
+            1.33522192e-3,
+        ]) {
+            cell.slsic_m = ice;
+        }
+        let open = 0.07 - cells[6].slfsd_m;
+        let plain = Frost::derived_frost_depths_from_fine_state(&cells);
+        assert!((plain.thdp - open).abs() < 1e-8);
+        assert_eq!(plain.tthawd, 0.);
+        cells[0].fgfrst = 2.;
+        for ice in [1.74622983e-10, 0.] {
+            cells[0].slsic_m = ice;
+            let depth = Frost::derived_frost_depths_from_fine_state(&cells);
+            assert_eq!(depth.thdp, 0.);
+            assert_eq!(depth.tfrdp, 0.);
+            assert!((depth.tthawd - open).abs() < 1e-8);
+            assert_eq!(depth.frdp, 0.28);
+            // The incipient front adds no frozen thickness.
+            assert!((depth.frdp - depth.tthawd - 0.21846135).abs() < 5e-8);
+        }
     }
 
     #[test]
