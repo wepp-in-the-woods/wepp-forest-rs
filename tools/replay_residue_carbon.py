@@ -163,8 +163,8 @@ def main():
         rates = oxidation_rates(scratch)
         oxidation_controls(folder, archive, rates)
         for turnover, retained in PARTITIONS:
-            edits = [("0.05 * activity * self.live",f"{turnover} * activity * self.live"),
-                     ("0.5 * turnover",f"{1-retained} * turnover")]
+            edits = [("p.turnover_rate * activity * self.live",f"{turnover} * activity * self.live"),
+                     ("self.turnover_return * turnover",f"{1-retained} * turnover")]
             exe = build(scratch,"probe_run",edits)
             with subprocess.Popen([exe],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as probe:
                 for model, multiplier in product(RATES,[0,1,1/32]):

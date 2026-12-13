@@ -37,7 +37,7 @@ fn main() {
             ammonium,
             nitrate,
         }
-        .transfers();
+        .configured(Default::default());
         println!(
             "{} {} {} {} {} {}",
             t.fraction, t.turnover, t.released, t.from_nh4, t.from_no3, t.gas

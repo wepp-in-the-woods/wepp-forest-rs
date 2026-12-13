@@ -423,7 +423,16 @@ impl Simulation {
             albedo,
             temp: vec![self.january; layers.len()],
             carbon: if self.carbon_out.is_some() {
-                residue.iter().copied().map(carbon::Layer::new).collect()
+                let cn = self
+                    .config
+                    .reaction
+                    .coupled
+                    .unwrap_or_default()
+                    .microbial_cn;
+                residue
+                    .iter()
+                    .map(|&dry| carbon::Layer::new(dry, cn))
+                    .collect()
             } else {
                 Vec::new()
             },

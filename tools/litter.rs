@@ -133,7 +133,7 @@ impl Litter {
             assert!((growth - 0.4 * processed_c).abs() < 1e-9);
         }
         let respired_c = processed_c - growth;
-        let gas = d.gas_loss(wet, activity, nitrate - from_no3, respired_c);
+        let gas = d.gas_loss(wet, activity, nitrate - from_no3, respired_c, 0.08);
         let fraction = if c > 0. {
             (processed_c / c).min(1.)
         } else {

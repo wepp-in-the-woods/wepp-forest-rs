@@ -25,6 +25,25 @@ Set `WEPP_WQ_CONFIG` to a schema-1 manifest to simulate nitrogen, phosphorus and
 
 The experimental [coupled microbial N model](docs/work-packages/20261212_coupled_n/package.md) uses `model = "coupled"` under `[denitrification]`. It changes residue decay and N retention as well as gas production.
 
+Rust accepts optional calibration parameters in the WQ manifest. Set `model` in the existing denitrification section, then add the nested table. All eight values below are defaults. Omitted fields retain those values.
+
+```toml
+[denitrification]
+model = "coupled"
+
+[denitrification.coupled]
+decay_multiplier = 1.0
+efficiency = 0.4
+microbial_cn = 8.0
+turnover_rate = 0.05
+turnover_return = 0.5
+fresh_retained = 0.2
+ammonium_share = 0.0
+gas_rate = 0.08
+```
+
+The [N and C calibration guide](docs/work-packages/20261212_coupled_calibration/package.md) defines the parameters and demonstrates a ±50% calibration check. The table applies to every OFE. Stock and soiln reject it. The Forest comparison build does not support the new table.
+
 For a coupled run, set `WEPP_WQ_CARBON_FILE` to a new CSV path to audit incorporated residue carbon by OFE, layer and day in kg C/ha. [Carbon balance and limitations](docs/work-packages/20261212_residue_carbon/package.md) explains how to interpret microbial turnover and the implied respiratory loss. The file excludes background soil respiration and carbon transport.
 
 This example extracts the Indian Head wheat control from the pinned neighboring Forest repository. It needs no Fortran build.

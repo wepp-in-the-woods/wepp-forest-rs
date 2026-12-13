@@ -14,8 +14,8 @@ ARCHIVE = "docs/work-packages/20261206_weppwq_measured_fields/process/"
 VARIANTS = {
     "coupled": [],
     "initial": [("wet.powi(6) + (wet.powi(3) - wet.powi(6)) * pressure", "wet.powi(4) + (wet - wet.powi(4)) * pressure")],
-    "no_uptake": [("0.4 * carbon / CN", "0.0_f64")],
-    "no_respiration": [("carbon - CN * (from_nh4 + from_no3)", "0.0_f64")],
+    "no_uptake": [("p.efficiency * carbon / p.microbial_cn", "0.0_f64")],
+    "no_respiration": [("(carbon - p.microbial_cn * (from_nh4 + from_no3)).max(0.)", "0.0_f64")],
     "no_aeration": [("wet.powi(6) + (wet.powi(3) - wet.powi(6)) * pressure", "1.0_f64")],
     "power4": [("wet.powi(6) + (wet.powi(3) - wet.powi(6)) * pressure", "wet.powi(4)"),
                ("potential.min((14. / 15.) * (basal + respiration) * reduction)", "potential")],

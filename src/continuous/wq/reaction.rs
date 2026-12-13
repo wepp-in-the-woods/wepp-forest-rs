@@ -328,6 +328,7 @@ impl State {
                 };
                 p.flux.mineral += mobilize(b, mineral);
                 if config.reaction.model == "coupled" {
+                    let params = config.reaction.coupled.unwrap_or_default();
                     let x = coupled::LayerDay {
                         temp: t,
                         water: water(l),
@@ -341,17 +342,19 @@ impl State {
                         ammonium: a.ammonium,
                         nitrate: a.mobile,
                     }
-                    .transfers();
+                    .configured(params);
                     if let Some(c) = self.carbon.get_mut(j) {
                         c.reaction(&x);
                     }
                     self.residue[j] *= 1. - x.fraction;
                     a.fresh -= x.released;
-                    a.active += 0.2 * x.released + 0.5 * x.turnover;
+                    let [no3, nh4] = params.supply(x.released, x.turnover);
+                    a.active += params.fresh_retained * x.released
+                        + (1. - params.turnover_return) * x.turnover;
                     a.microbial = a.microbial - x.turnover + x.from_nh4 + x.from_no3;
-                    a.ammonium = (a.ammonium + 0.5 * x.turnover) - x.from_nh4;
-                    a.mobile = (a.mobile + 0.8 * x.released - x.from_no3) - x.gas;
-                    n.flux.mineral += 0.8 * x.released + 0.5 * x.turnover;
+                    a.ammonium = (a.ammonium + nh4) - x.from_nh4;
+                    a.mobile = (a.mobile + no3 - x.from_no3) - x.gas;
+                    n.flux.mineral += no3 + nh4;
                     n.flux.immobilized += x.from_nh4 + x.from_no3;
                     n.flux.denit += x.gas;
                     decompose(b, &mut p.flux, x.fraction, 0.);
@@ -501,6 +504,7 @@ mod tests {
     fn denitrification_wetness_gates_and_saturation() {
         let mut l = super::super::test_layers().remove(0);
         let mut r = input::Reaction {
+            coupled: None,
             model: "soiln".into(),
             stock_rate: None,
             soiln_rate: None,

@@ -12,7 +12,7 @@ import sys
 from replay_wq import ROOT, stage, audit, compare, read_rows
 
 
-def audit_carbon(folder):
+def audit_carbon(folder, microbial_cn=8.):
     prior = {}
     totals = {}
     opening = 0.
@@ -33,7 +33,7 @@ def audit_carbon(folder):
                 assert v >= 0
                 totals[k] = totals.get(k,0.) + v
         checks = [
-            row["live_c"] - 8*layer["microbial_n"],
+            row["live_c"] - microbial_cn*layer["microbial_n"],
             row["live_c"] - previous("live_c") - row["growth_c"] + row["turnover_c"],
             row["unresolved_c"] - previous("unresolved_c") - row["turnover_c"],
             row["processed_c"] - row["growth_c"] - row["respired_c"],
@@ -50,12 +50,44 @@ def audit_carbon(folder):
     return [folder.name, opening, totals["buried_c"], totals["root_c"], totals["respired_c"], *stocks, peak]
 
 
+def check_calibration(folder, deck, manifest, settings):
+    # The optional writer must never change chemical transfers.
+    output = folder/"without-carbon"
+    output.mkdir()
+    env = dict(settings, WEPP_WQ_BUDGET_FILE=str(output/"ledger.csv"),
+               WEPP_WQ_LAYER_FILE=str(output/"layers.csv"))
+    del env["WEPP_WQ_CARBON_FILE"]
+    command = [ROOT/"target/release/wepp-forest-rs", "run", deck]
+    with (output/"daily.csv").open("wb") as stream:
+        subprocess.run(command, cwd=manifest.parent, env=env, stdout=stream, check=True)
+    for file in ("daily.csv", "ledger.csv", "layers.csv"):
+        assert (folder/file).read_bytes() == (output/file).read_bytes()
+    original = manifest.read_text()
+    invalid = manifest.with_name("invalid.wq")
+    for model in ("stock", "soiln"):
+        invalid.write_text(original.replace('model = "coupled"', f'model = "{model}"'))
+        bad = {k: v for k, v in settings.items() if not k.startswith("WEPP_WQ_")}
+        result = subprocess.run(command, cwd=manifest.parent, capture_output=True,
+                                env=dict(bad, WEPP_WQ_CONFIG=str(invalid)))
+        assert result.returncode and b"[denitrification.coupled] requires" in result.stderr, result.stderr
+    invalid.unlink()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("forest", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--native", type=Path)
+    parser.add_argument("--calibration", type=Path, help="TOML fragment with [denitrification.coupled]")
     args = parser.parse_args()
+    fragment, cn = "", 8.
+    if args.calibration:
+        import tomllib
+        if args.native:
+            parser.error("The Forest comparator has no coupled calibration keys")
+        fragment = "\n" + args.calibration.read_text()
+        cn = tomllib.loads(fragment)["denitrification"]["coupled"].get("microbial_cn",8.)
+
     work = args.destination.resolve()
     stage(work, args.forest)
     env = {k: v for k, v in os.environ.items() if not k.startswith("WEPP_WQ_")}
@@ -71,7 +103,7 @@ def main():
             manifest = runs/(stem+".wq")
             text, count = re.subn(r'model = "(stock|soiln)"','model = "coupled"',manifest.read_text())
             assert count == 1
-            manifest.write_text(text)
+            manifest.write_text(text+fragment)
             deck = stem+".run"
             if args.native:
                 from check_wepp_wq_budget import check
@@ -90,8 +122,10 @@ def main():
             with (folder/"daily.csv").open("wb") as out:
                 subprocess.run([ROOT/"target/release/wepp-forest-rs","run",deck],
                                cwd=runs, env=settings, check=True, stdout=out)
+            if args.calibration:
+                check_calibration(folder, deck, manifest, settings)
             data = audit(folder,year,years,1,3)
-            balances.append(audit_carbon(folder))
+            balances.append(audit_carbon(folder, cn))
             peak = 0.
             for layer in read_rows(folder/"layers.csv"):
                 assert 0 <= layer["microbial_n"] <= layer["active_organic"]

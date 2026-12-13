@@ -35,10 +35,10 @@ def build(folder):
     # for the unmodified production ledger to apply in this experiment.
     replace(wq/"reaction.rs", [
         ("let x = coupled::LayerDay {", "let day_input = coupled::LayerDay {"),
-        ("}\n                    .transfers();", """};
+        ("}\n                    .configured(params);", """};
                     let mode = std::env::var("LITTER_TEST").unwrap();
                     let x = if mode == "base" {
-                        day_input.transfers()
+                        day_input.configured(params)
                     } else {
                         let trial = litter::Trial {
                             split: mode.contains("split"), limit: mode.contains("limit"),

@@ -3,6 +3,42 @@
 pub const RESIDUE_C: f64 = 0.44;
 pub const CN: f64 = 8.;
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Parameters {
+    pub decay_multiplier: f64,
+    pub efficiency: f64,
+    pub microbial_cn: f64,
+    pub turnover_rate: f64,
+    pub turnover_return: f64,
+    pub fresh_retained: f64,
+    pub ammonium_share: f64,
+    pub gas_rate: f64,
+}
+
+impl Default for Parameters {
+    fn default() -> Self {
+        Self {
+            decay_multiplier: 1.,
+            efficiency: 0.4,
+            microbial_cn: CN,
+            turnover_rate: 0.05,
+            turnover_return: 0.5,
+            fresh_retained: 0.2,
+            ammonium_share: 0.,
+            gas_rate: 0.08,
+        }
+    }
+}
+
+impl Parameters {
+    // Return the nitrate and ammonium credits before microbial uptake.
+    pub fn supply(self, released: f64, turnover: f64) -> [f64; 2] {
+        let mineral = (1. - self.fresh_retained) * released;
+        let ammonia = self.ammonium_share * mineral;
+        [mineral - ammonia, ammonia + self.turnover_return * turnover]
+    }
+}
+
 pub struct LayerDay {
     pub temp: f64,
     pub water: f64,
@@ -30,7 +66,14 @@ pub struct Transfers {
 }
 
 impl LayerDay {
-    pub(super) fn gas_loss(&self, wet: f64, activity: f64, nitrate: f64, respiration: f64) -> f64 {
+    pub(super) fn gas_loss(
+        &self,
+        wet: f64,
+        activity: f64,
+        nitrate: f64,
+        respiration: f64,
+        gas_rate: f64,
+    ) -> f64 {
         // Compare daily respiratory demand with one pore-air inventory
         // in C equivalents. At saturation the two wetness bounds coincide.
         let air = 1.05 * (self.saturation - self.water).max(0.);
@@ -42,7 +85,7 @@ impl LayerDay {
         let reduction = wet.powi(6) + (wet.powi(3) - wet.powi(6)) * pressure;
         let thermal = 0.1 + 0.9 * self.temp / (self.temp + (9.93 - 0.312 * self.temp).exp());
         let basal = 0.0003 * self.soil_mass * self.carbon_pct / 100. * activity;
-        let potential = nitrate * -(-0.08 * thermal * self.carbon_pct * reduction).exp_m1();
+        let potential = nitrate * -(-gas_rate * thermal * self.carbon_pct * reduction).exp_m1();
         // Five CH2O per four nitrate N.
         potential.min((14. / 15.) * (basal + respiration) * reduction)
     }
@@ -56,24 +99,31 @@ impl LayerDay {
         Some((wet, activity))
     }
 
+    #[cfg(test)]
     pub fn transfers(&self) -> Transfers {
+        self.configured(Parameters::default())
+    }
+
+    pub fn configured(&self, p: Parameters) -> Transfers {
         let Some((wet, activity)) = self.conditions() else {
             return Transfers::default();
         };
-        let fraction = (self.decay * activity).clamp(0., 1.);
-        let turnover = 0.05 * activity * self.live;
+        let fraction = (self.decay * p.decay_multiplier * activity).clamp(0., 1.);
+        let turnover = p.turnover_rate * activity * self.live;
         let released = fraction * self.fresh;
-        let nitrate = self.nitrate + 0.8 * released;
+        let [no3, nh4] = p.supply(released, turnover);
+        let nitrate = self.nitrate + no3;
 
-        // Assimilate up to 40% of decayed C at C:N 8. Only opening
-        // biomass turns over. Half returns to NH4, half to active humus.
+        // Only opening biomass turns over. Demand is limited by both mineral donors.
         let carbon = RESIDUE_C * fraction * self.residue;
-        let demand = 0.4 * carbon / CN;
-        let from_nh4 = demand.min(self.ammonium + 0.5 * turnover);
+        let demand = p.efficiency * carbon / p.microbial_cn;
+        let from_nh4 = demand.min(self.ammonium + nh4);
         let from_no3 = (demand - from_nh4).min(nitrate);
-        let respiration = carbon - CN * (from_nh4 + from_no3);
+        // At unit efficiency the C:N round trip can exceed processed
+        // carbon by one ulp. The carbon ledger still checks the identity.
+        let respiration = (carbon - p.microbial_cn * (from_nh4 + from_no3)).max(0.);
 
-        let gas = self.gas_loss(wet, activity, nitrate - from_no3, respiration);
+        let gas = self.gas_loss(wet, activity, nitrate - from_no3, respiration, p.gas_rate);
         Transfers {
             fraction,
             turnover,
@@ -104,6 +154,39 @@ mod tests {
             ammonium: 0.2,
             nitrate: 50.,
         }
+    }
+    #[test]
+    fn calibrated_donors_and_carbon_close() {
+        let mut d = layer();
+        d.ammonium = 0.;
+        let p = Parameters {
+            decay_multiplier: 2.,
+            efficiency: 0.5,
+            microbial_cn: 10.,
+            turnover_rate: 0.25,
+            turnover_return: 0.25,
+            fresh_retained: 0.5,
+            ammonium_share: 0.5,
+            gas_rate: 0.,
+        };
+        let x = d.configured(p);
+        let supply = p.supply(x.released, x.turnover);
+        assert_eq!((x.released, x.turnover, supply), (1., 1., [0.25, 0.5]));
+        assert_eq!(x.from_nh4, 0.5);
+        assert!((x.from_no3 - 1.7).abs() < 1e-12);
+        assert!((x.processed_c - 44.).abs() < 1e-12);
+        assert!((x.respired_c - 22.).abs() < 1e-12);
+        assert_eq!(x.gas, 0.);
+        let full = d.configured(Parameters {
+            efficiency: 1.,
+            microbial_cn: 7.7,
+            ..p
+        });
+        assert!((0.0..1e-12).contains(&full.respired_c));
+        d.nitrate = 0.;
+        let x = d.configured(p);
+        assert_eq!(x.from_no3, 0.25);
+        assert!((x.respired_c - 36.5).abs() < 1e-12);
     }
     #[test]
     fn donor_order_and_starvation() {

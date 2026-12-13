@@ -54,6 +54,7 @@ fn straw_core() {
     ] {
         let config = Config {
             reaction: input::Reaction {
+                coupled: None,
                 model: "stock".into(),
                 stock_rate: Some(k),
                 soiln_rate: None,
@@ -94,6 +95,7 @@ fn straw_core() {
     let mut extra = BufWriter::new(File::create(path).unwrap());
     let config = Config {
         reaction: input::Reaction {
+            coupled: None,
             model: "coupled".into(),
             stock_rate: None,
             soiln_rate: None,

@@ -8,6 +8,7 @@ pub(super) const HEADER: &str = "year,month,day,julian_day,ofe,layer,area_ha,ope
 
 #[derive(Default)]
 pub(super) struct Layer {
+    cn: f64,
     opening: f64,
     pub buried: f64,
     pub roots: f64,
@@ -19,8 +20,9 @@ pub(super) struct Layer {
 }
 
 impl Layer {
-    pub fn new(dry: f64) -> Self {
+    pub fn new(dry: f64, cn: f64) -> Self {
         Self {
+            cn,
             opening: coupled::RESIDUE_C * dry,
             ..Self::default()
         }
@@ -28,14 +30,14 @@ impl Layer {
 
     pub fn reaction(&mut self, t: &coupled::Transfers) {
         self.processed = t.processed_c;
-        self.growth = coupled::CN * (t.from_nh4 + t.from_no3);
+        self.growth = self.cn * (t.from_nh4 + t.from_no3);
         self.respired = t.respired_c;
-        self.turnover = coupled::CN * t.turnover;
+        self.turnover = self.cn * t.turnover;
     }
 
     pub fn finish(&mut self, out: &mut impl Write, key: &str, dry: f64, live_n: f64) -> Result<()> {
         let residue = coupled::RESIDUE_C * dry;
-        let live = coupled::CN * live_n;
+        let live = self.cn * live_n;
         let unresolved = self.unresolved + self.turnover;
         let closing = residue + live + unresolved;
         let residual = self.opening + self.buried + self.roots - self.respired - closing;
@@ -65,6 +67,7 @@ impl Layer {
         }
         writeln!(out)?;
         *self = Self {
+            cn: self.cn,
             opening: closing,
             unresolved,
             ..Self::default()
@@ -79,7 +82,7 @@ mod tests {
 
     #[test]
     fn turnover_carries_across_inactive_days_and_rejects_unfunded_mass() {
-        let mut layer = Layer::new(100.);
+        let mut layer = Layer::new(100., 8.);
         let mut out = Vec::new();
         layer.buried = 44.;
         layer.roots = 22.;

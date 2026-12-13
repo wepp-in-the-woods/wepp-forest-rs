@@ -26,6 +26,73 @@ pub(super) struct Reaction {
     pub model: String,
     pub stock_rate: Option<f64>,
     pub soiln_rate: Option<f64>,
+    pub coupled: Option<coupled::Parameters>,
+}
+impl<'de> Deserialize<'de> for coupled::Parameters {
+    fn deserialize<D: serde::Deserializer<'de>>(de: D) -> std::result::Result<Self, D::Error> {
+        use serde::de::Error;
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Overrides {
+            decay_multiplier: Option<f64>,
+            efficiency: Option<f64>,
+            microbial_cn: Option<f64>,
+            turnover_rate: Option<f64>,
+            turnover_return: Option<f64>,
+            fresh_retained: Option<f64>,
+            ammonium_share: Option<f64>,
+            gas_rate: Option<f64>,
+        }
+        let o = Overrides::deserialize(de)?;
+        let mut p = Self::default();
+        for (name, target, value, max) in [
+            (
+                "decay_multiplier",
+                &mut p.decay_multiplier,
+                o.decay_multiplier,
+                f32::MAX as f64,
+            ),
+            ("gas_rate", &mut p.gas_rate, o.gas_rate, f32::MAX as f64),
+            ("efficiency", &mut p.efficiency, o.efficiency, 1.),
+            ("turnover_rate", &mut p.turnover_rate, o.turnover_rate, 1.),
+            (
+                "turnover_return",
+                &mut p.turnover_return,
+                o.turnover_return,
+                1.,
+            ),
+            (
+                "fresh_retained",
+                &mut p.fresh_retained,
+                o.fresh_retained,
+                1.,
+            ),
+            (
+                "ammonium_share",
+                &mut p.ammonium_share,
+                o.ammonium_share,
+                1.,
+            ),
+        ] {
+            if let Some(v) = value {
+                if !(0.0..=max).contains(&v) {
+                    return Err(D::Error::custom(format!(
+                        "coupled.{name} must be finite in [0, {max}]"
+                    )));
+                }
+                *target = v;
+            }
+        }
+        if let Some(v) = o.microbial_cn {
+            if !valid(v) || v < f32::MIN_POSITIVE as f64 {
+                return Err(D::Error::custom(
+                    "coupled.microbial_cn must be positive, finite and within normal f32 range",
+                ));
+            }
+            p.microbial_cn = v;
+        }
+        Ok(p)
+    }
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -286,6 +353,9 @@ impl Config {
         let mut m: Manifest = parse(path)?;
         let dir = path.parent().unwrap_or(Path::new("."));
         let r = m.denitrification;
+        if r.coupled.is_some() && r.model != "coupled" {
+            return Err("[denitrification.coupled] requires model = \"coupled\"".into());
+        }
         if m.schema_version != 1
             || m.ofe.len() != count
             || !matches!(r.model.as_str(), "soiln" | "stock" | "coupled")
@@ -457,5 +527,39 @@ impl Config {
             air,
             sites,
         })
+    }
+}
+
+#[cfg(test)]
+mod calibration_tests {
+    use super::*;
+
+    #[test]
+    fn optional_calibration_preserves_defaults_and_rejects_bad_values() {
+        let defaults = coupled::Parameters::default();
+        let parse =
+            |s: &str| toml::from_str::<Reaction>(&format!("model='coupled'\n[coupled]\n{s}"));
+        assert_eq!(parse("").unwrap().coupled, Some(defaults));
+        let p = parse("efficiency=0.7").unwrap().coupled.unwrap();
+        assert_eq!(
+            p,
+            coupled::Parameters {
+                efficiency: 0.7,
+                ..defaults
+            }
+        );
+        for bad in [
+            "decay_multiplier=-1",
+            "efficiency=1.1",
+            "microbial_cn=0",
+            "turnover_rate=nan",
+            "turnover_return=-0.1",
+            "fresh_retained=1.01",
+            "ammonium_share=inf",
+            "gas_rate=-0.001",
+            "unknown=0.5",
+        ] {
+            assert!(parse(bad).is_err(), "{bad}");
+        }
     }
 }
