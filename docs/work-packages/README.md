@@ -2,7 +2,8 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Tested in Rust | [Experimental surface residue model](20261212_surface_implementation/package.md) | Check crop-specific chemistry and N competition against withheld observations before backport. |
+| Investigated | [Surface field check and crop competition](20261212_surface_field/package.md) | Constrain seasonal exchange with the topsoil using matched residue and mineral N observations. |
+| Tested in Rust | [Experimental surface residue model](20261212_surface_implementation/package.md) | See the surface field check above. Hold the Forest backport. |
 | Tested in isolation | [Surface residue C and N](20261212_surface_residue/package.md) | See the experimental Rust implementation above for the two-fraction pool. |
 | Rust and local Forest backport | [Coupled N and C calibration](20261212_coupled_calibration/package.md) | See the independent surface residue experiment. Keep production defaults pending independent prediction. |
 | Tested | [Nitrate isotope dilution](20261212_nitrate_dilution/package.md) | See the joint calibration experiment. |

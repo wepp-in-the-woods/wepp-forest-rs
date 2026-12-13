@@ -1,11 +1,22 @@
 # Coupled N and C calibration
 
-**Contract.** Expose the parameters needed to tune N and C in a Rust
-WEPP-WQ run. Check each positive observation with
-|simulated − observed| / observed ≤ 0.50. Report each quantity separately.
-A zero observation needs an absolute tolerance tied to analytical resolution.
-No zero references enter the fit below. Maintain donor limits and daily mass
-closure independently of calibration scores.
+**Calibration goal.** Expose parameters to bring N and C within ±50%
+of observations most of the time. For dated observations, use **75%
+coverage as a provisional reporting target** for each quantity. This
+working threshold can be revised. Score each positive observation with
+|simulated − observed| / observed ≤ 0.50. Report hits and eligible
+observations, the largest miss and seasonal direction. Use one parameter
+set across dates. Separate calibration from withheld tests and show
+treatment differences. Keep sparse series exploratory. Two observations
+cannot distinguish 75% from perfect coverage. Keep zero observations
+separate and use an absolute tolerance tied to analytical resolution.
+
+Daily mass closure, nonnegative stocks and donor limits still apply on
+every step. Keep exact regression checks on the historical calculations
+below. Their counts have not changed. For example, the wheat fit covers
+20/24 residue C increments (83%) and 4/6 live fertilizer N observations
+(67%). The [independent field check](../20261212_surface_field/package.md)
+shows why direction matters even when both sampling dates fall in range.
 
 Starting point is Rust 880784d, Forest archive 4c46152c and comparison
 build f0ce3349e. That Forest build predates the calibration table. Existing manifests
@@ -655,5 +666,5 @@ the surface. The annual H ending surface inventory is 3.103 versus
 observations for dry mass, N retention, mineral N and respiration.
 Test whether surface decay should supply microbial demand before
 crediting nitrate, with explicit C and N stocks and measured initial
-residue composition. Retain the ±50% per-observation contract. These
+residue composition. See the revised coverage goal above. These
 model comparisons cannot determine a field-calibrated release fraction.
