@@ -1,5 +1,5 @@
 //! Forest INFILE, IRINPT, IRRIG and DEPLET. Dates are simulation years.
-use super::soil::Layer;
+use super::{furrow::Supply, soil::Layer};
 use openwepp_input_contract::parsers::{irrigation_depletion as dep, irrigation_fixeddate as fix};
 use std::{collections::BTreeMap, error::Error, path::Path};
 
@@ -8,6 +8,7 @@ pub(super) struct Application {
     pub depth: f32,
     pub rate: f32,
     nozzle: f32,
+    pub furrow: Option<Supply>,
 }
 
 impl Application {
@@ -29,6 +30,7 @@ impl Application {
             depth: depth.min(86400. * rate),
             rate,
             nozzle,
+            furrow: None,
         })
     }
 }
@@ -45,11 +47,15 @@ impl Schedule {
         fixed: Option<&str>,
         depletion: Option<&str>,
         ofes: usize,
+        furrow: bool,
     ) -> Result<Self, Box<dyn Error>> {
+        if furrow && ofes != 1 {
+            return Err("furrow irrigation requires one OFE".into());
+        }
         let mut schedule = Self::default();
         if let Some(name) = fixed {
             let file = fix::parse_fixeddate_file(dir.join(name), fix::ParseMode::Compatibility)?;
-            schedule.load_fixed(file, ofes)?;
+            schedule.load_fixed(file, ofes, furrow)?;
         }
         if let Some(name) = depletion {
             let options = dep::IrrigationDepletionParserOptions {
@@ -58,7 +64,11 @@ impl Schedule {
                 // Its own end can be zero (termination) or later than the
                 // next OFE's end, so it is not the stream ordering key.
                 enforce_continuation_order: false,
-                expected_system_type: Some(dep::IrrigationSystemType::Sprinkler),
+                expected_system_type: Some(if furrow {
+                    dep::IrrigationSystemType::Furrow
+                } else {
+                    dep::IrrigationSystemType::Sprinkler
+                }),
                 ..dep::IrrigationDepletionParserOptions::compatibility()
             };
             let file = dep::parse_irrigation_depletion_from_path(
@@ -67,22 +77,31 @@ impl Schedule {
                 &Default::default(),
             )?;
             if !file.initialization_complete
-                || file.max_depth_m.is_none()
+                || (!furrow && file.max_depth_m.is_none())
                 || file.periods.iter().any(|r| {
                     r.element_id > ofes || (r.start_doy > 0 && r.depletion_trigger_ratio <= 0.)
                 })
             {
-                return Err("invalid sprinkler depletion schedule".into());
+                return Err("invalid irrigation depletion schedule".into());
             }
             let mut ends = vec![None; ofes];
             for period in &file.periods {
+                if let dep::IrrigationPeriodData::Furrow(data) = &period.data
+                    && period.start_doy > 0
+                    && (data.surge_code != 1
+                        || data.end_element_id != 1
+                        || data.fill_ratio <= 0.
+                        || data.supply_duration_s <= 0.
+                        || data.supply_rate_m3_per_s <= 0.)
+                {
+                    return Err("expected a steady single-OFE furrow depletion supply".into());
+                }
                 let last = &mut ends[period.element_id - 1];
-                if let Some(end) = *last {
-                    if end == (0, 0)
-                        || (period.start_doy != 0 && (period.start_year, period.start_doy) <= end)
-                    {
-                        return Err("overlapping or terminated sprinkler depletion period".into());
-                    }
+                if let Some(end) = *last
+                    && (end == (0, 0)
+                        || (period.start_doy != 0 && (period.start_year, period.start_doy) <= end))
+                {
+                    return Err("overlapping or terminated irrigation depletion period".into());
                 }
                 *last = Some((period.end_year, period.end_doy));
             }
@@ -95,41 +114,69 @@ impl Schedule {
         &mut self,
         file: fix::FixedDateIrrigationFile,
         ofes: usize,
+        furrow: bool,
     ) -> Result<(), Box<dyn Error>> {
         if file.itemp != ofes
-            || file.jtemp != 1
+            || file.jtemp != if furrow { 2 } else { 1 }
             || !file.initial_dates_complete
             || !file.event_stream_complete
         {
-            return Err("expected a complete fixed sprinkler schedule for this hillslope".into());
+            return Err("expected a complete fixed irrigation schedule for this hillslope".into());
         }
         // Unit 14 contains one pending date per OFE, then a single stream
         // of applications and replacement dates in simulation order.
         let mut pending = file.initial_records;
         for (i, row) in pending.iter().enumerate() {
             if row.ofeflg != i + 1 {
-                return Err("fixed sprinkler OFE order mismatch".into());
+                return Err("fixed irrigation OFE order mismatch".into());
             }
         }
         for event in file.events {
-            let fix::FixedDateEvent::Sprinkler(event) = event else {
-                return Err("expected sprinkler application".into());
+            let (next, application) = match event {
+                fix::FixedDateEvent::Sprinkler(e) if !furrow => (
+                    e.next_record,
+                    Application::checked(e.irdept as f32, e.irint as f32, e.nozzle as f32)?,
+                ),
+                fix::FixedDateEvent::Furrow(e) if furrow => {
+                    let [row] = e.rows.as_slice() else {
+                        return Err("only one steady furrow supply is supported".into());
+                    };
+                    if !(row.tstart >= 0.
+                        && row.tend > row.tstart
+                        && row.tend <= 86400.
+                        && row.qspply > 0.)
+                    {
+                        return Err("invalid furrow supply or times".into());
+                    }
+                    (
+                        e.next_record,
+                        Application {
+                            furrow: Some(Supply {
+                                flow: row.qspply as f32,
+                                start: row.tstart as f32,
+                                duration: row.tend as f32 - row.tstart as f32,
+                                deficit: None,
+                            }),
+                            ..Default::default()
+                        },
+                    )
+                }
+                _ => return Err("application does not match irrigation system".into()),
             };
             let date = pending
                 .iter_mut()
                 .filter(|r| r.irday != 0)
                 .min_by_key(|r| (r.iryr, r.irday, r.ofeflg))
-                .ok_or("application after fixed sprinkler termination")?;
-            let next = event.next_record;
+                .ok_or("application after fixed irrigation termination")?;
+
             if next.ofeflg != date.ofeflg
                 || date.iryr == 0
                 || date.irday > 366
                 || (next.irday != 0 && (next.iryr, next.irday) <= (date.iryr, date.irday))
             {
-                return Err("invalid fixed sprinkler continuation".into());
+                return Err("invalid fixed irrigation continuation".into());
             }
-            let application =
-                Application::checked(event.irdept as f32, event.irint as f32, event.nozzle as f32)?;
+
             self.fixed
                 .entry((date.iryr, date.irday as i32))
                 .or_default()
@@ -137,7 +184,7 @@ impl Schedule {
             *date = next;
         }
         if pending.iter().any(|date| date.irday != 0) {
-            return Err("missing fixed sprinkler application".into());
+            return Err("missing fixed irrigation application".into());
         }
         Ok(())
     }
@@ -169,11 +216,17 @@ impl Schedule {
         }) else {
             return Ok(Application::default());
         };
-        let dep::IrrigationPeriodData::Sprinkler(data) = &period.data else {
-            return Err("expected sprinkler depletion period".into());
+        let ratio = match &period.data {
+            dep::IrrigationPeriodData::Sprinkler(data) => data.depth_ratio,
+            dep::IrrigationPeriodData::Furrow(data) => {
+                if incoming > 0. {
+                    return Ok(Application::default());
+                }
+                data.fill_ratio
+            }
         };
         let (fraction, deficit) = depletion(layers, root, incoming);
-        let depth = deficit * data.depth_ratio as f32;
+        let depth = deficit * ratio as f32;
         let min = if file.min_depth_m < 0.001 {
             0.025
         } else {
@@ -183,11 +236,22 @@ impl Schedule {
             return Ok(Application::default());
         }
         *already_applied = true;
-        Application::checked(
-            depth.min(file.max_depth_m.unwrap() as f32),
-            data.rate_m_per_s as f32,
-            data.nozzle_factor as f32,
-        )
+        match &period.data {
+            dep::IrrigationPeriodData::Furrow(data) => Ok(Application {
+                furrow: Some(Supply {
+                    flow: data.supply_rate_m3_per_s as f32,
+                    start: 0.,
+                    duration: data.supply_duration_s as f32,
+                    deficit: Some(depth),
+                }),
+                ..Default::default()
+            }),
+            dep::IrrigationPeriodData::Sprinkler(data) => Application::checked(
+                depth.min(file.max_depth_m.unwrap() as f32),
+                data.rate_m_per_s as f32,
+                data.nozzle_factor as f32,
+            ),
+        }
     }
 }
 
@@ -227,9 +291,50 @@ fn depletion(layers: &[Layer], root: f32, incoming: f32) -> (f32, f32) {
     )
 }
 
+// CONTIN resets IRRUND with RUNOFF. SEDOUT subtracts only today's
+// irrigation before classifying the remainder.
+pub(super) fn partition(q: f32, tailwater: f32, melt: bool) -> [f32; 3] {
+    let rest = (q - tailwater).max(0.);
+    if melt && tailwater == 0. {
+        [0., rest, 0.]
+    } else {
+        [rest, 0., tailwater]
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn irrigation_is_local_to_the_runoff_day() {
+        for (q, irrigation, melt, expected) in [
+            (1.509154, 1.509154, false, [0., 0., 1.509154]),
+            (0., 0., false, [0.; 3]),
+            (3.819422, 3.819422, false, [0., 0., 3.819422]),
+            (0.9565762, 0., true, [0., 0.9565762, 0.]),
+            (6.023517, 0., true, [0., 6.023517, 0.]),
+            (3., 2., false, [1., 0., 2.]),
+        ] {
+            let actual = partition(q, irrigation, melt);
+            assert_eq!(actual, expected);
+            assert_eq!(actual.iter().sum::<f32>(), q);
+        }
+    }
+
+    #[test]
+    fn furrow_rejects_multiple_supplies_and_keeps_the_single_interval() {
+        let parse = |rows: &str| {
+            let text = format!("95.7\n1 2 2\n1 180 1\n{rows}\n1 0 0\n");
+            let file = fix::parse_fixeddate_str(&text, fix::ParseMode::Compatibility).unwrap();
+            let mut schedule = Schedule::default();
+            schedule.load_fixed(file, 1, true)?;
+            schedule.application((1, 180), 1, &[], 0., 0., &mut false)
+        };
+        let s = parse("1\n0.001 1200 4800").unwrap().furrow.unwrap();
+        assert_eq!((s.start, s.duration, s.flow), (1200., 3600., 0.001));
+        assert!(parse("2\n0.001 0 3600\n0.001 7200 10800").is_err());
+    }
 
     #[test]
     fn sprinkler_checks_rate_and_limits_operation_to_one_day() {
@@ -246,7 +351,7 @@ mod tests {
         let input = "95.7\n2 1 2\n1 365 1\n2 365 1\n0.000005 0.025 0.5\n1 1 2\n0.000005 0.01 1\n2 0 0\n0.000005 0.02 1\n1 0 0\n";
         let file = fix::parse_fixeddate_str(input, fix::ParseMode::Compatibility).unwrap();
         let mut schedule = Schedule::default();
-        schedule.load_fixed(file, 2).unwrap();
+        schedule.load_fixed(file, 2, false).unwrap();
         let get = |date, ofe| {
             schedule
                 .application(date, ofe, &[], 0., 0., &mut false)

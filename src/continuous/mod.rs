@@ -5,14 +5,15 @@ mod contour;
 mod daily_et;
 mod erosion;
 mod frost;
+mod furrow;
 mod hbp;
 mod heat_units;
 mod interception;
+mod irrigation;
 mod perennial;
 mod plant;
 mod soil;
 mod solar;
-mod sprinkler;
 pub mod tile;
 mod tillage;
 mod winter;
@@ -95,6 +96,8 @@ struct Transfer {
 
 struct Daily {
     irrigation: f32,
+    tailwater: f32,
+    furrow_inflow: f32,
     nozzle_energy: f32,
     chemistry: Option<wq::Host>,
     contour: Option<contour::Contour>,
@@ -166,14 +169,20 @@ pub fn run_output(
     if lines.len() < 12 || lines.get(2..4) != Some(&["1", "1"][..]) {
         return Err("expected a continuous hillslope run control".into());
     }
-    let (files, fixed, depletion, years) = match lines.as_slice() {
-        [files @ .., "0", years, "0"] => (files, None, None, years),
-        [files @ .., "1", fix, years, "0"] => (files, Some(*fix), None, years),
-        [files @ .., "2", dep, years, "0"] => (files, None, Some(*dep), years),
-        [files @ .., "3", dep, fix, years, "0"] => (files, Some(*fix), Some(*dep), years),
+    let (files, fixed, depletion, years, furrows) = match lines.as_slice() {
+        [files @ .., "0", years, "0"] => (files, None, None, years, false),
+        [files @ .., kind @ ("1" | "4"), fix, years, "0"] => {
+            (files, Some(*fix), None, years, *kind == "4")
+        }
+        [files @ .., kind @ ("2" | "5"), dep, years, "0"] => {
+            (files, None, Some(*dep), years, *kind == "5")
+        }
+        [files @ .., kind @ ("3" | "6"), dep, fix, years, "0"] => {
+            (files, Some(*fix), Some(*dep), years, *kind == "6")
+        }
         _ => {
             return Err(
-                "expected a single hillslope block with rain or sprinkler irrigation".into(),
+                "expected a single hillslope block with irrigation option 0 through 6".into(),
             );
         }
     };
@@ -224,7 +233,7 @@ pub fn run_output(
     {
         return Err("management rotation does not cover this hillslope run".into());
     }
-    let schedule = sprinkler::Schedule::read(dir, fixed, depletion, slope.ofes.len())?;
+    let schedule = irrigation::Schedule::read(dir, fixed, depletion, slope.ofes.len(), furrows)?;
     let mut pm = pmetpara::parse_pmetpara_file(
         dir.join("pmetpara.txt"),
         pmetpara::PmetparaParseOptions {
@@ -704,7 +713,7 @@ pub fn run_output(
             soil_management.end_day(rain_m, mean, prior_irrigation);
             let erosion_frost =
                 erosion::daily_frost(frost.as_mut(), &column.layers[0], &mut ifrost)?;
-            let (mut ks, suction) = column.hydraulic();
+            let (mut ks, suction, dtheta) = column.infiltration_parameters();
             if let Some(f) = &frost {
                 let warm = d.tmax + d.tmin > 0.;
                 let rain = d.prcp as f32;
@@ -790,20 +799,68 @@ pub fn run_output(
                     &mut transfer.depletion_applied,
                 )?
             } else {
-                sprinkler::Application::default()
+                irrigation::Application::default()
             };
-            let irrigation = application.depth;
+            let mut surface = event::Surface {
+                canopy_height_m: plant.height,
+                initial_roughness_m: initial_rough,
+                interrill_cover: inter,
+                max_height_m: crop.growth_line[7] as f32,
+                max_live_friction: crop.growth_line[4] as f32,
+                rill_cover: rill,
+                rill_spacing_m: spacing,
+                rill_width_m: width,
+                roughness_m: current_rough,
+                length_m: length,
+                slope: gradient,
+            };
+            let mut furrow = furrow::Event::default();
+            let mut furrow_inflow = 0.;
+            if let Some(supply) = application.furrow {
+                if contour.is_some() {
+                    return Err("contour furrow irrigation is unsupported".into());
+                }
+                let peak = if natural > 0.0001 {
+                    natural / storm_duration * d.ip as f32
+                } else {
+                    0.
+                };
+                if natural <= 0.001 && peak <= ks {
+                    let row = annual.map_or(0., |dates| annual::row_width(dates, crop));
+                    let field = furrow::Field {
+                        length,
+                        width: if row >= 0.2 { row } else { spacing.max(0.2) },
+                        ridge: ridge_height as f32,
+                        slope: gradient.max(0.001),
+                        ks,
+                        sm: suction,
+                        dtheta,
+                        friction: event::rill_friction(&surface),
+                    };
+                    furrow = field
+                        .irrigate(supply)
+                        .map_err(|e| format!("year {year} day {julian}: {e}"))?;
+                    if furrow.runoff > 0. {
+                        furrow_inflow = supply.flow / field.width;
+                    }
+                    if trace == Some((year, julian)) {
+                        eprintln!("{field:?} {supply:?} {furrow:?}");
+                    }
+                }
+            }
+            let irrigation = application.depth + furrow.applied;
             if irrigation > 0. && winter_input && natural > 0. {
                 return Err(format!(
-                    "simultaneous sprinkler and winter melt on OFE {}, year {year}, day {julian}",
+                    "simultaneous irrigation and winter melt on OFE {}, year {year}, day {julian}",
                     index + 1
                 )
                 .into());
             }
-            if irrigation > 0. && natural + irrigation > 0.5 {
+            if application.depth > 0. && natural + irrigation > 0.5 {
                 return Err("combined rain and sprinkler supply exceeds 500 mm".into());
             }
-            prior_irrigation = irrigation;
+            prior_irrigation = application.depth;
+            let overhead = natural + application.depth;
             let liquid = natural + irrigation;
             let melt_event = winter_input && irrigation == 0.;
             // Forest DISAG averages hourly melt across the hydraulically
@@ -826,7 +883,7 @@ pub fn run_output(
             };
             let (shape, event_liquid) = if melt_event {
                 (event::melt_shape(&event_hourly)?, event_hourly.iter().sum())
-            } else if irrigation > 0. {
+            } else if application.depth > 0. {
                 (
                     openwepp_climate_runtime_adapter::forest_sprinkler_shape(
                         natural,
@@ -849,27 +906,14 @@ pub fn run_output(
                     rain_m,
                 )
             };
-            if frost.is_some() && !melt_event && liquid > 0. {
+            if frost.is_some() && !melt_event && overhead > 0. {
                 soil::accumulate_rain_energy(&mut kinetic_energy, &shape);
             }
-            let mut surface = event::Surface {
-                canopy_height_m: plant.height,
-                initial_roughness_m: initial_rough,
-                interrill_cover: inter,
-                max_height_m: crop.growth_line[7] as f32,
-                max_live_friction: crop.growth_line[4] as f32,
-                rill_cover: rill,
-                rill_spacing_m: spacing,
-                rill_width_m: width,
-                roughness_m: current_rough,
-                length_m: length,
-                slope: gradient,
-            };
             // IDAT uses the live shoots present at the start of the event.
             let carry = annual_state.carry;
             let mut plant_int = 0.;
             let mut residue_int = 0.;
-            if liquid > 0. && (!melt_event || liquid > 0.0001) {
+            if overhead > 0. && (!melt_event || overhead > 0.0001) {
                 let live_mass = if active_growth {
                     perennial
                         .as_ref()
@@ -884,7 +928,7 @@ pub fn run_output(
                     0.
                 };
                 (plant_int, residue_int) =
-                    interception::allocate(liquid, carry, requested, residue);
+                    interception::allocate(overhead, carry, requested, residue);
             }
             // ROCHEK uses the interception stores after IDAT, before WATBAL
             // debits any carried interception on a dry receiver.
@@ -902,7 +946,7 @@ pub fn run_output(
             let layers: Vec<_> = column.layers.iter().map(|l| [l.ul, l.ice, l.st]).collect();
             let duration = if melt_event {
                 event_hourly.iter().filter(|v| **v > 0.).count() as f32 * 3600.
-            } else if irrigation > 0. {
+            } else if application.depth > 0. {
                 (irrigation / application.rate).max(if natural > 0. { storm_duration } else { 0. })
             } else {
                 storm_duration
@@ -980,7 +1024,9 @@ pub fn run_output(
             } else {
                 None
             };
-            let (rows, storm, mut q) = if let Some(row) = routed_row {
+            let (rows, storm, mut q) = if furrow.applied > 0. {
+                (vec![event::Row::default()], furrow.runoff, furrow.runoff)
+            } else if let Some(row) = routed_row {
                 surface = row.surface;
                 alpha = event::alpha(&surface);
                 equivalent_alpha = alpha;
@@ -1105,7 +1151,12 @@ pub fn run_output(
                 }
             }
             let surface_volume = storm_volume + returnflow * length;
-            q = surface_volume / total_length;
+            q = if furrow.applied > 0. {
+                // One OFE. Keep the FURRUN depth without an area round trip.
+                furrow.runoff + returnflow
+            } else {
+                surface_volume / total_length
+            };
             let surplus_depth = returnflow * length / effective;
             // IRS adds WATBAL return to the equivalent-plane peak solve on
             // a wet multi-OFE day, including when GRNA already produced runoff.
@@ -1152,20 +1203,21 @@ pub fn run_output(
                 rain_duration: surplus_duration,
             };
             let ponds = event::multiple_ponds(&rows) || (contour.is_some() && melt_event);
-            let (rain_peak, excess_profile) =
-                if storm == 0. && prior_length > 0. && storm_volume > 0. && !augmented {
-                    transfer.excess.runon(
-                        transfer.surface_volume / prior_length,
-                        storm_volume / effective,
-                        effective,
-                        alpha,
-                    )
-                } else {
-                    // IRS clears DURRE when GRNA produces no local runoff.
-                    // ROCHEK runon can still supply volume for the peak solve.
-                    let peak_rows = if storm > 0. { rows.as_slice() } else { &[] };
-                    forcing.solve(peak_rows, ponds, 3.63e-8, &mut candidate)
-                };
+            let (rain_peak, excess_profile) = if furrow.applied > 0. {
+                (furrow.peak, Default::default())
+            } else if storm == 0. && prior_length > 0. && storm_volume > 0. && !augmented {
+                transfer.excess.runon(
+                    transfer.surface_volume / prior_length,
+                    storm_volume / effective,
+                    effective,
+                    alpha,
+                )
+            } else {
+                // IRS clears DURRE when GRNA produces no local runoff.
+                // ROCHEK runon can still supply volume for the peak solve.
+                let peak_rows = if storm > 0. { rows.as_slice() } else { &[] };
+                forcing.solve(peak_rows, ponds, 3.63e-8, &mut candidate)
+            };
             // On total reinfiltration ROCHEK backs KPLANE up one OFE. If
             // GRNA ran on the receiver, TP(2) is now the receiver's flag.
             let terminating_ponds =
@@ -1175,7 +1227,9 @@ pub fn run_output(
                 transfer.group_origin = Some(candidate);
             }
             transfer.excess = excess_profile;
-            let event_duration = if mixed {
+            let event_duration = if furrow.runoff > 0. && returnflow == 0. {
+                furrow.duration
+            } else if mixed {
                 let peak = event::mixed_peak_from_origin(
                     &surface,
                     &rows,
@@ -1349,7 +1403,13 @@ pub fn run_output(
             stored = closing;
             Ok(Daily {
                 irrigation,
-                nozzle_energy: application.energy(natural),
+                tailwater: furrow.runoff,
+                furrow_inflow,
+                nozzle_energy: if furrow.applied > 0. {
+                    0.
+                } else {
+                    application.energy(natural)
+                },
                 winter_trace: if melt_event && rain_m <= winter::TRACE_LIMIT {
                     rain_m
                 } else {
@@ -1458,12 +1518,18 @@ pub fn run_output(
         writeln!(
             out,
             "ofe,simulation_year,julian_day,precipitation_mm,runoff_mm,snow_water_mm,lateral_flow_mm,soil_water_total_mm,liquid_input_mm,storm_runoff_mm,transpiration_mm,evaporation_mm,deep_percolation_mm,surface_runon_mm,subsurface_runon_mm,qofe_mm,rill_width_m,sed_leave_kg_m,peak_mm_h{}{}",
-            if tiles {
+            if tiles || furrows {
                 ",storage_change_mm,winter_trace_mm,tile_mm"
             } else {
                 ""
             },
-            if irrigated { ",irrigation_mm" } else { "" }
+            if furrows {
+                ",irrigation_mm,rain_runoff_mm,snow_runoff_mm,irrigation_runoff_mm"
+            } else if irrigated {
+                ",irrigation_mm"
+            } else {
+                ""
+            }
         )?;
     }
 
@@ -1705,7 +1771,7 @@ pub fn run_output(
                 write!(out, ",{}", value)?;
             }
             write!(out, ",{},{},{}", widths[index], sediment, peak * 3.6e6)?;
-            if tiles {
+            if tiles || furrows {
                 write!(
                     out,
                     ",{},{},{}",
@@ -1716,6 +1782,11 @@ pub fn run_output(
             }
             if irrigated {
                 write!(out, ",{}", day.irrigation * 1000.)?;
+                if furrows {
+                    let [rain, snow, irr] =
+                        irrigation::partition(day.q, day.tailwater, day.melt && day.water[5] > 0.);
+                    write!(out, ",{},{},{}", rain * 1000., snow * 1000., irr * 1000.)?;
+                }
             }
             writeln!(out)?;
         }

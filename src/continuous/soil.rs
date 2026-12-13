@@ -403,6 +403,10 @@ impl Column {
         })
     }
     pub fn hydraulic(&self) -> (f32, f32) {
+        let (ks, sm, _) = self.infiltration_parameters();
+        (ks, sm)
+    }
+    pub fn infiltration_parameters(&self) -> (f32, f32, f32) {
         let a = &self.layers[0];
         let b = &self.layers[1];
         let por = a.por * (a.dz / (a.dz + b.dz)) + b.por * (b.dz / (a.dz + b.dz));
@@ -437,7 +441,7 @@ impl Column {
             let lambda = (a.theta_fc.ln() - a.wp.ln()) / (1500f32.ln() - 33f32.ln());
             ks = ((ks * 3.6e6) * (sat / limit).powf(2. * lambda + 3.)).max(lower) / 3.6e6;
         }
-        (ks, (limit - sat) * sf)
+        (ks, (limit - sat) * sf, limit - sat)
     }
     // FRZW (ice) is relative to the dry point of frozen soil. Adding
     // the full layer dry-point stock restores that offset at any depth.

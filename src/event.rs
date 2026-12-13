@@ -33,18 +33,26 @@ pub struct Surface {
     pub slope: f32,
 }
 
+fn live_friction(surface: &Surface) -> f32 {
+    if surface.max_height_m > 0. {
+        surface.canopy_height_m / surface.max_height_m * surface.max_live_friction
+    } else {
+        0.
+    }
+}
+
+pub(crate) fn rill_friction(surface: &Surface) -> f32 {
+    4.5 * surface.rill_cover.powf(1.5544) + live_friction(surface) + 1.11
+}
+
 fn equivalent_friction(surface: &Surface) -> f32 {
     let relative_roughness = (surface.roughness_m / surface.initial_roughness_m).min(1.);
     let initial = (3.024 - 5.042 * (-161. * surface.initial_roughness_m).exp()).exp();
     let rough = 0.5 * initial.powf(1.128) * (-3.088 * (1. - relative_roughness)).exp();
-    let live = if surface.max_height_m > 0. {
-        surface.canopy_height_m / surface.max_height_m * surface.max_live_friction
-    } else {
-        0.
-    };
+    let live = live_friction(surface);
     let interrill =
         rough.max(4.07) - 4.07 + 14.5 * surface.interrill_cover.powf(1.5544) + 4.07 + live;
-    let rill = 4.5 * surface.rill_cover.powf(1.5544) + live + 1.11;
+    let rill = rill_friction(surface);
     let fraction = surface.rill_width_m / surface.rill_spacing_m;
     if fraction < 1. {
         interrill + fraction * (rill - interrill)
