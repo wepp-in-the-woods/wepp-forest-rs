@@ -52,6 +52,19 @@ impl Litter {
     }
 
     pub fn step(&mut self, d: &LayerDay, trial: &Trial) -> Flow {
+        self.step_with_turnover(d, trial, 0.05, 0.5)
+    }
+
+    // Only the part returned immediately can support today's growth.
+    // The caller accounts for retained and delayed N separately.
+    pub fn step_with_turnover(
+        &mut self,
+        d: &LayerDay,
+        trial: &Trial,
+        rate: f64,
+        immediate: f64,
+    ) -> Flow {
+        assert!((0.0..=1.).contains(&rate) && (0.0..=1.).contains(&immediate));
         let Some((wet, activity)) = d.conditions() else {
             return Flow::default();
         };
@@ -75,9 +88,9 @@ impl Litter {
         };
         let potential = [(c - sc) * fast, sc * slow];
         let release = [(d.fresh - sn) * fast, sn * slow];
-        let turnover = 0.05 * activity * d.live;
-        let turnover_c = 0.05 * activity * self.live_c;
-        let nh4 = d.ammonium + 0.5 * turnover;
+        let turnover = rate * activity * d.live;
+        let turnover_c = rate * activity * self.live_c;
+        let nh4 = d.ammonium + immediate * turnover;
         let supply = nh4 + d.nitrate;
         // DSSAT soil SOM1 response, applied only to today's growth.
         // The incubation geometry is 1.25 g/cm3.
