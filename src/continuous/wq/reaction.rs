@@ -620,6 +620,68 @@ fn exchange(b: &mut Pool, f: &mut Flux, pai: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pullman_peas_fix_only_the_deficit_after_rooted_uptake() {
+        // Forest 86924d1f computeNitrogenUptake, soiln year 9 day 208.
+        // Bottom (mm), entering nitrate (kg N/ha), total liquid water (mm).
+        let inputs = [
+            (100., 0.0192845277, 13.4000006),
+            (200., 0.00475460337, 13.4194422),
+            (400., 0.00838830136, 28.2575054),
+            (600., 0.00730746752, 33.6803474),
+            (800., 12.866787, 57.0827827),
+            (1000., 19.8020477, 53.3994827),
+            (1200., 12.8259344, 41.6833878),
+            (1400.00012, 9.82462788, 40.1215858),
+            (1600.00012, 4.16202068, 39.1145096),
+            (1800.00024, 1.71299779, 38.6674843),
+        ];
+        let mut layers = vec![super::super::test_layers().remove(0); inputs.len()];
+        let mut top = 0.;
+        for (l, (bottom, _, liquid)) in layers.iter_mut().zip(inputs) {
+            l.dz = ((bottom - top) / 1000.) as f32;
+            // Fixation uses only the profile sum of field capacity (521.940125 mm).
+            l.theta_fc = (521.940125 / 1800.00024) as f32;
+            l.wp = 0.;
+            l.st = (liquid / 1000.) as f32;
+            top = bottom;
+        }
+        let mut n = Species {
+            id: 1,
+            soil: inputs
+                .map(|(_, mobile, _)| Pool {
+                    mobile,
+                    ..Default::default()
+                })
+                .into(),
+            plant: 176.357574,
+            surface: 0.,
+            snow: [0.; 2],
+            stress: 1.,
+            flux: Flux::default(),
+            opening: 0.,
+        };
+        let heat = 0.505521834;
+        let demand = 178.722626;
+        let estimated = concentration(&[0.05, 0.03, 0.02], heat) * 6069.20166;
+        assert!((estimated - demand).abs() < 0.00005);
+        let before = n.total();
+        let deficit = demand - n.plant;
+        let taken = uptake(&mut n, &layers, 614.924988, 20., deficit);
+        // All nitrate above 600 mm plus the rooted fraction of layer five.
+        let accessible =
+            inputs[..4].iter().map(|x| x.1).sum::<f64>() + inputs[4].1 * (614.924988 - 600.) / 200.;
+        assert!((taken - accessible).abs() < 1e-6);
+        assert!((taken - 0.999918103).abs() < 2e-6);
+        assert!((n.total() - before).abs() < 1e-10);
+        let fixed = fixation(heat, &layers, &n, deficit - taken);
+        assert!((fixed - 1.104129314).abs() < 2e-6);
+        assert!(n.plant + fixed <= demand);
+        assert_eq!(fixation(heat, &layers, &n, 0.), 0.);
+        assert_eq!(fixation(heat, &layers, &n, 10.), 6.);
+    }
+
     #[test]
     fn grain_and_silage_match_the_native_harvest_with_equal_donors() {
         // Forest 86924d1f harvestKillOperation with the entering Rust stocks.

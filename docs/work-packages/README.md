@@ -2,7 +2,8 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Audited | [First release feature audit](20261212_release_audit/package.md) | Start fixed-date sprinkler irrigation with the barley control. Track mature agriculture separately from WEPPpy cutover. |
+| Investigated | [Pullman nitrogen fixation](20261212_wq_fixation/package.md) | Check dry residue accounting through harvest and tillage before changing any equations. |
+| Audited | [First release feature audit](20261212_release_audit/package.md) | Agricultural ports queued behind hillslope chemistry. Keep WEPPpy cutover separate. |
 | Investigated | [Hillslope chemistry across rotations](20261212_wq_rotation/package.md) | Retain harvest, stress, spray and budget checks. Full production histories differ. |
 | P release repaired | [Hillslope chemistry parity](20261212_wq_parity/package.md) | See the [rotation comparison](20261212_wq_rotation/package.md) for N and P carryover. |
 | Closed | [Tile drainage and watershed inputs](20261212_tile_inlet/package.md) | Forest hydraulic parity verified on the reference histories. Retain daily, hourly, rotating, disabled and spray regressions. |
