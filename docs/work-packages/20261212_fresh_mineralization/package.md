@@ -1,6 +1,6 @@
 # Pullman fresh organic nitrogen
 
-**Investigated.** With identical inputs the largest daily difference in
+**Hillslope chemistry audit closed.** With identical inputs the largest daily difference in
 gross fresh N release was 0.000080 kg N/ha or less across both 30-year
 histories. Net nitrate still differs because Rust immobilizes nitrate.
 The full production runs also place harvest N in different pools.
@@ -143,5 +143,9 @@ respective controls.
 documented. Keep the [separate inventories](../20261212_dry_residue/package.md)
 and existing donor bounds. The comparisons establish arithmetic and
 transfer behavior, without field validation or full nitrogen parity.
-Reopen for independent evidence of a defect. The next recommended
-release task is the [fixed-date sprinkler check](../20261212_release_audit/package.md#implementation-order).
+Retain the [rotation and spray comparisons](../20261212_wq_rotation/package.md)
+and the [tile checks](../20261212_tile_inlet/package.md). Reopen for
+independent evidence of a defect. No further chemistry development
+or field calibration is scheduled. The next assignment is
+[watershed parity and validation](../20261212_watershed_validation/package.md).
+Watershed chemistry remains deferred until the WEPPpy cutover.

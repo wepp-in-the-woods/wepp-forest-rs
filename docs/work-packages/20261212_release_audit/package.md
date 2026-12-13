@@ -1,12 +1,19 @@
 # First release feature audit
 
-**Audit complete. The mature agricultural scope is still open.** The current
+**Feature inventory complete.** The current
 CLI can run continuous rainfed cropland, disturbed land represented with
 cropland inputs, hillslope chemistry and selected channel networks. It
 rejects established irrigation, tillage, yield and contour inputs that
-activate real calculations in Forest. The [implementation order](#implementation-order)
-below is a recommendation for a standalone release. The WEPPpy cutover
-and watershed chemistry remain separate decisions.
+activate real calculations in Forest. The [hillslope chemistry audit](../20261212_fresh_mineralization/package.md)
+is closed with known nitrogen differences. [Watershed parity and validation](../20261212_watershed_validation/package.md)
+come next. Watershed chemistry and WEPPpy cutover remain deferred.
+
+Agricultural work is queued for the Rust port only. Limit it to mature
+features already implemented and exercised in the WEPP Forest fork.
+The upstream manual, openWEPP or a WEPPpy template can help identify
+an input, but cannot qualify a feature by itself. Do not add features
+to Forest to fill a gap. The [order below](#implementation-order)
+applies within that deferred agricultural scope.
 
 I counted a feature as mature when a documented user input drives a live
 Forest calculation and a reproducible case demonstrates its effect.
@@ -120,7 +127,7 @@ WEPPpy integration still needs the following work at cutover.
 
 ## Implementation order
 
-1. **Start with fixed-date sprinklers.** Use the 25 mm event and its
+1. **Fixed-date sprinklers in Rust.** Use the 25 mm event and its
    dryland control. Inspect the vendored irrigation readers, then follow
    Forest `infile → irinpt → irrig` and the downstream water and erosion
    updates. Preserve rainfall separately, debit and credit water once,

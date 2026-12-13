@@ -2,14 +2,15 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Investigated | [Pullman fresh organic N](20261212_fresh_mineralization/package.md) | Retain the matched gross release and nitrate donor checks. Production histories differ. |
+| Flat channel repaired | [Watershed parity and validation](20261212_watershed_validation/package.md) | Isolate sediment conversions and Grand Lake transmission losses on shared passes. |
+| Closed | [Hillslope chemistry audit](20261212_fresh_mineralization/package.md) | Retain rotation, donor, stress, spray and tile checks. Nitrogen histories differ. Watershed chemistry remains deferred. |
 | Investigated | [Harvest, root turnover and burial](20261212_dry_residue/package.md) | See the [matched fresh N check](20261212_fresh_mineralization/package.md). |
 | Investigated | [Pullman nitrogen fixation](20261212_wq_fixation/package.md) | See the [dry residue checks](20261212_dry_residue/package.md). |
-| Audited | [First release feature audit](20261212_release_audit/package.md) | Agricultural ports queued behind hillslope chemistry. Keep WEPPpy cutover separate. |
+| Audited | [First release feature audit](20261212_release_audit/package.md) | Watersheds first. Later agricultural ports are limited to mature routines already in the Forest fork. |
 | Investigated | [Hillslope chemistry across rotations](20261212_wq_rotation/package.md) | Retain harvest, stress, spray and budget checks. Full production histories differ. |
 | P release repaired | [Hillslope chemistry parity](20261212_wq_parity/package.md) | See the [rotation comparison](20261212_wq_rotation/package.md) for N and P carryover. |
 | Closed | [Tile drainage and watershed inputs](20261212_tile_inlet/package.md) | Forest hydraulic parity verified on the reference histories. Retain daily, hourly, rotating, disabled and spray regressions. |
-| Verified in isolation | [Hillslope WQ baseline and Forest preparation](20261212_wq_baseline/package.md) | Connect the Forest event hooks when the coupled host is available. |
+| Verified in isolation | [Hillslope WQ baseline and Forest preparation](20261212_wq_baseline/package.md) | Historical experimental evidence. No further Forest development planned. |
 | Investigated | [Soil and surface N competition](20261212_surface_competition/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
 | Investigated | [Surface N recycling before soil uptake](20261212_surface_recycling/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
 | Investigated | [Surface establishment and soil-derived N](20261212_surface_establishment/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
