@@ -1,6 +1,6 @@
 # Hillslope support and parity
 
-**Halted on [sprinkler water excess](#sprinkler-water-excess) in Forest.**
+**[Sprinkler water repaired and replayed](#corrected-sprinkler-histories).**
 Initial frost is repaired in both models. The original replay of the [34 stops](../20261213_parity_hillslopes/stops.csv)
 used Forest `bebedaa5f1479f811887cfea12086733a0fdda50` with the archived
 inputs. Follow the [release audit](../20261212_release_audit/package.md)
@@ -210,18 +210,117 @@ each delivered 0.300000 mm. The fixed deck's WAT row still reports
 the storm passed to IDAT. Its effect on downstream fluxes remains
 unmeasured. Rust rejects irrigation at input on this revision.
 
-## Remaining work
+## Corrected sprinkler histories
 
-Await authorization to patch Forest DISAG. Check interval conservation
-and the four full histories before using Forest as a sprinkler reference.
+Forest [863e7d9f1](https://github.com/wepp-in-the-woods/wepp-forest/tree/863e7d9f13fd58e10ae11da4283f36d5b74d2dfd)
+normalizes the rain-only tail against the combined mean. When the
+sprinkler runs past the storm, it fills the new interval directly.
+The [native package](https://github.com/wepp-in-the-woods/wepp-forest/blob/wepp_260430_negmeltfix_comparator/docs/work-packages/20261213_sprinkler/package.md)
+records all six production checks and the parent comparison. Day 180
+now integrates to 25.300001 mm. WAT stays byte-identical. The first
+change in SOIL is day 181 effective conductivity, 28.17 to 28.23 mm/h
+in the fixed case. IDAT uses the interval rates to calculate kinetic
+energy before subsequent soil sealing.
+
+Rust `6f78fa0631c926b4942b7ad589220a3f1c9c2a4d` connects the vendored
+fixed-date and depletion readers to continuous cropland runs. The
+existing rain-only event builder had no sprinkler path. The new path
+shares its normalized storm construction, reserves an interval for
+a longer application, and accounts for the fraction of each interval
+with active irrigation. A focused test compares all nine P2 endpoints
+and rates to native DISAG. Six additional inputs cover zero supply,
+one source, constant rain, coincident endpoints and the short-storm
+fallback. Only compatibility mode accepts a zero nozzle on a terminated
+depletion record.
+
+Dates use simulation year and Julian day. A scheduled event on any
+OFE preempts depletion for that day. Otherwise IRRIG uses the first
+eligible OFE whose root-zone or profile depletion exceeds its trigger
+and whose requested depth meets the minimum. DEPLET includes current
+natural supply once in each of the two alternative deficits. The
+application uses the larger deficit, the specified ratio and depth
+limit, and at most 24 hours of flow. The sprinkler contributes to
+interception and liquid input once. Reported precipitation remains
+meteorological. When sprinkler depth exceeds rain, PARAM uses the
+nozzle energy factor for interrill detachment. SOIL sees the previous
+application in its cumulative rain update.
+
+The Rust path rejects simultaneous melt and sprinkler supply and
+combined depths over 500 mm. It handles positive rain and sprinkler
+depths without discarding a source below 0.1 mm. This keeps the water
+budget closed at trace depths where DISAG uses a threshold. The
+multiple-OFE ordering and year rollover checks are bounded tests.
+The paired full histories below are single-OFE runs without chemistry.
+
+Use a fresh directory and the uninstrumented corrected Forest hillslope
+binary built by the native package with the standard text pass writer.
+
+```sh
+cargo test --workspace --locked sprinkler
+cargo test --workspace --locked
+cargo build --release --locked
+p=docs/work-packages/20261213_hillslope_support
+python3 -B "$p/sprinkler.py" NEW_DIR "$NATIVE"
+diff "$p/sprinkler.csv" NEW_DIR/sprinkler.csv
+```
+
+[Daily comparisons](sprinkler.csv) match 365 keys per case by OFE,
+calendar year and Julian day. Depths are mm, sums of daily storage are
+mm-days. Each row gives both values at the largest absolute difference
+and full-period totals. Native WAT Q and Dp use seven decimals in
+scientific notation. Other WAT depths print to 0.01 mm. Rust CSV uses
+round-trip decimals. Summing printed daily depths introduces rounding
+in the annual comparison.
+
+| Archived P2 | Applications | Rust / Forest irrigation mm | Rust / Forest annual Q mm | Max daily Q gap mm |
+| --- | ---: | ---: | ---: | ---: |
+| Control | 0 | 0 / 0 | 6.9357136 / 6.9357134 | 0.0000005 |
+| Fixed | 1 | 25 / 25 | 6.93823715 / 6.9382382 | 0.0000006 |
+| Depletion | 11 | 302.548435 / 302.56 | 6.96800454 / 6.9680074 | 0.000002 |
+| Combined | 11 | 297.548435 / 297.56 | 6.96123597 / 6.961237 | 0.000001 |
+
+Day 152 accounts for the maximum applied-depth gap, 18.176447
+versus 18.18 mm. The largest original-deck runoff gap is on day 349
+under depletion, 6.017684 versus 6.017686 mm. On day 180 in the
+fixed case both models credit 25.30 mm and produce zero runoff.
+
+[The driver](sprinkler.py) also stages six independent variations of
+the fixed case. The inventory and source files stay unchanged.
+
+* At 0.00005 m/s and 50 mm, both models produce 0.07108039 mm of
+  runoff on day 180. Changing nozzle energy from 1 to 0.5 reduces Rust
+  sediment leaving the OFE from 0.07148405 to 0.03651356 kg/m. Native
+  ELEMENT prints 0.071 and 0.037 kg/m. Native event peaks print to
+  0.001 mm/h. The driver checks both quantities on that date.
+* At the same rate with 100 mm, the event crosses the pass threshold.
+  The Rust HBP reader recovers 2105.932373 m³ of runoff on day 180
+  versus 2105.9 m³ in the native five-significant-digit pass. Each
+  Rust export is decoded through a single receiving channel slot
+  and compared with the direct boundary on all 365 physical dates.
+* The long variant applies 25 mm over 31,250 s. The daily variant
+  removes wepp_ui.txt. The tile variant adds a 0.9 m deep drain
+  with 0.02 m/day capacity, 0.10 m diameter and 10 m spacing.
+  Annual tile flux is 49.068844 versus 49.07 mm. The independent
+  Rust tile balance includes irrigation, meteorological precipitation,
+  runon, all outgoing fluxes, storage change and the winter trace.
+  Its largest absolute daily residual is 0.000288 mm and its signed
+  annual residual is −0.006299 mm.
+
+The workspace passed 310 tests with three ignored. Manual release
+replay of the 1,674 archived controls completed 1,655 with 11,865,378
+OFE-days. Only the three sprinkler cases changed completion or row
+count from the initial frost replay.
+
+## Remaining work
 
 The original 34 controls produced 29 native completions. Three coupled
 configurations failed manifest validation, P26 stopped in PROFIL line 57
-on coincident slope points and P5 in EVAPPM line 195. Twelve previously
-rejected Rust decks now complete. The remaining 22 include six irrigation
+on coincident slope points and P5 in EVAPPM line 195. Fifteen previously
+rejected Rust decks now complete. The remaining 19 include three furrow
 cases, four other management cases, eight sediment supply checks,
 V9005 RAP, P45's nonfinite peak and the two malformed inputs.
 
+Investigate furrow advance, infiltration and recession separately.
 Trace the full-depth day 24 entering ice, liquid, thermal path and fluxes
 from initialization before attributing the later difference. Keep the
 original P2 and control histories alongside those sensitivity cases.
