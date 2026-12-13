@@ -1,0 +1,53 @@
+--- a/src/frcfac.for
++++ b/src/frcfac.for
+@@ -323,0 +324,5 @@
++      if ((year.eq.1.and.sdate.eq.256).or.
++     1        (year.eq.2009.and.sdate.eq.126))
++     1 write(6,*) "FRC",iplane,width(iplane),rspace(iplane),
++     1 rrinit(iplane),rrc(iplane),inrcov(iplane),rilcov(iplane),
++     1 canhgt(iplane),frlive(iplane),frcteq(iplane)
+--- a/src/hdrive.for
++++ b/src/hdrive.for
+@@ -77,0 +78,6 @@
++      include 'pmxtil.inc'
++      include 'pmxtls.inc'
++      include 'cupdate.inc'
++      include 'cpass1.inc'
++      include 'cpsis1.inc'
++      logical tracepeak
+@@ -90,0 +97,8 @@
++      tracepeak=(year.eq.1.and.sdate.eq.256).or.
++     1          (year.eq.2009.and.sdate.eq.126)
++      if(tracepeak) then
++        write(6,*) "DRIVE",alpha,xlen,run,len,ns,u
++        do i=1,ns+1
++          write(6,*) "TIM",i,t(i),s(i),si(i)
++        enddo
++      endif
+@@ -130,0 +145 @@
++      if(tracepeak) write(6,*) "SAMPLE",i,t2,d,q(i)/xlen,u
+--- a/src/irs.for
++++ b/src/irs.for
+@@ -597,0 +598,8 @@
++              if ((year.eq.1.and.sdate.eq.256).or.
++     1            (year.eq.2009.and.sdate.eq.126)) then
++                write(6,*) "SURP",iplane,surpls,durre,
++     1            runtmp(iplane),ealpha
++                do ii=1,nstemp
++                  write(6,*) "RAW",iplane,ii,tf(ii),re(ii)
++                enddo
++              endif
+@@ -689,0 +698,5 @@
++          if ((year.eq.1.and.sdate.eq.256).or.
++     1        (year.eq.2009.and.sdate.eq.126))
++     1      write(6,*) "FORCING",kplane,runoff(kplane),
++     1        remax(kplane),efflen(kplane),ealpha,m,drlast,
++     1        tp(2),apr,ibrkpt,ns,runtmp(kplane)
+@@ -732,0 +746,3 @@
++          if ((year.eq.1.and.sdate.eq.256).or.
++     1        (year.eq.2009.and.sdate.eq.126))
++     1       write(6,*) "UNCLAMPED",kplane,peakro(kplane)
+@@ -756,0 +773,3 @@
++          if ((year.eq.1.and.sdate.eq.256).or.
++     1        (year.eq.2009.and.sdate.eq.126))
++     1      write(6,*) "GROUP",kplane,peakro(kplane),effdrn(kplane)

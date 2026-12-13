@@ -1,14 +1,20 @@
 # Full archive parity
 
-**In progress.** [Grand Lake P23](grand_lake.md) is corrected in
+**In progress.** [Roads 1601 and 1602](roads.md) now use the
+post-growth friction for return flow and preserve calculated peak
+rates at the Forest cutoff. The largest daily peak gaps fell from
+1.22469 to 0.000511 and 0.66257 to 0.0126 mm/h respectively.
+
+[Grand Lake P23](grand_lake.md) is corrected in
 Forest and verified in Rust. Its maximum daily runoff gap fell from
 3.122803 to 0.012133 mm. All 1,674 controls have been replayed.
 
 [Tahoe return-flow timing](tahoe.md) is corrected
 in Rust. Reconstruct the latest comparison by replacing rows of
 [metrics.csv](metrics.csv) by ID and field, in order from
-[rain timing](rain_impact.csv), [Charleston heat recovery](heat_impact.csv)
-[return flow](return_impact.csv) and [Grand Lake](freeze_impact.csv). The [nutrient stress comparison](stress/README.md)
+[rain timing](rain_impact.csv), [Charleston heat recovery](heat_impact.csv),
+[return flow](return_impact.csv), [Grand Lake](freeze_impact.csv)
+and [roads](roads_impact.csv). The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
 
@@ -109,7 +115,11 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Trace roads 1601. Keep B2, alfalfa, the 0.0774766 mm
+1. Trace [1502](../../../diagnostics/hillslopes/forest2006/bed-0.00000036/p23.run)
+   from 2020. OFE 1 evaporation differs on 2020/344 (0.52 vs
+   0.549234 mm). Runoff differs most on 2021/92 (18.70572 vs
+   17.276913 mm), with totals of 173.714673 vs 170.492176 mm.
+   Keep B2, alfalfa, the 0.0774766 mm
    daily runoff difference on skid sandy loam 1526 and smaller
    residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on
