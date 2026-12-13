@@ -18,6 +18,17 @@ pub(super) struct Storm {
     pub duration: f32,
 }
 
+// Forest IRS builds a return profile on every connected OFE, including
+// dry receivers. CONTIN's hillslope weather check gates peak publication
+// after all OFEs have run. Single hourly OFEs use MIXPEAK on event days.
+pub(super) fn peak_surplus(depth: f32, hourly: bool, multiple: bool, local_event: bool) -> f32 {
+    if depth > 1e-6 && (!hourly || multiple || local_event) {
+        depth
+    } else {
+        0.
+    }
+}
+
 impl Transfer {
     pub(super) fn disaggregate(
         &mut self,
@@ -72,6 +83,38 @@ impl Transfer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tahoe_return_flow_keeps_the_connected_duration_across_dry_planes() {
+        // IRS after WATBAL, P45 22/76 on OFE 12. OFE 11 supplied two hours.
+        // P49 6/129 starts dry, then receives one hour of melt at OFE 13.
+        let solve = |depth, alpha, length, duration, local_event| {
+            event::PeakForcing {
+                alpha,
+                length,
+                local_length: length,
+                storm: 0.,
+                surplus: peak_surplus(depth, true, true, local_event),
+                rain_duration: duration,
+            }
+            .solve(&[], false, 3.63e-8, &mut 0.)
+        };
+        let (peak, profile) = solve(1.37523389, 0.334139079, 3.90833235, 7200., false);
+        assert_eq!(profile.duration, 7200.);
+        assert!((peak - 1.91004714e-4).abs() < 1e-10);
+        let (_, dry) = solve(0.015946545, 1., 61.63, 0., false);
+        assert_eq!(dry.duration, 86400.);
+        let (peak, _) = solve(
+            0.0915369242,
+            0.468178302,
+            47.4553833,
+            dry.duration.max(3600.),
+            true,
+        );
+        assert!((peak - 1.05945514e-6).abs() < 1e-12);
+        assert_eq!(peak_surplus(1e-6, true, true, true), 0.);
+        assert_eq!(peak_surplus(0.001, true, false, false), 0.);
+    }
 
     #[test]
     fn p93_rain_keeps_the_climate_shape_after_thirteen_melt_hours() {

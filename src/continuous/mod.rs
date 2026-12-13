@@ -1206,9 +1206,10 @@ pub fn run_output(
             } else {
                 liquid > 0.
             };
-            let route_surplus =
-                surplus_depth > 1e-6 && (!hourly_balance || (multiple_ofes && irs_day));
-            let peak_volume = if route_surplus {
+            let peak_surplus =
+                forcing::peak_surplus(surplus_depth, hourly_balance, multiple_ofes, irs_day);
+            let augmented = peak_surplus > 0.;
+            let peak_volume = if augmented {
                 surface_volume
             } else {
                 storm_volume
@@ -1228,7 +1229,6 @@ pub fn run_output(
             }
             let saved_origin = *inverse_origin;
             let mut candidate = saved_origin;
-            let augmented = route_surplus || (mixed && surplus_depth > 1e-6);
             let forcing = event::PeakForcing {
                 alpha: if augmented { alpha } else { equivalent_alpha },
                 length: contour.map_or(effective, |row| row.length),
@@ -1239,7 +1239,7 @@ pub fn run_output(
                 } else {
                     storm_volume / effective
                 },
-                surplus: if augmented { surplus_depth } else { 0. },
+                surplus: peak_surplus,
                 rain_duration: surplus_duration,
             };
             let ponds = event::multiple_ponds(&rows) || (contour.is_some() && melt_event);
