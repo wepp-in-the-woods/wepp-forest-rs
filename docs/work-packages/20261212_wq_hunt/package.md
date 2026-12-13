@@ -172,7 +172,7 @@ In Grand Lake no_wet the surface N stock stays at 5.691361 kg/ha. Excluding
 that stock leaves a final gap of 0.637932 kg N/ha. Forest gas loss exceeds
 Rust by 0.617439 kg N/ha. This diagnostic does not establish a rate defect.
 
-## Halted on a Forest zero organic-N defect
+## Forest zero organic-N defect on the parent
 
 Same revisions as the transport repair. In the staged Grand Lake hourly
 control change only surface organic N from 1 to 0 mg N/kg. Keep organic P
@@ -205,5 +205,54 @@ for model in rust forest; do
 done
 ```
 
-Next action requires authorization for this separate Forest correction.
-Keep tile drainage and watershed chemistry deferred.
+## Authorized thaw repair and buried residue comparison
+
+Verified remote HEAD on wepp_260430_negmeltfix_comparator at
+`4c46152ccd91a7de8a55fc417b9dbc20814c527e`. Forest work package
+`docs/work-packages/20261212_wq_zero_organic_n` records the bounded
+reproducer, parent trap, four guard trials and native gates. The correction
+leaves active P in place when humus N is empty, removes the artificial
+active N floor and handles empty residue N and zero rtn. The positive-N
+control retains its expected P transfer. Rust already implements these
+limits. No Rust chemistry equation changed.
+
+[Six paired histories](thaw.csv) use Rust
+`f1270b945a0a30aef25c2397bdf02df2f6a507b7` and the same published WEPP-WQ.
+Reproduce from Rust with a Forest clone containing the new remote commit.
+
+```sh
+set -eu
+work=$(mktemp -d)
+mkdir "$work/forest"
+git -C ../wepp-forest archive 4c46152ccd91a7de8a55fc417b9dbc20814c527e src fpm-src tools | tar -xC "$work/forest"
+bash "$work/forest/tools/build_wepp_wq_pair.sh" ../WEPP-WQ "$work/bin"
+cargo test --workspace --locked
+cargo build --release --locked
+python3 tools/replay_wq.py ../wepp-forest "$work/results" --washington --native "$work/bin/wepp_hill"
+diff docs/work-packages/20261212_wq_hunt/thaw.csv "$work/results/comparison.csv"
+```
+
+All 268 workspace tests and 19 histories passed, including malformed inputs
+and separate disabled comparisons against the original executable. The
+native budget checker passed all six histories. The four pre-existing paired
+native ledgers stayed byte-identical to the parent. Both models now produce
+3,285 species rows for zero_organic_n. Rust verifies that on day 61 the
+top-layer active P change equals the retained residue share plus
+immobilization. The full-profile mineralization flux includes deeper layers.
+
+For Grand Lake OFE 1, 2005–07, both no_wet cases disable wet deposition.
+In no_wet_unburied only the second value on line 41 of p1.man changes
+from 0.1 to zero kg/m² (INFILE smrm1). Root mass is unchanged. Rust daily
+output and Forest H1.wat.dat each matched their respective no_wet controls
+byte for byte. Gas loss in kg N/ha follows.
+
+| Buried mass kg/m² | Forest total | Rust total | Peak gap date | Forest day | Rust day |
+|---:|---:|---:|---|---:|---:|
+| 0.1 | 14.565383 | 13.947944 | 2007 day 162 | 0.060862 | 0.056698 |
+| 0 | 14.482770 | 14.503256 | 2005 day 61 | 0.121388 | 0.122179 |
+
+Rust cumulative immobilization drops from 0.666042 to zero kg N/ha.
+This isolates a residue-sensitive difference. It does not establish which
+treatment is physically correct. Next compare fresh residue turnover,
+carbon demand and nitrate immobilization at the first thaw with matched
+layer inputs. Keep tile drainage and watershed chemistry deferred.
