@@ -8,6 +8,34 @@ use openwepp_input_contract::parsers::management::{InitialCroplandData, PlantCro
 #[allow(clippy::approx_constant)]
 pub(super) const GROW_HALF_PI: f32 = 1.5708;
 
+// Forest GROW updates HIA and its prior heat response for both
+// management classes, before the senescence and nutrient checks.
+#[derive(Clone, Copy, Default)]
+pub(super) struct HarvestIndex {
+    pub(super) value: f32,
+    pub(super) heat_fraction: f32,
+}
+
+impl HarvestIndex {
+    pub(super) fn advance(&mut self, fraction: f32, potential: f32, water_stress: f32) {
+        let previous = if self.value > 0. {
+            self.heat_fraction
+        } else {
+            0.
+        };
+        self.heat_fraction = fraction / (fraction + (6.5 - 10. * fraction).exp());
+        self.value += potential * (self.heat_fraction - previous);
+        let phase = if fraction > 0.3 && fraction < 0.9 {
+            (GROW_HALF_PI * (fraction - 0.3) / 0.3).sin()
+        } else {
+            0.
+        };
+        self.value = (self.value
+            - potential * (1. - 1. / (1. + 0.01 * phase * (0.9 - water_stress))))
+            .clamp(0., potential);
+    }
+}
+
 pub struct Plant {
     pub mass: f32,
     pub cover: f32,

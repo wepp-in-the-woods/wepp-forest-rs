@@ -1,5 +1,5 @@
 //! Cropland PTGRA, GROW, RTPART and RESUP in Forest b96bfced.
-use super::plant::{GROW_HALF_PI, Plant, ResidueCover};
+use super::plant::{GROW_HALF_PI, HarvestIndex, Plant, ResidueCover};
 use super::portable::sin;
 use openwepp_input_contract::parsers::management::{
     PlantCroplandData, SurfaceScenario, YearlyAnnualExtension, YearlyAnnualFallowData,
@@ -39,10 +39,9 @@ pub(super) fn switch_day(
 pub(super) struct Annual {
     stand_ended: bool,
     pub(super) heat: f32,
-    heat_fraction: f32,
-    harvest_index: f32,
-    max_mass: f32,
-    max_cover: f32,
+    pub(super) index: HarvestIndex,
+    pub(super) max_mass: f32,
+    pub(super) max_cover: f32,
     pub(super) root_mass: f32,
     pub root_15: f32,
     pub root_30: f32,
@@ -57,6 +56,25 @@ pub(super) struct Annual {
 }
 
 impl Annual {
+    // TILAGE changes the schedule. Only a management operation ends the
+    // stand. CONTIN resets NCOUNT when the calendar year rolls over.
+    pub(super) fn resume(&mut self, prior: super::perennial::Perennial) {
+        *self = Self {
+            heat: prior.heat,
+            index: prior.index,
+            live_mass: prior.live_mass,
+            max_mass: prior.peak_mass,
+            max_cover: prior.peak_cover,
+            root_mass: prior.root_mass,
+            root_15: prior.root_15,
+            root_30: prior.root_30,
+            root_60: prior.root_60,
+            carry: self.carry,
+            water_stress: self.water_stress,
+            ..Self::default()
+        };
+    }
+
     // INIT1 retains cover for an annual already growing across 1 January.
     pub(super) fn establish(
         &mut self,
@@ -151,7 +169,7 @@ impl Annual {
                 }
                 // The harvest index uses peak biomass. Only dry matter still
                 // in the stand can leave as grain after senescence.
-                let harvested = (self.harvest_index * self.max_mass).min(plant.mass.max(0.));
+                let harvested = (self.index.value * self.max_mass).min(plant.mass.max(0.));
                 harvest = Some(("grain", harvested));
                 let part = crop.canopy_line[7] as f32 / crop.growth_line[7] as f32;
                 residue.harvest(
@@ -169,6 +187,12 @@ impl Annual {
                     self.root_15,
                     self.root_mass,
                 );
+            } else if self.root_mass > 0. || self.root_15 > 0. {
+                // Planting alone terminates the old stand after tillage.
+                residue.retain_stubble_and_roots(crop, plant.mass, self.root_15, self.root_mass);
+            } else {
+                // Keep the previous root cohorts in place on a bare seedbed.
+                residue.add_standing(plant.mass);
             }
             let carry = self.carry;
             *self = Self {
@@ -203,21 +227,7 @@ impl Annual {
             return None;
         }
         let fraction = (self.heat / required_heat).min(1.);
-        let previous = if self.harvest_index > 0. {
-            self.heat_fraction
-        } else {
-            0.
-        };
-        self.heat_fraction = fraction / (fraction + (6.5 - 10. * fraction).exp());
-        self.harvest_index += growth[6] * (self.heat_fraction - previous);
-        let phase = if fraction > 0.3 && fraction < 0.9 {
-            (GROW_HALF_PI * (fraction - 0.3) / 0.3).sin()
-        } else {
-            0.
-        };
-        self.harvest_index = (self.harvest_index
-            - growth[6] * (1. - 1. / (1. + 0.01 * phase * (0.9 - self.water_stress))))
-            .clamp(0., growth[6]);
+        self.index.advance(fraction, growth[6], self.water_stress);
         if fraction < growth[0] {
             let stress = (GROW_HALF_PI * degree_day / (root[2] - canopy[3]))
                 .sin()
@@ -231,7 +241,7 @@ impl Annual {
             plant.mass += growth_mass * stress;
             self.live_mass += growth_mass * stress;
             self.max_mass = plant.mass;
-            let leaf_mass = plant.mass * (1. - self.harvest_index);
+            let leaf_mass = plant.mass * (1. - self.index.value);
             plant.cover = (1. - (-canopy[0] * leaf_mass).exp()).max(0.);
             if plant.cover >= 1. {
                 plant.cover = 0.999;
@@ -580,6 +590,72 @@ mod tests {
     }
 
     #[test]
+    fn planting_returns_the_previous_stand_without_grain_or_extra_tillage() {
+        // Forest PTGRA e5c5790ce, planting_residue probe. The first
+        // case enters the spring drill on P181, OFE 1 in 2010.
+        let (crop, ini, mut dates) = corn_fixture();
+        dates.jdplt = 115;
+        dates.jdharv = 227;
+        for (shoot, shallow, deep) in [
+            (0.002_377_054, 0.000_475_410_78, 0.),
+            (0.4, 0., 0.),
+            (0., 0.15, 0.),
+            (0.25, 0.125, 0.375),
+            (0., 0., 0.),
+        ] {
+            let mut plant = Plant::unplanted(0.);
+            plant.mass = shoot;
+            let mut residue = ResidueCover::new(&ini, &crop);
+            residue.standing = 0.000_353_653_5;
+            let standing = residue.standing;
+            let flat = residue.mass(0.5);
+            let buried = residue.buried();
+            let roots = residue.dead_root();
+            let mut state = Annual {
+                live_mass: shoot,
+                root_mass: shallow + deep,
+                root_15: shallow,
+                heat: 141.3,
+                max_mass: shoot,
+                ..Annual::default()
+            };
+            let result = state.step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &dates,
+                115,
+                20.,
+                500.,
+                1.8,
+                1700.,
+            );
+            assert_eq!(result, None);
+            assert!((residue.standing - standing - shoot).abs() < 1e-7);
+            assert!((residue.dead_root() - roots - shallow).abs() < 1e-7);
+            assert_eq!(residue.deep_dead_roots(), deep);
+            assert_eq!(residue.transferred_roots, shallow + deep > 0.);
+            assert_eq!((residue.mass(0.5), residue.buried()), (flat, buried));
+            assert_eq!(
+                (plant.mass, state.live_mass, state.root_mass, state.heat),
+                (0., 0., 0., 0.)
+            );
+            state.step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &dates,
+                116,
+                25.,
+                500.,
+                1.8,
+                1700.,
+            );
+            assert_eq!(state.heat, 15.);
+        }
+    }
+
+    #[test]
     fn coincident_dates_retain_input_canopy_without_forcing_emergence() {
         let (crop, _, mut dates) = corn_fixture();
         // INIT1 excludes summer crops. INITGR only advances a strictly
@@ -632,7 +708,10 @@ mod tests {
                 root_mass: if shoot > 0. { 0.5 } else { 0. },
                 root_15: if shoot > 0. { 0.125 } else { 0. },
                 max_mass: peak,
-                harvest_index: index,
+                index: HarvestIndex {
+                    value: index,
+                    ..Default::default()
+                },
                 senescence_days: if senesced { 5 } else { 0 },
                 heat: 1200.,
                 ..Annual::default()
@@ -659,7 +738,7 @@ mod tests {
             assert_eq!(residue.deep_dead_roots(), 3. * shallow);
             assert_eq!((plant.mass, state.live_mass, state.root_mass), (0., 0., 0.));
             assert_eq!(
-                (state.heat, state.max_mass, state.harvest_index),
+                (state.heat, state.max_mass, state.index.value),
                 (0., 0., 0.)
             );
             assert_eq!(state.senescence_days, 0);
@@ -695,7 +774,10 @@ mod tests {
                 root_mass: 0.5,
                 root_15: 0.125,
                 max_mass: 1.,
-                harvest_index: 0.5,
+                index: HarvestIndex {
+                    value: 0.5,
+                    ..Default::default()
+                },
                 ..Annual::default()
             };
             let grain = state.step(
@@ -885,8 +967,10 @@ mod tests {
         let mut state = Annual {
             heat: 202.949997,
             water_stress: 1.00000012,
-            heat_fraction: 0.000591888558,
-            harvest_index: 0.000295944279,
+            index: HarvestIndex {
+                heat_fraction: 0.000591888558,
+                value: 0.000295944279,
+            },
             root_mass: 0.000286451541,
             root_15: 0.000286451541,
             live_mass: 0.00114580616,

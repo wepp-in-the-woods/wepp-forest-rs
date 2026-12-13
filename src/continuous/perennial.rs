@@ -61,8 +61,10 @@ pub(super) struct Perennial {
     pub root_15: f32,
     pub root_30: f32,
     pub root_60: f32,
-    peak_mass: f32,
-    peak_cover: f32,
+    pub(super) peak_mass: f32,
+    pub(super) peak_cover: f32,
+    pub(super) index: super::plant::HarvestIndex,
+    pub(super) nutrient_limit: Option<f32>,
     senescence_days: usize,
     partition_on_freeze: bool,
 }
@@ -83,6 +85,23 @@ impl Perennial {
             root_30,
             root_60,
             heat: season * plant.lai / crop.terminal_line[1] as f32,
+            ..Self::default()
+        }
+    }
+
+    // INIT1 seeds mature roots only at simulation startup. A later
+    // change of schedule uses the stocks already present on the OFE.
+    pub(super) fn from_annual(prior: &super::annual::Annual) -> Self {
+        Self {
+            heat: prior.heat,
+            index: prior.index,
+            peak_mass: prior.max_mass,
+            peak_cover: prior.max_cover,
+            live_mass: prior.live_mass,
+            root_mass: prior.root_mass,
+            root_15: prior.root_15,
+            root_30: prior.root_30,
+            root_60: prior.root_60,
             ..Self::default()
         }
     }
@@ -280,6 +299,8 @@ impl Perennial {
             return None;
         }
         let fraction = (self.heat / season).min(1.);
+        self.index
+            .advance(fraction, crop.growth_line[6] as f32, water_stress);
         if dates.jdharv > 0 && day >= dates.jdharv && fraction >= crop.growth_line[0] as f32 {
             if self.senescence_days == 0 {
                 residue.partition(crop, row_width, self.peak_mass);
@@ -301,7 +322,8 @@ impl Perennial {
         let stress = (GROW_HALF_PI * degree / (crop.residue_line[2] as f32 - base))
             .sin()
             .max(0.)
-            .min(water_stress);
+            .min(water_stress)
+            .min(self.nutrient_limit.unwrap_or(1.));
         let ext = if crop.growth_line[2] > 0. {
             crop.growth_line[2] as f32
         } else {
@@ -374,6 +396,95 @@ mod tests {
             understory_line: None,
         };
         (crop, ini)
+    }
+
+    #[test]
+    fn p181_calendar_switch_uses_live_grass_stocks_on_the_first_wheat_day() {
+        // Forest 1203c4075, OFE 1. GROW on 2008/366 followed by
+        // PTGRA on 2009/1, without a kill or planting in between.
+        use super::super::annual::Annual;
+        use openwepp_input_contract::parsers::management::YearlyAnnualFallowData;
+        let (mut crop, ini) = bromegrass_fixture();
+        crop.canopy_line = [14., 3., 0., 2., 5., 5., 0., 4., 1., 0.01];
+        crop.growth_line = [0.5, 1., 0.65, 0.99, 17., 0., 0.42, 1.];
+        crop.residue_line = [0., 0., 20., 0.1, 0.25, 0.4, 0.33, 0.2, 90., 40.];
+        crop.terminal_line = [-40., 9., 0.];
+        let grass = YearlyPerennialData {
+            jdplt: 0,
+            jdstop: 0,
+            jdharv: 0,
+            rw: 0.,
+            mgtopt: 3,
+            cut_days: vec![],
+            grazing_cycles: vec![],
+        };
+        let mut plant = Plant::new(&crop, 0.6, 0., 1.8);
+        let mut residue = ResidueCover::new(&ini, &crop);
+        let mut prior = Perennial::new(&plant, &crop, 2634.85);
+        prior.heat = 3467.089;
+        // HIA includes the prior season’s stress history on entry to GROW.
+        prior.index.value = 0.407675;
+        prior.index.heat_fraction = 0.97068775;
+        prior.step(
+            &mut plant,
+            &mut residue,
+            &crop,
+            &grass,
+            366,
+            2634.85,
+            1.8,
+            (-5., 0.),
+            -5.,
+            0.,
+            100.,
+            1.,
+        );
+        assert!((prior.index.value - 0.407675).abs() < 1e-6);
+        let mut annual = Annual::default();
+        annual.carry = 0.0001;
+        annual.water_stress = 1.;
+        annual.resume(prior);
+        assert_eq!(annual.carry, 0.0001);
+        assert_eq!(annual.heat, 3467.089);
+        assert_eq!(annual.root_mass, 0.2);
+        assert!((annual.root_15 - 0.09).abs() < 1e-7);
+        assert!((annual.root_30 - 0.06).abs() < 1e-7);
+        assert!((annual.root_60 - 0.05).abs() < 1e-7);
+        assert_eq!(annual.live_mass, plant.mass);
+        let wheat = YearlyAnnualFallowData {
+            jdplt: 288,
+            jdharv: 288,
+            rw: 0.254,
+            resmgt: 6,
+            extension: None,
+        };
+        crop.canopy_line = [15.6, 3., 35., 2., 5.22794, 60., 0., 0.3, 0.9, 0.005];
+        crop.growth_line = [0.8, 0.8, 0.65, 0.992, 3., 0., 0.41, 1.];
+        crop.residue_line = [0.0085, 0.0085, 25., 0.25, 0.075, 1.5, 0.2, 0., 14., 0.];
+        crop.terminal_line = [0., 5., 0.];
+        let before = residue.mass(0.5) + plant.mass;
+        assert_eq!(
+            annual.step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &wheat,
+                1,
+                -0.55,
+                100.,
+                1.8,
+                2640.85
+            ),
+            None
+        );
+        assert!((annual.index.value - 0.407675).abs() < 1e-6);
+        assert!((plant.mass - 0.0648977).abs() < 1e-7);
+        assert!((plant.cover - 0.59571433).abs() < 1e-7);
+        assert!((residue.mass(0.5) + plant.mass - before).abs() < 1e-7);
+        let next = Perennial::from_annual(&annual);
+        assert_eq!(next.root_mass, 0.2);
+        assert_eq!(next.live_mass, plant.mass);
+        assert_eq!(next.heat, annual.heat);
     }
 
     #[test]

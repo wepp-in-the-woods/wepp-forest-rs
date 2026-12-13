@@ -565,10 +565,18 @@ pub fn run_output(
                 routing_spacing = spacing;
             }
             if perennial_dates.is_some() && dynamic_perennials {
-                perennial
-                    .get_or_insert_with(|| perennial::Perennial::new(&plant, crop, heat_units));
-            } else if perennial.take().is_some() && (plant.mass > 0. || plant.root > 0.) {
-                return Err(format!("perennial stand still alive at transition on OFE {}, year {year}, day {julian}", index + 1).into());
+                perennial.get_or_insert_with(|| {
+                    if year == 1 && julian == 1 {
+                        perennial::Perennial::new(&plant, crop, heat_units)
+                    } else {
+                        perennial::Perennial::from_annual(&annual_state)
+                    }
+                });
+            } else if let Some(prior) = perennial.take() {
+                if fallow && (plant.mass > 0. || plant.root > 0.) {
+                    return Err(format!("perennial stand still alive at transition on OFE {}, year {year}, day {julian}", index + 1).into());
+                }
+                annual_state.resume(prior);
             }
             let active_growth = annual.is_some() || perennial.is_some();
             let rain_m = (d.prcp * 1000.) as f32 * 0.001;
@@ -1342,6 +1350,7 @@ pub fn run_output(
                         .map(|(operation, mass)| (crop_type, operation, mass));
                 }
             } else if let (Some(state), Some(dates)) = (&mut perennial, perennial_dates) {
+                state.nutrient_limit = nutrient_limit;
                 harvest = state
                     .step(
                         &mut plant,
@@ -1355,9 +1364,7 @@ pub fn run_output(
                         d.tmin as f32,
                         d.tmax as f32,
                         d.rad as f32,
-                        nutrient_limit.map_or(annual_state.water_stress, |v| {
-                            v.min(annual_state.water_stress)
-                        }),
+                        annual_state.water_stress,
                     )
                     .map(|mass| (crop_type, "cutting", mass));
             }
