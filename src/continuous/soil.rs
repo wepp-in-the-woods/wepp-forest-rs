@@ -128,10 +128,8 @@ impl Column {
         let soil = profile.ofes.get(index).ok_or("missing OFE soil")?;
         let derived = profile.datver == SoilDatver::V2006_2;
         let legacy_footer = matches!(profile.datver, SoilDatver::V2006_2 | SoilDatver::V7777);
-        if legacy_footer && ((!hourly && !derived) || channel) {
-            return Err(
-                "Legacy restrictive-layer replay requires an hourly cropland hillslope".into(),
-            );
+        if legacy_footer && channel {
+            return Err("Legacy restrictive-layer replay requires a cropland hillslope".into());
         }
         let floor = match &soil.policy {
             Some(DisturbedPolicy::V9003 {
@@ -144,11 +142,12 @@ impl Column {
             None if legacy_footer || profile.datver == SoilDatver::V7778 => None,
             _ => return Err("unsupported conductivity policy".into()),
         };
-        if profile.ksflag
-            && !channel
-            && ((!hourly && !derived) || (!legacy_footer && profile.datver != SoilDatver::V7778))
-        {
-            return Err("unsupported internal hillslope conductivity adjustment".into());
+        // INFPAR adjusts cropland Ks before either water balance runs.
+        // The saturation-dependent correction would have to follow it.
+        if profile.ksflag && !channel && floor.is_some() {
+            return Err(
+                "combined internal and saturation conductivity adjustments are unsupported".into(),
+            );
         }
         let horizons = &soil.layers;
         if profile.datver == SoilDatver::V7777
@@ -322,7 +321,10 @@ impl Column {
             let theta_fc = theta_fc.max(0.01);
             let ul = (por - wp) * dz;
             let fc = (theta_fc - wp) * dz;
-            if !(fc > 0. && ul > fc) {
+            // SCON can floor both limits at 0.01 in very rocky horizons.
+            // WATBAL and WATBAL_HOURLY set HK to zero at that boundary.
+            let floored = wp == 0.01 && theta_fc == wp && raw_fc > raw_wp;
+            if !((fc > 0. || floored) && ul > fc) {
                 return Err("invalid soil water limits".into());
             }
             if legacy_footer {
@@ -359,7 +361,11 @@ impl Column {
                 lateral_k: lateral_conductivity / last_width,
                 coca: 1. - oca / 100.,
                 threshold: fc + oca / 100. * dz,
-                hk: -2.655 / (fc / ul).log10(),
+                hk: if floored {
+                    0.
+                } else {
+                    -2.655 / (fc / ul).log10()
+                },
             };
             if cell == 0 {
                 layers.push(layer.clone());
@@ -383,8 +389,8 @@ impl Column {
             flows: None,
             layers,
             bottom,
-            // INPUT 2006.2 stores anisotropy in the second footer field.
-            daily_anisotropy: derived.then(|| {
+            // INPUT 2006.2 and 7777 store anisotropy in the second footer field.
+            daily_anisotropy: legacy_footer.then(|| {
                 bed.map_or(1., |b| {
                     if b.ui_bdrkth_mm < 0. {
                         25.
@@ -834,6 +840,35 @@ mod tests {
         }
         assert!(stock.next().is_none());
         assert!((f64::from(column.total()) - expected).abs() < 5e-8);
+    }
+
+    #[test]
+    fn adjusted_measured_soils_use_their_own_daily_footer() {
+        for (version, extra, ratio) in [("7777", "", Some(10.)), ("7778", "1", None)] {
+            let text = format!(
+                "{version}\nprobe\n1 1\n'Soil' 'SIL' 1 .1 .75 400000 .00014 2\n400 1.2 10 {extra} .30 .10 65 10 5 15 25\n1 10 .46\n"
+            );
+            let profile = input::parse_soil(&text, Default::default()).unwrap();
+            let column = Column::new(&profile, 0, false).unwrap();
+            assert_eq!(column.daily_anisotropy, ratio);
+            assert!(column.hydraulic().0 > 0.);
+        }
+    }
+
+    #[test]
+    fn rocky_subsoil_at_the_dry_limit_drains_without_creating_water() {
+        for hourly in [true, false] {
+            let text = "7778\nprobe\n1 1\n'Soil' 'SIL' 2 .1 .75 400000 .00014 2\n200 1.2 10 1 .30 .10 65 10 5 15 25\n600 1.6 100 1 .036 .010 95 2 .5 2 85\n1 10 .46\n";
+            let profile = input::parse_soil(text, Default::default()).unwrap();
+            let mut column = Column::new(&profile, 0, hourly).unwrap();
+            let layer = column.layers.last().unwrap();
+            assert_eq!((layer.fc, layer.hk), (0., 0.));
+            let before = column.total();
+            let drained = column.percolate_step(0., hourly);
+            assert!(drained > 0.);
+            assert!((column.total() + drained - before).abs() < 1e-7);
+            assert!(column.layers.iter().all(|l| l.st >= 0.));
+        }
     }
 
     #[test]

@@ -114,3 +114,48 @@ fn established_perennial_consolidates_before_the_first_storm() {
     assert!((runoff - 31.425).abs() < 0.0005, "runoff {runoff} mm");
     assert!((peak - 81.420).abs() < 0.0005, "peak {peak} mm/h");
 }
+
+#[test]
+fn forcing_validation_ends_with_the_requested_calendar_year() {
+    use std::{env, fs, path::Path};
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/delicate-game");
+    let deck = env::temp_dir().join(format!("wepp-forcing-{}", std::process::id()));
+    fs::create_dir(&deck).unwrap();
+    for name in [
+        "p1.sol",
+        "p1.man",
+        "p1.slp",
+        "pmetpara.txt",
+        "snow.txt",
+        "wepp_ui.txt",
+    ] {
+        fs::copy(example.join(name), deck.join(name)).unwrap();
+    }
+    let climate = fs::read_to_string(example.join("p1.cli")).unwrap();
+    fs::write(
+        deck.join("p1.cli"),
+        climate.replace("189. -11.3", "189. NaN"),
+    )
+    .unwrap();
+    let control = fs::read_to_string(example.join("p1.run")).unwrap();
+    let run = |years| {
+        let path = deck.join("p1.run");
+        fs::write(&path, control.replace("\n3\n0", &format!("\n{years}\n0"))).unwrap();
+        Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+            .arg("run")
+            .arg(path)
+            .output()
+            .unwrap()
+    };
+    let short = run(2);
+    let full = run(3);
+    fs::remove_dir_all(deck).unwrap();
+    assert!(
+        short.status.success(),
+        "{}",
+        String::from_utf8_lossy(&short.stderr)
+    );
+    assert_eq!(short.stdout.iter().filter(|&&b| b == b'\n').count(), 731);
+    assert!(!full.status.success());
+    assert!(String::from_utf8_lossy(&full.stderr).contains("tdpt=NaN"));
+}

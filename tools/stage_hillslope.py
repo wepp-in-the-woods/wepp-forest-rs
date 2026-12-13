@@ -35,6 +35,21 @@ def verify(paths, row):
         raise ValueError(f"input manifest mismatch: {row['run']}")
 
 
+def stage(row, destination):
+    deck = ROOT / row["run"]
+    shared, hills = inputs(deck.parent)
+    paths = shared + hills.get(deck.stem, [])
+    verify(paths, row)
+    runs = destination / "runs"
+    destination.mkdir(parents=True)
+    runs.mkdir()
+    (destination / "output").mkdir()
+    for path in paths:
+        shutil.copyfile(path, runs / path.name)
+    verify(runs.iterdir(), row)
+    return runs / deck.name
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", nargs="?", help="run column from inventory.csv (omit to check all)")
@@ -50,19 +65,7 @@ def main():
     if args.run:
         if args.run not in decks:
             parser.error(f"unknown hillslope {args.run!r}")
-        row = decks[args.run]
-        deck = ROOT / args.run
-        shared, hills = inputs(deck.parent)
-        paths = shared + hills.get(deck.stem, [])
-        verify(paths, row)
-        runs = args.destination / "runs"
-        args.destination.mkdir(parents=True)
-        runs.mkdir()
-        (args.destination / "output").mkdir()
-        for path in paths:
-            shutil.copyfile(path, runs / path.name)
-        verify(runs.iterdir(), row)
-        print(runs / deck.name)
+        print(stage(decks[args.run], args.destination))
         return
 
     actual = {str(p.relative_to(ROOT)) for p in ROOT.rglob("p[0-9]*.run")}

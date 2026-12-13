@@ -1,0 +1,15 @@
+case,run,chemistry,rust,forest,rows,ofe,year,julian,rust_mm,forest_mm,max_abs_mm,rust_sum_mm,forest_sum_mm
+4,cloud/si/single-input-acceptance-20260925/wepp/runs/p1.run,,ok,ok,1462,2,2020,23,3.0594728,10.20943,7.1499572,35.41633042,67.164568
+5,cook/cook-ct-coupled/p2.run,p2.wq,ok,unsupported coupled,,,,,,,,,
+5-water,cook/cook-ct-coupled/p2.run,,ok,ok,2557,1,2014,48,7.33154,7.331358,0.000182,197.70515971,197.7047809
+6,cook/cook-ct-stock/p2.run,p2.wq,ok,ok,2557,1,2015,18,23.574205,23.31425,0.259955,245.13675906,244.9184766
+7,cook/cook-nt-coupled/p2.run,p2.wq,ok,unsupported coupled,,,,,,,,,
+7-water,cook/cook-nt-coupled/p2.run,,ok,ok,2557,1,2014,65,9.634135,9.637126,0.002991,139.97397787,139.97777257
+8,cook/cook-nt-stock/p2.run,p2.wq,ok,ok,2557,1,2014,63,16.579361,16.93938,0.360019,181.9673294,182.5915439
+9,cook/ct-watchlist-coupled/p2.run,p2.wq,ok,unsupported coupled,,,,,,,,,
+9-water,cook/ct-watchlist-coupled/p2.run,,ok,ok,2557,1,2014,48,7.33154,7.331358,0.000182,197.70515971,197.7047809
+14,management/release_audit/daily/p2.run,,ok,ok,365,1,1,347,0.8937594,0.8937647,5.3e-06,6.8908888,6.8908937
+26,watchlist/cook-ct-chemistry/p2.run,p2.wq,ok,ok,2557,1,2015,18,23.574205,23.31425,0.259955,245.13675906,244.9184766
+28,watchlist/p1319/p1319.run,,ok,ok,36524,1,99,345,23.646671,23.64666,1.1e-05,493.20445447,493.204429
+29,watchlist/p1408/p1408.run,,ok,ok,36524,1,83,51,16.539417,16.53951,9.3e-05,576.06740415,576.06716569
+30,watchlist/p258/p258.run,,ok,ok,36524,1,27,334,1.523696,1.523711,1.5e-05,510.7610693863,510.761084926

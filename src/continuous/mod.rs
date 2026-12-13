@@ -175,10 +175,23 @@ pub fn run_output(
         },
     )?
     .wepp_ui_file_present;
-    let climate = climate::parse_climate_file(
+    let mut climate = climate::parse_climate_file(
         dir.join(cli),
         climate::ParserMode::Compatibility(Default::default()),
     )?;
+    // CLIGEN files can extend beyond the management run. Validate forcing
+    // only for the requested prefix. The calendar loop checks every date.
+    let last_year = climate
+        .metadata
+        .ibyear
+        .checked_add(i32::try_from(years)? - 1)
+        .ok_or("simulation year overflow")?;
+    if let Some(end) = climate.daily_records.iter().position(|day| match day {
+        climate::ClimateDailyRecord::NoBreakpoint(d) => d.year > last_year,
+        climate::ClimateDailyRecord::Breakpoint(d) => d.year > last_year,
+    }) {
+        climate.daily_records.truncate(end);
+    }
     let forcing = build_forest_climate_runtime_request(&climate)?;
     let slope =
         slope::parse_slope_file(&dir.join(slp), slope::SlopeParserOptions::compatibility())?;
@@ -1339,7 +1352,6 @@ pub fn run_output(
     let mut trace_written = false;
     let mut inverse_origin = 0.;
     let mut expected = (climate.metadata.ibyear, 1, 1);
-    let last_year = expected.0 + i32::try_from(years)? - 1;
     let mut groundwater = 0.;
     let mut previous_base = 0.;
     let mut previous_seepage = 0.;
