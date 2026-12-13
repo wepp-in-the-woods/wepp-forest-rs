@@ -800,6 +800,8 @@ file. Forest completed the V9005 mipa-rap P1 run with its archived
 `p1.cov` sidecar. Rust stopped at the unsupported soil conductivity
 policy. Both probes used their original input data.
 
+The [subsequent RAP implementation and seven paired replays](docs/work-packages/20261213_hillslope_support/rap_parity.md) cover continuous perennial management and V9005. Keep the cover, fire and mode sidecars beside the deck. The MIPA run now completes 1986–2020.
+
 WEPPpy's [Forest2006 soil library](https://github.com/rogerlew/wepppy/tree/4f5088e1cdc4b06696f00887195446d9a30f8c69/wepppy/wepp/soils/soilsdb/data/Forest2006)
 provides 32 V2006.2 files. Substituting each soil independently into the
 Apochromatic-eelgrass P23 slope, climate and management gives 1,096 daily

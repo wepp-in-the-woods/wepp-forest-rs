@@ -1,4 +1,6 @@
-# RAP hold on negative root mass
+# Historical RAP hold on negative root mass
+
+**[Resolved in both models](rap_parity.md).** The following evidence describes the original failure.
 
 **Confirmed in native Forest 079bda22545a6744689a073a6e24c19907361153.**
 The [MIPA P1 input](../../../diagnostics/hillslopes/cloud/mi/mipa-rap-20261103/wepp/runs)
@@ -53,5 +55,5 @@ diff docs/work-packages/20261213_hillslope_support/rap_growth.txt "$work/actual"
 awk '$1=="GROW" && $8<0 {print; bad++} END {exit (bad>0 ? 1 : 0)}' "$log"
 ```
 
-The final command must fail on this parent. Rust still stops at
+The final command must fail on this parent. Rust 7bfac16 stops at
 the unsupported conductivity policy before simulating a day.

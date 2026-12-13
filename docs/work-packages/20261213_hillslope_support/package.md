@@ -1,9 +1,9 @@
 # Hillslope support and parity
 
-**[RAP held on negative Forest root mass](rap.md).** Both MIPA OFEs fail on January 31, 1986.
+**[RAP root stock corrected and V9005 replayed](rap_parity.md).** MIPA and six controls complete. The archive now completes 1,672 of 1,674 runs.
 
 **[Connected snowmelt corrected in both models](melt.md).**
-P45 completes 100 years. The archive now completes 1,671 of 1,674 runs.
+P45 completes 100 years. The P45 revision completed 1,671 of 1,674 runs.
 
 **[Eight sediment supply stops resolved in Rust](supply.md).**
 
@@ -1506,7 +1506,7 @@ python3 -B "$p/p181_sowing.py" "$work/trace/log" "$work/stocks"
 
 ## Remaining work
 
-Three original stops remain. Resolve the [RAP root stock](rap.md) before continuing V9005. Keep the malformed
+[RAP and V9005](rap_parity.md) now complete. Keep the malformed
 P26 slope and P5 climate as rejection cases. The [supply replay](supply.md)
 also records independent sediment and runoff differences on roads.
 Retain the dated and held-row controls. The small warm-start runoff
