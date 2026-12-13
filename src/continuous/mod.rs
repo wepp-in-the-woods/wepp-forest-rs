@@ -1371,7 +1371,7 @@ pub fn run_output(
                 // IRS clears DURRE when GRNA produces no local runoff.
                 // ROCHEK runon can still supply volume for the peak solve.
                 let peak_rows = if storm > 0. { rows.as_slice() } else { &[] };
-                forcing.solve(peak_rows, ponds, 3.63e-8, &mut candidate)
+                forcing.solve_irs(peak_rows, ponds, &mut candidate)
             };
             // On total reinfiltration ROCHEK backs KPLANE up one OFE. If
             // GRNA ran on the receiver, TP(2) is now the receiver's flag.
@@ -1649,7 +1649,7 @@ pub fn run_output(
                 && ponds != event::multiple_ponds(&source.rows)
             {
                 let mut candidate = inverse_origin;
-                let (peak, _) = forcing.solve(&source.rows, ponds, 3.63e-8, &mut candidate);
+                let (peak, _) = forcing.solve_irs(&source.rows, ponds, &mut candidate);
                 source.duration = ((forcing.storm + forcing.surplus) / peak).clamp(1., 86400.);
                 transfer.group_origin = Some(candidate);
             }

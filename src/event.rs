@@ -86,7 +86,12 @@ pub(crate) fn mixed_peak_from_origin(
         rain_duration: 0.,
     }
     .solve(rows, multiple_ponds(rows), 0., &mut origin);
-    let peak = rain_peak + max_hourly_return / 3600.;
+    irs_peak(rain_peak + max_hourly_return / 3600.)
+}
+
+// Forest IRS and MIXPEAK use a strict threshold. The replacement
+// exceeds that threshold, so a maximum with 3.63e-8 changes valid peaks.
+fn irs_peak(peak: f32) -> f32 {
     if peak < 3.6e-8 { 3.63e-8 } else { peak }
 }
 
@@ -131,7 +136,7 @@ impl ExcessProfile {
             end: self.end,
         };
         let peak = if self.end > 0. && maximum > 0. {
-            approximate_rate(runoff, self.end, maximum, length, alpha).max(3.63e-8)
+            irs_peak(approximate_rate(runoff, self.end, maximum, length, alpha))
         } else {
             0.
         };
@@ -152,6 +157,21 @@ pub(crate) fn multiple_ponds(rows: &[Row]) -> bool {
     rows.last().is_some_and(|row| row.ponding_periods > 1)
 }
 impl PeakForcing {
+    pub fn solve_irs(
+        self,
+        rows: &[Row],
+        use_characteristics: bool,
+        origin: &mut f64,
+    ) -> (f32, ExcessProfile) {
+        let (peak, profile) = self.solve(rows, use_characteristics, 0., origin);
+        // An empty profile has no event and must retain its zero peak.
+        if profile.duration > 0. {
+            (irs_peak(peak), profile)
+        } else {
+            (peak, profile)
+        }
+    }
+
     pub fn solve(
         self,
         rows: &[Row],
@@ -826,6 +846,41 @@ mod tests {
     }
 
     #[test]
+    fn roads_connected_peak_preserves_rates_above_the_irs_threshold() {
+        // Forest roads-daily-erosion_road_cap, 1/256. The peak on OFE 3
+        // sets the duration for the two upstream planes as well.
+        let forcing = super::PeakForcing {
+            alpha: 0.96060133,
+            length: 105.149994,
+            local_length: 39.62,
+            storm: 6.746612e-6,
+            surplus: 0.,
+            rain_duration: 8352.,
+        };
+        let mut rows: Vec<_> = [
+            0., 300., 600., 900., 1132.0228, 1200., 1412.0001, 1445.5503, 1500., 1535.8041,
+            1811.4054, 2100., 2255.1567,
+        ]
+        .into_iter()
+        .map(|time| super::Row {
+            time,
+            ..Default::default()
+        })
+        .collect();
+        rows[11].excess = (rows[11].time - rows[10].time) * 3.0722117e-7;
+        rows[12].excess = rows[11].excess + (rows[12].time - rows[11].time) * 1.0422376e-6;
+        assert_eq!(super::irs_peak(3.599e-8), 3.63e-8);
+        assert_eq!(super::irs_peak(3.6e-8), 3.6e-8);
+        assert_eq!(forcing.solve_irs(&[], false, &mut 0.).0, 0.);
+        let mut origin = 1436.329815154412;
+        let (peak, _) = forcing.solve_irs(&rows, true, &mut origin);
+        let duration = forcing.storm / peak;
+        assert!((peak - 3.62314054e-8).abs() < 1e-13, "{peak}");
+        assert!((duration - 186.208954).abs() < 0.0005, "{duration}");
+        assert!((18.096792 * 3600. / duration - 349.867).abs() < 0.001);
+    }
+
+    #[test]
     fn roads_return_flow_updates_the_maximum_used_for_the_approximate_peak() {
         // Match native IRS runoff, active duration, maximum, and return
         // depth on OFE 3. APPMTH only needs these profile statistics.
@@ -869,7 +924,7 @@ mod tests {
                 surplus,
                 rain_duration: duration,
             };
-            let (peak, profile) = forcing.solve(&rows, false, 3.63e-8, &mut 0.);
+            let (peak, profile) = forcing.solve_irs(&rows, false, &mut 0.);
             assert!((peak * 3.6e6 - expected).abs() < 2e-5, "{peak}");
             assert!((profile.maximum - (maximum + surplus / duration)).abs() < 1e-11);
         }

@@ -143,7 +143,7 @@ mod tests {
             rain_duration: 22320.,
         };
         let mut origin = 1515.8328438123426;
-        let (peak, _) = forcing.solve(&rows, true, 3.63e-8, &mut origin);
+        let (peak, _) = forcing.solve_irs(&rows, true, &mut origin);
         let duration = runoff / peak;
         assert!((duration - 975.202).abs() < 0.001, "{duration}");
         assert!((30.488411 * 3600. / duration - 112.549).abs() < 0.0005);
@@ -162,7 +162,7 @@ mod tests {
                 surplus: peak_surplus(depth, true, true, local_event),
                 rain_duration: duration,
             }
-            .solve(&[], false, 3.63e-8, &mut 0.)
+            .solve_irs(&[], false, &mut 0.)
         };
         let (peak, profile) = solve(1.37523389, 0.334139079, 3.90833235, 7200., false);
         assert_eq!(profile.duration, 7200.);
