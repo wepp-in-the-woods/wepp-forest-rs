@@ -722,8 +722,14 @@ pub fn run(
         // WSHDRV initializes DUR once per day. WSHCQI on the next channel
         // reads the local rainfall or melt duration left by IDAT.
         weather.start_day();
+        // Forest evaluates every plane's snow and rain before checking
+        // the watershed-wide WSHIRS condition, even at the first reach.
+        let forcing = channels
+            .iter_mut()
+            .map(|state| state.water.prepare(d, j as u16, count == 0, &mut weather))
+            .collect::<Result<Vec<_>, _>>()?;
         let mut results: Vec<RoutedDay> = Vec::with_capacity(channels.len());
-        for (index, state) in channels.iter_mut().enumerate() {
+        for (index, (state, forcing)) in channels.iter_mut().zip(forcing).enumerate() {
             let element = topology.rows[index].element_id;
             let channel_id = index + 1;
             let section = &params.channels[index];
@@ -769,7 +775,8 @@ pub fn run(
             let flux = state.water.step(
                 d,
                 j as u16,
-                count == 0,
+                forcing,
+                admitted_base,
                 inlet,
                 duration,
                 subrunon_m3,

@@ -10,12 +10,30 @@ pub struct WeatherMemory {
     last_hourly_temp: f32,
     local_duration: f32,
     warm_rain: bool,
+    melt: bool,
 }
 impl WeatherMemory {
     pub fn start_day(&mut self) {
         self.local_duration = 0.;
         self.warm_rain = false;
+        self.melt = false;
     }
+
+    // WSHDRV checks NORFLG and NOMELT across all channel planes,
+    // then QBASE for this reach. Channel irrigation is unsupported.
+    fn run_wshirs(&self, admitted_base_m3: f32) -> bool {
+        self.warm_rain || self.melt || admitted_base_m3 > 0.
+    }
+}
+
+pub struct ChannelForcing {
+    liquid: f32,
+    dur: f32,
+    shape: Vec<(f32, f32)>,
+    ks: f32,
+    sm: f32,
+    perc: f32,
+    rpoth_mj_m2: f32,
 }
 
 pub struct WaterFlux {
@@ -175,21 +193,13 @@ impl Water {
         Ok(super::erosion::particles(&self.column.layers[0])?
             .map(|p| (p.dia_m * 3.281, p.spg, p.frac, p.fall_m_s * 3.281)))
     }
-    pub fn step(
+    pub fn prepare(
         &mut self,
         d: &Day,
         j: u16,
         first: bool,
-        runon: f32,
-        upstream_duration: f32,
-        subrunon_m3: f32,
-        upstream_length_m: f32,
         weather: &mut WeatherMemory,
-    ) -> Result<WaterFlux, Box<dyn Error>> {
-        let mut incoming_duration = upstream_duration.max(weather.local_duration);
-        if incoming_duration <= 0. && runon > 0. {
-            incoming_duration = 86400.;
-        }
+    ) -> Result<ChannelForcing, Box<dyn Error>> {
         let ridge_fraction =
             (self.surface.rill_spacing_m - self.surface.rill_width_m) / self.surface.rill_spacing_m;
         (self.surface.interrill_cover, self.surface.rill_cover) =
@@ -289,7 +299,46 @@ impl Water {
                 forest_event_shape(rain, d.stmdur as f32, d.timep as f32, d.ip as f32)?,
             )
         };
-        if liquid > 0. && d.tmin >= 0. {
+        weather.melt |= !weather.warm_rain && liquid > 0.0001;
+        Ok(ChannelForcing {
+            liquid,
+            dur,
+            shape,
+            ks,
+            sm,
+            perc,
+            rpoth_mj_m2: sky.rpoth_mj_m2,
+        })
+    }
+
+    pub fn step(
+        &mut self,
+        d: &Day,
+        j: u16,
+        forcing: ChannelForcing,
+        admitted_base_m3: f32,
+        runon: f32,
+        upstream_duration: f32,
+        subrunon_m3: f32,
+        upstream_length_m: f32,
+        weather: &mut WeatherMemory,
+    ) -> Result<WaterFlux, Box<dyn Error>> {
+        let mut incoming_duration = upstream_duration.max(weather.local_duration);
+        if incoming_duration <= 0. && runon > 0. {
+            incoming_duration = 86400.;
+        }
+        let ChannelForcing {
+            liquid,
+            dur,
+            shape,
+            ks,
+            sm,
+            perc,
+            rpoth_mj_m2,
+        } = forcing;
+        let trace = std::env::var_os("WEPP_CHANNEL_FROST_TRACE").is_some();
+        let run_wshirs = weather.run_wshirs(admitted_base_m3);
+        if run_wshirs && liquid > 0. && d.tmin >= 0. {
             super::soil::accumulate_rain_energy(&mut self.kinetic_energy, &shape);
         }
         let depression = (0.112 * self.surface.roughness_m
@@ -300,7 +349,7 @@ impl Water {
         let mut effective_length_m = self.length + upstream_length_m;
         let mut local = 0.;
         let mut routed = 0.;
-        if liquid > 0. && shape.iter().any(|r| r.1 > ks) {
+        if run_wshirs && liquid > 0. && shape.iter().any(|r| r.1 > ks) {
             let storage = infiltration_storage(&self.column);
             let (_, excess, runoff) = event::solve_plane_with_runon(
                 &shape,
@@ -320,7 +369,7 @@ impl Water {
                 routed = runoff * self.area;
             }
         }
-        if local == 0. && runon > 0.001 {
+        if run_wshirs && local == 0. && runon > 0.001 {
             let td = incoming_duration;
             if std::env::var_os("WEPP_CHANNEL_RECESSION_TRACE").is_some() {
                 eprintln!("TRNLOS {} {j} {ks} {sm} {td} {runon} {liquid}", d.year);
@@ -346,6 +395,8 @@ impl Water {
                 subrunon_m3 / self.area * 1000.
             );
         }
+        // A skipped WSHIRS leaves runoff at zero. All incoming water
+        // enters FIN and can still return to the surface during WATBAL.
         let fin = (liquid + runon / self.area - routed / self.area) + subrunon_m3 / self.area;
         let mut lateral_depth = 0.;
         for h in 1..=24 {
@@ -354,7 +405,7 @@ impl Water {
                 self.plant.evaporation(
                     d,
                     self.elev,
-                    sky.rpoth_mj_m2,
+                    rpoth_mj_m2,
                     self.kcb,
                     self.rawp,
                     0.,
@@ -369,7 +420,7 @@ impl Water {
             let (_, _, ice) = f.observation();
             eprintln!("END {} {j} {}", d.year, ice * 1000.);
         }
-        if liquid > 0. {
+        if run_wshirs && liquid > 0. {
             weather.local_duration = dur;
         }
         let mut water_duration = incoming_duration.max(weather.local_duration);
@@ -400,6 +451,62 @@ fn infiltration_storage(column: &Column) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dry_upstream_flow_reaches_hourly_balance_before_surface_return() {
+        // Grand Lake 2020/001, element 357.
+        use openwepp_climate_runtime_adapter::{
+            SharedClimateDailyForcing, build_forest_climate_runtime_request,
+        };
+        use openwepp_input_contract::parsers::climate;
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/channel-runon");
+        let cli = climate::parse_climate_file(
+            dir.join("channel.cli"),
+            climate::ParserMode::Compatibility(Default::default()),
+        )
+        .unwrap();
+        let forcing = build_forest_climate_runtime_request(&cli).unwrap();
+        let SharedClimateDailyForcing::NoBreakpoint(d) = &forcing.daily_forcing[0] else {
+            panic!("expected daily weather");
+        };
+        let mut water = Water::new(
+            &dir,
+            0,
+            "channel.sol",
+            "channel.man",
+            30.,
+            1.2,
+            0.1,
+            101.1998,
+            40.27,
+            2554.,
+            &cli.monthly,
+        )
+        .unwrap();
+        let mut weather = WeatherMemory::default();
+        let day = water.prepare(d, 1, true, &mut weather).unwrap();
+        assert_eq!(day.liquid, 0.);
+        assert!(!weather.run_wshirs(0.));
+        assert!(weather.run_wshirs(0.01));
+        let flux = water
+            .step(d, 1, day, 0., 3850.2642, 86400., 0., 0., &mut weather)
+            .unwrap();
+        assert_eq!(flux.local_m3, 0.);
+        assert!((flux.loss_m3 - 1.51).abs() < 0.005, "{}", flux.loss_m3);
+    }
+
+    #[test]
+    fn rain_or_melt_enables_wshirs_until_the_next_day() {
+        let mut weather = WeatherMemory::default();
+        weather.melt = true;
+        assert!(weather.run_wshirs(0.));
+        weather.start_day();
+        assert!(!weather.run_wshirs(0.));
+        weather.warm_rain = true;
+        assert!(weather.run_wshirs(0.));
+        weather.start_day();
+        assert!(!weather.run_wshirs(0.));
+    }
 
     #[test]
     fn channel_storage_limits_match_forest_grna_control() {
