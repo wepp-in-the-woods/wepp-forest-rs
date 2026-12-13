@@ -1,11 +1,12 @@
 # Full archive parity
 
-**In progress.** [Charleston heat recovery](charleston.md) is fixed
-in both models. The full replay changed 53 histories. Apply the
-[heat results](heat_impact.csv) after the [rain results](rain_impact.csv)
-by ID and field. The [nutrient stress comparison](stress/README.md) traces the remaining
-large coupled runoff and sediment gaps to crop feedback across 30
-histories. Production chemistry stays unchanged.
+**In progress.** [Tahoe return-flow timing](tahoe.md) is corrected
+in Rust. Reconstruct the latest comparison by replacing rows of
+[metrics.csv](metrics.csv) by ID and field, in order from
+[rain timing](rain_impact.csv), [Charleston heat recovery](heat_impact.csv)
+and [return flow](return_impact.csv). The [nutrient stress comparison](stress/README.md)
+traces the large coupled runoff and sediment gaps to crop feedback
+across 30 histories. Production chemistry stays unchanged.
 
 P93 was corrected and replayed in both models. The
 [post-fix comparison](p93.md) covers all 1,674 controls. The original
@@ -104,9 +105,10 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Trace the Tahoe peaks on P43, P45 and P49, starting with P43
-   (1636) OFE 11, 28/80, 6.775 versus 0.28248674 mm/h. Keep B2 and the
-   smaller alfalfa and Charleston differences open.
+1. Check the Forest 2006 sandy loams, starting on 2021 day 92
+   at [Grand Lake 1514](../../../diagnostics/hillslopes/forest2006/low-sev-fire-sandy-loam/p23.run),
+   19.92747 versus 16.804667 mm. Keep roads 1601, B2, alfalfa and
+   smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on
    [Palouse 1639](stress/README.md) through day 151. Watershed
    routing needs separate checks. The archive does not exercise

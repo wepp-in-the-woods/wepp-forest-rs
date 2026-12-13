@@ -1,0 +1,11 @@
+--- a/src/irs.for
++++ b/src/irs.for
+@@ -598,0 +599,3 @@
++                write(6,*) "RETURN",year,sdate,iplane,
++     1           iuprun(iplane),surpls,durre,tr(nf)-tr(1),
++     1           effdrr(max(1,iplane-1)),runtmp(iplane)
+@@ -623,0 +627 @@
++                    write(6,*) "DURATION",year,sdate,iplane,durre
+@@ -756,0 +761,2 @@
++          write(6,*) "GROUP",year,sdate,kplane,runtmp(kplane),
++     1      peakro(kplane),effdrn(kplane),ealpha,efflen(kplane)
