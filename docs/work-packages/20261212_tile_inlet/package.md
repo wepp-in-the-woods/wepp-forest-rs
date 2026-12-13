@@ -208,7 +208,7 @@ by independent area conversion. Both `pass_day.rs` and `pass_boundary.rs`
 already add imported tile volume once to subsurface water. No sediment,
 chemistry or surface peak is inferred from it.
 
-## Field check and next action
+## Field check
 
 [Field check](field.py) joins the Forest regional Eastern Corn Belt
 `daily-targets.csv` to OFE 1 after the full preceding history. Daily rain
@@ -230,9 +230,17 @@ positive days daily was below the band on 329 and above on 297. Hourly
 counts were 380 and 233. Both miss large events and overpredict many
 small flows. No parameters were fitted.
 
-Next establish B2 inlet plumbing, structure settings and sample windows.
-The regional observation notes identify mixed routine composites and storm
-samples without collection endpoints. Daily N and C coverage cannot be
-inferred from these timestamps. Keep watershed chemistry guarded until
-local tile outlets, species IDs, receiving elements and dates can be
-bound to physical passes. Channel routing remains a separate assignment.
+## Follow-up on B2 flow timing and sample windows
+
+The [B2 audit](b2.md) verified the release, tested each drainage decision
+against native Forest and bounded the possible discharge under the assumed
+geometry. B2 exceeded the 2.604 mm/day matrix limit on 65 days. The
+20 mm/day management cap never limited these rates. Keep the current
+defaults and the field gap visible.
+
+Next obtain independent constraints on pipe spacing, soil conductivity,
+inlet connections and control elevations. Seek the B2 sampler log linking
+bottles to collection windows and subdaily flows before comparing N loads.
+Keep watershed chemistry guarded until local tile outlets, species IDs,
+receiving elements and dates can be bound to physical passes. Channel
+routing remains a separate assignment.
