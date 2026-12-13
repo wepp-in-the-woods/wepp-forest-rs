@@ -1,6 +1,10 @@
 # Full archive parity
 
-**P93 corrected and replayed in both models.** The
+**On hold at the [Charleston heat recovery defect](charleston.md).**
+Both models reuse recovery days on year 2 day 232. The first growth
+divergence follows on year 3 day 188.
+
+P93 was corrected and replayed in both models. The
 [post-fix comparison](p93.md) covers all 1,674 controls. The original
 [status](status.csv) and [metrics](metrics.csv) below are the baseline
 before correcting the Forest timing defect. Numerical work remains.
@@ -97,11 +101,10 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Resume Charleston 1604 at year 3 day 344. OFE 2 SWE is 66.58 mm in
-   Forest and 66.67971 in Rust. By year 4 day 136 OFE 1 runoff agrees
-   (14.03177 and 14.031773 mm) but peaks are 35.859 and 551.5531 mm/h.
-   Trace the last flowing OFE and duration before attributing the peak gap.
-   Keep Denver, Tahoe and B2 on the list.
+1. Correct [Charleston 1604](charleston.md) in PTGRP and Rust, verify
+   five consecutive recovery days after each heat episode and replay
+   from day one. Then reassess the year 4 day 136 peak and last flowing
+   OFE. Keep Denver, Tahoe and B2 on the list.
 2. Check the large coupled P138, Pullman and spray differences against
    their water-only counterparts. Chemistry ledgers and routed watershed
    outputs need separate checks. The archive does not exercise furrow
