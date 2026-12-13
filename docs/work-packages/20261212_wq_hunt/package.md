@@ -254,5 +254,100 @@ byte for byte. Gas loss in kg N/ha follows.
 Rust cumulative immobilization drops from 0.666042 to zero kg N/ha.
 This isolates a residue-sensitive difference. It does not establish which
 treatment is physically correct. Next compare fresh residue turnover,
-carbon demand and nitrate immobilization at the first thaw with matched
-layer inputs. Keep tile drainage and watershed chemistry deferred.
+
+## Residue turnover and nitrate transport
+
+Rust `a391e66ed0a3ede258aa53f555c744b394b89e28`, Forest
+`4c46152ccd91a7de8a55fc417b9dbc20814c527e`, published WEPP-WQ
+`f2a99bf7906db066763f27a8f0bbb65ce84750c3`. The runtime is unchanged.
+Use the thaw commands above through the replay, then compare the new
+[turnover evidence](turnover.csv) with this selection of comparison.csv.
+
+```sh
+awk -F, 'NR==1 || ($1 ~ /^no_wet/ && ($2==1 || $2==2))' "$work/results/comparison.csv" |
+  diff docs/work-packages/20261212_wq_hunt/turnover.csv -
+cargo test --locked --lib grand_lake_thaw
+```
+
+Grand Lake OFE 1, 2005–07, V9003 hourly UI, wet deposition off, stock
+rate 0.8. The synthetic treatments vary only surface nitrate in p1.chm
+and rsdco_pl in crop row 1. Each model's daily water output stayed
+byte-identical across treatments. Fluxes in the CSV are full-period sums,
+stocks are endpoints and peaks use OFE, year and Julian day. Both
+ledgers print 17 significant digits. All gas values below are kg N/ha.
+
+| Nitrate mg N/kg | Decay coefficient | Forest gas | Rust gas | Peak day | Forest day | Rust day |
+|---:|---:|---:|---:|---|---:|---:|
+| 1 | 0 | 14.565383 | 13.947944 | 2007 day 162 | 0.060862 | 0.056698 |
+| 1 | 0.05 | 14.565383 | 13.947944 | 2007 day 162 | 0.060862 | 0.056698 |
+| 20 | 0 | 41.776842 | 41.433520 | 2005 day 61 | 0.970142 | 0.983714 |
+| 20 | 0.05 | 42.077032 | 36.570548 | 2005 day 94 | 0.393527 | 0.310284 |
+
+### First thaw
+
+Scratch traces reproduced uninstrumented ledgers byte for byte. At March 2,
+2005 (day 61), Forest and Rust top temperatures were 1.537105 and
+1.537106 °C. Both had 4.465177 mm water, 11.647856 mm field capacity,
+1,000 kg dry residue/ha, 1.5 kg fresh N/ha and 0.3 kg fresh P/ha.
+After humus mineralization the baseline nitrate stocks were 1.09758246
+and 1.09758235 kg N/ha. Neither had lost fresh N in the preceding freeze.
+
+For a one-layer call to Forest computeNutrientMineralization use the
+production probe in Forest docs/work-packages/20261212_wq_zero_organic_n
+as the allocation template. Set icrop to 1, allocate rsdco_pl(1), set
+cmn and stockRate to zero to isolate fresh transfers, and use the layer
+above. Set rtn to 0.02, active and stable organic N to 0.0300207566
+and 1.4711304283, labile and active P to 1.50109529 and 0.03 kg/ha.
+Use nitrate and decay pairs (1.09758246, 0) and (21.9516048, 0.05).
+Forest returns fresh N 1.49985003 and 1.48739541, nitrate 1.09770250
+and 21.9616890. The Rust test supplies the same entering N and the
+Forest fractions 0.0001 and 0.00840306748 to decompose.
+
+The two models release 80% of decomposed fresh N to nitrate and retain
+20% in active N. Rust also transfers the decomposing carbon deficit from
+nitrate to active N, limited by available nitrate. The baseline transfer
+is 0.0001 × (580/25 − 1.5) = 0.00217 kg N/ha. P follows C:P 200.
+Both models enforce minimum turnover of 0.0001 on warm days even with a
+zero crop coefficient. Raising the coefficient to 0.05 at low nitrate
+still leaves the rate at the minimum. The high nitrate treatment separates
+these cases. A zero coefficient alone cannot be used as a no-turnover control.
+
+### Diagnostic substitutions
+
+[Scratch results](diagnostics.csv) use identical full histories with
+one row per combination. Run only in scratch copies of the Rust revision.
+BASE uses production behavior. In reaction.rs, OMIT_N and OMIT_P pass
+zero demand to the respective decompose call, leaving fresh release
+intact. NO_FLOOR changes only the minimum decay fraction to zero. RELOAD
+restores the top dry residue to 1,000 kg/ha after each decomposition,
+keeping nutrient stocks persistent. Forest initializeChemicalSimulation
+reloads this dry mass daily from smrm. Rust carries the depleted mass.
+
+DAILY_N sums downward and lateral depths by layer, then calls nitrate
+mobile once per layer for the combined depth, from top to bottom. Divide
+the resulting mass by that depth and multiply by each outlet depth,
+applying nperco to top lateral flow. Credit downward delivery before
+evaluating the next layer. The diagnostic asserts zero surface flow and
+no upward transfers. Production Rust follows the actual hourly order.
+
+* Baseline immobilization totals 0.666042 kg N/ha over 735 warm days.
+  OMIT_N raises gas from 13.947944 to 14.585876, reversing the gap.
+* In the rich 0.05 case, OMIT_N raises gas from 36.570548 to 42.494732.
+  Omitting both transfers and reloading dry mass gives 42.391710.
+  Adding DAILY_N gives 42.076986 versus Forest 42.077032.
+* On January 1, 2005, before any warm-day reactions, the rich case
+  exports 0.133292 laterally in Forest and 0.093123 in Rust. DAILY_N
+  gives 0.133292. Period lateral and bottom exports rise by 0.302788
+  and 0.011936 respectively, accounting for the remaining gas response.
+
+This separates the causes of the gap. Agreement under substitution
+does not validate the decomposition assumptions. Retain hourly transfers
+and donor-limited immobilization pending independent evaluation. Forest
+docs/work-packages/20261206_weppwq_measured_fields/process/oxygen/retention.md
+reports that a different retention model improved nitrate ordering while
+reversing the measured early gas response. Next test Rust against both
+mineral N and gas observations in the same straw treatments before any
+rate changes. Tile drainage and watershed chemistry remain deferred.
+
+269 workspace tests passed. Release build, 22 histories, disabled comparisons,
+invalid inputs and all nine native budget checks passed.
