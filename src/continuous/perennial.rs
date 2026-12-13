@@ -52,6 +52,7 @@ impl TemperatureHistory {
 pub(super) struct Perennial {
     pub(super) heat: f32,
     pub(super) grazed: f32,
+    pub(super) canopy_fraction: f32,
     frozen: bool,
     burned: bool,
     recovery: usize,
@@ -177,7 +178,8 @@ impl Perennial {
         high: f32,
         radiation: f32,
         water_stress: f32,
-    ) -> Option<f32> {
+        rap: Option<super::rap::Day<'_>>,
+    ) -> Result<Option<f32>, &'static str> {
         self.grazed = 0.;
         // CONTIN clears NCOUNT for every plane at the year boundary.
         if day == 1 {
@@ -185,9 +187,10 @@ impl Perennial {
         }
         let (mean_low, mean_high) = means;
         if day < dates.jdplt {
-            return None;
+            return Ok(None);
         }
         if day == dates.jdplt {
+            self.canopy_fraction = 0.;
             self.frozen = false;
             self.partition_on_freeze = true;
             self.burned = false;
@@ -201,7 +204,7 @@ impl Perennial {
             plant.mass = 0.;
             plant.root = 0.;
             plant.update(crop);
-            return None;
+            return Ok(None);
         }
         let row_width = if dates.rw > 0. {
             dates.rw as f32
@@ -210,6 +213,7 @@ impl Perennial {
         };
         if dates.jdstop != 0 && day >= dates.jdstop {
             if day == dates.jdstop {
+                self.canopy_fraction = 0.;
                 residue.terminate_perennial(
                     crop,
                     row_width,
@@ -229,10 +233,16 @@ impl Perennial {
                 plant.mass = 0.;
                 plant.update(crop);
             }
-            return None;
+            return Ok(None);
         }
         if dates.mgtopt == 1 && dates.cut_days.contains(&day) {
-            return Some(self.cut(plant, crop, season));
+            let old_cover = plant.cover;
+            let exported = self.cut(plant, crop, season);
+            if rap.is_some() && dates.jdharv != 0 && exported > 0. {
+                plant.lai = crop.terminal_line[1] as f32 * old_cover;
+                self.heat = season * plant.lai / crop.terminal_line[1] as f32;
+            }
+            return Ok(Some(exported));
         }
         if dates.mgtopt == 2 {
             let before = plant.mass;
@@ -242,11 +252,11 @@ impl Perennial {
         if self.burned {
             if mean_high > crop.residue_line[9] as f32 {
                 self.recovery = 0;
-                return None;
+                return Ok(None);
             }
             if self.recovery < 5 {
                 self.recovery += 1;
-                return None;
+                return Ok(None);
             }
             self.burned = false;
         } else if mean_high > crop.residue_line[9] as f32 {
@@ -266,7 +276,7 @@ impl Perennial {
                 plant.mass = 0.;
                 plant.update(crop);
             }
-            return None;
+            return Ok(None);
         }
         if self.frozen {
             // PTGRP calls INITGR on thaw. An established overwintering
@@ -291,39 +301,72 @@ impl Perennial {
                 self.heat = threshold + 0.1;
             }
             self.frozen = false;
+            self.canopy_fraction = 0.;
         }
         let base = crop.canopy_line[3] as f32;
         let degree = ((low + high) / 2. - base).max(0.);
         self.heat += degree;
-        if self.heat < crop.canopy_line[5] as f32 {
-            return None;
+        if rap.is_some() && day == 1 {
+            self.heat = 0.;
+        }
+        if self.heat < crop.canopy_line[5] as f32
+            || (rap.is_some() && dates.jdharv == 0 && plant.height >= crop.growth_line[7] as f32)
+        {
+            self.canopy_fraction = 0.;
+            return Ok(None);
         }
         let fraction = (self.heat / season).min(1.);
         self.index
             .advance(fraction, crop.growth_line[6] as f32, water_stress);
-        if dates.jdharv > 0 && day >= dates.jdharv && fraction >= crop.growth_line[0] as f32 {
+        if dates.jdharv > 0
+            && day >= dates.jdharv
+            && (rap.is_some() || fraction >= crop.growth_line[0] as f32)
+        {
             if self.senescence_days == 0 {
                 residue.partition(crop, row_width, self.peak_mass);
             }
             self.senescence_days += 1;
             let period = match crop.residue_line[8] as usize {
-                0 => 14,
+                0 if rap.is_none() => 14,
                 days => days,
             };
             if self.senescence_days <= period {
                 plant.cover -= self.peak_cover * (1. - crop.canopy_line[8] as f32) / period as f32;
                 let loss = self.peak_mass * (1. - crop.growth_line[1] as f32) / period as f32;
-                plant.shed_shoots(loss, &mut self.live_mass, residue);
-                plant.lai = crop.terminal_line[1] as f32 * plant.mass
-                    / (plant.mass + 0.2756 * (-13.6 * plant.mass).exp());
+                if rap.is_some() {
+                    // GROW_RAP retains TLIVE during scheduled senescence.
+                    let before = plant.mass;
+                    plant.mass -= loss;
+                    residue.add_flat(before - plant.mass);
+                    plant.lai = crop.terminal_line[1] as f32 * plant.cover;
+                } else {
+                    plant.shed_shoots(loss, &mut self.live_mass, residue);
+                    plant.lai = crop.terminal_line[1] as f32 * plant.mass
+                        / (plant.mass + 0.2756 * (-13.6 * plant.mass).exp());
+                }
             }
-            return None;
+            return Ok(None);
         }
-        let stress = (GROW_HALF_PI * degree / (crop.residue_line[2] as f32 - base))
-            .sin()
-            .max(0.)
-            .min(water_stress)
-            .min(self.nutrient_limit.unwrap_or(1.));
+        let angle = GROW_HALF_PI * degree / (crop.residue_line[2] as f32 - base);
+        let temperature = if rap.is_some() {
+            super::portable::sin(angle)
+        } else {
+            angle.sin()
+        };
+        let stress = temperature.max(0.).min(water_stress);
+        if let Some(day) = rap {
+            day.grow(
+                self,
+                plant,
+                crop,
+                dates.jdharv != 0,
+                fraction,
+                stress,
+                depth,
+            )?;
+            return Ok(None);
+        }
+        let stress = stress.min(self.nutrient_limit.unwrap_or(1.));
         let ext = if crop.growth_line[2] > 0. {
             crop.growth_line[2] as f32
         } else {
@@ -365,7 +408,7 @@ impl Perennial {
                 );
             }
         }
-        None
+        Ok(None)
     }
 }
 
@@ -425,20 +468,23 @@ mod tests {
         // HIA includes the prior season’s stress history on entry to GROW.
         prior.index.value = 0.407675;
         prior.index.heat_fraction = 0.97068775;
-        prior.step(
-            &mut plant,
-            &mut residue,
-            &crop,
-            &grass,
-            366,
-            2634.85,
-            1.8,
-            (-5., 0.),
-            -5.,
-            0.,
-            100.,
-            1.,
-        );
+        prior
+            .step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &grass,
+                366,
+                2634.85,
+                1.8,
+                (-5., 0.),
+                -5.,
+                0.,
+                100.,
+                1.,
+                None,
+            )
+            .unwrap();
         assert!((prior.index.value - 0.407675).abs() < 1e-6);
         let mut annual = Annual::default();
         annual.carry = 0.0001;
@@ -552,20 +598,23 @@ mod tests {
             ..Default::default()
         };
         let before = (plant.mass, state.root_mass);
-        state.step(
-            &mut plant,
-            &mut residue,
-            &grass,
-            phase.dates().1.unwrap(),
-            150,
-            phase.heat_units,
-            1.8,
-            (5., 25.6),
-            5.,
-            25.6,
-            679.,
-            1.,
-        );
+        state
+            .step(
+                &mut plant,
+                &mut residue,
+                &grass,
+                phase.dates().1.unwrap(),
+                150,
+                phase.heat_units,
+                1.8,
+                (5., 25.6),
+                5.,
+                25.6,
+                679.,
+                1.,
+                None,
+            )
+            .unwrap();
         assert_eq!(before, (plant.mass, state.root_mass));
         assert_eq!(state.heat, 705.1001);
         assert!((plant.root - 0.11626511).abs() < 1e-7);
@@ -680,20 +729,23 @@ mod tests {
                 ..Default::default()
             };
             let mut residue = ResidueCover::new(&ini, &crop);
-            state.step(
-                &mut plant,
-                &mut residue,
-                &crop,
-                &dates,
-                278,
-                1000.,
-                1.8,
-                (2., 20.),
-                8.,
-                23.1,
-                201.,
-                1.,
-            );
+            state
+                .step(
+                    &mut plant,
+                    &mut residue,
+                    &crop,
+                    &dates,
+                    278,
+                    1000.,
+                    1.8,
+                    (2., 20.),
+                    8.,
+                    23.1,
+                    201.,
+                    1.,
+                    None,
+                )
+                .unwrap();
             assert!((state.heat - expected_heat).abs() < 1e-5);
             assert!((plant.cover - expected_cover).abs() < 1e-7);
         }
@@ -735,20 +787,23 @@ mod tests {
                 ..Default::default()
             };
             let mut residue = ResidueCover::new(&ini, &crop);
-            state.step(
-                &mut plant,
-                &mut residue,
-                &crop,
-                &dates,
-                288,
-                1000.,
-                soil,
-                (20., 20.),
-                20.,
-                20.,
-                radiation,
-                1.,
-            );
+            state
+                .step(
+                    &mut plant,
+                    &mut residue,
+                    &crop,
+                    &dates,
+                    288,
+                    1000.,
+                    soil,
+                    (20., 20.),
+                    20.,
+                    20.,
+                    radiation,
+                    1.,
+                    None,
+                )
+                .unwrap();
             assert!((state.root_mass - 0.539879978).abs() < 1e-7);
             assert!((plant.root - expected_depth).abs() < 1e-7);
             let increment = state.root_mass - 0.539068639;
@@ -775,20 +830,23 @@ mod tests {
             cut_days: vec![],
             grazing_cycles: vec![],
         };
-        state.step(
-            &mut plant,
-            &mut residue,
-            &crop,
-            &dates,
-            1,
-            913.6,
-            1.8,
-            (-10.6, 1.1),
-            -10.6,
-            1.1,
-            104.,
-            1.,
-        );
+        state
+            .step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &dates,
+                1,
+                913.6,
+                1.8,
+                (-10.6, 1.1),
+                -10.6,
+                1.1,
+                104.,
+                1.,
+                None,
+            )
+            .unwrap();
         residue.cover(&mut plant, 1.);
         assert_eq!(plant.mass, 0.);
         assert_eq!((plant.root, state.root_mass, state.root_15), live_roots);
@@ -797,20 +855,23 @@ mod tests {
         state.heat = 25.8;
 
         state.frozen = false;
-        state.step(
-            &mut plant,
-            &mut residue,
-            &crop,
-            &dates,
-            139,
-            913.6,
-            1.8,
-            (14.4, 26.7),
-            14.4,
-            26.7,
-            610.,
-            1.,
-        );
+        state
+            .step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &dates,
+                139,
+                913.6,
+                1.8,
+                (14.4, 26.7),
+                14.4,
+                26.7,
+                610.,
+                1.,
+                None,
+            )
+            .unwrap();
         assert!((plant.mass - 0.00127596).abs() < 1e-8);
         assert!((plant.cover - 0.0177048).abs() < 1e-7);
         assert!((plant.lai - 0.0421984).abs() < 1e-7);
@@ -868,20 +929,23 @@ mod tests {
                        residue: &mut ResidueCover,
                        dates: &YearlyPerennialData,
                        day| {
-            state.step(
-                plant,
-                residue,
-                &crop,
-                dates,
-                day,
-                1000.,
-                1.8,
-                (15., 25.),
-                15.,
-                25.,
-                550.,
-                1.,
-            )
+            state
+                .step(
+                    plant,
+                    residue,
+                    &crop,
+                    dates,
+                    day,
+                    1000.,
+                    1.8,
+                    (15., 25.),
+                    15.,
+                    25.,
+                    550.,
+                    1.,
+                    None,
+                )
+                .unwrap()
         };
         let exported = advance(&mut state, &mut plant, &mut residue, &dates, 152).unwrap();
         assert!(exported > 0.);
@@ -901,20 +965,23 @@ mod tests {
         let retained = plant.mass;
         let retained_live = state.live_mass;
         assert_eq!(
-            state.step(
-                &mut plant,
-                &mut residue,
-                &short_crop,
-                &dates,
-                153,
-                1000.,
-                1.8,
-                (15., 25.),
-                15.,
-                25.,
-                550.,
-                1.
-            ),
+            state
+                .step(
+                    &mut plant,
+                    &mut residue,
+                    &short_crop,
+                    &dates,
+                    153,
+                    1000.,
+                    1.8,
+                    (15., 25.),
+                    15.,
+                    25.,
+                    550.,
+                    1.,
+                    None,
+                )
+                .unwrap(),
             Some(0.)
         );
         assert_eq!(plant.mass, retained);
@@ -991,34 +1058,40 @@ mod tests {
         let mut plant = Plant::unplanted(0.);
         let mut residue = ResidueCover::new(&ini, &crop);
         let mut state = Perennial::new(&plant, &crop, 4018.6499);
-        state.step(
-            &mut plant,
-            &mut residue,
-            &crop,
-            &dates,
-            121,
-            4018.6499,
-            0.6,
-            (5., 22.),
-            5.,
-            22.,
-            500.,
-            1.,
-        );
-        state.step(
-            &mut plant,
-            &mut residue,
-            &crop,
-            &dates,
-            122,
-            4018.6499,
-            0.6,
-            (10.8, 28.8),
-            10.8,
-            28.8,
-            548.,
-            1.,
-        );
+        state
+            .step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &dates,
+                121,
+                4018.6499,
+                0.6,
+                (5., 22.),
+                5.,
+                22.,
+                500.,
+                1.,
+                None,
+            )
+            .unwrap();
+        state
+            .step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &dates,
+                122,
+                4018.6499,
+                0.6,
+                (10.8, 28.8),
+                10.8,
+                28.8,
+                548.,
+                1.,
+                None,
+            )
+            .unwrap();
         // Dated Forest GROW exit on 1/122, including new roots in the top 15 cm.
         assert!((plant.mass - 0.000143817699).abs() < 1e-9);
         assert!((plant.root - 0.000678843295).abs() < 1e-9);
@@ -1030,40 +1103,46 @@ mod tests {
         state.peak_cover = 0.975514293;
         plant.mass = state.peak_mass;
         plant.cover = state.peak_cover;
-        state.step(
-            &mut plant,
-            &mut residue,
-            &crop,
-            &dates,
-            342,
-            4018.6499,
-            0.6,
-            (4.133333, 22.3),
-            -3.4,
-            16.1,
-            124.,
-            1.,
-        );
+        state
+            .step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &dates,
+                342,
+                4018.6499,
+                0.6,
+                (4.133333, 22.3),
+                -3.4,
+                16.1,
+                124.,
+                1.,
+                None,
+            )
+            .unwrap();
         assert!((state.live_mass - (0.2 - (0.264976174 - plant.mass))).abs() < 1e-7);
         assert!((plant.mass - 0.250781029).abs() < 1e-7);
         assert!((plant.cover - 0.940674484).abs() < 1e-7);
         assert!((plant.lai - 1.9299643).abs() < 1e-6);
         // Planting resets structural biomass while IDAT's TLIVE carries over.
         let interception_mass = state.live_mass;
-        state.step(
-            &mut plant,
-            &mut residue,
-            &crop,
-            &dates,
-            121,
-            4018.6499,
-            0.6,
-            (5., 22.),
-            5.,
-            22.,
-            500.,
-            1.,
-        );
+        state
+            .step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &dates,
+                121,
+                4018.6499,
+                0.6,
+                (5., 22.),
+                5.,
+                22.,
+                500.,
+                1.,
+                None,
+            )
+            .unwrap();
         assert_eq!((plant.mass, plant.root, state.root_15), (0., 0., 0.));
         assert_eq!(state.live_mass, interception_mass);
     }

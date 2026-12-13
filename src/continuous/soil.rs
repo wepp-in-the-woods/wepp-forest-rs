@@ -1,5 +1,5 @@
 //! Forest b96bfced INPUT, SCON, INFPAR, PURK/PERC and WATBAL and WATBAL_HOURLY.
-use super::portable::{log10, pow};
+use super::portable::{log, log10, pow};
 use openwepp_input_contract::parsers::soil::{DisturbedPolicy, SoilDatver, SoilProfile};
 use std::error::Error;
 
@@ -46,6 +46,31 @@ pub struct Column {
     bottom: BottomBoundary,
     daily_anisotropy: Option<f32>,
     floor: Option<f32>,
+    cover_ks: Option<CoverKs>,
+}
+
+#[derive(Clone, Copy)]
+struct CoverKs {
+    measured: [f32; 2],
+    forest: bool,
+    upper: f32,
+    lower: f32,
+}
+
+impl CoverKs {
+    // Forest INFPAR, V9005. The second .99 follows the saturation cap.
+    fn effective(self, base: f32, cover: f32, saturation: f32, fc: f32, wp: f32) -> f32 {
+        let scl = if self.forest { 0.3 } else { 0.1 };
+        let interpolate = |k: f32| {
+            let slope = (self.upper - k) / (1. - scl);
+            self.upper - slope + slope * cover.max(0.3)
+        };
+        let psi = (log(1500.) - log(33.)) / (log(fc) - log(wp));
+        let lambda = 1. / psi;
+        (interpolate(base * 3.6e6) * pow(saturation * 0.99, 2. * lambda + 3.))
+            .max(interpolate(self.lower))
+            / 3.6e6
+    }
 }
 enum BottomBoundary {
     Legacy { bed_k: Option<f32> },
@@ -145,6 +170,7 @@ impl Column {
             }) => ksatadj.then_some(*lkeff_mm_h as f32),
             // V9002 uses the V9003 saturation curve with no lower limit.
             Some(DisturbedPolicy::V9002 { ksatadj, .. }) => ksatadj.then_some(0.),
+            Some(DisturbedPolicy::V9005 { .. }) => None,
             None if legacy_footer || profile.datver == SoilDatver::V7778 => None,
             _ => return Err("unsupported conductivity policy".into()),
         };
@@ -392,7 +418,23 @@ impl Column {
                 bed_k,
             }
         };
+        let cover_ks = match soil.policy {
+            Some(DisturbedPolicy::V9005 {
+                ksatadj: true,
+                burn_code,
+                uksat_mm_h,
+                lkeff_mm_h,
+                ..
+            }) => Some(CoverKs {
+                measured: [layers[0].ks, layers[1].ks],
+                forest: (300..400).contains(&burn_code),
+                upper: uksat_mm_h as f32,
+                lower: lkeff_mm_h as f32,
+            }),
+            _ => None,
+        };
         Ok(Self {
+            cover_ks,
             flows: None,
             layers,
             bottom,
@@ -414,6 +456,32 @@ impl Column {
         (ks, sm)
     }
     pub fn infiltration_parameters(&self) -> (f32, f32, f32) {
+        self.parameters(None, false, false)
+    }
+
+    pub(super) fn cover_adjusted(&self) -> bool {
+        self.cover_ks.is_some()
+    }
+
+    pub(super) fn daily_parameters(
+        &mut self,
+        cover: f32,
+        rap: bool,
+        frozen: bool,
+    ) -> (f32, f32, f32) {
+        let result = self.parameters(Some(cover), rap, frozen);
+        if self.cover_adjusted() {
+            for layer in &mut self.layers[..2] {
+                layer.ks = result.0;
+                if !frozen {
+                    layer.frost_k = result.0;
+                }
+            }
+        }
+        result
+    }
+
+    fn parameters(&self, cover: Option<f32>, rap: bool, frozen: bool) -> (f32, f32, f32) {
         let a = &self.layers[0];
         let b = &self.layers[1];
         let por = a.por * (a.dz / (a.dz + b.dz)) + b.por * (b.dz / (a.dz + b.dz));
@@ -429,8 +497,17 @@ impl Column {
                 - por * (34.8 * clay.powi(2) + 8. * sand.powi(2)))
             .exp())
         .min(0.5);
-        let limit = por * a.cpm;
-        let mut sat = (a.st + b.st) / (a.dz + b.dz) + a.wp;
+        let adjusted = self.cover_ks.zip(cover);
+        let average = |x: f32, y: f32| {
+            if adjusted.is_some() || rap {
+                x * (a.dz / (a.dz + b.dz)) + y * (b.dz / (a.dz + b.dz))
+            } else {
+                x
+            }
+        };
+        let wp = average(a.wp, b.wp);
+        let limit = por * average(a.cpm, b.cpm);
+        let mut sat = (a.st + b.st) / (a.dz + b.dz) + wp;
         if sat > por {
             sat = por * 0.98;
         }
@@ -438,11 +515,25 @@ impl Column {
             sat = limit * 0.99;
         }
         let mut ks = a.ks;
-        for l in &self.layers {
-            if l.st < 0.95 * (l.ul - l.ice) {
-                break;
+        if rap || adjusted.is_some() {
+            // SOIL restores the measured SSC each day before INFPAR feeds
+            // effective K back to the first two layers for percolation.
+            let [ka, kb] = if frozen && a.frost_k > 0. && b.frost_k > 0. {
+                [a.frost_k, b.frost_k]
+            } else {
+                self.cover_ks.map_or([a.ks, b.ks], |k| k.measured)
+            };
+            ks = (a.dz + b.dz) / (a.dz / ka + b.dz / kb);
+            if let Some((policy, cover)) = adjusted {
+                ks = policy.effective(ks, cover, sat / limit, average(a.theta_fc, b.theta_fc), wp);
             }
-            ks = ks.min(l.ks);
+        } else {
+            for l in &self.layers {
+                if l.st < 0.95 * (l.ul - l.ice) {
+                    break;
+                }
+                ks = ks.min(l.ks);
+            }
         }
         if let Some(lower) = self.floor {
             let lambda = (a.theta_fc.ln() - a.wp.ln()) / (1500f32.ln() - 33f32.ln());
@@ -769,6 +860,38 @@ mod tests {
             }
             assert!((column.total() - 0.16596799).abs() < 1e-7);
         }
+    }
+
+    #[test]
+    fn rap_conductivity_is_recomputed_from_measured_layers_even_without_cover_file() {
+        let soil = "9005
+probe
+1 0
+1 'forest' 300 'loam' 2 50 0.5
+'Soil' 'L' 1 .3 .75 400000 .00003 1
+1200 1.4 50 20 .3334 .1482 43 17.5 2 15 35.22 0.08081 0.3993 0.007739 1.427 19.53 0.1226 0.2386
+1 10000 .01
+";
+        let profile = input::parse_soil(soil, Default::default()).unwrap();
+        let mut column = Column::new(&profile, 0, true).unwrap();
+        let ks = column.daily_parameters(0.999000072, true, false).0;
+        assert!((ks - 1.38692476e-5).abs() < 2e-12);
+        assert!(
+            column.layers[..2]
+                .iter()
+                .all(|l| l.ks == ks && l.frost_k == ks)
+        );
+        for l in &mut column.layers[..2] {
+            l.st = l.ul;
+        }
+        let capped = column.daily_parameters(0.2, false, false).0;
+        assert_eq!(capped, column.daily_parameters(0.3, true, false).0);
+        assert!(capped < ks);
+        // At the forest cover floor Kfs is 50 mm/h. Check against
+        // the independently evaluated saturation exponent in f64.
+        let lambda = (0.3334_f64 / 0.1482).ln() / (1500_f64 / 33.).ln();
+        let expected = 50. * 0.9801_f64.powf(2. * lambda + 3.) / 3.6e6;
+        assert!((f64::from(capped) - expected).abs() < 5e-12);
     }
 
     fn frost_column() -> Column {

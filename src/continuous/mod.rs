@@ -13,6 +13,7 @@ mod irrigation;
 mod perennial;
 mod plant;
 mod portable;
+mod rap;
 mod soil;
 mod solar;
 pub mod tile;
@@ -252,6 +253,14 @@ pub fn run_output(
     {
         return Err("management rotation does not cover this hillslope run".into());
     }
+    let rap_run = rap::Run::read(
+        dir,
+        sol,
+        climate.metadata.ibyear,
+        years,
+        slope.ofes.len(),
+        mg.registries.plants.len(),
+    )?;
     let schedule = irrigation::Schedule::read(dir, fixed, depletion, slope.ofes.len(), furrows)?;
     let mut pm = pmetpara::parse_pmetpara_file(
         dir.join("pmetpara.txt"),
@@ -475,6 +484,11 @@ pub fn run_output(
         if crops.len() != years {
             return Err("management rotation ended early".into());
         }
+        let rap = rap_run.as_ref();
+        let burn_code = rap::burn_code(profile.ofes[index].policy.as_ref());
+        if rap.is_some() && crops.iter().flatten().any(|p| p.dates().0.is_some()) {
+            return Err("RAP growth requires perennial management".into());
+        }
         let first = crops[0][0];
         let (first_annual, first_perennial) = first.dates();
         let (spacing, width) = plant::rill_geometry(ini);
@@ -498,6 +512,9 @@ pub fn run_output(
                 column.layers.iter().map(|l| l.dz).sum(),
             )
         };
+        if rap.is_some() && first_perennial.is_some_and(|d| d.jdharv != 0) {
+            plant.lai = first.crop.terminal_line[1] as f32 * plant.cover;
+        }
         let operations = &mg.registries.operations;
         let plants = &mg.registries.plants;
         if let Some(sim) = &mut quality {
@@ -515,7 +532,8 @@ pub fn run_output(
             )?;
         }
         let mut soil_management = tillage::SoilState::new(&mut column.layers, ini);
-        let dynamic_perennials = crops.iter().flatten().any(CropPhase::needs_daily_updates);
+        let dynamic_perennials =
+            rap.is_some() || crops.iter().flatten().any(CropPhase::needs_daily_updates);
         let mut temperatures = perennial::TemperatureHistory::default();
         let mut perennial = None;
         let mut annual_state = annual::Annual::default();
@@ -572,6 +590,7 @@ pub fn run_output(
                 heat_units,
                 ..
             } = phase;
+            let rap_day = rap.map(|run| run.day(index, crop_type, year, julian, burn_code));
             let mut contour = contour.filter(|row| row.active(julian as usize));
             // CONTIN restores field spacing before SOIL on inactive days.
             if contour.is_none() {
@@ -625,6 +644,16 @@ pub fn run_output(
                     ));
                 }
                 cover_state.flatten();
+                if let Some(fraction) = rap_day.and_then(rap::Day::removal) {
+                    let before = cover_state.mass(w) + cover_state.standing;
+                    cover_state.remove_flat(fraction);
+                    if with_quality {
+                        residue_events.push(wq::Residue::Remove(
+                            before,
+                            cover_state.mass(w) + cover_state.standing,
+                        ));
+                    }
+                }
                 let previous = cover_state.mass(w) + cover_state.standing;
                 match annual.and_then(|a| a.extension.as_ref()) {
                     Some(YearlyAnnualExtension::Cut { jdcut, frcut })
@@ -748,8 +777,15 @@ pub fn run_output(
             soil_management.end_day(rain_m, mean, prior_irrigation);
             let erosion_frost =
                 erosion::daily_frost(frost.as_mut(), &column.layers[0], &mut ifrost)?;
-            let (mut ks, suction, dtheta) = column.infiltration_parameters();
-            if let Some(f) = &frost {
+            let frozen_surface = frost
+                .as_ref()
+                .is_some_and(|f| f.top_layer_frozen_depths_m()[0] > 0.);
+            let (mut ks, suction, dtheta) =
+                column.daily_parameters(cover, rap.is_some(), frozen_surface);
+            if let Some(f) = frost
+                .as_ref()
+                .filter(|_| rap.is_none() && !column.cover_adjusted())
+            {
                 let warm = d.tmax + d.tmin > 0.;
                 let rain = d.prcp as f32;
                 let effective_cover = if warm && rain > 0.001 {
@@ -1375,7 +1411,14 @@ pub fn run_output(
                         d.tmax as f32,
                         d.rad as f32,
                         annual_state.water_stress,
+                        rap_day,
                     )
+                    .map_err(|e| {
+                        format!(
+                            "{e} on OFE {}, simulation year {year}, day {julian}",
+                            index + 1
+                        )
+                    })?
                     .map(|mass| (crop_type, "cutting", mass));
             }
             if !active_growth {
