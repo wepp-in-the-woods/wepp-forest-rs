@@ -295,6 +295,8 @@ pub struct ContourScenario {
     pub rowlen: f64,
     pub rowspc: f64,
     pub contours_perm: Option<usize>,
+    /// Inclusive CNTDAY and CNTEND from Forest INFILE (post-98.4).
+    pub active_days: Option<(usize, usize)>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1037,6 +1039,7 @@ fn yaml_contour_to_management(
         rowlen: contour.rowlen,
         rowspc: contour.rowspc,
         contours_perm: contour.contours_perm,
+        active_days: None,
     })
 }
 
@@ -2154,52 +2157,46 @@ fn parse_contour_scenario(
 ) -> Result<ContourScenario, ManagementParseError> {
     let meta = parse_scenario_meta(cursor, "contour")?;
     validate_non_forest_cropland_landuse(datver_family, meta.landuse, "contour", "icont")?;
-    let (cntslp, rdghgt, rowlen, rowspc, contours_perm) =
-        parse_contour_values(cursor, datver_family)?;
+    let tokens = cursor.parse_tokens_required("contour.values")?;
+    // Keep openWEPP's optional fifth permission field separate from
+    // Forest's six-field dated contour record.
+    let (contours_perm, active_days) = match tokens.len() {
+        4 => (None, None),
+        5 if datver_family.legacy_option_family() == DatverFamily::V2016Plus => {
+            (Some(parse_usize_token("contours_perm", &tokens[4])?), None)
+        }
+        6 if datver_family == DatverFamily::V2016Plus => {
+            let start = parse_usize_token("cntday", &tokens[4])?;
+            let end = parse_usize_token("cntend", &tokens[5])?;
+            if !(1..=366).contains(&start) || !(start..=366).contains(&end) {
+                return Err(ManagementParseError::TokenParseError {
+                    field: "contour Julian days (1 <= start <= end <= 366)",
+                    value: format!("{start} {end}"),
+                });
+            }
+            (None, Some((start, end)))
+        }
+        observed => {
+            return Err(ManagementParseError::RecordArityError {
+                field: "contour.values",
+                observed,
+                expected: match datver_family {
+                    DatverFamily::V2016Plus => "4, 5 or 6",
+                    DatverFamily::OwLanuse1 => "4 or 5",
+                    _ => "4",
+                },
+            });
+        }
+    };
     Ok(ContourScenario {
         meta,
-        cntslp,
-        rdghgt,
-        rowlen,
-        rowspc,
+        cntslp: parse_f64_token("cntslp", &tokens[0])?,
+        rdghgt: parse_f64_token("rdghgt", &tokens[1])?,
+        rowlen: parse_f64_token("rowlen", &tokens[2])?,
+        rowspc: parse_f64_token("rowspc", &tokens[3])?,
         contours_perm,
+        active_days,
     })
-}
-
-fn parse_contour_values(
-    cursor: &mut Cursor<'_>,
-    datver_family: DatverFamily,
-) -> Result<(f64, f64, f64, f64, Option<usize>), ManagementParseError> {
-    let tokens = cursor.parse_tokens_required("contour.values")?;
-    if tokens.len() != 4 && tokens.len() != 5 {
-        return Err(ManagementParseError::RecordArityError {
-            field: "contour.values",
-            observed: tokens.len(),
-            expected: "4 or 5",
-        });
-    }
-    if tokens.len() == 5 && datver_family.legacy_option_family() != DatverFamily::V2016Plus {
-        return Err(ManagementParseError::InvalidOptionDomain {
-            field: "contours_perm",
-            value: 1,
-            allowed: "2016.3+ datver only",
-        });
-    }
-
-    Ok((
-        parse_f64_token("cntslp", &tokens[0])?,
-        parse_f64_token("rdghgt", &tokens[1])?,
-        parse_f64_token("rowlen", &tokens[2])?,
-        parse_f64_token("rowspc", &tokens[3])?,
-        parse_optional_contours_perm(&tokens)?,
-    ))
-}
-
-fn parse_optional_contours_perm(tokens: &[String]) -> Result<Option<usize>, ManagementParseError> {
-    if tokens.len() == 5 {
-        return Ok(Some(parse_usize_token("contours_perm", &tokens[4])?));
-    }
-    Ok(None)
 }
 
 fn parse_drain_section(
@@ -3012,6 +3009,24 @@ impl<'a> Cursor<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn forest_contour_dates_are_distinct_from_permissions() {
+        let parse = |family, extra: &str| {
+            let lines = normalize_lines(&format!("row\na\nb\nc\n1\n0.005 0.1 20 1 {extra}"));
+            parse_contour_scenario(&mut Cursor::new(&lines, ParseMode::Compatibility), family)
+        };
+        use DatverFamily::{V98_4, V2016Plus};
+        let dated = parse(V2016Plus, "60 180").unwrap();
+        assert_eq!(dated.active_days, Some((60, 180)));
+        assert_eq!(dated.contours_perm, None);
+        assert_eq!(parse(V2016Plus, "1").unwrap().contours_perm, Some(1));
+        assert_eq!(parse(V98_4, "").unwrap().active_days, None);
+        assert!(parse(V98_4, "60 180").is_err());
+        for invalid in ["0 90", "180 60", "1 367", "60.5 180"] {
+            assert!(parse(V2016Plus, invalid).is_err());
+        }
+    }
 
     #[test]
     fn compatibility_reads_all_rotation_slots_despite_legacy_year_header() {

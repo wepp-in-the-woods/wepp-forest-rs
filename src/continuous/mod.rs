@@ -361,15 +361,16 @@ pub fn run_output(
                 let contour = if y.conset == 0 {
                     None
                 } else {
-                    if multiple_ofes || !matches!(mg.datver.as_str(), "98.4" | "95.7") {
-                        return Err(
-                            "contour routing requires a single OFE and undated legacy rows".into(),
-                        );
+                    if multiple_ofes {
+                        return Err("contour routing requires a single OFE".into());
                     }
-                    Some(contour::Contour::new(
-                        &mg.registries.contours[y.conset - 1],
-                        gradient,
-                    )?)
+                    let row = &mg.registries.contours[y.conset - 1];
+                    if !matches!(mg.datver.as_str(), "95.7" | "97.3" | "98.4")
+                        && row.active_days.is_none()
+                    {
+                        return Err("post-98.4 Forest contours require start and end days".into());
+                    }
+                    Some(contour::Contour::new(row, gradient)?)
                 };
                 let surface = y.tilseq.checked_sub(1).map(|i| &mg.registries.surfaces[i]);
                 let ridge_sequence = match surface {
@@ -548,7 +549,7 @@ pub fn run_output(
             let means = temperatures.observe(d.tmin as f32, d.tmax as f32);
             let (annual, perennial_dates) = phase.dates();
             let CropPhase {
-                mut contour,
+                contour,
                 crop_type,
                 crop,
                 coefficients,
@@ -557,6 +558,7 @@ pub fn run_output(
                 heat_units,
                 ..
             } = phase;
+            let mut contour = contour.filter(|row| row.active(julian as usize));
             if perennial_dates.is_some() && dynamic_perennials {
                 perennial
                     .get_or_insert_with(|| perennial::Perennial::new(&plant, crop, heat_units));

@@ -10,6 +10,7 @@ pub(super) struct Contour {
     pub(super) spacing: f32,
     pub(super) field_grade: f32,
     height: f32,
+    active_days: Option<(usize, usize)>,
 }
 
 type PlaneRunoff = (Vec<event::Row>, f32, f32);
@@ -27,6 +28,7 @@ impl Contour {
             length: input.rowlen as f32,
             spacing: input.rowspc as f32,
             height: input.rdghgt as f32,
+            active_days: input.active_days,
             field_grade,
         };
         if [row.grade, row.length, row.spacing, row.height]
@@ -38,6 +40,13 @@ impl Contour {
             );
         }
         Ok(row)
+    }
+
+    // Forest CONTIN includes CNTEND even when the log announces
+    // deactivation on that date. Evaluate the schedule afresh each day.
+    pub(super) fn active(self, day: usize) -> bool {
+        self.active_days
+            .is_none_or(|(start, end)| (start..=end).contains(&day))
     }
 
     /// Route a representative row and test its peak against the crest. The
@@ -116,12 +125,43 @@ mod tests {
     use super::*;
 
     #[test]
+    fn contour_window_includes_both_endpoints() {
+        let row = Contour {
+            grade: 0.005,
+            length: 20.,
+            spacing: 1.,
+            height: 0.1,
+            field_grade: 0.09,
+            active_days: Some((60, 180)),
+        };
+        assert!(!row.active(59));
+        assert!(row.active(60));
+        assert!(row.active(180));
+        assert!(!row.active(181));
+        assert!(
+            Contour {
+                active_days: Some((366, 366)),
+                ..row
+            }
+            .active(366)
+        );
+        assert!(
+            Contour {
+                active_days: None,
+                ..row
+            }
+            .active(1)
+        );
+    }
+
+    #[test]
     fn triangular_furrow_capacity_responds_to_ridge_and_grade() {
         let row = Contour {
             grade: 0.005,
             length: 20.,
             spacing: 1.,
             height: 0.1,
+            active_days: None,
             field_grade: 0.09,
         };
         let surface = event::Surface {
