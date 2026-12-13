@@ -2,7 +2,8 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| P release repaired, N differences open | [Hillslope chemistry parity](20261212_wq_parity/package.md) | Compare surface and soil residue carryover at Pullman. |
+| Investigated | [Hillslope chemistry across rotations](20261212_wq_rotation/package.md) | Retain harvest, stress, spray and budget checks. Full production histories differ. |
+| P release repaired | [Hillslope chemistry parity](20261212_wq_parity/package.md) | See the [rotation comparison](20261212_wq_rotation/package.md) for N and P carryover. |
 | Closed | [Tile drainage and watershed inputs](20261212_tile_inlet/package.md) | Forest hydraulic parity verified on the reference histories. Retain daily, hourly, rotating, disabled and spray regressions. |
 | Verified in isolation | [Hillslope WQ baseline and Forest preparation](20261212_wq_baseline/package.md) | Connect the Forest event hooks when the coupled host is available. |
 | Investigated | [Soil and surface N competition](20261212_surface_competition/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
