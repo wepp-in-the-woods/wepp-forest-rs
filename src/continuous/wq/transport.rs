@@ -34,6 +34,50 @@ enum Pathway {
     Subsurface,
 }
 
+// SRC/computeSolublePesticideTransport.f90. All top-layer outlets
+// compete for one daily mobile mass. Concentrations are kg/ha per mm.
+struct PesticideMix {
+    vertical: f64,
+    horizontal: f64,
+}
+
+fn pesticide_mix(
+    v: &input::Compound,
+    l: &Layer,
+    stock: f64,
+    down: f64,
+    horizontal: f64,
+    percop: f64,
+) -> PesticideMix {
+    let weighted = down + percop * horizontal;
+    let vertical = if weighted > 0. && stock > 0. {
+        let sat = (l.ul + l.wp * l.dz) as f64 * 1000.;
+        let kd = v.koc * carbon(l) / 100.;
+        let volume = sat + kd * soil_mass(l) / 10000.;
+        let mass = -stock * (-(down + horizontal) / volume).exp_m1();
+        (mass / weighted).min(v.solubility_mg_l * 0.01)
+    } else {
+        0.
+    };
+    PesticideMix {
+        vertical,
+        horizontal: percop * vertical,
+    }
+}
+
+fn top_water(runoff: f64, flows: &[Flow]) -> (f64, f64) {
+    let mut down = 0.;
+    let mut horizontal = runoff;
+    for &flow in flows {
+        match flow {
+            Flow::Down(0, m) => down += m as f64 * 1000.,
+            Flow::Lateral(0, m) => horizontal += m as f64 * 1000.,
+            _ => {}
+        }
+    }
+    (down, horizontal)
+}
+
 fn mobile(
     solute: Solute,
     l: &Layer,
@@ -74,16 +118,8 @@ fn mobile(
             };
             stock * (mm / (density * depth * kd)).min(cap)
         }
-        Solute::Pesticide(v) => {
-            let kd = v.koc * carbon(l) / 100.;
-            let volume = sat + kd * soil_mass(l) / 10000.;
-            let effective = if horizontal {
-                p.get("percop", 0.5) * mm
-            } else {
-                mm
-            };
-            (-stock * (-mm / volume).exp_m1()).min(v.solubility_mg_l * 0.01 * effective)
-        }
+        // Below the mixing layer, each withdrawal uses its current donor.
+        Solute::Pesticide(v) => pesticide_mix(v, l, stock, mm, 0., 1.).vertical * mm,
     }
 }
 
@@ -136,6 +172,7 @@ impl Routing {
             .collect();
         // QOFE is the whole through volume expressed over the local plan area.
         let mm = (day.water[12] as f64).max(0.);
+        let (down, horizontal) = top_water(mm, &h.flows);
         let volume = mm * 10. * area;
         let sediment = if volume > 0. { sediment.max(0.) } else { 0. };
         let net = (sediment - self.sediment).max(0.);
@@ -182,15 +219,29 @@ impl Routing {
                 matches!(solute, Solute::Pesticide(_)),
             );
             f.sediment = load.bound.total() / area;
-            let amount = mobile(
-                solute,
-                top,
-                p,
-                mm,
-                Pathway::Surface,
-                depths[0],
-                s.soil[0].mobile,
-            );
+            let mix = match solute {
+                Solute::Pesticide(v) => Some(pesticide_mix(
+                    v,
+                    top,
+                    s.soil[0].mobile,
+                    down,
+                    horizontal,
+                    p.get("percop", 0.5),
+                )),
+                _ => None,
+            };
+            let amount = match &mix {
+                Some(c) => c.horizontal * mm,
+                None => mobile(
+                    solute,
+                    top,
+                    p,
+                    mm,
+                    Pathway::Surface,
+                    depths[0],
+                    s.soil[0].mobile,
+                ),
+            };
             f.runoff = through + take(&mut s.soil[0].mobile, amount);
             for &flow in &h.flows {
                 let (i, destination, m) = match flow {
@@ -198,19 +249,26 @@ impl Routing {
                     Flow::Up(i, m) => (i, Some(i - 1), m),
                     Flow::Lateral(i, m) => (i, None, m),
                 };
-                let amount = mobile(
-                    solute,
-                    &layers[i],
-                    p,
-                    m as f64 * 1000.,
-                    if destination.is_none() && i == 0 {
-                        Pathway::TopLateral
-                    } else {
-                        Pathway::Subsurface
-                    },
-                    depths[i],
-                    s.soil[i].mobile,
-                );
+                // Deliver each share in withdrawal order, so deeper layers
+                // receive it only when the recorded water actually moves.
+                let mm = m as f64 * 1000.;
+                let amount = match (&mix, i, destination) {
+                    (Some(c), 0, None) => c.horizontal * mm,
+                    (Some(c), 0, Some(_)) => c.vertical * mm,
+                    _ => mobile(
+                        solute,
+                        &layers[i],
+                        p,
+                        mm,
+                        if destination.is_none() && i == 0 {
+                            Pathway::TopLateral
+                        } else {
+                            Pathway::Subsurface
+                        },
+                        depths[i],
+                        s.soil[i].mobile,
+                    ),
+                };
                 let mass = take(&mut s.soil[i].mobile, amount);
                 match destination {
                     None => f.lateral += mass,
@@ -248,18 +306,57 @@ mod tests {
             solubility_mg_l: 0.01,
             ..Default::default()
         };
-        for solute in [
-            Solute::Nitrate,
-            Solute::Phosphate,
-            Solute::Pesticide(&properties),
-        ] {
+        for solute in [Solute::Nitrate, Solute::Phosphate] {
             let transport = |mm| mobile(solute, l, &p, mm, Pathway::Surface, 100., 5.);
             assert_eq!(transport(0.), 0.);
             assert!((0.0..=5.).contains(&transport(1e9)));
-            if matches!(solute, Solute::Pesticide(_)) {
-                assert!((transport(2.) - 0.0001).abs() < 1e-12);
-            }
         }
+        let mix = pesticide_mix(&properties, l, 5., 1., 2., 0.5);
+        assert!((mix.horizontal * 2. - 0.0001).abs() < 1e-12);
+        assert!((mix.vertical - 0.0001).abs() < 1e-12);
+        let dry = pesticide_mix(&properties, l, 5., 0., 0., 0.5);
+        assert_eq!(dry.vertical + dry.horizontal, 0.);
+        let blocked = pesticide_mix(&properties, l, 5., 0., 2., 0.);
+        assert_eq!(blocked.horizontal, 0.);
+    }
+
+    #[test]
+    fn pesticide_outlets_share_the_daily_mobile_pool() {
+        // Indian Head 2017 day 165, Forest 4eb3cb95b production routine.
+        let mut l = super::super::test_layers().remove(0);
+        l.dz = 0.1;
+        l.ul = 0.023536188;
+        l.wp = 0.24959286;
+        l.dry_density = 1609.4965;
+        l.organic = 49.1084442 * 1.73 / 2600.;
+        let v = input::Compound {
+            koc: 2600.,
+            solubility_mg_l: 2.5,
+            ..Default::default()
+        };
+        let stock = 0.587393463;
+        let runoff = 6.98653984;
+        let flows = [
+            Flow::Down(0, 0.001),
+            Flow::Down(1, 0.01),
+            Flow::Up(1, 0.002),
+            Flow::Down(0, 0.00160505486),
+        ];
+        let (down, horizontal) = top_water(runoff, &flows);
+        let mix = pesticide_mix(&v, &l, stock, down, horizontal, 0.5);
+        // Native single-precision 1-exp(-x) loses digits at x near 0.001.
+        assert!((mix.horizontal * runoff - 0.000405579893).abs() < 2e-8);
+        assert!((mix.vertical * down - 0.000302455242).abs() < 2e-8);
+        let mut flows = flows.to_vec();
+        flows.push(Flow::Lateral(0, 0.001));
+        let (down, horizontal) = top_water(runoff, &flows);
+        let three = pesticide_mix(&v, &l, stock, down, horizontal, 0.5);
+        assert!((three.horizontal * runoff - 0.000413900911).abs() < 2e-8);
+        assert!((three.horizontal - 0.0000592426186).abs() < 2e-8);
+        let full = pesticide_mix(&v, &l, stock, down, horizontal, 1.);
+        let total = three.vertical * down + three.horizontal * horizontal;
+        assert!((total - full.vertical * (down + horizontal)).abs() < 1e-15);
+        assert!(total <= stock);
     }
     #[test]
     fn unequal_areas_deposit_and_export_exactly_once() {
