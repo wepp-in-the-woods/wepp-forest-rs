@@ -1,5 +1,7 @@
 # Hillslope support and parity
 
+**[RAP held on negative Forest root mass](rap.md).** Both MIPA OFEs fail on January 31, 1986.
+
 **[Connected snowmelt corrected in both models](melt.md).**
 P45 completes 100 years. The archive now completes 1,671 of 1,674 runs.
 
@@ -1504,7 +1506,7 @@ python3 -B "$p/p181_sowing.py" "$work/trace/log" "$work/stocks"
 
 ## Remaining work
 
-Three original stops remain. Assess V9005 RAP support next. Keep the malformed
+Three original stops remain. Resolve the [RAP root stock](rap.md) before continuing V9005. Keep the malformed
 P26 slope and P5 climate as rejection cases. The [supply replay](supply.md)
 also records independent sediment and runoff differences on roads.
 Retain the dated and held-row controls. The small warm-start runoff
