@@ -558,3 +558,102 @@ On silage day 314 these are 0.177 versus 0.210142 and 0 versus
 0.017397. Next trace layer nitrate entering uptake and the prior
 mineralization, immobilization and transport from day 296 onward.
 Agreement between hosts cannot establish the ±50% observation target.
+
+## Surface residue N and the autumn uptake gap
+
+**Investigation complete.** Surface residue handling explains most
+of the residual winter wheat root C difference in these two histories.
+The coupled layer equations agree on shared inputs. No runtime changes
+or parameter fits were made. The coupled Forest code is a local study.
+
+### Reproduction
+
+From the Rust root, supply a Forest repository containing **both** the
+local study commit and the public merge, and a WEPP-WQ repository.
+
+```bash
+export TMPDIR=/home/workdir
+bash docs/work-packages/20261212_coupled_calibration/surface/replay.sh "$FOREST" "$WQ"
+```
+
+[The driver](surface/replay.sh) archives Rust 3c25b219, Forest
+d636f4e43 plus both winter changes through 86924d1f7 and uses published
+WEPP-WQ f2a99bf7. It stages the same annual and silage inputs from
+4c46152c, OFE 1, soil 9003, hourly UI, unchanged sidecars, coupled
+defaults and January 2005 through December 2007. It leaves the scratch
+runs and [traces](surface/trace.patch) in the printed directory.
+OPEN precedes crop and residue processing, POST precedes soil reactions,
+and CLOSE follows deposition before transport. Columns after year and
+Julian day are top nitrate, ammonium, fresh N, active N, microbial N,
+plant N and (Rust only) surface N in kg N/ha.
+
+The traced F and R ledgers and carbon files reproduced the original
+untraced outputs byte for byte. [The report](surface/report.py) checks
+dates, native budgets and Rust daily N residuals below 1e−10 kg/ha.
+All 20 histories reproduced both files byte for byte in a repeat run.
+
+### Where the difference enters
+
+* January 3, 2005 is the first material nitrate difference. Both models
+  enter with 1.109045 kg N/ha in the top 100 mm. Forest stays there.
+  Rust surface N falls from 1.999462992 to 1.995645157. The 80% nitrate
+  credit of 0.003054268 and 20% active organic credit of 0.000763567
+  equal the surface debit. Nitrate reaches 1.112099409 before soil
+  reactions. Air Tmax/Tmin are 10.8/−1.8 °C and topsoil is −6.18 °C.
+  Rust plant.rs uses air and moisture to decay flat and standing cover.
+  In wq/reaction.rs, State::crop transfers N before the soil temperature
+  check in State::react. Forest tracks physical residue but has no
+  corresponding surface N stock in its ledger. No N mass is lost from
+  either declared budget. The models use different boundaries.
+* April 13, day 103, is the largest daily top-layer microbial growth
+  difference for both cases. Before reactions nitrate is 0.052916
+  versus 0.206484, fresh N is 2.713069 in both, microbial N is 3.999714
+  in both and ammonium is zero. Forest and Rust grow 0.608621 and
+  1.766723 kg C/ha respectively. Full-period top-layer growth sums
+  to 217.626466 versus 245.853387 annual and 204.987855 versus
+  233.034442 silage. [The identical-input check](surface/same.rs)
+  replays all 4,436 actual Forest coupled_transfers calls through
+  Rust LayerDay::configured. Fraction, turnover, release and both
+  immobilization fluxes agree exactly. Maximum absolute gas difference
+  is 2.03e−16 kg N/ha.
+* October 24, day 297, both annual runs open with 0.256000 nitrate
+  and 41.7628 mm roots. Rust releases 0.008796 nitrate before uptake.
+  Multiplying available nitrate by the rooted fraction 0.417628 gives
+  0.106913 Forest and 0.110586 Rust uptake. Rust POST nitrate is
+  0.154210 versus 0.149087. By day 315 plant N reaches 0.237777
+  versus 0.200317, crossing the growth threshold only in Rust.
+
+### Controlled substitutions
+
+F and R are the traced Forest and Rust controls. H leaves decay N on
+the surface for the full run. C does so only on days with topsoil
+temperature at or below zero. B leaves burial N on the surface while
+dry residue still moves. S places retained shoot N in topsoil fresh N
+at termination. All switches affect only scratch Rust nitrogen.
+These are whole-history sensitivities. Later transfers draw on changed
+stocks, so their effects cannot be added independently.
+
+| Mode | Annual root C | Silage root C | Annual harvest N | Silage harvest N |
+| --- | ---: | ---: | ---: | ---: |
+| F | 47.440077 | 47.653086 | 17.371539 | 16.170103 |
+| R | 54.211011 | 53.641684 | 17.146889 | 15.940482 |
+| C | 53.283322 | 52.853112 | 17.136792 | 15.929243 |
+| H | 47.490210 | 47.706981 | 15.701228 | 14.624748 |
+| B | 61.202948 | 58.972927 | 17.803527 | 16.423695 |
+| S | 52.644435 | 53.099293 | 16.978258 | 15.861194 |
+| HBS | 47.436971 | 47.650820 | 15.694751 | 14.611191 |
+
+Root C is the all-layer day 227 transfer in 2006 (kg C/ha). Harvest
+N is the three-year sum (kg N/ha). Holding release only on cold days
+removes about 14% of the annual and 13% of the silage root gap.
+Holding it throughout leaves less than 0.06 kg C/ha difference in
+each case but increases the harvest N discrepancy and strands N on
+the surface. The annual H ending surface inventory is 3.103 versus
+1.164 kg N/ha in R. This rules out choosing H on root agreement alone.
+
+**Next action.** Check independent surface versus incorporated residue
+observations for dry mass, N retention, mineral N and respiration.
+Test whether surface decay should supply microbial demand before
+crediting nitrate, with explicit C and N stocks and measured initial
+residue composition. Retain the ±50% per-observation contract. These
+model comparisons cannot determine a field-calibrated release fraction.

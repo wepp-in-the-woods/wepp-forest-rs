@@ -1,0 +1,36 @@
+--- a/rust/src/continuous/wq/reaction.rs
++++ b/rust/src/continuous/wq/reaction.rs
+@@ -170,0 +171 @@
++                        if k==0 && matches!(event, Residue::Decay(..)) && (std::env::var_os("HOLD").is_some() || (std::env::var_os("COLD").is_some() && self.temp[0] <= 0.)) {continue;}
+@@ -186 +187 @@
+-                        let mass = s.surface * proportion(b as f64, a as f64);
++                        let mass = if k==0 && std::env::var_os("BURY").is_some() {0.} else {s.surface * proportion(b as f64, a as f64)};
+@@ -278 +279 @@
+-                s.surface += s.plant - roots;
++                if k==0 && std::env::var_os("SHOOT").is_some() {s.soil[0].fresh += s.plant - roots;} else {s.surface += s.plant - roots;}
+--- a/rust/src/continuous/wq/mod.rs
++++ b/rust/src/continuous/wq/mod.rs
+@@ -470,0 +471 @@
++        {let n=&state.species[0];let q=&n.soil[0];eprintln!("OPEN {} {} {} {} {} {} {} {} {}",d.year,julian,q.mobile,q.ammonium,q.fresh,q.active,q.microbial,n.plant,n.surface);}
+@@ -482,0 +484 @@
++        {let n=&state.species[0];let q=&n.soil[0];eprintln!("POST {} {} {} {} {} {} {} {} {}",d.year,julian,q.mobile,q.ammonium,q.fresh,q.active,q.microbial,n.plant,n.surface);}
+@@ -490,0 +493 @@
++        {let n=&state.species[0];let q=&n.soil[0];eprintln!("CLOSE {} {} {} {} {} {} {} {} {}",d.year,julian,q.mobile,q.ammonium,q.fresh,q.active,q.microbial,n.plant,n.surface);}
+--- a/src/wepp_wq/forest_wq_coupled.f90
++++ b/src/wepp_wq/forest_wq_coupled.f90
+@@ -130,0 +131,4 @@
++        write(*,*) "LAYER",j,real(soilTemperature(j,i),dp),real(soilWater(j,i),dp),real(soilWaterST(j,i),dp), &
++            real(soilCarbon(j,i),dp),real(dryBulkDensity(j,i),dp)*soilThickness(j,i)*10000,decay, &
++            real(soilResidue(j,i),dp),real(sol_fon(j,i),dp),microbialN(j,i),real(sol_nh4(j,i),dp), &
++            real(sol_no3(j,i),dp),fraction,turnover,released,nh4,no3,gas
+--- a/lib/SRC/chemical.f90
++++ b/lib/SRC/chemical.f90
+@@ -27 +27 @@
+-    USE forest_wq_coupled, ONLY: useCoupled, return_roots
++    USE forest_wq_coupled, ONLY: useCoupled, return_roots, microbialN
+@@ -46,0 +47 @@
++    write(*,*) "OPEN",calendarYear,julianDay,sol_no3(1,iofe),sol_nh4(1,iofe),sol_fon(1,iofe),sol_aorgn(1,iofe),microbialN(1,iofe),plantN(iofe)
+@@ -124,0 +126 @@
++    write(*,*) "POST",calendarYear,julianDay,sol_no3(1,iofe),sol_nh4(1,iofe),sol_fon(1,iofe),sol_aorgn(1,iofe),microbialN(1,iofe),plantN(iofe)
+@@ -133,0 +136 @@
++    write(*,*) "CLOSE",calendarYear,julianDay,sol_no3(1,iofe),sol_nh4(1,iofe),sol_fon(1,iofe),sol_aorgn(1,iofe),microbialN(1,iofe),plantN(iofe)
