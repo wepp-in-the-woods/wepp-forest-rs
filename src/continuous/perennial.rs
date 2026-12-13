@@ -488,6 +488,90 @@ mod tests {
     }
 
     #[test]
+    fn p181_mixed_rotation_advances_root_depth_even_without_shoot_growth() {
+        use super::super::{
+            CropPhase, YearlyAnnualFallowData, YearlyCroplandBranch, YearlyPerennialData,
+        };
+        let (mut grass, ini) = bromegrass_fixture();
+        grass.canopy_line = [1., 3., 0., 2., 5., 5., 0., 1., 1., 0.005];
+        grass.growth_line = [1., 1., 0.65, 0.99, 17., 0., 0.42, 0.6];
+        grass.residue_line = [0., 0., 20., 0.1, 0.1, 0.6, 0.33, 0.2, 90., 40.];
+        grass.terminal_line = [-40., 6., 0.];
+        let perennial = YearlyCroplandBranch::Perennial(YearlyPerennialData {
+            jdplt: 0,
+            jdstop: 0,
+            jdharv: 0,
+            rw: 0.,
+            mgtopt: 3,
+            cut_days: vec![],
+            grazing_cycles: vec![],
+        });
+        let phase = CropPhase {
+            pipe: None,
+            contour: None,
+            crop_type: 7,
+            crop: &grass,
+            coefficients: None,
+            branch: &perennial,
+            surface: None,
+            fallow: false,
+            ridge_sequence: false,
+            heat_units: 2634.85,
+            last_day: 365,
+        };
+        assert!(!phase.needs_daily_updates());
+        let annual = YearlyCroplandBranch::AnnualOrFallow(YearlyAnnualFallowData {
+            jdplt: 288,
+            jdharv: 288,
+            rw: 0.254,
+            resmgt: 6,
+            extension: None,
+        });
+        let mut wheat = grass.clone();
+        wheat.canopy_line[2] = 35.;
+        wheat.residue_line[0] = 0.0085;
+        let prior = CropPhase {
+            crop_type: 2,
+            crop: &wheat,
+            branch: &annual,
+            ..phase
+        };
+        assert!([prior, phase].iter().any(CropPhase::needs_daily_updates));
+
+        // P181 OFE 15, 2021 day 150. Forest 81637c686 GROW raises
+        // the heat-based minimum depth without producing any dry matter.
+        let mut plant = Plant::unplanted(0.);
+        plant.mass = 0.0015075228;
+        plant.root = 0.112659596;
+        plant.update(&grass);
+        let mut residue = ResidueCover::new(&ini, &grass);
+        let mut state = Perennial {
+            heat: 691.8001,
+            root_mass: 0.0003015045,
+            live_mass: plant.mass,
+            ..Default::default()
+        };
+        let before = (plant.mass, state.root_mass);
+        state.step(
+            &mut plant,
+            &mut residue,
+            &grass,
+            phase.dates().1.unwrap(),
+            150,
+            phase.heat_units,
+            1.8,
+            (5., 25.6),
+            5.,
+            25.6,
+            679.,
+            1.,
+        );
+        assert_eq!(before, (plant.mass, state.root_mass));
+        assert_eq!(state.heat, 705.1001);
+        assert!((plant.root - 0.11626511).abs() < 1e-7);
+    }
+
+    #[test]
     fn wheat_to_alfalfa_keeps_the_running_temperature_window() {
         let mut history = TemperatureHistory::default();
         for _ in 0..184 {

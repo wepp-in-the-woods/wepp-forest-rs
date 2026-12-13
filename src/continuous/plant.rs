@@ -862,6 +862,45 @@ mod annual_tests {
     }
 
     #[test]
+    fn p181_wheat_residue_keeps_decaying_under_grass() {
+        // Forest 81637c686 DECOMP, OFE 15, 2021 day 1. Rates come
+        // from the three residue cohorts (wheat, weeds, weeds).
+        let cohort = |mass, surface_rate| Cohort {
+            ridge: mass,
+            rill: mass,
+            surface_rate,
+            ..Default::default()
+        };
+        let mut cover = ResidueCover {
+            cohorts: vec![
+                cohort(1.8737793, 0.0085),
+                cohort(0.0025736317, 0.03),
+                cohort(0.04346222, 0.03),
+            ],
+            transferred_roots: false,
+            roots: vec![DeadRoots {
+                shallow: 0.35331768,
+                deep: 0.,
+                rate: 0.0085,
+            }],
+            standing: 0.292327,
+            standing_slot: 0,
+            standing_fraction: 0.992,
+            basal: 0.,
+            harvest_mass: 1.,
+        };
+        let (standing, flat) = decay_indices(1.95, 0.0018, 0.33814162, 0.5225659);
+        cover.decay_stocks(standing, flat);
+        let remaining = cover.standing + cover.mass(0.5);
+        cover.flatten();
+        assert!((cover.standing - 0.2897839).abs() < 1e-7);
+        assert!((cover.cohorts[0].ridge - 1.8747952).abs() < 2e-7);
+        assert!((cover.roots[0].shallow - 0.35306856).abs() < 1e-7);
+        assert!((cover.standing + cover.mass(0.5) - remaining).abs() < 3e-7);
+        assert!((remaining - 2.2105007).abs() < 3e-7);
+    }
+
+    #[test]
     fn p962_first_day_decay() {
         // DECOMP entry and COVCAL entry, 2008/1, pinned Forest 261207.
         let (standing, flat) = decay_indices(-4.75, 0., 0.389473945, 0.519298613);

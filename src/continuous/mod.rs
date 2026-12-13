@@ -56,6 +56,23 @@ impl<'a> CropPhase<'a> {
         }
     }
 
+    // Only a rotation of entirely static perennials can skip DECOMP
+    // and PTGRP. A zero-growth grass can inherit annual residue and
+    // developing roots from an earlier phase on this OFE.
+    fn needs_daily_updates(&self) -> bool {
+        match self.branch {
+            YearlyCroplandBranch::AnnualOrFallow(_) => true,
+            YearlyCroplandBranch::Perennial(p) => {
+                self.crop.canopy_line[2] != 0.
+                    || self.crop.residue_line[0] != 0.
+                    || p.jdplt > 0
+                    || p.jdstop > 0
+                    || matches!(p.mgtopt, 1 | 2)
+                    || self.surface.is_some()
+            }
+        }
+    }
+
     fn last_day_before(self, next: Self) -> usize {
         let end = match self.branch {
             YearlyCroplandBranch::AnnualOrFallow(a) => a.jdharv,
@@ -498,11 +515,7 @@ pub fn run_output(
             )?;
         }
         let mut soil_management = tillage::SoilState::new(&mut column.layers, ini);
-        let dynamic_perennials = crops.iter().flatten().any(|phase| {
-            matches!(phase.branch, YearlyCroplandBranch::Perennial(p) if
-                phase.crop.canopy_line[2] != 0. || phase.crop.residue_line[0] != 0.
-                    || p.jdplt > 0 || p.jdstop > 0 || matches!(p.mgtopt, 1 | 2) || phase.surface.is_some())
-        });
+        let dynamic_perennials = crops.iter().flatten().any(CropPhase::needs_daily_updates);
         let mut temperatures = perennial::TemperatureHistory::default();
         let mut perennial = None;
         let mut annual_state = annual::Annual::default();
