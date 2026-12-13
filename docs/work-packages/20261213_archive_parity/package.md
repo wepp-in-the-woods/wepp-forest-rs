@@ -1,8 +1,10 @@
 # Full archive parity
 
-**On hold at the [Charleston heat recovery defect](charleston.md).**
-Both models reuse recovery days on year 2 day 232. The first growth
-divergence follows on year 3 day 188.
+**In progress.** [Charleston heat recovery](charleston.md) is fixed
+in both models. The full replay changed 53 histories. Apply the
+[heat results](heat_impact.csv) after the [rain results](rain_impact.csv)
+by ID and field. One sediment gap above 1 kg/m remains, on Palouse
+buried residue (1639).
 
 P93 was corrected and replayed in both models. The
 [post-fix comparison](p93.md) covers all 1,674 controls. The original
@@ -101,10 +103,11 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Correct [Charleston 1604](charleston.md) in PTGRP and Rust, verify
-   five consecutive recovery days after each heat episode and replay
-   from day one. Then reassess the year 4 day 136 peak and last flowing
-   OFE. Keep Denver, Tahoe and B2 on the list.
+1. Trace [Palouse buried residue](../../../diagnostics/hillslopes/watchlist/palouse-buried-residue/p2.run)
+   from day one. OFE 1 sediment on 28/150 is 36.787 versus
+   38.621164386 kg/m. Check Tahoe P43 (1636) peak on OFE 11,
+   28/80, 6.775 versus 0.28248674 mm/h. Keep B2 and the smaller
+   alfalfa and Charleston differences open.
 2. Check the large coupled P138, Pullman and spray differences against
    their water-only counterparts. Chemistry ledgers and routed watershed
    outputs need separate checks. The archive does not exercise furrow
