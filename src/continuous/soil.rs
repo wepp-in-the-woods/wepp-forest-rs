@@ -45,6 +45,7 @@ pub struct Column {
     pub layers: Vec<Layer>,
     bottom: BottomBoundary,
     daily_anisotropy: Option<f32>,
+    count_disconnected_wet_layers: bool,
     floor: Option<f32>,
     cover_ks: Option<CoverKs>,
 }
@@ -438,6 +439,7 @@ impl Column {
             flows: None,
             layers,
             bottom,
+            count_disconnected_wet_layers: profile.datver == SoilDatver::V2006_2,
             // INPUT 2006.2 and 7777 store anisotropy in the second footer field.
             daily_anisotropy: legacy_footer.then(|| {
                 bed.map_or(1., |b| {
@@ -634,7 +636,7 @@ impl Column {
         result.depth
     }
     // WATBAL counts every wet layer for 2006, only contiguous surface
-    // layers for >=7778. The conductivity mean includes every wet layer.
+    // layers for >=7777. The conductivity mean includes every wet layer.
     pub fn drain_daily(
         &mut self,
         input: f32,
@@ -645,7 +647,7 @@ impl Column {
         self.redistribute_excess(input);
         let tile = self.withdraw_tile(pipe, 24.);
         let wet = |l: &Layer| l.st >= (l.threshold - l.ice).max(0.);
-        let depth: f32 = if self.daily_anisotropy.is_some() {
+        let depth: f32 = if self.count_disconnected_wet_layers {
             self.layers.iter().filter(|l| wet(l)).map(|l| l.dz).sum()
         } else {
             self.layers
@@ -995,6 +997,27 @@ probe
         assert_eq!(c.percolate(0.0016024736), 0.);
         assert_eq!(c.layers[0].st, 0.0099262);
         assert_eq!(c.layers[1].st, 0.015248163);
+    }
+
+    #[test]
+    fn daily_7777_requires_wet_surface_even_with_legacy_anisotropy() {
+        let profile = input::parse_soil(
+            "7777\nprobe\n1 1\n'Soil' 'SIL' 1 .1 .75 400000 .00014 2\n400 1.2 10 .30 .10 65 10 5 15 25\n1 10 .46\n",
+            Default::default()).unwrap();
+        let mut c = Column::new(&profile, 0, false).unwrap();
+        for l in &mut c.layers {
+            l.st = l.fc;
+        }
+        let b = c.layers.last_mut().unwrap();
+        b.st = b.ul;
+        let before = c.total();
+        assert_eq!(c.drain_daily(0., 0.1, 10., None), (0., 0., 0.));
+        assert_eq!(c.total(), before);
+        c.layers[0].st = c.layers[0].ul;
+        let before = c.total();
+        let (lat, _, _) = c.drain_daily(0., 0.1, 10., None);
+        assert!(lat > 0.);
+        assert!((before - c.total() - lat).abs() < 1e-7);
     }
 
     #[test]
