@@ -73,18 +73,63 @@ def check_calibration(folder, deck, manifest, settings):
     invalid.unlink()
 
 
+def compare_carbon(folder, native):
+    """Audit Forest's real32 residue balance and compare layer histories in kg C/ha."""
+    previous = {}
+    totals = {}
+    maxima = {}
+    def identity(row):
+        return tuple(int(row[k]) for k in ("ofe", "layer", "year", "julian_day"))
+    for a, b in zip(read_rows(native/"carbon.csv"), read_rows(folder/"carbon.csv"), strict=True):
+        key = identity(a)
+        assert key == identity(b) and a.keys() == b.keys(), (a, b)
+        assert (a["month"], a["day"]) == (b["month"], b["day"])
+        old = previous.get(key[:2])
+        if old:
+            assert old["closing_c"] == a["opening_c"]
+        scale = max(1., a["opening_c"] + a["buried_c"], a["closing_c"])
+        residual = a["opening_c"] + a["buried_c"] + a["root_c"] - a["respired_c"] - a["closing_c"]
+        assert abs(residual) <= 4 * 2**-23 * scale
+        assert abs(residual - a["residual_c"]) < 1e-10
+        assert abs(a["processed_c"] - a["respired_c"] - a["growth_c"]) < 1e-9
+        assert abs(a["closing_c"] - a["residue_c"] - a["live_c"] - a["unresolved_c"]) < 1e-9
+        for field in ("live_c", "unresolved_c"):
+            change = a["growth_c"] - a["turnover_c"] if field == "live_c" else a["turnover_c"]
+            assert abs(a[field] - (old[field] if old else 0.) - change) < 1e-9
+        for k in a:
+            if not k.endswith("_c"):
+                continue
+            assert k == "residual_c" or a[k] >= 0
+            gap = abs(a[k] - b[k])
+            if k not in maxima or gap > maxima[k][-1]:
+                maxima[k] = (*key, a[k], b[k], gap)
+            if k == "opening_c" and old:
+                continue
+            if k in ("closing_c", "live_c", "unresolved_c", "residue_c"):
+                totals.setdefault(k, {})[key[:2]] = (a[k], b[k])
+            else:
+                totals.setdefault(k, {})[key] = (a[k], b[k])
+        previous[key[:2]] = a
+    with (native/"carbon-comparison.csv").open("w") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow("field forest_period rust_period ofe layer year julian_day forest_day rust_day max_abs_gap".split())
+        for k, values in totals.items():
+            writer.writerow([k, *map(math.fsum, zip(*values.values())), *maxima[k]])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("forest", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--native", type=Path)
+    parser.add_argument("--native-carbon", action="store_true", help="request the optional Forest carbon CSV")
     parser.add_argument("--calibration", type=Path, help="TOML fragment with [denitrification.coupled]")
     args = parser.parse_args()
+    if args.native_carbon and not args.native:
+        parser.error("--native-carbon requires --native")
     fragment, cn = "", 8.
     if args.calibration:
         import tomllib
-        if args.native:
-            parser.error("The Forest comparator has no coupled calibration keys")
         fragment = "\n" + args.calibration.read_text()
         cn = tomllib.loads(fragment)["denitrification"]["coupled"].get("microbial_cn",8.)
 
@@ -112,11 +157,22 @@ def main():
                 ledger = native/"ledger.csv"
                 settings = dict(env, WEPP_WQ_CONFIG=str(native/"runs"/manifest.name),
                                 WEPP_WQ_BUDGET_FILE=str(ledger))
+                if args.native_carbon:
+                    settings["WEPP_WQ_CARBON_FILE"] = str(native/"carbon.csv")
+                    disabled = work/(case+"-without-carbon")
+                    shutil.copytree(folder, disabled)
                 log = subprocess.check_output([args.native.resolve()], cwd=native/"runs", env=settings,
                                               input=(runs/deck).read_bytes())
                 (native/"native.log").write_bytes(log)
                 assert b"WEPP COMPLETED HILLSLOPE SIMULATION SUCCESSFULLY" in log and b"model=coupled" in log
                 check(ledger,date(year,1,1),date(year+years-1,12,31),1,[1,2,3])
+                if args.native_carbon:
+                    plain = dict(env, WEPP_WQ_CONFIG=str(disabled/"runs"/manifest.name),
+                                 WEPP_WQ_BUDGET_FILE=str(disabled/"ledger.csv"))
+                    subprocess.run([args.native.resolve()], cwd=disabled/"runs", env=plain,
+                                   input=(runs/deck).read_bytes(), stdout=subprocess.DEVNULL, check=True)
+                    for name in ("ledger.csv", f"runs/{manifest.name}.dailyChemicals.txt"):
+                        assert (native/name).read_bytes() == (disabled/name).read_bytes(), name
             settings = dict(env, WEPP_WQ_CONFIG=str(manifest), WEPP_WQ_BUDGET_FILE=str(folder/"ledger.csv"),
                             WEPP_WQ_LAYER_FILE=str(folder/"layers.csv"), WEPP_WQ_CARBON_FILE=str(folder/"carbon.csv"))
             with (folder/"daily.csv").open("wb") as out:
@@ -140,6 +196,8 @@ def main():
             assert sum(r["applied"] for k,r in data.items() if k[3] == 3) > 0
             if args.native:
                 compare(writer,case,data,ledger)
+                if args.native_carbon:
+                    compare_carbon(folder, native)
 
 
     with (work/"carbon-summary.csv").open("w") as stream:

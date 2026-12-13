@@ -42,7 +42,7 @@ ammonium_share = 0.0
 gas_rate = 0.08
 ```
 
-The [N and C calibration guide](docs/work-packages/20261212_coupled_calibration/package.md) defines the parameters and demonstrates a ±50% calibration check. The table applies to every OFE. Stock and soiln reject it. The Forest comparison build does not support the new table.
+The [N and C calibration guide](docs/work-packages/20261212_coupled_calibration/package.md) defines the parameters and demonstrates a ±50% calibration check. The table applies to every OFE. Stock and soiln reject it. The experimental Forest calibration backport accepts the same table. Earlier Forest builds through f0ce3349e lack this option.
 
 For a coupled run, set `WEPP_WQ_CARBON_FILE` to a new CSV path to audit incorporated residue carbon by OFE, layer and day in kg C/ha. [Carbon balance and limitations](docs/work-packages/20261212_residue_carbon/package.md) explains how to interpret microbial turnover and the implied respiratory loss. The file excludes background soil respiration and carbon transport.
 

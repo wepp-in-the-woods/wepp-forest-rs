@@ -8,7 +8,7 @@ No zero references enter the fit below. Maintain donor limits and daily mass
 closure independently of calibration scores.
 
 Starting point is Rust 880784d, Forest archive 4c46152c and comparison
-build f0ce3349e. The calibration table is Rust-only. Existing manifests
+build f0ce3349e. That Forest build predates the calibration table. Existing manifests
 preserve their previous reaction and defaults.
 
 ## Runtime inputs
@@ -110,3 +110,34 @@ matched within 7.55e−15. Workspace tests passed (274 passed, one ignored).
 
 Next test an independent series with measured residue-derived respiration
 and biomass C and N before recommending a transferable parameter set.
+
+## Forest study backport
+
+Local Forest f767af1edc9992eb7ac087f95e8a09069203f435 on
+study/coupled-n-20261212 accepts the table and optional carbon path.
+See its same-named package for builds, regression results and wheat
+verification against Rust 932783a. The fitted Forest reaction matched
+the Rust assay within 4.27e−14 using the same oxidation fractions.
+To compare both hosts, set FOREST to that checkout and HILL to its
+newly built WQ hillslope executable. Use the fit directory from above.
+
+```sh
+python3 tools/replay_coupled_decks.py "$FOREST" "$work/paired" --native "$HILL" --native-carbon
+python3 tools/replay_coupled_decks.py "$FOREST" "$work/paired-fit" --native "$HILL" --native-carbon --calibration "$work/fit/wheat.toml"
+```
+
+The replay checks native chemistry with the writer disabled and enabled.
+Each native carbon-comparison.csv reports kg C/ha by OFE, layer, year
+and Julian day at the largest absolute daily difference. Period values
+use initial opening, final stocks and accumulated fluxes. The two
+single-OFE pesticide cases cover 2005–07 Grand Lake and 2017 Indian Head.
+
+Grand Lake fitted respiration was 63.504048 in Forest and 63.504058 in
+Rust, with a peak difference of 1.68e−7 on 2005 day 138 in layer 1.
+Indian Head respiration was 132.262366 and 176.648157. The largest
+layer-day gap was 0 versus 0.685161 on 2017 day 244 in layer 2.
+On day 241 Rust distributed 367.032170 kg C/ha of dry root carbon
+across eight layers on termination. Forest has no separate root
+transfer in its WQ harvest routine. Trace root fate in the physical
+host before changing either placement or calibration. Existing defaults
+and the original Rust reaction remain unchanged.

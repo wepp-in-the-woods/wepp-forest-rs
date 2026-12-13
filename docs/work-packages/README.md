@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Implemented in Rust | [Coupled N and C calibration](20261212_coupled_calibration/package.md) | Check transfer to independent N and C measurements before recommending a parameter set. |
+| Rust and local Forest backport | [Coupled N and C calibration](20261212_coupled_calibration/package.md) | Trace the Indian Head root transfer and test independent N and C measurements. |
 | Tested | [Nitrate isotope dilution](20261212_nitrate_dilution/package.md) | See the joint calibration experiment. |
 | Tested in isolation | [Pre-incubation, dissolved N and tracer turnover](20261212_preincubation/package.md) | Test isotope dilution and recycling of native N against matched gross fluxes. |
 | Tested in isolation | [Litter supply and microbial turnover](20261212_litter_supply/package.md) | See the follow-up pre-incubation tests. |
