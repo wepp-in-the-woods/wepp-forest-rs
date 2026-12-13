@@ -72,3 +72,5 @@ The diagnostic flag affects only the conversion-adjusted residual.
 The default retains the original report at 2.2064. The 296-test Rust
 workspace passed at this step. See the corresponding Forest work package
 for the parent failure, native probe and release gate status.
+
+The [subsequent precision check](../20261213_sediment_precision/package.md) records the international pound conversion and Mallorca replay.
