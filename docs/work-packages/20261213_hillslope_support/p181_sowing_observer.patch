@@ -1,0 +1,34 @@
+--- a/src/ptgra.for
++++ b/src/ptgra.for
+@@ -157,6 +157,15 @@
+ c
+ c     + + + END SPECIFICATIONS + + +
+ c
++      if (sdate.eq.jdplt(nowcrp,iplane).and.
++     1    sdate.ne.jdharv(nowcrp,iplane))
++     2 write(*,*) 'SOW_IN',year,sdate,iplane,nowcrp,
++     3 itype(nowcrp,iplane),jdharv(nowcrp,iplane),
++     4 jdslge(nowcrp,iplane),jdherb(nowcrp,iplane),
++     5 jdburn(nowcrp,iplane),vdmt(iplane),tlive(iplane),
++     6 rtmass(iplane),rtm15(iplane),rtm30(iplane),
++     7 rtm60(iplane),rmagt(iplane),sum(rmogt(:,iplane)),
++     8 sum(smrm(:,iplane)),sum(rtm(:,iplane))
+       intcrp = 0
+ c
+ c     Harvest the old annual before planting erases its shoots,
+@@ -334,6 +343,15 @@
+ c     *** L0 ENDIF ***
+       end if
+ c
++      if (sdate.eq.jdplt(nowcrp,iplane).and.
++     1    sdate.ne.jdharv(nowcrp,iplane))
++     2 write(*,*) 'SOW_OUT',year,sdate,iplane,nowcrp,
++     3 itype(nowcrp,iplane),jdharv(nowcrp,iplane),
++     4 jdslge(nowcrp,iplane),jdherb(nowcrp,iplane),
++     5 jdburn(nowcrp,iplane),vdmt(iplane),tlive(iplane),
++     6 rtmass(iplane),rtm15(iplane),rtm30(iplane),
++     7 rtm60(iplane),rmagt(iplane),sum(rmogt(:,iplane)),
++     8 sum(smrm(:,iplane)),sum(rtm(:,iplane))
+       return
+  1000 format(' SILAGE HARVEST DATE ',i3,' -- plane ',i2,
+      1    ' yield ',f6.3,'(kg/m**2) '/)

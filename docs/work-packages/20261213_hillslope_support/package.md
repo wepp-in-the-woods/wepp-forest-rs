@@ -1,5 +1,7 @@
 # Hillslope support and parity
 
+**Held on [unaccounted live crop mass at spring planting](#p181-planting-without-harvest).**
+
 **[Same-day harvest corrected in Forest and P181 initial canopy corrected in Rust](#corrected-p181-harvest).**
 [P2 optimum yield](#p2-optimum-yield) now runs through harvest.
 
@@ -1303,10 +1305,94 @@ For the original Rust discrepancy use the same script with a fresh
 directory and `--rust` pointing to the release executable from
 `f68a2a1`. Keep the corrected Forest binary fixed.
 
+## P181 planting without harvest
+
+**Confirmed in Forest `1203c4075f8abfe948b4e74dffa9f8c7d122973f`.**
+Use [the original P181 deck](../../../diagnostics/hillslopes/hangman/hybrid/p181.run)
+with all seven sidecars, V9002, KSFLAG 0, hourly balance, no chemistry,
+19 OFEs and the entire 2008–2024 climate history.
+
+### Perennial transition and subsequent regrowth
+
+Rust `fe008aa2846edcc7ce267566e20272d77c598cac` stops after 6,954
+OFE-days. The first OFE changes from poor grass (scenario 1, no stop
+date) to winter wheat (scenario 2) at the start of 2009. Both models
+show 0.06544934 kg/m² live shoots, 0.60 canopy cover and 0.40 m
+root depth on the last day of 2008. Forest carries 0.20 kg/m² roots,
+3,467.08911 degree days, peak biomass 0.06544934 kg/m² and harvest
+index 0.407675 into PTGRA. The first wheat day sheds 0.000551641 kg/m²
+to flat residue. A calendar boundary alone does not terminate the stand.
+Keep the Rust guard pending review of this transition.
+
+The **first planting-only loss** occurs on OFE 1 in 2010, day 115.
+Winter wheat was harvested and replanted on 2009 day 288, then grew
+through autumn. The shoots and roots entering 2010 survive until
+spring planting. Year 3 selects scenario 3, spring wheat type 4.
+The day 115 drill (operation 4, depth 0.038 m) disturbs residue before
+PTGRA. The harvest is scheduled for day 227. There is no silage,
+herbicide, burn or crop export on day 115.
+
+| Stock in kg/m² inside PTGRA | Entry after tillage | Exit |
+| --- | ---: | ---: |
+| Live shoots (VDMT) | 0.00237705396 | 0 |
+| Live roots (RTMASS, all in RTM15) | 0.000475410779 | 0 |
+| Standing residue | 0.000353653508 | 0.000353653508 |
+| Flat residue | 0.0104708700 | 0.0104708700 |
+| Buried residue | 0.0357510783 | 0.0357510783 |
+| Dead roots | 0.272372216 | 0.272372216 |
+
+In `src/ptgra.for`, lines 177–194 clear VDMT and TLIVE. Lines
+296–313 clear root depth, RTMASS and the three root bands. No
+corresponding transfer or export occurs. TLIVE repeats VDMT and
+RTM15 is part of RTMASS. Count each stock once. The resulting loss
+is **0.002852464739 kg/m²**. Killing a stand without export must
+return its shoots and roots to the appropriate dead pools. No grain
+harvest should be invented. Rust `continuous/annual.rs` also clears
+plant and root stocks in its planting-only path. The Rust deck run
+does not reach this event.
+
+### Reproduction and scope
+
+The [observer](p181_sowing_observer.patch) prints entry and exit
+only on planting dates distinct from harvest. All seven output files
+matched the corresponding uninstrumented build byte for byte. The
+[balance check](p181_sowing.py) exits 1 on both revisions. The first
+loss is identical on the parent of the simultaneous-harvest fix.
+Across the 135 calls in each replay, 74 fail and 61 enter empty.
+Totals below sum dry matter per unit area across OFE events
+without area weighting. Use them only for diagnosis.
+
+| Forest | Largest loss, year / day / OFE | Shoots / roots at maximum (kg/m²) | Summed gaps, shoots / roots |
+| --- | --- | --- | --- |
+| fc27eb682 | 2015 / 115 / 7 | 0.00410475722 / 0.000820951478 | 0.23890400028 / 0.047780798388 |
+| 1203c4075 | 2022 / 115 / 2 | 0.00415058061 / 0.000830116158 | 0.24350168214 / 0.048700336184 |
+
+From the Rust repository root in Bash, set `FOREST` to a checkout
+containing both commits. Use a fresh scratch directory for each build.
+
+```bash
+p=docs/work-packages/20261213_hillslope_support
+export PATH=/usr/bin:/bin:$PATH FC=/usr/bin/gfortran
+for rev in fc27eb682 1203c4075; do
+    work=$(mktemp -d)
+    git -C "$FOREST" archive "$rev" src fpm-src | tar -xC "$work"
+    (cd "$work/src" && make clean && make -j12 wepp && make -j12 wepp_hill && make prepare_watershed_includes)
+    python3 -B tools/stage_hillslope.py hangman/hybrid/p181.run "$work/base"
+    (cd "$work/base/runs" && ../../src/wepp_hill < p181.run > ../log)
+    patch -d "$work" -p1 < "$p/p181_sowing_observer.patch"
+    make -C "$work/src" -j8 wepp_hill
+    python3 -B tools/stage_hillslope.py hangman/hybrid/p181.run "$work/trace"
+    (cd "$work/trace/runs" && ../../src/wepp_hill < p181.run > ../log)
+    diff -qr "$work/base/output" "$work/trace/output"
+    grep -m2 -E 'SOW_.*2010 +115 +1 ' "$work/trace/log"
+    python3 -B "$p/p181_sowing.py" "$work/trace/log" || test $? = 1
+done
+```
+
 ## Remaining work
 
-Trace the living perennial on OFE 1 across the 2008–2009 boundary.
-Keep that investigation separate from grain harvest. Retain the dated
+Hold for the Forest planting-only correction, then review Rust's
+planting reset and the 2008–2009 perennial handoff. Retain the dated
 and held-row controls. The small warm-start runoff difference is accepted.
 Thirteen original stops remain, including the separate P181 perennial
 transition, eight sediment supply checks, V9005 RAP, P45's nonfinite

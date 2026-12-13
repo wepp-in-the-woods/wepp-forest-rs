@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Same-day harvest corrected | [Hillslope support and parity](20261213_hillslope_support/package.md) | Retain the [P181 harvest controls](20261213_hillslope_support/package.md#corrected-p181-harvest) and trace the separate perennial transition on OFE 1 at the start of 2009. |
+| Held on Forest | [Hillslope support and parity](20261213_hillslope_support/package.md) | Resolve [P181 planting-only mass loss](20261213_hillslope_support/package.md#p181-planting-without-harvest) before resuming the perennial transition. |
 | Captured | [Diagnostic hillslope inputs](20261213_parity_hillslopes/package.md) | Use the [inventory](../../diagnostics/hillslopes/README.md) for manual replay. |
 | Connected tile supply repaired | [Layer boundary and donor excess](20261213_hourly_tile/package.md) | Trace the independent B2 winter and percolation histories. Matched-input DRAIN checks pass. |
 | Mallorca replayed | [Sediment units and π](20261213_sediment_precision/package.md) | See the [B2 follow-up](20261213_hourly_tile/package.md). |
