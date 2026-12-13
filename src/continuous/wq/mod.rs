@@ -4,6 +4,7 @@ mod carbon;
 mod coupled;
 mod input;
 mod reaction;
+mod surface;
 mod transport;
 use super::{
     Daily,
@@ -34,6 +35,7 @@ pub(super) struct Host {
     pub terminated_roots: Option<(f32, [f32; 4])>,
     pub grazed: f64,
     pub prior_shoot: f64,
+    pub returned_dry: f64,
     pub heat: f64,
     pub lai: f64,
     pub standing: f64,
@@ -219,6 +221,7 @@ struct State {
     temp: Vec<f64>,
     residue: Vec<f64>,
     carbon: Vec<carbon::Layer>,
+    litter: Option<surface::Litter>,
     last_biomass: f64,
     last_roots: f64,
     last_depth: f64,
@@ -231,6 +234,7 @@ pub(super) struct Simulation {
     out: BufWriter<File>,
     profiles: Option<BufWriter<File>>,
     carbon_out: Option<BufWriter<File>>,
+    surface_out: Option<BufWriter<File>>,
     routing: transport::Routing,
 }
 impl Simulation {
@@ -241,17 +245,36 @@ impl Simulation {
         annual: f64,
         january: f64,
     ) -> Result<Option<Self>> {
+        let surface_file = env::var_os("WEPP_WQ_SURFACE_FILE");
         let carbon_file = env::var_os("WEPP_WQ_CARBON_FILE");
         let profiles = env::var_os("WEPP_WQ_LAYER_FILE");
         let budget = env::var_os("WEPP_WQ_BUDGET_FILE");
         let Some(path) = env::var_os("WEPP_WQ_CONFIG") else {
-            if budget.is_some() || profiles.is_some() || carbon_file.is_some() {
+            if budget.is_some()
+                || profiles.is_some()
+                || carbon_file.is_some()
+                || surface_file.is_some()
+            {
                 return Err("WEPP-WQ output requires WEPP_WQ_CONFIG".into());
             }
             return Ok(None);
         };
         let path = PathBuf::from(path);
         let config = Config::load(&path, first, years, count)?;
+        let surface_out = if let Some(name) = surface_file {
+            if config.reaction.surface.is_none() {
+                return Err("WEPP_WQ_SURFACE_FILE requires [denitrification.surface]".into());
+            }
+            let file = PathBuf::from(name);
+            let mut writer = BufWriter::new(
+                File::create_new(&file)
+                    .map_err(|e| format!("create WQ surface {}: {e}", file.display()))?,
+            );
+            writeln!(writer, "{}", surface::HEADER)?;
+            Some(writer)
+        } else {
+            None
+        };
         let carbon_out = if let Some(name) = carbon_file {
             if config.reaction.model != "coupled" {
                 return Err("WEPP_WQ_CARBON_FILE requires the coupled model".into());
@@ -309,11 +332,15 @@ impl Simulation {
             out,
             profiles,
             carbon_out,
+            surface_out,
             routing: Default::default(),
         }))
     }
     pub fn finish(mut self) -> Result<()> {
         if let Some(w) = self.profiles.as_mut() {
+            w.flush()?;
+        }
+        if let Some(w) = self.surface_out.as_mut() {
             w.flush()?;
         }
         if let Some(w) = self.carbon_out.as_mut() {
@@ -419,7 +446,17 @@ impl Simulation {
                 opening: 0.,
             });
         }
+        let litter = self.config.reaction.surface.map(|composition| {
+            let litter = surface::Litter::new(
+                composition,
+                self.config.reaction.coupled.unwrap_or_default(),
+                surface as f64 * 10000.,
+            );
+            species[0].surface = litter.n();
+            litter
+        });
         self.sites.push(State {
+            litter,
             species,
             area,
             albedo,
@@ -475,6 +512,17 @@ impl Simulation {
             site,
             self.config.reaction.model == "coupled",
         );
+        if let Some(litter) = &mut state.litter {
+            let key = format!(
+                "{},{},{},{julian},{},{}",
+                d.year,
+                d.mon,
+                d.day,
+                i + 1,
+                state.area
+            );
+            litter.finish(&key, self.surface_out.as_mut())?;
+        }
         if let Some(events) = site.events.get(&(d.year, d.mon, d.day)) {
             for e in events {
                 state.apply(e, &self.config, site, host.lai)

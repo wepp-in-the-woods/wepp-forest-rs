@@ -91,12 +91,7 @@ impl LayerDay {
     }
 
     pub(super) fn conditions(&self) -> Option<(f64, f64)> {
-        if self.temp <= 0. || self.water <= 0. || self.saturation <= 0. {
-            return None;
-        }
-        let wet = (self.water / self.saturation).min(1.);
-        let activity = ((self.temp - 20.) / 10.).min(0.).exp2() * (wet / 0.6).min(1.);
-        Some((wet, activity))
+        conditions(self.temp, self.water, self.saturation)
     }
 
     #[cfg(test)]
@@ -111,30 +106,57 @@ impl LayerDay {
         let fraction = (self.decay * p.decay_multiplier * activity).clamp(0., 1.);
         let turnover = p.turnover_rate * activity * self.live;
         let released = fraction * self.fresh;
-        let [no3, nh4] = p.supply(released, turnover);
-        let nitrate = self.nitrate + no3;
-
-        // Only opening biomass turns over. Demand is limited by both mineral donors.
         let carbon = RESIDUE_C * fraction * self.residue;
-        let demand = p.efficiency * carbon / p.microbial_cn;
-        let from_nh4 = demand.min(self.ammonium + nh4);
-        let from_no3 = (demand - from_nh4).min(nitrate);
-        // At unit efficiency the C:N round trip can exceed processed
-        // carbon by one ulp. The carbon ledger still checks the identity.
-        let respiration = (carbon - p.microbial_cn * (from_nh4 + from_no3)).max(0.);
+        let (mut t, remaining) =
+            immobilize(p, carbon, released, turnover, self.ammonium, self.nitrate);
+        t.fraction = fraction;
+        t.gas = self.gas_loss(wet, activity, remaining, t.respired_c, p.gas_rate);
+        t
+    }
+}
 
-        let gas = self.gas_loss(wet, activity, nitrate - from_no3, respiration, p.gas_rate);
+pub(super) fn conditions(temp: f64, water: f64, saturation: f64) -> Option<(f64, f64)> {
+    if temp <= 0. || water <= 0. || saturation <= 0. {
+        return None;
+    }
+    let wet = (water / saturation).min(1.);
+    let activity = ((temp - 20.) / 10.).min(0.).exp2() * (wet / 0.6).min(1.);
+    Some((wet, activity))
+}
+
+// Both placements fund microbial growth from ammonium first, then nitrate.
+// Gas production is calculated once by the soil layer after this transfer.
+pub(super) fn immobilize(
+    p: Parameters,
+    carbon: f64,
+    released: f64,
+    turnover: f64,
+    ammonium: f64,
+    nitrate: f64,
+) -> (Transfers, f64) {
+    let [no3, nh4] = p.supply(released, turnover);
+    let nitrate = nitrate + no3;
+
+    // Only opening biomass turns over. Demand is limited by both mineral donors.
+    let demand = p.efficiency * carbon / p.microbial_cn;
+    let from_nh4 = demand.min(ammonium + nh4);
+    let from_no3 = (demand - from_nh4).min(nitrate);
+    // At unit efficiency the C:N round trip can exceed processed
+    // carbon by one ulp. The carbon ledger still checks the identity.
+    let respiration = (carbon - p.microbial_cn * (from_nh4 + from_no3)).max(0.);
+
+    (
         Transfers {
-            fraction,
             turnover,
             released,
             from_nh4,
             from_no3,
-            gas,
             processed_c: carbon,
             respired_c: respiration,
-        }
-    }
+            ..Default::default()
+        },
+        nitrate - from_no3,
+    )
 }
 
 #[cfg(test)]

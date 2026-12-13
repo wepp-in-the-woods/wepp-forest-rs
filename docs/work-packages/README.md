@@ -2,7 +2,8 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Tested in isolation | [Surface residue C and N](20261212_surface_residue/package.md) | Test a two-fraction surface pool against withheld placement histories with measured chemistry. |
+| Tested in Rust | [Experimental surface residue model](20261212_surface_implementation/package.md) | Check crop-specific chemistry and N competition against withheld observations before backport. |
+| Tested in isolation | [Surface residue C and N](20261212_surface_residue/package.md) | See the experimental Rust implementation above for the two-fraction pool. |
 | Rust and local Forest backport | [Coupled N and C calibration](20261212_coupled_calibration/package.md) | See the independent surface residue experiment. Keep production defaults pending independent prediction. |
 | Tested | [Nitrate isotope dilution](20261212_nitrate_dilution/package.md) | See the joint calibration experiment. |
 | Tested in isolation | [Pre-incubation, dissolved N and tracer turnover](20261212_preincubation/package.md) | Test isotope dilution and recycling of native N against matched gross fluxes. |

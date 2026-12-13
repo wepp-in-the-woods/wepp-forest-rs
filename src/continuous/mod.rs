@@ -1142,6 +1142,7 @@ pub fn run_output(
                 );
             }
             let shoot = plant.mass;
+            let before_growth = cover_state.standing + cover_state.mass(w);
             let root_depth = plant.root;
             let root_stocks = perennial.as_ref().map_or(
                 [
@@ -1210,6 +1211,9 @@ pub fn run_output(
                         .then_some((root_depth, root_stocks)),
                     biomass: (plant.mass + roots) as f64 * 10000.,
                     prior_shoot: shoot as f64 * 10000.,
+                    returned_dry: (cover_state.standing + cover_state.mass(w) - before_growth)
+                        .max(0.) as f64
+                        * 10000.,
                     heat: if heat_units > 0. {
                         (heat / heat_units).clamp(0., 1.) as f64
                     } else {

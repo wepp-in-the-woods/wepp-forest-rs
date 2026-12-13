@@ -27,6 +27,7 @@ pub(super) struct Reaction {
     pub stock_rate: Option<f64>,
     pub soiln_rate: Option<f64>,
     pub coupled: Option<coupled::Parameters>,
+    pub surface: Option<surface::Composition>,
 }
 impl<'de> Deserialize<'de> for coupled::Parameters {
     fn deserialize<D: serde::Deserializer<'de>>(de: D) -> std::result::Result<Self, D::Error> {
@@ -353,6 +354,12 @@ impl Config {
         let mut m: Manifest = parse(path)?;
         let dir = path.parent().unwrap_or(Path::new("."));
         let r = m.denitrification;
+        if let Some(surface) = r.surface {
+            if r.model != "coupled" {
+                return Err("[denitrification.surface] requires the coupled model".into());
+            }
+            surface.validate()?;
+        }
         if r.coupled.is_some() && r.model != "coupled" {
             return Err("[denitrification.coupled] requires model = \"coupled\"".into());
         }

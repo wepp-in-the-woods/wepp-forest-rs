@@ -1,0 +1,6 @@
+[denitrification.surface]
+carbon_fraction = 0.44
+nitrogen_fraction = 0.0015
+fast_c_fraction = 0.39
+fast_n_fraction = 0.71
+turnover_rate = 0.022

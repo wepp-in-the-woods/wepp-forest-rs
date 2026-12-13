@@ -14,7 +14,7 @@ fn fc(l: &Layer) -> f64 {
 fn response(rate: f64) -> f64 {
     -(-rate).exp_m1()
 }
-fn proportion(amount: f64, total: f64) -> f64 {
+pub(super) fn proportion(amount: f64, total: f64) -> f64 {
     if total > 0. {
         (amount / total).clamp(0., 1.)
     } else {
@@ -163,8 +163,28 @@ impl State {
         coupled: bool,
     ) {
         let params = &site.soil.parameters;
+        if let Some(litter) = &mut self.litter {
+            let top = &day.layers[0];
+            let activity = coupled::conditions(
+                self.temp[0],
+                water(top),
+                (top.ul + top.wp * top.dz) as f64 * 1000.,
+            )
+            .map_or(0., |(_, a)| a);
+            litter.events(
+                &h.events,
+                activity,
+                &mut self.species[0],
+                &site.fractions,
+                &mut self.residue,
+                &mut self.carbon,
+            );
+        }
         for event in &h.events {
             for (k, s) in self.species[..2].iter_mut().enumerate() {
+                if k == 0 && self.litter.is_some() {
+                    continue;
+                }
                 match *event {
                     Residue::Decay(a, b) | Residue::Remove(a, b) => {
                         let request = s.surface * proportion((a - b) as f64, a as f64);
@@ -300,6 +320,16 @@ impl State {
             } else {
                 s.stress = stress(s.plant, demand)
             }
+        }
+        if let Some(litter) = &mut self.litter {
+            let n = &mut self.species[0];
+            let shoots = if terminated {
+                n.flux.returned - n.flux.returned * root_share
+            } else {
+                n.flux.returned
+            };
+            litter.return_shoots(h.returned_dry, shoots);
+            n.surface = litter.n();
         }
         self.last_biomass = h.biomass;
         self.last_roots = h.roots;
@@ -573,6 +603,7 @@ mod tests {
         let mut l = super::super::test_layers().remove(0);
         let mut r = input::Reaction {
             coupled: None,
+            surface: None,
             model: "soiln".into(),
             stock_rate: None,
             soiln_rate: None,
