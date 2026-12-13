@@ -38,7 +38,7 @@ def build(folder, name, edits=None):
 
 def trajectory(probe, vectors, scale, soc, opening, forcing, residue=0., fresh=0.,
                nh4=0., tracer=False, sample=False, decay=.05, record=True,
-               returned=.5, oxidation=(0., 0.), access=False):
+               returned=.5, oxidation=(0., 0.), access=False, litter=False):
     """Mirror host pool transfers and track proportional fertilizer label.
 
     returned must match the scratch probe's turnover partition. Oxidation
@@ -64,14 +64,24 @@ def trajectory(probe, vectors, scale, soc, opening, forcing, residue=0., fresh=0
         flux = list(map(float, probe.stdout.readline().split()))
         if vectors and record:
             print(*inputs, *flux, file=vectors)
-        frac, dead, release, a, n, gas = flux
+        frac, dead, release, a, n, gas = flux[:6]
         assert 0 <= frac <= 1 and 0 <= dead <= live and 0 <= release <= fresh
-        respiratory_c = .44*frac*residue - 8*(a+n)
+        if litter:
+            direct, excess, retained, mineral, respiratory_c, live_c, turnover_c, limited = flux[6:]
+            assert all(math.isfinite(x) and x >= 0 for x in flux)
+            assert abs(direct + excess + retained + mineral - release) < 1e-10
+            assert excess == 0 or a == n == 0
+        else:
+            assert len(flux) == 6
+            direct = excess = 0.
+            retained, mineral = .2*release, .8*release
+            respiratory_c = .44*frac*residue - 8*(a+n)
+            turnover_c = 8*dead
         residue *= 1-frac
         fresh -= release
-        active += .2*release + (1-returned)*dead
-        no3 += .8*release
-        nh4 += returned*dead
+        active += retained + (1-returned)*dead
+        no3 += mineral
+        nh4 += returned*dead + excess
         dt = tl*dead/live if live else 0.
         tr += (1-returned)*dt
         ta += returned*dt
@@ -80,7 +90,7 @@ def trajectory(probe, vectors, scale, soc, opening, forcing, residue=0., fresh=0
         tl += da+dn-dt
         ta -= da
         tn -= dn
-        live = live-dead+a+n
+        live = live-dead+a+n+direct
         nh4 -= a
         no3 -= n
         dg = tn*gas/no3 if no3 else 0.
@@ -104,14 +114,18 @@ def trajectory(probe, vectors, scale, soc, opening, forcing, residue=0., fresh=0
             no3 -= removal
             lost += removal
         respired += respiratory_c
-        dead_c += 8*dead
-        assert abs(initial_c - (.44*residue + 8*live + dead_c + respired)) < 1e-9
+        dead_c += turnover_c
+        if not litter:
+            live_c = 8*live
+        assert abs(initial_c - (.44*residue + live_c + dead_c + respired)) < 1e-9
         assert min(no3, nh4, fresh, live, gas, a, n) >= 0
         assert abs(total-(no3+nh4+fresh+live+active+lost)) < 1e-9
         assert abs(label-(tl+tr+tn+ta+tg)) < 1e-9
         assert all(-1e-10 <= x <= y+1e-10 for x, y in
                    [(tl, live), (tr, active), (tn, no3), (ta, nh4), (tg, lost)])
         days.append((gas, no3/scale, tl, tr+tl, tn+ta, respiratory_c, ammonia, nh4/scale))
+        if litter:
+            days[-1] += (.44*residue, live_c, live, limited, dead_c)
     return days
 
 

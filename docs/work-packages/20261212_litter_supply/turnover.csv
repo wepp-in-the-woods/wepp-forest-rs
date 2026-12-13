@@ -1,0 +1,5 @@
+curve,retained,mean_live,needed_mean_live,target_nonliving,predicted_nonliving,gap
+interpolated,0.5,7.95535714,45.6853746,46.4,8.07979742,38.3202026
+interpolated,1,7.95535714,22.8426873,46.4,16.1595948,30.2404052
+constant_peak,0.5,12,45.6853746,46.4,12.1877079,34.2122921
+constant_peak,1,12,22.8426873,46.4,24.3754158,22.0245842

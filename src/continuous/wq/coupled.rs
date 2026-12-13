@@ -30,12 +30,36 @@ pub struct Transfers {
 }
 
 impl LayerDay {
-    pub fn transfers(&self) -> Transfers {
+    pub(super) fn gas_loss(&self, wet: f64, activity: f64, nitrate: f64, respiration: f64) -> f64 {
+        // Compare daily respiratory demand with one pore-air inventory
+        // in C equivalents. At saturation the two wetness bounds coincide.
+        let air = 1.05 * (self.saturation - self.water).max(0.);
+        let pressure = if respiration > 0. {
+            respiration / (respiration + air)
+        } else {
+            0.
+        };
+        let reduction = wet.powi(6) + (wet.powi(3) - wet.powi(6)) * pressure;
+        let thermal = 0.1 + 0.9 * self.temp / (self.temp + (9.93 - 0.312 * self.temp).exp());
+        let basal = 0.0003 * self.soil_mass * self.carbon_pct / 100. * activity;
+        let potential = nitrate * -(-0.08 * thermal * self.carbon_pct * reduction).exp_m1();
+        // Five CH2O per four nitrate N.
+        potential.min((14. / 15.) * (basal + respiration) * reduction)
+    }
+
+    pub(super) fn conditions(&self) -> Option<(f64, f64)> {
         if self.temp <= 0. || self.water <= 0. || self.saturation <= 0. {
-            return Transfers::default();
+            return None;
         }
         let wet = (self.water / self.saturation).min(1.);
         let activity = ((self.temp - 20.) / 10.).min(0.).exp2() * (wet / 0.6).min(1.);
+        Some((wet, activity))
+    }
+
+    pub fn transfers(&self) -> Transfers {
+        let Some((wet, activity)) = self.conditions() else {
+            return Transfers::default();
+        };
         let fraction = (self.decay * activity).clamp(0., 1.);
         let turnover = 0.05 * activity * self.live;
         let released = fraction * self.fresh;
@@ -49,21 +73,7 @@ impl LayerDay {
         let from_no3 = (demand - from_nh4).min(nitrate);
         let respiration = carbon - CN * (from_nh4 + from_no3);
 
-        // Compare daily respiratory demand with one pore-air inventory
-        // in C equivalents. At saturation the two wetness bounds coincide.
-        let air = 1.05 * (self.saturation - self.water).max(0.);
-        let pressure = if respiration > 0. {
-            respiration / (respiration + air)
-        } else {
-            0.
-        };
-        let reduction = wet.powi(6) + (wet.powi(3) - wet.powi(6)) * pressure;
-        let thermal = 0.1 + 0.9 * self.temp / (self.temp + (9.93 - 0.312 * self.temp).exp());
-        let basal = 0.0003 * self.soil_mass * self.carbon_pct / 100. * activity;
-        let potential =
-            (nitrate - from_no3) * -(-0.08 * thermal * self.carbon_pct * reduction).exp_m1();
-        // Five CH2O per four nitrate N.
-        let gas = potential.min((14. / 15.) * (basal + respiration) * reduction);
+        let gas = self.gas_loss(wet, activity, nitrate - from_no3, respiration);
         Transfers {
             fraction,
             turnover,

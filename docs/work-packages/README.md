@@ -1,8 +1,9 @@
 # Rust work packages
 
 | Status | Assignment | Next action |
+| Tested in isolation | [Litter supply and microbial turnover](20261212_litter_supply/package.md) | Distinguish fertilizer transfer to organic matter from recycling through living biomass. |
 | --- | --- | --- |
-| Constraint identified | [Residue C and mineral N constraints](20261212_residue_carbon/package.md) | Separate physical residue transfer from respiration and identify the missing nitrate fate. |
+| Constraint identified | [Residue C and mineral N constraints](20261212_residue_carbon/package.md) | See the litter supply tests. Physical transfer remains unresolved. |
 | Experimental | [Coupled microbial nitrogen](20261212_coupled_n/package.md) | See the follow-up carbon balance before changing rates. |
 | Straw treatments evaluated | [Hillslope WQ inventory hunt](20261212_wq_hunt/package.md) | Check nitrate-only kinetics across moisture and temperature before changing rates. |
 | Implemented and replayed | [Continuous WEPP-WQ](20261212_wq/package.md) | Isolate snow deposition and residue turnover in the three-year N comparison. |
