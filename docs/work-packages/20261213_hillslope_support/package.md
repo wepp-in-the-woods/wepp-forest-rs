@@ -1,6 +1,7 @@
 # Hillslope support and parity
 
-**Initial frost repaired in both models.** The original replay of the [34 stops](../20261213_parity_hillslopes/stops.csv)
+**Halted on [sprinkler water excess](#sprinkler-water-excess) in Forest.**
+Initial frost is repaired in both models. The original replay of the [34 stops](../20261213_parity_hillslopes/stops.csv)
 used Forest `bebedaa5f1479f811887cfea12086733a0fdda50` with the archived
 inputs. Follow the [release audit](../20261212_release_audit/package.md)
 controls for irrigation supply, storage, energy, tillage, crop response
@@ -158,7 +159,61 @@ Rust daily CSV uses round-trip decimals.
   case reaches 644.4639 versus 644.41 mm on day 3. Initialization
   conservation alone does not explain those later differences.
 
+## Sprinkler water excess
+
+The first irrigation in [stop 22](../../../diagnostics/hillslopes/management/release_audit/sprinkler-fixed/p2.run)
+occurs on OFE 1, year 1, June 29 (Julian day 180). The archived P2
+inputs at Rust `5b66b3b18a0772806885303291dd5aa6d53560bb` supply
+0.30 mm rain over 26,172 s with relative peak time 0.01 and relative
+peak intensity 11.01 (`p2.cli`, line 195). The fixed sprinkler applies
+25 mm at 0.000005 m/s for the first 5,000 s (`sprinkler.fix`). Melt is
+zero. Before interception, integrating the storm intensities must
+recover rain plus irrigation. Forest returns **28.077778 mm** from
+**25.300000 mm** of supply.
+
+Run the [bounded probe](sprinkler.for) from the Rust root with Bash
+and gfortran. It calls the unmodified production routines and exits
+nonzero if the depth error reaches 0.0001 mm.
+
+```bash
+work=$(mktemp -d)
+rev=f7eeff45a5b24b99838b3b7076cf3535b85d3224
+git -C ../wepp-forest archive "$rev" src | tar -x -C "$work"
+gfortran -I "$work/src" -fno-align-commons -fcheck=all -o "$work/probe" \
+  docs/work-packages/20261213_hillslope_support/sprinkler.for \
+  "$work"/src/{disag,const,dblex,eqroot}.for
+"$work/probe"
+```
+
+| Case | Supplied mm | Integrated mm | Last interval mm |
+| --- | ---: | ---: | ---: |
+| 1 Rain alone | 0.300000 | 0.300000 | 0.033333 |
+| 2 Sprinkler alone | 25.000000 | 25.000002 | 2.500000 |
+| 3 Both | 25.300000 | 28.077778 | 2.811111 |
+
+In [DISAG loop 40](https://github.com/wepp-in-the-woods/wepp-forest/blob/f7eeff45a5b24b99838b3b7076cf3535b85d3224/src/disag.for#L301-L352),
+only intervals with sprinkler overlap are converted to the combined
+mean intensity. Loop 60 then multiplies every relative intensity by
+that mean. Interval 9 runs from 5,408.66357 to 26,172 s, entirely after
+shutoff. Its rain-only rate of 1.60539382e-9 m/s becomes 1.35388206e-7
+m/s. The last ninth of the rain receives an extra 25/9 mm.
+
+Full 365-day Forest replays of `control`, `sprinkler-fixed`,
+`sprinkler-both` and `sprinkler-depletion` used the staging command
+above with the respective case names and this Forest revision.
+In a scratch build, logging `timem(i)`, `timem(i+1)` and `intsty(i)`
+after loop 60 for i from 1 through `ninten(iplane)-1` left all four
+WAT files byte-identical to the clean build. On day 180 both fixed
+and combined schedules reproduced the excess. Control and depletion
+each delivered 0.300000 mm. The fixed deck's WAT row still reports
+25.30 mm RM, 25.00 mm Irr and zero runoff. The excess is measured in
+the storm passed to IDAT. Its effect on downstream fluxes remains
+unmeasured. Rust rejects irrigation at input on this revision.
+
 ## Remaining work
+
+Await authorization to patch Forest DISAG. Check interval conservation
+and the four full histories before using Forest as a sprinkler reference.
 
 The original 34 controls produced 29 native completions. Three coupled
 configurations failed manifest validation, P26 stopped in PROFIL line 57

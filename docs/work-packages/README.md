@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Initial frost repaired | [Hillslope support and parity](20261213_hillslope_support/package.md) | Trace later deep-freeze differences and retain the remaining 22 stops. |
+| Halted on Forest DISAG | [Hillslope support and parity](20261213_hillslope_support/package.md) | Resolve the [sprinkler water excess](20261213_hillslope_support/package.md#sprinkler-water-excess) before continuing irrigation parity. |
 | Captured | [Diagnostic hillslope inputs](20261213_parity_hillslopes/package.md) | Use the [inventory](../../diagnostics/hillslopes/README.md) for manual replay. |
 | Connected tile supply repaired | [Layer boundary and donor excess](20261213_hourly_tile/package.md) | Trace the independent B2 winter and percolation histories. Matched-input DRAIN checks pass. |
 | Mallorca replayed | [Sediment units and π](20261213_sediment_precision/package.md) | See the [B2 follow-up](20261213_hourly_tile/package.md). |
