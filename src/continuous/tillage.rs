@@ -5,11 +5,12 @@ use openwepp_input_contract::parsers::management::{
     SurfaceOperation, SurfaceScenario,
 };
 
-pub(super) fn check_sequence(
+pub(super) fn ridge_sequence(
     seq: &SurfaceScenario,
     operations: &[OperationScenario],
     management_version: &str,
-) -> Result<(), String> {
+) -> Result<bool, String> {
+    let mut ridge = false;
     for event in &seq.operations {
         let index = event
             .op_ref
@@ -32,20 +33,14 @@ pub(super) fn check_sequence(
                 op.pcode, event.mdate
             ));
         }
-        // INPUT flags the entire surface sequence as ridge tillage when
-        // any implement establishes ridges at approximately one-metre spacing.
-        // SOIL then enforces a separate 0.10 m ridge-height floor.
-        if op.effect_line[0] as f32 >= 0.10
-            && (op.effect_line[1] as f32) > 0.6
-            && (op.effect_line[1] as f32) < 1.4
-        {
-            return Err(format!(
-                "unsupported ridge tillage in {} on day {}",
-                seq.meta.name, event.mdate
-            ));
-        }
+        // INPUT flags the whole sequence. Still validate later implements.
+        ridge |= establishes_ridge(op.effect_line[0] as f32, op.effect_line[1] as f32);
     }
-    Ok(())
+    Ok(ridge)
+}
+
+fn establishes_ridge(height: f32, spacing: f32) -> bool {
+    height >= 0.10 && spacing > 0.6 && spacing < 1.4
 }
 
 pub(super) fn intensities(op: &OperationCroplandData, mfocod: usize) -> (f32, f32) {
@@ -173,6 +168,7 @@ impl SoilState {
         layers: &mut [Layer],
         operations: impl Iterator<Item = (&'a SurfaceOperation, &'a OperationCroplandData)> + Clone,
         buried_total: f32,
+        ridge_sequence: bool,
     ) {
         let operations = operations.filter(|(event, _)| event.tildep > 0.);
         if self.rainfall > 0.01 && !operations.clone().any(|(_, op)| op.effect_line[6] > 0.) {
@@ -216,7 +212,10 @@ impl SoilState {
                 let cbr = (1. - 0.5 * buried_total).max(0.3);
                 let exponent = self.decay * cbr * (self.rainfall * 1000.).powf(0.6);
                 let factor = if exponent > -10. { exponent.exp() } else { 0. };
-                self.ridge_height = (self.initial_ridge * factor).max(0.006);
+                // Forest SOIL floors the decayed height only. The initial
+                // height and random roughness retain their own histories.
+                let floor = if ridge_sequence { 0.10 } else { 0.006 };
+                self.ridge_height = (self.initial_ridge * factor).max(floor);
                 self.roughness = (self.initial_roughness * factor).max(0.006);
             }
         }
@@ -262,7 +261,19 @@ mod tests {
     }
 
     #[test]
-    fn p962_first_cultivation_changes_only_the_secondary_tillage_layer() {
+    fn ridge_height_and_spacing_thresholds_follow_input() {
+        assert!(establishes_ridge(0.10, 0.90));
+        assert!(!establishes_ridge(0.099, 0.90));
+        assert!(!establishes_ridge(0.12, 0.6));
+        assert!(!establishes_ridge(0.12, 1.4));
+    }
+
+    fn cultivation_fixture() -> (
+        super::super::soil::Column,
+        SoilState,
+        SurfaceOperation,
+        OperationCroplandData,
+    ) {
         use crate::continuous::soil::Column;
         use openwepp_input_contract::parsers::soil::{SoilParserOptions, parse_soil};
         // P962 surface horizon and management operands. SOIL and INFPAR
@@ -290,7 +301,7 @@ P962 surface
             terminal_line: [0.50003, 0.19997],
             understory_line: None,
         };
-        let mut state = SoilState::new(&mut column.layers, &ini);
+        let state = SoilState::new(&mut column.layers, &ini);
         let op = OperationCroplandData {
             mfo1: 0.6,
             mfo2: 0.35,
@@ -306,14 +317,56 @@ P962 surface
             tildep: 0.102,
             typtil: 2,
         };
-        state.advance(&mut column.layers, std::iter::once((&event, &op)), 0.758150);
+        (column, state, event, op)
+    }
+
+    #[test]
+    fn ridge_floor_survives_rain_and_later_implements_but_not_a_new_sequence() {
+        let (mut column, mut state, event, ordinary) = cultivation_fixture();
+        let mut ridge = ordinary.clone();
+        ridge.effect_line[0] = 0.12;
+        ridge.effect_line[1] = 0.90;
+        state.advance(
+            &mut column.layers,
+            std::iter::once((&event, &ridge)),
+            0.,
+            true,
+        );
+        assert_eq!(state.ridge_height, 0.12);
+        state.end_day(0.05, 10., 0.);
+        state.advance(&mut column.layers, std::iter::empty(), 0., true);
+        assert_eq!(state.ridge_height, 0.10);
+        assert!(state.roughness < 0.015);
+        state.advance(
+            &mut column.layers,
+            std::iter::once((&event, &ordinary)),
+            0.,
+            true,
+        );
+        assert_eq!(state.ridge_height, 0.12);
+        state.end_day(0.05, 10., 0.);
+        state.advance(&mut column.layers, std::iter::empty(), 0., true);
+        assert_eq!(state.ridge_height, 0.10);
+        state.advance(&mut column.layers, std::iter::empty(), 0., false);
+        assert!(state.ridge_height < 0.10);
+    }
+
+    #[test]
+    fn p962_first_cultivation_changes_only_the_secondary_tillage_layer() {
+        let (mut column, mut state, event, op) = cultivation_fixture();
+        state.advance(
+            &mut column.layers,
+            std::iter::once((&event, &op)),
+            0.758150,
+            false,
+        );
         assert!((column.layers[0].density - 800.4).abs() < 1e-4);
         assert!((column.layers[0].por - 0.662410).abs() < 1e-6);
         assert_eq!(column.layers[1].density, 1200.);
         assert_eq!(state.ridge_height, 0.025);
         assert_eq!(state.roughness, 0.015);
         assert_eq!(state.disturbance_days, 0.);
-        state.advance(&mut column.layers, std::iter::empty(), 0.758150);
+        state.advance(&mut column.layers, std::iter::empty(), 0.758150, false);
         assert!((column.layers[0].density - 800.131).abs() < 0.001);
         assert_eq!(state.ridge_height, 0.025);
 
@@ -327,6 +380,7 @@ P962 surface
             &mut column.layers,
             [(&event, &op), (&event, &second)].into_iter(),
             0.758150,
+            false,
         );
         assert_eq!(state.initial_roughness, state.roughness);
         assert!((state.roughness - 0.020).abs() < 1e-7);

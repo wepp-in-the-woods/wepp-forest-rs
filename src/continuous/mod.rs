@@ -38,6 +38,7 @@ struct CropPhase<'a> {
     branch: &'a YearlyCroplandBranch,
     surface: Option<&'a SurfaceScenario>,
     fallow: bool,
+    ridge_sequence: bool,
     heat_units: f32,
     last_day: usize,
 }
@@ -371,9 +372,12 @@ pub fn run_output(
                     )?)
                 };
                 let surface = y.tilseq.checked_sub(1).map(|i| &mg.registries.surfaces[i]);
-                if let Some(seq) = surface {
-                    tillage::check_sequence(seq, &mg.registries.operations, &mg.datver)?;
-                }
+                let ridge_sequence = match surface {
+                    Some(seq) => {
+                        tillage::ridge_sequence(seq, &mg.registries.operations, &mg.datver)?
+                    }
+                    None => false,
+                };
                 let annual = match &y.branch {
                     YearlyCroplandBranch::Perennial(p)
                         if matches!(p.mgtopt, 1..=3)
@@ -438,6 +442,7 @@ pub fn run_output(
                     coefficients,
                     surface,
                     fallow: y.imngmt == 3,
+                    ridge_sequence,
                     heat_units: heat,
                     last_day: 366,
                 });
@@ -692,6 +697,7 @@ pub fn run_output(
                 &mut column.layers,
                 todays_operations.clone(),
                 cover_state.buried(),
+                phase.ridge_sequence,
             );
             if todays_operations
                 .clone()
