@@ -1,5 +1,7 @@
 # Hillslope support and parity
 
+**On hold for the [inactive contour defect in Forest](#inactive-contours-in-forest).**
+
 **[All three steady furrow schedules match the observed application traces](#furrow-root-zone-precision).**
 Both models now preserve [warm-start surface melt](#frozen-redistribution-and-surface-thaw). The original replay of the [34 stops](../20261213_parity_hillslopes/stops.csv)
 used Forest `bebedaa5f1479f811887cfea12086733a0fdda50` with the archived
@@ -755,16 +757,94 @@ python3 -B "$p/furrow_stocks.py" "$work/furrow"
 diff "$p/furrow_receiver.csv" "$work/furrow/furrow_parity.csv"
 ```
 
+## Ridge tillage
+
+Rust `b5141fc` follows Forest INPUT and SOIL. Any implement with height
+at least 0.10 m and spacing strictly between 0.6 and 1.4 m flags its
+entire sequence. During consolidation the decayed ridge stays at least
+0.10 m high. The initial height and random roughness keep their separate
+histories. Tests cover the three thresholds, rainfall, later implements
+and a change of sequence. The P2 day 91 Forest Ki adjustment is 0.25
+versus 0.21 for the barley control. Both Rust decks complete, with
+annual runoff of 6.9357136 versus 6.9357134 mm in Forest. The largest
+gap is 0.0000005 mm on day 347. A matching runoff sum alone cannot
+verify ridge geometry. Direct Rust tests check the height floor.
+
+## Inactive contours in Forest
+
+Stop 13 uses [tilled fallow P2](../../../diagnostics/hillslopes/management/release_audit/contour-dated/p2.run),
+management 2016.3, measured V7778 with Ks adjustment, hourly balance
+and the archived sidecars. The single 135.9 m OFE has 20 m rows
+scheduled for Julian days 60 through 180 inclusive. Source revisions
+are Forest `7d912a70322d9b48a1f306ed76ef6a801c1440b9` and Rust
+`a4cd843749dda23afa138d3b7bdead39f5f788c6`. Rust accepts the six-field
+record and checks activation before routing. Legacy rows stay active
+throughout the year. The workspace passed 326 tests with three ignored.
+
+**Invariant.** Changing a future contour's grade cannot change water
+leaving the field before the first active day. The first unequal native
+WAT row is OFE 1, year 1, day 8. Days 1–7 match. All three calls enter
+RDAT with 0.00791123882 m runoff, 135.899994 m effective length,
+0.0945750028 field grade, 10.4256134 friction and CONTRS zero.
+
+| Change from archived input | CONSEQ | RDAT length (m) | RDAT alpha | Forest Q (mm) | Rust Q (mm) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| None, grade 0.005 | 1 | 20 | 0.193975687 | 7.252671 | 7.6640673 |
+| Grade alone to 0.020 | 1 | 20 | 0.387951374 | 7.496367 | 7.6640673 |
+| Unassign the row | 0 | 135.899994 | 0.843626976 | 7.664068 | — |
+
+CONTIN (lines 787–805) clears CONTRS before the start. IRS (319–334,
+414) selects ordinary field routing, but RDAT (99–110) selects the
+grade and length using CONSEQ, the configured scenario. The 0.243696 mm
+native difference comes from changing an inactive row. The independent
+field control agrees with Rust at WAT precision. Rust currently rejects
+a zero reference with a nonempty contour registry, so this last control
+runs only in Forest. No Forest source change was made.
+
+[Paired histories](management.csv) cover one full year from initialization.
+The script matches OFE, year and Julian day. Q is daily runoff in mm,
+Forest prints seven significant digits, and totals sum those daily rows.
+The dated pair totals 36.0825463 versus 33.8665861 mm. Maximum daily
+gap is 0.4113963 mm on day 8. The undated contour pair totals 36.42477089
+versus 36.4246644 mm, with a maximum gap of 0.000067 mm on day 22.
+
+### Reproduce the inactive-row failure
+
+Set FOREST to the native checkout. The script stages fresh copies,
+writes the comparisons, then exits 1 on the affected revision with
+`forest inactive row changes day 8 runoff from 7.252671 to 7.496367 mm`.
+The second invocation adds diagnostic writes in scratch. The observed
+and clean output directories matched on the three day 8 controls.
+
+```bash
+p=docs/work-packages/20261213_hillslope_support
+work=$(mktemp -d)
+export PATH=/usr/bin:/bin:$PATH FC=/usr/bin/gfortran
+git -C "$FOREST" archive 7d912a70322d9b48a1f306ed76ef6a801c1440b9 src fpm-src | tar -xC "$work"
+s="$work/src"
+(cd "$s" && make clean && make -j8 wepp && make -j8 wepp_hill && make prepare_watershed_includes)
+cargo test --workspace --locked
+cargo build --release --locked
+python3 -B "$p/contour_dates.py" "$work/clean" "$s/wepp_hill"
+diff "$p/management.csv" "$work/clean/management.csv"
+patch -d "$work" -p1 < "$p/contour-observe.diff"
+(cd "$s" && make -j8 wepp_hill && make prepare_watershed_includes)
+python3 -B "$p/contour_dates.py" "$work/observed" "$s/wepp_hill"
+for variant in dated grade unassigned; do
+    grep -E 'IRS_CALL|RDATA' "$work/observed/$variant/forest/log" | head -2
+    diff -qr "$work/clean/$variant/forest/output" "$work/observed/$variant/forest/output"
+done
+```
+
 ## Remaining work
 
-The original 34 controls produced 29 native completions. Three coupled
-configurations failed manifest validation, P26 stopped in PROFIL line 57
-on coincident slope points and P5 in EVAPPM line 195. Eighteen previously
-rejected Rust decks now complete. The remaining 16 include four other
-management cases, eight sediment supply checks,
-V9005 RAP, P45's nonfinite peak and the two malformed inputs.
+Hold for authorization to patch Forest. Check other uses of CONSEQ in
+the routing and erosion calculations, including XINFLO, PARAM and SLOSS.
+Retain the legacy contour control, both endpoints and the ordinary field
+comparison. The previous warm-day runoff difference is accepted.
 
-Keep surge and cutback as separate investigations.
-For the remaining warm day 8 runoff difference, compare the preceding
-snow storage, melt supply and infiltration before attributing it to the
-surface thaw routine. Keep the original P2 and no-frost controls.
+Of the original 34 stops, 18 completed in the last archive sweep and
+the ridge and dated contour decks now also complete individually. The
+other 14 are the P2 optimum yield and P181 perennial transition, eight
+sediment supply checks, V9005 RAP, P45's nonfinite peak and the two
+malformed inputs. Surge and cutback remain separate investigations.

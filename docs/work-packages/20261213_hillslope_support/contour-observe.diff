@@ -1,0 +1,19 @@
+--- a/src/irs.for
++++ b/src/irs.for
+@@ -413,0 +414,2 @@
++              write(*,*) 'IRS_CALL',year,sdate,iplane,
++     1          runoff(iplane),efflen(iplane)
+@@ -499,0 +502,2 @@
++              write(*,*) 'IRS_CALL',year,sdate,iplane,
++     1          runoff(iplane),efflen(iplane)
+@@ -643 +647,3 @@
+-                call rdat(nowcrp(iplane))
++                write(*,*) 'IRS_CALL',year,sdate,iplane,
++     1          runoff(iplane),efflen(iplane)
++              call rdat(nowcrp(iplane))
+--- a/src/rdat.for
++++ b/src/rdat.for
+@@ -113,0 +114,3 @@
++      write(*,*) 'RDATA',iplane,conseq(nowcrp,iplane),
++     1  contrs(nowcrp,iplane),avgslp(iplane),slplen(iplane),
++     2  frcteq(iplane),alpha(iplane),len
