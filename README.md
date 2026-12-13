@@ -30,7 +30,7 @@ work=$(mktemp -d "$PWD/wq-example-XXXXXX")
 export TMPDIR="$work"
 cargo build --release --locked
 fixture=tests/fixtures/wepp_wq_indian_head
-git -C ../wepp-forest archive 48e50aa5b3c6bd3d17d820ca565e981163bf1a7a "$fixture" | tar -xC "$work"
+git -C ../wepp-forest archive 4eb3cb95b5b020950fdf6a22d8de66f02ec968b0 "$fixture" | tar -xC "$work"
 WEPP_WQ_CONFIG="$work/$fixture/p2.wq" \
 WEPP_WQ_BUDGET_FILE="$work/ledger.csv" \
 WEPP_WQ_LAYER_FILE="$work/layers.csv" \
@@ -40,7 +40,7 @@ head -3 "$work/ledger.csv"
 
 Manifest paths resolve from its directory, including `cropReferenceNumbers.dat`. Output paths resolve from the working directory and must be new. The daily ledger defaults to `p2.wq.csv` beside `p2.wq`. The layer file is optional. Rows use calendar dates, one-based OFEs and kg per local hectare. Species 1 is elemental N, 2 is elemental P and 2 plus the pesticide ID is parent active ingredient. Multiply by `area_ha` for kg. Use `outlet=1` for surface and lateral delivery and sum bottom leaching separately across OFEs.
 
-See the [input units, budget identity, model choices and limits](docs/work-packages/20261212_wq/package.md). For the full controls run `python3 tools/replay_wq.py ../wepp-forest "$work/check" --washington`. This is a development model with measured differences from Forest, including snow deposition and pesticide initialization.
+See the [input units, budget identity, model choices and limits](docs/work-packages/20261212_wq/package.md). For the full controls run `python3 tools/replay_wq.py ../wepp-forest "$work/check" --washington`. This is a development model with measured differences from Forest, including snow deposition and pesticide runoff. The [paired replays](docs/work-packages/20261212_wq_hunt/package.md) include a synthetic June 8 spray on Indian Head wheat and a Grand Lake control without wet deposition.
 
 ## Agricultural management
 

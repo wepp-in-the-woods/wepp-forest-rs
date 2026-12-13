@@ -9,7 +9,7 @@ import subprocess
 from datetime import date, timedelta
 
 ROOT = Path(__file__).resolve().parents[1]
-FOREST = "48e50aa5b3c6bd3d17d820ca565e981163bf1a7a"
+FOREST = "4eb3cb95b5b020950fdf6a22d8de66f02ec968b0"
 
 
 def stage(work, forest):
@@ -21,6 +21,17 @@ def stage(work, forest):
         "tests/fixtures/wepp_wq_indian_head"])
     subprocess.run(["tar", "-xC", work], input=archive, check=True)
     shutil.copytree(fixtures / "wepp_wq_indian_head", work / "indian/runs")
+    # Synthetic wheat treatment, separate from the original field control.
+    # The stock database delivers 75% of nominal mass. June 9 has 10.2 mm rain.
+    treated = work / "indian_spray"
+    shutil.copytree(work / "indian", treated)
+    (treated / "output").mkdir()
+    schedule = treated / "runs/p2.chmmgt"
+    lines = schedule.read_text().splitlines()
+    assert lines[6] == "2"
+    lines[6] = "3"
+    lines.append("2017 6 8 0 4 0 0 1 0 0 1 0 0 0 0")
+    schedule.write_text("\n".join(lines) + "\n")
     runs = work / "control/runs"
     runs.mkdir(parents=True)
     for src in (fixtures / "delicate_game_pw0/runs").iterdir():
@@ -60,6 +71,12 @@ def stage(work, forest):
         path.write_text("\n".join(lines) + "\n")
     for case in ("indian", "control", "split"):
         (work / case / "output").mkdir()
+
+    shutil.copytree(work / "control", work / "no_wet")
+    air = work / "no_wet/runs/air"
+    lines = air.read_text().splitlines()
+    lines[9] = "0"
+    air.write_text("\n".join(lines) + "\n")
 
     for case in ("annual", "silage"):
         dest = work / case / "runs"
@@ -218,9 +235,10 @@ def main():
     env = {k: v for k, v in os.environ.items() if not k.startswith("WEPP_WQ_")}
     cases = dict(indian=("p2", 2017, 1, 1, 2), control=("p1", 2005, 3, 1, 3),
                  multi=("p11", 2000, 3, 3, 3))
-    cases.update({k: cases["control"] for k in ("split", "annual", "silage", "daily")})
+    cases.update({k: cases["control"] for k in ("split", "annual", "silage", "daily", "no_wet")})
     cases.update({k: cases["indian"] for k in ("unfertilized", "limited", "p_limited")})
     cases["rescue"] = cases["indian"]
+    cases["indian_spray"] = ("p2", 2017, 1, 1, 3)
     cases["mixed"] = ("p1", 2005, 3, 1, 4)
     if args.washington:
         import zipfile
@@ -231,6 +249,7 @@ def main():
             z.extractall(work)
         cases.update({"pullman-soiln": ("p2", 1, 30, 1, 2), "pullman-stock": ("p2", 1, 30, 1, 2),
                       "wilke-season": ("p2", 2023, 2, 1, 2)})
+    paired = {"indian", "control", "indian_spray", "no_wet"}
     binary = args.binary.resolve()
     biomass = {}
     with (work/"comparison.csv").open("w", newline="") as stream:
@@ -242,7 +261,7 @@ def main():
             deck = stem+".run"
             manifest = stem+".wq"
             cmd = [binary, "run", deck]
-            if case in ("indian", "control") and args.native:
+            if case in paired and args.native:
                 copy = work/(case+"-native")
                 shutil.copytree(folder, copy)
                 native_env = dict(env, WEPP_WQ_CONFIG=str(copy/"runs"/manifest),
@@ -274,7 +293,7 @@ def main():
                             sums[k] += row[k]
                     assert all(math.isclose(record[k], sums[k], abs_tol=1e-12) for k in pools)
                 assert next(rows, None) is None
-            if case in ("indian", "control") and args.native:
+            if case in paired and args.native:
                 compare(writer, case, data, work/(case+"-native")/"ledger.csv")
             def total(field, s):
                 return math.fsum(r[field] for k, r in data.items() if k[3] == s)
@@ -285,6 +304,29 @@ def main():
                     assert events == [((1, 2007, day, s), [4, 1, 1][s-1], 1 if s == 3 else 2)]
                 assert data[1, 2005, 1, 3]["opening"] == 4
                 assert total("decay", 3) > 0 and total("denitrification", 1) > 0
+            if case == "no_wet":
+                assert total("wet", 1) == 0
+                if args.native:
+                    assert all(r["wet"] == 0 for r in read_rows(work/"no_wet-native/ledger.csv"))
+            if case == "control":
+                first_n = data[1, 2005, 1, 1]
+                assert math.isclose(first_n["wet"], 4.3 * 2 * 0.01, abs_tol=1e-8)
+                assert first_n["snow"] == first_n["wet"]
+            if case == "indian_spray":
+                # Isolate the application from initial stocks and nutrient inputs.
+                assert (folder/"daily.csv").read_bytes() == (work/"indian/daily.csv").read_bytes()
+                spray = [data[1, 2017, j, 3] for j in range(1, 366)]
+                assert all(r["closing"] == 0 for r in spray[:158])
+                assert spray[158]["opening"] == 0 and spray[158]["applied"] == 0.75
+                assert total("operations", 3) == 1 and total("applied", 3) == 0.75
+                assert spray[158]["plant"] > 0 and spray[158]["mobile"] > 0
+                assert spray[159]["washoff"] > 0 and total("runoff", 3) > 0
+                if args.native:
+                    native = [r for r in read_rows(work/"indian_spray-native/ledger.csv")
+                              if r["species"] == 3]
+                    assert [(key(r), r["applied"]) for r in native if r["applied"]] == [
+                        ((1, 2017, 159, 3), 0.75)]
+                    assert native[158]["opening"] == 0
             if case == "mixed":
                 for s, amount in enumerate((4, 1.5, 0, 1.5), 1):
                     assert math.isclose(total("applied", s), amount)
