@@ -1,15 +1,30 @@
 # Coupled N and C calibration
 
-**Calibration goal.** Expose parameters to bring N and C within ±50%
-of observations most of the time. For dated observations, use **75%
-coverage as a provisional reporting target** for each quantity. This
-working threshold can be revised. Score each positive observation with
-|simulated − observed| / observed ≤ 0.50. Report hits and eligible
-observations, the largest miss and seasonal direction. Use one parameter
-set across dates. Separate calibration from withheld tests and show
-treatment differences. Keep sparse series exploratory. Two observations
-cannot distinguish 75% from perfect coverage. Keep zero observations
-separate and use an absolute tolerance tied to analytical resolution.
+**Calibration goal.** Expose parameters that let WEPP-WQ reproduce
+the mechanisms controlling N and C, with plausible timing and magnitudes.
+Evaluate each process at the temporal resolution the observations support.
+
+- **Mechanism.** Identify the source, destination and limiting resource.
+  Compare treatment responses and the direction of net transfer. Test
+  competing explanations by changing one process at a time.
+- **Timing.** Check the onset, duration and reversal of immobilization
+  and release relative to temperature, moisture, management and crop
+  demand. With sparse sampling, compare changes over observed intervals.
+  Leave peak dates unresolved when the data cannot locate them.
+- **Magnitude.** Compare stocks, changes between samples, cumulative
+  fluxes and treatment differences in physical units. Report uncertainty
+  in forcing and measurements. Distinguish prescribed inputs from
+  independently predicted responses.
+
+Aim for agreement within ±50% most of the time. Report the fraction of
+positive observations with |simulated − observed| / observed ≤ 0.50
+for each quantity, along with the largest miss. This is a diagnostic.
+A reversed seasonal response warrants investigation even with complete
+coverage. A missed sampling date can be consistent with a plausible
+event when timing is uncertain and the integrated response agrees.
+Use an absolute tolerance tied to analytical resolution for zeros.
+Keep one parameter set across dates and distinguish fitted from
+withheld observations.
 
 Daily mass closure, nonnegative stocks and donor limits still apply on
 every step. Keep exact regression checks on the historical calculations
@@ -666,5 +681,5 @@ the surface. The annual H ending surface inventory is 3.103 versus
 observations for dry mass, N retention, mineral N and respiration.
 Test whether surface decay should supply microbial demand before
 crediting nitrate, with explicit C and N stocks and measured initial
-residue composition. See the revised coverage goal above. These
+residue composition. See the calibration goal above. These
 model comparisons cannot determine a field-calibrated release fraction.

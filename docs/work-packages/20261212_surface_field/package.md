@@ -56,12 +56,27 @@ dates. No crop or background soil reactions run in this assay.
 | Spring addition | 0.25 | 2/2 | 2/2 | 92 → 106 |
 | Spring addition | 1 | 2/2 | 1/2 | 86 → 76 |
 
-The [coverage goal](../20261212_coupled_calibration/package.md) applies
-per quantity. These dates are too sparse to estimate reliability. For
-example, at activity 0.25 ample initial supply covers both N dates but
-reverses the increase. Spring supply gives the observed direction and
-underestimates final N by 38%. Largest N miss across scenarios is 67
-versus 171 on day 290, about 61% low.
+## Mechanism, timing and magnitude
+
+Apply the [calibration guide](../20261212_coupled_calibration/package.md)
+to the change in residue-associated N between samples. Express this
+change in percentage points of initial straw N. The field estimate
+rises from 91 to 171, a gain of about 80 points.
+
+| Supply at activity 0.25 | Winter to summer change | N dates within ±50% |
+| --- | ---: | ---: |
+| Empty | −11.9 | 1/2 |
+| Ample initially | −4.3 | 2/2 |
+| Spring addition | +13.9 | 2/2 |
+
+The model can capture mineral N from outside the residue. Delaying
+supply until spring changes the sign of the seasonal response. The
+simulated gain is only about 17% of the observed gain in this scenario,
+even though both dates fall in range. Final N is 38% low. Two samples
+cannot resolve when the gain began or whether it followed fertilizer,
+warming or both. The C comparisons depend on prescribed mass loss.
+Largest N miss across scenarios is 67 versus 171 on day 290, about
+61% low.
 
 A useful bound follows from the model. During the second interval the
 loose C loss is 0.1114 × 110.6 per unit initial N. This still comes
