@@ -527,6 +527,7 @@ pub fn run_output(
         let snow_params = &snow_params;
         let schedule = &schedule;
         let mut prior_irrigation = 0.;
+        let mut routing_spacing = spacing;
         // Carry closing stocks across calendar years, including water held
         // outside the profile by interception and the winter routine.
         let mut stored = f64::from(column.total()) + f64::from(pack.swe());
@@ -559,6 +560,10 @@ pub fn run_output(
                 ..
             } = phase;
             let mut contour = contour.filter(|row| row.active(julian as usize));
+            // CONTIN restores field spacing before SOIL on inactive days.
+            if contour.is_none() {
+                routing_spacing = spacing;
+            }
             if perennial_dates.is_some() && dynamic_perennials {
                 perennial
                     .get_or_insert_with(|| perennial::Perennial::new(&plant, crop, heat_units));
@@ -817,7 +822,7 @@ pub fn run_output(
                 max_height_m: crop.growth_line[7] as f32,
                 max_live_friction: crop.growth_line[4] as f32,
                 rill_cover: rill,
-                rill_spacing_m: spacing,
+                rill_spacing_m: routing_spacing,
                 rill_width_m: width,
                 roughness_m: current_rough,
                 length_m: length,
@@ -1036,12 +1041,14 @@ pub fn run_output(
             let (rows, storm, mut q) = if furrow.applied > 0. {
                 (vec![event::Row::default()], furrow.runoff, furrow.runoff)
             } else if let Some(row) = routed_row {
+                routing_spacing = row.next_spacing;
                 surface = row.surface;
                 alpha = event::alpha(&surface);
                 equivalent_alpha = alpha;
                 row.runoff
             } else {
                 contour = None;
+                routing_spacing = spacing;
                 solve(effective, equivalent_alpha)?
             };
             // IRS clears P and interval rainfall on a locally dry plane,

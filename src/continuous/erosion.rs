@@ -123,7 +123,17 @@ pub fn route(
         *boundary = None;
         return Ok((width as f32, 0.));
     }
-    let spacing = surface.rill_spacing_m as f64;
+    // XINFLO updates spacing after SOIL and CONRUN. PARAM uses the
+    // current row for shear and interrill delivery.
+    let spacing = f64::from(
+        day.contour
+            .map_or(surface.rill_spacing_m, |row| row.spacing),
+    );
+    let width = if day.contour.is_some() {
+        width.min(spacing)
+    } else {
+        width
+    };
     let gradient = surface.slope as f64;
     // XINFLO and PARAM route a uniform furrow. Replicate its kg/m export
     // across the field by contributing area before publishing toe loads.
@@ -193,7 +203,7 @@ pub fn route(
         days_since_disturbance: day.age,
         avg_slope: day.contour.map_or(gradient, |row| row.field_grade.into()),
         ridge_height_m: day.ridge_height,
-        rill_spacing_m: spacing,
+        rill_spacing_m: surface.rill_spacing_m.into(),
         random_roughness_m: rough,
         baselines,
         frost_regime: day.erosion_frost,

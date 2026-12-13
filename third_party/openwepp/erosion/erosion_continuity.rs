@@ -2386,10 +2386,11 @@ fn wave1_param_drivers(
     };
     validate_wave1_nonnegative("erosion.wave1.theta", theta)?;
 
-    // Deposition driver (`param.for:593-625`).
+    // Forest PARAM and ENRICH use unit discharge over XINFLO's
+    // routed length. A held row can be shorter than the field.
     let mut pkro = -1.0e-10;
     if qout > 0.0 {
-        pkro = (qout - inputs.qin_m2_s) / inputs.slplen_m;
+        pkro = (qout - inputs.qin_m2_s) / inputs.cntlen_m;
     } else if inputs.qin_m2_s > 0.0 {
         if inputs.efflen_m > 1.0e-10 {
             pkro = -inputs.qin_m2_s / inputs.efflen_m;
@@ -2864,6 +2865,40 @@ pub fn derive_wave1_slope_segments(
 #[cfg(test)]
 mod flux_tests {
     use super::*;
+
+    #[test]
+    fn active_row_deposition_uses_unit_discharge_and_row_length() {
+        // Forest contour_deposition/row.for, day 1 of the P2 storms.
+        let peak = 4.14348506e-5;
+        for (field, length, spacing) in [
+            (20., 20., 1.),
+            (40., 20., 1.),
+            (135.9, 20., 1.),
+            (20., 20., 0.75),
+            (135.9, 20., 1.5),
+            (40., 10., 0.75),
+            (135.9, 135.9, 1.),
+        ] {
+            let inputs = DirectWave1ContinuityInputs {
+                peakro_m_s: peak,
+                efflen_m: length,
+                slplen_m: field,
+                cntlen_m: length,
+                rspace_m: spacing,
+                effdrn_s: 1354.95740,
+                effdrr_s: 1800.,
+                shrsol_pa: 1.51929784,
+                tcend_kg_s_m: 0.0647758991,
+                beta: 0.5,
+                veleff_m_s: 2.07089455e-4,
+                ..DirectWave1ContinuityInputs::zero()
+            };
+            let qout = inputs.peakro_m_s * inputs.efflen_m;
+            let drivers = wave1_param_drivers(&inputs, qout, 0.).unwrap();
+            assert!((drivers.pkro - peak).abs() < 1e-18);
+            assert!((drivers.phi - 2.49897671).abs() < 3e-7);
+        }
+    }
 
     #[test]
     fn below_critical_interval_before_the_first_output_point() {

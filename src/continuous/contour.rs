@@ -19,6 +19,7 @@ type RoutingError = Box<dyn std::error::Error>;
 pub(super) struct RoutedRow {
     pub(super) surface: event::Surface,
     pub(super) runoff: PlaneRunoff,
+    pub(super) next_spacing: f32,
 }
 
 impl Contour {
@@ -58,11 +59,11 @@ impl Contour {
         melt: bool,
         solve: impl FnOnce(f32, f32) -> Result<PlaneRunoff, RoutingError>,
     ) -> Result<Option<RoutedRow>, RoutingError> {
+        // RDAT uses row grade and length with the friction already
+        // computed by FRCFAC from the entering rill geometry.
         let row = event::Surface {
             slope: self.grade,
             length_m: self.length,
-            rill_spacing_m: self.spacing,
-            rill_width_m: surface.rill_width_m.min(self.spacing),
             ..*surface
         };
         let bankfull = self.bankfull_rate(&row);
@@ -87,6 +88,12 @@ impl Contour {
         );
         Ok((peak < bankfull).then_some(RoutedRow {
             surface: row,
+            // XINFLO installs row spacing only on a runoff event.
+            next_spacing: if runoff.2 > 0. {
+                self.spacing
+            } else {
+                surface.rill_spacing_m
+            },
             runoff,
         }))
     }
@@ -105,7 +112,7 @@ impl Contour {
         let depth = side * lower.sin();
         let section = 0.5 * depth.powi(2) * (1. / lower.tan() + 1. / upper.tan());
         let wetted = side + depth / upper.sin();
-        let friction = if surface.rill_width_m >= self.spacing {
+        let friction = if surface.rill_width_m >= surface.rill_spacing_m {
             8. * 9.807 * surface.slope / event::alpha(surface).powi(2)
         } else {
             let live = if surface.max_height_m > 0. {
@@ -152,6 +159,63 @@ mod tests {
             }
             .active(1)
         );
+    }
+
+    #[test]
+    fn conrun_uses_entering_spacing_before_xinflo_installs_the_row() {
+        let row = Contour {
+            grade: 0.005,
+            length: 20.,
+            spacing: 0.75,
+            height: 0.30,
+            active_days: None,
+            field_grade: 0.094575,
+        };
+        let mut field = event::Surface {
+            canopy_height_m: 0.,
+            initial_roughness_m: 0.02,
+            interrill_cover: 0.,
+            max_height_m: 0.,
+            max_live_friction: 0.,
+            rill_cover: 0.,
+            rill_spacing_m: 1.,
+            rill_width_m: 0.15,
+            roughness_m: 0.02,
+            length_m: 135.9,
+            slope: row.field_grade,
+        };
+        let route = |surface: &event::Surface, depth: f32| {
+            row.route(surface, 0., false, |length, alpha| {
+                assert_eq!(length, row.length);
+                assert_eq!(
+                    alpha,
+                    event::alpha(&event::Surface {
+                        slope: row.grade,
+                        ..*surface
+                    })
+                );
+                Ok((
+                    vec![
+                        event::Row::default(),
+                        event::Row {
+                            time: 1800.,
+                            excess: depth,
+                            ..event::Row::default()
+                        },
+                    ],
+                    depth,
+                    depth,
+                ))
+            })
+            .unwrap()
+            .unwrap()
+        };
+        assert_eq!(route(&field, 0.).next_spacing, field.rill_spacing_m);
+        let first = route(&field, 0.056);
+        assert_eq!(first.next_spacing, row.spacing);
+        field.rill_spacing_m = first.next_spacing;
+        let later = route(&field, 0.056);
+        assert!(event::alpha(&later.surface) > event::alpha(&first.surface));
     }
 
     #[test]
