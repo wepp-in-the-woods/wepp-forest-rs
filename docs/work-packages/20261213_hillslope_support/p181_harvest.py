@@ -1,4 +1,4 @@
-"""Replay the first complete P181 season before the independent perennial stop."""
+"""Replay all 17 P181 seasons, including harvest and spring planting."""
 import argparse
 import csv
 import datetime
@@ -8,8 +8,6 @@ import subprocess
 from pathlib import Path
 
 from replay import ROOT, REPO, execute
-
-STOP = "perennial stand still alive at transition on OFE 1, year 2, day 1"
 
 
 def cover(deck):
@@ -23,37 +21,55 @@ def cover(deck):
 def season(folder, row, forest, rust, prepare):
     native_status = execute(folder / "forest", row, forest, "", True, prepare)
     rust_status = execute(folder / "rust", row, rust, "", False, prepare)
-    if (native_status, rust_status) != ("ok", STOP):
+    if (native_status, rust_status) != ("ok", "ok"):
         raise RuntimeError((native_status, rust_status))
     runs = folder / "rust/runs"
     result = subprocess.run([rust, "run", "p181.run", "--output", "harvest"],
                             cwd=runs, text=True, capture_output=True, timeout=300)
-    assert result.returncode and result.stderr.strip() == STOP
-    grain = {(int(r["ofe"]), 2008, int(r["julian_day"])): float(r["harvested_kg_m2"])
-             for r in csv.DictReader(result.stdout.splitlines()) if r["simulation_year"] == "1"}
-    log = (folder / "forest/log").read_text().split("SIMULATION YEAR =")[1]
-    native_grain = {(int(o), 2008, int(d)): float(v) for d, o, v in re.findall(
-        r"ANNUAL CROP HARVEST DATE\s+(\d+) -- plane\s+(\d+) yield\s+([.\d]+)", log)}
-    assert len(grain) == len(native_grain) == 17
+    result.check_returncode()
+    grain = {}
+    for event in csv.DictReader(result.stdout.splitlines()):
+        key = int(event["ofe"]), 2007 + int(event["simulation_year"]), int(event["julian_day"])
+        assert key not in grain
+        grain[key] = float(event["harvested_kg_m2"])
+    logs = (folder / "forest/log").read_text().split("SIMULATION YEAR =")[1:]
+    assert len(logs) == 17
+    native_grain = {}
+    for year, log in enumerate(logs, 2008):
+        assert int(log.split()[0]) == year - 2007
+        for d, o, v in re.findall(
+                r"ANNUAL CROP HARVEST DATE\s+(\d+) -- plane\s+(\d+) yield\s+([.\d]+)", log):
+            key = int(o), year, int(d)
+            assert key not in native_grain
+            native_grain[key] = float(v)
+    assert len(grain) == len(native_grain) == 279
     yield "grain_kg_m2", grain, native_grain
 
     with (folder / "rust/daily.csv").open() as stream:
-        daily = {(int(r["ofe"]), 2007 + int(r["simulation_year"]), int(r["julian_day"])): r
-                 for r in csv.DictReader(stream)}
+        daily = {}
+        for r in csv.DictReader(stream):
+            key = int(r["ofe"]), 2007 + int(r["simulation_year"]), int(r["julian_day"])
+            assert key not in daily
+            daily[key] = r
     output = folder / "forest/output"
     wat, sed = {}, {}
     with (output / "H181.wat.dat").open() as stream:
         for line in stream:
             v = line.split()
-            if v and v[0].isdigit() and v[2] == "2008":
-                wat[int(v[0]), 2008, int(v[1])] = v
+            if v and v[0].isdigit():
+                key = int(v[0]), int(v[2]), int(v[1])
+                assert key not in wat
+                wat[key] = v
     with (output / "H181.element.dat").open() as stream:
         for line in stream:
             v = line.split()
-            if v and v[0].isdigit() and v[3] == "1":
-                day = datetime.date(2008, int(v[2]), int(v[1])).timetuple().tm_yday
-                sed[int(v[0]), 2008, day] = float(v[23])
-    assert len(daily) == 19 * 366 and daily.keys() == wat.keys()
+            if v and v[0].isdigit():
+                year = 2007 + int(v[3])
+                day = datetime.date(year, int(v[2]), int(v[1])).timetuple().tm_yday
+                key = int(v[0]), year, day
+                assert key in wat and key not in sed
+                sed[key] = float(v[23])
+    assert len(daily) == 117990 and daily.keys() == wat.keys()
     for field, index in (("runoff_mm", 5), ("soil_water_total_mm", 20)):
         yield field, {k: float(r[field]) for k, r in daily.items()}, {k: float(v[index]) for k, v in wat.items()}
     yield "sed_leave_kg_m", {k: float(r["sed_leave_kg_m"]) for k, r in daily.items()}, {

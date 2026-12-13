@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Held on Forest | [Hillslope support and parity](20261213_hillslope_support/package.md) | Resolve [P181 planting-only mass loss](20261213_hillslope_support/package.md#p181-planting-without-harvest) before resuming the perennial transition. |
+| In progress | [Hillslope support and parity](20261213_hillslope_support/package.md) | [P181 completes in both models](20261213_hillslope_support/package.md#corrected-p181-planting). Investigate the eight sediment supply stops among the 12 remaining inputs. |
 | Captured | [Diagnostic hillslope inputs](20261213_parity_hillslopes/package.md) | Use the [inventory](../../diagnostics/hillslopes/README.md) for manual replay. |
 | Connected tile supply repaired | [Layer boundary and donor excess](20261213_hourly_tile/package.md) | Trace the independent B2 winter and percolation histories. Matched-input DRAIN checks pass. |
 | Mallorca replayed | [Sediment units and π](20261213_sediment_precision/package.md) | See the [B2 follow-up](20261213_hourly_tile/package.md). |

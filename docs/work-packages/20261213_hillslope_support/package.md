@@ -1,6 +1,6 @@
 # Hillslope support and parity
 
-**Held on [unaccounted live crop mass at spring planting](#p181-planting-without-harvest).**
+**[Spring planting corrected in both models](#corrected-p181-planting).** Rust now completes all 17 years of P181.
 
 **[Same-day harvest corrected in Forest and P181 initial canopy corrected in Rust](#corrected-p181-harvest).**
 [P2 optimum yield](#p2-optimum-yield) now runs through harvest.
@@ -1275,7 +1275,8 @@ summed storage in mm-days. The original case retains a maximum
 daily runoff gap of 0.00315983 mm on OFE 8 day 105 and a maximum
 storage gap of 0.6709 mm on OFE 5 day 93. Both precede harvest.
 
-Forest completes 2008–2024. The driver checks Rust's known separate
+For the first-season comparison at Rust `fe008aa`, Forest completes
+2008–2024. The original driver checks the separate Rust
 stop on OFE 1 at the start of 2009 and compares only the complete
 2008 history. The full archive retained all daily stdout digests,
 1,661 completed runs and 11,867,568 completed OFE-days. The 20%
@@ -1284,8 +1285,9 @@ checks and P2 optimum-yield results passed. Formatting passed,
 Clippy completed with warnings, and 334 tests passed with three
 ignored.
 
-From this repository root with `FOREST` pointing to the Forest checkout
-and using Bash, run
+For this historical comparison use the Rust checkout and driver at
+`fe008aa`. Set `FOREST` to the Forest checkout and run from the Rust root
+in Bash. The [current replay](#corrected-p181-planting) covers 17 years.
 
 ```bash
 p=docs/work-packages/20261213_hillslope_support
@@ -1322,7 +1324,7 @@ root depth on the last day of 2008. Forest carries 0.20 kg/m² roots,
 3,467.08911 degree days, peak biomass 0.06544934 kg/m² and harvest
 index 0.407675 into PTGRA. The first wheat day sheds 0.000551641 kg/m²
 to flat residue. A calendar boundary alone does not terminate the stand.
-Keep the Rust guard pending review of this transition.
+The [corrected transition](#corrected-p181-planting) preserves this stand.
 
 The **first planting-only loss** occurs on OFE 1 in 2010, day 115.
 Winter wheat was harvested and replanted on 2009 day 288, then grew
@@ -1347,7 +1349,7 @@ corresponding transfer or export occurs. TLIVE repeats VDMT and
 RTM15 is part of RTMASS. Count each stock once. The resulting loss
 is **0.002852464739 kg/m²**. Killing a stand without export must
 return its shoots and roots to the appropriate dead pools. No grain
-harvest should be invented. Rust `continuous/annual.rs` also clears
+harvest should be invented. In Rust `3dee92c`, `continuous/annual.rs` also clears
 plant and root stocks in its planting-only path. The Rust deck run
 does not reach this event.
 
@@ -1389,12 +1391,109 @@ for rev in fc27eb682 1203c4075; do
 done
 ```
 
+## Corrected P181 planting
+
+[Forest merge 81637c686](https://github.com/wepp-in-the-woods/wepp-forest/blob/81637c68638853aa1de213e8dcbb41cc07a29b1a/docs/work-packages/20261213_planting_residue/package.md)
+includes the parent failure, five production probes, 44 watchlist
+runs per build and the full P181 comparison. The production code is
+identical to the research build at `e5c5790ce`. PTGRA returns shoots
+to standing residue after the drill and transfers positive shallow
+roots once. No grain leaves the stand. Coincident harvest still goes
+through RESUP. No second tillage or change to treatment priority.
+
+Rust `65b836277b8f72a7f1d5f6bde785a27ad05569c6` implements the same
+planting rule. The five-case regression failed on the standing
+increment before correction. The live, shoot-only, root-only,
+deep-profile and empty controls now pass. Rust records deeper roots
+separately, including 0.375 kg/m² in the deep control. Pinned openWEPP
+`ce22bcd` has growth calculations but lacks this PTGRA schedule
+transition. The Rust regression for the year boundary uses Forest
+GROW and PTGRA values from 2008 day 366 and 2009 day 1.
+
+A live perennial entering an annual schedule retains shoots, root
+bands, peak stocks, heat and the stress-adjusted harvest index.
+Perennial growth now uses the same harvest index calculation as
+annual growth, with water stress before nutrient limitation. A later
+return to perennial management reuses existing stocks. The startup
+root estimate applies only at simulation start. A live transition
+to fallow still stops. On the first wheat day the regression checks
+0.0648977 kg/m² shoots, cover 0.59571433 and conservation through
+senescence. OFE 1 then produces 0.02668206 kg/m² grain on day 288 of
+2009 against Forest's 0.027, and 0.83534265 on day 227 of 2010
+against 0.835.
+
+On 2010 day 115 the Rust trace enters with 0.002377054 kg/m² shoots
+and 0.00047541078 kg/m² roots. Standing residue rises from
+0.0003536535 to 0.0027307074 and shallow dead roots from 0.27237222
+to 0.27284765 kg/m². Forest prints 0.00273070741 and 0.272847652
+on exit. Flat and buried residue stay unchanged. The [paired
+check](p181_sowing.py) matches all 135 planting-only calls by OFE,
+calendar year and Julian day. The same 74 enter with a live stand.
+Both models close shoot and shallow root balances to 1e-7 kg/m²
+at every call. Instrumented and ordinary daily output agree byte
+for byte within each model.
+
+### Full-period comparison
+
+[Summaries](p181_full.csv) cover the original input and the earlier
+20% initial cover control. Each pairs 279 harvests and 117,990 daily
+keys over 19 OFEs for 2008–2024. Forest prints grain to 0.001 kg/m²,
+WAT runoff in scientific notation with seven decimals, storage to
+0.01 mm and ELEMENT sediment to 0.001 kg/m. Absent sediment events
+count as zero. Rust uses round-trip decimals. For the original deck,
+the table gives the largest absolute daily differences and sums.
+Storage is summed in mm-days. Sums across OFEs are unweighted and
+can include repeated downstream flow.
+
+| Quantity | OFE / year / day | Rust | Forest | Absolute gap | Rust sum | Forest sum |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Grain, kg/m² | 6 / 2020 / 288 | 1.5781392 | 1.575 | 0.0031392 | 278.02938 | 277.997 |
+| Runoff, mm | 19 / 2024 / 364 | 1.6459103 | 6.375523 | 4.7296127 | 6231.47944 | 6287.67434 |
+| Soil water, mm | 11 / 2024 / 361 | 724.5331 | 779.86 | 55.3269 | 75039522.81636 | 75024342.8 |
+| Sediment leaving, kg/m | 10 / 2022 / 164 | 0.13941346 | 0.118 | 0.02141346 | 1.648163 | 1.629 |
+
+These remaining differences need separate attribution. The planting
+decision rests on the within-call stock checks. The full archived
+sweep against `3dee92c` changed only P181. Rust completed 1,662 of
+1,674 runs and 11,985,558 OFE-days. The other 1,673 runs retained
+their exit status, daily count and stdout digest. All 25 agricultural
+rotations, the contour controls and P2 optimum-yield replay passed.
+The locked workspace suite passed 336 tests with three ignored.
+Formatting passed. Clippy completed with warnings.
+
+### Repeat the paired checks
+
+Use Bash from the Rust repository root with `FOREST` set to the
+absolute Forest checkout at the merge. Keep both observers in scratch.
+The [Rust observer](p181_rust_observer.patch) asserts the operation
+balance and emits OFE, year, day, shoots, standing before and after,
+live roots and dead shallow roots before and after.
+
+```bash
+p=docs/work-packages/20261213_hillslope_support
+work=$(mktemp -d)
+export PATH=/usr/bin:/bin:$PATH FC=/usr/bin/gfortran
+git -C "$FOREST" archive 81637c686 src fpm-src | tar -xC "$work"
+(cd "$work/src" && make clean && make -j12 wepp && make -j12 wepp_hill && make prepare_watershed_includes)
+cargo fmt --all --check
+cargo test --workspace --locked
+cargo build --release --locked
+python3 -B "$p/p181_harvest.py" "$work/cases" "$work/src/wepp_hill"
+diff "$p/p181_full.csv" "$work/cases/metrics.csv"
+(cd "$FOREST" && sh docs/work-packages/20261213_planting_residue/observe.sh "$work")
+diff -qr "$work/cases/stock/forest/output" "$work/trace/output"
+mkdir "$work/rust"
+git archive 65b8362 Cargo.toml Cargo.lock examples src third_party | tar -xC "$work/rust"
+patch -d "$work/rust" -p1 < "$p/p181_rust_observer.patch"
+(cd "$work/rust" && cargo build --release --locked)
+(cd "$work/cases/stock/rust/runs" && "$work/rust/target/release/wepp-forest-rs" run p181.run > "$work/daily" 2> "$work/stocks")
+cmp "$work/cases/stock/rust/daily.csv" "$work/daily"
+python3 -B "$p/p181_sowing.py" "$work/trace/log" "$work/stocks"
+```
+
 ## Remaining work
 
-Hold for the Forest planting-only correction, then review Rust's
-planting reset and the 2008–2009 perennial handoff. Retain the dated
-and held-row controls. The small warm-start runoff difference is accepted.
-Thirteen original stops remain, including the separate P181 perennial
-transition, eight sediment supply checks, V9005 RAP, P45's nonfinite
-peak and the two malformed inputs. Surge and cutback remain separate
-investigations.
+Twelve original stops remain. Investigate eight sediment supply
+checks, V9005 RAP, P45's nonfinite peak and the two malformed inputs.
+Retain the dated and held-row controls. The small warm-start runoff
+difference is accepted. Surge and cutback remain separate investigations.

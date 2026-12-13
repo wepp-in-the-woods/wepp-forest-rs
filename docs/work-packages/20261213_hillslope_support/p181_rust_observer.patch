@@ -1,0 +1,28 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -1336,4 +1336,8 @@
+             if let Some(a) = annual {
+                 if !fallow {
++                    let standing = cover_state.standing;
++                    let flat = cover_state.mass(w);
++                    let buried = cover_state.buried();
++                    let roots = cover_state.dead_root();
+                     harvest = annual_state
+                         .step(
+@@ -1349,4 +1353,16 @@
+                         )
+                         .map(|(operation, mass)| (crop_type, operation, mass));
++                    if julian as usize == a.jdplt && a.jdplt != a.jdharv {
++                        assert!(harvest.is_none());
++                        assert_eq!((plant.mass, annual_state.live_mass, annual_state.root_mass), (0., 0., 0.));
++                        assert_eq!((flat, buried), (cover_state.mass(w), cover_state.buried()));
++                        assert_eq!(root_stocks[0], root_stocks[1]);
++                        let ds = cover_state.standing - standing;
++                        let dr = cover_state.dead_root() - roots;
++                        assert!((ds - shoot).abs() < 1e-7);
++                        assert!((dr - root_stocks[0]).abs() < 1e-7);
++                        eprintln!("{},{},{},{},{},{},{},{},{}", index + 1, year + 2007, julian,
++                            shoot, standing, cover_state.standing, root_stocks[0], roots, cover_state.dead_root());
++                    }
+                 }
+             } else if let (Some(state), Some(dates)) = (&mut perennial, perennial_dates) {
