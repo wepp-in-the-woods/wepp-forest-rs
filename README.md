@@ -30,7 +30,7 @@ work=$(mktemp -d "$PWD/wq-example-XXXXXX")
 export TMPDIR="$work"
 cargo build --release --locked
 fixture=tests/fixtures/wepp_wq_indian_head
-git -C ../wepp-forest archive 4eb3cb95b5b020950fdf6a22d8de66f02ec968b0 "$fixture" | tar -xC "$work"
+git -C ../wepp-forest archive 4c46152ccd91a7de8a55fc417b9dbc20814c527e "$fixture" | tar -xC "$work"
 WEPP_WQ_CONFIG="$work/$fixture/p2.wq" \
 WEPP_WQ_BUDGET_FILE="$work/ledger.csv" \
 WEPP_WQ_LAYER_FILE="$work/layers.csv" \

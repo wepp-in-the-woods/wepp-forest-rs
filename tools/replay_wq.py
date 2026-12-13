@@ -9,7 +9,7 @@ import subprocess
 from datetime import date, timedelta
 
 ROOT = Path(__file__).resolve().parents[1]
-FOREST = "4eb3cb95b5b020950fdf6a22d8de66f02ec968b0"
+FOREST = "4c46152ccd91a7de8a55fc417b9dbc20814c527e"
 
 
 def stage(work, forest):
@@ -72,11 +72,25 @@ def stage(work, forest):
     for case in ("indian", "control", "split"):
         (work / case / "output").mkdir()
 
+    shutil.copytree(work / "control", work / "zero_organic_n")
+    soil = work / "zero_organic_n/runs/p1.chm"
+    text = soil.read_text()
+    assert "organic_n = [1, 1, 1]" in text
+    soil.write_text(text.replace("organic_n = [1, 1, 1]", "organic_n = [0, 1, 1]"))
+
     shutil.copytree(work / "control", work / "no_wet")
     air = work / "no_wet/runs/air"
     lines = air.read_text().splitlines()
     lines[9] = "0"
     air.write_text("\n".join(lines) + "\n")
+
+    # INFILE reads root mass then buried residue (smrm1) in kg/m².
+    shutil.copytree(work / "no_wet", work / "no_wet_unburied")
+    management = work / "no_wet_unburied/runs/p1.man"
+    lines = management.read_text().splitlines()
+    assert lines[40].split() == ["0.10000", "0.10000"]
+    lines[40] = "0.10000 0.00000"
+    management.write_text("\n".join(lines) + "\n")
 
     for case in ("annual", "silage"):
         dest = work / case / "runs"
@@ -235,7 +249,7 @@ def main():
     env = {k: v for k, v in os.environ.items() if not k.startswith("WEPP_WQ_")}
     cases = dict(indian=("p2", 2017, 1, 1, 2), control=("p1", 2005, 3, 1, 3),
                  multi=("p11", 2000, 3, 3, 3))
-    cases.update({k: cases["control"] for k in ("split", "annual", "silage", "daily", "no_wet")})
+    cases.update({k: cases["control"] for k in ("split", "annual", "silage", "daily", "no_wet", "no_wet_unburied", "zero_organic_n")})
     cases.update({k: cases["indian"] for k in ("unfertilized", "limited", "p_limited")})
     cases["rescue"] = cases["indian"]
     cases["indian_spray"] = ("p2", 2017, 1, 1, 3)
@@ -249,7 +263,7 @@ def main():
             z.extractall(work)
         cases.update({"pullman-soiln": ("p2", 1, 30, 1, 2), "pullman-stock": ("p2", 1, 30, 1, 2),
                       "wilke-season": ("p2", 2023, 2, 1, 2)})
-    paired = {"indian", "control", "indian_spray", "no_wet"}
+    paired = {"indian", "control", "indian_spray", "no_wet", "no_wet_unburied", "zero_organic_n"}
     binary = args.binary.resolve()
     biomass = {}
     with (work/"comparison.csv").open("w", newline="") as stream:
@@ -275,13 +289,13 @@ def main():
                     old = subprocess.check_output([args.baseline.resolve(), *cmd[1:], *flags], env=env, cwd=runs)
                     assert old == subprocess.check_output(cmd+flags, env=env, cwd=runs)
             enabled = dict(env, WEPP_WQ_CONFIG=manifest, WEPP_WQ_BUDGET_FILE=str(folder/"ledger.csv"))
-            if case in ("indian", "control", "multi"):
+            if case in ("indian", "control", "multi", "zero_organic_n"):
                 enabled["WEPP_WQ_LAYER_FILE"] = str(folder/"layers.csv")
             with (folder/"daily.csv").open("wb") as out:
                 subprocess.run(cmd, env=enabled, cwd=runs, stdout=out, check=True)
             data = audit(folder, first, years, planes, species)
             if "WEPP_WQ_LAYER_FILE" in enabled:
-                layers = {"indian": 10, "control": 3, "multi": 5}[case]
+                layers = {"indian": 10, "control": 3, "multi": 5, "zero_organic_n": 3}[case]
                 pools = "mobile ammonium fresh active_organic stable_organic sorbed fixed".split()
                 rows = read_rows(folder/"layers.csv")
                 for idx, record in data.items():
@@ -304,10 +318,27 @@ def main():
                     assert events == [((1, 2007, day, s), [4, 1, 1][s-1], 1 if s == 3 else 2)]
                 assert data[1, 2005, 1, 3]["opening"] == 4
                 assert total("decay", 3) > 0 and total("denitrification", 1) > 0
-            if case == "no_wet":
+            if case == "zero_organic_n":
+                # Grand Lake thaw, 2005-03-02. The surface humus N donor is empty.
+                assert data[1, 2005, 60, 1]["top_temp_c"] <= 0 < data[1, 2005, 61, 1]["top_temp_c"]
+                surface = {key(r): r for r in read_rows(folder/"layers.csv")
+                           if r["layer"] == 1 and r["year"] == 2005 and r["julian_day"] in (60, 61)}
+                n = surface[1, 2005, 60, 1]
+                assert n["active_organic"] == n["stable_organic"] == 0
+                # Only surface residue decomposes here. Active P receives the
+                # retained fifth plus immobilization, with no humus P loss.
+                before, after = (surface[1, 2005, j, 2] for j in (60, 61))
+                retained = 0.2 * (before["fresh"] - after["fresh"])
+                expected = before["active_organic"] + retained + data[1, 2005, 61, 2]["immobilized"]
+                assert math.isclose(after["active_organic"], expected, rel_tol=1e-12)
+                assert data[1, 2007, 59, 3]["applied"] == 1
+            if case in ("no_wet", "no_wet_unburied"):
                 assert total("wet", 1) == 0
                 if args.native:
-                    assert all(r["wet"] == 0 for r in read_rows(work/"no_wet-native/ledger.csv"))
+                    assert all(r["wet"] == 0 for r in read_rows(work/(case+"-native")/"ledger.csv"))
+            if case == "no_wet_unburied":
+                assert data[1, 2005, 1, 1]["fresh"] == 0
+                assert total("immobilized", 1) == 0
             if case == "control":
                 first_n = data[1, 2005, 1, 1]
                 assert math.isclose(first_n["wet"], 4.3 * 2 * 0.01, abs_tol=1e-8)
