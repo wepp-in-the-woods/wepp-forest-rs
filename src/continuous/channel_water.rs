@@ -412,7 +412,8 @@ impl Water {
                     &mut self.column.layers,
                 );
             }
-            let (lateral, overflow) = self.column.drain(self.slope, self.length);
+            let (lateral, overflow, _) =
+                self.column.drain_hourly(fin, self.slope, self.length, None);
             lateral_depth += lateral;
             routed += overflow * self.area;
         }

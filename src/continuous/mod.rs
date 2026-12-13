@@ -1138,7 +1138,7 @@ pub fn run_output(
                     }
                 }
                 let (lat, overflow, drained) = if hourly_balance {
-                    column.drain_hourly(gradient, length, phase.pipe.as_ref())
+                    column.drain_hourly(daily_fin, gradient, length, phase.pipe.as_ref())
                 } else {
                     column.drain_daily(daily_fin, gradient, length, phase.pipe.as_ref())
                 };

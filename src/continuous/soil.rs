@@ -49,19 +49,19 @@ pub struct Column {
 }
 enum BottomBoundary {
     Legacy { bed_k: Option<f32> },
-    WithThickness { depth: f32, bed_k: f32 },
+    WithThickness { depth: f32, bed_k: Option<f32> },
 }
 
 impl BottomBoundary {
     fn conductivity(&self, layer: &Layer, hourly: bool) -> f32 {
-        // PERC uses SSC (the FRSOIL arithmetic mean) at the legacy bottom.
-        let (soil, bed, thickness) = match *self {
-            Self::Legacy { bed_k } => {
-                let soil = layer.frost_mean_k;
-                (soil, bed_k.unwrap_or(soil), None)
-            }
-            Self::WithThickness { depth, bed_k } => (layer.ks, bed_k, hourly.then_some(depth)),
+        // PERC uses the arithmetic SSC from FRSOIL at the base.
+        // Without a restrictive layer, the lower side has the same SSC.
+        let soil = layer.frost_mean_k;
+        let (bed_k, thickness) = match *self {
+            Self::Legacy { bed_k } => (bed_k, None),
+            Self::WithThickness { depth, bed_k } => (bed_k, hourly.then_some(depth)),
         };
+        let bed = bed_k.unwrap_or(soil);
         if bed <= 0. || soil <= 0. {
             return 0.;
         }
@@ -388,7 +388,7 @@ impl Column {
         } else {
             BottomBoundary::WithThickness {
                 depth: bed.map_or(0.01, |b| (b.ui_bdrkth_mm as f32 / 1000.).clamp(0.01, 100.)),
-                bed_k: bed_k.unwrap_or(layers.last().unwrap().ks),
+                bed_k,
             }
         };
         Ok(Self {
@@ -501,7 +501,7 @@ impl Column {
                 log.push(Flow::Down(i, sep));
             }
             self.layers[i].st -= sep;
-            if !hourly && self.layers[i].st < 1e-10 {
+            if self.layers[i].st < 1e-10 {
                 self.layers[i].st = 0.;
             }
             if bottom {
@@ -550,22 +550,7 @@ impl Column {
         length: f32,
         pipe: Option<&super::tile::Pipe>,
     ) -> (f32, f32, f32) {
-        for i in (1..self.layers.len()).rev() {
-            let layer = &mut self.layers[i];
-            let limit = if input > 1e-6 {
-                (layer.ul - layer.ice).max(0.)
-            } else {
-                layer.ul
-            };
-            let excess = (layer.st - limit).max(0.);
-            layer.st -= excess;
-            if let Some(log) = &mut self.flows
-                && excess > 0.
-            {
-                log.push(Flow::Up(i, excess));
-            }
-            self.layers[i - 1].st += excess;
-        }
+        self.redistribute_excess(input);
         let tile = self.withdraw_tile(pipe, 24.);
         let wet = |l: &Layer| l.st >= (l.threshold - l.ice).max(0.);
         let depth: f32 = if self.daily_anisotropy.is_some() {
@@ -630,27 +615,37 @@ impl Column {
             .is_none_or(|below| below.st / below.ul >= 1.)
     }
 
-    pub fn drain(&mut self, slope: f32, length: f32) -> (f32, f32) {
-        let (lat, surface, _) = self.drain_hourly(slope, length, None);
-        (lat, surface)
-    }
-    pub fn drain_hourly(
-        &mut self,
-        slope: f32,
-        length: f32,
-        pipe: Option<&super::tile::Pipe>,
-    ) -> (f32, f32, f32) {
+    // WATBAL and WATBAL_HOURLY test the daily FIN, even for an
+    // hourly step. Without external water, melting ice alone does
+    // not force liquid up from the subsurface layers.
+    fn redistribute_excess(&mut self, input: f32) {
         for i in (1..self.layers.len()).rev() {
-            let l = &mut self.layers[i];
-            let excess = (l.st - l.ul + l.ice).max(0.);
-            l.st -= excess;
-            if let Some(log) = &mut self.flows
-                && excess > 0.
-            {
+            let layer = &mut self.layers[i];
+            let limit = if input > 1e-6 {
+                (layer.ul - layer.ice).max(0.)
+            } else {
+                layer.ul
+            };
+            if layer.st <= limit {
+                continue;
+            }
+            let excess = layer.st - limit;
+            layer.st = limit;
+            if let Some(log) = &mut self.flows {
                 log.push(Flow::Up(i, excess));
             }
             self.layers[i - 1].st += excess;
         }
+    }
+
+    pub fn drain_hourly(
+        &mut self,
+        daily_fin: f32,
+        slope: f32,
+        length: f32,
+        pipe: Option<&super::tile::Pipe>,
+    ) -> (f32, f32, f32) {
+        self.redistribute_excess(daily_fin);
         let mut transmissivity = 0.;
         let tile = self.withdraw_tile(pipe, 1.);
         let mut wet_depth = 0.;
@@ -696,12 +691,15 @@ impl Column {
             left -= draw;
         }
         let l = &mut self.layers[0];
-        let surface = if l.st - l.ul + l.ice > 1e-6 {
-            l.st - l.ul + l.ice
+        // Surface return always uses the ice-adjusted limit.
+        let limit = (l.ul - l.ice).max(0.);
+        let surface = if l.st - limit > 1e-6 {
+            let excess = l.st - limit;
+            l.st = limit;
+            excess
         } else {
             0.
         };
-        l.st -= surface;
         (lateral - left, surface, tile)
     }
 }
@@ -735,6 +733,86 @@ pub(super) fn accumulate_rain_energy(total: &mut f32, shape: &[(f32, f32)]) {
 mod tests {
     use super::*;
     use openwepp_input_contract::parsers::soil as input;
+
+    fn frost_column() -> Column {
+        let profile = input::parse_soil(
+            "7778\nprobe\n1 1\n'Soil' 'SIL' 1 .16 .75 5282180 .015 3.5\n1600 1.38 32.4 1 .239 .081 14.2 14 .25 12.5 0\n1 10000 .01\n",
+            Default::default()).unwrap();
+        Column::new(&profile, 0, true).unwrap()
+    }
+
+    #[test]
+    fn subsurface_return_uses_daily_fin_after_percolation() {
+        // Full-depth initial frost, P2 day 13 hour 1 immediately after PURK.
+        let mut c = frost_column();
+        c.layers.truncate(2);
+        for fin in [-0.001, 0., 1e-6, 2e-6] {
+            c.flows = Some(vec![]);
+            for (l, (st, ice)) in c
+                .layers
+                .iter_mut()
+                .zip([(0.029043885, 0.002949501), (0.02214604, 0.021241732)])
+            {
+                l.ul = 0.042684175;
+                l.st = st;
+                l.ice = ice;
+            }
+            let start = c.total();
+            let before = c.layers[0].st;
+            let (lat, surface, tile) = c.drain_hourly(fin, 0., 135.9, None);
+            assert_eq!((lat, surface, tile), (0., 0., 0.));
+            let log = c.flows.as_ref().unwrap();
+            if fin > 1e-6 {
+                let room = c.layers[1].ul - c.layers[1].ice;
+                assert_eq!(c.layers[1].st, room);
+                assert!(
+                    matches!(log.as_slice(), [Flow::Up(1, amount)] if *amount == 0.02214604 - room)
+                );
+                assert!(c.layers[0].st > before);
+            } else {
+                assert_eq!(c.layers[0].st, before);
+                assert_eq!(c.layers[1].st, 0.02214604);
+                assert!(log.is_empty());
+            }
+            assert!((start - c.total()).abs() < 1e-8);
+        }
+        // Ice beyond the nominal capacity cannot create negative liquid.
+        c.layers[1].ice = 0.05;
+        c.layers[1].st = 0.001;
+        c.redistribute_excess(0.01);
+        assert_eq!(c.layers[1].st, 0.);
+        c.layers[0].ice = 0.05;
+        let before = c.layers[0].st;
+        let (_, returned, _) = c.drain_hourly(0., 0., 135.9, None);
+        assert_eq!(returned, before);
+        assert_eq!(c.layers[0].st, 0.);
+    }
+
+    #[test]
+    fn p2_bottom_uses_current_frozen_mean_and_purk_clears_traces() {
+        let mut c = frost_column();
+        for l in &mut c.layers {
+            l.st = 0.;
+        }
+        let bottom = c.layers.last_mut().unwrap();
+        bottom.st = 0.02559464;
+        bottom.ice = 0.026852634;
+        bottom.frost_mean_k = 9.0008115e-7;
+        // V7778 with a 10 m bed. Hour 1 of day 14 at full initial frost.
+        let daily = (0..24).map(|_| c.percolate(0.)).sum::<f32>() * 1000.;
+        assert!((daily - 0.2447848).abs() < 5e-8, "{daily}");
+        c.bottom = BottomBoundary::WithThickness {
+            depth: 0.01,
+            bed_k: None,
+        };
+        let bottom = c.layers.last_mut().unwrap();
+        bottom.st = 2.5576222e-11;
+        bottom.ice = bottom.fc;
+        assert!((c.bottom.conductivity(bottom, true) - bottom.frost_mean_k).abs() < 1e-12);
+        let seepage = c.percolate(0.);
+        assert_eq!(seepage, 2.5576222e-11 / 24.);
+        assert_eq!(c.layers.last().unwrap().st, 0.);
+    }
 
     #[test]
     fn p2_hourly_percolation_uses_forest_hk() {
@@ -809,7 +887,7 @@ mod tests {
             c.layers[1].ice = 0.00005;
             let start = c.total();
             let (lat, surface, tile) = if hourly {
-                c.drain_hourly(0.1, 100., Some(&pipe))
+                c.drain_hourly(0., 0.1, 100., Some(&pipe))
             } else {
                 c.drain_daily(0., 0.1, 100., Some(&pipe))
             };
@@ -1029,7 +1107,7 @@ mod tests {
             layer.dz = if i < 2 { 0.1 } else { 0.199999988 };
             layer.lateral_k = 1.07988062e-5;
         }
-        let (flow, surface) = column.drain(0.368033022_f32.tan(), 87.9000015);
+        let (flow, surface, _) = column.drain_hourly(0., 0.368033022_f32.tan(), 87.9000015, None);
         assert!((flow - 7.60670946e-6).abs() < 1e-10);
         assert_eq!(surface, 0.);
         for (layer, start) in column.layers[..5].iter().zip(stocks) {
@@ -1062,7 +1140,7 @@ mod tests {
         // Both layers supply wet thickness. Only the lower one sets the
         // conductivity mean. WATBAL_HOURLY withdraws from the top one first.
         let expected = 0.2 * 3600. * 1e-6 / 2_f32.sqrt();
-        let (lateral, surface) = column.drain(1., 1.);
+        let (lateral, surface, _) = column.drain_hourly(0., 1., 1., None);
         assert!((lateral - expected).abs() < 1e-9);
         assert!((column.layers[0].st - (0.045 - expected)).abs() < 1e-8);
         assert_eq!(column.layers[1].st, 0.1);
@@ -1103,7 +1181,7 @@ mod tests {
         .unwrap();
         let mut column = Column::new(&profile, 0, false).unwrap();
         column.bottom = BottomBoundary::WithThickness {
-            bed_k: 0.01 / 3.6e6,
+            bed_k: Some(0.01 / 3.6e6),
             depth: 0.01,
         };
         let bottom = column.layers.last_mut().unwrap();
@@ -1111,7 +1189,7 @@ mod tests {
         bottom.fc = 0.0299665108;
         bottom.ul = 0.0944454744;
         bottom.hk = 5.32549715;
-        bottom.ks = 2.49999994e-5;
+        bottom.frost_mean_k = 2.49999994e-5;
         let initial = column.total();
         let seepage = column.percolate_daily(0.);
         assert!((seepage - 1.67115741e-6).abs() < 1e-11);
