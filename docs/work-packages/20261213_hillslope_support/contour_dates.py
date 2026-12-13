@@ -57,25 +57,20 @@ def main():
             folder = args.work / case
             row = inv[f"management/release_audit/{base}/p2.run"]
             for model, binary in [("forest", args.forest.resolve()), ("rust", rust)]:
-                # The Rust input contract rejects conset=0 with a declared row.
-                if case == "unassigned" and model == "rust":
-                    continue
                 status = execute(folder / model, row, binary, "", model == "forest",
                                  prepare=lambda deck: prepare(case, deck))
                 if status != "ok":
                     raise RuntimeError(f"{case} {model}: {status}")
             native = runoff(folder, "forest")[8]
-            if case == "unassigned":
-                writer.writerow([case, "", native, *([""] * 9)])
-            else:
-                writer.writerow([case, runoff(folder, "rust")[8], native, *compare(folder, row)])
+            writer.writerow([case, runoff(folder, "rust")[8], native, *compare(folder, row)])
     for model in ("rust", "forest"):
         base = runoff(args.work / "dated", model)
         grade = runoff(args.work / "grade", model)
+        field = runoff(args.work / "unassigned", model)
         for day in range(1, 60):
-            if base[day] != grade[day]:
+            if base[day] != grade[day] or base[day] != field[day]:
                 raise SystemExit(f"{model} inactive row changes day {day} runoff "
-                                 f"from {base[day]} to {grade[day]} mm")
+                                 f"from field {field[day]} to {base[day]} or {grade[day]} mm")
 
 
 if __name__ == "__main__":

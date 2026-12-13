@@ -1,6 +1,6 @@
 # Hillslope support and parity
 
-**On hold for the [inactive contour defect in Forest](#inactive-contours-in-forest).**
+**[Forest now honors contour dates and Rust accepts unassigned rows](#corrected-contour-window).**
 
 **[All three steady furrow schedules match the observed application traces](#furrow-root-zone-precision).**
 Both models now preserve [warm-start surface melt](#frozen-redistribution-and-surface-thaw). The original replay of the [34 stops](../20261213_parity_hillslopes/stops.csv)
@@ -797,9 +797,10 @@ CONTIN (lines 787–805) clears CONTRS before the start. IRS (319–334,
 414) selects ordinary field routing, but RDAT (99–110) selects the
 grade and length using CONSEQ, the configured scenario. The 0.243696 mm
 native difference comes from changing an inactive row. The independent
-field control agrees with Rust at WAT precision. Rust currently rejects
+field control agrees with Rust at WAT precision. At that revision Rust rejected
 a zero reference with a nonempty contour registry, so this last control
-runs only in Forest. No Forest source change was made.
+ran only in Forest. The [correction](#corrected-contour-window) adds
+the missing Rust control.
 
 [Paired histories](management.csv) cover one full year from initialization.
 The script matches OFE, year and Julian day. Q is daily runoff in mm,
@@ -810,7 +811,8 @@ versus 36.4246644 mm, with a maximum gap of 0.000067 mm on day 22.
 
 ### Reproduce the inactive-row failure
 
-Set FOREST to the native checkout. The script stages fresh copies,
+For this historical check use Rust `e067374` and set FOREST to the
+native checkout. The script stages fresh copies,
 writes the comparisons, then exits 1 on the affected revision with
 `forest inactive row changes day 8 runoff from 7.252671 to 7.496367 mm`.
 The second invocation adds diagnostic writes in scratch. The observed
@@ -836,15 +838,89 @@ for variant in dated grade unassigned; do
 done
 ```
 
+## Corrected contour window
+
+Forest source `aa41d0a540dde7e2bd8b034ed51035826598adeb` selects both
+water and sediment geometry using today's CONTRS flag. It restores
+the field spacing before SOIL on inactive days. The [native package](https://github.com/wepp-in-the-woods/wepp-forest/blob/1a28abe565dc89e2d34312c1f5179f657da9010d/docs/work-packages/20261213_contour_window/package.md)
+includes the day 8 RDAT probe, parent failure and corrected histories.
+The bounded call now uses length 135.9 m and alpha 0.843626976 outside
+the window even with a configured 20 m row.
+
+Rust `4d99210d35ab004bdbff0d1a201c00be9081fe7e` retains the daily
+inclusive date filter in `continuous/mod.rs`. The active row supplies
+the event surface and the same option travels with that day's erosion
+inputs. Each day starts with field spacing. No previous row mutates
+that spacing. The missing case was an unassigned row with a nonempty
+registry. Forest INFILE reads the yearly reference from 0 through
+NCNT. Rust compatibility mode now accepts zero for this optional
+reference, as it does for tillage and drains. Strict mode is unchanged.
+The regression checks the sentinel, valid index and out-of-range index.
+
+On [the six archived and modified controls](management_fixed.csv),
+both inactive grades and the unassigned row give 7.6640673 versus
+7.664068 mm on day 8. All three annual totals are 36.0825463 versus
+36.0824351 mm. The largest daily gap is 0.000069 mm on day 22.
+The all-year dated schedule matches legacy 98.4 within each model.
+The first and last active days include the storm, and the field controls
+immediately before and after exclude it.
+
+[Fourteen annual comparisons](contour_window.csv) use OFE 1, year 1,
+Julian days 1–365, starting from initialization for every case. WAT
+reports Q in mm at seven significant digits and storage to 0.01 mm.
+Storage sums are mm-days. Event delivery from EBE includes side export
+at 0.1 kg/m resolution. No event record counts as zero reported export.
+A held contour can export sediment to the side with zero ELEMENT toe load.
+
+- For the two added 100 mm storms before activation, Rust and Forest
+  both reproduce their respective unassigned field histories. Day 2
+  delivery is 843.24491 versus 843.2 kg/m. With rows active only on
+  day 1, day 2 gives 817.69814 versus 817.7 kg/m. These controls retain
+  the different water histories of the preceding storm.
+- **Active-row delivery remains different.** On the same storms under
+  legacy contours, day 1 delivery is 144.45054 versus 100.2 kg/m,
+  day 2 is 188.09989 versus 126.8 kg/m and annual totals are 332.55268
+  versus 227.0 kg/m. This difference also occurs with the pre-fix
+  Forest geometry. With 0.75 m spacing Rust uses the row in its initial
+  friction calculation. Forest sets RSPACE in XINFLO after routing.
+  Day 1 runoff is 56.24777 versus 56.14246 mm in this variant.
+  Keep the active-row investigation separate from the date switch.
+
+The locked workspace passed 327 tests with three ignored. Formatting
+passed and Clippy completed with warnings. All 25 agricultural rotations,
+dated harvest checks and the field export checks passed. The manual
+archive sweep completed 1,660 of 1,674 decks and 11,867,203 OFE-days.
+Only ridge and dated contour changed exit or row count from the previous
+sweep. Both now complete all 365 days.
+
+### Reproduce the new results
+
+Use the merged Forest checkout. Run the native work package through
+`replay.py` and keep its scratch directory as `work`. From the Rust root
+run the following commands. The second replay copies inputs from each
+completed Forest case into a fresh directory and pairs the outputs.
+
+```bash
+p=docs/work-packages/20261213_hillslope_support
+ag=docs/work-packages/20261211_agricultural_management
+cargo test --workspace --locked
+cargo build --release --locked
+python3 -B "$p/contour_dates.py" "$work/controls" "$work/fixed/src/wepp_hill"
+diff "$p/management_fixed.csv" "$work/controls/management.csv"
+python3 -B "$p/contour_window.py" "$work/results" "$work/rust"
+diff "$p/contour_window.csv" "$work/rust/window.csv"
+python3 -B "$ag/replay.py" "$work/ag" --check-harvest
+python3 -B "$ag/check_contour.py" "$work/ag"
+```
+
 ## Remaining work
 
-Hold for authorization to patch Forest. Check other uses of CONSEQ in
-the routing and erosion calculations, including XINFLO, PARAM and SLOSS.
-Retain the legacy contour control, both endpoints and the ordinary field
-comparison. The previous warm-day runoff difference is accepted.
+Investigate active-row sediment using the legacy storm and a single
+20 m strip with identical row geometry and rainfall. Compare particle
+supply, slope and deposition parameters at entry to routing. The small
+warm-start runoff difference is accepted.
 
-Of the original 34 stops, 18 completed in the last archive sweep and
-the ridge and dated contour decks now also complete individually. The
-other 14 are the P2 optimum yield and P181 perennial transition, eight
-sediment supply checks, V9005 RAP, P45's nonfinite peak and the two
-malformed inputs. Surge and cutback remain separate investigations.
+Fourteen of the original 34 stops remain. These are P2 optimum yield,
+P181 perennial transition, eight sediment supply checks, V9005 RAP,
+P45's nonfinite peak and the two malformed inputs. Surge and cutback
+remain separate investigations.

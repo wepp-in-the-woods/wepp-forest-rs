@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| On hold for Forest | [Hillslope support and parity](20261213_hillslope_support/package.md) | Repair [inactive contour routing](20261213_hillslope_support/package.md#inactive-contours-in-forest) when authorized. |
+| Dated contours repaired | [Hillslope support and parity](20261213_hillslope_support/package.md) | Investigate [active-row sediment delivery](20261213_hillslope_support/package.md#corrected-contour-window) under the two warm storms. |
 | Captured | [Diagnostic hillslope inputs](20261213_parity_hillslopes/package.md) | Use the [inventory](../../diagnostics/hillslopes/README.md) for manual replay. |
 | Connected tile supply repaired | [Layer boundary and donor excess](20261213_hourly_tile/package.md) | Trace the independent B2 winter and percolation histories. Matched-input DRAIN checks pass. |
 | Mallorca replayed | [Sediment units and π](20261213_sediment_precision/package.md) | See the [B2 follow-up](20261213_hourly_tile/package.md). |
