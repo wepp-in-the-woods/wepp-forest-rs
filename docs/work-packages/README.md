@@ -2,7 +2,8 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Investigated | [Harvest, root turnover and burial](20261212_dry_residue/package.md) | Check first-harvest mineralization with identical inputs. |
+| Investigated | [Pullman fresh organic N](20261212_fresh_mineralization/package.md) | Retain the matched gross release and nitrate donor checks. Production histories differ. |
+| Investigated | [Harvest, root turnover and burial](20261212_dry_residue/package.md) | See the [matched fresh N check](20261212_fresh_mineralization/package.md). |
 | Investigated | [Pullman nitrogen fixation](20261212_wq_fixation/package.md) | See the [dry residue checks](20261212_dry_residue/package.md). |
 | Audited | [First release feature audit](20261212_release_audit/package.md) | Agricultural ports queued behind hillslope chemistry. Keep WEPPpy cutover separate. |
 | Investigated | [Hillslope chemistry across rotations](20261212_wq_rotation/package.md) | Retain harvest, stress, spray and budget checks. Full production histories differ. |
