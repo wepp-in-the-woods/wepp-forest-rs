@@ -1,5 +1,7 @@
 # Hillslope support and parity
 
+**On hold for [active contour deposition in Forest](#active-contour-deposition-in-forest).**
+
 **[Forest now honors contour dates and Rust accepts unassigned rows](#corrected-contour-window).**
 
 **[All three steady furrow schedules match the observed application traces](#furrow-root-zone-precision).**
@@ -913,12 +915,68 @@ python3 -B "$ag/replay.py" "$work/ag" --check-harvest
 python3 -B "$ag/check_contour.py" "$work/ag"
 ```
 
+## Active contour deposition in Forest
+
+**On hold for Forest.** First failure at OFE 1, year 1, Julian day 1 of
+`storm-legacy` on Forest `1a28abe565dc89e2d34312c1f5179f657da9010d` and
+Rust `8ad013cb0beb710079a04a03fd6e6d74718082cf`. The legacy P2 deck uses
+the same V7778 hourly setup and four sidecars as the dated case. A 100 mm
+storm falls on a 20 m row at grade 0.005 with 1 m spacing and a 0.30 m
+ridge. Only field length changes between the three histories.
+
+**Invariant.** Replicating independent held rows under identical forcing
+and entering conditions preserves the sediment yield per unit area.
+SLOSS scales the row export by contributing area once (lines 202–203).
+The number of rows cannot also change deposition within a row.
+
+All three native calls have 0.0561424568 m runoff, 1,354.95740 s duration,
+zero inflow, shear 1.51929784 Pa, transport capacity 0.0647758991 kg/(m s),
+interrill delivery ratio 0.787670791 and theta 3.15091443. Only the
+discharge gradient and its downstream consequences differ in this check.
+
+| Field m | PKRO m/s | Phi | Forest kg/m² | Forest EBE kg/m | Rust kg/m |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 20 | 0.0000414348506 | 2.49897671 | 1.06291711 | 21.3 | 21.25836 |
+| 40 | 0.0000207174253 | 4.99795341 | 0.894323349 | 35.8 | 42.51672 |
+| 135.9 | 0.00000609784411 | 16.9805470 | 0.737008929 | 100.2 | 144.45054 |
+
+XINFLO (238–239) sets QOUT to QSHEAR, the discharge of one row
+(0.000828696997 m³/s). With 1 m spacing this is numerically the
+unit-width discharge. PARAM (603, 615) divides by SLPLEN, the field
+length, then evaluates phi = 0.5 × 0.000207089455 m/s / PKRO.
+The 20 m row gives the same gradient as peak excess, 0.0000414348506 m/s.
+Dividing by 135.9 m inflates phi by 6.795. Rust supplies the row length
+to the continuity calculation in `src/continuous/erosion.rs` and obtains
+phi 2.49897035 for all three lengths. Keep that behavior.
+
+[Full annual comparisons](active_contour.csv) use the units and precision
+above. The largest delivery gap on the archived length is 61.29989 kg/m
+on day 2. The day 1 invariant isolates the defect before lateral drainage
+can change the next storm's entering stocks. Internal values come from
+scratch writes at PARAM exit and after SLOSS computes AVSOLS.
+
+To reproduce from the Rust root, keep `work` from the native replay above.
+The following commands display the day 1 and 2 EBE rows used to compute
+the paired annual sediment totals.
+
+```bash
+mkdir -p "$work/lengths/fixed"
+for length in 20 40 135.9; do
+    dir="$work/lengths/fixed/$length"
+    mkdir -p "$dir/output"
+    cp -r "$work/results/fixed/storm-legacy/runs" "$dir/"
+    sed -i "4s/135.9/$length/" "$dir/runs/p2.slp"
+    (cd "$dir/runs" && "$work/fixed/src/wepp_hill" <p2.run >../log)
+    sed -n '4,5p' "$dir/output/H2.ebe.dat"
+done
+```
+
 ## Remaining work
 
-Investigate active-row sediment using the legacy storm and a single
-20 m strip with identical row geometry and rainfall. Compare particle
-supply, slope and deposition parameters at entry to routing. The small
-warm-start runoff difference is accepted.
+When authorized, isolate XINFLO and PARAM with fixed peak and row
+geometry. Include non-unit spacing because `cends2.inc` defines QOUT
+per unit width while QSHEAR includes row spacing. Check the three lengths
+and ordinary field routing. The small warm-start runoff difference is accepted.
 
 Fourteen of the original 34 stops remain. These are P2 optimum yield,
 P181 perennial transition, eight sediment supply checks, V9005 RAP,
