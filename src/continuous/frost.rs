@@ -9,11 +9,19 @@ const FROST_RUNTIME_KFTILL_W_M_K: f32 = 1.75;
 const FROST_RUNTIME_KFUTIL_W_M_K: f32 = 2.1;
 const FROST_RUNTIME_LATENT_HEAT_WATER_J_M3: f32 = 3.35e8;
 const FROST_RUNTIME_SECONDS_PER_HOUR: f32 = 3_600.0;
+// Forest src/mlttp.for:443 and src/mltbtm.for:410 advance the clock
+// even when a completed cell has too little ice to change elapsed time.
+const LEGACY_MIN_COMPLETED_THAW_SECONDS: f32 = 1.;
 const FROST_RUNTIME_UNFROZEN_LOWER_HEAT_PATH_M: f32 = 1.0;
 const FROST_RUNTIME_UNFROZEN_CONDUCTIVITY_FALLBACK_W_M_K: f32 = 0.2;
 const FROST_RUNTIME_SOIL_DAMPING_DEPTH_M: f32 = 2.0;
 const FROST_RUNTIME_SHALLOW_FRONT_MIN_CONDUCTION_PATH_M: f32 = 0.005;
 const SIMIMPL29_MIN_CONDUCTIVE_SNOW_DEPTH_M: f32 = 0.001;
+
+fn completed_thaw_seconds(required_j_m2: f32, flux_w_m2: f32) -> f32 {
+    (required_j_m2 / flux_w_m2).max(LEGACY_MIN_COMPLETED_THAW_SECONDS)
+}
+
 #[derive(Debug, Clone, Default)]
 struct FrostLayerWaterState {
     layer_index: usize,
@@ -1110,7 +1118,7 @@ impl Frost {
             if energy_j_m2 < required {
                 break;
             }
-            elapsed += (required / bottom_flux_w_m2).max(1.);
+            elapsed += completed_thaw_seconds(required, bottom_flux_w_m2);
         }
     }
 
@@ -1188,11 +1196,10 @@ impl Frost {
         if surface_temp_c <= WB11_ZERO_THRESHOLD {
             return;
         }
-        let mut remaining_seconds = FROST_RUNTIME_SECONDS_PER_HOUR;
+        let mut elapsed = 0.;
 
-        let mut entering_hour = true;
         let mut carried_resistance = None;
-        while remaining_seconds > WB11_ZERO_THRESHOLD {
+        while elapsed < FROST_RUNTIME_SECONDS_PER_HOUR {
             let Some(index) = fine_layers
                 .iter()
                 .position(FrostFineLayerState::active_front)
@@ -1210,23 +1217,23 @@ impl Frost {
                     residue_depth_m,
                     residue_conductivity_w_m_k,
                 );
-                // MLTTP charges at least one second to visit its initial cell,
-                // even when LOCATE selects an empty cell above the active front.
-                if entering_hour && fine_layers[working].slsic_m == 0. {
-                    remaining_seconds -= 1.;
+                // An empty starting cell above the front is a separate
+                // visit. A flagged cell at index is charged below.
+                if working < index {
+                    elapsed += LEGACY_MIN_COMPLETED_THAW_SECONDS;
                 }
                 (
                     resistance,
                     if working == index { above } else { resistance },
                 )
             });
-            entering_hour = false;
             let top_flux_w_m2 = surface_temp_c / resistance_m2_c_w;
             if top_flux_w_m2 <= WB11_ZERO_THRESHOLD {
                 break;
             }
-            let energy_j_m2 = top_flux_w_m2 * remaining_seconds;
-            let (remaining_energy_j_m2, thawed) = Self::thaw_front(
+            let energy_j_m2 = top_flux_w_m2 * (FROST_RUNTIME_SECONDS_PER_HOUR - elapsed);
+            let required = FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 * fine_layers[index].slsic_m;
+            Self::thaw_front(
                 fine_layers,
                 exchange_layers,
                 water_layers,
@@ -1235,16 +1242,13 @@ impl Frost {
                 true,
                 ponded,
             );
-            let consumed_j_m2 = energy_j_m2 - remaining_energy_j_m2;
-            if consumed_j_m2 > WB11_ZERO_THRESHOLD {
-                remaining_seconds = (remaining_seconds - consumed_j_m2 / top_flux_w_m2).max(0.0);
-            }
-            if !thawed
-                || consumed_j_m2 <= WB11_ZERO_THRESHOLD
-                || remaining_energy_j_m2 <= WB11_ZERO_THRESHOLD
-            {
+            // A partial melt uses the rest of the hour. For a completed
+            // cell, subtracting two nearly equal energy stocks can round
+            // its entire heat demand to zero. Use the entering ice directly.
+            if energy_j_m2 < required {
                 break;
             }
+            elapsed += completed_thaw_seconds(required, top_flux_w_m2);
             // MLTTP mixes meltwater throughout the cleared cell. Replace
             // the old partial path or starting minimum with the whole cell.
             if !fine_layers[index].active_front() {
@@ -2598,6 +2602,92 @@ impl Saxton {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn completed_thaw_time_follows_heat_demand_above_one_second() {
+        let flux = 8_f32;
+        let below = f32::from_bits(flux.to_bits() - 1);
+        let above = f32::from_bits(flux.to_bits() + 1);
+        assert_eq!(completed_thaw_seconds(below, flux), 1.);
+        assert_eq!(completed_thaw_seconds(flux, flux), 1.);
+        assert_eq!(completed_thaw_seconds(above, flux), above / flux);
+    }
+
+    #[test]
+    fn grand_lake_top_thaw_continues_past_a_trace_of_ice_or_an_empty_flag() {
+        // Archive 1502, 2020/344 hour 13. Forest MLTTP visits cells
+        // 3, 4 and 10 of the first 100 mm. Only these cells contain ice.
+        let layer = FrostLayerWaterState {
+            layer_index: 1,
+            fine_layer_count: 10,
+            fine_layer_thickness_m: 0.01,
+            dg_m: 0.1,
+            bulk_density_kg_m3: 1192.59998,
+            ..Default::default()
+        };
+        for trace in [9.09494702e-12, 0.] {
+            let mut cells: Vec<_> = [
+                0.0603805259,
+                0.0557093844,
+                0.0557047464,
+                0.0557047464,
+                0.0557047464,
+                0.0563794822,
+                0.0777934119,
+                0.0994095951,
+                0.109622203,
+                0.141415283,
+            ]
+            .into_iter()
+            .enumerate()
+            .map(|(i, theta)| FrostFineLayerState {
+                layer_index: 1,
+                bottom_depth_m: (i + 1) as f32 * 0.01,
+                fine_layer_thickness_m: 0.01,
+                slsw_theta: theta,
+                ..Default::default()
+            })
+            .collect();
+            cells[2].fgfrst = 3.;
+            cells[2].slfsd_m = 5.36911283e-3;
+            cells[2].slsic_m = 2.99085019e-4;
+            cells[3].fgfrst = 2.;
+            cells[3].slsic_m = trace;
+            cells[9].fgfrst = 3.;
+            cells[9].slfsd_m = 4.01639845e-3;
+            cells[9].slsic_m = 4.20766475e-4;
+            let stock = |c: &FrostFineLayerState| {
+                c.slsic_m + c.slsw_theta * (c.fine_layer_thickness_m - c.slfsd_m)
+            };
+            let before: f32 = cells.iter().map(stock).sum();
+            let mut ponded = 0.;
+            Frost::thaw_fine_top_with_resistance_feedback(
+                &mut cells,
+                &mut [FrostLayerExchangeState::default()],
+                std::slice::from_ref(&layer),
+                6.93691921,
+                0.,
+                1.,
+                2.37894361e-3,
+                0.05,
+                1.,
+                &mut ponded,
+            );
+            assert!(!cells[2].active_front() && !cells[3].active_front());
+            // Independently integrate the measured flux after clearing
+            // cell 3 and spending one second on the marker in cell 4.
+            let melt = 34.2597961 * (3600. - 1310.71155 - 1.) / 335e6;
+            let last = &cells[9];
+            assert!(
+                (last.slsic_m - (4.20766475e-4 - melt)).abs() < 1e-9,
+                "{last:?}"
+            );
+            assert!((last.slfsd_m - 1.78258750e-3).abs() < 1e-8);
+            assert!((last.slsw_theta - 0.131451532).abs() < 1e-6);
+            let after: f32 = cells.iter().map(stock).sum();
+            assert!((after + ponded - before).abs() <= before * f32::EPSILON);
+        }
+    }
 
     #[test]
     fn p2_first_layer_matches_saxpar() {
