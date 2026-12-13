@@ -408,7 +408,7 @@ impl State {
                 let moisture = 0.1 + 0.9 * (water(l) / fc(l)).sqrt();
                 let thermal = 0.1 + 0.9 * t / (t + (9.93 - 0.312 * t).exp());
                 let factor = (moisture * thermal).sqrt();
-                let rate = par.get("cmn", 0.0003) * factor;
+                let cmn = par.get("cmn", 0.0003);
                 let transfer = if par.rtn == 0. {
                     a.active
                 } else {
@@ -417,14 +417,9 @@ impl State {
                 .clamp(-a.stable, a.active);
                 a.active -= transfer;
                 a.stable += transfer;
-                let mineral = a.active * rate;
-                n.flux.mineral += mobilize(a, mineral);
-                let mineral = if a.active + a.stable > 0. {
-                    1.4 * par.get("cmn", 0.0003) * b.active / (a.active + a.stable)
-                } else {
-                    0.
-                };
-                p.flux.mineral += mobilize(b, mineral);
+                let (mineral_n, mineral_p) = mineralize_humus(a, b, cmn, factor);
+                n.flux.mineral += mineral_n;
+                p.flux.mineral += mineral_p;
                 if config.reaction.model == "coupled" {
                     let params = config.reaction.coupled.unwrap_or_default();
                     let x = coupled::LayerDay {
@@ -550,6 +545,17 @@ fn degrade(pool: &mut f64, half: f64) -> f64 {
     };
     take(pool, amount)
 }
+fn mineralize_humus(n: &mut Pool, p: &mut Pool, cmn: f64, factor: f64) -> (f64, f64) {
+    let release_n = n.active * (cmn * factor);
+    // Forest computes both requests before debiting either active pool.
+    let organic_n = n.active + n.stable;
+    let release_p = if organic_n > 0. {
+        1.4 * cmn / organic_n * p.active
+    } else {
+        0.
+    };
+    (mobilize(n, release_n), mobilize(p, release_p))
+}
 fn mobilize(p: &mut Pool, request: f64) -> f64 {
     let amount = take(&mut p.active, request);
     p.mobile += amount;
@@ -597,6 +603,32 @@ fn exchange(b: &mut Pool, f: &mut Flux, pai: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn humus_releases_share_the_entering_organic_n_stock() {
+        // Forest computeNutrientMineralization, 2 C, 20 mm water, 30 mm FC.
+        let moisture = 0.1 + 0.9 * (20_f64 / 30.).sqrt();
+        let thermal = 0.1 + 1.8 / (2. + (9.93_f64 - 0.312 * 2.).exp());
+        let mut n = Pool {
+            active: 0.5,
+            stable: 0.5,
+            ..Pool::default()
+        };
+        let mut p = Pool {
+            active: 0.25,
+            ..Pool::default()
+        };
+        let (released_n, released_p) =
+            mineralize_humus(&mut n, &mut p, 0.25, (moisture * thermal).sqrt());
+        assert!((released_n - 0.0361466706).abs() < 1e-8);
+        assert!((released_p - 0.0875).abs() < 1e-14, "{released_p}");
+        assert_eq!((n.total(), p.total()), (1., 0.25));
+        // Even complete depletion today must leave the entering denominator intact.
+        n.stable = 0.;
+        n.active = 1.;
+        assert_eq!(mineralize_humus(&mut n, &mut p, 1., 1.), (1., 0.1625));
+        p.active = 0.25;
+        assert_eq!(mineralize_humus(&mut n, &mut p, 1., 1.), (0., 0.));
+    }
     #[test]
     fn denitrification_wetness_gates_and_saturation() {
         let mut l = super::super::test_layers().remove(0);

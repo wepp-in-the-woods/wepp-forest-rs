@@ -261,21 +261,46 @@ def audit(folder, first, years, planes, species):
     return data
 
 
-def compare(writer, case, data, reference):
-    native = {key(r): r for r in read_rows(reference)}
-    assert data.keys() == native.keys()
-    for species in sorted({k[3] for k in data}):
-        keys = [k for k in data if k[3] == species]
-        for field in "opening closing applied wet dry fixation gas decay harvest runoff sediment lateral_out bottom".split():
-            peak = max(keys, key=lambda k: abs(data[k][field]-native[k][field]))
+def compare(writer, case, data, reference, first_writer=None):
+    native = {}
+    for row in read_rows(reference):
+        idx = key(row)
+        assert idx not in native, (case, "duplicate Forest row", idx)
+        native[idx] = row
+    assert data.keys() == native.keys(), (case, "unpaired", sorted(data.keys() ^ native.keys())[:5])
+    groups = {}
+    for idx in sorted(data):
+        r, f = data[idx], native[idx]
+        assert math.isclose(r["area_ha"], f["area_ha"], rel_tol=2e-6), (case, idx, r["area_ha"], f["area_ha"])
+        groups.setdefault((idx[0], idx[3]), []).append(idx)
+    for (plane, species), keys in groups.items():
+        for field in ("opening closing applied wet dry fixation gas decay harvest runoff sediment "
+                      "lateral_out bottom burial lateral_in tile").split():
+            def value(model, k):
+                # Rust omits the tile column on undrained histories.
+                return model[k].get(field, 0.) if field == "tile" and model is data else model[k][field]
+
             def summary(model):
                 if field == "opening":
-                    return model[keys[0]][field]
+                    return value(model, keys[0])
                 if field == "closing":
-                    return model[keys[-1]][field]
-                return math.fsum(model[k][field] for k in keys)
+                    return value(model, keys[-1])
+                return math.fsum(value(model, k) for k in keys)
+
+            def gap(k):
+                return abs(value(data, k) - value(native, k))
+
+            peak = max(keys, key=gap)
             writer.writerow([case, species, field, summary(native), summary(data), *peak[:3],
-                             native[peak][field], data[peak][field], abs(native[peak][field]-data[peak][field])])
+                             value(native, peak), value(data, peak), gap(peak)])
+            if first_writer is not None:
+                # Screen out mixed-precision noise. Keep every peak and total above.
+                misses = [k for k in keys if not math.isclose(value(data, k), value(native, k),
+                                                              abs_tol=1e-6, rel_tol=1e-6)]
+                if misses:
+                    k = misses[0]
+                    first_writer.writerow([case, plane, species, field, len(keys), len(misses),
+                                           *k[1:3], value(native, k), value(data, k)])
 
 
 def main():
@@ -307,10 +332,11 @@ def main():
             z.extractall(work)
         cases.update({"pullman-soiln": ("p2", 1, 30, 1, 2), "pullman-stock": ("p2", 1, 30, 1, 2),
                       "wilke-season": ("p2", 2023, 2, 1, 2)})
-    paired = {"indian", "control", "indian_spray", *TURNOVER, "no_wet_unburied", "zero_organic_n"}
     binary = args.binary.resolve()
     biomass = {}
-    with (work/"comparison.csv").open("w", newline="") as stream:
+    with (work/"comparison.csv").open("w", newline="") as stream, (work/"first.csv").open("w", newline="") as firsts:
+        first_writer = csv.writer(firsts, lineterminator="\n")
+        first_writer.writerow("deck ofe species field days outside year julian_day forest_day rust_day".split())
         writer = csv.writer(stream, lineterminator="\n")
         writer.writerow("deck species field forest_period rust_period ofe year julian_day forest_day rust_day max_abs_gap".split())
         for case, (stem, first, years, planes, species) in cases.items():
@@ -319,9 +345,10 @@ def main():
             deck = stem+".run"
             manifest = stem+".wq"
             cmd = [binary, "run", deck]
-            if case in paired and args.native:
+            if args.native:
                 copy = work/(case+"-native")
                 shutil.copytree(folder, copy)
+                (copy/"output").mkdir(exist_ok=True)
                 native_env = dict(env, WEPP_WQ_CONFIG=str(copy/"runs"/manifest),
                                   WEPP_WQ_BUDGET_FILE=str(copy/"ledger.csv"))
                 log = subprocess.check_output([args.native.resolve()], cwd=copy/"runs", env=native_env,
@@ -351,8 +378,8 @@ def main():
                             sums[k] += row[k]
                     assert all(math.isclose(record[k], sums[k], abs_tol=1e-12) for k in pools)
                 assert next(rows, None) is None
-            if case in paired and args.native:
-                compare(writer, case, data, work/(case+"-native")/"ledger.csv")
+            if args.native:
+                compare(writer, case, data, work/(case+"-native")/"ledger.csv", first_writer)
             def total(field, s):
                 return math.fsum(r[field] for k, r in data.items() if k[3] == s)
             if case in ("control", "split"):
@@ -403,6 +430,11 @@ def main():
             if case == "no_wet_unburied":
                 assert data[1, 2005, 1, 1]["fresh"] == 0
                 assert total("immobilized", 1) == 0
+                # First thaw, all three layers. Equal organic N and P concentrations,
+                # 2% active P and no fresh residue. Use N before mineralization.
+                assert data[1, 2005, 60, 2]["mineralized"] == 0
+                expected_p = 3 * 1.4 * 0.0003 * 0.02
+                assert math.isclose(data[1, 2005, 61, 2]["mineralized"], expected_p, rel_tol=1e-12)
             if case == "control":
                 first_n = data[1, 2005, 1, 1]
                 assert math.isclose(first_n["wet"], 4.3 * 2 * 0.01, abs_tol=1e-8)
