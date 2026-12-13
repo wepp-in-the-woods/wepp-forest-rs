@@ -2,7 +2,8 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Investigated | [Surface establishment and soil-derived N](20261212_surface_establishment/package.md) | Test local recycling versus soil uptake using the paired tracer contrasts. |
+| Investigated | [Surface N recycling before soil uptake](20261212_surface_recycling/package.md) | Test soil and surface competition for mineral N against paired recoveries. |
+| Investigated | [Surface establishment and soil-derived N](20261212_surface_establishment/package.md) | See the surface recycling investigation above. |
 | Investigated | [Seasonal exchange and microbial N retention](20261212_surface_retention/package.md) | Check establishment and soil-derived N across residue types and fertilizer doses. |
 | Investigated | [Surface field check and crop competition](20261212_surface_field/package.md) | Constrain seasonal exchange with the topsoil using matched residue and mineral N observations. |
 | Tested in Rust | [Experimental surface residue model](20261212_surface_implementation/package.md) | See the surface field check above. Hold the Forest backport. |
