@@ -2,7 +2,8 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Rust and local Forest backport | [Coupled N and C calibration](20261212_coupled_calibration/package.md) | Surface residue N release explains most of the remaining root C gap. Test surface turnover against independent data before changing either host. |
+| Tested in isolation | [Surface residue C and N](20261212_surface_residue/package.md) | Test a two-fraction surface pool against withheld placement histories with measured chemistry. |
+| Rust and local Forest backport | [Coupled N and C calibration](20261212_coupled_calibration/package.md) | See the independent surface residue experiment. Keep production defaults pending independent prediction. |
 | Tested | [Nitrate isotope dilution](20261212_nitrate_dilution/package.md) | See the joint calibration experiment. |
 | Tested in isolation | [Pre-incubation, dissolved N and tracer turnover](20261212_preincubation/package.md) | Test isotope dilution and recycling of native N against matched gross fluxes. |
 | Tested in isolation | [Litter supply and microbial turnover](20261212_litter_supply/package.md) | See the follow-up pre-incubation tests. |
