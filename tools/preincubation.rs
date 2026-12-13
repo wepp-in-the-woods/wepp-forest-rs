@@ -2,6 +2,7 @@
 //! Fixed assay geometry gives the same numerical values in mg/kg and kg/ha.
 #[path = "../src/continuous/wq/coupled.rs"]
 mod coupled;
+mod dilution;
 mod litter;
 use litter::{Litter, Trial};
 
@@ -9,6 +10,8 @@ use litter::{Litter, Trial};
 struct Pool {
     n: f64,
     label: f64,
+    // Subset of fertilizer N that has returned from organic pools.
+    recycled: f64,
 }
 
 impl Pool {
@@ -20,18 +23,26 @@ impl Pool {
         } else {
             self.label * (n / self.n)
         };
+        let recycled = if n == self.n {
+            self.recycled
+        } else {
+            self.recycled * (n / self.n)
+        };
+        self.recycled -= recycled;
         self.n -= n;
         self.label -= label;
-        Self { n, label }
+        Self { n, label, recycled }
     }
     fn add(&mut self, p: Self) {
         self.n += p.n;
         self.label += p.label;
+        self.recycled += p.recycled;
     }
 }
 
 fn measured(n: f64, atom: f64, background: f64) -> Pool {
     Pool {
+        recycled: 0.,
         n,
         label: n * (atom - background) / (60.21 - background),
     }
@@ -50,6 +61,8 @@ struct Core {
     dry: f64,
     respired: f64,
     dead_c: f64,
+    ammonium_share: f64,
+    flux: dilution::Daily,
 }
 
 impl Core {
@@ -63,15 +76,24 @@ impl Core {
                 let live = Pool {
                     n: 60.,
                     label: washed.label,
+                    recycled: 0.,
                 };
                 washed.n -= live.n;
                 washed.label = 0.;
                 (live, Pool::default())
             }
             "separate" | "dissolved" => (
-                Pool { n: 60., label: 12. },
+                Pool {
+                    n: 60.,
+                    label: 12.,
+                    recycled: 0.,
+                },
                 if opening == "dissolved" {
-                    Pool { n: 6., label: 0.6 }
+                    Pool {
+                        n: 6.,
+                        label: 0.6,
+                        recycled: 0.,
+                    }
                 } else {
                     Pool::default()
                 },
@@ -89,6 +111,7 @@ impl Core {
             fresh: Pool {
                 n: dry * 0.0095,
                 label: 0.,
+                recycled: 0.,
             },
             live,
             washed,
@@ -101,6 +124,8 @@ impl Core {
             dry,
             respired: 0.,
             dead_c: 0.,
+            ammonium_share: 0.,
+            flux: Default::default(),
         }
     }
 
@@ -116,6 +141,7 @@ impl Core {
             self.loss,
         ] {
             assert!(p.n >= 0. && p.label >= 0. && p.label <= p.n + 1e-10);
+            assert!(p.recycled >= 0. && p.recycled <= p.label + 1e-10);
             total.add(p);
         }
         assert!((total.label + self.unassigned - 94.6).abs() < 1e-9);
@@ -131,7 +157,8 @@ impl Core {
         // Turnover-derived DON and any opening soluble pool lose the same
         // fraction. A zero delay routes the full returning half immediately.
         let release = if delay == 0. { 1. } else { 1. / delay };
-        let dissolved = self.don.take(self.don.n * release);
+        let mut dissolved = self.don.take(self.don.n * release);
+        dissolved.recycled = dissolved.label;
         self.nh4.add(dissolved);
         let sat = 80. * 0.283 * 1.25 / 0.67;
         let d = coupled::LayerDay {
@@ -148,7 +175,9 @@ impl Core {
             nitrate: self.no3.n,
         };
         let now = if delay == 0. { 0.5 } else { 0. };
-        let flow = self.litter.step_with_turnover(&d, trial, rate, now);
+        let flow = self
+            .litter
+            .step_with_turnover(&d, trial, rate, now, self.ammonium_share);
         let t = flow.transfer;
         self.dry *= 1. - t.fraction;
         self.respired += t.respired_c;
@@ -158,6 +187,7 @@ impl Core {
         self.washed.add(dead.take(0.5 * dead.n));
         let mut returned = dissolved.label;
         if delay == 0. {
+            dead.recycled = dead.label;
             self.nh4.add(dead);
             returned += dead.label;
         } else {
@@ -173,10 +203,22 @@ impl Core {
         let n = self.no3.take(t.from_no3);
         self.live.add(a);
         self.live.add(n);
-        self.loss.add(self.no3.take(t.gas));
+        let gas = self.no3.take(t.gas);
+        self.loss.add(gas);
         let stock = self.nh4.n;
-        self.no3.add(self.nh4.take(stock * oxidation[0]));
-        self.loss.add(self.nh4.take(stock * oxidation[1]));
+        let oxidized = self.nh4.take(stock * oxidation[0]);
+        self.no3.add(oxidized);
+        let ammonia = self.nh4.take(stock * oxidation[1]);
+        self.loss.add(ammonia);
+        self.flux = dilution::Daily {
+            n,
+            a,
+            gas,
+            ammonia,
+            oxidized,
+            mineral,
+            excess: flow.excess,
+        };
         [gross, returned, a.label + n.label]
     }
 }
@@ -218,6 +260,9 @@ fn no_straw_delay_preserves_label() {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--dilution") {
+        return dilution::run();
+    }
     let args: Vec<f64> = std::env::args()
         .skip(1)
         .map(|s| s.parse().unwrap())

@@ -52,7 +52,7 @@ impl Litter {
     }
 
     pub fn step(&mut self, d: &LayerDay, trial: &Trial) -> Flow {
-        self.step_with_turnover(d, trial, 0.05, 0.5)
+        self.step_with_turnover(d, trial, 0.05, 0.5, 0.)
     }
 
     // Only the part returned immediately can support today's growth.
@@ -63,6 +63,7 @@ impl Litter {
         trial: &Trial,
         rate: f64,
         immediate: f64,
+        ammonium_share: f64,
     ) -> Flow {
         assert!((0.0..=1.).contains(&rate) && (0.0..=1.).contains(&immediate));
         let Some((wet, activity)) = d.conditions() else {
@@ -115,11 +116,17 @@ impl Litter {
         let released = (release[0] * scale[0] + release[1] * scale[1]).min(d.fresh);
         let demand = 0.4 * processed_c / cn;
         let direct = if trial.net { released.min(demand) } else { 0. };
-        let excess = if trial.net { released - direct } else { 0. };
+        assert!((0.0..=1.).contains(&ammonium_share));
         let active = if trial.net { 0. } else { 0.2 * released };
-        let mineral = if trial.net { 0. } else { 0.8 * released };
+        let (mineral, excess) = if trial.net {
+            (0., released - direct)
+        } else {
+            let available = 0.8 * released;
+            let ammonium = ammonium_share * available;
+            (available - ammonium, ammonium)
+        };
         let nitrate = d.nitrate + mineral;
-        let from_nh4 = (demand - direct).min(nh4);
+        let from_nh4 = (demand - direct).min(nh4 + excess);
         let from_no3 = (demand - direct - from_nh4).min(nitrate);
         let growth = cn * (direct + from_nh4 + from_no3);
         if trial.limit {

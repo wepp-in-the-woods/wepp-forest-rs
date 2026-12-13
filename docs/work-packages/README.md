@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Tested | [Nitrate isotope dilution](20261212_nitrate_dilution/package.md) | Test joint N and C calibration against ±50% targets. |
 | Tested in isolation | [Pre-incubation, dissolved N and tracer turnover](20261212_preincubation/package.md) | Test isotope dilution and recycling of native N against matched gross fluxes. |
 | Tested in isolation | [Litter supply and microbial turnover](20261212_litter_supply/package.md) | See the follow-up pre-incubation tests. |
 | Constraint identified | [Residue C and mineral N constraints](20261212_residue_carbon/package.md) | See the litter supply tests. Physical transfer remains unresolved. |
