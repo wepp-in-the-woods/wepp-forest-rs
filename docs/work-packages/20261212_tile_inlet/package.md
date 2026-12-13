@@ -1,5 +1,18 @@
 # Tile drainage and watershed inputs
 
+**Closed for Forest hydraulic parity on the tested hillslopes.** The
+five-year daily, hourly and rotating schedules matched every Forest tile
+volume in the hillslope passes. The disabled control produced zero flow.
+With identical inputs, all 45,650 baseline drainage steps matched Forest
+at single precision, including the eight closing stocks and saturated
+thickness. Retain the [integration replay](#run-the-integration-checks)
+as a regression. The [hourly sensitivity exceptions](geometry.md#numerical-checks-and-exceptions)
+limit claims about independent histories on other inputs.
+
+Rust tile chemistry passed mass and treatment checks. The Forest host
+does not supply a comparable tile chemistry history. Field calibration,
+runon bypasses and outlet controls are outside the parity assignment.
+
 Implemented and replayed in Rust 6a8d0f2ded54ac81f2d5caf063dca79c2b95358e,
 starting from 0c08ae5. Continuous cropland hillslopes now run scheduled
 drains, including nutrient and pesticide export. The physical watershed
@@ -247,12 +260,7 @@ Keep these exceptions visible when checking precision changes.
 The [Forest review and soil sensitivity](runon.md) distinguish rainfall
 redistribution, runoff attribution and a direct connection from runon.
 All 24 six-hour storm cases missed April 5–7. The prior soil and matrix
-rate limit are conditional. Keep fitting parked. Prioritize a map of
-upslope contributing areas and intercepted flow for the April 2017 event.
-
-Seek a B2 survey with outlet and lateral elevations, connected inlets,
-board settings and simultaneous water levels. Seek the B2 sampler log linking
-bottles to collection windows and subdaily flows before comparing N loads.
-Keep watershed chemistry guarded until local tile outlets, species IDs,
-receiving elements and dates can be bound to physical passes. Channel
-routing remains a separate assignment.
+rate limit are conditional. The observational work
+is archived. No further B2 fitting or new drainage pathways are planned
+under this assignment. Watershed chemistry and channel routing remain
+separate work.
