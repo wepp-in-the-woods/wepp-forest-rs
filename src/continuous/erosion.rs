@@ -212,7 +212,7 @@ pub fn route(
     let detachment = erosion_detinr(
         soil.ki,
         adj.kiadjf,
-        intensity.effint_m_s,
+        intensity.effint_m_s * f64::from(day.nozzle_energy),
         runoff.into(),
         intensity.effdrr_s,
         delivery.ratio,

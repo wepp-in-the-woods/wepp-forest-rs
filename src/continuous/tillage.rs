@@ -222,10 +222,11 @@ impl SoilState {
         }
     }
 
-    pub(super) fn end_day(&mut self, precipitation_m: f32, mean_temp: f32) {
+    pub(super) fn end_day(&mut self, precipitation_m: f32, mean_temp: f32, sprinkler_m: f32) {
         if mean_temp > 0. {
             self.rainfall += precipitation_m;
         }
+        self.rainfall += sprinkler_m;
     }
 }
 

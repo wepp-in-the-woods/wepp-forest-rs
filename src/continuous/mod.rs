@@ -1,4 +1,4 @@
-//! Continuous no-irrigation Forest hillslope.
+//! Continuous Forest hillslope.
 mod annual;
 pub mod channel_water;
 mod contour;
@@ -12,6 +12,7 @@ mod perennial;
 mod plant;
 mod soil;
 mod solar;
+mod sprinkler;
 pub mod tile;
 mod tillage;
 mod winter;
@@ -69,6 +70,7 @@ impl<'a> CropPhase<'a> {
 
 #[derive(Clone, Default)]
 struct Transfer {
+    depletion_applied: bool,
     hourly_volume: [f32; 24],
     hourly_return_volume: [f32; 24],
     surface_volume: f32,
@@ -92,6 +94,8 @@ struct Transfer {
 }
 
 struct Daily {
+    irrigation: f32,
+    nozzle_energy: f32,
     chemistry: Option<wq::Host>,
     contour: Option<contour::Contour>,
     harvest: Option<(usize, &'static str, f32)>,
@@ -162,9 +166,21 @@ pub fn run_output(
     if lines.len() < 12 || lines.get(2..4) != Some(&["1", "1"][..]) {
         return Err("expected a continuous hillslope run control".into());
     }
-    let [man, slp, cli, sol, "0", years, "0"] = &lines[lines.len() - 7..] else {
-        return Err("expected single hillslope input block and no irrigation".into());
+    let (files, fixed, depletion, years) = match lines.as_slice() {
+        [files @ .., "0", years, "0"] => (files, None, None, years),
+        [files @ .., "1", fix, years, "0"] => (files, Some(*fix), None, years),
+        [files @ .., "2", dep, years, "0"] => (files, None, Some(*dep), years),
+        [files @ .., "3", dep, fix, years, "0"] => (files, Some(*fix), Some(*dep), years),
+        _ => {
+            return Err(
+                "expected a single hillslope block with rain or sprinkler irrigation".into(),
+            );
+        }
     };
+    let [.., man, slp, cli, sol] = files else {
+        return Err("missing hillslope inputs".into());
+    };
+    let irrigated = fixed.is_some() || depletion.is_some();
     let years = years.parse::<usize>()?;
     let dir = path.parent().unwrap_or(Path::new("."));
     let hourly_balance = wepp_ui::parse_wepp_ui_from_path(
@@ -208,6 +224,7 @@ pub fn run_output(
     {
         return Err("management rotation does not cover this hillslope run".into());
     }
+    let schedule = sprinkler::Schedule::read(dir, fixed, depletion, slope.ofes.len())?;
     let mut pm = pmetpara::parse_pmetpara_file(
         dir.join("pmetpara.txt"),
         pmetpara::PmetparaParseOptions {
@@ -492,6 +509,8 @@ pub fn run_output(
         top_widths.push(f64::from(width.min(spacing)));
         initials.push(ini);
         let snow_params = &snow_params;
+        let schedule = &schedule;
+        let mut prior_irrigation = 0.;
         // Carry closing stocks across calendar years, including water held
         // outside the profile by interception and the winter routine.
         let mut stored = f64::from(column.total()) + f64::from(pack.swe());
@@ -681,7 +700,8 @@ pub fn run_output(
             let initial_rough = soil_management.initial_roughness;
             let ridge_height = f64::from(soil_management.ridge_height);
             let age = soil_management.disturbance_days;
-            soil_management.end_day(rain_m, mean);
+            // SOIL precedes IRRIG, so RFCUM still sees yesterday's sprinkler.
+            soil_management.end_day(rain_m, mean, prior_irrigation);
             let erosion_frost =
                 erosion::daily_frost(frost.as_mut(), &column.layers[0], &mut ifrost)?;
             let (mut ks, suction) = column.hydraulic();
@@ -754,12 +774,38 @@ pub fn run_output(
             } else {
                 pack.end_winter();
             }
-            let melt_event = winter && !warm_rain;
-            let liquid = if melt_event {
+            let winter_input = winter && !warm_rain;
+            let natural = if winter_input {
                 hourly.iter().sum()
             } else {
                 rain_m
             };
+            let application = if irrigated {
+                schedule.application(
+                    (year, julian),
+                    index + 1,
+                    &column.layers,
+                    plant.root,
+                    natural,
+                    &mut transfer.depletion_applied,
+                )?
+            } else {
+                sprinkler::Application::default()
+            };
+            let irrigation = application.depth;
+            if irrigation > 0. && winter_input && natural > 0. {
+                return Err(format!(
+                    "simultaneous sprinkler and winter melt on OFE {}, year {year}, day {julian}",
+                    index + 1
+                )
+                .into());
+            }
+            if irrigation > 0. && natural + irrigation > 0.5 {
+                return Err("combined rain and sprinkler supply exceeds 500 mm".into());
+            }
+            prior_irrigation = irrigation;
+            let liquid = natural + irrigation;
+            let melt_event = winter_input && irrigation == 0.;
             // Forest DISAG averages hourly melt across the hydraulically
             // connected OFEs. WATBAL still receives the local daily depth.
             if transfer.surface_volume == 0. {
@@ -780,6 +826,18 @@ pub fn run_output(
             };
             let (shape, event_liquid) = if melt_event {
                 (event::melt_shape(&event_hourly)?, event_hourly.iter().sum())
+            } else if irrigation > 0. {
+                (
+                    openwepp_climate_runtime_adapter::forest_sprinkler_shape(
+                        natural,
+                        storm_duration,
+                        d.timep as f32,
+                        d.ip as f32,
+                        irrigation,
+                        application.rate,
+                    )?,
+                    liquid,
+                )
             } else {
                 (
                     openwepp_climate_runtime_adapter::forest_event_shape(
@@ -791,7 +849,7 @@ pub fn run_output(
                     rain_m,
                 )
             };
-            if frost.is_some() && !melt_event && rain_m > 0. {
+            if frost.is_some() && !melt_event && liquid > 0. {
                 soil::accumulate_rain_energy(&mut kinetic_energy, &shape);
             }
             let mut surface = event::Surface {
@@ -844,6 +902,8 @@ pub fn run_output(
             let layers: Vec<_> = column.layers.iter().map(|l| [l.ul, l.ice, l.st]).collect();
             let duration = if melt_event {
                 event_hourly.iter().filter(|v| **v > 0.).count() as f32 * 3600.
+            } else if irrigation > 0. {
+                (irrigation / application.rate).max(if natural > 0. { storm_duration } else { 0. })
             } else {
                 storm_duration
             };
@@ -887,8 +947,13 @@ pub fn run_output(
             } else {
                 (effective / transfer.alpha_integral).powf(1.5) * effective
             };
-            let maximum_intensity = if melt_event {
-                shape.iter().map(|pair| pair.1).fold(0., f32::max)
+            let maximum_intensity = if melt_event || irrigation > 0. {
+                let peak = if melt_event || natural == 0. {
+                    0.
+                } else {
+                    d.stmget_peak_m_s
+                };
+                shape.iter().map(|pair| pair.1).fold(peak, f32::max)
             } else {
                 d.stmget_peak_m_s
             };
@@ -1048,7 +1113,7 @@ pub fn run_output(
             let irs_day = if melt_event {
                 liquid > 0.0001
             } else {
-                rain_m > 0.
+                liquid > 0.
             };
             let route_surplus =
                 surplus_depth > 1e-6 && (!hourly_balance || (multiple_ofes && irs_day));
@@ -1283,6 +1348,8 @@ pub fn run_output(
             let storage_change = closing - stored;
             stored = closing;
             Ok(Daily {
+                irrigation,
+                nozzle_energy: application.energy(natural),
                 winter_trace: if melt_event && rain_m <= winter::TRACE_LIMIT {
                     rain_m
                 } else {
@@ -1390,12 +1457,13 @@ pub fn run_output(
     } else {
         writeln!(
             out,
-            "ofe,simulation_year,julian_day,precipitation_mm,runoff_mm,snow_water_mm,lateral_flow_mm,soil_water_total_mm,liquid_input_mm,storm_runoff_mm,transpiration_mm,evaporation_mm,deep_percolation_mm,surface_runon_mm,subsurface_runon_mm,qofe_mm,rill_width_m,sed_leave_kg_m,peak_mm_h{}",
+            "ofe,simulation_year,julian_day,precipitation_mm,runoff_mm,snow_water_mm,lateral_flow_mm,soil_water_total_mm,liquid_input_mm,storm_runoff_mm,transpiration_mm,evaporation_mm,deep_percolation_mm,surface_runon_mm,subsurface_runon_mm,qofe_mm,rill_width_m,sed_leave_kg_m,peak_mm_h{}{}",
             if tiles {
                 ",storage_change_mm,winter_trace_mm,tile_mm"
             } else {
                 ""
-            }
+            },
+            if irrigated { ",irrigation_mm" } else { "" }
         )?;
     }
 
@@ -1645,6 +1713,9 @@ pub fn run_output(
                     day.winter_trace * 1000.,
                     day.tile * 1000.
                 )?;
+            }
+            if irrigated {
+                write!(out, ",{}", day.irrigation * 1000.)?;
             }
             writeln!(out)?;
         }

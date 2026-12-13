@@ -975,9 +975,19 @@ fn parse_sprinkler_values(
     let layout = parse_sprinkler_layout(row, tokens, datver, mode, warnings)?;
     let (element_id, rate_m_per_s, depth_ratio, depletion_trigger_ratio) =
         parse_sprinkler_application_values(row, tokens)?;
-    let nozzle_factor = parse_sprinkler_nozzle(row, tokens, layout.has_nozzle)?;
     let (start_doy, start_year, end_doy, end_year) =
         parse_sprinkler_schedule(row, tokens, layout.date_offset)?;
+    // Forest IRRIG reads a zero-filled termination row after the last
+    // active period. Its nozzle never participates in erosion.
+    let nozzle_factor = if mode == ParseMode::Compatibility
+        && start_doy == 0
+        && layout.has_nozzle
+        && parse_f64(tokens[4], row.number, "nozzle")? == 0.
+    {
+        0.
+    } else {
+        parse_sprinkler_nozzle(row, tokens, layout.has_nozzle)?
+    };
 
     Ok(SprinklerRowValues {
         element_id,

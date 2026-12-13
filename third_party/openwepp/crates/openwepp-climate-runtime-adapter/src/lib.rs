@@ -568,6 +568,82 @@ pub fn forest_event_shape(
     if duration <= 0. || depth <= 0. {
         return Ok(Vec::new());
     }
+    let mut shape = relative_shape(duration, timep, ip, 10)?;
+    for (end, rate) in &mut shape {
+        *end *= duration;
+        *rate = *rate * depth / duration;
+    }
+    Ok(shape)
+}
+
+/// Forest src/disag.for, cases 3 and 4. All depths are metres, times
+/// seconds and rates m/s. The application starts at the storm origin.
+pub fn forest_sprinkler_shape(
+    rain: f32,
+    storm: f32,
+    timep: f32,
+    ip: f32,
+    irrigation: f32,
+    rate: f32,
+) -> Result<Vec<(f32, f32)>, SharedClimateRuntimeInputError> {
+    for (field, value) in [
+        ("rain", rain),
+        ("storm", storm),
+        ("irrigation", irrigation),
+        ("rate", rate),
+    ] {
+        require_non_negative(field, value.into())?;
+    }
+    if rain > 0. && storm == 0. {
+        return Err(
+            SharedClimateRuntimeInputError::PositivePrecipWithNonPositiveDuration {
+                prcp: rain.into(),
+                stmdur: 0.,
+            },
+        );
+    }
+    if irrigation == 0. {
+        return forest_event_shape(rain, storm, timep, ip);
+    }
+    let applied = irrigation / rate;
+    require_finite("sprinkler duration", applied.into())?;
+    if rain == 0. {
+        return forest_event_shape(irrigation, applied, 1., 1.);
+    }
+    let total = rain + irrigation;
+    let duration = storm.max(applied);
+    let average = total / duration;
+    let mut shape = relative_shape(storm, timep, ip, if applied > storm { 9 } else { 10 })?;
+    let mut start = 0.;
+    for (end, intensity) in &mut shape {
+        let overlap_rate = if *end * storm <= applied {
+            rate
+        } else if start * storm < applied {
+            rate * (applied - start * storm) / (*end - start) / storm
+        } else {
+            0.
+        };
+        // Normalize even the rain-only tail against the combined mean.
+        let relative = (*intensity * (rain / storm) + overlap_rate) / average;
+        *intensity = relative * total / duration;
+        start = *end;
+        if applied > storm {
+            *end = *end * storm / applied;
+        }
+        *end *= duration;
+    }
+    if applied > storm {
+        shape.push((applied, (rate / average) * total / duration));
+    }
+    Ok(shape)
+}
+
+fn relative_shape(
+    duration: f32,
+    timep: f32,
+    ip: f32,
+    intervals: usize,
+) -> Result<Vec<(f32, f32)>, SharedClimateRuntimeInputError> {
     let peak = ip.clamp(1., 60.);
     let tp = if timep <= 0. { 0.01 } else { timep.min(0.99) };
     // EQROOT's near-unity expression uses the REAL input before DBLEX
@@ -578,7 +654,7 @@ pub fn forest_event_shape(
     } else {
         solve_eqroot(f64::from(inverse_peak))? as f32
     };
-    for n in (2..=10).rev() {
+    for n in (2..=intervals).rev() {
         let df = 1. / n as f32;
         let mut fq = 0.;
         let mut prev = 0.;
@@ -605,14 +681,14 @@ pub fn forest_event_shape(
             if end * duration - prev * duration < 300. {
                 break;
             }
-            shape.push((end * duration, rate * depth / duration));
+            shape.push((end, rate));
             prev = end;
         }
         if shape.len() == n {
             return Ok(shape);
         }
     }
-    Ok(vec![(duration, depth / duration)])
+    Ok(vec![(1., 1.)])
 }
 
 #[allow(clippy::similar_names)]
@@ -881,6 +957,60 @@ mod tests {
     use super::{
         SharedClimateDailyForcing, SharedClimateRuntimeInputError, build_climate_runtime_request,
     };
+
+    #[test]
+    fn sprinkler_stops_during_the_eighth_p2_interval() {
+        let shape =
+            super::forest_sprinkler_shape(0.0003, 26172., 0.01, 11.01, 0.025, 5e-6).unwrap();
+        // Year 1 day 180. Corrected production DISAG, Forest 863e7d9f1.
+        let native = [
+            (515.251587, 5.06469314e-6),
+            (829.495361, 5.10607470e-6),
+            (1192.26221, 5.09188658e-6),
+            (1621.32214, 5.07768891e-6),
+            (2146.44653, 5.06347760e-6),
+            (2823.44312, 5.04923719e-6),
+            (3777.59814, 5.03493493e-6),
+            (5408.66357, 3.76768639e-6),
+            (26172., 1.60539393e-9),
+        ];
+        assert_eq!(shape.len(), native.len());
+        for ((end, rate), (time, expected)) in shape.into_iter().zip(native) {
+            assert!((end - time).abs() < 0.002, "{end} vs {time}");
+            assert!(
+                (rate - expected).abs() < expected * 2e-6,
+                "{rate} vs {expected}"
+            );
+        }
+    }
+
+    #[test]
+    fn sprinkler_depth_accounts_for_both_sources_once() {
+        for (rain, storm, irrigation, peak) in [
+            (0.0003, 26172., 0., 11.01),
+            (0., 0., 0.025, 1.),
+            (0.0003, 26172., 0.025, 11.01),
+            (0.0003, 0.020 / 5e-6, 0.020, 1.),
+            (0.0003, 3600., 0.030, 1.),
+            (0.0003, 10000., 0.010, 1.),
+            (0.002, 120., 0.001, 3.),
+            (0., 0., 0., 1.),
+        ] {
+            let shape =
+                super::forest_sprinkler_shape(rain, storm, 0.01, peak, irrigation, 5e-6).unwrap();
+            let mut previous = 0.;
+            let mut depth = 0.;
+            for (end, rate) in shape {
+                let end = f64::from(end);
+                assert!(end > previous && rate >= 0.);
+                depth += (end - previous) * f64::from(rate);
+                previous = end;
+            }
+            assert!((depth - f64::from(rain + irrigation)).abs() < 1e-7);
+            assert!((previous - f64::from(storm.max(irrigation / 5e-6))).abs() < 0.01);
+        }
+        assert!(super::forest_sprinkler_shape(0., 0., 0., 0., 0.01, 0.).is_err());
+    }
 
     fn build_breakpoint_fixture(nbrkpt: usize) -> String {
         let mut climate = format!(
