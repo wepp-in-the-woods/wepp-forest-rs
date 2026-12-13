@@ -2,7 +2,8 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Investigated | [Pullman nitrogen fixation](20261212_wq_fixation/package.md) | Check dry residue accounting through harvest and tillage before changing any equations. |
+| Investigated | [Harvest, root turnover and burial](20261212_dry_residue/package.md) | Check first-harvest mineralization with identical inputs. |
+| Investigated | [Pullman nitrogen fixation](20261212_wq_fixation/package.md) | See the [dry residue checks](20261212_dry_residue/package.md). |
 | Audited | [First release feature audit](20261212_release_audit/package.md) | Agricultural ports queued behind hillslope chemistry. Keep WEPPpy cutover separate. |
 | Investigated | [Hillslope chemistry across rotations](20261212_wq_rotation/package.md) | Retain harvest, stress, spray and budget checks. Full production histories differ. |
 | P release repaired | [Hillslope chemistry parity](20261212_wq_parity/package.md) | See the [rotation comparison](20261212_wq_rotation/package.md) for N and P carryover. |

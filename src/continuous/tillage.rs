@@ -333,6 +333,30 @@ P962 surface
     }
 
     #[test]
+    fn pullman_burial_weights_ridge_and_rill_losses_once() {
+        // Forest DECOMP, Pullman soiln year 3 day 100, first cohort, kg/m².
+        let flat = 0.25322142;
+        let initial = 0.19343303;
+        let (mut ridge, mut rill, mut buried) = (flat, flat, initial);
+        let weight = 0.85;
+        mix(
+            &mut ridge,
+            &mut rill,
+            &mut buried,
+            5.22794,
+            0.35,
+            0.55,
+            weight,
+        );
+
+        assert!((ridge - 0.123991854).abs() < 1e-7);
+        assert!((rill - 0.07667419).abs() < 1e-7);
+        assert!((buried - 0.32976025).abs() < 1e-7);
+        let remaining = weight * ridge + (1. - weight) * rill;
+        assert!((flat + initial - remaining - buried).abs() < 1e-7);
+    }
+
+    #[test]
     fn p962_cultivator_and_postharvest_chisel() {
         // DECOMP at the pre-operation and subsequent COVCAL entry, 2008.
         for (flat, sub, stand, intensity, expected) in [
