@@ -530,6 +530,33 @@ mod tests {
         assert_eq!(pool.total(), 7.);
     }
     #[test]
+    fn grand_lake_thaw_separates_fresh_release_from_immobilization() {
+        // Forest 4c46152cc computeNutrientMineralization with humus and gas
+        // rates off. Supply its turnover fractions to isolate the transfer.
+        for (nitrate, fraction, forest_nitrate) in [
+            (1.09758246, 0.0001, 1.09770250),
+            (21.9516048, 0.00840306748, 21.9616890),
+        ] {
+            let mut n = Pool {
+                fresh: 1.5,
+                mobile: nitrate,
+                active: 0.0300207566,
+                ..Default::default()
+            };
+            let before = n;
+            let mut flux = Flux::default();
+            decompose(&mut n, &mut flux, fraction, 580. / 25.);
+            // Native single precision releases 80% of decomposed N to nitrate.
+            assert!((n.mobile + flux.immobilized - forest_nitrate).abs() < 1e-6);
+            let released = before.fresh - n.fresh;
+            assert!((flux.mineral - 0.8 * released).abs() < 1e-14);
+            assert!((released + flux.immobilized - fraction * 580. / 25.).abs() < 1e-14);
+            assert!((n.active - before.active - 0.2 * released - flux.immobilized).abs() < 1e-14);
+            assert!((n.total() - before.total()).abs() < 1e-14);
+        }
+    }
+
+    #[test]
     fn ammonium_loss_splits_into_nitrate_and_gas_once() {
         let mut p = Pool {
             ammonium: 100.,

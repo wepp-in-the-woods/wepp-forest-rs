@@ -12,6 +12,16 @@ ROOT = Path(__file__).resolve().parents[1]
 FOREST = "4c46152ccd91a7de8a55fc417b9dbc20814c527e"
 
 
+# Grand Lake with wet deposition disabled. Surface nitrate (mg N/kg)
+# and crop residue decomposition coefficient, including the original pair.
+TURNOVER = {
+    "no_wet": (1, 0),
+    "no_wet_decay": (1, 0.05),
+    "no_wet_rich": (20, 0),
+    "no_wet_rich_decay": (20, 0.05),
+}
+
+
 def stage(work, forest):
     work.mkdir(parents=True)
     fixtures = work / "tests/fixtures"
@@ -83,6 +93,23 @@ def stage(work, forest):
     lines = air.read_text().splitlines()
     lines[9] = "0"
     air.write_text("\n".join(lines) + "\n")
+
+    for case, (nitrate, decay) in TURNOVER.items():
+        if case == "no_wet":
+            continue
+        dest = work / case
+        shutil.copytree(work / "no_wet", dest)
+        soil = dest / "runs/p1.chm"
+        text = soil.read_text()
+        assert "nitrate_n = [1, 1, 1]" in text
+        soil.write_text(text.replace("nitrate_n = [1, 1, 1]", f"nitrate_n = [{nitrate}, 1, 1]"))
+        crop = dest / "runs/crop"
+        lines = crop.read_text().splitlines()
+        row = lines[10].split()
+        assert row[:2] == ["1", "crop"] and row[31] == "0"
+        row[31] = str(decay)  # rsdco_pl follows the ID, name and 29 numeric fields.
+        lines[10] = " ".join(row)
+        crop.write_text("\n".join(lines) + "\n")
 
     # INFILE reads root mass then buried residue (smrm1) in kg/m².
     shutil.copytree(work / "no_wet", work / "no_wet_unburied")
@@ -249,7 +276,8 @@ def main():
     env = {k: v for k, v in os.environ.items() if not k.startswith("WEPP_WQ_")}
     cases = dict(indian=("p2", 2017, 1, 1, 2), control=("p1", 2005, 3, 1, 3),
                  multi=("p11", 2000, 3, 3, 3))
-    cases.update({k: cases["control"] for k in ("split", "annual", "silage", "daily", "no_wet", "no_wet_unburied", "zero_organic_n")})
+    controls = ("split", "annual", "silage", "daily", *TURNOVER, "no_wet_unburied", "zero_organic_n")
+    cases.update({k: cases["control"] for k in controls})
     cases.update({k: cases["indian"] for k in ("unfertilized", "limited", "p_limited")})
     cases["rescue"] = cases["indian"]
     cases["indian_spray"] = ("p2", 2017, 1, 1, 3)
@@ -263,7 +291,7 @@ def main():
             z.extractall(work)
         cases.update({"pullman-soiln": ("p2", 1, 30, 1, 2), "pullman-stock": ("p2", 1, 30, 1, 2),
                       "wilke-season": ("p2", 2023, 2, 1, 2)})
-    paired = {"indian", "control", "indian_spray", "no_wet", "no_wet_unburied", "zero_organic_n"}
+    paired = {"indian", "control", "indian_spray", *TURNOVER, "no_wet_unburied", "zero_organic_n"}
     binary = args.binary.resolve()
     biomass = {}
     with (work/"comparison.csv").open("w", newline="") as stream:
@@ -332,7 +360,27 @@ def main():
                 expected = before["active_organic"] + retained + data[1, 2005, 61, 2]["immobilized"]
                 assert math.isclose(after["active_organic"], expected, rel_tol=1e-12)
                 assert data[1, 2007, 59, 3]["applied"] == 1
-            if case in ("no_wet", "no_wet_unburied"):
+            if case in TURNOVER:
+                # Grand Lake has a single buried cohort and no residue inputs.
+                # At thaw nitrate is abundant enough to meet the carbon deficit.
+                cold, thaw = (data[1, 2005, j, 1] for j in (60, 61))
+                assert cold["top_temp_c"] <= 0 < thaw["top_temp_c"]
+                assert cold["immobilized"] == 0
+                released = cold["fresh"] - thaw["fresh"]
+                fraction = released / cold["fresh"]
+                carbon = cold["fresh"] / 0.0015 * 0.58
+                expected = fraction * carbon / 25 - released
+                assert math.isclose(thaw["immobilized"], expected, rel_tol=1e-10)
+                if case == "no_wet_rich_decay":
+                    assert fraction > 0.001
+                else:
+                    assert math.isclose(fraction, 0.0001)
+                if case != "no_wet":
+                    assert (folder/"daily.csv").read_bytes() == (work/"no_wet/daily.csv").read_bytes()
+                    if args.native:
+                        water = "output/H1.wat.dat"
+                        assert (copy/water).read_bytes() == (work/"no_wet-native"/water).read_bytes()
+            if case in TURNOVER or case == "no_wet_unburied":
                 assert total("wet", 1) == 0
                 if args.native:
                     assert all(r["wet"] == 0 for r in read_rows(work/(case+"-native")/"ledger.csv"))
