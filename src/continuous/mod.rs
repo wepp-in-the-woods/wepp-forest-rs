@@ -285,9 +285,6 @@ pub fn run_output(
         let InitialScenarioData::Cropland(ini) = initial else {
             return Err("expected cropland initial conditions".into());
         };
-        if ini.base_line[4] != 0. || ini.thaw_line[1] != 0. {
-            return Err("initial soil frost and thaw are unsupported".into());
-        }
         let mut daily_et =
             daily_et::DailyEt::new(&column.layers[0], profile.ofes[index].salb as f32);
         let mut pack = winter::Snow::default();
@@ -313,6 +310,12 @@ pub fn run_output(
             None
         };
         let depth: f32 = column.layers.iter().map(|l| l.dz).sum();
+        if ini.base_line[4] != 0. || ini.thaw_line[1] != 0. {
+            frost
+                .as_mut()
+                .ok_or("initial frost requires an active frost column")?
+                .set_initial_front(ini.base_line[4] as f32, ini.thaw_line[1] as f32)?;
+        }
         let mut crops = Vec::new();
         let mut heat_by_type = vec![None; mg.registries.plants.len()];
         for slot in slots_for(index) {

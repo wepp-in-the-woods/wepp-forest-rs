@@ -122,6 +122,7 @@ pub(super) struct Frost {
     controls: FrostParseOutput,
     ponded: f32,
     bottom_water: f32,
+    initial_front: Option<FrostDepthSummary>,
     front_retired: bool,
     frozen_at_ingress: bool,
     daily_exchange: DailyExchange,
@@ -1567,6 +1568,7 @@ impl Frost {
             controls,
             ponded: 0.,
             bottom_water: 0.,
+            initial_front: None,
             front_retired: false,
             frozen_at_ingress: false,
             daily_exchange: DailyExchange::Inactive,
@@ -1575,8 +1577,53 @@ impl Frost {
             frost_free_days: 0,
         }
     }
+    // Forest INPUT and WINIT supply the front to SOIL and TMPADJ before
+    // FROSTN_HOUR transfers the entering water into the new fine mesh.
+    pub(super) fn set_initial_front(&mut self, frost: f32, thaw: f32) -> Result<(), &'static str> {
+        if !frost.is_finite() || !thaw.is_finite() || frost < 0. || thaw < 0. {
+            return Err("invalid initial frost or thaw depth");
+        }
+        let bottom = self.layers.iter().map(|l| l.dg_m).sum::<f32>();
+        if frost >= 0.0001 && thaw <= bottom {
+            self.initial_front = Some(FrostDepthSummary {
+                frdp: frost.min(bottom),
+                thdp: thaw,
+                ..Default::default()
+            });
+        }
+        Ok(())
+    }
+
+    // Forest d89190bc4 FROSTN_HOUR, loops 11 and 12. The initial thaw
+    // depth enters the heat calculation. The initial ice allocation
+    // occupies complete cells through LOCATE's end point.
+    fn initialize_frozen_cells(&mut self, depth: f32) {
+        let last = Self::locate_heat_path_cell(&self.layers, depth, true);
+        let mut start = 0;
+        for (layer, exchange) in self.layers.iter().zip(&mut self.exchange) {
+            let end = start + layer.fine_layer_count;
+            let frozen = (last + 1).clamp(start, end);
+            exchange.yst_m = exchange.st_m;
+            for cell in &mut self.fine[start..frozen] {
+                cell.fgfrst = 1.;
+                cell.slfsd_m = cell.fine_layer_thickness_m;
+                cell.slsw_theta = layer.thetdr;
+                cell.slsic_m = exchange.soil_water_m / layer.fine_layer_count as f32;
+            }
+            for cell in &mut self.fine[frozen..end] {
+                cell.fgfrst = 0.;
+                cell.slfsd_m = 0.;
+                cell.slsw_theta = exchange.soil_water_m / layer.dg_m;
+                cell.slsic_m = 0.;
+            }
+            start = end;
+        }
+    }
+
     fn front_depths(&self) -> FrostDepthSummary {
-        if self.front_retired {
+        if let Some(front) = self.initial_front {
+            front
+        } else if self.front_retired {
             FrostDepthSummary::default()
         } else {
             Self::derived_frost_depths_from_fine_state(&self.fine)
@@ -1669,7 +1716,7 @@ impl Frost {
                 for f in &mut self.fine[start..end] {
                     f.slsw_theta = l.thetdr + e.st_m / l.dg_m;
                 }
-            } else {
+            } else if self.initial_front.is_none() {
                 Self::ingress_layer(&mut self.fine[start..end], e, l, &mut shortfall);
             }
             start = end;
@@ -1737,7 +1784,10 @@ impl Frost {
                 &self.layers,
                 self.daily_exchange == DailyExchange::Inactive,
             );
+        } else if self.initial_front.is_some() {
+            self.initialize_frozen_cells(depth.frdp);
         }
+        self.initial_front = None;
         self.front_retired = false;
         self.daily_exchange = DailyExchange::Pending;
         let snow = snow as f32;
@@ -2193,6 +2243,90 @@ mod conductivity_tests {
             frost::FrostParseOutput::defaults_for_missing_file(frost::ParseMode::Compatibility),
         );
         (column, state)
+    }
+
+    #[test]
+    fn initial_frost_conserves_each_layer_below_partial_and_full_fronts() {
+        use openwepp_input_contract::parsers::{climate, frost};
+        // Same entering soil water (m) and geometries as Forest's
+        // 20261213_initial_frost/probe.for, before the first heat flux.
+        let water = [
+            0.0392131321,
+            0.0392131321,
+            0.0784702152,
+            0.0716957152,
+            0.0713445768,
+            0.0713445768,
+            0.0691862851,
+            0.068646677,
+            0.068646677,
+            0.068646684,
+        ];
+        let (mut column, _) = p1_column_and_frost();
+        column.layers.resize(10, column.layers[0].clone());
+        for (i, l) in column.layers.iter_mut().enumerate() {
+            l.dz = if i < 2 { 0.1 } else { 0.2 };
+            l.wp = 0.096;
+            l.st = water[i] - l.wp * l.dz;
+        }
+        let monthly = climate::ClimateMonthlyStats {
+            obmaxt: [8.; 12],
+            obmint: [-2.; 12],
+            radave: [0.; 12],
+            obrain: [0.; 12],
+        };
+        for (front, bottom_cells, frozen) in [
+            (0.15, 10, 15),
+            (0.15, 4, 15),
+            (0.2, 10, 20),
+            (0.26, 10, 23),
+            (1.8, 10, 100),
+        ] {
+            let mut controls =
+                frost::FrostParseOutput::defaults_for_missing_file(frost::ParseMode::Compatibility);
+            controls.fine_top = 10;
+            controls.fine_bot = bottom_cells;
+            let mut state = super::Frost::new(&column, &monthly, controls);
+            state.set_initial_front(front, 0.02).unwrap();
+            state.ingress(&column);
+            let depths = state.front_depths();
+            assert_eq!(depths.thdp, 0.02);
+            // Poison untouched cells so a skipped assignment cannot pass.
+            for cell in &mut state.fine {
+                cell.slsw_theta = f32::NAN;
+            }
+            state.initialize_frozen_cells(depths.frdp);
+            let mut retained = [0.; 10];
+            for (i, cell) in state.fine.iter().enumerate() {
+                assert_eq!(cell.fgfrst != 0., i < frozen);
+                assert_eq!(cell.slsic_m > 0., i < frozen);
+                assert!(cell.slsw_theta.is_finite());
+                retained[cell.layer_index - 1] +=
+                    cell.slsic_m + cell.slsw_theta * (cell.fine_layer_thickness_m - cell.slfsd_m);
+            }
+            for (actual, expected) in retained.into_iter().zip(water) {
+                assert!((actual - expected).abs() < 2e-8, "{actual} vs {expected}");
+            }
+        }
+    }
+
+    #[test]
+    fn initial_frost_is_consumed_once_by_the_first_active_hour() {
+        let (mut column, mut state) = p1_column_and_frost();
+        assert!(state.set_initial_front(f32::NAN, 0.).is_err());
+        state.set_initial_front(0.15, 2.).unwrap();
+        assert!(!state.frozen());
+        state.set_initial_front(0.15, 0.02).unwrap();
+        let before = column.total();
+        assert!(!state.surface_frozen());
+        assert_eq!(state.entering_soil_frost().0, 0.15);
+        state.ingress(&column);
+        assert!(state.fine.iter().all(|c| c.slsic_m == 0.));
+        state.hour(1, -3., -3., 0., 0., 1., 0.2, 0.006, 0., 0., 0., 0.);
+        assert!(state.initial_front.is_none());
+        state.finish(&mut column);
+        assert!(column.layers[0].ice > 0.);
+        assert!((column.total() + state.thaw_storage() - before).abs() < 1e-7);
     }
 
     #[test]
