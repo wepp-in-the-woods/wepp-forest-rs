@@ -244,7 +244,13 @@ drainage matched for every step. Three hourly alternatives exceeded the
 cumulative water tolerance and one also exceeded the WAT tolerance.
 Keep these exceptions visible when checking precision changes.
 
-Next seek a B2 survey with outlet and lateral elevations, connected inlets,
+The [Forest review and soil sensitivity](runon.md) distinguish rainfall
+redistribution, runoff attribution and a direct connection from runon.
+All 24 six-hour storm cases missed April 5–7. The prior soil and matrix
+rate limit are conditional. Keep fitting parked. Prioritize a map of
+upslope contributing areas and intercepted flow for the April 2017 event.
+
+Seek a B2 survey with outlet and lateral elevations, connected inlets,
 board settings and simultaneous water levels. Seek the B2 sampler log linking
 bottles to collection windows and subdaily flows before comparing N loads.
 Keep watershed chemistry guarded until local tile outlets, species IDs,
