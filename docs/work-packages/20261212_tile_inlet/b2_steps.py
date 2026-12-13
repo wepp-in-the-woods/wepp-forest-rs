@@ -35,12 +35,13 @@ def single(values):
     return struct.unpack("10f", struct.pack("10f", *values))
 
 
-def check(mode, replay, work, env):
+def check(mode, replay, work, env, depth=1., spacing=10., binaries=None):
+    binaries = binaries or work
     folder = replay / mode
     steps = 24 if mode == "hourly" else 1
     trace = work / (mode + ".log")
     with trace.open("x") as log:
-        run = subprocess.run([work / "target/release/wepp-forest-rs", "run", folder / "runs/p2.run"],
+        run = subprocess.run([binaries / "target/release/wepp-forest-rs", "run", folder / "runs/p2.run"],
                              stdout=subprocess.PIPE, stderr=log, env=env, check=True)
     assert run.stdout == (folder / "daily.csv").read_bytes()
     inputs = work / (mode + ".in")
@@ -49,7 +50,7 @@ def check(mode, replay, work, env):
             print(line.split("|")[0], file=out)
     outputs = work / (mode + ".out")
     with inputs.open() as stream, outputs.open("x") as out:
-        subprocess.run([work / "reference"], stdin=stream, stdout=out, check=True)
+        subprocess.run([binaries / "reference"], stdin=stream, stdout=out, check=True)
     with trace.open() as stream, outputs.open() as ref, (work / (mode + ".csv")).open("x") as out:
         writer = csv.writer(out)
         writer.writerow(["date", "step", "tile_mm", "ice_mm", *[f"excess_{j}_mm" for j in range(1, 9)]])
@@ -58,7 +59,7 @@ def check(mode, replay, work, env):
             day = date(2014, 1, 1) + timedelta(days=i // steps)
             step = i % steps + 1
             state, margins, rust = [list(map(float, field.split())) for field in line.split("|")]
-            assert state[:5] == [24 / steps, 1., .02, .10, 10.]
+            assert state[:5] == [24 / steps, depth, .02, .10, spacing]
             expected = single(map(float, native.split()))
             assert single(rust) == expected, (day, step, rust, expected)
             writer.writerow([day, step, rust[0]*1000, sum(state[8::7])*1000,

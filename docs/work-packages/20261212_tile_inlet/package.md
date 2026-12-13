@@ -238,8 +238,14 @@ geometry. B2 exceeded the 2.604 mm/day matrix limit on 65 days. The
 20 mm/day management cap never limited these rates. Keep the current
 defaults and the field gap visible.
 
-Next obtain independent constraints on pipe spacing, soil conductivity,
-inlet connections and control elevations. Seek the B2 sampler log linking
+The [four-layout comparison](geometry.md) found that the regional geometry
+reduced open-period drainage and left the peak unexplained. Identical-input
+drainage matched for every step. Three hourly alternatives exceeded the
+cumulative water tolerance and one also exceeded the WAT tolerance.
+Keep these exceptions visible when checking precision changes.
+
+Next seek a B2 survey with outlet and lateral elevations, connected inlets,
+board settings and simultaneous water levels. Seek the B2 sampler log linking
 bottles to collection windows and subdaily flows before comparing N loads.
 Keep watershed chemistry guarded until local tile outlets, species IDs,
 receiving elements and dates can be bound to physical passes. Channel

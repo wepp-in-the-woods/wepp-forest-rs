@@ -42,7 +42,7 @@ def run(folder, stem="p2", quality=False, passes=False):
     return rows
 
 
-def compare(folder, rows):
+def tile_pairs(folder, rows):
     with (folder / "output/H2.wat.dat").open() as stream:
         header = next(line.split() for line in stream if line.split()[:3] == ["OFE", "J", "Y"])
         native = {(int(v[0]), int(v[2]), int(v[1])): float(v[header.index("Tile")])
@@ -54,12 +54,18 @@ def compare(folder, rows):
         a, b = native.pop(key), row.get("tile_mm", 0)
         pairs.append((abs(a-b), key, a, b))
         assert 0 <= b <= 20.00001
+    assert not native
+    return pairs
+
+
+def compare(folder, rows):
+    pairs = tile_pairs(folder, rows)
     print(folder.name, "tile mm first", next((p for p in pairs if p[0]), None),
           "peak", max(pairs), "totals", *(math.fsum(p[i] for p in pairs) for i in (2, 3)))
     assert max(pairs)[0] <= 0.00501
 
 
-def water(rows):
+def balance_errors(rows):
     errors = []
     traces = []
     for r in rows:
@@ -68,6 +74,11 @@ def water(rows):
                                           "evaporation", "deep_percolation"))
         traces.append(r["winter_trace_mm"])
         errors.append(supply-losses-r["storage_change_mm"]-traces[-1])
+    return errors, traces
+
+
+def water(rows):
+    errors, traces = balance_errors(rows)
     print("water mm peak and sum", max(map(abs, errors)), math.fsum(errors), "trace", math.fsum(traces))
     assert max(map(abs, errors)) < 0.001 and abs(math.fsum(errors)) < 0.05
 

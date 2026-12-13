@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Field limits measured | [Tile drainage and watershed inputs](20261212_tile_inlet/package.md) | Check [B2 geometry and sampler evidence](20261212_tile_inlet/b2.md) before changing drainage or scoring field loads. |
+| Regional layouts tested | [Tile drainage and watershed inputs](20261212_tile_inlet/package.md) | Retain the [hourly exceptions](20261212_tile_inlet/geometry.md#numerical-checks-and-exceptions). Seek B2 pipe and board elevations and [sampler windows](20261212_tile_inlet/b2.md). |
 | Verified in isolation | [Hillslope WQ baseline and Forest preparation](20261212_wq_baseline/package.md) | Connect the Forest event hooks when the coupled host is available. |
 | Investigated | [Soil and surface N competition](20261212_surface_competition/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
 | Investigated | [Surface N recycling before soil uptake](20261212_surface_recycling/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
