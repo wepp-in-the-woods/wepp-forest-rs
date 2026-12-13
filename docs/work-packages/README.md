@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| In progress | [Full archive parity](20261213_archive_parity/package.md) | [Tahoe peaks corrected](20261213_archive_parity/tahoe.md). Trace Grand Lake Forest 2006 sandy loam runoff. |
+| On hold for Forest | [Full archive parity](20261213_archive_parity/package.md) | [Grand Lake P23](20261213_archive_parity/grand_lake.md) reproduces FRZNG starting in a fully frozen cell. |
 | In progress | [Hillslope support and parity](20261213_hillslope_support/package.md) | [Runner time and peak memory measured](20261213_hillslope_support/performance.md). [RAP and V9005 replayed](20261213_hillslope_support/rap_parity.md). [Both models fail on P26 and P5 as expected](20261213_hillslope_support/package.md#expected-input-failures). |
 | Captured | [Diagnostic hillslope inputs](20261213_parity_hillslopes/package.md) | Use the [inventory](../../diagnostics/hillslopes/README.md) for manual replay. |
 | Connected tile supply repaired | [Layer boundary and donor excess](20261213_hourly_tile/package.md) | Trace the independent B2 winter and percolation histories. Matched-input DRAIN checks pass. |

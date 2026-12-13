@@ -1,6 +1,11 @@
 # Full archive parity
 
-**In progress.** [Tahoe return-flow timing](tahoe.md) is corrected
+**On hold for Forest.** [Grand Lake P23](grand_lake.md) reproduces a
+full cell consuming freezing time and changing how the next cell freezes.
+Changing only the 110 mm lookup on 2021 day 77 moves the period runoff
+from 168.19546 to 154.29573 mm. Rust gives 154.37955 mm.
+
+[Tahoe return-flow timing](tahoe.md) is corrected
 in Rust. Reconstruct the latest comparison by replacing rows of
 [metrics.csv](metrics.csv) by ID and field, in order from
 [rain timing](rain_impact.csv), [Charleston heat recovery](heat_impact.csv)
@@ -105,10 +110,10 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Check the Forest 2006 sandy loams, starting on 2021 day 92
-   at [Grand Lake 1514](../../../diagnostics/hillslopes/forest2006/low-sev-fire-sandy-loam/p23.run),
-   19.92747 versus 16.804667 mm. Keep roads 1601, B2, alfalfa and
-   smaller residuals open.
+1. After authorization, correct the Forest FRZNG starting cell at
+   a fully frozen face. Repeat the [two controls](grand_lake.md),
+   review Rust with the same state and replay the archive. Keep
+   roads 1601, B2, alfalfa and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on
    [Palouse 1639](stress/README.md) through day 151. Watershed
    routing needs separate checks. The archive does not exercise

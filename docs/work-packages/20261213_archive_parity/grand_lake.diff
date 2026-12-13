@@ -1,0 +1,51 @@
+--- a/src/frzng.for
++++ b/src/frzng.for
+@@ -64,0 +65,2 @@
++      real facearg
++      logical control,probe
+@@ -163,0 +166 @@
++      probe = .false.
+@@ -187 +190,26 @@
+-            call locate(frzdp,layern,flyern,0)
++            facearg = frzdp
++            control = .false.
++            if (year.eq.2020.and.sdate.eq.346.and.hour.eq.24) then
++              probe = .true.
++              inquire(file='face100',exist=control)
++              if (control) facearg = 0.100
++            elseif (year.eq.2021.and.sdate.eq.77.and.hour.eq.24) then
++              probe = .true.
++              inquire(file='face110',exist=control)
++              if (control) facearg = 0.110
++            endif
++            call locate(facearg,layern,flyern,0)
++            if (fgfrst(flyern,layern,iplane).eq.1)
++     1        write(6,*) 'FULL',year,sdate,hour,frzdp,layern,flyern
++            if (probe) then
++              write(6,*) 'FRONT',year,sdate,hour,frzdp,facearg,
++     1          layern,flyern,qhtout,qdry,thdp(iplane)
++              do i=1,2
++                do j=1,min(12-10*(i-1),nfine(i))
++                  write(6,*) 'IN',i,j,dg(i,iplane)/nfine(i),
++     1              fgfrst(j,i,iplane),slfsd(j,i,iplane),
++     1              slsic(j,i,iplane),slsw(j,i,iplane),
++     1              nwfrzz(i,iplane)
++                enddo
++              enddo
++            endif
+@@ -262,0 +291,2 @@
++                  if (probe) write(6,*) 'REFREEZE',wklyn,wkflyn,
++     1              varegt,nwfrzt
+@@ -654,0 +685,2 @@
++      if (probe) write(6,*) 'STEP',wklyn,wkflyn,varthk,incr,
++     1  flfzt,qwater
+--- a/src/frostn.for
++++ b/src/frostn.for
+@@ -690,0 +691,7 @@
++          if ((year.eq.2020.and.sdate.eq.346.and.hour.eq.24)
++     1    .or.(year.eq.2021.and.sdate.eq.77.and.hour.eq.24)) then
++            write(6,*) 'OUT',fgfrst(1,2,iplane),slfsd(1,2,iplane),
++     1        slsic(1,2,iplane),slsw(1,2,iplane)
++            write(6,*) 'OUT',fgfrst(2,2,iplane),slfsd(2,2,iplane),
++     1        slsic(2,2,iplane),slsw(2,2,iplane),nwfrzz(2,iplane)
++          endif
