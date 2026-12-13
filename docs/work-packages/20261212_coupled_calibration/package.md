@@ -144,7 +144,7 @@ and the original Rust reaction remain unchanged.
 
 ## Indian Head termination trace
 
-**Halted on a Forest coupled-host defect.** At OFE 1 on 2017-08-29
+**Parent failure, subsequently corrected below.** At OFE 1 on 2017-08-29
 (day 241), incorporated dead roots must enter the coupled residue stock
 once. Forest's physical host records a positive shallow dead-root input
 while the chemical host receives zero. The carbon ledger can close
@@ -187,9 +187,9 @@ At defaults the respective total live root C stocks are 357.04257 and
   also needs review. The upper 15 cm gets about 45.13 kg C/ha
   by depth versus 159.87 kg C/ha in the physical shallow stock.
 
-Next, after authorization, capture the outgoing Forest root cohorts
+The proposed correction was to capture the outgoing Forest root cohorts
 before reset, keep burial separate and test the transfer against the
-host's own masses. Review Rust placement against the same depth bands.
+host's own masses. The Rust check uses the same depth bands.
 Avoid using the Rust total as the Forest target. Stocks already differ
 entering harvest. No rate or host changes were made during this trace.
 
@@ -237,3 +237,63 @@ for mode in paired paired-fit; do
     cat ../rustlog
 done
 ```
+
+## Corrected root transfer
+
+Forest d636f4e43c2ac2eb9993b7c80d25e957a4d5d393 on the local
+fix/coupled-roots-20261212 branch captures the outgoing stand before
+RESUP or PTGRA clears it. See its docs/work-packages/20261212_coupled_roots
+for the production driver and parent failure. Rust parent a229aa9
+used uniform rooting depth. A search of openWEPP ce22bcd found no
+RTPART or RTM30 routine to reuse.
+
+Rust now carries the INIT1 and RTPART mass increments in the first
+three bands. The remaining root mass lies below 60 cm. Coupled WQ
+takes a snapshot before the growth step and uses it only when the
+physical crop transfers roots to dead residue. It assigns each band
+by overlap with active layers down to the root front. With no positive
+depth, positive mass goes to the first layer. The root share of retained
+N and P follows the same weights, using dry mass after yield removal.
+Forest keeps remaining shoot nutrients in the top layer and Rust
+keeps them on the surface. Stock and soiln retain their previous paths.
+
+Run the paired commands above with the corrected checkouts. The replay
+checks each model against its own measured entering stocks on the
+archived Indian Head deck. The Rust regression also uses the five-layer
+Forest driver inputs and checks the same output mass to 0.0001 kg/ha.
+At the fitted settings, the first 10 cm receive 99.234126 kg C/ha in
+Forest and 106.577103 in Rust. The corresponding upper 15 cm stocks
+are 148.851189 and 159.865654. No root C enters on any other date.
+
+Full 2017 OFE 1 comparison in kg/ha at CSV precision of 16 decimal
+places in scientific notation, rounded here. Peak C differences are
+per layer. Gas includes NH₃.
+
+| Setting and quantity | Forest period | Rust period | Peak Julian day and layer | Forest day | Rust day | Absolute gap |
+| --- | ---: | ---: | --- | ---: | ---: | ---: |
+| Default root C | 357.042572 | 367.165661 | 241 L1 | 103.417781 | 106.619502 | 3.201721 |
+| Fitted root C | 343.689090 | 367.032170 | 241 L1 | 99.234126 | 106.577103 | 7.342977 |
+| Default respired C | 704.169342 | 713.104149 | 241 L2 | 1.957002 | 2.160540 | 0.203539 |
+| Fitted respired C | 198.992046 | 208.189902 | 241 L2 | 0.828723 | 1.145229 | 0.316506 |
+| Default N gas | 90.489048 | 90.497557 | 167 | 0.647098 | 0.656098 | 0.009000 |
+| Fitted N gas | 82.279865 | 82.216043 | 255 | 0.016900 | 0.007134 | 0.009766 |
+
+The fitted respiration gap fell from 44.385791 to 9.197856 kg C/ha.
+The verification criterion was agreement with physical stock transfers
+and closure. Grand Lake has no root input. Both pesticide histories
+passed with the writer on and off. Wheat scores, predictions and
+settings were byte-identical, as were 19 Rust and nine native legacy
+ledgers. All 2,044 isolated reactions still agree within 7.55e−15.
+
+The locked workspace passed 276 tests. The one ignored agricultural
+sediment test passed separately with the [paired corpus](../20261212_sediment_delivery/package.md).
+The 25 agricultural schedules, harvest checks and contour control passed.
+All 136 native WQ tests and the 36-case watchlist passed. See the Forest
+package for broader regression failures reproduced on its parent.
+
+**Next investigation.** Trace the root mass difference before termination.
+In the three-year annual control staged by tools/replay_wq.py, switching
+p1.wq to coupled and replaying from 2005 yields 13.923722 kg root C/ha
+in Forest and 54.211011 in Rust on 2006 day 227. The corresponding
+silage control yields 14.136271 and 53.641684. Check crop growth and
+entering stress first. Independent N and C validation remains open.

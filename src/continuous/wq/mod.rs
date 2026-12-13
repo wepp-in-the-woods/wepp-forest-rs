@@ -30,6 +30,8 @@ pub(super) struct Host {
     pub root_mm: f64,
     pub biomass: f64,
     pub roots: f64,
+    // Root depth (m), total dry mass and the 0–15, 15–30 and 30–60 cm stocks (kg/m²).
+    pub terminated_roots: Option<(f32, [f32; 4])>,
     pub grazed: f64,
     pub prior_shoot: f64,
     pub heat: f64,
@@ -466,7 +468,13 @@ impl Simulation {
             s.stress = 1.;
         }
         state.temperature(&day.layers, host, d, self.annual);
-        state.crop(day, host, crop, site);
+        state.crop(
+            day,
+            host,
+            crop,
+            site,
+            self.config.reaction.model == "coupled",
+        );
         if let Some(events) = site.events.get(&(d.year, d.mon, d.day)) {
             for e in events {
                 state.apply(e, &self.config, site, host.lai)

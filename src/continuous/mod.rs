@@ -1142,6 +1142,17 @@ pub fn run_output(
                 );
             }
             let shoot = plant.mass;
+            let root_depth = plant.root;
+            let root_stocks = perennial.as_ref().map_or(
+                [
+                    annual_state.root_mass,
+                    prior_roots,
+                    annual_state.root_30,
+                    annual_state.root_60,
+                ],
+                |s| [s.root_mass, prior_roots, s.root_30, s.root_60],
+            );
+            cover_state.transferred_roots = false;
             annual_state.nutrient_limit = nutrient_limit;
             let mut harvest = None;
             if let Some(a) = annual {
@@ -1194,6 +1205,9 @@ pub fn run_output(
                     root_mm: plant.root as f64 * 1000.,
                     grazed: perennial.as_ref().map_or(0., |s| s.grazed as f64 * 10000.),
                     roots: roots as f64 * 10000.,
+                    terminated_roots: cover_state
+                        .transferred_roots
+                        .then_some((root_depth, root_stocks)),
                     biomass: (plant.mass + roots) as f64 * 10000.,
                     prior_shoot: shoot as f64 * 10000.,
                     heat: if heat_units > 0. {

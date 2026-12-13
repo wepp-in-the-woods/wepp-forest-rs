@@ -21,6 +21,48 @@ fn proportion(amount: f64, total: f64) -> f64 {
         0.
     }
 }
+// Physical RTPART stocks are masses in disjoint bands, not a uniform
+// concentration over the entire profile. Split each by layer overlap.
+fn terminated_weights(dz: &[f64], depth: f64, stocks: [f32; 4]) -> Vec<f64> {
+    let mut weights = vec![0.; dz.len()];
+    let total = stocks[0] as f64;
+    if total <= 0. {
+        return weights;
+    }
+    let limit = depth.min(dz.iter().sum());
+    let mut remaining = total;
+    if limit <= 0. {
+        weights[0] = 1.;
+        return weights;
+    }
+    let mut upper = 0.;
+    for (edge, stock) in [
+        (0.15_f64, stocks[1]),
+        (0.30, stocks[2]),
+        (0.60, stocks[3]),
+        (limit, stocks[0]),
+    ] {
+        let lower = edge.min(limit);
+        let mass = if lower >= limit {
+            remaining
+        } else {
+            (stock as f64).clamp(0., remaining)
+        };
+        let mut top = 0_f64;
+        for (w, thickness) in weights.iter_mut().zip(dz) {
+            let base = top + thickness;
+            let overlap = (base.min(lower) - top.max(upper)).max(0.);
+            *w += mass / total * overlap / (lower - upper);
+            top = base;
+        }
+        remaining -= mass;
+        if lower >= limit {
+            break;
+        }
+        upper = lower;
+    }
+    weights
+}
 fn stress(stock: f64, demand: f64) -> f64 {
     let x = 200. * (stock / (demand + 0.0001) - 0.5);
     if demand <= 1e-6 || x >= 99. {
@@ -112,7 +154,14 @@ impl State {
             top += dz;
         }
     }
-    pub(super) fn crop(&mut self, day: &Daily, h: &Host, crop: &input::Crop, site: &Site) {
+    pub(super) fn crop(
+        &mut self,
+        day: &Daily,
+        h: &Host,
+        crop: &input::Crop,
+        site: &Site,
+        coupled: bool,
+    ) {
         let params = &site.soil.parameters;
         for event in &h.events {
             for (k, s) in self.species[..2].iter_mut().enumerate() {
@@ -159,9 +208,19 @@ impl State {
         if let Some((_, op, _)) = day.harvest {
             terminated = op != "cutting";
         }
-        let root_share = proportion(self.last_roots, after_grazing - yield_kg);
         let mut weights = vec![0.; day.layers.len()];
-        if terminated && self.last_depth > 0. {
+        let mut root_mass = self.last_roots;
+        if coupled {
+            // A cut or loss of shoots alone does not transfer live roots.
+            if let Some((depth, stocks)) = h.terminated_roots {
+                terminated = true;
+                root_mass = stocks[0] as f64 * 10000.;
+                let dz = day.layers.iter().map(|l| l.dz as f64).collect::<Vec<_>>();
+                weights = terminated_weights(&dz, depth as f64, stocks);
+            } else {
+                root_mass = 0.;
+            }
+        } else if terminated && self.last_depth > 0. {
             let mut remaining = self.last_depth;
             for (weight, l) in weights.iter_mut().zip(&day.layers) {
                 let dz = remaining.min(l.dz as f64 * 1000.);
@@ -169,16 +228,25 @@ impl State {
                 remaining -= dz;
             }
             let total = weights.iter().sum::<f64>();
-            for (j, weight) in weights.iter_mut().enumerate() {
+            for weight in &mut weights {
                 *weight /= total;
-                let dry = self.last_roots * *weight;
+            }
+        } else {
+            weights[0] = 1.;
+        }
+        let root_share = if coupled {
+            proportion(root_mass, root_mass + (h.prior_shoot - yield_kg).max(0.))
+        } else {
+            proportion(root_mass, after_grazing - yield_kg)
+        };
+        if terminated && (coupled || self.last_depth > 0.) {
+            for (j, weight) in weights.iter().enumerate() {
+                let dry = root_mass * weight;
                 self.residue[j] += dry;
                 if let Some(c) = self.carbon.get_mut(j) {
                     c.roots += coupled::RESIDUE_C * dry;
                 }
             }
-        } else {
-            weights[0] = 1.;
         }
         for s in &mut self.species[2..] {
             s.flux.grazed = s.plant * proportion(h.grazed, h.prior_shoot);
@@ -653,5 +721,43 @@ mod tests {
         assert_eq!(stress(2., 1.), 1.);
         assert!(stress(0.6, 1.) < stress(0.8, 1.));
         assert!((concentration(&[0.06, 0.02, 0.01], 0.5) - 0.02).abs() < 1e-12);
+    }
+
+    #[test]
+    fn growing_roots_retain_their_earlier_depth_increments() {
+        use crate::continuous::plant::root_bands;
+        let mut bands = [0.; 3];
+        for (i, depth) in [0.1, 0.3, 0.6, 1.2].into_iter().enumerate() {
+            bands = root_bands(bands, depth, i as f32, i as f32 + 1.);
+        }
+        for (actual, expected) in bands.into_iter().zip([2.47, 0.98, 0.45]) {
+            assert!((actual - expected).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn termination_conserves_root_bands_and_splits_crossing_layers() {
+        let stocks = [0.0781111568, 0.0338298157, 0.0219506957, 0.0153758107];
+        // Same five layers and input as Forest's RESUP/harvestKillOperation probe.
+        let native = terminated_weights(&[0.15, 0.15, 0.3, 0.7, 0.3], 1.21988809, stocks);
+        for (w, expected) in native
+            .into_iter()
+            .zip([338.298157, 219.506958, 153.758102, 69.5483475, 0.])
+        {
+            assert!((w * stocks[0] as f64 * 10000. - expected).abs() < 1e-4);
+        }
+        let w = terminated_weights(&[0.1, 0.05, 0.15, 0.3, 0.4, 0.4, 0.2], 1.21988809, stocks);
+        assert!((w.iter().sum::<f64>() - 1.).abs() < 1e-12);
+        for (mass, fraction) in stocks[1..].iter().zip([w[0] + w[1], w[2], w[3]]) {
+            assert!((fraction * stocks[0] as f64 - *mass as f64).abs() < 1e-12);
+        }
+        assert!(w[4] > w[5] && w[5] > 0. && w[6] == 0.);
+        let cross = terminated_weights(&[0.2, 0.2], 0.3, [1., 0.6, 0.4, 0.]);
+        assert!((cross[0] - (0.6 + 0.4 / 3.)).abs() < 1e-7);
+        assert_eq!(
+            terminated_weights(&[0.1, 0.2], 0.08, [1., 1., 0., 0.]),
+            [1., 0.]
+        );
+        assert_eq!(terminated_weights(&[0.1, 0.2], 0., [0.; 4]), [0., 0.]);
     }
 }

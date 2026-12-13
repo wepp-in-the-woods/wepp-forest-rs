@@ -44,6 +44,8 @@ pub(super) struct Annual {
     max_cover: f32,
     pub(super) root_mass: f32,
     pub root_15: f32,
+    pub root_30: f32,
+    pub root_60: f32,
     pub live_mass: f32,
     senescence_days: usize,
     daily_mass_loss: f32,
@@ -80,16 +82,8 @@ impl Annual {
             .min(crop.residue_line[5] as f32)
             .min(depth);
         self.root_mass = ratio * plant.mass;
-        let top_fraction = if plant.root > 0.60 {
-            0.42
-        } else if plant.root > 0.30 {
-            0.45
-        } else if plant.root > 0.15 {
-            0.6
-        } else {
-            1.
-        };
-        self.root_15 = top_fraction * self.root_mass;
+        [self.root_15, self.root_30, self.root_60] =
+            super::plant::root_bands([0.; 3], plant.root, 0., self.root_mass);
         self.water_stress = 1.;
     }
     pub fn step(
@@ -242,18 +236,12 @@ impl Annual {
             plant.root =
                 (root[5] * 0.5 * (1. + (3.03 * fraction / growth[0] - 1.47).sin())).min(depth);
             if self.root_mass > previous_root {
-                if plant.root <= 0.15 {
-                    self.root_15 = self.root_mass;
-                } else {
-                    let share = if plant.root <= 0.30 {
-                        0.6
-                    } else if plant.root <= 0.60 {
-                        0.45
-                    } else {
-                        0.42
-                    };
-                    self.root_15 += (self.root_mass - previous_root) * share;
-                }
+                [self.root_15, self.root_30, self.root_60] = super::plant::root_bands(
+                    [self.root_15, self.root_30, self.root_60],
+                    plant.root,
+                    previous_root,
+                    self.root_mass,
+                );
             }
             plant.lai = (crop.terminal_line[1] as f32 * leaf_mass)
                 / (leaf_mass + 0.5512 * (-6.8 * leaf_mass).exp());

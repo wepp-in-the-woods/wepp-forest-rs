@@ -73,6 +73,18 @@ def check_calibration(folder, deck, manifest, settings):
     invalid.unlink()
 
 
+def audit_indian_roots(folder, expected_kg_m2):
+    # Indian Head day 241, OFE 1. The first layer occupies 10 of the top
+    # 15 cm. A uniform spread over the entire profile fails this check.
+    rows = [row for row in read_rows(folder/"carbon.csv") if row["root_c"]]
+    assert [(row["ofe"], row["year"], row["julian_day"], row["layer"]) for row in rows] == [
+        (1, 2017, 241, layer) for layer in range(1, 9)]
+    assert all(row["buried_c"] == 0 for row in rows)
+    total, shallow = expected_kg_m2
+    assert math.isclose(math.fsum(row["root_c"] for row in rows), 4400 * total, abs_tol=1e-4)
+    assert math.isclose(rows[0]["root_c"], 4400 * shallow * 2 / 3, abs_tol=1e-4)
+
+
 def compare_carbon(folder, native):
     """Audit Forest's real32 residue balance and compare layer histories in kg C/ha."""
     previous = {}
@@ -87,7 +99,7 @@ def compare_carbon(folder, native):
         old = previous.get(key[:2])
         if old:
             assert old["closing_c"] == a["opening_c"]
-        scale = max(1., a["opening_c"] + a["buried_c"], a["closing_c"])
+        scale = max(1., a["opening_c"] + a["buried_c"] + a["root_c"], a["closing_c"])
         residual = a["opening_c"] + a["buried_c"] + a["root_c"] - a["respired_c"] - a["closing_c"]
         assert abs(residual) <= 4 * 2**-23 * scale
         assert abs(residual - a["residual_c"]) < 1e-10
@@ -133,6 +145,8 @@ def main():
         fragment = "\n" + args.calibration.read_text()
         cn = tomllib.loads(fragment)["denitrification"]["coupled"].get("microbial_cn",8.)
 
+    wheat = ROOT / "docs/work-packages/20261212_coupled_calibration/wheat.toml"
+    fitted = bool(fragment) and tomllib.loads(fragment) == tomllib.loads(wheat.read_text())
     work = args.destination.resolve()
     stage(work, args.forest)
     env = {k: v for k, v in os.environ.items() if not k.startswith("WEPP_WQ_")}
@@ -182,6 +196,12 @@ def main():
                 check_calibration(folder, deck, manifest, settings)
             data = audit(folder,year,years,1,3)
             balances.append(audit_carbon(folder, cn))
+            if case == "indian_spray" and (not fragment or fitted):
+                audit_indian_roots(folder, (0.0834164, 0.036333103) if fitted else
+                                   (0.08344674, 0.036347557))
+                if args.native_carbon:
+                    audit_indian_roots(native, (0.0781111568, 0.0338298157) if fitted else
+                                       (0.0811460391, 0.0352560617))
             peak = 0.
             for layer in read_rows(folder/"layers.csv"):
                 assert 0 <= layer["microbial_n"] <= layer["active_organic"]

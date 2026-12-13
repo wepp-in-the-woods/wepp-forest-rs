@@ -59,6 +59,8 @@ pub(super) struct Perennial {
     pub live_mass: f32,
     pub(super) root_mass: f32,
     pub root_15: f32,
+    pub root_30: f32,
+    pub root_60: f32,
     peak_mass: f32,
     peak_cover: f32,
     senescence_days: usize,
@@ -72,19 +74,14 @@ impl Perennial {
         } else {
             0.
         };
+        let [root_15, root_30, root_60] =
+            super::plant::root_bands([0.; 3], plant.root, 0., root_mass);
         Self {
             live_mass: plant.mass,
             root_mass,
-            root_15: root_mass
-                * if plant.root > 0.6 {
-                    0.42
-                } else if plant.root > 0.3 {
-                    0.45
-                } else if plant.root > 0.15 {
-                    0.6
-                } else {
-                    1.
-                },
+            root_15,
+            root_30,
+            root_60,
             heat: season * plant.lai / crop.terminal_line[1] as f32,
             ..Self::default()
         }
@@ -180,7 +177,7 @@ impl Perennial {
             self.peak_cover = 0.;
             self.heat = 0.;
             self.root_mass = 0.;
-            self.root_15 = 0.;
+            [self.root_15, self.root_30, self.root_60] = [0.; 3];
             self.senescence_days = 0;
             plant.mass = 0.;
             plant.root = 0.;
@@ -205,7 +202,7 @@ impl Perennial {
                 self.live_mass = 0.;
                 self.heat = 0.;
                 self.root_mass = 0.;
-                self.root_15 = 0.;
+                [self.root_15, self.root_30, self.root_60] = [0.; 3];
                 self.peak_mass = 0.;
                 self.peak_cover = 0.;
                 self.senescence_days = 0;
@@ -338,18 +335,12 @@ impl Perennial {
                 .max(min_depth)
                 .min(max_depth.min(depth));
             if increment > 0. {
-                if plant.root <= 0.15 {
-                    self.root_15 = self.root_mass;
-                } else {
-                    let fraction = if plant.root <= 0.30 {
-                        0.6
-                    } else if plant.root <= 0.60 {
-                        0.45
-                    } else {
-                        0.42
-                    };
-                    self.root_15 += increment * fraction;
-                }
+                [self.root_15, self.root_30, self.root_60] = super::plant::root_bands(
+                    [self.root_15, self.root_30, self.root_60],
+                    plant.root,
+                    previous_root,
+                    self.root_mass,
+                );
             }
         }
         None

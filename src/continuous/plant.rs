@@ -179,6 +179,33 @@ pub(super) fn rill_geometry(ini: &InitialCroplandData) -> (f32, f32) {
     (spacing, width.min(spacing))
 }
 
+// Forest INIT1 and RTPART. The unassigned mass is below 60 cm.
+pub(super) fn root_bands(
+    [top, middle, bottom]: [f32; 3],
+    depth: f32,
+    previous_mass: f32,
+    mass: f32,
+) -> [f32; 3] {
+    let gain = mass - previous_mass;
+    if depth <= 0.15 {
+        [mass, 0., 0.]
+    } else if depth <= 0.30 {
+        [top + 0.6 * gain, middle + 0.4 * gain, 0.]
+    } else if depth <= 0.60 {
+        [
+            top + 0.45 * gain,
+            middle + 0.30 * gain,
+            bottom + 0.25 * gain,
+        ]
+    } else {
+        [
+            top + 0.42 * gain,
+            middle + 0.28 * gain,
+            bottom + 0.20 * gain,
+        ]
+    }
+}
+
 // Forest INIT1, DECOMP, COVCAL and RESUP. Slot zero is the most recent
 // harvest. RESUP merges older residue into the third slot.
 #[derive(Clone, Copy, Default)]
@@ -200,6 +227,7 @@ struct DeadRoots {
 pub(super) struct ResidueCover {
     cohorts: Vec<Cohort>,
     roots: Vec<DeadRoots>,
+    pub(super) transferred_roots: bool,
     pub(super) standing: f32,
     standing_slot: usize,
     standing_fraction: f32,
@@ -225,6 +253,7 @@ impl ResidueCover {
                 surface_rate: res.residue_line[0] as f32,
                 diameter: res.canopy_line[9] as f32,
             }],
+            transferred_roots: false,
             roots: vec![DeadRoots {
                 shallow: ini.terminal_line[0] as f32,
                 deep: 0.,
@@ -395,6 +424,7 @@ impl ResidueCover {
     }
 
     fn transfer_roots(&mut self, crop: &PlantCroplandData, shallow_roots: f32, total_roots: f32) {
+        self.transferred_roots = true;
         if self.roots.len() == 3 {
             let oldest = self.roots.pop().unwrap();
             self.roots[1].shallow += oldest.shallow;
@@ -515,6 +545,7 @@ mod annual_tests {
                 surface_rate: 0.0065,
                 ..Default::default()
             }],
+            transferred_roots: false,
             roots: vec![],
             standing: 0.158700317,
             standing_slot: 0,
@@ -550,6 +581,7 @@ mod annual_tests {
                 surface_rate: 0.009,
                 ..Default::default()
             }],
+            transferred_roots: false,
             roots: vec![DeadRoots {
                 shallow: 0.1,
                 deep: 0.2,
@@ -607,6 +639,7 @@ mod annual_tests {
                                 ..Default::default()
                             })
                             .collect(),
+                        transferred_roots: false,
                         roots: vec![],
                         standing: stand,
                         standing_slot: 0,
@@ -661,6 +694,7 @@ mod annual_tests {
                             ..Default::default()
                         })
                         .collect(),
+                    transferred_roots: false,
                     roots: vec![],
                     standing,
                     standing_slot: 0,
@@ -698,6 +732,7 @@ mod annual_tests {
                 mfocod: 2,
                 ..Default::default()
             }],
+            transferred_roots: false,
             roots: vec![],
             standing: 0.13424,
             standing_slot: 0,
@@ -755,6 +790,7 @@ mod annual_tests {
                     surface_rate: 0.03,
                     ..Default::default()
                 }],
+                transferred_roots: false,
                 roots: vec![DeadRoots {
                     shallow: 0.,
                     deep: 0.25,
