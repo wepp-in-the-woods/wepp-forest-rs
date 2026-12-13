@@ -1,6 +1,8 @@
 //! Impoundment inlets, hydraulic step accounting and sediment-fill reporting.
 //! Class order is clay, silt, small aggregates, large aggregates, sand.
 
+use crate::KG_PER_LB;
+
 /// One stage-discharge function prepared by Forest src/impint.for.
 #[derive(Clone, Copy, Default)]
 pub struct RatingTerm {
@@ -414,7 +416,7 @@ impl PondCleanoutMass {
     }
 
     pub fn stored_kg(&self, cumulative_in_kg: f32, cumulative_export_kg: f32) -> f32 {
-        (f64::from(cumulative_in_kg) - f64::from(cumulative_export_kg) - self.removed_lb * 0.4536)
+        (f64::from(cumulative_in_kg) - f64::from(cumulative_export_kg) - self.removed_lb * KG_PER_LB)
             as f32
     }
 
@@ -603,7 +605,7 @@ impl PondSedimentRelease {
                 concentration_kg_m3: class_mass_kg.map(|kg| kg / volume_m3),
                 diameter_ft: diameter_mm.map(|mm| mm * (3.281 / 1000.)),
             },
-            event_load_lb: class_mass_kg.map(|kg| kg / 0.4536),
+            event_load_lb: class_mass_kg.map(|kg| kg / KG_PER_LB as f32),
             fraction,
         })
     }
@@ -719,7 +721,7 @@ impl PondSediment {
         class_exports_kg: [f32; 5],
     ) -> PondDailyRetention {
         let concentration_lb_ft3 = self.concentration_mg_l * 0.00006241778465;
-        let incoming_kg = concentration_lb_ft3 * inflow_volume_ft3 * 0.4536;
+        let incoming_kg = concentration_lb_ft3 * inflow_volume_ft3 * KG_PER_LB as f32;
         PondDailyRetention {
             total_kg: incoming_kg - exported_kg,
             class_kg: std::array::from_fn(|i| self.fraction[i] * incoming_kg - class_exports_kg[i]),
@@ -938,7 +940,7 @@ mod tests {
                 assert!(
                     (release.downstream.concentration_kg_m3[i] * volume - mass[i]).abs() < 1e-10
                 );
-                assert!((release.event_load_lb[i] * 0.4536 - mass[i]).abs() < 1e-10);
+                assert!((release.event_load_lb[i] * KG_PER_LB as f32 - mass[i]).abs() < 1e-10);
                 assert_eq!(
                     release.downstream.diameter_ft[i],
                     diameters[i] * (3.281 / 1000.)
@@ -977,7 +979,7 @@ mod tests {
         assert_eq!(event.to_string(),
             "No.   1 cleaned out       0.01 m^3 sediment at Day   2 of Year 1980 sed-stage=    0.00 m");
         let mut balance = PondCleanoutMass::default();
-        balance.record_deposition_lb(20.893393 / 0.4536);
+        balance.record_deposition_lb(20.893393 / KG_PER_LB as f32);
         balance.clean_out();
         assert_eq!(format!("{:.2}", balance.stored_kg(21.06, 0.)), "0.17");
     }
@@ -1051,7 +1053,7 @@ mod tests {
         assert!((pond.water_volume_ft3(surface, bed) - 16.).abs() < 1e-5);
         assert!((pond.water_volume_ft3(bins[0].settling_stage_ft, bed) - 6.5).abs() < 1e-5);
         assert_eq!(bins[0].concentration_lb_ft3, 4.);
-        assert_eq!(mass.stored_kg(10., 0.), (10.0_f64 - 10. * 0.4536) as f32);
+        assert_eq!(mass.stored_kg(10., 0.), (10.0_f64 - 10. * KG_PER_LB) as f32);
         assert_eq!(pond.stage_after_bed_change(1., 1., 0.), 0.);
     }
 
@@ -1150,10 +1152,10 @@ mod tests {
         assert_eq!(balance.stored_kg(12., 2.), 10.);
         balance.clean_out();
         balance.clean_out();
-        assert_eq!(balance.stored_kg(12., 2.), (10.0_f64 - 5. * 0.4536) as f32);
+        assert_eq!(balance.stored_kg(12., 2.), (10.0_f64 - 5. * KG_PER_LB) as f32);
         balance.record_deposition_lb(1.);
         balance.clean_out();
-        assert_eq!(balance.stored_kg(12., 2.), (10.0_f64 - 6. * 0.4536) as f32);
+        assert_eq!(balance.stored_kg(12., 2.), (10.0_f64 - 6. * KG_PER_LB) as f32);
     }
 
     #[test]

@@ -13,7 +13,7 @@ const N: usize = 144;
 const DT: f32 = 600.;
 const EPS: f32 = 1e-8;
 type Rates = [f32; N + 1];
-use wepp_forest_rs::pass_day::HillDay as Hill;
+use wepp_forest_rs::{KG_PER_LB, pass_day::HillDay as Hill};
 #[derive(Clone, Copy, Default, PartialEq)]
 pub enum SourceSampling {
     #[default]
@@ -943,11 +943,20 @@ mod tests {
         (geometry, particles)
     }
 
-    // These three archived Forest probes measured reach response to a
+    // These archived Forest probes measured reach response to a
     // prescribed inlet flux in lb/s. Hold that flux fixed as the boundary
     // conversion changes. Test the kg round trip separately below.
     fn historical_head_flux_kg(classes: [f64; 5]) -> [f64; 5] {
         classes.map(|kg| kg * 2.2064 / CHANNEL_LB_PER_KG)
+    }
+
+    fn historical_lateral_flux_kg(classes: [f64; 5]) -> [f64; 5] {
+        classes.map(|kg| kg * 35.31984 * 0.06241818 / CHANNEL_LB_PER_KG)
+    }
+
+    // Re-express archived GGS reports with today's mass and volume units.
+    fn updated_export_kg(archived: f64) -> f64 {
+        archived * (KG_PER_LB / 0.4536) * (f64::from(CHANNEL_FT3_PER_M3) / 35.319837)
     }
 
     #[test]
@@ -964,20 +973,20 @@ mod tests {
             critical_outlet: true,
         };
         let mut hills: [Hill; 3] = Default::default();
-        hills[0].classes = [
+        hills[0].classes = historical_lateral_flux_kg([
             842.2095723502955,
             4612.100581160477,
             5830.681673978946,
             3601.73742446663,
             536.0419591120689,
-        ];
-        hills[1].classes = [
+        ]);
+        hills[1].classes = historical_lateral_flux_kg([
             3.5135107437630206,
             19.24065278659015,
             24.32430676265564,
             14.434846210735635,
             2.148319696107619,
-        ];
+        ]);
         hills[2].classes = historical_head_flux_kg([
             1134.1227574682305,
             6210.67269272588,
@@ -992,7 +1001,10 @@ mod tests {
                 &geometry, &hills, volume, 0.23922649, 0.399, 0.03, &particles, &mut bed,
             )
             .unwrap();
-            assert!((export - 33612.3672).abs() < 0.05, "{volume}: {export}");
+            assert!(
+                (export - updated_export_kg(33612.3672)).abs() < 0.05,
+                "{volume}: {export}"
+            );
         }
     }
 
@@ -1177,10 +1189,10 @@ mod tests {
             assert!((rate - rates[k]).abs() < 1e-7, "class {k}: {rate}");
             deposition += (entering[k] + supply[k] * (stations[1] - stations[0]) - load)
                 * 4837.4418945
-                * 0.4536;
+                * KG_PER_LB as f32;
         }
-        // 27,324.6886 lb using the model's reported mass factor of 0.4536.
-        assert!((deposition - 12394.47875).abs() < 0.01, "{deposition}");
+        // 27,324.6886 lb in the historical reach calculation.
+        assert!((deposition - 12_394.2703).abs() < 0.01, "{deposition}");
     }
 
     #[test]
@@ -1246,6 +1258,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!((result.detached_kg, result.deposited_kg), (0., 0.));
+        assert!((result.export_kg - supplied.iter().sum::<f64>()).abs() < 5e-6);
         for (mass, input) in result.downstream_mass_kg.into_iter().zip(supplied) {
             assert!((mass - input).abs() <= 5e-7 * input, "{mass} vs {input}");
         }
@@ -1269,7 +1282,7 @@ mod tests {
         };
         hills[2].surface = volume + 0.33181;
         let (export, detached, deposited) = route(&hills);
-        assert!((export - 53.2913).abs() < 0.001);
+        assert!((export - updated_export_kg(53.2913)).abs() < 0.001);
         assert!(detached > 0. && deposited > 319.);
         hills[2].surface = volume - 0.0001;
         assert_eq!(route(&hills), (export, detached, deposited));
@@ -1321,7 +1334,7 @@ mod tests {
             )
             .unwrap();
             assert!(
-                (export - expected).abs() < 0.001,
+                (export - updated_export_kg(expected)).abs() < 0.001,
                 "{export} versus {expected}"
             );
         }
@@ -1368,14 +1381,17 @@ mod tests {
             ),
         ] {
             let mut hills = std::array::from_fn(|_| Hill::default());
-            hills[1].classes = classes;
+            hills[1].classes = historical_lateral_flux_kg(classes);
             let mut bed = Bed::new(900., 0.0001, erodibility, 2.29669996);
             let before = bed.clone();
             let (export, _, _) = sediment(
                 &geometry, &hills, volume, peak, 0.0105, 0.03, &particles, &mut bed,
             )
             .unwrap();
-            assert!((export - expected_kg).abs() < 0.002, "{export}");
+            assert!(
+                (export - updated_export_kg(expected_kg)).abs() < 0.002,
+                "{export}"
+            );
             assert_eq!(bed.enddet_trials.len(), trials.len());
             for (&(segment, position, fifth_flux, error), &(x, capacity, relative)) in
                 bed.enddet_trials.iter().zip(trials)
@@ -1414,7 +1430,7 @@ mod tests {
             ),
         ] {
             let mut hills = std::array::from_fn(|_| Hill::default());
-            hills[1].classes = classes;
+            hills[1].classes = historical_lateral_flux_kg(classes);
             let mut bed = Bed::new(900., 0.0001, 0.002, 2.29669996);
             bed.depth_ft[10] = depth;
             let (export, _, _) = sediment(
@@ -1422,7 +1438,7 @@ mod tests {
             )
             .unwrap();
             assert!(
-                (export - forest_kg).abs() < 2e-5,
+                (export - updated_export_kg(forest_kg)).abs() < 2e-5,
                 "{export} versus {forest_kg}"
             );
             assert_eq!(bed.depth_ft[10], accepted_depth);
@@ -2163,8 +2179,9 @@ fn segment_positions_ft(length_m: f32, effective_length_m: f32) -> [f32; 11] {
     positions_m.map(|x| (x + offset_m) * 3.281)
 }
 
-// CHNRT uses the SEDOUT kg-to-lb conversion at the head of each reach.
-const CHANNEL_LB_PER_KG: f64 = 2.2046;
+// CHNRT uses the same volume scale for discharge, export and concentration.
+const CHANNEL_FT3_PER_M3: f32 = 35.31984;
+const CHANNEL_LB_PER_KG: f64 = 1. / KG_PER_LB;
 
 fn sediment_reach(
     g: &Geometry,
@@ -2182,7 +2199,7 @@ fn sediment_reach(
         return Ok(ReachSediment::default());
     }
     let duration = f64::from(volume / peak);
-    let qe = peak * 35.31984;
+    let qe = peak * CHANNEL_FT3_PER_M3;
     let topvol = h[2].surface + upstream_volume_m3;
     let mut lateral = volume - topvol;
     if lateral > 0. && topvol / lateral > 1e5 {
@@ -2201,7 +2218,7 @@ fn sediment_reach(
         (h[2].classes[k] + upstream_mass_kg[k]) * CHANNEL_LB_PER_KG / duration
     });
     let side: [f64; 5] = std::array::from_fn(|k| {
-        (h[0].classes[k] + h[1].classes[k]) * 35.31984 * 0.06241818 / (duration * span)
+        (h[0].classes[k] + h[1].classes[k]) * CHANNEL_LB_PER_KG / (duration * span)
     });
 
     let mut upper_capacity = [0.; 5];
@@ -2380,8 +2397,8 @@ fn sediment_reach(
             for k in 0..5 {
                 start_flux[k] += side[k] * (end - transitions[k]);
                 let change = start_flux[k] - flux[k] - side[k] * (end - upper_x);
-                deposited += (-change).max(0.) * duration * 0.4536;
-                detached += change.max(0.) * duration * 0.4536;
+                deposited += (-change).max(0.) * duration * KG_PER_LB;
+                detached += change.max(0.) * duration * KG_PER_LB;
             }
             if bed.trace {
                 eprintln!(
@@ -2452,7 +2469,7 @@ fn sediment_reach(
                         eprintln!(
                             "SED enddet segment={i} evaluation={evaluation} position_ft={} tapered_detachment_kg={} width_ft={w} potential={potential:?} capacity={capacity:?} relative_error={}",
                             upper_x + span,
-                            previous.iter().sum::<f64>() * span * 0.5 * duration * 0.4536,
+                            previous.iter().sum::<f64>() * span * 0.5 * duration * KG_PER_LB,
                             error / total
                         );
                     }
@@ -2549,13 +2566,13 @@ fn sediment_reach(
             let supplied = start_flux[k] + side[k] * remaining;
             if let Some(accepted) = accepted_flux {
                 flux[k] = accepted[k];
-                let exchange = (flux[k] - supplied) * duration * 0.4536;
+                let exchange = (flux[k] - supplied) * duration * KG_PER_LB;
                 detached += exchange.max(0.);
                 deposited += (-exchange).max(0.);
             } else {
                 let added = (previous[k] + downstream[k]) * remaining / 2.;
                 flux[k] = supplied + added;
-                detached += added * duration * 0.4536;
+                detached += added * duration * KG_PER_LB;
             }
         }
         if bed.trace && lateral <= 0. {
@@ -2567,11 +2584,14 @@ fn sediment_reach(
         upper_width = w;
         upper_capacity = lower_capacity;
     }
-    let export = flux.iter().sum::<f64>() / f64::from(qe) * f64::from(volume) * 35.319837 * 0.4536;
+    let export = flux.iter().sum::<f64>() / f64::from(qe)
+        * f64::from(volume)
+        * f64::from(CHANNEL_FT3_PER_M3)
+        * KG_PER_LB;
     // CHNRT writes SEDCON in kg/m³ (REAL) for the next channel while
     // daily reported export uses GGS in pounds. Preserve both conversions.
     let downstream_mass_kg = flux.map(|rate| {
-        let concentration = (rate / f64::from(qe)) as f32 * 16.020973;
+        let concentration = (rate / f64::from(qe)) as f32 * (CHANNEL_FT3_PER_M3 * KG_PER_LB as f32);
         f64::from(volume * concentration)
     });
     Ok(ReachSediment {

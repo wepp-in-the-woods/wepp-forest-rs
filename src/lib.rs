@@ -6,6 +6,9 @@ pub mod infiltration;
 
 pub mod pass_day;
 
+/// Exact international avoirdupois pound, shared by channel and pond sediment.
+pub const KG_PER_LB: f64 = 0.453_592_37;
+
 /// Dimensionless Yalin transport factor for nonnegative excess-shear parameter
 /// sigma. Forest src/shield.for, YALINF (ba9f2ad91), used by YALIN and TRNCAP.
 pub fn yalin_factor(sigma: f64) -> f64 {
