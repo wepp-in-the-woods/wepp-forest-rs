@@ -958,8 +958,9 @@ pub fn wave1_depeqs(
         + cdep * ratio.powf(expon)
 }
 
-/// `depend.for`: where deposition ends (Newton, at most 10 iterations,
-/// increasing-flow `qostar >= 0` vs decreasing-flow branches).
+/// Forest DEPEND / DEPBIS. On increasing flow the inlet and end
+/// bracket a rate zero when the end rate is nonnegative. Keep Newton
+/// inside that bracket and bisect if it cannot resolve the crossing.
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn wave1_depend(
@@ -1060,7 +1061,11 @@ pub fn wave1_depend(
         if denominator_nonzero {
             let df = r2 - (1.0 + phi) * cdep * ratio_pow / denominator;
             if df.abs() > 0.0 {
-                xdend -= f / df;
+                let trial = xdend - f / df;
+                if qostar >= 0.0 && !(trial > xu && trial < xl) {
+                    return first_crossing(xl);
+                }
+                xdend = trial;
                 if qostar < 0.0 {
                     if xdend < xu {
                         xdend = xu + WAVE1_DEPEND_STEP_NEGATIVE;
@@ -1072,6 +1077,8 @@ pub fn wave1_depend(
                         xdend = xl;
                     }
                 }
+            } else if qostar >= 0.0 {
+                return first_crossing(xl);
             } else {
                 xdend = xu + WAVE1_DEPEND_STEP_NEGATIVE;
             }
@@ -1081,7 +1088,10 @@ pub fn wave1_depend(
         }
     }
 
-    if !converged && qostar < 0.0 {
+    if !converged {
+        if qostar >= 0.0 {
+            return first_crossing(xl);
+        }
         if positive_count == 0 {
             xdend = xl;
         } else {
@@ -1408,11 +1418,21 @@ fn wave1_interrill_interval(
         return complete;
     }
     let load = |x| incoming + drivers.theta * (x - xb);
-    // The load is positive inside this reach. A negative raw capacity at
-    // an empty inlet therefore selects immediate deposition there.
-    let exceeds = |x| load(x) > ((seg.atc * x + seg.btc) * x + seg.ctc) * drivers.ktrato;
-    // Load minus the unclipped quadratic capacity can peak inside the
-    // interval. Check that extremum before the endpoint for the first crossing.
+    let capacity = |x| ((seg.atc * x + seg.btc) * x + seg.ctc) * drivers.ktrato;
+    let exceeds = |x| load(x) > capacity(x);
+    // EROSTEP tests the downstream trial before EROCROSS checks its
+    // anchor. DEPEND can leave a small inlet excess on a rising capacity
+    // curve. That residual alone does not start a new deposition reach.
+    // Preserve immediate deposition where the raw capacity starts
+    // below zero, even if it recovers before the first trial.
+    if capacity(xb) < 0.0 {
+        return Wave1ErodOutcome {
+            ndep: true,
+            xdbeg: xb,
+        };
+    }
+    // A convex capacity can dip below the linear load and recover.
+    // Check the maximum excess before the endpoint in that case.
     let curvature = drivers.ktrato * seg.atc;
     let maximum = if curvature > 0.0 {
         ((drivers.theta - drivers.ktrato * seg.btc) / (2.0 * curvature)).clamp(xb, xe)
@@ -1420,8 +1440,17 @@ fn wave1_interrill_interval(
         xb
     };
     let mut lower = xb;
-    for upper in [xb, maximum, xe] {
+    for upper in [maximum, xe] {
+        if upper <= lower {
+            continue;
+        }
         if exceeds(upper) {
+            if exceeds(xb) {
+                return Wave1ErodOutcome {
+                    ndep: true,
+                    xdbeg: xb,
+                };
+            }
             let mut high = upper;
             loop {
                 let mid = lower + 0.5 * (high - lower);
@@ -2955,6 +2984,184 @@ mod flux_tests {
         assert!((result.xdbeg - 0.003).abs() < 1e-12);
         assert!((load - 0.001003).abs() < 1e-12);
         assert_eq!(grid.ilast, 0);
+
+        // An overloaded endpoint still requires an onset check at
+        // the anchor. A negative raw capacity also starts there.
+        for (c, b) in [(0.0009, 0.), (-0.0001, 1.)] {
+            seg.atc = 0.;
+            seg.btc = b;
+            seg.ctc = c;
+            load = 0.001;
+            let result = wave1_interrill_interval(&seg, &drivers, 0., 0.009, &mut load);
+            assert!(result.ndep);
+            assert_eq!(result.xdbeg, 0.);
+            assert_eq!(load, 0.001);
+        }
+    }
+
+    #[test]
+    #[allow(clippy::excessive_precision)] // Preserve printed Forest REAL operands.
+    fn supply_at_increasing_flow_deposition_exit() {
+        // Forest 81637c686 ROUTE -> DEPEND and DEPOS. Entries are REAL
+        // operands, including the rate inherited from the last segment.
+        // P41 17/68, broad site 2002/22, Denver open boundary 8/142.
+        for row in [
+            [
+                0.222200006_f32,
+                0.333299994,
+                8.41448212,
+                -0.902190447,
+                0.,
+                -0.0103926649,
+                2942.16211,
+                0.668587148,
+                0.344155818,
+                0.,
+                0.0739874616,
+                0.222202525,
+                0.073989138,
+            ],
+            [
+                0.,
+                0.05,
+                -19.5121956,
+                1.95121956,
+                4.43660462e-13,
+                -0.0869941264,
+                6495.7627,
+                0.,
+                0.975277364,
+                0.0391175561,
+                5.23880033e-7,
+                2.69187979e-7,
+                5.12258396e-7,
+            ],
+            [
+                0.,
+                0.05,
+                18.8331623,
+                0.0818833262,
+                6.4005766e-11,
+                -0.000341986364,
+                90.2294846,
+                0.,
+                1.00445890,
+                0.0112486454,
+                4.26987299e-8,
+                5.17225601e-7,
+                4.26103455e-8,
+            ],
+        ] {
+            let [
+                xu,
+                xl,
+                a,
+                b,
+                c,
+                du,
+                phi,
+                theta,
+                k,
+                q,
+                incoming,
+                end,
+                expected,
+            ] = row.map(f64::from);
+            let cdep = wave1_depc(xu, a, b, phi, theta, du, k, q);
+            let x = wave1_depend(xu, xl, a, b, cdep, phi, theta, k, q);
+            let rate = wave1_depeqs(xu, cdep, a, b, phi, theta, x, k, q);
+            let load = k * ((a * x + b) * x + c) - rate * (x + q) / phi;
+            assert!(load <= incoming + theta * (x - xu), "{load} at {x}");
+            assert!((x - end).abs() <= end * f64::from(f32::EPSILON), "{x}");
+            assert!(
+                (load - expected).abs() <= expected * 2. * f64::from(f32::EPSILON),
+                "{load}"
+            );
+        }
+    }
+
+    #[test]
+    #[allow(clippy::excessive_precision)] // Preserve printed Forest REAL operands.
+    fn supply_after_deposition_on_a_short_below_critical_reach() {
+        // Forest EROSTEP. P14 18/269, Charleston 9/143, Birmingham
+        // 6/328. DEPEND accepts a small residual at the left boundary.
+        for row in [
+            [
+                0.671208084_f32,
+                0.676500022,
+                27.719677,
+                -18.391573,
+                0.,
+                0.925528944,
+                0.223547325,
+                0.133002341,
+                0.134185344,
+                0.,
+            ],
+            [
+                0.0001,
+                0.0022906072,
+                0.711157203,
+                18.1250973,
+                0.0787913278,
+                1.0009042,
+                0.,
+                0.0870125368,
+                0.0870125368,
+                -2.72376227,
+            ],
+            [
+                0.000357340265,
+                0.00878076442,
+                2.51288557,
+                16.3312035,
+                0.0709577277,
+                1.00076044,
+                0.,
+                0.076852262,
+                0.076852262,
+                -11.7604475,
+            ],
+        ] {
+            let [
+                xb,
+                xe,
+                atc,
+                btc,
+                ctc,
+                ktrato,
+                theta,
+                entry,
+                expected,
+                qostar,
+            ] = row.map(f64::from);
+            let seg = Wave1SegmentCoefficients {
+                xu: xb,
+                xl: xe,
+                a: 0.,
+                b: 0.,
+                c: 0.,
+                atc,
+                btc,
+                ctc,
+            };
+            let drivers = Wave1Drivers {
+                eta: 0.,
+                taucn: 0.,
+                theta,
+                phi: 0.,
+                ktrato,
+                qostar,
+                qout_m2_s: 1.,
+                pkro: 0.,
+                beta: 0.5,
+            };
+            let mut load = entry;
+            let result = wave1_interrill_interval(&seg, &drivers, xb, xe, &mut load);
+            assert!(!result.ndep, "false onset at {}", result.xdbeg);
+            assert_eq!(load, entry + theta * (xe - xb));
+            assert!((load - expected).abs() < 1e-8);
+        }
     }
 
     #[test]
