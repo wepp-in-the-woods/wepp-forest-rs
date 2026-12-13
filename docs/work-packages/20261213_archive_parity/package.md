@@ -1,0 +1,110 @@
+# Full archive parity
+
+**On hold at a [confirmed Forest DISAG defect](p93.md).** The two archive
+passes are complete. Numerical differences remain. Resume with a bounded
+Forest test for an upstream melt followed by rain on the next OFE.
+Verify the fix on P93 before rerunning the archive.
+
+## Coverage and results
+
+The [inventory](../../../diagnostics/hillslopes/inventory.csv) contains 1,674
+controls. Each run used independently staged inputs, including the original
+soil version, overrides, water balance mode and sidecars. [Status](status.csv)
+records every attempt. IDs are one-based inventory row numbers.
+
+* 1,669 paired histories completed as configured, including 30 coupled runs.
+* Rust also completed three coupled Cook runs (1482, 1484, 1486). The Forest
+  WQ host rejected their denitrification option. Each has a second row with
+  a blank config. Only that water-only pair enters the numerical comparison.
+* Both models rejected the [two malformed inputs](../20261213_hillslope_support/package.md#expected-input-failures)
+  for P26 and P5. The pinned native build trapped with SIGFPE.
+
+[Metrics](metrics.csv) covers 12,576,520 OFE-days across 1,672 histories at
+Rust `64c4ffd3d3a51e01073721059dbee52aaf5f1dba`, Forest
+`a6db5c9ebe281fb085a58c83e64923de2bd8f5c2` and WEPP-WQ
+`f2a99bf7906db066763f27a8f0bbb65ce84750c3`. Each row gives the first
+largest absolute difference, both values on that date and both full-period
+sums across OFEs. The sums of stocks and rates are diagnostic checksums.
+Summing OFE depths or sediment includes water or sediment routed more than
+once. Use outlet values for delivery.
+
+| Daily difference | Runs over 0.1 | Runs over 1 | Largest | ID |
+|---|---:|---:|---:|---:|
+| Runoff (mm) | 48 | 14 | 9.4174 | 1628 |
+| Peak (mm/h) | 62 | 24 | 515.6941 | 1604 |
+| Sediment leaving OFE (kg/m) | 34 | 8 | 8.8516 | 841 |
+| Total soil water (mm) | 142 | 54 | 27.088 | 1604 |
+| Deep percolation (mm) | 41 | 0 | 0.47604 | 1623 |
+| Tile drainage (mm) | 2 | 2 | 2.1451 | 1612 |
+| Irrigation applied (mm) | 0 | 0 | 0.004944 | 1577 |
+
+These thresholds rank investigations. They do not establish physical
+acceptance. The comparison requires every expected OFE, calendar year and
+Julian day in sequence and finite values for all 12 fields. Forest WAT
+prints Q, QOFE and Dp with seven decimal places in scientific notation,
+other compared depths to 0.01 mm. Rust evaporation combines Es and Er.
+ELEMENT reports peak and sediment to 0.001. Missing event days contribute
+zero, as do disabled irrigation and tile columns. Rust CSV values retain
+their printed precision.
+
+## Rust correction
+
+The parent `6ccee3f10f313172a8b38b05f61d8bdc5a048e55` used the legacy
+anisotropy footer to decide which wet layers count towards lateral flow
+depth. Forest WATBAL lines 560–595 count disconnected wet layers only
+for soil version 2006. V7777 uses the legacy footer and requires a wet
+surface. Keep the conductivity average over all wet layers.
+
+On [1412](../../../diagnostics/hillslopes/cloud/si/single-input-acceptance-20260925/wepp/runs/p1.run)
+(daily, V7777, anisotropy 10, bed conductivity 0.46 mm/h), OFE 1 on
+2020 day 3 first drained 0.15278402 mm in Rust against 0.00 mm in Forest.
+On day 23 OFE 2 runoff reached 10.20943 mm in Forest and 3.0594728 mm
+in the parent. The maximum daily gap fell from 7.1499572 to 0.000017 mm
+over 2020–21. Forest summed 67.164568 mm against 35.41633052 before
+and 67.16462948 after. Maximum lateral and profile storage gaps are now
+0.004994 and 0.005 mm.
+
+The focused test `daily_7777_requires_wet_surface_even_with_legacy_anisotropy`
+failed on the parent with 0.0047761793 m below a dry surface. It now checks
+zero loss, positive drainage on rewetting, and conservation. The separate
+2006 test retains disconnected drainage. All 347 workspace tests passed,
+as did formatting. Both archive passes returned identical statuses.
+Only 1412 changed when comparing all Rust daily CSVs byte for byte.
+
+## Reproduce
+
+From the repository root, use the [build block](../20261213_hillslope_support/performance.md#reproduce)
+through `build_wepp_wq_pair.sh` to set up a fresh scratch directory
+and both native executables. Allow about 9 GiB for one pass.
+
+```bash
+cargo fmt --all --check
+cargo test --workspace --locked
+cargo build --release --locked
+pkg=docs/work-packages/20261213_archive_parity
+python3 -B "$pkg/run.py" "$work/archive" "$work/src/wepp_hill" \
+    "$work/binary/wepp_hill" target/release/wepp-forest-rs --jobs 24
+python3 -B "$pkg/compare.py" "$work/archive"
+cmp "$pkg/status.csv" "$work/archive/status.csv"
+cmp "$pkg/metrics.csv" "$work/archive/metrics.csv"
+```
+
+For a focused replay, use a fresh output directory and append
+`--only 841 1412` to both Python commands. Use a separate release binary
+from the parent to repeat the before measurement. The archive is diagnostic
+and stays outside the unit tests.
+
+## Remaining work
+
+1. Resolve [P93](p93.md) in Forest. Check both orderings of rain and melt,
+   pure rain, connected melt and subsequent OFEs. Reassess peak and
+   sediment differences after the correction.
+2. Resume Charleston 1604 at year 3 day 344. OFE 2 SWE is 66.58 mm in
+   Forest and 66.67971 in Rust. By year 4 day 136 OFE 1 runoff agrees
+   (14.03177 and 14.031773 mm) but peaks are 35.859 and 551.5531 mm/h.
+   Trace the last flowing OFE and duration before attributing the peak gap.
+   Keep Denver, Tahoe and B2 on the list.
+3. Check the large coupled P138, Pullman and spray differences against
+   their water-only counterparts. Chemistry ledgers and routed watershed
+   outputs need separate checks. The archive does not exercise furrow
+   surge or cutback. Keep P181 and the accepted warm-start delta closed.
