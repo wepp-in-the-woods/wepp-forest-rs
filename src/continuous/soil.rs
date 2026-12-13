@@ -333,9 +333,10 @@ impl Column {
             if !((fc > 0. || floored) && ul > fc) {
                 return Err("invalid soil water limits".into());
             }
-            if legacy_footer {
-                saturation = saturation.max(wp / (por * cpm));
-            }
+            // SCON carries the OFE saturation index into the next layer.
+            // See also openWEPP ce22bcd, 00_wb11_projection.rs.
+            saturation = saturation.max(wp / (por * cpm));
+            let available = (saturation * por * cpm - wp) * dz;
             let layer = Layer {
                 dz,
                 wp,
@@ -344,7 +345,7 @@ impl Column {
                 cpm,
                 ul,
                 fc,
-                st: ((saturation * por * cpm - wp) * dz).max(0.),
+                st: if available < 1e-10 { 0. } else { available },
                 ice: 0.,
                 sand,
                 clay,
@@ -733,6 +734,42 @@ pub(super) fn accumulate_rain_energy(total: &mut f32, shape: &[(f32, f32)]) {
 mod tests {
     use super::*;
     use openwepp_input_contract::parsers::soil as input;
+
+    #[test]
+    fn dry_profile_carries_the_saturation_floor_downward() {
+        // Forest SCON, P2 barley V7778 at 5% input saturation. The
+        // wilting fraction increases into cell 5 and drops at depth.
+        let profile = input::parse_soil(
+            "7778\nprobe\n1 1\n'Soil' 'SIL' 4 .16 .05 5282180 .015 3.5\n\
+             200 1.2 32.4 10 .254 .096 14.2 14 2.5 12.5 0\n\
+             410 1.2 32.4 1 .254 .096 14.2 14 2.5 12.5 0\n\
+             1040 1.33 32.4 1 .252 .093 14.2 14 1.5 12.5 0\n\
+             1600 1.38 32.4 1 .239 .081 14.2 14 .25 12.5 0\n1 10000 .01\n",
+            Default::default(),
+        )
+        .unwrap();
+        let expected = [
+            0.,
+            0.,
+            1.076_012_9e-5,
+            0.,
+            0.,
+            0.,
+            1.357_314_3e-3,
+            1.696_634_7e-3,
+            1.696_634_7e-3,
+            1.696_639_1e-3,
+        ];
+        for hourly in [false, true] {
+            let column = Column::new(&profile, 0, hourly).unwrap();
+            assert_eq!(column.layers.len(), expected.len());
+            for (layer, water) in column.layers.iter().zip(expected) {
+                assert!((layer.st - water).abs() < 2e-8, "{} vs {water}", layer.st);
+                assert!((0.0..=layer.ul).contains(&layer.st));
+            }
+            assert!((column.total() - 0.16596799).abs() < 1e-7);
+        }
+    }
 
     fn frost_column() -> Column {
         let profile = input::parse_soil(
