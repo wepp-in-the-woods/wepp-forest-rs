@@ -12,6 +12,7 @@ mod perennial;
 mod plant;
 mod soil;
 mod solar;
+pub mod tile;
 mod tillage;
 mod winter;
 mod wq;

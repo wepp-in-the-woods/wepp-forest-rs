@@ -1,0 +1,202 @@
+//! Forest 86924d1f src/drain.for and the water table scan in src/watbal.for.
+//! Isolated step for an active drainage schedule. Lengths in m, conductivity in m/s.
+#[derive(Clone, Copy)]
+pub struct Layer {
+    pub bottom: f32,
+    pub thickness: f32,
+    pub storage: f32,
+    pub ice: f32,
+    pub field_capacity: f32,
+    pub coca: f32,
+    pub conductivity: f32,
+}
+
+impl Layer {
+    fn excess(&self, coca: f32) -> f32 {
+        self.storage - (self.field_capacity + (1. - coca) * self.thickness - self.ice).max(0.)
+    }
+}
+
+pub struct Pipe {
+    pub depth: f32,
+    pub spacing: f32,
+    pub diameter: f32,
+    pub capacity_per_day: f32,
+}
+
+#[derive(Default)]
+pub struct Drainage {
+    pub depth: f32,
+    pub saturated_thickness: f32,
+    /// Zero-based layer and water depth in withdrawal order.
+    pub donors: Vec<(usize, f32)>,
+}
+
+fn saturated(layers: &[Layer]) -> f32 {
+    layers
+        .iter()
+        .rev()
+        .take_while(|l| l.excess(l.coca) >= 0.)
+        .map(|l| l.thickness)
+        .sum()
+}
+
+fn perched(layers: &mut [Layer], pipe: &Pipe, hours: f32, cap: f32, out: &mut Drainage) {
+    let mut first = 0;
+    for i in 0..layers.len() {
+        if layers[i].excess(layers[i].coca) >= 0. {
+            continue;
+        }
+        let top = layers[first].bottom - layers[first].thickness;
+        if first < i && top < pipe.depth && pipe.depth < layers[i - 1].bottom {
+            let overlap =
+                |l: &Layer| (pipe.depth - (l.bottom - l.thickness)).clamp(0., l.thickness);
+            let trans: f32 = layers[first..i]
+                .iter()
+                .map(|l| l.conductivity * overlap(l))
+                .sum();
+            let mut left =
+                cap.min(4. * trans * (pipe.depth - top) * 3600. * hours / pipe.spacing.powi(2));
+            for j in (first..i).rev() {
+                let l = &mut layers[j];
+                let take = left.min(l.excess(l.coca) * overlap(l) / l.thickness);
+                if take > 0. {
+                    l.storage -= take;
+                    out.depth += take;
+                    out.donors.push((j, take));
+                    left -= take;
+                }
+            }
+            return;
+        }
+        first = i + 1;
+    }
+}
+
+/// Advance one hour or one day on a validated profile, ordered surface to base.
+/// Caller selects the active pipe and supplies positive thicknesses, spacing and diameter.
+#[allow(clippy::approx_constant)] // Preserve Forest's 3.14.
+pub fn drain(layers: &mut [Layer], pipe: &Pipe, hours: f32) -> Drainage {
+    let Some(last) = layers.last() else {
+        return Drainage::default();
+    };
+    let mut out = Drainage {
+        saturated_thickness: saturated(layers),
+        ..Default::default()
+    };
+    let soil_depth = last.bottom;
+    let table = soil_depth - out.saturated_thickness;
+    let cap = pipe.capacity_per_day * (hours / 24.);
+    if table > pipe.depth {
+        perched(layers, pipe, hours, cap, &mut out);
+        return out;
+    }
+    let mut tile = 0;
+    let mut depth = 0.;
+    let mut wet = 0.;
+    let mut trans = 0.;
+    for (i, l) in layers.iter().enumerate() {
+        depth += l.thickness;
+        if depth <= pipe.depth {
+            tile = (i + 1).min(layers.len() - 1);
+        }
+        if l.bottom >= table {
+            wet += l.thickness;
+            trans += l.conductivity * l.thickness;
+        }
+    }
+    let k = if wet > 0. {
+        trans / wet * 3600. * 100.
+    } else {
+        0.
+    };
+    let mut d = (soil_depth - pipe.depth) * 100.;
+    if d < 0. {
+        d = 1.;
+    }
+    let spacing = pipe.spacing * 100.;
+    let radius = pipe.diameter / 2. * 100.;
+    let ratio = d / spacing;
+    let equivalent = if ratio > 0. && ratio <= 0.3 {
+        d / (1. + ratio * ((8. / 3.14) * (d / radius).ln() - 3.4))
+    } else {
+        spacing * 3.14 / (8. * ((spacing / radius).ln() - 1.15))
+    };
+    let head = (pipe.depth - table) * 100.;
+    let rate = (8. * k * equivalent * head + 4. * k * head.powi(2)) / spacing.powi(2);
+    out.depth = (rate / 100. * hours).min(cap);
+    let mut left = out.depth;
+    // The connected branch uses the first COCA for all donors in Forest.
+    let coca = layers[0].coca;
+    for j in (0..=tile).rev() {
+        if left <= 0. {
+            break;
+        }
+        let l = &mut layers[j];
+        let available = l.excess(coca).max(0.);
+        let take = left.min(available);
+        l.storage -= take;
+        if available >= left {
+            l.storage = l.storage.max(1e-10);
+        }
+        if take > 0. {
+            out.donors.push((j, take));
+        }
+        left -= take;
+    }
+    if left > 0. {
+        out.depth -= left;
+    }
+    out.saturated_thickness = saturated(layers);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn native_drainage_and_donors() {
+        let input = include_str!("../../docs/work-packages/20261212_tile_inlet/input.txt");
+        let expected = include_str!("../../docs/work-packages/20261212_tile_inlet/expected.txt");
+        let parse = |s: &str| {
+            s.split_whitespace()
+                .map(|v| v.parse::<f32>().unwrap())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(input.lines().count(), expected.lines().count());
+        for (case, (a, b)) in input.lines().zip(expected.lines()).enumerate() {
+            let x = parse(a);
+            let y = parse(b);
+            let pipe = Pipe {
+                depth: x[1],
+                spacing: 8.,
+                diameter: 0.1,
+                capacity_per_day: x[2],
+            };
+            let mut layers: Vec<_> = (1..=4)
+                .map(|i| Layer {
+                    bottom: i as f32 * 0.25,
+                    thickness: 0.25,
+                    storage: x[i + 3],
+                    ice: 0.,
+                    field_capacity: 0.05,
+                    coca: 0.96,
+                    conductivity: i as f32 * 0.00001,
+                })
+                .collect();
+            assert_eq!(saturated(&layers), x[3]);
+            let out = drain(&mut layers, &pipe, x[0]);
+            assert_eq!(out.depth, y[0], "case {case}");
+            assert_eq!(out.saturated_thickness, y[1]);
+            let mut total = 0.;
+            for (j, take) in out.donors {
+                assert_eq!(x[j + 4] - take, layers[j].storage);
+                total += take;
+            }
+            assert!((total - out.depth).abs() < 1e-8);
+            for (l, expected) in layers.iter().zip(&y[2..]) {
+                assert_eq!(l.storage, *expected);
+            }
+        }
+    }
+}

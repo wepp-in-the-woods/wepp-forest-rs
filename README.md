@@ -67,6 +67,8 @@ head -3 "$work/ledger.csv"
 
 Manifest paths resolve from its directory, including `cropReferenceNumbers.dat`. Output paths resolve from the working directory and must be new. The daily ledger defaults to `p2.wq.csv` beside `p2.wq`. The layer file is optional. Rows use calendar dates, one-based OFEs and kg per local hectare. Species 1 is elemental N, 2 is elemental P and 2 plus the pesticide ID is parent active ingredient. Multiply by `area_ha` for kg. Use `outlet=1` for surface and lateral delivery and sum bottom leaching separately across OFEs.
 
+For a daily watershed input check, run `python3 tools/wq_inlet.py 2 p2.wq.csv p2.loads.csv`. The first argument is the hillslope ID. This exports terminal loads in kg. [Tile drainage and watershed inputs](docs/work-packages/20261212_tile_inlet/package.md) describes the isolated tile calculation and remaining routing work.
+
 See the [input units, budget identity, model choices and limits](docs/work-packages/20261212_wq/package.md). For the full controls run `python3 tools/replay_wq.py ../wepp-forest "$work/check" --washington`. The [winter deposition replay](docs/work-packages/20261212_coupled_calibration/package.md#winter-deposition-repair-and-rust-review) checks precipitation inputs and snow storage. Plant N and pesticide runoff still differ between the two models. The [paired replays](docs/work-packages/20261212_wq_hunt/package.md) include a synthetic June 8 spray on Indian Head wheat and a Grand Lake control without wet deposition.
 
 ## Agricultural management
