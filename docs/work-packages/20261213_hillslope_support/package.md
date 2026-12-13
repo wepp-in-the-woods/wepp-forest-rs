@@ -1,7 +1,7 @@
 # Hillslope support and parity
 
 **[All three steady furrow schedules match the observed application traces](#furrow-root-zone-precision).**
-Initial frost is repaired in both models. The original replay of the [34 stops](../20261213_parity_hillslopes/stops.csv)
+Both models now preserve [warm-start surface melt](#frozen-redistribution-and-surface-thaw). The original replay of the [34 stops](../20261213_parity_hillslopes/stops.csv)
 used Forest `bebedaa5f1479f811887cfea12086733a0fdda50` with the archived
 inputs. Follow the [release audit](../20261212_release_audit/package.md)
 controls for irrigation supply, storage, energy, tillage, crop response
@@ -591,7 +591,7 @@ established.
 
 ### Replay the precision checks
 
-Use this package with the corrected Rust sources. Start with a fresh
+Use Rust `4ff6a0b` for these historical tables. Start with a fresh
 scratch directory and the same Forest checkout as above. The native
 observation patch only adds writes to the scratch build.
 
@@ -633,6 +633,128 @@ constant. The 1,674 manual diagnostic replays retained every prior
 exit status and row count, with 1,658 completions and 11,866,473
 completed OFE-days.
 
+## Frozen redistribution and surface thaw
+
+### Full-depth P2
+
+The 1.80 m sensitivity case exposed an earlier difference than the day
+24 evaporation change. At OFE 1, year 1, day 13, hour 1 both models
+finished PURK with 0.02904388495 and 0.02214604057 m liquid in layers
+1 and 2. Layer 2 had 0.0426841751 m capacity and 0.02124173194 m ice.
+Daily FIN was zero. Forest WATBAL_HOURLY left the two stocks alone.
+Rust `4ff6a0b` always subtracted ice from the subsurface limit and moved
+0.0007035974 m up, leaving 0.0297474824 and 0.0214424431 m. By the
+start of day 14, layer 1 liquid was 0.0285147056 versus 0.0177127682 m
+despite matching ice of 0.0029495009 m. At day 24 hour 1 the surface
+temperatures differed at -14.9981318 versus -15.0691652 °C and heat
+fluxes at -129.633743 versus -125.087814 W/m².
+
+Rust `d824459fafdfde25074082620625086f0fb8fbba` now uses daily FIN
+in hourly redistribution, including the channel caller. Subsurface
+return uses ice-adjusted capacity only above 1e-6 m daily input.
+The surface always uses ice-adjusted capacity. Clamping the remaining
+capacity at zero and moving only the excess protects both liquid
+nonnegativity and the column inventory. At the lower boundary PERC
+uses the current arithmetic mean conductivity from FRSOIL even with
+an explicit bed thickness. PURK clears residuals below 1e-10 m hourly.
+The paired layer test covers dry and wet FIN and overfilled ice.
+The bottom test uses the P2 day 14 frozen conductivity and a trace stock.
+See the [eight histories after redistribution](frost_redistribution.csv)
+against Forest `15c1cba39bcee462cdfa983a8ab5143357ddf293`.
+
+### Warm P2
+
+With day 1 maximum and minimum of 10 and 4 °C in the V7778 hourly
+frost-thaw deck, the parent Forest MLTTP skipped the first ice. At
+OFE 1, year 1, day 1, hour 1 it melted 0.052388 mm from cell 2 and
+increased the concentration of a fully frozen cell. Its zero liquid
+volume meant that the column lost the melt. The [Forest work package](https://github.com/wepp-in-the-woods/wepp-forest/blob/7d912a70322d9b48a1f306ed76ef6a801c1440b9/docs/work-packages/20261213_frozen_receiver/package.md) contains the warm deck,
+bounded production call, independent heat calculation, observer and
+annual parent comparison.
+
+Rust traced the active front from the fine cells on the daily path.
+It already retained day 1 storage at 645.87787 mm. Its heat-path helper
+still selected cell 2 when directly given the nominal 20 mm thaw.
+The focused test failed at that lookup before the change.
+Rust `91a3a564532679eb0c86a70073753970364dac86` looks for shallower ice
+and uses the half-cell path at a completely frozen surface. It preserves
+Forest's separate single-precision products for released and remaining
+ice, including when a partial pulse cannot move the front. A partial
+melt consumes the available energy. The five matched cases cover 0, 20
+and 50 mm nominal thaw and two genuinely open cells. The first warm
+pulse leaves 0.0038613428 m ice and 0.00005997059 m ponded. The test
+requires closure within 1e-9 m.
+
+### Exactly one millimetre
+
+The [threshold probe](thaw_threshold.for) applies 33,801.5 J/m² to
+a 10 mm frozen cell containing 1.009 mm ice. At both Forest revisions,
+MLTTP and MLTBTM leave 10 mm frozen thickness, retain 0.9081 mm ice
+and route 0.1009 mm to the corresponding boundary store. The partial
+melt branch changes geometry only for a retreat **greater** than 1 mm.
+At equality Rust `91a3a56` instead left 9 mm frozen thickness.
+Rust `a17804ab76cd12f833aa5ef661ec93848a4b83f6` corrects the shared
+geometry update and checks both directions at 33,800.5, 33,801.5 and
+33,802.5 J/m². Complete melts still clear thin cells. This correction
+left the tables for all 24 annual histories unchanged.
+
+### Corrected comparisons
+
+Forest `97d5300aae6cf0df443161acc129b079e3dfb8ff` and Rust `a17804a`
+ran every preceding day. The source and regression are on Forest default
+`wepp_260430_negmeltfix_comparator` at verified merge
+`7d912a70322d9b48a1f306ed76ef6a801c1440b9`. The tables pair OFE, simulation year and
+Julian day. Forest WAT reports stocks and lateral flow to 0.01 mm and
+runoff and deep percolation to seven significant digits. Sums of daily
+stocks are mm-days. Water flux totals are mm.
+
+- In the [eight frost cases](frost_receiver.csv), the largest daily
+  soil water gap is 0.00568 mm. Full-depth storage on days 24 and 94
+  is now 664.7035 versus 664.70 and 590.3978 versus 590.40 mm.
+  Warm day 1 storage is 645.87787 versus 645.88 mm. The largest runoff
+  difference is on warm day 8 at 2.6860306 versus 2.686070 mm. The
+  warm annual totals are 9.6219321 versus 9.6219725 mm.
+- All 17 applications in the three [steady furrow schedules](furrow_receiver.csv)
+  match the REAL traces. Across the six furrow histories and
+  [ten sprinkler histories](sprinkler_receiver.csv), daily runoff
+  differs by at most 0.000002 mm.
+- The locked workspace passed 322 tests with three ignored. Formatting
+  and release build passed. Clippy completed with warnings. All 1,674
+  manual diagnostic replays retained their exit status and row count.
+  The 1,658 completed histories cover 11,866,473 OFE-days.
+
+### Reproduce the corrected comparisons
+
+Use a Forest checkout containing the source revision below and run
+from the Rust root. To regenerate the intermediate table, repeat the
+frost comparison at Rust `d824459` with Forest `15c1cba39` and compare
+to `frost_redistribution.csv`.
+
+```bash
+p=docs/work-packages/20261213_hillslope_support
+work=$(mktemp -d)
+export PATH=/usr/bin:/bin:$PATH FC=/usr/bin/gfortran
+git -C "$FOREST" archive 97d5300aae6cf0df443161acc129b079e3dfb8ff src fpm-src | tar -xC "$work"
+s="$work/src"
+(cd "$s" && make clean && make -j8 wepp && make -j8 wepp_hill && make prepare_watershed_includes)
+gfortran -O2 -std=legacy -fcheck=all -finit-local-zero \
+    -ffpe-trap=invalid,zero,overflow -fno-align-commons -mcmodel=medium -no-pie \
+    -I"$s" "$p/thaw_threshold.for" "$s/mlttp.for" "$s/mltbtm.for" \
+    "$s/locate.for" "$s/wepp_observe.for" -o "$work/threshold"
+"$work/threshold"
+cargo test --locked --lib partial_thaw_moves_the_front_only_above_one_millimetre
+cargo test --locked --lib warm_start_thaws_the_first_ice_and_keeps_the_melt
+cargo test --workspace --locked
+cargo build --release --locked
+for case in frost sprinkler; do
+    python3 -B "$p/$case.py" "$work/$case" "$s/wepp_hill"
+    diff "$p/${case}_receiver.csv" "$work/$case/$case.csv"
+done
+python3 -B "$p/furrow_parity.py" "$work/furrow" "$s/wepp_hill"
+python3 -B "$p/furrow_stocks.py" "$work/furrow"
+diff "$p/furrow_receiver.csv" "$work/furrow/furrow_parity.csv"
+```
+
 ## Remaining work
 
 The original 34 controls produced 29 native completions. Three coupled
@@ -643,6 +765,6 @@ management cases, eight sediment supply checks,
 V9005 RAP, P45's nonfinite peak and the two malformed inputs.
 
 Keep surge and cutback as separate investigations.
-Trace the full-depth day 24 entering ice, liquid, thermal path and fluxes
-from initialization before attributing the later difference. Keep the
-original P2 and control histories alongside those sensitivity cases.
+For the remaining warm day 8 runoff difference, compare the preceding
+snow storage, melt supply and infiltration before attributing it to the
+surface thaw routine. Keep the original P2 and no-frost controls.
