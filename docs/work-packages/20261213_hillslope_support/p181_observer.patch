@@ -1,0 +1,41 @@
+--- a/src/ptgra.for
++++ b/src/ptgra.for
+@@ -156,6 +156,12 @@
+ c
+ c     + + + END SPECIFICATIONS + + +
+ c
++      if (sdate.eq.jdplt(nowcrp,iplane).and.
++     1    sdate.eq.jdharv(nowcrp,iplane))
++     2    write(*,*) 'P181_IN',year,sdate,iplane,nowcrp,
++     3    vdmt(iplane),tlive(iplane),hia(iplane),vdmx(iplane),
++     4    rmagt(iplane),sum(rmogt(:,iplane)),isenes(iplane),
++     5    rtmass(iplane)
+       intcrp = 0
+ c
+ c     Planting Date
+@@ -254,6 +260,12 @@
+ c       *** L1 ELSE-IF ***
+         else if (sdate.eq.jdharv(nowcrp,iplane)) then
+ c
++      if (sdate.eq.jdplt(nowcrp,iplane).and.
++     1    sdate.eq.jdharv(nowcrp,iplane))
++     2    write(*,*) 'P181_HARV',year,sdate,iplane,nowcrp,
++     3    vdmt(iplane),tlive(iplane),hia(iplane),vdmx(iplane),
++     4    rmagt(iplane),sum(rmogt(:,iplane)),isenes(iplane),
++     5    rtmass(iplane)
+           call resup(nowcrp,isenes(iplane))
+           intcrp = 1
+ c
+@@ -320,6 +332,12 @@
+ c     *** L0 ENDIF ***
+       end if
+ c
++      if (sdate.eq.jdplt(nowcrp,iplane).and.
++     1    sdate.eq.jdharv(nowcrp,iplane))
++     2    write(*,*) 'P181_OUT',year,sdate,iplane,nowcrp,
++     3    vdmt(iplane),tlive(iplane),hia(iplane),vdmx(iplane),
++     4    rmagt(iplane),sum(rmogt(:,iplane)),isenes(iplane),
++     5    rtmass(iplane)
+       return
+  1000 format(' SILAGE HARVEST DATE ',i3,' -- plane ',i2,
+      1    ' yield ',f6.3,'(kg/m**2) '/)

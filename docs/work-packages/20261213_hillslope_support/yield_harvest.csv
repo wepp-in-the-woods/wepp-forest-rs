@@ -1,0 +1,12 @@
+case,ofe,year,day,type,operation,rust_kg_m2,forest_kg_m2
+control,1,1,227,1,grain,0.7687899,0.769
+barley,1,1,227,1,grain,0.063851394,0.064
+double,1,1,227,1,grain,0.30738136,0.307
+auto,1,1,227,1,grain,0.069519386,0.07
+dry,1,1,227,1,grain,0.046574406,0.047
+storm,1,1,227,1,grain,0.06389301,0.064
+sprinkler,1,1,227,1,grain,0.063851394,0.064
+wheat,1,1,227,1,grain,0.23385775,0.234
+alfalfa,1,1,152,2,cutting,0.0,0.0
+alfalfa,1,1,196,2,cutting,0.028385477,0.028
+alfalfa,1,1,244,2,cutting,0.013057018,0.013

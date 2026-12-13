@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Contour deposition repaired | [Hillslope support and parity](20261213_hillslope_support/package.md) | Retain the [row controls](20261213_hillslope_support/package.md#corrected-active-contour-deposition) and investigate P2 optimum yield. |
+| Held on Forest | [Hillslope support and parity](20261213_hillslope_support/package.md) | P2 optimum yield runs. Resolve [P181 crop mass loss](20261213_hillslope_support/package.md#p181-coincident-planting-and-harvest) before resuming the perennial transition. |
 | Captured | [Diagnostic hillslope inputs](20261213_parity_hillslopes/package.md) | Use the [inventory](../../diagnostics/hillslopes/README.md) for manual replay. |
 | Connected tile supply repaired | [Layer boundary and donor excess](20261213_hourly_tile/package.md) | Trace the independent B2 winter and percolation histories. Matched-input DRAIN checks pass. |
 | Mallorca replayed | [Sediment units and π](20261213_sediment_precision/package.md) | See the [B2 follow-up](20261213_hourly_tile/package.md). |

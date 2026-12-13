@@ -64,6 +64,7 @@ def harvest(folder, case):
     assert len(events) == len(observed) == (3 if case == "alfalfa" else 1)
     for r, (crop, day, ofe, mass) in zip(events, observed):
         assert (crop, day, ofe, "1") == (r["crop_type"], r["julian_day"], r["ofe"], r["simulation_year"])
+        assert abs(float(r["harvested_kg_m2"]) - float(mass)) <= 0.0005, (case, r, mass)
         yield [case, ofe, 1, day, crop, r["operation"], float(r["harvested_kg_m2"]), float(mass)]
 
 

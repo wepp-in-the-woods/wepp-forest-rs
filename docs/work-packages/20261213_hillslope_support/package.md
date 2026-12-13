@@ -1,5 +1,8 @@
 # Hillslope support and parity
 
+**Held on [P181 crop mass loss](#p181-coincident-planting-and-harvest) in Forest.**
+[P2 optimum yield](#p2-optimum-yield) now runs through harvest.
+
 **[Active contour deposition corrected in both models](#corrected-active-contour-deposition).**
 
 **[Forest now honors contour dates and Rust accepts unassigned rows](#corrected-contour-window).**
@@ -1058,12 +1061,172 @@ python3 -B "$ag/replay.py" "$work/ag" --check-harvest
 python3 -B "$ag/check_contour.py" "$work/ag"
 ```
 
+## P2 optimum yield
+
+Rust `e65907616917ca21ee4e9e87ce87585e7b2ae960` rejected
+[stop 23](../../../diagnostics/hillslopes/management/release_audit/yield/p2.run)
+before day 1 with “unsupported crop growth or management schedule”.
+The single OFE uses station 454338, soil 68497, V7778, KSFLAG 1,
+hourly balance, four archived sidecars and no chemistry. All comparisons
+below use Forest `fc27eb68260d8eb05311de31518c0626b8a1a9f3`.
+
+Rust `333ef6301bb9312f4a9fb348c2eedfd13daf5bba` calibrates biomass
+conversion from monthly weather and potential production, preserving the
+input coefficient for subsequent years. It follows TILAGE phase order
+within each year, sharing the first heat requirement and the last
+calibration per plant type. The [seven native cases](yield_probe.for)
+exercise YLDOPT, GROWOP, XMONTH and GDMAX. At the barley target of
+0.300 kg/m² the coefficient falls from 35 to 8.631546. Doubling the
+target doubles that coefficient at fixed potential. Daily growth still
+depends on weather and stress. The zero-target control harvests
+0.7687899 kg/m² in Rust and 0.769 in Forest.
+
+### Dry profile initialization
+
+Changing only initial saturation from 0.75 to 0.05 exposed a Rust error
+before planting. Forest SCON lines 510–516 and openWEPP `ce22bcd`
+`00_wb11_projection.rs` carry the raised saturation index down the
+profile. Rust restricted the update to older soil formats. An upper
+layer can raise the index to its wilting fraction. A deeper layer with
+a smaller fraction then has positive available water even if the
+original input was below both fractions.
+
+In cell 3, SCON uses 0.183611959 and gives 0.000010760129 m against
+zero in Rust. Cell 5 raises the index to 0.195529923. In a scratch
+build print the layer index, SAT and ST immediately after the SCON
+threshold to recover the ten stocks in
+`dry_profile_carries_the_saturation_floor_downward`. The regression
+failed at cell 3 before the fix and checks both balance modes.
+Rust `a60efc77a46b8570b8f6d76ac00b2551b2fec079` carries the floor
+for every version and zeros ST below 1e-10 m.
+
+| Dry P2, OFE 1, year 1 | Rust 333ef63 | Rust a60efc7 | Forest |
+| --- | ---: | ---: | ---: |
+| Day 1 total soil water (mm) | 159.51001 | 165.96799 | 165.97 |
+| Day 227 grain (kg/m²) | 0.044349845 | 0.046574406 | 0.047 |
+| Annual runoff (mm) | 12.2922232 | 9.8421366 | 9.8420928 |
+
+The largest daily runoff difference fell from 2.4195766 mm on day 359
+(Forest zero) to 0.0000508 mm on day 356. The largest remaining storage
+difference is 0.0106 mm on day 59.
+
+### Nine complete seasons
+
+[Daily maxima and sums](yield_daily.csv) and [harvest events](yield_harvest.csv)
+use Rust `a60efc7`. The driver replays each history from day 1 through
+365 and pairs by OFE, year and Julian day. Forest WAT reports Q in
+scientific notation with seven decimals and total soil water to
+0.01 mm. Summed stocks are mm-days. EBE delivery is kg/m to 0.1,
+with zero assigned on days without events. Rust prints round-trip decimals.
+All eleven harvests including three alfalfa cuts agree within half
+of Forest's 0.001 kg/m² reporting increment.
+
+* Unmodified barley, day 227, yields 0.063851394 versus 0.064 kg/m².
+  Annual runoff is 9.5678809 versus 9.567882 mm. The largest daily
+  difference is 0.0000006 mm on day 349.
+* The 100 mm storm on day 150 delivers 477.897737 versus 477.9 kg/m.
+  Other cases cover zero and doubled targets, calculated heat units,
+  the dry profile, a fixed sprinkler, winter wheat and perennial alfalfa.
+  The last two substitute management from the agricultural archive.
+
+The locked workspace passed 332 tests with three ignored. Formatting
+passed and Clippy completed with warnings. The 25 agricultural rotations,
+harvest and contour checks passed. Manually staging all 1,674 inputs
+with inventory chemistry completed 1,661 decks and 11,867,568 OFE-days.
+Only stop 23 changed status or row count from `4d99210`. The daily
+stdout digests matched across `333ef63` and `a60efc7` for every
+unmodified input. The dry variant is a separate stress test.
+
+### Reproduce P2
+
+From the Rust root in Bash, set `FOREST` to a Forest checkout containing
+the merge. Use a fresh absolute scratch directory. Keep it for P181.
+
+```bash
+p=docs/work-packages/20261213_hillslope_support
+work=$(mktemp -d)
+git -C "$FOREST" archive fc27eb68260d8eb05311de31518c0626b8a1a9f3 src fpm-src | tar -xC "$work"
+(cd "$work/src" && make clean && make -j12 wepp && make -j12 wepp_hill && make prepare_watershed_includes)
+gfortran -O2 -std=legacy -fno-align-commons -fcheck=all -ffpe-trap=invalid,zero,overflow \
+  -I "$work/src" "$p/yield_probe.for" "$work"/src/{yldopt,growop,gdmax,xmonth}.for -o "$work/probe"
+"$work/probe" | grep CAL
+cargo test --workspace --locked
+cargo build --release --locked
+python3 -B "$p/optimum_yield.py" "$work/seasons" "$work/src/wepp_hill"
+diff "$p/yield_daily.csv" "$work/seasons/daily.csv"
+diff "$p/yield_harvest.csv" "$work/seasons/harvest.csv"
+```
+
+## P181 coincident planting and harvest
+
+**Confirmed Forest defect at fc27eb682.** Stop 12,
+[Hangman hybrid P181](../../../diagnostics/hillslopes/hangman/hybrid/p181.run),
+uses 19 OFEs, V9002, KSFLAG 0, hourly balance and no chemistry.
+Run the unmodified 2008–2024 history with its sidecars. In year 1,
+OFE 2 selects yearly scenario 9, winter wheat type 2, residue option 6.
+Both JDPLT and JDHARV are 288. This is the first affected call.
+
+Within PTGRA, the entering shoot mass must equal outgoing shoot mass
+plus harvested grain and the increase in standing and flat residue.
+There is no other shoot removal in this call. TLIVE and VDMT describe
+the same material here. The roots have a separate balance.
+
+| 2008 day 288, OFE 2 | PTGRA entry | Before RESUP | PTGRA exit |
+| --- | ---: | ---: | ---: |
+| VDMT (kg/m²) | 3.52708340 | 0 | 0 |
+| HIA | 0.392837763 | 0 | 0 |
+| VDMX (kg/m²) | 3.99896002 | 3.99896002 | 3.99896002 |
+| ISENES | 1 | 0 | 0 |
+| Standing RMAGT (kg/m²) | 0.00000894665209 | 0.00000894665209 | 0.00000894665209 |
+| Flat sum of RMOGT (kg/m²) | 0.285445541 | 0.285445541 | 0.285445541 |
+
+`src/ptgra.for` lines 163–181 clear the old stand on planting before
+the harvest call at line 257. `src/resup.for` line 180 then evaluates
+HIA × VDMX as zero. Lines 268–271 have zero dry matter to distribute.
+Forest prints 0.000 kg/m² grain. **3.52708340 kg/m² disappears.**
+Applying the harvest formula to the entering state gives 1.5709425
+kg/m² grain and leaves about 1.956141 kg/m² for residue.
+
+Rust `a60efc7` in `continuous/annual.rs` computes grain from the
+standing crop before reset and reports 1.5709425 kg/m². In the first
+season 14 coincident harvests report zero grain in Forest and positive
+grain in Rust. The three other grain harvests agree to output precision.
+The largest gap is 1.5709425 kg/m², first on OFE 2. Its one harvest is
+the entire OFE 2 total for that season. Rust stops separately after
+6,954 OFE-days on OFE 1 at the start of 2009 because a perennial
+stand is still alive. A 17-year paired total is unavailable.
+
+### Reproduce the loss
+
+Use the scratch build above. The Rust harvest command exits at the
+known transition after writing year 1. The [observer](p181_observer.patch)
+only writes to the console in the scratch copy. All seven output files
+matched the uninstrumented run byte for byte. The three lines report
+year, day, OFE, phase, VDMT, TLIVE, HIA, VDMX, RMAGT, total RMOGT,
+ISENES and live root mass.
+
+```bash
+bin="$work/src/wepp_hill"
+python3 -B "$p/replay.py" "$work/p181" "$bin" "$bin" --only 12
+case12="$work/p181/12"
+rust="$PWD/target/release/wepp-forest-rs"
+(cd "$case12/rust/runs" && "$rust" run p181.run --output harvest) \
+  > "$work/grain.csv" 2> "$work/stop" || grep -F 'perennial stand still alive at transition' "$work/stop"
+head -2 "$work/grain.csv"
+grep -m1 'ANNUAL CROP HARVEST DATE' "$case12/forest/log"
+patch -d "$work" -p1 < "$p/p181_observer.patch"
+make -C "$work/src" -j8 wepp_hill
+python3 -B tools/stage_hillslope.py hangman/hybrid/p181.run "$work/trace"
+(cd "$work/trace/runs" && "$bin" < p181.run > ../log)
+diff -qr "$case12/forest/output" "$work/trace/output"
+grep -m3 P181_ "$work/trace/log"
+```
+
 ## Remaining work
 
-Keep the held-row and dated controls. Resume the original stop inventory
-with P2 optimum yield. The small warm-start runoff difference is accepted.
-
-Fourteen of the original 34 stops remain. These are P2 optimum yield,
-P181 perennial transition, eight sediment supply checks, V9005 RAP,
-P45's nonfinite peak and the two malformed inputs. Surge and cutback
-remain separate investigations.
+Hold for the Forest planting and harvest correction. Retain the dated
+and held-row controls. The small warm-start runoff difference is accepted.
+Thirteen original stops remain, including the separate P181 perennial
+transition, eight sediment supply checks, V9005 RAP, P45's nonfinite
+peak and the two malformed inputs. Surge and cutback remain separate
+investigations.
