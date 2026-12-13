@@ -2704,18 +2704,9 @@ fn validate_cross_section_references(
         match &yearly.data {
             YearlyScenarioData::Cropland(data) => {
                 validate_reference("itype", data.itype, counts.ncrop)?;
-                // Legacy 98.x payloads may use `tilseq=0` to indicate no surface-effect scenario.
-                let compat_tilseq_zero_sentinel =
-                    mode == ParseMode::Compatibility && counts.nseq > 0 && data.tilseq == 0;
-                if !compat_tilseq_zero_sentinel {
-                    validate_reference("tilseq", data.tilseq, counts.nseq)?;
-                }
-                validate_reference("conset", data.conset, counts.ncnt)?;
-                // Forest INFILE accepts zero for an inactive crop phase even
-                // when another phase or OFE has a pipe (drseq1 in 86924d1f).
-                if mode != ParseMode::Compatibility || data.drset != 0 {
-                    validate_reference("drset", data.drset, counts.ndrain)?;
-                }
+                validate_optional_reference("tilseq", data.tilseq, counts.nseq, mode)?;
+                validate_optional_reference("conset", data.conset, counts.ncnt, mode)?;
+                validate_optional_reference("drset", data.drset, counts.ndrain, mode)?;
             }
             YearlyScenarioData::Forest(data) => {
                 // Forest itype references a forest plant scenario; the
@@ -2727,6 +2718,20 @@ fn validate_cross_section_references(
     }
 
     Ok(())
+}
+
+// Forest INFILE reads tilse1, conse1 and drseq1 with a lower bound
+// of zero. A phase can leave a declared scenario unassigned.
+fn validate_optional_reference(
+    field: &'static str,
+    value: usize,
+    declared_count: usize,
+    mode: ParseMode,
+) -> Result<(), ManagementParseError> {
+    if mode == ParseMode::Compatibility && value == 0 {
+        return Ok(());
+    }
+    validate_reference(field, value, declared_count)
 }
 
 fn validate_reference(
@@ -3009,6 +3014,17 @@ impl<'a> Cursor<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unassigned_contour_is_valid_in_forest_with_a_declared_row() {
+        let check = |index, mode| validate_optional_reference("conset", index, 1, mode);
+        assert!(check(0, ParseMode::Compatibility).is_ok());
+        assert!(check(0, ParseMode::Strict).is_err());
+        for mode in [ParseMode::Compatibility, ParseMode::Strict] {
+            assert!(check(1, mode).is_ok());
+            assert!(check(2, mode).is_err());
+        }
+    }
 
     #[test]
     fn forest_contour_dates_are_distinct_from_permissions() {
