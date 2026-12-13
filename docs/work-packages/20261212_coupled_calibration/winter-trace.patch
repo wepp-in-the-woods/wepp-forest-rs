@@ -1,0 +1,18 @@
+--- a/src/contin.for
++++ b/src/contin.for
+@@ -1444,0 +1445,5 @@
++                write(*,*) 'GTRACE',jyear,sdate,vdmt(iplane),
++     1            rtmass(iplane),rtd(iplane),lai(iplane),
++     1            sumgdd(iplane),watstr(iplane),temstr(iplane),
++     1            wq_nstress(iplane),wq_pstress(iplane),
++     1            heat_fraction,wq_crop
+--- a/lib/SRC/chemical.f90
++++ b/lib/SRC/chemical.f90
+@@ -109,0 +110 @@
++    write(*,*) 'BEFORE_RESET',calendarYear,julianDay,julianDayPlant,julianDayHarvest,iofe,icrop,plantN(iofe),cnb(iofe)*bio_ms(iofe),Nstress(iofe),Pstress(iofe)
+@@ -115,0 +117 @@
++    write(*,*) 'AFTER_RESET',calendarYear,julianDay,Nstress(iofe),Pstress(iofe)
+--- a/rust/src/continuous/mod.rs
++++ b/rust/src/continuous/mod.rs
+@@ -1197,0 +1198 @@
++                eprintln!("GTRACE {} {} {} {} {} {} {} {} {} {}",year,julian,plant.mass,annual_state.root_mass,plant.root,plant.lai,annual_state.heat,annual_state.water_stress,nutrient_limit.unwrap_or(1.),crop_type);

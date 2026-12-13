@@ -297,3 +297,82 @@ p1.wq to coupled and replaying from 2005 yields 13.923722 kg root C/ha
 in Forest and 54.211011 in Rust on 2006 day 227. The corresponding
 silage control yields 14.136271 and 53.641684. Check crop growth and
 entering stress first. Independent N and C validation remains open.
+
+## Winter wheat stress reset
+
+**Halted on a confirmed Forest defect.** Rust 5e83066597db141552d389ab0b76bc2ceebe80e6,
+Forest d636f4e43c2ac2eb7ac087f95e8a09069203f435 and published WEPP-WQ
+f2a99bf7906db066763f27a8f0bbb65ce84750c3. The assembled SRC/chemical.f90
+lines 109–113 retain the upstream day-of-year comparison at lines 94–98.
+It sets both growth multipliers to 1 whenever today exceeds the harvest
+day number. For winter wheat planted on day 288 and harvested the following
+day 227, this overrides nutrient limitation during live autumn growth.
+
+The first override that changes a value is 2005-10-24, Julian day 297,
+OFE 1 in both annual and silage controls. The top-level crop is type 3,
+WQ crop 1 (WWHT). Shoot and root dry mass agree to printed precision at
+0.0005826234 and 0.00011652469 kg/m². Root depth is 0.0417628 m.
+Forest has 0.106912769 kg N/ha for demand of 0.418875068. Its own
+computeNutrientStress returns zero. The reset changes N from 0 to 1
+and leaves P at 1. Rust has 0.110586076 kg N/ha in the annual case
+and 0.110151851 in silage, with demand 0.418875064. It retains zero
+N growth permission in both. An actively growing crop must carry its
+computed stress into the next growth call, including across New Year.
+
+On day 298 the native GROW call uses 1 for N while Rust uses 0.
+Both reach 70.85 heat units. Forest root mass rises to 0.000181383599
+kg/m². Rust stays at 0.00011652469. By day 365 the annual case has
+0.00113106577 versus 0.00028157354 kg/m². The direction reverses
+in spring. Largest winter crop root stock gaps occur on 2006 day 226,
+0.00316448230 versus 0.012320684 kg/m² in annual and 0.00321278884
+versus 0.012191292 in silage. These are stocks, so the period flux
+comparison is the single day 227 root C transfer recorded above.
+The trace proves the first growth divergence. Attribution of the final
+gap requires a corrected replay. No physical or chemical rates changed.
+
+### Reproduction
+
+From the Rust checkout, set FOREST to the local root fix and WQ to
+the WEPP-WQ repository. Keep the unmodified hourly wepp_ui.txt,
+pmetpara.txt, snow.txt, soil 9003 and other staged inputs. Use the
+default coupled settings. The [trace patch](winter-trace.patch) adds
+writes only. Both hosts reproduced their original budgets and carbon
+files byte for byte over all 1,095 days of both controls.
+
+```sh
+set -e
+export PATH=/usr/bin:/bin:$PATH
+t=$(mktemp -d)
+mkdir "$t/src" "$t/rust"
+cp -r "$FOREST/fpm-src" "$t/"
+cp -r "$FOREST"/src/{*.for,*.f90,*.inc,*.c,makefile,wepp_wq,includes_watershed,includes_hill} "$t/src/"
+cp -r src examples third_party Cargo.* "$t/rust/"
+bash "$FOREST/tools/build_wepp_wq_library.sh" "$WQ" "$t/lib"
+patch -d "$t" -p1 <docs/work-packages/20261212_coupled_calibration/winter-trace.patch
+(cd "$t/lib" && gfortran -O2 -g -fbacktrace -fcheck=bounds -ffree-line-length-none -finit-local-zero -ffpe-trap=invalid,zero,overflow -I"$FOREST/src" -Itoml-build/include -c SRC/chemical.f90 && ar r libweppwq.a chemical.o)
+make -C "$t/src" -j10 FC=/usr/bin/gfortran LINKER=/usr/bin/gfortran WQ_LIBDIR="$t/lib" wepp_hill
+(cd "$t/rust" && cargo build --locked --release)
+PYTHONPATH=tools python3 -c 'import sys; from pathlib import Path; from replay_wq import stage; stage(Path(sys.argv[1]),Path(sys.argv[2]))' "$t/decks" "$FOREST"
+for case in annual silage; do
+    runs="$t/decks/$case/runs"
+    sed -i 's/model = "stock"/model = "coupled"/' "$runs/p1.wq"
+    for host in forest rust; do
+        dest="$t/$case-$host"
+        mkdir -p "$dest/output"
+        cp -r "$runs" "$dest/"
+        cd "$dest/runs"
+        export WEPP_WQ_CONFIG="$PWD/p1.wq" WEPP_WQ_BUDGET_FILE="$dest/ledger.csv" WEPP_WQ_CARBON_FILE="$dest/carbon.csv"
+        if [ "$host" = forest ]; then
+            "$t/src/wepp_hill" <p1.run >../log 2>&1
+        else
+            "$t/rust/target/release/wepp-forest-rs" run p1.run >../daily 2>../log
+        fi
+    done
+    grep -E 'RESET +2005 +297|GTRACE +1 +29[78] ' "$t/$case-forest/log"
+    grep -E 'GTRACE +1 +29[78] ' "$t/$case-rust/log"
+done
+```
+
+Next, after authorization, bound the inactive interval for spring and
+overwintering crops and verify both N and P. Replay both full histories
+before drawing conclusions about the remaining spring growth gap.
