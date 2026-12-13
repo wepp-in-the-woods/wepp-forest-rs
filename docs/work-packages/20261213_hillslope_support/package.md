@@ -1,6 +1,6 @@
 # Hillslope support and parity
 
-**Held on [P181 crop mass loss](#p181-coincident-planting-and-harvest) in Forest.**
+**[Same-day harvest corrected in Forest and P181 initial canopy corrected in Rust](#corrected-p181-harvest).**
 [P2 optimum yield](#p2-optimum-yield) now runs through harvest.
 
 **[Active contour deposition corrected in both models](#corrected-active-contour-deposition).**
@@ -1222,9 +1222,91 @@ diff -qr "$case12/forest/output" "$work/trace/output"
 grep -m3 P181_ "$work/trace/log"
 ```
 
+## Corrected P181 harvest
+
+Forest [merge 1203c4075](https://github.com/wepp-in-the-woods/wepp-forest/blob/1203c4075f8abfe948b4e74dffa9f8c7d122973f/docs/work-packages/20261213_coincident_harvest/package.md)
+includes the production probe and the original 17-year P181 rotation.
+PTGRA harvests the outgoing stand before planting and passes the
+original senescence flag to RESUP. Grain cannot exceed remaining
+shoots. The old peak and senescence counter clear before the next
+growth dispatch. All 144 paired operations now balance to within
+0.000001 kg/m². The parent lost mass in 142 of them.
+
+On OFE 2, 2008 day 288, the corrected probe gives 1.57094252 kg/m²
+grain, 1.36929858 kg/m² flat residue and 0.58684230 kg/m² standing
+residue. Rust already harvests before clearing shoots. The new
+regression uses the same inputs for four cases, including depleted
+and empty stands. It checks residue after senescence, shallow and
+deep dead roots, reset and next-day growth. Forest RESUP records the
+shallow band. Rust tracks the deeper balance separately. Pinned
+openWEPP `ce22bcd` supplies daily growth and harvest-index arithmetic.
+Forest PTGRA and RESUP define management ordering.
+
+### Retaining initial cover
+
+The original annual scenario starts bare. Change only the initial
+canopy in OFE2_Default1 from zero to 0.20. This scenario is shared
+by several OFEs. Rust `f68a2a1c8fd0cbd68e23a7fec9849a0f78192398`
+discarded cover when planting equalled harvest. On OFE 2, day 1,
+Rust transpiration was zero versus Forest 0.02 mm and total soil
+water was 584.5299 versus 584.85 mm. Day 288 grain remained at
+1.5709425 versus 1.689 kg/m². The largest daily soil water gap
+was 128.95 mm on OFE 10 day 78 (651.21 versus 780.16).
+
+Rust `3b3440e30a6c31094e2c6d43ce954aa670d21bf0` follows INIT1
+and INITGR. Planting before harvest excludes initial annual cover.
+Equality permits initial cover and retains the heat calculated from
+leaf area. Only strictly later planting raises heat to the emergence
+minimum. The low-cover regression returned 0.00 instead of 0.01
+before the fix. The 20% control now gives 0.017088156 mm transpiration,
+584.8545 mm soil water and 1.6887611 kg/m² grain on those dates.
+
+### First-season checks
+
+The [34 grain events](p181_grain.csv) all match Forest within
+0.0005 kg/m². [Daily maxima and totals](p181_metrics.csv) cover
+6,954 OFE-days per case. WAT Q is in mm with seven printed decimals
+in scientific notation, storage in mm to 0.01 and ELEMENT sediment
+in kg/m to 0.001. Absent sediment records count as zero. Rust
+uses round-trip decimals. Sums across OFEs are diagnostics, with
+summed storage in mm-days. The original case retains a maximum
+daily runoff gap of 0.00315983 mm on OFE 8 day 105 and a maximum
+storage gap of 0.6709 mm on OFE 5 day 93. Both precede harvest.
+
+Forest completes 2008–2024. The driver checks Rust's known separate
+stop on OFE 1 at the start of 2009 and compares only the complete
+2008 history. The full archive retained all daily stdout digests,
+1,661 completed runs and 11,867,568 completed OFE-days. The 20%
+control is a manual variant. All 25 agricultural rotations, contour
+checks and P2 optimum-yield results passed. Formatting passed,
+Clippy completed with warnings, and 334 tests passed with three
+ignored.
+
+From this repository root with `FOREST` pointing to the Forest checkout
+and using Bash, run
+
+```bash
+p=docs/work-packages/20261213_hillslope_support
+work=$(mktemp -d)
+export PATH=/usr/bin:/bin:$PATH FC=/usr/bin/gfortran
+git -C "$FOREST" archive 1203c4075f8abfe948b4e74dffa9f8c7d122973f src fpm-src | tar -xC "$work"
+(cd "$work/src" && make clean && make -j12 wepp && make -j12 wepp_hill && make prepare_watershed_includes)
+cargo fmt --all --check
+cargo test --workspace --locked
+cargo build --release --locked
+python3 -B "$p/p181_harvest.py" "$work/cases" "$work/src/wepp_hill"
+diff "$p/p181_metrics.csv" "$work/cases/metrics.csv"
+diff "$p/p181_grain.csv" "$work/cases/grain.csv"
+```
+
+For the original Rust discrepancy use the same script with a fresh
+directory and `--rust` pointing to the release executable from
+`f68a2a1`. Keep the corrected Forest binary fixed.
+
 ## Remaining work
 
-Hold for the Forest planting and harvest correction. Retain the dated
+Trace the living perennial on OFE 1 across the 2008–2009 boundary.
+Keep that investigation separate from grain harvest. Retain the dated
 and held-row controls. The small warm-start runoff difference is accepted.
 Thirteen original stops remain, including the separate P181 perennial
 transition, eight sediment supply checks, V9005 RAP, P45's nonfinite
