@@ -193,6 +193,7 @@ impl Core {
         let mut state = State {
             species: vec![constituent(1, n), constituent(2, p)],
             residue: vec![residue],
+            carbon: Vec::new(),
             temp: vec![20.],
             area: 1.,
             albedo: 0.,

@@ -14,8 +14,8 @@ ARCHIVE = "docs/work-packages/20261206_weppwq_measured_fields/process/"
 VARIANTS = {
     "coupled": [],
     "initial": [("wet.powi(6) + (wet.powi(3) - wet.powi(6)) * pressure", "wet.powi(4) + (wet - wet.powi(4)) * pressure")],
-    "no_uptake": [("0.4 * carbon / 8.", "0.0_f64")],
-    "no_respiration": [("carbon - 8. * (from_nh4 + from_no3)", "0.0_f64")],
+    "no_uptake": [("0.4 * carbon / CN", "0.0_f64")],
+    "no_respiration": [("carbon - CN * (from_nh4 + from_no3)", "0.0_f64")],
     "no_aeration": [("wet.powi(6) + (wet.powi(3) - wet.powi(6)) * pressure", "1.0_f64")],
     "power4": [("wet.powi(6) + (wet.powi(3) - wet.powi(6)) * pressure", "wet.powi(4)"),
                ("potential.min((14. / 15.) * (basal + respiration) * reduction)", "potential")],
@@ -23,69 +23,101 @@ VARIANTS = {
 VARIANTS["rate_only"] = VARIANTS["no_aeration"] + VARIANTS["power4"][1:]
 
 
-def build(folder, name):
+def build(folder, name, edits=None):
     source = (ROOT/"src/continuous/wq/coupled.rs").read_text()
-    for old, new in VARIANTS[name]:
+    for old, new in (VARIANTS[name] if edits is None else edits):
         assert source.count(old) == 1
         source = source.replace(old, new)
     (folder/"coupled.rs").write_text(source)
     driver = folder/"probe.rs"
     driver.write_bytes((ROOT/"tools/coupled_probe.rs").read_bytes())
     exe = folder/name
-    subprocess.run(["rustc", "--edition=2024", "-Aunused_variables", "-O", driver, "-o", exe], check=True)
+    subprocess.run(["rustc", "--edition=2024", "-Aunused_variables", "-Adead_code", "-O", driver, "-o", exe], check=True)
     return exe
 
 
+def trajectory(probe, vectors, scale, soc, opening, forcing, residue=0., fresh=0.,
+               nh4=0., tracer=False, sample=False, decay=.05, record=True,
+               returned=.5, oxidation=(0., 0.), access=False):
+    """Mirror host pool transfers and track proportional fertilizer label.
+
+    returned must match the scratch probe's turnover partition. Oxidation
+    contains the nitrified and volatilized shares of remaining ammonium.
+    """
+    no3 = opening * scale
+    residue, fresh, nh4 = residue*scale, fresh*scale, nh4*scale
+    total = no3 + fresh + nh4
+    live = active = lost = 0.
+    tn = no3*(48.59-.35)/(60.21-.35) if tracer else 0.
+    ta = nh4*(1.18-.69)/(60.21-.69) if tracer else 0.
+    label = tn + ta
+    tl = tr = tg = 0.
+    initial_c = .44*residue
+    respired = dead_c = ammonia = 0.
+    capacity = .02 * scale*1e6 * soc / 100
+    days = []
+    sat = scale*80*.283*1.25/.67
+    for day, (temp, wet) in enumerate(forcing, 1):
+        rate = decay*capacity/(capacity+.44*residue) if access and residue else decay
+        inputs = [temp, wet*sat, sat, soc, scale*1e6, rate, residue, fresh, live, nh4, no3]
+        print(*inputs, file=probe.stdin, flush=True)
+        flux = list(map(float, probe.stdout.readline().split()))
+        if vectors and record:
+            print(*inputs, *flux, file=vectors)
+        frac, dead, release, a, n, gas = flux
+        assert 0 <= frac <= 1 and 0 <= dead <= live and 0 <= release <= fresh
+        respiratory_c = .44*frac*residue - 8*(a+n)
+        residue *= 1-frac
+        fresh -= release
+        active += .2*release + (1-returned)*dead
+        no3 += .8*release
+        nh4 += returned*dead
+        dt = tl*dead/live if live else 0.
+        tr += (1-returned)*dt
+        ta += returned*dt
+        da = ta*a/nh4 if nh4 else 0.
+        dn = tn*n/no3 if no3 else 0.
+        tl += da+dn-dt
+        ta -= da
+        tn -= dn
+        live = live-dead+a+n
+        nh4 -= a
+        no3 -= n
+        dg = tn*gas/no3 if no3 else 0.
+        tg += dg
+        tn -= dg
+        no3 -= gas
+        lost += gas
+        nitrified, volatile = oxidation
+        no3 += nh4*nitrified
+        tn += ta*nitrified
+        ammonia += nh4*volatile
+        lost += nh4*volatile
+        tg += ta*volatile
+        nh4 *= 1-nitrified-volatile
+        ta *= 1-nitrified-volatile
+        if sample and day == 13:
+            removal = no3*15/283
+            tracer_loss = tn*15/283
+            tg += tracer_loss
+            tn -= tracer_loss
+            no3 -= removal
+            lost += removal
+        respired += respiratory_c
+        dead_c += 8*dead
+        assert abs(initial_c - (.44*residue + 8*live + dead_c + respired)) < 1e-9
+        assert min(no3, nh4, fresh, live, gas, a, n) >= 0
+        assert abs(total-(no3+nh4+fresh+live+active+lost)) < 1e-9
+        assert abs(label-(tl+tr+tn+ta+tg)) < 1e-9
+        assert all(-1e-10 <= x <= y+1e-10 for x, y in
+                   [(tl, live), (tr, active), (tn, no3), (ta, nh4), (tg, lost)])
+        days.append((gas, no3/scale, tl, tr+tl, tn+ta, respiratory_c, ammonia, nh4/scale))
+    return days
+
+
 def run(probe, report, vectors, archive, carbon_report):
-    def core(scale, soc, opening, forcing, residue=0., fresh=0., nh4=0., tracer=False, sample=False, decay=.05, record=True):
-        no3 = opening * scale
-        residue, fresh, nh4 = residue*scale, fresh*scale, nh4*scale
-        total = no3 + fresh + nh4
-        live = active = lost = 0.
-        tn = no3*(48.59-.35)/(60.21-.35) if tracer else 0.
-        ta = nh4*(1.18-.69)/(60.21-.69) if tracer else 0.
-        label = tn + ta
-        tl = tr = tg = 0.
-        days = []
-        sat = scale*80*.283*1.25/.67
-        for day, (temp, wet) in enumerate(forcing, 1):
-            inputs = [temp, wet*sat, sat, soc, scale*1e6, decay, residue, fresh, live, nh4, no3]
-            print(*inputs, file=probe.stdin, flush=True)
-            flux = list(map(float, probe.stdout.readline().split()))
-            if vectors and record:
-                print(*inputs, *flux, file=vectors)
-            frac, dead, release, a, n, gas = flux
-            assert 0 <= frac <= 1 and 0 <= dead <= live and 0 <= release <= fresh
-            respiratory_c = .44*frac*residue - 8*(a+n)
-            residue *= 1-frac
-            fresh -= release
-            active += .2*release + .5*dead
-            no3 += .8*release
-            nh4 += .5*dead
-            dt = tl*dead/live if live else 0.
-            tr += dt/2
-            ta += dt/2
-            da = ta*a/nh4 if nh4 else 0.
-            dn = tn*n/no3 if no3 else 0.
-            tl += da+dn-dt
-            ta -= da
-            tn -= dn
-            live = live-dead+a+n
-            nh4 -= a
-            no3 -= n
-            removal = (no3-gas)*15/283 if sample and day == 13 else 0.
-            dg = tn*(gas+removal)/no3 if no3 else 0.
-            tg += dg
-            tn -= dg
-            no3 -= gas+removal
-            lost += gas+removal
-            assert min(no3, nh4, fresh, live, gas, a, n) >= 0
-            assert abs(total-(no3+nh4+fresh+live+active+lost)) < 1e-9
-            assert abs(label-(tl+tr+tn+ta+tg)) < 1e-9
-            assert all(-1e-10 <= x <= y+1e-10 for x, y in
-                       [(tl, live), (tr, active), (tn, no3), (ta, nh4), (tg, lost)])
-            days.append((gas, no3/scale, tl, tr+tl, tn+ta, respiratory_c))
-        return days
+    def core(*args, **kw):
+        return trajectory(probe, vectors, *args, **kw)
 
     straw = archive("oxygen/straw-phase")
     scale = .01/(math.pi*.07**2)

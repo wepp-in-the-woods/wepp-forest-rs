@@ -1,5 +1,8 @@
 //! Experimental daily layer reaction. Masses in kg/ha, water in mm.
 //! See docs/work-packages/20261212_coupled_n for assumptions and assays.
+pub const RESIDUE_C: f64 = 0.44;
+pub const CN: f64 = 8.;
+
 pub struct LayerDay {
     pub temp: f64,
     pub water: f64,
@@ -22,6 +25,8 @@ pub struct Transfers {
     pub from_nh4: f64,
     pub from_no3: f64,
     pub gas: f64,
+    pub processed_c: f64,
+    pub respired_c: f64,
 }
 
 impl LayerDay {
@@ -38,11 +43,11 @@ impl LayerDay {
 
         // Assimilate up to 40% of decayed C at C:N 8. Only opening
         // biomass turns over. Half returns to NH4, half to active humus.
-        let carbon = 0.44 * fraction * self.residue;
-        let demand = 0.4 * carbon / 8.;
+        let carbon = RESIDUE_C * fraction * self.residue;
+        let demand = 0.4 * carbon / CN;
         let from_nh4 = demand.min(self.ammonium + 0.5 * turnover);
         let from_no3 = (demand - from_nh4).min(nitrate);
-        let respiration = carbon - 8. * (from_nh4 + from_no3);
+        let respiration = carbon - CN * (from_nh4 + from_no3);
 
         // Compare daily respiratory demand with one pore-air inventory
         // in C equivalents. At saturation the two wetness bounds coincide.
@@ -66,6 +71,8 @@ impl LayerDay {
             from_nh4,
             from_no3,
             gas,
+            processed_c: carbon,
+            respired_c: respiration,
         }
     }
 }

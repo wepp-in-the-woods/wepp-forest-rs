@@ -140,7 +140,11 @@ impl State {
                         for (j, &frac) in site.fractions.iter().enumerate() {
                             s.soil[j].fresh += mass * frac;
                             if k == 0 {
-                                self.residue[j] += b.max(0.) as f64 * 10000. * frac;
+                                let dry = b.max(0.) as f64 * 10000. * frac;
+                                self.residue[j] += dry;
+                                if let Some(c) = self.carbon.get_mut(j) {
+                                    c.buried += coupled::RESIDUE_C * dry;
+                                }
                             }
                         }
                     }
@@ -167,7 +171,11 @@ impl State {
             let total = weights.iter().sum::<f64>();
             for (j, weight) in weights.iter_mut().enumerate() {
                 *weight /= total;
-                self.residue[j] += self.last_roots * *weight;
+                let dry = self.last_roots * *weight;
+                self.residue[j] += dry;
+                if let Some(c) = self.carbon.get_mut(j) {
+                    c.roots += coupled::RESIDUE_C * dry;
+                }
             }
         } else {
             weights[0] = 1.;
@@ -334,6 +342,9 @@ impl State {
                         nitrate: a.mobile,
                     }
                     .transfers();
+                    if let Some(c) = self.carbon.get_mut(j) {
+                        c.reaction(&x);
+                    }
                     self.residue[j] *= 1. - x.fraction;
                     a.fresh -= x.released;
                     a.active += 0.2 * x.released + 0.5 * x.turnover;

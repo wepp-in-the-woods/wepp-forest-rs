@@ -1,5 +1,6 @@
 //! Continuous hillslope coupling. Forest contin.for and patched SRC/chemical.f90.
 //! Internal inventories are kg element (or active ingredient) per local hectare.
+mod carbon;
 mod coupled;
 mod input;
 mod reaction;
@@ -215,6 +216,7 @@ struct State {
     albedo: f64,
     temp: Vec<f64>,
     residue: Vec<f64>,
+    carbon: Vec<carbon::Layer>,
     last_biomass: f64,
     last_roots: f64,
     last_depth: f64,
@@ -226,6 +228,7 @@ pub(super) struct Simulation {
     january: f64,
     out: BufWriter<File>,
     profiles: Option<BufWriter<File>>,
+    carbon_out: Option<BufWriter<File>>,
     routing: transport::Routing,
 }
 impl Simulation {
@@ -236,16 +239,31 @@ impl Simulation {
         annual: f64,
         january: f64,
     ) -> Result<Option<Self>> {
+        let carbon_file = env::var_os("WEPP_WQ_CARBON_FILE");
         let profiles = env::var_os("WEPP_WQ_LAYER_FILE");
         let budget = env::var_os("WEPP_WQ_BUDGET_FILE");
         let Some(path) = env::var_os("WEPP_WQ_CONFIG") else {
-            if budget.is_some() || profiles.is_some() {
+            if budget.is_some() || profiles.is_some() || carbon_file.is_some() {
                 return Err("WEPP-WQ output requires WEPP_WQ_CONFIG".into());
             }
             return Ok(None);
         };
         let path = PathBuf::from(path);
         let config = Config::load(&path, first, years, count)?;
+        let carbon_out = if let Some(name) = carbon_file {
+            if config.reaction.model != "coupled" {
+                return Err("WEPP_WQ_CARBON_FILE requires the coupled model".into());
+            }
+            let file = PathBuf::from(name);
+            let mut writer = BufWriter::new(
+                File::create_new(&file)
+                    .map_err(|e| format!("create WQ carbon {}: {e}", file.display()))?,
+            );
+            writeln!(writer, "{}", carbon::HEADER)?;
+            Some(writer)
+        } else {
+            None
+        };
         let file = budget
             .map(PathBuf::from)
             .unwrap_or_else(|| path.with_extension("wq.csv"));
@@ -288,11 +306,15 @@ impl Simulation {
             january,
             out,
             profiles,
+            carbon_out,
             routing: Default::default(),
         }))
     }
     pub fn finish(mut self) -> Result<()> {
         if let Some(w) = self.profiles.as_mut() {
+            w.flush()?;
+        }
+        if let Some(w) = self.carbon_out.as_mut() {
             w.flush()?;
         }
         Ok(self.out.flush()?)
@@ -400,6 +422,11 @@ impl Simulation {
             area,
             albedo,
             temp: vec![self.january; layers.len()],
+            carbon: if self.carbon_out.is_some() {
+                residue.iter().copied().map(carbon::Layer::new).collect()
+            } else {
+                Vec::new()
+            },
             residue,
             last_biomass: 0.,
             last_roots: 0.,
@@ -444,6 +471,25 @@ impl Simulation {
             self.config.air[year - 1],
             day,
         );
+        if let Some(out) = self.carbon_out.as_mut() {
+            for (j, c) in state.carbon.iter_mut().enumerate() {
+                let key = format!(
+                    "{},{},{},{julian},{},{},{}",
+                    d.year,
+                    d.mon,
+                    d.day,
+                    i + 1,
+                    j + 1,
+                    state.area
+                );
+                c.finish(
+                    out,
+                    &key,
+                    state.residue[j],
+                    state.species[0].soil[j].microbial,
+                )?;
+            }
+        }
         self.routing
             .route(state, site, &self.config, day, sediment, outlet);
         let key = format!(

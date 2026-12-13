@@ -21,9 +21,11 @@ The example has one overland flow element (OFE) and 1,095 climate days. The CSV 
 
 ## Water quality on continuous hillslopes
 
-Set `WEPP_WQ_CONFIG` to a schema-1 manifest to simulate nitrogen, phosphorus and pesticide fate in Rust. Chemistry uses the hillslope water, crop and sediment state and feeds nutrient limitation back into growth. The usual CSV stays on stdout. Omit all three WQ variables for the original run.
+Set `WEPP_WQ_CONFIG` to a schema-1 manifest to simulate nitrogen, phosphorus and pesticide fate in Rust. Chemistry uses the hillslope water, crop and sediment state and feeds nutrient limitation back into growth. The usual CSV stays on stdout. Omit all WQ variables for the original run.
 
 The experimental [coupled microbial N model](docs/work-packages/20261212_coupled_n/package.md) uses `model = "coupled"` under `[denitrification]`. It changes residue decay and N retention as well as gas production.
+
+For a coupled run, set `WEPP_WQ_CARBON_FILE` to a new CSV path to audit incorporated residue carbon by OFE, layer and day in kg C/ha. [Carbon balance and limitations](docs/work-packages/20261212_residue_carbon/package.md) explains how to interpret microbial turnover and the implied respiratory loss. The file excludes background soil respiration and carbon transport.
 
 This example extracts the Indian Head wheat control from the pinned neighboring Forest repository. It needs no Fortran build.
 

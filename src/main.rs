@@ -36,6 +36,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = env::args().skip(1).collect();
     if (env::var_os("WEPP_WQ_CONFIG").is_some()
         || env::var_os("WEPP_WQ_BUDGET_FILE").is_some()
+        || env::var_os("WEPP_WQ_CARBON_FILE").is_some()
         || env::var_os("WEPP_WQ_LAYER_FILE").is_some())
         && !matches!(args.first().map(String::as_str), Some("run" | "write-pass"))
     {
