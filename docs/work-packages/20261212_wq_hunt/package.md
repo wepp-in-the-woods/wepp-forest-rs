@@ -127,7 +127,83 @@ histories. Final N changes from 7.568984 to 7.440711 in Forest and
 15.542331 to 13.770004 in Rust. The raw closing gap shrinks by 1.644054
 kg/ha. This includes downstream reactions and different accounting boundaries.
 
-Next compare June 14 layer concentrations, sorption and flow timing with
-identical inputs to the production transport routines. Then reconcile
-surface residue turnover and snow release before comparing N uptake.
+## June 14 transport repair
+
+Rust parent 7a2d906, corrected fc852504f71954719ee88713ec01e84d318d95c9,
+Forest 4eb3cb95b and WEPP-WQ f2a99bf79 as above. Run the paired replay above
+at the corrected Rust commit and compare with [transport.csv](transport.csv).
+The earlier comparison.csv stays pinned to the pre-repair code.
+
+Scratch builds reproduced the original ledgers byte for byte with tracing
+enabled. On 2017 day 165, Indian Head OFE 1, after decay and before dissolved
+transport, Forest and Rust had 0.587393463 and 0.587363056 kg/ha in layer 1.
+Both had zero in layer 2. Saturated depth was 48.49548 mm, Kp 49.10844,
+density 1.609496 Mg/m³ and thickness 100 mm. Downward transfers from
+layer 1 totaled 2.605055 and 2.590661 mm with zero lateral withdrawals.
+
+For the matched test, use the Forest state above with Q = 6.98653984 mm,
+D = 2.60505486 mm, percop = 0.5 and solubility 2.5 mg/L. A one-layer
+call to the linked computeSolublePesticideTransport routine gives the
+following exports in kg active ingredient/ha. The Rust regression also
+splits D into two withdrawals and tests a third, lateral outlet.
+
+| Identical forcing | Runoff | Downward |
+|---|---:|---:|
+| Forest single precision | 0.000405579893 | 0.000302455242 |
+| Rust parent | 0.000515819528 | 0.000192216470 |
+| Shared pool calculation, double precision | 0.000405580345 | 0.000302455600 |
+
+Rust previously applied percop only to the solubility cap. For horizontal
+depth H (runoff plus top lateral), compute one mobile mass using H+D,
+divide by D+percop×H and cap the concentration at solubility. Horizontal
+concentration is percop times vertical concentration. This preserves total
+uncapped mobile mass as percop varies with positive D. A zero weighted
+depth exports nothing. Transfer each share in recorded order.
+
+Full-history Rust runoff now totals 0.000402416975 kg/ha versus Forest
+0.000405579893, a 0.78% gap. The largest daily difference is 0.000003162917
+on day 165. The remaining difference is consistent with the measured
+carrier depths and stocks. All 268 workspace tests, release build, 17
+histories, disabled comparisons and invalid input checks passed. Changed
+Rust file passes rustfmt. Package formatting still flags four unchanged
+regions of src/impoundment.rs.
+
+In Grand Lake no_wet the surface N stock stays at 5.691361 kg/ha. Excluding
+that stock leaves a final gap of 0.637932 kg N/ha. Forest gas loss exceeds
+Rust by 0.617439 kg N/ha. This diagnostic does not establish a rate defect.
+
+## Halted on a Forest zero organic-N defect
+
+Same revisions as the transport repair. In the staged Grand Lake hourly
+control change only surface organic N from 1 to 0 mg N/kg. Keep organic P
+at 1 mg P/kg. This is an accepted measured zero under Forest schema 1.
+OFE 1 layer 1 on March 2, 2005 (day 61) has zero stable plus active
+organic N entering humus mineralization. The active organic P term divides
+by totalOrganicN in assembled SRC/computeNutrientMineralization.f90:107.
+Forest exits with SIGFPE (shell 136) after 180 species rows ending March 1.
+The unchanged control produces 3,285 rows. Valid zero inventories must
+give finite donor-limited fluxes without introducing mass. Rust
+reaction.rs skips this P transfer when the denominator is zero and
+completes all 3,285 rows. This test does not explain the nonzero control gap.
+
+After the paired replay, from the Rust root, reproduce in separate copies.
+
+```bash
+root=$PWD
+for model in rust forest; do
+  cp -a "$work/results/control" "$work/zero-$model"
+  (
+    cd "$work/zero-$model/runs"
+    sed -i 's/^organic_n = .*/organic_n = [0, 1, 1]/' p1.chm
+    export WEPP_WQ_CONFIG="$PWD/p1.wq" WEPP_WQ_BUDGET_FILE="$PWD/../zero.csv"
+    if [ "$model" = rust ]; then
+      "$root/target/release/wepp-forest-rs" run p1.run >../zero-daily.csv
+    else
+      "$work/bin/wepp_hill" <p1.run >../zero.log
+    fi
+  )
+done
+```
+
+Next action requires authorization for this separate Forest correction.
 Keep tile drainage and watershed chemistry deferred.
