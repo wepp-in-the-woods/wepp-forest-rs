@@ -105,7 +105,6 @@ fn perched(layers: &mut [Layer], pipe: &Pipe, hours: f32, cap: f32, out: &mut Dr
     }
 }
 
-#[allow(clippy::approx_constant)] // Preserve Forest's 3.14.
 fn equivalent_depth(soil_depth: f32, pipe: &Pipe) -> f32 {
     let mut d = (soil_depth - pipe.depth) * 100.;
     if d < 0. {
@@ -115,9 +114,9 @@ fn equivalent_depth(soil_depth: f32, pipe: &Pipe) -> f32 {
     let radius = pipe.diameter / 2. * 100.;
     let ratio = d / spacing;
     if ratio > 0. && ratio <= 0.3 {
-        d / (1. + ratio * ((8. / 3.14) * (d / radius).ln() - 3.4))
+        d / (1. + ratio * ((8. / std::f32::consts::PI) * (d / radius).ln() - 3.4))
     } else {
-        spacing * 3.14 / (8. * ((spacing / radius).ln() - 1.15))
+        spacing * std::f32::consts::PI / (8. * ((spacing / radius).ln() - 1.15))
     }
 }
 
@@ -193,15 +192,16 @@ mod tests {
     use super::*;
     #[test]
     fn b2_native_connected_steps() {
-        // Forest 86924d1f DRAIN, OFE 1. Daily 2018/162 and 176,
+        // Forest DRAIN on the archived 86924d1f inputs, OFE 1. Daily 2018/162 and 176,
         // hourly 2014/142 hour 17. All eight layers were ice-free.
-        let mut rows = include_str!("../../docs/work-packages/20261212_tile_inlet/b2_steps.txt")
-            .lines()
-            .map(|line| {
-                line.split_whitespace()
-                    .map(|x| x.parse::<f32>().unwrap())
-                    .collect::<Vec<_>>()
-            });
+        let mut rows =
+            include_str!("../../docs/work-packages/20261213_sediment_precision/b2_steps.txt")
+                .lines()
+                .map(|line| {
+                    line.split_whitespace()
+                        .map(|x| x.parse::<f32>().unwrap())
+                        .collect::<Vec<_>>()
+                });
         let props: Vec<_> = rows.by_ref().take(5).collect();
         let pipe = Pipe {
             depth: 1.,
@@ -234,7 +234,8 @@ mod tests {
     #[test]
     fn native_drainage_and_donors() {
         let input = include_str!("../../docs/work-packages/20261212_tile_inlet/input.txt");
-        let expected = include_str!("../../docs/work-packages/20261212_tile_inlet/expected.txt");
+        let expected =
+            include_str!("../../docs/work-packages/20261213_sediment_precision/expected.txt");
         let parse = |s: &str| {
             s.split_whitespace()
                 .map(|v| v.parse::<f32>().unwrap())

@@ -239,8 +239,8 @@ impl ResidueCover {
         let cf = res.canopy_line[4] as f32;
         let mass = |fraction: f64| -(1. - (fraction as f32).min(0.999)).ln() / cf;
         let space = res.residue_line[4] as f32;
-        #[allow(clippy::approx_constant)]
-        let basal = 3.14 * (res.canopy_line[9] as f32).powi(2) / (4. * space * space);
+        let basal =
+            std::f32::consts::PI * (res.canopy_line[9] as f32).powi(2) / (4. * space * space);
         let harvest_mass = -(1f32 - 0.95).ln() / res.canopy_line[0] as f32
             * (res.canopy_line[7] / res.growth_line[7]) as f32;
         Self {
@@ -269,8 +269,7 @@ impl ResidueCover {
 
     pub(super) fn set_row_width(&mut self, res: &PlantCroplandData, row_width: f32) {
         let space = res.residue_line[4] as f32;
-        #[allow(clippy::approx_constant)]
-        let stem_area = 3.14 * (res.canopy_line[9] as f32).powi(2) / 4.;
+        let stem_area = std::f32::consts::PI * (res.canopy_line[9] as f32).powi(2) / 4.;
         self.basal = stem_area / (space * row_width);
     }
 

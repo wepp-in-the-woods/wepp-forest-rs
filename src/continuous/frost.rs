@@ -597,9 +597,7 @@ impl Frost {
         sdate: f32,
         frdp_m: f32,
     ) -> f32 {
-        // FROSTN and MLTBTM use 3.14 here, after TMPCFT fits the monthly curve.
-        #[allow(clippy::approx_constant)]
-        const PHASE_PER_DAY: f32 = 2.0 * 3.14 / 365.0;
+        const PHASE_PER_DAY: f32 = std::f32::consts::TAU / 365.0;
         let tmpdp = frdp_m + FROST_RUNTIME_UNFROZEN_LOWER_HEAT_PATH_M;
         seasonal_curve.annual_mean_c
             + seasonal_curve.amplitude_c
@@ -3754,7 +3752,12 @@ mod tests {
             phase_shift_days: 110.66612,
         };
         let temp = Frost::seasonal_lower_front_temperature_c(curve, 19., 0.005);
-        assert!((temp - 3.258688).abs() < 2e-6);
+        let native =
+            include_str!("../../docs/work-packages/20261213_sediment_precision/temperature.txt")
+                .trim()
+                .parse::<f32>()
+                .unwrap();
+        assert!((temp - native).abs() < 2e-6);
     }
 
     #[test]
