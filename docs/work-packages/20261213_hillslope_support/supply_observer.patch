@@ -1,0 +1,39 @@
+--- a/src/route.for
++++ b/src/route.for
+@@ -75,2 +75,4 @@
+       include 'cstruc.inc'
++      include 'pmxtil.inc'
++      include 'cupdate.inc'
+ c       read: iplane
+@@ -228,2 +230,5 @@
+      1            binftc(k),du,phi,theta,ktrato,qostar)
++              write(*,*) "DEND",year,sdate,iplane,k,
++     1          xu(k,iplane),xl(k,iplane),ainftc(k),binftc(k),
++     2          cinftc(k),du,phi,theta,ktrato,qostar,ldlast,xdend
+ c
+@@ -467,2 +472,5 @@
+               if (loadup.lt.lddend) loadup = lddend
++              write(*,*) "DBEG",year,sdate,iplane,k,
++     1          xdbeg,xl(k,iplane),ainftc(k),binftc(k),
++     2          cinftc(k),du,phi,theta,ktrato,qostar,ldlast
+               call depos(xdbeg,xl(k,iplane),du,ainftc(k),binftc(k),
+--- a/src/erod.for
++++ b/src/erod.for
+@@ -78,2 +78,5 @@
+       include 'cstruc.inc'
++      include 'pmxtil.inc'
++      include 'pmxtls.inc'
++      include 'cupdate.inc'
+ c       read: iplane
+@@ -147,2 +150,4 @@
+      1      xb,xe,ldbeg,ldtry,ndep,xdbeg)
++          write(*,*) "SHORT",year,sdate,iplane,xb,xe,atc,btc,ctc,
++     1     ktrato,eata,theta,ldbeg,ldtry,ndep
+           if (ndep.ne.0) then
+--- a/src/enrich.for
++++ b/src/enrich.for
+@@ -274,2 +274,4 @@
+ c
++          write(*,*) "BULK",year,sdate,iplane,kk,
++     1        xtop,xbot,ldtop,ldbot,sum(sedmax(1:npart))
+           call enrclasses(npart,ldbot,gend,sedmax,frcflw(1,iplane),

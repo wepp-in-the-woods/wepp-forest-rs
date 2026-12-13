@@ -1,0 +1,16 @@
+--- a/third_party/openwepp/erosion/erosion_enrichment.rs
++++ b/third_party/openwepp/erosion/erosion_enrichment.rs
+@@ -234,2 +234,13 @@
+         self.frcflw = allocate_classes(ldbot, gend, supply)?;
++        // Scratch check of the returned fractions against the five
++        // separate supplies, independent of the allocation algorithm.
++        let tol = 16. * f64::EPSILON;
++        let mut sum = 0.;
++        for (f, cap) in self.frcflw.into_iter().zip(supply) {
++            assert!(f >= 0. && f * ldbot <= cap.max(0.) * (1. + tol),
++                "share={f} routed={ldbot} cap={cap}");
++            sum += f;
++        }
++        assert!((sum - 1.).abs() <= tol, "sum={sum}");
++        eprintln!("ALLOC {xtop} {xbot} {ldtop} {ldbot} {}", supply.iter().sum::<f64>());
+         Ok(())

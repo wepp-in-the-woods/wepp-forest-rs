@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| In progress | [Hillslope support and parity](20261213_hillslope_support/package.md) | [P181 mixed rotation corrected](20261213_hillslope_support/p181_storage.md). Investigate the eight sediment supply stops among the 12 remaining inputs. |
+| In progress | [Hillslope support and parity](20261213_hillslope_support/package.md) | [Eight sediment stops resolved](20261213_hillslope_support/supply.md). Trace the nonfinite peak on watchlist P45. Four inputs still stop. |
 | Captured | [Diagnostic hillslope inputs](20261213_parity_hillslopes/package.md) | Use the [inventory](../../diagnostics/hillslopes/README.md) for manual replay. |
 | Connected tile supply repaired | [Layer boundary and donor excess](20261213_hourly_tile/package.md) | Trace the independent B2 winter and percolation histories. Matched-input DRAIN checks pass. |
 | Mallorca replayed | [Sediment units and π](20261213_sediment_precision/package.md) | See the [B2 follow-up](20261213_hourly_tile/package.md). |
