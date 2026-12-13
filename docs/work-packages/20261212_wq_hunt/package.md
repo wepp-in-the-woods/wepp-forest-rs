@@ -1,6 +1,6 @@
 # Hillslope WQ inventory hunt
 
-Halted on a confirmed Forest defect. Rust `7da5f744d9688ae1cb847d820bd7b25fbcaaab10`, Forest `48e50aa5b3c6bd3d17d820ca565e981163bf1a7a`, published WEPP-WQ `f2a99bf7906db066763f27a8f0bbb65ce84750c3` with the ordered Forest patches and replacement reader. No model edits.
+Historical stop before the authorized repair. Rust `7da5f744d9688ae1cb847d820bd7b25fbcaaab10`, Forest `48e50aa5b3c6bd3d17d820ca565e981163bf1a7a`, published WEPP-WQ `f2a99bf7906db066763f27a8f0bbb65ce84750c3` with the ordered Forest patches and replacement reader. No model edits.
 
 ## First failing boundary
 
@@ -48,4 +48,86 @@ PY
 done
 ```
 
-Next action requires authorization to patch Forest. Preserve the N/P concentration conversions, verify the soil and foliage cases independently and replay the control. Resume snow deposition, residue, uptake and transport investigations after the stop is lifted.
+
+## Authorized repair
+
+Forest default branch `wepp_260430_negmeltfix_comparator` advanced from
+`48e50aa` to `4eb3cb95b5b020950fdf6a22d8de66f02ec968b0` (verified remote HEAD).
+See Forest `docs/work-packages/20261212_wq_pesticide_inventory` for the
+production probe, failing parent and six regressions. The Forest build
+now preserves kg/ha per layer. Rust already does so in Simulation::add.
+Both retain N/P conversions and sorption. No Rust model change was needed.
+
+[Paired evidence](comparison.csv) uses Rust `c1d78312ad152260a136541d831fadc1e848ba24`,
+the corrected Forest revision and the same WEPP-WQ source as above. Opening
+and closing use endpoints. Fluxes use full-period sums. The last six columns
+identify the largest absolute daily gap and both values in kg/ha.
+Species 1 is N, 2 is P and 3 is pesticide 1. Historical results above remain
+tied to the parent.
+
+From Rust with Forest and WEPP-WQ checked out at these revisions, run
+
+```sh
+work=$(mktemp -d)
+PATH=/usr/bin:/bin:$PATH \
+bash ../wepp-forest/tools/build_wepp_wq_pair.sh ../WEPP-WQ "$work/bin"
+cargo test --workspace --locked
+cargo build --release --locked
+python3 tools/replay_wq.py ../wepp-forest "$work/results" --native "$work/bin/wepp_hill" --washington
+diff docs/work-packages/20261212_wq_hunt/comparison.csv "$work/results/comparison.csv"
+```
+
+All 17 histories and malformed input checks passed. The Forest budget
+checker passed all four native histories. Grand Lake opens at 4 in both
+models. The largest daily decay gap is now 0.000294447 (2005 day 1,
+1.999705553 versus 2). Forest and Rust cumulative decay are 4.983011421
+and 4.983598486. Both retain the day 59 spray in 2007.
+
+## Treated Indian Head wheat
+
+The original 2017 soiln control remains intact. The separate indian_spray
+case uses its ten layers, hourly UI, fertilizer schedule and weather.
+The June 8 pesticide treatment is synthetic. Both models start at zero
+and deliver 0.75 kg active ingredient/ha once on day 159 (1 kg/ha nominal).
+Rust partitions to foliage and soil, washes 0.000933911 kg/ha off foliage
+on June 9 with 10.2 mm rain and reproduces the untreated daily host file
+byte for byte. Maximum scaled residual across the three species is 5.29e-16.
+
+On June 14 (day 165, OFE 1), 49.8 mm falls in both histories.
+
+| Quantity | Forest | Rust |
+|---|---:|---:|
+| Opening pesticide kg/ha | 0.608523679 | 0.608496629 |
+| QOFE mm | 6.986540 | 6.9344697 |
+| Dissolved runoff kg/ha, also annual total | 0.000405580 | 0.000511950 |
+| Annual decay kg/ha | 0.749020291 | 0.748914933 |
+
+The entire runoff export gap occurs that day. Forest QOFE is from
+H2.wat.dat at seven significant digits. The higher Rust concentration
+requires investigation even though total entering mass is close.
+
+## Grand Lake nitrogen
+
+On 2005 day 1 Forest stock() in forest_wq_budget excludes surface residue.
+Rust includes 5.691360533 kg N/ha there. Subtracting it for comparison
+gives 19.540888475 versus Forest 19.540889134. Preserve both raw ledgers.
+
+Both hosts show 4.30 mm of precipitation stored as snow with zero liquid
+input. Forest initializeChemicalSimulation passes rain to
+computeAtmosphericDeposition. A scratch call to that production routine
+at 2 mg nitrate N/L, zero ammonium and dry input, with method 1 gave
+0 and 0.086000003 kg N/ha for 0 and 4.3 mm respectively. Rust uses all
+precipitation and holds 0.086 kg N/ha in snow. The difference originates
+in forcing and storage policy. No change to either model was made.
+
+Across 1,095 days Forest and Rust wet N total 9.626 and 19.144 kg/ha.
+The largest gap occurs on 2005 day 102 (0 versus 0.306). Setting only
+air line 10 to zero in no_wet removes wet deposition throughout both
+histories. Final N changes from 7.568984 to 7.440711 in Forest and
+15.542331 to 13.770004 in Rust. The raw closing gap shrinks by 1.644054
+kg/ha. This includes downstream reactions and different accounting boundaries.
+
+Next compare June 14 layer concentrations, sorption and flow timing with
+identical inputs to the production transport routines. Then reconcile
+surface residue turnover and snow release before comparing N uptake.
+Keep tile drainage and watershed chemistry deferred.
