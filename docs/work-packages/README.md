@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Investigated | [Seasonal exchange and microbial N retention](20261212_surface_retention/package.md) | Check establishment and soil-derived N across residue types and fertilizer doses. |
 | Investigated | [Surface field check and crop competition](20261212_surface_field/package.md) | Constrain seasonal exchange with the topsoil using matched residue and mineral N observations. |
 | Tested in Rust | [Experimental surface residue model](20261212_surface_implementation/package.md) | See the surface field check above. Hold the Forest backport. |
 | Tested in isolation | [Surface residue C and N](20261212_surface_residue/package.md) | See the experimental Rust implementation above for the two-fraction pool. |
