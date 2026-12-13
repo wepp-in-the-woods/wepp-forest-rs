@@ -1,7 +1,9 @@
 # Hillslope support and parity
 
+**[Connected snowmelt corrected in both models](melt.md).**
+P45 completes 100 years. The archive now completes 1,671 of 1,674 runs.
+
 **[Eight sediment supply stops resolved in Rust](supply.md).**
-The full archive now completes 1,670 of 1,674 runs.
 
 **[P181 storage and routing divergence corrected in Rust](p181_storage.md).**
 Mixed rotations keep inherited residue and developing perennial roots active.
@@ -1502,8 +1504,7 @@ python3 -B "$p/p181_sowing.py" "$work/trace/log" "$work/stocks"
 
 ## Remaining work
 
-Four original stops remain. Trace the nonfinite peak on the Tahoe
-watchlist P45, then assess V9005 RAP support. Keep the malformed
+Three original stops remain. Assess V9005 RAP support next. Keep the malformed
 P26 slope and P5 climate as rejection cases. The [supply replay](supply.md)
 also records independent sediment and runoff differences on roads.
 Retain the dated and held-row controls. The small warm-start runoff

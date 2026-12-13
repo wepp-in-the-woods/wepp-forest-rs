@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| In progress | [Hillslope support and parity](20261213_hillslope_support/package.md) | [Eight sediment stops resolved](20261213_hillslope_support/supply.md). Trace the nonfinite peak on watchlist P45. Four inputs still stop. |
+| In progress | [Hillslope support and parity](20261213_hillslope_support/package.md) | [P45 melt runon corrected](20261213_hillslope_support/melt.md). Assess V9005 RAP. Three inputs still stop. |
 | Captured | [Diagnostic hillslope inputs](20261213_parity_hillslopes/package.md) | Use the [inventory](../../diagnostics/hillslopes/README.md) for manual replay. |
 | Connected tile supply repaired | [Layer boundary and donor excess](20261213_hourly_tile/package.md) | Trace the independent B2 winter and percolation histories. Matched-input DRAIN checks pass. |
 | Mallorca replayed | [Sediment units and π](20261213_sediment_precision/package.md) | See the [B2 follow-up](20261213_hourly_tile/package.md). |
