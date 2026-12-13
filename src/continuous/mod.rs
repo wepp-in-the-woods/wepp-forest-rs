@@ -1018,12 +1018,14 @@ pub fn run_output(
             transfer.conductivity = accumulate(ks, transfer.conductivity);
             transfer.suction = accumulate(suction, transfer.suction);
             let mut alpha = event::alpha(&surface);
-            transfer.alpha_integral = if prior_length == 0. {
+            let upstream_integral = if prior_length == 0. {
                 0.
             } else {
                 transfer.alpha_integral
-            } + (effective.powf(5. / 3.) - prior_length.powf(5. / 3.))
-                / alpha.powf(2. / 3.);
+            };
+            let distance = effective.powf(5. / 3.) - prior_length.powf(5. / 3.);
+            let with_local_alpha = |value: f32| upstream_integral + distance / value.powf(2. / 3.);
+            transfer.alpha_integral = with_local_alpha(alpha);
             let mut equivalent_alpha = if prior_length == 0. {
                 alpha
             } else {
@@ -1197,95 +1199,6 @@ pub fn run_output(
             } else {
                 surface_volume / total_length
             };
-            let surplus_depth = returnflow * length / effective;
-            // IRS adds WATBAL return to the equivalent-plane peak solve on
-            // a wet multi-OFE day, including when GRNA already produced runoff.
-            // A single hourly OFE uses MIXPEAK's separate return component.
-            let irs_day = if melt_event {
-                liquid > 0.0001
-            } else {
-                liquid > 0.
-            };
-            let peak_surplus =
-                forcing::peak_surplus(surplus_depth, hourly_balance, multiple_ofes, irs_day);
-            let augmented = peak_surplus > 0.;
-            let peak_volume = if augmented {
-                surface_volume
-            } else {
-                storm_volume
-            };
-            let surplus_duration = if prior_length > 0. {
-                duration.max(transfer.excess.duration)
-            } else {
-                duration
-            };
-            let mixed = !multiple_ofes && hourly_balance && returnflow > 0. && irs_day;
-            // A connected multi-OFE runoff group has a single IRS peak solve.
-            // Its per-OFE evaluations cannot advance the shared inverse state.
-            if prior_length == 0.
-                && let Some(origin) = transfer.group_origin.take()
-            {
-                *inverse_origin = origin;
-            }
-            let saved_origin = *inverse_origin;
-            let mut candidate = saved_origin;
-            let forcing = event::PeakForcing {
-                alpha: if augmented { alpha } else { equivalent_alpha },
-                length: contour.map_or(effective, |row| row.length),
-                local_length: surface.length_m,
-                // CONRUN solves the crest peak before QINF removes recession water.
-                storm: if contour.is_some() {
-                    storm
-                } else {
-                    storm_volume / effective
-                },
-                surplus: peak_surplus,
-                rain_duration: surplus_duration,
-            };
-            let ponds = event::multiple_ponds(&rows) || (contour.is_some() && melt_event);
-            let (rain_peak, excess_profile) = if furrow.applied > 0. {
-                (furrow.peak, Default::default())
-            } else if storm == 0. && prior_length > 0. && storm_volume > 0. && !augmented {
-                transfer.excess.runon(
-                    transfer.surface_volume / prior_length,
-                    storm_volume / effective,
-                    effective,
-                    alpha,
-                )
-            } else {
-                // IRS clears DURRE when GRNA produces no local runoff.
-                // ROCHEK runon can still supply volume for the peak solve.
-                let peak_rows = if storm > 0. { rows.as_slice() } else { &[] };
-                forcing.solve(peak_rows, ponds, 3.63e-8, &mut candidate)
-            };
-            // On total reinfiltration ROCHEK backs KPLANE up one OFE. If
-            // GRNA ran on the receiver, TP(2) is now the receiver's flag.
-            let terminating_ponds =
-                (prior_length > 0. && storm == 0. && q == 0. && rows.len() > 1).then_some(ponds);
-            let group_forcing = (multiple_ofes && storm > 0. && q > 0.).then_some(forcing);
-            if q > 0. {
-                transfer.group_origin = Some(candidate);
-            }
-            transfer.excess = excess_profile;
-            let event_duration = if furrow.runoff > 0. && returnflow == 0. {
-                furrow.duration
-            } else if mixed {
-                let peak = event::mixed_peak_from_origin(
-                    &surface,
-                    &rows,
-                    q - returnflow,
-                    max_hourly_return,
-                    saved_origin,
-                );
-
-                (q / peak).min(86400.)
-            } else if rain_peak > 0. {
-                (peak_volume / effective / rain_peak).clamp(1., 86400.)
-            } else if duration > 0. {
-                duration
-            } else {
-                86400.
-            };
             let root_fraction = if plant.root > 0.6 {
                 0.42
             } else if plant.root > 0.3 {
@@ -1394,6 +1307,100 @@ pub fn run_output(
             if !active_growth {
                 plant.update(crop);
             }
+            let surplus_depth = returnflow * length / effective;
+            // IRS adds WATBAL return to the equivalent-plane peak solve on
+            // a wet multi-OFE day, including when GRNA already produced runoff.
+            // A single hourly OFE uses MIXPEAK's separate return component.
+            let irs_day = if melt_event {
+                liquid > 0.0001
+            } else {
+                liquid > 0.
+            };
+            let peak_surplus =
+                forcing::peak_surplus(surplus_depth, hourly_balance, multiple_ofes, irs_day);
+            let augmented = peak_surplus > 0.;
+            let peak_volume = if augmented {
+                surface_volume
+            } else {
+                storm_volume
+            };
+            if augmented {
+                alpha = forcing::return_flow_alpha(&surface, plant.height);
+                // EPLANE on the next connected OFE reads the new ALPHAY.
+                transfer.alpha_integral = with_local_alpha(alpha);
+            }
+            let surplus_duration = if prior_length > 0. {
+                duration.max(transfer.excess.duration)
+            } else {
+                duration
+            };
+            let mixed = !multiple_ofes && hourly_balance && returnflow > 0. && irs_day;
+            // A connected multi-OFE runoff group has a single IRS peak solve.
+            // Its per-OFE evaluations cannot advance the shared inverse state.
+            if prior_length == 0.
+                && let Some(origin) = transfer.group_origin.take()
+            {
+                *inverse_origin = origin;
+            }
+            let saved_origin = *inverse_origin;
+            let mut candidate = saved_origin;
+            let forcing = event::PeakForcing {
+                alpha: if augmented { alpha } else { equivalent_alpha },
+                length: contour.map_or(effective, |row| row.length),
+                local_length: surface.length_m,
+                // CONRUN solves the crest peak before QINF removes recession water.
+                storm: if contour.is_some() {
+                    storm
+                } else {
+                    storm_volume / effective
+                },
+                surplus: peak_surplus,
+                rain_duration: surplus_duration,
+            };
+            let ponds = event::multiple_ponds(&rows) || (contour.is_some() && melt_event);
+            let (rain_peak, excess_profile) = if furrow.applied > 0. {
+                (furrow.peak, Default::default())
+            } else if storm == 0. && prior_length > 0. && storm_volume > 0. && !augmented {
+                transfer.excess.runon(
+                    upstream_volume / prior_length,
+                    storm_volume / effective,
+                    effective,
+                    alpha,
+                )
+            } else {
+                // IRS clears DURRE when GRNA produces no local runoff.
+                // ROCHEK runon can still supply volume for the peak solve.
+                let peak_rows = if storm > 0. { rows.as_slice() } else { &[] };
+                forcing.solve(peak_rows, ponds, 3.63e-8, &mut candidate)
+            };
+            // On total reinfiltration ROCHEK backs KPLANE up one OFE. If
+            // GRNA ran on the receiver, TP(2) is now the receiver's flag.
+            let terminating_ponds =
+                (prior_length > 0. && storm == 0. && q == 0. && rows.len() > 1).then_some(ponds);
+            let group_forcing = (multiple_ofes && storm > 0. && q > 0.).then_some(forcing);
+            if q > 0. {
+                transfer.group_origin = Some(candidate);
+            }
+            transfer.excess = excess_profile;
+            let event_duration = if furrow.runoff > 0. && returnflow == 0. {
+                furrow.duration
+            } else if mixed {
+                let peak = event::mixed_peak_from_origin(
+                    &surface,
+                    &rows,
+                    q - returnflow,
+                    max_hourly_return,
+                    saved_origin,
+                );
+
+                (q / peak).min(86400.)
+            } else if rain_peak > 0. {
+                (peak_volume / effective / rain_peak).clamp(1., 86400.)
+            } else if duration > 0. {
+                duration
+            } else {
+                86400.
+            };
             let chemistry = column.flows.as_mut().map(|log| {
                 let (heat, roots) = perennial
                     .as_ref()

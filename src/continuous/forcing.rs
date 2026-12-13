@@ -29,6 +29,16 @@ pub(super) fn peak_surplus(depth: f32, hourly: bool, multiple: bool, local_event
     }
 }
 
+// IRS calls FRCFAC and RDAT again after WATBAL adds surface return.
+// Growth has updated height, while cover and rill geometry still belong
+// to the entering surface used for GRNA and QINF.
+pub(super) fn return_flow_alpha(surface: &event::Surface, canopy_height_m: f32) -> f32 {
+    event::alpha(&event::Surface {
+        canopy_height_m,
+        ..*surface
+    })
+}
+
 impl Transfer {
     pub(super) fn disaggregate(
         &mut self,
@@ -83,6 +93,61 @@ impl Transfer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn roads_return_flow_uses_growth_between_the_two_friction_calls() {
+        // Forest IRS, roads-broad-site_cap, 2009/126, OFE 3. FRCFAC sees
+        // the same rill geometry twice, with PTGRP in between.
+        let surface = event::Surface {
+            canopy_height_m: 2.0284946,
+            max_height_m: 6.,
+            max_live_friction: 6.,
+            initial_roughness_m: 0.1,
+            roughness_m: 0.006,
+            interrill_cover: 0.008616149,
+            rill_cover: 0.008616149,
+            rill_spacing_m: 1.,
+            rill_width_m: 0.19688976,
+            length_m: 39.62,
+            slope: 0.25625,
+        };
+        let alpha = return_flow_alpha(&surface, 2.9481306);
+        assert!((event::alpha(&surface) - 1.9078324).abs() < 1e-6);
+        assert!((alpha - 1.766438).abs() < 1e-6);
+
+        // Active interval endpoints and unaugmented rates from GRNA.
+        let mut rows = vec![event::Row::default()];
+        for (time, rate) in [
+            (164.68407, 0.),
+            (486.3533, 3.3965443e-7),
+            (600., 7.730477e-6),
+            (819.3052, 7.9333395e-6),
+            (1226.8046, 5.3358117e-6),
+            (1752.1615, 2.6823384e-6),
+        ] {
+            let last = rows.last().unwrap();
+            rows.push(event::Row {
+                time,
+                excess: last.excess + (time - last.time) * rate,
+                ..Default::default()
+            });
+        }
+        let runoff = 0.008654713;
+        let surplus = 0.0043801735;
+        let forcing = event::PeakForcing {
+            alpha,
+            length: 105.149994,
+            local_length: surface.length_m,
+            storm: runoff - surplus,
+            surplus,
+            rain_duration: 22320.,
+        };
+        let mut origin = 1515.8328438123426;
+        let (peak, _) = forcing.solve(&rows, true, 3.63e-8, &mut origin);
+        let duration = runoff / peak;
+        assert!((duration - 975.202).abs() < 0.001, "{duration}");
+        assert!((30.488411 * 3600. / duration - 112.549).abs() < 0.0005);
+    }
 
     #[test]
     fn tahoe_return_flow_keeps_the_connected_duration_across_dry_planes() {
