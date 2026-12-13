@@ -1,6 +1,6 @@
 # Hillslope support and parity
 
-**[RAP root stock corrected and V9005 replayed](rap_parity.md).** MIPA and six controls complete. The archive now completes 1,672 of 1,674 runs.
+**[RAP root stock corrected and V9005 replayed](rap_parity.md).** MIPA and six controls complete. Rust completes 1,672 archive runs. The [two malformed inputs](#expected-input-failures) must fail in both models.
 
 **[Connected snowmelt corrected in both models](melt.md).**
 P45 completes 100 years. The P45 revision completed 1,671 of 1,674 runs.
@@ -1504,10 +1504,39 @@ cmp "$work/cases/stock/rust/daily.csv" "$work/daily"
 python3 -B "$p/p181_sowing.py" "$work/trace/log" "$work/stocks"
 ```
 
+## Expected input failures
+
+The Rust archive sweep completed 1,672 runs and failed on the two
+deliberately retained malformed decks. Replayed both from 2020 with
+Rust `140c9f1` and the GNU Fortran builds of `wepp_hill` and `wepp`
+from Forest `a6db5c9eb`. Each deck requests six years without chemistry.
+Both models must fail on the original inputs. Discard partial files
+and leave hydrology comparisons blank.
+
+| Manual case | First malformed field | Rust exit 1 | Forest, both executables |
+|---|---|---|---|
+| 10 · [P26](../../../diagnostics/hillslopes/forest/srivas42_claustrophobic_shortcut_p26/p26.slp#L9), daily, V7778 | OFE 3 starts with two positions at 0.0000. Positions must increase strictly. | `erosion.wave1.slope_point_order` after 157 daily rows | `PROFIL` divides by a zero position difference at `src/profil.for:57`. |
+| 11 · [P5](../../../diagnostics/hillslopes/forest/up_pedantry_h5/p5.cli#L2079), hourly, V9002 | Dew point is NaN on August 25, 2025 (day 237) and the following 128 days. | `CLIM-RUNTIME-E-005` for `tdpt=NaN` before any daily rows | `EVAPPM` compares the NaN on OFE 1 at `src/evappm.for:195`. The `EVP_U035_TDPT` observation confirms day 237. |
+
+Both Forest runs per deck ended with SIGFPE (Python return code −8)
+without a success marker. That crash is a limitation of the observed
+build. A controlled input error would also meet the rejection requirement.
+
+From the Rust repository root, set NATIVE to a rebuilt Forest executable.
+The [replay](replay.py) reports each model's status in results.csv. Its
+own exit code indicates whether the diagnostic ran.
+
+```sh
+cargo build --release --locked
+work=$(mktemp -d)
+python3 -B docs/work-packages/20261213_hillslope_support/replay.py \
+    "$work/check" "$NATIVE" "$NATIVE" --only 10 11
+cat "$work/check/results.csv"
+```
+
 ## Remaining work
 
-[RAP and V9005](rap_parity.md) now complete. Keep the malformed
-P26 slope and P5 climate as rejection cases. The [supply replay](supply.md)
+The [supply replay](supply.md)
 also records independent sediment and runoff differences on roads.
 Retain the dated and held-row controls. The small warm-start runoff
 difference is accepted. Surge and cutback remain separate investigations.

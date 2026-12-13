@@ -6,6 +6,10 @@ the identifier. A number such as P1 is local to a project or experiment.
 probes and hillslopes whose Forest passes supplied watershed comparisons.
 A listing implies neither successful execution nor agreement.
 
+[Two malformed decks must fail in both models](../../docs/work-packages/20261213_hillslope_support/package.md#expected-input-failures).
+Keep the duplicate P26 slope position and the P5 NaN dew points intact.
+Exclude partial outputs from hydrology totals.
+
 ## Replay in scratch
 
 From the repository root, verify the archive and stage a copy. Native WEPP
