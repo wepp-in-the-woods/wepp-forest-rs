@@ -22,6 +22,7 @@ pub struct Layer {
     pub frost_k: f32,
     pub frost_mean_k: f32,
     lateral_k: f32,
+    coca: f32,
     threshold: f32,
     hk: f32,
 }
@@ -31,11 +32,13 @@ pub(super) enum Flow {
     Down(usize, f32),
     Up(usize, f32),
     Lateral(usize, f32),
+    Tile(usize, f32),
 }
 pub struct Column {
     pub(super) flows: Option<Vec<Flow>>,
     pub layers: Vec<Layer>,
     bottom: BottomBoundary,
+    daily_anisotropy: Option<f32>,
     floor: Option<f32>,
 }
 enum BottomBoundary {
@@ -125,7 +128,7 @@ impl Column {
         let soil = profile.ofes.get(index).ok_or("missing OFE soil")?;
         let derived = profile.datver == SoilDatver::V2006_2;
         let legacy_footer = matches!(profile.datver, SoilDatver::V2006_2 | SoilDatver::V7777);
-        if legacy_footer && (!hourly || channel) {
+        if legacy_footer && ((!hourly && !derived) || channel) {
             return Err(
                 "Legacy restrictive-layer replay requires an hourly cropland hillslope".into(),
             );
@@ -143,7 +146,7 @@ impl Column {
         };
         if profile.ksflag
             && !channel
-            && (!hourly || (!legacy_footer && profile.datver != SoilDatver::V7778))
+            && ((!hourly && !derived) || (!legacy_footer && profile.datver != SoilDatver::V7778))
         {
             return Err("unsupported internal hillslope conductivity adjustment".into());
         }
@@ -354,6 +357,7 @@ impl Column {
                             - 1.4 * om),
                 ),
                 lateral_k: lateral_conductivity / last_width,
+                coca: 1. - oca / 100.,
                 threshold: fc + oca / 100. * dz,
                 hk: -2.655 / (fc / ul).log10(),
             };
@@ -379,6 +383,16 @@ impl Column {
             flows: None,
             layers,
             bottom,
+            // INPUT 2006.2 stores anisotropy in the second footer field.
+            daily_anisotropy: derived.then(|| {
+                bed.map_or(1., |b| {
+                    if b.ui_bdrkth_mm < 0. {
+                        25.
+                    } else {
+                        b.ui_bdrkth_mm as f32
+                    }
+                })
+            }),
             floor,
         })
     }
@@ -475,9 +489,44 @@ impl Column {
         }
         deep
     }
-    // WATBAL daily (soil versions >=7778). FCDEP counts the wet layers
-    // contiguous from the surface. The conductivity mean includes every wet layer.
-    pub fn drain_daily(&mut self, input: f32, slope: f32, length: f32) -> (f32, f32) {
+    // Forest 86924d1f WATBAL and WATBAL_HOURLY call DRAIN after redistribution.
+    fn withdraw_tile(&mut self, pipe: Option<&super::tile::Pipe>, hours: f32) -> f32 {
+        let Some(pipe) = pipe else { return 0. };
+        let mut bottom = 0.;
+        let mut profile: Vec<_> = self
+            .layers
+            .iter()
+            .map(|l| {
+                bottom += l.dz;
+                super::tile::Layer {
+                    bottom,
+                    thickness: l.dz,
+                    storage: l.st,
+                    ice: l.ice,
+                    field_capacity: l.fc,
+                    coca: l.coca,
+                    conductivity: l.frost_mean_k,
+                }
+            })
+            .collect();
+        let result = super::tile::drain(&mut profile, pipe, hours);
+        for (i, depth) in result.donors {
+            self.layers[i].st = profile[i].storage;
+            if let Some(log) = &mut self.flows {
+                log.push(Flow::Tile(i, depth));
+            }
+        }
+        result.depth
+    }
+    // WATBAL counts every wet layer for 2006, only contiguous surface
+    // layers for >=7778. The conductivity mean includes every wet layer.
+    pub fn drain_daily(
+        &mut self,
+        input: f32,
+        slope: f32,
+        length: f32,
+        pipe: Option<&super::tile::Pipe>,
+    ) -> (f32, f32, f32) {
         for i in (1..self.layers.len()).rev() {
             let layer = &mut self.layers[i];
             let limit = if input > 1e-6 {
@@ -494,13 +543,17 @@ impl Column {
             }
             self.layers[i - 1].st += excess;
         }
+        let tile = self.withdraw_tile(pipe, 24.);
         let wet = |l: &Layer| l.st >= (l.threshold - l.ice).max(0.);
-        let depth: f32 = self
-            .layers
-            .iter()
-            .take_while(|l| wet(l))
-            .map(|l| l.dz)
-            .sum();
+        let depth: f32 = if self.daily_anisotropy.is_some() {
+            self.layers.iter().filter(|l| wet(l)).map(|l| l.dz).sum()
+        } else {
+            self.layers
+                .iter()
+                .take_while(|l| wet(l))
+                .map(|l| l.dz)
+                .sum()
+        };
         let mut lateral = 0.;
         if depth > 0. {
             let mut thickness = 0.;
@@ -517,10 +570,18 @@ impl Column {
                 } else {
                     1.
                 };
-                transmissivity += l.ks * fx * l.dz;
+                let k = if self.daily_anisotropy.is_some() {
+                    l.frost_mean_k
+                } else {
+                    l.ks
+                };
+                transmissivity += k * fx * l.dz;
             }
-            let requested =
-                depth * (86400. * (transmissivity / thickness)) * slope.atan().sin() / length;
+            let requested = depth
+                * self.daily_anisotropy.unwrap_or(1.)
+                * (86400. * (transmissivity / thickness))
+                * slope.atan().sin()
+                / length;
             let mut remaining = requested;
             for (i, l) in self.layers.iter_mut().enumerate() {
                 let available = (l.st - (l.threshold - l.ice).max(0.)).max(0.);
@@ -538,7 +599,7 @@ impl Column {
         let l = &mut self.layers[0];
         let excess = (l.st - (l.ul - l.ice).max(0.)).max(0.);
         l.st -= excess;
-        (lateral, excess)
+        (lateral, excess, tile)
     }
     fn has_lateral_drainage_support(&self, i: usize) -> bool {
         self.layers
@@ -547,6 +608,15 @@ impl Column {
     }
 
     pub fn drain(&mut self, slope: f32, length: f32) -> (f32, f32) {
+        let (lat, surface, _) = self.drain_hourly(slope, length, None);
+        (lat, surface)
+    }
+    pub fn drain_hourly(
+        &mut self,
+        slope: f32,
+        length: f32,
+        pipe: Option<&super::tile::Pipe>,
+    ) -> (f32, f32, f32) {
         for i in (1..self.layers.len()).rev() {
             let l = &mut self.layers[i];
             let excess = (l.st - l.ul + l.ice).max(0.);
@@ -559,6 +629,7 @@ impl Column {
             self.layers[i - 1].st += excess;
         }
         let mut transmissivity = 0.;
+        let tile = self.withdraw_tile(pipe, 1.);
         let mut wet_depth = 0.;
         let mut conducting_depth = 0.;
         let mut drainable = 0.;
@@ -608,7 +679,7 @@ impl Column {
             0.
         };
         l.st -= surface;
-        (lateral - left, surface)
+        (lateral - left, surface, tile)
     }
 }
 
@@ -641,6 +712,72 @@ pub(super) fn accumulate_rain_energy(total: &mut f32, shape: &[(f32, f32)]) {
 mod tests {
     use super::*;
     use openwepp_input_contract::parsers::soil as input;
+
+    #[test]
+    fn daily_2006_counts_wet_layers_below_dry_surface() {
+        let profile = input::parse_soil(
+            "2006.2\nprobe\n1 1\n'Soil' 'sandy loam' 1 .1 .75 400000 .00014 2 15\n400 65 10 5 15 25\n1 3 .01\n",
+            Default::default()).unwrap();
+        let mut c = Column::new(&profile, 0, false).unwrap();
+        for l in &mut c.layers {
+            l.st = l.fc;
+        }
+        let b = c.layers.last_mut().unwrap();
+        b.st = b.ul;
+        b.frost_mean_k = 1e-6;
+        let expected = b.dz * 3. * 86400. * 1e-6 * 0.01_f32.atan().sin() / 100.;
+        let (lat, _, tile) = c.drain_daily(0., 0.01, 100., None);
+        assert!((lat - expected).abs() < 1e-9);
+        assert_eq!(tile, 0.);
+    }
+
+    #[test]
+    fn tile_precedes_lateral_and_conserves_frozen_adjusted_supply() {
+        let profile = input::parse_soil(
+            include_str!("../../examples/delicate-game/p1.sol"),
+            input::SoilParserOptions {
+                mode: input::ParserMode::Compatibility,
+                allow_legacy_aliases: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let pipe = super::super::tile::Pipe {
+            depth: 0.15,
+            diameter: 0.05,
+            spacing: 2.,
+            capacity_per_day: 0.0024,
+        };
+        for hourly in [false, true] {
+            let mut c = Column::new(&profile, 0, hourly).unwrap();
+            c.flows = Some(vec![]);
+            for l in &mut c.layers {
+                l.coca = 1.;
+                l.threshold = l.fc;
+                l.st = l.ul;
+                l.frost_mean_k = 1e-5;
+                l.lateral_k = 1e-5;
+            }
+            // A frozen donor with no excess relative to unfrozen FC.
+            c.layers[1].st = c.layers[1].fc;
+            c.layers[1].ice = 0.00005;
+            let start = c.total();
+            let (lat, surface, tile) = if hourly {
+                c.drain_hourly(0.1, 100., Some(&pipe))
+            } else {
+                c.drain_daily(0., 0.1, 100., Some(&pipe))
+            };
+            assert_eq!(tile, pipe.capacity_per_day / if hourly { 24. } else { 1. });
+            assert!(lat > 0.);
+            assert!((start - c.total() - tile - lat - surface).abs() < 1e-7);
+            let log = c.flows.unwrap();
+            assert!(matches!(
+                &log[..],
+                [Flow::Tile(1, _), Flow::Tile(0, _), Flow::Lateral(..), ..]
+            ));
+            assert!((c.layers[1].st - (c.layers[1].fc - c.layers[1].ice)).abs() < 1e-9);
+        }
+    }
 
     #[test]
     fn rain_energy_tracks_each_interval_from_time_zero() {

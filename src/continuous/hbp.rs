@@ -65,6 +65,7 @@ fn scaled(v: f64) -> i64 {
     (v / 1e-9).round() as i64
 }
 pub(super) struct Record {
+    pub tile_volume: f32,
     pub flux: crate::pass_day::HillDay,
     pub det: f64,
     pub dep: f64,
@@ -164,7 +165,7 @@ impl Writer {
             0u8
         } else if r.flux.surface > 0. {
             2
-        } else if r.flux.lateral > 0. {
+        } else if r.flux.lateral > 0. || r.tile_volume > 0. {
             1
         } else {
             0
@@ -186,8 +187,8 @@ impl Writer {
                 p,
                 scaled((r.flux.lateral / r.area).into()),
                 scaled(r.flux.lateral.into()),
-                0i64,
-                0i64
+                scaled((r.tile_volume / r.area).into()),
+                scaled(r.tile_volume.into())
             );
         }
         if kind == 2 {

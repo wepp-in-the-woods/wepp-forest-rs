@@ -1584,6 +1584,10 @@ impl Frost {
             Self::derived_frost_depths_from_fine_state(&self.fine)
         }
     }
+    pub(super) fn thaw_storage(&self) -> f32 {
+        self.ponded + self.bottom_water
+    }
+
     pub(super) fn pass_state(&self, infiltration_enabled: bool) -> PassFrost {
         let depths = self.front_depths();
         let layers = self

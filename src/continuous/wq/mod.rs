@@ -84,6 +84,7 @@ struct Flux {
     lateral_in: f64,
     runoff: f64,
     sediment: f64,
+    tile: f64,
     lateral: f64,
     bottom: f64,
     denit: f64,
@@ -119,7 +120,7 @@ impl Species {
             + self.snow.iter().sum::<f64>()
             + self.soil.iter().map(|s| s.total()).sum::<f64>()
     }
-    fn write(&self, out: &mut impl Write, key: &str) -> Result<()> {
+    fn write(&self, out: &mut impl Write, key: &str, tiles: bool) -> Result<()> {
         let f = &self.flux;
         let closing = self.total();
         let source = f.applied
@@ -134,6 +135,7 @@ impl Species {
             + f.runoff
             + f.sediment
             + f.lateral
+            + f.tile
             + f.bottom
             + f.denit
             + f.volatile
@@ -210,6 +212,9 @@ impl Species {
             }
             write!(out, ",{x:.16e}")?;
         }
+        if tiles {
+            write!(out, ",{:.16e}", f.tile)?;
+        }
         writeln!(out)?;
         Ok(())
     }
@@ -227,6 +232,7 @@ struct State {
     last_depth: f64,
 }
 pub(super) struct Simulation {
+    tiles: bool,
     config: Config,
     sites: Vec<State>,
     annual: f64,
@@ -239,6 +245,7 @@ pub(super) struct Simulation {
 }
 impl Simulation {
     pub fn open(
+        tiles: bool,
         first: i32,
         years: usize,
         count: usize,
@@ -322,9 +329,11 @@ impl Simulation {
         );
         writeln!(
             out,
-            "year,month,day,julian_day,ofe,area_ha,outlet,top_temp_c,biomass_kg_ha,root_mm,species,operations,opening,closing,applied,wet,dry,fixation,residue_added,residue_removed,burial,surface_in,sediment_in,lateral_in,runoff,sediment,lateral_out,bottom,gas,denitrification,volatilization,decay,harvest,grazed,returned,uptake,mineralized,immobilized,nitrified,sorption,washoff,demand,vertical,plant,surface,snow,stress,residual,scaled_residual,mobile,ammonium,fresh,active_organic,stable_organic,sorbed,fixed"
+            "year,month,day,julian_day,ofe,area_ha,outlet,top_temp_c,biomass_kg_ha,root_mm,species,operations,opening,closing,applied,wet,dry,fixation,residue_added,residue_removed,burial,surface_in,sediment_in,lateral_in,runoff,sediment,lateral_out,bottom,gas,denitrification,volatilization,decay,harvest,grazed,returned,uptake,mineralized,immobilized,nitrified,sorption,washoff,demand,vertical,plant,surface,snow,stress,residual,scaled_residual,mobile,ammonium,fresh,active_organic,stable_organic,sorbed,fixed{}",
+            if tiles { ",tile" } else { "" }
         )?;
         Ok(Some(Self {
+            tiles,
             config,
             sites: vec![],
             annual,
@@ -570,7 +579,7 @@ impl Simulation {
             host.root_mm
         );
         for s in &state.species {
-            s.write(&mut self.out, &key)?;
+            s.write(&mut self.out, &key, self.tiles)?;
             if let Some(w) = self.profiles.as_mut() {
                 let mut bottom = 0.;
                 for (j, pool) in s.soil.iter().enumerate() {

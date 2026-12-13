@@ -102,7 +102,7 @@ def water_history(forest_path, rust_path):
             day = date(start + int(row["simulation_year"]) - 1, 1, 1) + timedelta(days=int(row["julian_day"])-1)
             ep, evap, deep = (float(row[name]) for name in ("transpiration_mm", "evaporation_mm", "deep_percolation_mm"))
             imports = float(row["subsurface_runon_mm"]) + float(row["surface_runon_mm"])
-            exports = float(row["qofe_mm"]) + float(row["lateral_flow_mm"]) + ep + evap + deep
+            exports = float(row["qofe_mm"]) + float(row["lateral_flow_mm"]) + float(row.get("tile_mm", 0)) + ep + evap + deep
             yield (day.isoformat(), int(row["ofe"])), float(row["precipitation_mm"]), imports, exports, float(row["soil_water_total_mm"]), float(row["snow_water_mm"]), ep, evap, deep
 
     with forest_path.open() as stream:

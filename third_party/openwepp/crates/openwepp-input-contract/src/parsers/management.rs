@@ -2714,7 +2714,11 @@ fn validate_cross_section_references(
                     validate_reference("tilseq", data.tilseq, counts.nseq)?;
                 }
                 validate_reference("conset", data.conset, counts.ncnt)?;
-                validate_reference("drset", data.drset, counts.ndrain)?;
+                // Forest INFILE accepts zero for an inactive crop phase even
+                // when another phase or OFE has a pipe (drseq1 in 86924d1f).
+                if mode != ParseMode::Compatibility || data.drset != 0 {
+                    validate_reference("drset", data.drset, counts.ndrain)?;
+                }
             }
             YearlyScenarioData::Forest(data) => {
                 // Forest itype references a forest plant scenario; the

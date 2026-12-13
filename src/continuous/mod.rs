@@ -27,6 +27,7 @@ use std::{error::Error, fs, io::Write, path::Path};
 
 #[derive(Clone, Copy)]
 struct CropPhase<'a> {
+    pipe: Option<tile::Pipe>,
     contour: Option<contour::Contour>,
     crop_type: usize,
     crop: &'a PlantCroplandData,
@@ -73,6 +74,7 @@ struct Transfer {
     surface_volume: f32,
     storm_volume: f32,
     lateral_volume: f32,
+    tile_volume: f32,
     recharge_volume: f32,
 
     length: f32,
@@ -119,6 +121,9 @@ struct Daily {
     irs_weather: bool,
     q: f32,
     upstream: f32,
+    winter_trace: f32,
+    storage_change: f64,
+    tile: f32,
     water: [f32; 13],
 }
 
@@ -212,7 +217,18 @@ pub fn run_output(
         .map(|p| p.slplen as f32 * p.fwidth as f32)
         .sum::<f32>();
     let mut diam = [0.; 5];
+    let slots_for = |index| {
+        mg.schedule
+            .slots
+            .iter()
+            .filter(move |slot| slot.ofe_index == index)
+            .take(years)
+    };
+    let tiles = (0..slope.ofes.len()).flat_map(slots_for).flat_map(|slot| &slot.yearly_refs).any(|i| {
+        matches!(&mg.registries.yearlies[i - 1].data, YearlyScenarioData::Cropland(y) if y.drset != 0)
+    });
     let mut quality = wq::Simulation::open(
+        tiles,
         climate.metadata.ibyear,
         years,
         slope.ofes.len(),
@@ -283,15 +299,10 @@ pub fn run_output(
         } else {
             None
         };
+        let depth: f32 = column.layers.iter().map(|l| l.dz).sum();
         let mut crops = Vec::new();
         let mut heat_by_type = vec![None; mg.registries.plants.len()];
-        for slot in mg
-            .schedule
-            .slots
-            .iter()
-            .filter(|slot| slot.ofe_index == index)
-            .take(years)
-        {
+        for slot in slots_for(index) {
             let mut phases = Vec::new();
             for index in &slot.yearly_refs {
                 let YearlyScenarioData::Cropland(y) = &mg.registries.yearlies[index - 1].data
@@ -302,9 +313,7 @@ pub fn run_output(
                 let PlantScenarioData::Cropland(crop) = &scenario.data else {
                     return Err("expected cropland plant".into());
                 };
-                if y.drset != 0 {
-                    return Err("unsupported drainage schedule".into());
-                }
+                let pipe = tile::select(&mg.registries.drains, y.drset, depth)?;
                 let contour = if y.conset == 0 {
                     None
                 } else {
@@ -378,6 +387,7 @@ pub fn run_output(
                     heat_units::gdmax(1, 365, &climate.monthly, crop.canopy_line[3] as f32)?
                 };
                 phases.push(CropPhase {
+                    pipe,
                     contour,
                     crop_type: y.itype,
                     branch: &y.branch,
@@ -451,7 +461,6 @@ pub fn run_output(
         if first_perennial.is_some() && dynamic_perennials {
             annual_state.water_stress = 1.;
         }
-        let depth: f32 = column.layers.iter().map(|l| l.dz).sum();
         if let Some(dates) = first_annual {
             if !first.fallow && dates.jdplt > dates.jdharv && ini.base_line[1] > 0. {
                 annual_state.establish(
@@ -467,6 +476,9 @@ pub fn run_output(
         top_widths.push(f64::from(width.min(spacing)));
         initials.push(ini);
         let snow_params = &snow_params;
+        // Carry closing stocks across calendar years, including water held
+        // outside the profile by interception and the winter routine.
+        let mut stored = f64::from(column.total()) + f64::from(pack.swe());
         let mut ifrost = erosion::ErosionIfrostCarry::unfrozen();
         let step = move |d: &openwepp_climate_runtime_adapter::SharedNoBreakpointForcing,
                          year: usize,
@@ -924,6 +936,7 @@ pub fn run_output(
             }
             let storm_volume = q * effective;
             let fin = throughfall + (transfer.storm_volume - storm_volume) / length;
+            let mut tile = 0.;
             let mut lateral = 0.;
             let mut deep = 0.;
             let mut ep = 0.;
@@ -996,11 +1009,12 @@ pub fn run_output(
                         es = soil_evap + residue_evap;
                     }
                 }
-                let (lat, overflow) = if hourly_balance {
-                    column.drain(gradient, length)
+                let (lat, overflow, drained) = if hourly_balance {
+                    column.drain_hourly(gradient, length, phase.pipe.as_ref())
                 } else {
-                    column.drain_daily(daily_fin, gradient, length)
+                    column.drain_daily(daily_fin, gradient, length, phase.pipe.as_ref())
                 };
+                tile += drained;
                 lateral += lat;
                 returnflow += overflow;
                 if hourly_balance {
@@ -1110,6 +1124,9 @@ pub fn run_output(
             transfer.length = effective;
             transfer.surface_volume = surface_volume;
             transfer.storm_volume = storm_volume;
+            // WSHPAS multiplies in this order. Collect each local outlet once,
+            // independent of the lateral water passed to the next OFE.
+            transfer.tile_volume += tile * length * plane.fwidth as f32;
             transfer.lateral_volume = lateral * area;
             transfer.recharge_volume += deep * plane.fwidth as f32 * length;
             let prior_cover = plant.cover;
@@ -1243,7 +1260,20 @@ pub fn run_output(
                     annual_state.water_stress = 1.;
                 }
             }
+            let closing = f64::from(column.total())
+                + f64::from(pack.swe())
+                + f64::from(annual_state.carry)
+                + f64::from(frost.as_ref().map_or(0., frost::Frost::thaw_storage));
+            let storage_change = closing - stored;
+            stored = closing;
             Ok(Daily {
+                winter_trace: if melt_event && rain_m <= winter::TRACE_LIMIT {
+                    rain_m
+                } else {
+                    0.
+                },
+                storage_change,
+                tile,
                 contour,
                 harvest,
                 chemistry,
@@ -1328,7 +1358,8 @@ pub fn run_output(
         if !binary {
             writeln!(
                 out,
-                "year,day,surface_m3,lateral_m3,baseflow_m3,sediment_kg"
+                "year,day,surface_m3,lateral_m3,baseflow_m3,sediment_kg{}",
+                if tiles { ",tile_m3" } else { "" }
             )?;
         }
     } else if mode == Output::Harvest {
@@ -1344,7 +1375,12 @@ pub fn run_output(
     } else {
         writeln!(
             out,
-            "ofe,simulation_year,julian_day,precipitation_mm,runoff_mm,snow_water_mm,lateral_flow_mm,soil_water_total_mm,liquid_input_mm,storm_runoff_mm,transpiration_mm,evaporation_mm,deep_percolation_mm,surface_runon_mm,subsurface_runon_mm,qofe_mm,rill_width_m,sed_leave_kg_m,peak_mm_h"
+            "ofe,simulation_year,julian_day,precipitation_mm,runoff_mm,snow_water_mm,lateral_flow_mm,soil_water_total_mm,liquid_input_mm,storm_runoff_mm,transpiration_mm,evaporation_mm,deep_percolation_mm,surface_runon_mm,subsurface_runon_mm,qofe_mm,rill_width_m,sed_leave_kg_m,peak_mm_h{}",
+            if tiles {
+                ",storage_change_mm,winter_trace_mm,tile_mm"
+            } else {
+                ""
+            }
         )?;
     }
 
@@ -1497,11 +1533,12 @@ pub fn run_output(
                     } else {
                         0.
                     };
-                    let lateral = if event || transfer.lateral_volume > 0.01 {
-                        transfer.lateral_volume
-                    } else {
-                        0.
-                    };
+                    let lateral =
+                        if event || transfer.tile_volume > 0. || transfer.lateral_volume > 0.01 {
+                            transfer.lateral_volume
+                        } else {
+                            0.
+                        };
                     if binary {
                         let length = slope.ofes.iter().map(|p| p.slplen as f32).sum::<f32>();
                         let mann =
@@ -1516,6 +1553,7 @@ pub fn run_output(
                         };
                         let fractions = boundary.as_ref().map_or([0.; 5], |b| b.fractions);
                         let r = hbp::Record {
+                            tile_volume: transfer.tile_volume,
                             year: d.year,
                             day: julian as u16,
                             flux: crate::pass_day::HillDay {
@@ -1541,11 +1579,15 @@ pub fn run_output(
                             writer.append(&r, &state, climate.metadata.ibyear, 366)?;
                         }
                     } else {
-                        writeln!(
+                        write!(
                             out,
                             "{},{julian},{volume},{lateral},{previous_base},{mass}",
                             d.year
                         )?;
+                        if tiles {
+                            write!(out, ",{}", transfer.tile_volume)?;
+                        }
+                        writeln!(out)?;
                     }
                 }
                 continue;
@@ -1579,7 +1621,17 @@ pub fn run_output(
             for value in water {
                 write!(out, ",{}", value)?;
             }
-            writeln!(out, ",{},{},{}", widths[index], sediment, peak * 3.6e6)?;
+            write!(out, ",{},{},{}", widths[index], sediment, peak * 3.6e6)?;
+            if tiles {
+                write!(
+                    out,
+                    ",{},{},{}",
+                    day.storage_change * 1000.,
+                    day.winter_trace * 1000.,
+                    day.tile * 1000.
+                )?;
+            }
+            writeln!(out)?;
         }
     }
     if let Some(sim) = quality {

@@ -6,7 +6,7 @@ class Inlet(unittest.TestCase):
     def setUp(self):
         self.rows = [
             dict(year=2016, month=2, day=29, julian_day=60, ofe=i, outlet=int(i == 2),
-                 area_ha=2 if i == 1 else 0.5, species=s, bottom=99,
+                 area_ha=2 if i == 1 else 0.5, species=s, bottom=99, tile=88,
                  surface_in=4*(i-1), sediment_in=8*(i-1), lateral_in=12*(i-1),
                  runoff=1, sediment=2, lateral_out=3)
             for i in (1, 2) for s in (1, 2, 5)

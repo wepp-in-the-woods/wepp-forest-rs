@@ -4,6 +4,7 @@ use super::solar::*;
 use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Day;
 use openwepp_input_contract::parsers::snow::SnowParseOutput;
 
+pub(super) const TRACE_LIMIT: f32 = 0.0001;
 const MAX_SNOW_DENSITY: f32 = 522.;
 const CLIGEN_WIND_HEIGHT_M: f32 = 10.;
 
@@ -70,7 +71,7 @@ impl Snow {
             *previous_temp = temp;
             frost_hour(temp, surface_air, radiation, self.depth, self.density);
             let precip_m = (day.prcp * 1000.) as f32 * 0.001;
-            let water = if precip_m > 0.0001 && h >= start && h < start + dur {
+            let water = if precip_m > TRACE_LIMIT && h >= start && h < start + dur {
                 precip_m / dur
             } else {
                 0.

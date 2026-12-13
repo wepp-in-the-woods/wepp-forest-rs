@@ -1,5 +1,5 @@
 //! Forest 86924d1f src/drain.for and the water table scan in src/watbal.for.
-//! Isolated step for an active drainage schedule. Lengths in m, conductivity in m/s.
+//! Hydraulic step for an active drainage schedule. Lengths in m, conductivity in m/s.
 #[derive(Clone, Copy)]
 pub struct Layer {
     pub bottom: f32,
@@ -17,11 +17,43 @@ impl Layer {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct Pipe {
     pub depth: f32,
     pub spacing: f32,
     pub diameter: f32,
     pub capacity_per_day: f32,
+}
+
+pub(super) fn select(
+    drains: &[openwepp_input_contract::parsers::management::DrainScenario],
+    id: usize,
+    profile_depth: f32,
+) -> Result<Option<Pipe>, Box<dyn std::error::Error>> {
+    // Forest INFILE reads metres and metres/day directly. TILAGE
+    // selects a one-based scenario for each OFE and crop phase.
+    if id == 0 {
+        return Ok(None);
+    }
+    let d = drains.get(id - 1).ok_or("missing drain scenario")?;
+    let pipe = Pipe {
+        depth: d.ddrain as f32,
+        capacity_per_day: d.drainc as f32,
+        diameter: d.drdiam as f32,
+        spacing: d.sdrain as f32,
+    };
+    let equivalent = equivalent_depth(profile_depth, &pipe);
+    if ![pipe.depth, pipe.spacing, pipe.diameter, equivalent]
+        .iter()
+        .all(|x| x.is_finite() && *x > 0.)
+        || !pipe.capacity_per_day.is_finite()
+        || pipe.capacity_per_day < 0.
+        || pipe.depth > profile_depth
+        || pipe.spacing <= pipe.diameter
+    {
+        return Err(format!("invalid drainage geometry or capacity for scenario {}", id).into());
+    }
+    Ok(Some(pipe))
 }
 
 #[derive(Default)]
@@ -73,9 +105,24 @@ fn perched(layers: &mut [Layer], pipe: &Pipe, hours: f32, cap: f32, out: &mut Dr
     }
 }
 
+#[allow(clippy::approx_constant)] // Preserve Forest's 3.14.
+fn equivalent_depth(soil_depth: f32, pipe: &Pipe) -> f32 {
+    let mut d = (soil_depth - pipe.depth) * 100.;
+    if d < 0. {
+        d = 1.;
+    }
+    let spacing = pipe.spacing * 100.;
+    let radius = pipe.diameter / 2. * 100.;
+    let ratio = d / spacing;
+    if ratio > 0. && ratio <= 0.3 {
+        d / (1. + ratio * ((8. / 3.14) * (d / radius).ln() - 3.4))
+    } else {
+        spacing * 3.14 / (8. * ((spacing / radius).ln() - 1.15))
+    }
+}
+
 /// Advance one hour or one day on a validated profile, ordered surface to base.
 /// Caller selects the active pipe and supplies positive thicknesses, spacing and diameter.
-#[allow(clippy::approx_constant)] // Preserve Forest's 3.14.
 pub fn drain(layers: &mut [Layer], pipe: &Pipe, hours: f32) -> Drainage {
     let Some(last) = layers.last() else {
         return Drainage::default();
@@ -110,18 +157,8 @@ pub fn drain(layers: &mut [Layer], pipe: &Pipe, hours: f32) -> Drainage {
     } else {
         0.
     };
-    let mut d = (soil_depth - pipe.depth) * 100.;
-    if d < 0. {
-        d = 1.;
-    }
+    let equivalent = equivalent_depth(soil_depth, pipe);
     let spacing = pipe.spacing * 100.;
-    let radius = pipe.diameter / 2. * 100.;
-    let ratio = d / spacing;
-    let equivalent = if ratio > 0. && ratio <= 0.3 {
-        d / (1. + ratio * ((8. / 3.14) * (d / radius).ln() - 3.4))
-    } else {
-        spacing * 3.14 / (8. * ((spacing / radius).ln() - 1.15))
-    };
     let head = (pipe.depth - table) * 100.;
     let rate = (8. * k * equivalent * head + 4. * k * head.powi(2)) / spacing.powi(2);
     out.depth = (rate / 100. * hours).min(cap);
@@ -154,6 +191,46 @@ pub fn drain(layers: &mut [Layer], pipe: &Pipe, hours: f32) -> Drainage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn b2_native_connected_steps() {
+        // Forest 86924d1f DRAIN, OFE 1. Daily 2018/162 and 176,
+        // hourly 2014/142 hour 17. All eight layers were ice-free.
+        let mut rows = include_str!("../../docs/work-packages/20261212_tile_inlet/b2_steps.txt")
+            .lines()
+            .map(|line| {
+                line.split_whitespace()
+                    .map(|x| x.parse::<f32>().unwrap())
+                    .collect::<Vec<_>>()
+            });
+        let props: Vec<_> = rows.by_ref().take(5).collect();
+        let pipe = Pipe {
+            depth: 1.,
+            spacing: 10.,
+            diameter: 0.1,
+            capacity_per_day: 0.02,
+        };
+        for row in rows {
+            let mut layers: Vec<_> = (0..8)
+                .map(|i| Layer {
+                    bottom: props[0][i],
+                    thickness: props[1][i],
+                    field_capacity: props[2][i],
+                    coca: props[3][i],
+                    conductivity: props[4][i],
+                    storage: row[3 + i],
+                    ice: 0.,
+                })
+                .collect();
+            let out = drain(&mut layers, &pipe, row[0]);
+            assert_eq!(out.depth, row[1]);
+            assert_eq!(out.saturated_thickness, row[2]);
+            assert_eq!(out.donors, [(6, row[1])]);
+            for (i, l) in layers.iter().enumerate() {
+                assert_eq!(l.storage, row[11 + i]);
+            }
+        }
+    }
+
     #[test]
     fn native_drainage_and_donors() {
         let input = include_str!("../../docs/work-packages/20261212_tile_inlet/input.txt");

@@ -70,7 +70,7 @@ fn top_water(runoff: f64, flows: &[Flow]) -> (f64, f64) {
     let mut horizontal = runoff;
     for &flow in flows {
         match flow {
-            Flow::Down(0, m) => down += m as f64 * 1000.,
+            Flow::Down(0, m) | Flow::Tile(0, m) => down += m as f64 * 1000.,
             Flow::Lateral(0, m) => horizontal += m as f64 * 1000.,
             _ => {}
         }
@@ -247,12 +247,16 @@ impl Routing {
                 let (i, destination, m) = match flow {
                     Flow::Down(i, m) => (i, Some(i + 1), m),
                     Flow::Up(i, m) => (i, Some(i - 1), m),
-                    Flow::Lateral(i, m) => (i, None, m),
+                    Flow::Lateral(i, m) | Flow::Tile(i, m) => (i, None, m),
                 };
                 // Deliver each share in withdrawal order, so deeper layers
                 // receive it only when the recorded water actually moves.
                 let mm = m as f64 * 1000.;
+                // Tile gets the unattenuated subsurface concentration, even
+                // for a shallow donor. Include it once in the top mixture.
+                let tile = matches!(flow, Flow::Tile(..));
                 let amount = match (&mix, i, destination) {
+                    (Some(c), 0, None) if tile => c.vertical * mm,
                     (Some(c), 0, None) => c.horizontal * mm,
                     (Some(c), 0, Some(_)) => c.vertical * mm,
                     _ => mobile(
@@ -260,7 +264,7 @@ impl Routing {
                         &layers[i],
                         p,
                         mm,
-                        if destination.is_none() && i == 0 {
+                        if !tile && destination.is_none() && i == 0 {
                             Pathway::TopLateral
                         } else {
                             Pathway::Subsurface
@@ -271,6 +275,7 @@ impl Routing {
                 };
                 let mass = take(&mut s.soil[i].mobile, amount);
                 match destination {
+                    None if tile => f.tile += mass,
                     None => f.lateral += mass,
                     Some(to) if to == layers.len() => f.bottom += mass,
                     Some(to) => {
@@ -357,6 +362,37 @@ mod tests {
         let total = three.vertical * down + three.horizontal * horizontal;
         assert!((total - full.vertical * (down + horizontal)).abs() < 1e-15);
         assert!(total <= stock);
+    }
+    #[test]
+    fn top_tile_shares_mobile_supply_with_runoff_down_and_lateral() {
+        let l = &super::super::test_layers()[0];
+        let v = input::Compound {
+            solubility_mg_l: 1000.,
+            ..Default::default()
+        };
+        let flows = [
+            Flow::Down(0, 0.125),
+            Flow::Tile(0, 0.25),
+            Flow::Tile(1, 0.5),
+            Flow::Lateral(0, 0.125),
+        ];
+        let (down, horizontal) = top_water(125., &flows);
+        assert_eq!((down, horizontal), (375., 250.));
+        let mix = pesticide_mix(&v, l, 1., down, horizontal, 0.5);
+        let mut stock = 1.;
+        let mut lost = 0.;
+        for amount in [
+            mix.horizontal * 125.,
+            mix.vertical * 125.,
+            mix.vertical * 250.,
+            mix.horizontal * 125.,
+        ] {
+            lost += take(&mut stock, amount);
+        }
+        assert!(lost > 0. && lost <= 1. && stock >= 0.);
+        assert!((stock + lost - 1.).abs() < 1e-14);
+        let dry = pesticide_mix(&v, l, 1., 0., 0., 0.5);
+        assert_eq!(dry.vertical, 0.);
     }
     #[test]
     fn unequal_areas_deposit_and_export_exactly_once() {

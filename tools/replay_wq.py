@@ -241,6 +241,9 @@ def audit(folder, first, years, planes, species):
             assert math.isclose(math.fsum(r[k] for k in pools), r["closing"], rel_tol=1e-12, abs_tol=1e-13)
             sources = "applied wet dry fixation residue_added surface_in sediment_in lateral_in".split()
             sinks = "residue_removed runoff sediment lateral_out bottom gas decay harvest grazed".split()
+            if "tile" in r:
+                sinks.append("tile")
+                assert host["tile_mm"] > 0 or r["tile"] == 0
             assert all(r[k] >= 0 for k in sources+sinks)
             residual = math.fsum([r["opening"], -r["closing"]]+[r[k] for k in sources]+[-r[k] for k in sinks])
             assert abs(residual) < 1e-10 and abs(r["scaled_residual"]) < 1e-12, (dt, r)
