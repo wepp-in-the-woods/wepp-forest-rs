@@ -960,7 +960,6 @@ impl Frost {
         let f = &mut fine[i];
         let layer = &layers[f.layer_index - 1];
         let e = &mut exchange[f.layer_index - 1];
-        let melted = (energy / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3).min(f.slsic_m);
         // MLTTP and MLTBTM form the full cell's heat requirement before
         // dividing. The rounding affects the 1 mm retreat threshold below.
         let required_energy = FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 * f.slsic_m;
@@ -969,13 +968,20 @@ impl Frost {
         } else {
             1.
         };
+        // MLTTP applies the fractional melt to both stocks, including
+        // pulses too small to move the front. Keep each REAL product.
+        let melted = if top {
+            f.slsic_m * ratio
+        } else {
+            (energy / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3).min(f.slsic_m)
+        };
         let thickness = f.slfsd_m;
         let mut retreat = ratio * thickness;
         if ratio < 1. && retreat < 0.001 {
             retreat = 0.;
         }
         let mut liquid = f.slsw_theta * (f.fine_layer_thickness_m - thickness);
-        if top && ratio < 1. && retreat > 0.001 {
+        if top && ratio < 1. {
             f.slsic_m *= 1. - ratio;
         } else {
             f.slsic_m -= melted;
@@ -1028,10 +1034,8 @@ impl Frost {
             let adjacent = if top { i - 1 } else { i + 1 };
             fine[adjacent].slsw_theta += displaced / fine[adjacent].fine_layer_thickness_m;
         }
-        let remaining_ice = fine[i].slsic_m;
-        let has_trace_ice = remaining_ice > 0. && remaining_ice < NEGLIGIBLE_ICE_M;
         (
-            if energy < required_energy && (!top || has_trace_ice) {
+            if energy < required_energy {
                 0.
             } else {
                 (energy - melted * FROST_RUNTIME_LATENT_HEAT_WATER_J_M3).max(0.)
@@ -1125,19 +1129,22 @@ impl Frost {
         {
             resistance_m2_c_w += residue_depth_m / residue_conductivity_w_m_k;
         }
-        if depth_summary.thdp < 0.001 {
+        // Forest MLTTP. The nominal initial thaw can extend past
+        // several ice-bearing cells. Surface heat reaches the first one.
+        let candidate = Self::locate_heat_path_cell(water_layers, depth_summary.thdp, false)
+            .min(fine_layers.len().saturating_sub(2));
+        let working = fine_layers[..candidate]
+            .iter()
+            .position(|cell| cell.slsic_m > 0.)
+            .unwrap_or(candidate);
+        if depth_summary.thdp < 0.001
+            || (working == 0 && Self::fine_layer_unfrozen_depth_m(&fine_layers[0]) == 0.)
+        {
             return (
                 0,
                 resistance_m2_c_w + fine_layers[0].fine_layer_thickness_m / 2. / 1.75,
                 resistance_m2_c_w,
             );
-        }
-        // MLTTP starts above the profile bottom and checks the previous
-        // cell for residual ice before accumulating the initial resistance.
-        let mut working = Self::locate_heat_path_cell(water_layers, depth_summary.thdp, false)
-            .min(fine_layers.len().saturating_sub(2));
-        if working > 0 && fine_layers[working - 1].slsic_m > 0. {
-            working -= 1;
         }
         let mut above = resistance_m2_c_w;
         for (i, cell) in fine_layers[..=working].iter().enumerate() {
@@ -2827,6 +2834,89 @@ mod tests {
                 &mut held,
             );
             assert_eq!(cells[0].slfsd_m, 0.01_f32 - 0.001);
+        }
+    }
+
+    #[test]
+    fn warm_start_thaws_the_first_ice_and_keeps_the_melt() {
+        // Same ten-cell layer and pulse as Forest 20261213_frozen_receiver.
+        let layers = [FrostLayerWaterState {
+            layer_index: 1,
+            fine_layer_count: 10,
+            dg_m: 0.1,
+            fine_layer_thickness_m: 0.01,
+            bulk_density_kg_m3: 1200.,
+            ..Default::default()
+        }];
+        let stock = |cells: &[FrostFineLayerState]| {
+            cells
+                .iter()
+                .map(|c| {
+                    f64::from(c.slsic_m)
+                        + f64::from(c.slsw_theta) * f64::from(Frost::fine_layer_unfrozen_depth_m(c))
+                })
+                .sum::<f64>()
+        };
+        for (thdp, opened) in [(0., 0), (0.02, 0), (0.05, 0), (0.02, 2), (0.05, 2)] {
+            let mut cells: Vec<_> = (1..=10)
+                .map(|i| FrostFineLayerState {
+                    layer_index: 1,
+                    fine_layer_thickness_m: 0.01,
+                    bottom_depth_m: i as f32 * 0.01,
+                    slfsd_m: 0.01,
+                    slsic_m: 0.003921313,
+                    slsw_theta: 0.096,
+                    fgfrst: 1.,
+                })
+                .collect();
+            for c in &mut cells[..opened] {
+                c.slsw_theta = c.slsic_m / c.fine_layer_thickness_m;
+                c.slsic_m = 0.;
+                c.slfsd_m = 0.;
+                c.fgfrst = 0.;
+            }
+            let residue = 0.003603648;
+            let (working, r, _) = Frost::thaw_surface_heat_path(
+                &cells,
+                &layers,
+                1.,
+                FrostDepthSummary {
+                    frdp: 0.15,
+                    thdp,
+                    ..Default::default()
+                },
+                0.,
+                1.,
+                residue,
+                0.05,
+            );
+            assert_eq!(working, opened, "nominal thaw {thdp}");
+            if opened == 0 {
+                assert_eq!(r, residue / 0.05 + 0.005 / 1.75);
+            }
+            let before = stock(&cells);
+            let mut pond = 0.;
+            Frost::thaw_fine_top_with_resistance_feedback(
+                &mut cells,
+                &mut [FrostLayerExchangeState::default()],
+                &layers,
+                0.41815466,
+                0.,
+                1.,
+                residue,
+                0.05,
+                1.,
+                &mut pond,
+            );
+            assert!(cells[opened].slsic_m < 0.003921313);
+            assert_eq!(cells[opened + 1].slsic_m, 0.003921313);
+            assert!((stock(&cells) + f64::from(pond) - before).abs() < 1e-9);
+            if opened == 0 {
+                assert_eq!(pond, 0.00005997059);
+                assert_eq!(cells[0].slsic_m, 0.0038613428);
+            } else {
+                assert_eq!(pond, 0.);
+            }
         }
     }
 
