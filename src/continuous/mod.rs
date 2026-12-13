@@ -283,6 +283,7 @@ pub fn run_output(
         (climate.monthly.obmaxt[0] + climate.monthly.obmint[0]) as f64 / 2.,
     )?;
     let with_quality = quality.is_some();
+    let calibrated = heat_units::calibrated(&mg, years, &climate.monthly)?;
     let mut steps = Vec::new();
     let mut initials = Vec::new();
     let mut widths = Vec::new();
@@ -346,7 +347,7 @@ pub fn run_output(
         }
         let mut crops = Vec::new();
         let mut heat_by_type = vec![None; mg.registries.plants.len()];
-        for slot in slots_for(index) {
+        for (year, slot) in slots_for(index).enumerate() {
             let mut phases = Vec::new();
             for index in &slot.yearly_refs {
                 let YearlyScenarioData::Cropland(y) = &mg.registries.yearlies[index - 1].data
@@ -357,6 +358,7 @@ pub fn run_output(
                 let PlantScenarioData::Cropland(crop) = &scenario.data else {
                     return Err("expected cropland plant".into());
                 };
+                let crop = calibrated.get(&(year, y.itype)).unwrap_or(crop);
                 let pipe = tile::select(&mg.registries.drains, y.drset, depth)?;
                 let contour = if y.conset == 0 {
                     None
@@ -382,9 +384,7 @@ pub fn run_output(
                 let annual = match &y.branch {
                     YearlyCroplandBranch::Perennial(p)
                         if matches!(p.mgtopt, 1..=3)
-                            && (p.mgtopt != 2 || perennial::valid_grazing_cycles(p))
-                            && ((crop.canopy_line[2] == 0. && crop.residue_line[0] == 0.)
-                                || crop.terminal_line[2] <= 0.) =>
+                            && (p.mgtopt != 2 || perennial::valid_grazing_cycles(p)) =>
                     {
                         None
                     }
@@ -405,8 +405,7 @@ pub fn run_output(
                                         (a.resmgt, &a.extension),
                                         (1, Some(YearlyAnnualExtension::Herbicide { .. }))
                                             | (3, Some(YearlyAnnualExtension::Silage { .. }))
-                                    )))
-                            && crop.terminal_line[2] <= 0. =>
+                                    ))) =>
                     {
                         Some(a)
                     }
