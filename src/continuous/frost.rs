@@ -924,9 +924,13 @@ impl Frost {
                 entering_bottom_front = false;
             }
 
+            // FRZNG starts at the first cell with unfrozen thickness.
+            // Reuse the cell selected for this step so a rounded face
+            // cannot spend time or change stocks in the preceding cell.
+            let Some(start) = working else { break };
             let energy_for_remaining_hour_j_m2 = freeze_flux_w_m2 * remaining_seconds;
             let (after_front_j_m2, advanced) = Self::freeze_fine_front_step(
-                fine_layers,
+                &mut fine_layers[start..],
                 water_layers,
                 energy_for_remaining_hour_j_m2,
                 watbtm_m,
@@ -4020,6 +4024,134 @@ mod tests {
                 .parse::<f32>()
                 .unwrap();
         assert!((temp - native).abs() < 2e-6);
+    }
+
+    #[test]
+    fn grand_lake_top_freezing_starts_below_full_cells() {
+        // Forest 20261213_freeze_start/probe.for, P23 hour 24 on 2020/346
+        // and 2021/77. Supply the measured cover resistance as snow alone.
+        // The last case leaves 0.1 mm of unfrozen soil above the 110 mm face.
+        for (face_mm, temp, lower, cover, reserve, expected_depth, expected_ice) in [
+            (
+                100.,
+                -6.3750625,
+                4.4757733,
+                0.32305136,
+                0.,
+                0.0015557411,
+                0.00020476262,
+            ),
+            (
+                110.,
+                -9.163457,
+                0.,
+                6.361625,
+                0.01124917,
+                0.005473805,
+                0.0005440657,
+            ),
+            (
+                109.9,
+                -9.163457,
+                0.,
+                6.361625,
+                0.01124917,
+                0.009996873,
+                0.0015665356,
+            ),
+        ] {
+            let index = if face_mm == 110. { 11 } else { 10 };
+            let layers = [1, 2, 3, 4].map(|layer_index| FrostLayerWaterState {
+                layer_index,
+                fine_layer_count: 10,
+                dg_m: if layer_index <= 2 { 0.1 } else { 0.2 },
+                thetdr: 0.055704746,
+                upper_limit_m: 0.047787484,
+                ..Default::default()
+            });
+            let mut cells: Vec<_> = (0..40)
+                .map(|i| {
+                    let layer = &layers[i / 10];
+                    let thickness = layer.dg_m / 10.;
+                    FrostFineLayerState {
+                        layer_index: layer.layer_index,
+                        fine_layer_thickness_m: thickness,
+                        bottom_depth_m: if i < 20 {
+                            (i + 1) as f32 * 0.01
+                        } else {
+                            0.2 + (i - 19) as f32 * 0.02
+                        },
+                        slfsd_m: thickness,
+                        slsic_m: 0.0011455949,
+                        slsw_theta: 0.114559494,
+                        fgfrst: 1.,
+                    }
+                })
+                .collect();
+            cells[11].fgfrst = 3.;
+            if face_mm == 100. {
+                for cell in &mut cells[23..] {
+                    cell.slfsd_m = 0.;
+                    cell.slsic_m = 0.;
+                    cell.fgfrst = 0.;
+                }
+                cells[10].fgfrst = 2.;
+                cells[10].slfsd_m = 0.;
+                cells[10].slsic_m = 0.000024570136;
+                cells[10].slsw_theta = 0.11582421;
+                cells[11].slfsd_m = 0.007779293;
+                cells[11].slsic_m = 0.0009475774;
+                cells[11].slsw_theta = 0.24938154;
+            } else {
+                if face_mm < 110. {
+                    cells[10].fgfrst = 2.;
+                    cells[10].slfsd_m = 0.0099;
+                }
+                cells[10].slsic_m = 0.0015512076;
+                cells[10].slsw_theta = 0.15822646;
+                cells[11].slfsd_m = 0.0054288693;
+                cells[11].slsic_m = 0.00052873796;
+                cells[11].slsw_theta = 0.3411036;
+            }
+            let depth = Frost::derived_frost_depths_from_fine_state(&cells);
+            assert!((depth.tfrdp * 1000. - face_mm).abs() < 0.0001);
+            if face_mm == 100. || face_mm == 110. {
+                assert!(depth.tfrdp < face_mm / 1000.);
+            }
+            let mut exchange = layers
+                .each_ref()
+                .map(|_| FrostLayerExchangeState::default());
+            exchange[1].nwfrzz_m = reserve;
+            let before = cells.clone();
+            Frost::freeze_fine_front_with_resistance_feedback(
+                &mut cells,
+                &mut exchange,
+                &layers,
+                2.,
+                temp,
+                lower,
+                cover,
+                1.,
+                0.,
+                1.,
+                &mut 0.,
+                1.,
+                &mut 0.,
+            );
+            assert_eq!(exchange[1].nwfrzz_m, reserve);
+            for (i, cell) in cells.iter().enumerate() {
+                assert_eq!(cell.slsw_theta, before[i].slsw_theta);
+                if i == index {
+                    assert_eq!(cell.fgfrst, 2.);
+                    assert!((cell.slfsd_m - expected_depth).abs() < 2e-9);
+                    assert!((cell.slsic_m - expected_ice).abs() < 2e-10);
+                } else {
+                    assert_eq!(cell.fgfrst, before[i].fgfrst);
+                    assert_eq!(cell.slfsd_m, before[i].slfsd_m);
+                    assert_eq!(cell.slsic_m, before[i].slsic_m);
+                }
+            }
+        }
     }
 
     #[test]
