@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Experimental | [Coupled microbial nitrogen](20261212_coupled_n/package.md) | Test a common parameter set on incubations and hillslopes. |
+| Experimental | [Coupled microbial nitrogen](20261212_coupled_n/package.md) | Constrain fresh carbon use and reconcile retained N before calibration. |
 | Straw treatments evaluated | [Hillslope WQ inventory hunt](20261212_wq_hunt/package.md) | Check nitrate-only kinetics across moisture and temperature before changing rates. |
 | Implemented and replayed | [Continuous WEPP-WQ](20261212_wq/package.md) | Isolate snow deposition and residue turnover in the three-year N comparison. |
 | Repaired and verified | [Daily agricultural water balance](20261212_daily_balance/package.md) | Keep bottom thaw and winter entry regressions. All daily differences below 0.01 mm on 19,349 days. |

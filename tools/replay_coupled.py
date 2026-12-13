@@ -36,8 +36,8 @@ def build(folder, name):
     return exe
 
 
-def run(probe, report, vectors, archive):
-    def core(scale, soc, opening, forcing, residue=0., fresh=0., nh4=0., tracer=False, sample=False):
+def run(probe, report, vectors, archive, carbon_report):
+    def core(scale, soc, opening, forcing, residue=0., fresh=0., nh4=0., tracer=False, sample=False, decay=.05, record=True):
         no3 = opening * scale
         residue, fresh, nh4 = residue*scale, fresh*scale, nh4*scale
         total = no3 + fresh + nh4
@@ -49,13 +49,14 @@ def run(probe, report, vectors, archive):
         days = []
         sat = scale*80*.283*1.25/.67
         for day, (temp, wet) in enumerate(forcing, 1):
-            inputs = [temp, wet*sat, sat, soc, scale*1e6, .05, residue, fresh, live, nh4, no3]
+            inputs = [temp, wet*sat, sat, soc, scale*1e6, decay, residue, fresh, live, nh4, no3]
             print(*inputs, file=probe.stdin, flush=True)
             flux = list(map(float, probe.stdout.readline().split()))
-            if vectors:
+            if vectors and record:
                 print(*inputs, *flux, file=vectors)
             frac, dead, release, a, n, gas = flux
             assert 0 <= frac <= 1 and 0 <= dead <= live and 0 <= release <= fresh
+            respiratory_c = .44*frac*residue - 8*(a+n)
             residue *= 1-frac
             fresh -= release
             active += .2*release + .5*dead
@@ -83,7 +84,7 @@ def run(probe, report, vectors, archive):
             assert abs(label-(tl+tr+tn+ta+tg)) < 1e-9
             assert all(-1e-10 <= x <= y+1e-10 for x, y in
                        [(tl, live), (tr, active), (tn, no3), (ta, nh4), (tg, lost)])
-            days.append((gas, no3/scale, tl, tr+tl, tn+ta))
+            days.append((gas, no3/scale, tl, tr+tl, tn+ta, respiratory_c))
         return days
 
     straw = archive("oxygen/straw-phase")
@@ -96,11 +97,21 @@ def run(probe, report, vectors, archive):
             report("Fuhrberg", key, "early_kg_ha", early[3], sum(d[0] for d in days[:13]))
             report("Fuhrberg", key, "late_kg_ha", late[3], sum(d[0] for d in days[13:]))
             report("Fuhrberg", key, "NO3_mg_kg", late[-1], days[-1][1])
+    # Carbon allocation check using the same production transfers. Slower
+    # decay is a sensitivity, separate from the identical-input vectors.
+    if carbon_report:
+        for decay in (.05, .01):
+            for name, mass in zip(["nitrate", "low", "medium", "high"], [0, 1000, 2500, 5000]):
+                days = core(scale, 1.8, 92, [(20,.67)]*30, mass, mass*.0078, .5, sample=True, decay=decay, record=False)
+                obs = [r for r in straw if r[0] == name]
+                for window, ref in zip([days[:13], days[13:]], obs, strict=True):
+                    carbon_report.writerow([name, decay, ref[1], ref[2], round(sum(d[5] for d in window),6),
+                                            ref[3], round(sum(d[0] for d in window),6), ref[-1], round(days[-1][1],6)])
     for dose, d14, d56, org, _, mineral, _ in archive("oxygen/tracer-wheat"):
         mass = float(dose)/.44
         days = core(1, 1.24, 92.9, [(18,.5)]*56, mass, mass*.0095, 1.3, tracer=True)
         for field, obs, sim in zip(["live14", "live56", "organic56", "mineral56"],
-                                   [d14,d56,org,mineral], [days[13][2], *days[-1][2:]]):
+                                   [d14,d56,org,mineral], [days[13][2], *days[-1][2:5]]):
             report("Qiu", dose, field+"_mg_kg", obs, sim)
     for name, wet, bd, added, obs, *_ in archive("denitrification/hattorf"):
         forcing = [(t,float(wet)/100) for t in [10]*7+[6]*7+[2]*7+[6]*7+[10]*6]
@@ -137,7 +148,9 @@ def main():
         return list(csv.reader(content.splitlines()))[1:]
 
     with tempfile.TemporaryDirectory() as folder, (args.destination/"assays.csv").open("w") as out, \
-            (args.destination/"vectors.txt").open("w") as vectors:
+            (args.destination/"carbon.csv").open("w") as carbon, (args.destination/"vectors.txt").open("w") as vectors:
+        carbon_report = csv.writer(carbon,lineterminator="\n")
+        carbon_report.writerow("treatment decay days observed_total_CO2_C fresh_respiration_C observed_gas gas observed_final_NO3 final_NO3".split())
         writer = csv.writer(out,lineterminator="\n")
         writer.writerow("model study case quantity observed predicted".split())
         for name in VARIANTS:
@@ -145,7 +158,8 @@ def main():
                 writer.writerow([name,study,case,quantity,observed,round(predicted,6)])
             with subprocess.Popen([build(Path(folder),name)],stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE,text=True) as probe:
-                run(probe, report, vectors if name == "coupled" else None, archive)
+                run(probe, report, vectors if name == "coupled" else None, archive,
+                    carbon_report if name == "coupled" else None)
                 probe.stdin.close()
                 assert probe.wait() == 0
 

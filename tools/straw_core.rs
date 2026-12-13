@@ -3,6 +3,7 @@
 pub(super) struct Assay {
     pub(super) water: [f32; 13],
     pub(super) fixed: bool,
+    pub(super) oxidize_first: bool,
     pub(super) immobilize_n: bool,
 }
 
@@ -84,6 +85,68 @@ fn straw_core() {
         }
     }
     out.flush().unwrap();
+
+    // Reuse identical humus, sampling, vessel and crop decay. Include
+    // oxidation in the full arm and isolate its effect in the fixed arm.
+    let Some(path) = env::var_os("COUPLED_OUT") else {
+        return;
+    };
+    let mut extra = BufWriter::new(File::create(path).unwrap());
+    let config = Config {
+        reaction: input::Reaction {
+            model: "coupled".into(),
+            stock_rate: None,
+            soiln_rate: None,
+        },
+        sites: vec![],
+        crops: Default::default(),
+        pesticides: Default::default(),
+        air: vec![],
+    };
+    for setup in ["fixed", "crop", "oxidize_first"] {
+        for opening in [80, 92, 105] {
+            for sampled in [false, true] {
+                for (arm, straw) in treatments {
+                    Core {
+                        setup,
+                        rate: "coupled",
+                        immobilize_n: true,
+                        opening,
+                        sampled,
+                        arm,
+                        straw,
+                    }
+                    .run(&mut extra, &site, &config, &layer, scale);
+                }
+            }
+        }
+    }
+    extra.flush().unwrap();
+
+    // Isolate the unchanged oxidation/volatilization step under the
+    // archived wet-plateau conditions, with a unit mg/kg conversion.
+    let input = std::fs::read_to_string(env::var_os("AMMONIUM_INPUT").unwrap()).unwrap();
+    let mut out = BufWriter::new(File::create(env::var_os("AMMONIUM_OUT").unwrap()).unwrap());
+    for line in input.lines() {
+        let v: Vec<f64> = line
+            .split_whitespace()
+            .map(|s| s.parse().unwrap())
+            .collect();
+        let mut pool = Pool {
+            ammonium: v[2],
+            mobile: v[3],
+            ..Default::default()
+        };
+        let mut flux = Flux::default();
+        for day in 0..=22 {
+            if day > 0 {
+                oxidize(&mut pool, &mut flux, v[0], 1., v[1] / 2.);
+            }
+            assert!((pool.total() + flux.volatile - v[2] - v[3]).abs() < 1e-10);
+            writeln!(out, "{},{},{}", pool.ammonium, pool.mobile, flux.volatile).unwrap();
+        }
+    }
+    out.flush().unwrap();
 }
 
 struct Core {
@@ -110,6 +173,7 @@ impl Core {
         let day = Assay {
             water: [0.; 13],
             fixed: setup == "fixed",
+            oxidize_first: setup == "oxidize_first",
             immobilize_n,
         };
         let residue = straw * 1000. * scale;
@@ -163,8 +227,12 @@ impl Core {
             let residual = n.total() - a.total() - sinks;
             assert!(residual.abs() < 1e-10);
             assert!(a.values().iter().all(|v| v.is_finite() && *v >= 0.));
-            writeln!(out, "{setup},{rate},{immobilize_n},{opening},{sampled},{arm},{d},{},{},{},{},{},{},{},{},{},{},{residual}",
+            write!(out, "{setup},{rate},{immobilize_n},{opening},{sampled},{arm},{d},{},{},{},{},{},{},{},{},{},{},{residual}",
                                     a.mobile,a.fresh,a.active,a.stable,a.ammonium,f.denit,f.volatile,sample,f.immobilized,f.mineral).unwrap();
+            if rate == "coupled" {
+                write!(out, ",{}", a.microbial).unwrap();
+            }
+            writeln!(out).unwrap();
         }
     }
 }

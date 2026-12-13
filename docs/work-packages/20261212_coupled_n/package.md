@@ -43,6 +43,7 @@ use new output directories.
 cargo test --workspace --locked
 cargo build --release --locked
 python3 tools/replay_coupled.py ../wepp-forest /tmp/incubations
+python3 tools/replay_coupled_competition.py ../wepp-forest /tmp/competition
 python3 tools/replay_coupled_decks.py ../wepp-forest /tmp/coupled-decks
 python3 tools/replay_wq.py ../wepp-forest /tmp/controls --washington
 ```
@@ -86,6 +87,63 @@ Lake no_wet_rich_decay (2005–07) and Indian Head spray (2017) immobilized
 16.080. Maximum daily absolute ledger residuals across N, P and pesticide
 were 1.14e−13 and 1.46e−11 kg/ha.
 
-Keep experimental. Next isolate residue N supply timing and live-to-retained
-partition against the tracer. Check ammonium persistence and NH₃, Cook gas,
-stress and ET and independent observations before proposing a default.
+## Carbon and ammonium constraints
+
+[Carbon allocation](carbon.csv) uses kg C/ha for C, kg N/ha for gas and
+mg N/kg for final nitrate. At 92 mg/kg opening nitrate the high dose
+assigns 417.30 kg C/ha to respiration from straw alone through day 13.
+Observed total CO₂-C is 131. This repeats the problem identified in
+Forest's measured-fields coupled/results.md for earlier turnover models.
+The early gas agreement cannot validate the underlying C flux. Reducing
+daily decay from 0.05 to 0.01 as a sensitivity gives 105.02 kg C/ha
+before accounting for background respiration. It leaves 53.13 mg/kg
+nitrate and produces 6.89 kg N/ha late gas. The slower rate was not adopted.
+
+[Competition runs](competition.csv) use State::react with the archived
+humus stocks. Fixed excludes oxidation, crop uses the normal order, and
+oxidize_first moves oxidation before residue turnover in a disposable copy.
+At opening 92 and day 13 sampling, high straw leaves 32.31 mg/kg nitrate
+in the first two and 32.29 when oxidizing first. With normal order all
+available NH₄ goes to biomass in the straw arms. Volatilization is zero
+there and 0.037 kg N/ha without straw. Early and late gas and cumulative
+NH₃ loss are kg N/ha and final nitrate is mg N/kg. All 432 historic
+control trajectories reproduce byte for byte.
+
+[Ammonium checks](ammonium.csv) isolate the unchanged oxidize routine
+at full moisture response for 30 and 100 mm layers. Use the measured-fields
+ammonium/carneiro.py and paired_clays.py assumptions, with 20 °C for
+Carneiro and 75 °F for Imperial and Salinas. Units are mg N/kg. Carneiro
+uses amended minus control. Day 8 modeled excess NH₄ is 0.225–0.325
+against 43.1 observed and excess nitrate is 49.03–53.28 against 7.6.
+At dose 50, day 7 observed NH₄ is 25 for Imperial and 5 for Salinas.
+The model leaves less than 0.18 in either. No site-specific rates were fit.
+
+## Backport verification
+
+Use the experimental Forest checkout and its
+`docs/work-packages/20261212_coupled_n/package.md` build commands.
+Supply `--native-lib /path/to/lib` to replay_coupled_competition.py
+and `--native /path/to/wepp_hill` to replay_coupled_decks.py.
+[Maximum daily errors](native-peaks.csv) cover 24 mineralization histories,
+each 30 days. The largest difference is nitrate at 105 mg/kg opening,
+sampled, no straw, day 29. The largest live N difference is 9.80e−7 kg/ha. Daily host ledgers use 17 significant digits. [Paired decks](decks.csv)
+give kg/ha period fluxes, first and last inventories and largest daily gaps
+by OFE, calendar year, Julian day and species. Indian Head total N gas
+is 90.784 in Forest versus 90.552 in Rust. Opening inventories and wet
+deposition already differ. See the earlier [boundary analysis](../20261212_wq_hunt/package.md).
+
+[Cook water years and preplant windows](cook.csv) use Forest only. Rust
+rejects the V7778 internal conductivity adjustment in the original daily
+configuration. Keep those inputs unchanged. The Forest backport's cook.py
+compares stock and coupled on the same schema 1 decks. For water year 2016
+coupled conventional ET is 459.86 mm versus 494 measured, and no-till is
+471.39 versus 554. The paired separation falls short by 48.47 mm.
+Conventional preplant denitrification drops sharply but about 69.92 kg
+N/ha of other gas remains over the 56 days. Rounded denitrification
+limits the precision of that subtraction.
+
+**Decision.** Keep the opt-in experiment for model development. The
+substrate balance fails at high straw and ammonium disappears too fast
+when tested alone. Next constrain fresh C accessibility and the
+live-to-retained N split jointly with measured respiration and tracer
+recovery. Test the revised equations on independent data before promotion.

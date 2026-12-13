@@ -24,7 +24,7 @@ def replace_once(text, old, new):
     return text.replace(old, new)
 
 
-def run_core(work, target):
+def run_core(work, target, **extra):
     # All experimental switches and instrumentation live in a disposable source tree.
     for name in ("Cargo.lock", "Cargo.toml"):
         shutil.copy(ROOT / name, work)
@@ -33,7 +33,7 @@ def run_core(work, target):
     mod = work / "src/continuous/wq/mod.rs"
     # The host isn't invoked by the assay. Give it an inert assay argument for compilation.
     mod.write_text(replace_once(mod.read_text(), "self.config.air[year - 1],\n            day,",
-                                "self.config.air[year - 1],\n            &reaction::Assay {water: day.water, fixed: false, immobilize_n: true},"))
+                                "self.config.air[year - 1],\n            &reaction::Assay {water: day.water, fixed: false, oxidize_first: false, immobilize_n: true},"))
     path = mod.with_name("reaction.rs")
     text = replace_once(path.read_text(), "air: [f64; 4],\n        day: &Daily,",
                         "air: [f64; 4],\n        day: &Assay,")
@@ -43,12 +43,17 @@ def run_core(work, target):
     text = replace_once(text, "decompose(a, &mut n.flux, fraction, c / 25.);",
                         "decompose(a, &mut n.flux, fraction, if day.immobilize_n { c / 25. } else { 0. });")
     # The fixed-decay reference calls only mineralization. Leave its NH4 inert.
-    text = replace_once(text, "                oxidize(\n", "                if !day.fixed { oxidize(\n")
-    text = replace_once(text, "                    mid,\n                );", "                    mid,\n                ); }")
+    # Move the same production call for the scratch oxidation-first sensitivity.
+    start = text.index("                oxidize(\n")
+    end = text.index("                    mid,\n                );", start) + len("                    mid,\n                );")
+    call = text[start:end]
+    text = replace_once(text, call, "if !day.fixed && !day.oxidize_first {" + call + "}")
+    marker = 'if config.reaction.model == "coupled" {'
+    text = replace_once(text, marker, "if day.oxidize_first {" + call + "}\n" + marker)
     path.write_text(text + '\ninclude!("straw_core.rs");\n')
     shutil.copy(ROOT / "tools/straw_core.rs", path.parent)
     subprocess.run(["cargo", "test", "--locked", "--lib", "continuous::wq::reaction::straw_core", "--", "--exact"],
-                   cwd=work, env=dict(os.environ, STRAW_OUT=str(target), CARGO_TARGET_DIR=str(work/"target")), check=True)
+                   cwd=work, env=dict(os.environ, STRAW_OUT=str(target), CARGO_TARGET_DIR=str(work/"target"), **extra), check=True)
 
 
 def pinned(repo, name):
