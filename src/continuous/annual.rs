@@ -334,6 +334,49 @@ mod tests {
     }
 
     #[test]
+    fn winter_wheat_uses_prior_nutrient_limit_after_autumn_emergence() {
+        // Forest wepp_wq_annual_harvest, OFE 1, day 298. Day 297 closes
+        // with a live crop and N below half of demand, so N permits no gain.
+        let (mut crop, ini, mut dates) = corn_fixture();
+        dates.jdplt = 288;
+        dates.jdharv = 227;
+        crop.canopy_line = [15.6, 3., 35., 2., 5.22794, 60., 0., 0.3, 0.9, 0.005];
+        crop.growth_line = [0.8, 0.8, 0.65, 0.992, 3., 0., 0.41, 1.];
+        crop.residue_line = [0.0085, 0.0085, 25., 0.25, 0.075, 1.5, 0.2, 0., 14., 0.];
+        crop.terminal_line[1] = 5.;
+        for (limit, expected_root) in [(0., 0.00011652469), (1., 0.00018138360)] {
+            let mut plant = Plant::unplanted(0.);
+            plant.mass = 0.0005826234;
+            plant.lai = 0.005300024;
+            plant.root = 0.0417628;
+            let mut state = Annual {
+                heat: 64.1,
+                water_stress: 1.,
+                nutrient_limit: Some(limit),
+                live_mass: plant.mass,
+                root_mass: 0.00011652469,
+                root_15: 0.00011652469,
+                ..Default::default()
+            };
+            let mut residue = ResidueCover::new(&ini, &crop);
+            let harvest = state.step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &dates,
+                298,
+                8.75,
+                282.,
+                0.4,
+                1035.35,
+            );
+            assert!(harvest.is_none());
+            assert!((state.root_mass - expected_root).abs() < 1e-9);
+            assert!(plant.root > 0.0417628); // heat units advance even when dry mass cannot
+        }
+    }
+
+    #[test]
     fn established_wheat_partitions_roots_after_limiting_depth() {
         let (mut crop, _, _) = corn_fixture();
         crop.canopy_line[0] = 5.2;

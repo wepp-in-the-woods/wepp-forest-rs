@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Rust and local Forest backport | [Coupled N and C calibration](20261212_coupled_calibration/package.md) | Halted on Forest clearing winter wheat nutrient stress. Await authorization for a bounded calendar fix. |
+| Rust and local Forest backport | [Coupled N and C calibration](20261212_coupled_calibration/package.md) | Forest winter stress correction merged. Trace spring N supply and uptake before the remaining root C gap. |
 | Tested | [Nitrate isotope dilution](20261212_nitrate_dilution/package.md) | See the joint calibration experiment. |
 | Tested in isolation | [Pre-incubation, dissolved N and tracer turnover](20261212_preincubation/package.md) | Test isotope dilution and recycling of native N against matched gross fluxes. |
 | Tested in isolation | [Litter supply and microbial turnover](20261212_litter_supply/package.md) | See the follow-up pre-incubation tests. |

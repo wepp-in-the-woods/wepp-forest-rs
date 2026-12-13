@@ -300,7 +300,7 @@ entering stress first. Independent N and C validation remains open.
 
 ## Winter wheat stress reset
 
-**Halted on a confirmed Forest defect.** Rust 5e83066597db141552d389ab0b76bc2ceebe80e6,
+**Original Forest defect trace.** Rust 5e83066597db141552d389ab0b76bc2ceebe80e6,
 Forest d636f4e43c2ac2eb7ac087f95e8a09069203f435 and published WEPP-WQ
 f2a99bf7906db066763f27a8f0bbb65ce84750c3. The assembled SRC/chemical.f90
 lines 109–113 retain the upstream day-of-year comparison at lines 94–98.
@@ -373,6 +373,60 @@ for case in annual silage; do
 done
 ```
 
-Next, after authorization, bound the inactive interval for spring and
-overwintering crops and verify both N and P. Replay both full histories
-before drawing conclusions about the remaining spring growth gap.
+### Winter stress correction and Rust check
+
+Forest fix d86530c2290641ca5a18e12e1d2b100eb21111fc merged into
+the remote default at 5347dd7f61095e4d633cb04dafdea3f4d7745545,
+parent 4c46152ccd91a7de8a55fc417b9dbc20814c527e.
+The [Forest reproducer](https://github.com/wepp-in-the-woods/wepp-forest/blob/5347dd7f61095e4d633cb04dafdea3f4d7745545/docs/work-packages/20261212_winter_wq_stress/package.md)
+records the corrected biomass guard, three parent failures, the fixed
+results and six paired histories. Only the winter correction landed
+in Forest. Coupled calibration remains a local study.
+
+Reviewed Rust 48aecf78c0970acbf7c713a676ad2b941a01de14.
+The crop calculation in continuous/wq/reaction.rs sets the current
+multipliers. Simulation::stress takes the smaller N and P factor.
+continuous/mod.rs supplies that limit to the next growth call, and
+annual.rs handles a season spanning January 1. No runtime change was
+needed. The new day 298 test supplies identical weather and plant
+state for both limits and reproduces both native root masses above.
+The annual and silage replays now check N limitation on days 297,
+365 and the following January 1.
+
+For the exact native fixture years 1–3, run the Rust release executable
+with `run p1.run` from a fresh copy of each Forest test's runs directory,
+with a sibling output directory, WEPP_WQ_CONFIG pointing to p1.wq and
+WEPP_WQ_BUDGET_FILE pointing to a new ledger. On OFE 1, year 1 day 297,
+Rust plant N is 0.019637, 0.129600 and 0.002928 kg/ha respectively for
+stock, soiln and depleted P, against demand 0.418875. The resulting
+N and P factors agree with corrected Forest in all three cases despite
+different plant stocks. Depleted P has 0.004120 kg/ha against 0.036584.
+
+Run from this checkout with FOREST set to the merged checkout and
+HILL to its WQ-enabled wepp_hill. The replay tool reads its archived
+inputs from the pinned parent.
+
+```bash
+cargo test --workspace --locked
+cargo build --release --locked
+python3 tools/replay_wq.py "$FOREST" "$(mktemp -d)/replay" --native "$HILL" --washington
+```
+
+277 tests passed. The ignored agricultural sediment case passed separately
+with WEPP_AG_PAIRED and `cargo test --release --locked --test ag_sediment -- --ignored`.
+All 22 Rust histories and invalid-input checks passed.
+
+For the local coupled trace above, change the final stress reset predicate
+in scratch SRC/chemical.f90 to `bio_ms(iofe) <= 0.0` before recompiling
+and relinking. Replay from 2005 day 1. The corrected day 298 root mass
+is 0.00011652469 kg/m², matching Rust. Sum root_c over layers on OFE 1,
+2006 day 227, in kg C/ha.
+
+| History | Local Forest before | Local Forest corrected | Rust |
+| --- | ---: | ---: | ---: |
+| Annual | 13.923722 | 13.288810 | 54.211011 |
+| Silage | 14.136271 | 14.136099 | 53.641684 |
+
+The spring gap persists. Next compare entering mineral N, plant stocks,
+root access, demand and uptake on the first spring day that growth
+permission diverges. Keep the ±50% calibration test tied to observations.

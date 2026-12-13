@@ -422,6 +422,12 @@ def main():
                 for s in (1, 2):
                     assert data[1, 2017, 241, s]["harvest"] > 0 and data[1, 2017, 241, s]["plant"] == 0
             if case in ("annual", "silage"):
+                # Day 288 starts winter wheat after the summer harvest.
+                # Preserve the live crop's N limitation across the year boundary.
+                for year, day in [(2005, 297), (2005, 365), (2006, 1)]:
+                    wheat = data[1, year, day, 1]
+                    assert 0 < wheat["plant"] < wheat["demand"]
+                    assert 0 <= wheat["stress"] < 1, (case, year, day, wheat)
                 for year in (2005, 2007):
                     for s in (1, 2):
                         assert data[1, year, 236 if case=="silage" else 237, s]["harvest"] > 0
