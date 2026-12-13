@@ -1,0 +1,15 @@
+case,irr_days,irr_day180_mm,irr_year_mm,frozen_day1_mm,ki_adj_day91,yield_day227_kg_m2,rust
+control,0,0.00,0.00,0.17,0.21,0.769,complete
+daily,0,0.00,0.00,0.17,0.21,0.769,unsupported internal hillslope conductivity adjustment
+daily-fixed-ks,0,0.00,0.00,0.00,0.21,0.801,complete
+frost-thaw,0,0.00,0.00,52.56,0.21,0.729,initial soil frost and thaw are unsupported
+ridge,0,0.00,0.00,0.17,0.25,0.769,unsupported ridge tillage in Year 1 on day 91
+yield,0,0.00,0.00,0.17,0.21,0.064,unsupported crop growth or management schedule
+contour-control,0,0.00,0.00,0.00,0.16,,complete
+contour-dated,0,0.00,0.00,0.00,0.16,,"MAN-E-002: invalid arity for contour.values: observed 6, expected 4 or 5"
+sprinkler-fixed,1,25.00,25.00,0.17,0.21,0.769,expected single hillslope input block and no irrigation
+sprinkler-depletion,11,0.00,302.56,0.17,0.21,0.806,expected single hillslope input block and no irrigation
+sprinkler-both,11,25.00,297.56,0.17,0.21,0.806,expected single hillslope input block and no irrigation
+furrow-fixed,1,22.08,22.08,0.17,0.21,0.769,expected single hillslope input block and no irrigation
+furrow-depletion,8,0.00,328.70,0.17,0.21,0.806,expected single hillslope input block and no irrigation
+furrow-both,8,22.08,304.22,0.17,0.21,0.806,expected single hillslope input block and no irrigation
