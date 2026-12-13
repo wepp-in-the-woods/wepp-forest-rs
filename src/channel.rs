@@ -936,6 +936,13 @@ mod tests {
         (geometry, particles)
     }
 
+    // These three archived Forest probes measured reach response to a
+    // prescribed inlet flux in lb/s. Hold that flux fixed as the boundary
+    // conversion changes. Test the kg round trip separately below.
+    fn historical_head_flux_kg(classes: [f64; 5]) -> [f64; 5] {
+        classes.map(|kg| kg * 2.2064 / CHANNEL_LB_PER_KG)
+    }
+
     #[test]
     fn fractious_headwater_near_equilibrium() {
         // Element 196, January 10, 1995. Adjacent routed volumes straddle a
@@ -964,13 +971,13 @@ mod tests {
             14.434846210735635,
             2.148319696107619,
         ];
-        hills[2].classes = [
+        hills[2].classes = historical_head_flux_kg([
             1134.1227574682305,
             6210.67269272588,
             7851.619604674501,
             4851.569988392278,
             722.0528995653193,
-        ];
+        ]);
         hills[2].surface = 311.71265;
         for volume in [1050.2605, 1050.2606] {
             let mut bed = Bed::new(900., 0.0001, 1e-6, 1.6405);
@@ -1019,7 +1026,7 @@ mod tests {
             &geometry,
             &hills,
             left_volume + right_volume,
-            incoming,
+            historical_head_flux_kg(incoming),
             volume,
             0.30562216,
             19. * 0.021,
@@ -1222,6 +1229,22 @@ mod tests {
     }
 
     #[test]
+    fn channel_head_conserves_class_mass_without_bed_exchange() {
+        let (geometry, particles) = matched_water_fixture();
+        let mut bed = Bed::new(900., 0.0001, 0., 2.29669996);
+        let hills: [Hill; 3] = Default::default();
+        let supplied = [1., 2., 0., 4., 5.];
+        let result = sediment_reach(
+            &geometry, &hills, 100., supplied, 100., 1., 0.0105, 0.03, &particles, &mut bed,
+        )
+        .unwrap();
+        assert_eq!((result.detached_kg, result.deposited_kg), (0., 0.));
+        for (mass, input) in result.downstream_mass_kg.into_iter().zip(supplied) {
+            assert!((mass - input).abs() <= 5e-7 * input, "{mass} vs {input}");
+        }
+    }
+
+    #[test]
     fn top_fed_day_211_and_high_ratio_fallback() {
         let (geometry, particles) = matched_water_fixture();
         let volume = 65.6253_f32;
@@ -1229,7 +1252,7 @@ mod tests {
         let duration = f64::from(volume / peak);
         let mut hills = std::array::from_fn(|_| Hill::default());
         hills[2].classes = [0.00388860, 0.0171602, 0.0269211, 0.0560395, 0.0927822]
-            .map(|load| load * duration / 2.2064);
+            .map(|load| load * duration / CHANNEL_LB_PER_KG);
         let route = |hills: &[Hill; 3]| {
             let mut bed = Bed::new(900., 0.0001, 1e-6, 2.29669996);
             sediment(
@@ -1284,7 +1307,7 @@ mod tests {
         ] {
             let mut hills = std::array::from_fn(|_| Hill::default());
             hills[2].surface = surface;
-            hills[2].classes = classes;
+            hills[2].classes = historical_head_flux_kg(classes);
             let mut bed = Bed::new(900., 0.0001, 1e-6, 2.29669996);
             let (export, _, _) = sediment(
                 &geometry, &hills, volume, peak, 0.0105, 0.03, &particles, &mut bed,
@@ -2133,6 +2156,9 @@ fn segment_positions_ft(length_m: f32, effective_length_m: f32) -> [f32; 11] {
     positions_m.map(|x| (x + offset_m) * 3.281)
 }
 
+// CHNRT uses the SEDOUT kg-to-lb conversion at the head of each reach.
+const CHANNEL_LB_PER_KG: f64 = 2.2046;
+
 fn sediment_reach(
     g: &Geometry,
     h: &[Hill; 3],
@@ -2164,8 +2190,9 @@ fn sediment_reach(
         sediment_friction_slope(g, qe.into(), effective_ft.into(), lateral > 0., bare);
     let diam = particles.map(|p| p.0);
     let spg = particles.map(|p| p.1);
-    let mut flux: [f64; 5] =
-        std::array::from_fn(|k| (h[2].classes[k] + upstream_mass_kg[k]) * 2.2064 / duration);
+    let mut flux: [f64; 5] = std::array::from_fn(|k| {
+        (h[2].classes[k] + upstream_mass_kg[k]) * CHANNEL_LB_PER_KG / duration
+    });
     let side: [f64; 5] = std::array::from_fn(|k| {
         (h[0].classes[k] + h[1].classes[k]) * 35.31984 * 0.06241818 / (duration * span)
     });
