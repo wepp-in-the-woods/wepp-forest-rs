@@ -524,7 +524,9 @@ struct RoutedDay {
     held_base: f32,
 }
 
-fn geometry(plane: &slope::SlopeOfe, section: &channel::ChannelDefinition) -> Geometry {
+// Forest input.for uses CHNSLP for routing and profil.for uses AVGSLP
+// for the channel soil profile. Only nonpositive means get substitutes.
+fn channel_slopes(plane: &slope::SlopeOfe) -> (f32, f32) {
     let gradient = plane
         .points
         .windows(2)
@@ -535,13 +537,10 @@ fn geometry(plane: &slope::SlopeOfe, section: &channel::ChannelDefinition) -> Ge
         })
         .sum::<f32>()
         / plane.points.last().unwrap().xinput as f32;
-    Geometry {
-        width: plane.fwidth as f32,
-        length: plane.slplen as f32,
-        slope: gradient,
-        rough: section.chnn as f32,
-        focal: plane.fwidth as f32 * section.chnz as f32 / 8.,
-        critical_outlet: section.icntrl == 1 && section.ienslp == 1,
+    if gradient <= 0. {
+        (0.0001, 0.000001)
+    } else {
+        (gradient, gradient)
     }
 }
 pub fn run(
@@ -607,7 +606,15 @@ pub fn run(
     for (index, row) in topology.rows.iter().enumerate() {
         let plane = &slopes.ofes[index];
         let section = &params.channels[index];
-        let g = geometry(plane, section);
+        let (routing_slope, profile_slope) = channel_slopes(plane);
+        let g = Geometry {
+            width: plane.fwidth as f32,
+            length: plane.slplen as f32,
+            slope: routing_slope,
+            rough: section.chnn as f32,
+            focal: plane.fwidth as f32 * section.chnz as f32 / 8.,
+            critical_outlet: section.icntrl == 1 && section.ienslp == 1,
+        };
         let water = wepp_forest_rs::continuous::channel_water::Water::new(
             dir,
             index,
@@ -615,7 +622,7 @@ pub fn run(
             names[3],
             g.length,
             g.width,
-            g.slope,
+            profile_slope,
             slopes.ofes[0].azm as f32,
             cli.metadata.deglat as f32,
             cli.metadata.elev as f32,
@@ -869,6 +876,35 @@ pub fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn flat_channel_uses_distinct_routing_and_soil_gradients() {
+        // declassified-ruse, channel 20, element 78. Day 1 failed at MANN.
+        let mut profile = slope::parse_slope_str(
+            "99.1\n1\n301.9759 2.0\n2 21.2\n0.0000, 0.0000 1.0000, 0.0000\n",
+            slope::SlopeParserOptions::compatibility(),
+        )
+        .unwrap();
+        let plane = &mut profile.ofes[0];
+        let (routing, soil) = channel_slopes(plane);
+        assert_eq!((routing, soil), (1e-4, 1e-6));
+        let reach = Geometry {
+            width: plane.fwidth as f32,
+            length: plane.slplen as f32,
+            slope: routing,
+            rough: 0.04,
+            focal: 2. * 19.99 / 8.,
+            critical_outlet: true,
+        };
+        // Forest parabolic_normal_depth with the Rust parent discharge.
+        let depth = reach.normal_depth(0.02177449);
+        assert!((depth - 0.16136785).abs() < 1e-7);
+        assert!((reach.top_width(depth) - 3.5920708).abs() < 1e-6);
+
+        // A small positive gradient must not be raised to either fallback.
+        plane.points[1].slpinp = 1e-6;
+        assert_eq!(channel_slopes(plane), (5e-7, 5e-7));
+    }
+
     #[test]
     fn peak_time_preserves_the_wshchr_endpoint_tie_order() {
         let mut flow = [0.; N + 1];
