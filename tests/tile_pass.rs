@@ -33,6 +33,7 @@ fn volumes(path: &Path, id: u32, layout: EventLayout) -> BTreeMap<(i32, u16), f6
 #[ignore = "requires tools/replay_tile.py histories"]
 fn tile_volume_reaches_importer_once() {
     let root = std::env::var_os("WEPP_TILE_HISTORY").unwrap();
+    let mut failures = Vec::new();
     for (case, id) in [("daily", 2), ("hourly", 2), ("rotation", 2), ("multi", 11)] {
         let dir = Path::new(&root).join(case);
         let rust = volumes(&dir.join("port.hbp"), id, EventLayout::HourlySurfaces);
@@ -80,7 +81,13 @@ fn tile_volume_reaches_importer_once() {
                 pairs.iter().map(|p| p.2).sum::<f64>(),
                 pairs.iter().map(|p| p.3).sum::<f64>()
             );
-            assert!(peak.0 < 0.0001);
+            if !peak.0.is_finite() || peak.0 >= 0.0001 {
+                failures.push((case, *peak));
+            }
         }
     }
+    assert!(
+        failures.is_empty(),
+        "tile differences ≥ 0.0001 m³: {failures:?}"
+    );
 }

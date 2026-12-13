@@ -1,4 +1,4 @@
-//! Forest 86924d1f src/drain.for and the water table scan in src/watbal.for.
+//! Forest src/drain.for and the water table scan in src/watbal.for.
 //! Hydraulic step for an active drainage schedule. Lengths in m, conductivity in m/s.
 #[derive(Clone, Copy)]
 pub struct Layer {
@@ -12,8 +12,8 @@ pub struct Layer {
 }
 
 impl Layer {
-    fn excess(&self, coca: f32) -> f32 {
-        self.storage - (self.field_capacity + (1. - coca) * self.thickness - self.ice).max(0.)
+    fn excess(&self) -> f32 {
+        self.storage - (self.field_capacity + (1. - self.coca) * self.thickness - self.ice).max(0.)
     }
 }
 
@@ -68,7 +68,7 @@ fn saturated(layers: &[Layer]) -> f32 {
     layers
         .iter()
         .rev()
-        .take_while(|l| l.excess(l.coca) >= 0.)
+        .take_while(|l| l.excess() >= 0.)
         .map(|l| l.thickness)
         .sum()
 }
@@ -76,7 +76,7 @@ fn saturated(layers: &[Layer]) -> f32 {
 fn perched(layers: &mut [Layer], pipe: &Pipe, hours: f32, cap: f32, out: &mut Drainage) {
     let mut first = 0;
     for i in 0..layers.len() {
-        if layers[i].excess(layers[i].coca) >= 0. {
+        if layers[i].excess() >= 0. {
             continue;
         }
         let top = layers[first].bottom - layers[first].thickness;
@@ -91,7 +91,7 @@ fn perched(layers: &mut [Layer], pipe: &Pipe, hours: f32, cap: f32, out: &mut Dr
                 cap.min(4. * trans * (pipe.depth - top) * 3600. * hours / pipe.spacing.powi(2));
             for j in (first..i).rev() {
                 let l = &mut layers[j];
-                let take = left.min(l.excess(l.coca) * overlap(l) / l.thickness);
+                let take = left.min(l.excess() * overlap(l) / l.thickness);
                 if take > 0. {
                     l.storage -= take;
                     out.depth += take;
@@ -143,7 +143,8 @@ pub fn drain(layers: &mut [Layer], pipe: &Pipe, hours: f32) -> Drainage {
     let mut trans = 0.;
     for (i, l) in layers.iter().enumerate() {
         depth += l.thickness;
-        if depth <= pipe.depth {
+        // At a shared boundary the next layer is entirely below the pipe.
+        if depth < pipe.depth {
             tile = (i + 1).min(layers.len() - 1);
         }
         if l.bottom >= table {
@@ -162,14 +163,12 @@ pub fn drain(layers: &mut [Layer], pipe: &Pipe, hours: f32) -> Drainage {
     let rate = (8. * k * equivalent * head + 4. * k * head.powi(2)) / spacing.powi(2);
     out.depth = (rate / 100. * hours).min(cap);
     let mut left = out.depth;
-    // The connected branch uses the first COCA for all donors in Forest.
-    let coca = layers[0].coca;
     for j in (0..=tile).rev() {
         if left <= 0. {
             break;
         }
         let l = &mut layers[j];
-        let available = l.excess(coca).max(0.);
+        let available = l.excess().max(0.);
         let take = left.min(available);
         l.storage -= take;
         if available >= left {
@@ -190,18 +189,80 @@ pub fn drain(layers: &mut [Layer], pipe: &Pipe, hours: f32) -> Drainage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn b2_hour_4() -> (Pipe, Vec<Layer>) {
+        // Pre-DRAIN state from Forest, B2 2016 day 33, OFE 1.
+        let data = include_str!("../../docs/work-packages/20261213_hourly_tile/event.in")
+            .split_whitespace()
+            .map(|v| v.parse::<f32>().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(data.len(), 5 + 8 * 7);
+        assert_eq!(data[0], 1.);
+        let pipe = Pipe {
+            depth: data[1],
+            capacity_per_day: data[2],
+            diameter: data[3],
+            spacing: data[4],
+        };
+        let layers = data[5..]
+            .chunks_exact(7)
+            .map(|v| Layer {
+                bottom: v[0],
+                thickness: v[1],
+                storage: v[2],
+                ice: v[3],
+                field_capacity: v[4],
+                coca: v[5],
+                conductivity: v[6],
+            })
+            .collect();
+        (pipe, layers)
+    }
+
+    #[test]
+    fn connected_pipe_at_boundary_stops_at_local_excess() {
+        let (pipe, mut layers) = b2_hour_4();
+        let before = layers.clone();
+        let out = drain(&mut layers, &pipe, 1.);
+        assert_eq!(out.donors, [(5, 4.44799662e-6)]);
+        assert_eq!(out.depth, out.donors[0].1);
+        for (i, l) in layers.iter().enumerate() {
+            let loss = before[i].storage - l.storage;
+            assert_eq!(loss, if i == 5 { out.depth } else { 0. });
+        }
+    }
+
+    #[test]
+    fn connected_pipe_inside_layer_uses_its_own_air_and_ice() {
+        for hours in [1., 24.] {
+            for ice in [0., 0.003] {
+                for surface in [0.93, 0.96] {
+                    let (mut pipe, mut layers) = b2_hour_4();
+                    pipe.depth = 0.99;
+                    layers[0].coca = surface;
+                    let donor = &mut layers[5];
+                    donor.ice = ice;
+                    let limit = donor.field_capacity + (1. - donor.coca) * donor.thickness - ice;
+                    donor.storage = limit + 0.000003;
+                    let out = drain(&mut layers, &pipe, hours);
+                    assert_eq!(out.donors, [(5, out.depth)]);
+                    assert!((out.depth - 0.000003).abs() < 1e-8);
+                    assert_eq!(layers[5].storage, limit);
+                }
+            }
+        }
+    }
+
     #[test]
     fn b2_native_connected_steps() {
         // Forest DRAIN on the archived 86924d1f inputs, OFE 1. Daily 2018/162 and 176,
         // hourly 2014/142 hour 17. All eight layers were ice-free.
-        let mut rows =
-            include_str!("../../docs/work-packages/20261213_sediment_precision/b2_steps.txt")
-                .lines()
-                .map(|line| {
-                    line.split_whitespace()
-                        .map(|x| x.parse::<f32>().unwrap())
-                        .collect::<Vec<_>>()
-                });
+        let mut rows = include_str!("../../docs/work-packages/20261213_hourly_tile/b2_steps.txt")
+            .lines()
+            .map(|line| {
+                line.split_whitespace()
+                    .map(|x| x.parse::<f32>().unwrap())
+                    .collect::<Vec<_>>()
+            });
         let props: Vec<_> = rows.by_ref().take(5).collect();
         let pipe = Pipe {
             depth: 1.,
@@ -224,7 +285,7 @@ mod tests {
             let out = drain(&mut layers, &pipe, row[0]);
             assert_eq!(out.depth, row[1]);
             assert_eq!(out.saturated_thickness, row[2]);
-            assert_eq!(out.donors, [(6, row[1])]);
+            assert_eq!(out.donors, [(5, row[1])]);
             for (i, l) in layers.iter().enumerate() {
                 assert_eq!(l.storage, row[11 + i]);
             }
