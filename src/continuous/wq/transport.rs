@@ -326,6 +326,34 @@ mod tests {
     }
 
     #[test]
+    fn pullman_nitrate_runoff_with_matched_stocks_and_water() {
+        // Pullman soiln, OFE 1, year 27 day 336. No other top-layer outlets.
+        // Forest 86924d1f computeSolubleNitrogenTransport uses f32.
+        let mut top = super::super::test_layers().remove(0);
+        top.dz = 0.1;
+        top.wp = 0.;
+        top.ul = 0.0520894165;
+        let params = Params {
+            rtn: 0.02,
+            rtof: 0.5,
+            extra: Default::default(),
+        };
+        let runoff = |stock, mm| {
+            mobile(
+                Solute::Nitrate,
+                &top,
+                &params,
+                mm,
+                Pathway::Surface,
+                100.,
+                stock,
+            )
+        };
+        assert!((runoff(183.838593, 11.5478306) - 13.1679888).abs() < 3e-6);
+        assert!((runoff(67.47470409315264, 11.644187927246094) - 4.8650638).abs() < 1e-6);
+    }
+
+    #[test]
     fn pesticide_outlets_share_the_daily_mobile_pool() {
         // Indian Head 2017 day 165, Forest 4eb3cb95b production routine.
         let mut l = super::super::test_layers().remove(0);
