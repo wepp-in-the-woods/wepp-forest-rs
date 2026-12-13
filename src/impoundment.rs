@@ -37,8 +37,23 @@ impl OutletRegime {
         };
         let inlet = |t: RatingTerm| t.a * (head(t) / t.b).powf(t.c);
         let submerged = |t: RatingTerm| t.a * ((head(t) / t.b + t.c) / t.d).sqrt();
-        let [weir, orifice, drop_pipe, inlet1, sub1, pipe1, inlet2, sub2, pipe2, rockfill, spillway, barrier, riser, riser_orifice, riser_pipe] =
-            self.terms;
+        let [
+            weir,
+            orifice,
+            drop_pipe,
+            inlet1,
+            sub1,
+            pipe1,
+            inlet2,
+            sub2,
+            pipe2,
+            rockfill,
+            spillway,
+            barrier,
+            riser,
+            riser_orifice,
+            riser_pipe,
+        ] = self.terms;
         let x = head(spillway);
         let y = stage - barrier.d;
         power(weir).min(power(orifice)).min(pipe(drop_pipe))
@@ -215,11 +230,7 @@ impl PondStageArea {
                 (hi, vhi) = (mid, volume);
             }
         }
-        if target - vlo < vhi - target {
-            lo
-        } else {
-            hi
-        }
+        if target - vlo < vhi - target { lo } else { hi }
     }
 
     /// Close a deposition step after infiltration and evaporation. Return the
@@ -262,11 +273,7 @@ impl PondStageArea {
     /// Closing sediment-balance volume, including IMPMAI's dry-endpoint fallback.
     pub fn sediment_water_volume_ft3(&self, surface_ft: f32, bed_ft: f32) -> f32 {
         let net = self.water_volume_ft3(surface_ft, bed_ft);
-        if net <= 0. {
-            0.00001
-        } else {
-            net
-        }
+        if net <= 0. { 0.00001 } else { net }
     }
 }
 
@@ -416,8 +423,9 @@ impl PondCleanoutMass {
     }
 
     pub fn stored_kg(&self, cumulative_in_kg: f32, cumulative_export_kg: f32) -> f32 {
-        (f64::from(cumulative_in_kg) - f64::from(cumulative_export_kg) - self.removed_lb * KG_PER_LB)
-            as f32
+        (f64::from(cumulative_in_kg)
+            - f64::from(cumulative_export_kg)
+            - self.removed_lb * KG_PER_LB) as f32
     }
 
     /// Settle suspended bins and credit the same deposited mass to the bed.
@@ -976,8 +984,10 @@ mod tests {
             calendar_year: 1980,
             bed_stage_m: 0.,
         };
-        assert_eq!(event.to_string(),
-            "No.   1 cleaned out       0.01 m^3 sediment at Day   2 of Year 1980 sed-stage=    0.00 m");
+        assert_eq!(
+            event.to_string(),
+            "No.   1 cleaned out       0.01 m^3 sediment at Day   2 of Year 1980 sed-stage=    0.00 m"
+        );
         let mut balance = PondCleanoutMass::default();
         balance.record_deposition_lb(20.893393 / KG_PER_LB as f32);
         balance.clean_out();
@@ -1152,10 +1162,16 @@ mod tests {
         assert_eq!(balance.stored_kg(12., 2.), 10.);
         balance.clean_out();
         balance.clean_out();
-        assert_eq!(balance.stored_kg(12., 2.), (10.0_f64 - 5. * KG_PER_LB) as f32);
+        assert_eq!(
+            balance.stored_kg(12., 2.),
+            (10.0_f64 - 5. * KG_PER_LB) as f32
+        );
         balance.record_deposition_lb(1.);
         balance.clean_out();
-        assert_eq!(balance.stored_kg(12., 2.), (10.0_f64 - 6. * KG_PER_LB) as f32);
+        assert_eq!(
+            balance.stored_kg(12., 2.),
+            (10.0_f64 - 6. * KG_PER_LB) as f32
+        );
     }
 
     #[test]
