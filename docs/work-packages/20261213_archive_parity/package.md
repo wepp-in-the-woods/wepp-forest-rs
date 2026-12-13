@@ -1,11 +1,11 @@
 # Full archive parity
 
-**On hold at a [confirmed Forest DISAG defect](p93.md).** The two archive
-passes are complete. Numerical differences remain. Resume with a bounded
-Forest test for an upstream melt followed by rain on the next OFE.
-Verify the fix on P93 before rerunning the archive.
+**P93 corrected and replayed in both models.** The
+[post-fix comparison](p93.md) covers all 1,674 controls. The original
+[status](status.csv) and [metrics](metrics.csv) below are the baseline
+before correcting the Forest timing defect. Numerical work remains.
 
-## Coverage and results
+## Baseline coverage and results
 
 The [inventory](../../../diagnostics/hillslopes/inventory.csv) contains 1,674
 controls. Each run used independently staged inputs, including the original
@@ -73,6 +73,7 @@ Only 1412 changed when comparing all Rust daily CSVs byte for byte.
 
 ## Reproduce
 
+For this baseline, use Rust source 64c4ffd with the scripts from a4e06ab.
 From the repository root, use the [build block](../20261213_hillslope_support/performance.md#reproduce)
 through `build_wepp_wq_pair.sh` to set up a fresh scratch directory
 and both native executables. Allow about 9 GiB for one pass.
@@ -96,15 +97,12 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Resolve [P93](p93.md) in Forest. Check both orderings of rain and melt,
-   pure rain, connected melt and subsequent OFEs. Reassess peak and
-   sediment differences after the correction.
-2. Resume Charleston 1604 at year 3 day 344. OFE 2 SWE is 66.58 mm in
+1. Resume Charleston 1604 at year 3 day 344. OFE 2 SWE is 66.58 mm in
    Forest and 66.67971 in Rust. By year 4 day 136 OFE 1 runoff agrees
    (14.03177 and 14.031773 mm) but peaks are 35.859 and 551.5531 mm/h.
    Trace the last flowing OFE and duration before attributing the peak gap.
    Keep Denver, Tahoe and B2 on the list.
-3. Check the large coupled P138, Pullman and spray differences against
+2. Check the large coupled P138, Pullman and spray differences against
    their water-only counterparts. Chemistry ledgers and routed watershed
    outputs need separate checks. The archive does not exercise furrow
    surge or cutback. Keep P181 and the accepted warm-start delta closed.
