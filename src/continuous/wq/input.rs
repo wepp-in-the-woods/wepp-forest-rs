@@ -288,14 +288,14 @@ impl Config {
         let r = m.denitrification;
         if m.schema_version != 1
             || m.ofe.len() != count
-            || !matches!(r.model.as_str(), "soiln" | "stock")
+            || !matches!(r.model.as_str(), "soiln" | "stock" | "coupled")
             || ![r.stock_rate, r.soiln_rate]
                 .into_iter()
                 .flatten()
                 .all(valid)
         {
             return Err(
-                "expected WQ schema 1, one entry per OFE and stock/soiln with nonnegative rates"
+                "expected WQ schema 1, one entry per OFE and stock/soiln/coupled with nonnegative rates"
                     .into(),
             );
         }

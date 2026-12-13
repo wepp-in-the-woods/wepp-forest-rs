@@ -23,6 +23,8 @@ The example has one overland flow element (OFE) and 1,095 climate days. The CSV 
 
 Set `WEPP_WQ_CONFIG` to a schema-1 manifest to simulate nitrogen, phosphorus and pesticide fate in Rust. Chemistry uses the hillslope water, crop and sediment state and feeds nutrient limitation back into growth. The usual CSV stays on stdout. Omit all three WQ variables for the original run.
 
+The experimental [coupled microbial N model](docs/work-packages/20261212_coupled_n/package.md) uses `model = "coupled"` under `[denitrification]`. It changes residue decay and N retention as well as gas production.
+
 This example extracts the Indian Head wheat control from the pinned neighboring Forest repository. It needs no Fortran build.
 
 ```sh

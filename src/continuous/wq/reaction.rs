@@ -319,27 +319,54 @@ impl State {
                     0.
                 };
                 p.flux.mineral += mobilize(b, mineral);
-                let c = 0.58 * self.residue[j];
-                let limit = |stock: f64, ratio: f64| {
-                    if c == 0. {
-                        1.
-                    } else if stock <= 0. {
-                        0.
-                    } else {
-                        (-LN_2 * (c / stock / ratio - 1.)).exp().min(1.)
+                if config.reaction.model == "coupled" {
+                    let x = coupled::LayerDay {
+                        temp: t,
+                        water: water(l),
+                        saturation: (l.ul + l.wp * l.dz) as f64 * 1000.,
+                        carbon_pct: carbon(l),
+                        soil_mass: soil_mass(l),
+                        decay,
+                        residue: self.residue[j],
+                        fresh: a.fresh,
+                        live: a.microbial,
+                        ammonium: a.ammonium,
+                        nitrate: a.mobile,
                     }
-                };
-                let fraction = (decay
-                    * factor
-                    * limit(a.fresh + a.mobile, 25.).min(limit(b.fresh + b.mobile, 200.)))
-                .clamp(0.0001, 1.);
-                self.residue[j] *= 1. - fraction;
-                decompose(a, &mut n.flux, fraction, c / 25.);
-                decompose(b, &mut p.flux, fraction, c / 200.);
-                let loss =
-                    denitrification(&config.reaction, l, t, moisture, thermal, self.residue[j]);
-                let amount = a.mobile * loss;
-                n.flux.denit += take(&mut a.mobile, amount);
+                    .transfers();
+                    self.residue[j] *= 1. - x.fraction;
+                    a.fresh -= x.released;
+                    a.active += 0.2 * x.released + 0.5 * x.turnover;
+                    a.microbial = a.microbial - x.turnover + x.from_nh4 + x.from_no3;
+                    a.ammonium = (a.ammonium + 0.5 * x.turnover) - x.from_nh4;
+                    a.mobile = (a.mobile + 0.8 * x.released - x.from_no3) - x.gas;
+                    n.flux.mineral += 0.8 * x.released + 0.5 * x.turnover;
+                    n.flux.immobilized += x.from_nh4 + x.from_no3;
+                    n.flux.denit += x.gas;
+                    decompose(b, &mut p.flux, x.fraction, 0.);
+                } else {
+                    let c = 0.58 * self.residue[j];
+                    let limit = |stock: f64, ratio: f64| {
+                        if c == 0. {
+                            1.
+                        } else if stock <= 0. {
+                            0.
+                        } else {
+                            (-LN_2 * (c / stock / ratio - 1.)).exp().min(1.)
+                        }
+                    };
+                    let fraction = (decay
+                        * factor
+                        * limit(a.fresh + a.mobile, 25.).min(limit(b.fresh + b.mobile, 200.)))
+                    .clamp(0.0001, 1.);
+                    self.residue[j] *= 1. - fraction;
+                    decompose(a, &mut n.flux, fraction, c / 25.);
+                    decompose(b, &mut p.flux, fraction, c / 200.);
+                    let loss =
+                        denitrification(&config.reaction, l, t, moisture, thermal, self.residue[j]);
+                    let amount = a.mobile * loss;
+                    n.flux.denit += take(&mut a.mobile, amount);
+                }
                 oxidize(
                     a,
                     &mut n.flux,

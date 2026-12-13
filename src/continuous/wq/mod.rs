@@ -1,5 +1,6 @@
 //! Continuous hillslope coupling. Forest contin.for and patched SRC/chemical.f90.
 //! Internal inventories are kg element (or active ingredient) per local hectare.
+mod coupled;
 mod input;
 mod reaction;
 mod transport;
@@ -43,6 +44,7 @@ struct Pool {
     ammonium: f64,
     fresh: f64,
     active: f64,
+    microbial: f64,
     stable: f64,
     sorbed: f64,
     fixed: f64,
@@ -53,7 +55,7 @@ impl Pool {
             self.mobile,
             self.ammonium,
             self.fresh,
-            self.active,
+            self.active + self.microbial,
             self.stable,
             self.sorbed,
             self.fixed,
@@ -255,7 +257,12 @@ impl Simulation {
             );
             writeln!(
                 writer,
-                "year,month,day,julian_day,ofe,layer,bottom_mm,temp_c,species,mobile,ammonium,fresh,active_organic,stable_organic,sorbed,fixed"
+                "year,month,day,julian_day,ofe,layer,bottom_mm,temp_c,species,mobile,ammonium,fresh,active_organic,stable_organic,sorbed,fixed{}",
+                if config.reaction.model == "coupled" {
+                    ",microbial_n"
+                } else {
+                    ""
+                }
             )?;
             Some(writer)
         } else {
@@ -470,6 +477,9 @@ impl Simulation {
                     )?;
                     for value in pool.values() {
                         write!(w, ",{value:.16e}")?;
+                    }
+                    if self.config.reaction.model == "coupled" {
+                        write!(w, ",{:.16e}", pool.microbial)?;
                     }
                     writeln!(w)?;
                 }
