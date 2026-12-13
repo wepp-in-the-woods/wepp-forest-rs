@@ -430,3 +430,83 @@ is 0.00011652469 kg/m², matching Rust. Sum root_c over layers on OFE 1,
 The spring gap persists. Next compare entering mineral N, plant stocks,
 root access, demand and uptake on the first spring day that growth
 permission diverges. Keep the ±50% calibration test tied to observations.
+
+## Missing winter wet deposition
+
+**Halted on a confirmed Forest defect.** Rust 1540b9d5, Forest default
+5347dd7f61095e4d633cb04dafdea3f4d7745545 and WEPP-WQ f2a99bf7.
+The earlier [snow comparison](../20261212_wq_hunt/package.md) involved
+storage. This reproducer requires zero snow water on both adjacent
+end-of-day reports, no irrigation and all precipitation delivered as
+liquid at water report precision (0.01 mm).
+
+First such failure on the annual control, OFE 1, is 2005-02-13, day 44.
+p1.cli gives 2.3 mm and temperatures 4.5 and −12.4 °C. H1.wat.dat
+reports 2.30 mm each for P and RM. Method 1 at 2 mg nitrate N/L and
+zero ammonium must credit 0.01 × 2 × 2.30 = 0.046 kg N/ha exactly
+once. The ledger reports zero. In src/contin.for:877–906 WINTER routes
+liquid through wmelt and the host clears rain. At line 1436 the host
+passes rain to initializeChemicalSimulation, which converts that zero
+to mm. computeAtmosphericDeposition therefore sees zero precipitation.
+This omission can coexist with perfect closure against recorded inputs.
+
+From the Rust root use the merged WQ-enabled HILL and FOREST checkout.
+The staging tool pins the fixtures at 4c46152c. Keep stock, soil 9003,
+hourly UI and all staged sidecars. Both independent runs reproduced
+the same 1,095-day ledger byte for byte.
+
+```bash
+run=$(mktemp -d)/decks
+PYTHONPATH=tools python3 -c 'import sys; from pathlib import Path; from replay_wq import stage; stage(Path(sys.argv[1]),Path(sys.argv[2]))' "$run" "$FOREST"
+mkdir -p "$run/annual/output"
+(cd "$run/annual/runs" && WEPP_WQ_CONFIG="$PWD/p1.wq" WEPP_WQ_BUDGET_FILE="$run/annual/ledger.csv" "$HILL" <p1.run >../log)
+python3 docs/work-packages/20261212_coupled_calibration/wet_input.py "$run/annual"
+```
+
+The filter finds 120 days with 5.364 kg N/ha missing in total.
+The largest omission is 0.288 kg N/ha on 2007 day 293 (14.40 mm).
+This count excludes snow storage and days with unmatched P and RM.
+
+### Consequences for coupled wheat
+
+Used the corrected local d636f4e43c2ac2eb9993b7c80d25e957a4d5d393
+study described above. Scratch traces immediately before and after
+computeNitrogenUptake and Rust uptake preserved both original ledgers
+and carbon files byte for byte. First differing end-of-day N factors
+precede spring. Units are kg N/ha. Each pair is Forest / Rust.
+
+| Case and 2005 day | Entering plant N | Top nitrate | Uptake | N factor |
+| --- | --- | --- | --- | --- |
+| Annual 315 | 0.123375 / 0.199102 | 0 / 0.042444 | 0 / 0.038675 | 0 / 0.366035 |
+| Silage 314 | 0.138317 / 0.206098 | 0 / 0.004438 | 0 / 0.004044 | 0 / 0.017397 |
+
+Both hosts have 91.1221 mm of rooting in a 100 mm top layer and
+0.4176865 demand. Rooted fraction times nitrate reproduces Rust uptake.
+Day 314 delivers 2.10 mm of liquid and zero end snow. Rust credits
+0.042 kg N/ha after uptake, available on day 315. Silage diverges
+before that deposit. Earlier stock differences also matter.
+
+To repeat the sensitivity, capture precipitation in mm immediately
+before each Forest computeAtmosphericDeposition call with full history.
+In a scratch Rust reaction.rs use those 1,095 daily values in place of
+day.water[0] for deposition and set released to 1. Leave physical
+water and pesticide inputs unchanged. Both cases then receive 9.620
+instead of 19.144 kg wet N/ha. This deliberately suppresses real
+inputs to isolate their effect. It is unsuitable for production.
+
+| OFE 1 history | Forest | Rust | Rust with Forest deposition |
+| --- | ---: | ---: | ---: |
+| Annual uptake kg N/ha, 2005/297 through 2006/226 | 1.635553 | 5.041104 | 2.722217 |
+| Silage uptake over the same interval | 1.739835 | 4.955666 | 2.640630 |
+| Annual root transfer kg C/ha, 2006/227 | 13.288810 | 54.211011 | 20.837803 |
+| Silage root transfer kg C/ha, 2006/227 | 14.136099 | 53.641684 | 20.252874 |
+
+Largest daily uptake differences in that interval occur on 2006 day 89.
+Forest takes zero and Rust takes 0.200527 annual and 0.200457 silage.
+With matched deposition, the first N factor differences above 1e-5
+move to days 338 and 336 respectively. The residual gap remains open.
+
+Next, with authorization, correct Forest wet inputs and test rain,
+snow accumulation, release and refreeze without double counting melt.
+Preserve liquid pesticide forcing separately. Repeat both histories
+before tracing remaining turnover and transport differences.
