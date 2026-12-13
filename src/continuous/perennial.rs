@@ -260,6 +260,8 @@ impl Perennial {
             }
             self.burned = false;
         } else if mean_high > crop.residue_line[9] as f32 {
+            // PTGRP allows growth today. Count recovery from this exceedance.
+            self.recovery = 0;
             self.burned = true;
         }
         if mean_low <= crop.terminal_line[0] as f32 {
@@ -1024,8 +1026,7 @@ mod tests {
         assert!((residue.deep_dead_roots() + root_15 - root_mass).abs() < 1e-7);
     }
 
-    #[test]
-    fn charleston_fill_establishment_and_senescence() {
+    fn charleston_fixture() -> (PlantCroplandData, InitialCroplandData, YearlyPerennialData) {
         let crop = PlantCroplandData {
             crunit: String::new(),
             canopy_line: [14., 23., 15., 2., 5., 10., 0., 0.15, 0.5, 0.006],
@@ -1055,6 +1056,71 @@ mod tests {
             cut_days: vec![],
             grazing_cycles: vec![],
         };
+        (crop, ini, dates)
+    }
+
+    #[test]
+    fn charleston_repeated_heat_needs_five_new_recovery_days() {
+        // Matched PTGRP/GROW probe. Isolate the heat update before emergence.
+        let (mut crop, ini, dates) = charleston_fixture();
+        crop.canopy_line[5] = 1e6;
+        let mut plant = Plant::unplanted(0.);
+        let mut residue = ResidueCover::new(&ini, &crop);
+        let mut state = Perennial::new(&plant, &crop, 4018.6499);
+        let mut advance = |state: &mut Perennial, day, high, average| {
+            state
+                .step(
+                    &mut plant,
+                    &mut residue,
+                    &crop,
+                    &dates,
+                    day,
+                    4018.6499,
+                    0.6,
+                    (16., high),
+                    average,
+                    average,
+                    0.,
+                    1.,
+                    None,
+                )
+                .unwrap();
+        };
+        advance(&mut state, 199, 32.50, 20.);
+        advance(&mut state, 200, 32.02, 20.);
+        for day in 201..=205 {
+            advance(&mut state, day, 30., 20.);
+            assert_eq!(state.heat, 18.);
+        }
+        advance(&mut state, 206, 28.72, 21.1);
+        assert_eq!(state.heat, 37.1);
+
+        state.heat = 1986.35;
+        advance(&mut state, 231, 32.08, 23.75);
+        assert_eq!(state.heat, 2008.1);
+        for day in 232..=236 {
+            let high = if day == 232 { 31.7 } else { 32. };
+            advance(&mut state, day, high, 22.75);
+            assert_eq!(state.heat, 2008.1, "day {day}");
+            assert_eq!(state.recovery, day - 231);
+        }
+        advance(&mut state, 237, 31., 20.);
+        assert_eq!(state.heat, 2026.1);
+        advance(&mut state, 238, 33., 20.);
+        advance(&mut state, 239, 31., 20.);
+        advance(&mut state, 240, 33., 20.);
+        assert_eq!((state.recovery, state.heat), (0, 2044.1));
+        advance(&mut state, 241, 32., 20.);
+        assert_eq!(state.recovery, 1);
+        advance(&mut state, 121, 30., 20.);
+        assert_eq!((state.burned, state.recovery, state.heat), (false, 0, 0.));
+        advance(&mut state, 122, 30., 20.);
+        assert_eq!(state.heat, 18.);
+    }
+
+    #[test]
+    fn charleston_fill_establishment_and_senescence() {
+        let (crop, ini, dates) = charleston_fixture();
         let mut plant = Plant::unplanted(0.);
         let mut residue = ResidueCover::new(&ini, &crop);
         let mut state = Perennial::new(&plant, &crop, 4018.6499);
@@ -1096,7 +1162,7 @@ mod tests {
         assert!((plant.mass - 0.000143817699).abs() < 1e-9);
         assert!((plant.root - 0.000678843295).abs() < 1e-9);
         assert!((state.root_15 - 4.74598419e-5).abs() < 1e-10);
-        // On 3/342 the heat threshold is crossed after the senescence date.
+        // Exercise the senescence threshold with a fixed entering heat stock.
         state.heat = 3412.69946;
         state.peak_mass = 0.264976174;
         state.live_mass = 0.2;
