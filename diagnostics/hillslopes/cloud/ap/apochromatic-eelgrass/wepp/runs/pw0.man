@@ -1,0 +1,1204 @@
+98.4
+159 # number of ofes or channels
+3 # sim_years
+
+#############################
+#   Plant Growth Section    #
+#############################
+1 # ncrop
+Fallow management for channel
+WEPPcloud
+A. Srivastava, Nov 18, 2020
+(null)
+1 # Landuse - <Cropland>
+WeppWillSet
+3.60000 3.00000 0.00000 10.00000 2.30000 55.00000 0.00000 0.30400 0.65000 0.05100
+0.80000 0.98000 0.65000 0.99000 0.00000 1700.00000 0.50000 0.00000
+2
+0.00000 0.00000 25.00000 0.25000 0.21900 0.00000 0.25000 0.00000 30 0.00000
+0.00000 0.00000 0.00000 
+
+#############################
+#     Operation Section     #
+#############################
+0 # nop
+
+#############################
+# Initial Condition Section
+#############################
+1 # nini
+fal_13380
+No residue or canopy cover
+Low roughness
+fallow system specified here
+1 # Landuse - <Cropland>
+1.10000 0.00000 200 2000 0.00000 0.00000
+1
+3
+500.00000 0.02000 0.00000 0.02000 0.00000
+1
+0.00000 0.00000 0.10000 0.20000 0.00000
+0.00000 0.00000  
+
+#############################
+#  Surface Effects Section  #
+#############################
+0 # nseq
+
+#############################
+#      Contour Section      #
+#############################
+0 # ncnt
+
+#############################
+#      Drainage Section     #
+#############################
+0 # ndrain
+
+#############################
+#       Yearly Section      #
+#############################
+1 # nscen
+Year 1
+(null)
+(null)
+(null)
+1 # Landuse - <Cropland>
+1 	# Plant Growth Scenario index (itype)
+0 	# Surface Effect Scenario index (itype)
+0 	# Contour Scenario index (conset)
+0 	# Drainage Scenario index (drset)
+3 	# Cropping system (imngmt)
+   365 	# Harvesting date or end of fallow period (jdharv)
+   1 	# Planting date or start of fallow period (jdplt)
+   0.00000 	# Row width (rw)
+   6 	# Residue management option (resmgt)
+   
+
+
+#############################
+#     Management Section    #
+#############################
+Manage
+description 1
+description 2
+description 3
+159 # number of ofes in the rotation (nofe)
+# Initial Condition Scenario indices used for each OFE
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+  1
+1 # number of times the rotation is repeated (nrots)
+3 # number of years in a single rotation
+   1 	# plants/year; <Year: 1 - OFE: 1>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 2>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 3>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 4>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 5>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 6>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 7>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 8>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 9>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 10>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 11>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 12>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 13>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 14>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 15>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 16>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 17>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 18>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 19>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 20>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 21>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 22>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 23>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 24>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 25>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 26>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 27>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 28>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 29>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 30>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 31>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 32>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 33>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 34>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 35>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 36>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 37>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 38>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 39>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 40>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 41>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 42>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 43>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 44>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 45>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 46>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 47>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 48>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 49>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 50>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 51>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 52>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 53>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 54>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 55>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 56>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 57>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 58>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 59>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 60>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 61>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 62>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 63>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 64>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 65>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 66>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 67>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 68>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 69>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 70>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 71>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 72>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 73>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 74>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 75>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 76>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 77>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 78>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 79>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 80>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 81>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 82>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 83>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 84>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 85>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 86>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 87>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 88>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 89>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 90>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 91>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 92>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 93>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 94>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 95>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 96>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 97>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 98>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 99>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 100>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 101>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 102>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 103>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 104>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 105>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 106>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 107>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 108>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 109>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 110>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 111>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 112>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 113>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 114>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 115>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 116>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 117>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 118>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 119>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 120>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 121>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 122>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 123>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 124>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 125>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 126>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 127>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 128>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 129>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 130>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 131>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 132>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 133>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 134>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 135>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 136>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 137>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 138>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 139>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 140>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 141>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 142>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 143>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 144>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 145>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 146>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 147>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 148>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 149>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 150>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 151>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 152>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 153>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 154>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 155>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 156>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 157>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 158>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 1 - OFE: 159>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 1>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 2>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 3>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 4>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 5>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 6>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 7>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 8>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 9>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 10>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 11>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 12>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 13>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 14>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 15>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 16>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 17>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 18>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 19>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 20>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 21>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 22>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 23>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 24>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 25>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 26>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 27>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 28>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 29>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 30>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 31>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 32>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 33>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 34>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 35>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 36>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 37>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 38>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 39>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 40>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 41>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 42>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 43>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 44>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 45>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 46>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 47>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 48>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 49>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 50>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 51>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 52>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 53>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 54>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 55>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 56>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 57>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 58>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 59>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 60>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 61>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 62>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 63>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 64>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 65>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 66>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 67>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 68>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 69>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 70>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 71>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 72>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 73>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 74>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 75>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 76>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 77>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 78>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 79>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 80>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 81>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 82>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 83>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 84>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 85>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 86>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 87>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 88>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 89>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 90>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 91>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 92>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 93>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 94>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 95>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 96>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 97>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 98>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 99>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 100>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 101>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 102>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 103>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 104>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 105>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 106>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 107>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 108>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 109>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 110>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 111>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 112>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 113>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 114>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 115>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 116>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 117>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 118>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 119>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 120>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 121>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 122>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 123>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 124>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 125>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 126>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 127>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 128>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 129>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 130>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 131>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 132>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 133>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 134>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 135>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 136>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 137>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 138>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 139>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 140>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 141>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 142>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 143>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 144>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 145>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 146>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 147>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 148>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 149>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 150>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 151>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 152>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 153>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 154>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 155>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 156>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 157>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 158>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 2 - OFE: 159>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 1>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 2>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 3>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 4>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 5>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 6>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 7>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 8>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 9>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 10>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 11>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 12>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 13>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 14>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 15>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 16>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 17>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 18>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 19>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 20>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 21>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 22>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 23>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 24>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 25>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 26>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 27>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 28>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 29>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 30>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 31>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 32>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 33>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 34>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 35>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 36>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 37>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 38>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 39>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 40>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 41>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 42>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 43>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 44>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 45>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 46>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 47>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 48>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 49>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 50>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 51>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 52>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 53>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 54>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 55>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 56>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 57>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 58>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 59>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 60>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 61>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 62>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 63>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 64>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 65>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 66>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 67>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 68>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 69>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 70>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 71>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 72>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 73>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 74>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 75>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 76>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 77>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 78>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 79>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 80>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 81>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 82>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 83>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 84>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 85>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 86>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 87>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 88>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 89>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 90>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 91>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 92>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 93>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 94>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 95>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 96>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 97>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 98>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 99>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 100>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 101>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 102>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 103>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 104>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 105>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 106>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 107>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 108>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 109>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 110>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 111>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 112>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 113>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 114>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 115>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 116>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 117>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 118>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 119>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 120>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 121>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 122>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 123>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 124>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 125>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 126>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 127>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 128>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 129>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 130>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 131>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 132>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 133>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 134>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 135>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 136>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 137>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 138>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 139>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 140>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 141>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 142>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 143>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 144>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 145>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 146>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 147>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 148>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 149>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 150>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 151>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 152>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 153>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 154>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 155>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 156>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 157>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 158>  (nycrop)
+      1 	# yearly index <Year 1>
+   1 	# plants/year; <Year: 3 - OFE: 159>  (nycrop)
+      1 	# yearly index <Year 1>
+
+

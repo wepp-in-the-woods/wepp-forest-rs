@@ -1,0 +1,83 @@
+# Hillslope diagnostic archive
+
+[Inventory](inventory.csv) lists 1,674 run controls. Use the `run` path as
+the identifier. A number such as P1 is local to a project or experiment.
+`sets` records overlapping uses. The archive includes deliberate rejection
+probes and hillslopes whose Forest passes supplied watershed comparisons.
+A listing implies neither successful execution nor agreement.
+
+## Replay in scratch
+
+From the repository root, verify the archive and stage a copy. Native WEPP
+can write files in its working directory. Keep the archive read-only.
+
+```sh
+python3 tools/stage_hillslope.py
+cargo build --release --locked
+work=$(mktemp -d)
+bin=$PWD/target/release/wepp-forest-rs
+deck=cloud/fr/fractious-injustice/wepp/runs/p143.run
+python3 tools/stage_hillslope.py "$deck" "$work/rust"
+python3 tools/stage_hillslope.py "$deck" "$work/forest"
+(cd "$work/rust/runs" && "$bin" run p143.run > ../daily.csv)
+(cd "$work/forest/runs" && "$NATIVE" < p143.run > ../log)
+```
+
+Set `NATIVE` to the absolute path of the desired Forest hillslope executable.
+Start without inherited `WEPP_WQ_*` settings. For an active `wq_config`,
+use the named file in each copy, for example
+
+```sh
+python3 tools/stage_hillslope.py wq/multi/p11.run "$work/wq"
+(cd "$work/wq/runs" && WEPP_WQ_CONFIG="$PWD/p11.wq" \
+  WEPP_WQ_BUDGET_FILE="$PWD/../ledger.csv" "$bin" run p11.run > ../daily.csv)
+```
+
+A blank configuration means chemistry off. Some projects retain older
+chemistry files. An empty `wepp_ui.txt` still selects hourly balance.
+Preserve both absence and zero-length files. `first_year` is the CLIGEN
+start year (often synthetic year 1), `years` comes from the control,
+`ofes` from the slope and `ksflag` from the soil.
+
+## Provenance
+
+The source column identifies the project, fixture, archive or work package.
+Numbered work packages refer to this repository or the named upstream
+repository. Paths such as `/wc1` identify the original collection site.
+All inputs needed for staging are here.
+
+* **cloud** contains 1,456 hillslopes from 32 WEPPcloud projects. The 23
+  local cases match the manifests in `tools/replay_local.py`. The lost
+  incorporate-cerebrum P1 was recovered from the earlier arcane-p1 Forest
+  replay copy. Fractious, Subtle and Palouse supplied 185 paired passes.
+  The 11 watershed validation projects used 1,289 shared Forest passes.
+  [Networks](networks.csv) identifies the full project inputs and replay
+  drivers. Preserve their staging steps for output names and channel edits.
+  WB34 supplied three pond cases. Two format probes exercise single-input
+  and RAP projects.
+* **hangman** preserves the December hybrid P181 trace. The 19-OFE
+  reconstruction uses mdobre-undimmed-cellulite terrain, soil and weather
+  with agricultural management from P1308, P1419 and P1513.
+* **forest**, **m4**, **roads**, **pond** and **watchlist** include pinned
+  source fixtures, numbered M4 substitutions, the McMinnville accounting
+  archive and the one-year culvert case. All 36 entries of Forest
+  `bebedaa5`'s hillslope watchlist are represented across directories,
+  including the chemistry overlays staged by its watchlist driver.
+* **disturbed** holds McKenzie P4, P59 and P60 and two one-year reductions.
+  **forest2006** uses Grand Lake P23 with the 32 WEPPpy soil substitutions
+  and two restrictive-layer controls. **palouse** holds rotations 223,
+  225 and 227. **agriculture** uses the 25 archived management substitutions
+  on the 223 donor. **management** preserves named treatment pairs,
+  grazing histories and release-audit probes including irrigation files.
+* **wq** follows `tools/replay_wq.py --washington`, including three
+  Washington archive decks. **cook** contains stock and coupled chemistry
+  treatments. **tile** includes the seven hydraulic replay cases and the
+  daily/hourly B2 geometry and soil sensitivity inputs.
+
+The unit of capture is the staged file set. Repeated runs, temporary
+instrumentation, in-memory substitutions and alternative runtime flags
+are not separate hillslopes. In cloud directories each case uses its
+`pN.*` files and all unnumbered sidecars. Elsewhere the whole directory
+travels together. SHA-256 covers the sorted `sha256sum` records for those
+files using bare filenames and LF endings. Network hashes include every
+file in the runs directory, including `pw0.*`.

@@ -1,0 +1,18 @@
+schema_version = 1
+
+[files]
+crop_database = "crop"
+pesticide_database = "pest"
+fertilizer_database = "fert"
+atmospheric_deposition = "palouse.air"
+
+[denitrification]
+model = "stock"
+stock_rate = 0.8
+soiln_rate = 0.0006
+
+[[ofe]]
+id = 1
+management = "p138.chmmgt"
+soil_chemistry = "p138.chm"
+buried_residue_fractions = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0]

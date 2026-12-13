@@ -1,0 +1,4 @@
+schema_version = 1
+[parameters]
+rtn = 0.02
+rtof = 0.5

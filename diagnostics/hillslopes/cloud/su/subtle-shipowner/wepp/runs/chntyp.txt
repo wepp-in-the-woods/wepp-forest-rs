@@ -1,0 +1,17 @@
+
+Elmt_ID Chan_ID Contributing_Area (ha) Channel_Type
+         38          1            20.82                perennial 
+         39          2            16.77                perennial 
+         40          3            12.26                perennial 
+         41          4            47.82                perennial 
+         42          5            34.27                perennial 
+         43          6            41.83                perennial 
+         44          7            60.52                perennial 
+         45          8            90.79                perennial 
+         46          9            10.72                perennial 
+         47         10           158.62                perennial 
+         48         11           174.39                perennial 
+         49         12            19.76                perennial 
+         50         13           195.68                perennial 
+         51         14             8.11                perennial 
+         52         15           212.35                perennial 

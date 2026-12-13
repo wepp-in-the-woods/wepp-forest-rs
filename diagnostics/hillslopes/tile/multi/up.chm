@@ -1,0 +1,27 @@
+schema_version = 1
+
+[parameters]
+rtn = 0.02
+rtof = 0.5
+cmn = 0.0003
+ubn = 20
+ubp = 20
+nperco = 0.2
+pperco = 10
+phoskd = 175
+pai = 0.1
+percop = 0.5
+anion_excl = 0.5
+
+[initial]
+nitrate_n = [1, 1, 1, 1, 1]
+ammonium_n = [1, 1, 1, 1, 1]
+organic_n = [1, 1, 1, 1, 1]
+labile_p = [1, 1, 1, 1, 1]
+organic_p = [1, 1, 1, 1, 1]
+
+[[pesticide]]
+id = 1
+foliage_kg_ha = 0
+enrichment_ratio = 1
+soil_kg_ha = [0, 0, 0, 0, 0]

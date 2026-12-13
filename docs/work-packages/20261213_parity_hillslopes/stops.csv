@@ -1,0 +1,35 @@
+run,daily_rows_before_exit,diagnostic
+cloud/de/declassified-ruse/wepp/runs/p14.run,6477,ENRICH class supply deficit for routed load 1.4159985612405718e-1
+cloud/de/declassified-ruse/wepp/runs/p41.run,5911,ENRICH class supply deficit for routed load 7.406750474314767e-2
+cloud/mi/mipa-rap-20261103/wepp/runs/p1.run,0,unsupported conductivity policy
+cloud/si/single-input-acceptance-20260925/wepp/runs/p1.run,0,CLIM-RUNTIME-E-005: non-finite climate field tdpt=NaN
+cook/cook-ct-coupled/p2.run,0,unsupported internal hillslope conductivity adjustment
+cook/cook-ct-stock/p2.run,0,unsupported internal hillslope conductivity adjustment
+cook/cook-nt-coupled/p2.run,0,unsupported internal hillslope conductivity adjustment
+cook/cook-nt-stock/p2.run,0,unsupported internal hillslope conductivity adjustment
+cook/ct-watchlist-coupled/p2.run,0,unsupported internal hillslope conductivity adjustment
+forest/srivas42_claustrophobic_shortcut_p26/p26.run,157,Invalid erosion operand erosion.wave1.slope_point_order
+forest/up_pedantry_h5/p5.run,0,CLIM-RUNTIME-E-005: non-finite climate field tdpt=NaN
+hangman/hybrid/p181.run,6954,"perennial stand still alive at transition on OFE 1, year 2, day 1"
+management/release_audit/contour-dated/p2.run,0,"MAN-E-002: invalid arity for contour.values: observed 6, expected 4 or 5"
+management/release_audit/daily/p2.run,0,unsupported internal hillslope conductivity adjustment
+management/release_audit/frost-thaw/p2.run,0,initial soil frost and thaw are unsupported
+management/release_audit/furrow-both/p2.run,0,expected single hillslope input block and no irrigation
+management/release_audit/furrow-depletion/p2.run,0,expected single hillslope input block and no irrigation
+management/release_audit/furrow-fixed/p2.run,0,expected single hillslope input block and no irrigation
+management/release_audit/ridge/p2.run,0,unsupported ridge tillage in Year 1 on day 91
+management/release_audit/sprinkler-both/p2.run,0,expected single hillslope input block and no irrigation
+management/release_audit/sprinkler-depletion/p2.run,0,expected single hillslope input block and no irrigation
+management/release_audit/sprinkler-fixed/p2.run,0,expected single hillslope input block and no irrigation
+management/release_audit/yield/p2.run,0,unsupported crop growth or management schedule
+roads/roads-broad-site_cap/p1.run,2258,ENRICH class supply deficit for routed load 4.757452992017844e-2
+roads/roads-deposition-charleston_phi_minus_two/p1.run,9193,ENRICH class supply deficit for routed load 8.578435814260377e-2
+watchlist/cook-ct-chemistry/p2.run,0,unsupported internal hillslope conductivity adjustment
+watchlist/p1/p1.run,6460,ENRICH class supply deficit for routed load 8.7418737693163e-2
+watchlist/p1319/p1319.run,0,unsupported internal hillslope conductivity adjustment
+watchlist/p1408/p1408.run,0,invalid soil water limits
+watchlist/p258/p258.run,0,invalid soil water limits
+watchlist/p45/p45.run,435058,Invalid erosion operand erosion.wave1.peakro_m_s
+watchlist/roads-funding-2711184-inbare-open/p1.run,8092,ENRICH class supply deficit for routed load 2.59116766265444e-6
+watchlist/roads-funding-2711184-inveg-open/p1.run,8092,ENRICH class supply deficit for routed load 2.59116766265444e-6
+watchlist/roads-funding-2711184-outrut-open/p1.run,8092,ENRICH class supply deficit for routed load 2.59116766265444e-6

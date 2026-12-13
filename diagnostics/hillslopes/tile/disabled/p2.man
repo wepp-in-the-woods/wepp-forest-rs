@@ -1,0 +1,386 @@
+98.4
+#
+#
+#
+#
+
+1 # number of OFE's
+5 # (total) years in simulation
+
+#######################
+# Plant Section       #
+#######################
+
+3  # Number of plant scenarios
+
+
+Corn
+High production level-125 bu/acre for Jefferson Iowa
+J. M. Laflen, Feb 28, 1998
+Cutting height 1 foot,  non-fragile residue,  30 inch rows
+1  #landuse
+WeppWillSet
+3.60000 3.00000 35.00196 10.00000 2.30000 55.00000 0.00000 0.30404 0.65000 0.05100
+0.85000 0.98000 0.65000 0.99000 0.00000 1700.00000 0.50000 2.60099
+2  # mfo - <non fragile>
+0.00650 0.00650 25.00000 0.25000 0.21900 1.51995 0.25000 0.00000 30 0.00000
+0.00000 3.50000 0.00000
+
+soybean2
+`Soybeans - Medium Fertilization Level'
+(from WEPP distribution database)
+
+1  #landuse
+WeppWillSet
+14.00000 3.00000 23.00000 10.00000 5.20000 60.00000 0.00000 0.15200 0.10000 0.00950
+0.90000 0.10000 0.31000 0.99000 0.00000 1150.00000 0.50000 1.01000
+1  # mfo - <fragile>
+0.01300 0.01300 25.00000 0.00000 0.02500 1.00000 0.25000 0.00000 14 0.00000
+0.00000 5.00000 0.00000
+
+
+WHEATSD
+Winter Wheat, South Dakota
+J. M. Laflen, Mar 7, 1998
+
+1  #landuse
+WeppWillSet
+5.20000 2.65000 30.00000 4.00000 5.40000 60.00000 0.10000 0.15000 1.00000 0.00600
+0.80000 1.00000 0.65000 0.99000 3.00000 1700.00000 0.42000 0.91000
+2  # mfo - <non fragile>
+0.00850 0.00850 15.00000 0.25000 0.03000 0.30000 0.25000 0.00000 14 0.00000
+0.00000 5.00000 0.00000
+
+#######################
+# Operation Section   #
+#######################
+
+5  # Number of operation scenarios
+
+
+FCSTACDP
+`Field cultivator, secondary tillage, after duckfoot points
+(from WEPP distribution database)
+Maximum depth of 10 cm (4 inches)
+1  #landuse
+0.6000 0.3500 0
+4 # pcode - other
+0.0250 0.3000 0.6000 0.3500 0.0150 1.0000 0.0500
+
+TAND0002
+`Tandem Disk'
+From converted V92.2 file `ANSI1.MAN'
+NOTE: MFO values are the min and max of original values.
+1  #landuse
+0.5000 0.5000 0
+4 # pcode - other
+0.0500 0.2300 0.5000 0.5000 0.0260 1.0000 0.1000
+
+PLDDO
+`Planter, double disk openers'
+(from WEPP distribution database)
+Tillage depth of 2 inches
+1  #landuse
+0.2000 0.1000 6
+1 # pcode - planter
+0.0250 0.7500 0.2000 0.1000 0.0120 0.1500 0.0500
+
+CULTMUSW
+`Cultivator, row, multiple sweeps per row'
+(from WEPP distribution database)
+
+1  #landuse
+0.4000 0.2000 0
+4 # pcode - other
+0.0750 0.7500 0.4000 0.2000 0.0150 0.8500 0.0500
+
+CHISSTSP
+`Chisel plow, straight with spike pts'
+(from WEPP distribution database)
+
+1  #landuse
+0.5000 0.3000 0
+4 # pcode - other
+0.0500 0.3000 0.5000 0.3000 0.0230 1.0000 0.1500
+
+
+
+###############################
+# Initial Conditions Section  #
+###############################
+
+1  # Number of initial scenarios
+
+
+Default
+Default corn initial conditions set - continuous corn - spring/summer tillage only
+90 percent cover, approximately 200 days since last tillage
+500 mm of rain since last tillage in summer prior
+1  #landuse
+1.10000 0.00000 200 92 0.00000 0.90000
+1 # iresd  <Corn>
+1 # mang annual
+500.12601 0.02000 0.90000 0.02000 0.00000
+1  # rtyp - temporary
+0.00000 0.00000 0.10000 0.20000 0.02540
+0.50003 0.19997
+
+
+
+
+
+5
+Surface1
+Calendar
+Site B
+-
+1
+2
+130
+3
+0.05
+2
+270
+3
+0.05
+2
+Surface2
+Calendar
+Site B
+-
+1
+4
+245
+5
+0.2794
+2
+251
+1
+0.05
+2
+258
+1
+0.05
+2
+260
+1
+0.05
+2
+Surface3
+Calendar
+Site B
+-
+1
+2
+145
+3
+0.05
+2
+306
+2
+0.1
+2
+Surface4
+Calendar
+Site B
+-
+1
+2
+116
+3
+0.05
+2
+293
+2
+0.1
+2
+Surface5
+Calendar
+Site B
+-
+1
+3
+128
+3
+0.05
+2
+298
+5
+0.1778
+2
+299
+1
+0.0635
+2
+0
+1
+Tile
+Free drainage
+-
+-
+1
+1.0 0.02 0.10 10.0
+10
+Phase1
+Site B
+Calendar
+-
+1
+2
+1
+0
+0
+1
+263
+130
+0.762
+6
+Phase2
+Site B
+Calendar
+-
+1
+3
+1
+0
+0
+1
+186
+270
+0.19
+6
+Phase3
+Site B
+Calendar
+-
+1
+3
+2
+0
+0
+1
+186
+270
+0.19
+6
+Phase4
+Site B
+Calendar
+-
+1
+3
+2
+0
+0
+3
+365
+187
+0
+6
+Phase5
+Site B
+Calendar
+-
+1
+1
+3
+0
+0
+1
+289
+145
+0.762
+6
+Phase6
+Site B
+Calendar
+-
+1
+1
+3
+0
+0
+3
+365
+290
+0
+6
+Phase7
+Site B
+Calendar
+-
+1
+2
+4
+0
+0
+1
+280
+116
+0.762
+6
+Phase8
+Site B
+Calendar
+-
+1
+2
+4
+0
+0
+3
+365
+281
+0
+6
+Phase9
+Site B
+Calendar
+-
+1
+2
+5
+0
+0
+1
+293
+128
+0.762
+6
+Phase10
+Site B
+Calendar
+-
+1
+2
+5
+0
+0
+3
+365
+294
+0
+6
+Manage
+Site B
+Calendar
+-
+1
+1
+1
+5
+2
+1
+2
+2
+3
+4
+2
+5
+6
+2
+7
+8
+2
+9
+10

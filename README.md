@@ -696,8 +696,8 @@ executable reported 35.50 mm on those snow-covered OFEs.
 At Rust d9316fc on year 10, August 17, road-surface sediment leaving OFE 1
 was 3.281 kg/m against 6.900 kg/m in Forest.
 
-For locally mounted original projects, run
-`python3 tools/replay_local.py ../wepp-forest NEW_DIR --validate`.
+For the [vendored diagnostic hillslopes](diagnostics/hillslopes/README.md), run
+`python3 tools/replay_local.py ../wepp-forest NEW_DIR --archive diagnostics/hillslopes/cloud`.
 Each manifest pins the project inputs and sidecars. The refuge P1 canopy
 input is 89.0. Forest bounds that value before computing 0.493412 kg/m²
 initial biomass. With the same bound, Rust completes the 2,192-day history,

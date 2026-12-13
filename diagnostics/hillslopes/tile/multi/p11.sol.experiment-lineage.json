@@ -1,0 +1,213 @@
+{
+  "schema": "S01-experiment-lineage-v1",
+  "policy": "baseline",
+  "soil_sha256": "096290ac6e1da6877be77e2e16405ad63c729dbf7c7f0dcc86ed188d4b9054a0",
+  "origins": [
+    {
+      "source_hill": 11,
+      "target_ofe": 1,
+      "soil": "/workdir/wepppy/out/rock-water-development-20261101/P04-project-experiment-v4/p04v4-20261102-baseline/wepp/runs/p11.sol",
+      "soil_sha256": "cf4bd3257634b865a5094a5e056bb15b607f92db45dfcf316f984524f36b9a9b",
+      "block_sha256": "fb7d74a22e1148595a4bea5164a66532d39372e4aaa5105c60ec02fea322e402"
+    },
+    {
+      "source_hill": 28,
+      "target_ofe": 2,
+      "soil": "/workdir/wepppy/out/rock-water-development-20261101/P04-project-experiment-v4/p04v4-20261102-baseline/wepp/runs/p28.sol",
+      "soil_sha256": "b46468e7511ed97011ff75792c9914221566e9afd89b5c40f1ad075e28579b9d",
+      "block_sha256": "81d8fbb961b8b30f3b30a87a54386cf1dcaef2d3dc21884a5affd2eba75f1e91"
+    },
+    {
+      "source_hill": 40,
+      "target_ofe": 3,
+      "soil": "/workdir/wepppy/out/rock-water-development-20261101/P04-project-experiment-v4/p04v4-20261102-baseline/wepp/runs/p40.sol",
+      "soil_sha256": "9340228a87a3961dd2b6d241de9b1332aec74b24f6d93bbe5b59bd801ff8f1f1",
+      "block_sha256": "8201bcc2537a45b5ed8eb1193d44183f93d49eb994ae775e9f390291d9aba3d6"
+    }
+  ],
+  "lineage": [
+    {
+      "status": "default source has no stage companion",
+      "material_origin": {
+        "lane": "baseline",
+        "target_ofe": 1,
+        "source_hill": 11,
+        "source_ofe": 1,
+        "path": "/workdir/wepppy/out/rock-water-development-20261101/P04-project-experiment-v4/p04v4-20261102-baseline/wepp/runs/p11.sol",
+        "sha256": "cf4bd3257634b865a5094a5e056bb15b607f92db45dfcf316f984524f36b9a9b",
+        "horizons": [
+          {
+            "solthk": 180.0,
+            "bd": 1.3,
+            "ksat": 50,
+            "anisotropy": 10.0,
+            "fc": 0.4,
+            "wp": 0.224,
+            "sand": 39.2,
+            "clay": 23.5,
+            "orgmat": 4.5,
+            "cec": 11.3,
+            "rfg": 53.8
+          },
+          {
+            "solthk": 200.0,
+            "bd": 1.3,
+            "ksat": 50,
+            "anisotropy": 1.0,
+            "fc": 0.29,
+            "wp": 0.162,
+            "sand": 33.5,
+            "clay": 30.0,
+            "orgmat": 1.75,
+            "cec": 11.3,
+            "rfg": 70.55
+          },
+          {
+            "solthk": 700,
+            "bd": 1.3,
+            "ksat": 32.4,
+            "anisotropy": 1.0,
+            "fc": 0.29,
+            "wp": 0.162,
+            "sand": 33.5,
+            "clay": 30.0,
+            "orgmat": 1.75,
+            "cec": 11.3,
+            "rfg": 70.55
+          }
+        ]
+      }
+    },
+    {
+      "status": "default source has no stage companion",
+      "material_origin": {
+        "lane": "baseline",
+        "target_ofe": 2,
+        "source_hill": 28,
+        "source_ofe": 1,
+        "path": "/workdir/wepppy/out/rock-water-development-20261101/P04-project-experiment-v4/p04v4-20261102-baseline/wepp/runs/p28.sol",
+        "sha256": "b46468e7511ed97011ff75792c9914221566e9afd89b5c40f1ad075e28579b9d",
+        "horizons": [
+          {
+            "solthk": 200.0,
+            "bd": 0.83,
+            "ksat": 50,
+            "anisotropy": 10.0,
+            "fc": 0.41,
+            "wp": 0.188,
+            "sand": 42.2,
+            "clay": 23.0,
+            "orgmat": 7.0,
+            "cec": 50.0,
+            "rfg": 54.5
+          },
+          {
+            "solthk": 280.0,
+            "bd": 0.83,
+            "ksat": 32.4,
+            "anisotropy": 10.0,
+            "fc": 0.41,
+            "wp": 0.188,
+            "sand": 42.2,
+            "clay": 23.0,
+            "orgmat": 7.0,
+            "cec": 50.0,
+            "rfg": 54.5
+          },
+          {
+            "solthk": 700,
+            "bd": 0.78,
+            "ksat": 32.4,
+            "anisotropy": 1.0,
+            "fc": 0.278,
+            "wp": 0.112,
+            "sand": 42.2,
+            "clay": 25.0,
+            "orgmat": 4.0,
+            "cec": 40.0,
+            "rfg": 75.25
+          }
+        ]
+      }
+    },
+    {
+      "status": "default source has no stage companion",
+      "material_origin": {
+        "lane": "baseline",
+        "target_ofe": 3,
+        "source_hill": 40,
+        "source_ofe": 1,
+        "path": "/workdir/wepppy/out/rock-water-development-20261101/P04-project-experiment-v4/p04v4-20261102-baseline/wepp/runs/p40.sol",
+        "sha256": "9340228a87a3961dd2b6d241de9b1332aec74b24f6d93bbe5b59bd801ff8f1f1",
+        "horizons": [
+          {
+            "solthk": 180.0,
+            "bd": 0.78,
+            "ksat": 50,
+            "anisotropy": 10.0,
+            "fc": 0.3141,
+            "wp": 0.1424,
+            "sand": 42.2,
+            "clay": 15.0,
+            "orgmat": 11.0,
+            "cec": 50.0,
+            "rfg": 15.0
+          },
+          {
+            "solthk": 200.0,
+            "bd": 0.78,
+            "ksat": 50,
+            "anisotropy": 10.0,
+            "fc": 0.2863,
+            "wp": 0.1253,
+            "sand": 38.2,
+            "clay": 18.0,
+            "orgmat": 9.0,
+            "cec": 50.0,
+            "rfg": 5.0
+          },
+          {
+            "solthk": 360.0,
+            "bd": 0.78,
+            "ksat": 32.4,
+            "anisotropy": 10.0,
+            "fc": 0.2863,
+            "wp": 0.1253,
+            "sand": 38.2,
+            "clay": 18.0,
+            "orgmat": 9.0,
+            "cec": 50.0,
+            "rfg": 5.0
+          },
+          {
+            "solthk": 610.0,
+            "bd": 0.8,
+            "ksat": 32.4,
+            "anisotropy": 1.0,
+            "fc": 0.2863,
+            "wp": 0.1263,
+            "sand": 36.5,
+            "clay": 22.0,
+            "orgmat": 7.0,
+            "cec": 40.0,
+            "rfg": 5.0
+          },
+          {
+            "solthk": 700,
+            "bd": 0.8,
+            "ksat": 32.4,
+            "anisotropy": 1.0,
+            "fc": 0.2788,
+            "wp": 0.1024,
+            "sand": 32.6,
+            "clay": 24.0,
+            "orgmat": 2.0,
+            "cec": 40.0,
+            "rfg": 15.0
+          }
+        ]
+      }
+    }
+  ],
+  "note": "Experiment lineage, not a new production companion schema; exact source OFE1 bytes assigned to target OFEs1/2/3."
+}

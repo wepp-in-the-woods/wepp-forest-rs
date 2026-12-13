@@ -1,0 +1,6 @@
+Phosphorus concentration
+0.003	Surface runoff concentration (mg/l)
+0.004	Subsurface lateral flow concentration (mg/l)
+0.005	Baseflow concentration (mg/l)
+1000.0	Sediment concentration (mg/kg)
+

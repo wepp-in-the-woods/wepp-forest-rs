@@ -1,0 +1,12 @@
+11
+P037d0df,0.95,0.8,1,loam-tall_grass
+P1e736f0,0.95,0.8,2,loam-shrub
+P20a5e6e,0.95,0.8,3,loam-tall_grass
+P3d4234f,0.95,0.8,4,loam-shrub
+P4c37e8a,0.95,0.8,5,loam-shrub
+Pa237df3,0.95,0.8,6,loam-tall_grass
+Pc8fb0c9,0.95,0.8,7,loam-tall_grass
+Pd06e875,0.95,0.8,8,loam-shrub
+Tah_4899,0.95,0.8,9,loam-forest
+Tah_7670,0.95,0.8,10,loam-tall_grass
+Tah_9591,0.95,0.8,11,loam-shrub

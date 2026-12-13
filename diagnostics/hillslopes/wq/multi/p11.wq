@@ -1,0 +1,28 @@
+schema_version = 1
+
+[files]
+crop_database = "crop"
+pesticide_database = "pest"
+fertilizer_database = "fert"
+atmospheric_deposition = "air"
+
+[denitrification]
+model = "stock"
+stock_rate = 0.8
+soiln_rate = 0.0006
+
+[[ofe]]
+id = 3
+management = "quiet"
+soil_chemistry = "down.chm"
+buried_residue_fractions = [1,0,0,0,0]
+[[ofe]]
+id = 1
+management = "manage"
+soil_chemistry = "up.chm"
+buried_residue_fractions = [1,0,0,0,0]
+[[ofe]]
+id = 2
+management = "quiet"
+soil_chemistry = "down.chm"
+buried_residue_fractions = [1,0,0,0,0]

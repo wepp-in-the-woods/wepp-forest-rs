@@ -1,0 +1,5 @@
+# Preserve source bytes, including CRLF, trailing spaces and final records.
+* -text -diff
+*.md text eol=lf diff
+*.csv text eol=lf diff
+.gitattributes text eol=lf diff

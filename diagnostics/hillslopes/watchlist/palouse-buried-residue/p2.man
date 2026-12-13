@@ -1,0 +1,401 @@
+98.4
+1 # number of ofes or channels
+30 # sim_years
+# MIPA-01 plant identities: {"Bar_9949": {"kcb": 0.95, "original": "Bar_9949", "rawp": 0.8}, "P28ddbfb": {"kcb": 0.95, "original": "Whe_27068", "rawp": 0.8}}
+
+#############################
+#   Plant Growth Section    #
+#############################
+2 # ncrop
+P28ddbfb
+`Wheat; Winter - for State of Washington
+JML, 3-28-01
+MIPA01 alias; identity in generated header
+1 # Landuse - <Cropland>
+WeppWillSet
+5.20000 3.00000 35.00196 3.00000 5.40026 60.00000 0.00000 0.15200 1.00000 0.00640
+0.80000 1.00000 0.65000 0.99000 3.00000 1700.00000 0.40000 1.00001
+2
+0.00850 0.00850 15.00000 0.25000 0.02438 1.49989 0.25000 0.00000 14 0.00000
+0.00000 5.00000 0.00000 
+
+Bar_9949
+Barley using 3 c as base
+JML, 3/28/01
+(null)
+1 # Landuse - <Cropland>
+WeppWillSet
+5.20000 3.00000 35.00000 3.00000 6.40000 60.00000 0.00000 0.15200 1.00000 0.00640
+0.80000 1.00000 0.65000 0.99000 3.00000 1700.00000 0.42000 1.00000
+2
+0.00850 0.00850 15.00000 0.25000 0.02709 1.50000 0.25000 0.00000 14 0.00000
+0.00000 5.00000 0.00000 
+
+#############################
+#     Operation Section     #
+#############################
+6 # nop
+CHISCOSW
+`Chisel plow with coulters and sweeps'
+(from WEPP distribution database)
+(null)
+1 # Landuse - <Cropland>
+0.55000 0.30000 0
+4
+0.05000 0.30000 0.55000 0.30000 0.02300 1.00000 0.15000
+
+HASP
+`Harrow-spike tooth'
+(from WEPP distribution database)
+(null)
+1 # Landuse - <Cropland>
+0.30000 0.20000 0
+4
+0.02500 0.05000 0.30000 0.20000 0.01500 1.00000 0.02500
+
+DRDDO
+`Drill with double disk opener'
+(from WEPP distribution database)
+(null)
+1 # Landuse - <Cropland>
+0.30000 0.10000 20
+2
+0.02500 0.20000 0.30000 0.10000 0.01200 0.85000 0.02500
+
+CHISELSW
+`Chisel plow with sweeps'
+(from WEPP distribution database)
+(null)
+1 # Landuse - <Cropland>
+0.45000 0.25000 0
+4
+0.05000 0.30000 0.45000 0.25000 0.02300 1.00000 0.15000
+
+FIEL0001
+`Field Cultivation'
+From converted V92.2 file `ANSI1.MAN'
+NOTE: MFO values are the min and max of original values
+1 # Landuse - <Cropland>
+0.25000 0.25000 0
+4
+0.02500 0.15000 0.25000 0.25000 0.01500 1.00000 0.10000
+
+RORRP
+`Rodweeder, plain rotary rod'
+(from WEPP distribution database)
+(null)
+1 # Landuse - <Cropland>
+0.40000 0.10000 0
+4
+0.02500 0.13000 0.40000 0.10000 0.01000 1.00000 0.05000
+
+#############################
+# Initial Condition Section
+#############################
+1 # nini
+Aft_11389
+For continuous winter wheat, no till.  Wheat was plante
+90   residue cover
+175 mm of rain since last tillage in fall prior
+1 # Landuse - <Cropland>
+1.20000 0.20000 90 150 0.00000 0.20000
+1
+1
+175.00000 0.02000 0.20000 0.01000 0.00000
+1
+0.00000 0.00000 0.10000 0.20000 0.00000
+0.40000 0.10000  
+
+#############################
+#  Surface Effects Section  #
+#############################
+3 # nseq
+Year 1
+From WEPP database
+Your name, phone
+(null)
+1 # Landuse - <Cropland>
+1 # ntill
+   288 # mdate
+   1 # op
+     0.05000 # tildep
+     2 # typtil
+
+Year 2
+From WEPP database
+Your name, phone
+(null)
+1 # Landuse - <Cropland>
+3 # ntill
+   114 # mdate
+   2 # op
+     0.05000 # tildep
+     2 # typtil
+
+   115 # mdate
+   3 # op
+     0.05000 # tildep
+     2 # typtil
+
+   285 # mdate
+   4 # op
+     0.05000 # tildep
+     2 # typtil
+
+Year 3
+From WEPP database
+Your name, phone
+(null)
+1 # Landuse - <Cropland>
+6 # ntill
+   115 # mdate
+   5 # op
+     0.05000 # tildep
+     2 # typtil
+
+   145 # mdate
+   2 # op
+     0.05000 # tildep
+     2 # typtil
+
+   176 # mdate
+   6 # op
+     0.05000 # tildep
+     2 # typtil
+
+   206 # mdate
+   6 # op
+     0.05000 # tildep
+     2 # typtil
+
+   237 # mdate
+   6 # op
+     0.05000 # tildep
+     2 # typtil
+
+   274 # mdate
+   3 # op
+     0.05000 # tildep
+     2 # typtil
+
+#############################
+#      Contour Section      #
+#############################
+0 # ncnt
+
+#############################
+#      Drainage Section     #
+#############################
+0 # ndrain
+
+#############################
+#       Yearly Section      #
+#############################
+6 # nscen
+Year 1
+(null)
+(null)
+(null)
+1 # Landuse - <Cropland>
+1 	# Plant Growth Scenario index (itype)
+1 	# Surface Effect Scenario index (itype)
+0 	# Contour Scenario index (conset)
+0 	# Drainage Scenario index (drset)
+1 	# Cropping system (imngmt)
+   227 	# Harvesting date or end of fallow period (jdharv)
+   274 	# Planting date or start of fallow period (jdplt)
+   0.19050 	# Row width (rw)
+   6 	# Residue management option (resmgt)
+   
+
+
+Year 2
+(null)
+(null)
+(null)
+1 # Landuse - <Cropland>
+1 	# Plant Growth Scenario index (itype)
+1 	# Surface Effect Scenario index (itype)
+0 	# Contour Scenario index (conset)
+0 	# Drainage Scenario index (drset)
+3 	# Cropping system (imngmt)
+   365 	# Harvesting date or end of fallow period (jdharv)
+   228 	# Planting date or start of fallow period (jdplt)
+   0.00000 	# Row width (rw)
+   6 	# Residue management option (resmgt)
+   
+
+
+Year 3
+(null)
+(null)
+(null)
+1 # Landuse - <Cropland>
+2 	# Plant Growth Scenario index (itype)
+2 	# Surface Effect Scenario index (itype)
+0 	# Contour Scenario index (conset)
+0 	# Drainage Scenario index (drset)
+1 	# Cropping system (imngmt)
+   227 	# Harvesting date or end of fallow period (jdharv)
+   115 	# Planting date or start of fallow period (jdplt)
+   0.19050 	# Row width (rw)
+   6 	# Residue management option (resmgt)
+   
+
+
+Year 4
+(null)
+(null)
+(null)
+1 # Landuse - <Cropland>
+1 	# Plant Growth Scenario index (itype)
+2 	# Surface Effect Scenario index (itype)
+0 	# Contour Scenario index (conset)
+0 	# Drainage Scenario index (drset)
+3 	# Cropping system (imngmt)
+   365 	# Harvesting date or end of fallow period (jdharv)
+   228 	# Planting date or start of fallow period (jdplt)
+   0.00000 	# Row width (rw)
+   6 	# Residue management option (resmgt)
+   
+
+
+Year 5
+(null)
+(null)
+(null)
+1 # Landuse - <Cropland>
+2 	# Plant Growth Scenario index (itype)
+3 	# Surface Effect Scenario index (itype)
+0 	# Contour Scenario index (conset)
+0 	# Drainage Scenario index (drset)
+1 	# Cropping system (imngmt)
+   115 	# Harvesting date or end of fallow period (jdharv)
+   115 	# Planting date or start of fallow period (jdplt)
+   0.19050 	# Row width (rw)
+   1 	# Residue management option (resmgt)
+         115
+
+
+
+Year 6
+(null)
+(null)
+(null)
+1 # Landuse - <Cropland>
+1 	# Plant Growth Scenario index (itype)
+3 	# Surface Effect Scenario index (itype)
+0 	# Contour Scenario index (conset)
+0 	# Drainage Scenario index (drset)
+1 	# Cropping system (imngmt)
+   227 	# Harvesting date or end of fallow period (jdharv)
+   274 	# Planting date or start of fallow period (jdplt)
+   0.19050 	# Row width (rw)
+   1 	# Residue management option (resmgt)
+         115
+
+
+
+#############################
+#     Management Section    #
+#############################
+Manage
+description 1
+description 2
+description 3
+1 # number of ofes in the rotation (nofe)
+# Initial Condition Scenario indices used for each OFE
+  1
+1 # number of times the rotation is repeated (nrots)
+30 # number of years in each rotation
+   2 	# plants/year; <Year: 1 - OFE: 1>  (nycrop)
+      1 	# yearly index <Year 1>
+      2 	# yearly index <Year 2>
+   2 	# plants/year; <Year: 2 - OFE: 1>  (nycrop)
+      3 	# yearly index <Year 3>
+      4 	# yearly index <Year 4>
+   2 	# plants/year; <Year: 3 - OFE: 1>  (nycrop)
+      5 	# yearly index <Year 5>
+      6 	# yearly index <Year 6>
+   2 	# plants/year; <Year: 4 - OFE: 1>  (nycrop)
+      1 	# yearly index <Year 1>
+      2 	# yearly index <Year 2>
+   2 	# plants/year; <Year: 5 - OFE: 1>  (nycrop)
+      3 	# yearly index <Year 3>
+      4 	# yearly index <Year 4>
+   2 	# plants/year; <Year: 6 - OFE: 1>  (nycrop)
+      5 	# yearly index <Year 5>
+      6 	# yearly index <Year 6>
+   2 	# plants/year; <Year: 7 - OFE: 1>  (nycrop)
+      1 	# yearly index <Year 1>
+      2 	# yearly index <Year 2>
+   2 	# plants/year; <Year: 8 - OFE: 1>  (nycrop)
+      3 	# yearly index <Year 3>
+      4 	# yearly index <Year 4>
+   2 	# plants/year; <Year: 9 - OFE: 1>  (nycrop)
+      3 	# yearly index <Year 3>
+      4 	# yearly index <Year 4>
+   2 	# plants/year; <Year: 10 - OFE: 1>  (nycrop)
+      5 	# yearly index <Year 5>
+      6 	# yearly index <Year 6>
+   2 	# plants/year; <Year: 11 - OFE: 1>  (nycrop)
+      1 	# yearly index <Year 1>
+      2 	# yearly index <Year 2>
+   2 	# plants/year; <Year: 12 - OFE: 1>  (nycrop)
+      3 	# yearly index <Year 3>
+      4 	# yearly index <Year 4>
+   2 	# plants/year; <Year: 13 - OFE: 1>  (nycrop)
+      5 	# yearly index <Year 5>
+      6 	# yearly index <Year 6>
+   2 	# plants/year; <Year: 14 - OFE: 1>  (nycrop)
+      1 	# yearly index <Year 1>
+      2 	# yearly index <Year 2>
+   2 	# plants/year; <Year: 15 - OFE: 1>  (nycrop)
+      3 	# yearly index <Year 3>
+      4 	# yearly index <Year 4>
+   2 	# plants/year; <Year: 16 - OFE: 1>  (nycrop)
+      5 	# yearly index <Year 5>
+      6 	# yearly index <Year 6>
+   2 	# plants/year; <Year: 17 - OFE: 1>  (nycrop)
+      1 	# yearly index <Year 1>
+      2 	# yearly index <Year 2>
+   2 	# plants/year; <Year: 18 - OFE: 1>  (nycrop)
+      3 	# yearly index <Year 3>
+      4 	# yearly index <Year 4>
+   2 	# plants/year; <Year: 19 - OFE: 1>  (nycrop)
+      3 	# yearly index <Year 3>
+      4 	# yearly index <Year 4>
+   2 	# plants/year; <Year: 20 - OFE: 1>  (nycrop)
+      5 	# yearly index <Year 5>
+      6 	# yearly index <Year 6>
+   2 	# plants/year; <Year: 21 - OFE: 1>  (nycrop)
+      1 	# yearly index <Year 1>
+      2 	# yearly index <Year 2>
+   2 	# plants/year; <Year: 22 - OFE: 1>  (nycrop)
+      3 	# yearly index <Year 3>
+      4 	# yearly index <Year 4>
+   2 	# plants/year; <Year: 23 - OFE: 1>  (nycrop)
+      5 	# yearly index <Year 5>
+      6 	# yearly index <Year 6>
+   2 	# plants/year; <Year: 24 - OFE: 1>  (nycrop)
+      1 	# yearly index <Year 1>
+      2 	# yearly index <Year 2>
+   2 	# plants/year; <Year: 25 - OFE: 1>  (nycrop)
+      3 	# yearly index <Year 3>
+      4 	# yearly index <Year 4>
+   2 	# plants/year; <Year: 26 - OFE: 1>  (nycrop)
+      5 	# yearly index <Year 5>
+      6 	# yearly index <Year 6>
+   2 	# plants/year; <Year: 27 - OFE: 1>  (nycrop)
+      1 	# yearly index <Year 1>
+      2 	# yearly index <Year 2>
+   2 	# plants/year; <Year: 28 - OFE: 1>  (nycrop)
+      3 	# yearly index <Year 3>
+      4 	# yearly index <Year 4>
+   2 	# plants/year; <Year: 29 - OFE: 1>  (nycrop)
+      3 	# yearly index <Year 3>
+      4 	# yearly index <Year 4>
+   2 	# plants/year; <Year: 30 - OFE: 1>  (nycrop)
+      5 	# yearly index <Year 5>
+      6 	# yearly index <Year 6>
+

@@ -1,0 +1,3 @@
+
+Elmt_ID Chan_ID Contributing_Area (ha) Channel_Type
+          4          1            46.29                perennial 

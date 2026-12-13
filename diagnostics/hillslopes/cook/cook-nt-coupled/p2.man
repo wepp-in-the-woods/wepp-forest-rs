@@ -1,0 +1,357 @@
+98.4
+1 # OFEs
+7 # sim_years
+4 # ncrop
+P28ddbfb
+`Wheat; Winter - for State of Washington
+JML, 3-28-01
+MIPA01 alias; identity in generated header
+1 # Landuse - <Cropland>
+WeppWillSet
+5.20000 3.00000 35.00196 3.00000 5.40026 60.00000 0.00000 0.15200 1.00000 0.00640
+0.80000 1.00000 0.65000 0.99000 3.00000 1700.00000 0.40000 1.00001
+2
+0.00850 0.00850 15.00000 0.25000 0.02438 1.49989 0.25000 0.00000 14 0.00000
+0.00000 5.00000 0.00000
+Bar_9949
+Barley using 3 c as base
+JML, 3/28/01
+(null)
+1 # Landuse - <Cropland>
+WeppWillSet
+5.20000 3.00000 35.00000 3.00000 6.40000 60.00000 0.00000 0.15200 1.00000 0.00640
+0.80000 1.00000 0.65000 0.99000 3.00000 1700.00000 0.42000 1.00000
+2
+0.00850 0.00850 15.00000 0.25000 0.02709 1.50000 0.25000 0.00000 14 0.00000
+0.00000 5.00000 0.00000
+L97_Pea_
+Annual chickpea production. Example:  Chickpea or Garba
+(from WEPP LMOD service)
+comment...
+1 # Landuse - <Cropland>
+WeppWillSet
+36.00000 3.00000 25.00000 10.00000 5.20000 60.00000 0.00000 0.01000 0.80000 0.01400
+0.80000 0.80000 0.65000 0.99000 3.00000 0.00000 0.28000 0.60000
+1
+0.01350 0.01350 20.00000 0.25000 0.03048 0.61000 0.25000 0.00000 14 0.00000
+0.00000 5.00000 0.00000
+L29_Cano
+Annual, broadleaf, grain. Suggest harvest op: Harvest,
+(from WEPP LMOD service)
+comment...
+1 # Landuse - <Cropland>
+WeppWillSet
+15.60000 3.00000 30.00000 3.00000 5.18334 60.00000 0.00000 0.15000 0.80000 0.01500
+0.50000 0.80000 0.65000 0.99200 3.00000 0.00000 0.34000 1.00000
+1
+0.01319 0.01319 20.00000 0.25000 0.08000 1.40000 0.25000 0.00000 14 0.00000
+0.00000 5.00000 0.00000
+3 # nop
+CHISELSW
+`Chisel plow with sweeps'
+(from WEPP distribution database)
+(null)
+1 # Landuse - <Cropland>
+0.45000 0.25000 0
+4
+0.05000 0.30000 0.45000 0.25000 0.02300 1.00000 0.15000
+DRDDO
+`Drill with double disk opener'
+(from WEPP distribution database)
+(null)
+1 # Landuse - <Cropland>
+0.30000 0.10000 20
+2
+0.02500 0.20000 0.30000 0.10000 0.01200 0.85000 0.02500
+CULTIV_471144
+comment: Cultivator, field w/ spike points, coil tine h
+(from WEPP LMOD service)
+comment...
+1 # Landuse - <Cropland>
+0.45000 0.31000 0
+4
+0.05080 0.30000 0.45000 0.31000 0.01020 1.00000 0.10160
+1 # nini
+Aft_11389
+For continuous winter wheat, no till.  Wheat was plante
+90   residue cover
+175 mm of rain since last tillage in fall prior
+1 # Landuse - <Cropland>
+1.20000 0.20000 90 150 0.00000 0.20000
+1
+1
+175.00000 0.02000 0.20000 0.01000 0.00000
+1
+0.00000 0.00000 0.10000 0.20000 0.00000
+0.40000 0.10000
+3 # nseq
+Surface2
+field study
+See benchmark reconstruction
+-
+1 # cropland
+2
+122
+2
+0.05
+2
+295
+2
+0.05
+2
+Surface4
+field study
+See benchmark reconstruction
+-
+1 # cropland
+2
+122
+2
+0.05
+2
+283
+2
+0.05
+2
+Surface6
+field study
+See benchmark reconstruction
+-
+1 # cropland
+2
+108
+2
+0.05
+2
+289
+2
+0.05
+2
+0 # contours
+0 # drainage
+14 # annual crop scenarios
+Phase1
+field study
+See reconstruction
+-
+1
+1
+0
+0
+0
+1
+219
+283
+0.1905
+6
+Phase2
+field study
+See reconstruction
+-
+1
+1
+0
+0
+0
+3
+365
+220
+0
+6
+Phase3
+field study
+See reconstruction
+-
+1
+3
+1
+0
+0
+1
+258
+122
+0.1905
+6
+Phase4
+field study
+See reconstruction
+-
+1
+1
+1
+0
+0
+1
+227
+295
+0.1905
+6
+Phase5
+field study
+See reconstruction
+-
+1
+1
+0
+0
+0
+1
+235
+283
+0.1905
+6
+Phase6
+field study
+See reconstruction
+-
+1
+1
+0
+0
+0
+3
+365
+236
+0
+6
+Phase7
+field study
+See reconstruction
+-
+1
+3
+2
+0
+0
+1
+258
+122
+0.1905
+6
+Phase8
+field study
+See reconstruction
+-
+1
+1
+2
+0
+0
+1
+227
+283
+0.1905
+6
+Phase9
+field study
+See reconstruction
+-
+1
+1
+0
+0
+0
+1
+219
+283
+0.1905
+6
+Phase10
+field study
+See reconstruction
+-
+1
+1
+0
+0
+0
+3
+365
+220
+0
+6
+Phase11
+field study
+See reconstruction
+-
+1
+4
+3
+0
+0
+1
+226
+108
+0.1905
+6
+Phase12
+field study
+See reconstruction
+-
+1
+1
+3
+0
+0
+1
+230
+289
+0.1905
+6
+Phase13
+field study
+See reconstruction
+-
+1
+1
+0
+0
+0
+1
+230
+289
+0.1905
+6
+Phase14
+field study
+See reconstruction
+-
+1
+1
+0
+0
+0
+3
+366
+231
+0
+6
+Manage
+field study
+See reconstruction
+-
+1
+1
+1
+7
+2
+1
+2
+2
+3
+4
+2
+5
+6
+2
+7
+8
+2
+9
+10
+2
+11
+12
+2
+13
+14
