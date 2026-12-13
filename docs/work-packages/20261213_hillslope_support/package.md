@@ -1,6 +1,6 @@
 # Hillslope support and parity
 
-**On hold for [active contour deposition in Forest](#active-contour-deposition-in-forest).**
+**[Active contour deposition corrected in both models](#corrected-active-contour-deposition).**
 
 **[Forest now honors contour dates and Rust accepts unassigned rows](#corrected-contour-window).**
 
@@ -879,7 +879,7 @@ A held contour can export sediment to the side with zero ELEMENT toe load.
   delivery is 843.24491 versus 843.2 kg/m. With rows active only on
   day 1, day 2 gives 817.69814 versus 817.7 kg/m. These controls retain
   the different water histories of the preceding storm.
-- **Active-row delivery remains different.** On the same storms under
+- **Active-row delivery differed at that revision.** On the same storms under
   legacy contours, day 1 delivery is 144.45054 versus 100.2 kg/m,
   day 2 is 188.09989 versus 126.8 kg/m and annual totals are 332.55268
   versus 227.0 kg/m. This difference also occurs with the pre-fix
@@ -897,7 +897,8 @@ sweep. Both now complete all 365 days.
 
 ### Reproduce the new results
 
-Use the merged Forest checkout. Run the native work package through
+For this historical check use Forest `1a28abe56` and Rust `8ad013c`.
+Run the native work package through
 `replay.py` and keep its scratch directory as `work`. From the Rust root
 run the following commands. The second replay copies inputs from each
 completed Forest case into a fresh directory and pairs the outputs.
@@ -917,7 +918,7 @@ python3 -B "$ag/check_contour.py" "$work/ag"
 
 ## Active contour deposition in Forest
 
-**On hold for Forest.** First failure at OFE 1, year 1, Julian day 1 of
+**Historical failure, [resolved below](#corrected-active-contour-deposition).** First failure at OFE 1, year 1, Julian day 1 of
 `storm-legacy` on Forest `1a28abe565dc89e2d34312c1f5179f657da9010d` and
 Rust `8ad013cb0beb710079a04a03fd6e6d74718082cf`. The legacy P2 deck uses
 the same V7778 hourly setup and four sidecars as the dated case. A 100 mm
@@ -971,12 +972,96 @@ for length in 20 40 135.9; do
 done
 ```
 
+## Corrected active contour deposition
+
+Forest [merge fc27eb682](https://github.com/wepp-in-the-woods/wepp-forest/blob/fc27eb68260d8eb05311de31518c0626b8a1a9f3/docs/work-packages/20261213_contour_deposition/package.md)
+uses discharge per unit width for the gradient in PARAM and ENRICH.
+QSHEAR retains whole-row discharge. Both the bulk and particle-specific
+settling equations use the active row length. The seven native controls
+include changes to field length, spacing, row length and activation.
+The parent failed five of them.
+
+Rust `85b6adc57231134acaacb84e96a009b94abab792` preserves the existing
+strip area scaling. The openWEPP continuity kernel now uses CNTLEN
+explicitly for the gradient supplied to both settling calculations.
+The prior caller already supplied the row length as both lengths. The
+focused regression keeps the actual field and row lengths separate,
+matching the Forest probe's seven inputs. At the same 0.0000414348506 m/s
+peak and 0.000207089455 m/s effective fall speed, both models give
+phi 2.498977 to seven significant digits.
+
+### Spacing before and after runoff
+
+On the first storm the original Rust driver changed spacing too early.
+Forest SOIL and CONRUN use the entering spacing for slope adjustment
+and friction. XINFLO then installs the active spacing for shear and
+sediment delivery. Rust now carries that spacing into subsequent
+storms. A dry day does not install a new spacing. Leaving the active
+window restores field spacing. The original 1 m field and row spacing
+masked this difference.
+
+[Before](deposition_before.csv) uses Rust `2046702` and [after](deposition_fixed.csv)
+uses `85b6adc`, both against corrected Forest. All cases start from
+initialization. The table uses the 135.9 m field, OFE 1, year 1.
+Q is day 1 runoff in mm. Delivery is day 2 EBE side export in kg/m.
+
+| Spacing m | Rust Q before | Rust Q after | Forest Q | Rust delivery before | Rust delivery after | Forest delivery |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.75 | 56.24777 | 56.142456 | 56.14246 | 192.19195 | 192.47694 | 192.5 |
+| 1 | 56.142456 | 56.142456 | 56.14246 | 188.09989 | 188.09989 | 188.1 |
+| 1.5 | 56.04077 | 56.142456 | 56.14246 | 181.93900 | 181.66522 | 181.7 |
+
+Annual delivery at 1 m is 332.55268 versus 332.6 kg/m. Across the
+12 active-row comparisons and [14 dated controls](contour_window_fixed.csv),
+the largest daily delivery gap is 0.0494601 kg/m on day 1 of the original
+storm case, within half a printed EBE increment. The largest daily
+runoff gap is 0.000069 mm on day 22 of the dated case. The CSVs retain
+the OFE, year, Julian day, both values and totals at the units and
+resolution described [above](#corrected-contour-window). On the 0.75 m
+one-day schedule both models restore field behavior for day 2.
+
+The locked workspace passed 329 tests with three ignored. Formatting
+passed and Clippy finished with warnings. All 25 agricultural rotations,
+harvest checks and field export checks passed. The six management
+comparisons reproduced `management_fixed.csv` exactly.
+
+### Reproduce the corrected comparisons
+
+Run the merged Forest work package through the paired annual replay.
+Keep its absolute scratch path in `work` and set `FOREST` to that checkout.
+Run from the Rust root. For the 14 dated cases call the previous native
+generator directly. Its original two-build test assumes legacy storm
+sediment stayed unchanged at the earlier date-only correction.
+
+```bash
+p=docs/work-packages/20261213_hillslope_support
+ag=docs/work-packages/20261211_agricultural_management
+cargo fmt --all --check
+cargo test --workspace --locked
+cargo build --release --locked
+python3 -B "$p/contour_window.py" "$work/results" "$work/rust" --deposition
+diff "$p/deposition_fixed.csv" "$work/rust/window.csv"
+python3 -B - "$FOREST/docs/work-packages/20261213_contour_window" "$work" <<'PY'
+from pathlib import Path
+import sys
+sys.path.insert(0, sys.argv[1])
+import replay
+w = Path(sys.argv[2])
+for case in replay.CASES:
+    replay.run(w/"fixed/src/wepp_hill", w/"windows/fixed", case)
+PY
+python3 -B "$p/contour_window.py" "$work/windows" "$work/rust-dates"
+diff "$p/contour_window_fixed.csv" "$work/rust-dates/window.csv"
+python3 -B "$p/contour_dates.py" "$work/six" "$work/fixed/src/wepp_hill"
+diff "$p/management_fixed.csv" "$work/six/management.csv"
+python3 -B "$ag/replay.py" "$work/ag" --check-harvest
+python3 -B "$ag/check_contour.py" "$work/ag"
+```
+
 ## Remaining work
 
-When authorized, isolate XINFLO and PARAM with fixed peak and row
-geometry. Include non-unit spacing because `cends2.inc` defines QOUT
-per unit width while QSHEAR includes row spacing. Check the three lengths
-and ordinary field routing. The small warm-start runoff difference is accepted.
+Keep the held-row and dated controls. Resume the original stop inventory
+with P2 optimum yield. The small warm-start runoff difference is accepted.
 
 Fourteen of the original 34 stops remain. These are P2 optimum yield,
 P181 perennial transition, eight sediment supply checks, V9005 RAP,

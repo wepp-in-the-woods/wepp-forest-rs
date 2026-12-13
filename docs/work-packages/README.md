@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| On hold for Forest | [Hillslope support and parity](20261213_hillslope_support/package.md) | Repair [active contour deposition](20261213_hillslope_support/package.md#active-contour-deposition-in-forest) when authorized. |
+| Contour deposition repaired | [Hillslope support and parity](20261213_hillslope_support/package.md) | Retain the [row controls](20261213_hillslope_support/package.md#corrected-active-contour-deposition) and investigate P2 optimum yield. |
 | Captured | [Diagnostic hillslope inputs](20261213_parity_hillslopes/package.md) | Use the [inventory](../../diagnostics/hillslopes/README.md) for manual replay. |
 | Connected tile supply repaired | [Layer boundary and donor excess](20261213_hourly_tile/package.md) | Trace the independent B2 winter and percolation histories. Matched-input DRAIN checks pass. |
 | Mallorca replayed | [Sediment units and π](20261213_sediment_precision/package.md) | See the [B2 follow-up](20261213_hourly_tile/package.md). |

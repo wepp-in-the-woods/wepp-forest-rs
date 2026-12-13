@@ -53,6 +53,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("histories", type=Path, help="Forest replay output containing fixed/")
     parser.add_argument("work", type=Path)
+    parser.add_argument("--deposition", action="store_true",
+                        help="Check the active-row field length and spacing cases")
     args = parser.parse_args()
     args.work.mkdir()
     results = {}
@@ -70,6 +72,14 @@ def main():
                 writer.writerow([case.name, field, *k, a[k][i], b[k][i],
                                  round(abs(a[k][i] - b[k][i]), 10),
                                  *(round(sum(v[i] for v in r.values()), 10) for r in (a, b))])
+    if args.deposition:
+        check_deposition(results)
+        # EBE reports side export in tenths of a kg/m.
+        with (args.work / "window.csv").open() as f:
+            for row in csv.DictReader(f):
+                if row["field"] == "sed_leave_kg_m":
+                    assert float(row["max_abs"]) <= 0.05, row
+        return
     for day in range(1, 60):
         k = 1, 1, day
         assert results["dated"][k] == results["grade"][k] == results["field"][k]
@@ -79,8 +89,26 @@ def main():
                             ("start", "legacy"), ("end", "legacy")):
         assert results[case][1, 1, 8] == results[reference][1, 1, 8], case
     assert results["released"][1, 1, 1] == results["storm-legacy"][1, 1, 1]
+    assert results["narrow"][1, 1, 2] == results["released"][1, 1, 2]
     assert results["released"][1, 1, 2][2] > 0.
     assert results["released"][1, 1, 2] != results["storm-legacy"][1, 1, 2]
+
+
+def check_deposition(results):
+    # Row replication before drainage changes the next day's stocks.
+    first = (1, 1, 1)
+    for case, strip, scale in (("field", "strip", 135.9/20), ("double", "strip", 2),
+                               ("narrow", "narrow-strip", 135.9/20),
+                               ("wide", "wide-strip", 135.9/20)):
+        a, b = results[case][first], results[strip][first]
+        assert math.isclose(a[0], b[0], rel_tol=3e-7) and b[2] > 0
+        assert math.isclose(a[2], b[2]*scale, rel_tol=3e-7), case
+    # CONRUN precedes the first XINFLO update to row spacing.
+    assert results["field"][first][0] == results["narrow"][first][0] == results["wide"][first][0]
+    assert results["field"][first][2] != results["narrow"][first][2]
+    assert results["released"][first] == results["field"][first]
+    assert results["start"][first] == results["ordinary"][first]
+    assert results["future"][first] == results["ordinary"][first]
 
 
 if __name__ == "__main__":
