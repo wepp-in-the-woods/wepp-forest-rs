@@ -1,0 +1,14 @@
+--- a/src/mltbtm.for
++++ b/src/mltbtm.for
+@@ -395,0 +396,4 @@
++      write(6,*) "BTMIN",year,sdate,hour,wklyn,wkflyn,flthck,
++     1  slfsd(wkflyn,wklyn,iplane),slsic(wkflyn,wklyn,iplane),
++     1  slsw(wkflyn,wklyn,iplane),ul(wklyn,iplane)/dg(wklyn,iplane)
++     1  +thetdr(wklyn,iplane),mlteng,mltime,nwfrzz(wklyn,iplane)
+@@ -456,0 +461,2 @@
++               write(6,*) "BTMSMALL",year,sdate,hour,wklyn,wkflyn,
++     1           eratio, decr,vartmp,slsw(wkflyn,wklyn,iplane)
+@@ -569,0 +576,3 @@
++      write(6,*) "BTMOUT",year,sdate,hour,wklyn,wkflyn,
++     1  slfsd(wkflyn,wklyn,iplane),slsic(wkflyn,wklyn,iplane),
++     1  slsw(wkflyn,wklyn,iplane),flmlt

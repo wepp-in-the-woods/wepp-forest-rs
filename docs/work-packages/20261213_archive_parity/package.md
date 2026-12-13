@@ -1,6 +1,10 @@
 # Full archive parity
 
-**In progress.** Rust now carries [surface thaw](thaw.md) past cells
+**Held for Forest review.** [Pullman 1429](pullman.md) reproduces
+MLTBTM storing more liquid than the open cell volume. The Rust
+equivalent also uses open thickness to decide where meltwater goes.
+
+Rust now carries [surface thaw](thaw.md) past cells
 with trace ice and follows the surface flag above deeper frost.
 The maximum daily runoff gap on Grand Lake 1502 fell from
 1.428807 to 0.002029 mm. Some histories diverged further, including
@@ -122,10 +126,10 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Trace [Pullman 1429](../../../diagnostics/hillslopes/cloud/su/subtle-shipowner/wepp/runs/p16.run)
-   from 1986. On 1991/14 OFE 1 runoff was 15.35245 mm in Forest
-   and 16.15081 mm in Rust. Totals through 2000 were 278.311780
-   and 279.115983 mm. Keep B2, alfalfa, 1530, the 0.0774766 mm
+1. Resolve the [bottom thaw capacity violation](pullman.md) before
+   resuming parity work. Check water and energy conservation on
+   1986/43 hour 22 and 1990/361 hour 24, then replay Pullman from 1986.
+   Keep B2, alfalfa, 1530, the 0.0774766 mm
    daily runoff difference on skid sandy loam 1526 and smaller
    residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on
