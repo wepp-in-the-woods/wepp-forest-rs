@@ -130,3 +130,5 @@ was 0.00445 mm above and Rust 0.00120 mm below. Withdrawal was
 and eight closing stocks. Next trace the independent histories before
 the threshold crossing, including layer redistribution on 2016 day 26.
 Retain the strict test and original soils.
+
+The [B2 follow-up](../20261213_hourly_tile/package.md) corrects two shared donor defects and records the remaining independent history differences.
