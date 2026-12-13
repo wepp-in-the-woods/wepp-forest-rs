@@ -345,9 +345,9 @@ does not validate the decomposition assumptions. Retain hourly transfers
 and donor-limited immobilization pending independent evaluation. Forest
 docs/work-packages/20261206_weppwq_measured_fields/process/oxygen/retention.md
 reports that a different retention model improved nitrate ordering while
-reversing the measured early gas response. Next test Rust against both
-mineral N and gas observations in the same straw treatments before any
-rate changes. Tile drainage and watershed chemistry remain deferred.
+reversing the measured early gas response. The [joint maize-straw evaluation](straw.md) found no tested setting
+that captures the early gas increase, late decline and nitrate ordering.
+Next isolate the nitrate-only response across moisture and temperature. Tile drainage and watershed chemistry remain deferred.
 
 269 workspace tests passed. Release build, 22 histories, disabled comparisons,
 invalid inputs and all nine native budget checks passed.

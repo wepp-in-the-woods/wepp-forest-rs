@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Residue effects isolated | [Hillslope WQ inventory hunt](20261212_wq_hunt/package.md) | Check mineral N and gas responses jointly against the measured straw treatments. |
+| Straw treatments evaluated | [Hillslope WQ inventory hunt](20261212_wq_hunt/package.md) | Check nitrate-only kinetics across moisture and temperature before changing rates. |
 | Implemented and replayed | [Continuous WEPP-WQ](20261212_wq/package.md) | Isolate snow deposition and residue turnover in the three-year N comparison. |
 | Repaired and verified | [Daily agricultural water balance](20261212_daily_balance/package.md) | Keep bottom thaw and winter entry regressions. All daily differences below 0.01 mm on 19,349 days. |
 | Repaired and verified | [Cropland interrill sediment delivery](20261212_sediment_delivery/package.md) | All ten exports checked with matched runoff. Preserve the five-class pass regression. |
