@@ -1,6 +1,6 @@
 # Hillslope support and parity
 
-**Halted on [stale Forest irrigation runoff](#stale-furrow-runoff).**
+**Forest repaired. [All three steady furrow schedules replayed](#corrected-furrow-histories).**
 Initial frost is repaired in both models. The original replay of the [34 stops](../20261213_parity_hillslopes/stops.csv)
 used Forest `bebedaa5f1479f811887cfea12086733a0fdda50` with the archived
 inputs. Follow the [release audit](../20261212_release_audit/package.md)
@@ -313,12 +313,12 @@ count from the initial frost replay.
 
 ## Stale furrow runoff
 
-**Hold before porting furrow hydraulics.** Native Forest
+**Historical hold, resolved below.** Native Forest
 `4f74f9cfb14941148a8b1231c776dff74145b59a` and the P2 decks at Rust
 `074b4283af7e69894bac1d98321c5185b465d28a` reproduce a daily source
 accounting defect. The native executable was built at `863e7d9f1`
-with the same src and fpm-src trees as the merge. No Rust furrow
-implementation has landed.
+with the same src and fpm-src trees as the merge. This replay predates the Rust furrow
+implementation.
 
 The [fixed](../../../diagnostics/hillslopes/management/release_audit/furrow-fixed/p2.run),
 [depletion](../../../diagnostics/hillslopes/management/release_audit/furrow-depletion/p2.run)
@@ -382,16 +382,138 @@ python3 -B "$p/furrow.py" "$work/trace" "$work/src/wepp_hill"
 awk '$1=="IR_DAY" && ($3==150 || $3==151 || $3==208 || $3==347 || $3==349)' "$work/trace/furrow-depletion/log"
 ```
 
+## Corrected furrow histories
+
+Forest [work package](https://github.com/wepp-in-the-woods/wepp-forest/blob/15c1cba39bcee462cdfa983a8ab5143357ddf293/docs/work-packages/20261213_furrow_runoff/package.md)
+records the parent failure and daily reset in `554772c1b`, merged at
+`15c1cba39bcee462cdfa983a8ab5143357ddf293`. The clean comparator used the correction commit.
+Rust `32bcb2ee3c16c8af7f44c3087a0b3cfc440d1fe4` replays all three
+P2 schedules. The earlier [failure receipt](furrow.csv) remains tied
+to the parent.
+
+### Scope and invariants
+
+The shared schedule reads options 4, 5 and 6 with the pinned openWEPP
+parsers. The pinned erosion code accepts inlet discharge and a dry
+irrigation event. No equivalent steady furrow advance and recession
+solver was found there. [Furrow hydraulics](../../../src/continuous/furrow.rs)
+translates Forest's 30 spatial steps and 50-point fits, using the
+existing ponded Green–Ampt solver. Depletion estimates outlet arrival
+before computing cutoff and recalculating infiltration. No water is
+applied by the planning pass. Low supply can trigger a skip.
+
+The supported case is one cropland OFE with a steady supply, positive
+ridge height and valid infiltration parameters. Cutback, surges,
+multiple OFEs and active contour irrigation are outside this scope.
+The scheduling tests use simulation years. Simultaneous winter melt
+and an applied dose are unsupported. These P2 histories establish
+hourly balance on V7778, with the archived sidecars and no chemistry.
+
+Water enters at the furrow head. Overhead rainfall alone supplies
+canopy interception and rain energy. The dry furrow erosion calculation
+uses pre-growth canopy height because CONTIN calls PARAM before
+WATBAL when it skips IRS. XINFLO receives supply divided by row width.
+The Rust event owns today's tailwater and expires at the end of the day.
+The daily CSV reports applied, rain runoff, snow runoff and irrigation
+runoff separately. The last three sum to total runoff. On days 347 and
+349 all runoff belongs to snow in both models. No summer tailwater
+survives the daily boundary.
+
+### Full-year comparisons
+
+[Daily maxima and totals](furrow_parity.csv) include six histories,
+365 OFE/year/day keys each. WAT prints Q and deep percolation to seven
+significant digits, other compared depths to 0.01 mm. ELEMENT prints
+0.001 mm, 0.001 mm/h and 0.001 kg/m. Its irrigation component is the
+reported runoff less QRain and QSnow. Missing dry dates have zero
+runoff, peak and export. Sums of daily stocks and peak rates in the CSV
+are diagnostics only. Summing rounded application depths differs from
+LOSS totals, which use unrounded inputs.
+
+| Schedule | Application days | Rust / Forest runoff mm | Largest daily difference mm (day) | Rust / Forest sediment kg/m |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed | 1 | 6.93804915 / 6.9380496 | 0.00000045 (349) | 0 / 0 |
+| Depletion | 8 | 26.3299386 / 26.3330762 | 0.0027226 (199) | 44.754879 / 44.762 |
+| Combined | 8 | 22.55214035 / 22.5546046 | 0.003488 (186) | 36.562387 / 36.567 |
+
+* The day 180 fixed dose supplies 3.6 m³ per 135.9 m × 1.2 m strip,
+  22.075055 mm, with zero tailwater. Rain adds 0.30 mm independently.
+  In the overlap variant day 150 receives the fixed dose alone, despite
+  a depletion trigger that produces 40.275 mm on the unmodified deck.
+* The low-supply variant uses 0.001 m³/s and fill ratio 1. Both models
+  skip irrigation. Annual runoff equals the non-irrigated control.
+* Both models agree on every application and positive runoff date.
+  With weather, application and runon as inputs, daily outgoing fluxes,
+  storage change and winter trace close the Rust water balance within
+  0.000263 mm/day. Absolute annual residuals stay below 0.00355 mm.
+  All six Rust pass exports round-trip through the production reader.
+* Combined day 186 has the largest runoff difference. Entering
+  conductivity and friction agree at 8.229825e-6 m/s and 4.180923.
+  Rust versus Forest suction is 0.11104744 versus 0.11104721 m and
+  target depth is 0.027567483 versus 0.027566187 m. Refit on those
+  histories gives 40.31226 versus 40.319525 mm applied, 2.794588
+  versus 2.798076 mm runoff and 6.025145 versus 6.033 kg/m sediment.
+  On day 150 the targets already differ by about 2e-9 m. This shifts
+  cutoff from 2189.35376 to 2189.3535 s and changes the second fit.
+  The remaining history differences exceed output rounding on some
+  dates. They are not evidence of a new Forest defect.
+
+### Reproduce
+
+From the Rust root, point FOREST at a checkout containing the merge.
+Keep both diagnostic builds and outputs in scratch directories.
+
+```bash
+p=docs/work-packages/20261213_hillslope_support
+work=$(mktemp -d)
+export PATH=/usr/bin:/bin:$PATH FC=/usr/bin/gfortran
+git -C "$FOREST" archive 554772c1b src fpm-src | tar -xC "$work"
+(cd "$work/src" && make clean && make -j8 wepp && make -j8 wepp_hill && make prepare_watershed_includes)
+cargo test --workspace --locked
+cargo build --release --locked
+python3 -B "$p/furrow_parity.py" "$work/clean" "$work/src/wepp_hill"
+diff "$p/furrow_parity.csv" "$work/clean/furrow_parity.csv"
+target/release/wepp-forest-rs run "$work/clean/furrow-both/rust/runs/p2.run" --trace 1 186 > "$work/daily.csv"
+```
+
+[Matched observations](furrow_matched.csv) use the production Rust
+solver with the same field and target as Forest. The two-pass trace
+uses the original planning duration of 3,600 s. On all 17 applications
+the single-precision supply depth, runoff and peak agree exactly.
+All 15 positive runoff durations also match. The solver checks
+infiltration against supply less tailwater on full advances. Partial
+advances use whole-field depth in WAT and wetted length in INFVLM.
+
+```bash
+patch -d "$work" -p1 < "$p/furrow-hydraulics.diff"
+(cd "$work/src" && make -j8 wepp_hill && make prepare_watershed_includes)
+python3 -B "$p/furrow.py" "$work/observed" "$work/src/wepp_hill"
+for c in furrow-fixed furrow-depletion furrow-both; do
+    diff -qr "$work/clean/$c/forest/output" "$work/observed/$c/output"
+done
+rustc -O --edition 2024 "$p/furrow_matched.rs" -o "$work/matched"
+"$work/matched" "$work/observed" > "$work/matched.csv"
+diff "$p/furrow_matched.csv" "$work/matched.csv"
+```
+
+The workspace passed 314 tests with three ignored. The ten sprinkler
+replays reproduce the previous CSV byte for byte. Manual replay of all
+1,674 controls completed 1,658 and 11,866,473 OFE-days. Only the three
+furrow controls changed completion or row count. Clippy still rejects
+three legacy numerical constants in annual.rs and perennial.rs, also
+reproduced at the Rust parent `5a52f58`.
+
 ## Remaining work
 
 The original 34 controls produced 29 native completions. Three coupled
 configurations failed manifest validation, P26 stopped in PROFIL line 57
-on coincident slope points and P5 in EVAPPM line 195. Fifteen previously
-rejected Rust decks now complete. The remaining 19 include three furrow
-cases, four other management cases, eight sediment supply checks,
+on coincident slope points and P5 in EVAPPM line 195. Eighteen previously
+rejected Rust decks now complete. The remaining 16 include four other
+management cases, eight sediment supply checks,
 V9005 RAP, P45's nonfinite peak and the two malformed inputs.
 
-Await authorization for a Forest repair before resuming furrow parity.
+Trace the small root-zone deficit differences entering day 150 before
+changing hydraulic fits. Keep surge and cutback as separate investigations.
 Trace the full-depth day 24 entering ice, liquid, thermal path and fluxes
 from initialization before attributing the later difference. Keep the
 original P2 and control histories alongside those sensitivity cases.

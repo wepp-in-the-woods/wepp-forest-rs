@@ -1,0 +1,42 @@
+--- a/src/furrow.for
++++ b/src/furrow.for
+@@ -71,6 +71,9 @@
+ c      write: effdrn(mxplan),peakro(mxplan)
+ c
+       include 'ciraflo.inc'
++      include 'cavepar.inc'
++      include 'cirinfl.inc'
++      include 'cirdepl.inc'
+ c     modify: botwid,sidslp
+ c
+       include 'cirfurr.inc'
+@@ -259,6 +262,9 @@
+ c     kostf, and kostk).
+ c
+       call kostia(rwdth)
++      write(*,*) 'IR_IN',rwdth,aveks(1),avesm(1),dtheta(1),
++     1  rh(1),irslp,frctrl(1),chezch,aqcnst,aqexp,iramt
++      write(*,*) 'IR_K',timtot,kostk,kosta,kostf
+ c
+ c     Write "single storm" output.
+ c
+@@ -322,7 +328,10 @@
+ c     previous surge.
+ c
+    20 retflg = 0
++      write(*,*) 'IR_START',tstart(1),tend(1),qspply(1)
+       call furadv(rwdth,i,retflg)
++      write(*,*) 'IR_ADV',i,retflg,tadvan(xsteps),trec(xsteps),
++     1  tend(1)
+ c
+ c     The value of the variable retflg returned from FURADV indicates
+ c     next task (see explanation in local variables list)
+@@ -338,6 +347,8 @@
+ c     -----  GENERATE RUNOFF INFORMATION  -----
+ c
+       call furrun(i,rwdth,itemp,pkrmax,runmax,retflg)
++      write(*,*) 'IR_OUT',iraplo(1),infvlm(1),runoff(1),
++     1  peakro(1),effdrn(1)
+       if(retflg.eq.4)goto 20
+ c
+ c     If next statement is true then increment OFE counter, reinitialize

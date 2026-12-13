@@ -83,7 +83,19 @@ first. Use simulation years for application dates. Daily output appends
 `irrigation_mm` for these schedules. `liquid_input_mm` already includes
 the applied water. `precipitation_mm` contains weather only.
 See the [P2 checks and limits](docs/work-packages/20261213_hillslope_support/package.md#corrected-sprinkler-histories).
-Furrow irrigation remains unsupported.
+
+Options 4, 5 and 6 select fixed-date, depletion and combined furrow
+irrigation. Option 6 takes the depletion file first. The solver supports
+one steady supply on a single cropland OFE with a positive ridge height.
+It excludes cutback, surge and contour irrigation. Furrow output adds
+`rain_runoff_mm`, `snow_runoff_mm` and `irrigation_runoff_mm` for
+the daily runoff partition, plus storage change, winter trace and tile
+flux for the water balance. See the [P2 comparisons](docs/work-packages/20261213_hillslope_support/package.md#corrected-furrow-histories).
+
+```sh
+p=diagnostics/hillslopes/management/release_audit
+target/release/wepp-forest-rs run "$p/furrow-both/p2.run" --trace 1 186 > furrow.csv
+```
 
 Use `wepp-forest-rs run DECK.run --output harvest` to report annual grain and silage harvests and perennial forage cuts. Rows identify the OFE, simulation year, Julian day, one-based plant type in the management file, operation and exported dry mass in kg/m². Fallow periods have no harvest rows. Scheduled standing-residue cuts transfer dry matter to flat field residue without exporting a harvest. The [agricultural management package](docs/work-packages/20261211_agricultural_management/package.md) includes the 25-deck replay and crop-operation checks.
 
