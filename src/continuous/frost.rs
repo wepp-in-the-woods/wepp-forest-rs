@@ -986,7 +986,11 @@ impl Frost {
         } else {
             f.slsic_m -= melted;
         }
-        f.slfsd_m -= retreat;
+        // A partial retreat of exactly 1 mm still uses the small
+        // melt branch in MLTTP and MLTBTM. A full melt always clears it.
+        if ratio >= 1. || retreat > 0.001 {
+            f.slfsd_m -= retreat;
+        }
         let mut displaced = 0.;
         if ratio >= 1. || retreat > 0.001 || f.fine_layer_thickness_m - thickness > 0.001 {
             liquid += melted;
@@ -2811,29 +2815,44 @@ mod tests {
     }
 
     #[test]
-    fn partial_thaw_at_one_millimetre_advances_the_front() {
-        // One tenth of this cell's latent heat gives exactly the minimum
-        // retreat in Forest's default REAL evaluation of MLTTP and MLTBTM.
+    fn partial_thaw_moves_the_front_only_above_one_millimetre() {
+        // MLTTP and MLTBTM only update SLFSD when DECR > 0.001.
+        // The middle pulse gives exactly 0.001 m in default REAL.
         for top in [true, false] {
-            let mut cells = [FrostFineLayerState {
-                layer_index: 1,
-                fine_layer_thickness_m: 0.01,
-                slfsd_m: 0.01,
-                slsic_m: 0.001009,
-                fgfrst: 1.,
-                ..Default::default()
-            }];
-            let mut held = 0.;
-            Frost::thaw_front(
-                &mut cells,
-                &mut [FrostLayerExchangeState::default()],
-                &[FrostLayerWaterState::default()],
-                0,
-                33_801.5,
-                top,
-                &mut held,
-            );
-            assert_eq!(cells[0].slfsd_m, 0.01_f32 - 0.001);
+            for energy in [33_800.5, 33_801.5, 33_802.5] {
+                let mut cells = [FrostFineLayerState {
+                    layer_index: 1,
+                    fine_layer_thickness_m: 0.01,
+                    slfsd_m: 0.01,
+                    slsic_m: 0.001009,
+                    fgfrst: 1.,
+                    ..Default::default()
+                }];
+                let mut held = 0.;
+                Frost::thaw_front(
+                    &mut cells,
+                    &mut [FrostLayerExchangeState::default()],
+                    &[FrostLayerWaterState::default()],
+                    0,
+                    energy,
+                    top,
+                    &mut held,
+                );
+                let c = &cells[0];
+                if energy <= 33_801.5 {
+                    assert_eq!(c.slfsd_m, 0.01, "top={top}, energy={energy}");
+                    assert!(held > 0.);
+                    if energy == 33_801.5 && top {
+                        assert_eq!(held, 0.000100900004);
+                        assert_eq!(c.slsic_m, 0.0009081);
+                    }
+                } else {
+                    assert!(c.slfsd_m < 0.009);
+                    assert_eq!(held, 0.);
+                }
+                let water = c.slsic_m + held + (0.01 - c.slfsd_m) * c.slsw_theta;
+                assert!((water - 0.001009).abs() < 1e-9);
+            }
         }
     }
 
