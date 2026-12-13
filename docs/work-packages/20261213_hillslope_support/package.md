@@ -1,6 +1,6 @@
 # Hillslope support and parity
 
-**Forest repaired. [All three steady furrow schedules replayed](#corrected-furrow-histories).**
+**[All three steady furrow schedules match the observed application traces](#furrow-root-zone-precision).**
 Initial frost is repaired in both models. The original replay of the [34 stops](../20261213_parity_hillslopes/stops.csv)
 used Forest `bebedaa5f1479f811887cfea12086733a0fdda50` with the archived
 inputs. Follow the [release audit](../20261212_release_audit/package.md)
@@ -460,7 +460,9 @@ LOSS totals, which use unrounded inputs.
 
 ### Reproduce
 
-From the Rust root, point FOREST at a checkout containing the merge.
+For the historical CSV use Rust `a69292f`. For current sources see the
+[precision replay](#replay-the-precision-checks). From the Rust root,
+point FOREST at a checkout containing the merge.
 Keep both diagnostic builds and outputs in scratch directories.
 
 ```bash
@@ -503,6 +505,134 @@ furrow controls changed completion or row count. Clippy still rejects
 three legacy numerical constants in annual.rs and perennial.rs, also
 reproduced at the Rust parent `5a52f58`.
 
+## Furrow root-zone precision
+
+Rust `7699d0890c7c747f6267566888a373bb16f84feb` follows Forest
+`554772c1b8fd93204de23b7685a46e819b70e35c` (merged at
+`15c1cba39bcee462cdfa983a8ab5143357ddf293`). The Rust parent
+`a69292f3e639751b2a3f18e84536eee3c8a5c6aa` has the same executable
+sources as the [original comparison](furrow_parity.csv). Keep that CSV
+for the parent. The [new comparisons](furrow_precision.csv) use the
+same decks, sidecars, units, date keys and output precision described
+above. All traces start on day 1 of year 1, OFE 1.
+
+### First application
+
+Before day 150 irrigation on P2 depletion and combined, both models
+had 0.309452534 m of roots and 0.0488935038 m of root-zone capacity.
+Rust counted 0.0121341078 m of available water against Forest's
+0.0121341068 m. DEPLET requests half the deficit. The resulting
+0.0183796976 versus 0.0183796994 m changed the cutoff in the second
+hydraulic fit and yielded 1.5094581 versus 1.509154 mm runoff.
+The corrected histories agree at 0.0183796994 m and 1.509154 mm.
+
+The following checks isolate arithmetic in production routines. The
+intermediate traces successively matched soil, uptake and forcing.
+Each comparison below uses the same inputs at the specified step.
+
+* Day 1, hour 1, layer 5 has FC 0.0317999981 and UL 0.0765260980 m.
+  The old HK was 6.96151543 against 6.96151495. The comparator's
+  portable math evaluates log10 and powers in double precision and
+  rounds each result to REAL. For winter redistribution, SAXPAR uses
+  squared terms and differences of logarithms. For sand 0.142, clay
+  0.14 and organic fraction 0.025, field capacity changed from
+  0.28805447 to 0.28805444 and porosity from 0.39190543 to 0.39190537.
+  SAXFUN uses the fitted A and B for unsaturated potential.
+* Day 144, latitude 0.816814184 radians. SUNMAP returned 955.89563
+  versus 955.89575 langleys. Reference evapotranspiration was
+  3.14003325 versus 3.14003348 mm/day. The port now uses Forest's
+  deterministic sine and cosine for horizontal radiation and passes
+  langleys directly to EVAPPM. Vapor pressure, atmospheric pressure,
+  the evaporating layer and stress calculations retain REAL operation
+  order. GROW uses the same sine kernel for annual root depth.
+* Day 147, [bounded SWU call](swu_matched.for). Starting with demand
+  0.00261317287 m, roots 0.286784887 m and tolerance 0.25, layer 2
+  closed at 0.00285539124 versus 0.00285539101 m. SWU multiplies
+  unmet demand by available water before dividing by the threshold.
+  Corrected uptake is 0.00261317333 m. The test checks each closing
+  stock and that the water removed equals uptake within 2e-9 m.
+* In the overlap variant the day 193 irrigation target and supply
+  agreed. Hour 6 entered with 0.00912496261 m in layer 1 and
+  0.00160247355 m of incoming water. Computing half the input gave
+  0.00992619898 m. Forest multiplies by 0.1 m then divides by 0.2 m,
+  giving 0.00992619991 m before PURK. This changed the day 203 target
+  from 0.0363804847 to 0.0363804772 m and resolved a 0.001225 mm
+  runoff difference in the intermediate replay. This check covers
+  the two 0.1 m surface layers used here.
+
+### Full histories after correction
+
+| Schedule | Rust / Forest annual runoff mm | Largest daily gap mm (day) | Rust / Forest sediment kg/m |
+| --- | ---: | ---: | ---: |
+| Fixed | 6.93804855 / 6.9380496 | 0.0000010 (349) | 0 / 0 |
+| Depletion | 26.3330747 / 26.3330762 | 0.0000013 (349) | 44.760878 / 44.762 |
+| Combined | 22.5546044 / 22.5546046 | 0.0000016 (349) | 36.567021 / 36.567 |
+| Overlap | 23.08895674 / 23.0889588 | 0.0000020 (349) | 36.766058 / 36.765 |
+
+For all 17 archived applications the full-history Rust traces match
+the [matched-input results](furrow_matched.csv) at REAL precision for
+conductivity, suction, moisture deficit, friction, target, applied
+depth, runoff and peak. The observed replay also agrees on all seven
+depletion targets in the overlap variant. The remaining largest runoff
+gaps are on snowmelt days. Daily sediment differences are at most
+0.000426 kg/m across these six histories. The Rust water residuals
+on the five furrow cases stay below 0.000273 mm/day and 0.00328 mm
+in absolute annual total. All pass exports round-trip.
+
+This agreement does not extend to every internal stock. For example,
+the corrected day 144 layer 2 stock entering SWU is 0.0090139918 m
+versus 0.00901399273 m. All [ten sprinkler comparisons](sprinkler_precision.csv)
+have daily runoff gaps at most 0.000002 mm. In the [eight frost
+comparisons](frost_precision.csv) the original P2 annual runoff is
+9.6913483 versus 9.6913496 mm. The separate 1.80 m initial frost
+variant still diverges on day 24 (664.8194 versus 664.70 mm storage)
+and reaches a 3.2517 mm gap on day 94. No new Forest defect was
+established.
+
+### Replay the precision checks
+
+Use this package with the corrected Rust sources. Start with a fresh
+scratch directory and the same Forest checkout as above. The native
+observation patch only adds writes to the scratch build.
+
+```bash
+p=docs/work-packages/20261213_hillslope_support
+work=$(mktemp -d)
+export PATH=/usr/bin:/bin:$PATH FC=/usr/bin/gfortran
+git -C "$FOREST" archive 554772c1b src fpm-src | tar -xC "$work"
+s="$work/src"
+(cd "$s" && make clean && make -j8 wepp && make -j8 wepp_hill && make prepare_watershed_includes)
+cargo test --workspace --locked
+cargo build --release --locked
+gfortran -O2 -fno-align-commons -mcmodel=medium -no-pie -I"$s" \
+  "$p/swu_matched.for" "$s/swu.for" "$s/portable_math.o" \
+  "$s/deterministic_trig_hill.o" -Wl,--wrap=expf -o "$work/swu"
+"$work/swu"
+python3 -B "$p/furrow_parity.py" "$work/clean" "$s/wepp_hill"
+diff "$p/furrow_precision.csv" "$work/clean/furrow_parity.csv"
+python3 -B "$p/furrow_stocks.py" "$work/clean"
+for case in sprinkler frost; do
+    python3 -B "$p/$case.py" "$work/$case" "$s/wepp_hill"
+    diff "$p/${case}_precision.csv" "$work/$case/$case.csv"
+done
+patch -d "$work" -p1 < "$p/furrow-stocks.diff"
+(cd "$s" && make -j8 wepp_hill && make prepare_watershed_includes)
+python3 -B "$p/furrow_parity.py" "$work/observed" "$s/wepp_hill"
+python3 -B "$p/furrow_stocks.py" "$work/observed" --observed
+for c in control furrow-fixed furrow-depletion furrow-both low overlap; do
+    diff -qr "$work/clean/$c/forest/output" "$work/observed/$c/forest/output"
+done
+```
+
+In the Forest logs ROOT and ZONE precede DEPLET, DEF ends with the
+target, PL brackets SWU and LY encodes hour × 100 + layer before PURK.
+All six observed output directories matched their clean originals.
+The locked workspace passed 319 tests with three ignored. Clippy
+completed with warnings after giving GROW's literal 1.5708 a named
+constant. The 1,674 manual diagnostic replays retained every prior
+exit status and row count, with 1,658 completions and 11,866,473
+completed OFE-days.
+
 ## Remaining work
 
 The original 34 controls produced 29 native completions. Three coupled
@@ -512,8 +642,7 @@ rejected Rust decks now complete. The remaining 16 include four other
 management cases, eight sediment supply checks,
 V9005 RAP, P45's nonfinite peak and the two malformed inputs.
 
-Trace the small root-zone deficit differences entering day 150 before
-changing hydraulic fits. Keep surge and cutback as separate investigations.
+Keep surge and cutback as separate investigations.
 Trace the full-depth day 24 entering ice, liquid, thermal path and fluxes
 from initialization before attributing the later difference. Keep the
 original P2 and control histories alongside those sensitivity cases.

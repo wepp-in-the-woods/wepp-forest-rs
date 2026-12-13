@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Steady furrow histories replayed | [Hillslope support and parity](20261213_hillslope_support/package.md) | Trace entering root-zone deficits on [P2 day 150](20261213_hillslope_support/package.md#corrected-furrow-histories). |
+| Steady furrow applications matched | [Hillslope support and parity](20261213_hillslope_support/package.md) | Trace [full-depth frost on P2 day 24](20261213_hillslope_support/package.md#full-histories-after-correction). |
 | Captured | [Diagnostic hillslope inputs](20261213_parity_hillslopes/package.md) | Use the [inventory](../../diagnostics/hillslopes/README.md) for manual replay. |
 | Connected tile supply repaired | [Layer boundary and donor excess](20261213_hourly_tile/package.md) | Trace the independent B2 winter and percolation histories. Matched-input DRAIN checks pass. |
 | Mallorca replayed | [Sediment units and π](20261213_sediment_precision/package.md) | See the [B2 follow-up](20261213_hourly_tile/package.md). |

@@ -90,7 +90,7 @@ one steady supply on a single cropland OFE with a positive ridge height.
 It excludes cutback, surge and contour irrigation. Furrow output adds
 `rain_runoff_mm`, `snow_runoff_mm` and `irrigation_runoff_mm` for
 the daily runoff partition, plus storage change, winter trace and tile
-flux for the water balance. See the [P2 comparisons](docs/work-packages/20261213_hillslope_support/package.md#corrected-furrow-histories).
+flux for the water balance. See the [P2 comparisons](docs/work-packages/20261213_hillslope_support/package.md#furrow-root-zone-precision).
 
 ```sh
 p=diagnostics/hillslopes/management/release_audit
