@@ -18,7 +18,7 @@ def cover(deck):
     path.write_text(text.replace(initial, "1.10000 0.20000 200 92"))
 
 
-def season(folder, row, forest, rust, prepare):
+def season(folder, row, forest, rust, prepare, hydrology):
     native_status = execute(folder / "forest", row, forest, "", True, prepare)
     rust_status = execute(folder / "rust", row, rust, "", False, prepare)
     if (native_status, rust_status) != ("ok", "ok"):
@@ -70,7 +70,20 @@ def season(folder, row, forest, rust, prepare):
                 assert key in wat and key not in sed
                 sed[key] = float(v[23])
     assert len(daily) == 117990 and daily.keys() == wat.keys()
-    for field, index in (("runoff_mm", 5), ("soil_water_total_mm", 20)):
+    fields = [("runoff_mm", 5), ("soil_water_total_mm", 20)]
+    if hydrology:
+        fields.extend([
+            ("precipitation_mm", 3), ("liquid_input_mm", 4), ("snow_water_mm", 15),
+            ("transpiration_mm", 6), ("deep_percolation_mm", 9), ("lateral_flow_mm", 12),
+            ("surface_runon_mm", 10), ("subsurface_runon_mm", 11),
+        ])
+        # P181 uses EVAPPM, which includes residue interception in Es.
+        assert all(float(v[8]) == 0 for v in wat.values())
+        fields.append(("evaporation_mm", 7))
+        yield "outlet_runoff_mm", {
+            k: float(r["runoff_mm"]) for k, r in daily.items() if k[0] == 19
+        }, {k: float(v[5]) for k, v in wat.items() if k[0] == 19}
+    for field, index in fields:
         yield field, {k: float(r[field]) for k, r in daily.items()}, {k: float(v[index]) for k, v in wat.items()}
     yield "sed_leave_kg_m", {k: float(r["sed_leave_kg_m"]) for k, r in daily.items()}, {
         k: sed.get(k, 0.) for k in daily}
@@ -81,6 +94,7 @@ def main():
     parser.add_argument("work", type=Path)
     parser.add_argument("forest", type=Path)
     parser.add_argument("--rust", type=Path, default=REPO / "target/release/wepp-forest-rs")
+    parser.add_argument("--hydrology", action="store_true", help="include outlet and WAT components")
     args = parser.parse_args()
     with (ROOT / "inventory.csv").open() as stream:
         row, = (r for r in csv.DictReader(stream) if r["run"] == "hangman/hybrid/p181.run")
@@ -92,7 +106,7 @@ def main():
         summary.writerow("case field rows ofe year day rust forest max_abs rust_sum forest_sum".split())
         grain.writerow("case ofe year day rust_kg_m2 forest_kg_m2".split())
         for name, prepare in (("stock", None), ("cover", cover)):
-            for field, a, b in season(work / name, row, args.forest.resolve(), args.rust.resolve(), prepare):
+            for field, a, b in season(work / name, row, args.forest.resolve(), args.rust.resolve(), prepare, args.hydrology):
                 assert a.keys() == b.keys()
                 assert all(math.isfinite(a[k]) and math.isfinite(b[k]) for k in a)
                 if field == "grain_kg_m2":

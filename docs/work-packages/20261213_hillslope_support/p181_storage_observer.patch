@@ -1,0 +1,46 @@
+--- a/src/decomp.for
++++ b/src/decomp.for
+@@ -584,2 +584,9 @@
+       kstand = standage(iplane) + 1
++      if (year.eq.2021.and.iplane.eq.15.and.sdate.eq.1)
++     1 write(*,*) 'DEC_IN', tave,prcp,sumwat,avpor(iplane),
++     2 senvin(iplane),envinx,kstand,iresd(:,iplane),
++     3 rmagt(iplane),rigrm(:,iplane),rilrm(:,iplane),
++     4 smrm(:,iplane),rtm(:,iplane),iroot(:,iplane),
++     5 (oratea(iresd(i,iplane)),i=1,numres),fact(iresd(kstand,
++     6 iplane)),rspace(iplane),width(iplane)
+       tmpvr1 = oratea(iresd(kstand,iplane)) * ferind * pszind
+@@ -669,2 +676,9 @@
+ c
++      if (year.eq.2021.and.iplane.eq.15.and.sdate.eq.1)
++     1 write(*,*) 'DEC_OUT', tave,prcp,sumwat,avpor(iplane),
++     2 senvin(iplane),envinx,kstand,iresd(:,iplane),
++     3 rmagt(iplane),rigrm(:,iplane),rilrm(:,iplane),
++     4 smrm(:,iplane),rtm(:,iplane),iroot(:,iplane),
++     5 (oratea(iresd(i,iplane)),i=1,numres),fact(iresd(kstand,
++     6 iplane)),rspace(iplane),width(iplane)
+       if (sdate.eq.jdburn(nowcrp,iplane)) then
+--- a/src/grow.for
++++ b/src/grow.for
+@@ -286,2 +286,5 @@
+ c
++      if(year.eq.2021.and.iplane.eq.15.and.sdate.eq.150)
++     1 write(*,*) "ROOT_IN",tave,sumgdd(iplane),rtd(iplane),
++     2 rtmass(iplane),vdmt(iplane),gddmax(itype(nowcrp,iplane))
+       if (tave.gt.btemp(itype(nowcrp,iplane))) then
+@@ -982,2 +985,5 @@
+ c
++      if(year.eq.2021.and.iplane.eq.15.and.sdate.eq.150)
++     1 write(*,*) "ROOT_OUT",tave,sumgdd(iplane),rtd(iplane),
++     2 rtmass(iplane),vdmt(iplane),gddmax(itype(nowcrp,iplane))
+       return
+--- a/src/evappm.for
++++ b/src/evappm.for
+@@ -461,2 +461,7 @@
+       et(iplane) = es(iplane) + ep(iplane)
++      if (iplane.eq.15.or.iplane.eq.7)
++     1 write(*,*) "EVTRACE",year,sdate,iplane,crpindx,
++     2 cv,lai(iplane),canhgt(iplane),rtd(iplane),
++     3 etorc,etke,etkr,kcbadj,es(iplane),ep(iplane),
++     4 resint(iplane),st(1,iplane)
+ c

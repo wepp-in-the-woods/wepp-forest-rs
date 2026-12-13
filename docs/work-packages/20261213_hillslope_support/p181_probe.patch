@@ -1,0 +1,19 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -1137,4 +1137,5 @@
+                 if hour + 1 == substeps {
+                     if let Some((kcb, rawp)) = coefficients {
++                        let entry = column.layers[0].st;
+                         (ep, es) = plant.evaporation(
+                             d,
+@@ -1146,4 +1147,10 @@
+                             &mut column.layers,
+                         );
++                        if index == 14 && year == 14 && matches!(julian, 1 | 79 | 151) {
++                            eprintln!("EVTRACE {} {} {} {} {} {} {} {} {} {} {} {} {}",
++                                year + 2007, julian, index + 1, crop_type,
++                                plant.residue + plant.standing, plant.lai, plant.height,
++                                plant.root, es, ep, residue_int, entry, kcb);
++                        }
+                     } else {
+                         let (potential, soil_evap, residue_evap) = daily_et.evaporate(

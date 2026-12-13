@@ -1,0 +1,9 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -706,4 +706,6 @@
+                 cover_state.cover(&mut plant, w)
+             } else {
++                let frozen = frost.as_ref().map_or([0.; 2], frost::Frost::top_layer_frozen_depths_m);
++                cover_state.decay(mean, rain_m, &column.layers, frozen);
+                 cover_state.advance(&mut plant, w)
+             };

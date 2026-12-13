@@ -1,5 +1,8 @@
 # Hillslope support and parity
 
+**[P181 storage and routing divergence corrected in Rust](p181_storage.md).**
+Mixed rotations keep inherited residue and developing perennial roots active.
+
 **[Spring planting corrected in both models](#corrected-p181-planting).** Rust now completes all 17 years of P181.
 
 **[Same-day harvest corrected in Forest and P181 initial canopy corrected in Rust](#corrected-p181-harvest).**
@@ -1452,7 +1455,8 @@ can include repeated downstream flow.
 | Soil water, mm | 11 / 2024 / 361 | 724.5331 | 779.86 | 55.3269 | 75039522.81636 | 75024342.8 |
 | Sediment leaving, kg/m | 10 / 2022 / 164 | 0.13941346 | 0.118 | 0.02141346 | 1.648163 | 1.629 |
 
-These remaining differences need separate attribution. The planting
+The later [storage investigation](p181_storage.md) explains the large
+2021–2024 differences on this historical replay. The planting
 decision rests on the within-call stock checks. The full archived
 sweep against `3dee92c` changed only P181. Rust completed 1,662 of
 1,674 runs and 11,985,558 OFE-days. The other 1,673 runs retained
@@ -1463,6 +1467,8 @@ Formatting passed. Clippy completed with warnings.
 
 ### Repeat the paired checks
 
+For these historical results, use Rust `522fbef` with the model code
+at `65b8362`. For the [current replay](p181_storage.md), use `573699a`.
 Use Bash from the Rust repository root with `FOREST` set to the
 absolute Forest checkout at the merge. Keep both observers in scratch.
 The [Rust observer](p181_rust_observer.patch) asserts the operation
