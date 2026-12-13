@@ -2,21 +2,22 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Investigated | [Soil and surface N competition](20261212_surface_competition/package.md) | Test shared mineral donors against paired soil and straw recoveries. |
-| Investigated | [Surface N recycling before soil uptake](20261212_surface_recycling/package.md) | See the soil and surface competition study above. |
-| Investigated | [Surface establishment and soil-derived N](20261212_surface_establishment/package.md) | See the surface recycling investigation above. |
-| Investigated | [Seasonal exchange and microbial N retention](20261212_surface_retention/package.md) | Check establishment and soil-derived N across residue types and fertilizer doses. |
-| Investigated | [Surface field check and crop competition](20261212_surface_field/package.md) | Constrain seasonal exchange with the topsoil using matched residue and mineral N observations. |
-| Tested in Rust | [Experimental surface residue model](20261212_surface_implementation/package.md) | See the surface field check above. Hold the Forest backport. |
-| Tested in isolation | [Surface residue C and N](20261212_surface_residue/package.md) | See the experimental Rust implementation above for the two-fraction pool. |
-| Rust and local Forest backport | [Coupled N and C calibration](20261212_coupled_calibration/package.md) | See the independent surface residue experiment. Keep production defaults pending independent prediction. |
-| Tested | [Nitrate isotope dilution](20261212_nitrate_dilution/package.md) | See the joint calibration experiment. |
-| Tested in isolation | [Pre-incubation, dissolved N and tracer turnover](20261212_preincubation/package.md) | Test isotope dilution and recycling of native N against matched gross fluxes. |
-| Tested in isolation | [Litter supply and microbial turnover](20261212_litter_supply/package.md) | See the follow-up pre-incubation tests. |
-| Constraint identified | [Residue C and mineral N constraints](20261212_residue_carbon/package.md) | See the litter supply tests. Physical transfer remains unresolved. |
-| Experimental | [Coupled microbial nitrogen](20261212_coupled_n/package.md) | See the follow-up carbon balance before changing rates. |
-| Straw treatments evaluated | [Hillslope WQ inventory hunt](20261212_wq_hunt/package.md) | Check nitrate-only kinetics across moisture and temperature before changing rates. |
-| Implemented and replayed | [Continuous WEPP-WQ](20261212_wq/package.md) | Isolate snow deposition and residue turnover in the three-year N comparison. |
+| Verified in isolation | [Hillslope WQ baseline and Forest preparation](20261212_wq_baseline/package.md) | Connect the Forest event hooks when the coupled host is available. |
+| Investigated | [Soil and surface N competition](20261212_surface_competition/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
+| Investigated | [Surface N recycling before soil uptake](20261212_surface_recycling/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
+| Investigated | [Surface establishment and soil-derived N](20261212_surface_establishment/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
+| Investigated | [Seasonal exchange and microbial N retention](20261212_surface_retention/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
+| Investigated | [Surface field check and crop competition](20261212_surface_field/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
+| Tested in Rust | [Experimental surface residue model](20261212_surface_implementation/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
+| Tested in isolation | [Surface residue C and N](20261212_surface_residue/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
+| Rust and local Forest backport | [Coupled N and C calibration](20261212_coupled_calibration/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
+| Tested | [Nitrate isotope dilution](20261212_nitrate_dilution/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
+| Tested in isolation | [Pre-incubation, dissolved N and tracer turnover](20261212_preincubation/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
+| Tested in isolation | [Litter supply and microbial turnover](20261212_litter_supply/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
+| Constraint identified | [Residue C and mineral N constraints](20261212_residue_carbon/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
+| Experimental | [Coupled microbial nitrogen](20261212_coupled_n/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
+| Straw treatments evaluated | [Hillslope WQ inventory hunt](20261212_wq_hunt/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
+| Implemented and replayed | [Continuous WEPP-WQ](20261212_wq/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
 | Repaired and verified | [Daily agricultural water balance](20261212_daily_balance/package.md) | Keep bottom thaw and winter entry regressions. All daily differences below 0.01 mm on 19,349 days. |
 | Repaired and verified | [Cropland interrill sediment delivery](20261212_sediment_delivery/package.md) | All ten exports checked with matched runoff. Preserve the five-class pass regression. |
 | Repaired and verified | [Applied roughness, peak flow and sediment](20261212_ag_peaks/package.md) | All 213 peak events within 0.01 mm/h. Use AVSOLE for total profile export. |

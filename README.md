@@ -46,7 +46,9 @@ The [N and C calibration guide](docs/work-packages/20261212_coupled_calibration/
 
 For a coupled run, set `WEPP_WQ_CARBON_FILE` to a new CSV path to audit incorporated residue carbon by OFE, layer and day in kg C/ha. [Carbon balance and limitations](docs/work-packages/20261212_residue_carbon/package.md) explains how to interpret microbial turnover and the implied respiratory loss. At crop termination the coupled model distributes dead roots by the physical root masses in the upper 15 cm, 15–30 cm, 30–60 cm and below 60 cm. The file excludes background soil respiration and carbon transport.
 
-The [experimental Rust surface residue model](docs/work-packages/20261212_surface_implementation/package.md) is off by default. Append the [surface table](docs/work-packages/20261212_surface_implementation/surface.toml) to a coupled manifest to enable microbial competition for mineral N during surface decay. Optionally set `WEPP_WQ_SURFACE_FILE` to a new CSV path for daily surface C and N by OFE. Both carbon diagnostics are optional. The example settings are for sensitivity testing.
+For a Rust run with surface immobilization, replace the manifest's denitrification section with the [coupled starting profile](examples/wq/coupled.toml). Keep the existing input files and OFE definitions. Omitting the surface table retains proportional release. Use measured residue composition when available. The [baseline and replay results](docs/work-packages/20261212_wq_baseline/package.md) explain the calibration limits and Forest integration status.
+
+Optionally set `WEPP_WQ_SURFACE_FILE` to a new CSV path for daily surface C and N by OFE. Both carbon diagnostics are optional.
 
 This example extracts the Indian Head wheat control from the pinned neighboring Forest repository. It needs no Fortran build.
 

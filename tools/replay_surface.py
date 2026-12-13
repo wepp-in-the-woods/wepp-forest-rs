@@ -7,10 +7,12 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import zipfile
 
-from replay_wq import ROOT, audit, read_rows, stage
+from replay_wq import FOREST, ROOT, audit, read_rows, stage
 
 EXAMPLE = ROOT / "docs/work-packages/20261212_surface_implementation/surface.toml"
+PROFILE = ROOT / "examples/wq/coupled.toml"
 CASES = {
     "annual": ("p1", 2005, 3, 1, 3),
     "silage": ("p1", 2005, 3, 1, 3),
@@ -69,6 +71,8 @@ def replay(folder, stem, baseline):
     original = (runs / (stem + ".wq")).read_text()
     coupled = re.sub('model = "(stock|soiln)"', 'model = "coupled"', original)
     surface = "\n" + EXAMPLE.read_text()
+    enabled = re.sub(r"(?ms)^\[denitrification\].*?(?=^\[|\Z)", PROFILE.read_text(), original)
+    assert enabled != original
     env = {k: v for k, v in os.environ.items() if not k.startswith("WEPP_WQ_")}
     manifest = runs / "experiment.wq"
     binary = ROOT / "target/release/wepp-forest-rs"
@@ -93,7 +97,11 @@ def replay(folder, stem, baseline):
     if baseline:
         run(folder / "parent", coupled, baseline.resolve())
         compare(folder / "parent", folder / "default")
-    run(folder, coupled + surface, diagnostic=True)
+        run(folder / "parent_surface", coupled + surface, baseline.resolve(), diagnostic=True)
+    run(folder, enabled, diagnostic=True)
+    if baseline:
+        compare(folder / "parent_surface", folder)
+        assert filecmp.cmp(folder / "parent_surface/surface.csv", folder / "surface.csv", shallow=False)
     run(folder / "quiet", coupled + surface)
     compare(folder, folder / "quiet")
     if folder.name == "annual":
@@ -106,17 +114,27 @@ def replay(folder, stem, baseline):
                                              WEPP_WQ_SURFACE_FILE=str(folder / "surface.csv")),
                                     capture_output=True, text=True)
             assert result.returncode and error in result.stderr, result.stderr
+    manifest.write_text(enabled)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("forest", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("--washington", action="store_true")
     parser.add_argument("--baseline", type=Path, help="previous release executable")
     args = parser.parse_args()
     work = args.destination.resolve()
     stage(work, args.forest)
-    for name, (stem, *shape) in CASES.items():
+    cases = CASES.copy()
+    if args.washington:
+        archive = work / "washington.zip"
+        archive.write_bytes(subprocess.check_output(["git", "-C", args.forest, "show",
+            FOREST + ":docs/release-notes/wepp_261210_wqbeta6/washington-decks.zip"]))
+        with zipfile.ZipFile(archive) as decks:
+            decks.extractall(work)
+        cases.update({"pullman-soiln": ("p2", 1, 30, 1, 2), "wilke-season": ("p2", 2023, 2, 1, 2)})
+    for name, (stem, *shape) in cases.items():
         folder = work / name
         replay(folder, stem, args.baseline)
         old = audit(folder / "default", *shape)

@@ -169,14 +169,14 @@ impl Litter {
         let turnover = p.turnover_rate * activity * self.live_n;
         let (t, remaining) =
             coupled::immobilize(p, mass.c, mass.n, turnover, top.ammonium, top.mobile);
-        let [no3, nh4] = p.supply(mass.n, turnover);
+        let [no3, nh4] = t.mineral;
         let d = &mut self.day;
         d.processed = mass;
         d.turnover = turnover;
         d.respiration = t.respired_c;
         d.uptake = t.from_no3 + t.from_nh4;
         d.mineral = no3 + nh4;
-        d.active = p.fresh_retained * mass.n + (1. - p.turnover_return) * turnover;
+        d.active = t.active_n;
         self.live_n = (self.live_n - turnover) + d.uptake;
         self.unresolved_c += turnover * p.microbial_cn;
         top.active += d.active;

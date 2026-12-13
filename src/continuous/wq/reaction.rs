@@ -446,9 +446,8 @@ impl State {
                     }
                     self.residue[j] *= 1. - x.fraction;
                     a.fresh -= x.released;
-                    let [no3, nh4] = params.supply(x.released, x.turnover);
-                    a.active += params.fresh_retained * x.released
-                        + (1. - params.turnover_return) * x.turnover;
+                    let [no3, nh4] = x.mineral;
+                    a.active += x.active_n;
                     a.microbial = a.microbial - x.turnover + x.from_nh4 + x.from_no3;
                     a.ammonium = (a.ammonium + nh4) - x.from_nh4;
                     a.mobile = (a.mobile + no3 - x.from_no3) - x.gas;

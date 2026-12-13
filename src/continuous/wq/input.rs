@@ -542,6 +542,22 @@ mod calibration_tests {
     use super::*;
 
     #[test]
+    fn baseline_profile_matches_coupled_defaults() {
+        #[derive(Deserialize)]
+        struct Profile {
+            denitrification: Reaction,
+        }
+        let profile: Profile =
+            toml::from_str(include_str!("../../../examples/wq/coupled.toml")).unwrap();
+        let r = profile.denitrification;
+        assert_eq!(r.model, "coupled");
+        assert_eq!(r.coupled, Some(coupled::Parameters::default()));
+        let surface = r.surface.unwrap();
+        surface.validate().unwrap();
+        assert_eq!(surface.turnover_rate, Some(0.022));
+    }
+
+    #[test]
     fn optional_calibration_preserves_defaults_and_rejects_bad_values() {
         let defaults = coupled::Parameters::default();
         let parse =

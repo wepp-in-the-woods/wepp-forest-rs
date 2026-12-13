@@ -1,0 +1,21 @@
+# Replace the manifest's denitrification section with this profile.
+# Common starting values for a sensitivity run. Use measured residue C and N when available.
+[denitrification]
+model = "coupled"
+
+[denitrification.coupled]
+decay_multiplier = 1.0
+efficiency = 0.4
+microbial_cn = 8.0
+turnover_rate = 0.05
+turnover_return = 0.5
+fresh_retained = 0.2
+ammonium_share = 0.0
+gas_rate = 0.08
+
+[denitrification.surface]
+carbon_fraction = 0.44
+nitrogen_fraction = 0.0015
+fast_c_fraction = 0.39
+fast_n_fraction = 0.71
+turnover_rate = 0.022

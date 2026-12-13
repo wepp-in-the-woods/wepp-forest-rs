@@ -58,6 +58,9 @@ pub struct Transfers {
     pub fraction: f64,
     pub turnover: f64,
     pub released: f64,
+    /// Nitrate and ammonium supplied before uptake, in that order.
+    pub mineral: [f64; 2],
+    pub active_n: f64,
     pub from_nh4: f64,
     pub from_no3: f64,
     pub gas: f64,
@@ -149,6 +152,8 @@ pub(super) fn immobilize(
         Transfers {
             turnover,
             released,
+            mineral: [no3, nh4],
+            active_n: p.fresh_retained * released + (1. - p.turnover_return) * turnover,
             from_nh4,
             from_no3,
             processed_c: carbon,
@@ -192,7 +197,8 @@ mod tests {
             gas_rate: 0.,
         };
         let x = d.configured(p);
-        let supply = p.supply(x.released, x.turnover);
+        let supply = x.mineral;
+        assert_eq!(x.active_n, 1.25);
         assert_eq!((x.released, x.turnover, supply), (1., 1., [0.25, 0.5]));
         assert_eq!(x.from_nh4, 0.5);
         assert!((x.from_no3 - 1.7).abs() < 1e-12);
