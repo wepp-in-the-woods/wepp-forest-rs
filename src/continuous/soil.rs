@@ -1,6 +1,12 @@
 //! Forest b96bfced INPUT, SCON, INFPAR, PURK/PERC and WATBAL and WATBAL_HOURLY.
+use super::portable::{log10, pow};
 use openwepp_input_contract::parsers::soil::{DisturbedPolicy, SoilDatver, SoilProfile};
 use std::error::Error;
+
+fn percolation_exponent(fc: f32, ul: f32) -> f32 {
+    -2.655 / log10(fc / ul)
+}
+
 #[derive(Clone)]
 pub struct Layer {
     pub dz: f32,
@@ -364,7 +370,7 @@ impl Column {
                 hk: if floored {
                     0.
                 } else {
-                    -2.655 / (fc / ul).log10()
+                    percolation_exponent(fc, ul)
                 },
             };
             if cell == 0 {
@@ -455,8 +461,15 @@ impl Column {
         self.percolate_step(input.max(0.), false)
     }
     fn percolate_step(&mut self, input: f32, hourly: bool) -> f32 {
-        self.layers[0].st += input / 2.;
-        self.layers[1].st += input - input / 2.;
+        // WATBAL and WATBAL_HOURLY allocate positive XFIN over the
+        // two surface layers. Preserve the REAL product before division.
+        let top = if input > 0. {
+            input * self.layers[0].dz / (self.layers[0].dz + self.layers[1].dz)
+        } else {
+            input / 2.
+        };
+        self.layers[0].st += top;
+        self.layers[1].st += input - top;
         let mut deep = 0.;
         for i in (0..self.layers.len()).rev() {
             let l = &self.layers[i];
@@ -474,7 +487,7 @@ impl Column {
             {
                 1.
             } else {
-                sat.powf(l.hk).max(0.002)
+                pow(sat, l.hk).max(0.002)
             };
             let k = if bottom {
                 self.bottom.conductivity(l, hourly)
@@ -576,7 +589,7 @@ impl Column {
                     1.
                 };
                 let fx = if sat < 0.95 {
-                    sat.powf(l.hk).max(0.002)
+                    pow(sat, l.hk).max(0.002)
                 } else {
                     1.
                 };
@@ -722,6 +735,29 @@ pub(super) fn accumulate_rain_energy(total: &mut f32, shape: &[(f32, f32)]) {
 mod tests {
     use super::*;
     use openwepp_input_contract::parsers::soil as input;
+
+    #[test]
+    fn p2_hourly_percolation_uses_forest_hk() {
+        assert_eq!(percolation_exponent(0.031799998, 0.0765261), 6.961515);
+    }
+
+    #[test]
+    fn p2_overlap_hour_six_matches_water_before_purk() {
+        // Day 193. Both surface layers remain below field capacity.
+        let profile = input::parse_soil(
+            "2006.2\nprobe\n1 1\n'Soil' 'sandy loam' 1 .1 .75 400000 .00014 2 15\n400 65 10 5 15 25\n1 3 .01\n",
+            Default::default()).unwrap();
+        let mut c = Column::new(&profile, 0, true).unwrap();
+        for l in &mut c.layers {
+            l.st = 0.;
+            l.fc = 0.015800001;
+        }
+        c.layers[0].st = 0.009124963;
+        c.layers[1].st = 0.014446926;
+        assert_eq!(c.percolate(0.0016024736), 0.);
+        assert_eq!(c.layers[0].st, 0.0099262);
+        assert_eq!(c.layers[1].st, 0.015248163);
+    }
 
     #[test]
     fn daily_2006_counts_wet_layers_below_dry_surface() {

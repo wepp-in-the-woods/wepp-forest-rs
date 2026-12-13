@@ -4,6 +4,9 @@
 mod furrow;
 #[path = "../../../src/infiltration.rs"]
 mod infiltration;
+#[allow(dead_code)]
+#[path = "../../../src/continuous/portable.rs"]
+mod portable;
 
 use std::{env, fs, path::PathBuf};
 

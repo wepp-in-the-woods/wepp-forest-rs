@@ -1,5 +1,6 @@
 //! Cropland PTGRA, GROW, RTPART and RESUP in Forest b96bfced.
-use super::plant::{Plant, ResidueCover};
+use super::plant::{GROW_HALF_PI, Plant, ResidueCover};
+use super::portable::sin;
 use openwepp_input_contract::parsers::management::{
     PlantCroplandData, SurfaceScenario, YearlyAnnualExtension, YearlyAnnualFallowData,
 };
@@ -205,7 +206,7 @@ impl Annual {
         self.heat_fraction = fraction / (fraction + (6.5 - 10. * fraction).exp());
         self.harvest_index += growth[6] * (self.heat_fraction - previous);
         let phase = if fraction > 0.3 && fraction < 0.9 {
-            (1.5708 * (fraction - 0.3) / 0.3).sin()
+            (GROW_HALF_PI * (fraction - 0.3) / 0.3).sin()
         } else {
             0.
         };
@@ -213,7 +214,7 @@ impl Annual {
             - growth[6] * (1. - 1. / (1. + 0.01 * phase * (0.9 - self.water_stress))))
             .clamp(0., growth[6]);
         if fraction < growth[0] {
-            let stress = (1.5708 * degree_day / (root[2] - canopy[3]))
+            let stress = (GROW_HALF_PI * degree_day / (root[2] - canopy[3]))
                 .sin()
                 .max(0.)
                 .min(self.water_stress)
@@ -234,7 +235,7 @@ impl Annual {
             let previous_root = self.root_mass;
             self.root_mass += (plant.mass - old) * root[6];
             plant.root =
-                (root[5] * 0.5 * (1. + (3.03 * fraction / growth[0] - 1.47).sin())).min(depth);
+                (root[5] * 0.5 * (1. + sin(3.03 * fraction / growth[0] - 1.47))).min(depth);
             if self.root_mass > previous_root {
                 [self.root_15, self.root_30, self.root_60] = super::plant::root_bands(
                     [self.root_15, self.root_30, self.root_60],

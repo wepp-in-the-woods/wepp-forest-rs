@@ -1,5 +1,5 @@
 //! Cropland perennials in Forest STMGET, PTGRP, CUTGRZ, RESUP and GROW.
-use super::plant::{Plant, ResidueCover};
+use super::plant::{GROW_HALF_PI, Plant, ResidueCover};
 use openwepp_input_contract::parsers::management::{PlantCroplandData, YearlyPerennialData};
 
 pub(super) fn valid_grazing_cycles(dates: &YearlyPerennialData) -> bool {
@@ -298,7 +298,7 @@ impl Perennial {
             }
             return None;
         }
-        let stress = (1.5708 * degree / (crop.residue_line[2] as f32 - base))
+        let stress = (GROW_HALF_PI * degree / (crop.residue_line[2] as f32 - base))
             .sin()
             .max(0.)
             .min(water_stress);

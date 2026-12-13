@@ -1,5 +1,6 @@
 //! Adapted from openWEPP ce22bcd, hydrology/support_helpers_mod/coupling/frost.rs.
 //! Forest stores FROSTN, FRWATC and WATDST state and intermediates in default REAL.
+use super::portable::{exp, log, pow};
 use super::soil::Column;
 use openwepp_input_contract::parsers::frost::FrostParseOutput;
 const WB11_ZERO_THRESHOLD: f32 = 1e-12;
@@ -2526,7 +2527,9 @@ struct Saxton {
 }
 impl Saxton {
     fn new(l: &super::soil::Layer) -> Self {
-        let (s, c, o) = (l.sand, l.clay, l.organic);
+        Self::from_texture(l.sand, l.clay, l.organic)
+    }
+    fn from_texture(s: f32, c: f32, o: f32) -> Self {
         let w = -0.024 * s + 0.487 * c + 0.006 * o + 0.005 * s * o - 0.013 * c * o
             + 0.068 * s * c
             + 0.031;
@@ -2534,13 +2537,14 @@ impl Saxton {
         let t = -0.251 * s + 0.195 * c + 0.011 * o + 0.006 * s * o - 0.027 * c * o
             + 0.452 * s * c
             + 0.299;
-        let fc = t + 1.283 * t * t - 0.374 * t - 0.015;
+        let fc = t + 1.283 * t.powi(2) - 0.374 * t - 0.015;
         let d = 0.278 * s + 0.034 * c + 0.022 * o - 0.018 * s * o - 0.027 * c * o - 0.584 * s * c
             + 0.078;
-        let por = fc + 1.636 * d - 0.107 - 0.097 * s + 0.043;
-        let b = (1500f32 / 33.).ln() / (fc / wp).ln();
-        let k = 1930. * (por - fc).powf(3. - 1. / b) / 3.6e6;
-        let s33 = 1.636 * d - 0.107;
+        let s33 = d + 0.636 * d - 0.107;
+        let por = fc + s33 - 0.097 * s + 0.043;
+        let b = (log(1500.) - log(33.)) / (log(fc) - log(wp));
+        let k = 1930. * pow(por - fc, 3. - 1. / b) / 3.6e6;
+
         let e = -21.67 * s - 27.93 * c - 81.97 * s33
             + 71.12 * s * s33
             + 8.29 * c * s33
@@ -2552,17 +2556,21 @@ impl Saxton {
             por,
             b,
             k,
-            entry: e + 0.02 * e * e - 0.113 * e - 0.70,
+            entry: e + 0.02 * e.powi(2) - 0.113 * e - 0.70,
         }
     }
     fn conductivity(&self, theta: f32) -> f32 {
-        self.k * (theta / self.por).clamp(0., 1.).powf(3. + 2. * self.b)
+        if self.por <= 1e-12 {
+            return 0.;
+        }
+        self.k * pow((theta / self.por).clamp(0., 1.), 3. + 2. * self.b)
     }
     fn potential(&self, theta: f32) -> f32 {
-        let p = if theta <= self.wp {
+        let p = if self.por <= 1e-12 || theta <= self.wp.max(1e-12) {
             1500.
         } else if theta < self.fc {
-            (33. * (self.fc / theta).powf(self.b)).min(1500.)
+            let a = exp(log(33.) + self.b * log(self.fc));
+            (a * pow(theta, -self.b)).min(1500.)
         } else if theta >= self.por {
             0.
         } else {
@@ -2575,6 +2583,17 @@ impl Saxton {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn p2_first_layer_matches_saxpar() {
+        let s = Saxton::from_texture(0.142, 0.14, 0.025);
+        assert_eq!(s.wp, 0.090860546);
+        assert_eq!(s.fc, 0.28805444);
+        assert_eq!(s.por, 0.39190537);
+        assert_eq!(s.b, 3.3078823);
+        assert_eq!(s.k, 1.1907842e-6);
+        assert_eq!(s.entry, 17.366163);
+    }
 
     #[test]
     fn grand_lake_winter_pair_transfers_match_forest() {

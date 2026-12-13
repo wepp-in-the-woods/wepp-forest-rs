@@ -12,6 +12,7 @@ mod interception;
 mod irrigation;
 mod perennial;
 mod plant;
+mod portable;
 mod soil;
 mod solar;
 pub mod tile;
@@ -1115,7 +1116,7 @@ pub fn run_output(
                         (ep, es) = plant.evaporation(
                             d,
                             elevation,
-                            sky.rpoth_mj_m2,
+                            sky.radpot_ly,
                             kcb,
                             rawp,
                             residue_int,

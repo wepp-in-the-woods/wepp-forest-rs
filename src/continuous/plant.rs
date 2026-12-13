@@ -1,7 +1,13 @@
 //! Established perennial branch of Forest INIT1/INITGR/GROW, EVAPPM and SWU.
+use super::portable::{exp, pow};
 use super::soil::Layer;
 use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Day;
 use openwepp_input_contract::parsers::management::{InitialCroplandData, PlantCroplandData};
+
+// GROW uses this rounded angle in the heat and temperature stress curves.
+#[allow(clippy::approx_constant)]
+pub(super) const GROW_HALF_PI: f32 = 1.5708;
+
 pub struct Plant {
     pub mass: f32,
     pub cover: f32,
@@ -72,7 +78,7 @@ impl Plant {
         &self,
         day: &Day,
         elev: f32,
-        potential_rad: f32,
+        radpot_ly: f32,
         kcb: f32,
         rawp: f32,
         resint: f32,
@@ -80,32 +86,36 @@ impl Plant {
     ) -> (f32, f32) {
         let (hi, lo) = (day.tmax as f32, day.tmin as f32);
         let t = (hi + lo) / 2.;
-        let vapor = |v: f32| 0.6108 * (17.27 * v / (v + 237.3)).exp();
+        let saturation = |v: f32| exp(17.27 * v / (v + 237.3));
+        let vapor = |v: f32| 0.6108 * saturation(v);
         let ed = vapor(day.tdpt as f32);
         let ee = (vapor(hi) + vapor(lo)) / 2.;
         let ra = day.rad as f32 / 23.9;
-        let rso = potential_rad / 0.04184 / 23.9;
+        let rso = radpot_ly / 23.9;
         let rbo =
             (0.34 - 0.14 * ed.sqrt()) * 4.9e-9 * ((hi + 273.2).powi(4) + (lo + 273.2).powi(4)) / 2.
                 * (1.35 * ra / rso - 0.35);
         let wind = day.vwind as f32 * 4.87 / (67.8f32 * 10. - 5.42).ln();
-        let dlt = 4098. / (t + 237.3).powi(2) * vapor(t);
-        let gma = 0.000665 * 101.3 * (1. - 0.0065 * elev / 293.).powf(5.26);
-        let eto = (0.408 * dlt * (ra * 0.77 - rbo) + gma * 900. / (t + 273.) * (ee - ed) * wind)
+        let dlt = 4098. / (t + 237.3).powi(2) * 0.6108 * saturation(t);
+        let gma = 0.000665 * (101.3 * pow(1. - 0.0065 * elev / 293., 5.26));
+        let eto = (0.408 * dlt * (ra * 0.77 - rbo) + gma * (900. / (t + 273.)) * (ee - ed) * wind)
             / (dlt + gma * (1. + 0.34 * wind));
         let adjust = (0.04 * (wind - 2.) - 0.004 * (ed / vapor(hi) * 100. - 45.))
-            * (self.height / 3.).powf(0.3);
+            * pow(self.height / 3., 0.3);
         let kcbadj = if self.lai > 0. && self.root > 0. {
             kcb + adjust
         } else {
             0.
         };
-        let shade = (-0.45 * self.lai).exp();
+        let shade = exp(-0.45 * self.lai);
         let etke = if kcbadj > 0. { kcbadj * shade } else { 1.2 };
         let l = &layers[0];
-        let tew = 1000. * (l.theta_fc - 0.3 * l.wp) * l.dz;
-        let rew = 57.856 * (l.theta_fc - l.wp) + 0.280;
-        let wfevp = 1000. * (l.st + 0.7 * l.wp * l.dz);
+        // EVAPPM integrates the top 100 mm. Keep the thickness factors
+        // separate even when the first layer spans exactly this depth.
+        const EPDP: f32 = 0.1;
+        let tew = 1000. * (l.theta_fc - 0.3 * l.wp) * EPDP;
+        let rew = (57.856 * (l.theta_fc - l.wp) + 0.280) * EPDP / EPDP;
+        let wfevp = 1000. * (l.st * EPDP / l.dz + 0.7 * l.wp * EPDP);
         let kr = if tew - wfevp <= rew {
             1.
         } else {
@@ -125,17 +135,18 @@ impl Plant {
             wf += 1000. * l.st;
             top += l.dz;
         }
-        let deficit = taw * (1. - rawp - 0.04 * (5. - kcbadj * eto));
-        let ks = if deficit <= 0. {
+        let raw = (rawp + 0.04 * (5. - kcbadj * eto)) * taw;
+        let deficit = taw - raw;
+        let ks = if deficit <= 0. || taw - wf <= raw {
             1.
         } else {
-            (wf / deficit).min(1.)
+            wf / deficit
         };
-        let ep = eto * ks * kcbadj * (1. - shade) * 0.001;
+        let ep = eto * ks * (kcbadj * (1. - shade)) * 0.001;
         let pot = eto * etke * 0.001;
         let es = if pot > resint {
             let ke = (etke * kr)
-                .min((-0.5 * ((self.standing + self.residue) + 0.1)).exp() * (1.2 + adjust));
+                .min(exp(-0.5 * ((self.standing + self.residue) + 0.1)) * (1.2 + adjust));
             ke * (pot - resint) / etke + resint
         } else {
             pot
@@ -145,13 +156,28 @@ impl Plant {
         (ep, draw + resint)
     }
     pub fn uptake(&self, layers: &mut [Layer], ep: f32, tolerance: f32) -> f32 {
+        if ep <= 0. {
+            return 0.;
+        }
         let mut used = 0.;
         let mut z = 0.;
         for l in layers {
             z += l.dz;
-            let target = (1. - (-3.065 * z.min(self.root) / self.root).exp()) * ep / 0.953346;
-            let draw = ((target - used) * (l.st / (tolerance * l.ul)).min(1.)).clamp(0., l.st);
+            let target = (1. - exp(-3.065 * z.min(self.root) / self.root)) * ep / 0.953346;
+            // SWU scales the unmet demand before dividing by the stress threshold.
+            let limit = tolerance * l.ul;
+            let mut draw = target - used;
+            if l.st < limit {
+                draw = draw * l.st / limit;
+            }
+            draw = draw.min(l.st);
+            if draw < 1e-10 {
+                draw = 0.;
+            }
             l.st -= draw;
+            if l.st < 1e-10 {
+                l.st = 0.;
+            }
             used += draw;
             if z >= self.root {
                 break;
@@ -821,7 +847,47 @@ mod annual_tests {
 
 #[cfg(test)]
 mod tests {
-    use super::initial_biomass;
+    use super::{Plant, initial_biomass};
+    use crate::continuous::soil::Column;
+    use openwepp_input_contract::parsers::soil as input;
+
+    #[test]
+    fn stressed_uptake_matches_swu_and_conserves_water() {
+        // Same isolated inputs as the work package's swu_matched.for.
+        let profile = input::parse_soil(
+            "2006.2\nprobe\n1 1\n'Soil' 'sandy loam' 1 .1 .75 400000 .00014 2 15\n400 65 10 5 15 25\n1 3 .01\n",
+            Default::default()).unwrap();
+        let mut column = Column::new(&profile, 0, false).unwrap();
+        let layers = &mut column.layers[..3];
+        let initial = [0., 0.0036918577, 0.022400696];
+        for ((layer, st), ul) in
+            layers
+                .iter_mut()
+                .zip(initial)
+                .zip([0.042684175, 0.042684175, 0.08542695])
+        {
+            layer.st = st;
+            layer.ul = ul;
+        }
+        let mut plant = Plant::unplanted(0.);
+        plant.root = 0.2867849;
+        let used = plant.uptake(layers, 0.0026131729, 0.25);
+        assert_eq!(used, 0.0026131733);
+        assert_eq!(layers[0].st, 0.);
+        assert_eq!(layers[1].st, 0.002855391);
+        assert_eq!(layers[2].st, 0.02062399);
+        let drawn = layers
+            .iter()
+            .zip(initial)
+            .map(|(l, before)| before - l.st)
+            .sum::<f32>();
+        assert!((drawn - used).abs() < 2e-9);
+
+        // A sub-threshold request must not deplete the surface.
+        layers[0].st = 0.02;
+        assert_eq!(plant.uptake(layers, 1e-11, 0.25), 0.);
+        assert_eq!(layers[0].st, 0.02);
+    }
 
     #[test]
     fn refuge_initial_canopy_uses_forest_input_bound() {

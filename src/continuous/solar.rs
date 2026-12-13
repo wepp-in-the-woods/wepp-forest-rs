@@ -1,6 +1,7 @@
 //! Solar geometry, radiation, air temperature and CLIGEN storm start adapted from
 //! openWEPP ce22bcd, runtime_inputs/06_simimpl28_hourly_forcing.rs (Apache-2.0).
 //! Use Forest default REAL for the daily and hourly calculations.
+use super::portable::{acos, cos, sin, tan};
 const SUNMAP_SOLCON: f32 = 1.94;
 const RADCUR_SOLCON: f32 = 0.082;
 #[allow(clippy::approx_constant)] // SUNMAP/RADCUR literal
@@ -21,6 +22,7 @@ pub struct SunmapResult {
     pub dsunmp: f32,
     pub estrad_mj_m2: f32,
     pub rpoth_mj_m2: f32,
+    pub radpot_ly: f32,
     pub cloud_fraction: f32,
 }
 pub fn geometry(deglat: f32, avgslp: f32, azm: f32) -> AspectGeometry {
@@ -101,19 +103,19 @@ fn sunmap_slope_radiation_langleys(
 #[allow(clippy::too_many_lines, clippy::many_single_char_names)]
 pub fn sunmap(radly: f32, sdate: i32, geometry: AspectGeometry) -> SunmapResult {
     let sdate_f = sdate as f32;
-    let d = 0.00698 - 0.4067 * ((sdate_f + 10.0) * 0.0172).cos();
-    let e = 1.0 - 0.0167 * ((sdate_f - 3.0) * 0.0172).cos();
+    let d = 0.00698 - 0.4067 * cos((sdate_f + 10.0) * 0.0172);
+    let e = 1.0 - 0.0167 * cos((sdate_f - 3.0) * 0.0172);
     let r1 = (60.0 * SUNMAP_SOLCON) / (e * e);
 
-    let mut x = -((geometry.eqlat.sin() / geometry.eqlat.cos()) * (d.sin() / d.cos()));
+    let mut x = -((sin(geometry.eqlat) / cos(geometry.eqlat)) * (sin(d) / cos(d)));
     x = x.clamp(-1.0, 1.0);
-    let t = x.acos();
+    let t = acos(x);
     let t7 = t - geometry.delong;
     let t6 = -t - geometry.delong;
 
-    x = -(geometry.radlat.tan() * d.tan());
+    x = -(tan(geometry.radlat) * tan(d));
     x = x.clamp(-1.0, 1.0);
-    let t = x.acos();
+    let t = acos(x);
     let t1 = t;
     let t0 = -t;
 
@@ -134,8 +136,8 @@ pub fn sunmap(radly: f32, sdate: i32, geometry: AspectGeometry) -> SunmapResult 
     let halfdy = t4.abs();
 
     let r3 = r1
-        * ((d.sin() * geometry.radlat.sin() * (t1 - t0) * 12.0 / PI)
-            + (d.cos() * geometry.radlat.cos() * (t1.sin() - t0.sin()) * 12.0 / PI));
+        * ((sin(d) * sin(geometry.radlat) * (t1 - t0) * 12.0 / PI)
+            + (cos(d) * cos(geometry.radlat) * (sin(t1) - sin(t0)) * 12.0 / PI));
     let sindlt = 0.39785
         * ((PI / 180.0)
             * (278.97
@@ -167,6 +169,7 @@ pub fn sunmap(radly: f32, sdate: i32, geometry: AspectGeometry) -> SunmapResult 
         dsunmp: d,
         estrad_mj_m2,
         rpoth_mj_m2,
+        radpot_ly: r3,
         cloud_fraction,
     }
 }
@@ -238,4 +241,25 @@ pub fn winter_random_start_hour(sdate: i32) -> f32 {
         wnttim = 1.0;
     }
     wnttim
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn p2_day_144_preserves_sunmap_radiation_for_evappm() {
+        let lat = 0.8168142;
+        let sky = sunmap(
+            200.,
+            144,
+            AspectGeometry {
+                radlat: lat,
+                eqlat: lat,
+                delong: 0.,
+            },
+        );
+        assert_eq!(sky.radpot_ly, 955.89575);
+        assert_eq!(sky.radpot_ly / 23.9, 39.99564);
+    }
 }

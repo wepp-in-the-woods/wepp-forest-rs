@@ -33,7 +33,7 @@ pub struct ChannelForcing {
     ks: f32,
     sm: f32,
     perc: f32,
-    rpoth_mj_m2: f32,
+    radpot_ly: f32,
 }
 
 pub struct WaterFlux {
@@ -307,7 +307,7 @@ impl Water {
             ks,
             sm,
             perc,
-            rpoth_mj_m2: sky.rpoth_mj_m2,
+            radpot_ly: sky.radpot_ly,
         })
     }
 
@@ -334,7 +334,7 @@ impl Water {
             ks,
             sm,
             perc,
-            rpoth_mj_m2,
+            radpot_ly,
         } = forcing;
         let trace = std::env::var_os("WEPP_CHANNEL_FROST_TRACE").is_some();
         let run_wshirs = weather.run_wshirs(admitted_base_m3);
@@ -405,7 +405,7 @@ impl Water {
                 self.plant.evaporation(
                     d,
                     self.elev,
-                    rpoth_mj_m2,
+                    radpot_ly,
                     self.kcb,
                     self.rawp,
                     0.,

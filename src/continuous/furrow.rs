@@ -1,6 +1,7 @@
 //! One steady supply on one OFE. Forest src/furrow.for, furgps.for,
 //! kostia.for, furadv.for, depirr.for, furrec.for, furlea.for and furrun.for.
 //! Lengths in m, times in s, discharge in m³/s per furrow.
+use super::portable::{log, pow};
 use crate::infiltration::cumulative_infiltration_m;
 
 const N: usize = 30;
@@ -34,14 +35,6 @@ pub(super) struct Field {
     pub ks: f32,
     pub sm: f32,
     pub dtheta: f32,
-}
-
-// The comparator links portable_math.c. Round each intrinsic back to REAL.
-fn pow(x: f32, y: f32) -> f32 {
-    (x as f64).powf(y as f64) as f32
-}
-fn log(x: f32) -> f32 {
-    (x as f64).ln() as f32
 }
 
 #[derive(Default)]
