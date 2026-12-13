@@ -4,6 +4,7 @@ pub mod channel_water;
 mod contour;
 mod daily_et;
 mod erosion;
+mod forcing;
 mod frost;
 mod furrow;
 mod hbp;
@@ -934,49 +935,25 @@ pub fn run_output(
             let overhead = natural + application.depth;
             let liquid = natural + irrigation;
             let melt_event = winter_input && irrigation == 0.;
-            // Forest DISAG averages hourly melt across the hydraulically
-            // connected OFEs. WATBAL still receives the local daily depth.
-            if transfer.surface_volume == 0. {
-                transfer.melt_length = 0.;
-                transfer.melt_volume = [0.; 24];
-            }
-            transfer.melt_length += length;
-            for (volume, depth) in transfer.melt_volume.iter_mut().zip(hourly) {
-                *volume += depth * length;
-            }
-            let connected = melt_event && liquid > 0. && transfer.melt_length > length;
-            let event_hourly = if connected {
-                transfer
-                    .melt_volume
-                    .map(|volume| volume / transfer.melt_length)
-            } else {
-                hourly
-            };
-            let (shape, event_liquid) = if melt_event {
-                (event::melt_shape(&event_hourly)?, event_hourly.iter().sum())
-            } else if application.depth > 0. {
-                (
-                    openwepp_climate_runtime_adapter::forest_sprinkler_shape(
-                        natural,
-                        storm_duration,
-                        d.timep as f32,
-                        d.ip as f32,
-                        irrigation,
-                        application.rate,
-                    )?,
-                    liquid,
-                )
-            } else {
-                (
-                    openwepp_climate_runtime_adapter::forest_event_shape(
-                        rain_m,
-                        storm_duration,
-                        d.timep as f32,
-                        d.ip as f32,
-                    )?,
-                    rain_m,
-                )
-            };
+            let forcing::Storm {
+                shape,
+                depth: event_liquid,
+                duration,
+            } = transfer.disaggregate(
+                length,
+                melt_event.then_some(&hourly),
+                forcing::Rain {
+                    depth: if application.depth > 0. {
+                        natural
+                    } else {
+                        rain_m
+                    },
+                    duration: storm_duration,
+                    timep: d.timep as f32,
+                    ip: d.ip as f32,
+                },
+                (application.depth > 0.).then_some((irrigation, application.rate)),
+            )?;
             if frost.is_some() && !melt_event && overhead > 0. {
                 soil::accumulate_rain_energy(&mut kinetic_energy, &shape);
             }
@@ -1012,13 +989,6 @@ pub fn run_output(
             let interception = -interception::remaining(0., carry, plant_int, residue_int) as f32;
             let throughfall = interception::remaining(liquid, carry, plant_int, residue_int) as f32;
             let layers: Vec<_> = column.layers.iter().map(|l| [l.ul, l.ice, l.st]).collect();
-            let duration = if melt_event {
-                event_hourly.iter().filter(|v| **v > 0.).count() as f32 * 3600.
-            } else if application.depth > 0. {
-                (irrigation / application.rate).max(if natural > 0. { storm_duration } else { 0. })
-            } else {
-                storm_duration
-            };
             let prior_length = if transfer.surface_volume > 0. {
                 transfer.length
             } else {
