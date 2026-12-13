@@ -67,7 +67,11 @@ head -3 "$work/ledger.csv"
 
 Manifest paths resolve from its directory, including `cropReferenceNumbers.dat`. Output paths resolve from the working directory and must be new. The daily ledger defaults to `p2.wq.csv` beside `p2.wq`. The layer file is optional. Rows use calendar dates, one-based OFEs and kg per local hectare. Species 1 is elemental N, 2 is elemental P and 2 plus the pesticide ID is parent active ingredient. Multiply by `area_ha` for kg. Use `outlet=1` for surface and lateral delivery and sum bottom leaching separately across OFEs.
 
-For a daily watershed input check, run `python3 tools/wq_inlet.py 2 p2.wq.csv p2.loads.csv`. The first argument is the hillslope ID. This exports terminal loads in kg. [Tile drainage and watershed inputs](docs/work-packages/20261212_tile_inlet/package.md) describes the isolated tile calculation and remaining routing work.
+For a daily watershed input check, run `python3 tools/wq_inlet.py 2 p2.wq.csv p2.loads.csv`. The first argument is the hillslope ID. This exports terminal runoff, sediment and lateral loads in kg. It excludes tile and bottom losses.
+
+Continuous cropland runs select each OFE’s drain by crop phase. A zero `drset` switches drainage off. A positive index selects depth, daily capacity, diameter and spacing in m, m/day, m and m. An empty `wepp_ui.txt` enables hourly stepping. Schedules using drains append `tile_mm`, total `storage_change_mm` and excluded `winter_trace_mm` to daily output, `tile_m3` to the hillslope boundary and `tile` in kg/ha to the WQ ledger. Sum tile loads times local hectares over **all** OFEs. HBP carries the corresponding water separately from lateral flow. Watershed chemistry remains unsupported.
+
+After a release build, run `python3 tools/replay_tile.py "$FOREST" "$NATIVE" "$TMP/tile"` with a fresh destination. The [tile package](docs/work-packages/20261212_tile_inlet/package.md) gives the native reference, spray treatments, field comparison and water budget. The five-year B2 passes agree with Forest, but both balance modes underpredict measured tile volume.
 
 See the [input units, budget identity, model choices and limits](docs/work-packages/20261212_wq/package.md). For the full controls run `python3 tools/replay_wq.py ../wepp-forest "$work/check" --washington`. The [winter deposition replay](docs/work-packages/20261212_coupled_calibration/package.md#winter-deposition-repair-and-rust-review) checks precipitation inputs and snow storage. Plant N and pesticide runoff still differ between the two models. The [paired replays](docs/work-packages/20261212_wq_hunt/package.md) include a synthetic June 8 spray on Indian Head wheat and a Grand Lake control without wet deposition.
 
@@ -1104,7 +1108,7 @@ and deep percolation. Its `water_history` section uses millimetres over
 each individual OFE. From the second day onward it sums precipitation and
 runon, subtracts runoff leaving the OFE, lateral flow, evaporation,
 transpiration and deep drainage, then subtracts the change in reported soil
-and snow storage. Forest irrigation and tile drainage are included when
+and snow storage. This includes Forest irrigation and both models’ tile drainage when
 present. Interception carry is outside these reported stores.
 
 On May 11, 2022, P325 OFE 5 receives 2.50 mm of precipitation and exhausts

@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Verified in isolation | [Tile drainage and watershed inputs](20261212_tile_inlet/package.md) | Connect daily and hourly water withdrawals and tile chemistry. |
+| Implemented and replayed | [Tile drainage and watershed inputs](20261212_tile_inlet/package.md) | Resolve B2 outlet settings and sample windows before field load comparisons. Keep watershed chemistry guarded. |
 | Verified in isolation | [Hillslope WQ baseline and Forest preparation](20261212_wq_baseline/package.md) | Connect the Forest event hooks when the coupled host is available. |
 | Investigated | [Soil and surface N competition](20261212_surface_competition/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
 | Investigated | [Surface N recycling before soil uptake](20261212_surface_recycling/package.md) | See the [hillslope baseline](20261212_wq_baseline/package.md). |
