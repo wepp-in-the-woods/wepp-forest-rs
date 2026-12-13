@@ -2,7 +2,9 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Flat channel repaired | [Watershed parity and validation](20261212_watershed_validation/package.md) | Isolate sediment conversions and Grand Lake transmission losses on shared passes. |
+| Dry runon repaired | [Channel water balance](20261212_dry_channel_runon/package.md) | Trace the remaining Grand Lake losses and sediment delivery separately. |
+| Repaired in both models | [Channel sediment units](20261212_channel_sediment_units/package.md) | Retain the no-exchange tests and 11-network comparison. |
+| Flat channel repaired | [Watershed parity and validation](20261212_watershed_validation/package.md) | See the sediment and dry runon corrections above. |
 | Closed | [Hillslope chemistry audit](20261212_fresh_mineralization/package.md) | Retain rotation, donor, stress, spray and tile checks. Nitrogen histories differ. Watershed chemistry remains deferred. |
 | Investigated | [Harvest, root turnover and burial](20261212_dry_residue/package.md) | See the [matched fresh N check](20261212_fresh_mineralization/package.md). |
 | Investigated | [Pullman nitrogen fixation](20261212_wq_fixation/package.md) | See the [dry residue checks](20261212_dry_residue/package.md). |

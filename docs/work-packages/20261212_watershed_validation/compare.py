@@ -33,7 +33,7 @@ def table(folder, name, header, records):
             writer.writerow([format(x, ".12g") if isinstance(x, float) else x for x in row])
 
 
-def compare(work, project, inventory, gaps, checks):
+def compare(work, project, inventory, gaps, checks, *, head_lb_per_kg=2.2064):
     base = work / ("new-" + variant(project))
     native = work / ("f-" + variant(project))
     rust = base / "release"
@@ -105,7 +105,7 @@ def compare(work, project, inventory, gaps, checks):
             raise ValueError(f"negative flow or sediment in {project} on {y}/{j}")
         direct.append(inlet + erosion - deposition - export)
         # Isolate the effect of CHNRT's different inlet conversion constants.
-        supplied = ((inlet - lateral) * 2.2064 + lateral * 35.31984 * 0.06241818) * 0.4536
+        supplied = ((inlet - lateral) * head_lb_per_kg + lateral * 35.31984 * 0.06241818) * 0.4536
         converted.append(supplied + erosion - deposition - export)
     residual("rust_sediment_kg", direct)
     residual("rust_after_conversion_kg", converted)
@@ -125,10 +125,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("work", type=Path)
     parser.add_argument("reports", type=Path)
+    parser.add_argument("--head-lb-per-kg", type=float, choices=(2.2064, 2.2046), default=2.2064,
+                        help="CHNRT conversion for the diagnostic residual only (default is historical)")
     args = parser.parse_args()
     inventory, gaps, checks = [], [], []
     for project in PROJECTS:
-        compare(args.work, project, inventory, gaps, checks)
+        compare(args.work, project, inventory, gaps, checks, head_lb_per_kg=args.head_lb_per_kg)
     args.reports.mkdir(parents=True, exist_ok=True)
     table(args.reports, "networks.csv",
           "project station hills channels outlet first_year years days channel_inputs hill_manifest_sha256 routed_manifest_sha256", inventory)

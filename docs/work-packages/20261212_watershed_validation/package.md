@@ -135,6 +135,7 @@ For a single network use `--project declassified-ruse` on replay.py.
 Compare.py expects the full set. The workspace passed 295 tests.
 The two ignored fixture tests passed separately in release.
 
-**Next action.** Isolate channel sediment conversions with zero bed
-exchange, then trace the Grand Lake transmission losses starting with
-element 357. Preserve all 11 controls and the original input rejections.
+**Follow-up.** [Sediment units](../20261212_channel_sediment_units/package.md)
+and [dry channel runon](../20261212_dry_channel_runon/package.md) were
+corrected after this comparison. Keep these historical reports with
+their original revisions.

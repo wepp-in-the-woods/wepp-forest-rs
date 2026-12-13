@@ -6,7 +6,8 @@ cropland inputs, hillslope chemistry and selected channel networks. It
 rejects established irrigation, tillage, yield and contour inputs that
 activate real calculations in Forest. The [hillslope chemistry audit](../20261212_fresh_mineralization/package.md)
 is closed with known nitrogen differences. [Watershed parity and validation](../20261212_watershed_validation/package.md)
-come next. Watershed chemistry and WEPPpy cutover remain deferred.
+now cover 11 networks. [Channel losses and sediment delivery](../20261212_dry_channel_runon/package.md)
+remain open. Watershed chemistry and WEPPpy cutover remain deferred.
 
 Agricultural work is queued for the Rust port only. Limit it to mature
 features already implemented and exercised in the WEPP Forest fork.
