@@ -946,29 +946,26 @@ pub fn run_output(
             }
             // IDAT uses the live shoots present at the start of the event.
             let carry = annual_state.carry;
-            let mut plant_int = 0.;
-            let mut residue_int = 0.;
-            if overhead > 0. && (!melt_event || overhead > 0.0001) {
-                let live_mass = if active_growth {
-                    perennial
-                        .as_ref()
-                        .map_or(annual_state.live_mass, |p| p.live_mass)
+            let (mut plant_int, mut residue_int, runon_supply) =
+                if overhead > 0. && (!melt_event || overhead > 0.0001) {
+                    let live_mass = if active_growth {
+                        perennial
+                            .as_ref()
+                            .map_or(annual_state.live_mass, |p| p.live_mass)
+                    } else {
+                        plant.mass
+                    };
+                    let requested = event::interception(live_mass, plant.cover);
+                    let residue = if pack.depth <= 0. {
+                        event::interception(plant.residue, cover)
+                    } else {
+                        0.
+                    };
+                    interception::allocate(overhead, carry, requested, residue)
                 } else {
-                    plant.mass
+                    // No IDAT stores. ROCHEK still sees local water and carry.
+                    (0., 0., overhead + carry)
                 };
-                let requested = event::interception(live_mass, plant.cover);
-                let residue = if pack.depth <= 0. {
-                    event::interception(plant.residue, cover)
-                } else {
-                    0.
-                };
-                (plant_int, residue_int) =
-                    interception::allocate(overhead, carry, requested, residue);
-            }
-            // ROCHEK uses the interception stores after IDAT, before WATBAL
-            // debits any carried interception on a dry receiver.
-            let runon_supply =
-                interception::remaining(event_liquid, carry, plant_int, residue_int) as f32;
             if plant_int < 1e-8 && carry > 1e-8 {
                 if plant.root > 0. && plant.lai > 0. {
                     plant_int = carry;
