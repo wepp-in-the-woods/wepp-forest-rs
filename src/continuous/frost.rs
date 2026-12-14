@@ -840,11 +840,20 @@ impl Frost {
             let soil_r = fine_layers[0].fine_layer_thickness_m / FROST_RUNTIME_KFTILL_W_M_K;
             let flux = -surface_temp_c / (cover_resistance + soil_r);
             if flux > 0. {
-                let frozen =
-                    (*ponded).min(flux * remaining_seconds / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3);
+                // FRZNG consumes the entire hour if ponded water alone
+                // needs all the available heat. Reconstructing elapsed
+                // time from rounded ice can leave a spurious front step.
+                let needed = FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 * *ponded;
+                let available = flux * remaining_seconds;
+                let frozen = if needed > available {
+                    remaining_seconds = 0.;
+                    available / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3
+                } else {
+                    remaining_seconds -= needed / flux;
+                    *ponded
+                };
                 *ponded -= frozen;
                 fine_layers[0].slsic_m += frozen;
-                remaining_seconds -= frozen * FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 / flux;
             }
         }
         let mut entering_bottom_front = frzflg == 1.;
@@ -4515,6 +4524,43 @@ mod tests {
                     .all(|c| c.slsic_m == cell.slsic_m && c.slfsd_m == cell.slfsd_m)
             );
         }
+    }
+
+    #[test]
+    fn refreezing_pond_for_the_entire_hour_preserves_the_thawed_surface() {
+        // Regional tile P2, 2017/15 hour 24. FRZNG uses all 3600 s
+        // freezing water in WATPDG. Even a tiny extra step flips flag 3.
+        let mut cells = [FrostFineLayerState {
+            layer_index: 1,
+            fine_layer_thickness_m: 0.01,
+            bottom_depth_m: 0.01,
+            slfsd_m: 0.00787321199,
+            slsic_m: 0.00225060363,
+            slsw_theta: 0.489912391,
+            fgfrst: 3.,
+        }];
+        let mut ponded = 0.000523979892;
+        let before = ponded + cells[0].slsic_m;
+        Frost::freeze_fine_front_with_resistance_feedback(
+            &mut cells,
+            &mut [FrostLayerExchangeState::default()],
+            &[thaw_test_layer()],
+            2.,
+            -4.70830870,
+            6.52077150,
+            0.,
+            1.,
+            0.301902443 * 0.05,
+            0.05,
+            &mut 0.,
+            1.,
+            &mut ponded,
+        );
+        assert_eq!(cells[0].fgfrst, 3.);
+        assert_eq!(cells[0].slfsd_m, 0.00787321199);
+        assert_eq!(cells[0].slsic_m, 0.00241508335);
+        assert_eq!(ponded, 0.000359500060);
+        assert!((ponded + cells[0].slsic_m - before).abs() < 1e-9);
     }
 
     #[test]
