@@ -1,6 +1,11 @@
 //! Forest b96bfced SCON and EVAP.
 //! The stage-one deficit, stage-two deficit and drying time persist across days.
-use super::{plant::Plant, soil::Layer};
+use super::{
+    plant::Plant,
+    portable::{exp, log},
+    soil::Layer,
+    solar::SunmapResult,
+};
 use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Day;
 
 pub(super) struct DailyEt {
@@ -71,7 +76,7 @@ impl DailyEt {
         plant: &Plant,
         day: &Day,
         elevation: f32,
-        potential_radiation_mj: f32,
+        sky: &SunmapResult,
         infiltration: &mut f32,
         intercepted: f32,
         layers: &mut [Layer],
@@ -91,7 +96,8 @@ impl DailyEt {
                 day.rad as f32,
                 day.vwind as f32,
                 elevation,
-                potential_radiation_mj / 0.04184,
+                // SUNMAP stores RADPOT before converting RPOTH to MJ/m².
+                sky.radpot_ly,
                 albedo,
             )
         } else {
@@ -148,8 +154,9 @@ fn penman(
     albedo: f32,
 ) -> f32 {
     let tk = t + 273.;
-    let saturation = 0.1 * (54.879 - 5.029 * tk.ln() - 6790.5 / tk).exp();
-    let humidity = (17.27 * dew / (237.3 + dew)).exp() / (17.27 * t / (237.3 + t)).exp();
+    // Forest portable_math.c rounds each Penman intrinsic back to REAL.
+    let saturation = 0.1 * exp(54.879 - 5.029 * log(tk) - 6790.5 / tk);
+    let humidity = exp(17.27 * dew / (237.3 + dew)) / exp(17.27 * t / (237.3 + t));
     let vapor = saturation * humidity.min(1.);
     let slope = saturation * (6790.5 / tk - 5.029) / tk;
     let gamma = 0.00066 * (101.3 - 0.01055 * elevation);
@@ -164,6 +171,62 @@ fn penman(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hoytville_penman_preserves_native_radiation_and_vapor_pressure() {
+        use crate::continuous::solar::{geometry, sunmap};
+
+        // EVAP on archive 1605. Hold albedo at the observed 0.23 and
+        // use LAI > 3 to read potential ET directly from the plant flux.
+        for (year, day, high, low, dew, rad, wind, expected) in [
+            (2014, 1, 1.06, -4.82, -1.72, 37.285, 2.63, 6.28820362e-6),
+            (
+                2016,
+                13,
+                -8.83,
+                -14.54,
+                -14.54,
+                185.229,
+                4.25,
+                6.56633521e-4,
+            ),
+        ] {
+            let forcing = Day {
+                year,
+                mon: 2,
+                day,
+                tmax: high,
+                tmin: low,
+                tdpt: dew,
+                rad,
+                vwind: wind,
+                prcp: 0.,
+                stmdur: 0.,
+                timep: 0.,
+                ip: 0.,
+                ninten: 0,
+                avrint: 0.,
+                mxint: 0.,
+                stmget_peak_m_s: 0.,
+                timem: vec![],
+                intsty: vec![],
+                wind: 0.,
+            };
+            let sky = sunmap(rad as f32, 31 + day as i32, geometry(41.36, 0.005, 270.));
+            let mut plant = Plant::unplanted(0.);
+            plant.lai = 4.;
+            let mut state = DailyEt {
+                albedo: 0.23,
+                limit: 0.01,
+                stage_one: 0.,
+                stage_two: 0.,
+                drying_time: 0.,
+            };
+            let (ep, _, _) =
+                state.evaporate(&plant, &forcing, 206., &sky, &mut 0., 0., &mut [], true);
+            assert_eq!(ep, expected, "{year}");
+        }
+    }
 
     #[test]
     fn p326_january_first_potential_et() {

@@ -1317,7 +1317,7 @@ pub fn run_output(
                             plant,
                             d,
                             elevation,
-                            sky.rpoth_mj_m2,
+                            &sky,
                             &mut daily_fin,
                             residue_int,
                             &mut column.layers,
