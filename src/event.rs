@@ -66,7 +66,7 @@ pub fn alpha(surface: &Surface) -> f32 {
 }
 // MIXPEAK adds the maximum hourly return to the physical rainfall peak.
 pub fn mixed_peak(surface: &Surface, rows: &[Row], rain_depth: f32, max_hourly_return: f32) -> f32 {
-    mixed_peak_from_origin(surface, rows, rain_depth, max_hourly_return, 0.)
+    mixed_peak_from_origin(surface, rows, rain_depth, max_hourly_return, 0.).0
 }
 
 pub(crate) fn mixed_peak_from_origin(
@@ -75,7 +75,7 @@ pub(crate) fn mixed_peak_from_origin(
     rain_depth: f32,
     max_hourly_return: f32,
     mut origin: f64,
-) -> f32 {
+) -> (f32, f32) {
     // MIXPEAK saves and restores PSIINV state around the rain-only calculation.
     let (rain_peak, _) = PeakForcing {
         alpha: alpha(surface),
@@ -86,7 +86,14 @@ pub(crate) fn mixed_peak_from_origin(
         rain_duration: 0.,
     }
     .solve(rows, multiple_ponds(rows), 0., &mut origin);
-    irs_peak(rain_peak + max_hourly_return / 3600.)
+    let combined = irs_peak(rain_peak + max_hourly_return / 3600.);
+    // Forest MIXPEAK also retains the storm-only peak for MIXPASS.
+    let storm = if rain_depth > 0. {
+        rain_depth / (rain_depth / irs_peak(rain_peak)).min(86400.)
+    } else {
+        0.
+    };
+    (combined, storm)
 }
 
 // Forest src/irs.for:733 and src/mixpeak.for:86 guard the divisor in

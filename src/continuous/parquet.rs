@@ -17,7 +17,16 @@ struct Tables {
 }
 
 /// Simulate each hillslope once and combine the six reports in numeric ID order.
-pub fn run_parquet(output: &Path, mut decks: Vec<(i32, &Path)>, write_pass: bool) -> Result<()> {
+pub fn run_parquet(output: &Path, decks: Vec<(i32, &Path)>, write_pass: bool) -> Result<()> {
+    run_parquet_with_sources(output, decks, write_pass, false)
+}
+
+pub fn run_parquet_with_sources(
+    output: &Path,
+    mut decks: Vec<(i32, &Path)>,
+    write_pass: bool,
+    forest_sources: bool,
+) -> Result<()> {
     decks.sort_unstable_by_key(|(id, _)| *id);
     if decks.is_empty() || decks[0].0 <= 0 || decks.windows(2).any(|w| w[0].0 == w[1].0) {
         return Err("expected one or more distinct positive hillslope IDs".into());
@@ -42,7 +51,11 @@ pub fn run_parquet(output: &Path, mut decks: Vec<(i32, &Path)>, write_pass: bool
             super::simulate(
                 deck,
                 None,
-                Output::Pass(id.try_into()?),
+                if forest_sources {
+                    Output::ForestPass(id.try_into()?)
+                } else {
+                    Output::Pass(id.try_into()?)
+                },
                 &mut file,
                 Some(&mut hill),
             )
@@ -349,7 +362,7 @@ impl Hill<'_> {
             dur: if surface { f.duration.into() } else { 0. },
             tcs: record.tcs.into(),
             oalpha: if surface { record.alpha().into() } else { 0. },
-            runoff: (f.surface / record.area).into(),
+            runoff: record.runoff_m.into(),
             runvol: f.surface.into(),
             sbrunf: (f.lateral / record.area).into(),
             sbrunv: f.lateral.into(),

@@ -51,8 +51,8 @@ fn watershed_options(
 
 const USAGE: &str = "wepp-forest-rs run DECK.run [--output daily|element|outlet|boundary|harvest] [--trace YEAR JULIAN_DAY]
 wepp-forest-rs run DECK.run --parquet OUTPUT_DIR HILL_ID
-wepp-forest-rs hillslopes OUTPUT_DIR [--write-pass] HILL_ID DECK.run [HILL_ID DECK.run ...]
-wepp-forest-rs write-pass DECK.run HILL_ID > HILL.hbp
+wepp-forest-rs hillslopes OUTPUT_DIR [--write-pass [--forest-sources]] HILL_ID DECK.run [HILL_ID DECK.run ...]
+wepp-forest-rs write-pass DECK.run HILL_ID [--forest-sources] > HILL.hbp
 wepp-forest-rs watershed pw0.run OUTPUT_DIR [--threads N] [--forest-sources] [--interval-average] [--parquet]
 wepp-forest-rs pass-boundary pw0.run [--forest-sources]
 wepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man
@@ -81,7 +81,9 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
         [cmd, output, pairs @ ..] if cmd == "hillslopes" => {
             let write_pass = pairs.first().is_some_and(|flag| flag == "--write-pass");
-            let pairs = &pairs[usize::from(write_pass)..];
+            let forest_sources =
+                write_pass && pairs.get(1).is_some_and(|s| s == "--forest-sources");
+            let pairs = &pairs[usize::from(write_pass) + usize::from(forest_sources)..];
             if pairs.len() % 2 != 0 {
                 return Err(USAGE.into());
             }
@@ -89,7 +91,12 @@ fn run() -> Result<(), Box<dyn Error>> {
                 .chunks_exact(2)
                 .map(|pair| pair[0].parse::<i32>().map(|id| (id, Path::new(&pair[1]))))
                 .collect::<Result<Vec<_>, _>>()?;
-            wepp_forest_rs::continuous::run_parquet(Path::new(output), decks, write_pass)?;
+            wepp_forest_rs::continuous::run_parquet_with_sources(
+                Path::new(output),
+                decks,
+                write_pass,
+                forest_sources,
+            )?;
         }
         [cmd, deck, out, rest @ ..] if cmd == "watershed" => {
             let (layout, sampling, parquet, threads) = watershed_options(rest)?;
@@ -102,11 +109,16 @@ fn run() -> Result<(), Box<dyn Error>> {
                 threads,
             )?
         }
-        [cmd, deck, id] if cmd == "write-pass" => {
+        [cmd, deck, id, rest @ ..] if cmd == "write-pass" => {
+            use wepp_forest_rs::continuous::Output;
+            let mode = match event_layout(rest)? {
+                EventLayout::HourlySurfaces => Output::Pass(id.parse()?),
+                EventLayout::ForestSources => Output::ForestPass(id.parse()?),
+            };
             wepp_forest_rs::continuous::run_output(
                 Path::new(deck),
                 None,
-                wepp_forest_rs::continuous::Output::Pass(id.parse()?),
+                mode,
                 &mut std::io::stdout().lock(),
             )?;
         }

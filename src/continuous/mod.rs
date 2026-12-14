@@ -12,7 +12,7 @@ mod heat_units;
 mod interception;
 mod irrigation;
 mod parquet;
-pub use parquet::run_parquet;
+pub use parquet::{run_parquet, run_parquet_with_sources};
 mod perennial;
 mod plant;
 mod portable;
@@ -96,6 +96,7 @@ impl<'a> CropPhase<'a> {
 struct Transfer {
     hourly_volume: [f32; 24],
     hourly_return_volume: [f32; 24],
+    sources: Option<Box<crate::pass_day::ForestSources>>,
     surface_volume: f32,
     storm_volume: f32,
     lateral_volume: f32,
@@ -220,6 +221,7 @@ pub enum Output {
     Boundary,
     Harvest,
     Pass(u32),
+    ForestPass(u32),
     Daily,
     Element,
     Outlet,
@@ -337,8 +339,13 @@ fn simulate(
         },
     )?;
 
-    let pass_records = matches!(mode, Output::Pass(_)) || reports.is_some();
-    let mut writer = hbp::Writer::default();
+    let pass_id = match mode {
+        Output::Pass(id) | Output::ForestPass(id) => Some(id),
+        _ => None,
+    };
+    let forest_sources = matches!(mode, Output::ForestPass(_));
+    let pass_records = pass_id.is_some() || reports.is_some();
+    let mut writer = hbp::Writer::new(forest_sources);
     let area = slope
         .ofes
         .iter()
@@ -1286,6 +1293,7 @@ fn simulate(
             let subsurface_runon = transfer.lateral_volume / area;
             let mut returnflow = 0.;
             let mut max_hourly_return = 0_f32;
+            let mut return_depths = [0.; 24];
             let mut daily_fin = if hourly_balance {
                 fin
             } else {
@@ -1360,6 +1368,7 @@ fn simulate(
                 returnflow += overflow;
                 if hourly_balance {
                     max_hourly_return = max_hourly_return.max(overflow);
+                    return_depths[hour] = overflow;
                     transfer.hourly_volume[hour] = (lat + overflow) * area;
                     transfer.hourly_return_volume[hour] = overflow * area;
                 }
@@ -1549,10 +1558,11 @@ fn simulate(
                 transfer.group_origin = Some(candidate);
             }
             transfer.excess = excess_profile;
+            let mut storm_peak = 0.;
             let event_duration = if furrow.runoff > 0. && returnflow == 0. {
                 furrow.duration
             } else if mixed {
-                let peak = event::mixed_peak_from_origin(
+                let (peak, storm_only) = event::mixed_peak_from_origin(
                     &surface,
                     &rows,
                     q - returnflow,
@@ -1560,6 +1570,7 @@ fn simulate(
                     saved_origin,
                 );
 
+                storm_peak = storm_only;
                 (q / peak).min(86400.)
             } else if rain_peak > 0. {
                 (peak_volume / effective / rain_peak).clamp(1., 86400.)
@@ -1568,6 +1579,31 @@ fn simulate(
             } else {
                 86400.
             };
+            // Forest CONTIN, IRS and MIXPASS. On a dry day terminal
+            // drainage alone can start an event after the peak solve.
+            // Serialize its actual hourly depths, retaining zero storm time.
+            if forest_sources && hourly_balance && contour.is_none() && returnflow > 0. {
+                transfer.sources = if storm_volume == 0. && (!irs_active || duration == 0.) {
+                    Some(Box::new(crate::pass_day::ForestSources {
+                        storm_volume: 0.,
+                        storm_peak: 0.,
+                        return_volume: surface_volume * plane.fwidth as f32,
+                        weights: return_depths,
+                    }))
+                } else if mixed {
+                    let rain = (q - returnflow).max(0.);
+                    Some(Box::new(crate::pass_day::ForestSources {
+                        storm_volume: rain * area,
+                        storm_peak: storm_peak * area,
+                        return_volume: returnflow * area,
+                        weights: return_depths,
+                    }))
+                } else {
+                    None
+                };
+            } else {
+                transfer.sources = None;
+            }
             let chemistry = column.flows.as_mut().map(|log| {
                 let (heat, roots) = perennial
                     .as_ref()
@@ -1650,7 +1686,11 @@ fn simulate(
                 },
                 snow_depth: pack.depth,
                 snow_density: pack.density,
-                storm_duration: duration,
+                storm_duration: if transfer.sources.is_some() && !irs_active {
+                    0.
+                } else {
+                    duration
+                },
                 post_growth_canopy_height_m: plant.height,
                 surface,
                 rows,
@@ -1927,7 +1967,15 @@ fn simulate(
                         previous_seepage = seepage * groundwater;
                     }
                     let width = slope.ofes[index].fwidth as f32;
-                    let event = day.q >= 0.001;
+                    // Forest WATBAL_HOURLY, CONTIN and WSHPAS. The pass
+                    // depth applies to the active length, while volume
+                    // already includes that length exactly once.
+                    let runoff = if day.contour.is_some() {
+                        day.q
+                    } else {
+                        day.equivalent_runoff
+                    };
+                    let event = hbp::surface_event(runoff);
                     let volume = if event {
                         transfer.surface_volume * width
                     } else {
@@ -1951,18 +1999,19 @@ fn simulate(
                         let tcs = if event {
                             0.0216
                                 * (day.contour.map_or(length, |row| row.length) * mann).powf(0.75)
-                                / ((day.q / day.storm_duration.max(1e-12) * 3.6e6).powf(0.25)
+                                / ((runoff / day.storm_duration.max(1e-12) * 3.6e6).powf(0.25)
                                     * (gradient / length).powf(0.375))
                         } else {
                             0.
                         };
                         let fractions = boundary.as_ref().map_or([0.; 5], |b| b.fractions);
                         let r = hbp::Record {
+                            runoff_m: if event { runoff } else { 0. },
                             tile_volume: transfer.tile_volume,
                             year: d.year,
                             day: julian as u16,
                             flux: crate::pass_day::HillDay {
-                                sources: None,
+                                sources: transfer.sources.take(),
                                 surface: volume,
                                 lateral,
                                 base: previous_base,
@@ -1980,7 +2029,7 @@ fn simulate(
                         if let Some(hill) = reports.as_deref_mut() {
                             hill.pass(crate::interchange::Date::new(d, julian, day_index)?, &r)?;
                         }
-                        if matches!(mode, Output::Pass(_)) {
+                        if pass_id.is_some() {
                             diam = erosion::particles(&day.top)?.map(|p| p.dia_m as f32 as f64);
                             let state = hbp::states(&days, groundwater);
                             writer.append(&r, &state, climate.metadata.ibyear, r.day)?;
@@ -2058,7 +2107,7 @@ fn simulate(
     if expected.0 <= last_year {
         return Err("climate ended before requested years".into());
     }
-    if let Output::Pass(id) = mode {
+    if let Some(id) = pass_id {
         writer.finish(
             out,
             id,

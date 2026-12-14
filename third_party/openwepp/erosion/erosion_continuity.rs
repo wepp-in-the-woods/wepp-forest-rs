@@ -41,8 +41,6 @@ const WAVE1_CLASSIFIER_SHEAR_EXPONENT: f64 = 0.666_666_67;
 const WAVE1_CLASSIFIER_SHEAR_FLOOR: f64 = 0.0001;
 /// Uniform-segment critical-crossing sentinel (`xcrit.for:95`).
 const WAVE1_XCRIT_UNIFORM_SENTINEL: f64 = 1000.0;
-/// `route.for:169` near-zero `qostar` branch for the upper-boundary rate.
-const WAVE1_QOSTAR_NEAR_ZERO: f64 = 0.0011;
 /// `depc.for:42` / `depeqs.for:56` `10e-8` Fortran literal (= 1.0e-7).
 const WAVE1_DEP_DENOMINATOR_EPSILON: f64 = 1.0e-7;
 /// `depeqs.for:56` evaluation-point shift off the flow-end singularity.
@@ -881,6 +879,17 @@ pub fn wave1_runge_step(
     .0
 }
 
+// Forest src/route.for, upper boundary. Only zero inflow admits the
+// limiting slope. A positive flow with zero incoming sediment can detach
+// sediment, but cannot start in deposition solely because capacity falls.
+fn inlet_rate(qostar: f64, phi: f64, capacity: f64, load: f64, gradient: f64) -> f64 {
+    if qostar == 0.0 {
+        phi / (phi + 1.0) * gradient
+    } else {
+        phi * (capacity - load) / qostar
+    }
+}
+
 /// `depc.for`: integration constant for the analytic deposition solution.
 #[allow(clippy::too_many_arguments)]
 #[must_use]
@@ -1033,6 +1042,13 @@ pub fn wave1_depend(
             }
         }
 
+        // A negative residual leaves load above capacity at the handoff
+        // (L-C = -rate*(x+qostar)/phi). On increasing flow this can restart
+        // deposition past the true exit and create sediment. Keep the
+        // bracket and finish on its nonnegative side, even for a small rate.
+        if qostar >= 0. && f < 0. && f.abs() <= WAVE1_DEPEND_RESIDUAL_TOL {
+            return first_crossing(xl);
+        }
         if f.abs() <= WAVE1_DEPEND_RESIDUAL_TOL {
             converged = true;
             break;
@@ -1552,15 +1568,16 @@ fn wave1_route(
     // (`route.for:136-137`). The first point carries no detach rate in
     // legacy (detach(1) never written), so it stays region-untagged for
     // the flux accounting.
-    grid.tcap[0] = first.ctc * drivers.ktrato;
+    grid.tcap[0] = wave1_transport_capacity(first.atc, first.btc, first.ctc, drivers.ktrato, 0.);
     grid.load[0] = strldn;
 
-    // Upper-boundary deposition-rate estimate (`route.for:169-173`).
-    let mut dl = if drivers.qostar.abs() < WAVE1_QOSTAR_NEAR_ZERO {
-        drivers.phi / (drivers.phi + 1.0) * (drivers.ktrato * first.btc - drivers.theta)
-    } else {
-        drivers.phi / drivers.qostar * (drivers.ktrato * first.ctc - ldlast)
-    };
+    let mut dl = inlet_rate(
+        drivers.qostar,
+        drivers.phi,
+        grid.tcap[0],
+        ldlast,
+        drivers.ktrato * first.btc - drivers.theta,
+    );
     validate_finite("erosion.wave1.route_dl", dl)?;
 
     let qout_positive = drivers.qout_m2_s > 0.0;
@@ -2533,6 +2550,48 @@ pub fn derive_wave1_slope_segments(
 #[cfg(test)]
 mod flux_tests {
     use super::*;
+
+    #[test]
+    fn cedar_inflow_preserves_boundary_load_across_former_cutoff() {
+        // P514, 1983 day 56, OFE 4. A positive initial capacity and no
+        // incoming load previously produced a fictitious 1.58382 load.
+        let capacity = 1.587521276116149;
+        let gradient = -0.03918081367053043;
+        let old = 0.0011_f64;
+        let phi = 2.;
+        for q in [0.0007854789069379387, old.next_down(), old, old.next_up()] {
+            for load in [0., capacity, 2. * capacity] {
+                let rate = inlet_rate(q, phi, capacity, load, gradient);
+                let recovered = capacity - rate * q / phi;
+                assert!((recovered - load).abs() <= 2. * f64::EPSILON * capacity);
+                assert_eq!(rate.is_sign_negative(), load > capacity);
+            }
+        }
+        assert_eq!(
+            inlet_rate(0., phi, 0., 0., gradient),
+            phi / (phi + 1.) * gradient
+        );
+    }
+
+    #[test]
+    fn cedar_deposition_exit_does_not_restart_on_a_rising_capacity() {
+        // P321 with half the horizon ratios, 2002 day 70, OFE 1.
+        // The old exit at 0.209997... left excess through the next
+        // sample at 0.21. After the true exit C' exceeds theta, and
+        // subcritical flow can add only interrill sediment.
+        let (xu, xl) = (0.1667, 0.3333);
+        let (a, b, k) = (8.661854632464067, -1.420780392123174, 0.46685275784099967);
+        let (phi, theta) = (16.741215137489057, 0.9186234184361128);
+        let cdep = -1.4701549960910911;
+        let x = wave1_depend(xu, xl, a, b, cdep, phi, theta, k, 0.);
+        let rate = wave1_depeqs(xu, cdep, a, b, phi, theta, x, k, 0.);
+        assert!(x > 0.21 && x < xl);
+        assert!(rate >= 0. && rate <= 4. * f64::EPSILON * phi);
+        let capacity = |x| k * x * (a * x + b);
+        assert!(k * (2. * a * x + b) > theta);
+        let end_load = capacity(x) - rate * x / phi + theta * (xl - x);
+        assert!(end_load < capacity(xl));
+    }
 
     #[test]
     fn active_row_deposition_uses_unit_discharge_and_row_length() {

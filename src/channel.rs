@@ -93,7 +93,7 @@ fn distribute_storm(
         return Ok(());
     }
     if !(td > 0. && td <= 86400.) {
-        return Err("invalid runoff duration".into());
+        return Err("invalid runoff duration. For hourly return flow, regenerate the passes and route with --forest-sources".into());
     }
     if volume >= peak * td - 1e-6 {
         let rate = f64::from(volume) / f64::from(td);

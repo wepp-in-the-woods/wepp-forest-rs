@@ -436,3 +436,79 @@ fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count
         );
     }
 }
+
+#[test]
+fn forest_pass_preserves_hourly_return_and_separate_storm_peak() {
+    use openwepp_input_contract::parsers::hbp::{self, EventLayout};
+    use wepp_forest_rs::pass_day::HillDay;
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    for entry in fs::read_dir(Path::new(P1).parent().unwrap()).unwrap() {
+        let item = entry.unwrap();
+        fs::copy(item.path(), dir.join(item.file_name())).unwrap();
+    }
+    // Saturate the shallow soil, then shorten the fourth storm to
+    // generate simultaneous infiltration excess and return flow.
+    let path = dir.join("p1.cli");
+    let mut lines: Vec<_> = fs::read_to_string(&path)
+        .unwrap()
+        .lines()
+        .map(String::from)
+        .collect();
+    for day in 1..=9 {
+        let hours = if day == 4 { 1.3 } else { 12. };
+        lines[14 + day] = format!("{day} 1 1 80.0 {hours} 0.1 3.1 15.0 8.0 120 2.3 182 5.0");
+    }
+    fs::write(path, lines.join("\n") + "\n").unwrap();
+    run(
+        dir,
+        &[
+            "hillslopes",
+            "output",
+            "--write-pass",
+            "--forest-sources",
+            "1",
+            "p1.run",
+        ],
+    );
+    let path = dir.join("output/H1.hbp");
+    let bytes = fs::read(&path).unwrap();
+    let direct = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+        .current_dir(dir)
+        .args(["write-pass", "p1.run", "1", "--forest-sources"])
+        .output()
+        .unwrap();
+    assert!(direct.status.success());
+    assert!(bytes == direct.stdout);
+    let mut checked = vec![];
+    hbp::visit_hbp_days_with_event_layout(
+        &bytes,
+        &path,
+        hbp::HbpParseOptions {
+            expected_hillslope_id: Some(1),
+        },
+        EventLayout::ForestSources,
+        |record| {
+            let ((year, day), hill) = HillDay::decode(&record).unwrap();
+            if year == 1 && matches!(day, 1 | 4) {
+                let s = hill.sources.unwrap();
+                let depth: f32 = s.weights.iter().sum();
+                assert!(s.weights.iter().all(|w| *w >= 0.));
+                assert!(depth > 0.);
+                let area = 372.4 * 248.9;
+                assert!(
+                    (depth * area - s.return_volume).abs() <= 4. * f32::EPSILON * s.return_volume
+                );
+                assert!(
+                    (s.storm_volume + s.return_volume - hill.surface).abs()
+                        <= 4. * f32::EPSILON * hill.surface
+                );
+                assert_eq!(s.storm_volume > 0., day == 4);
+                assert_eq!(s.storm_peak > 0., day == 4);
+                checked.push(day);
+            }
+        },
+    )
+    .unwrap();
+    assert_eq!(checked, [1, 4]);
+}

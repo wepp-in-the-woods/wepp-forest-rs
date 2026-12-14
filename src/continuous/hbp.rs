@@ -1,4 +1,4 @@
-//! Schema 2.0, Forest hillslope_binary_pass_writer and legacy adapter.
+//! Schema 2.0 and Forest 2.1, Forest hillslope_binary_pass_writer and legacy adapter.
 use super::Daily;
 use flate2::{Compression, write::ZlibEncoder};
 use std::io::{self, Write};
@@ -64,7 +64,16 @@ fn scaled(v: f64) -> i64 {
     assert!(v.is_finite() && v.abs() < 9.22e9);
     (v / 1e-9).round() as i64
 }
+// WSHPAS tests a 1 mm depth over the effective flow length. WATBAL's
+// whole-hillslope Q can be smaller when only downstream OFEs contribute.
+// Forest does not document the basis for the 1 mm reporting threshold.
+pub(super) fn surface_event(runoff_m: f32) -> bool {
+    const PASS_MIN_RUNOFF_M: f32 = 0.001;
+    runoff_m >= PASS_MIN_RUNOFF_M
+}
+
 pub(super) struct Record {
+    pub runoff_m: f32,
     pub tile_volume: f32,
     pub flux: crate::pass_day::HillDay,
     pub det: f64,
@@ -154,6 +163,7 @@ pub(super) fn states(days: &[Daily], groundwater: f32) -> Bytes {
 }
 #[derive(Default)]
 pub(super) struct Writer {
+    minor: u16,
     directory: Bytes,
     raw: Bytes,
     blocks: Vec<(Bytes, u32, u32)>,
@@ -173,18 +183,33 @@ impl Record {
     }
 }
 impl Writer {
+    pub fn new(forest_sources: bool) -> Self {
+        Self {
+            minor: u16::from(forest_sources),
+            ..Self::default()
+        }
+    }
+
     pub fn append(&mut self, r: &Record, state: &[u8], first: i32, slot: u16) -> io::Result<()> {
         let year = (r.year - first + 1) as u32;
         let kind = if slot != r.day { 0 } else { r.kind() };
         let mut p = Bytes::new();
-        put!(p, year, r.year, slot, kind, 0u16, REGISTRY.len() as u16);
+        put!(
+            p,
+            year,
+            r.year,
+            slot,
+            kind,
+            self.minor,
+            REGISTRY.len() as u16
+        );
         if kind == 2 {
             put!(
                 p,
                 r.flux.duration as f64,
                 r.tcs as f64,
                 r.alpha() as f64,
-                scaled((r.flux.surface / r.area).into()),
+                scaled(r.runoff_m.into()),
                 scaled(r.flux.surface.into())
             );
         }
@@ -208,6 +233,22 @@ impl Writer {
             }
         }
         put!(p, scaled(r.flux.base.into()), scaled(r.seep.into()));
+        // Forest hillslope_binary_pass_writer.f90 BUILD_PAYLOAD. This
+        // extension is distinct from openWEPP's hourly surface arrays.
+        if kind == 2 && self.minor == 1 {
+            put!(p, u8::from(r.flux.sources.is_some()));
+            if let Some(src) = &r.flux.sources {
+                put!(
+                    p,
+                    src.storm_volume as f64,
+                    src.storm_peak as f64,
+                    src.return_volume as f64
+                );
+                for x in src.weights {
+                    put!(p, x as f64);
+                }
+            }
+        }
         p.extend(state);
         put!(
             self.directory,
@@ -244,7 +285,7 @@ impl Writer {
     ) -> io::Result<()> {
         let years = self.blocks.len() as u32;
         let mut b = b"WFPHBP01".to_vec();
-        put!(b, 2u16, 0u16, 1u8, 0u32);
+        put!(b, 2u16, self.minor, 1u8, 0u32);
         digest(
             &mut b,
             "f09eb5f380f007a03f7f04017b31ddfe2c3801866f85da7165f913ebb86a602a",
@@ -323,8 +364,26 @@ impl Writer {
 }
 
 #[cfg(test)]
-mod frozen_pass_tests {
+mod tests {
     use super::*;
+
+    #[test]
+    fn pass_uses_the_contributing_length_for_the_one_mm_event_test() {
+        let limit = 0.001_f32;
+        assert!(!surface_event(limit.next_down()));
+        assert!(surface_event(limit));
+        assert!(surface_event(limit.next_up()));
+
+        // Cedar P835, 1997 day 32. Only the third of three equal OFEs
+        // contributes. Independently recover volume from both depths.
+        let local = 0.002958767_f32;
+        let area = 68.07 * 974.3;
+        let mean = local / 3.;
+        assert!(!surface_event(mean));
+        assert!(surface_event(local));
+        assert!((local * area - 196.22722).abs() < 0.0001);
+        assert!((local * area - mean * (3. * area)).abs() <= f32::EPSILON * local * area);
+    }
 
     #[test]
     fn first_frozen_day_partitions_residual_water() {
