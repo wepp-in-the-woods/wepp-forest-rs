@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Verified | [Daily water closure](20261214_daily_water_closure/package.md) | Include interception storage in daily audits. Largest current residual below 0.0003 mm across eight cases. |
 | Compared | [Hillslope balances since WEPP 260430](20261214_hillslope_balances/package.md) | Eight cases and two isolated fixes replayed. Check the five McMinnville surface events missing from Rust PASS. |
 | Implemented and verified | [Watershed runner at production scale](20261214_watershed_scale/package.md) | 1,349-hill archive byte-identical at 8 and 16 workers. Synthetic 50,000-hill peak 0.79 GB. Repeat with multi-year production passes. |
 | Implemented and verified | [Direct watershed timing](20261214_watershed_tc/package.md) | WSHTC matched with shared inputs. Trace winter and water balance differences on M4. |

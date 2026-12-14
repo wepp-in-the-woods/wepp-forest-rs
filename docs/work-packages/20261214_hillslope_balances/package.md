@@ -77,6 +77,10 @@ alone cannot establish a change in numerical conservation.
 
 ### Closure across the panel
 
+The [daily closure follow-up](../20261214_daily_water_closure/package.md)
+includes intercepted water and traces two historical winter errors.
+The original measurements below use soil and snow storage alone.
+
 The magnitude of the cumulative water residual fell on seven of eight
 cases in Forest and all eight in Rust relative to April. Daily errors can
 cancel. The pooled mean absolute daily residual changed much less.
