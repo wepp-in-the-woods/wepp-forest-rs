@@ -93,7 +93,6 @@ struct TilledLayer {
     tilled: f32,
     age: f32,
     rainfall_gain: f32,
-    porosity_factor: f32,
 }
 
 impl TilledLayer {
@@ -103,7 +102,6 @@ impl TilledLayer {
             tilled,
             age,
             rainfall_gain: 0.,
-            porosity_factor: layer.por / ((2650. - layer.density) / 2650.),
         };
         state.set_tilled(tilled, layer.clay);
         state
@@ -207,8 +205,7 @@ impl SoilState {
         }
         for (layer, till) in layers.iter_mut().zip(&self.layers) {
             if layer.density < till.consolidated {
-                layer.density = till.density(self.rainfall);
-                layer.por = (2650. - layer.density) / 2650. * till.porosity_factor;
+                layer.consolidate(till.density(self.rainfall));
                 let cbr = (1. - 0.5 * buried_total).max(0.3);
                 let exponent = self.decay * cbr * (self.rainfall * 1000.).powf(0.6);
                 let factor = if exponent > -10. { exponent.exp() } else { 0. };
@@ -268,6 +265,48 @@ mod tests {
         assert!(!establishes_ridge(0.12, 1.4));
     }
 
+    fn corn_initial_conditions(density: f64) -> InitialCroplandData {
+        InitialCroplandData {
+            base_line: [density, 0., 200., 92., 0., 0.9],
+            iresd: 1,
+            imngmt: 1,
+            residue_line: [500.12601, 0.02, 0.9, 0.02, 0.],
+            rtyp: 1,
+            thaw_line: [0., 0., 0.1, 0.2, 0.0254],
+            terminal_line: [0.50003, 0.19997],
+            understory_line: None,
+        }
+    }
+
+    #[test]
+    fn hoytville_consolidation_keeps_the_stored_air_correction() {
+        use crate::continuous::soil::Column;
+        use openwepp_input_contract::parsers::soil::parse_soil;
+
+        // Archive 1605, first SOIL and INFPAR updates on 2014/001.
+        let input = parse_soil(
+            "2006.2
+Hoytville
+1 1
+'HOYTVILLE' 'CL' 3 .23 .75 4814249.00 .005238 4.17 4.45
+228.6 31.7 32.7 4.50 21.0 4.0
+1320.8 21.1 47.5 1.50 19.0 5.7
+1350 22.8 42.5 .50 17.0 6.2
+1 1 0.01
+",
+            Default::default(),
+        )
+        .unwrap();
+        let mut column = Column::new(&input, 0, false).unwrap();
+        let layers = &mut column.layers;
+        let mut state = SoilState::new(layers, &corn_initial_conditions(1.1));
+        state.advance(layers, std::iter::empty(), 0., false);
+        for layer in &layers[..2] {
+            assert_eq!(layer.density, 1200.53894);
+            assert_eq!(layer.por, 0.520744979);
+        }
+    }
+
     fn cultivation_fixture() -> (
         super::super::soil::Column,
         SoilState,
@@ -291,16 +330,7 @@ P962 surface
         )
         .unwrap();
         let mut column = Column::new(&profile, 0, false).unwrap();
-        let ini = InitialCroplandData {
-            base_line: [1.2, 0., 200., 92., 0., 0.9],
-            iresd: 1,
-            imngmt: 1,
-            residue_line: [500.12601, 0.02, 0.9, 0.02, 0.],
-            rtyp: 1,
-            thaw_line: [0., 0., 0.1, 0.2, 0.0254],
-            terminal_line: [0.50003, 0.19997],
-            understory_line: None,
-        };
+        let ini = corn_initial_conditions(1.2);
         let state = SoilState::new(&mut column.layers, &ini);
         let op = OperationCroplandData {
             mfo1: 0.6,

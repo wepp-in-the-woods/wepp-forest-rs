@@ -32,6 +32,15 @@ pub struct Layer {
     threshold: f32,
     hk: f32,
 }
+
+impl Layer {
+    pub(super) fn consolidate(&mut self, density: f32) {
+        // SOIL uses SCON's stored COCA. Inverting a rounded porosity loses it.
+        self.density = density;
+        self.por = (2650. - density) / 2650. * self.coca;
+    }
+}
+
 /// Recorded in actual withdrawal order, including hourly redistribution.
 #[derive(Clone, Copy)]
 pub(super) enum Flow {
