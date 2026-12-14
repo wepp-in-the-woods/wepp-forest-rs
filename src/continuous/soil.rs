@@ -1,5 +1,5 @@
 //! Forest b96bfced INPUT, SCON, INFPAR, PURK/PERC and WATBAL and WATBAL_HOURLY.
-use super::portable::{log, log10, pow};
+use super::portable::{atan, log, log10, pow, sin};
 use openwepp_input_contract::parsers::soil::{DisturbedPolicy, SoilDatver, SoilProfile};
 use std::error::Error;
 
@@ -700,7 +700,7 @@ impl Column {
             let requested = depth
                 * self.daily_anisotropy.unwrap_or(1.)
                 * (86400. * (transmissivity / thickness))
-                * slope.atan().sin()
+                * sin(atan(slope))
                 / length;
             let mut remaining = requested;
             for (i, l) in self.layers.iter_mut().enumerate() {
@@ -779,8 +779,7 @@ impl Column {
             }
         }
         let lateral = if conducting_depth > 0. {
-            (wet_depth * (3600. * (transmissivity / conducting_depth)) * slope.atan().sin()
-                / length)
+            (wet_depth * (3600. * (transmissivity / conducting_depth)) * sin(atan(slope)) / length)
                 .min(drainable)
         } else {
             0.
@@ -1308,6 +1307,24 @@ probe
         assert_eq!(returned, 0.);
         assert_eq!(column.layers[0].st, 0.0229695141);
         assert_eq!(column.layers[1].st, 0.0331187956);
+    }
+
+    #[test]
+    fn mccall_bottom_donor_uses_the_forest_slope_factor() {
+        // P27, year 1 day 1 hour 1. Only layer 10 has drainage support.
+        // WATBAL_HOURLY sees these stocks after PURK, with no ice or input.
+        let mut column = frost_column();
+        column.layers.truncate(1);
+        let donor = &mut column.layers[0];
+        donor.st = 0.0263863392;
+        donor.threshold = 0.0163754784;
+        donor.ul = 0.0726791844;
+        donor.dz = 0.200000048;
+        donor.lateral_k = 1.66315003e-5;
+        let (flow, surface, _) = column.drain_hourly(0., 0.367086828, 150.7, None);
+        assert_eq!(flow, 4.86859153e-6);
+        assert_eq!(column.layers[0].st, 0.0263814703);
+        assert_eq!(surface, 0.);
     }
 
     #[test]
