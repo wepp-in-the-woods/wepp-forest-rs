@@ -23,21 +23,8 @@ pub(super) fn map_cursor_err(
     format_violation(code, format!("{context}: {msg}"))
 }
 
-pub(super) fn crc32c(data: &[u8]) -> u32 {
-    let mut crc: u32 = 0xFFFF_FFFF;
-    for value in data {
-        crc ^= *value as u32;
-        for _ in 0..8 {
-            if crc & 1 == 1 {
-                crc = (crc >> 1) ^ 0x82F6_3B78;
-            } else {
-                crc >>= 1;
-            }
-            crc &= 0xFFFF_FFFF;
-        }
-    }
-    crc ^ 0xFFFF_FFFF
-}
+// Keep all HBP integrity checks. Use hardware CRC32C where supported.
+pub(super) use crc32c::crc32c;
 
 pub(super) fn expected_state_schema(state_id: u16) -> Option<(u8, u8, u16, u8, u8)> {
     match state_id {

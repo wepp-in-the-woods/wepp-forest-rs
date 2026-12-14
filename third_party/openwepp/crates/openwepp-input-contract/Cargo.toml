@@ -12,5 +12,6 @@ description = "Typed openWEPP input parser contracts for WEPP source files"
 workspace = true
 
 [dependencies]
+crc32c = "0.6"
 flate2 = "1.1.0"
 openwepp-management-schema = { path = "../openwepp-management-schema", version = "0.1.0" }

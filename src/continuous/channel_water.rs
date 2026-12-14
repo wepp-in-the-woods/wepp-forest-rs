@@ -3,7 +3,7 @@ pub(crate) use super::erosion::ErosionParticleClass;
 use super::{plant::Plant, soil::Column, solar, winter::Snow};
 use crate::event;
 use openwepp_climate_runtime_adapter::{SharedNoBreakpointForcing as Day, forest_event_shape};
-use openwepp_input_contract::parsers::{management::*, pmetpara, snow, soil};
+use openwepp_input_contract::parsers::{frost, management::*, pmetpara, snow, soil};
 use std::{error::Error, fs, path::Path};
 /// State shared by WSHDRV while processing a sequence of channel planes.
 #[derive(Default)]
@@ -22,6 +22,27 @@ impl WeatherMemory {
         self.melt = false;
     }
 
+    pub fn include(&mut self, forcing: &ChannelForcing) {
+        self.melt |= forcing.melt;
+    }
+
+    // WSHCQI reads DUR from the last IDAT call in *deck* order, even
+    // across independent branches. Neither update depends on routed flow.
+    pub fn routing(&mut self, forcing: &ChannelForcing, admitted_base_m3: f32) -> RoutingWeather {
+        let previous_duration = self.local_duration;
+        let run_wshirs = self.run_wshirs(admitted_base_m3);
+        if run_wshirs && forcing.liquid > 0. {
+            self.local_duration = forcing.dur;
+            let hours = forcing.dur / 3600.;
+            self.storm_hours = Some((hours, hours * forcing.peak_fraction));
+        }
+        RoutingWeather {
+            previous_duration,
+            local_duration: self.local_duration,
+            run_wshirs,
+        }
+    }
+
     // WSHDRV checks NORFLG and NOMELT across all channel planes,
     // then QBASE for this reach. Channel irrigation is unsupported.
     fn run_wshirs(&self, admitted_base_m3: f32) -> bool {
@@ -29,7 +50,21 @@ impl WeatherMemory {
     }
 }
 
+pub struct RoutingWeather {
+    previous_duration: f32,
+    local_duration: f32,
+    run_wshirs: bool,
+}
+
+pub struct Preparation {
+    sky: solar::SunmapResult,
+    winter: bool,
+    warm_rain: bool,
+    previous_temp: f32,
+}
+
 pub struct ChannelForcing {
+    melt: bool,
     liquid: f32,
     dur: f32,
     peak_fraction: f32,
@@ -78,6 +113,68 @@ pub struct Water {
     slope: f32,
     elev: f32,
 }
+
+/// Parsed deck inputs shared by the entire channel network.
+pub struct Inputs {
+    profile: soil::SoilProfile,
+    mg: ManagementParseOutput,
+    yearly_ids: Vec<usize>,
+    pm: pmetpara::PmetparaFile,
+    snow: snow::SnowParseOutput,
+    frost: Option<frost::FrostParseOutput>,
+}
+
+impl Inputs {
+    pub fn read(dir: &Path, soilname: &str, man: &str) -> Result<Self, Box<dyn Error>> {
+        let profile = soil::parse_soil(
+            &fs::read_to_string(dir.join(soilname))?,
+            soil::SoilParserOptions {
+                mode: soil::ParserMode::Compatibility,
+                ..Default::default()
+            },
+        )?;
+        let mg = parse_management_from_path(dir.join(man), ParseMode::Compatibility)?;
+        let mut yearly_ids = vec![0; mg.topology_count];
+        for slot in &mg.schedule.slots {
+            let [id] = slot.yearly_refs.as_slice() else {
+                return Err("expected one fallow rotation per channel".into());
+            };
+            let previous = &mut yearly_ids[slot.ofe_index];
+            if *previous != 0 && *previous != *id {
+                return Err("changing channel management is unsupported".into());
+            }
+            *previous = *id;
+        }
+        let pm = pmetpara::parse_pmetpara_file(
+            dir.join("pmetpara.txt"),
+            pmetpara::PmetparaParseOptions {
+                mode: pmetpara::ParseMode::Compatibility,
+                require_sidecar: true,
+            },
+        )?;
+        let snow = snow::parse_snow_file(
+            dir.join("snow.txt"),
+            snow::SnowParseOptions {
+                mode: snow::ParseMode::Compatibility,
+            },
+        )?;
+        let frost = profile
+            .ksflag
+            .then(|| {
+                frost::parse_frost_from_path(dir.join("frost.txt"), frost::ParseMode::Compatibility)
+            })
+            .transpose()?;
+        Ok(Self {
+            profile,
+            mg,
+            yearly_ids,
+            pm,
+            snow,
+            frost,
+        })
+    }
+}
+
 impl Water {
     pub fn new(
         dir: &Path,
@@ -92,15 +189,33 @@ impl Water {
         elev: f32,
         monthly: &openwepp_input_contract::parsers::climate::ClimateMonthlyStats,
     ) -> Result<Self, Box<dyn Error>> {
-        let profile = soil::parse_soil(
-            &fs::read_to_string(dir.join(soilname))?,
-            soil::SoilParserOptions {
-                mode: soil::ParserMode::Compatibility,
-                ..Default::default()
-            },
-        )?;
-        let column = Column::channel(&profile, channel_index)?;
-        let mg = parse_management_from_path(dir.join(man), ParseMode::Compatibility)?;
+        Self::from_inputs(
+            &mut Inputs::read(dir, soilname, man)?,
+            channel_index,
+            length,
+            width,
+            slope,
+            azm,
+            latitude,
+            elev,
+            monthly,
+        )
+    }
+
+    pub fn from_inputs(
+        inputs: &mut Inputs,
+        channel_index: usize,
+        length: f32,
+        width: f32,
+        slope: f32,
+        azm: f32,
+        latitude: f32,
+        elev: f32,
+        monthly: &openwepp_input_contract::parsers::climate::ClimateMonthlyStats,
+    ) -> Result<Self, Box<dyn Error>> {
+        let profile = &inputs.profile;
+        let mg = &inputs.mg;
+        let column = Column::channel(profile, channel_index)?;
         let InitialScenarioData::Cropland(ini) = &mg.registries.initials[mg
             .schedule
             .ofe_initial_refs
@@ -111,17 +226,9 @@ impl Water {
         else {
             return Err("expected fallow initial conditions".into());
         };
-        let mut schedule = mg
-            .schedule
-            .slots
-            .iter()
-            .filter(|slot| slot.ofe_index == channel_index);
-        let first = schedule.next().ok_or("missing channel management slot")?;
-        let [id] = first.yearly_refs.as_slice() else {
-            return Err("expected one fallow rotation per channel".into());
-        };
-        if schedule.any(|slot| slot.yearly_refs != first.yearly_refs) {
-            return Err("changing channel management is unsupported".into());
+        let id = inputs.yearly_ids[channel_index];
+        if id == 0 {
+            return Err("missing channel management slot".into());
         }
         let YearlyScenarioData::Cropland(yearly) = &mg.registries.yearlies[id - 1].data else {
             return Err("expected cropland fallow channel management".into());
@@ -133,14 +240,9 @@ impl Water {
         let PlantScenarioData::Cropland(crop) = &scenario.data else {
             return Err("expected fallow".into());
         };
-        let mut pm = pmetpara::parse_pmetpara_file(
-            dir.join("pmetpara.txt"),
-            pmetpara::PmetparaParseOptions {
-                mode: pmetpara::ParseMode::Compatibility,
-                require_sidecar: true,
-            },
-        )?;
-        let pars = pm.lookup_record(&scenario.meta.name, pmetpara::ParseMode::Compatibility)?;
+        let pars = inputs
+            .pm
+            .lookup_record(&scenario.meta.name, pmetpara::ParseMode::Compatibility)?;
         let (spacing, rill_width) = super::plant::rill_geometry(ini);
         let PlantScenarioData::Cropland(residue) = &mg.registries.plants[ini.iresd - 1].data else {
             return Err("expected cropland residue".into());
@@ -161,34 +263,19 @@ impl Water {
             slope,
         };
         let plant = Plant::new(crop, ini.base_line[1] as f32, 0., 0.);
-        let snow = snow::parse_snow_file(
-            dir.join("snow.txt"),
-            snow::SnowParseOptions {
-                mode: snow::ParseMode::Compatibility,
-            },
-        )?;
         let mut pack = Snow::default();
         pack.density = 100.; // INIDAT initializes the existing pack separately from fresh snow.
-        use openwepp_input_contract::parsers::frost;
-        let frost = if profile.ksflag {
-            Some(super::frost::Frost::new(
-                &column,
-                monthly,
-                frost::parse_frost_from_path(
-                    dir.join("frost.txt"),
-                    frost::ParseMode::Compatibility,
-                )?,
-            ))
-        } else {
-            None
-        };
+        let frost = inputs
+            .frost
+            .clone()
+            .map(|controls| super::frost::Frost::new(&column, monthly, controls));
         Ok(Self {
             frost,
             albedo: profile.ofes[channel_index].salb as f32,
             column,
             pack,
             plant,
-            snow,
+            snow: inputs.snow.clone(),
             geo: solar::geometry(latitude, slope, azm),
             previous_ks: 0.,
             kcb: pars.kcb as f32,
@@ -293,6 +380,32 @@ impl Water {
             .loss_particles()?
             .map(|p| (p.dia_m * 3.281, p.spg, p.frac, p.fall_m_s * 3.281)))
     }
+    // WINTER shares its final hourly temperature with the next plane.
+    // Smoothing ends at hour four, so hour 24 depends only on the weather
+    // and this plane's solar geometry. Save the opening value before
+    // advancing it. Inactive snowpacks still reset it in Snow::step.
+    pub fn plan(&self, d: &Day, j: u16, weather: &mut WeatherMemory) -> Preparation {
+        let sky = solar::sunmap(d.rad as f32, j as i32, self.geo);
+        let previous_temp = weather.last_hourly_temp;
+        let winter =
+            d.tmin <= 0. || self.pack.depth > 0. || self.frost.as_ref().is_some_and(|f| f.frozen());
+        weather.warm_rain |= self.pack.depth <= 0. && d.tmin >= 0. && d.prcp as f32 > 0.;
+        if winter {
+            let (lo, hi) = (d.tmin as f32, d.tmax as f32);
+            weather.last_hourly_temp = if hi - lo <= 1. {
+                (lo + hi) / 2.
+            } else {
+                solar::hrtmp(24, sky.halfdy, hi, lo)
+            };
+        }
+        Preparation {
+            sky,
+            winter,
+            warm_rain: weather.warm_rain,
+            previous_temp,
+        }
+    }
+
     pub fn prepare(
         &mut self,
         d: &Day,
@@ -300,12 +413,30 @@ impl Water {
         first: bool,
         weather: &mut WeatherMemory,
     ) -> Result<ChannelForcing, Box<dyn Error>> {
+        let plan = self.plan(d, j, weather);
+        let forcing = self.prepare_planned(d, j, first, plan)?;
+        weather.include(&forcing);
+        Ok(forcing)
+    }
+
+    pub fn prepare_planned(
+        &mut self,
+        d: &Day,
+        j: u16,
+        first: bool,
+        plan: Preparation,
+    ) -> Result<ChannelForcing, Box<dyn Error>> {
         let ridge_fraction =
             (self.surface.rill_spacing_m - self.surface.rill_width_m) / self.surface.rill_spacing_m;
         (self.surface.interrill_cover, self.surface.rill_cover) =
             self.cover_state.advance(&mut self.plant, ridge_fraction);
         self.surface.canopy_height_m = self.plant.height;
-        let sky = solar::sunmap(d.rad as f32, j as i32, self.geo);
+        let Preparation {
+            sky,
+            winter,
+            warm_rain,
+            mut previous_temp,
+        } = plan;
         let rain = d.prcp as f32;
         let (avks, sm) = self.column.hydraulic();
         let top = &self.column.layers[0];
@@ -338,12 +469,8 @@ impl Water {
             );
         }
         self.previous_ks = ks;
-        weather.warm_rain |= self.pack.depth <= 0. && d.tmin >= 0. && rain > 0.;
         let mut peak_fraction = if d.ip <= 1. { 1. } else { d.timep as f32 };
-        let (liquid, dur, shape) = if d.tmin <= 0.
-            || self.pack.depth > 0.
-            || self.frost.as_ref().is_some_and(|f| f.frozen())
-        {
+        let (liquid, dur, shape) = if winter {
             if let Some(f) = &mut self.frost {
                 f.ingress(&self.column);
             }
@@ -355,7 +482,7 @@ impl Water {
                 self.geo.radlat,
                 0.,
                 &self.snow,
-                &mut weather.last_hourly_temp,
+                &mut previous_temp,
                 first,
                 |t, raw_air, r, s, rho| {
                     if let Some(f) = &mut self.frost {
@@ -379,7 +506,7 @@ impl Water {
             if let Some(f) = &mut self.frost {
                 f.finish(&mut self.column);
             }
-            if weather.warm_rain {
+            if warm_rain {
                 (
                     rain,
                     d.stmdur as f32,
@@ -402,8 +529,8 @@ impl Water {
                 forest_event_shape(rain, d.stmdur as f32, d.timep as f32, d.ip as f32)?,
             )
         };
-        weather.melt |= !weather.warm_rain && liquid > 0.0001;
         Ok(ChannelForcing {
+            melt: !warm_rain && liquid > 0.0001,
             peak_fraction,
             liquid,
             dur,
@@ -427,12 +554,35 @@ impl Water {
         upstream_length_m: f32,
         weather: &mut WeatherMemory,
     ) -> Result<WaterFlux, Box<dyn Error>> {
-        let mut incoming_duration = upstream_duration.max(weather.local_duration);
+        let routing = weather.routing(&forcing, admitted_base_m3);
+        self.step_planned(
+            d,
+            j,
+            forcing,
+            routing,
+            runon,
+            upstream_duration,
+            subrunon_m3,
+            upstream_length_m,
+        )
+    }
+
+    pub fn step_planned(
+        &mut self,
+        d: &Day,
+        j: u16,
+        forcing: ChannelForcing,
+        weather: RoutingWeather,
+        runon: f32,
+        upstream_duration: f32,
+        subrunon_m3: f32,
+        upstream_length_m: f32,
+    ) -> Result<WaterFlux, Box<dyn Error>> {
+        let mut incoming_duration = upstream_duration.max(weather.previous_duration);
         if incoming_duration <= 0. && runon > 0. {
             incoming_duration = 86400.;
         }
         let ChannelForcing {
-            peak_fraction,
             liquid,
             dur,
             shape,
@@ -440,9 +590,10 @@ impl Water {
             sm,
             perc,
             radpot_ly,
+            ..
         } = forcing;
         let trace = std::env::var_os("WEPP_CHANNEL_FROST_TRACE").is_some();
-        let run_wshirs = weather.run_wshirs(admitted_base_m3);
+        let run_wshirs = weather.run_wshirs;
         if run_wshirs && liquid > 0. && d.tmin >= 0. {
             super::soil::accumulate_rain_energy(&mut self.kinetic_energy, &shape);
         }
@@ -527,11 +678,6 @@ impl Water {
             let (_, _, ice) = f.observation();
             eprintln!("END {} {j} {}", d.year, ice * 1000.);
         }
-        if run_wshirs && liquid > 0. {
-            weather.local_duration = dur;
-            let hours = dur / 3600.;
-            weather.storm_hours = Some((hours, hours * peak_fraction));
-        }
         let mut water_duration = incoming_duration.max(weather.local_duration);
         if water_duration <= 0. && routed > 0. {
             water_duration = 86400.;
@@ -569,6 +715,63 @@ fn infiltration_storage(column: &Column) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn planned_winter_temperature_matches_snow_through_the_last_hour() {
+        use openwepp_climate_runtime_adapter::{
+            SharedClimateDailyForcing, build_forest_climate_runtime_request,
+        };
+        use openwepp_input_contract::parsers::climate;
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/channel-runon");
+        let cli = climate::parse_climate_file(
+            dir.join("channel.cli"),
+            climate::ParserMode::Compatibility(Default::default()),
+        )
+        .unwrap();
+        let mut forcing = build_forest_climate_runtime_request(&cli).unwrap();
+        let SharedClimateDailyForcing::NoBreakpoint(d) = &mut forcing.daily_forcing[0] else {
+            panic!("expected daily weather");
+        };
+        let water = Water::new(
+            &dir,
+            0,
+            "channel.sol",
+            "channel.man",
+            30.,
+            1.2,
+            0.1,
+            101.1998,
+            40.27,
+            2554.,
+            &cli.monthly,
+        )
+        .unwrap();
+        let mut weather = WeatherMemory::default();
+        let mut snow = Snow::default();
+        let mut last = 0.;
+        d.tmin = 0.;
+        for (index, high) in [1_f32.next_down(), 1., 1_f32.next_up(), 12.]
+            .into_iter()
+            .enumerate()
+        {
+            d.tmax = high.into();
+            let plan = water.plan(d, 1, &mut weather);
+            assert!(plan.winter);
+            assert_eq!(plan.previous_temp, last);
+            snow.step(
+                d,
+                1,
+                plan.sky,
+                water.geo.radlat,
+                0.,
+                &water.snow,
+                &mut last,
+                index == 0,
+                |_, _, _, _, _| {},
+            );
+            assert_eq!(weather.last_hourly_temp, last);
+        }
+    }
 
     #[test]
     fn dry_upstream_flow_reaches_hourly_balance_before_surface_return() {

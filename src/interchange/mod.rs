@@ -163,6 +163,7 @@ macro_rules! table {
 mod schema;
 pub(crate) use schema::*;
 mod loss;
+pub use loss::HillTotals;
 mod watershed;
 pub use watershed::{ChannelDay, Watershed};
 

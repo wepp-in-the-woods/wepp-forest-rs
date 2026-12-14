@@ -777,9 +777,11 @@ fn validate_payload_block_table_crc(
 }
 
 fn validate_file_crc(data: &[u8], file_crc_pos: usize, file_crc: u32) -> Result<(), HbpParseError> {
-    let mut file_region = data.to_vec();
-    file_region[file_crc_pos..file_crc_pos + 4].fill(0);
-    if crc32c(&file_region) != file_crc {
+    // The checksum field is zero for this calculation. Feed the three
+    // slices incrementally instead of duplicating the entire pass per worker.
+    let prefix = crc32c(&data[..file_crc_pos]);
+    let zeroed = crc32c::crc32c_append(prefix, &[0; 4]);
+    if crc32c::crc32c_append(zeroed, &data[file_crc_pos + 4..]) != file_crc {
         return Err(format_violation(
             HbpFormatErrorCode::HbpE012,
             "file crc mismatch",

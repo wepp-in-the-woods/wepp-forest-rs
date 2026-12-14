@@ -37,7 +37,7 @@ pub(super) fn validate_payload(
     event_layout: EventLayout,
 ) -> Result<PayloadValidationResult, HbpParseError> {
     let payload = extract_payload(data, layout, entry)?;
-    let mut cursor = Cursor::new(&payload, 0);
+    let mut cursor = Cursor::new(payload, 0);
 
     let header = read_payload_header(&mut cursor)?;
     validate_payload_key(&header, entry)?;
@@ -53,7 +53,7 @@ pub(super) fn validate_payload(
 
     let latest_event_state = parse_latest_event_state(&mut cursor, layout, &header, event_layout)?;
     let state_ids_seen =
-        validate_state_snapshots(&payload, &mut cursor, layout, header.state_snapshot_count)?;
+        validate_state_snapshots(payload, &mut cursor, layout, header.state_snapshot_count)?;
 
     validate_payload_consumed(&cursor, payload.len())?;
     validate_required_state_ids(&state_ids_seen)?;
@@ -61,11 +61,11 @@ pub(super) fn validate_payload(
     Ok(PayloadValidationResult { latest_event_state })
 }
 
-fn extract_payload(
-    data: &[u8],
-    layout: &Layout,
+fn extract_payload<'a>(
+    data: &'a [u8],
+    layout: &'a Layout,
     entry: &DirectoryEntry,
-) -> Result<Vec<u8>, HbpParseError> {
+) -> Result<&'a [u8], HbpParseError> {
     match entry.payload {
         EntryPayload::SchemaV1 {
             payload_offset,
@@ -93,7 +93,7 @@ fn extract_schema1_payload(
     payload_offset: usize,
     payload_length: usize,
     payload_crc32c: u32,
-) -> Result<Vec<u8>, HbpParseError> {
+) -> Result<&[u8], HbpParseError> {
     let payload_end = payload_offset
         .checked_add(payload_length)
         .ok_or_else(|| format_violation(HbpFormatErrorCode::HbpE013, "truncated payload"))?;
@@ -110,7 +110,7 @@ fn extract_schema1_payload(
             "payload crc mismatch",
         ));
     }
-    Ok(payload.to_vec())
+    Ok(payload)
 }
 
 fn extract_schema2_payload(
@@ -119,7 +119,7 @@ fn extract_schema2_payload(
     raw_payload_offset: usize,
     raw_payload_length: usize,
     raw_payload_crc32c: u32,
-) -> Result<Vec<u8>, HbpParseError> {
+) -> Result<&[u8], HbpParseError> {
     if payload_block_id >= layout.raw_payload_blocks.len() {
         return Err(format_violation(
             HbpFormatErrorCode::HbpE011,
@@ -148,7 +148,7 @@ fn extract_schema2_payload(
             "raw payload crc mismatch",
         ));
     }
-    Ok(payload.to_vec())
+    Ok(payload)
 }
 
 fn read_payload_header(cursor: &mut Cursor<'_>) -> Result<PayloadHeader, HbpParseError> {

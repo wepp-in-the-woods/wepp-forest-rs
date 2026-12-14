@@ -4,6 +4,7 @@ use std::{env, error::Error, fs, path::Path, process::ExitCode};
 mod channel;
 mod channel_capacity;
 mod pass_boundary;
+mod pass_store;
 use openwepp_input_contract::parsers::hbp::EventLayout;
 use wepp_forest_rs::infiltration::cumulative_infiltration_m;
 
@@ -17,26 +18,42 @@ fn event_layout(args: &[String]) -> Result<EventLayout, Box<dyn Error>> {
 
 fn watershed_options(
     args: &[String],
-) -> Result<(EventLayout, channel::SourceSampling, bool), Box<dyn Error>> {
+) -> Result<(EventLayout, channel::SourceSampling, bool, usize), Box<dyn Error>> {
     let mut layout = EventLayout::HourlySurfaces;
     let mut parquet = false;
     let mut sampling = channel::SourceSampling::Point;
-    for arg in args {
+    const MAX_THREADS: usize = 16;
+    let mut threads = None;
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
         match arg.as_str() {
             "--forest-sources" => layout = EventLayout::ForestSources,
             "--parquet" => parquet = true,
+            "--threads" => {
+                if threads.is_some() {
+                    return Err("duplicate --threads".into());
+                }
+                let n = args
+                    .next()
+                    .and_then(|arg| arg.parse::<usize>().ok())
+                    .filter(|n| (1..=MAX_THREADS).contains(n))
+                    .ok_or("--threads requires an integer from 1 to 16")?;
+                threads = Some(n);
+            }
             "--interval-average" => sampling = channel::SourceSampling::IntervalAverage,
             _ => return Err(format!("unknown watershed option {arg}").into()),
         }
     }
-    Ok((layout, sampling, parquet))
+    let threads = threads
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get().min(8)));
+    Ok((layout, sampling, parquet, threads))
 }
 
 const USAGE: &str = "wepp-forest-rs run DECK.run [--output daily|element|outlet|boundary|harvest] [--trace YEAR JULIAN_DAY]
 wepp-forest-rs run DECK.run --parquet OUTPUT_DIR HILL_ID
 wepp-forest-rs hillslopes OUTPUT_DIR [--write-pass] HILL_ID DECK.run [HILL_ID DECK.run ...]
 wepp-forest-rs write-pass DECK.run HILL_ID > HILL.hbp
-wepp-forest-rs watershed pw0.run OUTPUT_DIR [--forest-sources] [--interval-average] [--parquet]
+wepp-forest-rs watershed pw0.run OUTPUT_DIR [--threads N] [--forest-sources] [--interval-average] [--parquet]
 wepp-forest-rs pass-boundary pw0.run [--forest-sources]
 wepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man
 wepp-forest-rs forcing CLIMATE.cli
@@ -75,8 +92,15 @@ fn run() -> Result<(), Box<dyn Error>> {
             wepp_forest_rs::continuous::run_parquet(Path::new(output), decks, write_pass)?;
         }
         [cmd, deck, out, rest @ ..] if cmd == "watershed" => {
-            let (layout, sampling, parquet) = watershed_options(rest)?;
-            channel::run(Path::new(deck), Path::new(out), layout, sampling, parquet)?
+            let (layout, sampling, parquet, threads) = watershed_options(rest)?;
+            channel::run(
+                Path::new(deck),
+                Path::new(out),
+                layout,
+                sampling,
+                parquet,
+                threads,
+            )?
         }
         [cmd, deck, id] if cmd == "write-pass" => {
             wepp_forest_rs::continuous::run_output(
@@ -206,6 +230,42 @@ fn main() -> ExitCode {
         Err(err) => {
             eprintln!("{err}");
             ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn watershed_threads_are_bounded_and_independent_of_report_flags() {
+        for n in [1, 8, 16] {
+            let args = [
+                "--interval-average".into(),
+                "--threads".into(),
+                n.to_string(),
+                "--parquet".into(),
+                "--forest-sources".into(),
+            ];
+            let (layout, sampling, parquet, workers) = watershed_options(&args).unwrap();
+            assert_eq!(workers, n);
+            assert!(parquet && layout == EventLayout::ForestSources);
+            assert!(sampling == channel::SourceSampling::IntervalAverage);
+        }
+        assert!((1..=8).contains(&watershed_options(&[]).unwrap().3));
+        for flags in [
+            "--threads",
+            "--threads 0",
+            "--threads 17",
+            "--threads bad",
+            "--threads 8 --threads 1",
+        ] {
+            let args = flags
+                .split_whitespace()
+                .map(String::from)
+                .collect::<Vec<_>>();
+            assert!(watershed_options(&args).is_err());
         }
     }
 }

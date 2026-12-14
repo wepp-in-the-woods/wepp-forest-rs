@@ -14,6 +14,8 @@ openwepp-climate-runtime-adapter = { path = "third_party/openwepp/crates/openwep
 openwepp-input-contract = { path = "third_party/openwepp/crates/openwepp-input-contract" }
 serde = { version = "1.0.230", features = ["derive"] }
 toml = "1.1.8"
+rayon = "1.12"
+zerocopy = { version = "0.8", features = ["derive"] }
 
 [workspace]
 members = ["third_party/openwepp/crates/*"]

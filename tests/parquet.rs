@@ -330,3 +330,109 @@ fn leap_year_storm_routes_into_the_same_interchange() {
     assert!(!dir.join("output/loss_pw0.txt").exists());
     assert!(!dir.join("output/chan.out").exists());
 }
+
+#[test]
+fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    let p = Path::new(P1).parent().unwrap();
+    for name in [
+        "p1.sol",
+        "p1.slp",
+        "p1.cli",
+        "p1.man",
+        "pmetpara.txt",
+        "snow.txt",
+        "wepp_ui.txt",
+    ] {
+        fs::copy(p.join(name), dir.join(name)).unwrap();
+    }
+    fs::write(
+        dir.join("p1.run"),
+        fs::read_to_string(P1)
+            .unwrap()
+            .replace("p1.sol\n0\n3", "p1.sol\n0\n1"),
+    )
+    .unwrap();
+    run(
+        dir,
+        &[
+            "hillslopes",
+            "passes",
+            "--write-pass",
+            "1",
+            "p1.run",
+            "2",
+            "p1.run",
+            "3",
+            "p1.run",
+        ],
+    );
+    let fixture = Path::new("tests/fixtures/channel-runon");
+    let soil = fs::read_to_string(fixture.join("channel.sol")).unwrap();
+    let body = soil.split_once("1 1\n").unwrap().1;
+    fs::write(
+        dir.join("w.sol"),
+        format!("7778.0\ncomments: test\n3 1\n{}", body.repeat(3)),
+    )
+    .unwrap();
+    let management = fs::read_to_string(fixture.join("channel.man")).unwrap();
+    let (header, _) = management.split_once("description 3").unwrap();
+    let header = header.replacen("98.4\n1\n", "98.4\n3\n", 1);
+    fs::write(
+        dir.join("w.man"),
+        format!("{header}description 3\n3\n{}", "1\n".repeat(11)),
+    )
+    .unwrap();
+    let section = "MC4\nchannel\nparabolic\n2\n1\n1\n0\n19.99 0.03\n0.04 1e-06 19.0 900.0 0.00010\n0.02 4.0 0.04\n";
+    fs::write(
+        dir.join("w.chn"),
+        format!("99.1\n3\n4\n1.5\n{}", section.repeat(3)),
+    )
+    .unwrap();
+    for (name, content) in [
+        (
+            "pw0.run",
+            "M\nYes\n1\n2\n3\nM\nY\npasses/H1.hbp\nM\nY\npasses/H2.hbp\nM\nY\npasses/H3.hbp\nw.str\nw.chn\nw.imp\nw.man\nw.slp\np1.cli\nw.sol\n0\n1\n",
+        ),
+        (
+            "w.str",
+            "99.1\n2 0 0 1 0 0 0 0 0 0\n2 0 0 2 0 0 0 0 0 0\n2 3 0 0 4 5 0 0 0 0\n",
+        ),
+        (
+            "w.slp",
+            "99.1\n3\n66.844 0.7\n2 894.0\n0.0, 0.03 1.0, 0.03\n22.0 1.2\n2 30.0\n0.0, 0.1 1.0, 0.1\n44.0 2.0\n2 50.0\n0.0, 0.05 1.0, 0.05\n",
+        ),
+        ("chan.inp", "1 600\n0\n3\n6 4 5\n"),
+        ("tc.txt", ""),
+    ] {
+        fs::write(dir.join(name), content).unwrap();
+    }
+    for (out, threads) in [("output", "1"), ("parallel", "8")] {
+        run(
+            dir,
+            &[
+                "watershed",
+                "pw0.run",
+                out,
+                "--threads",
+                threads,
+                "--parquet",
+            ],
+        );
+    }
+    let balance = read(dir, "chanwb", 365 * 3);
+    assert_eq!(
+        &col::<Int32Array>(&balance, "Elmt_ID").values()[..3],
+        &[4, 5, 6]
+    );
+    for file in fs::read_dir(dir.join("output/interchange")).unwrap() {
+        let file = file.unwrap();
+        let parallel = dir.join("parallel/interchange").join(file.file_name());
+        assert!(
+            fs::read(file.path()).unwrap() == fs::read(parallel).unwrap(),
+            "{:?}",
+            file.file_name()
+        );
+    }
+}

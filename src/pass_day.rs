@@ -11,6 +11,8 @@ pub struct HillDay {
     pub peak: f32,
     pub classes: [f64; 5],
 }
+#[derive(Clone, Copy, Default, zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::Immutable)]
+#[repr(C)]
 pub struct ForestSources {
     pub storm_volume: f32,
     pub storm_peak: f32,

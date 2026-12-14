@@ -1,13 +1,19 @@
 //! Parabolic fixed-parameter Muskingum–Cunge, Forest wshchr, chrqin, mann and chrstate.
 use openwepp_climate_runtime_adapter::{
-    SharedClimateDailyForcing, build_forest_climate_runtime_request,
+    SharedClimateDailyForcing, SharedNoBreakpointForcing as Day,
+    build_forest_climate_runtime_request,
 };
 use openwepp_input_contract::parsers::{chaninp, climate, slope, watershed_channel as channel};
+use rayon::prelude::*;
+use std::sync::OnceLock;
 use std::{
     error::Error,
     fs,
     io::{BufWriter, Write},
     path::Path,
+};
+use wepp_forest_rs::continuous::channel_water::{
+    ChannelForcing, RoutingWeather, WaterFlux, WeatherMemory,
 };
 const N: usize = 144;
 const DT: f32 = 600.;
@@ -494,6 +500,7 @@ struct ChannelState {
     reach: Reach,
     hills: [i32; 3],
     parents: Vec<usize>,
+    level: usize,
     area: f32,
 }
 
@@ -520,13 +527,222 @@ fn channel_baseflow(
 }
 
 struct RoutedDay {
-    effective_length_m: f32,
-    subsurface_m3: f32,
     out: Rates,
     volume: f32,
-    duration: f32,
-    classes: [f64; 5],
-    held_base: f32,
+    inlet: f32,
+    peak: f32,
+    balance: f32,
+    admitted_base: f32,
+    inlet_sediment: f64,
+    sediment: ReachSediment,
+    flux: WaterFlux,
+    hill_hours: [f32; 3],
+}
+
+struct Job<'a> {
+    index: usize,
+    state: &'a mut ChannelState,
+    forcing: ChannelForcing,
+    weather: RoutingWeather,
+    admitted_base: f32,
+    hills: [Hill; 3],
+    hill_hours: [f32; 3],
+}
+
+impl Job<'_> {
+    fn route(
+        self,
+        d: &Day,
+        j: u16,
+        element: i32,
+        section: &channel::ChannelDefinition,
+        results: &[OnceLock<RoutedDay>],
+    ) -> Result<RoutedDay, Box<dyn Error>> {
+        let Job {
+            index,
+            state,
+            forcing,
+            weather,
+            admitted_base,
+            hills: h,
+            hill_hours,
+        } = self;
+        let channel_id = index + 1;
+        let upstream = state
+            .parents
+            .iter()
+            .map(|&i| results[i].get().expect("earlier routing level"));
+        let upstream_volume = upstream.clone().map(|v| v.volume).sum::<f32>();
+        let inlet = h.iter().map(|v| v.surface + v.slow()).sum::<f32>() + upstream_volume;
+        let duration = h
+            .iter()
+            .map(|v| v.duration)
+            .chain(upstream.clone().map(|v| v.flux.duration_s))
+            .fold(0., f32::max);
+        let subrunon_m3 = upstream.clone().map(|v| v.flux.subsurface_m3).sum();
+        let upstream_length = upstream
+            .clone()
+            .map(|v| v.flux.effective_length_m)
+            .fold(0., f32::max);
+        let flux = state.water.step_planned(
+            d,
+            j,
+            forcing,
+            weather,
+            inlet,
+            duration,
+            subrunon_m3,
+            upstream_length,
+        )?;
+        let (local, loss) = (flux.local_m3, flux.loss_m3);
+        let upstream_rates = upstream.clone().map(|v| &v.out).collect::<Vec<_>>();
+        let mut manning = Manning::default();
+        manning.select(channel_id);
+        let (out, volume, delta) = state.reach.route_network(
+            &state.geometry,
+            &h,
+            local,
+            loss,
+            &upstream_rates,
+            &mut manning,
+        )?;
+        let peak = out.iter().copied().fold(0., f32::max);
+        if !out.iter().all(|v| v.is_finite())
+            || ![volume, state.reach.storage, loss]
+                .iter()
+                .all(|v| v.is_finite())
+        {
+            return Err(format!(
+                "nonfinite routed quantity on {}/{j} element {element}",
+                d.year
+            )
+            .into());
+        }
+        let year = d.year;
+        if state.bed.trace {
+            eprintln!(
+                "SED event year={year} day={j} depth_ft={:?} erodible_width_ft={:?} bottom_ft={:?} element={element}",
+                state.bed.depth_ft, state.bed.erodible_width, state.bed.bottom
+            );
+        }
+        let incoming_classes = std::array::from_fn(|k| {
+            upstream
+                .clone()
+                .map(|v| v.sediment.downstream_mass_kg[k])
+                .sum::<f64>()
+        });
+        let sediment = sediment_reach(
+            &state.geometry,
+            &h,
+            upstream_volume,
+            incoming_classes,
+            volume,
+            peak,
+            section.chntcr * 0.021,
+            section.chnnbr,
+            &state.particles,
+            &mut state.bed,
+        )?;
+        let balance = inlet + local - volume - delta - loss;
+
+        let inlet_sediment =
+            incoming_classes.iter().sum::<f64>() + h.iter().flat_map(|v| v.classes).sum::<f64>();
+        Ok(RoutedDay {
+            out,
+            volume,
+            inlet,
+            peak,
+            balance,
+            admitted_base,
+            inlet_sediment,
+            sediment,
+            flux,
+            hill_hours,
+        })
+    }
+}
+
+// A level contains only reaches whose parents have already published today's
+// results. No worker waits for another job in the same pool. The serial scans
+// preserve Forest's cross-channel weather state and baseflow summation order.
+fn route_day(
+    channels: &mut [ChannelState],
+    sections: &[channel::ChannelDefinition],
+    passes: &crate::pass_store::PassStore,
+    d: &Day,
+    j: u16,
+    day_index: usize,
+    threshold_ha: Option<f32>,
+    weather: &mut WeatherMemory,
+    results: &[OnceLock<RoutedDay>],
+) -> Result<(), String> {
+    weather.start_day();
+    let plans = channels
+        .iter()
+        .map(|state| state.water.plan(d, j, weather))
+        .collect::<Vec<_>>();
+    let forcing = channels
+        .par_iter_mut()
+        .zip(plans)
+        .map(|(state, plan)| {
+            state
+                .water
+                .prepare_planned(d, j, day_index == 0, plan)
+                .map_err(|e| e.to_string())
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    for item in &forcing {
+        weather.include(item);
+    }
+
+    let mut levels: Vec<Vec<Job>> = Vec::new();
+    let mut held = Vec::with_capacity(channels.len());
+    for (index, (state, forcing)) in channels.iter_mut().zip(forcing).enumerate() {
+        let mut h = std::array::from_fn(|_| Hill::default());
+        let mut hill_hours = [0.; 3];
+        for (slot, (hill, &id)) in h.iter_mut().zip(&state.hills).enumerate() {
+            if id == 0 {
+                continue;
+            }
+            let index = id as usize - 1;
+            hill_hours[slot] = passes.get(index, day_index).hours;
+            *hill = passes.inflow(index, day_index);
+        }
+        let upstream_base = state.parents.iter().map(|&i| held[i]).sum();
+        let (held_base, admitted_base) =
+            channel_baseflow(&mut h, upstream_base, state.area, threshold_ha);
+
+        held.push(held_base);
+        if state.level == levels.len() {
+            levels.push(Vec::new());
+        }
+        levels[state.level].push(Job {
+            index,
+            state,
+            weather: weather.routing(&forcing, admitted_base),
+            forcing,
+            admitted_base,
+            hills: h,
+            hill_hours,
+        });
+    }
+    for level in levels {
+        let route = |job: Job| {
+            let i = job.index;
+            let element = (passes.areas.len() + i + 1) as i32;
+            let result = job
+                .route(d, j, element, &sections[i], results)
+                .map_err(|e| e.to_string())?;
+            assert!(results[i].set(result).is_ok());
+            Ok::<_, String>(())
+        };
+        if level.len() == 1 {
+            level.into_iter().try_for_each(route)?;
+        } else {
+            level.into_par_iter().try_for_each(route)?;
+        }
+    }
+    Ok(())
 }
 
 // Forest input.for uses CHNSLP for routing and profil.for uses AVGSLP
@@ -554,6 +770,7 @@ pub fn run(
     layout: openwepp_input_contract::parsers::hbp::EventLayout,
     sampling: SourceSampling,
     parquet: bool,
+    threads: usize,
 ) -> Result<(), Box<dyn Error>> {
     use openwepp_input_contract::parsers::gwcoeff;
     let control = fs::read_to_string(deck)?;
@@ -593,9 +810,6 @@ pub fn run(
         dir.join("gwcoeff.txt"),
         gwcoeff::GwcoeffParseOptions::compatibility(),
     )?;
-    let shards = (1..=topology.nhill)
-        .map(|id| network.shard(id as i32))
-        .collect::<Result<Vec<_>, _>>()?;
     let slopes = slope::parse_slope_file(
         &dir.join(names[4]),
         slope::SlopeParserOptions::compatibility(),
@@ -608,6 +822,45 @@ pub fn run(
         climate::ParserMode::Compatibility(Default::default()),
     )?;
     let forcing = build_forest_climate_runtime_request(&cli)?;
+    let years: i32 = names[8].parse()?;
+    let mut calendar = Vec::new();
+    for d in &forcing.daily_forcing {
+        let SharedClimateDailyForcing::NoBreakpoint(d) = d else {
+            return Err("unsupported breakpoint climate".into());
+        };
+        if d.year >= cli.metadata.ibyear + years {
+            break;
+        }
+        let mut j = d.day;
+        let leap = d.year % 4 == 0 && (d.year % 100 != 0 || d.year % 400 == 0);
+        for days in [
+            31,
+            28 + i32::from(leap),
+            31,
+            30,
+            31,
+            30,
+            31,
+            31,
+            30,
+            31,
+            30,
+            31,
+        ]
+        .iter()
+        .take(d.mon as usize - 1)
+        {
+            j += days;
+        }
+        calendar.push((d.year, u16::try_from(j)?));
+    }
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .build()?;
+    let mut passes =
+        crate::pass_store::PassStore::open(&network, &calendar, layout, &pool, output)?;
+    let mut inputs =
+        wepp_forest_rs::continuous::channel_water::Inputs::read(dir, names[6], names[3])?;
     let mut channels: Vec<ChannelState> = Vec::new();
     for (index, row) in topology.rows.iter().enumerate() {
         let plane = &slopes.ofes[index];
@@ -621,11 +874,9 @@ pub fn run(
             focal: plane.fwidth as f32 * section.chnz as f32 / 8.,
             critical_outlet: section.icntrl == 1 && section.ienslp == 1,
         };
-        let water = wepp_forest_rs::continuous::channel_water::Water::new(
-            dir,
+        let water = wepp_forest_rs::continuous::channel_water::Water::from_inputs(
+            &mut inputs,
             index,
-            names[6],
-            names[3],
             g.length,
             g.width,
             profile_slope,
@@ -654,7 +905,7 @@ pub fn run(
             .collect::<Result<Vec<_>, _>>()?;
         let hill_area = |hill: i32| {
             if hill > 0 {
-                shards[hill as usize - 1].area_m2
+                passes.areas[hill as usize - 1]
             } else {
                 0.
             }
@@ -676,16 +927,22 @@ pub fn run(
                 ..Reach::default()
             },
             hills,
+            level: parents
+                .iter()
+                .map(|&i| channels[i].level + 1)
+                .max()
+                .unwrap_or(0),
             parents,
             area,
         });
     }
-    let years: i32 = names[8].parse()?;
+    drop(inputs);
+    let selected: std::collections::HashSet<_> = routing.ichnum_norm.iter().copied().collect();
     let mut tables = if parquet {
         Some(Watershed::new(
             output,
             years,
-            shards.iter().map(|s| s.area_m2).collect(),
+            passes.areas.clone(),
             channels.iter().map(|c| c.area).collect(),
             &channels.last().ok_or("missing outlet")?.water,
         )?)
@@ -712,165 +969,56 @@ pub fn run(
     };
     let timing = parquet && dir.join("tc.txt").try_exists()?;
     let mut paths = Vec::new();
-    let mut manning = Manning::default();
-    let mut count = 0;
+    let mut results = (0..channels.len())
+        .map(|_| OnceLock::new())
+        .collect::<Vec<_>>();
     // WINTER saves its last hourly temperature across channel calls.
     let mut weather = wepp_forest_rs::continuous::channel_water::WeatherMemory::default();
-    for (day_index, d) in forcing.daily_forcing.iter().enumerate() {
-        let SharedClimateDailyForcing::NoBreakpoint(d) = d else {
-            return Err("unsupported breakpoint climate".into());
+    for (day_index, &(_, julian)) in calendar.iter().enumerate() {
+        let SharedClimateDailyForcing::NoBreakpoint(d) = &forcing.daily_forcing[day_index] else {
+            unreachable!("calendar checked above");
         };
-        if d.year >= cli.metadata.ibyear + years {
-            break;
-        }
-        let mut j = d.day;
-        let leap = d.year % 4 == 0 && (d.year % 100 != 0 || d.year % 400 == 0);
-        for days in [
-            31,
-            28 + i32::from(leap),
-            31,
-            30,
-            31,
-            30,
-            31,
-            31,
-            30,
-            31,
-            30,
-            31,
-        ]
-        .iter()
-        .take(d.mon as usize - 1)
-        {
-            j += days;
-        }
+        let j = i32::from(julian);
+        passes.start_day(day_index)?;
         if let Some(tables) = &mut tables {
-            for (index, shard) in shards.iter().enumerate() {
-                let record = shard
-                    .days
-                    .get(day_index)
-                    .ok_or("HBP ended before climate")?;
-                tables.loss.hill(index, record);
+            for index in 0..topology.nhill {
+                tables
+                    .loss
+                    .hill_flux(index, &passes.get(index, day_index).loss);
             }
         }
-        // WSHDRV initializes DUR once per day. WSHCQI on the next channel
-        // reads the local rainfall or melt duration left by IDAT.
-        weather.start_day();
-        // Forest evaluates every plane's snow and rain before checking
-        // the watershed-wide WSHIRS condition, even at the first reach.
-        let forcing = channels
-            .iter_mut()
-            .map(|state| state.water.prepare(d, j as u16, count == 0, &mut weather))
-            .collect::<Result<Vec<_>, _>>()?;
+        pool.install(|| {
+            route_day(
+                &mut channels,
+                &params.channels,
+                &passes,
+                d,
+                julian,
+                day_index,
+                groundwater.bftharea.map(|v| v as f32),
+                &mut weather,
+                &results,
+            )
+        })?;
         paths.clear();
-        let mut results: Vec<RoutedDay> = Vec::with_capacity(channels.len());
-        for (index, (state, forcing)) in channels.iter_mut().zip(forcing).enumerate() {
+        // Publish in original deck order, including TC path tie-breaking.
+        for (index, state) in channels.iter().enumerate() {
+            let RoutedDay {
+                out,
+                volume,
+                inlet,
+                peak,
+                balance,
+                admitted_base,
+                inlet_sediment,
+                sediment,
+                flux,
+                hill_hours,
+            } = results[index].take().expect("routed channel");
+            let (local, loss) = (flux.local_m3, flux.loss_m3);
             let element = topology.rows[index].element_id;
             let channel_id = index + 1;
-            let section = &params.channels[index];
-            let mut h = std::array::from_fn(|_| Hill::default());
-            let mut hill_hours = [0.; 3];
-            for (slot, (hill, &id)) in h.iter_mut().zip(&state.hills).enumerate() {
-                if id == 0 {
-                    continue;
-                }
-                let record = shards[id as usize - 1]
-                    .days
-                    .get(day_index)
-                    .ok_or("HBP ended before climate")?;
-                let (key, decoded) = Hill::decode(record)?;
-                if key != (d.year, j as u16) {
-                    return Err("HBP calendar differs from climate".into());
-                }
-                if timing
-                    && let openwepp_input_contract::parsers::hbp::HbpLatestEventState::EventPayload(
-                        e,
-                    ) = record
-                {
-                    hill_hours[slot] = e.time_of_concentration_hours as f32;
-                }
-                *hill = decoded;
-            }
-            let upstream = state
-                .parents
-                .iter()
-                .map(|&i| &results[i])
-                .collect::<Vec<_>>();
-            let upstream_base = upstream.iter().map(|v| v.held_base).sum::<f32>();
-            let (held_base, admitted_base) = channel_baseflow(
-                &mut h,
-                upstream_base,
-                state.area,
-                groundwater.bftharea.map(|v| v as f32),
-            );
-            let upstream_volume = upstream.iter().map(|v| v.volume).sum::<f32>();
-            let inlet = h.iter().map(|v| v.surface + v.slow()).sum::<f32>() + upstream_volume;
-            let duration = h
-                .iter()
-                .map(|v| v.duration)
-                .chain(upstream.iter().map(|v| v.duration))
-                .fold(0., f32::max);
-            let subrunon_m3 = upstream.iter().map(|v| v.subsurface_m3).sum();
-            let upstream_length = upstream
-                .iter()
-                .map(|v| v.effective_length_m)
-                .fold(0., f32::max);
-            let flux = state.water.step(
-                d,
-                j as u16,
-                forcing,
-                admitted_base,
-                inlet,
-                duration,
-                subrunon_m3,
-                upstream_length,
-                &mut weather,
-            )?;
-            let (local, loss) = (flux.local_m3, flux.loss_m3);
-            let upstream_rates = upstream.iter().map(|v| &v.out).collect::<Vec<_>>();
-            manning.select(channel_id);
-            let (out, volume, delta) = state.reach.route_network(
-                &state.geometry,
-                &h,
-                local,
-                loss,
-                &upstream_rates,
-                &mut manning,
-            )?;
-            let peak = out.iter().copied().fold(0., f32::max);
-            if !out.iter().all(|v| v.is_finite())
-                || ![volume, state.reach.storage, loss]
-                    .iter()
-                    .all(|v| v.is_finite())
-            {
-                return Err(format!(
-                    "nonfinite routed quantity on {}/{j} element {element}",
-                    d.year
-                )
-                .into());
-            }
             let year = d.year;
-            if state.bed.trace {
-                eprintln!(
-                    "SED event year={year} day={j} depth_ft={:?} erodible_width_ft={:?} bottom_ft={:?} element={element}",
-                    state.bed.depth_ft, state.bed.erodible_width, state.bed.bottom
-                );
-            }
-            let incoming_classes =
-                std::array::from_fn(|k| upstream.iter().map(|v| v.classes[k]).sum::<f64>());
-            let sediment = sediment_reach(
-                &state.geometry,
-                &h,
-                upstream_volume,
-                incoming_classes,
-                volume,
-                peak,
-                section.chntcr * 0.021,
-                section.chnnbr,
-                &state.particles,
-                &mut state.bed,
-            )?;
-            let balance = inlet + local - volume - delta - loss;
             let report = if let Some(tables) = &mut tables {
                 let report = ChannelDay {
                     date: Date::new(d, j, day_index)?,
@@ -931,16 +1079,14 @@ pub fn run(
             } else {
                 None
             };
-            if routing.ichnum_norm.contains(&element) {
+            if selected.contains(&element) {
                 if let (Some(tables), Some(report)) = (&mut tables, &report) {
                     tables.daily(report)?;
                 }
                 if let Some((wb, _, ebe)) = &mut text {
-                    let mass = incoming_classes.iter().sum::<f64>()
-                        + h.iter().flat_map(|v| v.classes).sum::<f64>();
                     writeln!(
                         ebe,
-                        "{year},{j},{element},{volume},{peak},{mass},{},{},{}",
+                        "{year},{j},{element},{volume},{peak},{inlet_sediment},{},{},{}",
                         sediment.export_kg, sediment.detached_kg, sediment.deposited_kg
                     )?;
                     writeln!(
@@ -970,23 +1116,10 @@ pub fn run(
                     }
                 }
             }
-            results.push(RoutedDay {
-                effective_length_m: flux.effective_length_m,
-                out,
-                volume,
-                duration: flux.duration_s,
-                subsurface_m3: flux.subsurface_m3,
-                classes: sediment.downstream_mass_kg,
-                held_base,
-            });
         }
         if let Some(tables) = &mut tables {
             tables.loss.end_day(Date::new(d, j, day_index)?, d.prcp)?;
         }
-        count += 1;
-    }
-    if shards.iter().any(|shard| shard.days.len() != count) {
-        return Err("incomplete pass history".into());
     }
     if let Some((mut wb, mut ts, mut ebe)) = text {
         ts.flush()?;

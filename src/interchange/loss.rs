@@ -121,35 +121,49 @@ impl<T: Summary> Reports<T> {
     }
 }
 
-#[derive(Clone, Copy, Default)]
-struct HillTotals {
-    runoff: f64,
+#[derive(Clone, Copy, Default, zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::Immutable)]
+#[repr(C)]
+pub struct HillTotals {
+    pub runoff: f64,
     lateral: f64,
-    base: f64,
+    pub base: f64,
     detached: f64,
     deposited: f64,
     sediment: f64,
 }
 
 impl HillTotals {
-    fn add(&mut self, record: &Event) {
+    fn accumulate(&mut self, flux: &Self) {
+        self.runoff += flux.runoff;
+        self.lateral += flux.lateral;
+        self.base += flux.base;
+        self.detached += flux.detached;
+        self.deposited += flux.deposited;
+        self.sediment += flux.sediment;
+    }
+}
+
+impl From<&Event> for HillTotals {
+    fn from(record: &Event) -> Self {
+        let mut flux = Self::default();
         match record {
             Event::EventPayload(e) => {
-                self.runoff += e.runoff_volume_m3;
-                self.lateral += e.subsurface_flow_volume_m3 + e.tile_drainage_volume_m3;
-                self.base += e.baseflow_volume_m3;
-                self.detached += e.total_detachment_kg;
+                flux.runoff = e.runoff_volume_m3;
+                flux.lateral = e.subsurface_flow_volume_m3 + e.tile_drainage_volume_m3;
+                flux.base = e.baseflow_volume_m3;
+                flux.detached = e.total_detachment_kg;
                 // Forest TDEP is signed. The Rust pass stores a magnitude.
-                self.deposited += e.total_deposition_kg.abs();
-                self.sediment +=
+                flux.deposited = e.total_deposition_kg.abs();
+                flux.sediment =
                     e.sediment_concentration_kg_m3.iter().sum::<f64>() * e.runoff_volume_m3;
             }
             Event::NoEvent(e) => {
-                self.lateral += e.subsurface_flow_volume_m3.unwrap_or_default()
+                flux.lateral = e.subsurface_flow_volume_m3.unwrap_or_default()
                     + e.tile_drainage_volume_m3.unwrap_or_default();
-                self.base += e.baseflow_volume_m3;
+                flux.base = e.baseflow_volume_m3;
             }
         }
+        flux
     }
 }
 
@@ -230,8 +244,12 @@ impl WatershedLoss {
 
     // Read each HBP slot once, before groundwater admission or routing.
     pub fn hill(&mut self, index: usize, record: &Event) {
-        self.annual.hills[index].add(record);
-        self.total.hills[index].add(record);
+        self.hill_flux(index, &HillTotals::from(record));
+    }
+
+    pub fn hill_flux(&mut self, index: usize, record: &HillTotals) {
+        self.annual.hills[index].accumulate(record);
+        self.total.hills[index].accumulate(record);
     }
 
     pub fn channel(
@@ -445,8 +463,7 @@ mod tests {
     #[test]
     fn subevent_adds_tile_and_lateral_and_preserves_unrouted_baseflow() {
         use openwepp_input_contract::parsers::hbp::{HbpNoEventKind, HbpNoEventPayload};
-        let mut hill = HillTotals::default();
-        hill.add(&Event::NoEvent(HbpNoEventPayload {
+        let hill = HillTotals::from(&Event::NoEvent(HbpNoEventPayload {
             sim_year_index: 1,
             calendar_year: 2000,
             julian_day: 1,
