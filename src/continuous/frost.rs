@@ -1108,6 +1108,23 @@ impl Frost {
             melted > 0.,
         )
     }
+
+    // Forest src/mltbtm.for, thaw_through. Surface thaw can clear
+    // the last front before bottom thaw starts. Only the pond is
+    // returned here. FRWATC owns the remaining frozen-zone reserve.
+    fn finish_bottom_thaw(
+        fine: &mut [FrostFineLayerState],
+        layers: &[FrostLayerWaterState],
+        ponded: &mut f32,
+    ) {
+        let Some(surface) = fine.first_mut() else {
+            return;
+        };
+        surface.slsw_theta += *ponded / surface.fine_layer_thickness_m;
+        *ponded = 0.;
+        Self::route_thaw(fine, layers, 0, true, 0., ponded);
+    }
+
     fn thaw_fine_bottom_with_resistance_feedback(
         fine_layers: &mut [FrostFineLayerState],
         exchange_layers: &mut [FrostLayerExchangeState],
@@ -1145,6 +1162,7 @@ impl Frost {
                 .iter()
                 .rposition(FrostFineLayerState::active_front)
             else {
+                Self::finish_bottom_thaw(fine_layers, water_layers, ponded);
                 break;
             };
             let required = FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 * fine_layers[index].slsic_m;
@@ -1158,9 +1176,8 @@ impl Frost {
                 watbtm_m,
             );
             if index == 0 && !fine_layers[0].active_front() {
-                fine_layers[0].slsw_theta += *ponded / fine_layers[0].fine_layer_thickness_m;
-                *ponded = 0.;
-                Self::route_thaw(fine_layers, water_layers, 0, true, 0., ponded);
+                Self::finish_bottom_thaw(fine_layers, water_layers, ponded);
+                break;
             }
             // Forest src/mltbtm.for spends the rest of the hour on a
             // partial melt. A completed cell costs at least one second,
@@ -1231,6 +1248,9 @@ impl Frost {
         (working, resistance_m2_c_w, above)
     }
 
+    // MLTTP signals FGTHWD when it reaches the end of the profile.
+    // If the last pulse exhausts the hour it can clear the remaining
+    // ice without making that final traversal. FROSTN then calls MLTBTM.
     fn thaw_fine_top_with_resistance_feedback(
         fine_layers: &mut [FrostFineLayerState],
         exchange_layers: &mut [FrostLayerExchangeState],
@@ -1242,9 +1262,9 @@ impl Frost {
         residue_conductivity_w_m_k: f32,
         ksoil: f32,
         ponded: &mut f32,
-    ) {
+    ) -> bool {
         if surface_temp_c <= WB11_ZERO_THRESHOLD {
-            return;
+            return false;
         }
         let mut elapsed = 0.;
 
@@ -1254,7 +1274,7 @@ impl Frost {
                 .iter()
                 .position(FrostFineLayerState::active_front)
             else {
-                break;
+                return true;
             };
             let (resistance_m2_c_w, above_cell) = carried_resistance.unwrap_or_else(|| {
                 let (working, resistance, above) = Self::thaw_surface_heat_path(
@@ -1327,6 +1347,7 @@ impl Frost {
                 }
             }
         }
+        false
     }
 
     fn select_frost_branch(
@@ -1915,8 +1936,8 @@ impl Frost {
                 &mut self.ponded,
             );
         }
-        if branch == 3. {
-            Self::thaw_fine_top_with_resistance_feedback(
+        let thawed_through = branch == 3.
+            && Self::thaw_fine_top_with_resistance_feedback(
                 &mut self.fine,
                 &mut self.exchange,
                 &self.layers,
@@ -1928,8 +1949,7 @@ impl Frost {
                 self.controls.ksoilf as f32,
                 &mut self.ponded,
             );
-        }
-        if branch >= 2. {
+        if branch >= 2. && !thawed_through {
             Self::thaw_fine_bottom_with_resistance_feedback(
                 &mut self.fine,
                 &mut self.exchange,
@@ -3276,6 +3296,121 @@ mod tests {
         );
         let expected_ice = 0.0027 - 10. * 3599. / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3;
         assert!((cells[6].slsic_m - expected_ice).abs() < 1e-9);
+    }
+
+    #[test]
+    fn top_thaw_reports_whether_it_traversed_the_cleared_profile() {
+        // Fractious Injustice, 2009/353. P22 finishes early at hour 3.
+        // P144 consumes the entire hour at 22 and leaves the exit to MLTBTM.
+        let layer = FrostLayerWaterState {
+            fine_layer_count: 10,
+            fine_layer_thickness_m: 0.01,
+            bulk_density_kg_m3: 1200.,
+            ..thaw_test_layer()
+        };
+        for (depth, ice, theta, flux, pond, through) in [
+            (
+                4.44862060e-4,
+                1.43705793e-5,
+                0.179504439,
+                1.73136783,
+                7.97452522e-4,
+                true,
+            ),
+            (
+                1.25098298e-3,
+                3.85571475e-5,
+                0.122558661,
+                2.66315556,
+                1.10338919e-3,
+                false,
+            ),
+        ] {
+            let mut fine = [FrostFineLayerState {
+                layer_index: 1,
+                bottom_depth_m: 0.01,
+                fine_layer_thickness_m: 0.01,
+                fgfrst: 2.,
+                slfsd_m: depth,
+                slsic_m: ice,
+                slsw_theta: theta,
+            }];
+            let mut held = pond;
+            let completed = Frost::thaw_fine_top_with_resistance_feedback(
+                &mut fine,
+                &mut [FrostLayerExchangeState::default()],
+                std::slice::from_ref(&layer),
+                flux * 0.005 / 1.75,
+                0.,
+                1.,
+                0.,
+                1.,
+                1.,
+                &mut held,
+            );
+            assert_eq!(completed, through);
+            assert_eq!(held, pond);
+            assert!(!fine[0].active_front());
+            let water = theta * (0.01 - depth) + ice;
+            assert!((fine[0].slsw_theta * 0.01 - water).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn p144_bottom_thaw_after_surface_clear_returns_pond_without_spending_reserve() {
+        // Forest MLTBTM, P144 2009/353 hour 22, just after MLTTP.
+        let layer = FrostLayerWaterState {
+            dg_m: 0.1,
+            thetdr: 0.134,
+            upper_limit_m: (0.520894170 - 0.134) * 0.1,
+            fine_layer_count: 10,
+            fine_layer_thickness_m: 0.01,
+            ..Default::default()
+        };
+        for (initial, theta, remainder) in [
+            (0.00110338919, 0.221421406, 0.),
+            (0.005, 0.520894170, 0.000901883235),
+            (0., 0.111082487, 0.),
+        ] {
+            let mut ponded = initial;
+            let mut bottom = 0.;
+            let mut fine = [FrostFineLayerState {
+                layer_index: 1,
+                bottom_depth_m: 0.01,
+                fine_layer_thickness_m: 0.01,
+                slsw_theta: 0.111082487,
+                ..Default::default()
+            }];
+            let mut exchange = [FrostLayerExchangeState {
+                nwfrzz_m: 1.05734536e-4,
+                frozen_m: 1.95834343e-3,
+                ..Default::default()
+            }];
+            let before = fine[0].slsw_theta * 0.01 + ponded;
+            Frost::thaw_fine_bottom_with_resistance_feedback(
+                &mut fine,
+                &mut exchange,
+                std::slice::from_ref(&layer),
+                FrostSeasonalTemperatureCurve {
+                    annual_mean_c: 0.,
+                    amplitude_c: 0.,
+                    phase_shift_days: 0.,
+                },
+                353.,
+                1.,
+                6.24087811,
+                None,
+                &mut bottom,
+                &mut ponded,
+            );
+            let surface = &fine[0];
+            assert_eq!(exchange[0].nwfrzz_m, 1.05734536e-4);
+            assert_eq!(exchange[0].frozen_m, 1.95834343e-3);
+            assert_eq!((surface.slfsd_m, surface.slsic_m, bottom), (0., 0., 0.));
+            assert_eq!(surface.slsw_theta, theta);
+            assert_eq!(ponded, remainder);
+            assert!((before - (surface.slsw_theta * 0.01 + ponded)).abs() < 1e-9);
+        }
     }
 
     #[test]
