@@ -110,6 +110,19 @@ impl Annual {
             super::plant::root_bands([0.; 3], plant.root, 0., self.root_mass);
         self.water_stress = 1.;
     }
+
+    // PTGRA retires HIA and VDMX only after RESUP takes the outgoing
+    // grain. Reset the paired heat response too. Interception carry
+    // stays with the water balance across a change of stand.
+    fn reset_stand(&mut self, stand_ended: bool) {
+        *self = Self {
+            stand_ended,
+            water_stress: 1.,
+            carry: self.carry,
+            ..Self::default()
+        };
+    }
+
     pub fn step(
         &mut self,
         plant: &mut Plant,
@@ -194,13 +207,8 @@ impl Annual {
                 // Keep the previous root cohorts in place on a bare seedbed.
                 residue.add_standing(plant.mass);
             }
-            let carry = self.carry;
-            *self = Self {
-                stand_ended: silage || ((treatment || burn) && (!planting || day == dates.jdharv)),
-                water_stress: 1.,
-                carry,
-                ..Self::default()
-            };
+            let ended = silage || ((treatment || burn) && (!planting || day == dates.jdharv));
+            self.reset_stand(ended);
             if !silage {
                 plant.mass = 0.;
             }
@@ -758,6 +766,77 @@ mod tests {
             );
             assert_eq!(state.heat, 15.);
         }
+    }
+
+    #[test]
+    fn p21_harvest_retires_barley_index_before_post_fallow_growth() {
+        // Forest PTGRA, Symptomatic Plenty OFE 2. Ordinary barley harvest
+        // on 1991/227 precedes fallow and an annual with both dates at 115.
+        let (mut crop, ini, mut dates) = corn_fixture();
+        crop.canopy_line = [5.2, 3., 35., 3., 6.4, 60., 0., 0.152, 1., 0.0064];
+        crop.growth_line = [0.8, 1., 0.65, 0.99, 3., 1700., 0.42, 1.];
+        crop.residue_line = [0.0085, 0.0085, 15., 0.25, 0.02709, 1.5, 0.25, 0., 14., 0.];
+        crop.terminal_line[1] = 5.;
+        dates.rw = 0.1905;
+        dates.jdplt = 115;
+        dates.jdharv = 227;
+        let mut residue = ResidueCover::new(&ini, &crop);
+        let mut plant = Plant::unplanted(0.);
+        plant.mass = 2.16590381;
+        let mut state = Annual {
+            index: HarvestIndex {
+                value: 0.397119135,
+                heat_fraction: 0.910474777,
+            },
+            heat: 1518.49976,
+            live_mass: plant.mass,
+            max_mass: plant.mass,
+            ..Annual::default()
+        };
+        assert_eq!(
+            state.step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &dates,
+                227,
+                0.,
+                0.,
+                1.8,
+                1700.
+            ),
+            Some(("grain", 0.860121846))
+        );
+        assert_eq!(
+            (
+                state.index.value,
+                state.index.heat_fraction,
+                state.max_mass,
+                state.heat
+            ),
+            (0., 0., 0., 0.)
+        );
+        // No PTGRA calls during fallow. First emergence in GROW on 1992/040.
+        dates.jdharv = 115;
+        state.heat = 59.6499977;
+        assert_eq!(
+            state.step(
+                &mut plant,
+                &mut residue,
+                &crop,
+                &dates,
+                40,
+                4.25,
+                171.,
+                1.8,
+                1700.
+            ),
+            None
+        );
+        assert_eq!(state.index.value, 3.23630666e-5);
+        assert_eq!(plant.mass, 6.52199960e-5);
+        assert_eq!(plant.cover, 3.39090824e-4);
+        assert_eq!(plant.lai, 5.91791526e-4);
     }
 
     #[test]
