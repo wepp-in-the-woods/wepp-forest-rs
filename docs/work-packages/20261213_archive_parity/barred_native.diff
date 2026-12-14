@@ -1,0 +1,40 @@
+--- a/src/disag.for
++++ b/src/disag.for
+@@ -94,0 +95 @@
++      logical unit_scale
+@@ -171,0 +173,4 @@
++          if(year.eq.1993.and.sdate.eq.73)then
++            inquire(file='unit_scale',exist=unit_scale)
++            if(unit_scale)meltscale=1.
++          endif
+@@ -211,0 +217,10 @@
++          if((year.eq.1993.and.sdate.eq.73).or.
++     1       (year.eq.1986.and.sdate.eq.118))then
++            write(6,*) "MELT",year,sdate,wmelt(iplane),wmlavg,
++     1        meltscale,slplen(iplane),totmel,timmel,wmelmx,avmert,
++     2        ip,timep
++            write(6,*) "HOURS",meltstep
++          endif
++          if(timmel.gt.1.and.ip.gt.1.0.and.
++     1         all(meltstep.eq.0.or.meltstep.eq.wmelmx))
++     2      write(6,*) "UNIFORM",year,sdate,totmel,timmel,wmelmx,ip
+@@ -370,0 +386,6 @@
++      if((year.eq.1993.and.sdate.eq.73).or.
++     1   (year.eq.1986.and.sdate.eq.118))then
++        do i=1,ninten(iplane)-1
++          write(6,*) "FIT",year,sdate,timem(i+1),intsty(i),intdl(i)
++        enddo
++      endif
+--- a/src/irs.for
++++ b/src/irs.for
+@@ -379,0 +380,3 @@
++            if(year.eq.1993.and.sdate.eq.73)
++     1        write(6,*) "INPUT",aveks(iplane),avesm(iplane),
++     2             avedep,wmelt(iplane),p,nf
+@@ -381,0 +385,2 @@
++            if(year.eq.1993.and.sdate.eq.73)
++     1        write(6,*) "EXCESS",runoff(iplane),nstemp
+@@ -434,0 +440,3 @@
++              if(year.eq.1993.and.sdate.eq.73)
++     1         write(6,*) "RECESS",runtmp(kplane),alpha(iplane),
++     2            f(nstemp-1),efflen(iplane)

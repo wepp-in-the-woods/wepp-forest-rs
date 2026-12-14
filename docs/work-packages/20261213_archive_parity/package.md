@@ -1,6 +1,11 @@
 # Full archive parity
 
-**In progress.** Forest now clears the [annual harvest index and peak
+**On hold for Forest.** [Barred Pro P22](barred.md) reproduces an
+artificial peak from eleven equal wet hours on 1986/118. Rust shares
+the defect. A rounding difference on 1993/073 changes the selected
+storm shape and explains the 0.07013264 mm runoff gap.
+
+Forest now clears the [annual harvest index and peak
 after harvest](p21.md#corrected-replay). On P21 the largest daily
 runoff and deep percolation gaps fell to 0.000021 and 0.00005102 mm.
 All 1,674 outcomes held. Rust already reset the stand and its daily
@@ -175,12 +180,9 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Replay [Barred Pro P22](../../../diagnostics/hillslopes/cloud/ba/barred-pro/wepp/runs/p22.run)
-   from the start. Archive 413 has the largest remaining daily
-   water-only Q gap, 0.07013264 mm on OFE 1, 1993/073
-   (Forest 0.5173659, Rust 0.44723326 mm). Compare forcing,
-   entering stocks and runoff generation before routing. The full
-   sums are 16110.7492157 and 16110.6788796 mm. Keep 728,
+1. After authorization, repair [uniform melt disaggregation](barred.md#repair-boundary)
+   in Forest and Rust. Check the physical peak bound and full history
+   on archive 413, then replay the archive. Keep 728,
    [tile 1608](bottom_freeze.md#corrected-replay), B2, alfalfa,
    1530 and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on
