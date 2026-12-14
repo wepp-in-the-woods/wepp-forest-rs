@@ -1,9 +1,9 @@
 # Full archive parity
 
-**Held on [P33 water stress](p33.md).** With no potential
-transpiration and water on the canopy, both models can carry stale
-stress into the next day. Matched controls isolate the 1.00498 mm
-storage difference on archive 633. Production sources are unchanged.
+**In progress.** [P33 uptake stress](p33.md#corrected-replay)
+is corrected in both models. Its largest daily soil water gap fell
+from 1.00498 to 0.00544 mm. Both passes reproduced all 1,674 outcomes
+and 20,064 metrics. Fifteen histories changed.
 
 [P114 frost retirement](p114.md#corrected-replay)
 is corrected in both models. The largest daily runoff gap on P114
@@ -97,8 +97,9 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [surface thaw resistance](skid_impact.csv),
 [annual harvest index](hia_impact.csv),
 [uniform melt](uniform_impact.csv),
-[partial thaw](retreat_impact.csv) and
-[active surface frost](front_impact.csv).
+[partial thaw](retreat_impact.csv),
+[active surface frost](front_impact.csv) and
+[uptake stress](stress_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -200,9 +201,7 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Resolve [P33 stress carry](p33.md#recommended-correction) in both
-   Forest balance modes and Rust. Repeat 633 and the archive.
-   Check profile storage on daily tile 1605 through 2016/137.
+1. Check profile storage on daily tile 1605 through 2016/137.
    Trace Barred Pro 419 from 1986/001 through 1986/166. Its 0.01826 mm
    daily gap is now the largest water-only runoff difference.
    Keep 726, 666,
