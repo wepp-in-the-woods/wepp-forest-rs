@@ -1,6 +1,11 @@
 # Full archive parity
 
-**In progress.** [Solar forcing on 1412](solar.md) now matches
+**Halted on a Forest defect.** [Pullman 733 and 738](bottom_freeze.md)
+both spend a second freezing an already frozen cell in FRZNG on
+1986/039 at hour 5. The single-hour controls leave the largest
+runoff gaps open. Resume after the Forest bottom-freezing correction.
+
+[Solar forcing on 1412](solar.md) now matches
 Forest over 17,544 hourly checks. Maximum daily profile water and
 deep percolation differences fell to 0.005 and 0.000070 mm.
 All 1,674 outcomes held.
@@ -150,7 +155,8 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Trace [Pullman 733 and 738](solar.md#next-water-only-histories)
+1. After [FRZNG](bottom_freeze.md) is corrected, replay
+   [Pullman 733 and 738](solar.md#next-water-only-histories)
    from 1986. These have the largest remaining water-only runoff
    gaps, 0.176593 and 0.1606283 mm. Keep B2, alfalfa, 1530, the
    0.0931422 mm daily runoff difference on skid sandy loam 1526
