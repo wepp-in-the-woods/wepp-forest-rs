@@ -3,6 +3,10 @@
 use super::portable::{exp, log, pow};
 use super::soil::Column;
 use openwepp_input_contract::parsers::frost::FrostParseOutput;
+// Forest WINTER and FROSTN_HOUR. The historical activation and
+// retirement limits have no documented physical basis (metres).
+const ACTIVE_SURFACE_ICE_M: f32 = 0.00001;
+const SHALLOW_FRONT_RETIREMENT_M: f32 = 0.0001;
 const WB11_ZERO_THRESHOLD: f32 = 1e-12;
 const FROST_RUNTIME_TILLAGE_DEPTH_M: f32 = 0.20;
 const FROST_RUNTIME_KFTILL_W_M_K: f32 = 1.75;
@@ -1771,15 +1775,15 @@ impl Frost {
         self.front_depths().frdp > 0.
     }
     pub(super) fn frozen(&self) -> bool {
-        self.has_frost_front() || self.fine[0].slsic_m >= 1e-5
+        self.has_frost_front() || self.fine[0].slsic_m >= ACTIVE_SURFACE_ICE_M
     }
     pub(super) fn ingress(&mut self, col: &Column) {
         self.daily_exchange = DailyExchange::Inactive;
         let mut start = 0;
-        // Forest src/winter.for resets the four front depths below 0.1 mm.
-        // Keep the fine cells for the next FROSTN water exchange. Deriving
-        // the front again on warm days would keep WINTER active indefinitely.
-        self.front_retired = self.front_depths().frdp < 0.0001;
+        // WINTER keeps the actual heat path when surface ice activates
+        // FROSTN. Retire inactive remnants so warm days can end winter.
+        self.front_retired = self.front_depths().frdp < SHALLOW_FRONT_RETIREMENT_M
+            && self.fine[0].slsic_m < ACTIVE_SURFACE_ICE_M;
         let frozen = self.frozen();
         self.frozen_at_ingress = frozen;
         let mut shortfall = 0.;
@@ -1849,7 +1853,7 @@ impl Frost {
         density: f32,
     ) {
         let depth = self.front_depths();
-        if depth.frdp < 0.001 && self.fine[0].slsic_m < 0.00001 {
+        if depth.frdp < 0.001 && self.fine[0].slsic_m < ACTIVE_SURFACE_ICE_M {
             if air >= 0. {
                 return;
             }
@@ -2461,6 +2465,74 @@ mod conductivity_tests {
             let actual = f64::from(column.layers[0].frost_k);
             assert!((actual - expected).abs() <= 2e-5 * expected);
             assert!((column.layers[0].frost_mean_k - (1. + factor) * 2.5e-8).abs() < 1e-14);
+        }
+    }
+
+    #[test]
+    fn winter_keeps_the_front_used_by_the_first_thermal_branch() {
+        let cutoff = 0.0001_f32;
+        let active = 0.00001_f32;
+        for depth in [cutoff.next_down(), cutoff, cutoff.next_up()] {
+            for ice in [0., active.next_down(), active, active.next_up()] {
+                let (column, mut state) = p1_column_and_frost();
+                state.fine[0].fgfrst = 2.;
+                state.fine[0].slfsd_m = depth;
+                state.fine[0].slsic_m = ice;
+                state.ingress(&column);
+                let expected = if ice >= active || depth >= cutoff {
+                    depth
+                } else {
+                    0.
+                };
+                assert_eq!(state.front_depths().frdp, expected);
+                assert_eq!(state.fine[0].slfsd_m, depth);
+                assert_eq!(state.fine[0].slsic_m, ice);
+            }
+        }
+    }
+
+    #[test]
+    fn winter_leaves_an_incipient_cell_without_measured_thickness_unchanged() {
+        let (column, mut state) = p1_column_and_frost();
+        state.fine[0].fgfrst = 2.;
+        state.fine[0].slsic_m = 2e-5;
+        let before = state.front_depths().frdp;
+        state.ingress(&column);
+        assert_eq!(state.front_depths().frdp, before);
+        assert_eq!(state.fine[0].slfsd_m, 0.);
+        assert_eq!(state.fine[0].slsic_m, 2e-5);
+    }
+
+    #[test]
+    fn p114_shallow_ice_can_thaw_in_the_first_hour() {
+        // Forest OFE 1, 1986/016 and 1996/036. Reuse the cell geometry
+        // and compare branch selection on the native incoming heat.
+        for (day, depth, ice, top, lower) in [
+            (16, 6.26665133e-5, 1.94143122e-5, 0., 4.62870646),
+            (36, 6.90843590e-5, 2.19559388e-5, -1.24786472, 3.49461508),
+        ] {
+            let (mut column, mut state) = p1_column_and_frost();
+            state.fine[0].fgfrst = 2.;
+            state.fine[0].slfsd_m = depth;
+            state.fine[0].slsic_m = ice;
+            state.publish_layers();
+            state.finish(&mut column);
+            let stock = column.total() + state.thaw_storage();
+            state.ingress(&column);
+            let front = state.front_depths();
+            assert_eq!(front.frdp, depth);
+            assert!((top + lower) * 3600. > ice * 335e6);
+            assert_eq!(
+                super::Frost::select_frost_branch(top, lower, top + lower, front),
+                4.
+            );
+            // Independent warm-hour check on the test column.
+            state.hour(day, 15., 15., 1., 0., 1., 0.2, 0.006, 0., 0., 0., 0.);
+            state.finish(&mut column);
+            assert_eq!(state.fine[0].slsic_m, 0.);
+            assert_eq!(state.front_depths().frdp, 0.);
+            assert_eq!(column.layers[0].ice, 0.);
+            assert!((column.total() + state.thaw_storage() - stock).abs() <= f32::EPSILON * stock);
         }
     }
 
