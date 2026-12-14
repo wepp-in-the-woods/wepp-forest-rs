@@ -809,6 +809,7 @@ pub fn run_output(
             } else {
                 cover_state.advance(plant, w)
             };
+            let cover = plant::composite_cover(spacing, width, inter, rill);
             let mut width = width;
             soil_management.advance(
                 &mut column.layers,
@@ -825,7 +826,6 @@ pub fn run_output(
                 }
                 *kinetic_energy = 0.;
             }
-            let cover = w * inter + (1. - w) * rill;
             let sky = solar::sunmap(d.rad as f32, julian, geo);
             // Forest b84898a CONTIN checks this OFE before WINTER changes its pack.
             let warm_rain = pack.depth <= 0. && d.tmin >= 0. && d.prcp > 0.;

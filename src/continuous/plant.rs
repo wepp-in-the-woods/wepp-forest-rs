@@ -284,6 +284,14 @@ pub(super) fn rill_geometry(ini: &InitialCroplandData) -> (f32, f32) {
     (spacing, width.min(spacing))
 }
 
+// Forest COVCAL, after DECOMP and before SOIL can reset the rill width.
+pub(super) fn composite_cover(spacing: f32, width: f32, interrill: f32, rill: f32) -> f32 {
+    let w = (spacing - width) / spacing;
+    // COVCAL divides width by spacing directly. Subtracting the rounded
+    // interrill weight from one can change the water intercepted by IDAT.
+    w * interrill + (width / spacing) * rill
+}
+
 // Forest INIT1 and RTPART. The unassigned mass is below 60 cm.
 pub(super) fn root_bands(
     [top, middle, bottom]: [f32; 3],
@@ -990,6 +998,18 @@ mod tests {
     use super::{Plant, initial_biomass};
     use crate::continuous::soil::Column;
     use openwepp_input_contract::parsers::soil as input;
+
+    #[test]
+    fn p126_daily_residue_cover_uses_both_geometry_ratios() {
+        // COVCAL and IDAT on 2020/032. Even equal component covers
+        // retain the two separately rounded contributions in Forest.
+        let cover = super::composite_cover(1., 0.0672533289, 0.995943248, 0.995943248);
+        assert_eq!(cover, 0.995943189);
+        assert_eq!(crate::event::interception(1.049315, cover), 0.00261591072);
+        assert_eq!(super::composite_cover(2., 0., 0.25, 0.75), 0.25);
+        assert_eq!(super::composite_cover(2., 2., 0.25, 0.75), 0.75);
+        assert_eq!(super::composite_cover(2., 0.5, 0.25, 0.75), 0.375);
+    }
 
     fn uptake_column() -> Column {
         let profile = input::parse_soil(
