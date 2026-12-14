@@ -2,6 +2,7 @@ use super::*;
 
 pub struct Watershed<'a> {
     dataset: Dataset<'a>,
+    pub loss: loss::WatershedLoss,
     events: Table<WatershedEvent>,
     balance: Table<Balance>,
     discharge: Table<Discharge>,
@@ -26,9 +27,22 @@ pub struct ChannelDay {
 }
 
 impl<'a> Watershed<'a> {
-    pub fn new(output: &'a Path) -> Result<Self> {
+    pub fn new(
+        output: &'a Path,
+        years: i32,
+        hill_m2: Vec<f32>,
+        channel_m2: Vec<f32>,
+        outlet: &crate::continuous::channel_water::Water,
+    ) -> Result<Self> {
         let dataset = Dataset::new(output)?;
         Ok(Self {
+            loss: loss::WatershedLoss::new(
+                &dataset,
+                years,
+                hill_m2,
+                channel_m2,
+                outlet.loss_particles()?,
+            )?,
             events: Table::new(&dataset)?,
             balance: Table::new(&dataset)?,
             discharge: Table::new(&dataset)?,
@@ -109,6 +123,7 @@ impl<'a> Watershed<'a> {
     }
 
     pub fn finish(self) -> Result<()> {
+        self.loss.finish()?;
         self.events.finish()?;
         self.balance.finish()?;
         self.discharge.finish()?;

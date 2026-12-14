@@ -675,7 +675,18 @@ pub fn run(
             area,
         });
     }
-    let mut tables = parquet.then(|| Watershed::new(output)).transpose()?;
+    let years: i32 = names[8].parse()?;
+    let mut tables = if parquet {
+        Some(Watershed::new(
+            output,
+            years,
+            shards.iter().map(|s| s.area_m2).collect(),
+            channels.iter().map(|c| c.area).collect(),
+            &channels.last().ok_or("missing outlet")?.water,
+        )?)
+    } else {
+        None
+    };
     let mut text = if parquet {
         None
     } else {
@@ -694,7 +705,6 @@ pub fn run(
         )?;
         Some((wb, ts, ebe))
     };
-    let years: i32 = names[8].parse()?;
     let mut manning = Manning::default();
     let mut count = 0;
     // WINTER saves its last hourly temperature across channel calls.
@@ -726,6 +736,15 @@ pub fn run(
         .take(d.mon as usize - 1)
         {
             j += days;
+        }
+        if let Some(tables) = &mut tables {
+            for (index, shard) in shards.iter().enumerate() {
+                let record = shard
+                    .days
+                    .get(day_index)
+                    .ok_or("HBP ended before climate")?;
+                tables.loss.hill(index, record);
+            }
         }
         // WSHDRV initializes DUR once per day. WSHCQI on the next channel
         // reads the local rainfall or melt duration left by IDAT.
@@ -852,6 +871,13 @@ pub fn run(
                     peak_m3_s: peak,
                     sediment_kg: sediment.export_kg,
                 };
+                tables.loss.channel(
+                    &report,
+                    inlet,
+                    flux.subsurface_m3,
+                    sediment.detached_kg,
+                    sediment.export_by_class_kg,
+                );
                 state.water.report(tables, &report, &flux)?;
                 Some(report)
             } else {
@@ -905,6 +931,9 @@ pub fn run(
                 classes: sediment.downstream_mass_kg,
                 held_base,
             });
+        }
+        if let Some(tables) = &mut tables {
+            tables.loss.end_day(Date::new(d, j, day_index)?, d.prcp)?;
         }
         count += 1;
     }
@@ -2203,6 +2232,7 @@ struct ReachSediment {
     export_kg: f64,
     detached_kg: f64,
     deposited_kg: f64,
+    export_by_class_kg: [f64; 5],
     downstream_mass_kg: [f64; 5],
 }
 
@@ -2625,10 +2655,9 @@ fn sediment_reach(
         upper_width = w;
         upper_capacity = lower_capacity;
     }
-    let export = flux.iter().sum::<f64>() / f64::from(qe)
-        * f64::from(volume)
-        * f64::from(CHANNEL_FT3_PER_M3)
-        * KG_PER_LB;
+    let report_mass = |rate: f64| {
+        rate / f64::from(qe) * f64::from(volume) * f64::from(CHANNEL_FT3_PER_M3) * KG_PER_LB
+    };
     // CHNRT writes SEDCON in kg/m³ (REAL) for the next channel while
     // daily reported export uses GGS in pounds. Preserve both conversions.
     let downstream_mass_kg = flux.map(|rate| {
@@ -2636,7 +2665,8 @@ fn sediment_reach(
         f64::from(volume * concentration)
     });
     Ok(ReachSediment {
-        export_kg: export,
+        export_kg: report_mass(flux.iter().sum()),
+        export_by_class_kg: flux.map(report_mass),
         detached_kg: detached,
         deposited_kg: deposited,
         downstream_mass_kg,

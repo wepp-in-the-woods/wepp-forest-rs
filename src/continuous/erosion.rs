@@ -18,6 +18,7 @@ use erosion_continuity::*;
 use openwepp_input_contract::parsers::{
     management::InitialCroplandData, slope::SlopeOfe, soil::SoilOfe,
 };
+pub(crate) use operands::ErosionParticleClass;
 use operands::*;
 #[derive(Clone)]
 pub struct Boundary {

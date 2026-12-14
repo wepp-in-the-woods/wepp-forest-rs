@@ -111,13 +111,17 @@ column!(f64, Float64, Float64Array);
 column!(Option<f64>, Float64, Float64Array);
 column!(&'static str, Utf8, StringArray);
 
-fn field(name: &str, kind: DataType, units: &str, description: &str) -> Field {
-    let metadata: std::collections::HashMap<_, _> =
-        [("units", units), ("description", description)]
-            .into_iter()
-            .filter(|(_, v)| !v.is_empty())
-            .map(|(k, v)| (k.to_owned(), v.to_owned()))
-            .collect();
+fn field(name: &str, kind: DataType, units: Option<&str>, description: &str) -> Field {
+    let metadata: std::collections::HashMap<_, _> = [
+        ("units", units),
+        (
+            "description",
+            (!description.is_empty()).then_some(description),
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(k, v)| Some((k.to_owned(), v?.to_owned())))
+    .collect();
     Field::new(name, kind, true).with_metadata(metadata)
 }
 
@@ -127,15 +131,28 @@ pub(crate) trait Row: Sized {
     fn columns(rows: &[Self]) -> Vec<ArrayRef>;
 }
 
+// WEPPpyo3 distinguishes missing units from an explicit empty unit.
+macro_rules! units {
+    ([$unit:literal]) => {
+        Some($unit)
+    };
+    ("") => {
+        None
+    };
+    ($unit:expr) => {
+        Some($unit)
+    };
+}
+
 // Generate the typed row and the projection together so reordering fields
 // cannot silently swap two measurements of the same Arrow type.
 macro_rules! table {
-    ($row:ident, $file:literal, $($id:ident: $ty:ty => $name:literal, $units:literal, $desc:literal;)+) => {
+    ($row:ident, $file:expr, $($id:ident: $ty:ty => $name:literal, $units:tt, $desc:literal;)+) => {
         pub(crate) struct $row { $(pub $id: $ty,)+ }
         impl Row for $row {
             const FILE: &'static str = $file;
             fn fields() -> Vec<Field> {
-                vec![$(field($name, <$ty>::TYPE, $units, $desc)),+]
+                vec![$(field($name, <$ty>::TYPE, units!($units), $desc)),+]
             }
             fn columns(rows: &[Self]) -> Vec<ArrayRef> {
                 vec![$(<$ty>::array(rows.iter().map(|r| r.$id))),+]
@@ -145,6 +162,7 @@ macro_rules! table {
 }
 mod schema;
 pub(crate) use schema::*;
+mod loss;
 mod watershed;
 pub use watershed::{ChannelDay, Watershed};
 
@@ -159,6 +177,10 @@ pub(crate) struct Table<R> {
 
 impl<R: Row> Table<R> {
     pub(crate) fn new(dataset: &Dataset) -> Result<Self> {
+        Self::with_metadata(dataset, &[])
+    }
+
+    fn with_metadata(dataset: &Dataset, extra: &[(&str, &str)]) -> Result<Self> {
         let metadata: std::collections::HashMap<_, _> = [
             ("dataset_version", "1.2"),
             ("dataset_version_major", "1"),
@@ -166,6 +188,7 @@ impl<R: Row> Table<R> {
             ("schema_version", "1"),
         ]
         .into_iter()
+        .chain(extra.iter().copied())
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
         .collect();
         let schema = Arc::new(Schema::new_with_metadata(R::fields(), metadata));

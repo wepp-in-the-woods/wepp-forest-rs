@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import shutil
 import subprocess
 from importlib import import_module
 from pathlib import Path
@@ -9,13 +10,15 @@ from pathlib import Path
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
-from replay_p1 import PIN, ROOT
-from run_m4 import fixture
+from outlet_compare import series
+from replay_p1 import BINARY, PIN, ROOT
+from run_m4 import assemble, fixture
 from wepppy.wepp.interchange.hill_wat_interchange import load_hill_wat_dataframe
 from wepppy.wepp.interchange.versioning import (
     INTERCHANGE_VERSION,
     read_version_manifest,
 )
+from wepppy.wepp.interchange.watershed_loss import Loss
 
 
 def check_tables(output, watershed):
@@ -111,6 +114,192 @@ def compare_pass(output, direct, module):
             )
 
 
+def check_loss(forest, runs, tables, module):
+    """Check the wire format with Forest, and the values with the Rust daily series."""
+    dest = runs.parent
+    output = dest / "output"
+    reference = dest / "forest"
+    native_runs = assemble(runs, reference)
+    for path in output.glob("H*.hbp"):
+        shutil.copyfile(path, reference / "output" / path.name)
+    binary = reference / BINARY.removesuffix("_hill")
+    binary.write_bytes(
+        subprocess.check_output(
+            ["git", "-C", forest, "show", f"{PIN}:release/{binary.name}"]
+        )
+    )
+    binary.chmod(0o755)
+    with (
+        (native_runs / "pw0.run").open() as control,
+        (reference / "log").open("w") as log,
+    ):
+        subprocess.run(
+            [binary],
+            stdin=control,
+            cwd=native_runs,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            check=True,
+            timeout=90,
+        )
+    assert (
+        "COMPLETED WATERSHED SIMULATION SUCCESSFULLY" in (reference / "log").read_text()
+    )
+    import_module(module).watershed_loss_to_parquet(
+        str(reference / "output/loss_pw0.txt"), str(reference), 1, 2
+    )
+
+    frames = {}
+    for period in ("all_years.", ""):
+        for kind in ("hill", "chn", "out", "class_data"):
+            key = period + kind
+            name = f"loss_pw0.{key}.parquet"
+            ref = pq.read_table(reference / name)
+            direct = pq.read_table(output / "interchange" / name)
+            assert direct.schema.equals(ref.schema, check_metadata=True), name
+            assert direct.num_rows == ref.num_rows, name
+            for col in ("year", "key", "units", "Type", "wepp_id", "chn_enum", "Class"):
+                if col in ref.column_names:
+                    assert direct[col].equals(ref[col]), (name, col)
+            if kind == "class_data":
+                # ANNCHN and ENDCHN print the composition and delivered fractions
+                # with different precision for each quantity on this deck.
+                for field, digits in [
+                    ("Diameter", 3),
+                    ("Specific Gravity", 2),
+                    ("Pct Sand", 1),
+                    ("Pct Silt", 1),
+                    ("Pct Clay", 1),
+                    ("Pct OM", 1),
+                    ("Fraction In Flow Exiting", 3),
+                ]:
+                    assert np.array_equal(
+                        np.round(direct[field].to_numpy(), digits),
+                        ref[field].to_numpy(),
+                    ), (key, field)
+            frames[key] = direct.to_pandas()
+            print(name, direct.num_rows)
+    assert not (output / "loss_pw0.txt").exists()
+    loss = Loss(output / "loss_pw0.txt")
+    assert (
+        len(loss.hill_tbl),
+        len(loss.chn_tbl),
+        len(loss.out_tbl),
+        len(loss.class_data),
+    ) == (3, 1, 11, 5)
+    assert loss.wsarea == loss.chn_tbl[0]["Contributing Area"] > 0.0
+    assert 0.0 < loss.outlet_fraction_under() < 1.0
+
+    # The HBP reader includes fixed-point storage rounding. All three hills
+    # use one daily record per physical date, including no-event baseflow.
+    passes = pq.read_table(dest / "reference.parquet").to_pandas()
+    passes["sub"] = passes.sbrunv + passes.drrunv
+    passes["yield_kg"] = passes.runvol * passes[
+        [f"sedcon_{i}" for i in range(1, 6)]
+    ].sum(axis=1)
+    passes["deposit"] = abs(passes.tdep)
+    events = tables["ebe_pw0"].to_pandas()
+    water = tables["chnwb"].to_pandas()
+
+    # The two routers can differ with identical HBP forcing. Record the
+    # difference at Forest EBE precision separately from writer correctness.
+    native = series(reference / "output/ebe_pw0.txt", "event")
+    keys = list(zip(events.year, events.julian, events.element_id, strict=True))
+    assert set(keys) == native.keys() and len(keys) == len(native)
+    for name, index in [("runoff_volume", 0), ("sediment_yield", 2)]:
+        printed = np.array([native[key][index] for key in keys])
+        direct = events[name].to_numpy()
+        delta = abs(printed - direct)
+        i = delta.argmax()
+        print(
+            name,
+            "Rust/Forest max",
+            delta[i],
+            "year/day/element",
+            *keys[i],
+            "values",
+            direct[i],
+            printed[i],
+            "totals",
+            direct.sum(),
+            printed.sum(),
+        )
+
+    # Sequential f64 summation versus independent grouped sums of nonnegative fluxes.
+    def check(a, b):
+        np.testing.assert_allclose(a, b, rtol=len(events) * np.finfo(float).eps, atol=0)
+
+    for prefix, years in [("all_years.", [1, 2, 3]), ("", [None])]:
+        for year in years:
+
+            def select(df, year=year):
+                return df if year is None else df[df.year == year]
+
+            def report(kind, prefix=prefix):
+                return select(frames[prefix + kind])
+
+            divisor = 3 if year is None else 1
+            grouped = select(passes).groupby("wepp_id").sum(numeric_only=True)
+            hills = report("hill").set_index("wepp_id")
+            for name, field in [
+                ("Runoff Volume", "runvol"),
+                ("Subrunoff Volume", "sub"),
+                ("Baseflow Volume", "gwbfv"),
+                ("Soil Loss", "tdet"),
+                ("Sediment Deposition", "deposit"),
+                ("Sediment Yield", "yield_kg"),
+            ]:
+                check(hills[name], grouped[field] / divisor)
+            channel = report("chn").iloc[0]
+            discharge = select(events).runoff_volume.sum() / divisor
+            sediment = select(events).sediment_yield.sum() / divisor / 1000
+            check(channel["Discharge Volume"], discharge)
+            check(channel["Sediment Yield"], sediment)
+            plane = select(water)
+            for name, field in [
+                ("Upland Charge", "UpStrmQ (mm)"),
+                ("Subsuface Flow Volume", "latqcc (mm)"),
+            ]:
+                check(
+                    channel[name],
+                    (plane[field] * plane["Area (m^2)"]).sum() / 1000 / divisor,
+                )
+            rain = plane["P (mm)"].sum() * 10 * loss.wsarea / divisor
+            hill_loss = hills["Soil Loss"].sum() / 1000
+            channel_loss = channel["Soil Loss"] / 1000
+            check(
+                report("out").value.iloc[:9],
+                [
+                    loss.wsarea,
+                    rain,
+                    0,
+                    discharge,
+                    hill_loss,
+                    channel_loss,
+                    sediment,
+                    sediment / loss.wsarea,
+                    sediment / (hill_loss + channel_loss),
+                ],
+            )
+            check(report("class_data")["Fraction In Flow Exiting"].sum(), 1)
+    weights = frames["all_years.chn"]["Sediment Yield"]
+    fractions = (
+        frames["all_years.class_data"]["Fraction In Flow Exiting"]
+        .to_numpy()
+        .reshape(-1, 5)
+    )
+    check(
+        frames["class_data"]["Fraction In Flow Exiting"],
+        np.average(fractions, axis=0, weights=weights),
+    )
+    print(
+        "WEPPpy LOSS area ha, average annual discharge m3, export tonnes",
+        loss.wsarea,
+        discharge,
+        sediment,
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("forest", type=Path)
@@ -143,6 +332,7 @@ def main():
     )
     tables = check_tables(output, True)
     compare_pass(output, tables["H.pass"], args.native)
+    check_loss(args.forest, runs, tables, args.native)
     text = dest / "text"
     subprocess.run([binary, "watershed", runs / "pw0.run", text], check=True)
     events = tables["ebe_pw0"]

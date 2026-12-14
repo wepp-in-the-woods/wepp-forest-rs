@@ -1,4 +1,5 @@
 //! Channel WSHIRS/TRNLOS and hourly local water balance for the fallow deck.
+pub(crate) use super::erosion::ErosionParticleClass;
 use super::{plant::Plant, soil::Column, solar, winter::Snow};
 use crate::event;
 use openwepp_climate_runtime_adapter::{SharedNoBreakpointForcing as Day, forest_event_shape};
@@ -280,8 +281,12 @@ impl Water {
             tsmf: profile.tsmf,
         })
     }
+    pub(crate) fn loss_particles(&self) -> Result<[ErosionParticleClass; 5], Box<dyn Error>> {
+        Ok(super::erosion::particles(&self.column.layers[0])?)
+    }
     pub fn particles(&self) -> Result<[(f64, f64, f64, f64); 5], Box<dyn Error>> {
-        Ok(super::erosion::particles(&self.column.layers[0])?
+        Ok(self
+            .loss_particles()?
             .map(|p| (p.dia_m * 3.281, p.spg, p.frac, p.fall_m_s * 3.281)))
     }
     pub fn prepare(

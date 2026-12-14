@@ -36,7 +36,9 @@ fn read(root: &Path, name: &str, n: usize) -> RecordBatch {
         .next()
         .transpose()
         .unwrap()
-        .unwrap_or_else(|| RecordBatch::new_empty(schema));
+        .unwrap_or_else(|| RecordBatch::new_empty(schema.clone()))
+        .with_schema(schema)
+        .unwrap();
     assert_eq!(batch.num_rows(), n);
     assert!(batches.next().is_none());
     batch
@@ -258,5 +260,51 @@ fn leap_year_storm_routes_into_the_same_interchange() {
         col::<Float64Array>(&ebe, "total_pollutant").null_count(),
         366
     );
+    let hills = read(dir, "loss_pw0.all_years.hill", 1);
+    assert_eq!(hills.schema().metadata()["schema_version"], "2");
+    assert_eq!(col::<Int16Array>(&hills, "year").value(0), 2000);
+    let hill = read(dir, "loss_pw0.hill", 1);
+    assert_eq!(hill.schema().metadata()["average_years"], "1");
+    assert_eq!(
+        values(&hill, "Runoff Volume"),
+        values(&hills, "Runoff Volume")
+    );
+    let channel = read(dir, "loss_pw0.all_years.chn", 1);
+    assert!(channel.column_by_name("Contributing Area").is_none());
+    let average = read(dir, "loss_pw0.chn", 1);
+    assert_eq!(col::<Int32Array>(&average, "wepp_id").value(0), 2);
+    assert_eq!(col::<Int32Array>(&average, "chn_enum").value(0), 1);
+    assert!(col::<Float64Array>(&average, "Total Pollutant").is_null(0));
+    let discharge: f64 = values(&ebe, "runoff_volume").iter().sum();
+    let tonnes = values(&ebe, "sediment_yield").iter().sum::<f64>() / 1000.;
+    assert_eq!(values(&channel, "Discharge Volume"), &[discharge]);
+    assert_eq!(values(&channel, "Sediment Yield"), &[tonnes]);
+    let yearly = read(dir, "loss_pw0.all_years.out", 9);
+    let out = read(dir, "loss_pw0.out", 11);
+    assert_eq!(
+        values(&out, "value")[0],
+        values(&average, "Contributing Area")[0]
+    );
+    assert_eq!(values(&yearly, "value")[3], discharge);
+    assert_eq!(values(&out, "value")[6], tonnes);
+    assert_eq!(col::<Float64Array>(&out, "value").null_count(), 2);
+    assert!(tonnes * 1000. > 2.205 * wepp_forest_rs::KG_PER_LB);
+    let classes = read(dir, "loss_pw0.class_data", 5);
+    let yearly_classes = read(dir, "loss_pw0.all_years.class_data", 5);
+    let fraction = "Fraction In Flow Exiting";
+    assert_eq!(
+        classes
+            .schema()
+            .field_with_name(fraction)
+            .unwrap()
+            .metadata()["units"],
+        ""
+    );
+    assert_eq!(
+        values(&classes, fraction),
+        values(&yearly_classes, fraction)
+    );
+    assert!((values(&classes, fraction).iter().sum::<f64>() - 1.).abs() <= 5. * f64::EPSILON);
+    assert!(!dir.join("output/loss_pw0.txt").exists());
     assert!(!dir.join("output/chan.out").exists());
 }
