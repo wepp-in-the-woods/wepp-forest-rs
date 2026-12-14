@@ -324,7 +324,10 @@ impl Column {
             let oca = 3.8 + 1.9 * clay * clay - 3.365 * sand
                 + 12.6 * solcon * clay
                 + 100. * om * (sand / 2.).powi(2);
-            let por = (2650. - bd) / 2650. * (1. - oca / 100.);
+            // SCON stores COCA in REAL. Both WATBAL paths subtract this
+            // rounded value from one when computing the drainage threshold.
+            let coca = 1. - oca / 100.;
+            let por = (2650. - bd) / 2650. * coca;
             let cpm = 1. - rock * bd / (rock * bd + 2650. * (1. - rock));
             let mut wp = raw_wp * cpm;
             let mut theta_fc = raw_fc * cpm;
@@ -393,8 +396,8 @@ impl Column {
                             - 1.4 * om),
                 ),
                 lateral_k: lateral_conductivity / last_width,
-                coca: 1. - oca / 100.,
-                threshold: fc + oca / 100. * dz,
+                coca,
+                threshold: fc + (1. - coca) * dz,
                 hk: if floored {
                     0.
                 } else {
@@ -1242,6 +1245,54 @@ probe
                 assert!((f64::from(column.percolate(0.)) - expected).abs() < 1e-9);
             }
         }
+    }
+
+    #[test]
+    fn p351_hourly_drainage_uses_the_stored_air_correction() {
+        // Forest 77f6f327f, SCON and WATBAL_HOURLY, OFE 3. Start each
+        // check from the native stocks entering the first hour.
+        let profile = input::parse_soil(
+            "7778\nKlickitat\n1 0\n'Klickitat' 'ST-L' 5 .16 .75 1000000 .0001 1\n\
+             200 1.3 100 10 .4 .224 39.2 23.5 4.5 20 53.8\n\
+             380 1.3 32.4 10 .4 .224 39.2 23.5 4.5 20 53.8\n\
+             1040 1.3 32.4 1 .294 .168 33.5 30 1.75 17.5 70.55\n\
+             1320 1.3 32.4 1 .23 .104 39.2 23.5 .25 12.5 74.35\n\
+             1600 1.52 21.3038 1 .1958 .0815 66.8 7 7 11.3 55.5\n1 10000 .001\n",
+            Default::default(),
+        )
+        .unwrap();
+        let mut column = Column::new(&profile, 0, true).unwrap();
+        let slope = 0.456735522_f32.tan();
+        // 2020/001. Only the bottom layer can drain.
+        column.percolate(8.35179875e-4);
+        let (lat, returned, _) = column.drain_hourly(1.99388489e-2, slope, 65.56, None);
+        assert_eq!(lat, 4.73422870e-6);
+        assert_eq!(returned, 0.);
+        assert_eq!(column.layers[9].threshold, 1.82759445e-2);
+
+        // 2021/034. The second layer is just below saturation. The first
+        // layer must keep its water while the second supplies lateral flow.
+        let stocks = [
+            0.0231232699,
+            0.0344485193,
+            0.0695467368,
+            0.0816313699,
+            0.0816342235,
+            0.0816362575,
+            0.0876989439,
+            0.0829364881,
+            0.0736684129,
+            0.0736689344,
+        ];
+        for (layer, stock) in column.layers.iter_mut().zip(stocks) {
+            layer.st = stock;
+        }
+        column.percolate(7.15823495e-4);
+        let (lat, returned, _) = column.drain_hourly(6.13884768e-3, slope, 65.56, None);
+        assert_eq!(lat, 1.33868004e-3);
+        assert_eq!(returned, 0.);
+        assert_eq!(column.layers[0].st, 0.0229695141);
+        assert_eq!(column.layers[1].st, 0.0331187956);
     }
 
     #[test]
