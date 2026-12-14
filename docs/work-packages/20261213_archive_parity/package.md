@@ -1,6 +1,12 @@
 # Full archive parity
 
-**In progress.** The [Barred Pro P28](p28.md) dry-canopy fix
+**In progress.** The [McCall snow density correction](mccall.md)
+reduced the largest daily profile gaps on 87 and 53 from 0.7534
+and 0.36318 mm to 0.005 mm each. On 71 the daily runoff maximum
+fell from 0.012547 to 0.000006 mm. All 1,642 water-only histories
+now have maximum daily profile gaps at or below 0.0213 mm.
+
+The [Barred Pro P28](p28.md) dry-canopy fix
 reduced the largest daily runoff gap on 419 from 0.01826 to
 0.000006 mm. [Hoytville 1605](hoytville.md) now matches all
 1,826 native tile withdrawals before output rounding. Preserving the
@@ -109,8 +115,9 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [active surface frost](front_impact.csv),
 [uptake stress](stress_impact.csv),
 [canopy storage](canopy_impact.csv),
-[daily Penman ET](penman_impact.csv) and
-[Hoytville soil, residue and winter precision](hoytville_impact.csv).
+[daily Penman ET](penman_impact.csv),
+[Hoytville soil, residue and winter precision](hoytville_impact.csv) and
+[McCall snow density and lateral flow](mccall_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -205,7 +212,7 @@ cmp "$pkg/status.csv" "$work/archive/status.csv"
 cmp "$pkg/metrics.csv" "$work/archive/metrics.csv"
 ```
 
-For the current comparison use Rust `6950b2f151117b8617f751b9a8efaad2a9dc29a2`,
+For the current comparison use Rust `016a86f1f18c7a2d1dcacc4539894932d59fdd33`,
 Forest `cf5f9ddac6ffef8ef74bdda574194024524b6591` and WEPP-WQ
 `f2a99bf7906db066763f27a8f0bbb65ce84750c3`. Use the same run
 and comparison commands through the status check. Replace the
@@ -220,10 +227,9 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Check the leading water-only storage gaps on 87 (0.7534 mm on
-   7/127) and 53 (0.36318 mm on 8/163), then runoff on 71
-   (0.012547 mm on 2/144).
-   Keep 726, 666,
+1. Trace the largest water-only profile gap on [P126, 726](barred.md)
+   (0.0213 mm on 2020/138) and runoff on P12, 612 (0.0086785 mm
+   on 2020/365). Keep 666,
    [tile 1608](bottom_freeze.md#corrected-replay), B2, alfalfa,
    1530 and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on

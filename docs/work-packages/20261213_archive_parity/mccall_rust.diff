@@ -1,0 +1,18 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -1291,0 +1292 @@
++                eprintln!("I {year} {julian} {} {fin}", hour + 1);
+@@ -1335,0 +1337 @@
++                eprintln!("L {lat} {}", column.layers[9].st);
+--- a/src/continuous/soil.rs
++++ b/src/continuous/soil.rs
+@@ -780,0 +781,2 @@
++        eprintln!("P {wet_depth} {} {} {} {}", self.layers[1].st,
++            self.layers[1].ul, self.layers[6].st, self.layers[6].ul);
+--- a/src/continuous/winter.rs
++++ b/src/continuous/winter.rs
+@@ -156,2 +156,4 @@
+             *release += rain;
++            eprintln!("W {} {j} {hour} {temp} {radiation} {snow} {release} {} {}",
++                day.year, self.depth, self.density);
+         }

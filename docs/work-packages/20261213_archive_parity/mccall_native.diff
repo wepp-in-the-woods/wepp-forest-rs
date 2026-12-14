@@ -1,0 +1,20 @@
+--- a/src/winter.for
++++ b/src/winter.for
+@@ -384,0 +385,3 @@
++         write(6,*) "W",year,sdate,hour,hrtemp,hradmj,
++     1     hrsnow(hour),hrrain(hour)+wmelt(1),
++     2     snodpy(1),densg(1)
+--- a/src/watbal_hourly.for
++++ b/src/watbal_hourly.for
+@@ -489,0 +490 @@
++        write(6,*) "I",year,sdate,ii,fin
+@@ -724,0 +726,2 @@
++        write(6,*) "P",fcdep,st(2,1),ul(2,1),
++     1     st(7,1),ul(7,1)
+@@ -796,0 +800,4 @@
++          if(year.eq.1.and.sdate.eq.1.and.ii.eq.1)
++     1      write(6,*) "K",radinc(1),fslope,st(10,1),drfc(10),
++     2       ul(10,1),dg(10,1),ui_ssh(10,1),slplen(1),
++     3       latqcc
+@@ -890,0 +898 @@
++        write(6,*) "L",ui_lfcrf(ii),st(10,1)
