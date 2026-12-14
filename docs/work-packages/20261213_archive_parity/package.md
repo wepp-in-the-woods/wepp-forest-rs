@@ -1,8 +1,8 @@
 # Full archive parity
 
-**Held for Forest.** [Mdobre P580](p580.md) consumes nine-day-old
-upstream soil moisture in GRNA. The event-only control restores
-0.54921 mm of storage. Production results remain unchanged.
+**Active.** [Mdobre P580](p580.md#corrected-replay) now uses
+current upstream moisture in Forest GRNA. The repair restores
+0.549210 mm of storage. No other record changed in two replays.
 
 [Mallorca P32](p32.md) now locates deposition from
 the load at the last supported point. The largest daily gap fell
@@ -147,8 +147,9 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [McCall snow density and lateral flow](mccall_impact.csv),
 [P12 bottom thaw](p12_impact.csv),
 [P126 residue cover](p126_impact.csv),
-[Mallorca short reaches](p56_impact.csv) and
-[Mallorca deposition onset](p32_impact.csv).
+[Mallorca short reaches](p56_impact.csv),
+[Mallorca deposition onset](p32_impact.csv) and
+[Mdobre opening moisture](p580_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -243,8 +244,8 @@ cmp "$pkg/status.csv" "$work/archive/status.csv"
 cmp "$pkg/metrics.csv" "$work/archive/metrics.csv"
 ```
 
-For the current comparison use Rust `5ff4f55c6f0962cb3b040e4e99a9e95bb730fcd3`,
-Forest `156049ba192c9fd08190735b5ceaf55d9bd10d31` and WEPP-WQ
+For the current comparison use Rust `bc8cf3d9d5721a15b685034092423dc759daccf5`,
+Forest `076cfc22597e92e5ba6fd8151b5cc6797dfd05ba` and WEPP-WQ
 `f2a99bf7906db066763f27a8f0bbb65ce84750c3`. Use the same run
 and comparison commands through the status check. Replace the
 baseline metrics comparison with
@@ -258,8 +259,8 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Resolve the [P580 Forest storage defect](p580.md) before
-   continuing peak and sediment comparisons on 1328.
+1. Trace [P580 equivalent alpha](p580.md#next-action) at QINF entry
+   with matched lengths and local coefficients on 1328.
    For water balance, 636 on 1993/123 has 625.65 versus 625.6378 mm
    of profile water. Keep 666,
    [tile 1608](bottom_freeze.md#corrected-replay), B2, alfalfa,
@@ -302,7 +303,8 @@ Retain snow.txt, wepp_ui.txt, tc.txt, pmetpara.txt, gwcoeff.txt,
 chan.inp and chntyp.txt. Replay all 10,960 OFE-days with
 `--only 1328`. No chemistry is enabled.
 
-At Rust `5ff4f55`, all three maxima below occur on OFE 5,
+Before the [Forest storage repair](p580.md#corrected-replay),
+at Rust `5ff4f55`, all three maxima below occur on OFE 5,
 2025/352 (simulation year 6, 18 December). The sums cover all
 OFE-days and do not represent outlet totals.
 
