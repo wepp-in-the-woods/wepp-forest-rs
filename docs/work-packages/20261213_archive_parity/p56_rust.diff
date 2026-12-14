@@ -1,0 +1,10 @@
+--- a/src/continuous/erosion.rs
++++ b/src/continuous/erosion.rs
+@@ -322,2 +322,7 @@
+     )?;
++    eprintln!("W {runoff} {peak} {} {} {} {} {spacing} {width} {gradient} {}",duration,intensity.effdrr_s,result.qout_m2_s,route_length,slopes.slpend);
++    eprintln!("A {} {} {} {} {detachment}",adj.kiadjf,adj.kradjf,adj.tcadjf,intensity.effint_m_s);
++    eprintln!("T {} {} {} {} {}",hydraulics.shrsol_pa,hydraulics.shrend_pa,transport.tcend_kg_s_m,transport.ktrato,erosion_falvel(gravity,diameter));
++    eprintln!("P {} {} {} {} {}",result.eta,result.taucn,result.theta,result.phi,result.qostar);
++    eprintln!("L {:?}",result.load);
+     let friction = 1.11

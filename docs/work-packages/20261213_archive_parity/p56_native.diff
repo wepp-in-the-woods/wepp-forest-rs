@@ -1,0 +1,25 @@
+--- a/src/erod.for
++++ b/src/erod.for
+@@ -147,2 +147,4 @@
+      1      xb,xe,ldbeg,ldtry,ndep,xdbeg)
++          write(6,*) "SHORT",xb,xe,a,b,c,atc,btc,ctc,eata,
++     1       tauc,theta,ktrato,qostar,ilast,ldbeg,ldtry,ndep
+           if (ndep.ne.0) then
+--- a/src/param.for
++++ b/src/param.for
+@@ -633,2 +633,9 @@
+ c
++         write(6,*) "W",runoff(iplane),peakro(iplane),
++     1    effdrn(iplane),effdrr(iplane),qout,cntlen(iplane),
++     2    rspace(iplane),width(iplane),cnslp(iplane),slpend(iplane)
++         write(6,*) "A",kiadjf(iplane),kradjf(iplane),
++     1    tcadjf(iplane),effint(iplane),detinr
++         write(6,*) "T",shrsol,shrend,tcend,ktrato,veleff
++         write(6,*) "P",eata,tauc,theta,phi,qostar
+       return
+--- a/src/sloss.for
++++ b/src/sloss.for
+@@ -165,2 +165,3 @@
+ c
++         write(6,*) "L",(load(j),j=1,101)
+       dslod1 = load(1) * effdrn(iplane) * tcend * width(iplane) /
