@@ -1,10 +1,10 @@
 # Full archive parity
 
-**On hold for Forest.** [P21, archive 1471](p21.md) retains
-the harvested barley's adjusted harvest index through fallow.
-A one-call GROW control on 1992/040 reproduces Rust's canopy and
-leaf area on OFE 2. The 2005 runoff and 2006 drainage maxima are
-still open. Neither production model has changed.
+**In progress.** Forest now clears the [annual harvest index and peak
+after harvest](p21.md#corrected-replay). On P21 the largest daily
+runoff and deep percolation gaps fell to 0.000021 and 0.00005102 mm.
+All 1,674 outcomes held. Rust already reset the stand and its daily
+outputs are unchanged.
 
 [Grand Lake 1526 and 1503](skid.md) now include
 the thawed soil above the last frozen cell in the heat path. The
@@ -71,8 +71,9 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [local conductivity](frsoil_impact.csv),
 [drainage thresholds](air_impact.csv), [solar forcing](solar_impact.csv),
 [bottom freezing](bottom_impact.csv),
-[hillslope melt interception](p43_impact.csv) and
-[surface thaw resistance](skid_impact.csv).
+[hillslope melt interception](p43_impact.csv),
+[surface thaw resistance](skid_impact.csv) and
+[annual harvest index](hia_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -174,14 +175,12 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. After authorization, repair the [annual harvest index carryover](p21.md#repair-boundary)
-   in Forest and verify Rust. Replay [Symptomatic Plenty P21](../../../diagnostics/hillslopes/cloud/sy/symptomatic-plenty/wepp/runs/p21.run),
-   archive 1471, from 1990 through 2010. On OFE 2, 2005 day 356, the
-   largest remaining water-only daily Q gap is 0.072784 mm
-   (5.900307 vs 5.973091 mm). The largest deep percolation gap
-   also occurs on this OFE, 0.176488293 mm on 2006 day 169.
-   Compare entering stocks and drainage with nearby
-   [1473](p43.md#full-archive-results). Keep 413, 728,
+1. Replay [Barred Pro P22](../../../diagnostics/hillslopes/cloud/ba/barred-pro/wepp/runs/p22.run)
+   from the start. Archive 413 has the largest remaining daily
+   water-only Q gap, 0.07013264 mm on OFE 1, 1993/073
+   (Forest 0.5173659, Rust 0.44723326 mm). Compare forcing,
+   entering stocks and runoff generation before routing. The full
+   sums are 16110.7492157 and 16110.6788796 mm. Keep 728,
    [tile 1608](bottom_freeze.md#corrected-replay), B2, alfalfa,
    1530 and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on
