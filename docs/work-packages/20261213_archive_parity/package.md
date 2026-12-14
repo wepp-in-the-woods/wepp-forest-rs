@@ -1,8 +1,13 @@
 # Full archive parity
 
-**Held for Forest review.** [Pullman 1429](pullman.md) reproduces
-MLTBTM storing more liquid than the open cell volume. The Rust
-equivalent also uses open thickness to decide where meltwater goes.
+**Held for Forest review.** [P144, archive 744](p144.md) reproduces
+a negative frozen-zone water reserve after surface thaw clears the cell.
+The same isolated input fails in both native revisions.
+
+[Pullman 1429](pullman.md) now respects available pore space in both
+models. Its maximum daily runoff gap fell from 0.79836 to 0.0011054 mm.
+Rust also preserves a thawed surface when pond refreezing consumes
+the full hour on regional tile P2. All 1,674 outcomes were retained.
 
 Rust now carries [surface thaw](thaw.md) past cells
 with trace ice and follows the surface flag above deeper frost.
@@ -24,7 +29,8 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [metrics.csv](metrics.csv) by ID and field, in order from
 [rain timing](rain_impact.csv), [Charleston heat recovery](heat_impact.csv),
 [return flow](return_impact.csv), [Grand Lake](freeze_impact.csv),
-[roads](roads_impact.csv) and [surface thaw](thaw_impact.csv).
+[roads](roads_impact.csv), [surface thaw](thaw_impact.csv) and
+[thaw capacity and refreezing](melt_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -126,12 +132,11 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Resolve the [bottom thaw capacity violation](pullman.md) before
-   resuming parity work. Check water and energy conservation on
-   1986/43 hour 22 and 1990/361 hour 24, then replay Pullman from 1986.
-   Keep B2, alfalfa, 1530, the 0.0774766 mm
-   daily runoff difference on skid sandy loam 1526 and smaller
-   residuals open.
+1. Resolve the [P144 overdraw](p144.md) before resuming parity
+   work. Verify both frozen stocks, return of ponded water and the
+   entire history through 2009/365. Keep B2, alfalfa, 1530, the
+   0.093169 mm daily runoff difference on skid sandy loam 1526
+   and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on
    [Palouse 1639](stress/README.md) through day 151. Watershed
    routing needs separate checks. The archive does not exercise
