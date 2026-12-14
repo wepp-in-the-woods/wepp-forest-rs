@@ -1,10 +1,11 @@
 # Full archive parity
 
-**Held for Forest review.** [Palouse 223 P2](palouse.md) reproduces
-a partial thaw defect in Forest and Rust. Both models melt ice
-without moving the front at or below 1 mm of calculated retreat.
-On year 19 day 7, one such decision changes day 28 runoff by
-0.0037407 mm in a scratch control. Production code is unchanged.
+**In progress.** [Partial thaw and the Rust freezing front](palouse.md#corrected-replay)
+are corrected. The largest daily runoff gap on Palouse 223 P2 fell
+from 0.01854907 to 0.0007067 mm. The two full passes agreed on
+all 1,674 controls and 20,064 metrics. Annual and daily results
+changed materially on some frozen soils. See the event and total
+comparisons before reusing the old baseline.
 
 [Uniform melt](barred.md#corrected-replay) is
 corrected in Forest and Rust. The largest daily runoff gaps on
@@ -84,8 +85,9 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [bottom freezing](bottom_impact.csv),
 [hillslope melt interception](p43_impact.csv),
 [surface thaw resistance](skid_impact.csv),
-[annual harvest index](hia_impact.csv) and
-[uniform melt](uniform_impact.csv).
+[annual harvest index](hia_impact.csv),
+[uniform melt](uniform_impact.csv) and
+[partial thaw](retreat_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -187,10 +189,12 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Review [MLTBTM, MLTTP and Rust thaw_front](palouse.md)
-   against the uniform-cell energy budget. After correction, replay
-   archive 1596 from year 1 and reassess the 0.01854907 mm maximum
-   daily runoff gap on OFE 1, year 19 day 28. Keep 726, 666,
+1. Trace [Fractious Injustice P114](../../../diagnostics/hillslopes/cloud/fr/fractious-injustice/wepp/runs/p114.run)
+   from 1986 to 1996/039. Archive 714 has the largest water-only
+   daily runoff gap at 0.029986 mm. Compare entering ice and
+   conductivity first. Check profile storage and transpiration on
+   633 through 2010/195 and daily tile 1605 through 2016/137.
+   Keep 726, 666,
    [tile 1608](bottom_freeze.md#corrected-replay), B2, alfalfa,
    1530 and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on

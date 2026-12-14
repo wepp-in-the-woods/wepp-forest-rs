@@ -1,6 +1,6 @@
 # Palouse 223 P2 and the 1 mm thaw cutoff
 
-**Held for Forest review.** Both models melt ice without moving the
+**[Corrected in both models](#corrected-replay).** Both parents melt ice without moving the
 front when the calculated partial retreat is at most 1 mm. A single
 such decision on year 19 day 7 changes runoff three weeks later.
 The earlier soil histories already differ. This trace isolates one
@@ -124,8 +124,101 @@ defect. Observer WAT, ELEMENT and Rust daily outputs must match the
 clean replay byte for byte. See `probe.log`, `matched.log`, `trace`
 and each lane's `1596/forest/log` and `metrics.csv`.
 
-Next, use the same energy fraction for ice and frozen thickness on
-both faces. Check melt routing, held water and frozen-zone reserves
-against the actual opened volume. Replace the historical Rust cutoff
-expectation with the uniform-cell invariant, then replay both full
-histories before assessing the remaining gap.
+## Corrected replay
+
+[Forest work package](https://github.com/wepp-in-the-woods/wepp-forest/blob/28b81edd1541d9d4ab5adf8d42e2f981ede3d951/docs/work-packages/20261213_thaw_retreat/package.md)
+at verified remote default `28b81edd1541d9d4ab5adf8d42e2f981ede3d951`
+has the production sources from `6958d7bf3b133b2e38e9783665afc0282c170377`.
+Rust `b3aecd003c14cd513fb74fdb2223e9b3c346d1c2` applies the same
+energy fraction to ice and front retreat. Each face mixes melt,
+held water and the exposed share of the layer reserve over the
+new open volume, then routes excess according to capacity.
+When a displacement rounds away in a closed cell, the melt still
+moves to storage. No minimum partial retreat or residual ice
+cutoff remains in the thaw update.
+
+The native parent fails 15 of 26 controls. Accepting equality
+alone still fails 13. Both corrected routines pass at -O0 and
+-O2. On all 26 calls the [matched check](retreat_match.sh) found
+identical single-precision frozen depth, ice, open liquid fraction,
+held water, reserve, reserve depth and frost flag in Rust and
+Forest. The original P2 call now leaves 7.98126776 mm frozen.
+Replaying the entire history changes the entering state as well.
+
+| P2, OFE 1 | Forest parent | Rust parent | Forest corrected | Rust corrected |
+|---|---:|---:|---:|---:|
+| Runoff 5/019, mm | 0 | 0 | 13.92566 | 13.925655 |
+| Runoff 19/028, mm | 0.5544671 | 0.57301617 | 0.5448992 | 0.544896 |
+| Total runoff, mm | 703.739201591 | 703.759179599 | 785.30549552 | 785.304956152 |
+
+The largest Forest change occurs on 5/019. Both histories supply
+19.892028 mm liquid. Entering first-layer FRZW rises from 0.879656
+to 1.877597 mm and effective conductivity falls from 1.37937349e-7
+to 1.79965853e-9 m/s. The corrected models' largest daily runoff gap
+is 0.0007067 mm on 13/026 (1.838866 vs 1.8381593 mm). Maximum
+profile water difference is 0.0057 mm on 30/358 (240.06 vs 240.0543
+mm). Stock sums are 2585382 and 2585381.47494 mm-days.
+
+### Rust freezing front
+
+The first candidate fixed only thaw. On P2 its maximum daily gap
+rose to 0.1584097 mm on 11/363 (3.815797 vs 3.9742067 mm).
+[Palouse P3](../../../diagnostics/hillslopes/cloud/pa/palouse-harvest-local-20261202/wepp/runs/p3.run)
+made the cause clearer. Archive 1341 covers 2008–2013, one OFE,
+hourly 7778 soil, KSFLAG 1, restrictive footer `1 10000.0 0.01`,
+management 98.4 and MOSCOW U OF I ID forcing. Retain chan.inp,
+chntyp.txt, gwcoeff.txt, pmetpara.txt, tc.txt and wepp_ui.txt.
+
+At entry to 2009/345 hour 20, the surface cell has a 0.081593 mm
+opening and the lower front is 28.635848 mm deep in cell 3.
+Surface and lower heat fluxes are −10.361381 and 9.974612 W/m².
+Forest FRZNG branch 1 advances cell 3 to 8.650364 mm frozen.
+Rust took the first open cell, refreezing the surface to 9.932751 mm
+and leaving cell 3 at 8.635849 mm. That changed the next branch.
+Rust now locates the active front as FROSTN and FRZNG do and proceeds
+downward from there. Branch 2 separately uses Forest's strict
+surface restart rule above 1 mm. Its basis is undocumented. The
+focused test brackets that decision and keeps it separate from melt.
+
+All 382 hourly branch decisions matched over days 335–351 after
+replaying the preceding history. The peak daily runoff difference
+on 2009/350 fell from 2.9462416 mm (7.60656 vs 4.6603184) to
+0.000006 mm (7.60656 vs 7.606566). Over 2,192 dates the corrected
+totals are 15.60332 and 15.6033264 mm. The test
+`palouse_bottom_freezing_advances_below_the_shallow_surface_opening`
+replays that three-cell state with the captured forcing.
+
+### Archive verification
+
+Run from the Rust root with FOREST and WQ set as in the
+[build procedure](../20261213_hillslope_support/performance.md#reproduce).
+Use the revisions above and WEPP-WQ `f2a99bf7906db066763f27a8f0bbb65ce84750c3`.
+Rebuild both native executables used by the archive. The three Cook
+fallbacks run the chemistry host with configuration disabled. An
+older host left 2.403458 mm runoff difference on 1484. Rebuilding
+with the fixed Forest reduced it to 0.000004 mm.
+
+```bash
+pkg=docs/work-packages/20261213_archive_parity
+cargo fmt --all --check
+cargo test --workspace --locked
+cargo build --release --locked
+bash "$pkg/retreat_match.sh" "$work/matched" "$FOREST"
+python3 -B "$pkg/run.py" "$work/archive" "$work/src/wepp_hill" \
+    "$work/binary/wepp_hill" target/release/wepp-forest-rs --jobs 24
+python3 -B "$pkg/compare.py" "$work/archive"
+cmp "$pkg/status.csv" "$work/archive/status.csv"
+sha256sum "$work/archive/metrics.csv"
+```
+
+All 377 workspace tests passed. Both complete passes reproduced the
+expected statuses and the metrics digest
+`30ce1058d18d63fc2befdc92230a8382bfd52fdbd30d6d27b4a266ea1aff193c`.
+[3,282 updated rows](retreat_impact.csv) cover 365 controls.
+The largest water-only daily runoff gap is now 0.029986 mm on 714
+in 1996/039 (12.97854 vs 12.948554 mm, totals 567.94629752 and
+567.91608261 mm). Profile water gaps grew to 1.00498 mm on 633
+and 0.71175 mm on 1605. Coupled chemistry remains open. On 1623,
+the 2015/193 runoff gap rose from 4.595955 to 6.078407 mm. Forest
+reports 26.06011 mm and Rust 19.981703 mm, with full sums of
+442.758288438 and 437.100148469 mm.
