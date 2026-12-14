@@ -12,6 +12,39 @@ pub(super) struct Rain {
     pub ip: f32,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct Weather {
+    pub overhead: f32,
+    pub melt: bool,
+}
+
+impl Weather {
+    // CONTIN sets NOMELT for the hillslope. Inside IRS, IDAT receives
+    // every positive local melt, including amounts below that trigger.
+    pub fn starts_irs(self) -> bool {
+        if self.melt {
+            self.overhead > super::winter::TRACE_LIMIT
+        } else {
+            self.overhead > 0.
+        }
+    }
+
+    pub fn intercept(
+        self,
+        irs_active: bool,
+        carry: f32,
+        capacities: impl FnOnce() -> (f32, f32),
+    ) -> (f32, f32, f32) {
+        if irs_active && self.overhead > 0. {
+            let (plant, residue) = capacities();
+            super::interception::allocate(self.overhead, carry, plant, residue)
+        } else {
+            // No IDAT stores. ROCHEK still sees local water and carry.
+            (0., 0., self.overhead + carry)
+        }
+    }
+}
+
 pub(super) struct Storm {
     pub shape: Vec<(f32, f32)>,
     pub depth: f32,
@@ -93,6 +126,64 @@ impl Transfer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn p43_downstream_melt_activates_upstream_interception() {
+        // Forest IDAT, year 38 day 329, OFEs 1 and 3. All depths in m.
+        let upstream = Weather {
+            overhead: 9.45173379e-5,
+            melt: true,
+        };
+        let downstream = Weather {
+            overhead: 2.23713089e-3,
+            melt: true,
+        };
+        let active = [upstream, downstream].into_iter().any(Weather::starts_irs);
+        assert!(!upstream.starts_irs());
+        assert!(active);
+        assert_eq!(
+            upstream.intercept(active, 0., || (8.37212778e-4, 0.)),
+            (upstream.overhead, 0., 0.)
+        );
+        // On day 338 OFE 9 also intercepts the entire local supply.
+        let nine = Weather {
+            overhead: 7.23084449e-5,
+            melt: true,
+        };
+        assert_eq!(
+            nine.intercept(true, 0., || (8.37212778e-4, 0.)),
+            (nine.overhead, 0., 0.)
+        );
+    }
+
+    #[test]
+    fn trace_melt_alone_skips_idat_and_preserves_local_supply() {
+        let trace = Weather {
+            overhead: super::super::winter::TRACE_LIMIT,
+            melt: true,
+        };
+        let dry = Weather {
+            overhead: 0.,
+            melt: true,
+        };
+        let active = [trace, dry].into_iter().any(Weather::starts_irs);
+        assert!(!active);
+        assert_eq!(
+            trace.intercept(active, 0., || unreachable!()),
+            (0., 0., trace.overhead)
+        );
+        assert!(
+            Weather {
+                melt: false,
+                ..trace
+            }
+            .starts_irs()
+        );
+        assert_eq!(
+            dry.intercept(true, trace.overhead, || unreachable!()),
+            (0., 0., trace.overhead)
+        );
+    }
 
     #[test]
     fn roads_return_flow_uses_growth_between_the_two_friction_calls() {

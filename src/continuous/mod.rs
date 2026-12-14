@@ -92,7 +92,6 @@ impl<'a> CropPhase<'a> {
 
 #[derive(Clone, Default)]
 struct Transfer {
-    depletion_applied: bool,
     hourly_volume: [f32; 24],
     hourly_return_volume: [f32; 24],
     surface_volume: f32,
@@ -113,6 +112,47 @@ struct Transfer {
     storm_duration: f32,
     melt_length: f32,
     melt_volume: [f32; 24],
+}
+
+// Stocks shared by the pre-event and routing passes on each OFE.
+struct PlaneState {
+    column: soil::Column,
+    plant: plant::Plant,
+    cover_state: plant::ResidueCover,
+    annual_state: annual::Annual,
+    perennial: Option<perennial::Perennial>,
+    pack: winter::Snow,
+    frost: Option<frost::Frost>,
+    routing_spacing: f32,
+    kinetic_energy: f32,
+}
+
+// CONTIN finishes WINTER and IRRIG before IRS starts at the divide.
+struct PreparedDay<'a> {
+    phase: CropPhase<'a>,
+    rap_day: Option<rap::Day<'a>>,
+    means: (f32, f32),
+    mean: f32,
+    w: f32,
+    residue_events: Vec<wq::Residue>,
+    surface: event::Surface,
+    contour: Option<contour::Contour>,
+    cover: f32,
+    sky: solar::SunmapResult,
+    ridge_height: f64,
+    age: f32,
+    erosion_frost: erosion::ErosionFrostRegime,
+    ks: f32,
+    suction: f32,
+    min_perc: f32,
+    storm_duration: f32,
+    hourly: [f32; 24],
+    rain_m: f32,
+    natural: f32,
+    application: irrigation::Application,
+    furrow: furrow::Event,
+    furrow_inflow: f32,
+    weather: forcing::Weather,
 }
 
 struct Daily {
@@ -146,7 +186,6 @@ struct Daily {
     terminating_ponds: Option<bool>,
     duration: f32,
     melt: bool,
-    irs_weather: bool,
     q: f32,
     upstream: f32,
     winter_trace: f32,
@@ -348,7 +387,7 @@ pub fn run_output(
         pack.density = 100.; // INIDAT initializes the existing pack separately from fresh snow.
         let albedo = profile.ofes[index].salb as f32;
         let cec = profile.ofes[index].layers[0].cec_meq_100g as f32;
-        let mut kinetic_energy = ini.residue_line[0] as f32 * 15.;
+        let kinetic_energy = ini.residue_line[0] as f32 * 15.;
         // SCON enables cropland Ks adjustments when it estimates surface conductivity.
         let estimated_surface_ks = profile.datver == input::SoilDatver::V2006_2
             && profile.ofes.iter().any(|ofe| ofe.avke <= 0.);
@@ -536,7 +575,7 @@ pub fn run_output(
         let dynamic_perennials =
             rap.is_some() || crops.iter().flatten().any(CropPhase::needs_daily_updates);
         let mut temperatures = perennial::TemperatureHistory::default();
-        let mut perennial = None;
+        let perennial = None;
         let mut annual_state = annual::Annual::default();
         if first_perennial.is_some() && dynamic_perennials {
             annual_state.water_stress = 1.;
@@ -559,20 +598,41 @@ pub fn run_output(
         let snow_params = &snow_params;
         let schedule = &schedule;
         let mut prior_irrigation = 0.;
-        let mut routing_spacing = spacing;
+        let routing_spacing = spacing;
         // Carry closing stocks across calendar years, including water held
         // outside the profile by interception and the winter routine.
         let mut stored = f64::from(column.total()) + f64::from(pack.swe());
         let mut ifrost = erosion::ErosionIfrostCarry::unfrozen();
-        let step = move |d: &openwepp_climate_runtime_adapter::SharedNoBreakpointForcing,
-                         year: usize,
-                         julian: i32,
-                         width: f32,
-                         nutrient_limit: Option<f32>,
-                         transfer: &mut Transfer,
-                         previous_temp: &mut f32,
-                         inverse_origin: &mut f64|
-              -> Result<Daily, Box<dyn Error>> {
+        let state = PlaneState {
+            column,
+            plant,
+            cover_state,
+            annual_state,
+            perennial,
+            pack,
+            frost,
+            routing_spacing,
+            kinetic_energy,
+        };
+        let prepare = move |state: &mut PlaneState,
+                            d: &openwepp_climate_runtime_adapter::SharedNoBreakpointForcing,
+                            year: usize,
+                            julian: i32,
+                            width: f32,
+                            depletion_applied: &mut bool,
+                            previous_temp: &mut f32|
+              -> Result<PreparedDay, Box<dyn Error>> {
+            let PlaneState {
+                column,
+                plant,
+                cover_state,
+                annual_state,
+                perennial,
+                pack,
+                frost,
+                routing_spacing,
+                kinetic_energy,
+            } = state;
             let w = (spacing - width) / spacing;
             let phase = *crops[year - 1]
                 .iter()
@@ -585,24 +645,23 @@ pub fn run_output(
                 contour,
                 crop_type,
                 crop,
-                coefficients,
                 surface: tillage,
                 fallow,
                 heat_units,
                 ..
             } = phase;
             let rap_day = rap.map(|run| run.day(index, crop_type, year, julian, burn_code));
-            let mut contour = contour.filter(|row| row.active(julian as usize));
+            let contour = contour.filter(|row| row.active(julian as usize));
             // CONTIN restores field spacing before SOIL on inactive days.
             if contour.is_none() {
-                routing_spacing = spacing;
+                *routing_spacing = spacing;
             }
             if perennial_dates.is_some() && dynamic_perennials {
                 perennial.get_or_insert_with(|| {
                     if year == 1 && julian == 1 {
-                        perennial::Perennial::new(&plant, crop, heat_units)
+                        perennial::Perennial::new(plant, crop, heat_units)
                     } else {
-                        perennial::Perennial::from_annual(&annual_state)
+                        perennial::Perennial::from_annual(annual_state)
                     }
                 });
             } else if let Some(prior) = perennial.take() {
@@ -746,9 +805,9 @@ pub fn run_output(
                         }
                     }
                 }
-                cover_state.cover(&mut plant, w)
+                cover_state.cover(plant, w)
             } else {
-                cover_state.advance(&mut plant, w)
+                cover_state.advance(plant, w)
             };
             let mut width = width;
             soil_management.advance(
@@ -764,7 +823,7 @@ pub fn run_output(
                 if ini.rtyp == 1 {
                     width = 0.;
                 }
-                kinetic_energy = 0.;
+                *kinetic_energy = 0.;
             }
             let cover = w * inter + (1. - w) * rill;
             let sky = solar::sunmap(d.rad as f32, julian, geo);
@@ -795,9 +854,9 @@ pub fn run_output(
                 } else {
                     cover
                 };
-                let sealing = soil::sealing(&column.layers[0], cec, kinetic_energy, current_rough);
+                let sealing = soil::sealing(&column.layers[0], cec, *kinetic_energy, current_rough);
                 ks = f.conductivity(
-                    &mut column,
+                    column,
                     sealing,
                     effective_cover,
                     if warm { rain } else { 0. },
@@ -817,8 +876,8 @@ pub fn run_output(
             let mut hourly = [0.; 24];
             let storm_duration = (d.stmdur / 3600.) as f32 * 3600.;
             if winter {
-                if let Some(f) = &mut frost {
-                    f.ingress(&column);
+                if let Some(f) = frost.as_mut() {
+                    f.ingress(column);
                 }
                 let residue_depth = cover_state.thermal_depth(w);
                 hourly = pack.step(
@@ -831,7 +890,7 @@ pub fn run_output(
                     previous_temp,
                     year == 1 && julian == 1,
                     |air, raw_air, radiation, snow, density| {
-                        if let Some(f) = &mut frost {
+                        if let Some(f) = frost.as_mut() {
                             f.hour(
                                 julian as u16,
                                 air,
@@ -849,8 +908,8 @@ pub fn run_output(
                         }
                     },
                 );
-                if let Some(f) = &mut frost {
-                    f.finish(&mut column);
+                if let Some(f) = frost.as_mut() {
+                    f.finish(column);
                 }
             } else {
                 pack.end_winter();
@@ -868,19 +927,19 @@ pub fn run_output(
                     &column.layers,
                     plant.root,
                     natural,
-                    &mut transfer.depletion_applied,
+                    depletion_applied,
                 )?
             } else {
                 irrigation::Application::default()
             };
-            let mut surface = event::Surface {
+            let surface = event::Surface {
                 canopy_height_m: plant.height,
                 initial_roughness_m: initial_rough,
                 interrill_cover: inter,
                 max_height_m: crop.growth_line[7] as f32,
                 max_live_friction: crop.growth_line[4] as f32,
                 rill_cover: rill,
-                rill_spacing_m: routing_spacing,
+                rill_spacing_m: *routing_spacing,
                 rill_width_m: width,
                 roughness_m: current_rough,
                 length_m: length,
@@ -932,9 +991,102 @@ pub fn run_output(
                 return Err("combined rain and sprinkler supply exceeds 500 mm".into());
             }
             prior_irrigation = application.depth;
-            let overhead = natural + application.depth;
+
+            let weather = forcing::Weather {
+                overhead: natural + application.depth,
+                melt: winter_input && irrigation == 0.,
+            };
+            Ok(PreparedDay {
+                phase,
+                rap_day,
+                means,
+                mean,
+                w,
+                residue_events,
+                surface,
+                contour,
+                cover,
+                sky,
+                ridge_height,
+                age,
+                erosion_frost,
+                ks,
+                suction,
+                min_perc,
+                storm_duration,
+                hourly,
+                rain_m,
+                natural,
+                application,
+                furrow,
+                furrow_inflow,
+                weather,
+            })
+        };
+        let route = move |state: &mut PlaneState,
+                          prepared: PreparedDay,
+                          irs_active: bool,
+                          d: &openwepp_climate_runtime_adapter::SharedNoBreakpointForcing,
+                          year: usize,
+                          julian: i32,
+                          nutrient_limit: Option<f32>,
+                          transfer: &mut Transfer,
+                          inverse_origin: &mut f64|
+              -> Result<Daily, Box<dyn Error>> {
+            let PlaneState {
+                column,
+                plant,
+                cover_state,
+                annual_state,
+                perennial,
+                pack,
+                frost,
+                routing_spacing,
+                kinetic_energy,
+            } = state;
+            let PreparedDay {
+                phase,
+                rap_day,
+                means,
+                mean,
+                w,
+                residue_events,
+                mut surface,
+                mut contour,
+                cover,
+                sky,
+                ridge_height,
+                age,
+                erosion_frost,
+                ks,
+                suction,
+                min_perc,
+                storm_duration,
+                hourly,
+                rain_m,
+                natural,
+                application,
+                furrow,
+                furrow_inflow,
+                weather,
+            } = prepared;
+            let (annual, perennial_dates) = phase.dates();
+            let CropPhase {
+                crop,
+                crop_type,
+                coefficients,
+                fallow,
+                heat_units,
+                ..
+            } = phase;
+            let active_growth = annual.is_some() || perennial.is_some();
+            let current_rough = surface.roughness_m;
+            let irrigation = application.depth + furrow.applied;
             let liquid = natural + irrigation;
-            let melt_event = winter_input && irrigation == 0.;
+            let forcing::Weather {
+                overhead,
+                melt: melt_event,
+            } = weather;
             let forcing::Storm {
                 shape,
                 depth: event_liquid,
@@ -955,12 +1107,12 @@ pub fn run_output(
                 (application.depth > 0.).then_some((irrigation, application.rate)),
             )?;
             if frost.is_some() && !melt_event && overhead > 0. {
-                soil::accumulate_rain_energy(&mut kinetic_energy, &shape);
+                soil::accumulate_rain_energy(kinetic_energy, &shape);
             }
             // IDAT uses the live shoots present at the start of the event.
             let carry = annual_state.carry;
             let (mut plant_int, mut residue_int, runon_supply) =
-                if overhead > 0. && (!melt_event || overhead > 0.0001) {
+                weather.intercept(irs_active, carry, || {
                     let live_mass = if active_growth {
                         perennial
                             .as_ref()
@@ -974,11 +1126,8 @@ pub fn run_output(
                     } else {
                         0.
                     };
-                    interception::allocate(overhead, carry, requested, residue)
-                } else {
-                    // No IDAT stores. ROCHEK still sees local water and carry.
-                    (0., 0., overhead + carry)
-                };
+                    (requested, residue)
+                });
             if plant_int < 1e-8 && carry > 1e-8 {
                 if plant.root > 0. && plant.lai > 0. {
                     plant_int = carry;
@@ -1067,14 +1216,14 @@ pub fn run_output(
             let (rows, storm, mut q) = if furrow.applied > 0. {
                 (vec![event::Row::default()], furrow.runoff, furrow.runoff)
             } else if let Some(row) = routed_row {
-                routing_spacing = row.next_spacing;
+                *routing_spacing = row.next_spacing;
                 surface = row.surface;
                 alpha = event::alpha(&surface);
                 equivalent_alpha = alpha;
                 row.runoff
             } else {
                 contour = None;
-                routing_spacing = spacing;
+                *routing_spacing = spacing;
                 solve(effective, equivalent_alpha)?
             };
             // IRS clears P and interval rainfall on a locally dry plane,
@@ -1165,7 +1314,7 @@ pub fn run_output(
                         );
                     } else {
                         let (potential, soil_evap, residue_evap) = daily_et.evaporate(
-                            &plant,
+                            plant,
                             d,
                             elevation,
                             sky.rpoth_mj_m2,
@@ -1243,7 +1392,7 @@ pub fn run_output(
                     plant.standing,
                     plant.residue,
                     buried_residue,
-                    inter,
+                    surface.interrill_cover,
                     current_rough
                 );
             }
@@ -1266,8 +1415,8 @@ pub fn run_output(
                 if !fallow {
                     harvest = annual_state
                         .step(
-                            &mut plant,
-                            &mut cover_state,
+                            plant,
+                            cover_state,
                             crop,
                             a,
                             julian as usize,
@@ -1278,12 +1427,12 @@ pub fn run_output(
                         )
                         .map(|(operation, mass)| (crop_type, operation, mass));
                 }
-            } else if let (Some(state), Some(dates)) = (&mut perennial, perennial_dates) {
+            } else if let (Some(state), Some(dates)) = (perennial.as_mut(), perennial_dates) {
                 state.nutrient_limit = nutrient_limit;
                 harvest = state
                     .step(
-                        &mut plant,
-                        &mut cover_state,
+                        plant,
+                        cover_state,
                         crop,
                         dates,
                         julian as usize,
@@ -1311,13 +1460,8 @@ pub fn run_output(
             // IRS adds WATBAL return to the equivalent-plane peak solve on
             // a wet multi-OFE day, including when GRNA already produced runoff.
             // A single hourly OFE uses MIXPEAK's separate return component.
-            let irs_day = if melt_event {
-                liquid > 0.0001
-            } else {
-                liquid > 0.
-            };
             let peak_surplus =
-                forcing::peak_surplus(surplus_depth, hourly_balance, multiple_ofes, irs_day);
+                forcing::peak_surplus(surplus_depth, hourly_balance, multiple_ofes, irs_active);
             let augmented = peak_surplus > 0.;
             let peak_volume = if augmented {
                 surface_volume
@@ -1334,7 +1478,7 @@ pub fn run_output(
             } else {
                 duration
             };
-            let mixed = !multiple_ofes && hourly_balance && returnflow > 0. && irs_day;
+            let mixed = !multiple_ofes && hourly_balance && returnflow > 0. && irs_active;
             // A connected multi-OFE runoff group has a single IRS peak solve.
             // Its per-OFE evaluations cannot advance the shared inverse state.
             if prior_length == 0.
@@ -1508,7 +1652,6 @@ pub fn run_output(
                 terminating_ponds,
                 duration: event_duration,
                 melt: melt_event,
-                irs_weather: irs_day,
                 q,
                 upstream: upstream_volume,
                 water: [
@@ -1528,7 +1671,7 @@ pub fn run_output(
                 ],
             })
         };
-        steps.push(step);
+        steps.push((state, prepare, route));
     }
     let mut year = 0;
     let mut julian = 0;
@@ -1586,6 +1729,7 @@ pub fn run_output(
         )?;
     }
 
+    let mut prepared = Vec::with_capacity(steps.len());
     let mut previous_temp = 0.;
     for forcing_day in &forcing.daily_forcing {
         let SharedClimateDailyForcing::NoBreakpoint(d) = forcing_day else {
@@ -1630,17 +1774,35 @@ pub fn run_output(
         julian += 1;
 
         trace_written |= trace == Some((year, julian));
-        let mut transfer = Transfer::default();
-        let mut days: Vec<Daily> = Vec::new();
-        for (step, width) in steps.iter_mut().zip(&widths) {
-            let day = step(
+        let mut depletion_applied = false;
+        for ((state, prepare, _), width) in steps.iter_mut().zip(&widths) {
+            prepared.push(prepare(
+                state,
                 d,
                 year,
                 julian,
                 *width,
+                &mut depletion_applied,
+                &mut previous_temp,
+            )?);
+        }
+        // A downstream melt can activate IRS even at the first OFE.
+        // Furrow runoff follows its separate event path without overhead water.
+        let irs_active = prepared
+            .iter()
+            .any(|day| day.weather.starts_irs() || day.furrow.applied > 0.);
+        let mut transfer = Transfer::default();
+        let mut days: Vec<Daily> = Vec::with_capacity(steps.len());
+        for ((state, _, route), input) in steps.iter_mut().zip(prepared.drain(..)) {
+            let day = route(
+                state,
+                input,
+                irs_active,
+                d,
+                year,
+                julian,
                 quality.as_ref().map(|sim| sim.stress(days.len())),
                 &mut transfer,
-                &mut previous_temp,
                 &mut inverse_origin,
             )?;
             if let Some(ponds) = day.terminating_ponds
@@ -1673,9 +1835,6 @@ pub fn run_output(
         let mut sediment = 0.;
         let mut inflow = 0.;
         let event_day = days.iter().any(|day| day.q > 0.);
-        // CONTIN calls IRS for rain or melt anywhere on the hillslope.
-        // A later WATBAL return still contributes water without an erosion event.
-        let irs_active = days.iter().any(|day| day.irs_weather);
         for (index, day) in days.iter().enumerate() {
             // SOIL may reset the rill at tillage even on a dry day without IRS.
             if day.surface.rill_width_m == 0. {
