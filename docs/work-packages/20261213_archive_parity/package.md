@@ -1,6 +1,11 @@
 # Full archive parity
 
-**In progress.** [P144, archive 744](p144.md) now preserves the
+**Held for a Forest defect.** On [Symptomatic Plenty 1458 and 1467](plenty.md),
+FRSOIL skips ice in OFE 1 because OFE 4 last set the shared lower
+front index. Both histories first fail the layer conductivity check on
+1990/358. Reproduce before changing either model.
+
+[P144, archive 744](p144.md) now preserves the
 frozen-zone reserve at thaw-through. The maximum daily runoff
 gap fell from 0.90757954 to 0.004317 mm. The paired archive replay
 preserved every outcome.
@@ -134,9 +139,9 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Trace the remaining water-only runoff differences on Symptomatic
-   Plenty 1458 and 1467 from the full lead-in to 2009/350. Their
-   maximum daily gaps are 0.6189654 and 0.5868307 mm. Keep B2,
+1. After Forest repair, repeat the [two full histories](plenty.md)
+   and the archive comparison. Check the 1990/358 conductivity and
+   the 2009/350 runoff maxima independently. Keep B2,
    alfalfa, 1530, the 0.093169 mm daily runoff difference on skid
    sandy loam 1526 and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on

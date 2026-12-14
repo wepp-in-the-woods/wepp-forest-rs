@@ -1,0 +1,49 @@
+--- a/src/frostn.for
++++ b/src/frostn.for
+@@ -388,0 +389,2 @@
++        if (hour.eq.24)
++     1    write(6,*) "LAST",year,sdate,iplane,hour,LNfrst,vardp
+--- a/src/frsoil.for
++++ b/src/frsoil.for
+@@ -156,0 +157,36 @@
++
++      subroutine inspect_frsoil(sscunf,nowcrp)
++      include 'pmxtil.inc'
++      include 'pmxtls.inc'
++      include 'pmxpln.inc'
++      include 'pmxhil.inc'
++      include 'pmxnsl.inc'
++      include 'cstruc.inc'
++      include 'cupdate.inc'
++      include 'cwint.inc'
++      include 'cflgfs.inc'
++      include 'cpfrst.inc'
++      include 'csaxp.inc'
++      include 'cwater.inc'
++      integer nowcrp,saved,i,j,cell,local
++      real sscunf(mxnsl,mxplan),tested(mxnsl),getFreezeCond
++c     Compare two calls on the same input. The ordinary call runs
++c     last, restoring both SSC and SSCV before SOIL continues.
++      saved=LNfrst
++      call locate(frdp(iplane),local,cell,0)
++      LNfrst=local
++      call frsoil(sscunf,nowcrp)
++      tested(1:nsl(iplane))=sscv(1:nsl(iplane),iplane)
++      LNfrst=saved
++      call frsoil(sscunf,nowcrp)
++      do i=1,nsl(iplane)
++        if (tested(i).ne.sscv(i,iplane)) then
++          write(6,*) "DIFF",year,sdate,iplane,saved,local,i,
++     1      frdp(iplane),sscv(i,iplane),tested(i)
++          write(6,*) "INPUT",dg(i,iplane),sscunf(i,iplane),
++     1      getFreezeCond(nowcrp,iplane),saxpor(i,iplane),
++     1      saxB(i,iplane),saxks(i,iplane),
++     1      (slsic(j,i,iplane),j=1,nfine(i))
++        endif
++      enddo
++      end
+--- a/src/soil.for
++++ b/src/soil.for
+@@ -641 +641 @@
+-            call frsoil(sscunf,nowcrp)
++            call inspect_frsoil(sscunf,nowcrp)

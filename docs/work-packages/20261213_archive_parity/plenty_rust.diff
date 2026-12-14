@@ -1,0 +1,28 @@
+--- a/src/continuous/frost.rs
++++ b/src/continuous/frost.rs
+@@ -2339,0 +2340,25 @@
++    fn plenty_inputs() {
++        let inputs = std::fs::read_to_string(std::env::var("PLENTY_INPUTS").unwrap()).unwrap();
++        assert_eq!(inputs.lines().count(), 4);
++        for row in inputs.lines() {
++            let v: Vec<f32> = row.split_whitespace().map(|s| s.parse().unwrap()).collect();
++            let (mut column, mut frost) = p1_column_and_frost();
++            let start = frost.layers[0].fine_layer_count;
++            let layer = &mut frost.layers[1];
++            assert_eq!(layer.fine_layer_count, 10);
++            assert_eq!(column.layers[1].dz, v[0]);
++            column.layers[1].ks = v[1];
++            layer.saxton.por = v[3];
++            layer.saxton.b = v[4];
++            layer.saxton.k = v[5];
++            for (cell, ice) in frost.fine[start..start + 10].iter_mut().zip(&v[6..16]) {
++                assert_eq!(cell.fine_layer_thickness_m, v[0] / 10.);
++                cell.slsic_m = *ice;
++            }
++            frost.conductivity(&mut column, 1., 0., 0., 1., v[2]);
++            let k = column.layers[1].frost_k;
++            eprintln!("Layer 2 SSCV (m/s) Rust {k:e}, Forest local {:e}", v[16]);
++            assert_eq!(k, v[16]);
++        }
++    }
++    #[test]
