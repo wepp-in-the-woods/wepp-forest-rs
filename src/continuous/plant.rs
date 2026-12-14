@@ -199,12 +199,23 @@ impl Plant {
         intercepted: f32,
         crop_tolerance: f64,
     ) -> PlantWaterUse {
+        if ep <= 0. || self.root <= 0. {
+            // WATBAL clears PINTLV before dispatch. Only a wet canopy
+            // enters the interception balance when SWU is bypassed.
+            let (et, carry) = if intercepted > 0. {
+                (ep.min(intercepted), (intercepted - ep).max(0.))
+            } else {
+                (0., 0.)
+            };
+            return PlantWaterUse {
+                et,
+                carry,
+                stress: 1.,
+            };
+        }
+
         let carry = (intercepted - ep).max(0.);
-        let demand = if self.root > 0. {
-            (ep - intercepted).max(0.)
-        } else {
-            0.
-        };
+        let demand = (ep - intercepted).max(0.);
         let (uptake, stress) = if demand > 0. {
             let tolerance = if crop_tolerance <= 0. {
                 0.25
@@ -989,6 +1000,35 @@ mod tests {
             assert_eq!(water.et + water.carry, canopy);
             assert_eq!(column.layers[0].st, stock);
         }
+    }
+
+    #[test]
+    fn harvest_preserves_potential_et_below_canopy_storage_precision() {
+        // With roots gone, WATBAL retains EP directly on a wet canopy.
+        // Reconstructing ET from the difference of two stores loses it.
+        let plant = Plant::unplanted(0.);
+        let mut column = uptake_column();
+        let ep = 4.1961436e-14;
+        let intercepted = 4.25020698e-6;
+        let water = plant.water_use(&mut column.layers, ep, intercepted, 0.25);
+        assert_eq!(water.et, ep);
+        assert_eq!(water.carry, intercepted - ep);
+        assert_eq!(water.stress, 1.);
+    }
+
+    #[test]
+    fn barred_p28_negative_potential_does_not_fill_a_dry_canopy() {
+        // 1986/046 after EVAPPM, before WATBAL_HOURLY dispatch (m).
+        let mut column = uptake_column();
+        let mut plant = Plant::unplanted(0.);
+        plant.root = 0.5;
+        let stock = 4.05588398e-5;
+        column.layers[0].st = stock;
+        let water = plant.water_use(&mut column.layers, -8.47193733e-5, 0., 0.25);
+        assert_eq!(water.et, 0.);
+        assert_eq!(water.carry, 0.);
+        assert_eq!(water.stress, 1.);
+        assert_eq!(column.layers[0].st, stock);
     }
 
     #[test]
