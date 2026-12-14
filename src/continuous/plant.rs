@@ -394,21 +394,21 @@ impl ResidueCover {
             .map(|(layer, frozen)| layer.st + layer.wp * (layer.dz - frozen))
             .sum::<f32>()
             / depth;
-        let por = top.iter().map(|l| l.por * l.dz / depth).sum::<f32>();
+        let por = Layer::tillage_porosity(&top[0], &top[1]);
         let (stand_idx, flat_idx) = decay_indices(temp, rain, water, por);
         self.decay_stocks(stand_idx, flat_idx);
     }
 
     fn decay_stocks(&mut self, stand_idx: f32, flat_idx: f32) {
-        self.standing *= (-stand_idx * self.cohorts[self.standing_slot].surface_rate).exp();
+        self.standing *= exp(-stand_idx * self.cohorts[self.standing_slot].surface_rate);
         for c in &mut self.cohorts {
-            let flat = (-flat_idx * c.surface_rate).exp();
+            let flat = exp(-flat_idx * c.surface_rate);
             c.buried = (c.buried * flat).max(1e-5);
             c.ridge = (c.ridge * flat).max(1e-5);
             c.rill = (c.rill * flat).max(1e-5);
         }
         for r in &mut self.roots {
-            let factor = (-flat_idx * r.rate).exp();
+            let factor = exp(-flat_idx * r.rate);
             r.shallow = (r.shallow * factor).max(1e-5);
             r.deep *= factor;
         }
@@ -671,6 +671,28 @@ mod annual_tests {
         assert_eq!(cover.cohorts[0].ridge, 0.1);
         cover.partition(&added, 1., 1.);
         assert_eq!(cover.standing_slot, 0);
+    }
+
+    #[test]
+    fn hoytville_flat_residue_decay_matches_decomp() {
+        // 2018/239, first residue cohort. Hold the entering stock
+        // and environmental index fixed to isolate the decay factor.
+        let mut cover = ResidueCover {
+            cohorts: vec![Cohort {
+                ridge: 0.108936824,
+                surface_rate: 0.0130000003,
+                ..Default::default()
+            }],
+            transferred_roots: false,
+            roots: vec![],
+            standing: 0.,
+            standing_slot: 0,
+            standing_fraction: 0.,
+            basal: 0.,
+            harvest_mass: 0.,
+        };
+        cover.decay_stocks(0., 0.831077397);
+        assert_eq!(cover.cohorts[0].ridge, 0.107766211);
     }
 
     #[test]

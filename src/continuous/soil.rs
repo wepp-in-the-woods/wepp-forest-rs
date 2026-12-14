@@ -34,6 +34,12 @@ pub struct Layer {
 }
 
 impl Layer {
+    // INFPAR computes the depth fractions before weighting each porosity.
+    pub(super) fn tillage_porosity(a: &Self, b: &Self) -> f32 {
+        let depth = a.dz + b.dz;
+        a.por * (a.dz / depth) + b.por * (b.dz / depth)
+    }
+
     pub(super) fn consolidate(&mut self, density: f32) {
         // SOIL uses SCON's stored COCA. Inverting a rounded porosity loses it.
         self.density = density;
@@ -498,7 +504,7 @@ impl Column {
     fn parameters(&self, cover: Option<f32>, rap: bool, frozen: bool) -> (f32, f32, f32) {
         let a = &self.layers[0];
         let b = &self.layers[1];
-        let por = a.por * (a.dz / (a.dz + b.dz)) + b.por * (b.dz / (a.dz + b.dz));
+        let por = Layer::tillage_porosity(a, b);
         let clay = a.clay;
         let sand = a.sand;
         let sf = (0.01

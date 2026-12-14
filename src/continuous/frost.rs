@@ -622,10 +622,11 @@ impl Frost {
         let tmpdp = frdp_m + FROST_RUNTIME_UNFROZEN_LOWER_HEAT_PATH_M;
         seasonal_curve.annual_mean_c
             + seasonal_curve.amplitude_c
-                * (-tmpdp / FROST_RUNTIME_SOIL_DAMPING_DEPTH_M).exp()
-                * (PHASE_PER_DAY * (sdate - seasonal_curve.phase_shift_days)
-                    - tmpdp / FROST_RUNTIME_SOIL_DAMPING_DEPTH_M)
-                    .sin()
+                * exp(-tmpdp / FROST_RUNTIME_SOIL_DAMPING_DEPTH_M)
+                * super::portable::sin(
+                    PHASE_PER_DAY * (sdate - seasonal_curve.phase_shift_days)
+                        - tmpdp / FROST_RUNTIME_SOIL_DAMPING_DEPTH_M,
+                )
     }
 
     fn unfrozen_soil_conductivity_w_m_k(
@@ -777,9 +778,10 @@ impl Frost {
             // FRZNG accumulates ice in a thin incipient front before advancing it.
             let fine = &mut fine_layers[index];
             if fine.slfsd_m < 0.001 && freeze_depth_m < 0.001 && frozen_fraction < 1. {
-                let water = freeze_depth_m * water_per_m;
+                // FRZNG rounds the two fractions separately before advancing the front.
+                let water = water_per_m * frozen_fraction * unfrozen_depth_m;
                 fine.slsic_m += water;
-                fine.slsw_theta -= water / unfrozen_depth_m;
+                fine.slsw_theta *= 1. - frozen_fraction;
                 if fine.slsw_theta < water_layer.thetdr {
                     let correction = ((water_layer.thetdr - fine.slsw_theta) * unfrozen_depth_m)
                         .min(fine.slsic_m);
@@ -799,7 +801,8 @@ impl Frost {
                     return (0., true);
                 }
                 if candidate > 0.001 && candidate > fine.slfsd_m {
-                    fine.slsw_theta *= unfrozen_depth_m / (fine.fine_layer_thickness_m - candidate);
+                    fine.slsw_theta = fine.slsw_theta * unfrozen_depth_m
+                        / (fine.fine_layer_thickness_m - candidate);
                     fine.slfsd_m = candidate;
                 }
                 fine.fgfrst = 2.;
@@ -1377,7 +1380,7 @@ impl Frost {
         (if rho < 156. {
             0.023 + 0.234 * d
         } else {
-            0.138 - 1.01 * d + 3.233 * d * d
+            0.138 - 1.01 * d + 3.233 * d.powi(2)
         }) * factor
     }
     fn surface(
@@ -1405,7 +1408,7 @@ impl Frost {
         let incoming_shortwave_w_m2 = (hourly_rad_mj_m2 / FROST_RUNTIME_SECONDS_PER_HOUR) * 1.0e6;
         let air_temp_k = hourly_air_temp_c + 273.16;
         let atmospheric_emissivity = (1.0 - 0.84 * cloud_fraction)
-            * (1.0 - 0.261 * (7.77e-4 * hourly_air_temp_c.powi(2)).exp())
+            * (1.0 - 0.261 * exp(7.77e-4 * hourly_air_temp_c.powi(2)))
             + (0.84 * cloud_fraction);
 
         let roughness = Self::tmpadj_aerodynamic_roughness(
@@ -1413,17 +1416,12 @@ impl Frost {
             tmpadj.canopy_height_m,
             tmpadj.random_roughness_m,
         );
+        let height = TMPADJ_WIND_MEASUREMENT_HEIGHT_M - roughness.displacement_m;
+        let wind_log = |z: f32| log((height + z) / z);
         let convective_heat_transfer_j_m3_k = (TMPADJ_VON_KARMAN.powi(2)
             * TMPADJ_AIR_DENSITY_KG_M3
             * TMPADJ_AIR_HEAT_CAPACITY_J_KG_K)
-            / (((TMPADJ_WIND_MEASUREMENT_HEIGHT_M - roughness.displacement_m
-                + roughness.transfer_roughness_m)
-                / roughness.transfer_roughness_m)
-                .ln()
-                * ((TMPADJ_WIND_MEASUREMENT_HEIGHT_M - roughness.displacement_m
-                    + roughness.wind_roughness_m)
-                    / roughness.wind_roughness_m)
-                    .ln());
+            / (wind_log(roughness.transfer_roughness_m) * wind_log(roughness.wind_roughness_m));
         let longwave_transfer_w_m2_k =
             4.0 * TMPADJ_SURFACE_EMISSIVITY * TMPADJ_STEFAN_BOLTZMANN_W_M2_K4 * air_temp_k.powi(3);
         let net_radiation_w_m2 = (1.0 - albedo) * incoming_shortwave_w_m2
@@ -2255,6 +2253,66 @@ mod conductivity_tests {
                 assert_eq!((cell.slfsd_m, cell.slsic_m), (0., 0.));
             }
         }
+    }
+
+    #[test]
+    fn hoytville_incipient_ice_retains_liquid_at_native_precision() {
+        use super::{Frost, FrostFineLayerState, FrostLayerWaterState};
+        // FRZNG, OFE 1 layer 1 cell 1. The first hour leaves a thin
+        // ice store. In the second example the measured front advances.
+        let layer = FrostLayerWaterState {
+            thetdr: 0.179401875,
+            ..Default::default()
+        };
+        for (theta, ice, cooling, next_theta, next_ice, depth) in [
+            // 2014/003 hour 2
+            (
+                0.365947306,
+                1.15700386e-5,
+                1.68097973,
+                0.364140898,
+                2.96342987e-5,
+                0.,
+            ),
+            // 2015/333 hour 3
+            (
+                0.283284783,
+                3.17731290e-4,
+                24.8781281,
+                0.290548861,
+                5.85078320e-4,
+                1.17015664e-3,
+            ),
+        ] {
+            let mut cell = FrostFineLayerState {
+                layer_index: 1,
+                fine_layer_thickness_m: 0.01,
+                slsic_m: ice,
+                slsw_theta: theta,
+                fgfrst: 2.,
+                ..Default::default()
+            };
+            let initial = theta * cell.fine_layer_thickness_m + ice;
+            let mut bottom = 0.;
+            Frost::freeze_fine_front_step(
+                std::slice::from_mut(&mut cell),
+                std::slice::from_ref(&layer),
+                cooling * 3600.,
+                &mut bottom,
+            );
+            assert_eq!(cell.slsw_theta, next_theta);
+            assert_eq!(cell.slsic_m, next_ice);
+            assert_eq!(cell.slfsd_m, depth);
+            assert_eq!(bottom, 0.);
+            let total = cell.slsw_theta * (cell.fine_layer_thickness_m - depth) + cell.slsic_m;
+            assert!((total - initial).abs() <= initial * f32::EPSILON);
+        }
+    }
+
+    #[test]
+    fn hoytville_snow_conductivity_matches_tmpadj() {
+        // 2014/011 hour 9, density in kg/m³ and conductivity in W/(m K).
+        assert_eq!(super::Frost::snow_k(156.032852, 1.), 0.0591182485);
     }
 
     #[test]
