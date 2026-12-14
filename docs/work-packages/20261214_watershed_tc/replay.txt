@@ -1,0 +1,43 @@
+H.wat 3285
+H.soil 3285
+H.element 313
+H.pass 3285
+H.ebe 103
+H.loss 15
+chan.out 138661
+chanwb 1095
+chnwb 1095
+ebe_pw0 1095
+soil_pw0 1095
+tc_out 773
+largest sediment closure residual kg/m 1.0658141036401503e-14
+runoff max 4.948809140259414e-10 hill/year/julian 3 1 211 direct/HBP 0.006298786494880915 0.006298786000000001 sums 0.2865915158763528 0.286591517
+runvol max 4.98040719776327e-10 hill/year/julian 3 1 201 direct/HBP 46.38532638549805 46.385326385000006 sums 3093.767189025879 3093.7671890240003
+sbrunf max 4.995246529783393e-10 hill/year/julian 1 1 1 direct/HBP 0.001060712500475347 0.001060713 sums 0.12001433699619213 0.120014335
+sbrunv max 4.993894187066417e-10 hill/year/julian 3 1 30 direct/HBP 3.4962079524993896 3.4962079520000002 sums 7424.831894138828 7424.831894147001
+tdet max 4.876099524153688e-10 hill/year/julian 3 1 239 direct/HBP 9.41849107848761 9.418491078 sums 9207.631995849148 9207.63199585
+gwbfv max 5.000231340090977e-10 hill/year/julian 1 1 38 direct/HBP 165.5302734375 165.53027343800002 sums 40999.875699787364 40999.875700034005
+tc_out Rust only [(2, 286)] Forest only [(1, 237), (1, 253), (3, 186), (3, 187), (3, 253)]
+Time of Conc (hr) max 3.0187749671936035 year/day 3 121 Rust/Forest 6.0387749671936035 3.02 common dates 772
+Storm Duration (hr) max 4.0 year/day 3 363 Rust/Forest 6.0 2.0 common dates 772
+Storm Peak (hr) max 6.0 year/day 3 62 Rust/Forest 7.0 1.0 common dates 772
+loss_pw0.all_years.hill.parquet 9
+loss_pw0.all_years.chn.parquet 3
+loss_pw0.all_years.out.parquet 27
+loss_pw0.all_years.class_data.parquet 15
+loss_pw0.hill.parquet 3
+loss_pw0.chn.parquet 1
+loss_pw0.out.parquet 11
+loss_pw0.class_data.parquet 5
+runoff_volume Rust/Forest max 3.133729400634767 year/day/element 2 287 4 values 21.056270599365234 24.19 totals 49595.18875313673 49591.12
+sediment_yield Rust/Forest max 0.010245755793675926 year/day/element 1 263 4 values 1095.6597542442064 1095.67 totals 9207.632459472527 9207.7
+WEPPpy LOSS area ha, average annual discharge m3, export tonnes 19.318928125 16531.72958437891 3.069210819824175
+outlet totals m3, kg 49595.18875313673 9207.632459472527
+H.wat 17532
+H.soil 17532
+H.element 1284
+H.pass 5844
+H.ebe 48
+H.loss 5
+largest sediment closure residual kg/m 9.540979117872439e-18
+P11 terminal runoff mm 513.0069830585271

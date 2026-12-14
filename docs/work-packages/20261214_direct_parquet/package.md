@@ -88,8 +88,10 @@ parity between the Forest and Rust solvers.
 
 ## Next action
 
-Repeat the schema and consumer checks when WEPPpy changes. A separate
-watershed loss package would need annual and average hill, channel, class
-and outlet summaries. The current MC4 driver does not implement those
-reports, legacy ASCII watershed PASS, pond routing or watershed chemistry.
-Derived products and WQ interchange remain separate.
+Repeat the schema and consumer checks when WEPPpy changes. The replay
+now includes [watershed LOSS](../20261214_watershed_loss/package.md)
+and [outlet timing](../20261214_watershed_tc/package.md) and runs the
+pinned Linux Forest watershed executable on a separate copy of the HBP
+files. See those packages for the additional nine reports. Legacy ASCII
+watershed PASS, pond routing, watershed chemistry and derived products
+remain separate.

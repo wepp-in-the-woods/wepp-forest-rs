@@ -52,13 +52,22 @@ replace existing files. The original CSV and text commands are unchanged.
 | Hillslopes | `H.wat.parquet`, `H.soil.parquet`, `H.element.parquet`, `H.ebe.parquet`, `H.pass.parquet`, `H.loss.parquet` |
 | All channel planes | `chnwb.parquet`, `soil_pw0.parquet` |
 | Channels selected in `chan.inp` | `chanwb.parquet`, `chan.out.parquet`, `ebe_pw0.parquet` |
+| Annual watershed summaries | `loss_pw0.all_years.{hill,chn,out,class_data}.parquet` |
+| Average annual watershed summaries | `loss_pw0.{hill,chn,out,class_data}.parquet` |
+| Outlet timing with `tc.txt` | `tc_out.parquet` |
 
 Rust writes model values directly before text rounding. No Python or
-conversion step is required. These tables cover the continuous hillslope
-and supported MC4 drivers. Watershed loss summaries, legacy watershed
-PASS, time of concentration, WQ and derived products such as TotalWatSed3
-are outside this set. See the [work package](docs/work-packages/20261214_direct_parquet/package.md)
-for null fields, units, conventions and a WEPPpy readback test.
+conversion step is required. [Watershed LOSS](docs/work-packages/20261214_watershed_loss/package.md)
+covers every hill and channel, including reaches omitted from `chan.inp`.
+The average reports carry the number of simulated years. Pollutant values
+are null. Routing uses HBP. Legacy watershed PASS, ponds, watershed WQ
+and derived products such as TotalWatSed3 remain outside this set.
+
+For [outlet timing](docs/work-packages/20261214_watershed_tc/package.md),
+place `tc.txt` beside `pw0.run` before running the watershed command.
+An empty file is sufficient. The report is omitted when no outlet day
+exceeds 0.005 m³. See the [direct interchange package](docs/work-packages/20261214_direct_parquet/package.md)
+for conventions and the WEPPpy readback test.
 
 ## Water quality on continuous hillslopes
 
