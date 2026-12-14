@@ -153,6 +153,9 @@ impl Snow {
                     }
                 }
             }
+            // SNOWD (src/snowd.for) bounds the closing pack after mixing and melt.
+            // Even two components at the limit can round above it when combined.
+            self.density = self.density.min(MAX_SNOW_DENSITY);
             *release += rain;
         }
         out
@@ -232,6 +235,48 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn mccall_mixed_pack_respects_the_density_limit_before_the_next_hour() {
+        // P61 year 1 day 4. Hour 3 adds fresh snow to a pack at the
+        // density limit. MELT sees no positive energy during these hours.
+        let day = Day {
+            day: 4,
+            prcp: 0.0031,
+            stmdur: 7.79 * 3600.,
+            tmin: 0.5,
+            tmax: 1.9,
+            tdpt: -7.2,
+            rad: 150.,
+            vwind: 2.8,
+            ..snowfall_day()
+        };
+        let params = parse_snow_from_str("32\n6243\n15610\n", Default::default()).unwrap();
+        let geo = geometry(44.90, 0.510184109, 155.2655);
+        let mut pack = Snow {
+            depth: 0.0153256673,
+            active: true,
+            density: MAX_SNOW_DENSITY,
+            ..Default::default()
+        };
+        let mut previous = -6.47312164;
+        let mut states = Vec::new();
+        let release = pack.step(
+            &day,
+            4,
+            sunmap(150., 4, geo),
+            geo.radlat,
+            0.399999976,
+            &params,
+            &mut previous,
+            false,
+            |_, _, _, depth, density| states.push((depth, density)),
+        );
+        assert_eq!(states[2], (0.0153256673, MAX_SNOW_DENSITY));
+        assert_eq!(release[..3], [0.; 3]);
+        assert_eq!(states[3], (0.0160680041, MAX_SNOW_DENSITY));
+        assert!(states.iter().all(|&(_, rho)| rho <= MAX_SNOW_DENSITY));
     }
 
     #[test]
