@@ -47,6 +47,19 @@ The watershed command can also read existing passes. Its sampling and
 `--forest-sources` options work with `--parquet`. Both writers refuse to
 replace existing files. The original CSV and text commands are unchanged.
 
+For hourly return flow, use Forest HBP 2.1 on both sides. A day can have
+surface flow with zero storm duration. The 24 hourly return depths supply
+the timing in that case. The default 2.0 writer omits those fields.
+
+```sh
+"$bin" hillslopes output --write-pass --forest-sources 1 runs/p1.run 2 runs/p2.run 3 runs/p3.run
+"$bin" watershed runs/pw0.run output --forest-sources --threads 8 --parquet
+```
+
+For a single pass, use `"$bin" write-pass runs/p1.run 1 --forest-sources > H1.hbp`.
+The [Cedar Creek study](docs/work-packages/20261214_cedar_calibration/package.md)
+checks both routers and the hillslope exports.
+
 | Coverage | WEPPpy interchange 1.2 files |
 | --- | --- |
 | Hillslopes | `H.wat.parquet`, `H.soil.parquet`, `H.element.parquet`, `H.ebe.parquet`, `H.pass.parquet`, `H.loss.parquet` |
