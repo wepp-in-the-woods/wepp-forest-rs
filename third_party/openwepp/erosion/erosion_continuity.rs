@@ -57,16 +57,8 @@ const WAVE1_DEPEND_STEP_POSITIVE: f64 = 0.01;
 const WAVE1_DEPEND_STEP_NEGATIVE: f64 = 0.0001;
 /// `depend.for:108` flow-end proximity guard on `xu + qostar`.
 const WAVE1_DEPEND_XU_QOSTAR_NEAR_ZERO: f64 = 0.0001;
-/// `erod.for` deposition-onset secant iteration cap (`i.lt.10`).
-const WAVE1_ONSET_MAX_ITERS: usize = 10;
-/// `erod.for:453/460` onset relative convergence tolerance.
-const WAVE1_ONSET_REL_TOL: f64 = 0.001;
-/// `erod.for:452/459` load / transport floors inside the onset iteration.
-const WAVE1_ONSET_FLOOR: f64 = 0.000_01;
 /// `undflo.for` power-underflow guard (`abs(expon*log10(factor)) > 30`).
 const WAVE1_UNDFLO_POWER: f64 = 30.0;
-/// `cross.for:43` degenerate-slope sentinel.
-const WAVE1_CROSS_DEGENERATE_SLOPE: f64 = 1.0e6;
 /// `param.for:234` transport-capacity normalization floor.
 const WAVE1_TCEND_FLOOR: f64 = 1.0e-10;
 /// `param.for:608` `pkro` near-zero threshold for the `phi` branch.
@@ -624,18 +616,6 @@ fn wave1_root(a: f64, b: f64, tauchk: f64) -> Result<(f64, f64), DirectRuntimeEr
         std::mem::swap(&mut x1, &mut x2);
     }
     Ok((x1, x2))
-}
-
-/// `cross.for`: linear zero-crossing between `(x1, y1)` and `(x2, y2)`.
-// Exact float equality is the legacy branch semantics (`cross.for:40`).
-#[allow(clippy::float_cmp)]
-fn wave1_cross(x1: f64, y1: f64, x2: f64, y2: f64) -> f64 {
-    let slope = if x1 == x2 {
-        WAVE1_CROSS_DEGENERATE_SLOPE
-    } else {
-        (y2 - y1) / (x2 - x1)
-    };
-    -y1 / slope + x1
 }
 
 /// `undflo.for`: zero the base when `|expon * log10(factor)| > 30`.
@@ -1256,26 +1236,10 @@ struct Wave1ErodOutcome {
     xdbeg: f64,
 }
 
-struct Wave1ErodMarchOutcome {
-    currpt: usize,
-    kflag: u8,
-    ldrat: f64,
-    ldrat2: f64,
-    outcome: Wave1ErodOutcome,
-}
-
-struct Wave1ErodBracket {
-    kflag: u8,
-    xlast: f64,
-    detlst: f64,
-    xfrt: f64,
-    detfrt: f64,
-    ldlast: f64,
-}
-
-enum Wave1ErodPreparation {
-    Complete(Wave1ErodOutcome),
-    Onset(Wave1ErodOutcome, Wave1ErodBracket),
+struct Wave1ErodStep {
+    load: f64,
+    clamped: bool,
+    onset: Option<f64>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1289,57 +1253,33 @@ fn wave1_erod_march(
     ibeg: usize,
     ldlast: f64,
     diagnostic_zone: u32,
-) -> Wave1ErodMarchOutcome {
-    let mut outcome = Wave1ErodOutcome {
-        ndep: false,
-        xdbeg: 0.0,
-    };
-    let mut kflag = 0_u8;
-    let mut ldrat = 0.0;
-    let mut ldrat2 = 0.0;
-    let mut i = grid.ilast;
-    let currpt = loop {
-        i += 1;
-        if i >= DIRECT_WAVE1_GRID_POINTS {
-            break DIRECT_WAVE1_GRID_POINTS - 1;
-        }
+) -> Option<(f64, f64)> {
+    for i in ibeg..DIRECT_WAVE1_GRID_POINTS {
         let x = wave1_grid_x(i);
         if x > xe {
-            break i;
+            break;
         }
-        let (dx, x_from, ld_from) = if i <= ibeg {
-            (x - xb, xb, ldlast)
+        let (x_from, ld_from) = if i == ibeg {
+            (xb, ldlast)
         } else {
-            (WAVE1_GRID_DX, wave1_grid_x(i - 1), grid.load[i - 1])
+            (wave1_grid_x(i - 1), grid.load[i - 1])
         };
         let shr = wave1_march_shear(seg.a * x * x + seg.b * x + seg.c);
         let dcap = wave1_detachment_capacity(eata, drivers.taucn, shr);
         let tcap = wave1_transport_capacity(seg.atc, seg.btc, seg.ctc, drivers.ktrato, x);
         grid.tcap[i] = tcap;
-        let mut loopfg = false;
         if drivers.qostar > -1.0 && drivers.qostar < 0.0 && x > -drivers.qostar {
             grid.load[i] = 0.0;
             grid.region[i] = Wave1PointRegion::FlowEnd;
-            kflag = 4;
-            outcome.ndep = false;
+            grid.detach[i] = 0.;
         } else {
-            let (ldnew, floored) = wave1_runge_step_traced(
-                seg.a,
-                seg.b,
-                seg.c,
-                seg.atc,
-                seg.btc,
-                seg.ctc,
-                eata,
-                drivers.taucn,
-                drivers.theta,
-                drivers.ktrato,
-                dx,
-                x_from,
-                ld_from,
-            );
+            let step = wave1_erod_interval(seg, eata, drivers, x_from, x, ld_from);
+            if let Some(x) = step.onset {
+                return Some((x, step.load));
+            }
+            let ldnew = step.load;
             grid.load[i] = ldnew;
-            grid.clamped[i] = floored;
+            grid.clamped[i] = step.clamped;
             grid.region[i] = Wave1PointRegion::Detachment;
             grid.diagnostic_zone[i] =
                 wave1_diagnostic_interval_zone(diagnostic_zone, xb, wave1_grid_x(i - 1), i == ibeg);
@@ -1347,6 +1287,7 @@ fn wave1_erod_march(
             // check. Cubic Hermite interpolation reconstructs its midpoint
             // load independently of the RK4 stage loads.
             if grid.diagnostic_zone[i] != 0 {
+                let dx = x - x_from;
                 let xmid = x_from + 0.5 * dx;
                 let start_rate = grid.detach[i - 1] + drivers.theta;
                 let end_rate = wave1_continuity_rate(dcap, tcap, drivers.theta, ldnew);
@@ -1358,68 +1299,40 @@ fn wave1_erod_march(
                 grid.detachment_midpoint_rate[i] =
                     wave1_continuity_rate(mid_dcap, mid_tcap, drivers.theta, mid_load);
             }
-            if tcap > 0.0 {
-                ldrat = 1.0 - grid.load[i] / tcap;
-                kflag = 1;
-                grid.detach[i] = dcap * ldrat;
-                if grid.load[i] > 0.0 {
-                    ldrat2 = tcap / grid.load[i] - 1.0;
-                    kflag = 2;
-                }
-            } else if grid.load[i] > 0.0 {
-                ldrat2 = tcap / grid.load[i] - 1.0;
-                kflag = 2;
+            grid.detach[i] = if tcap > 0. {
+                dcap * (1. - ldnew / tcap)
             } else {
-                grid.load[i] = 0.0;
-                kflag = 3;
-            }
+                0.
+            };
         }
-        if (kflag == 2 && ldrat2 < 0.0) || (kflag == 1 && ldrat < 0.0) {
-            outcome.ndep = true;
-            loopfg = true;
-        } else {
-            grid.ilast = i;
-        }
-        if x >= 1.0 {
-            loopfg = true;
-        }
-        if loopfg {
-            break i;
-        }
-    };
-    Wave1ErodMarchOutcome {
-        currpt,
-        kflag,
-        ldrat,
-        ldrat2,
-        outcome,
+        grid.ilast = i;
     }
+    None
 }
 
-/// Forest erod.for, EROSTEP and EROCROSS. An interval ending before
-/// the next station still changes the load carried to the next reach.
-/// Every trial integrates from the same physical inlet.
-fn wave1_short_interval(
+/// Forest erod.for, EROSTEP and EROCROSS. Use the same inlet for
+/// every trial, whether the interval ends at a station or a slope break.
+fn wave1_erod_interval(
     seg: &Wave1SegmentCoefficients,
     eata: f64,
     drivers: &Wave1Drivers,
     xb: f64,
     xe: f64,
-    ldlast: &mut f64,
-) -> Wave1ErodOutcome {
-    let complete = Wave1ErodOutcome {
-        ndep: false,
-        xdbeg: 0.0,
+    incoming: f64,
+) -> Wave1ErodStep {
+    let mut step = Wave1ErodStep {
+        load: incoming,
+        clamped: false,
+        onset: None,
     };
-    let incoming = *ldlast;
-    if eata == 0. && incoming == 0. && drivers.theta == 0. {
-        return complete;
+    if xe <= xb || (eata == 0. && incoming == 0. && drivers.theta == 0.) {
+        return step;
     }
     let load = |x| {
         if eata == 0. {
-            incoming + drivers.theta * (x - xb)
+            (incoming + drivers.theta * (x - xb), false)
         } else {
-            wave1_runge_step(
+            wave1_runge_step_traced(
                 seg.a,
                 seg.b,
                 seg.c,
@@ -1443,10 +1356,8 @@ fn wave1_short_interval(
     // Preserve immediate deposition where the raw capacity starts
     // below zero, even if it recovers before the first trial.
     if capacity(xb) < 0.0 {
-        return Wave1ErodOutcome {
-            ndep: true,
-            xdbeg: xb,
-        };
+        step.onset = Some(xb);
+        return step;
     }
     // At a crossing the rill term vanishes, so the slope of load
     // minus capacity is theta - C'. Check where this changes sign
@@ -1462,13 +1373,11 @@ fn wave1_short_interval(
         if upper <= lower {
             continue;
         }
-        let trial = load(upper);
+        let (trial, clamped) = load(upper);
         if trial > capacity(upper) {
             if incoming > capacity(xb) {
-                return Wave1ErodOutcome {
-                    ndep: true,
-                    xdbeg: xb,
-                };
+                step.onset = Some(xb);
+                return step;
             }
             let mut high = upper;
             loop {
@@ -1476,39 +1385,28 @@ fn wave1_short_interval(
                 if mid <= lower || mid >= high {
                     break;
                 }
-                if load(mid) > capacity(mid) {
+                if load(mid).0 > capacity(mid) {
                     high = mid;
                 } else {
                     lower = mid;
                 }
             }
-            *ldlast = load(lower);
-            return Wave1ErodOutcome {
-                ndep: true,
-                xdbeg: lower,
-            };
+            (step.load, step.clamped) = load(lower);
+            step.onset = Some(lower);
+            return step;
         }
         lower = upper;
         if upper == xe {
-            *ldlast = trial;
+            step.load = trial;
+            step.clamped = clamped;
         }
     }
-    complete
+    step
 }
 
-/// `erod.for`: RK4 detachment march over the grid points in `[xb, xe]`,
-/// including the case-4 flow-end handling and the deposition-onset secant
-/// solve (`cross.for`).
-// Single-character coefficient names and exact float comparisons preserve
-// the legacy `erod.for` symbols and branch semantics (AGENTS.md naming
-// continuity for contract-pinned kernels).
-#[allow(
-    clippy::too_many_arguments,
-    clippy::too_many_lines,
-    clippy::many_single_char_names,
-    clippy::float_cmp,
-    clippy::if_not_else
-)]
+/// March to the last supported station. Continue from its position
+/// and load through the unsampled remainder of the reach.
+#[allow(clippy::too_many_arguments)]
 fn wave1_erod(
     grid: &mut Wave1RouteGrid,
     seg: &Wave1SegmentCoefficients,
@@ -1529,326 +1427,36 @@ fn wave1_erod(
     if xe <= xb || ibeg >= DIRECT_WAVE1_GRID_POINTS {
         return outcome;
     }
-    if wave1_grid_x(ibeg) > xe {
-        *dl = 0.;
-        if drivers.qostar > -1.0 && drivers.qostar < 0.0 && xe > -drivers.qostar {
-            *ldlast = 0.;
-            return outcome;
+    let mut anchor = xb;
+    *dl = 0.;
+    if wave1_grid_x(ibeg) <= xe {
+        let zone = grid.begin_diagnostic_zone();
+        if let Some((xdbeg, load)) =
+            wave1_erod_march(grid, seg, eata, drivers, xb, xe, ibeg, *ldlast, zone)
+        {
+            *ldlast = load;
+            return Wave1ErodOutcome { ndep: true, xdbeg };
         }
-        let result = wave1_short_interval(seg, eata, drivers, xb, xe, ldlast);
-        if !result.ndep && eata > 0. {
-            let capacity = wave1_transport_capacity(seg.atc, seg.btc, seg.ctc, drivers.ktrato, xe);
-            if capacity > 0. {
-                let shear = wave1_march_shear(seg.a * xe * xe + seg.b * xe + seg.c);
-                *dl = wave1_detachment_capacity(eata, drivers.taucn, shear)
-                    * (1. - *ldlast / capacity);
-            }
-        }
-        return result;
+        anchor = wave1_grid_x(grid.ilast);
+        *ldlast = grid.load[grid.ilast];
     }
-
-    let diagnostic_zone = grid.begin_diagnostic_zone();
-    let march = wave1_erod_march(
-        grid,
-        seg,
-        eata,
-        drivers,
-        xb,
-        xe,
-        ibeg,
-        *ldlast,
-        diagnostic_zone,
-    );
-    let preparation = wave1_erod_prepare(grid, seg, eata, drivers, xb, xe, ibeg, march, dl, ldlast);
-    let (mut outcome, bracket) = match preparation {
-        Wave1ErodPreparation::Complete(outcome) => return outcome,
-        Wave1ErodPreparation::Onset(outcome, bracket) => (outcome, bracket),
-    };
-
-    // *** N2 loop (`erod.for:434`): cross/secant iteration for the
-    // deposition onset xdbeg. ***
-    let (xtry, ldtry) = wave1_erod_onset(
-        seg,
-        eata,
-        drivers,
-        bracket.kflag,
-        bracket.xlast,
-        bracket.detlst,
-        bracket.xfrt,
-        bracket.detfrt,
-        bracket.ldlast,
-    );
-
-    outcome.xdbeg = xtry;
-    *dl = 0.0;
-    *ldlast = ldtry;
+    if drivers.qostar > -1.0 && drivers.qostar < 0.0 && xe > -drivers.qostar {
+        *ldlast = 0.;
+        return outcome;
+    }
+    if anchor < xe {
+        let step = wave1_erod_interval(seg, eata, drivers, anchor, xe, *ldlast);
+        *ldlast = step.load;
+        if let Some(xdbeg) = step.onset {
+            return Wave1ErodOutcome { ndep: true, xdbeg };
+        }
+    }
+    let capacity = wave1_transport_capacity(seg.atc, seg.btc, seg.ctc, drivers.ktrato, xe);
+    if capacity > 0. {
+        let shear = wave1_march_shear(seg.a * xe * xe + seg.b * xe + seg.c);
+        *dl = wave1_detachment_capacity(eata, drivers.taucn, shear) * (1. - *ldlast / capacity);
+    }
     outcome
-}
-
-#[allow(
-    clippy::too_many_arguments,
-    clippy::too_many_lines,
-    clippy::float_cmp,
-    clippy::if_not_else
-)]
-fn wave1_erod_prepare(
-    grid: &Wave1RouteGrid,
-    seg: &Wave1SegmentCoefficients,
-    eata: f64,
-    drivers: &Wave1Drivers,
-    xb: f64,
-    xe: f64,
-    ibeg: usize,
-    march: Wave1ErodMarchOutcome,
-    dl: &mut f64,
-    ldlast: &mut f64,
-) -> Wave1ErodPreparation {
-    if march.outcome.ndep {
-        return wave1_erod_prepare_deposition(grid, seg, drivers, xb, ibeg, march, dl, ldlast);
-    }
-    let mut outcome = march.outcome;
-    let mut kflag = march.kflag;
-    let (a, b, c) = (seg.a, seg.b, seg.c);
-    let (atc, btc, ctc) = (seg.atc, seg.btc, seg.ctc);
-    let ldlast_local;
-    let mut xlast;
-    let mut detlst = 0.0;
-
-    // *** M2 IF (`erod.for:282`): no deposition inside the march —
-    // integrate the sub-grid tail to xe. ***
-    if kflag == 4 {
-        *ldlast = 0.0;
-        *dl = 0.0;
-        return Wave1ErodPreparation::Complete(outcome);
-    }
-    let x_ilast = wave1_grid_x(grid.ilast);
-    if xe == x_ilast {
-        ldlast_local = grid.load[grid.ilast];
-        xlast = x_ilast;
-    } else {
-        let dx = xe - x_ilast;
-        ldlast_local = wave1_runge_step(
-            a,
-            b,
-            c,
-            atc,
-            btc,
-            ctc,
-            eata,
-            drivers.taucn,
-            drivers.theta,
-            drivers.ktrato,
-            dx,
-            x_ilast,
-            grid.load[grid.ilast],
-        );
-        xlast = xe;
-    }
-
-    let shr = wave1_march_shear(a * xlast * xlast + b * xlast + c);
-    let dcap = wave1_detachment_capacity(eata, drivers.taucn, shr);
-    let tcap = wave1_transport_capacity(atc, btc, ctc, drivers.ktrato, xlast);
-
-    if tcap > 0.0 {
-        let ldrat = 1.0 - ldlast_local / tcap;
-        *dl = dcap * ldrat;
-        // Legacy sets kflag = 1 here (`erod.for:344`); the store is
-        // dead because every continuing path below re-flags kflag = 2
-        // before the onset iteration.
-        if ldrat >= 0.0 {
-            *ldlast = ldlast_local;
-            return Wave1ErodPreparation::Complete(outcome);
-        }
-    } else if ldlast_local <= 0.0 {
-        *ldlast = 0.0;
-        *dl = 0.0;
-        return Wave1ErodPreparation::Complete(outcome);
-    }
-
-    // Deposition begins at the segment end (`erod.for:363`).
-    let ldrat2 = tcap / ldlast_local - 1.0;
-    kflag = 2;
-    let detfrt = ldrat2;
-    if grid.load[grid.ilast] > 0.0 {
-        detlst = grid.tcap[grid.ilast] / grid.load[grid.ilast] - 1.0;
-    }
-    outcome.ndep = true;
-    let xfrt = xlast;
-
-    if wave1_grid_x(grid.ilast) == xfrt {
-        let prev = grid.ilast.saturating_sub(1);
-        xlast = wave1_grid_x(prev);
-        if detfrt == ldrat2 {
-            if grid.load[prev] > 0.0 {
-                detlst = grid.tcap[prev] / grid.load[prev] - 1.0;
-            }
-        } else if grid.tcap[prev] > 0.0 {
-            detlst = 1.0 - grid.load[prev] / grid.tcap[prev];
-        }
-    } else {
-        xlast = wave1_grid_x(grid.ilast);
-    }
-    // Legacy keeps `ldlast` (the load computed at xe) paired with the
-    // rewound `xlast` for the first onset iteration; reproduced as-is.
-
-    Wave1ErodPreparation::Onset(
-        outcome,
-        Wave1ErodBracket {
-            kflag,
-            xlast,
-            detlst,
-            xfrt,
-            detfrt,
-            ldlast: ldlast_local,
-        },
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn wave1_erod_prepare_deposition(
-    grid: &Wave1RouteGrid,
-    seg: &Wave1SegmentCoefficients,
-    drivers: &Wave1Drivers,
-    xb: f64,
-    ibeg: usize,
-    march: Wave1ErodMarchOutcome,
-    dl: &mut f64,
-    ldlast: &mut f64,
-) -> Wave1ErodPreparation {
-    // *** M2 ELSE (`erod.for:390`): deposition inside the march —
-    // reconstruct the (xlast, ldlast, tclast) bracket of the last
-    // committed point (or the segment entry when none committed). ***
-    let mut outcome = march.outcome;
-    let mut kflag = march.kflag;
-    let mut detlst = 0.0;
-    let xfrt = wave1_grid_x(march.currpt);
-    let (xlast, ldlast_local, tclast_local) = if grid.ilast + 1 == ibeg {
-        let xtrmtc0 = seg.atc * xb * xb + seg.btc * xb + seg.ctc;
-        (xb, *ldlast, (xtrmtc0 * drivers.ktrato).max(0.0))
-    } else {
-        (
-            wave1_grid_x(grid.ilast),
-            grid.load[grid.ilast],
-            grid.tcap[grid.ilast],
-        )
-    };
-    let mut detfrt = 0.0;
-    if xlast <= 0.0 && tclast_local <= 0.0 && ldlast_local <= 0.0 {
-        kflag = 5;
-        detlst = *dl;
-        detfrt = (drivers.phi / (drivers.phi + 1.0))
-            * (drivers.ktrato * (seg.atc * xfrt * xfrt + seg.btc * xfrt + seg.ctc) - drivers.theta);
-    }
-    if kflag == 1 {
-        detfrt = march.ldrat;
-        detlst = if tclast_local > 0.0 {
-            1.0 - ldlast_local / tclast_local
-        } else {
-            0.0
-        };
-    } else if kflag == 2 {
-        detfrt = march.ldrat2;
-        detlst = if ldlast_local > 0.0 {
-            tclast_local / ldlast_local - 1.0
-        } else {
-            0.0
-        };
-    }
-
-    // `erod.for:419`: top-of-OFE degenerate bracket.
-    if detfrt <= 0.0 && detlst <= 0.0 && xlast <= 0.0 {
-        outcome.xdbeg = 0.0;
-        *ldlast = ldlast_local;
-        return Wave1ErodPreparation::Complete(outcome);
-    }
-    if detlst < 0.0 {
-        detlst = 0.0;
-    }
-    Wave1ErodPreparation::Onset(
-        outcome,
-        Wave1ErodBracket {
-            kflag,
-            xlast,
-            detlst,
-            xfrt,
-            detfrt,
-            ldlast: ldlast_local,
-        },
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn wave1_erod_onset(
-    seg: &Wave1SegmentCoefficients,
-    eata: f64,
-    drivers: &Wave1Drivers,
-    kflag: u8,
-    mut xlast: f64,
-    mut detlst: f64,
-    mut xfrt: f64,
-    mut detfrt: f64,
-    mut ldlast: f64,
-) -> (f64, f64) {
-    let mut xtry = xfrt;
-    let mut ldtry = ldlast;
-    for _ in 0..WAVE1_ONSET_MAX_ITERS {
-        xtry = wave1_cross(xlast, detlst, xfrt, detfrt);
-        let dx = xtry - xlast;
-        ldtry = wave1_runge_step(
-            seg.a,
-            seg.b,
-            seg.c,
-            seg.atc,
-            seg.btc,
-            seg.ctc,
-            eata,
-            drivers.taucn,
-            drivers.theta,
-            drivers.ktrato,
-            dx,
-            xlast,
-            ldlast,
-        );
-        let mut tcap = (seg.atc * xtry * xtry + seg.btc * xtry + seg.ctc) * drivers.ktrato;
-        if tcap < 0.0 {
-            tcap = 0.0;
-        }
-        let mut converged = false;
-        let mut dettry = 0.0;
-        if kflag == 2 {
-            if ldtry <= 0.0 {
-                ldtry = WAVE1_ONSET_FLOOR;
-            }
-            if ((tcap - ldtry) / ldtry).abs() < WAVE1_ONSET_REL_TOL {
-                converged = true;
-            } else {
-                dettry = tcap / ldtry - 1.0;
-            }
-        } else if kflag == 1 {
-            if tcap <= 0.0 {
-                tcap = WAVE1_ONSET_FLOOR;
-            }
-            if ((ldtry - tcap) / tcap).abs() < WAVE1_ONSET_REL_TOL {
-                converged = true;
-            } else {
-                dettry = 1.0 - ldtry / tcap;
-            }
-        } else if kflag == 5 {
-            dettry = (drivers.phi / (drivers.phi + 1.0)) * (tcap - drivers.theta);
-        }
-        if converged {
-            break;
-        }
-        if dettry <= 0.0 {
-            detfrt = dettry;
-            xfrt = xtry;
-        } else {
-            xlast = xtry;
-            detlst = dettry;
-            ldlast = ldtry;
-        }
-    }
-    (xtry, ldtry)
 }
 
 /// `route.for` mshear dispatch: pass rill erodibility `eata` only on
@@ -2961,6 +2569,55 @@ mod flux_tests {
     }
 
     #[test]
+    fn p32_deposition_uses_the_load_at_the_last_sample() {
+        // Mallorca P32, 18/269. EROD crosses x=0.81 then the
+        // interrill supply reaches capacity before the slope break.
+        let seg = Wave1SegmentCoefficients {
+            xu: 0.8,
+            xl: 0.8125,
+            a: -59.4732666,
+            b: 48.5078812,
+            c: 0.,
+            atc: -59.4732666,
+            btc: 48.5078812,
+            ctc: 0.,
+        };
+        let drivers = Wave1Drivers {
+            eta: 2.47178769,
+            taucn: 2.55065966,
+            theta: 0.258643776,
+            phi: 19.8152065,
+            ktrato: 0.786391199,
+            qostar: 0.,
+            qout_m2_s: 0.00107206719,
+            pkro: 6.44271176e-6,
+            beta: 0.5,
+        };
+        let mut grid = Wave1RouteGrid::new();
+        let mut dl = 0.;
+        let initial = 0.165997386 - drivers.theta * (0.81 - seg.xu);
+        for end in [seg.xl, 0.82] {
+            // Same crossing inside the tail and inside a full grid cell.
+            grid.ilast = 80;
+            let mut load = initial;
+            let result = wave1_erod(
+                &mut grid, &seg, 0., &drivers, seg.xu, end, &mut dl, &mut load,
+            );
+            assert!(result.ndep);
+            assert_eq!(grid.ilast, 81);
+            assert_eq!(dl, 0.);
+            let x = result.xdbeg;
+            let supplied = initial + drivers.theta * (x - seg.xu);
+            assert!((load - supplied).abs() < 1e-14, "{x} {load} {supplied}");
+            let capacity = drivers.ktrato * (seg.atc * x + seg.btc) * x;
+            assert!((load - capacity).abs() < 1e-13);
+            // Forest REAL rounds to the supported side of the crossing.
+            assert!((x - 0.811241329).abs() < f64::from(f32::EPSILON));
+            assert!((load - 0.166318446).abs() < f64::from(f32::EPSILON));
+        }
+    }
+
+    #[test]
     #[allow(clippy::excessive_precision)] // Matched Forest REAL operands.
     fn p56_active_detachment_between_output_points() {
         // Forest EROD, Mallorca year 18 day 269, upstream of x=0.34.
@@ -3110,11 +2767,9 @@ mod flux_tests {
             seg.atc = 0.;
             seg.btc = b;
             seg.ctc = c;
-            load = 0.001;
-            let result = wave1_short_interval(&seg, 0., &drivers, 0., 0.009, &mut load);
-            assert!(result.ndep);
-            assert_eq!(result.xdbeg, 0.);
-            assert_eq!(load, 0.001);
+            let result = wave1_erod_interval(&seg, 0., &drivers, 0., 0.009, 0.001);
+            assert_eq!(result.onset, Some(0.));
+            assert_eq!(result.load, 0.001);
         }
     }
 
@@ -3275,9 +2930,9 @@ mod flux_tests {
                 pkro: 0.,
                 beta: 0.5,
             };
-            let mut load = entry;
-            let result = wave1_short_interval(&seg, 0., &drivers, xb, xe, &mut load);
-            assert!(!result.ndep, "false onset at {}", result.xdbeg);
+            let result = wave1_erod_interval(&seg, 0., &drivers, xb, xe, entry);
+            assert_eq!(result.onset, None);
+            let load = result.load;
             assert_eq!(load, entry + theta * (xe - xb));
             assert!((load - expected).abs() < 1e-8);
         }
