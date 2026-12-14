@@ -1,6 +1,12 @@
 # Full archive parity
 
-**In progress.** [Grand Lake 1526 and 1503](skid.md) now include
+**On hold for Forest.** [P21, archive 1471](p21.md) retains
+the harvested barley's adjusted harvest index through fallow.
+A one-call GROW control on 1992/040 reproduces Rust's canopy and
+leaf area on OFE 2. The 2005 runoff and 2006 drainage maxima are
+still open. Neither production model has changed.
+
+[Grand Lake 1526 and 1503](skid.md) now include
 the thawed soil above the last frozen cell in the heat path. The
 maximum daily Q gap on skid sandy loam fell to 0.000007 mm.
 Bed 36 profile water differences fell to 0.00499 mm. All 1,674
@@ -168,8 +174,9 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Trace [Symptomatic Plenty P21](../../../diagnostics/hillslopes/cloud/sy/symptomatic-plenty/wepp/runs/p21.run),
-   archive 1471, from 1990 through 2005 day 356 on OFE 2. The
+1. After authorization, repair the [annual harvest index carryover](p21.md#repair-boundary)
+   in Forest and verify Rust. Replay [Symptomatic Plenty P21](../../../diagnostics/hillslopes/cloud/sy/symptomatic-plenty/wepp/runs/p21.run),
+   archive 1471, from 1990 through 2010. On OFE 2, 2005 day 356, the
    largest remaining water-only daily Q gap is 0.072784 mm
    (5.900307 vs 5.973091 mm). The largest deep percolation gap
    also occurs on this OFE, 0.176488293 mm on 2006 day 169.
