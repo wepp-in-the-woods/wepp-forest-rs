@@ -1,0 +1,8 @@
+--- a/src/erod.for
++++ b/src/erod.for
+@@ -342,2 +342,5 @@
+                 if (ndep.ne.0) then
++                  write(6,*) "TAIL",xanchor,xe,a,b,c,atc,btc,ctc,
++     1              eata,tauc,theta,phi,ktrato,qostar,ilast,
++     1              loadanchor,ldlast,ndep,xdbeg
+                   dl = 0.0

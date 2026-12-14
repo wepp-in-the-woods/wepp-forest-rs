@@ -1,10 +1,15 @@
 # Full archive parity
 
-**Active.** [Mallorca P56](p56.md) now carries sediment through
+**Active.** [Mallorca P32](p32.md) now locates deposition from
+the load at the last supported point. The largest daily gap fell
+from 0.440369 to 0.000494 kg/m on 519. P14 and P35 agree at
+ELEMENT precision on the same storm. Two complete replays agree
+on 1,674 outcomes and 20,064 metrics.
+
+[Mallorca P56](p56.md) now carries sediment through
 short reaches with active rill detachment. The largest daily gap on
 543 fell from 0.515889 to 0.000441 kg/m. Only sediment metrics
-changed across the archive. Mallorca P32 now has the largest
-remaining water-only sediment gap.
+changed in that replay.
 
 [P126 daily residue cover](p126.md) now matches Forest's
 separately rounded rill weight. On 726 the largest daily profile
@@ -137,8 +142,9 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [Hoytville soil, residue and winter precision](hoytville_impact.csv),
 [McCall snow density and lateral flow](mccall_impact.csv),
 [P12 bottom thaw](p12_impact.csv),
-[P126 residue cover](p126_impact.csv) and
-[Mallorca short reaches](p56_impact.csv).
+[P126 residue cover](p126_impact.csv),
+[Mallorca short reaches](p56_impact.csv) and
+[Mallorca deposition onset](p32_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -233,7 +239,7 @@ cmp "$pkg/status.csv" "$work/archive/status.csv"
 cmp "$pkg/metrics.csv" "$work/archive/metrics.csv"
 ```
 
-For the current comparison use Rust `cfa97c5329b4ae20dd949cf95a8b3d28aef2c62e`,
+For the current comparison use Rust `5ff4f55c6f0962cb3b040e4e99a9e95bb730fcd3`,
 Forest `156049ba192c9fd08190735b5ceaf55d9bd10d31` and WEPP-WQ
 `f2a99bf7906db066763f27a8f0bbb65ce84750c3`. Use the same run
 and comparison commands through the status check. Replace the
@@ -248,9 +254,9 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. [Mallorca P32, 519](p56.md#remaining-mallorca-events) has the
-   largest remaining water-only sediment gap on year 18 day 269.
-   Check P14 and P35 on the same storm.
+1. [Mdobre P580, 1328](#mdobre-p580-event-duration) has the largest
+   water-only peak and sediment gaps. Compare event duration before
+   routing sediment with matched inputs.
    For water balance, 636 on 1993/123 has 625.65 versus 625.6378 mm
    of profile water. Keep 666,
    [tile 1608](bottom_freeze.md#corrected-replay), B2, alfalfa,
@@ -283,3 +289,28 @@ versus 268.69968516 mm. The sediment maximum and sums match the
 pre-P126 replay. The
 [earlier routing experiment](../20261213_sediment_precision/package.md#mallorca-event-and-history)
 used shared hillslope inputs.
+
+## Mdobre P580 event duration
+
+[Archive 1328](../../../diagnostics/hillslopes/cloud/md/mdobre-foursquare-fovea/wepp/runs/p580.run)
+uses Leaburg 1 SW OR, 2020–2025, five OFEs, V7778, KSFLAG 0,
+footer `1 10000.0 0.001`, management 98.4 and hourly balance.
+Retain snow.txt, wepp_ui.txt, tc.txt, pmetpara.txt, gwcoeff.txt,
+chan.inp and chntyp.txt. Replay all 10,960 OFE-days with
+`--only 1328`. No chemistry is enabled.
+
+At Rust `5ff4f55`, all three maxima below occur on OFE 5,
+2025/352 (simulation year 6, 18 December). The sums cover all
+OFE-days and do not represent outlet totals.
+
+| Field | Forest | Rust | Gap | Forest sum | Rust sum |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Runoff (mm) | 91.48168 | 91.48166 | 0.00002 | 13897.4234441 | 13897.4235475 |
+| Peak (mm/h) | 57.868 | 58.326077 | 0.458077 | 2559.196 | 2561.25397308 |
+| Sediment (kg/m) | 28.076 | 27.997398324 | 0.078601676 | 480.381 | 480.207000803 |
+
+The peak difference is already present on OFE 1 (42.973 versus
+43.31333 mm/h) and has a similar relative size on every OFE.
+Forest ELEMENT prints 1.581 hours for all five. The Rust ratios
+of runoff to peak imply about 1.568 hours. Check the entering
+snow and runoff states and how the shared duration is computed.
