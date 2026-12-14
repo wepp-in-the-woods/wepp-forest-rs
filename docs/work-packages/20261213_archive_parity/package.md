@@ -1,6 +1,11 @@
 # Full archive parity
 
-**In progress.** [Pullman 733 and 738](bottom_freeze.md#corrected-replay)
+**In progress.** Rust now checks [melt across the hillslope](p43.md)
+before local interception. Maximum daily Q differences on Tahoe
+P43, P45 and P49 fell to 0.000010, 0.000017 and 0.000012 mm.
+All 1,674 outcomes held.
+
+[Pullman 733 and 738](bottom_freeze.md#corrected-replay)
 now skip fully frozen cells on entry to bottom freezing. Maximum daily
 runoff gaps fell to 0.0000186 and 0.000024 mm. All 1,674 outcomes held.
 
@@ -52,8 +57,9 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [thaw capacity and refreezing](melt_impact.csv),
 [empty thaw cells](empty_impact.csv),
 [local conductivity](frsoil_impact.csv),
-[drainage thresholds](air_impact.csv), [solar forcing](solar_impact.csv)
-and [bottom freezing](bottom_impact.csv).
+[drainage thresholds](air_impact.csv), [solar forcing](solar_impact.csv),
+[bottom freezing](bottom_impact.csv) and
+[hillslope melt interception](p43_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -155,12 +161,13 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Trace [Tahoe P43](tahoe.md), archive 1636, from year 1 through
-   year 38 day 338. The largest remaining water-only daily Q gap
-   is 0.1447478 mm on OFE 10 (1.813381 vs 1.9581288 mm). Check
-   runoff transfer and lateral inputs upstream. Keep Grand Lake
-   skid sandy loam 1526 (0.0927122 mm), [bed 36 and tile 1608](bottom_freeze.md#corrected-replay),
-   B2, alfalfa, 1530 and smaller residuals open.
+1. Trace [Grand Lake skid sandy loam](grand_lake.md), archive 1526,
+   from 2020 through 2022 day 61. The largest remaining water-only
+   daily Q gap is 0.0927122 mm on OFE 1 (6.111221 vs 6.2039332 mm).
+   Compare entering liquid and ice, melt and infiltration.
+   Keep [bed 36 and tile 1608](bottom_freeze.md#corrected-replay),
+   [1473 percolation](p43.md#full-archive-results), B2, alfalfa,
+   1530 and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on
    [Palouse 1639](stress/README.md) through day 151. Watershed
    routing needs separate checks. The archive does not exercise

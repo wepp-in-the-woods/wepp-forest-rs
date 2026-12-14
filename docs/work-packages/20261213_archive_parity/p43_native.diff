@@ -1,0 +1,18 @@
+--- a/src/idat.for
++++ b/src/idat.for
+@@ -56,0 +57 @@
++      include 'cupdate.inc'
+@@ -308,0 +310,3 @@
++      if(year.eq.38.and.(sdate.eq.329.or.sdate.eq.338))
++     1 write(6,*) "IDAT",year,sdate,iplane,wmelt(iplane),
++     1 pintlv(iplane),plaint(iplane),resint(iplane)
+--- a/src/watbal_hourly.for
++++ b/src/watbal_hourly.for
+@@ -516,0 +517,3 @@
++      if(year.eq.38.and.sdate.ge.328.and.sdate.le.338)
++     1 write(6,*) "IN",year,sdate,iplane,ii,fin,xfin,
++     1 (st(iz,iplane),iz=1,nsl(iplane))
+@@ -930,0 +934,3 @@
++      if(year.eq.38.and.sdate.ge.328.and.sdate.le.338)
++     1 write(6,*) "OUT",year,sdate,iplane,ii,ui_lfcrf(ii),ui_scrunf(ii),
++     1 (st(iz,iplane),iz=1,nsl(iplane))
