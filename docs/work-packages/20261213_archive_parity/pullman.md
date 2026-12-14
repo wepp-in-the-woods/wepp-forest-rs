@@ -161,8 +161,8 @@ They reconstruct all 20,064 current metric rows in the
 | Total profile water | 140 | 56 | 166 |
 | Tile | 2 | 357 | 3 |
 
-The largest increase in runoff gap was [P144](p144.md), now held
-for a separate negative reserve in Forest. The coupled P138 watchlist
+The largest increase in runoff gap was [P144](p144.md), later traced
+to an empty cell and corrected in both models. The coupled P138 watchlist
 case 1628 had a sediment gap increase from 0.5863398753 to
 1.363718888 kg/m on the maximum-day comparison. The new maximum
 is on 1997/350, 43.414 vs 44.777718888 kg/m.

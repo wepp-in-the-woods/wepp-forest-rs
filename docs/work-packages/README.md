@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Held for Forest review | [Full archive parity](20261213_archive_parity/package.md) | [Pullman 1429](20261213_archive_parity/pullman.md) repaired and replayed. [P144](20261213_archive_parity/p144.md) reproduces a separate negative reserve on an empty cell during bottom thaw. |
+| In progress | [Full archive parity](20261213_archive_parity/package.md) | [P144](20261213_archive_parity/p144.md) repaired in both models. Trace the remaining runoff differences on 1458 and 1467 and keep coupled runs separate. |
 | In progress | [Hillslope support and parity](20261213_hillslope_support/package.md) | [Runner time and peak memory measured](20261213_hillslope_support/performance.md). [RAP and V9005 replayed](20261213_hillslope_support/rap_parity.md). [Both models fail on P26 and P5 as expected](20261213_hillslope_support/package.md#expected-input-failures). |
 | Captured | [Diagnostic hillslope inputs](20261213_parity_hillslopes/package.md) | Use the [inventory](../../diagnostics/hillslopes/README.md) for manual replay. |
 | Connected tile supply repaired | [Layer boundary and donor excess](20261213_hourly_tile/package.md) | Trace the independent B2 winter and percolation histories. Matched-input DRAIN checks pass. |

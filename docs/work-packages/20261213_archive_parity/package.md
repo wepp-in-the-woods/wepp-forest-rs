@@ -1,8 +1,9 @@
 # Full archive parity
 
-**Held for Forest review.** [P144, archive 744](p144.md) reproduces
-a negative frozen-zone water reserve after surface thaw clears the cell.
-The same isolated input fails in both native revisions.
+**In progress.** [P144, archive 744](p144.md) now preserves the
+frozen-zone reserve at thaw-through. The maximum daily runoff
+gap fell from 0.90757954 to 0.004317 mm. The paired archive replay
+preserved every outcome.
 
 [Pullman 1429](pullman.md) now respects available pore space in both
 models. Its maximum daily runoff gap fell from 0.79836 to 0.0011054 mm.
@@ -29,8 +30,9 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [metrics.csv](metrics.csv) by ID and field, in order from
 [rain timing](rain_impact.csv), [Charleston heat recovery](heat_impact.csv),
 [return flow](return_impact.csv), [Grand Lake](freeze_impact.csv),
-[roads](roads_impact.csv), [surface thaw](thaw_impact.csv) and
-[thaw capacity and refreezing](melt_impact.csv).
+[roads](roads_impact.csv), [surface thaw](thaw_impact.csv),
+[thaw capacity and refreezing](melt_impact.csv) and
+[empty thaw cells](empty_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -132,11 +134,11 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Resolve the [P144 overdraw](p144.md) before resuming parity
-   work. Verify both frozen stocks, return of ponded water and the
-   entire history through 2009/365. Keep B2, alfalfa, 1530, the
-   0.093169 mm daily runoff difference on skid sandy loam 1526
-   and smaller residuals open.
+1. Trace the remaining water-only runoff differences on Symptomatic
+   Plenty 1458 and 1467 from the full lead-in to 2009/350. Their
+   maximum daily gaps are 0.6189654 and 0.5868307 mm. Keep B2,
+   alfalfa, 1530, the 0.093169 mm daily runoff difference on skid
+   sandy loam 1526 and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on
    [Palouse 1639](stress/README.md) through day 151. Watershed
    routing needs separate checks. The archive does not exercise
