@@ -1,7 +1,8 @@
 //! Solar geometry, radiation, air temperature and CLIGEN storm start adapted from
 //! openWEPP ce22bcd, runtime_inputs/06_simimpl28_hourly_forcing.rs (Apache-2.0).
-//! Use Forest default REAL for the daily and hourly calculations.
-use super::portable::{acos, cos, sin, tan};
+//! Follow Forest src/portable_math.c and src/deterministic_trig.for for
+//! ASPECT, PSOLR, SUNMAP, RADCUR and HRTMP, rounding each result to REAL.
+use super::portable::{acos, asin, atan, cos, pow, sin, tan};
 const SUNMAP_SOLCON: f32 = 1.94;
 const RADCUR_SOLCON: f32 = 0.082;
 #[allow(clippy::approx_constant)] // SUNMAP/RADCUR literal
@@ -26,16 +27,16 @@ pub struct SunmapResult {
     pub cloud_fraction: f32,
 }
 pub fn geometry(deglat: f32, avgslp: f32, azm: f32) -> AspectGeometry {
-    let radinc = avgslp.atan();
+    let radinc = atan(avgslp);
     let rdaz = azm * PI / 180.0;
     let radlat = deglat * PI / 180.0;
-    let eqlat = (radinc.cos() * radlat.sin() + (radinc.sin() * radlat.cos() * rdaz.cos())).asin();
+    let eqlat = asin(cos(radinc) * sin(radlat) + (sin(radinc) * cos(radlat) * cos(rdaz)));
 
-    let mut d1 = radinc.cos() * radlat.cos() - radinc.sin() * radlat.sin() * rdaz.cos();
+    let mut d1 = cos(radinc) * cos(radlat) - sin(radinc) * sin(radlat) * cos(rdaz);
     if d1 < 1e-10 {
         d1 = 1e-10;
     }
-    let mut delong = ((radinc.sin() * rdaz.sin()) / d1).atan();
+    let mut delong = atan((sin(radinc) * sin(rdaz)) / d1);
     if d1 < 0.0 {
         delong += PI;
     }
@@ -47,8 +48,8 @@ pub fn geometry(deglat: f32, avgslp: f32, azm: f32) -> AspectGeometry {
     }
 }
 fn psolr(sol_d: f32, v: f32, w: f32, x: f32, y: f32) -> f32 {
-    (sol_d.sin() * w.sin() * (x - y) * 12.0 / PI)
-        + (sol_d.cos() * w.cos() * ((x + v).sin() - (y + v).sin()) * 12.0 / PI)
+    (sin(sol_d) * sin(w) * (x - y) * 12.0 / PI)
+        + (cos(sol_d) * cos(w) * (sin(x + v) - sin(y + v)) * 12.0 / PI)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -139,30 +140,27 @@ pub fn sunmap(radly: f32, sdate: i32, geometry: AspectGeometry) -> SunmapResult 
         * ((sin(d) * sin(geometry.radlat) * (t1 - t0) * 12.0 / PI)
             + (cos(d) * cos(geometry.radlat) * (sin(t1) - sin(t0)) * 12.0 / PI));
     let sindlt = 0.39785
-        * ((PI / 180.0)
-            * (278.97
-                + 0.9856 * sdate_f
-                + 1.9165 * ((PI / 180.0) * (356.6 + 0.9856 * sdate_f)).sin()))
-        .sin();
+        * sin((PI / 180.)
+            * (278.97 + 0.9856 * sdate_f + 1.9165 * sin((PI / 180.) * (356.6 + 0.9856 * sdate_f))));
     let cosdlt = (1.0 - sindlt.powi(2)).sqrt();
-    let cosfi = sindlt * geometry.radlat.sin() + cosdlt * geometry.radlat.cos();
+    let cosfi = sindlt * sin(geometry.radlat) + cosdlt * cos(geometry.radlat);
     let fortao = radly - 0.3 * r3;
     let mut tao = if fortao > 0.0 {
-        (fortao / (r3 * 0.7)).powf(cosfi)
+        pow(fortao / (r3 * 0.7), cosfi)
     } else {
         0.4
     };
     tao = tao.clamp(0.4, 0.75);
 
     let ms = 1.0 / cosfi;
-    let mut cloud_fraction = (0.3 + 0.7 * 0.75_f32.powf(ms) - radly / r3)
-        / (0.7 * (0.75_f32.powf(ms) - 0.4_f32.powf(ms)));
+    let mut cloud_fraction =
+        (0.3 + 0.7 * pow(0.75, ms) - radly / r3) / (0.7 * (pow(0.75, ms) - pow(0.4, ms)));
     cloud_fraction = cloud_fraction.clamp(0.0, 1.0);
 
     let rpoth_mj_m2 = (r3) * 0.04184;
-    let sb = rpoth_mj_m2 * tao.powf(ms);
+    let sb = rpoth_mj_m2 * pow(tao, ms);
     let sd = 0.3 * (rpoth_mj_m2 - sb);
-    let f = (r4 * tao.powf(ms) + sd) / (sb + sd);
+    let f = (r4 * pow(tao, ms) + sd) / (sb + sd);
     let estrad_mj_m2 = (f * radly) * 0.04184;
     SunmapResult {
         halfdy,
@@ -175,17 +173,17 @@ pub fn sunmap(radly: f32, sdate: i32, geometry: AspectGeometry) -> SunmapResult 
 }
 pub fn radcur(day: f32, hour_f: f32, radlat: f32, decl: f32) -> f32 {
     let dfact = ((2.0 * PI) * (day - 81.0)) / 365.0;
-    let slrtm = (0.1645 * (2.0 * dfact).sin()) - (0.1255 * dfact.cos()) - (0.025 * dfact.sin());
+    let slrtm = (0.1645 * sin(2.0 * dfact)) - (0.1255 * cos(dfact)) - (0.025 * sin(dfact));
     let hasun = ((hour_f + slrtm) - 12.0) * (PI / 12.0);
     let haset = hasun - (PI / 24.0);
     let harise = hasun + (PI / 24.0);
-    let rdsun = 1.0 + 0.033 * ((2.0 * PI * day) / 365.0).cos();
+    let rdsun = 1.0 + 0.033 * cos((2.0 * PI * day) / 365.0);
 
     let mut ratio = ((12.0 * 60.0) / PI)
         * RADCUR_SOLCON
         * rdsun
-        * (radlat.cos() * decl.cos() * (harise.sin() - haset.sin())
-            + (harise - haset) * radlat.sin() * decl.sin());
+        * (cos(radlat) * cos(decl) * (sin(harise) - sin(haset))
+            + (harise - haset) * sin(radlat) * sin(decl));
     if ratio < 0.0 {
         ratio = 0.0;
     }
@@ -204,9 +202,9 @@ pub fn hrtmp(hour: usize, halfdy: f32, tmax: f32, tmin: f32) -> f32 {
         } else {
             (hour_f - 0.5) - 14.0
         };
-        tave + amp * ((TEMP_PI * adjhr) / (10.0 + sunris)).cos()
+        tave + amp * cos((TEMP_PI * adjhr) / (10.0 + sunris))
     } else {
-        tave - amp * (TEMP_PI * (hour_f - 0.5 - sunris) / (14.0 - sunris)).cos()
+        tave - amp * cos(TEMP_PI * (hour_f - 0.5 - sunris) / (14.0 - sunris))
     }
 }
 pub fn winter_random_start_hour(sdate: i32) -> f32 {
@@ -246,6 +244,22 @@ pub fn winter_random_start_hour(sdate: i32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mckenzie_bridge_slope_radiation_reaches_melt() {
+        // Forest 77f6f327f ASPECT, SUNMAP, RADCUR and HR_TMP. Inventory 1412,
+        // OFE 1, 2020/003. The equivalent latitude affects slope radiation.
+        // Evaluate with a runtime latitude, as when reading the climate file.
+        let geo = geometry(std::hint::black_box(44.17), 0.1, 180.);
+        assert_eq!(geo.eqlat, 0.671243370);
+        assert_eq!(geo.delong, -4.14053645e-8);
+        let sky = sunmap(151., 3, geo);
+        assert_eq!(sky.estrad_mj_m2, 7.51289988);
+        assert_eq!(sky.rpoth_mj_m2, 11.5950384);
+        let ratio = radcur(3., 8., geo.radlat, sky.dsunmp);
+        assert_eq!(ratio, 0.277614862);
+        assert_eq!(sky.estrad_mj_m2 * ratio / sky.rpoth_mj_m2, 0.179878026);
+    }
 
     #[test]
     fn p2_day_144_preserves_sunmap_radiation_for_evappm() {

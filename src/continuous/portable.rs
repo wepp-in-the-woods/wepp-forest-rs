@@ -12,6 +12,12 @@ pub(super) fn log10(x: f32) -> f32 {
 pub(super) fn exp(x: f32) -> f32 {
     f64::from(x).exp() as f32
 }
+pub(super) fn asin(x: f32) -> f32 {
+    f64::from(x).asin() as f32
+}
+pub(super) fn atan(x: f32) -> f32 {
+    f64::from(x).atan() as f32
+}
 pub(super) fn acos(x: f32) -> f32 {
     f64::from(x).acos() as f32
 }
