@@ -1,6 +1,11 @@
 # Full archive parity
 
-**In progress.** [P114 frost retirement](p114.md#corrected-replay)
+**Held on [P33 water stress](p33.md).** With no potential
+transpiration and water on the canopy, both models can carry stale
+stress into the next day. Matched controls isolate the 1.00498 mm
+storage difference on archive 633. Production sources are unchanged.
+
+[P114 frost retirement](p114.md#corrected-replay)
 is corrected in both models. The largest daily runoff gap on P114
 fell from 0.029986 to 0.000094 mm. Both full archive passes agree
 on all 1,674 controls and 20,064 metrics.
@@ -195,8 +200,9 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Check profile storage and transpiration on Fractious Injustice
-   633 through 2010/195 and daily tile 1605 through 2016/137.
+1. Resolve [P33 stress carry](p33.md#recommended-correction) in both
+   Forest balance modes and Rust. Repeat 633 and the archive.
+   Check profile storage on daily tile 1605 through 2016/137.
    Trace Barred Pro 419 from 1986/001 through 1986/166. Its 0.01826 mm
    daily gap is now the largest water-only runoff difference.
    Keep 726, 666,

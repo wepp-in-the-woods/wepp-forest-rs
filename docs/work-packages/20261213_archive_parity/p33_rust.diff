@@ -1,0 +1,30 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -1577,0 +1578,16 @@
++            let mut canopy = plant_int;
++            if year == 25 && julian == 170 {
++                if let Ok(control) = std::env::var("P33_CONTROL") {
++                    let values: Vec<f32> = control.split_whitespace()
++                        .map(|x| x.parse().unwrap()).collect();
++                    ep = values[0];
++                    canopy = values[1];
++                    annual_state.water_stress = values[2];
++                }
++            }
++            let plant_int = canopy;
++            if year == 25 && (169..=172).contains(&julian) {
++                eprintln!("PRE {julian} {} {ep} {plant_int} {} {} {} {}",
++                    plant.root, annual_state.water_stress, column.layers[0].st,
++                    plant.mass, plant.lai);
++            }
+@@ -1593,0 +1610,4 @@
++            }
++            if year == 25 && (169..=172).contains(&julian) {
++                eprintln!("POST {julian} {ep} {} {} {}", annual_state.carry,
++                    annual_state.water_stress, column.layers[0].st);
+--- a/src/continuous/plant.rs
++++ b/src/continuous/plant.rs
+@@ -172,0 +173,3 @@
++        if (day.year, day.mon, day.day) == (2010, 6, 19) {
++            eprintln!("PM 170 {} {} {wf} {taw} {raw} {ks} {eto} {}", self.root, layers[0].st, kcbadj * (1. - shade));
++        }

@@ -1,0 +1,29 @@
+--- a/src/evappm.for
++++ b/src/evappm.for
+@@ -460,0 +461,3 @@
++      if(year.eq.2010.and.sdate.eq.170)
++     1 write(6,*) "PM",sdate,tpdp,st(1,iplane),wftrp,taw,
++     2     raw,etks,etorc,kcbcon
+--- a/src/watbal_hourly.for
++++ b/src/watbal_hourly.for
+@@ -202,0 +203 @@
++      character*96 p33
+@@ -1034,0 +1036,14 @@
++        if(year.eq.2010.and.sdate.eq.170)then
++          call get_environment_variable('P33_CONTROL',p33)
++          if(p33.ne.' ')read(p33,*)ep(iplane),
++     1      plaint(iplane),watstr(iplane)
++        endif
++        if(ep(iplane).eq.0..and.plaint(iplane).gt.0..and.
++     1      watstr(iplane).ne.1.)then
++          write(6,*) 'STALE',year,sdate,rtd(iplane),
++     1         ep(iplane),plaint(iplane),watstr(iplane)
++        endif
++        if(year.eq.2010.and.sdate.ge.169.and.sdate.le.172)
++     1    write(6,*) 'PRE',sdate,rtd(iplane),ep(iplane),
++     2    plaint(iplane),watstr(iplane),st(1,iplane),
++     3    vdmt(iplane),lai(iplane)
+@@ -1056,0 +1072,3 @@
++        if(year.eq.2010.and.sdate.ge.169.and.sdate.le.172)
++     1    write(6,*) 'POST',sdate,ep(iplane),pintlv(iplane),
++     2    watstr(iplane),st(1,iplane)
