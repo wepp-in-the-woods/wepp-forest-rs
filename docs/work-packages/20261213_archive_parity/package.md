@@ -1,9 +1,13 @@
 # Full archive parity
 
-**In progress.** [P351, archive 1099](p351.md) now uses the stored
+**In progress.** [Solar forcing on 1412](solar.md) now matches
+Forest over 17,544 hourly checks. Maximum daily profile water and
+deep percolation differences fell to 0.005 and 0.000070 mm.
+All 1,674 outcomes held.
+
+[P351, archive 1099](p351.md) now uses the stored
 air correction when computing drainage. The maximum daily runoff
 gap fell from 0.267797 to 0.000010 mm. All 1,674 outcomes held.
-Check the daily melt sensitivity on 1412.
 
 [Symptomatic Plenty 1458 and 1467](plenty.md)
 now use each layer's own ice for conductivity. The maximum daily
@@ -43,8 +47,8 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [roads](roads_impact.csv), [surface thaw](thaw_impact.csv),
 [thaw capacity and refreezing](melt_impact.csv),
 [empty thaw cells](empty_impact.csv),
-[local conductivity](frsoil_impact.csv) and
-[drainage thresholds](air_impact.csv).
+[local conductivity](frsoil_impact.csv),
+[drainage thresholds](air_impact.csv) and [solar forcing](solar_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -146,12 +150,11 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Trace the first melt difference on [1412](p351.md#daily-balance-sensitivity-on-1412).
-   The largest water-only runoff gaps are Fractious Injustice 733
-   (1987/037, 6.638028 vs 6.461437 mm) and 738 (2014/329, 3.173054
-   vs 3.0124257 mm). Keep B2,
-   alfalfa, 1530, the 0.093169 mm daily runoff difference on skid
-   sandy loam 1526 and smaller residuals open.
+1. Trace [Pullman 733 and 738](solar.md#next-water-only-histories)
+   from 1986. These have the largest remaining water-only runoff
+   gaps, 0.176593 and 0.1606283 mm. Keep B2, alfalfa, 1530, the
+   0.0931422 mm daily runoff difference on skid sandy loam 1526
+   and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on
    [Palouse 1639](stress/README.md) through day 151. Watershed
    routing needs separate checks. The archive does not exercise
