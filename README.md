@@ -38,7 +38,7 @@ ID order. In this example `runs/pw0.run` reads `../output/H1.hbp`,
 
 ```sh
 "$bin" hillslopes output --write-pass 1 runs/p1.run 2 runs/p2.run 3 runs/p3.run
-"$bin" watershed runs/pw0.run output --parquet
+"$bin" watershed runs/pw0.run output --threads 8 --parquet
 ```
 
 `--write-pass` saves the HBP routing inputs alongside `interchange/` in the
@@ -68,6 +68,34 @@ place `tc.txt` beside `pw0.run` before running the watershed command.
 An empty file is sufficient. The report is omitted when no outlet day
 exceeds 0.005 m³. See the [direct interchange package](docs/work-packages/20261214_direct_parquet/package.md)
 for conventions and the WEPPpy readback test.
+
+### Large watersheds
+
+`watershed --threads N` accepts 1–16 workers. Put the option after the
+input and output paths. The default is the available CPU count up to 8.
+The same workers validate HBP files, advance channel snow and soil, and
+route independent reaches. Days and report rows stay in deck order.
+This setting applies to the watershed command only.
+
+For large runs, point `TMPDIR` at fast local disk. By default the runner
+uses the output filesystem. If the decoded history exceeds 512 MiB,
+the runner uses temporary files and reads a window of days at a time.
+Allow 104 bytes of scratch per hillslope-day, or 216 bytes with
+`--forest-sources`. At 50,000 hillslopes that's about 1.9 GB or 3.9 GB
+per year, in addition to the input and output files. The window size
+excludes channel state, report buffers and the HBP files being parsed.
+
+To reproduce the [scale test](docs/work-packages/20261214_watershed_scale/package.md)
+after a release build, choose a new project directory on disk.
+
+```sh
+python3 tools/watershed_scale.py scale-test
+target/release/wepp-forest-rs watershed scale-test/runs/pw0.run scale-test/reports --threads 16 --parquet
+```
+
+This creates a synthetic one-year network of 50,000 hillslopes and 25,000
+channels using the bundled P1 history. The work package also gives the
+21-year, 1,349-hillslope archive replay.
 
 ## Water quality on continuous hillslopes
 
