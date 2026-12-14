@@ -1,0 +1,39 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -810,4 +810,7 @@
+                 cover_state.advance(plant, w)
+             };
++            if d.year == 2020 {
++                eprintln!("C {} {julian} {spacing} {width} {inter} {rill} {} {} {}",d.year,w*inter+(1.-w)*rill,w*inter+width/spacing*rill,plant.residue);
++            }
+             let mut width = width;
+             soil_management.advance(
+@@ -826,5 +829,9 @@
+                 *kinetic_energy = 0.;
+             }
+-            let cover = w * inter + (1. - w) * rill;
++            let cover = if d.year == 2020 && julian == 32 && std::env::var_os("P126_CONTROL").is_some() {
++                w * inter + width / spacing * rill
++            } else {
++                w * inter + (1. - w) * rill
++            };
+             let sky = solar::sunmap(d.rad as f32, julian, geo);
+             // Forest b84898a CONTIN checks this OFE before WINTER changes its pack.
+@@ -1265,4 +1272,9 @@
+             let mut returnflow = 0.;
+             let mut max_hourly_return = 0_f32;
++            if d.year == 2020 {
++                eprint!("I {} {julian} {residue_int} {fin}",d.year);
++                for l in &column.layers[..3] {eprint!(" {} {}",l.st,l.ice);}
++                eprintln!();
++            }
+             let mut daily_fin = if hourly_balance {
+                 fin
+@@ -1579,4 +1591,7 @@
+             annual_state.carry = water.carry;
+             annual_state.water_stress = water.stress;
++            if d.year == 2020 {
++                eprintln!("X {} {julian} {es} {} {} {}",d.year,column.layers[0].st,column.layers[1].st,column.layers[2].st);
++            }
+             ep = water.et;
+             let closing = f64::from(column.total())

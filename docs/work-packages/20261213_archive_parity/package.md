@@ -1,15 +1,22 @@
 # Full archive parity
 
-**Active.** [P12 bottom thaw](p12.md#corrected-replay) is corrected
+**Active.** [P126 daily residue cover](p126.md) now matches Forest's
+separately rounded rill weight. On 726 the largest daily profile
+gap fell from 0.0213 to 0.00505 mm and the runoff gap fell from
+0.000335 to 0.000005 mm. Two archive replays matched on 1,674
+outcomes and 20,064 metrics. The largest remaining daily profile
+gap across the 1,642 water-only histories is 0.0122 mm on 636.
+
+[P12 bottom thaw](p12.md#corrected-replay) is corrected
 in Forest. The largest daily runoff gap fell from 0.0086785 to
 0.00000773 mm. Two full replays agree on all 1,674 outcomes and
-20,064 metrics. The separate P126 profile gap remains 0.0213 mm.
+20,064 metrics.
 
 The [McCall snow density correction](mccall.md)
 reduced the largest daily profile gaps on 87 and 53 from 0.7534
 and 0.36318 mm to 0.005 mm each. On 71 the daily runoff maximum
 fell from 0.012547 to 0.000006 mm. All 1,642 water-only histories
-now have maximum daily profile gaps at or below 0.0213 mm.
+then had maximum daily profile gaps at or below 0.0213 mm.
 
 The [Barred Pro P28](p28.md) dry-canopy fix
 reduced the largest daily runoff gap on 419 from 0.01826 to
@@ -122,8 +129,9 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [canopy storage](canopy_impact.csv),
 [daily Penman ET](penman_impact.csv),
 [Hoytville soil, residue and winter precision](hoytville_impact.csv),
-[McCall snow density and lateral flow](mccall_impact.csv) and
-[P12 bottom thaw](p12_impact.csv).
+[McCall snow density and lateral flow](mccall_impact.csv),
+[P12 bottom thaw](p12_impact.csv) and
+[P126 residue cover](p126_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -218,7 +226,7 @@ cmp "$pkg/status.csv" "$work/archive/status.csv"
 cmp "$pkg/metrics.csv" "$work/archive/metrics.csv"
 ```
 
-For the current comparison use Rust `f153171969028e86d75e500563e7167fbf2a54b5`,
+For the current comparison use Rust `bfff22289cc6252086b3ac1fae923784fa0dd37d`,
 Forest `156049ba192c9fd08190735b5ceaf55d9bd10d31` and WEPP-WQ
 `f2a99bf7906db066763f27a8f0bbb65ce84750c3`. Use the same run
 and comparison commands through the status check. Replace the
@@ -233,9 +241,11 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. [P126, 726](p12.md#corrected-replay) still has a 0.0213 mm
-   profile gap on 2020/138. Trace the preceding winter exchanges
-   if pursuing it further. Keep 666,
+1. [Mallorca P56, 543](#mallorca-p56-sediment) has the largest
+   remaining water-only sediment gap. Trace the erosion inputs and
+   compare the sediment calculation at matched runoff and peak.
+   For water balance, 636 on 1993/123 has 625.65 versus 625.6378 mm
+   of profile water. Keep 666,
    [tile 1608](bottom_freeze.md#corrected-replay), B2, alfalfa,
    1530 and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on
@@ -243,3 +253,24 @@ and stays outside the unit tests.
    routing needs separate checks. The archive does not exercise
    furrow surge or cutback. Keep P181 and the accepted warm-start
    delta closed.
+
+## Mallorca P56 sediment
+
+The [P56 deck](../../../diagnostics/hillslopes/cloud/de/declassified-ruse/wepp/runs/p56.run)
+uses Palma de Mallorca forcing, a single 291.3 m OFE, V7778
+Leptosol loam, KSFLAG 0, saturation 0.75, footer `1 10000.0 0.915`,
+management 98.4 with Tah_4899, hourly balance and no chemistry.
+Keep wepp_ui.txt, tc.txt, pmetpara.txt, gwcoeff.txt, chan.inp and
+chntyp.txt. There is no snow override. Use the current comparison
+above with `--only 543` from year 1 through 30, all 10,957 days.
+
+On year 18 day 269 (26 September), 253.8 mm of rain produces
+177.2393 versus 177.23935 mm runoff. The peak is 11.859 versus
+11.859059 mm/h. Yet sediment leaving OFE 1 is 8.953 versus
+8.437111495 kg/m, the maximum daily gap of 0.515888505 kg/m.
+The sums are 10.236 versus 9.651915062 kg/m. The maximum runoff
+gap of 0.00005 mm is on the same date, with totals 268.6996394
+versus 268.69968516 mm. The sediment maximum and sums match the
+pre-P126 replay. This is an open hillslope comparison. The
+[earlier routing experiment](../20261213_sediment_precision/package.md#mallorca-event-and-history)
+used shared hillslope inputs.
