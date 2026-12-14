@@ -1,6 +1,8 @@
 # FRSOIL skips the second frozen layer after a shallower OFE
 
-**Held for Forest repair.** The current OFE's soil, crop, ice and
+**Repaired and replayed.** See the [corrected results](#corrected-results).
+
+The current OFE's soil, crop, ice and
 geometry must determine its frozen conductivity. Another OFE's last
 heat calculation cannot decide whether to use unfrozen conductivity.
 
@@ -69,7 +71,7 @@ and the [12 fields per deck](melt_impact.csv). The controlled calls
 establish the conductivity error. Quantifying its contribution to
 runoff requires a full replay after repair.
 
-## Reproduce the hold
+## Reproduce the original failure
 
 Run the [replay](plenty_trace.sh) from the Rust repository root.
 Supply a Forest clone containing the revision above. Both source
@@ -89,8 +91,90 @@ and fine ice depths from the native observer. Rust
 All four layer 2 results matched the controlled native calls exactly
 as `f32`. Both decks passed the byte and metric comparisons.
 
-The next Forest work-package should remove FRSOIL's dependency on
-another OFE's last front. Use the current layer's fine ice as the
-physical check, preserve the unfrozen path for ice-free layers and
-test independence from call order. Retain the existing conductivity
-law. Check both full histories and the archive after repair.
+## Corrected results
+
+The [Forest work-package and native replay](https://github.com/wepp-in-the-woods/wepp-forest/blob/77f6f327fbb3081ab3685af17b7a20b7802a8287/docs/work-packages/20261213_frsoil/package.md)
+landed at `77f6f327fbb3081ab3685af17b7a20b7802a8287`.
+Forest source `a47d6b5f755d57ae718686847a6dc78fc413ba9e` removes
+the dependency on LNFRST from FRSOIL. It checks the current layer's
+cells directly. The controlled four SSCV values above now hold
+regardless of which OFE set the last hourly index. The first
+1990/358 event and the later 2009/350 storm both pass on the
+complete histories. WAT and ELEMENT matched byte for byte with
+the observers enabled on each build.
+
+Rust `082ddb565347baad85153d936ffab8b07cbc71f7` already inspected
+local cells. A separate failure appeared on the clear control.
+Averaging ten identical cells changed 8.99999941e-6 to 9.00000032e-6
+m/s in the arithmetic mean. Both models now preserve the original
+K exactly when no cell exceeds the existing 1 mm ice criterion.
+This also covers equality. No freezing or thawing criterion changed.
+The new test varies ice in layer 1 while checking layer 2 against
+the mixed P8 input, then repeats with clear and boundary cells.
+The test failed on the Rust parent and passes after repair.
+All four same-input SSCV checks still agree exactly as `f32`.
+
+On OFE 1 on 2009/350 runoff is now 4.733014 vs 4.7330194 mm on
+P8 and 3.724694 vs 3.7246737 mm on P17. The maximum differences
+moved to earlier events.
+
+| Deck | OFE | Date | Forest (mm) | Rust (mm) | Maximum gap (mm) | Forest sum (mm) | Rust sum (mm) |
+|---|---:|---|---:|---:|---:|---:|---:|
+| P8 | 1 | 1998/361 | 22.41675 | 22.416702 | 0.000048 | 322.545872776 | 322.54577397 |
+| P17 | 3 | 1995/9 | 7.40887 | 7.4090533 | 0.0001833 | 270.960905163 | 270.961826071 |
+
+The largest daily profile water gaps are 0.010214 and 0.00542 mm.
+The largest deep percolation gaps are 0.000901766 and 0.00019466 mm.
+Both sediment gaps are below 0.0005 kg/m.
+
+## Archive impact
+
+All 1,674 outcomes held, including both malformed inputs and the
+three Cook water-only fallbacks. Coupled runs used WEPP-WQ
+`f2a99bf7906db066763f27a8f0bbb65ce84750c3`. Among 1,672 paired
+histories Forest WAT or ELEMENT changed on 12. Rust daily CSV
+changed on 177, including those 12. The [replacement rows](frsoil_impact.csv)
+cover all 177, including one whose summary values did not change.
+The [ordered replacements](package.md) reproduce all 20,064 metric
+rows exactly.
+
+| Maximum daily absolute gap | Smaller | Unchanged among affected runs | Larger |
+|---|---:|---:|---:|
+| Runoff | 4 | 168 | 5 |
+| Peak | 8 | 165 | 4 |
+| Sediment leaving OFE | 3 | 171 | 3 |
+| Profile water | 13 | 162 | 2 |
+| Deep percolation | 9 | 165 | 3 |
+
+The largest increase in maximum runoff gap was 0.0001425 mm on
+742. On 1987/37 OFE 1 Forest reported 4.781404 mm and Rust changed
+from 4.7937255 to 4.793868 mm. The largest increase in maximum
+profile gap was 0.0182 mm on 677. Its new maximum is 0.038 mm on
+2023/155, 551.60 vs 551.638 mm. The corresponding maximum increase
+for deep percolation was 0.00287055 mm on 637.
+
+## Verify the repair
+
+Run from the Rust root at the revision above with the Forest
+work-package available in the sibling checkout. The native replay
+extracts and builds its two pinned revisions. The original failure
+script above stays tied to the historical Rust and Forest parents.
+
+```bash
+pkg=docs/work-packages/20261213_archive_parity
+work=$(mktemp -d)
+bash ../wepp-forest/docs/work-packages/20261213_frsoil/replay.sh "$work/native"
+cargo fmt --all --check
+cargo test --workspace --locked
+cargo build --release --locked
+hill="$work/native/fixed/src/wepp_hill"
+python3 -B "$pkg/run.py" "$work/pair" "$hill" "$hill" target/release/wepp-forest-rs --only 1458 1467
+python3 -B "$pkg/compare.py" "$work/pair" --only 1458 1467
+diff <(grep -E '^(1458|1467),' "$pkg/frsoil_impact.csv") <(tail -n +2 "$work/pair/metrics.csv")
+```
+
+All 364 workspace tests passed. The fresh native replay and Rust
+release executable reproduced the 24 metric rows above. For all
+runs use the [archive commands](package.md#reproduce) with the fixed
+Forest executable, the separate WEPP-WQ build and no ID filter.
+Compare the resulting metrics with the ordered replacements.

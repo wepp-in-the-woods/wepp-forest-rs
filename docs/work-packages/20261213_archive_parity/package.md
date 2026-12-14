@@ -1,9 +1,9 @@
 # Full archive parity
 
-**Held for a Forest defect.** On [Symptomatic Plenty 1458 and 1467](plenty.md),
-FRSOIL skips ice in OFE 1 because OFE 4 last set the shared lower
-front index. Both histories first fail the layer conductivity check on
-1990/358. Reproduce before changing either model.
+**In progress.** [Symptomatic Plenty 1458 and 1467](plenty.md)
+now use each layer's own ice for conductivity. The maximum daily
+runoff gaps fell to 0.000048 and 0.0001833 mm. All 1,674 archive
+outcomes held.
 
 [P144, archive 744](p144.md) now preserves the
 frozen-zone reserve at thaw-through. The maximum daily runoff
@@ -36,8 +36,9 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [rain timing](rain_impact.csv), [Charleston heat recovery](heat_impact.csv),
 [return flow](return_impact.csv), [Grand Lake](freeze_impact.csv),
 [roads](roads_impact.csv), [surface thaw](thaw_impact.csv),
-[thaw capacity and refreezing](melt_impact.csv) and
-[empty thaw cells](empty_impact.csv).
+[thaw capacity and refreezing](melt_impact.csv),
+[empty thaw cells](empty_impact.csv) and
+[local conductivity](frsoil_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -139,9 +140,11 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. After Forest repair, repeat the [two full histories](plenty.md)
-   and the archive comparison. Check the 1990/358 conductivity and
-   the 2009/350 runoff maxima independently. Keep B2,
+1. Trace [P351, archive 1099](../../../diagnostics/hillslopes/cloud/md/mdobre-foursquare-fovea/wepp/runs/p351.run)
+   from 2020 through 2021/34. The largest remaining water-only
+   runoff gap is 0.267797 mm on OFE 5 (0.644996 vs 0.912793 mm).
+   Check incoming surface and subsurface flows and layer water.
+   Next are Fractious Injustice 733 and 738. Keep B2,
    alfalfa, 1530, the 0.093169 mm daily runoff difference on skid
    sandy loam 1526 and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on
