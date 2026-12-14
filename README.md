@@ -19,6 +19,47 @@ cargo test --workspace --locked
 
 The example has one overland flow element (OFE) and 1,095 climate days. The CSV reports precipitation depth, storm duration and peak rainfall intensity. The infiltration command takes the effective ponded time (s), previous depth (m), effective conductivity (m/s) and suction term (m). For those inputs it returns about 0.011037 m. A full storm needs GRNA to determine when ponding starts and ends.
 
+## Direct WEPPpy Parquet
+
+Use a positive WEPP hillslope ID. This example creates six Snappy-compressed
+tables and `interchange_version.json` in `$work/output/interchange`.
+
+```sh
+cargo build --release --locked
+bin=target/release/wepp-forest-rs
+work=$(mktemp -d)
+"$bin" run examples/delicate-game/p1.run --parquet "$work/output" 1
+ls "$work/output/interchange"
+```
+
+For a network, submit all hills together. The writer combines them in numeric
+ID order. In this example `runs/pw0.run` reads `../output/H1.hbp`,
+`../output/H2.hbp` and `../output/H3.hbp`. Use a fresh output directory.
+
+```sh
+"$bin" hillslopes output --write-pass 1 runs/p1.run 2 runs/p2.run 3 runs/p3.run
+"$bin" watershed runs/pw0.run output --parquet
+```
+
+`--write-pass` saves the HBP routing inputs alongside `interchange/` in the
+same hillslope simulation. Omit it to produce just the hillslope tables.
+The watershed command can also read existing passes. Its sampling and
+`--forest-sources` options work with `--parquet`. Both writers refuse to
+replace existing files. The original CSV and text commands are unchanged.
+
+| Coverage | WEPPpy interchange 1.2 files |
+| --- | --- |
+| Hillslopes | `H.wat.parquet`, `H.soil.parquet`, `H.element.parquet`, `H.ebe.parquet`, `H.pass.parquet`, `H.loss.parquet` |
+| All channel planes | `chnwb.parquet`, `soil_pw0.parquet` |
+| Channels selected in `chan.inp` | `chanwb.parquet`, `chan.out.parquet`, `ebe_pw0.parquet` |
+
+Rust writes model values directly before text rounding. No Python or
+conversion step is required. These tables cover the continuous hillslope
+and supported MC4 drivers. Watershed loss summaries, legacy watershed
+PASS, time of concentration, WQ and derived products such as TotalWatSed3
+are outside this set. See the [work package](docs/work-packages/20261214_direct_parquet/package.md)
+for null fields, units, conventions and a WEPPpy readback test.
+
 ## Water quality on continuous hillslopes
 
 Set `WEPP_WQ_CONFIG` to a schema-1 manifest to simulate nitrogen, phosphorus and pesticide fate in Rust. Chemistry uses the hillslope water, crop and sediment state and feeds nutrient limitation back into growth. The usual CSV stays on stdout. Omit all WQ variables for the original run.
