@@ -36,6 +36,13 @@ impl HarvestIndex {
     }
 }
 
+/// Post-growth balance. ET and remaining canopy storage are in metres.
+pub(super) struct PlantWaterUse {
+    pub et: f32,
+    pub carry: f32,
+    pub stress: f32,
+}
+
 pub struct Plant {
     pub mass: f32,
     pub cover: f32,
@@ -183,6 +190,39 @@ impl Plant {
         layers[0].st -= draw;
         (ep, draw + resint)
     }
+    // Forest WATBAL and WATBAL_HOURLY after growth. SWU defines
+    // stress as uptake / root demand, or 1 when there is no demand.
+    pub(super) fn water_use(
+        &self,
+        layers: &mut [Layer],
+        ep: f32,
+        intercepted: f32,
+        crop_tolerance: f64,
+    ) -> PlantWaterUse {
+        let carry = (intercepted - ep).max(0.);
+        let demand = if self.root > 0. {
+            (ep - intercepted).max(0.)
+        } else {
+            0.
+        };
+        let (uptake, stress) = if demand > 0. {
+            let tolerance = if crop_tolerance <= 0. {
+                0.25
+            } else {
+                (crop_tolerance as f32).clamp(0.1, 0.4)
+            };
+            let actual = self.uptake(layers, demand, tolerance);
+            (actual, actual / demand)
+        } else {
+            (0., 1.)
+        };
+        PlantWaterUse {
+            et: uptake + intercepted - carry,
+            carry,
+            stress,
+        }
+    }
+
     pub fn uptake(&self, layers: &mut [Layer], ep: f32, tolerance: f32) -> f32 {
         if ep <= 0. {
             return 0.;
@@ -918,13 +958,66 @@ mod tests {
     use crate::continuous::soil::Column;
     use openwepp_input_contract::parsers::soil as input;
 
-    #[test]
-    fn stressed_uptake_matches_swu_and_conserves_water() {
-        // Same isolated inputs as the work package's swu_matched.for.
+    fn uptake_column() -> Column {
         let profile = input::parse_soil(
             "2006.2\nprobe\n1 1\n'Soil' 'sandy loam' 1 .1 .75 400000 .00014 2 15\n400 65 10 5 15 25\n1 3 .01\n",
             Default::default()).unwrap();
-        let mut column = Column::new(&profile, 0, false).unwrap();
+        Column::new(&profile, 0, false).unwrap()
+    }
+
+    #[test]
+    fn p33_interception_and_harvest_publish_neutral_stress_without_root_demand() {
+        // The Forest uptake_stress probe uses the same metres and root depths.
+        let intercepted = 4.25020698e-6_f32;
+        let mut plant = Plant::unplanted(0.);
+        let mut column = uptake_column();
+        for (ep, canopy, root, stock) in [
+            (0., intercepted, 0.0683464259, 0.),
+            (4.1961436e-14, intercepted, 0.0683464259, 0.),
+            (0., 0., 0.05, 0.02),
+            (0.001, 0.002, 0.05, 0.02),
+            (0.002, 0.002, 0.05, 0.02),
+            (0.003, 0.002, 0., 0.02),
+            (0.001, 0.002, 0., 0.02),
+            (0.003, 0., 0., 0.02),
+        ] {
+            plant.root = root;
+            column.layers[0].st = stock;
+            let water = plant.water_use(&mut column.layers, ep, canopy, 0.25);
+            assert_eq!(water.stress, 1.);
+            assert_eq!(water.carry, (canopy - ep).max(0.));
+            assert_eq!(water.et + water.carry, canopy);
+            assert_eq!(column.layers[0].st, stock);
+        }
+    }
+
+    #[test]
+    fn positive_root_demand_uses_actual_uptake_after_interception() {
+        let mut plant = Plant::unplanted(0.);
+        plant.root = 0.05;
+        let mut column = uptake_column();
+        let top = &mut column.layers[..1];
+        top[0].dz = 0.1;
+        top[0].ul = 0.04;
+        // Native SWU with half the stress-limit stock, then none.
+        for (stock, stress, et, left) in [
+            (0.005, 0.50000006, 0.00200000009, 0.00399999972),
+            (0., 0., 0.001, 0.),
+        ] {
+            top[0].st = stock;
+            let water = plant.water_use(top, 0.003, 0.001, 0.25);
+            assert_eq!(water.stress, stress);
+            assert_eq!(water.carry, 0.);
+            assert_eq!(water.et, et);
+            assert_eq!(top[0].st, left);
+            assert!((stock + 0.001 - left - et).abs() <= f32::EPSILON * (stock + 0.001));
+        }
+    }
+
+    #[test]
+    fn stressed_uptake_matches_swu_and_conserves_water() {
+        // Same isolated inputs as the work package's swu_matched.for.
+        let mut column = uptake_column();
         let layers = &mut column.layers[..3];
         let initial = [0., 0.0036918577, 0.022400696];
         for ((layer, st), ul) in

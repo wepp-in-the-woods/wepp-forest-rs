@@ -1575,23 +1575,10 @@ pub fn run_output(
                     flows: std::mem::take(log),
                 }
             });
-            annual_state.carry = (plant_int - ep).max(0.);
-            if ep > 0. && plant.root > 0. {
-                let demand = (ep - plant_int).max(0.);
-                let tolerance = if crop.residue_line[3] <= 0. {
-                    0.25
-                } else {
-                    (crop.residue_line[3] as f32).clamp(0.1, 0.4)
-                };
-                let actual = plant.uptake(&mut column.layers, demand, tolerance);
-                annual_state.water_stress = if demand > 0. { actual / demand } else { 1. };
-                ep = actual + plant_int - annual_state.carry;
-            } else {
-                ep = plant_int - annual_state.carry;
-                if plant_int == 0. {
-                    annual_state.water_stress = 1.;
-                }
-            }
+            let water = plant.water_use(&mut column.layers, ep, plant_int, crop.residue_line[3]);
+            annual_state.carry = water.carry;
+            annual_state.water_stress = water.stress;
+            ep = water.et;
             let closing = f64::from(column.total())
                 + f64::from(pack.swe())
                 + f64::from(annual_state.carry)
