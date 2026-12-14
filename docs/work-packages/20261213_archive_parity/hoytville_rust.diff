@@ -1,0 +1,91 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -697,4 +697,5 @@
+                     .as_ref()
+                     .map_or([0.; 2], frost::Frost::top_layer_frozen_depths_m);
++                eprintln!("J {} {julian}", d.year);
+                 cover_state.decay(mean, rain_m, &column.layers, frozen_depths);
+                 if with_quality {
+@@ -841,4 +842,12 @@
+                 .as_ref()
+                 .is_some_and(|f| f.top_layer_frozen_depths_m()[0] > 0.);
++            {
++                let a = &column.layers[0];
++                let b = &column.layers[1];
++                let t = a.dz + b.dz;
++                let por = a.por * (a.dz / t) + b.por * (b.dz / t);
++                eprintln!("V {} {julian} {por} {t} {} {} {} {} {} {} {} {}",
++                    d.year, a.density, a.por, a.coca, a.dz, b.density, b.por, b.coca, b.dz);
++            }
+             let (mut ks, suction, dtheta) =
+                 column.daily_parameters(cover, rap.is_some(), frozen_surface);
+@@ -911,4 +920,8 @@
+                 if let Some(f) = frost.as_mut() {
+                     f.finish(column);
++                    if (d.year, julian) == (2016, 14) && std::env::var_os("TILE1605_JAN14").is_some() {
++                        column.layers[0].st = 0.0128861377;
++                        column.layers[0].ice = 0.00613089930;
++                    }
+                 }
+             } else {
+@@ -1300,4 +1313,9 @@
+                     deep += column.percolate(hour_input);
+                 } else {
++                    eprint!("X {} {julian} {daily_fin} {residue_int}", d.year);
++                    for l in &column.layers {
++                        eprint!(" {} {}", l.st, l.ice);
++                    }
++                    eprintln!();
+                     deep = column.percolate_daily(daily_fin);
+                 }
+--- a/src/continuous/plant.rs
++++ b/src/continuous/plant.rs
+@@ -398,3 +398,4 @@
+         let (stand_idx, flat_idx) = decay_indices(temp, rain, water, por);
++        eprintln!("K {water} {}", 0.60 * por);
+         self.decay_stocks(stand_idx, flat_idx);
+     }
+@@ -407,4 +408,5 @@
+             c.ridge = (c.ridge * flat).max(1e-5);
+             c.rill = (c.rill * flat).max(1e-5);
++            eprintln!("B {flat_idx} {} {flat} {} {}", c.surface_rate, c.ridge, c.rill);
+         }
+         for r in &mut self.roots {
+--- a/src/continuous/soil.rs
++++ b/src/continuous/soil.rs
+@@ -31 +31 @@
+-    coca: f32,
++    pub(super) coca: f32,
+@@ -645,4 +645,23 @@
+             })
+             .collect();
++        if hours == 24. {
++            eprint!(
++                "I 24 {} {} {} {}",
++                pipe.depth, pipe.capacity_per_day, pipe.diameter, pipe.spacing
++            );
++            for l in &profile {
++                eprint!(
++                    " {} {} {} {} {} {} {}",
++                    l.bottom,
++                    l.thickness,
++                    l.storage,
++                    l.ice,
++                    l.field_capacity,
++                    l.coca,
++                    l.conductivity
++                );
++            }
++            eprintln!();
++        }
+         let result = super::tile::drain(&mut profile, pipe, hours);
+         for (i, depth) in result.donors {
+--- a/src/continuous/tillage.rs
++++ b/src/continuous/tillage.rs
+@@ -98,4 +98,6 @@
+ impl TilledLayer {
+     fn new(layer: &Layer, tilled: f32, age: f32) -> Self {
++        eprintln!("S {} {} {} {}", layer.density, layer.por, layer.coca,
++            layer.por / ((2650. - layer.density) / 2650.));
+         let mut state = Self {
+             consolidated: layer.density,

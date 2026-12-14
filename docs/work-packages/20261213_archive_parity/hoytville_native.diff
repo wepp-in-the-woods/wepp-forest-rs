@@ -1,0 +1,36 @@
+--- a/src/infpar.for
++++ b/src/infpar.for
+@@ -268,0 +269,2 @@
++      write(6,*) "V",year,sdate,avpor(1),tillay(2,1),
++     1  (bd(i,1),por(i,1),coca(i,1),dg(i,1),i=1,2)
+--- a/src/decomp.for
++++ b/src/decomp.for
+@@ -605,0 +606,3 @@
++        write(6,*) "C",year,sdate,nowres,sumwat,optwat,
++     1   tmpfac,senvin(1),envinx,tmpvr1,env,rigrm(nowres,1),
++     2   rilrm(nowres,1),rmagt(1)
+@@ -665,0 +669,2 @@
++      write(6,*) "B",year,sdate,wght1,rmagt(1),numres,
++     1 (rigrm(i,1),rilrm(i,1),rmogt(i,1),i=1,numres)
+--- a/src/frzng.for
++++ b/src/frzng.for
+@@ -578,0 +579,4 @@
++           write(6,*) "G",year,sdate,hour,wklyn,wkflyn,
++     1       slsw(wkflyn,wklyn,iplane),slsic(wkflyn,wklyn,iplane),
++     2       slfsd(wkflyn,wklyn,iplane),eratio,varthk,frzeng,
++     3       qwet,qwater,flfzt,htreq,thetdr(wklyn,iplane)
+@@ -653,0 +658,3 @@
++           write(6,*) "R",year,sdate,hour,wklyn,wkflyn,
++     1       slsw(wkflyn,wklyn,iplane),slsic(wkflyn,wklyn,iplane),
++     2       slfsd(wkflyn,wklyn,iplane)
+--- a/src/tmpadj.for
++++ b/src/tmpadj.for
+@@ -34,0 +35 @@
++      include 'cupdate.inc'
+@@ -287,0 +289 @@
++          write(6,*) "N",year,sdate,hour,densg(iplane),ksnow
+--- a/src/scon.for
++++ b/src/scon.for
+@@ -300,0 +301,2 @@
++        if (i.le.2) write(6,*) "S",i,bd(i,iplane),
++     1    por(i,iplane),coca(i,iplane)

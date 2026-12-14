@@ -2,10 +2,11 @@
 
 **In progress.** The [Barred Pro P28](p28.md) dry-canopy fix
 reduced the largest daily runoff gap on 419 from 0.01826 to
-0.000006 mm. The [tile 1605 trace](tile1605.md) confirmed identical
-drainage for 3,652 matched inlets. The 0.71175 mm profile gap comes
-from different entering stocks. Penman reference ET now matches
-on all 1,826 days. Each correction passed two full archive replays.
+0.000006 mm. [Hoytville 1605](hoytville.md) now matches all
+1,826 native tile withdrawals before output rounding. Preserving the
+stored soil air correction reduced the largest daily profile gap
+from 0.71175 to 0.00505 mm. Two full replays of the combined
+corrections agree on all 1,674 outcomes and 20,064 metrics.
 
 [P33 uptake stress](p33.md#corrected-replay)
 is corrected in both models. Its largest daily soil water gap fell
@@ -107,8 +108,9 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [partial thaw](retreat_impact.csv),
 [active surface frost](front_impact.csv),
 [uptake stress](stress_impact.csv),
-[canopy storage](canopy_impact.csv) and
-[daily Penman ET](penman_impact.csv).
+[canopy storage](canopy_impact.csv),
+[daily Penman ET](penman_impact.csv) and
+[Hoytville soil, residue and winter precision](hoytville_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -203,7 +205,7 @@ cmp "$pkg/status.csv" "$work/archive/status.csv"
 cmp "$pkg/metrics.csv" "$work/archive/metrics.csv"
 ```
 
-For the current comparison use Rust `3982f26423193f4f58d5f047c0f54e3bc95a7aba`,
+For the current comparison use Rust `6950b2f151117b8617f751b9a8efaad2a9dc29a2`,
 Forest `cf5f9ddac6ffef8ef74bdda574194024524b6591` and WEPP-WQ
 `f2a99bf7906db066763f27a8f0bbb65ce84750c3`. Use the same run
 and comparison commands through the status check. Replace the
@@ -218,10 +220,9 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Trace the first unequal winter stocks after 2016/013 on
-   [daily tile 1605](tile1605.md#first-separation-and-event).
-   Check the leading water-only storage gap on 87 (0.7534 mm on
-   7/127) and runoff on 71 (0.012547 mm on 2/144).
+1. Check the leading water-only storage gaps on 87 (0.7534 mm on
+   7/127) and 53 (0.36318 mm on 8/163), then runoff on 71
+   (0.012547 mm on 2/144).
    Keep 726, 666,
    [tile 1608](bottom_freeze.md#corrected-replay), B2, alfalfa,
    1530 and smaller residuals open.
