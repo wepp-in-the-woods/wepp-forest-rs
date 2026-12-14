@@ -1,6 +1,10 @@
 # Full archive parity
 
-**Active.** [Mallorca P32](p32.md) now locates deposition from
+**Held for Forest.** [Mdobre P580](p580.md) consumes nine-day-old
+upstream soil moisture in GRNA. The event-only control restores
+0.54921 mm of storage. Production results remain unchanged.
+
+[Mallorca P32](p32.md) now locates deposition from
 the load at the last supported point. The largest daily gap fell
 from 0.440369 to 0.000494 kg/m on 519. P14 and P35 agree at
 ELEMENT precision on the same storm. Two complete replays agree
@@ -254,9 +258,8 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. [Mdobre P580, 1328](#mdobre-p580-event-duration) has the largest
-   water-only peak and sediment gaps. Compare event duration before
-   routing sediment with matched inputs.
+1. Resolve the [P580 Forest storage defect](p580.md) before
+   continuing peak and sediment comparisons on 1328.
    For water balance, 636 on 1993/123 has 625.65 versus 625.6378 mm
    of profile water. Keep 666,
    [tile 1608](bottom_freeze.md#corrected-replay), B2, alfalfa,
@@ -312,5 +315,4 @@ OFE-days and do not represent outlet totals.
 The peak difference is already present on OFE 1 (42.973 versus
 43.31333 mm/h) and has a similar relative size on every OFE.
 Forest ELEMENT prints 1.581 hours for all five. The Rust ratios
-of runoff to peak imply about 1.568 hours. Check the entering
-snow and runoff states and how the shared duration is computed.
+of runoff to peak imply about 1.568 hours. The [storage probe](p580.md) explains part of the difference.

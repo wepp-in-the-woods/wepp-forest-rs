@@ -1,0 +1,45 @@
+--- a/src/irs.for
++++ b/src/irs.for
+@@ -155,2 +155,6 @@
+       include 'cmixprod.inc'
++      include 'cmstart.inc'
++      include 'cwater.inc'
++      character*8 ctl
++      integer cstat
+       integer mixbranch
+@@ -378,2 +382,14 @@
+      1      ui_HUrunf,sum(ui_SUrunf))
++          write(6,*) "PRE",year,sdate,iplane,xmxint(iplane),
++     1      aveks(iplane),(st(ii,iplane),ii=1,2)
++          if(year.eq.2025.and.sdate.eq.352.and.
++     1       xmxint(iplane).le.aveks(iplane))then
++            call get_environment_variable('P580_CONTROL',ctl,
++     1          status=cstat)
++            if(cstat.eq.0.and.ctl.eq.'1')then
++              do ii=1,2
++                stold(ii,iplane)=st(ii,iplane)
++              enddo
++            endif
++          endif
+           if (xmxint(iplane).gt.aveks(iplane)) then
+@@ -432,2 +448,4 @@
+ c             reduce runoff volume due to recession infiltration
++              if(year.eq.2025.and.sdate.eq.352)write(6,*) "QI",
++     1          kplane,ealpha,efflen(kplane),drlast,runtmp(kplane)
+               call qinf(m,ealpha,efflen(kplane),aveks(kplane),drlast,
+@@ -762,2 +780,4 @@
+ c
++          if(year.eq.2025.and.sdate.eq.352)write(6,*) "OUT",
++     1      kplane,runtmp(kplane),peakro(kplane),effdrn(kplane)
+           if (effdrn(kplane).gt.86400.) effdrn(kplane) = 86400.
+--- a/src/grna.for
++++ b/src/grna.for
+@@ -238,2 +238,4 @@
+              kofe = kofe + 1
++             write(6,*) "READ",iplane,iplane-kofe,
++     1         (stold(l,iplane-kofe),l=1,2)
+              strofe = 0.
+@@ -267,2 +269,3 @@
+       kagmin = kagmin/efflen(iplane)
++      write(6,*) "CAP",iplane,storge/efflen(iplane)
+       storge = storge/efflen(iplane)

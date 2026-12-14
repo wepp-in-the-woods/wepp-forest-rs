@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Active | [Full archive parity](20261213_archive_parity/package.md) | [P32 corrected](20261213_archive_parity/p32.md). Trace [Mdobre P580 peak](20261213_archive_parity/package.md#mdobre-p580-event-duration) or resume Palouse 1639 nitrate. |
+| Held for Forest | [Full archive parity](20261213_archive_parity/package.md) | Resolve [Mdobre P580 stale upstream soil moisture](20261213_archive_parity/p580.md) before resuming the peak comparison. |
 | In progress | [Hillslope support and parity](20261213_hillslope_support/package.md) | [Runner time and peak memory measured](20261213_hillslope_support/performance.md). [RAP and V9005 replayed](20261213_hillslope_support/rap_parity.md). [Both models fail on P26 and P5 as expected](20261213_hillslope_support/package.md#expected-input-failures). |
 | Captured | [Diagnostic hillslope inputs](20261213_parity_hillslopes/package.md) | Use the [inventory](../../diagnostics/hillslopes/README.md) for manual replay. |
 | Connected tile supply repaired | [Layer boundary and donor excess](20261213_hourly_tile/package.md) | Trace the independent B2 winter and percolation histories. Matched-input DRAIN checks pass. |
