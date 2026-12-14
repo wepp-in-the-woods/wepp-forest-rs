@@ -861,7 +861,6 @@ impl Frost {
                 fine_layers[0].slsic_m += frozen;
             }
         }
-        let mut entering_bottom_front = frzflg == 1.;
         let mut next_cell = None;
         while remaining_seconds > WB11_ZERO_THRESHOLD {
             let depth = Self::derived_frost_depths_from_fine_state(fine_layers);
@@ -935,17 +934,6 @@ impl Frost {
             };
             if freeze_flux_w_m2 <= WB11_ZERO_THRESHOLD {
                 break;
-            }
-
-            // FRZNG restores the dry-point concentration when LOCATE revisits
-            // a fully frozen cell at the start of bottom freezing.
-            if entering_bottom_front {
-                let index = Self::locate_heat_path_cell(water_layers, depth.frdp, false);
-                let cell = &mut fine_layers[index];
-                if cell.fgfrst == 1. && cell.slfsd_m == cell.fine_layer_thickness_m {
-                    cell.slsw_theta = water_layers[cell.layer_index - 1].thetdr;
-                }
-                entering_bottom_front = false;
             }
 
             // FRZNG starts at the first cell with unfrozen thickness.
@@ -4651,7 +4639,86 @@ mod tests {
     }
 
     #[test]
-    fn bottom_freezing_restores_the_revisited_full_cell_to_dry_point() {
+    fn pullman_bottom_freezing_spends_the_full_hour_in_cell_six() {
+        // Forest FRZNG, P133 and P138 on 1986/039, hour 5. Supply DMFRSN
+        // as the cover resistance and compare the native cell 6 outputs.
+        let layer = FrostLayerWaterState {
+            layer_index: 1,
+            dg_m: 0.1,
+            fine_layer_count: 10,
+            thetdr: 0.134,
+            ..Default::default()
+        };
+        for (temp, lower, cover, theta, ice, frozen, final_ice) in [
+            (
+                -5.51443195,
+                3.83830690,
+                0.0497560725,
+                0.279872596,
+                1.64122175e-5,
+                2.55585555e-3,
+                7.31726177e-4,
+            ),
+            (
+                -5.43061256,
+                3.79469061,
+                0.0486374609,
+                0.277579218,
+                3.56881865e-5,
+                2.57612043e-3,
+                7.50765670e-4,
+            ),
+        ] {
+            let mut cells = vec![
+                FrostFineLayerState {
+                    layer_index: 1,
+                    fine_layer_thickness_m: 0.01,
+                    slsw_theta: 0.28,
+                    ..Default::default()
+                };
+                10
+            ];
+            for (i, cell) in cells.iter_mut().enumerate() {
+                cell.bottom_depth_m = (i + 1) as f32 * 0.01;
+                if i < 5 {
+                    cell.fgfrst = 1.;
+                    cell.slfsd_m = 0.01;
+                    cell.slsic_m = 0.0028;
+                }
+            }
+            cells[5].fgfrst = 2.;
+            cells[5].slsw_theta = theta;
+            cells[5].slsic_m = ice;
+            let depth = Frost::derived_frost_depths_from_fine_state(&cells);
+            assert!(depth.frdp < 0.05);
+            Frost::freeze_fine_front_with_resistance_feedback(
+                &mut cells,
+                &mut [FrostLayerExchangeState::default()],
+                std::slice::from_ref(&layer),
+                1.,
+                temp,
+                lower,
+                cover,
+                1.,
+                0.,
+                1.,
+                &mut 0.,
+                1.,
+                &mut 0.,
+            );
+            assert_eq!(cells[5].slfsd_m, frozen);
+            assert_eq!(cells[5].slsic_m, final_ice);
+            assert_eq!(cells[5].slsw_theta, theta);
+            for cell in &cells[..5] {
+                assert_eq!(cell.slsw_theta, 0.28);
+                assert_eq!(cell.slsic_m, 0.0028);
+                assert_eq!(cell.slfsd_m, 0.01);
+            }
+        }
+    }
+
+    #[test]
+    fn freezing_preserves_a_fully_frozen_profile() {
         // P143, 1986/042 hour 3: LOCATE selects the tenth frozen 10 mm cell.
         let layer = FrostLayerWaterState {
             layer_index: 1,
@@ -4669,11 +4736,7 @@ mod tests {
             slsw_theta: 0.23316997,
             fgfrst: 1.,
         };
-        for (branch, temperature, expected) in [
-            (1., -1., layer.thetdr),
-            (1., 1., cell.slsw_theta),
-            (2., -1., cell.slsw_theta),
-        ] {
+        for (branch, temperature) in [(1., -1.), (1., 1.), (2., -1.)] {
             let mut cells = vec![cell.clone(); 10];
             let mut bottom_water = 0.;
             let mut ponded = 0.;
@@ -4692,8 +4755,7 @@ mod tests {
                 1.,
                 &mut ponded,
             );
-            assert_eq!(cells[9].slsw_theta, expected);
-            assert!(cells[..9].iter().all(|c| c.slsw_theta == cell.slsw_theta));
+            assert!(cells.iter().all(|c| c.slsw_theta == cell.slsw_theta));
             assert!(
                 cells
                     .iter()
