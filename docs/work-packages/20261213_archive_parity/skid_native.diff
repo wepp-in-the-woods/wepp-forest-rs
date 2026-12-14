@@ -1,0 +1,30 @@
+--- a/src/mlttp.for
++++ b/src/mlttp.for
+@@ -176,0 +177,12 @@
++      if(year.eq.2021.and.sdate.eq.98.and.hour.eq.15)then
++        write(6,*) "PATH",surtmp(hour),ksoilf,resdep(1),kres,
++     1             thdp(1),watpdg(1)
++        do i=1,nsl(1)
++          write(6,*) "SOIL",i,dg(i,1),bdcons(i,1),thetdr(i,1),
++     1      ul(i,1),nwfrzz(i,1),frozen(i,1)
++          do j=1,nfine(i)
++            write(6,*) "FINE",i,j,fgfrst(j,i,1),slfsd(j,i,1),
++     1          slsic(j,i,1),slsw(j,i,1)
++          enddo
++        enddo
++      endif
+@@ -417,0 +430,2 @@
++      if(year.eq.2021.and.sdate.eq.98.and.hour.eq.15)
++     1 write(6,*) "ENERGY",wklyn,wkflyn,mltime,htreq,mlteng,qoutdm
+@@ -574,0 +589,3 @@
++      if(year.eq.2021.and.sdate.eq.98.and.hour.eq.15)
++     1 write(6,*) "LEFT",wklyn,wkflyn,flmlt,slfsd(wkflyn,wklyn,1),
++     1   slsic(wkflyn,wklyn,1),slsw(wkflyn,wklyn,1)
+--- a/src/watbal_hourly.for
++++ b/src/watbal_hourly.for
+@@ -516,0 +517,2 @@
++      if(ii.eq.1) write(6,*) "OPEN",year,sdate,fin,
++     1 (st(iz,iplane),frzw(iz,iplane),iz=1,nsl(iplane))
+@@ -611,0 +614,2 @@
++          write(6,*) "ET",year,sdate,fin,
++     1 (st(iz,iplane),frzw(iz,iplane),iz=1,nsl(iplane))

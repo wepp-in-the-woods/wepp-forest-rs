@@ -1,6 +1,12 @@
 # Full archive parity
 
-**In progress.** Rust now checks [melt across the hillslope](p43.md)
+**In progress.** [Grand Lake 1526 and 1503](skid.md) now include
+the thawed soil above the last frozen cell in the heat path. The
+maximum daily Q gap on skid sandy loam fell to 0.000007 mm.
+Bed 36 profile water differences fell to 0.00499 mm. All 1,674
+outcomes held.
+
+Rust now checks [melt across the hillslope](p43.md)
 before local interception. Maximum daily Q differences on Tahoe
 P43, P45 and P49 fell to 0.000010, 0.000017 and 0.000012 mm.
 All 1,674 outcomes held.
@@ -58,8 +64,9 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [empty thaw cells](empty_impact.csv),
 [local conductivity](frsoil_impact.csv),
 [drainage thresholds](air_impact.csv), [solar forcing](solar_impact.csv),
-[bottom freezing](bottom_impact.csv) and
-[hillslope melt interception](p43_impact.csv).
+[bottom freezing](bottom_impact.csv),
+[hillslope melt interception](p43_impact.csv) and
+[surface thaw resistance](skid_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -161,12 +168,14 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Trace [Grand Lake skid sandy loam](grand_lake.md), archive 1526,
-   from 2020 through 2022 day 61. The largest remaining water-only
-   daily Q gap is 0.0927122 mm on OFE 1 (6.111221 vs 6.2039332 mm).
-   Compare entering liquid and ice, melt and infiltration.
-   Keep [bed 36 and tile 1608](bottom_freeze.md#corrected-replay),
-   [1473 percolation](p43.md#full-archive-results), B2, alfalfa,
+1. Trace [Symptomatic Plenty P21](../../../diagnostics/hillslopes/cloud/sy/symptomatic-plenty/wepp/runs/p21.run),
+   archive 1471, from 1990 through 2005 day 356 on OFE 2. The
+   largest remaining water-only daily Q gap is 0.072784 mm
+   (5.900307 vs 5.973091 mm). The largest deep percolation gap
+   also occurs on this OFE, 0.176488293 mm on 2006 day 169.
+   Compare entering stocks and drainage with nearby
+   [1473](p43.md#full-archive-results). Keep 413, 728,
+   [tile 1608](bottom_freeze.md#corrected-replay), B2, alfalfa,
    1530 and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on
    [Palouse 1639](stress/README.md) through day 151. Watershed
