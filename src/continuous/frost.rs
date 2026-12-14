@@ -960,6 +960,52 @@ impl Frost {
         }
     }
 
+    // Forest src/thaw_water.inc. UL excludes water at wilting point.
+    // Both the donor and receivers store liquid only in their open depth.
+    fn route_thaw(
+        fine: &mut [FrostFineLayerState],
+        layers: &[FrostLayerWaterState],
+        i: usize,
+        top: bool,
+        mut excess: f32,
+        held: &mut f32,
+    ) {
+        let capacity = |cell: &FrostFineLayerState| {
+            let layer = &layers[cell.layer_index - 1];
+            debug_assert!(layer.dg_m > 0.);
+            layer.thetdr + layer.upper_limit_m / layer.dg_m
+        };
+        let donor = &mut fine[i];
+        let open = donor.fine_layer_thickness_m - donor.slfsd_m;
+        let limit = capacity(donor);
+        if open > 0. && donor.slsw_theta > limit {
+            excess += (donor.slsw_theta - limit) * open;
+            donor.slsw_theta = limit;
+        }
+        let mut current = i;
+        while excess > 0. {
+            let Some(next) = current.checked_add_signed(if top { -1 } else { 1 }) else {
+                break;
+            };
+            let Some(cell) = fine.get_mut(next) else {
+                break;
+            };
+            current = next;
+            let open = cell.fine_layer_thickness_m - cell.slfsd_m;
+            let limit = capacity(cell);
+            if open > 0. && cell.slsw_theta < limit {
+                let room = (limit - cell.slsw_theta) * open;
+                if excess <= room {
+                    cell.slsw_theta = (cell.slsw_theta + excess / open).min(limit);
+                    return;
+                }
+                cell.slsw_theta = limit;
+                excess -= room;
+            }
+        }
+        *held += excess;
+    }
+
     // MLTTP / MLTBTM share the phase change and water partitioning rules.
     fn thaw_front(
         fine: &mut [FrostFineLayerState],
@@ -971,6 +1017,7 @@ impl Frost {
         held: &mut f32,
     ) -> (f32, bool) {
         const NEGLIGIBLE_ICE_M: f32 = 1e-5;
+        let at_boundary = if top { i == 0 } else { i + 1 == fine.len() };
         let f = &mut fine[i];
         let layer = &layers[f.layer_index - 1];
         let e = &mut exchange[f.layer_index - 1];
@@ -982,76 +1029,67 @@ impl Frost {
         } else {
             1.
         };
-        // MLTTP applies the fractional melt to both stocks, including
-        // pulses too small to move the front. Keep each REAL product.
-        let melted = if top {
-            f.slsic_m * ratio
-        } else {
-            (energy / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3).min(f.slsic_m)
-        };
+        // Keep both REAL products and the order of additions in the
+        // Forest routines. These determine which cell reaches capacity.
+        let melted = f.slsic_m * ratio;
+        f.slsic_m *= 1. - ratio;
         let thickness = f.slfsd_m;
         let mut retreat = ratio * thickness;
         if ratio < 1. && retreat < 0.001 {
             retreat = 0.;
         }
-        let mut liquid = f.slsw_theta * (f.fine_layer_thickness_m - thickness);
-        if top && ratio < 1. {
-            f.slsic_m *= 1. - ratio;
-        } else {
-            f.slsic_m -= melted;
-        }
         // A partial retreat of exactly 1 mm still uses the small
         // melt branch in MLTTP and MLTBTM. A full melt always clears it.
+        let old_open = f.fine_layer_thickness_m - thickness;
+        let mut displaced = 0.;
         if ratio >= 1. || retreat > 0.001 {
             f.slfsd_m -= retreat;
-        }
-        let mut displaced = 0.;
-        if ratio >= 1. || retreat > 0.001 || f.fine_layer_thickness_m - thickness > 0.001 {
-            liquid += melted;
+            f.slsw_theta =
+                (f.slsw_theta * old_open + melted) / (f.fine_layer_thickness_m - f.slfsd_m);
+            f.fgfrst = if ratio >= 1. {
+                0.
+            } else if top {
+                3.
+            } else {
+                2.
+            };
         } else {
-            displaced = melted;
-        }
-        if ratio >= 1. || (retreat <= 0.001 && f.slsic_m < NEGLIGIBLE_ICE_M) {
-            liquid += f.slsic_m;
-            f.slsic_m = 0.;
-            f.slfsd_m = 0.;
-            f.fgfrst = 0.;
-        } else if retreat > 0.001 {
-            f.fgfrst = if top { 3. } else { 2. };
+            if old_open > 0.001 {
+                f.slsw_theta += melted / old_open;
+            } else {
+                displaced = melted;
+            }
+            if f.slsic_m < NEGLIGIBLE_ICE_M {
+                f.slsw_theta = (f.slsw_theta * old_open + f.slsic_m) / f.fine_layer_thickness_m;
+                f.slsic_m = 0.;
+                f.slfsd_m = 0.;
+                f.fgfrst = 0.;
+            }
         }
         let open = f.fine_layer_thickness_m - f.slfsd_m;
+        if at_boundary && retreat > 0.001 && *held > 0. {
+            f.slsw_theta += *held / open;
+            *held = 0.;
+        }
         if open > 0.001 {
             if e.nwfrzz_m <= 1e-5 {
-                liquid += e.nwfrzz_m;
+                f.slsw_theta += e.nwfrzz_m / open;
                 e.nwfrzz_m = 0.;
                 e.frozen_m = 0.;
             } else if e.frozen_m > 0.001 && thickness > 0.001 {
                 let room = (layer.upper_limit_m / layer.dg_m * thickness - f.slsic_m).max(0.);
-                let release = (e.nwfrzz_m / e.frozen_m * thickness).min(room) * retreat / thickness;
-                liquid += release;
+                let release = (e.nwfrzz_m / e.frozen_m * thickness).min(room) / thickness * retreat;
+                f.slsw_theta += release / open;
                 e.nwfrzz_m -= release;
                 e.frozen_m -= retreat;
                 if top && (e.frozen_m < 0.001 || e.nwfrzz_m < 1e-5) {
-                    liquid += e.nwfrzz_m;
+                    f.slsw_theta += e.nwfrzz_m / open;
                     e.frozen_m = 0.;
                     e.nwfrzz_m = 0.;
                 }
             }
         }
-        if open > 1e-12 {
-            f.slsw_theta = liquid / open;
-        }
-        let at_boundary = if top { i == 0 } else { i + 1 == fine.len() };
-        if at_boundary {
-            if retreat > 0.001 {
-                fine[i].slsw_theta += *held / open;
-                *held = 0.;
-            }
-            *held += displaced;
-        } else {
-            let adjacent = if top { i - 1 } else { i + 1 };
-            fine[adjacent].slsw_theta += displaced / fine[adjacent].fine_layer_thickness_m;
-        }
+        Self::route_thaw(fine, layers, i, top, displaced, held);
         (
             if energy < required_energy {
                 0.
@@ -1113,6 +1151,7 @@ impl Frost {
             if index == 0 && !fine_layers[0].active_front() {
                 fine_layers[0].slsw_theta += *ponded / fine_layers[0].fine_layer_thickness_m;
                 *ponded = 0.;
+                Self::route_thaw(fine_layers, water_layers, 0, true, 0., ponded);
             }
             // Forest src/mltbtm.for spends the rest of the hour on a
             // partial melt. A completed cell costs at least one second,
@@ -2209,6 +2248,7 @@ mod conductivity_tests {
                 ..Default::default()
             }];
             let layer = [FrostLayerWaterState {
+                upper_limit_m: 0.05,
                 dg_m: 0.1,
                 ..Default::default()
             }];
@@ -2605,6 +2645,16 @@ impl Saxton {
 mod tests {
     use super::*;
 
+    // Heat-path controls need enough real pore space to isolate heat
+    // transfer. Use the same 100 mm soil and 50% porosity as the probes.
+    fn thaw_test_layer() -> FrostLayerWaterState {
+        FrostLayerWaterState {
+            dg_m: 0.1,
+            upper_limit_m: 0.05,
+            ..Default::default()
+        }
+    }
+
     #[test]
     fn completed_thaw_time_follows_heat_demand_above_one_second() {
         let flux = 8_f32;
@@ -2623,6 +2673,7 @@ mod tests {
             layer_index: 1,
             fine_layer_count: 10,
             fine_layer_thickness_m: 0.01,
+            upper_limit_m: 0.05,
             dg_m: 0.1,
             bulk_density_kg_m3: 1192.59998,
             ..Default::default()
@@ -2873,6 +2924,108 @@ mod tests {
     }
 
     #[test]
+    fn pullman_thaw_routes_only_excess_through_open_pores() {
+        // P16, 1986/43 hour 22. Also mirror the flux and vary the
+        // receiving layer, its ice and the distance to the boundary.
+        let phi = 0.520894170_f32;
+        let layers = [
+            FrostLayerWaterState {
+                dg_m: 0.1,
+                thetdr: 0.134,
+                upper_limit_m: (phi - 0.134) * 0.1,
+                ..Default::default()
+            },
+            FrostLayerWaterState {
+                dg_m: 0.1,
+                upper_limit_m: 0.04,
+                ..Default::default()
+            },
+        ];
+        let donor = FrostFineLayerState {
+            layer_index: 1,
+            fine_layer_thickness_m: 0.01,
+            slfsd_m: 0.00818707142,
+            slsic_m: 0.00193338457,
+            slsw_theta: 0.505349576,
+            fgfrst: 2.,
+            ..Default::default()
+        };
+        let open = 0.01 - donor.slfsd_m;
+        let melt = 3.68873811 * 3600. / 335e6;
+        let excess = melt - (phi - donor.slsw_theta) * open;
+        for top in [false, true] {
+            for (index, theta, frozen) in [(1, 0.25, 0.), (1, phi, 0.), (2, 0.3998, 0.005)] {
+                let receiver = FrostFineLayerState {
+                    layer_index: index,
+                    fine_layer_thickness_m: 0.01,
+                    slfsd_m: frozen,
+                    slsw_theta: theta,
+                    ..Default::default()
+                };
+                let mut cells = [donor.clone(), receiver];
+                if top {
+                    cells.reverse();
+                }
+                let i = usize::from(top);
+                let mut held = 0.;
+                Frost::thaw_front(
+                    &mut cells,
+                    &mut [FrostLayerExchangeState::default()],
+                    &layers,
+                    i,
+                    3.68873811 * 3600.,
+                    top,
+                    &mut held,
+                );
+                assert_eq!(cells[i].slfsd_m, donor.slfsd_m);
+                assert!((cells[i].slsic_m - 0.00189374445).abs() < 1e-9);
+                assert_eq!(cells[i].slsw_theta, phi);
+                let other = cells[1 - i].slsw_theta;
+                let limit = if index == 1 { phi } else { 0.04_f32 / 0.1 };
+                assert!(other <= limit);
+                let received = (other - theta) * (0.01 - frozen);
+                assert!((received - excess.min((limit - theta) * (0.01 - frozen))).abs() < 1e-9);
+                assert!((received + held - excess).abs() < 1e-9);
+            }
+        }
+    }
+
+    #[test]
+    fn pullman_thaw_rechecks_capacity_after_returning_held_water() {
+        let mut cells = [FrostFineLayerState {
+            layer_index: 1,
+            fine_layer_thickness_m: 0.01,
+            slfsd_m: 0.01,
+            slsic_m: 0.00129035558,
+            slsw_theta: 0.252658963,
+            fgfrst: 3.,
+            ..Default::default()
+        }];
+        let layer = FrostLayerWaterState {
+            dg_m: 0.1,
+            thetdr: 0.134,
+            upper_limit_m: (0.520894170 - 0.134) * 0.1,
+            ..Default::default()
+        };
+        let mut held = 0.0014;
+        let before = held + cells[0].slsic_m;
+        Frost::thaw_front(
+            &mut cells,
+            &mut [FrostLayerExchangeState::default()],
+            &[layer],
+            0,
+            14.3980598 * 3600.,
+            true,
+            &mut held,
+        );
+        let c = &cells[0];
+        assert_eq!(c.slsw_theta, 0.520894170);
+        assert!((held - 0.000930125883).abs() < 1e-9);
+        let after = c.slsic_m + held + (0.01 - c.slfsd_m) * c.slsw_theta;
+        assert!((after - before).abs() < 1e-9);
+    }
+
+    #[test]
     fn partial_thaw_retains_the_energy_limited_frozen_thickness() {
         for top in [true, false] {
             for flux in [200., 220., 240.] {
@@ -2888,7 +3041,7 @@ mod tests {
                 Frost::thaw_front(
                     &mut cells,
                     &mut [FrostLayerExchangeState::default()],
-                    &[FrostLayerWaterState::default()],
+                    &[thaw_test_layer()],
                     0,
                     flux * 3600.,
                     top,
@@ -2928,7 +3081,7 @@ mod tests {
                 Frost::thaw_front(
                     &mut cells,
                     &mut [FrostLayerExchangeState::default()],
-                    &[FrostLayerWaterState::default()],
+                    &[thaw_test_layer()],
                     0,
                     energy,
                     top,
@@ -2958,6 +3111,7 @@ mod tests {
         let layers = [FrostLayerWaterState {
             layer_index: 1,
             fine_layer_count: 10,
+            upper_limit_m: 0.1 * 0.5,
             dg_m: 0.1,
             fine_layer_thickness_m: 0.01,
             bulk_density_kg_m3: 1200.,
@@ -3136,7 +3290,7 @@ mod tests {
         Frost::thaw_fine_bottom_with_resistance_feedback(
             &mut cells,
             &mut [FrostLayerExchangeState::default()],
-            &[FrostLayerWaterState::default()],
+            &[thaw_test_layer()],
             FrostSeasonalTemperatureCurve {
                 annual_mean_c: 0.,
                 amplitude_c: 0.,
@@ -3522,7 +3676,7 @@ mod tests {
                 Frost::thaw_front(
                     &mut cell,
                     &mut exchange,
-                    &[FrostLayerWaterState::default()],
+                    &[thaw_test_layer()],
                     0,
                     flux * 3600.,
                     same_face == held_at_top,
@@ -3557,7 +3711,7 @@ mod tests {
         Frost::thaw_front(
             &mut cells,
             &mut [FrostLayerExchangeState::default()],
-            &[FrostLayerWaterState::default()],
+            &[thaw_test_layer()],
             0,
             117_524.648,
             true,
@@ -3583,7 +3737,7 @@ mod tests {
         let (remaining, thawed) = Frost::thaw_front(
             &mut cells,
             &mut [FrostLayerExchangeState::default()],
-            &[FrostLayerWaterState::default()],
+            &[thaw_test_layer()],
             0,
             61_837.46,
             true,
@@ -3669,7 +3823,7 @@ mod tests {
         let (remaining, thawed) = Frost::thaw_front(
             &mut cells,
             &mut [FrostLayerExchangeState::default()],
-            &[FrostLayerWaterState::default()],
+            &[thaw_test_layer()],
             0,
             27_241.373,
             false,
@@ -3685,6 +3839,7 @@ mod tests {
         let layer = FrostLayerWaterState {
             layer_index: 1,
             fine_layer_count: 10,
+            upper_limit_m: 0.1 * 0.5,
             dg_m: 0.1,
             fine_layer_thickness_m: 0.01,
             bulk_density_kg_m3: 1200.,
@@ -3786,6 +3941,7 @@ mod tests {
         let layer = FrostLayerWaterState {
             layer_index: 1,
             fine_layer_count: 10,
+            upper_limit_m: 0.1 * 0.5,
             dg_m: 0.1,
             fine_layer_thickness_m: 0.01,
             bulk_density_kg_m3: 1200.,
@@ -3842,7 +3998,7 @@ mod tests {
             &mut [FrostLayerExchangeState::default()],
             &[FrostLayerWaterState {
                 bulk_density_kg_m3: 1300.,
-                ..Default::default()
+                ..thaw_test_layer()
             }],
             temp,
             0.,
@@ -4453,6 +4609,7 @@ mod tests {
             let dz = if index <= 2 { 0.1 } else { 0.2 };
             layers.push(FrostLayerWaterState {
                 layer_index: index,
+                upper_limit_m: dz * 0.5,
                 dg_m: dz,
                 fine_layer_count: 10,
                 bulk_density_kg_m3: 1300.,
@@ -4511,6 +4668,7 @@ mod tests {
         // melting the lower one halves the resistance to surface cooling.
         let layers = [FrostLayerWaterState {
             layer_index: 1,
+            upper_limit_m: 0.1 * 0.5,
             dg_m: 0.1,
             fine_layer_count: 10,
             ..Default::default()
