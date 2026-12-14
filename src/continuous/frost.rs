@@ -1263,33 +1263,35 @@ impl Frost {
 
         let mut carried_resistance = None;
         while elapsed < FROST_RUNTIME_SECONDS_PER_HOUR {
-            let Some(index) = fine_layers
+            let Some(front) = fine_layers
                 .iter()
                 .position(FrostFineLayerState::active_front)
             else {
                 return true;
             };
-            let (resistance_m2_c_w, above_cell) = carried_resistance.unwrap_or_else(|| {
-                let (working, resistance, above) = Self::thaw_surface_heat_path(
-                    fine_layers,
-                    water_layers,
-                    ksoil,
-                    Self::derived_frost_depths_from_fine_state(fine_layers),
-                    snow_depth_m,
-                    snow_conductivity_w_m_k,
-                    residue_depth_m,
-                    residue_conductivity_w_m_k,
-                );
-                // An empty starting cell above the front is a separate
-                // visit. A flagged cell at index is charged below.
-                if working < index {
-                    elapsed += LEGACY_MIN_COMPLETED_THAW_SECONDS;
-                }
-                (
-                    resistance,
-                    if working == index { above } else { resistance },
-                )
-            });
+            let (index, resistance_m2_c_w, above_cell) =
+                if let Some((resistance, above)) = carried_resistance {
+                    (front, resistance, above)
+                } else {
+                    let (working, resistance, above) = Self::thaw_surface_heat_path(
+                        fine_layers,
+                        water_layers,
+                        ksoil,
+                        Self::derived_frost_depths_from_fine_state(fine_layers),
+                        snow_depth_m,
+                        snow_conductivity_w_m_k,
+                        residue_depth_m,
+                        residue_conductivity_w_m_k,
+                    );
+                    // MLTTP processes even an empty starting cell. Its completed
+                    // visit advances time and extends the heat path through the
+                    // open part of the next ice-bearing cell before applying heat.
+                    if working <= front {
+                        (working, resistance, above)
+                    } else {
+                        (front, resistance, resistance)
+                    }
+                };
             let top_flux_w_m2 = surface_temp_c / resistance_m2_c_w;
             if top_flux_w_m2 <= WB11_ZERO_THRESHOLD {
                 break;
@@ -3288,13 +3290,114 @@ mod tests {
     }
 
     #[test]
+    fn skid_thaw_reaches_the_open_part_of_the_last_cell() {
+        // Forest MLTTP on Grand Lake skid sandy loam, 2021/098 hour 15.
+        // The search backs up from cell 30 to the already clear cell 29.
+        let upper = FrostLayerWaterState {
+            dg_m: 0.1,
+            fine_layer_count: 10,
+            bulk_density_kg_m3: 1192.59998,
+            thetdr: 5.57047464e-2,
+            upper_limit_m: 4.77874838e-2,
+            ..Default::default()
+        };
+        let layers = [
+            upper.clone(),
+            upper,
+            FrostLayerWaterState {
+                dg_m: 0.2,
+                fine_layer_count: 10,
+                bulk_density_kg_m3: 1194.04004,
+                thetdr: 5.48486374e-2,
+                upper_limit_m: 9.56822857e-2,
+                ..Default::default()
+            },
+        ];
+        let theta = [
+            6.05171658E-02,
+            6.30823821E-02,
+            6.76111281E-02,
+            7.38677382E-02,
+            8.22755247E-02,
+            9.26704183E-02,
+            0.104031622,
+            0.115509547,
+            0.126195312,
+            0.134768918,
+            0.141142979,
+            0.147111386,
+            0.161214888,
+            0.166848794,
+            0.169849709,
+            0.171581373,
+            0.172542319,
+            0.172294050,
+            0.171870738,
+            0.171169847,
+            0.169842988,
+            0.161575839,
+            0.144116625,
+            0.135838315,
+            0.125807315,
+            0.116585024,
+            0.108148381,
+            0.103401668,
+            0.101688050,
+            0.100927949,
+        ];
+        let mut cells: Vec<_> = theta
+            .into_iter()
+            .enumerate()
+            .map(|(i, slsw_theta)| {
+                let layer = i / 10;
+                FrostFineLayerState {
+                    layer_index: layer + 1,
+                    fine_layer_thickness_m: layers[layer].dg_m / 10.,
+                    slsw_theta,
+                    ..Default::default()
+                }
+            })
+            .collect();
+        cells[29].fgfrst = 3.;
+        cells[29].slfsd_m = 1.80048235e-2;
+        cells[29].slsic_m = 1.54351455e-3;
+        let mut exchange = vec![FrostLayerExchangeState::default(); 3];
+        exchange[2].nwfrzz_m = 2.73675338e-4;
+        exchange[2].frozen_m = cells[29].slfsd_m;
+        let mut pond = 0.;
+        let stock = |cell: &FrostFineLayerState, e: &FrostLayerExchangeState| {
+            cell.slsic_m
+                + cell.slsw_theta * (cell.fine_layer_thickness_m - cell.slfsd_m)
+                + e.nwfrzz_m
+        };
+        let initial = stock(&cells[29], &exchange[2]);
+        Frost::thaw_fine_top_with_resistance_feedback(
+            &mut cells,
+            &mut exchange,
+            &layers,
+            19.1605225,
+            0.,
+            1.,
+            2.37933104e-3,
+            0.05,
+            1.,
+            &mut pond,
+        );
+        // The thawed 1.995 mm adds resistance before the remaining 3599 s.
+        assert_eq!(cells[29].slsic_m, 1.14766776e-3);
+        assert_eq!(cells[29].slfsd_m, 1.33873411e-2);
+        assert_eq!(cells[29].slsw_theta, 0.100927956);
+        assert_eq!(pond, 0.);
+        assert!((stock(&cells[29], &exchange[2]) - initial).abs() <= f32::EPSILON * initial);
+    }
+
+    #[test]
     fn surface_thaw_spends_one_second_visiting_an_ice_free_starting_cell() {
         // P143 on 1995/012: LOCATE rounds the 60 mm boundary into cell 6.
         let layer = FrostLayerWaterState {
-            dg_m: 0.1,
             fine_layer_count: 10,
             bulk_density_kg_m3: 1300.,
-            ..Default::default()
+            ..thaw_test_layer()
         };
         let mut cells = vec![
             FrostFineLayerState {
