@@ -222,6 +222,7 @@ fn leap_year_storm_routes_into_the_same_interchange() {
             "99.1\n1\n4\n1.5\nMC4\nchannel\nparabolic\n2\n1\n1\n0\n19.99 0.03\n0.04 1e-06 19.0 900.0 0.00010\n0.02 4.0 0.04\n",
         ),
         ("chan.inp", "1 600\n0\n1\n2\n"),
+        ("tc.txt", ""),
     ] {
         fs::write(dir.join(name), content).unwrap();
     }
@@ -260,6 +261,27 @@ fn leap_year_storm_routes_into_the_same_interchange() {
         col::<Float64Array>(&ebe, "total_pollutant").null_count(),
         366
     );
+    let days: Vec<_> = values(&ebe, "runoff_volume")
+        .iter()
+        .enumerate()
+        .filter(|(_, v)| **v as f32 > 0.005)
+        .map(|(i, _)| i as i16 + 1)
+        .collect();
+    let timing = read(dir, "tc_out", days.len());
+    for key in ["julian", "day"] {
+        assert_eq!(
+            col::<Int16Array>(&timing, key).values().as_ref(),
+            days.as_slice()
+        );
+    }
+    assert_eq!(col::<Int16Array>(&timing, "year").value(0), 2000);
+    assert_eq!(values(&timing, "Storm Duration (hr)")[0], f64::from(1.3f32));
+    assert_eq!(
+        values(&timing, "Storm Peak (hr)")[0],
+        f64::from(1.3f32 * 0.1)
+    );
+    assert!(values(&timing, "Time of Conc (hr)")[0] > values(&pass, "tcs")[0]);
+    assert!(!dir.join("tc_out.txt").exists());
     let hills = read(dir, "loss_pw0.all_years.hill", 1);
     assert_eq!(hills.schema().metadata()["schema_version"], "2");
     assert_eq!(col::<Int16Array>(&hills, "year").value(0), 2000);

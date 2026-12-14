@@ -466,6 +466,9 @@ fn accept_mc4_outlet(raw_opening: f32, out: &mut Rates, raw_store: f64) -> f32 {
     (raw_store + correction).max(0.) as f32
 }
 
+#[path = "channel_tc.rs"]
+mod tc;
+
 #[cfg(test)]
 #[path = "channel_confluence_tests.rs"]
 mod confluence_tests;
@@ -483,6 +486,7 @@ fn peak_time(out: &Rates, peak: f32) -> usize {
 }
 
 struct ChannelState {
+    profile_slope: f32,
     geometry: Geometry,
     water: wepp_forest_rs::continuous::channel_water::Water,
     particles: [(f64, f64, f64, f64); 5],
@@ -662,6 +666,7 @@ pub fn run(
         };
         let area = upper_area + (hill_area(hills[0]) + hill_area(hills[1]) + g.length * g.width);
         channels.push(ChannelState {
+            profile_slope,
             geometry: g,
             water,
             particles,
@@ -705,6 +710,8 @@ pub fn run(
         )?;
         Some((wb, ts, ebe))
     };
+    let timing = parquet && dir.join("tc.txt").try_exists()?;
+    let mut paths = Vec::new();
     let mut manning = Manning::default();
     let mut count = 0;
     // WINTER saves its last hourly temperature across channel calls.
@@ -755,13 +762,15 @@ pub fn run(
             .iter_mut()
             .map(|state| state.water.prepare(d, j as u16, count == 0, &mut weather))
             .collect::<Result<Vec<_>, _>>()?;
+        paths.clear();
         let mut results: Vec<RoutedDay> = Vec::with_capacity(channels.len());
         for (index, (state, forcing)) in channels.iter_mut().zip(forcing).enumerate() {
             let element = topology.rows[index].element_id;
             let channel_id = index + 1;
             let section = &params.channels[index];
             let mut h = std::array::from_fn(|_| Hill::default());
-            for (hill, &id) in h.iter_mut().zip(&state.hills) {
+            let mut hill_hours = [0.; 3];
+            for (slot, (hill, &id)) in h.iter_mut().zip(&state.hills).enumerate() {
                 if id == 0 {
                     continue;
                 }
@@ -772,6 +781,13 @@ pub fn run(
                 let (key, decoded) = Hill::decode(record)?;
                 if key != (d.year, j as u16) {
                     return Err("HBP calendar differs from climate".into());
+                }
+                if timing
+                    && let openwepp_input_contract::parsers::hbp::HbpLatestEventState::EventPayload(
+                        e,
+                    ) = record
+                {
+                    hill_hours[slot] = e.time_of_concentration_hours as f32;
                 }
                 *hill = decoded;
             }
@@ -871,6 +887,38 @@ pub fn run(
                     peak_m3_s: peak,
                     sediment_kg: sediment.export_kg,
                 };
+                if timing {
+                    let row = &topology.rows[index];
+                    let parents = [row.ncleft, row.nctop, row.ncrght]
+                        .map(|id| (id > 0).then(|| paths[id as usize - topology.nhill - 1]));
+                    let path = tc::Path::reach(
+                        state.geometry.length,
+                        state.profile_slope,
+                        state.geometry.rough,
+                        flux.routed,
+                        flux.duration_s,
+                        hill_hours,
+                        parents,
+                    );
+                    paths.push(path);
+                    if channel_id == topology.rows.len() && tc::report_outlet(volume) {
+                        // Before the first IDAT call, WSHDRV still holds the
+                        // climate record's original normalized peak time.
+                        let (duration_h, peak_h) = match weather.storm_hours {
+                            Some(storm) => storm,
+                            None => {
+                                let climate::ClimateDailyRecord::NoBreakpoint(raw) =
+                                    &cli.daily_records[day_index]
+                                else {
+                                    return Err("unsupported breakpoint climate".into());
+                                };
+                                let duration = d.stmdur as f32 / 3600.;
+                                (duration, duration * raw.timep as f32)
+                            }
+                        };
+                        tables.timing(report.date, path.hours, duration_h, peak_h)?;
+                    }
+                }
                 tables.loss.channel(
                     &report,
                     inlet,

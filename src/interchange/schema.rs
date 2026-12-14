@@ -268,3 +268,13 @@ table! { ChannelSoil, "soil_pw0.parquet",
     tsw: f64 => "TSW", "mm", "Total soil water";
     tsmf: f64 => "TSMF", "frac", "True soil moisture fraction (full profile)";
 }
+
+table! { OutletTiming, "tc_out.parquet",
+    day: i16 => "day", "", "Julian day from tc_out.txt";
+    year: i16 => "year", "", "Calendar year";
+    sim_day_index: i32 => "sim_day_index", "", "1-indexed simulation day";
+    julian: i16 => "julian", "", "Julian day from tc_out.txt (alias of day)";
+    concentration: f64 => "Time of Conc (hr)", "hr", "Event time of concentration at the outlet channel";
+    duration: f64 => "Storm Duration (hr)", "hr", "Storm duration for the event";
+    peak: f64 => "Storm Peak (hr)", "hr", "Time to storm peak for the event";
+}

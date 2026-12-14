@@ -110,6 +110,8 @@ pub struct HbpLatestEventPayload {
     pub calendar_year: i32,
     pub julian_day: u16,
     pub duration_seconds: f64,
+    /// Forest WSHTC uses this HBP operand for the head of the controlling path.
+    pub time_of_concentration_hours: f64,
     pub peak_runoff_m3_s: f64,
     pub total_detachment_kg: f64,
     pub total_deposition_kg: f64,

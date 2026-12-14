@@ -1583,6 +1583,7 @@ mod tests {
             forest_source_components: None,
             runoff_volume_m3: 10.,
             duration_seconds: 600.,
+            time_of_concentration_hours: 0.1,
             peak_runoff_m3_s: 0.05,
             subsurface_flow_volume_m3: 5.5036,
             tile_drainage_volume_m3: 60.,

@@ -3,6 +3,7 @@ use super::*;
 pub struct Watershed<'a> {
     dataset: Dataset<'a>,
     pub loss: loss::WatershedLoss,
+    timing: Option<Table<OutletTiming>>,
     events: Table<WatershedEvent>,
     balance: Table<Balance>,
     discharge: Table<Discharge>,
@@ -43,6 +44,7 @@ impl<'a> Watershed<'a> {
                 channel_m2,
                 outlet.loss_particles()?,
             )?,
+            timing: None,
             events: Table::new(&dataset)?,
             balance: Table::new(&dataset)?,
             discharge: Table::new(&dataset)?,
@@ -122,7 +124,33 @@ impl<'a> Watershed<'a> {
         })
     }
 
+    // WEPPpy skips tc_out entirely when there are no outlet events.
+    pub fn timing(
+        &mut self,
+        date: Date,
+        concentration_h: f32,
+        duration_h: f32,
+        peak_h: f32,
+    ) -> Result<()> {
+        let table = match &mut self.timing {
+            Some(table) => table,
+            None => self.timing.insert(Table::new(&self.dataset)?),
+        };
+        table.push(OutletTiming {
+            day: date.julian,
+            year: date.year,
+            sim_day_index: date.sim_day_index,
+            julian: date.julian,
+            concentration: concentration_h.into(),
+            duration: duration_h.into(),
+            peak: peak_h.into(),
+        })
+    }
+
     pub fn finish(self) -> Result<()> {
+        if let Some(table) = self.timing {
+            table.finish()?;
+        }
         self.loss.finish()?;
         self.events.finish()?;
         self.balance.finish()?;

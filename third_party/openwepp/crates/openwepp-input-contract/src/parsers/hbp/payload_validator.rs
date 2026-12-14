@@ -306,7 +306,7 @@ fn parse_runoff_event_payload(
     event_layout: EventLayout,
 ) -> Result<HbpLatestEventState, HbpParseError> {
     let duration_seconds = read_payload_f64(cursor)?;
-    let _time_of_concentration_hours = read_payload_f64(cursor)?;
+    let time_of_concentration_hours = read_payload_f64(cursor)?;
     let _overland_flow_alpha = read_payload_f64(cursor)?;
     let _runoff_depth = read_payload_i64(cursor)?;
     let runoff_volume_m3 = scaled_i64_to_nonnegative_volume(read_payload_i64(cursor)?)?;
@@ -371,6 +371,7 @@ fn parse_runoff_event_payload(
         calendar_year: header.calendar_year,
         julian_day: header.julian_day,
         duration_seconds,
+        time_of_concentration_hours,
         peak_runoff_m3_s,
         total_detachment_kg: scaled_i64_to_f64(total_detachment_scaled)? * SCALE_I64,
         total_deposition_kg: scaled_i64_to_f64(total_deposition_scaled)? * SCALE_I64,

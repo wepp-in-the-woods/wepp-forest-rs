@@ -10,12 +10,14 @@ use std::{error::Error, fs, path::Path};
 pub struct WeatherMemory {
     last_hourly_temp: f32,
     local_duration: f32,
+    pub storm_hours: Option<(f32, f32)>,
     warm_rain: bool,
     melt: bool,
 }
 impl WeatherMemory {
     pub fn start_day(&mut self) {
         self.local_duration = 0.;
+        self.storm_hours = None;
         self.warm_rain = false;
         self.melt = false;
     }
@@ -30,6 +32,7 @@ impl WeatherMemory {
 pub struct ChannelForcing {
     liquid: f32,
     dur: f32,
+    peak_fraction: f32,
     shape: Vec<(f32, f32)>,
     ks: f32,
     sm: f32,
@@ -39,7 +42,8 @@ pub struct ChannelForcing {
 
 pub struct WaterFlux {
     liquid: f32,
-    routed: f32,
+    /// Volume entering WSHRUN before MC4 routing, in cubic metres.
+    pub routed: f32,
     ks: f32,
     sm: f32,
     ep: f32,
@@ -335,6 +339,7 @@ impl Water {
         }
         self.previous_ks = ks;
         weather.warm_rain |= self.pack.depth <= 0. && d.tmin >= 0. && rain > 0.;
+        let mut peak_fraction = if d.ip <= 1. { 1. } else { d.timep as f32 };
         let (liquid, dur, shape) = if d.tmin <= 0.
             || self.pack.depth > 0.
             || self.frost.as_ref().is_some_and(|f| f.frozen())
@@ -381,10 +386,12 @@ impl Water {
                     forest_event_shape(rain, d.stmdur as f32, d.timep as f32, d.ip as f32)?,
                 )
             } else {
+                let (shape, peak) = event::melt_event(&hourly)?;
+                peak_fraction = peak;
                 (
                     hourly.iter().sum(),
                     hourly.iter().filter(|&&v| v > 0.).count() as f32 * 3600.,
-                    event::melt_shape(&hourly)?,
+                    shape,
                 )
             }
         } else {
@@ -397,6 +404,7 @@ impl Water {
         };
         weather.melt |= !weather.warm_rain && liquid > 0.0001;
         Ok(ChannelForcing {
+            peak_fraction,
             liquid,
             dur,
             shape,
@@ -424,6 +432,7 @@ impl Water {
             incoming_duration = 86400.;
         }
         let ChannelForcing {
+            peak_fraction,
             liquid,
             dur,
             shape,
@@ -520,6 +529,8 @@ impl Water {
         }
         if run_wshirs && liquid > 0. {
             weather.local_duration = dur;
+            let hours = dur / 3600.;
+            weather.storm_hours = Some((hours, hours * peak_fraction));
         }
         let mut water_duration = incoming_duration.max(weather.local_duration);
         if water_duration <= 0. && routed > 0. {

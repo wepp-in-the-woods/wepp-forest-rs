@@ -35,6 +35,7 @@ def check_tables(output, watershed):
                 "chnwb": "watershed_chnwb",
                 "ebe_pw0": "watershed_ebe",
                 "soil_pw0": "watershed_soil",
+                "tc_out": "watershed_tc_out",
             }
         )
     tables = {}
@@ -114,12 +115,53 @@ def compare_pass(output, direct, module):
             )
 
 
+def check_timing(reference, tables, module):
+    path = reference / "tc_out.parquet"
+    import_module(module).watershed_tc_out_to_parquet(
+        str(reference / "runs/tc_out.txt"), str(path), 1, 2, start_year=1
+    )
+    timing = tables["tc_out"]
+    native = pq.read_table(path)
+    assert timing.schema.equals(native.schema, check_metadata=True)
+    events = tables["ebe_pw0"].to_pandas()
+    direct = timing.to_pandas()
+    selected = events.runoff_volume > np.float32(0.005)
+    for key in ("year", "julian", "sim_day_index"):
+        assert np.array_equal(direct[key], events.loc[selected, key])
+    assert np.array_equal(direct.day, direct.julian)
+    # Compare on common dates only. The two routers select different days.
+    direct = direct.set_index(["year", "julian"])
+    printed = native.to_pandas().set_index(["year", "julian"])
+    print(
+        "tc_out Rust only",
+        direct.index.difference(printed.index).tolist(),
+        "Forest only",
+        printed.index.difference(direct.index).tolist(),
+    )
+    for field in timing.column_names[4:]:
+        diff = (direct[field] - printed[field]).abs().dropna()
+        key = diff.idxmax()
+        print(
+            field,
+            "max",
+            diff.loc[key],
+            "year/day",
+            *key,
+            "Rust/Forest",
+            direct.loc[key, field],
+            printed.loc[key, field],
+            "common dates",
+            len(diff),
+        )
+
+
 def check_loss(forest, runs, tables, module):
     """Check the wire format with Forest, and the values with the Rust daily series."""
     dest = runs.parent
     output = dest / "output"
     reference = dest / "forest"
     native_runs = assemble(runs, reference)
+    (native_runs / "tc.txt").touch()
     for path in output.glob("H*.hbp"):
         shutil.copyfile(path, reference / "output" / path.name)
     binary = reference / BINARY.removesuffix("_hill")
@@ -149,6 +191,7 @@ def check_loss(forest, runs, tables, module):
         str(reference / "output/loss_pw0.txt"), str(reference), 1, 2
     )
 
+    check_timing(reference, tables, module)
     frames = {}
     for period in ("all_years.", ""):
         for kind in ("hill", "chn", "out", "class_data"):
@@ -311,6 +354,7 @@ def main():
     binary = ROOT / "target/release/wepp-forest-rs"
     dest = args.destination.resolve()
     runs = fixture(args.forest, dest, 23)
+    (runs / "tc.txt").touch()
     output = dest / "output"
     subprocess.run(
         [

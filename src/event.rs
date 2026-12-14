@@ -456,9 +456,14 @@ pub fn interception(mass: f32, cover: f32) -> f32 {
 
 /// DISAG counts wet hours and locates the first peak within that support.
 pub fn melt_shape(hourly: &[f32; 24]) -> Result<Vec<(f32, f32)>, Box<dyn Error>> {
+    Ok(melt_event(hourly)?.0)
+}
+
+// Return the DISAG peak fraction used by WSHDRV along with the IDAT profile.
+pub(crate) fn melt_event(hourly: &[f32; 24]) -> Result<(Vec<(f32, f32)>, f32), Box<dyn Error>> {
     let wet: Vec<_> = hourly.iter().copied().filter(|v| *v > 0.).collect();
     if wet.is_empty() {
-        return Ok(vec![]);
+        return Ok((vec![], 0.));
     }
     let count = wet.len() as f32;
     let duration = count * 3600.;
@@ -472,12 +477,13 @@ pub fn melt_shape(hourly: &[f32; 24]) -> Result<Vec<(f32, f32)>, Box<dyn Error>>
     } else {
         peak / (depth / count)
     };
-    Ok(openwepp_climate_runtime_adapter::forest_event_shape(
-        depth,
-        duration,
-        index as f32 / count,
-        ratio,
-    )?)
+    let timep = index as f32 / count;
+    let shape =
+        openwepp_climate_runtime_adapter::forest_event_shape(depth, duration, timep, ratio)?;
+    // CONST uses the full duration. DBLEX caps the peak at 99% to
+    // retain a nonzero falling limb (Forest dblex.for:93).
+    let reported = if ratio <= 1. { 1. } else { timep.min(0.99) };
+    Ok((shape, reported))
 }
 
 /// IDAT, GRNA, REID and QINF for a single OFE. The hyetograph gives each
@@ -825,6 +831,18 @@ mod tests {
             assert!((row.infiltration - infiltration).abs() < 5e-9, "at {time}");
             assert!((row.excess - excess).abs() < 5e-9, "at {time}");
         }
+    }
+
+    #[test]
+    fn reporting_peak_uses_active_melt_hours() {
+        let mut hourly = [0.; 24];
+        hourly[6] = 0.001;
+        hourly[10] = 0.001;
+        assert_eq!(super::melt_event(&hourly).unwrap().1, 1.);
+        hourly[10] = 0.002;
+        assert_eq!(super::melt_event(&hourly).unwrap().1, 0.99);
+        hourly[14] = 0.002;
+        assert_eq!(super::melt_event(&hourly).unwrap().1, 2. / 3.);
     }
 
     #[test]
