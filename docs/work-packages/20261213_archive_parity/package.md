@@ -1,8 +1,9 @@
 # Full archive parity
 
-**On hold for Forest.** [P12 bottom thaw](p12.md) reused the
-previous hour's resistance on 2020/364. Changing that value alone
-changed the next day's runoff. The 726 residual remains separate.
+**Active.** [P12 bottom thaw](p12.md#corrected-replay) is corrected
+in Forest. The largest daily runoff gap fell from 0.0086785 to
+0.00000773 mm. Two full replays agree on all 1,674 outcomes and
+20,064 metrics. The separate P126 profile gap remains 0.0213 mm.
 
 The [McCall snow density correction](mccall.md)
 reduced the largest daily profile gaps on 87 and 53 from 0.7534
@@ -120,8 +121,9 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [uptake stress](stress_impact.csv),
 [canopy storage](canopy_impact.csv),
 [daily Penman ET](penman_impact.csv),
-[Hoytville soil, residue and winter precision](hoytville_impact.csv) and
-[McCall snow density and lateral flow](mccall_impact.csv).
+[Hoytville soil, residue and winter precision](hoytville_impact.csv),
+[McCall snow density and lateral flow](mccall_impact.csv) and
+[P12 bottom thaw](p12_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -216,8 +218,8 @@ cmp "$pkg/status.csv" "$work/archive/status.csv"
 cmp "$pkg/metrics.csv" "$work/archive/metrics.csv"
 ```
 
-For the current comparison use Rust `016a86f1f18c7a2d1dcacc4539894932d59fdd33`,
-Forest `cf5f9ddac6ffef8ef74bdda574194024524b6591` and WEPP-WQ
+For the current comparison use Rust `f153171969028e86d75e500563e7167fbf2a54b5`,
+Forest `156049ba192c9fd08190735b5ceaf55d9bd10d31` and WEPP-WQ
 `f2a99bf7906db066763f27a8f0bbb65ce84750c3`. Use the same run
 and comparison commands through the status check. Replace the
 baseline metrics comparison with
@@ -231,9 +233,9 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Repair and replay [P12, 612](p12.md) when authorized. Recheck
-   [P126, 726](barred.md) (0.0213 mm on 2020/138) afterwards.
-   Keep 666,
+1. [P126, 726](p12.md#corrected-replay) still has a 0.0213 mm
+   profile gap on 2020/138. Trace the preceding winter exchanges
+   if pursuing it further. Keep 666,
    [tile 1608](bottom_freeze.md#corrected-replay), B2, alfalfa,
    1530 and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on
