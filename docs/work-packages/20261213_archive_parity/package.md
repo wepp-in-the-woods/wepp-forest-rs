@@ -1,9 +1,9 @@
 # Full archive parity
 
-**On hold for Forest.** [Barred Pro P22](barred.md) reproduces an
-artificial peak from eleven equal wet hours on 1986/118. Rust shares
-the defect. A rounding difference on 1993/073 changes the selected
-storm shape and explains the 0.07013264 mm runoff gap.
+**In progress.** [Uniform melt](barred.md#corrected-replay) is
+corrected in Forest and Rust. The largest daily runoff gaps on
+413 and 728 fell to 0.000028 and 0.000073 mm. The two corrected
+archive passes reproduced all 1,674 statuses and 20,064 metrics.
 
 Forest now clears the [annual harvest index and peak
 after harvest](p21.md#corrected-replay). On P21 the largest daily
@@ -77,8 +77,9 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [drainage thresholds](air_impact.csv), [solar forcing](solar_impact.csv),
 [bottom freezing](bottom_impact.csv),
 [hillslope melt interception](p43_impact.csv),
-[surface thaw resistance](skid_impact.csv) and
-[annual harvest index](hia_impact.csv).
+[surface thaw resistance](skid_impact.csv),
+[annual harvest index](hia_impact.csv) and
+[uniform melt](uniform_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -180,9 +181,12 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. After authorization, repair [uniform melt disaggregation](barred.md#repair-boundary)
-   in Forest and Rust. Check the physical peak bound and full history
-   on archive 413, then replay the archive. Keep 728,
+1. Trace [Palouse 223 P2](../../../diagnostics/hillslopes/palouse/223/p2.run)
+   from the beginning. Archive 1596 now has the largest water-only
+   daily runoff gap, 0.01854907 mm on OFE 1, year 19 day 28.
+   Forest reports 0.5544671 mm and Rust 0.57301617 mm. The 10,957-day
+   sums are 703.739201591 and 703.759179599 mm. Compare forcing
+   and entering stocks before runoff generation. Keep 726, 666,
    [tile 1608](bottom_freeze.md#corrected-replay), B2, alfalfa,
    1530 and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on

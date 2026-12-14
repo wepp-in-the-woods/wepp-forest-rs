@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| On hold for Forest | [Full archive parity](20261213_archive_parity/package.md) | [Barred Pro P22](20261213_archive_parity/barred.md) shows an artificial peak from equal melt hours in both models. Repair after authorization. |
+| In progress | [Full archive parity](20261213_archive_parity/package.md) | [Equal melt hours corrected](20261213_archive_parity/barred.md#corrected-replay). Trace Palouse 223 P2, archive 1596, through year 19 day 28. |
 | In progress | [Hillslope support and parity](20261213_hillslope_support/package.md) | [Runner time and peak memory measured](20261213_hillslope_support/performance.md). [RAP and V9005 replayed](20261213_hillslope_support/rap_parity.md). [Both models fail on P26 and P5 as expected](20261213_hillslope_support/package.md#expected-input-failures). |
 | Captured | [Diagnostic hillslope inputs](20261213_parity_hillslopes/package.md) | Use the [inventory](../../diagnostics/hillslopes/README.md) for manual replay. |
 | Connected tile supply repaired | [Layer boundary and donor excess](20261213_hourly_tile/package.md) | Trace the independent B2 winter and percolation histories. Matched-input DRAIN checks pass. |
