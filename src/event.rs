@@ -465,11 +465,18 @@ pub fn melt_shape(hourly: &[f32; 24]) -> Result<Vec<(f32, f32)>, Box<dyn Error>>
     let depth: f32 = wet.iter().sum();
     let peak = wet.iter().copied().fold(0., f32::max);
     let index = wet.iter().position(|&v| v == peak).unwrap() + 1;
+    // DISAG fits only the positive hours. Repeated REAL addition can
+    // put the computed mean below every identical sample.
+    let ratio = if wet.iter().all(|&v| v == peak) {
+        1.
+    } else {
+        peak / (depth / count)
+    };
     Ok(openwepp_climate_runtime_adapter::forest_event_shape(
         depth,
         duration,
         index as f32 / count,
-        peak / (depth / count),
+        ratio,
     )?)
 }
 
@@ -818,6 +825,57 @@ mod tests {
             assert!((row.infiltration - infiltration).abs() < 5e-9, "at {time}");
             assert!((row.excess - excess).abs() < 5e-9, "at {time}");
         }
+    }
+
+    #[test]
+    fn equal_wet_hours_retain_uniform_melt() {
+        // Barred Pro P22 (1986/118, 1993/073), Arcane P1 (1980/288).
+        for (start, count, rate) in [
+            (10, 11, 2.69230775e-4),
+            (11, 9, 8.14285711e-4),
+            (0, 8, 3.17500019e-3),
+            (3, 1, 0.001),
+        ] {
+            let mut hourly = [0.; 24];
+            hourly[start..start + count].fill(rate);
+            let shape = super::melt_shape(&hourly).unwrap();
+            let depth: f32 = hourly.iter().sum();
+            let duration = count as f32 * 3600.;
+            assert!(shape.iter().all(|&(_, r)| r == depth / duration));
+            check_melt(&hourly, &shape);
+        }
+    }
+
+    fn check_melt(hourly: &[f32; 24], shape: &[(f32, f32)]) {
+        let depth: f64 = hourly.iter().copied().map(f64::from).sum();
+        let peak = hourly.iter().copied().fold(0., f32::max) as f64 / 3600.;
+        let wet = hourly.iter().filter(|&&x| x > 0.).count();
+        // One REAL rounding per input addition, interval and terminal point.
+        let relative = (wet + shape.len() + 1) as f64 * f64::from(f32::EPSILON);
+        let mut start = 0.;
+        let mut total = 0.;
+        for &(end, rate) in shape {
+            assert!(end > start && rate > 0.);
+            assert!(f64::from(rate) <= peak * (1. + relative));
+            total += (f64::from(end) - f64::from(start)) * f64::from(rate);
+            start = end;
+        }
+        assert!((total - depth).abs() <= depth * relative);
+    }
+
+    #[test]
+    fn neighboring_and_sharply_peaked_melt_hours_respect_input_peak() {
+        let base = 0.001_f32;
+        let mut hourly = [0.; 24];
+        hourly[1] = base;
+        for second in [base.next_down(), base, base.next_up()] {
+            hourly[3] = second;
+            check_melt(&hourly, &super::melt_shape(&hourly).unwrap());
+        }
+        hourly[..4].copy_from_slice(&[0.001, 0.004, 0.002, 0.001]);
+        let shape = super::melt_shape(&hourly).unwrap();
+        assert!(shape.iter().any(|&(_, r)| r > 0.002 / 3600.));
+        check_melt(&hourly, &shape);
     }
 
     #[test]

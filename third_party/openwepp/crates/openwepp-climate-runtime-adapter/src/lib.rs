@@ -638,6 +638,10 @@ pub fn forest_sprinkler_shape(
     Ok(shape)
 }
 
+// EQROOT uses a quadratic Taylor approximation for inverse peak
+// ratios from this value to unity (Forest src/eqroot.for).
+const EQROOT_TAYLOR_MIN: f64 = 0.999;
+
 fn relative_shape(
     duration: f32,
     timep: f32,
@@ -646,24 +650,45 @@ fn relative_shape(
 ) -> Result<Vec<(f32, f32)>, SharedClimateRuntimeInputError> {
     let peak = ip.clamp(1., 60.);
     let tp = if timep <= 0. { 0.01 } else { timep.min(0.99) };
-    // EQROOT's near-unity expression uses the REAL input before DBLEX
-    // uses the rounded root in its interval-by-interval logarithms.
+    // Keep EQROOT's existing Taylor domain. In this range cancellation
+    // in DBLEX affects both the root and the interval widths.
     let inverse_peak = 1. / peak;
-    let u = if inverse_peak >= 0.999 {
-        1.5 - (6. * inverse_peak - 3.75).sqrt()
+    let taylor = inverse_peak >= EQROOT_TAYLOR_MIN as f32;
+    let u = if taylor {
+        solve_eqroot(1. / f64::from(peak))?
     } else {
-        solve_eqroot(f64::from(inverse_peak))? as f32
+        solve_eqroot(f64::from(inverse_peak))?
     };
     for n in (2..=intervals).rev() {
         let df = 1. / n as f32;
         let mut fq = 0.;
         let mut prev = 0.;
+        let mut prev_exact = 0.;
         let mut shape = Vec::with_capacity(n);
         for i in 1..=n {
             fq += df;
             let (end, rate) = if peak == 1. {
                 (fq, 1.)
+            } else if taylor {
+                // A rounded endpoint error is amplified by the reciprocal
+                // width. Round only after both time and rate are known.
+                let fraction = i as f64 / n as f64;
+                let peak = f64::from(peak);
+                let tp = f64::from(tp);
+                let end = if i == n {
+                    1.
+                } else if fraction <= tp {
+                    let b = u / tp;
+                    (1. + b * fraction / (peak * (-u).exp())).ln() / b
+                } else {
+                    let d = u / (1. - tp);
+                    tp - (1. - d * (fraction - tp) / peak).ln() / d
+                };
+                let rate = (1. / n as f64) / (end - prev_exact);
+                prev_exact = end;
+                (end as f32, rate as f32)
             } else {
+                let u = u as f32;
                 // The dated Forest build evaluates logf and expf in double
                 // and rounds their results back to REAL (portable_math.c).
                 let b = u / tp;
@@ -868,7 +893,7 @@ pub fn solve_eqroot(a: f64) -> Result<f64, SharedClimateRuntimeInputError> {
     if a >= 1.0 {
         return Ok(0.0);
     }
-    if a >= 0.999 {
+    if a >= EQROOT_TAYLOR_MIN {
         return Ok((3.0 / 2.0) - (6.0 * a - (15.0 / 4.0)).sqrt());
     }
 
@@ -1382,24 +1407,35 @@ mod forest_storm_tests {
     }
 
     #[test]
-    fn eight_equal_melt_hours_reproduce_arcane_disag_intensities() {
-        // P1 1980/288. Summing the hourly depths puts IP one ULP above 1.
-        let wet = [0.00317500019_f32; 8];
-        let depth: f32 = wet.iter().sum();
-        let duration = 28_800.;
-        let shape = forest_event_shape(depth, duration, 0.125, wet[0] / (depth / 8.)).unwrap();
-        assert_eq!(shape.len(), 7);
-        for ((end, rate), (time, intensity)) in shape.iter().zip([
-            (0.125, 1.14285719),
-            (0.270833313, 0.979592025),
-            (0.416666687, 0.979591608),
-            (0.5625, 0.979592025),
-            (0.708333373, 0.979591608),
-            (0.854166806, 0.979591191),
-            (1., 0.9795928),
-        ]) {
-            assert!((end / duration - time).abs() < 2e-7);
-            assert!((rate * duration / depth - intensity).abs() < 2e-7);
+    fn inverse_peak_taylor_boundary_keeps_order_depth_and_peak() {
+        // Neighbors of the existing EQROOT branch, using the Forest
+        // DISAG boundary probe's 2 mm over 2 hours and central peak.
+        let boundary = 1. / super::EQROOT_TAYLOR_MIN as f32;
+        let depth = 0.002_f32;
+        let duration = 7200.;
+        for peak in [boundary.next_down(), boundary, boundary.next_up()] {
+            let fit = forest_event_shape(depth, duration, 0.5, peak).unwrap();
+            let mut start = 0.;
+            let mut integrated = 0_f64;
+            for &(end, rate) in &fit {
+                assert!(end > start && rate > 0.);
+                assert!(rate <= peak * depth / duration);
+                integrated += f64::from(rate) * (f64::from(end) - f64::from(start));
+                start = end;
+            }
+            assert_eq!(start, duration);
+            let rounding = fit.len() as f64 * f64::from(f32::EPSILON * depth);
+            assert!((integrated - f64::from(depth)).abs() <= rounding);
+        }
+    }
+
+    #[test]
+    fn arcane_one_step_above_unity_preserves_the_peak_bound() {
+        let peak = 1_f32.next_up();
+        let shape = forest_event_shape(28_800., 28_800., 0.125, peak).unwrap();
+        assert_eq!(shape.len(), 10);
+        for (time, rate) in shape {
+            assert!(time > 0. && rate > 0. && rate <= peak);
         }
     }
 }
