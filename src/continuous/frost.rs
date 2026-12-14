@@ -49,6 +49,11 @@ struct FrostFineLayerState {
 }
 
 impl FrostFineLayerState {
+    // Forest FRSOIL uses a strict 1 mm ice criterion for conductivity alone.
+    fn affects_conductivity(&self) -> bool {
+        self.slsic_m > 0.001
+    }
+
     fn active_front(&self) -> bool {
         self.fgfrst != 0. || self.slsic_m > 0.
     }
@@ -2087,8 +2092,16 @@ impl Frost {
             let mut resistance = 0.;
             let mut weighted = 0.;
             let end = start + profile.fine_layer_count;
-            for f in &self.fine[start..end] {
-                let k = if f.slsic_m > 0.001 {
+            let cells = &self.fine[start..end];
+            start = end;
+            // Preserve the measured value exactly when every cell uses it.
+            if !cells.iter().any(FrostFineLayerState::affects_conductivity) {
+                l.frost_mean_k = l.ks;
+                l.frost_k = l.ks;
+                continue;
+            }
+            for f in cells {
+                let k = if f.affects_conductivity() {
                     let theta = profile.saxton.por - (f.slsic_m / f.fine_layer_thickness_m) as f32;
                     let floor = l.ks * freeze_factor;
                     if theta <= 0.01 {
@@ -2109,7 +2122,6 @@ impl Frost {
             }
             l.frost_mean_k = weighted / l.dz;
             l.frost_k = (f64::from(l.dz) / resistance) as f32;
-            start = end;
         }
         let a = &col.layers[0];
         let b = &col.layers[1];
@@ -2418,6 +2430,35 @@ mod conductivity_tests {
         state.finish(&mut column);
         assert!(column.layers[0].ice > 0.);
         assert!((column.total() + state.thaw_storage() - before).abs() < 1e-7);
+    }
+
+    #[test]
+    fn plenty_layer_conductivity_depends_only_on_its_own_ice() {
+        // Forest docs/work-packages/20261213_frsoil, P8 OFE 1 on 1990/358.
+        let (mut column, mut state) = p1_column_and_frost();
+        let start = state.layers[0].fine_layer_count;
+        let layer = &mut state.layers[1];
+        assert_eq!(layer.fine_layer_count, 10);
+        assert_eq!(column.layers[1].dz, 0.1);
+        layer.saxton.por = 0.384817034;
+        layer.saxton.b = 3.58552241;
+        layer.saxton.k = 2.64860137e-6;
+        let unfrozen = 8.99999941e-6;
+        column.layers[1].ks = unfrozen;
+        for first in [0., 0.00218478357] {
+            state.fine[0].slsic_m = first;
+            for (ice, mean, vertical) in [
+                ([0.00218478357, 0.00102788431], 7.21128072e-6, 5.19856647e-9),
+                ([0., 0.], unfrozen, unfrozen),
+                ([0.001, 0.], unfrozen, unfrozen),
+            ] {
+                state.fine[start].slsic_m = ice[0];
+                state.fine[start + 1].slsic_m = ice[1];
+                state.conductivity(&mut column, 1., 0., 0., 1., 1e-5);
+                assert_eq!(column.layers[1].frost_k, vertical);
+                assert_eq!(column.layers[1].frost_mean_k, mean);
+            }
+        }
     }
 
     #[test]
