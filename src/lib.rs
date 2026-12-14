@@ -3,6 +3,7 @@ pub mod continuous;
 pub mod event;
 pub mod impoundment;
 pub mod infiltration;
+pub mod interchange;
 
 pub mod pass_day;
 

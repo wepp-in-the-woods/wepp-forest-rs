@@ -1,0 +1,262 @@
+//! Exercise the CLI and read the physical files back through Arrow.
+use arrow_array::{
+    Array, Float64Array, Int8Array, Int16Array, Int32Array, RecordBatch, StringArray,
+};
+use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
+use std::{
+    fs::{self, File},
+    path::Path,
+    process::Command,
+};
+
+fn run(root: &Path, args: &[&str]) {
+    let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+        .current_dir(root)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(output.stdout.is_empty());
+}
+
+fn read(root: &Path, name: &str, n: usize) -> RecordBatch {
+    let path = root
+        .join("output/interchange")
+        .join(format!("{name}.parquet"));
+    let reader = ParquetRecordBatchReaderBuilder::try_new(File::open(path).unwrap()).unwrap();
+    let schema = reader.schema().clone();
+    assert_eq!(schema.metadata()["dataset_version"], "1.2");
+    assert!(schema.fields.iter().all(|f| f.is_nullable()));
+    let mut batches = reader.with_batch_size(n.max(1)).build().unwrap();
+    let batch = batches
+        .next()
+        .transpose()
+        .unwrap()
+        .unwrap_or_else(|| RecordBatch::new_empty(schema));
+    assert_eq!(batch.num_rows(), n);
+    assert!(batches.next().is_none());
+    batch
+}
+fn col<'a, T: 'static>(batch: &'a RecordBatch, name: &str) -> &'a T {
+    batch
+        .column_by_name(name)
+        .unwrap()
+        .as_any()
+        .downcast_ref()
+        .unwrap()
+}
+fn values<'a>(batch: &'a RecordBatch, name: &str) -> &'a [f64] {
+    col::<Float64Array>(batch, name).values()
+}
+
+const P1: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/delicate-game/p1.run");
+
+#[test]
+fn dry_hills_combine_by_id_without_padding_or_empty_schema_loss() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    run(dir, &["hillslopes", "output", "19", P1, "2", P1]);
+    let wat = read(dir, "H.wat", 2190);
+    let ids = col::<Int32Array>(&wat, "wepp_id");
+    let days = col::<Int32Array>(&wat, "sim_day_index");
+    assert_eq!((ids.value(0), ids.value(1095)), (2, 19));
+    assert_eq!((days.value(1094), days.value(1095)), (1095, 1));
+    assert_eq!(
+        wat.schema().field_with_name("Area").unwrap().metadata()["units"],
+        "m^2"
+    );
+    assert_eq!(values(&wat, "Q"), values(&wat, "QOFE"));
+    for i in 0..wat.num_rows() {
+        assert_eq!(
+            values(&wat, "Total-Soil Water")[i] + values(&wat, "frozwt")[i],
+            values(&wat, "SoilWaterTotal")[i]
+        );
+    }
+    assert!((values(&wat, "SoilWaterTotal")[0] - 71.02).abs() < 0.005);
+    assert!((values(&wat, "Snow-Water")[0] - 4.30).abs() < 0.005);
+    let empty = read(dir, "H.ebe", 0);
+    assert_eq!(
+        empty
+            .schema()
+            .field_with_name("Sed.Del")
+            .unwrap()
+            .metadata()["units"],
+        "kg/m"
+    );
+    read(dir, "H.pass", 2190);
+    read(dir, "H.loss", 10);
+    read(dir, "H.soil", 2190);
+    let element = read(dir, "H.element", 144);
+    assert_eq!(values(&element, "Precip")[0], 0.);
+    assert!(
+        dir.join("output/interchange/interchange_version.json")
+            .is_file()
+    );
+}
+
+#[test]
+fn failed_batch_and_existing_files_are_safe() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    for args in [
+        vec![
+            "hillslopes",
+            "output",
+            "--write-pass",
+            "1",
+            P1,
+            "2",
+            "missing.run",
+        ],
+        vec!["hillslopes", "output", "1", P1, "1", P1],
+        vec!["run", P1, "--parquet", "output", "0"],
+    ] {
+        let status = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+            .current_dir(dir)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(!status.status.success());
+        assert_eq!(fs::read_dir(dir.join("output")).unwrap().count(), 0);
+    }
+    run(dir, &["run", P1, "--parquet", "output", "4"]);
+    let path = dir.join("output/interchange/H.wat.parquet");
+    let first = fs::read(&path).unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+        .current_dir(dir)
+        .args(["hillslopes", "output", "--write-pass", "3", P1])
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    assert_eq!(fs::read(path).unwrap(), first);
+    assert!(!dir.join("output/H3.hbp").exists());
+}
+
+// Use the bundled perennial with a first-day storm, a leap year, and one
+// parabolic MC4 channel feeding the outlet. The pass is produced in the same
+// simulation that writes the hillslope tables.
+#[test]
+fn leap_year_storm_routes_into_the_same_interchange() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    let p = Path::new(P1).parent().unwrap();
+    for name in [
+        "p1.sol",
+        "p1.slp",
+        "pmetpara.txt",
+        "snow.txt",
+        "wepp_ui.txt",
+    ] {
+        fs::copy(p.join(name), dir.join(name)).unwrap();
+    }
+    for name in ["channel.man", "channel.sol"] {
+        fs::copy(
+            Path::new("tests/fixtures/channel-runon").join(name),
+            dir.join(name),
+        )
+        .unwrap();
+    }
+    fs::write(
+        dir.join("p1.run"),
+        fs::read_to_string(P1)
+            .unwrap()
+            .replace("p1.sol\n0\n3", "p1.sol\n0\n1"),
+    )
+    .unwrap();
+    let management = fs::read_to_string(p.join("p1.man"))
+        .unwrap()
+        .replace("1.50000 0.75000 330", "0.90000 0.75000 0")
+        .replace("400.00000 0.04000", "0.00000 0.04000");
+    fs::write(dir.join("p1.man"), management).unwrap();
+    let cli = fs::read_to_string(p.join("p1.cli")).unwrap().replacen(
+        " 4.3  6.13 0.00   1.01  -1.4 -14.6",
+        "80.0  1.30 0.10   3.10  15.0   8.0",
+        1,
+    );
+    let mut lines = cli.lines().take(15).map(String::from).collect::<Vec<_>>();
+    lines[4] = "40.27 -105.83 2554 40 2000 1".into();
+    for line in cli.lines().skip(15).take(365) {
+        let mut fields = line.split_whitespace().collect::<Vec<_>>();
+        fields[2] = "2000";
+        lines.push(fields.join(" "));
+        if fields[..2] == ["28", "2"] {
+            fields[0] = "29";
+            lines.push(fields.join(" "));
+        }
+    }
+    fs::write(dir.join("p1.cli"), lines.join("\n")).unwrap();
+    run(
+        dir,
+        &["hillslopes", "output", "--write-pass", "1", "p1.run"],
+    );
+    let wat = read(dir, "H.wat", 366);
+    let pass = read(dir, "H.pass", 366);
+    assert_eq!(col::<Int8Array>(&wat, "day_of_month").value(59), 29);
+    assert_eq!(col::<Int8Array>(&wat, "month").value(59), 2);
+    assert_eq!(
+        &col::<Int16Array>(&wat, "water_year").values()[273..275],
+        &[2000, 2001]
+    );
+    assert_eq!(col::<StringArray>(&pass, "event").value(0), "EVENT");
+    assert!((values(&wat, "Q")[0] - 31.425).abs() < 0.0005);
+    let volume = values(&wat, "Q")[0] * values(&wat, "Area")[0] / 1000.;
+    assert!((values(&pass, "runvol")[0] - volume).abs() < volume * 4. * f64::from(f32::EPSILON));
+    for (name, content) in [
+        (
+            "pw0.run",
+            "M\nYes\n1\n2\n1\nM\nY\noutput/H1.hbp\nw.str\nw.chn\nw.imp\nchannel.man\nw.slp\np1.cli\nchannel.sol\n0\n1\n",
+        ),
+        ("w.str", "99.1\n2 0 0 1 0 0 0 0 0 0\n"),
+        (
+            "w.slp",
+            "99.1\n1\n66.844 0.7\n2 894.0\n0.0, 0.03 1.0, 0.03\n",
+        ),
+        (
+            "w.chn",
+            "99.1\n1\n4\n1.5\nMC4\nchannel\nparabolic\n2\n1\n1\n0\n19.99 0.03\n0.04 1e-06 19.0 900.0 0.00010\n0.02 4.0 0.04\n",
+        ),
+        ("chan.inp", "1 600\n0\n1\n2\n"),
+    ] {
+        fs::write(dir.join(name), content).unwrap();
+    }
+    run(
+        dir,
+        &[
+            "watershed",
+            "pw0.run",
+            "output",
+            "--parquet",
+            "--interval-average",
+        ],
+    );
+    let ebe = read(dir, "ebe_pw0", 366);
+    let balance = read(dir, "chanwb", 366);
+    let peaks = read(dir, "chan.out", 366);
+    let local = read(dir, "chnwb", 366);
+    read(dir, "soil_pw0", 366);
+    assert_eq!(col::<Int16Array>(&ebe, "simulation_year").value(0), 1);
+    assert_eq!(
+        col::<Int16Array>(&balance, "simulation_year").value(0),
+        2000
+    );
+    assert_eq!(col::<Int32Array>(&peaks, "Elmt_ID").value(0), 2);
+    assert_eq!(col::<Int32Array>(&local, "wepp_id").value(0), 1);
+    assert_eq!(
+        values(&ebe, "runoff_volume"),
+        values(&balance, "Outflow (m^3)")
+    );
+    assert_eq!(
+        values(&ebe, "peak_runoff"),
+        values(&peaks, "Peak_Discharge (m^3/s)")
+    );
+    assert!(values(&ebe, "runoff_volume")[0] > 0.);
+    assert_eq!(
+        col::<Float64Array>(&ebe, "total_pollutant").null_count(),
+        366
+    );
+    assert!(!dir.join("output/chan.out").exists());
+}

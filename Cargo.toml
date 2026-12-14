@@ -5,6 +5,10 @@ edition = "2024"
 publish = false
 
 [dependencies]
+arrow-array = "60.1.0"
+arrow-schema = "60.1.0"
+parquet = { version = "60.1.0", default-features = false, features = ["arrow", "snap"] }
+tempfile = "3"
 flate2 = "1"
 openwepp-climate-runtime-adapter = { path = "third_party/openwepp/crates/openwepp-climate-runtime-adapter" }
 openwepp-input-contract = { path = "third_party/openwepp/crates/openwepp-input-contract" }

@@ -60,7 +60,7 @@ const WAVE1_DEPEND_XU_QOSTAR_NEAR_ZERO: f64 = 0.0001;
 /// `undflo.for` power-underflow guard (`abs(expon*log10(factor)) > 30`).
 const WAVE1_UNDFLO_POWER: f64 = 30.0;
 /// `param.for:234` transport-capacity normalization floor.
-const WAVE1_TCEND_FLOOR: f64 = 1.0e-10;
+pub(super) const WAVE1_TCEND_FLOOR: f64 = 1.0e-10;
 /// `param.for:608` `pkro` near-zero threshold for the `phi` branch.
 const WAVE1_PKRO_ZERO_THRESHOLD: f64 = 1.0e-15;
 /// `param.for:624` deposition-parameter cap (`abs(phi) <= 100000`).

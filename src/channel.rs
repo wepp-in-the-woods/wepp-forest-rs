@@ -13,6 +13,7 @@ const N: usize = 144;
 const DT: f32 = 600.;
 const EPS: f32 = 1e-8;
 type Rates = [f32; N + 1];
+use wepp_forest_rs::interchange::{ChannelDay, Date, Watershed};
 use wepp_forest_rs::{KG_PER_LB, pass_day::HillDay as Hill};
 #[derive(Clone, Copy, Default, PartialEq)]
 pub enum SourceSampling {
@@ -548,6 +549,7 @@ pub fn run(
     output: &Path,
     layout: openwepp_input_contract::parsers::hbp::EventLayout,
     sampling: SourceSampling,
+    parquet: bool,
 ) -> Result<(), Box<dyn Error>> {
     use openwepp_input_contract::parsers::gwcoeff;
     let control = fs::read_to_string(deck)?;
@@ -673,19 +675,25 @@ pub fn run(
             area,
         });
     }
-    fs::create_dir(output)?;
-    let mut wb = BufWriter::new(fs::File::create(output.join("chanwb.out"))?);
-    let mut ts = BufWriter::new(fs::File::create(output.join("chan.out"))?);
-    let mut ebe = BufWriter::new(fs::File::create(output.join("water_events.csv"))?);
-    writeln!(
-        wb,
-        "Year Day Element Channel Inflow Outflow Storage Baseflow Loss Balance"
-    )?;
-    writeln!(ts, "Year Day Element Channel Seconds Q")?;
-    writeln!(
-        ebe,
-        "year,day,element,volume_m3,peak_m3_s,inlet_sediment_kg,outlet_sediment_kg,detached_kg,deposited_kg"
-    )?;
+    let mut tables = parquet.then(|| Watershed::new(output)).transpose()?;
+    let mut text = if parquet {
+        None
+    } else {
+        fs::create_dir(output)?;
+        let mut wb = BufWriter::new(fs::File::create(output.join("chanwb.out"))?);
+        let mut ts = BufWriter::new(fs::File::create(output.join("chan.out"))?);
+        let mut ebe = BufWriter::new(fs::File::create(output.join("water_events.csv"))?);
+        writeln!(
+            wb,
+            "Year Day Element Channel Inflow Outflow Storage Baseflow Loss Balance"
+        )?;
+        writeln!(ts, "Year Day Element Channel Seconds Q")?;
+        writeln!(
+            ebe,
+            "year,day,element,volume_m3,peak_m3_s,inlet_sediment_kg,outlet_sediment_kg,detached_kg,deposited_kg"
+        )?;
+        Some((wb, ts, ebe))
+    };
     let years: i32 = names[8].parse()?;
     let mut manning = Manning::default();
     let mut count = 0;
@@ -827,36 +835,64 @@ pub fn run(
                 &state.particles,
                 &mut state.bed,
             )?;
+            let balance = inlet + local - volume - delta - loss;
+            let report = if let Some(tables) = &mut tables {
+                let report = ChannelDay {
+                    date: Date::new(d, j, day_index)?,
+                    simulation_year: (year - cli.metadata.ibyear + 1).try_into()?,
+                    element,
+                    channel: channel_id.try_into()?,
+                    precip_mm: d.prcp * 1000.,
+                    inflow_m3: inlet + local,
+                    volume_m3: volume,
+                    storage_m3: state.reach.storage,
+                    baseflow_m3: admitted_base,
+                    loss_m3: loss,
+                    balance_m3: balance,
+                    peak_m3_s: peak,
+                    sediment_kg: sediment.export_kg,
+                };
+                state.water.report(tables, &report, &flux)?;
+                Some(report)
+            } else {
+                None
+            };
             if routing.ichnum_norm.contains(&element) {
-                let mass = incoming_classes.iter().sum::<f64>()
-                    + h.iter().flat_map(|v| v.classes).sum::<f64>();
-                writeln!(
-                    ebe,
-                    "{year},{j},{element},{volume},{peak},{mass},{},{},{}",
-                    sediment.export_kg, sediment.detached_kg, sediment.deposited_kg
-                )?;
-                writeln!(
-                    wb,
-                    "{year} {j} {element} {channel_id} {:.2} {volume:.2} {:.2} {admitted_base:.2} {loss:.2} {:.2}",
-                    inlet + local,
-                    state.reach.storage,
-                    inlet + local - volume - delta - loss
-                )?;
+                if let (Some(tables), Some(report)) = (&mut tables, &report) {
+                    tables.daily(report)?;
+                }
+                if let Some((wb, _, ebe)) = &mut text {
+                    let mass = incoming_classes.iter().sum::<f64>()
+                        + h.iter().flat_map(|v| v.classes).sum::<f64>();
+                    writeln!(
+                        ebe,
+                        "{year},{j},{element},{volume},{peak},{mass},{},{},{}",
+                        sediment.export_kg, sediment.detached_kg, sediment.deposited_kg
+                    )?;
+                    writeln!(
+                        wb,
+                        "{year} {j} {element} {channel_id} {:.2} {volume:.2} {:.2} {admitted_base:.2} {loss:.2} {:.2}",
+                        inlet + local,
+                        state.reach.storage,
+                        balance
+                    )?;
+                }
+                let mut sample = |seconds: usize, q: f32| -> Result<(), Box<dyn Error>> {
+                    if let Some((_, ts, _)) = &mut text {
+                        writeln!(ts, "{year} {j} {element} {channel_id} {seconds} {q:.2e}")?;
+                    }
+                    if let (Some(tables), Some(report)) = (&mut tables, &report) {
+                        tables.sample(report, seconds, q)?;
+                    }
+                    Ok(())
+                };
                 if routing.ichout == 1 {
-                    writeln!(
-                        ts,
-                        "{year} {j} {element} {channel_id} {} {peak:.2e}",
-                        peak_time(&out, peak)
-                    )?;
+                    sample(peak_time(&out, peak), peak)?;
                 } else if peak == 0. {
-                    writeln!(
-                        ts,
-                        "{year} {j} {element} {channel_id} 86400 {:.2e}",
-                        volume / 86400.
-                    )?;
+                    sample(86400, volume / 86400.)?;
                 } else {
                     for (i, q) in out.iter().enumerate().skip(1) {
-                        writeln!(ts, "{year} {j} {element} {channel_id} {} {q:.2e}", i * 600)?;
+                        sample(i * DT as usize, *q)?;
                     }
                 }
             }
@@ -875,9 +911,14 @@ pub fn run(
     if shards.iter().any(|shard| shard.days.len() != count) {
         return Err("incomplete pass history".into());
     }
-    ts.flush()?;
-    wb.flush()?;
-    ebe.flush()?;
+    if let Some((mut wb, mut ts, mut ebe)) = text {
+        ts.flush()?;
+        wb.flush()?;
+        ebe.flush()?;
+    }
+    if let Some(tables) = tables {
+        tables.finish()?;
+    }
     Ok(())
 }
 #[cfg(test)]

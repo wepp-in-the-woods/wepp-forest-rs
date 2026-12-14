@@ -78,7 +78,7 @@ pub(super) struct Record {
 }
 // WATBAL/WATBAL_HOURLY report residual water separately in the
 // unfrozen and frozen parts of each layer. Both stores are depths in m.
-fn water_stores(st: f32, ice: f32, wp: f32, dz: f32, frozen: f32) -> (f32, f32) {
+pub(super) fn water_stores(st: f32, ice: f32, wp: f32, dz: f32, frozen: f32) -> (f32, f32) {
     (st + wp * (dz - frozen), ice + wp * frozen)
 }
 pub(super) fn states(days: &[Daily], groundwater: f32) -> Bytes {
@@ -158,18 +158,24 @@ pub(super) struct Writer {
     raw: Bytes,
     blocks: Vec<(Bytes, u32, u32)>,
 }
-impl Writer {
-    pub fn append(&mut self, r: &Record, state: &[u8], first: i32, slot: u16) -> io::Result<()> {
-        let year = (r.year - first + 1) as u32;
-        let kind = if slot != r.day {
-            0u8
-        } else if r.flux.surface > 0. {
+impl Record {
+    pub(super) fn kind(&self) -> u8 {
+        if self.flux.surface > 0. {
             2
-        } else if r.flux.lateral > 0. || r.tile_volume > 0. {
+        } else if self.flux.lateral > 0. || self.tile_volume > 0. {
             1
         } else {
             0
-        };
+        }
+    }
+    pub(super) fn alpha(&self) -> f32 {
+        (self.tcs * 3600. * self.flux.peak / self.flux.surface).max(self.tcs / 24.)
+    }
+}
+impl Writer {
+    pub fn append(&mut self, r: &Record, state: &[u8], first: i32, slot: u16) -> io::Result<()> {
+        let year = (r.year - first + 1) as u32;
+        let kind = if slot != r.day { 0 } else { r.kind() };
         let mut p = Bytes::new();
         put!(p, year, r.year, slot, kind, 0u16, REGISTRY.len() as u16);
         if kind == 2 {
@@ -177,7 +183,7 @@ impl Writer {
                 p,
                 r.flux.duration as f64,
                 r.tcs as f64,
-                ((r.tcs * 3600. * r.flux.peak / r.flux.surface).max(r.tcs / 24.)) as f64,
+                r.alpha() as f64,
                 scaled((r.flux.surface / r.area).into()),
                 scaled(r.flux.surface.into())
             );

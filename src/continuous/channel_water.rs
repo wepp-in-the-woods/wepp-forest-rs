@@ -37,6 +37,15 @@ pub struct ChannelForcing {
 }
 
 pub struct WaterFlux {
+    liquid: f32,
+    routed: f32,
+    ks: f32,
+    sm: f32,
+    ep: f32,
+    es: f32,
+    deep: f32,
+    runon: f32,
+    subrunon_m3: f32,
     pub effective_length_m: f32,
     pub local_m3: f32,
     pub loss_m3: f32,
@@ -187,6 +196,88 @@ impl Water {
             length,
             slope,
             elev,
+        })
+    }
+    /// Forest watbalprint.f90 and WATBAL_HOURLY. Channel-plane
+    /// runoff is the water balance result before MC4 reach routing.
+    pub fn report(
+        &self,
+        tables: &mut crate::interchange::Watershed,
+        day: &crate::interchange::ChannelDay,
+        flux: &WaterFlux,
+    ) -> Result<(), Box<dyn Error>> {
+        use super::parquet::{Profile, mm};
+        use crate::interchange::{ChannelSoil, ChannelWater, Date};
+        let Date {
+            year,
+            month,
+            day_of_month,
+            julian,
+            water_year,
+            ..
+        } = day.date;
+        let wepp_id = day.channel;
+        let ofe = wepp_id.try_into()?;
+        let frost = self.frost.as_ref().map(|f| f.pass_state(false));
+        let profile = Profile::new(&self.column.layers, frost.as_ref());
+        let area = f64::from(self.area);
+        let depth = |volume: f32| f64::from(volume) * 1000. / area;
+        let q = depth(flux.routed);
+        tables.water.push(ChannelWater {
+            wepp_id,
+            julian,
+            year,
+            simulation_year: year,
+            month,
+            day_of_month,
+            water_year,
+            ofe,
+            j: julian,
+            y: year,
+            p: day.precip_mm,
+            rm: mm(flux.liquid),
+            q,
+            ep: mm(flux.ep),
+            es: mm(flux.es),
+            er: 0.,
+            dp: mm(flux.deep),
+            upstrmq: depth(flux.runon),
+            subrin: depth(flux.subrunon_m3),
+            latqcc: depth(flux.subsurface_m3),
+            total_soil_water: profile.liquid,
+            frozwt: profile.frozen,
+            snow_water: mm(self.pack.swe()),
+            qofe: q,
+            tile: 0.,
+            irr: 0.,
+            surf: depth(day.storage_m3),
+            base: depth(day.baseflow_m3),
+            area,
+        })?;
+        let top = &self.column.layers[0];
+        tables.soil.push(ChannelSoil {
+            wepp_id,
+            ofe_id: ofe,
+            year,
+            day: julian,
+            julian,
+            month,
+            day_of_month,
+            water_year,
+            ofe,
+            poros: f64::from(top.por) * 100.,
+            keff: f64::from(flux.ks) * 3.6e6,
+            suct: mm(flux.sm),
+            fc: top.theta_fc.into(),
+            wp: top.wp.into(),
+            rough: mm(self.surface.roughness_m),
+            // Channel bed erodibility has no hillslope adjustment factors.
+            ki: None,
+            kr: None,
+            tauc: None,
+            saturation: profile.saturation,
+            tsw: profile.tsw,
+            tsmf: profile.tsmf,
         })
     }
     pub fn particles(&self) -> Result<[(f64, f64, f64, f64); 5], Box<dyn Error>> {
@@ -399,10 +490,11 @@ impl Water {
         // enters FIN and can still return to the surface during WATBAL.
         let fin = (liquid + runon / self.area - routed / self.area) + subrunon_m3 / self.area;
         let mut lateral_depth = 0.;
+        let (mut ep, mut es, mut deep) = (0., 0., 0.);
         for h in 1..=24 {
-            self.column.percolate(fin / 24.);
+            deep += self.column.percolate(fin / 24.);
             if h == 24 {
-                self.plant.evaporation(
+                (ep, es) = self.plant.evaporation(
                     d,
                     self.elev,
                     radpot_ly,
@@ -429,6 +521,15 @@ impl Water {
             water_duration = 86400.;
         }
         Ok(WaterFlux {
+            liquid,
+            routed,
+            ks,
+            sm,
+            ep,
+            es,
+            deep,
+            runon,
+            subrunon_m3,
             effective_length_m,
             local_m3: local,
             loss_m3: runon + local - routed,

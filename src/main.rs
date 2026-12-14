@@ -17,20 +17,31 @@ fn event_layout(args: &[String]) -> Result<EventLayout, Box<dyn Error>> {
 
 fn watershed_options(
     args: &[String],
-) -> Result<(EventLayout, channel::SourceSampling), Box<dyn Error>> {
+) -> Result<(EventLayout, channel::SourceSampling, bool), Box<dyn Error>> {
     let mut layout = EventLayout::HourlySurfaces;
+    let mut parquet = false;
     let mut sampling = channel::SourceSampling::Point;
     for arg in args {
         match arg.as_str() {
             "--forest-sources" => layout = EventLayout::ForestSources,
+            "--parquet" => parquet = true,
             "--interval-average" => sampling = channel::SourceSampling::IntervalAverage,
             _ => return Err(format!("unknown watershed option {arg}").into()),
         }
     }
-    Ok((layout, sampling))
+    Ok((layout, sampling, parquet))
 }
 
-const USAGE: &str = "wepp-forest-rs run DECK.run [--output daily|element|outlet|boundary|harvest] [--trace YEAR JULIAN_DAY]\nwepp-forest-rs write-pass DECK.run HILL_ID > HILL.hbp\nwepp-forest-rs watershed pw0.run NEW_OUTPUT_DIR [--forest-sources] [--interval-average]\nwepp-forest-rs pass-boundary pw0.run [--forest-sources]\nwepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man\nwepp-forest-rs forcing CLIMATE.cli\nwepp-forest-rs infiltration EFFECTIVE_TIME_S PREVIOUS_M KS_M_S SUCTION_M\nwepp-forest-rs event";
+const USAGE: &str = "wepp-forest-rs run DECK.run [--output daily|element|outlet|boundary|harvest] [--trace YEAR JULIAN_DAY]
+wepp-forest-rs run DECK.run --parquet OUTPUT_DIR HILL_ID
+wepp-forest-rs hillslopes OUTPUT_DIR [--write-pass] HILL_ID DECK.run [HILL_ID DECK.run ...]
+wepp-forest-rs write-pass DECK.run HILL_ID > HILL.hbp
+wepp-forest-rs watershed pw0.run OUTPUT_DIR [--forest-sources] [--interval-average] [--parquet]
+wepp-forest-rs pass-boundary pw0.run [--forest-sources]
+wepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man
+wepp-forest-rs forcing CLIMATE.cli
+wepp-forest-rs infiltration EFFECTIVE_TIME_S PREVIOUS_M KS_M_S SUCTION_M
+wepp-forest-rs event";
 
 fn run() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = env::args().skip(1).collect();
@@ -44,9 +55,28 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Err("WEPP-WQ requires a continuous hillslope run or write-pass".into());
     }
     match args.as_slice() {
+        [cmd, deck, flag, output, id] if cmd == "run" && flag == "--parquet" => {
+            wepp_forest_rs::continuous::run_parquet(
+                Path::new(output),
+                vec![(id.parse()?, Path::new(deck))],
+                false,
+            )?;
+        }
+        [cmd, output, pairs @ ..] if cmd == "hillslopes" => {
+            let write_pass = pairs.first().is_some_and(|flag| flag == "--write-pass");
+            let pairs = &pairs[usize::from(write_pass)..];
+            if pairs.len() % 2 != 0 {
+                return Err(USAGE.into());
+            }
+            let decks = pairs
+                .chunks_exact(2)
+                .map(|pair| pair[0].parse::<i32>().map(|id| (id, Path::new(&pair[1]))))
+                .collect::<Result<Vec<_>, _>>()?;
+            wepp_forest_rs::continuous::run_parquet(Path::new(output), decks, write_pass)?;
+        }
         [cmd, deck, out, rest @ ..] if cmd == "watershed" => {
-            let (layout, sampling) = watershed_options(rest)?;
-            channel::run(Path::new(deck), Path::new(out), layout, sampling)?
+            let (layout, sampling, parquet) = watershed_options(rest)?;
+            channel::run(Path::new(deck), Path::new(out), layout, sampling, parquet)?
         }
         [cmd, deck, id] if cmd == "write-pass" => {
             wepp_forest_rs::continuous::run_output(

@@ -11,6 +11,8 @@ mod hbp;
 mod heat_units;
 mod interception;
 mod irrigation;
+mod parquet;
+pub use parquet::run_parquet;
 mod perennial;
 mod plant;
 mod portable;
@@ -156,6 +158,15 @@ struct PreparedDay<'a> {
 }
 
 struct Daily {
+    ks: f32,
+    suction: f32,
+    soil_evap: f32,
+    residue_evap: f32,
+    interception_storage: f32,
+    lai: f32,
+    canopy_cover: f32,
+    live_biomass: f32,
+    dead_biomass: f32,
     irrigation: f32,
     tailwater: f32,
     furrow_inflow: f32,
@@ -219,6 +230,16 @@ pub fn run_output(
     trace: Option<(usize, i32)>,
     mode: Output,
     out: &mut impl Write,
+) -> Result<(), Box<dyn Error>> {
+    simulate(path, trace, mode, out, None)
+}
+
+fn simulate(
+    path: &Path,
+    trace: Option<(usize, i32)>,
+    mode: Output,
+    out: &mut impl Write,
+    mut reports: Option<&mut parquet::Hill>,
 ) -> Result<(), Box<dyn Error>> {
     let control = fs::read_to_string(path)?;
     let lines: Vec<_> = control
@@ -316,7 +337,7 @@ pub fn run_output(
         },
     )?;
 
-    let binary = matches!(mode, Output::Pass(_));
+    let pass_records = matches!(mode, Output::Pass(_)) || reports.is_some();
     let mut writer = hbp::Writer::default();
     let area = slope
         .ofes
@@ -1259,6 +1280,7 @@ pub fn run_output(
             let mut deep = 0.;
             let mut ep = 0.;
             let mut es = 0.;
+            let mut er = 0.;
             let surface_runon = transfer.surface_volume / length;
             let area = plane.fwidth as f32 * length;
             let subsurface_runon = transfer.lateral_volume / area;
@@ -1324,7 +1346,8 @@ pub fn run_output(
                             climate.mode.iwind == 0,
                         );
                         ep = potential;
-                        es = soil_evap + residue_evap;
+                        es = soil_evap;
+                        er = residue_evap;
                     }
                 }
                 let (lat, overflow, drained) = if hourly_balance {
@@ -1586,6 +1609,15 @@ pub fn run_output(
             let storage_change = closing - stored;
             stored = closing;
             Ok(Daily {
+                ks,
+                suction,
+                soil_evap: es,
+                residue_evap: er,
+                interception_storage: annual_state.carry,
+                lai: plant.lai,
+                canopy_cover: plant.cover,
+                live_biomass: plant.mass,
+                dead_biomass: plant.standing + plant.residue,
                 irrigation,
                 tailwater: furrow.runoff,
                 furrow_inflow,
@@ -1609,9 +1641,9 @@ pub fn run_output(
                 surface_frozen: frost.as_ref().is_some_and(frost::Frost::surface_frozen),
                 frost: frost
                     .as_ref()
-                    .filter(|_| binary)
+                    .filter(|_| pass_records)
                     .map(|f| f.pass_state(hourly_balance || fin + subsurface_runon > 0.)),
-                layers: if binary || with_quality {
+                layers: if pass_records || with_quality {
                     column.layers.clone()
                 } else {
                     vec![]
@@ -1650,7 +1682,7 @@ pub fn run_output(
                     liquid * 1000.,
                     storm * 1000.,
                     ep * 1000.,
-                    es * 1000.,
+                    (es + er) * 1000.,
                     deep * 1000.,
                     surface_runon * 1000.,
                     subsurface_runon * 1000.,
@@ -1669,7 +1701,7 @@ pub fn run_output(
     let mut previous_base = 0.;
     let mut previous_seepage = 0.;
     let mut groundwater_rates = None;
-    if binary || mode == Output::Boundary {
+    if pass_records || mode == Output::Boundary {
         let config = gwcoeff::parse_gwcoeff_from_path(
             dir.join("gwcoeff.txt"),
             gwcoeff::GwcoeffParseOptions::compatibility(),
@@ -1680,7 +1712,7 @@ pub fn run_output(
             groundwater = depth as f32 / 1000. * area;
             groundwater_rates = Some((base as f32, seepage as f32));
         }
-        if !binary {
+        if !pass_records {
             writeln!(
                 out,
                 "year,day,surface_m3,lateral_m3,baseflow_m3,sediment_kg{}",
@@ -1718,7 +1750,7 @@ pub fn run_output(
 
     let mut prepared = Vec::with_capacity(steps.len());
     let mut previous_temp = 0.;
-    for forcing_day in &forcing.daily_forcing {
+    for (day_index, forcing_day) in forcing.daily_forcing.iter().enumerate() {
         let SharedClimateDailyForcing::NoBreakpoint(d) = forcing_day else {
             return Err("expected CLIGEN no-breakpoint forcing".into());
         };
@@ -1822,6 +1854,8 @@ pub fn run_output(
         let mut sediment = 0.;
         let mut inflow = 0.;
         let event_day = days.iter().any(|day| day.q > 0.);
+        let mut event = parquet::EventProfile::default();
+        let element_day = event_day || d.day == 1 || d.day == 15;
         for (index, day) in days.iter().enumerate() {
             // SOIL may reset the rill at tillage even on a dry day without IRS.
             if day.surface.rill_width_m == 0. {
@@ -1851,8 +1885,31 @@ pub fn run_output(
                     sediment * slope.ofes[index].fwidth,
                 )?;
             }
+            if let Some(hill) = reports.as_deref_mut() {
+                let date = crate::interchange::Date::new(d, julian, day_index)?;
+                hill.plane(
+                    date,
+                    index,
+                    day,
+                    &slope.ofes[index],
+                    &profile.ofes[index],
+                    widths[index],
+                    peak,
+                    sediment,
+                    boundary.as_ref(),
+                    element_day,
+                    event_day,
+                    &mut event,
+                )?;
+                if index + 1 == days.len() {
+                    hill.outlet(date, day, sediment, boundary.as_ref(), event_day, &event)?;
+                    if expected.0 > last_year {
+                        hill.loss(day)?;
+                    }
+                }
+            }
             inflow = f64::from(peak * day.effective);
-            if binary || mode == Output::Boundary {
+            if pass_records || mode == Output::Boundary {
                 let len = slope.ofes[index].slplen as f32;
                 if let Some(b) = &boundary {
                     radius += b.radius as f32 * len;
@@ -1887,7 +1944,7 @@ pub fn run_output(
                         } else {
                             0.
                         };
-                    if binary {
+                    if pass_records {
                         let length = slope.ofes.iter().map(|p| p.slplen as f32).sum::<f32>();
                         let mann =
                             (friction / length * (radius / length).cbrt() / (8. * 9.807)).sqrt();
@@ -1920,11 +1977,16 @@ pub fn run_output(
                             det,
                             dep,
                         };
-                        diam = erosion::particles(&day.top)?.map(|p| p.dia_m as f32 as f64);
-                        let state = hbp::states(&days, groundwater);
-                        writer.append(&r, &state, climate.metadata.ibyear, r.day)?;
-                        if !leap && julian == 365 {
-                            writer.append(&r, &state, climate.metadata.ibyear, 366)?;
+                        if let Some(hill) = reports.as_deref_mut() {
+                            hill.pass(crate::interchange::Date::new(d, julian, day_index)?, &r)?;
+                        }
+                        if matches!(mode, Output::Pass(_)) {
+                            diam = erosion::particles(&day.top)?.map(|p| p.dia_m as f32 as f64);
+                            let state = hbp::states(&days, groundwater);
+                            writer.append(&r, &state, climate.metadata.ibyear, r.day)?;
+                            if !leap && julian == 365 {
+                                writer.append(&r, &state, climate.metadata.ibyear, 366)?;
+                            }
                         }
                     } else {
                         write!(
@@ -1956,7 +2018,7 @@ pub fn run_output(
                 }
                 continue;
             }
-            if mode == Output::Element && !event_day && d.day != 1 && d.day != 15 {
+            if mode == Output::Element && !element_day {
                 continue;
             }
             write!(out, "{},{year},{julian}", index + 1)?;

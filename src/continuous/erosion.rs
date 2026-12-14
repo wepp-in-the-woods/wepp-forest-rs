@@ -21,6 +21,11 @@ use openwepp_input_contract::parsers::{
 use operands::*;
 #[derive(Clone)]
 pub struct Boundary {
+    pub intensity_m_s: f64,
+    pub enrichment: f64,
+    pub interrill_kg_m2: f64,
+    pub load_scale_kg_m: f64,
+    pub loads: Vec<f64>,
     pub fractions: [f64; 5],
     pub det: f64,
     pub dep: f64,
@@ -105,6 +110,44 @@ pub(super) fn daily_frost(
     Ok(regime)
 }
 
+pub(super) fn factors(
+    day: &super::Daily,
+    soil: &SoilOfe,
+) -> Result<ErosionAdjustmentFactors, DirectRuntimeError> {
+    let top = &day.top;
+    let surface = &day.surface;
+    let sand = f64::from(top.sand);
+    let silt = 1. - sand - f64::from(top.clay);
+    let orgmat = f64::from(top.organic);
+    let gradient = f64::from(surface.slope);
+    let rough = f64::from(surface.roughness_m);
+    let baselines = erosion_consolidation_baselines(&ErosionConsolidationInputs {
+        sand,
+        silt,
+        orgmat,
+        thetfc: top.theta_fc.into(),
+        rock_fragment_fraction: top.rock.into(),
+        ki: soil.ki,
+        kr: soil.kr,
+        shcrit: soil.shcrit,
+    })?;
+    erosion_adjustment_factors(&ErosionAdjustmentInputs {
+        canopy_cover_fraction: day.canopy.into(),
+        canopy_height_m: surface.canopy_height_m.into(),
+        interrill_cover_fraction: surface.interrill_cover.into(),
+        live_root_mass_kg_m2: day.root,
+        dead_root_mass_kg_m2: day.dead_root,
+        buried_residue_mass_kg_m2: day.buried_residue,
+        days_since_disturbance: day.age,
+        avg_slope: day.contour.map_or(gradient, |row| row.field_grade.into()),
+        ridge_height_m: day.ridge_height,
+        rill_spacing_m: surface.rill_spacing_m.into(),
+        random_roughness_m: rough,
+        baselines,
+        frost_regime: day.erosion_frost,
+    })
+}
+
 pub fn route(
     plane: &SlopeOfe,
     soil: &SoilOfe,
@@ -183,31 +226,7 @@ pub fn route(
     let transport =
         erosion_transport_coefficients(hydraulics.shrsol_pa, hydraulics.shrend_pa, &classes, sand)?;
     let rough = f64::from(surface.roughness_m);
-    let baselines = erosion_consolidation_baselines(&ErosionConsolidationInputs {
-        sand,
-        silt,
-        orgmat,
-        thetfc: top.theta_fc.into(),
-        rock_fragment_fraction: top.rock.into(),
-        ki: soil.ki,
-        kr: soil.kr,
-        shcrit: soil.shcrit,
-    })?;
-    let adj = erosion_adjustment_factors(&ErosionAdjustmentInputs {
-        canopy_cover_fraction: day.canopy.into(),
-        canopy_height_m: surface.canopy_height_m.into(),
-        interrill_cover_fraction: surface.interrill_cover.into(),
-        live_root_mass_kg_m2: day.root,
-        dead_root_mass_kg_m2: day.dead_root,
-        buried_residue_mass_kg_m2: day.buried_residue,
-        days_since_disturbance: day.age,
-        avg_slope: day.contour.map_or(gradient, |row| row.field_grade.into()),
-        ridge_height_m: day.ridge_height,
-        rill_spacing_m: surface.rill_spacing_m.into(),
-        random_roughness_m: rough,
-        baselines,
-        frost_regime: day.erosion_frost,
-    })?;
+    let adj = factors(day, soil)?;
     let intervals = day
         .rows
         .windows(2)
@@ -328,6 +347,12 @@ pub fn route(
             0.
         };
     *boundary = Some(Boundary {
+        intensity_m_s: intensity.effint_m_s,
+        enrichment: result.enrichment_ratio.unwrap_or_default(),
+        interrill_kg_m2: result.interrill_contribution_kg_m2,
+        load_scale_kg_m: duration * transport.tcend_kg_s_m.max(WAVE1_TCEND_FLOOR) * width / spacing
+            * strip_scale,
+        loads: result.load,
         fractions: result
             .exit_class_fractions
             .unwrap_or(classes.map(|p| p.frac)),

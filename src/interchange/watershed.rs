@@ -1,0 +1,119 @@
+use super::*;
+
+pub struct Watershed<'a> {
+    dataset: Dataset<'a>,
+    events: Table<WatershedEvent>,
+    balance: Table<Balance>,
+    discharge: Table<Discharge>,
+    pub(crate) water: Table<ChannelWater>,
+    pub(crate) soil: Table<ChannelSoil>,
+}
+
+pub struct ChannelDay {
+    pub date: Date,
+    pub simulation_year: i16,
+    pub element: i32,
+    pub channel: i32,
+    pub precip_mm: f64,
+    pub inflow_m3: f32,
+    pub volume_m3: f32,
+    pub storage_m3: f32,
+    pub baseflow_m3: f32,
+    pub loss_m3: f32,
+    pub balance_m3: f32,
+    pub peak_m3_s: f32,
+    pub sediment_kg: f64,
+}
+
+impl<'a> Watershed<'a> {
+    pub fn new(output: &'a Path) -> Result<Self> {
+        let dataset = Dataset::new(output)?;
+        Ok(Self {
+            events: Table::new(&dataset)?,
+            balance: Table::new(&dataset)?,
+            discharge: Table::new(&dataset)?,
+            water: Table::new(&dataset)?,
+            soil: Table::new(&dataset)?,
+            dataset,
+        })
+    }
+
+    pub fn daily(&mut self, day: &ChannelDay) -> Result<()> {
+        let Date {
+            year,
+            month,
+            day_of_month,
+            julian,
+            water_year,
+            sim_day_index,
+        } = day.date;
+        // WEPPpyo3 chanwb.rs and chan_peak.rs retain the source year token
+        // (calendar year in both Rust reports). SEDOUT uses year - ibyear + 1.
+        self.balance.push(Balance {
+            year,
+            simulation_year: year,
+            julian,
+            month,
+            day_of_month,
+            water_year,
+            elmt_id: day.element,
+            chan_id: day.channel,
+            inflow: day.inflow_m3.into(),
+            outflow: day.volume_m3.into(),
+            storage: day.storage_m3.into(),
+            baseflow: day.baseflow_m3.into(),
+            loss: day.loss_m3.into(),
+            balance: day.balance_m3.into(),
+        })?;
+        self.events.push(WatershedEvent {
+            year,
+            sim_day_index,
+            simulation_year: day.simulation_year,
+            month,
+            day_of_month,
+            julian,
+            water_year,
+            precip: day.precip_mm,
+            runoff_volume: day.volume_m3.into(),
+            peak_runoff: day.peak_m3_s.into(),
+            sediment_yield: day.sediment_kg,
+            element_id: day.element,
+            // The channel driver does not route pollutants.
+            soluble_pollutant: None,
+            particulate_pollutant: None,
+            total_pollutant: None,
+        })
+    }
+
+    pub fn sample(&mut self, day: &ChannelDay, seconds: usize, q: f32) -> Result<()> {
+        let Date {
+            year,
+            month,
+            day_of_month,
+            julian,
+            water_year,
+            ..
+        } = day.date;
+        self.discharge.push(Discharge {
+            year,
+            simulation_year: year,
+            julian,
+            month,
+            day_of_month,
+            water_year,
+            elmt_id: day.element,
+            chan_id: day.channel,
+            time: seconds as f64,
+            peak_discharge: q.into(),
+        })
+    }
+
+    pub fn finish(self) -> Result<()> {
+        self.events.finish()?;
+        self.balance.finish()?;
+        self.discharge.finish()?;
+        self.water.finish()?;
+        self.soil.finish()?;
+        self.dataset.publish()
+    }
+}
