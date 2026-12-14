@@ -1,6 +1,11 @@
 # Full archive parity
 
-**In progress.** [Partial thaw and the Rust freezing front](palouse.md#corrected-replay)
+**Held on [P114 frost retirement](p114.md).** Forest replaces a
+measured shallow front with 5 mm. Both models skip first-hour thaw.
+Preserving the live front on 1996/036 in scratch reduces the
+1996/039 runoff difference from 0.029986 to 0.000004 mm.
+
+[Partial thaw and the Rust freezing front](palouse.md#corrected-replay)
 are corrected. The largest daily runoff gap on Palouse 223 P2 fell
 from 0.01854907 to 0.0007067 mm. The two full passes agreed on
 all 1,674 controls and 20,064 metrics. Annual and daily results
@@ -189,10 +194,8 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Trace [Fractious Injustice P114](../../../diagnostics/hillslopes/cloud/fr/fractious-injustice/wepp/runs/p114.run)
-   from 1986 to 1996/039. Archive 714 has the largest water-only
-   daily runoff gap at 0.029986 mm. Compare entering ice and
-   conductivity first. Check profile storage and transpiration on
+1. Resolve [P114](p114.md#recommended-correction) in Forest and Rust,
+   then repeat the archive. Check profile storage and transpiration on
    633 through 2010/195 and daily tile 1605 through 2016/137.
    Keep 726, 666,
    [tile 1608](bottom_freeze.md#corrected-replay), B2, alfalfa,

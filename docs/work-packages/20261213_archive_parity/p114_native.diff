@@ -1,0 +1,45 @@
+--- a/src/winter.for
++++ b/src/winter.for
+@@ -131,0 +132 @@
++      logical retain
+@@ -240 +241,7 @@
+-      if (frdp(iplane) .lt. 0.0001) then
++      if (frdp(iplane).gt.0..and.frdp(iplane).lt.0.0001)
++     1  write(6,*) 'RETIRE',year,sdate,frdp(iplane),
++     2    fgfrst(1,1,iplane),slfsd(1,1,iplane),slsic(1,1,iplane)
++      retain = .false.
++      if(year.eq.1996.and.sdate.eq.36)
++     1  inquire(file="retain",exist=retain)
++      if (frdp(iplane).lt.0.0001.and..not.retain) then
+--- a/src/frostn.for
++++ b/src/frostn.for
+@@ -139,0 +140 @@
++      logical recover
+@@ -682,0 +684,5 @@
++      if (((year.eq.1996.and.sdate.eq.36).or.
++     1    (year.eq.1986.and.sdate.eq.16)).and.hour.le.3)
++     1  write(6,*) 'ENTER',year,sdate,hour,frzflg,
++     2    qhtout,qdry,frdp(iplane),
++     2    fgfrst(1,1,iplane),slfsd(1,1,iplane),slsic(1,1,iplane)
+@@ -722,0 +729,7 @@
++         if (slfsd(1,1,iplane).gt.0.)
++     1    write(6,*) 'FALLBACK',year,sdate,hour,frzflg,
++     2      fgfrst(1,1,iplane),slfsd(1,1,iplane),slsic(1,1,iplane),
++     3      sum(frozen(1:nsl(iplane),iplane))
++         recover = .false.
++         if(year.eq.1996.and.sdate.eq.36.and.hour.eq.1)
++     1     inquire(file='recover',exist=recover)
+@@ -723,0 +737 @@
++         if(recover)frdp(iplane) = slfsd(1,1,iplane)
+@@ -725,0 +740,5 @@
++      if (((year.eq.1996.and.sdate.eq.36).or.
++     1    (year.eq.1986.and.sdate.eq.16)).and.hour.le.3)
++     1  write(6,*) 'LEAVE',year,sdate,hour,frdp(iplane),
++     2    fgfrst(1,1,iplane),
++     2    slfsd(1,1,iplane),slsic(1,1,iplane)
+--- a/src/watbal_hourly.for
++++ b/src/watbal_hourly.for
+@@ -488,0 +489,3 @@
++      if (year.eq.1996.and.sdate.ge.35.and.sdate.le.39)
++     1  write(6,*) 'WATER',sdate,st(1:2,iplane),frzw(1,iplane),
++     2    fin,runoff(iplane)
