@@ -1,0 +1,14 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -1150,0 +1151,5 @@
++                    if year == 1 || (year == 2 && julian <= 34) {
++                        let stocks = column.layers.iter().map(|l| format!("{:e}", l.st)).collect::<Vec<_>>();
++                        eprintln!("IN {} {} {} {} {:e} {:e} {}", 2019 + year, julian, index + 1,
++                                  hour + 1, daily_fin, hour_input, stocks.join(" "));
++                    }
+@@ -1185,0 +1191,5 @@
++                if year == 1 || (year == 2 && julian <= 34) {
++                    let stocks = column.layers.iter().map(|l| format!("{:e}", l.st)).collect::<Vec<_>>();
++                    eprintln!("OUT {} {} {} {} {:e} {:e} {}", 2019 + year, julian, index + 1,
++                              hour + 1, lat, overflow, stocks.join(" "));
++                }

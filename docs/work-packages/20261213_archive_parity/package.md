@@ -1,6 +1,11 @@
 # Full archive parity
 
-**In progress.** [Symptomatic Plenty 1458 and 1467](plenty.md)
+**In progress.** [P351, archive 1099](p351.md) now uses the stored
+air correction when computing drainage. The maximum daily runoff
+gap fell from 0.267797 to 0.000010 mm. All 1,674 outcomes held.
+Check the daily melt sensitivity on 1412.
+
+[Symptomatic Plenty 1458 and 1467](plenty.md)
 now use each layer's own ice for conductivity. The maximum daily
 runoff gaps fell to 0.000048 and 0.0001833 mm. All 1,674 archive
 outcomes held.
@@ -37,8 +42,9 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [return flow](return_impact.csv), [Grand Lake](freeze_impact.csv),
 [roads](roads_impact.csv), [surface thaw](thaw_impact.csv),
 [thaw capacity and refreezing](melt_impact.csv),
-[empty thaw cells](empty_impact.csv) and
-[local conductivity](frsoil_impact.csv).
+[empty thaw cells](empty_impact.csv),
+[local conductivity](frsoil_impact.csv) and
+[drainage thresholds](air_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -140,11 +146,10 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Trace [P351, archive 1099](../../../diagnostics/hillslopes/cloud/md/mdobre-foursquare-fovea/wepp/runs/p351.run)
-   from 2020 through 2021/34. The largest remaining water-only
-   runoff gap is 0.267797 mm on OFE 5 (0.644996 vs 0.912793 mm).
-   Check incoming surface and subsurface flows and layer water.
-   Next are Fractious Injustice 733 and 738. Keep B2,
+1. Trace the first melt difference on [1412](p351.md#daily-balance-sensitivity-on-1412).
+   The largest water-only runoff gaps are Fractious Injustice 733
+   (1987/037, 6.638028 vs 6.461437 mm) and 738 (2014/329, 3.173054
+   vs 3.0124257 mm). Keep B2,
    alfalfa, 1530, the 0.093169 mm daily runoff difference on skid
    sandy loam 1526 and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on

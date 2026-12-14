@@ -1,0 +1,25 @@
+--- a/src/watbal_hourly.for
++++ b/src/watbal_hourly.for
+@@ -516,0 +517,3 @@
++      if(year.eq.2020.or.(year.eq.2021.and.sdate.le.34))
++     1 write(6,*) "IN",year,sdate,iplane,ii,fin,xfin,
++     1 (st(iz,iplane),iz=1,nsl(iplane))
+@@ -723,0 +727,4 @@
++      if(iplane.eq.3.and.ii.eq.1.and.((year.eq.2020.and.
++     1 sdate.eq.1).or.(year.eq.2021.and.sdate.eq.34)))
++     1 write(6,*) "PRE",year,sdate,i,st(i,iplane),ul(i,iplane),
++     1 drfc(i),coca(i,iplane),supported(i)
+@@ -725,0 +733,9 @@
++      if(year.eq.2021.and.sdate.eq.34.and.ii.eq.1) then
++        write(6,*) "PAR",year,sdate,iplane,ii,radinc(iplane),
++     1   sin(radinc(iplane)),slplen(iplane),anisrt(iplane)
++        do iz=1,nsl(iplane)
++          write(6,*) "LAY",ul(iz,iplane),fc(iz,iplane),drfc(iz),
++     1     ssc(iz,iplane),ui_ssh(iz,iplane),dg(iz,iplane),
++     1     hk(iz,iplane)
++        enddo
++      endif
+@@ -930,0 +947,3 @@
++      if(year.eq.2020.or.(year.eq.2021.and.sdate.le.34))
++     1 write(6,*) "OUT",year,sdate,iplane,ii,ui_lfcrf(ii),
++     1 ui_scrunf(ii),(st(iz,iplane),iz=1,nsl(iplane))
