@@ -1,6 +1,10 @@
 # Full archive parity
 
-**In progress.** The [McCall snow density correction](mccall.md)
+**On hold for Forest.** [P12 bottom thaw](p12.md) reused the
+previous hour's resistance on 2020/364. Changing that value alone
+changed the next day's runoff. The 726 residual remains separate.
+
+The [McCall snow density correction](mccall.md)
 reduced the largest daily profile gaps on 87 and 53 from 0.7534
 and 0.36318 mm to 0.005 mm each. On 71 the daily runoff maximum
 fell from 0.012547 to 0.000006 mm. All 1,642 water-only histories
@@ -227,9 +231,9 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Trace the largest water-only profile gap on [P126, 726](barred.md)
-   (0.0213 mm on 2020/138) and runoff on P12, 612 (0.0086785 mm
-   on 2020/365). Keep 666,
+1. Repair and replay [P12, 612](p12.md) when authorized. Recheck
+   [P126, 726](barred.md) (0.0213 mm on 2020/138) afterwards.
+   Keep 666,
    [tile 1608](bottom_freeze.md#corrected-replay), B2, alfalfa,
    1530 and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on

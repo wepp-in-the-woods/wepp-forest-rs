@@ -1,0 +1,27 @@
+--- a/src/frostn.for
++++ b/src/frostn.for
+@@ -142,0 +143 @@
++      character*16 probe
+@@ -679,0 +681,8 @@
++      if(year.eq.2020.and.sdate.eq.364.and.hour.eq.10)then
++        call get_environment_variable("P12_DOUBLE",probe)
++        if(probe.eq."yes") qoutdm=qoutdm*2
++      endif
++      if(year.eq.2020.and.sdate.eq.364.and.hour.ge.9.and.
++     1   hour.le.11) write(6,*) "ENTER",hour,frzflg,
++     2   surtmp(hour),qdry,qhtout,qoutdm,frdp(1),
++     3   (slfsd(j,1,1),slsic(j,1,1),slsw(j,1,1),j=1,2)
+@@ -706,0 +716,3 @@
++      if(year.eq.2020.and.sdate.eq.364.and.hour.ge.9.and.
++     1   hour.le.11) write(6,*) "EXIT",hour,qoutdm,
++     2   (slfsd(j,1,1),slsic(j,1,1),slsw(j,1,1),j=1,2)
+--- a/src/mltbtm.for
++++ b/src/mltbtm.for
+@@ -259,0 +260,3 @@
++              if(abs(surtmp(hour)).lt.0.01.and.
++     1           surtmp(hour).ne.0.)write(6,*) "REUSE",
++     2           year,sdate,hour,mltime,surtmp(hour),qoutdm
+@@ -380,0 +384,3 @@
++      if(year.eq.2020.and.sdate.eq.364.and.hour.eq.10)
++     1 write(6,*) "MELT",wklyn,wkflyn,mltime,qdry,qhtout,
++     2 qoutdm,mlteng,htreq
