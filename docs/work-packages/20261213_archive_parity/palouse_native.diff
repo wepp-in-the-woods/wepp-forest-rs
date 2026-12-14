@@ -1,0 +1,60 @@
+--- a/src/infpar.for
++++ b/src/infpar.for
+@@ -617,0 +618,7 @@
++      if(year.eq.19.and.sdate.eq.28)then
++        write(6,*) 'INFP',sdate,ks(iplane),sm(iplane),
++     1    avks,sscv(1,iplane),sscv(2,iplane),frdp(iplane),
++     2    (st(i,iplane),i=1,2),(frzw(i,iplane),i=1,2),
++     3    avsat(iplane),avpor(iplane),sf
++      endif
++
+--- a/src/irs.for
++++ b/src/irs.for
+@@ -379,0 +380,7 @@
++            if(year.eq.19.and.sdate.eq.28)then
++              write(6,*) "INPUT",aveks(iplane),avesm(iplane),
++     1             avedep,wmelt(iplane),p,nf
++              do ii=1,nf
++                write(6,*) "SHAPE",ii,tr(ii),rr(ii),r(ii)
++              enddo
++            endif
+@@ -381,0 +389,7 @@
++            if(year.eq.19.and.sdate.eq.28)then
++              write(6,*) "EXCESS",runoff(iplane),nstemp,durre
++              do ii=1,nstemp
++                write(6,*) "CURVE",ii,tf(ii),rcum(ii),ff(ii),
++     1               recum(ii)
++              enddo
++            endif
+@@ -434,0 +449,3 @@
++              if(year.eq.19.and.sdate.eq.28)
++     1         write(6,*) "RECESS",runtmp(kplane),alpha(iplane),
++     2            f(nstemp-1),efflen(iplane)
+--- a/src/frostn.for
++++ b/src/frostn.for
+@@ -682,0 +683,6 @@
++      if(year.eq.19.and.sdate.le.28)then
++        write(6,*) 'HOUR',sdate,hour,frzflg,surtmp(hour),
++     1    qhtout,qdry,frdp(iplane),thdp(iplane),watpdg(iplane)
++        write(6,*) "CELL",sdate,hour,fgfrst(7,2,iplane),
++     1    slfsd(7,2,iplane),slsic(7,2,iplane),slsw(7,2,iplane)
++      endif
+--- a/src/mltbtm.for
++++ b/src/mltbtm.for
+@@ -55,0 +56 @@
++      logical advance
+@@ -416 +417,10 @@
+-      if (eratio.lt.1.0.and.decr.lt.0.001) decr = 0.0
++      advance=.false.
++      if(year.eq.19.and.sdate.eq.7.and.hour.eq.23.and.
++     1   wklyn.eq.2.and.wkflyn.eq.7) then
++        inquire(file='advance',exist=advance)
++        write(6,*) 'RETREAT',varthk,slsic(wkflyn,wklyn,iplane),
++     1    slsw(wkflyn,wklyn,iplane),mlteng,mltime,eratio,decr,
++     2    nwfrzz(wklyn,iplane),advance
++      endif
++      if (.not.advance.and.eratio.lt.1.0.and.decr.lt.0.001)
++     1    decr = 0.0
+@@ -430 +440 @@
+-      elseif (decr.gt.0.001) then
++      elseif (decr.gt.0.001.or.advance) then

@@ -1,6 +1,12 @@
 # Full archive parity
 
-**In progress.** [Uniform melt](barred.md#corrected-replay) is
+**Held for Forest review.** [Palouse 223 P2](palouse.md) reproduces
+a partial thaw defect in Forest and Rust. Both models melt ice
+without moving the front at or below 1 mm of calculated retreat.
+On year 19 day 7, one such decision changes day 28 runoff by
+0.0037407 mm in a scratch control. Production code is unchanged.
+
+[Uniform melt](barred.md#corrected-replay) is
 corrected in Forest and Rust. The largest daily runoff gaps on
 413 and 728 fell to 0.000028 and 0.000073 mm. The two corrected
 archive passes reproduced all 1,674 statuses and 20,064 metrics.
@@ -181,12 +187,10 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Trace [Palouse 223 P2](../../../diagnostics/hillslopes/palouse/223/p2.run)
-   from the beginning. Archive 1596 now has the largest water-only
-   daily runoff gap, 0.01854907 mm on OFE 1, year 19 day 28.
-   Forest reports 0.5544671 mm and Rust 0.57301617 mm. The 10,957-day
-   sums are 703.739201591 and 703.759179599 mm. Compare forcing
-   and entering stocks before runoff generation. Keep 726, 666,
+1. Review [MLTBTM, MLTTP and Rust thaw_front](palouse.md)
+   against the uniform-cell energy budget. After correction, replay
+   archive 1596 from year 1 and reassess the 0.01854907 mm maximum
+   daily runoff gap on OFE 1, year 19 day 28. Keep 726, 666,
    [tile 1608](bottom_freeze.md#corrected-replay), B2, alfalfa,
    1530 and smaller residuals open.
 2. For chemistry, compare root-accessible nitrate by layer on

@@ -1,0 +1,29 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -871,0 +872,5 @@
++            if year == 19 && julian == 28 {
++                let (a, b) = (&column.layers[0], &column.layers[1]);
++                eprintln!("INFP {julian} {ks} {suction} {} {} {} {} {} {}",
++                    a.frost_k, b.frost_k, a.st, b.st, a.ice, b.ice);
++            }
+@@ -882,0 +888 @@
++                let mut hour = 0;
+@@ -895,0 +902 @@
++                                { hour += 1; (year, hour) },
+--- a/src/continuous/frost.rs
++++ b/src/continuous/frost.rs
+@@ -1849,0 +1850 @@
++        (yr, hour): (usize, usize),
+@@ -1916,0 +1918,8 @@
++        if yr == 19 && day <= 28 {
++            eprintln!("HOUR {day} {hour} {branch} {temp} {flux} {q} {} {} {}",
++                depth.frdp, depth.thdp, self.ponded);
++            let c = &self.fine[16];
++            eprintln!("CELL {day} {hour} {} {} {} {}",
++                c.fgfrst, c.slfsd_m, c.slsic_m, c.slsw_theta);
++        }
++
+--- a/src/continuous/channel_water.rs
++++ b/src/continuous/channel_water.rs
+@@ -262,0 +263 @@
++                            (0, 0),
