@@ -1,9 +1,9 @@
 # Full archive parity
 
-**Held on [P114 frost retirement](p114.md).** Forest replaces a
-measured shallow front with 5 mm. Both models skip first-hour thaw.
-Preserving the live front on 1996/036 in scratch reduces the
-1996/039 runoff difference from 0.029986 to 0.000004 mm.
+**In progress.** [P114 frost retirement](p114.md#corrected-replay)
+is corrected in both models. The largest daily runoff gap on P114
+fell from 0.029986 to 0.000094 mm. Both full archive passes agree
+on all 1,674 controls and 20,064 metrics.
 
 [Partial thaw and the Rust freezing front](palouse.md#corrected-replay)
 are corrected. The largest daily runoff gap on Palouse 223 P2 fell
@@ -91,8 +91,9 @@ in Rust. Reconstruct the latest comparison by replacing rows of
 [hillslope melt interception](p43_impact.csv),
 [surface thaw resistance](skid_impact.csv),
 [annual harvest index](hia_impact.csv),
-[uniform melt](uniform_impact.csv) and
-[partial thaw](retreat_impact.csv).
+[uniform melt](uniform_impact.csv),
+[partial thaw](retreat_impact.csv) and
+[active surface frost](front_impact.csv).
 The [nutrient stress comparison](stress/README.md)
 traces the large coupled runoff and sediment gaps to crop feedback
 across 30 histories. Production chemistry stays unchanged.
@@ -194,9 +195,10 @@ and stays outside the unit tests.
 
 ## Remaining work
 
-1. Resolve [P114](p114.md#recommended-correction) in Forest and Rust,
-   then repeat the archive. Check profile storage and transpiration on
+1. Check profile storage and transpiration on Fractious Injustice
    633 through 2010/195 and daily tile 1605 through 2016/137.
+   Trace Barred Pro 419 from 1986/001 through 1986/166. Its 0.01826 mm
+   daily gap is now the largest water-only runoff difference.
    Keep 726, 666,
    [tile 1608](bottom_freeze.md#corrected-replay), B2, alfalfa,
    1530 and smaller residuals open.

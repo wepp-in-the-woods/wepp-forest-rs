@@ -2,7 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Held | [Full archive parity](20261213_archive_parity/package.md) | [P114 loses a live frost front](20261213_archive_parity/p114.md). Correct first-hour thaw in Forest and Rust before resuming 633. |
+| In progress | [Full archive parity](20261213_archive_parity/package.md) | [P114 first-hour thaw corrected](20261213_archive_parity/p114.md#corrected-replay). Trace storage on 633 and 1605 and runoff on 419. |
 | In progress | [Hillslope support and parity](20261213_hillslope_support/package.md) | [Runner time and peak memory measured](20261213_hillslope_support/performance.md). [RAP and V9005 replayed](20261213_hillslope_support/rap_parity.md). [Both models fail on P26 and P5 as expected](20261213_hillslope_support/package.md#expected-input-failures). |
 | Captured | [Diagnostic hillslope inputs](20261213_parity_hillslopes/package.md) | Use the [inventory](../../diagnostics/hillslopes/README.md) for manual replay. |
 | Connected tile supply repaired | [Layer boundary and donor excess](20261213_hourly_tile/package.md) | Trace the independent B2 winter and percolation histories. Matched-input DRAIN checks pass. |

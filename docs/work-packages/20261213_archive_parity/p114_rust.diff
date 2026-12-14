@@ -1,0 +1,19 @@
+--- a/src/continuous/channel_water.rs
++++ b/src/continuous/channel_water.rs
+@@ -261,0 +262 @@
++                            (0,0),
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -882,0 +883 @@
++                let mut hour = 0;
+@@ -894,0 +896 @@
++                                {hour+=1;(year,hour)},
+--- a/src/continuous/frost.rs
++++ b/src/continuous/frost.rs
+@@ -1841,0 +1842 @@
++        (yr,hour): (usize,usize),
+@@ -1909,0 +1911,2 @@
++        let trace = hour==1 && ((yr==1 && day==16) || (yr==11 && day==36));
++        if trace {eprintln!("ENTER {yr} {day} {branch} {flux} {q} {} {} {}",depth.frdp,self.fine[0].slfsd_m,self.fine[0].slsic_m);}
+@@ -1969,0 +1973 @@
++        if trace {eprintln!("LEAVE {yr} {day} {} {}",self.front_depths().frdp,self.fine[0].slsic_m);}
