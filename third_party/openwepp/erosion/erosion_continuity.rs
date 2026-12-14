@@ -1396,10 +1396,12 @@ fn wave1_erod_march(
     }
 }
 
-/// Forest EROD/EROSTEP with zero rill detachment: the load grows linearly
-/// with distance until it crosses the (nonnegative) transport capacity.
-fn wave1_interrill_interval(
+/// Forest erod.for, EROSTEP and EROCROSS. An interval ending before
+/// the next station still changes the load carried to the next reach.
+/// Every trial integrates from the same physical inlet.
+fn wave1_short_interval(
     seg: &Wave1SegmentCoefficients,
+    eata: f64,
     drivers: &Wave1Drivers,
     xb: f64,
     xe: f64,
@@ -1409,17 +1411,32 @@ fn wave1_interrill_interval(
         ndep: false,
         xdbeg: 0.0,
     };
-    if drivers.qostar > -1.0 && drivers.qostar < 0.0 && xe > -drivers.qostar {
-        *ldlast = 0.0;
-        return complete;
-    }
     let incoming = *ldlast;
-    if incoming == 0.0 && drivers.theta == 0.0 {
+    if eata == 0. && incoming == 0. && drivers.theta == 0. {
         return complete;
     }
-    let load = |x| incoming + drivers.theta * (x - xb);
+    let load = |x| {
+        if eata == 0. {
+            incoming + drivers.theta * (x - xb)
+        } else {
+            wave1_runge_step(
+                seg.a,
+                seg.b,
+                seg.c,
+                seg.atc,
+                seg.btc,
+                seg.ctc,
+                eata,
+                drivers.taucn,
+                drivers.theta,
+                drivers.ktrato,
+                x - xb,
+                xb,
+                incoming,
+            )
+        }
+    };
     let capacity = |x| ((seg.atc * x + seg.btc) * x + seg.ctc) * drivers.ktrato;
-    let exceeds = |x| load(x) > capacity(x);
     // EROSTEP tests the downstream trial before EROCROSS checks its
     // anchor. DEPEND can leave a small inlet excess on a rising capacity
     // curve. That residual alone does not start a new deposition reach.
@@ -1431,8 +1448,9 @@ fn wave1_interrill_interval(
             xdbeg: xb,
         };
     }
-    // A convex capacity can dip below the linear load and recover.
-    // Check the maximum excess before the endpoint in that case.
+    // At a crossing the rill term vanishes, so the slope of load
+    // minus capacity is theta - C'. Check where this changes sign
+    // before a rising capacity can hide an earlier crossing.
     let curvature = drivers.ktrato * seg.atc;
     let maximum = if curvature > 0.0 {
         ((drivers.theta - drivers.ktrato * seg.btc) / (2.0 * curvature)).clamp(xb, xe)
@@ -1444,8 +1462,9 @@ fn wave1_interrill_interval(
         if upper <= lower {
             continue;
         }
-        if exceeds(upper) {
-            if exceeds(xb) {
+        let trial = load(upper);
+        if trial > capacity(upper) {
+            if incoming > capacity(xb) {
                 return Wave1ErodOutcome {
                     ndep: true,
                     xdbeg: xb,
@@ -1457,7 +1476,7 @@ fn wave1_interrill_interval(
                 if mid <= lower || mid >= high {
                     break;
                 }
-                if exceeds(mid) {
+                if load(mid) > capacity(mid) {
                     high = mid;
                 } else {
                     lower = mid;
@@ -1470,8 +1489,10 @@ fn wave1_interrill_interval(
             };
         }
         lower = upper;
+        if upper == xe {
+            *ldlast = trial;
+        }
     }
-    *ldlast = load(xe);
     complete
 }
 
@@ -1509,11 +1530,21 @@ fn wave1_erod(
         return outcome;
     }
     if wave1_grid_x(ibeg) > xe {
-        if eata == 0.0 {
-            *dl = 0.0;
-            return wave1_interrill_interval(seg, drivers, xb, xe, ldlast);
+        *dl = 0.;
+        if drivers.qostar > -1.0 && drivers.qostar < 0.0 && xe > -drivers.qostar {
+            *ldlast = 0.;
+            return outcome;
         }
-        return outcome;
+        let result = wave1_short_interval(seg, eata, drivers, xb, xe, ldlast);
+        if !result.ndep && eata > 0. {
+            let capacity = wave1_transport_capacity(seg.atc, seg.btc, seg.ctc, drivers.ktrato, xe);
+            if capacity > 0. {
+                let shear = wave1_march_shear(seg.a * xe * xe + seg.b * xe + seg.c);
+                *dl = wave1_detachment_capacity(eata, drivers.taucn, shear)
+                    * (1. - *ldlast / capacity);
+            }
+        }
+        return result;
     }
 
     let diagnostic_zone = grid.begin_diagnostic_zone();
@@ -2930,6 +2961,94 @@ mod flux_tests {
     }
 
     #[test]
+    #[allow(clippy::excessive_precision)] // Matched Forest REAL operands.
+    fn p56_active_detachment_between_output_points() {
+        // Forest EROD, Mallorca year 18 day 269, upstream of x=0.34.
+        let mut seg = Wave1SegmentCoefficients {
+            xu: 0.330900013,
+            xl: 0.338099986,
+            a: -53.0400391,
+            b: 19.4120293,
+            c: 0.,
+            atc: -53.0400391,
+            btc: 19.4120293,
+            ctc: 0.,
+        };
+        let mut drivers = Wave1Drivers {
+            eta: 0.0108490884,
+            taucn: 0.369251847,
+            theta: 0.,
+            phi: 38.7542686,
+            ktrato: 0.910482407,
+            qostar: 0.,
+            qout_m2_s: 9.59595549e-4,
+            pkro: 3.29418322e-6,
+            beta: 0.5,
+        };
+        let mut grid = Wave1RouteGrid::new();
+        grid.ilast = 33;
+        let mut dl = 0.;
+        let mut load = 3.59564001e-4;
+        let result = wave1_erod(
+            &mut grid,
+            &seg,
+            drivers.eta,
+            &drivers,
+            seg.xu,
+            seg.xl,
+            &mut dl,
+            &mut load,
+        );
+        assert!(!result.ndep);
+        assert_eq!(grid.ilast, 33);
+        assert!((load - 3.83652718e-4).abs() < 1e-10, "{load}");
+        assert!((dl - 2.82711326e-3).abs() < 1e-8, "{dl}");
+
+        // Constant shear and capacity give an independent analytic check
+        // with both interrill supply and rill detachment.
+        seg.a = 0.;
+        seg.b = 0.;
+        seg.c = 1.;
+        seg.atc = 0.;
+        seg.btc = 0.;
+        seg.ctc = 1.;
+        drivers.ktrato = 1.;
+        drivers.taucn = 0.;
+        drivers.theta = 0.5;
+        load = 0.25;
+        let result = wave1_erod(
+            &mut grid, &seg, 1., &drivers, 0.331, 0.339, &mut dl, &mut load,
+        );
+        assert!(!result.ndep);
+        let exact = 1.5 - 1.25 * (-0.008_f64).exp();
+        assert!((load - exact).abs() < 1e-12);
+
+        // Falling capacity cuts the interval short. Return the load at
+        // the first crossing so DEPOS can take over there.
+        seg.btc = -100.;
+        seg.ctc = 34.;
+        drivers.theta = 0.;
+        load = 0.5;
+        let result = wave1_erod(
+            &mut grid, &seg, 1., &drivers, 0.331, 0.339, &mut dl, &mut load,
+        );
+        assert!(result.ndep);
+        assert!((0.331..0.335).contains(&result.xdbeg));
+        assert!((load - (34. - 100. * result.xdbeg)).abs() < 1e-13);
+        assert_eq!(dl, 0.);
+        assert_eq!(grid.ilast, 33);
+
+        // Flow terminates inside the short reach.
+        drivers.qostar = -0.335;
+        dl = 1.;
+        let result = wave1_erod(
+            &mut grid, &seg, 1., &drivers, 0.331, 0.339, &mut dl, &mut load,
+        );
+        assert!(!result.ndep);
+        assert_eq!((load, dl, grid.ilast), (0., 0., 33));
+    }
+
+    #[test]
     fn below_critical_interval_before_the_first_output_point() {
         // P4, 2034/134. ROUTE's second EROD call receives the load from
         // the first reach. Forest 273fb50d0 prints 4.47099337e-5.
@@ -2992,7 +3111,7 @@ mod flux_tests {
             seg.btc = b;
             seg.ctc = c;
             load = 0.001;
-            let result = wave1_interrill_interval(&seg, &drivers, 0., 0.009, &mut load);
+            let result = wave1_short_interval(&seg, 0., &drivers, 0., 0.009, &mut load);
             assert!(result.ndep);
             assert_eq!(result.xdbeg, 0.);
             assert_eq!(load, 0.001);
@@ -3157,7 +3276,7 @@ mod flux_tests {
                 beta: 0.5,
             };
             let mut load = entry;
-            let result = wave1_interrill_interval(&seg, &drivers, xb, xe, &mut load);
+            let result = wave1_short_interval(&seg, 0., &drivers, xb, xe, &mut load);
             assert!(!result.ndep, "false onset at {}", result.xdbeg);
             assert_eq!(load, entry + theta * (xe - xb));
             assert!((load - expected).abs() < 1e-8);
