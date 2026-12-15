@@ -1089,6 +1089,11 @@ pub fn wave1_depend(
             return first_crossing(xl);
         }
         if positive_count == 0 {
+            // Forest DEPEND. A stalled Newton search can miss a wet
+            // crossing. Never evaluate this rate at or past flow end.
+            if xl < -qostar && rate(xl) >= 0.0 {
+                return first_crossing(xl);
+            }
             xdend = xl;
         } else {
             xdend = xmin;
@@ -1597,7 +1602,17 @@ fn wave1_route(
 
         let mut ndep = false;
         let mut xdbeg = 0.0;
-        let du = dl;
+        // Forest ROUTE. The two capacity polynomials need not agree
+        // at a segment join. Preserve the incoming sediment load.
+        let flow = seg.xu + drivers.qostar;
+        let du = if seg.xu > 0.0 && dl < 0.0 && flow != 0.0 {
+            let capacity =
+                wave1_transport_capacity(seg.atc, seg.btc, seg.ctc, drivers.ktrato, seg.xu);
+            drivers.phi * (capacity - ldlast) / flow
+        } else {
+            dl
+        };
+        validate_finite("erosion.wave1.route_du", du)?;
         if du < 0.0 {
             // Deposition at the upper end of the segment (`route.for:212`).
             let cdep = wave1_depc(
@@ -2550,6 +2565,127 @@ pub fn derive_wave1_slope_segments(
 #[cfg(test)]
 mod flux_tests {
     use super::*;
+
+    #[test]
+    fn decreasing_flow_checks_the_wet_end_after_newton_stalls() {
+        // With phi=-3 and qostar=-2 the ODE reduces to
+        // D(x) = 1.675 x² - 0.7 x - 0.05. Newton steps upstream of
+        // the inlet from the first trial. There is one positive root.
+        let (a, b, phi, q, du) = (1., -0.5, -3., -2., -0.05);
+        let cdep = wave1_depc(0., a, b, phi, 0., du, 1., q);
+        let exit = |xl| wave1_depend(0., xl, a, b, cdep, phi, 0., 1., q);
+        let root = (0.7 + (0.49_f64 + 4. * 1.675 * 0.05).sqrt()) / (2. * 1.675);
+        assert_eq!(exit(0.25), 0.25);
+        assert!((exit(1.) - root).abs() < 16. * f64::EPSILON);
+    }
+
+    #[test]
+    fn cedar_p296_wet_exits_retain_the_incoming_sediment_bound() {
+        // Forest REAL operands at the first failing event in each Cedar
+        // replay. Native DEPBIS returns the first non-depositing REAL.
+        for [a, b, c, du, phi, k, q, supply, native] in [
+            [
+                -15246.6523_f32,
+                27523.3066,
+                -12270.0371,
+                -69.0448151,
+                -74.5041504,
+                0.272737145,
+                -1.20548379,
+                3.13814116,
+                0.806844413,
+            ],
+            [
+                -7057.09375,
+                12757.5342,
+                -5693.82227,
+                -23.6027813,
+                -852.942078,
+                0.206425071,
+                -3.06105232,
+                1.04487097,
+                0.806611300,
+            ],
+            [
+                -33593.6367,
+                60569.3398,
+                -26975.7012,
+                -531.881592,
+                -174.622391,
+                1.,
+                -1.06805825,
+                22.9096584,
+                0.806519926,
+            ],
+            [
+                -33593.6367,
+                60593.9336,
+                -26995.4492,
+                -94.4580307,
+                -137.553406,
+                0.173707902,
+                -1.31538033,
+                4.20519447,
+                0.806701601,
+            ],
+        ] {
+            let [xu, xl, a, b, c, du, phi, k, q, supply] =
+                [0.8064_f32, 0.871, a, b, c, du, phi, k, q, supply].map(f64::from);
+            let cdep = wave1_depc(xu, a, b, phi, 0., du, k, q);
+            let x = wave1_depend(xu, xl, a, b, cdep, phi, 0., k, q);
+            let d = wave1_depeqs(xu, cdep, a, b, phi, 0., x, k, q);
+            let load = wave1_transport_capacity(a, b, c, k, x) - d * (x + q) / phi;
+            assert!(
+                (f64::from(native.next_down())..=f64::from(native)).contains(&x),
+                "{x} {native}"
+            );
+            assert!((0.0..=supply).contains(&load), "{load} {supply}");
+        }
+    }
+
+    #[test]
+    fn deposition_preserves_load_across_a_capacity_join() {
+        // Constant capacities on either side of a join. With no source,
+        // (L-C)*(x+qostar)^phi is constant on each segment.
+        let first = Wave1SegmentCoefficients {
+            xu: 0.,
+            xl: 0.5,
+            a: 0.,
+            b: 0.,
+            c: 1.,
+            atc: 0.,
+            btc: 0.,
+            ctc: 0.25,
+        };
+        let drivers = Wave1Drivers {
+            eta: 0.,
+            taucn: 2.,
+            theta: 0.,
+            phi: -3.,
+            ktrato: 1.,
+            qostar: -2.,
+            qout_m2_s: 1.,
+            pkro: -1.,
+            beta: 1.,
+        };
+        for capacity in [0.24, 0.25, 0.26] {
+            let second = Wave1SegmentCoefficients {
+                xu: 0.5,
+                xl: 1.,
+                ctc: capacity,
+                ..first
+            };
+            let grid = wave1_route(&[first, second], &drivers, 0.5, None).unwrap();
+            let join = 0.25 + 0.25 * (1.5_f64 / 2.).powi(3);
+            let expected = capacity + (join - capacity) * (1.0_f64 / 1.5).powi(3);
+            assert!((grid.load[50] - join).abs() <= f64::EPSILON);
+            assert!(
+                (grid.load[100] - expected).abs() <= f64::EPSILON,
+                "{} {expected}",
+                grid.load[100]
+            );
+        }
+    }
 
     #[test]
     fn cedar_inflow_preserves_boundary_load_across_former_cutoff() {
