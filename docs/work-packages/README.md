@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Fixed and verified | [Blackwood negative sediment](20261214_blackwood_negative_sediment/package.md) | Both 10 Pa trials pass. Check runoff on the largest missed storms before further fitting. |
 | Fixed and verified | [Topanga cover responses](20261214_topanga_cover/package.md) | Hourly residue return explains most undisturbed reversals. Trace the mixed peak on Hill 114, 1995 day 3. |
 | Verified | [Topanga mutation study](20261214_topanga_mutations/package.md) | [Cover follow-up](20261214_topanga_cover/package.md#burned-hill-78) resolved the Hill 78 runoff discrepancy. |
 | Verified | [Topanga fire study](20261214_topanga/package.md) | Both scenarios complete. Trace undisturbed inflow to element 201 on 29 December 2003 for closer low-flow agreement. |

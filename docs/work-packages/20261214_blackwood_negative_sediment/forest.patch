@@ -1,0 +1,20 @@
+--- a/src/chnrt.for
++++ b/src/chnrt.for
+@@ -694,2 +694,10 @@
+      1      ql)
++          if(i.eq.2.and.minval(du(:cnpart)).lt.0.0)then
++            write(0,*)'UP',year,sdate,ielmt,i,qu,ql,dx,wfu,wfl,
++     1        qlat,effshu,effshl,crsh,rundur(ielmt)
++            do k=1,cnpart
++              write(0,*)'CLASS',k,gstu(k),dlat(k),tcu(k)*wfu,
++     1        tcl(k)*wfl,phi(k),dtcdx(k),du(k)
++            enddo
++          endif
+           call case34(ichan,ielmt,cnpart,i,flagct,cases)
+@@ -711,2 +719,6 @@
+           gstl(k) = gsl(k) * wfl
++          if(gstl(k).lt.0.0.and.i.eq.2)then
++            write(0,*)'NEG',year,sdate,ielmt,i,cases,k,gstu(k),
++     1        dlat(k),du(k),dl(k),gstl(k),rundur(ielmt)
++          endif
+   130   continue

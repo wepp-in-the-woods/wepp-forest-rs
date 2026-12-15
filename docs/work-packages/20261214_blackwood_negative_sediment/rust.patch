@@ -1,0 +1,15 @@
+--- a/src/channel.rs
++++ b/src/channel.rs
+@@ -621,2 +621,4 @@
+         let year = d.year;
++        state.bed.trace=matches!((year,j,element),(1980,45,665)|(1984,281,592));
++        if state.bed.trace {eprintln!("INPUT upstream_m3={upstream_volume} volume={volume} peak={peak} widths={:?} length={} slope={} rough={} particles={:?} h={:?}",state.bed.bottom,state.geometry.length,state.geometry.slope,state.geometry.rough,state.particles,h.each_ref().map(|a| (a.surface,a.classes)));}
+         if state.bed.trace {
+@@ -645,2 +647,3 @@
+         )?;
++        if sediment.detached_kg < 0. || sediment.deposited_kg < 0. || sediment.export_by_class_kg.iter().any(|x| *x<0.) || sediment.downstream_mass_kg.iter().any(|x| *x<0.) || sediment.export_kg<0. || (year==1984 && j==281) { eprintln!("NEG {year} {j} {element} parents={:?} in={incoming_classes:?} out={:?} export={} detach={} deposit={} volume={volume} peak={peak} hills={:?}",state.parents,sediment.downstream_mass_kg,sediment.export_kg,sediment.detached_kg,sediment.deposited_kg,state.hills); }
+         let balance = inlet + local - volume - delta - loss;
+@@ -2829,2 +2832,3 @@
+         }
++        if bed.trace {eprintln!("SEG {i} flux={flux:?} phi={phi:?} added={detached} remaining={remaining} dx={dx} prev={previous:?}");}
+         if bed.trace && lateral <= 0. {

@@ -1194,6 +1194,87 @@ mod tests {
         (geometry, particles)
     }
 
+    #[test]
+    fn blackwood_capacity_at_the_first_segment() {
+        // Same REAL inputs as 20261214_blackwood_negative_sediment/probe.for.
+        let (_, particles) = matched_water_fixture();
+        let upper = [
+            -2.81480834e-5_f32,
+            -1.78472655e-5,
+            -3.65187448e-5,
+            -4.72507719e-5,
+            -7.60212728e-6,
+        ];
+        let potential = upper.map(|du| f64::from(du * 95.050537109375 / 2. / 0.025312547293551174));
+        let capacity = super::super::channel_capacity::ws18_trncap(
+            f64::from(0.17200918_f32),
+            &potential,
+            &particles.map(|p| f64::from(p.0 as f32)),
+            &particles.map(|p| f64::from(p.1 as f32)),
+        );
+        let native = [
+            0.176441565,
+            0.126737088,
+            0.329087973,
+            0.0780972093,
+            0.0263099670,
+        ];
+        for (actual, expected) in capacity.into_iter().zip(native) {
+            // Compare at six significant digits for native REAL arithmetic.
+            assert!(
+                (actual - expected).abs() <= 1e-6 * expected,
+                "{actual} vs {expected}"
+            );
+        }
+    }
+
+    #[test]
+    fn blackwood_low_flow_cannot_export_negative_sediment() {
+        // Blackwood 1984/281, element 592. No sediment supply, and all
+        // lower endpoints are below the 10 Pa detachment threshold.
+        let geometry = Geometry {
+            width: 0.305,
+            length: 289.7,
+            slope: 0.34062362,
+            rough: 0.04,
+            focal: 0.305 * 19.99 / 8.,
+            critical_outlet: true,
+        };
+        let (_, particles) = matched_water_fixture();
+        let hills = std::array::from_fn(|_| Hill::default());
+        let replay = |incoming| {
+            let mut bed = Bed::new(900., 0.0001, 1e-6, 0.305 * 3.281);
+            sediment_reach(
+                &geometry,
+                &hills,
+                1.701557,
+                incoming,
+                2.534095,
+                0.000030901832,
+                10. * 0.021,
+                0.03,
+                &particles,
+                &mut bed,
+            )
+            .unwrap()
+        };
+        let result = replay([0.; 5]);
+        for mass in [result.export_kg, result.detached_kg, result.deposited_kg]
+            .into_iter()
+            .chain(result.export_by_class_kg)
+            .chain(result.downstream_mass_kg)
+        {
+            assert_eq!(mass, 0.);
+        }
+
+        // With a small supply, deposition can exhaust each class exactly once.
+        let supplied = [1.; 5];
+        let loaded = replay(supplied);
+        assert_eq!(loaded.downstream_mass_kg, [0.; 5]);
+        assert_eq!(loaded.detached_kg, 0.);
+        assert_eq!(loaded.deposited_kg, supplied.iter().sum::<f64>());
+    }
+
     // These archived Forest probes measured reach response to a
     // prescribed inlet flux in lb/s. Hold that flux fixed as the boundary
     // conversion changes. Test the kg round trip separately below.
@@ -2749,16 +2830,22 @@ fn sediment_reach(
                     i, shear, critical, w, duration, excess, max_rate, q, sf, bare,
                 )?;
                 let rates = particles.map(|p| rate * p.2);
-                let potential: [f64; 5] = std::array::from_fn(|k| {
-                    (start_flux[k]
-                        + side[k] * remaining
-                        + (previous[k] + rates[k]) * remaining / 2.)
-                        / w
+                // At a low-flow inlet the upper exchange can be negative.
+                // Deposition cannot consume more than the supplied class.
+                // Forest DETACH sees TRNCAP's in-place underflow floor on
+                // POTLD. Keep that seed internal to capacity so an absent
+                // class carries exactly zero mass through the reach.
+                let candidate: [f64; 5] = std::array::from_fn(|k| {
+                    let supplied = start_flux[k] + side[k] * remaining;
+                    let exchange = (previous[k] + rates[k]) * remaining / 2.;
+                    (supplied + exchange).max(0.)
                 });
+                let potential = candidate.map(|flux| flux / w);
                 let capacity = super::channel_capacity::ws18_trncap(shear, &potential, &diam, &spg);
-                Ok((trial, rates, potential, capacity))
+                Ok((trial, rates, potential, capacity, candidate))
             };
-            let (mut trial, rates, mut potential, mut capacity) = evaluate(1., f64::INFINITY)?;
+            let (mut trial, rates, mut potential, mut capacity, candidate) =
+                evaluate(1., f64::INFINITY)?;
             downstream = rates;
             if (0..5).any(|k| potential[k] > capacity[k]) {
                 if bed.trace {
@@ -2769,7 +2856,7 @@ fn sediment_reach(
                 }
                 let mut excess = capacity.iter().sum::<f64>() / potential.iter().sum::<f64>();
                 for _ in 0..20 {
-                    (trial, downstream, potential, capacity) = evaluate(excess.max(0.), 1000.)?;
+                    (trial, downstream, potential, capacity, _) = evaluate(excess.max(0.), 1000.)?;
                     if bed.trace {
                         eprintln!(
                             "SED trial excess={excess} potential={potential:?} capacity={capacity:?} depth_ft={}",
@@ -2805,6 +2892,8 @@ fn sediment_reach(
                     );
                 }
                 accepted_flux = Some(accepted);
+            } else {
+                accepted_flux = Some(candidate);
             }
             lower_capacity = std::array::from_fn(|k| capacity[k] * w);
             *bed = trial;
@@ -2814,18 +2903,13 @@ fn sediment_reach(
                 "SED segment={i} q_cfs={q} shear_psf={shear} critical_psf={critical} width_ft={w} upstream_lb_s={flux:?} lateral_lb_s_ft={side:?} capacity_lb_s_ft={cap:?} downstream_rate_lb_s_ft={downstream:?}"
             );
         }
+        // With no detaching span CASE12 has already accounted for exchange.
+        flux = accepted_flux.unwrap_or(start_flux);
         for k in 0..5 {
             let supplied = start_flux[k] + side[k] * remaining;
-            if let Some(accepted) = accepted_flux {
-                flux[k] = accepted[k];
-                let exchange = (flux[k] - supplied) * duration * KG_PER_LB;
-                detached += exchange.max(0.);
-                deposited += (-exchange).max(0.);
-            } else {
-                let added = (previous[k] + downstream[k]) * remaining / 2.;
-                flux[k] = supplied + added;
-                detached += added * duration * KG_PER_LB;
-            }
+            let exchange = (flux[k] - supplied) * duration * KG_PER_LB;
+            detached += exchange.max(0.);
+            deposited += (-exchange).max(0.);
         }
         if bed.trace && lateral <= 0. {
             eprintln!(
