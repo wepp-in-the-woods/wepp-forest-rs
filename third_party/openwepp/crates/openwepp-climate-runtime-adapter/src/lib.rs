@@ -657,7 +657,7 @@ fn relative_shape(
     let u = if taylor {
         solve_eqroot(1. / f64::from(peak))?
     } else {
-        solve_eqroot(f64::from(inverse_peak))?
+        f64::from(forest_eqroot(inverse_peak)?)
     };
     for n in (2..=intervals).rev() {
         let df = 1. / n as f32;
@@ -880,7 +880,28 @@ fn build_dblex_shape(
     Ok((timedl, intdl))
 }
 
-#[allow(clippy::many_single_char_names)]
+// Forest src/eqroot.for, called by DBLEX outside its double-precision
+// Taylor branch. A and the empirical starting expressions are REAL.
+// Promoting A before testing 0.2 changes the seed at peak ratio 5.
+// The solver can accept that seed without a single Newton update.
+fn forest_eqroot(a: f32) -> Result<f32, SharedClimateRuntimeInputError> {
+    debug_assert!(a > 0. && a < EQROOT_TAYLOR_MIN as f32);
+    if a <= 0.06 {
+        return Ok(1. / a);
+    }
+    let seed = if a <= 0.2 {
+        1. / a
+    } else if a <= 0.5 {
+        0.968_732 / a - 1.550_98 * a + 0.431_653
+    } else if a <= 0.94 {
+        1.132_43 / a - 0.928_240 * a - 0.207_111
+    } else {
+        1.5 - (6. * a - 3.75).sqrt()
+    };
+    let tolerance = f64::from(DISAG_EQROOT_SOLVER_TOLERANCE as f32);
+    Ok(iterate_eqroot(f64::from(a), f64::from(seed), tolerance)? as f32)
+}
+
 /// WEPP's EQROOT iteration for storm disaggregation and shaped channel inflow.
 pub fn solve_eqroot(a: f64) -> Result<f64, SharedClimateRuntimeInputError> {
     if !(a > 0.0 && a <= 1.0) {
@@ -897,7 +918,7 @@ pub fn solve_eqroot(a: f64) -> Result<f64, SharedClimateRuntimeInputError> {
         return Ok((3.0 / 2.0) - (6.0 * a - (15.0 / 4.0)).sqrt());
     }
 
-    let mut u = if a <= 0.2 {
+    let u = if a <= 0.2 {
         1.0 / a
     } else if a <= 0.5 {
         (0.968_732 / a) - 1.550_98 * a + 0.431_653
@@ -907,6 +928,15 @@ pub fn solve_eqroot(a: f64) -> Result<f64, SharedClimateRuntimeInputError> {
         (3.0 / 2.0) - (6.0 * a - (15.0 / 4.0)).sqrt()
     };
 
+    iterate_eqroot(a, u, DISAG_EQROOT_SOLVER_TOLERANCE)
+}
+
+#[allow(clippy::many_single_char_names)]
+fn iterate_eqroot(
+    a: f64,
+    mut u: f64,
+    tolerance: f64,
+) -> Result<f64, SharedClimateRuntimeInputError> {
     for _ in 0..32 {
         let e = (-u).exp();
         let f = (1.0 - e) / u;
@@ -918,7 +948,7 @@ pub fn solve_eqroot(a: f64) -> Result<f64, SharedClimateRuntimeInputError> {
         } else {
             (d / tmp).abs()
         };
-        if s < DISAG_EQROOT_SOLVER_TOLERANCE {
+        if s < tolerance {
             return Ok(u);
         }
 
@@ -1380,6 +1410,53 @@ mod tests {
 #[cfg(test)]
 mod forest_storm_tests {
     use super::forest_event_shape;
+
+    #[test]
+    fn topanga_inverse_peak_uses_the_real_seed_boundary() {
+        // Native src/eqroot.for on adjacent REAL inputs. The seed may
+        // satisfy the stopping test before the first Newton step.
+        // Expected bits from docs/work-packages/20261214_topanga_cover/eqroot.f90.
+        for (boundary, bits) in [
+            (0.06_f32, [0x41855556, 0x41855556, 0x41855555]),
+            (0.2, [0x409ee238, 0x409ee237, 0x409ee23c]),
+            (0.5, [0x3fcbfbe3, 0x3fcbfbe1, 0x3fcbfbdf]),
+            (0.94, [0x3e000e26, 0x3e000e1e, 0x3e000e14]),
+        ] {
+            let neighbors = [boundary.next_down(), boundary, boundary.next_up()];
+            for (a, expected) in neighbors.into_iter().zip(bits) {
+                let root = super::forest_eqroot(a).unwrap();
+                assert_eq!(root.to_bits(), expected, "inverse peak {a:?}");
+                let u = f64::from(root);
+                let relative_error = ((1. - (-u).exp()) / u / f64::from(a) - 1.).abs();
+                assert!(
+                    relative_error
+                        <= super::DISAG_EQROOT_SOLVER_TOLERANCE + f64::from(f32::EPSILON)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn topanga_p78_rainfall_keeps_native_intervals_and_depth() {
+        // Burned P78 on 2006/094. Native DISAG output at a peak ratio of five.
+        let depth = 0.0445_f32;
+        let duration = 10_440.;
+        let fit = forest_event_shape(depth, duration, 0.1, 5.).unwrap();
+        let endpoints = [
+            1135.6707, 1477.9269, 1896.0576, 2433.5767, 3187.1716, 4458.346, duration,
+        ];
+        assert_eq!(fit.len(), endpoints.len());
+        let mut start = 0.;
+        let mut integrated = 0.;
+        for (&(end, rate), expected) in fit.iter().zip(endpoints) {
+            assert_eq!(end, expected);
+            assert!(end > start && rate > 0.);
+            integrated += f64::from(rate) * (f64::from(end) - f64::from(start));
+            start = end;
+        }
+        let rounding = fit.len() as f64 * f64::from(f32::EPSILON * depth);
+        assert!((integrated - f64::from(depth)).abs() <= rounding);
+    }
 
     #[test]
     fn mcminnville_storm_peak_exceeds_the_outlet_conductivity() {
