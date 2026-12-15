@@ -1,0 +1,102 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -1318,6 +1318,7 @@
+                 0.
+             };
+             let substeps = if hourly_balance { 24 } else { 1 };
++            let initial_profile = column.clone();
+             for hour in 0..substeps {
+                 if hourly_balance {
+                     let hour_input = if funded > 0. {
+@@ -1380,6 +1381,59 @@
+             } else {
+                 surface_volume / total_length
+             };
++            if q>0. && !melt_event { eprintln!("shape,{},{julian},{:?}", d.year,shape); }
++            let mut alternatives = [f32::NAN; 9];
++            if q > 0. && fin > 0. && returnflow > 0. && !melt_event && duration > 0. && duration <= 86400. {
++                if let Some((kcb, rawp)) = coefficients {
++                    let mut bins = [0_f64; 24];
++                    let mut add = |left:f32, right:f32, depth:f32| {
++                        if right > left && depth > 0. {
++                            for (h, bin) in bins.iter_mut().enumerate() {
++                                let overlap = (right.min((h+1) as f32*3600.) - left.max(h as f32*3600.)).max(0.);
++                                *bin += f64::from(depth)*f64::from(overlap)/f64::from(right-left);
++                            }
++                        }
++                    };
++                    if rows.len()>1 {
++                        for pair in rows.windows(2) {
++                            add(pair[0].time,pair[1].time,pair[1].infiltration-pair[0].infiltration);
++                        }
++                    } else {
++                        let mut t=0.;
++                        for &(end,rate) in &shape {
++                            add(t,end,(end-t)*rate);
++                            t=end;
++                        }
++                    }
++                    let weight=bins.iter().sum::<f64>();
++                    if weight>0. {
++                        let shift=24-(duration/3600.).ceil() as usize;
++                        for trial in 0..3 {
++                            let mut copy=initial_profile.clone();
++                            let mut amounts=[0_f32;24];
++                            let mut total=0.;
++                            for (h, amount) in amounts.iter_mut().enumerate() {
++                                let z=if trial==2 {shift} else {0};
++                                let input=if trial==0 {fin/24.} else if h>=z {(f64::from(fin)*bins[h-z]/weight) as f32} else {0.};
++                                total+=input;
++                                copy.percolate(input);
++                                if h==23 {
++                                    plant.evaporation(d,elevation,sky.radpot_ly,kcb,rawp,residue_int,&mut copy.layers);
++                                }
++                                let (_,ov,_)=copy.drain_hourly(daily_fin,gradient,length,phase.pipe.as_ref());
++                                *amount=ov;
++                            }
++                            if trial==0 { assert_eq!(amounts,return_depths); }
++                            alternatives[trial*3]=total;
++                            alternatives[trial*3+1]=amounts.iter().sum();
++                            alternatives[trial*3+2]=amounts.iter().copied().fold(0_f32,f32::max);
++                            if d.year==2065 && julian==102 {
++                                eprintln!("detail,{trial},{:?},{:?}",bins,amounts);
++                            }
++                        }
++                    }
++                }
++            }
+             let root_fraction = if plant.root > 0.6 {
+                 0.42
+             } else if plant.root > 0.3 {
+@@ -1642,6 +1696,13 @@
+                 + f64::from(pack.swe())
+                 + f64::from(annual_state.carry)
+                 + f64::from(frost.as_ref().map_or(0., frost::Frost::thaw_storage));
++            if q>0. {
++                let peak=q/event_duration;
++                let mut fields=vec![d.year as f32,julian as f32, q,peak,storm_volume/length,returnflow,max_hourly_return,storm_peak,fin,duration,d.prcp as f32,d.stmget_peak_m_s,initial_profile.total(),melt_event as u8 as f32,mixed as u8 as f32];
++                fields.extend_from_slice(&alternatives);
++                fields.extend_from_slice(&return_depths);
++                eprintln!("{}",fields.iter().map(|x|x.to_string()).collect::<Vec<_>>().join(","));
++            }
+             let storage_change = closing - stored;
+             stored = closing;
+             Ok(Daily {
+--- a/src/continuous/soil.rs
++++ b/src/continuous/soil.rs
+@@ -55,6 +55,7 @@
+     Lateral(usize, f32),
+     Tile(usize, f32),
+ }
++#[derive(Clone)]
+ pub struct Column {
+     pub(super) flows: Option<Vec<Flow>>,
+     pub layers: Vec<Layer>,
+@@ -88,6 +89,7 @@
+             / 3.6e6
+     }
+ }
++#[derive(Clone)]
+ enum BottomBoundary {
+     Legacy { bed_k: Option<f32> },
+     WithThickness { depth: f32, bed_k: Option<f32> },

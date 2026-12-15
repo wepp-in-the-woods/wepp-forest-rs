@@ -2,7 +2,19 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Investigated | [Disturbed peak timing](20261214_disturbed_equifinality/timing.md) | Test time-varying soil input and routing of hourly return separately. See [peak distributions](20261214_disturbed_equifinality/peaks.md). |
+| Completed | [Disturbed erodibility equifinality](20261214_disturbed_equifinality/package.md) | Keep current parameters pending independent storm observations. |
+| Investigated | [Blackwood 1986 flood sediment supply](20261214_blackwood_floods/package.md) | Check winter precipitation phase and peak timing. Legacy peak substitution only raises supply by 2.5%. |
+| Completed | [Blackwood critical shear by area and order](20261214_blackwood_shear/package.md) | Check water and hillslope delivery in the two 1986 floods. Retain uniform 19 Pa as the reference. |
+| Completed | [Blackwood erodibility by stream order and area](20261214_blackwood_erodibility/package.md) | See the [critical shear experiment](20261214_blackwood_shear/package.md) for the fixed-K comparison. |
+| Completed | [Blackwood corrected Bieger widths](20261214_blackwood_widths/package.md) | Retain corrected widths and 19 Pa. Check effective eroding width and mobile bed material against field geometry. |
+| Investigated | [Blackwood channel sediment budget](20261214_blackwood_channel/package.md) | Check reach-specific bed material and armoring. A uniform tenfold erodibility reduction lost nine successful events. |
+| Completed | [Blackwood sediment after streamflow calibration](20261214_blackwood_sediment/package.md) | See the [reach budgets](20261214_blackwood_channel/package.md) for the excess between storms. |
+| Calibrated | [Blackwood hydrology](20261214_blackwood_hydrology/package.md) | Daily validation KGE rose from 0.427 to 0.569. Check snow storage and precipitation phase in winter 1985–86. |
 | Fixed and verified | [Blackwood negative sediment](20261214_blackwood_negative_sediment/package.md) | Both 10 Pa trials pass. Check runoff on the largest missed storms before further fitting. |
+| Calibration tested | [Sediment event calibration](20261214_sediment_calibration/package.md) | Retain the original settings. See the [corrected fit](20261214_blackwood_negative_sediment/package.md#effect-on-calibration) after the Blackwood routing fix. |
+| Validated with mixed results | [Residue release and observed floods](20261214_residue_validation/package.md) | Keep even release experimental. Trace the March 1986 Blackwood and November 1985 Bull Run storms. |
+| Investigated | [Topanga residue water timing](20261214_topanga_residue_timing/package.md) | [Three-watershed validation](20261214_residue_validation/package.md) found lower Cedar peak errors and larger annual peak errors elsewhere. |
 | Fixed and verified | [Topanga cover responses](20261214_topanga_cover/package.md) | Hourly residue return explains most undisturbed reversals. Trace the mixed peak on Hill 114, 1995 day 3. |
 | Verified | [Topanga mutation study](20261214_topanga_mutations/package.md) | [Cover follow-up](20261214_topanga_cover/package.md#burned-hill-78) resolved the Hill 78 runoff discrepancy. |
 | Verified | [Topanga fire study](20261214_topanga/package.md) | Both scenarios complete. Trace undisturbed inflow to element 201 on 29 December 2003 for closer low-flow agreement. |

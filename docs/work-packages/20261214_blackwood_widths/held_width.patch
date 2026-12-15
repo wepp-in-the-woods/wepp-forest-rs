@@ -1,0 +1,35 @@
+--- a/src/channel.rs
++++ b/src/channel.rs
+@@ -491,6 +491,8 @@
+         .map_or(0, |index| (index + 1) * DT as usize)
+ }
+ 
++// Diagnostic only. The archived width controls sediment, leaving water untouched.
++const OLD_WIDTHS: [f32; 306] = include!("old_widths.rs");
+ struct ChannelState {
+     profile_slope: f32,
+     geometry: Geometry,
+@@ -631,8 +633,13 @@
+                 .map(|v| v.sediment.downstream_mass_kg[k])
+                 .sum::<f64>()
+         });
++        let sediment_geometry = Geometry {
++            width: OLD_WIDTHS[index],
++            focal: OLD_WIDTHS[index] * section.chnz as f32 / 8.,
++            ..state.geometry
++        };
+         let sediment = sediment_reach(
+-            &state.geometry,
++            &sediment_geometry,
+             &h,
+             upstream_volume,
+             incoming_classes,
+@@ -890,7 +897,7 @@
+             section.chnedm,
+             section.chneds,
+             section.chnk,
+-            f64::from(g.width) * 3.281,
++            f64::from(OLD_WIDTHS[index]) * 3.281,
+         );
+         let hills = [row.nhleft, row.nhrght, row.nhtop];
+         let parents = [row.nctop, row.ncleft, row.ncrght]

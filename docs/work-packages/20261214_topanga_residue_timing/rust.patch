@@ -1,0 +1,122 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -1055,4 +1055,5 @@
+         // Scratch observer for the single-plane Topanga histories.
+-        let control = std::env::var("CAPACITY").ok().map(std::fs::read).transpose()?;
+-        let mut offset = 0;
++        let schedule = std::env::var("TIMING")?;
++        let switch = std::env::var("START").map_or(0, |s| s.parse::<i32>().unwrap());
++        let mut pool = 0_f32;
+         let mut log = std::io::BufWriter::new(std::fs::File::create(std::env::var("OBSERVE")?)?);
+@@ -1147,6 +1148,5 @@
+             let request = event::interception(plant.residue, cover);
+-            let capacity = control.as_ref().map_or(request, |bytes| {
+-                f32::from_le_bytes(bytes[offset..offset+4].try_into().unwrap())
+-            });
+-            offset += 4;
++            let timing = if (d.year as i32)*1000+julian >= switch { schedule.as_str() } else { "legacy" };
++            let opening_pool = pool;
++            let capacity = (request - pool).max(0.);
+             let (mut plant_int, mut residue_int, runon_supply) =
+@@ -1293,3 +1293,42 @@
+             let storm_volume = q * effective;
+-            let fin = throughfall + (transfer.storm_volume - storm_volume) / length;
++            let net = throughfall + (transfer.storm_volume - storm_volume) / length;
++            // Reserve daily evaporation before distributing only its surplus.
++            let (kcb, _) = coefficients.expect("PMET");
++            let (eto, etke, ..) = plant.demand(d, elevation, sky.radpot_ly, kcb);
++            let demand = eto * etke * 0.001;
++            let intercepted = residue_int;
++            let available = opening_pool + intercepted;
++            let reserved = available.min(demand.max(0.));
++            let excess = available - reserved;
++            pool = if timing == "retain" { excess.min(request) } else { 0. };
++            let released = excess - pool;
++            let mut additions = [0_f32;24];
++            let mut fin = net;
++            if timing != "legacy" {
++                residue_int = reserved;
++                match timing {
++                    "uniform" | "retain" => additions.fill(released/24.),
++                    "input" => fin += released,
++                    "rain" => {
++                        if released > 0. {
++                            // Integrate the single-OFE DISAG rates on the event clock.
++                            let mut weights = [0_f64;24];
++                            let mut start = 0.;
++                            for &(end, rate) in &shape {
++                                let end = f64::from(end);
++                                for (hour, weight) in weights.iter_mut().enumerate() {
++                                    let lo = hour as f64 * 3600.;
++                                    let dt = (end.min(lo + 3600.) - lo.max(start)).max(0.);
++                                    *weight += dt * f64::from(rate);
++                                }
++                                start = end;
++                            }
++                            let total = weights.iter().sum::<f64>();
++                            assert!(total > 0. && start <= 86400., "no storm support on {} {julian}",d.year);
++                            additions = weights.map(|w| (w / total * f64::from(released)) as f32);
++                        }
++                    }
++                    _ => panic!("unknown timing mode"),
++                }
++            }
+             let mut tile = 0.;
+@@ -1346,2 +1385,3 @@
+                 }
++                column.layers[0].st += additions[hour];
+                 if hour + 1 == substeps {
+@@ -1655,3 +1695,3 @@
+             ep = water.et;
+-            let closing = f64::from(column.total())
++            let closing = f64::from(pool) + f64::from(column.total())
+                 + f64::from(pack.swe())
+@@ -1663,3 +1703,3 @@
+             let early = return_depths[..23].iter().copied().fold(0_f32, f32::max);
+-            let fields = [d.year as f64, julian as f64, request.into(), residue_int.into(),
++            let fields = [d.year as f64, julian as f64, request.into(), intercepted.into(),
+                 start, closing, d.prcp, ep.into(), es.into(), deep.into(), lateral.into(),
+@@ -1667,5 +1707,10 @@
+                 early.into(), return_depths[23].into(), storm_peak.into(), pre_et.into(),
+-                post_et.into(), ks.into(), suction.into(), plant_int.into(), cover.into()];
++                post_et.into(), ks.into(), suction.into(), plant_int.into(), cover.into(),
++                opening_pool.into(), pool.into(), reserved.into(), released.into(),
++                demand.into(), net.into(), additions.iter().map(|&v| f64::from(v)).sum()];
+             for value in fields {
+                 std::io::Write::write_all(&mut log, &value.to_le_bytes())?;
++            }
++            for value in return_depths {
++                std::io::Write::write_all(&mut log, &value.to_le_bytes())?;
+             }
+--- a/src/continuous/plant.rs
++++ b/src/continuous/plant.rs
+@@ -111,12 +111,3 @@
+     }
+-    pub fn evaporation(
+-        &self,
+-        day: &Day,
+-        elev: f32,
+-        radpot_ly: f32,
+-        kcb: f32,
+-        rawp: f32,
+-        resint: f32,
+-        layers: &mut [Layer],
+-    ) -> (f32, f32) {
++    pub(super) fn demand(&self,day:&Day,elev:f32,radpot_ly:f32,kcb:f32) -> (f32,f32,f32,f32,f32) {
+         let (hi, lo) = (day.tmax as f32, day.tmin as f32);
+@@ -146,2 +137,15 @@
+         let etke = if kcbadj > 0. { kcbadj * shade } else { 1.2 };
++        (eto, etke, shade, kcbadj, adjust)
++    }
++    pub fn evaporation(
++        &self,
++        day: &Day,
++        elev: f32,
++        radpot_ly: f32,
++        kcb: f32,
++        rawp: f32,
++        resint: f32,
++        layers: &mut [Layer],
++    ) -> (f32, f32) {
++        let (eto,etke,shade,kcbadj,adjust)=self.demand(day,elev,radpot_ly,kcb);
+         let l = &layers[0];

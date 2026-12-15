@@ -1,0 +1,38 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -1057,2 +1057,4 @@
+         let switch = std::env::var("START").map_or(0, |s| s.parse::<i32>().unwrap());
++        let mut shadow = std::env::var("MATCHED").ok()
++            .map(std::fs::File::create).transpose()?.map(std::io::BufWriter::new);
+         let mut pool = 0_f32;
+@@ -1372,2 +1374,30 @@
+             let substeps = if hourly_balance { 24 } else { 1 };
++            // Same-day uniform experiment on the legacy trajectory. Only
++            // the water-balance layers can change. Restore them before
++            // advancing the actual day and verify the unchanged trajectory.
++            if let Some(out) = shadow.as_mut() {
++                assert!(timing == "legacy" && hourly_balance && !multiple_ofes);
++                assert!(column.flows.is_none() && phase.pipe.is_none());
++                assert!(transfer.hourly_volume.iter().all(|v| *v==0.));
++                if released>0. {
++                    let saved = column.layers.clone();
++                    let mut sum = 0_f32;
++                    let mut peak = 0_f32;
++                    for hour in 0..24 {
++                        column.percolate(fin / 24.);
++                        column.layers[0].st += released / 24.;
++                        if hour == 23 {
++                            let (kcb,rawp) = coefficients.unwrap();
++                            plant.evaporation(d,elevation,sky.radpot_ly,kcb,rawp,reserved,&mut column.layers);
++                        }
++                        let (_, overflow, _) = column.drain_hourly(fin,gradient,length,None);
++                        sum += overflow;
++                        peak = peak.max(overflow);
++                    }
++                    for v in [d.year as f32, julian as f32, sum, peak] {
++                        std::io::Write::write_all(out, &v.to_le_bytes())?;
++                    }
++                    column.layers = saved;
++                }
++            }
+             for hour in 0..substeps {

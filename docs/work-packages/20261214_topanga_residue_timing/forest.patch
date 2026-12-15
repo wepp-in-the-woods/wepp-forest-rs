@@ -1,0 +1,42 @@
+--- a/evappm.for
++++ b/evappm.for
+@@ -1 +1,3 @@
+-      subroutine evappm(elevm,nowcrp)
++      subroutine evappm(elevm,nowcrp,preview,demand)
++      logical preview
++      real demand
+@@ -268 +270 @@
+-      eo = etorc*0.001
++      if (.not.preview) eo = etorc*0.001
+@@ -305,0 +308,3 @@
++c     Scratch preview stops before reading soil stocks or moving water.
++      demand = etorc*etke*0.001
++      if(preview)return
+--- a/watbal.for
++++ b/watbal.for
+@@ -97 +97 @@
+-      real elevm
++      real elevm,scratchpot
+@@ -498 +498 @@
+-           call evappm(elevm,nowcrp)
++           call evappm(elevm,nowcrp,.false.,scratchpot)
+--- a/watbal_hourly.for
++++ b/watbal_hourly.for
+@@ -202,0 +203 @@
++      real demand,release,confirm
+@@ -491,0 +493,5 @@
++      if (iflget.eq.1.or.ui_LFtstp.ne.24)stop 'wrong mode'
++      call evappm(elevm,nowcrp,.true.,demand)
++      intercepted = resint(iplane)
++      resint(iplane) = min(intercepted,max(0.,demand))
++      release = intercepted - resint(iplane)
+@@ -606,0 +613 @@
++        st(1,iplane) = st(1,iplane) + release / ui_LFtstpF
+@@ -625,2 +632,2 @@
+-             intercepted = resint(iplane)
+-             call evappm(elevm,nowcrp)
++             call evappm(elevm,nowcrp,.false.,confirm)
++             if (demand.ne.confirm) stop 'PM potential changed'
+@@ -952 +959 @@
+-     1 deepSeep,runoff(iplane),(ui_scrunf(i),i=1,24)
++     1 deepSeep,runoff(iplane),release,(ui_scrunf(i),i=1,24)

@@ -1,0 +1,80 @@
+--- a/src/channel.rs
++++ b/src/channel.rs
+@@ -598,6 +598,7 @@
+         let upstream_rates = upstream.clone().map(|v| &v.out).collect::<Vec<_>>();
+         let mut manning = Manning::default();
+         manning.select(channel_id);
++        let opening = state.reach.storage;
+         let (out, volume, delta) = state.reach.route_network(
+             &state.geometry,
+             &h,
+@@ -631,6 +632,8 @@
+                 .map(|v| v.sediment.downstream_mass_kg[k])
+                 .sum::<f64>()
+         });
++        let min_depth = |b: &Bed| b.depth_ft.iter().copied().fold(f32::INFINITY, f32::min);
++        let before = min_depth(&state.bed);
+         let sediment = sediment_reach(
+             &state.geometry,
+             &h,
+@@ -647,6 +650,20 @@
+ 
+         let inlet_sediment =
+             incoming_classes.iter().sum::<f64>() + h.iter().flat_map(|v| v.classes).sum::<f64>();
++        let lateral = h.iter().map(|v| v.lateral).sum::<f32>();
++        let surface = h.iter().map(|v| v.surface).sum::<f32>();
++        let hills = h.iter().flat_map(|v| v.classes).sum::<f64>();
++        let det = sediment.detached_kg;
++        let dep = sediment.deposited_kg;
++        let send = sediment.downstream_mass_kg.iter().sum::<f64>();
++        let export = sediment.export_kg;
++        let tau = sediment.tau;
++        let after = min_depth(&state.bed);
++        let slope = state.geometry.slope;
++        let length = state.geometry.length;
++        let width = state.geometry.width;
++        let closing = state.reach.storage;
++        eprintln!("{year},{j},{element},{length},{width},{slope},{opening},{surface},{lateral},{admitted_base},{local},{loss},{upstream_volume},{volume},{peak},{closing},{delta},{hills},{inlet_sediment},{det},{dep},{export},{send},{before},{after},{tau}");
+         Ok(RoutedDay {
+             out,
+             volume,
+@@ -2491,6 +2508,7 @@
+ 
+ #[derive(Default)]
+ struct ReachSediment {
++    tau: f64,
+     export_kg: f64,
+     detached_kg: f64,
+     deposited_kg: f64,
+@@ -2559,6 +2577,7 @@
+     let mut detached = 0.;
+     let mut deposited = 0.;
+     let mut upper_width = 0.;
++    let mut tau = 0_f64;
+     let inlet_q = if lateral > 0. {
+         f64::from(qe * x[0] / effective_ft)
+     } else {
+@@ -2575,6 +2594,7 @@
+             bed.bottom[0],
+             bed.depth_ft[0] <= 1e-4,
+         );
++        tau = tau.max(shear);
+         let load = flux.map(|f| f / w);
+         upper_width = w;
+         let cap = super::channel_capacity::ws18_trncap(shear, &load, &diam, &spg);
+@@ -2626,6 +2646,7 @@
+             bed.bottom[i],
+             bed.depth_ft[i] <= 1e-4,
+         );
++        tau = tau.max(shear);
+         let supply: [f64; 5] = std::array::from_fn(|k| (flux[k] + side[k] * dx) / w);
+         let cap = super::channel_capacity::ws18_trncap(shear, &supply, &diam, &spg);
+         // CHNRT selects CASE34 when every upper load is below capacity or
+@@ -2930,6 +2951,7 @@
+         f64::from(volume * concentration)
+     });
+     Ok(ReachSediment {
++        tau,
+         export_kg: report_mass(flux.iter().sum()),
+         export_by_class_kg: flux.map(report_mass),
+         detached_kg: detached,

@@ -1,0 +1,107 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -1790,6 +1790,12 @@
+ 
+     let mut prepared = Vec::with_capacity(steps.len());
+     let mut previous_temp = 0.;
++    // Scratch probe. Only single-OFE, non-irrigated decks are admissible.
++    assert_eq!(steps.len(), 1);
++    let peaks: Vec<f32> = std::fs::read_to_string(std::env::var("OLD_PEAK").unwrap()).unwrap()
++        .lines().map(|s| s.parse().unwrap()).collect();
++    assert_eq!(peaks.len(), forcing.daily_forcing.len());
++    let grid = std::env::var_os("GRID").is_some();
+     for (day_index, forcing_day) in forcing.daily_forcing.iter().enumerate() {
+         let SharedClimateDailyForcing::NoBreakpoint(d) = forcing_day else {
+             return Err("expected CLIGEN no-breakpoint forcing".into());
+@@ -1896,7 +1902,7 @@
+         let event_day = days.iter().any(|day| day.q > 0.);
+         let mut event = parquet::EventProfile::default();
+         let element_day = event_day || d.day == 1 || d.day == 15;
+-        for (index, day) in days.iter().enumerate() {
++        for (index, day) in days.iter_mut().enumerate() {
+             // SOIL may reset the rill at tillage even on a dry day without IRS.
+             if day.surface.rill_width_m == 0. {
+                 top_widths[index] = 0.;
+@@ -1915,6 +1921,46 @@
+                     &mut boundary,
+                 )?;
+             }
++            if peak > 0. {
++                assert!(day.contour.is_none() && inflow == 0. && day.furrow_inflow == 0.);
++                let mut line = format!("{day_index},{sediment}");
++                let calculate = |day: &Daily, soil: &openwepp_input_contract::parsers::soil::SoilOfe| {
++                    let (w, mass) = erosion::route(
++                        &slope.ofes[0], soil, initials[0], day, 0., 0.,
++                        &mut 0., &mut None,
++                    ).unwrap();
++                    assert!(mass.is_finite() && mass >= 0.);
++                    (w, mass)
++                };
++                let duration = day.duration;
++                let alt = day.q * 3_600_000. / peaks[day_index];
++                if (1. ..=86400.).contains(&alt) {
++                    day.duration = alt;
++                    let (_, mass) = calculate(day, &profile.ofes[0]);
++                    day.duration = duration;
++                    line.push_str(&format!(",{mass}"));
++                } else {
++                    line.push_str(",NaN");
++                }
++                if grid {
++                    let base = &profile.ofes[0];
++                    let mut trial = base.clone();
++                    for ki in -2..=2 {
++                        for kr in -2..=2 {
++                            for tc in -2..=2 {
++                                let mult = |i:i32| 2_f64.powf(f64::from(i)/2.);
++                                trial.ki = base.ki * mult(ki);
++                                trial.kr = base.kr * mult(kr);
++                                trial.shcrit = base.shcrit * mult(tc);
++                                let (w, mass) = calculate(day, &trial);
++                                assert_eq!(w, widths[0]);
++                                line.push_str(&format!(",{mass}"));
++                            }
++                        }
++                    }
++                }
++                eprintln!("{line}");
++            }
+             if let Some(sim) = &mut quality {
+                 sim.advance(
+                     index,
+@@ -1941,7 +1987,7 @@
+                     event_day,
+                     &mut event,
+                 )?;
+-                if index + 1 == days.len() {
++                if index + 1 == 1 {
+                     hill.outlet(date, day, sediment, boundary.as_ref(), event_day, &event)?;
+                     if expected.0 > last_year {
+                         hill.loss(day)?;
+@@ -1958,7 +2004,7 @@
+                     dep += b.dep;
+                 }
+                 gradient += day.surface.slope * len;
+-                if index + 1 == days.len() {
++                if index + 1 == 1 {
+                     if let Some((base, seepage)) = groundwater_rates {
+                         groundwater = groundwater + transfer.recharge_volume
+                             - previous_base
+@@ -2031,7 +2077,7 @@
+                         }
+                         if pass_id.is_some() {
+                             diam = erosion::particles(&day.top)?.map(|p| p.dia_m as f32 as f64);
+-                            let state = hbp::states(&days, groundwater);
++                            let state = hbp::states(std::slice::from_ref(day), groundwater);
+                             writer.append(&r, &state, climate.metadata.ibyear, r.day)?;
+                             if !leap && julian == 365 {
+                                 writer.append(&r, &state, climate.metadata.ibyear, 366)?;
+@@ -2062,7 +2108,7 @@
+                 continue;
+             }
+             if mode == Output::Outlet {
+-                if event_day && index + 1 == days.len() {
++                if event_day && index + 1 == 1 {
+                     writeln!(out, "{year},{julian},{},{}", day.water[1], sediment)?;
+                 }
+                 continue;

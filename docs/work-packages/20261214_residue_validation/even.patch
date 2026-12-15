@@ -1,0 +1,54 @@
+--- a/src/continuous/plant.rs
++++ b/src/continuous/plant.rs
+@@ -111,12 +111,3 @@
+     }
+-    pub fn evaporation(
+-        &self,
+-        day: &Day,
+-        elev: f32,
+-        radpot_ly: f32,
+-        kcb: f32,
+-        rawp: f32,
+-        resint: f32,
+-        layers: &mut [Layer],
+-    ) -> (f32, f32) {
++    pub(super) fn demand(&self,day:&Day,elev:f32,radpot_ly:f32,kcb:f32) -> (f32,f32,f32,f32,f32) {
+         let (hi, lo) = (day.tmax as f32, day.tmin as f32);
+@@ -146,2 +137,15 @@
+         let etke = if kcbadj > 0. { kcbadj * shade } else { 1.2 };
++        (eto, etke, shade, kcbadj, adjust)
++    }
++    pub fn evaporation(
++        &self,
++        day: &Day,
++        elev: f32,
++        radpot_ly: f32,
++        kcb: f32,
++        rawp: f32,
++        resint: f32,
++        layers: &mut [Layer],
++    ) -> (f32, f32) {
++        let (eto,etke,shade,kcbadj,adjust)=self.demand(day,elev,radpot_ly,kcb);
+         let l = &layers[0];
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -1320,2 +1320,15 @@
+             let substeps = if hourly_balance { 24 } else { 1 };
++            // Same hourly PM experiment as the single-plane comparison.
++            let mut release = 0.;
++            if hourly_balance {
++                if let Some((kcb, _)) = coefficients {
++                    let (eto, etke, ..) = plant.demand(d, elevation, sky.radpot_ly, kcb);
++                    let reserved = residue_int.min((eto * etke * 0.001).max(0.));
++                    release = residue_int - reserved;
++                    assert!(release >= 0.);
++                    residue_int = reserved;
++                }
++            }
++            let hourly_release = release / substeps as f32;
++
+             for hour in 0..substeps {
+@@ -1330,2 +1343,3 @@
+                     deep += column.percolate(hour_input);
++                    column.layers[0].st += hourly_release;
+                 } else {

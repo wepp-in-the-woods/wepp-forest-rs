@@ -198,9 +198,10 @@ or fixed-capacity substitutions.
   The corrected build is `2c8435c567f2a988ddc3a4b2ca19b6c58bcfce4b`.
   Forest is `23918d27f54dde8e45ee55b244080f1091fec517`.
 * We retained the archived hourly settings, Penman–Monteith parameters,
-  sidecars and soil inputs. The 132 eligible single-OFE hills in each
-  scenario gave 264 controls, 528 mutations and 528 fixed-capacity runs
-  per model. All histories span 16,437 days in 1980–2024. The 32 excluded
+  sidecars and soil inputs. The 133 eligible burned hills and 131 eligible
+  undisturbed hills each have one OFE. They gave 264 controls, 528 mutations
+  and 528 fixed-capacity runs per model. All histories span 16,437 days in
+  1980–2024. The 32 excluded
   cover trials would have clipped. No conductivity mutations were used.
 * The observers preserved Rust daily output and the seven Forest reports
   and IRS records for every original history byte for byte. Matching uses
