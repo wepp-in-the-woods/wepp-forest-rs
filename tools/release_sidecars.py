@@ -1,0 +1,76 @@
+"""Generate Forest metadata beside the two final, locally executable role files."""
+import argparse
+from datetime import datetime
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+
+
+def write_pair(directory, tag, commit, branch, built_utc, *, windows=False):
+    if not re.fullmatch(r"[0-9]{6}", tag):
+        raise ValueError("expected a YYMMDD release tag")
+    datetime.strptime(tag, "%y%m%d")
+    if not re.fullmatch(r"[a-f0-9]{40}", commit) or not branch.strip():
+        raise ValueError("supply a full Git commit and source branch")
+    datetime.strptime(built_utc, "%Y-%m-%dT%H:%M:%SZ")
+    stem = f"wepp_forest_rs_{tag}"
+    notes = f"{stem}_release_notes.md"
+    if not (directory / notes).is_file():
+        raise ValueError(f"missing {notes}")
+    payloads = {}
+    identity = None
+    for role, suffix in (("watershed", ""), ("hillslope", "_hill")):
+        path = directory / (stem + suffix + (".exe" if windows else ""))
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"expected a regular file for {role}: {path}")
+        sidecar = path.with_name(path.name + ".json")
+        if sidecar.exists():
+            raise FileExistsError(sidecar)
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        features = json.loads(subprocess.check_output([path.absolute(), "capabilities", "--json"]))
+        if identity is not None and identity != (digest, features):
+            raise ValueError("expected two copies of the same target build")
+        identity = (digest, features)
+        version = features.get("run_file_version")
+        schemas = features.get("run_file_schemas")
+        if (features.get("run_file_format") != "toml" or type(version) is not int
+                or version < 1 or not isinstance(schemas, dict)
+                or schemas.get(role) != f"wepp-forest-{role}-runfile-v{version}"):
+            raise ValueError(f"missing or inconsistent {role} run-file capabilities")
+        payloads[sidecar] = dict(
+            schema="wepp-binary-release-metadata-v1", release_tag=tag, binary_role=role,
+            binary_name=path.name, sha256=digest, source_repo="wepp-in-the-woods/wepp-forest-rs",
+            source_branch=branch, source_commit=commit, built_utc=built_utc,
+            features=features, validation={"release_notes": notes},
+        )
+    created = []
+    try:
+        for path, payload in payloads.items():
+            with path.open("x", encoding="utf-8") as stream:
+                created.append(path)
+                json.dump(payload, stream, indent=2, sort_keys=True)
+                stream.write("\n")
+    except BaseException:
+        for path in created:
+            path.unlink(missing_ok=True)
+        raise
+    return created
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("tag")
+    parser.add_argument("--commit", required=True)
+    parser.add_argument("--branch", required=True)
+    parser.add_argument("--built-utc", required=True, help="YYYY-MM-DDTHH:MM:SSZ")
+    parser.add_argument("--windows", action="store_true", help="use .exe file names")
+    args = parser.parse_args()
+    try:
+        for result in write_pair(args.directory, args.tag, args.commit, args.branch,
+                                 args.built_utc, windows=args.windows):
+            print(result)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        parser.error(str(error))

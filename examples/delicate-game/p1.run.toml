@@ -1,0 +1,22 @@
+schema = "wepp-forest-hillslope-runfile-v1"
+run_name = "p1"
+unit_system = "metric"
+hillslope_id = 1
+water_balance = "hourly"
+years = 3
+
+[inputs]
+management = "p1.man"
+slope = "p1.slp"
+climate = "p1.cli"
+soil = "p1.sol"
+pmetpara = "pmetpara.txt"
+
+[inputs.snow]
+rst = 0.0
+newsnw = 100.0
+ssd = 250.0
+
+[outputs]
+format = "parquet"
+pass = "H1.hbp"

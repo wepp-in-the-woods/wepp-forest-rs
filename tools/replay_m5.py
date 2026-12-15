@@ -1,4 +1,5 @@
 """Route the low-critical-shear sensitivity deck from a pinned replay_m4 directory."""
+from convert_run import stage_control
 import argparse
 import json
 import re
@@ -336,7 +337,7 @@ def run(m4, dest, candidate, shallow=False, deposition=False, limited=False, pro
                     compare_mass_history(lane / "raw-mass.csv", control_dir / name / "raw-mass.csv",
                                          f"{name} versus water control")
             continue
-        command = [rust, "watershed", runs / "pw0.run", lane / "routed"]
+        command = [rust, "watershed", stage_control(runs / "pw0.run"), lane / "routed"]
         if shallow or deposition:
             with (lane / "sediment.trace").open("w") as trace:
                 subprocess.run(command, check=True, stderr=trace,

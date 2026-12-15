@@ -127,7 +127,14 @@ pub struct Inputs {
 }
 
 impl Inputs {
-    pub fn read(dir: &Path, soilname: &str, man: &str) -> Result<Self, Box<dyn Error>> {
+    pub fn read(
+        dir: &Path,
+        soilname: &str,
+        man: &str,
+        pm_file: Option<&str>,
+        snow: Option<&crate::runfile::Snow>,
+        frost_file: Option<&str>,
+    ) -> Result<Self, Box<dyn Error>> {
         let profile = soil::parse_soil(
             &fs::read_to_string(dir.join(soilname))?,
             soil::SoilParserOptions {
@@ -147,25 +154,11 @@ impl Inputs {
             }
             *previous = *id;
         }
-        let pm = pmetpara::parse_pmetpara_file(
-            dir.join("pmetpara.txt"),
-            pmetpara::PmetparaParseOptions {
-                mode: pmetpara::ParseMode::Compatibility,
-                require_sidecar: true,
-            },
-        )?;
-        let snow = snow::parse_snow_file(
-            dir.join("snow.txt"),
-            snow::SnowParseOptions {
-                mode: snow::ParseMode::Compatibility,
-            },
-        )?;
+        let pm = crate::runfile::pm(dir, pm_file)?;
+        let snow = crate::runfile::snow(snow)?;
         let frost = profile
             .ksflag
-            .then(|| {
-                frost::parse_frost_from_path(dir.join("frost.txt"), frost::ParseMode::Compatibility)
-            })
-            .transpose()?;
+            .then_some(crate::runfile::frost(dir, frost_file)?);
         Ok(Self {
             profile,
             mg,
@@ -178,7 +171,8 @@ impl Inputs {
 }
 
 impl Water {
-    pub fn new(
+    #[cfg(test)]
+    fn new(
         dir: &Path,
         channel_index: usize,
         soilname: &str,
@@ -192,7 +186,7 @@ impl Water {
         monthly: &openwepp_input_contract::parsers::climate::ClimateMonthlyStats,
     ) -> Result<Self, Box<dyn Error>> {
         Self::from_inputs(
-            &mut Inputs::read(dir, soilname, man)?,
+            &mut Inputs::read(dir, soilname, man, Some("pmetpara.txt"), None, None)?,
             channel_index,
             length,
             width,

@@ -1,4 +1,5 @@
 """Extract the pinned P23 and P11 decks and compare daily, element and outlet output."""
+from convert_run import stage_control
 import argparse
 import csv
 from datetime import date, timedelta
@@ -90,7 +91,7 @@ def main():
         for mode, ext in [("daily", "wat"), ("element", "element"), ("outlet", "ebe")]:
             path = rust/f"{mode}.csv"
             with path.open("w") as stream:
-                subprocess.run([ROOT/"target/release/wepp-forest-rs", "run", deck, "--output", mode], cwd=rust, stdout=stream, check=True)
+                subprocess.run([ROOT/"target/release/wepp-forest-rs", "run", stage_control(rust/deck), "--output", mode], cwd=rust, stdout=stream, check=True)
             def rust_key(row):
                 year = first_year + int(row["simulation_year"]) - 1
                 when = date(year, 1, 1) + timedelta(days=int(row["julian_day"])-1)

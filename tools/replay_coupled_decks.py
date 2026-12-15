@@ -1,4 +1,5 @@
 """Audit coupled hillslope histories with optional Forest comparison."""
+from convert_run import stage_control
 import argparse
 import csv
 from datetime import date
@@ -57,7 +58,7 @@ def check_calibration(folder, deck, manifest, settings):
     env = dict(settings, WEPP_WQ_BUDGET_FILE=str(output/"ledger.csv"),
                WEPP_WQ_LAYER_FILE=str(output/"layers.csv"))
     del env["WEPP_WQ_CARBON_FILE"]
-    command = [ROOT/"target/release/wepp-forest-rs", "run", deck]
+    command = [ROOT/"target/release/wepp-forest-rs", "run", stage_control(manifest.parent/deck)]
     with (output/"daily.csv").open("wb") as stream:
         subprocess.run(command, cwd=manifest.parent, env=env, stdout=stream, check=True)
     for file in ("daily.csv", "ledger.csv", "layers.csv"):
@@ -190,7 +191,7 @@ def main():
             settings = dict(env, WEPP_WQ_CONFIG=str(manifest), WEPP_WQ_BUDGET_FILE=str(folder/"ledger.csv"),
                             WEPP_WQ_LAYER_FILE=str(folder/"layers.csv"), WEPP_WQ_CARBON_FILE=str(folder/"carbon.csv"))
             with (folder/"daily.csv").open("wb") as out:
-                subprocess.run([ROOT/"target/release/wepp-forest-rs","run",deck],
+                subprocess.run([ROOT/"target/release/wepp-forest-rs","run",stage_control(runs/deck)],
                                cwd=runs, env=settings, check=True, stdout=out)
             if args.calibration:
                 check_calibration(folder, deck, manifest, settings)

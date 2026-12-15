@@ -1,4 +1,5 @@
 """Replay the local six-year Palouse harvest watershed with daily peak output."""
+from convert_run import stage_control
 import argparse
 from datetime import date
 import json
@@ -39,7 +40,7 @@ def main():
             else:
                 path = folder / f"output/H{hill}.hbp"
                 with path.open("wb") as stream:
-                    result = subprocess.run([rust, "write-pass", deck, str(hill)], stdout=stream,
+                    result = subprocess.run([rust, "write-pass", stage_control(deck), str(hill)], stdout=stream,
                                             stderr=subprocess.PIPE, text=True)
                 if result.returncode:
                     path.unlink()
@@ -48,7 +49,7 @@ def main():
             report[producer] = dict(pass_production_failures=errors)
             continue
         routed = folder / "routed"
-        subprocess.run([rust, "watershed", runs / "pw0.run", routed], check=True)
+        subprocess.run([rust, "watershed", stage_control(runs / "pw0.run"), routed], check=True)
         report[producer] = {}
         for consumer, binary in consumers.items():
             lane = folder / consumer

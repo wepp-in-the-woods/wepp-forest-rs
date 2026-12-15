@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Implemented and verified | [Versioned TOML run files](20261215_toml_run_files/package.md) | Integrate [release-based run-file selection](../run-files/v1/README.md#release-metadata-and-wepppy) in WEPPpy. |
 | Enabled for paired hourly passes | [Channel sediment storage and remobilization](20261215_channel_sediment_storage/package.md) | [Blackwood precipitation and sediment calibration](20261215_channel_sediment_storage/calibration/README.md) follows the [initial exchange study](20261215_channel_sediment_storage/report.md). |
 | Evaluated | [Channel armoring by normalized shear](20261215_channel_armoring/package.md) | See the [flow distributions](20261215_channel_armoring/flow/README.md). Check sharp hillslope pulses and sustained spring channel erosion separately. |
 | Evaluated | [Blackwood channel transport](20261215_blackwood_transport/package.md) | Keep combined discharge. Check June melt timing and mobile sediment supply after bed depletion. |
@@ -35,6 +36,7 @@
 | Compared | [Lateral flow and anisotropy](20261214_anisotropy/package.md) | Confirm how daily balance should use measured horizon ratios and how hourly balance should handle legacy soils. |
 | Verified | [Daily water closure](20261214_daily_water_closure/package.md) | Include interception storage in daily audits. Largest current residual below 0.0003 mm across eight cases. |
 | Compared | [Hillslope balances since WEPP 260430](20261214_hillslope_balances/package.md) | Eight cases and two isolated fixes replayed. All five missing McMinnville PASS events were restored in the [Cedar replay](20261214_cedar_calibration/patches.md). |
+| Draft ready | [Release documentation](20261214_release_docs/package.md) | Verify packaged role metadata and notes on each release target. |
 | Implemented and verified | [Watershed runner at production scale](20261214_watershed_scale/package.md) | 1,349-hill archive byte-identical at 8 and 16 workers. Synthetic 50,000-hill peak 0.79 GB. Repeat with multi-year production passes. |
 | Implemented and verified | [Direct watershed timing](20261214_watershed_tc/package.md) | WSHTC matched with shared inputs. Trace winter and water balance differences on M4. |
 | Implemented and verified | [Direct watershed LOSS](20261214_watershed_loss/package.md) | Eight summaries read by WEPPpy. Retain the daily water and sediment checks. |

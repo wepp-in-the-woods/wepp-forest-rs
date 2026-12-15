@@ -1,0 +1,222 @@
+//! Exercise the shipped contracts through the public CLI from an unrelated cwd.
+use std::{
+    fs,
+    path::Path,
+    process::{Command, Output},
+};
+use wepp_forest_rs::runfile::{Hillslope, Watershed};
+
+const HILL: &str = include_str!("../examples/run-files/p1.run.toml");
+const WS: &str = include_str!("../examples/run-files/pw0.run.toml");
+
+fn invoke(dir: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+        .current_dir(dir)
+        .args(args)
+        .output()
+        .unwrap()
+}
+fn success(dir: &Path, args: &[&str]) {
+    let r = invoke(dir, args);
+    assert!(
+        r.status.success(),
+        "{args:?} {}",
+        String::from_utf8_lossy(&r.stderr)
+    );
+}
+
+#[test]
+fn reject_legacy_wrong_role_typos_and_invalid_ids() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("control");
+    for text in [
+        WS.to_string(),
+        include_str!("../examples/delicate-game/p1.run").to_string(),
+        HILL.replace("-v1", "-v2"),
+        HILL.replace("metric", "english"),
+        HILL.replace("hourly", "annual"),
+        HILL.replace("years = 1", "years = 0"),
+        HILL.replace("hillslope_id = 1", "hillslope_id = 0"),
+        HILL.replace("H1.hbp", "H2.hbp"),
+        HILL.replace("rst =", "rsst ="),
+        HILL.replace("p1.cli", " "),
+        format!("{HILL}\n[inputs.irrigation]\nsystem='furrow'"),
+    ] {
+        fs::write(&path, &text).unwrap();
+        assert!(Hillslope::read(&path).is_err(), "{text}");
+    }
+    for text in [
+        HILL.to_string(),
+        WS.replace("-v1", "-v2"),
+        WS.replace("hillslope_id = 1", "hillslope_id = 2"),
+        format!("{WS}\n[[inputs.hillslopes_block]]\nhillslope_id=1\npass_file='b.hbp'"),
+        WS.replace("sediment_budget.csv", "../out.csv"),
+        WS.replace("sediment_budget.csv", "water_events.csv"),
+        WS.replace("sediment_budget.csv", "bed_storage.csv"),
+        WS.replace("sediment_budget.csv", "C:\\code.csv"),
+        WS.replace("budget =", "enabled ="),
+        WS.replace("remobilization_share", "release"),
+    ] {
+        fs::write(&path, &text).unwrap();
+        assert!(Watershed::read(&path).is_err(), "{text}");
+    }
+}
+
+#[test]
+fn exchange_requires_two_finite_coefficients_and_has_no_process_switch() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("control");
+    let text = WS
+        .split("[inputs.channel_sediment]")
+        .next()
+        .unwrap()
+        .to_owned()
+        + "[[inputs.hillslopes_block]]"
+        + WS.split_once("[[inputs.hillslopes_block]]").unwrap().1;
+    let read = |params: &str| {
+        fs::write(&path, format!("{text}\n{params}")).unwrap();
+        Watershed::read(&path).map(|r| r.inputs.channel_sediment.unwrap_or_default())
+    };
+    let defaults = read("").unwrap();
+    assert_eq!((defaults.settling, defaults.release_share), (1., 1.));
+    let parse = |s: &str| read(&format!("[inputs.channel_sediment]\n{s}"));
+    for share in [0., f64::MIN_POSITIVE, 1_f64.next_down(), 1.] {
+        let p = parse(&format!(
+            "settling_factor=0\nremobilization_share={share:e}"
+        ))
+        .unwrap();
+        assert_eq!((p.settling, p.release_share), (0., share));
+    }
+    for share in ["-1e-20", "1.0000000000000002", "inf", "nan"] {
+        assert!(
+            parse(&format!(
+                "settling_factor=1.0\nremobilization_share={share}"
+            ))
+            .is_err()
+        );
+    }
+    for key in [
+        "",
+        "enabled=true",
+        "settling_factor=-1",
+        "settling_factor=nan",
+        "settling_factor=inf",
+        "settling_factor=1\nsettling_factor=2",
+    ] {
+        assert!(parse(&format!("remobilization_share=1.0\n{key}")).is_err());
+    }
+}
+
+#[test]
+fn connected_storm_reports_are_optional_and_do_not_change_routing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for name in ["run-files", "delicate-game"] {
+        let src = root.join("examples").join(name);
+        let dest = dir.join("examples").join(name);
+        fs::create_dir_all(&dest).unwrap();
+        for item in fs::read_dir(src).unwrap() {
+            let entry = item.unwrap();
+            if entry.file_type().unwrap().is_file() {
+                fs::copy(entry.path(), dest.join(entry.file_name())).unwrap();
+            }
+        }
+    }
+    let ch = dir.join("tests/fixtures/channel-runon");
+    fs::create_dir_all(&ch).unwrap();
+    for name in ["channel.man", "channel.sol"] {
+        fs::copy(
+            root.join("tests/fixtures/channel-runon").join(name),
+            ch.join(name),
+        )
+        .unwrap();
+    }
+    let base = dir.join("examples/run-files");
+    let hill = "examples/run-files/p1.run.toml";
+    let ws = "examples/run-files/pw0.run.toml";
+    let out = "examples/run-files/output";
+    success(dir, &["hillslopes", out, hill]);
+    success(dir, &["watershed", ws, out]);
+    let first = dir.join(out);
+    let budget = fs::read_to_string(first.join("sediment_budget.csv")).unwrap();
+    assert_eq!(budget.lines().count(), 366);
+    let row: Vec<f64> = budget
+        .lines()
+        .nth(1)
+        .unwrap()
+        .split(',')
+        .map(|s| s.parse().unwrap())
+        .collect();
+    assert!(row[2] > 0. && row[4] > 0. && row[6] > 0. && row[12] > 0.);
+    for name in [
+        "wepp_ui.txt",
+        "channel_sediment.txt",
+        "gwcoeff.txt",
+        "frost.txt",
+        "snow.txt",
+        "tc.txt",
+    ] {
+        fs::write(base.join(name), "invalid").unwrap();
+    }
+    let quiet = WS.split("[outputs.channel_sediment]").next().unwrap();
+    let quiet = quiet
+        .split("[inputs.channel_sediment]")
+        .next()
+        .unwrap()
+        .to_owned()
+        + "[[inputs.hillslopes_block]]"
+        + quiet.split_once("[[inputs.hillslopes_block]]").unwrap().1;
+    fs::write(dir.join(ws), &quiet).unwrap();
+    success(dir, &["watershed", ws, "quiet"]);
+    for entry in fs::read_dir(dir.join("quiet/interchange")).unwrap() {
+        let file = entry.unwrap();
+        assert!(
+            fs::read(file.path()).unwrap()
+                == fs::read(first.join("interchange").join(file.file_name())).unwrap()
+        );
+    }
+    assert_eq!(fs::read_dir(dir.join("quiet")).unwrap().count(), 1);
+    for (key, name) in [
+        ("budget", "sediment_budget.csv"),
+        ("steps", "sediment_steps.csv"),
+        ("storage", "bed_storage.csv"),
+    ] {
+        fs::write(
+            dir.join(ws),
+            format!("{quiet}\n[outputs.channel_sediment]\n{key}='custom.csv'"),
+        )
+        .unwrap();
+        success(dir, &["watershed", ws, key]);
+        assert_eq!(fs::read_dir(dir.join(key)).unwrap().count(), 2);
+        assert!(
+            fs::read(dir.join(key).join("custom.csv")).unwrap()
+                == fs::read(first.join(name)).unwrap()
+        );
+    }
+    fs::create_dir(dir.join("existing")).unwrap();
+    fs::write(dir.join("existing/custom.csv"), "prior").unwrap();
+    assert!(!invoke(dir, &["watershed", ws, "existing"]).status.success());
+    assert_eq!(
+        fs::read_to_string(dir.join("existing/custom.csv")).unwrap(),
+        "prior"
+    );
+    assert!(!dir.join("existing/interchange").exists());
+    fs::write(dir.join(hill), HILL.replace("hourly", "daily")).unwrap();
+    success(dir, &["hillslopes", "daily", hill]);
+    assert_eq!(
+        &fs::read(dir.join("daily/H1.hbp")).unwrap()[10..12],
+        &[0, 0]
+    );
+    fs::write(
+        dir.join(ws),
+        WS.replace("output/H1.hbp", "../../daily/H1.hbp"),
+    )
+    .unwrap();
+    let result = invoke(dir, &["watershed", ws, "unsupported"]);
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("require interval sediment"));
+    fs::write(dir.join(hill), HILL.split("[outputs]").next().unwrap()).unwrap();
+    success(dir, &["hillslopes", "no-pass", hill]);
+    assert!(!dir.join("no-pass/H1.hbp").exists());
+}

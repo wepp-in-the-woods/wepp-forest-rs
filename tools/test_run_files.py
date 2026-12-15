@@ -1,0 +1,91 @@
+"""Migration and packaged CLI tests. Run after cargo build --release --locked."""
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import tomllib
+import unittest
+
+from convert_run import render, stage_control
+from release_sidecars import write_pair
+
+ROOT = Path(__file__).resolve().parents[1]
+BINARY = ROOT / "target/release/wepp-forest-rs"
+
+
+class RunFiles(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.work = Path(folder.name)
+
+    def test_hill_migration(self):
+        runs = self.work / "runs"
+        shutil.copytree(ROOT / "examples/delicate-game", runs)
+        path = runs / "p1.run"
+        self.assertEqual(render(path), (runs / "p1.run.toml").read_text())
+        before = path.read_bytes()
+        (runs / "wepp_ui.txt").unlink()
+        daily = stage_control(path)
+        self.assertEqual(tomllib.loads(daily.read_text())["water_balance"], "daily")
+        self.assertEqual(before, path.read_bytes())
+        self.assertEqual(stage_control(path), daily)
+        for kind in range(1, 7):
+            fields = [["fixed"], ["depletion"], ["depletion", "fixed"]][(kind-1) % 3]
+            irrigation = "\n".join([str(kind), *fields])
+            path.write_text(before.decode().replace("0\n3\n0", irrigation + "\n3\n0"))
+            settings = tomllib.loads(render(path))["inputs"]["irrigation"]
+            self.assertEqual(settings.pop("system"), "furrow" if kind > 3 else "sprinkler")
+            self.assertEqual(settings, {key: key for key in fields})
+
+    def test_network_migration(self):
+        source = self.work / "pw0.run"
+        source.write_text("M\nYes\n1\n2\n../output/pass_pw0.txt\n1\nM\nY\n../output/H1.pass.dat\n"
+                          "w.str\nw.chn\nw.imp\nc.man\nw.slp\np1.cli\nc.sol\n0\n1\n")
+        params = self.work / "channel_sediment.txt"
+        params.write_text("settling_factor=.2\nremobilization_share=0.5 # half\n")
+        config = tomllib.loads(render(source, reports=True))
+        inputs = config["inputs"]
+        self.assertEqual(inputs["hillslopes_block"], [
+            {"hillslope_id": 1, "pass_file": "../output/H1.hbp"}])
+        self.assertEqual(inputs["channel_sediment"],
+                         {"settling_factor": .2, "remobilization_share": .5})
+        self.assertEqual(set(config["outputs"]["channel_sediment"]), {"budget", "steps", "storage"})
+        params.write_text("settling_factor=1\n")
+        with self.assertRaises(ValueError):
+            render(source)
+
+    def test_release_pair_and_packaged_storm(self):
+        name = "wepp_forest_rs_261215"
+        (self.work / (name + "_release_notes.md")).write_text("Test fixture")
+        watershed, hill = [self.work / (name + suffix) for suffix in ("", "_hill")]
+        for target in (watershed, hill):
+            shutil.copy2(BINARY, target)
+        args = (self.work, "261215", "1"*40, "fixture", "2026-12-15T12:00:00Z")
+        sidecars = write_pair(*args)
+        with self.assertRaises(FileExistsError):
+            write_pair(*args)
+        for path, role in zip(sidecars, ("watershed", "hillslope"), strict=True):
+            data = json.loads(path.read_text())
+            artifact = self.work / data["binary_name"]
+            self.assertEqual(path.name, artifact.name + ".json")
+            self.assertEqual(data["sha256"], hashlib.sha256(artifact.read_bytes()).hexdigest())
+            self.assertEqual(data["binary_role"], role)
+            self.assertEqual(data["schema"], "wepp-binary-release-metadata-v1")
+            features = data["features"]
+            self.assertIs(type(features["run_file_version"]), int)
+            self.assertEqual(features["run_file_version"], 1)
+            self.assertEqual(features["run_file_format"], "toml")
+            self.assertEqual(features["run_file_schemas"][role], f"wepp-forest-{role}-runfile-v1")
+        for folder in ("examples/run-files", "examples/delicate-game", "tests/fixtures/channel-runon"):
+            shutil.copytree(ROOT / folder, self.work / folder,
+                            ignore=shutil.ignore_patterns("output"))
+        deck = self.work / "examples/run-files"
+        output = deck / "output"
+        subprocess.run([hill, "hillslopes", output, deck / "p1.run.toml"], check=True)
+        subprocess.run([watershed, "watershed", deck / "pw0.run.toml", output], check=True)
+        self.assertTrue((output / "H1.hbp").is_file())
+        self.assertEqual(len(list((output / "interchange").glob("*.parquet"))), 19)
+        self.assertEqual(len(list(output.glob("*.csv"))), 3)

@@ -1,4 +1,5 @@
 """Run the scoped three-hill watershed from input decks into a fresh directory."""
+from convert_run import stage_control
 import argparse
 from pathlib import Path
 import shutil
@@ -60,7 +61,7 @@ def write_passes(binary, runs):
         if path.parent != runs.parent.resolve()/"output" or deck.read_text().splitlines()[5] != lines[4+3*hill]:
             raise ValueError(f"unexpected pass destination for slot {hill}")
         with path.open("xb") as stream:
-            subprocess.run([binary, "write-pass", deck, str(hill)], stdout=stream, check=True)
+            subprocess.run([binary, "write-pass", stage_control(deck), str(hill)], stdout=stream, check=True)
 
 
 def main():
@@ -78,7 +79,7 @@ def main():
     else:
         runs = assemble(args.inputs, args.destination)
     write_passes(binary, runs)
-    subprocess.run([binary, "watershed", runs/"pw0.run", runs.parent/"routed"], check=True)
+    subprocess.run([binary, "watershed", stage_control(runs/"pw0.run"), runs.parent/"routed"], check=True)
 
 
 if __name__ == "__main__":

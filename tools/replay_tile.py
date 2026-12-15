@@ -1,4 +1,5 @@
 """Full-history tile checks. Run after cargo build --release --locked."""
+from convert_run import stage_control
 import argparse
 import math
 import os
@@ -17,9 +18,10 @@ def run(folder, stem="p2", quality=False, passes=False):
     env = ENV.copy()
     if quality:
         env.update(WEPP_WQ_CONFIG=str(runs / (stem + ".wq")))
-    for output, args in [("daily.csv", ["run", stem + ".run"]),
-                         ("port.hbp", ["write-pass", stem + ".run", stem[1:]]),
-                         ("boundary.csv", ["run", stem + ".run", "--output", "boundary"])]:
+    control = stage_control(runs / (stem + ".run"))
+    for output, args in [("daily.csv", ["run", control]),
+                         ("port.hbp", ["write-pass", control, stem[1:]]),
+                         ("boundary.csv", ["run", control, "--output", "boundary"])]:
         if quality:
             ledger = "ledger.csv" if output == "daily.csv" else output + ".ledger"
             env.update(WEPP_WQ_BUDGET_FILE=str(folder / ledger))

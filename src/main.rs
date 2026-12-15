@@ -82,12 +82,14 @@ fn watershed_options(args: &[String]) -> Result<WatershedOptions, Box<dyn Error>
     })
 }
 
-const USAGE: &str = "wepp-forest-rs run DECK.run [--output daily|element|outlet|boundary|harvest] [--trace YEAR JULIAN_DAY]
-wepp-forest-rs run DECK.run --parquet OUTPUT_DIR HILL_ID
-wepp-forest-rs hillslopes OUTPUT_DIR [--write-pass [--forest-sources]] HILL_ID DECK.run [HILL_ID DECK.run ...]
-wepp-forest-rs write-pass DECK.run HILL_ID [--forest-sources] > HILL.hbp
-wepp-forest-rs watershed pw0.run OUTPUT_DIR [--threads N] [--forest-sources] [--interval-average] [--sediment daily|runoff|hourly] [--parquet]
-wepp-forest-rs pass-boundary pw0.run [--forest-sources]
+const USAGE: &str = "wepp-forest-rs run DECK.run.toml [--output daily|element|outlet|boundary|harvest] [--trace YEAR JULIAN_DAY]
+wepp-forest-rs run DECK.run.toml --parquet OUTPUT_DIR HILL_ID
+wepp-forest-rs capabilities --json
+wepp-forest-rs hillslopes OUTPUT_DIR [--forest-sources] DECK.run.toml ...
+wepp-forest-rs hillslopes OUTPUT_DIR [--write-pass [--forest-sources]] HILL_ID DECK.run.toml [HILL_ID DECK.run.toml ...]
+wepp-forest-rs write-pass DECK.run.toml HILL_ID [--forest-sources] > HILL.hbp
+wepp-forest-rs watershed pw0.run.toml OUTPUT_DIR [--threads N] [--forest-sources] [--interval-average] [--sediment daily|runoff|hourly] [--parquet]
+wepp-forest-rs pass-boundary pw0.run.toml [--forest-sources]
 wepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man
 wepp-forest-rs forcing CLIMATE.cli
 wepp-forest-rs infiltration EFFECTIVE_TIME_S PREVIOUS_M KS_M_S SUCTION_M
@@ -100,11 +102,31 @@ fn run() -> Result<(), Box<dyn Error>> {
         || env::var_os("WEPP_WQ_CARBON_FILE").is_some()
         || env::var_os("WEPP_WQ_SURFACE_FILE").is_some()
         || env::var_os("WEPP_WQ_LAYER_FILE").is_some())
-        && !matches!(args.first().map(String::as_str), Some("run" | "write-pass"))
+        && !matches!(
+            args.first().map(String::as_str),
+            Some("run" | "write-pass" | "capabilities")
+        )
     {
         return Err("WEPP-WQ requires a continuous hillslope run or write-pass".into());
     }
     match args.as_slice() {
+        [cmd, flag] if cmd == "capabilities" && flag == "--json" => {
+            use wepp_forest_rs::runfile::{HILLSLOPE, VERSION, WATERSHED};
+            println!(
+                r#"{{
+  "run_file_format": "toml",
+  "run_file_version": {VERSION},
+  "run_file_schemas": {{"hillslope":"{HILLSLOPE}", "watershed":"{WATERSHED}"}},
+  "mofe_supported": true,
+  "single_user_defined_inputs_supported": false,
+  "hbp_supported": true,
+  "hbp_schema_major": 2,
+  "hbp_schema_minor": 1,
+  "hbp_pass_family": "H*.hbp",
+  "hbp_calendar_policy": "wepp-gregorian-v1"
+}}"#
+            );
+        }
         [cmd, deck, flag, output, id] if cmd == "run" && flag == "--parquet" => {
             wepp_forest_rs::continuous::run_parquet(
                 Path::new(output),
@@ -113,6 +135,17 @@ fn run() -> Result<(), Box<dyn Error>> {
             )?;
         }
         [cmd, output, pairs @ ..] if cmd == "hillslopes" => {
+            if !pairs
+                .first()
+                .is_some_and(|s| s == "--write-pass" || s.parse::<i32>().is_ok())
+            {
+                let forest = pairs.first().is_some_and(|s| s == "--forest-sources");
+                return wepp_forest_rs::continuous::run_hillslopes(
+                    Path::new(output),
+                    &pairs[usize::from(forest)..],
+                    forest,
+                );
+            }
             let write_pass = pairs.first().is_some_and(|flag| flag == "--write-pass");
             let forest_sources =
                 write_pass && pairs.get(1).is_some_and(|s| s == "--forest-sources");

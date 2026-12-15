@@ -1,0 +1,24 @@
+# One hillslope, one year. Input files are relative to this file.
+schema = "wepp-forest-hillslope-runfile-v1"
+run_name = "Grand Lake, hillslope 1"
+unit_system = "metric"
+hillslope_id = 1
+years = 1
+water_balance = "hourly"  # "daily" would produce a daily pass.
+
+[inputs]
+management = "../delicate-game/p1.man"
+slope = "../delicate-game/p1.slp"
+climate = "p1.cli"
+soil = "../delicate-game/p1.sol"
+pmetpara = "../delicate-game/pmetpara.txt"
+
+# These are the model defaults. Omit the whole table to use them.
+[inputs.snow]
+rst = 0.0       # Rain/snow threshold (degrees C)
+newsnw = 100.0  # Fresh snow density (kg/m3)
+ssd = 250.0     # Settling density (kg/m3)
+
+[outputs]
+format = "parquet"  # Six combined hillslope tables in OUTPUT_DIR/interchange
+pass = "H1.hbp"     # Binary watershed input under OUTPUT_DIR

@@ -6,6 +6,9 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "tools"))
+from convert_run import stage_control
+
 base, work = (Path(x).resolve() for x in sys.argv[1:3])
 factors = list(map(int, sys.argv[3:]))
 env = {k: v for k, v in os.environ.items() if not k.startswith("WEPP_")}
@@ -49,7 +52,7 @@ def build(i):
         if i != "w0":
             with target.with_suffix(".tmp").open("wb") as file:
                 subprocess.run(
-                    [exe, "write-pass", f"p{i}.run", str(i)],
+                    [exe, "write-pass", stage_control(folder / "runs" / f"p{i}.run"), str(i)],
                     cwd=folder / "runs",
                     env=env,
                     stdout=file,
@@ -71,7 +74,7 @@ def route(folder):
             [
                 exe,
                 "watershed",
-                folder / "runs/pw0.run",
+                stage_control(folder / "runs/pw0.run"),
                 folder / "routed",
                 "--sediment",
                 "daily",

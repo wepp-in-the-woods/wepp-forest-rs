@@ -832,25 +832,26 @@ pub fn run(
     parquet: bool,
     threads: usize,
 ) -> Result<(), Box<dyn Error>> {
-    use openwepp_input_contract::parsers::gwcoeff;
-    let control = fs::read_to_string(deck)?;
-    let lines: Vec<_> = control.lines().map(str::trim).collect();
+    use wepp_forest_rs::runfile;
+    let run = runfile::Watershed::read(deck)?;
+    let i = &run.inputs;
+    let parquet = parquet || run.outputs.format == runfile::Format::Parquet;
+    let reports = &run.outputs.channel_sediment;
     let dir = deck.parent().unwrap_or(Path::new("."));
-    let network = super::pass_boundary::Network::open(deck, layout)?;
+    let network = super::pass_boundary::Network::open(deck, i, layout)?;
     let topology = &network.topology;
     if topology.summary.impoundment_count > 0 {
         return Err("watershed impoundment routing is unsupported".into());
     }
-    let names = &lines[lines.len() - 9..];
     let params = channel::parse_watershed_channel_from_path(
-        dir.join(names[1]),
+        dir.join(&i.channel),
         channel::WatershedChannelParseOptions {
             expected_channel_count: Some(topology.rows.len()),
             ..Default::default()
         },
     )?;
     let routing = chaninp::parse_chaninp_from_path(
-        dir.join("chan.inp"),
+        dir.join(&i.chaninp),
         chaninp::ChaninpParseOptions::strict(params.ipeak, params.nchan),
         &topology.rows.iter().map(|r| r.element_id).collect(),
     )?
@@ -866,29 +867,31 @@ pub fn run(
             "expected parabolic MC4 channels at 600 seconds with peak or timestep output".into(),
         );
     }
-    let groundwater = gwcoeff::parse_gwcoeff_from_path(
-        dir.join("gwcoeff.txt"),
-        gwcoeff::GwcoeffParseOptions::compatibility(),
-    )?;
+    let groundwater = runfile::groundwater(dir, i.gwcoeff.as_deref())?;
     let slopes = slope::parse_slope_file(
-        &dir.join(names[4]),
+        &dir.join(&i.slope),
         slope::SlopeParserOptions::compatibility(),
     )?;
     if slopes.ofes.len() != topology.rows.len() {
         return Err("channel slope count differs from network".into());
     }
     let cli = climate::parse_climate_file(
-        dir.join(names[5]),
+        dir.join(&i.climate),
         climate::ParserMode::Compatibility(Default::default()),
     )?;
     let forcing = build_forest_climate_runtime_request(&cli)?;
-    let years: i32 = names[8].parse()?;
+    let years = run.years;
+    let end_year = cli
+        .metadata
+        .ibyear
+        .checked_add(years)
+        .ok_or("simulation year overflow")?;
     let mut calendar = Vec::new();
     for d in &forcing.daily_forcing {
         let SharedClimateDailyForcing::NoBreakpoint(d) = d else {
             return Err("unsupported breakpoint climate".into());
         };
-        if d.year >= cli.metadata.ibyear + years {
+        if d.year >= end_year {
             break;
         }
         let mut j = d.day;
@@ -914,17 +917,33 @@ pub fn run(
         }
         calendar.push((d.year, u16::try_from(j)?));
     }
+    let last = end_year - 1;
+    let leap = last % 4 == 0 && (last % 100 != 0 || last % 400 == 0);
+    if calendar.last() != Some(&(last, if leap { 366 } else { 365 })) {
+        return Err("climate ended before requested years".into());
+    }
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
         .build()?;
     let (mut passes, mode) =
         crate::pass_store::PassStore::open(&network, &calendar, &pool, output, mode)?;
-    let mut inputs =
-        wepp_forest_rs::continuous::channel_water::Inputs::read(dir, names[6], names[3])?;
+    let mut inputs = wepp_forest_rs::continuous::channel_water::Inputs::read(
+        dir,
+        &i.soil,
+        &i.management,
+        i.pmetpara.as_deref(),
+        i.snow.as_ref(),
+        i.frost.as_deref(),
+    )?;
+    if !mode.stores_bed() && (reports.requested() || i.channel_sediment.is_some()) {
+        return Err(
+            "channel_sediment parameters and reports require interval sediment with hourly passes"
+                .into(),
+        );
+    }
     let exchange = mode
         .stores_bed()
-        .then(|| interval::ExchangeParameters::read(dir))
-        .transpose()?;
+        .then(|| i.channel_sediment.unwrap_or_default());
     let mut channels: Vec<ChannelState> = Vec::new();
     for (index, row) in topology.rows.iter().enumerate() {
         let plane = &slopes.ofes[index];
@@ -1033,12 +1052,13 @@ pub fn run(
         )?;
         Some((wb, ts, ebe))
     };
-    let mut diagnostics = if mode != SedimentMode::Daily && !parquet {
-        Some(interval::Diagnostics::new(output, mode)?)
+    let mut diagnostics = if reports.requested() {
+        let dir = tables.as_ref().map_or(output, |t| t.staging_directory());
+        Some(interval::Diagnostics::new(dir, reports)?)
     } else {
         None
     };
-    let timing = parquet && dir.join("tc.txt").try_exists()?;
+    let timing = parquet && run.outputs.outlet_timing;
     let mut paths = Vec::new();
     let mut results = (0..channels.len())
         .map(|_| OnceLock::new())

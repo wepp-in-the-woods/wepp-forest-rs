@@ -1,0 +1,62 @@
+# Hillslope run file v1
+
+Use one file per hillslope, including for a hillslope with several overland flow elements (OFEs). A hillslope ID identifies the entire slope. The management, slope and soil files define the OFEs in flow order. Start with the [editable example](../../../examples/run-files/p1.run.toml). See [shared fields, migration and commands](README.md).
+
+```toml
+schema = "wepp-forest-hillslope-runfile-v1"
+run_name = "Hillslope 12"
+unit_system = "metric"
+years = 3
+hillslope_id = 12
+water_balance = "hourly"
+
+[inputs]
+management = "p12.man"
+slope = "p12.slp"
+climate = "p12.cli"
+soil = "p12.sol"
+pmetpara = "pmetpara.txt"
+gwcoeff = "gwcoeff.txt"
+
+[outputs]
+format = "parquet"
+pass = "H12.hbp"
+```
+
+| Key | How to set it |
+| --- | --- |
+| `hillslope_id` | Required positive integer. IDs must be unique in a batch. Use the same ID in the receiving watershed. |
+| `water_balance` | Required `"hourly"` or `"daily"`. Hourly uses hourly runoff and event sediment on single and multiple OFEs. Daily uses daily water balance. |
+| `outputs.format` | Optional. `"parquet"` is the supported batch format and default. |
+| `outputs.pass` | Optional. Use exactly `H<ID>.hbp` to create a routing pass in the output directory. Omit for tables alone. Hourly passes use paired HBP 2.1. Daily passes use HBP 2.0. |
+
+## Additional inputs
+
+For irrigation add the following table. Choose `"sprinkler"` or `"furrow"`. Give `fixed` for dates, `depletion` for a soil water trigger, or both in either order. Omit the entire table for rainfed management. Dates in schedules use simulation years. Furrow operation is limited to steady supply on a single cropland OFE with positive ridge height.
+
+```toml
+[inputs.irrigation]
+system = "furrow"
+fixed = "furrow.fix"
+depletion = "furrow.dep"
+```
+
+For RAP cover, add this table. The `cover` path is required within the table. The optional Gregorian `firedate` and `simulated_fire` value preserve the corresponding native fire inputs. Defaults are no fire date and `false`. Omit the table for ordinary management.
+
+```toml
+[inputs.rap]
+cover = "p12.cov"
+firedate = "firedate.txt"
+simulated_fire = false
+```
+
+## Run and check
+
+```sh
+wepp-forest-rs hillslopes output runs/p12.run.toml runs/p13.run.toml
+wepp-forest-rs run runs/p12.run.toml --output daily > daily.csv
+```
+
+`hillslopes` combines six tables in ID order in `output/interchange`. Each requested pass is produced in the same simulation. Check dates, areas and runoff volume in `H.wat` and `H.pass`. The `H.pass.parquet` table is a report. Routing consumes the binary HBP.
+
+The separate `run` command streams a single CSV view to stdout, defaulting to `daily`. Other views are `element`, `outlet`, `boundary` and `harvest`. It does not publish batch outputs. For controlled replays, `run FILE --parquet DIR ID` writes tables only, `write-pass FILE ID` writes one HBP to stdout, and numeric `hillslopes DIR [--write-pass] ID FILE ...` explicitly overrides batch IDs and pass selection. These commands all require TOML. Use `--forest-sources` only for the separate SRC3 comparison layout.

@@ -1,4 +1,5 @@
 """Stage pinned WQ controls, optionally compare native ledgers."""
+from convert_run import stage_control
 import argparse
 import csv
 import math
@@ -344,7 +345,7 @@ def main():
             runs = folder/"runs"
             deck = stem+".run"
             manifest = stem+".wq"
-            cmd = [binary, "run", deck]
+            cmd = [binary, "run", stage_control(runs/deck)]
             if args.native:
                 copy = work/(case+"-native")
                 shutil.copytree(folder, copy)
@@ -505,7 +506,7 @@ def main():
         assert old in text
         path.write_text(text.replace(old, new, 1))
         invalid = dict(env, WEPP_WQ_CONFIG="p1.wq", WEPP_WQ_BUDGET_FILE=str(work/(name+new.replace("/", "_")+".bad")))
-        result = subprocess.run([binary, "run", "p1.run"], cwd=runs, env=invalid, capture_output=True)
+        result = subprocess.run([binary, "run", stage_control(runs/"p1.run")], cwd=runs, env=invalid, capture_output=True)
         path.write_text(text)
         assert result.returncode and b"panic" not in result.stderr and not result.stdout, (name, result.stderr)
     print("WQ histories and invalid inputs verified")

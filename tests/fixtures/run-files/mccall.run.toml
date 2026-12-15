@@ -1,0 +1,23 @@
+schema = "wepp-forest-hillslope-runfile-v1"
+run_name = "p25"
+unit_system = "metric"
+hillslope_id = 25
+water_balance = "hourly"
+years = 10
+
+[inputs]
+management = "../../../diagnostics/hillslopes/cloud/am/amateurish-regimentation/wepp/runs/p25.man"
+slope = "../../../diagnostics/hillslopes/cloud/am/amateurish-regimentation/wepp/runs/p25.slp"
+climate = "../../../diagnostics/hillslopes/cloud/am/amateurish-regimentation/wepp/runs/p25.cli"
+soil = "../../../diagnostics/hillslopes/cloud/am/amateurish-regimentation/wepp/runs/p25.sol"
+pmetpara = "../../../diagnostics/hillslopes/cloud/am/amateurish-regimentation/wepp/runs/pmetpara.txt"
+gwcoeff = "../../../diagnostics/hillslopes/cloud/am/amateurish-regimentation/wepp/runs/gwcoeff.txt"
+
+[inputs.snow]
+rst = 32.0
+newsnw = 6243.0
+ssd = 15610.0
+
+[outputs]
+format = "parquet"
+pass = "H25.hbp"

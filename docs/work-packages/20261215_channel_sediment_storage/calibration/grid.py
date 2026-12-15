@@ -7,6 +7,9 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "tools"))
+from convert_run import render
+
 base, work = [Path(x).resolve() for x in sys.argv[1:3]]
 p = int((work / "selected").read_text())
 env = {k: v for k, v in os.environ.items() if not k.startswith("WEPP_")}
@@ -38,6 +41,8 @@ def run(row):
     if not (root / "output").exists():
         (root / "output").symlink_to(src / "output")
     for path in (src / "runs").iterdir():
+        if path.suffix == ".toml" or path.name == "channel_sediment.txt":
+            continue
         if (
             not path.name.startswith("pw0.")
             and path.suffix != ".txt"
@@ -51,15 +56,17 @@ def run(row):
             dst.write_text(txt.replace("1e-06 19.0", f"{k * 1e-6:.12g} {t:g}"))
         elif not dst.exists():
             dst.symlink_to(path)
-    (dest / "channel_sediment.txt").write_text(
-        f"settling_factor = {d:g}\nremobilization_share = {r:g}\n"
+    control = dest / "pw0.run.toml"
+    control.write_text(
+        render(dest / "pw0.run", text_output=True, reports=True)
+        + f"\n[inputs.channel_sediment]\nsettling_factor = {d}\nremobilization_share = {r}\n"
     )
     with (root / "log").open("w") as log:
         subprocess.run(
             [
                 work / "model",
                 "watershed",
-                dest / "pw0.run",
+                control,
                 root / "out",
                 "--threads",
                 "4",

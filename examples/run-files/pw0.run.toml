@@ -1,0 +1,36 @@
+# Route the pass produced by p1.run.toml. Use examples/run-files/output
+# as the hillslope output directory for this example.
+schema = "wepp-forest-watershed-runfile-v1"
+run_name = "Grand Lake, one channel"
+unit_system = "metric"
+years = 1
+
+[inputs]
+structure = "pw0.str"
+channel = "pw0.chn"
+management = "../../tests/fixtures/channel-runon/channel.man"
+slope = "pw0.slp"
+climate = "p1.cli"
+soil = "../../tests/fixtures/channel-runon/channel.sol"
+chaninp = "chan.inp"
+pmetpara = "../delicate-game/pmetpara.txt"
+
+# Both values are dimensionless. Omit this table for the same defaults.
+[inputs.channel_sediment]
+settling_factor = 1.0       # Multiply effective settling area
+remobilization_share = 1.0  # Fraction of erosion budget available to deposits first
+
+# Repeat this block once per hillslope. The structure defines connections.
+[[inputs.hillslopes_block]]
+hillslope_id = 1
+pass_file = "output/H1.hbp"
+
+[outputs]
+format = "parquet"
+
+# Remove individual lines to skip reports. Removing all three saves disk space
+# without changing deposition, remobilization or the standard outlet results.
+[outputs.channel_sediment]
+budget = "sediment_budget.csv"  # Network balance, daily
+storage = "bed_storage.csv"     # Reach and network stocks by class, daily
+steps = "sediment_steps.csv"    # Outlet, every 600 seconds

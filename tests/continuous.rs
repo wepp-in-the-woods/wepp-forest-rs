@@ -3,7 +3,10 @@ use std::process::Command;
 
 #[test]
 fn carries_snow_and_soil_across_years_from_run_control() {
-    let deck = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/delicate-game/p1.run");
+    let deck = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/examples/delicate-game/p1.run.toml"
+    );
     let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .args(["run", deck])
         .output()
@@ -43,7 +46,10 @@ fn carries_snow_and_soil_across_years_from_run_control() {
 
 #[test]
 fn scheduled_element_precipitation_matches_forest_rain_partition() {
-    let deck = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/delicate-game/p1.run");
+    let deck = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/examples/delicate-game/p1.run.toml"
+    );
     let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .args(["run", deck, "--output", "element"])
         .output()
@@ -74,7 +80,7 @@ fn established_perennial_consolidates_before_the_first_storm() {
     let deck = env::temp_dir().join(format!("wepp-perennial-{}-{nonce}", std::process::id()));
     fs::create_dir(&deck).unwrap();
     for name in [
-        "p1.run",
+        "p1.run.toml",
         "p1.sol",
         "p1.slp",
         "pmetpara.txt",
@@ -98,14 +104,21 @@ fn established_perennial_consolidates_before_the_first_storm() {
     fs::write(deck.join("p1.cli"), climate).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .arg("run")
-        .arg(deck.join("p1.run"))
+        .arg(deck.join("p1.run.toml"))
         .output()
         .unwrap();
-    // Removing the hourly sentinel must leave the original IRS peak intact.
-    fs::remove_file(deck.join("wepp_ui.txt")).unwrap();
+    // Explicit daily mode must restore the IRS peak despite the old sentinel.
+    let file = deck.join("p1.run.toml");
+    fs::write(
+        &file,
+        fs::read_to_string(&file)
+            .unwrap()
+            .replace("hourly", "daily"),
+    )
+    .unwrap();
     let daily = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .arg("run")
-        .arg(deck.join("p1.run"))
+        .arg(deck.join("p1.run.toml"))
         .output()
         .unwrap();
     fs::remove_dir_all(deck).unwrap();
@@ -152,10 +165,14 @@ fn forcing_validation_ends_with_the_requested_calendar_year() {
         climate.replace("189. -11.3", "189. NaN"),
     )
     .unwrap();
-    let control = fs::read_to_string(example.join("p1.run")).unwrap();
+    let control = fs::read_to_string(example.join("p1.run.toml")).unwrap();
     let run = |years| {
-        let path = deck.join("p1.run");
-        fs::write(&path, control.replace("\n3\n0", &format!("\n{years}\n0"))).unwrap();
+        let path = deck.join("p1.run.toml");
+        fs::write(
+            &path,
+            control.replace("years = 3", &format!("years = {years}")),
+        )
+        .unwrap();
         Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
             .arg("run")
             .arg(path)
@@ -179,7 +196,7 @@ fn forcing_validation_ends_with_the_requested_calendar_year() {
 fn mccall_bare_ground_snow_releases_the_storm_only_once() {
     let deck = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/diagnostics/hillslopes/cloud/am/amateurish-regimentation/wepp/runs/p25.run"
+        "/tests/fixtures/run-files/mccall.run.toml"
     );
     let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .args(["run", deck])

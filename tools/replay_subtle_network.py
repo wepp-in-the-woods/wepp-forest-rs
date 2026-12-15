@@ -1,4 +1,5 @@
 """Replay the original 37-hill subtle-shipowner watershed from a local WEPPcloud archive."""
+from convert_run import stage_control
 import argparse
 import csv
 from datetime import date
@@ -129,7 +130,7 @@ def main():
     reference(dest / "wepp_261207", deck, "WATERSHED", dest / "pw0.log")
     boundary = dest / "boundary.csv"
     with boundary.open("wb") as stream:
-        subprocess.run([rust, "pass-boundary", deck], stdout=stream, check=True)
+        subprocess.run([rust, "pass-boundary", stage_control(deck)], stdout=stream, check=True)
     report = boundaries(runs, boundary)
     with (dest / "output/ebe_pw0.txt").open() as stream:
         events = [line.split() for line in stream if line.split() and line.split()[0].isdigit()]
@@ -145,7 +146,7 @@ def main():
             for hill in range(1, 38):
                 path = folder / f"output/H{hill}.hbp"
                 with path.open("wb") as stream:
-                    result = subprocess.run([rust, "write-pass", rust_runs / f"p{hill}.run", str(hill)],
+                    result = subprocess.run([rust, "write-pass", stage_control(rust_runs / f"p{hill}.run"), str(hill)],
                                             stdout=stream, stderr=subprocess.PIPE, text=True)
                 if result.returncode:
                     path.unlink()
@@ -154,7 +155,7 @@ def main():
                 report[producer] = dict(pass_production_failures=errors)
                 continue
         routed = folder / "routed"
-        subprocess.run([rust, "watershed", folder / "runs/pw0.run", routed], check=True)
+        subprocess.run([rust, "watershed", stage_control(folder / "runs/pw0.run"), routed], check=True)
         report[producer] = {}
         if producer == "forest":
             # QINF on 1992/268 used the 2337.30005 m connected path at

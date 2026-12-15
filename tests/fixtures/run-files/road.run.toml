@@ -1,0 +1,23 @@
+schema = "wepp-forest-hillslope-runfile-v1"
+run_name = "p1"
+unit_system = "metric"
+hillslope_id = 1
+water_balance = "hourly"
+years = 16
+
+[inputs]
+management = "../../../diagnostics/hillslopes/roads/mcminnville/p1.man"
+slope = "../../../diagnostics/hillslopes/roads/mcminnville/p1.slp"
+climate = "../../../diagnostics/hillslopes/roads/mcminnville/p1.cli"
+soil = "../../../diagnostics/hillslopes/roads/mcminnville/p1.sol"
+pmetpara = "../../../diagnostics/hillslopes/roads/mcminnville/pmetpara.txt"
+gwcoeff = "../../../diagnostics/hillslopes/roads/mcminnville/gwcoeff.txt"
+
+[inputs.snow]
+rst = -2.0
+newsnw = 100.0
+ssd = 250.0
+
+[outputs]
+format = "parquet"
+pass = "H1.hbp"

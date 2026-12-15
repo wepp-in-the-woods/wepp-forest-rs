@@ -13,7 +13,7 @@ mod hourly;
 mod interception;
 mod irrigation;
 mod parquet;
-pub use parquet::{run_parquet, run_parquet_with_sources};
+pub use parquet::{run_hillslopes, run_parquet, run_parquet_with_sources};
 mod perennial;
 mod plant;
 mod portable;
@@ -28,9 +28,7 @@ use crate::event;
 use openwepp_climate_runtime_adapter::{
     SharedClimateDailyForcing, build_forest_climate_runtime_request,
 };
-use openwepp_input_contract::parsers::{
-    climate, gwcoeff, management::*, pmetpara, slope, snow, soil as input, wepp_ui,
-};
+use openwepp_input_contract::parsers::{climate, management::*, pmetpara, slope, soil as input};
 use std::{error::Error, fs, io::Write, path::Path};
 
 #[derive(Clone, Copy)]
@@ -236,56 +234,38 @@ pub fn run_output(
     mode: Output,
     out: &mut impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    simulate(path, trace, mode, out, None)
+    simulate(
+        path,
+        &crate::runfile::Hillslope::read(path)?,
+        trace,
+        mode,
+        out,
+        None,
+    )
 }
 
 fn simulate(
     path: &Path,
+    run: &crate::runfile::Hillslope,
     trace: Option<(usize, i32)>,
     mode: Output,
     out: &mut impl Write,
     mut reports: Option<&mut parquet::Hill>,
 ) -> Result<(), Box<dyn Error>> {
-    let control = fs::read_to_string(path)?;
-    let lines: Vec<_> = control
-        .lines()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .collect();
-    if lines.len() < 12 || lines.get(2..4) != Some(&["1", "1"][..]) {
-        return Err("expected a continuous hillslope run control".into());
-    }
-    let (files, fixed, depletion, years, furrows) = match lines.as_slice() {
-        [files @ .., "0", years, "0"] => (files, None, None, years, false),
-        [files @ .., kind @ ("1" | "4"), fix, years, "0"] => {
-            (files, Some(*fix), None, years, *kind == "4")
-        }
-        [files @ .., kind @ ("2" | "5"), dep, years, "0"] => {
-            (files, None, Some(*dep), years, *kind == "5")
-        }
-        [files @ .., kind @ ("3" | "6"), dep, fix, years, "0"] => {
-            (files, Some(*fix), Some(*dep), years, *kind == "6")
-        }
-        _ => {
-            return Err(
-                "expected a single hillslope block with irrigation option 0 through 6".into(),
-            );
-        }
-    };
-    let [.., man, slp, cli, sol] = files else {
-        return Err("missing hillslope inputs".into());
-    };
-    let irrigated = fixed.is_some() || depletion.is_some();
-    let years = years.parse::<usize>()?;
+    use crate::runfile::{self, Balance, System};
     let dir = path.parent().unwrap_or(Path::new("."));
-    let hourly_balance = wepp_ui::parse_wepp_ui_from_path(
-        dir.join("wepp_ui.txt"),
-        wepp_ui::WeppUiParserOptions {
-            mode: wepp_ui::WeppUiParserMode::Compatibility,
-            ..Default::default()
-        },
-    )?
-    .wepp_ui_file_present;
+    let years = run.years as usize;
+    let hourly_balance = run.water_balance == Balance::Hourly;
+    let i = &run.inputs;
+    let cli = &i.climate;
+    let irrigated = i.irrigation.is_some();
+    let (fixed, depletion, furrows) = i.irrigation.as_ref().map_or((None, None, false), |s| {
+        (
+            s.fixed.as_deref(),
+            s.depletion.as_deref(),
+            s.system == System::Furrow,
+        )
+    });
     let mut climate = climate::parse_climate_file(
         dir.join(cli),
         climate::ParserMode::Compatibility(Default::default()),
@@ -304,44 +284,36 @@ fn simulate(
         climate.daily_records.truncate(end);
     }
     let forcing = build_forest_climate_runtime_request(&climate)?;
-    let slope =
-        slope::parse_slope_file(&dir.join(slp), slope::SlopeParserOptions::compatibility())?;
+    let slope = slope::parse_slope_file(
+        &dir.join(&i.slope),
+        slope::SlopeParserOptions::compatibility(),
+    )?;
     let profile = input::parse_soil(
-        &fs::read_to_string(dir.join(sol))?,
+        &fs::read_to_string(dir.join(&i.soil))?,
         input::SoilParserOptions {
             mode: input::ParserMode::Compatibility,
             allow_legacy_aliases: true,
             ..Default::default()
         },
     )?;
-    let mg = parse_management_from_path(dir.join(man), ParseMode::Compatibility)?;
+    let mg = parse_management_from_path(dir.join(&i.management), ParseMode::Compatibility)?;
     if mg.topology_count != slope.ofes.len() || profile.ofes.len() != slope.ofes.len() || years == 0
     {
         return Err("management rotation does not cover this hillslope run".into());
     }
     let rap_run = rap::Run::read(
         dir,
-        sol,
+        i.rap.as_ref(),
         climate.metadata.ibyear,
         years,
         slope.ofes.len(),
         mg.registries.plants.len(),
     )?;
     let schedule = irrigation::Schedule::read(dir, fixed, depletion, slope.ofes.len(), furrows)?;
-    let mut pm = pmetpara::parse_pmetpara_file(
-        dir.join("pmetpara.txt"),
-        pmetpara::PmetparaParseOptions {
-            mode: pmetpara::ParseMode::Compatibility,
-            require_sidecar: false,
-        },
-    )?;
-    let snow_params = snow::parse_snow_file(
-        dir.join("snow.txt"),
-        snow::SnowParseOptions {
-            mode: snow::ParseMode::Compatibility,
-        },
-    )?;
-
+    let mut pm = runfile::pm(dir, i.pmetpara.as_deref())?;
+    let snow_params = runfile::snow(i.snow.as_ref())?;
+    let frost_params = runfile::frost(dir, i.frost.as_deref())?;
+    let config = runfile::groundwater(dir, i.gwcoeff.as_deref())?;
     let pass_id = match mode {
         Output::Pass(id) | Output::ForestPass(id) => Some(id),
         _ => None,
@@ -423,14 +395,10 @@ fn simulate(
         let estimated_surface_ks = profile.datver == input::SoilDatver::V2006_2
             && profile.ofes.iter().any(|ofe| ofe.avke <= 0.);
         let mut frost = if profile.ksflag || estimated_surface_ks {
-            use openwepp_input_contract::parsers::frost as params;
             Some(frost::Frost::new(
                 &column,
                 &climate.monthly,
-                params::parse_frost_from_path(
-                    dir.join("frost.txt"),
-                    params::ParseMode::Compatibility,
-                )?,
+                frost_params.clone(),
             ))
         } else {
             None
@@ -1809,10 +1777,6 @@ fn simulate(
     let mut previous_seepage = 0.;
     let mut groundwater_rates = None;
     if pass_records || mode == Output::Boundary {
-        let config = gwcoeff::parse_gwcoeff_from_path(
-            dir.join("gwcoeff.txt"),
-            gwcoeff::GwcoeffParseOptions::compatibility(),
-        )?;
         if let (Some(depth), Some(base), Some(seepage)) =
             (config.igwstrd, config.bfcoeff, config.dscoeff)
         {
@@ -2223,7 +2187,7 @@ fn simulate(
         writer.finish(
             out,
             id,
-            lines[5],
+            &format!("H{id}.hbp"),
             cli,
             climate.metadata.ibyear,
             slope.ofes.len() as u16,

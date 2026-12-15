@@ -13,30 +13,19 @@ pub struct Network {
 }
 
 impl Network {
-    pub fn open(deck: &Path, event_layout: hbp::EventLayout) -> Result<Self, Box<dyn Error>> {
-        let control = fs::read_to_string(deck)?;
-        let lines: Vec<_> = control.lines().map(str::trim).collect();
-        if lines.get(2..4) != Some(&["1", "2"]) {
-            return Err("expected continuous watershed run".into());
-        }
-        let nhill: usize = lines
-            .get(4)
-            .ok_or("missing hillslope count")?
-            .parse()
-            .map_err(|_| "expected watershed control with binary hillslope passes")?;
-        let tail = lines
-            .len()
-            .checked_sub(9)
-            .ok_or("missing watershed inputs")?;
-        if nhill == 0 || tail < 5 || nhill > (tail - 5) / 3 {
-            return Err("incomplete hillslope pass list".into());
-        }
+    pub fn open(
+        deck: &Path,
+        inputs: &wepp_forest_rs::runfile::WatershedInputs,
+        event_layout: hbp::EventLayout,
+    ) -> Result<Self, Box<dyn Error>> {
         let dir = deck.parent().unwrap_or(Path::new("."));
-        let passes = lines[5..5 + 3 * nhill]
-            .chunks_exact(3)
-            .map(|slot| dir.join(slot[2]))
+        let nhill = inputs.hillslopes_block.len();
+        let passes = inputs
+            .hillslopes_block
+            .iter()
+            .map(|h| dir.join(&h.pass_file))
             .collect();
-        let source = fs::read_to_string(dir.join(lines[tail]))?;
+        let source = fs::read_to_string(dir.join(&inputs.structure))?;
         let rows = source
             .lines()
             .map(str::trim)
@@ -87,7 +76,8 @@ pub fn read(
     out: &mut impl Write,
     layout: hbp::EventLayout,
 ) -> Result<(), Box<dyn Error>> {
-    let network = Network::open(deck, layout)?;
+    let run = wepp_forest_rs::runfile::Watershed::read(deck)?;
+    let network = Network::open(deck, &run.inputs, layout)?;
     writeln!(
         out,
         "year,day,element,hill,surface_m3,lateral_m3,baseflow_m3,sediment_kg"

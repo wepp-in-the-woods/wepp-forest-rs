@@ -1,4 +1,5 @@
 """Rebuild both three-hill references and compare physical daily pass fluxes."""
+from convert_run import stage_control
 import argparse
 import csv
 import os
@@ -131,13 +132,13 @@ def main():
             simulate(deck.name, BINARY, "HILLSLOPE")
             csvpath = work/f"rust-H{hill}.csv"
             with csvpath.open("w") as stream:
-                subprocess.run([rust, "run", deck, "--output", "boundary"], stdout=stream, check=True)
+                subprocess.run([rust, "run", stage_control(deck), "--output", "boundary"], stdout=stream, check=True)
             with csvpath.open() as stream:
                 for row in csv.DictReader(stream):
                     record_hill(actual, row, hill)
         simulate("pw0.run", BINARY.removesuffix("_hill"), "WATERSHED")
         with (work/"pass.csv").open("w") as stream:
-            subprocess.run([rust, "pass-boundary", runs/"pw0.run"], stdout=stream, check=True)
+            subprocess.run([rust, "pass-boundary", stage_control(runs/"pw0.run")], stdout=stream, check=True)
         with (work/"pass.csv").open() as stream:
             reference = {}
             for row in csv.DictReader(stream):
@@ -208,7 +209,7 @@ def main():
                 for hill in range(1, 4):
                     shutil.copyfile(work/f"output/H{hill}.hbp", lane/f"output/H{hill}.hbp")
             with (lane/"frost.trace").open("w") as trace:
-                subprocess.run([rust, "watershed", lr/"pw0.run", lane/"routed"], check=True,
+                subprocess.run([rust, "watershed", stage_control(lr/"pw0.run"), lane/"routed"], check=True,
                                env={**env, "WEPP_CHANNEL_FROST_TRACE": "1",
                                     "WEPP_CHANNEL_RECESSION_TRACE": "1"}, stderr=trace)
             check_frost(lane, work, runon)

@@ -1,4 +1,5 @@
 """Time fresh Linux hillslope processes on verified, isolated archive copies."""
+from convert_run import stage_control
 import argparse
 import calendar
 import csv
@@ -90,6 +91,7 @@ def measure(folder, row, mode, model, binary):
     stats = folder / "time"
     cmd = ["/usr/bin/time", "-o", stats, "-f", "%M %U %S", binary]
     if rust:
+        args[1] = stage_control(deck)
         cmd.extend(args)
     console = product if rust else folder / "console"
     with deck.open("rb") as control, log.open("wb") as messages, console.open("wb") as stdout:

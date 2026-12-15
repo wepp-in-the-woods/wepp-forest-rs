@@ -26,7 +26,7 @@ if not (root / "completed").exists():
     (runs / "chan.inp").write_text("1 600\n0\n4\n892 600 605 674\n")
     env = {k: v for k, v in os.environ.items() if not k.startswith("WEPP_")}
     subprocess.run(
-        [work / "model", "watershed", runs / "pw0.run", out, "--threads", "6"],
+        [work / "model", "watershed", runs / "pw0.run.toml", out, "--threads", "6"],
         check=True,
         env=env,
     )

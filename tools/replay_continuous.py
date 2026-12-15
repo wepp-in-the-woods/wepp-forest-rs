@@ -1,4 +1,5 @@
 """Replay both continuous hillslopes from pinned inputs and compare daily WAT rows."""
+from convert_run import stage_control
 import argparse
 import ast
 import csv
@@ -129,7 +130,7 @@ def main():
         if "WEPP COMPLETED HILLSLOPE SIMULATION SUCCESSFULLY" not in (work/"forest.log").read_text():
             raise ValueError(f"incomplete reference run {n}")
         with (work/"rust.csv").open("w") as out, (work/"trace.txt").open("w") as trace:
-            subprocess.run([ROOT/"target/release/wepp-forest-rs", "run", runs/deck, "--trace", "1", "94"],
+            subprocess.run([ROOT/"target/release/wepp-forest-rs", "run", stage_control(runs/deck), "--trace", "1", "94"],
                            cwd=ROOT, stdout=out, stderr=trace, check=True)
         with (work/"rust.csv").open() as src:
             reader = csv.DictReader(src)

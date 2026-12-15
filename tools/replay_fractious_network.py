@@ -1,4 +1,5 @@
 """Replay the unchanged 1986–2024 fractious-injustice watershed, including incomplete Rust histories."""
+from convert_run import stage_control
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
@@ -38,7 +39,7 @@ def build_passes(folder, source, binary, native, jobs):
             else:
                 shard = folder / "output" / f"H{i}.hbp"
                 with shard.open("xb") as stream:
-                    result = subprocess.run([binary, "write-pass", deck, str(i)], cwd=work,
+                    result = subprocess.run([binary, "write-pass", stage_control(deck), str(i)], cwd=work,
                                             stdout=stream, stderr=subprocess.PIPE, text=True)
                 if result.returncode:
                     shard.unlink()
@@ -69,7 +70,7 @@ def native_summary(folder):
 
 def compare_consumer(rust, folder, native, candidate):
     routed = folder / "routed"
-    result = subprocess.run([rust, "watershed", folder / "runs/pw0.run", routed],
+    result = subprocess.run([rust, "watershed", stage_control(folder / "runs/pw0.run"), routed],
                             stderr=subprocess.PIPE, text=True)
     partial = None
     report = {"reference": native_summary(native)}

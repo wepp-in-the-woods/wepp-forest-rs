@@ -3,7 +3,7 @@
 use super::*;
 #[path = "channel_storage.rs"]
 mod storage;
-pub(super) use storage::{ExchangeParameters, Inventory};
+pub(super) use storage::Inventory;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum SedimentMode {
@@ -259,32 +259,36 @@ struct Totals {
     balance: f64,
 }
 pub(super) struct Diagnostics {
-    daily: BufWriter<fs::File>,
-    series: BufWriter<fs::File>,
+    daily: Option<BufWriter<fs::File>>,
+    series: Option<BufWriter<fs::File>>,
     totals: Totals,
     pub(super) storage: Option<storage::Report>,
 }
 impl Diagnostics {
-    pub(super) fn new(output: &Path, mode: SedimentMode) -> std::io::Result<Self> {
-        let mut daily = BufWriter::new(fs::File::create(output.join("sediment_budget.csv"))?);
-        let mut series = BufWriter::new(fs::File::create(output.join("sediment_steps.csv"))?);
-        let storage = mode
-            .stores_bed()
-            .then(|| storage::Report::new(output))
+    pub(super) fn new(
+        output: &Path,
+        reports: &wepp_forest_rs::runfile::Reports,
+    ) -> std::io::Result<Self> {
+        let open = |name: &String| fs::File::create_new(output.join(name)).map(BufWriter::new);
+        let mut daily = reports.budget.as_ref().map(open).transpose()?;
+        let mut series = reports.steps.as_ref().map(open).transpose()?;
+        let storage = reports
+            .storage
+            .as_ref()
+            .map(|name| storage::Report::new(&output.join(name)))
             .transpose()?;
-        writeln!(
-            daily,
-            "year,day,hills_kg,detached_kg,deposited_kg,dry_deposit_kg,outlet_kg,residual_kg,max_class_error_kg,negative_coeff_reaches,negative_raw_reaches,water_residual_m3{}",
-            if storage.is_some() {
-                ",released_kg"
-            } else {
-                ""
-            }
-        )?;
-        writeln!(
-            series,
-            "year,day,element,end_s,mean_m3_s,class1_kg,class2_kg,class3_kg,class4_kg,class5_kg"
-        )?;
+        if let Some(file) = &mut daily {
+            writeln!(
+                file,
+                "year,day,hills_kg,detached_kg,deposited_kg,dry_deposit_kg,outlet_kg,residual_kg,max_class_error_kg,negative_coeff_reaches,negative_raw_reaches,water_residual_m3,released_kg"
+            )?;
+        }
+        if let Some(file) = &mut series {
+            writeln!(
+                file,
+                "year,day,element,end_s,mean_m3_s,class1_kg,class2_kg,class3_kg,class4_kg,class5_kg"
+            )?;
+        }
         Ok(Self {
             daily,
             series,
@@ -320,27 +324,29 @@ impl Diagnostics {
         day: &ReachSediment,
     ) -> std::io::Result<()> {
         let t = std::mem::take(&mut self.totals);
-        write!(
-            self.daily,
-            "{year},{j},{},{},{},{},{},{},{},{},{},{}",
-            t.local,
-            t.det,
-            t.dep,
-            t.dry,
-            day.export_kg,
-            t.local + t.det + t.released - t.dep - day.export_kg,
-            t.residual,
-            t.negative,
-            t.raw,
-            t.balance
-        )?;
-        if self.storage.is_some() {
-            write!(self.daily, ",{}", t.released)?;
+        if let Some(daily) = &mut self.daily {
+            write!(
+                daily,
+                "{year},{j},{},{},{},{},{},{},{},{},{},{}",
+                t.local,
+                t.det,
+                t.dep,
+                t.dry,
+                day.export_kg,
+                t.local + t.det + t.released - t.dep - day.export_kg,
+                t.residual,
+                t.negative,
+                t.raw,
+                t.balance
+            )?;
+            writeln!(daily, ",{}", t.released)?;
         }
-        writeln!(self.daily)?;
+        let Some(series) = &mut self.series else {
+            return Ok(());
+        };
         for (i, [a, b, c, d, e]) in steps.load.iter().enumerate() {
             writeln!(
-                self.series,
+                series,
                 "{year},{j},{element},{},{},{a},{b},{c},{d},{e}",
                 (i + 1) * DT as usize,
                 mean(out[i], out[i + 1])
@@ -352,8 +358,10 @@ impl Diagnostics {
         if let Some(storage) = self.storage {
             storage.flush()?;
         }
-        self.daily.flush()?;
-        self.series.flush()
+        for file in self.daily.iter_mut().chain(&mut self.series) {
+            file.flush()?;
+        }
+        Ok(())
     }
 }
 

@@ -98,6 +98,8 @@ Use Rust fa2d8a371cdccb4abfd1366c36e5608a3b18e50b plus this work package. No nat
 bash docs/work-packages/20261215_channel_sediment_storage/calibration/run.sh "$STUDY/black" "$NEW_WORK"
 ```
 
+The current replay translates the archived positional controls into TOML in scratch. Each trial records both exchange coefficients and its three requested CSVs in [the watershed run file](../../../run-files/v1/watershed.md). Use a fresh directory. The original study used the older controls.
+
 [run.sh](run.sh) builds a release executable. [precip.py](precip.py) regenerates passes, [flow.py](flow.py) selects precipitation and [grid.py](grid.py) stages channel overrides in scratch. [evaluate.py](evaluate.py) checks daily water, peak, class carryover, provenance, original hillslope loads and mass closure. [check.py](check.py) compares individual climate records and independently integrates all five outlet classes over 683,856 intervals for the selection. [replay.py](replay.py) repeats that selection with six workers and three more reported reaches. [sources.py](sources.py) aggregates event origins. [stability.py](stability.py) reranks the training cases. [plot.py](plot.py) generates the two figures. The CSV files record 12 significant digits. The checks read full-precision model files.
 
 The first 18 storage cases used the explicit hourly timing option during development. The remaining runs and selected replay used automatic detection. The unscaled unit-coefficient case reproduced all files from the initial storage trial byte for byte. Interrupted runs were isolated and restarted from 1980. The workspace suite passed 453 tests with three external-fixture tests ignored.

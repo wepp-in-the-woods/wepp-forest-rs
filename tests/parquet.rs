@@ -55,7 +55,10 @@ fn values<'a>(batch: &'a RecordBatch, name: &str) -> &'a [f64] {
     col::<Float64Array>(batch, name).values()
 }
 
-const P1: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/delicate-game/p1.run");
+const P1: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/examples/delicate-game/p1.run.toml"
+);
 
 #[test]
 fn dry_hills_combine_by_id_without_padding_or_empty_schema_loss() {
@@ -112,7 +115,7 @@ fn failed_batch_and_existing_files_are_safe() {
             "1",
             P1,
             "2",
-            "missing.run",
+            "missing.run.toml",
         ],
         vec!["hillslopes", "output", "1", P1, "1", P1],
         vec!["run", P1, "--parquet", "output", "0"],
@@ -123,7 +126,10 @@ fn failed_batch_and_existing_files_are_safe() {
             .output()
             .unwrap();
         assert!(!status.status.success());
-        assert_eq!(fs::read_dir(dir.join("output")).unwrap().count(), 0);
+        assert!(
+            !dir.join("output").exists()
+                || fs::read_dir(dir.join("output")).unwrap().next().is_none()
+        );
     }
     run(dir, &["run", P1, "--parquet", "output", "4"]);
     let path = dir.join("output/interchange/H.wat.parquet");
@@ -163,10 +169,10 @@ fn leap_year_storm_routes_into_the_same_interchange() {
         .unwrap();
     }
     fs::write(
-        dir.join("p1.run"),
+        dir.join("p1.run.toml"),
         fs::read_to_string(P1)
             .unwrap()
-            .replace("p1.sol\n0\n3", "p1.sol\n0\n1"),
+            .replace("years = 3", "years = 1"),
     )
     .unwrap();
     let management = fs::read_to_string(p.join("p1.man"))
@@ -193,7 +199,7 @@ fn leap_year_storm_routes_into_the_same_interchange() {
     fs::write(dir.join("p1.cli"), lines.join("\n")).unwrap();
     run(
         dir,
-        &["hillslopes", "output", "--write-pass", "1", "p1.run"],
+        &["hillslopes", "output", "--write-pass", "1", "p1.run.toml"],
     );
     assert!(check_hourly_pass(dir) > 0);
     let wat = read(dir, "H.wat", 366);
@@ -210,8 +216,27 @@ fn leap_year_storm_routes_into_the_same_interchange() {
     assert!((values(&pass, "runvol")[0] - volume).abs() < volume * 4. * f64::from(f32::EPSILON));
     for (name, content) in [
         (
-            "pw0.run",
-            "M\nYes\n1\n2\n1\nM\nY\noutput/H1.hbp\nw.str\nw.chn\nw.imp\nchannel.man\nw.slp\np1.cli\nchannel.sol\n0\n1\n",
+            "pw0.run.toml",
+            r#"schema = "wepp-forest-watershed-runfile-v1"
+run_name = "Storm"
+unit_system = "metric"
+years = 1
+[inputs]
+structure = "w.str"
+channel = "w.chn"
+chaninp = "chan.inp"
+management = "channel.man"
+soil = "channel.sol"
+climate = "p1.cli"
+slope = "w.slp"
+pmetpara = "pmetpara.txt"
+[[inputs.hillslopes_block]]
+hillslope_id = 1
+pass_file = "output/H1.hbp"
+[outputs]
+format = "text"
+outlet_timing = true
+"#,
         ),
         ("w.str", "99.1\n2 0 0 1 0 0 0 0 0 0\n"),
         (
@@ -231,7 +256,7 @@ fn leap_year_storm_routes_into_the_same_interchange() {
         dir,
         &[
             "watershed",
-            "pw0.run",
+            "pw0.run.toml",
             "output",
             "--parquet",
             "--interval-average",
@@ -339,7 +364,7 @@ fn leap_year_storm_routes_into_the_same_interchange() {
             dir,
             &[
                 "watershed",
-                "pw0.run",
+                "pw0.run.toml",
                 &output,
                 "--parquet",
                 "--interval-average",
@@ -383,10 +408,10 @@ fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count
         fs::copy(p.join(name), dir.join(name)).unwrap();
     }
     fs::write(
-        dir.join("p1.run"),
+        dir.join("p1.run.toml"),
         fs::read_to_string(P1)
             .unwrap()
-            .replace("p1.sol\n0\n3", "p1.sol\n0\n1"),
+            .replace("years = 3", "years = 1"),
     )
     .unwrap();
     // Drive sediment through both headwaters. The unmodified first year
@@ -409,11 +434,11 @@ fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count
             "passes",
             "--write-pass",
             "1",
-            "p1.run",
+            "p1.run.toml",
             "2",
-            "p1.run",
+            "p1.run.toml",
             "3",
-            "p1.run",
+            "p1.run.toml",
         ],
     );
     let fixture = Path::new("tests/fixtures/channel-runon");
@@ -440,8 +465,37 @@ fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count
     .unwrap();
     for (name, content) in [
         (
-            "pw0.run",
-            "M\nYes\n1\n2\n3\nM\nY\npasses/H1.hbp\nM\nY\npasses/H2.hbp\nM\nY\npasses/H3.hbp\nw.str\nw.chn\nw.imp\nw.man\nw.slp\np1.cli\nw.sol\n0\n1\n",
+            "pw0.run.toml",
+            r#"schema = "wepp-forest-watershed-runfile-v1"
+run_name = "Storm"
+unit_system = "metric"
+years = 1
+[inputs]
+structure = "w.str"
+channel = "w.chn"
+chaninp = "chan.inp"
+management = "w.man"
+soil = "w.sol"
+climate = "p1.cli"
+slope = "w.slp"
+pmetpara = "pmetpara.txt"
+[[inputs.hillslopes_block]]
+hillslope_id = 3
+pass_file = "passes/H3.hbp"
+[[inputs.hillslopes_block]]
+hillslope_id = 2
+pass_file = "passes/H2.hbp"
+[[inputs.hillslopes_block]]
+hillslope_id = 1
+pass_file = "passes/H1.hbp"
+[outputs]
+format = "text"
+outlet_timing = true
+[outputs.channel_sediment]
+budget="sediment_budget.csv"
+steps="sediment_steps.csv"
+storage="bed_storage.csv"
+"#,
         ),
         (
             "w.str",
@@ -461,7 +515,7 @@ fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count
             dir,
             &[
                 "watershed",
-                "pw0.run",
+                "pw0.run.toml",
                 out,
                 "--threads",
                 threads,
@@ -484,11 +538,20 @@ fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count
         );
     }
     for (out, threads) in [("one", "1"), ("many", "8")] {
-        run(dir, &["watershed", "pw0.run", out, "--threads", threads]);
+        run(
+            dir,
+            &["watershed", "pw0.run.toml", out, "--threads", threads],
+        );
     }
     run(
         dir,
-        &["watershed", "pw0.run", "explicit", "--sediment", "hourly"],
+        &[
+            "watershed",
+            "pw0.run.toml",
+            "explicit",
+            "--sediment",
+            "hourly",
+        ],
     );
     for name in [
         "chanwb.out",
@@ -511,7 +574,16 @@ fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count
         "settling_factor=0.1\nremobilization_share=0.25\n",
     )
     .unwrap();
-    run(dir, &["watershed", "pw0.run", "tuned"]);
+    let control = dir.join("pw0.run.toml");
+    let deck = fs::read_to_string(&control).unwrap();
+    fs::write(
+        &control,
+        format!(
+            "{deck}\n[inputs.channel_sediment]\nsettling_factor=0.1\nremobilization_share=0.25\n"
+        ),
+    )
+    .unwrap();
+    run(dir, &["watershed", "pw0.run.toml", "tuned"]);
     for name in ["chanwb.out", "chan.out"] {
         assert!(
             fs::read(dir.join("one").join(name)).unwrap()
@@ -558,14 +630,14 @@ fn forest_pass_preserves_hourly_return_and_separate_storm_peak() {
             "--write-pass",
             "--forest-sources",
             "1",
-            "p1.run",
+            "p1.run.toml",
         ],
     );
     let path = dir.join("output/H1.hbp");
     let bytes = fs::read(&path).unwrap();
     let direct = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .current_dir(dir)
-        .args(["write-pass", "p1.run", "1", "--forest-sources"])
+        .args(["write-pass", "p1.run.toml", "1", "--forest-sources"])
         .output()
         .unwrap();
     assert!(direct.status.success());
@@ -659,7 +731,7 @@ fn hourly_road_receiver_deposits_and_spatial_totals_recover_delivery() {
     let dir = root.path();
     let road = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/diagnostics/hillslopes/roads/mcminnville/p1.run"
+        "/tests/fixtures/run-files/road.run.toml"
     );
     run(dir, &["hillslopes", "output", "--write-pass", "1", road]);
     let events = read(dir, "H.ebe", 475);

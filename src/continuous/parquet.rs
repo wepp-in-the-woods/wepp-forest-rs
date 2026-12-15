@@ -2,6 +2,7 @@
 //! SLOSS and SEDOUT. PASS shares its event decisions with the HBP encoder.
 use super::{Daily, Output, erosion, hbp, irrigation};
 use crate::interchange::{Dataset, Date, Element, Event, Loss, Pass, Soil, Table, Wat};
+use crate::runfile::Hillslope;
 use openwepp_input_contract::parsers::{slope::SlopeOfe, soil::SoilOfe};
 use std::{error::Error, path::Path};
 
@@ -23,11 +24,37 @@ pub fn run_parquet(output: &Path, decks: Vec<(i32, &Path)>, write_pass: bool) ->
 
 pub fn run_parquet_with_sources(
     output: &Path,
-    mut decks: Vec<(i32, &Path)>,
+    decks: Vec<(i32, &Path)>,
     write_pass: bool,
     forest_sources: bool,
 ) -> Result<()> {
-    decks.sort_unstable_by_key(|(id, _)| *id);
+    let jobs = decks
+        .into_iter()
+        .map(|(id, path)| Ok((id, path, Hillslope::read(path)?, write_pass)))
+        .collect::<Result<Vec<_>>>()?;
+    batch(output, jobs, forest_sources)
+}
+
+/// Each TOML file describes one hillslope and its optional pass.
+pub fn run_hillslopes(output: &Path, files: &[String], forest_sources: bool) -> Result<()> {
+    let jobs = files
+        .iter()
+        .map(|name| {
+            let path = Path::new(name);
+            let run = Hillslope::read(path)?;
+            let pass = run.outputs.pass.is_some();
+            Ok((run.hillslope_id, path, run, pass))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    batch(output, jobs, forest_sources)
+}
+
+fn batch(
+    output: &Path,
+    mut decks: Vec<(i32, &Path, Hillslope, bool)>,
+    forest_sources: bool,
+) -> Result<()> {
+    decks.sort_unstable_by_key(|job| job.0);
     if decks.is_empty() || decks[0].0 <= 0 || decks.windows(2).any(|w| w[0].0 == w[1].0) {
         return Err("expected one or more distinct positive hillslope IDs".into());
     }
@@ -40,7 +67,7 @@ pub fn run_parquet_with_sources(
         pass: Table::new(&dataset)?,
         loss: Table::new(&dataset)?,
     };
-    for (id, deck) in decks {
+    for (id, deck, run, write_pass) in decks {
         let mut hill = Hill {
             id,
             tables: &mut tables,
@@ -50,6 +77,7 @@ pub fn run_parquet_with_sources(
             let mut file = dataset.pass_file(id)?;
             super::simulate(
                 deck,
+                &run,
                 None,
                 if forest_sources {
                     Output::ForestPass(id.try_into()?)
@@ -62,6 +90,7 @@ pub fn run_parquet_with_sources(
         } else {
             super::simulate(
                 deck,
+                &run,
                 None,
                 Output::Boundary,
                 &mut std::io::sink(),

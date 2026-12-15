@@ -40,16 +40,24 @@ Deposits persist by origin across dry steps and calendar boundaries. An in-memor
 
 ```sh
 cargo build --release --locked
-target/release/wepp-forest-rs watershed "$BLACKWOOD/runs/pw0.run" "$NEW_OUTPUT" --threads 8
+target/release/wepp-forest-rs watershed "$BLACKWOOD/runs/pw0.run.toml" "$NEW_OUTPUT" --threads 8
 ```
 
-Use a fresh directory and paired hourly HBP 2.1 passes. The hard-coded BED_STORAGE constant in channel_interval.rs is true. No process flag is required. The historical daily comparisons and passes without paired events retain daily routing. Automatic routing detects the first surface event on each hill and rejects a mixture of paired and unpaired events. When all hills are dry, minor version 1 uses interval routing unless the layout was specified as Forest sources. Text output includes the detailed exchange ledgers. Parquet reports the same export and fresh erosion with its existing schemas. The annual delivery ratio can include material stored in earlier years in the numerator. Neither the pass format nor the channel file changes. No impoundment routing or suspended carryover is included.
+Use a fresh directory and paired hourly HBP 2.1 passes. The hard-coded BED_STORAGE constant in channel_interval.rs is true. No process flag is required. The historical daily comparisons and passes without paired events retain daily routing. Automatic routing detects the first surface event on each hill and rejects a mixture of paired and unpaired events. When all hills are dry, minor version 1 uses interval routing unless the layout was specified as Forest sources. Request detailed exchange ledgers in the watershed run file for either output format. Parquet reports the same export and fresh erosion with its existing schemas. The annual delivery ratio can include material stored in earlier years in the numerator. Neither the pass format nor the channel file changes. No impoundment routing or suspended carryover is included.
 
-Use an optional `channel_sediment.txt` beside `pw0.run`. Two dimensionless settings apply to every reach. A missing file uses the values below. A present file must contain each key once. Lines may include comments beginning with #. Nonfinite values and unknown keys fail before routing. The sidecar is for the interval solver only.
+The [watershed run file](../../run-files/v1/watershed.md) replaces the
+historical `channel_sediment.txt` sidecar. Omit the input table for unit
+defaults or supply both coefficients. Select each report independently.
 
-```ini
-settling_factor = 1
-remobilization_share = 1
+```toml
+[inputs.channel_sediment]
+settling_factor = 1.0
+remobilization_share = 1.0
+
+[outputs.channel_sediment]
+budget = "sediment_budget.csv"
+storage = "bed_storage.csv"
+steps = "sediment_steps.csv"
 ```
 
 * [Interval routing](../../../src/channel_interval.rs) uses hourly sediment shares, the same accepted 600 s water flows and the same-step confluence convention. A dry reach stores all arrivals and releases nothing.
@@ -73,7 +81,8 @@ Use the reference directory as BLACKWOOD and a fresh output path as REPLAY.
 ```sh
 cargo test --workspace --locked
 cargo build --release --locked
-target/release/wepp-forest-rs watershed "$BLACKWOOD/runs/pw0.run" "$REPLAY" --threads 3 --sediment daily
+# Use format = "text" and omit the two channel_sediment tables in daily.run.toml.
+target/release/wepp-forest-rs watershed "$BLACKWOOD/runs/daily.run.toml" "$REPLAY" --threads 3 --sediment daily
 diff -rq "$BLACKWOOD/routed" "$REPLAY"
 ```
 
@@ -82,6 +91,9 @@ diff -rq "$BLACKWOOD/routed" "$REPLAY"
 Start with the completed [armoring study](../20261215_channel_armoring/package.md) scratch tree, including its [zero-erodibility delivery replay](../20261215_channel_armoring/flow/check_delivery.sh). The comparison uses the replays at Rust fa2d8a371cdccb4abfd1366c36e5608a3b18e50b and these working-tree changes. No change to native Forest or the pinned openWEPP source was made.
 
 ```sh
+# The instrumented study patches source from the pre-TOML revision.
+git worktree add --detach "$NEW_WORK-source" 1cd46bb5
+cd "$NEW_WORK-source"
 bash docs/work-packages/20261215_channel_sediment_storage/run.sh "$STUDY" "$NEW_WORK"
 ```
 

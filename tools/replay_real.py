@@ -1,4 +1,5 @@
 """Replay original WEPPcloud hillslopes and the archived Charleston roads benchmark."""
+from convert_run import stage_control
 import argparse
 import csv
 from datetime import date, timedelta
@@ -185,7 +186,7 @@ def replay(case, work, forest, rust, extract):
             continue
         path = work/f"{mode}.csv"
         with path.open("w") as stream:
-            proc = subprocess.run([rust, "run", deck, "--output", mode], cwd=rust_runs,
+            proc = subprocess.run([rust, "run", stage_control(rust_runs/deck), "--output", mode], cwd=rust_runs,
                                   stdout=stream, stderr=subprocess.PIPE, text=True)
         if proc.returncode:
             result["rust_signature"] = proc.stderr.strip()

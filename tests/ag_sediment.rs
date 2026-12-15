@@ -36,9 +36,18 @@ fn cropland_pass_class_delivery() {
             assert_eq!(values.len(), 10);
             assert!(events.insert(key, values).is_none());
         }
+        let control = Command::new("python3")
+            .args(["-c", "from convert_run import stage_control; import sys; print(stage_control(sys.argv[1]))"])
+            .env("PYTHONPATH", concat!(env!("CARGO_MANIFEST_DIR"), "/tools"))
+            .arg(case.join("runs/p2.run")).output().unwrap();
+        assert!(
+            control.status.success(),
+            "{}",
+            String::from_utf8_lossy(&control.stderr)
+        );
         let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
             .arg("write-pass")
-            .arg(case.join("runs/p2.run"))
+            .arg(String::from_utf8(control.stdout).unwrap().trim())
             .arg("2")
             .output()
             .unwrap();

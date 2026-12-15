@@ -1,0 +1,82 @@
+# WEPP-Forest run files, version 1
+
+A run file connects the physical inputs, the simulation period and the requested outputs. Use one TOML file per [hillslope](hillslope.md) and one for the [watershed](watershed.md). Edit the files in a text editor. Paths can contain spaces. The two schemas are specific to WEPP-Forest. They follow the structure of the openWEPP continuous run files at `ce22bcd2`.
+
+## Run the included storm
+
+From the repository root, build with Cargo and run the two commands in order. The [hillslope](../../../examples/run-files/p1.run.toml) writes `output/H1.hbp`. The [watershed](../../../examples/run-files/pw0.run.toml) reads that pass and appends its tables to the same interchange directory. Use a fresh output directory. To change the hillslope destination, update the corresponding `pass_file` in the watershed file too.
+
+```sh
+cargo build --release --locked
+bin=target/release/wepp-forest-rs
+case=examples/run-files
+"$bin" hillslopes "$case/output" "$case/p1.run.toml"
+"$bin" watershed "$case/pw0.run.toml" "$case/output"
+head -2 "$case/output/sediment_budget.csv"
+```
+
+The example changes the first day of the bundled Grand Lake climate to an 80 mm storm and keeps one year. Expect 19 Parquet tables, the interchange 1.2 manifest, one pass and three CSVs. Day 1 exports about 6,443 kg. This is a software check with synthetic forcing. See the [comparison and limitations](../../work-packages/20261215_toml_run_files/package.md).
+
+## Rules shared by both files
+
+Use UTF-8 TOML. Put the four required top-level keys before any tables. The extension `.run.toml` is a convention. The reader checks the schema and the command's role. Unknown keys, duplicate definitions, unsupported versions, empty paths and wrong types are errors. There is no positional fallback.
+
+| Key | Meaning |
+| --- | --- |
+| `schema` | Exact role-specific string shown on the next two pages. The suffix `v1` versions this contract independently of the TOML language, HBP and Parquet. |
+| `run_name` | Nonblank descriptive string. Does not control filenames or IDs. |
+| `unit_system` | `"metric"`. Native data files keep their own field units. |
+| `years` | Positive integer, starting with the first climate year. Include complete years of forcing and matching management. Use the same dates across the network. |
+
+Place the following paths under `[inputs]`. Resolve relative input paths against the directory containing the run file, including when the command runs from elsewhere. Absolute paths work too. The command-line output directory is relative to the working directory. No directory scan fills in omitted fields.
+
+| Key | File and behavior |
+| --- | --- |
+| `management` | Required `.man`. Management must match the modeled planes. |
+| `slope` | Required `.slp`. Geometry and slope profiles. |
+| `climate` | Required CLIGEN `.cli`. |
+| `soil` | Required `.sol`. Includes soil version and conductivity controls. |
+| `pmetpara` | Optional plant and evaporation parameters. Omission uses the Forest missing-file behavior. Supply the project file when the crop lookup requires it. |
+| `gwcoeff` | Optional groundwater coefficients. Omission uses the missing-file branch with the linear reservoir inactive. |
+| `frost` | Optional Forest frost parameter file. Omission uses the native defaults. Soil conductivity rules still determine when frost is modeled. |
+
+An explicitly named parameter file must be readable. Use the optional `[inputs.snow]` table to change snow parameters. Give all three finite numbers together. Omitting the table uses the values shown. Use positive densities.
+
+```toml
+[inputs.snow]
+rst = 0.0       # Rain/snow temperature threshold, degrees C
+newsnw = 100.0  # Fresh snow density, kg/m³
+ssd = 250.0     # Settling density, kg/m³
+```
+
+## Migrate a project
+
+In a working copy of a continuous metric deck, leave the old files and sidecars in place during conversion. The offline Python tool writes new files alongside the originals and refuses to replace them. Run the converter once per input or pass several controls together.
+
+```sh
+python3 tools/convert_run.py runs/p1.run runs/p2.run
+python3 tools/convert_run.py --reports runs/pw0.run
+"$bin" hillslopes output runs/p1.run.toml runs/p2.run.toml
+"$bin" watershed runs/pw0.run.toml output
+```
+
+Check IDs, pass destinations, length, irrigation schedules and output choices before running. Use `--hill-id N` for a single nonstandard hillslope name. A legacy pass request becomes `H<ID>.hbp`. Standard `.pass.dat` references become `.hbp`. Regenerate the passes. The tool does not translate the binary or ASCII data, replay interactive output prompts, or add support for unsupported physical inputs. Older master pass prompts have no equivalent. `--reports` is for interval watersheds only.
+
+The converter reads `wepp_ui.txt` presence, `snow.txt` values, `tc.txt` presence, the two values in `channel_sediment.txt`, native parameter paths and RAP settings. The model subsequently uses the TOML settings. Old marker files can remain without affecting the run. WQ uses its existing separate environment and manifest.
+
+## Release metadata and WEPPpy
+
+The [packaging command](../../../release/README.md#sidecar-contents-and-ownership) places `<executable>.json` beside each role. Both `wepp-binary-release-metadata-v1` objects have this subset of `features`, also available from `capabilities --json`.
+
+```json
+{
+  "run_file_format": "toml",
+  "run_file_version": 1,
+  "run_file_schemas": {
+    "hillslope": "wepp-forest-hillslope-runfile-v1",
+    "watershed": "wepp-forest-watershed-runfile-v1"
+  }
+}
+```
+
+The planned WEPPpy adapter should validate both identities and hashes, then compare declarations. For a matching TOML pair require integer `1`, select the schema by `binary_role`, read soil capacity inputs from `inputs.soil`, and pass paths as arguments using the commands above. Preserve the existing launcher for old releases where both files lack run-file metadata. Fail clearly on partial declarations, role disagreements, unknown formats, new versions and mismatched schemas. Never infer format from a date or retry positional input after a TOML error. The current WEPPpy launcher still requires integration.

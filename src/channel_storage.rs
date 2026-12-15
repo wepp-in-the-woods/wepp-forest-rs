@@ -2,68 +2,7 @@
 //! transfers are dry kg. Geometry and DCAP use Forest's US customary units.
 use super::*;
 
-/// Dimensionless watershed coefficients. An absent sidecar preserves full
-/// settling exposure and allows the entire shear budget to mobilize deposits.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(in crate::channel) struct ExchangeParameters {
-    settling: f64,
-    release_share: f64,
-}
-impl Default for ExchangeParameters {
-    fn default() -> Self {
-        Self {
-            settling: 1.,
-            release_share: 1.,
-        }
-    }
-}
-
-impl ExchangeParameters {
-    pub(in crate::channel) fn read(dir: &Path) -> Result<Self, Box<dyn Error>> {
-        let path = dir.join("channel_sediment.txt");
-        if !path.try_exists()? {
-            return Ok(Self::default());
-        }
-        let text = fs::read_to_string(&path)?;
-        Self::parse(&text).map_err(|e| format!("{}: {e}", path.display()).into())
-    }
-
-    fn parse(text: &str) -> Result<Self, String> {
-        let mut settling = None;
-        let mut share = None;
-        for (i, line) in text.lines().enumerate() {
-            let line = line.split('#').next().unwrap().trim();
-            if line.is_empty() {
-                continue;
-            }
-            let (name, raw) = line
-                .split_once('=')
-                .ok_or_else(|| format!("expected key=value on line {}", i + 1))?;
-            let name = name.trim();
-            let slot = match name {
-                "settling_factor" => &mut settling,
-                "remobilization_share" => &mut share,
-                _ => return Err(format!("unknown parameter {name}")),
-            };
-            let value = raw
-                .trim()
-                .parse::<f64>()
-                .map_err(|_| format!("invalid {name}"))?;
-            if !value.is_finite() || value < 0. || (name == "remobilization_share" && value > 1.) {
-                return Err(format!(
-                    "expected finite settling_factor >= 0 and remobilization_share between 0 and 1, got {name}={value}"
-                ));
-            }
-            if slot.replace(value).is_some() {
-                return Err(format!("duplicate {name}"));
-            }
-        }
-        Ok(Self {
-            settling: settling.ok_or("missing settling_factor")?,
-            release_share: share.ok_or("missing remobilization_share")?,
-        })
-    }
-}
+use wepp_forest_rs::runfile::ExchangeParameters;
 
 // Provenance slots distinguish first passage from any number of bed visits.
 // The 99.1 cold start has no pre-existing material.
@@ -402,8 +341,8 @@ pub(in crate::channel) struct Report {
     network: [Ledger; 5],
 }
 impl Report {
-    pub(super) fn new(output: &Path) -> std::io::Result<Self> {
-        let mut file = BufWriter::new(fs::File::create(output.join("bed_storage.csv"))?);
+    pub(super) fn new(path: &Path) -> std::io::Result<Self> {
+        let mut file = BufWriter::new(fs::File::create_new(path)?);
         writeln!(
             file,
             "year,day,element,class,opening_hill_kg,opening_channel_kg,local_hill_kg,in_hill_kg,in_channel_kg,fresh_kg,released_hill_kg,released_channel_kg,deposited_hill_kg,deposited_channel_kg,out_hill_kg,out_channel_kg,out_stored_hill_kg,out_stored_channel_kg,closing_hill_kg,closing_channel_kg"
@@ -476,39 +415,6 @@ impl Report {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn exchange_file_has_two_bounded_parameters_and_no_switch() {
-        let dir = tempfile::tempdir().unwrap();
-        assert_eq!(
-            ExchangeParameters::read(dir.path()).unwrap(),
-            ExchangeParameters::default()
-        );
-        let read = |s: &str| {
-            fs::write(dir.path().join("channel_sediment.txt"), s).unwrap();
-            ExchangeParameters::read(dir.path())
-        };
-        for share in [0., f64::MIN_POSITIVE, 1_f64.next_down(), 1.] {
-            let p = read(&format!(
-                "remobilization_share = {share} # fraction\nsettling_factor=0"
-            ))
-            .unwrap();
-            assert_eq!((p.settling, p.release_share), (0., share));
-        }
-        for share in [0_f64.next_down(), 1_f64.next_up(), f64::INFINITY, f64::NAN] {
-            assert!(read(&format!("remobilization_share={share}\nsettling_factor=1")).is_err());
-        }
-        for key in [
-            "",
-            "on=true",
-            "settling_factor=-1",
-            "settling_factor=NaN",
-            "settling_factor=inf",
-            "settling_factor=1\nsettling_factor=2",
-        ] {
-            assert!(read(&format!("remobilization_share=1\n{key}")).is_err());
-        }
-    }
 
     #[test]
     fn partial_mobility_allocates_the_balance_to_incision() {

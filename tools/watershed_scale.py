@@ -1,4 +1,5 @@
 """Build a connected synthetic MC4 load test using a real year of P1 forcing."""
+from convert_run import stage_control
 import argparse
 from pathlib import Path
 import shutil
@@ -13,7 +14,7 @@ def passes(runs, count):
     # this word and the footer file CRC change. CRC differences are linear
     # over XOR, so compute one correction per ID bit for this file length.
     data = bytearray(subprocess.check_output([
-        ROOT / "target/release/wepp-forest-rs", "write-pass", runs / "p1.run", "1"
+        ROOT / "target/release/wepp-forest-rs", "write-pass", runs / "p1.run.toml", "1"
     ]))
     assert data[:12] == b"WFPHBP01\x02\0\0\0" and data[-8:] == b"ENDHBP01"
     offset, = struct.unpack_from("<I", data, 13)
@@ -45,9 +46,9 @@ def stage(project, count):
     project.mkdir()
     runs = project / "runs"
     shutil.copytree(ROOT / "examples/delicate-game", runs)
-    control = (runs / "p1.run").read_text().splitlines()
-    control[-2] = "1"
-    (runs / "p1.run").write_text("\n".join(control) + "\n")
+    control = runs / "p1.run.toml"
+    control.write_text(control.read_text().replace("years = 3", "years = 1")
+                       .replace('water_balance = "hourly"', 'water_balance = "daily"'))
     passes(runs, count)
     n = count // 2
     fixture = ROOT / "tests/fixtures/channel-runon"
@@ -81,6 +82,8 @@ def stage(project, count):
         for hill in range(1, count + 1):
             print(f"M\nY\n../output/H{hill}.hbp", file=stream)
         print("pw0.str\npw0.chn\npw0.imp\npw0.man\npw0.slp\np1.cli\npw0.sol\n0\n1", file=stream)
+
+    print(stage_control(runs / "pw0.run"))
 
 
 if __name__ == "__main__":

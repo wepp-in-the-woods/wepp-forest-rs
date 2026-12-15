@@ -125,34 +125,27 @@ pub(super) fn burn_code(policy: Option<&DisturbedPolicy>) -> i32 {
 impl Run {
     pub fn read(
         dir: &Path,
-        soil: &str,
+        inputs: Option<&crate::runfile::Rap>,
         first: i32,
         years: usize,
         planes: usize,
         crops: usize,
     ) -> Result<Option<Self>, Box<dyn Error>> {
-        if !dir.join("cancov.txt").try_exists()? {
+        let Some(inputs) = inputs else {
             return Ok(None);
-        }
-        let name = Path::new(soil)
-            .file_name()
-            .ok_or("missing RAP soil basename")?;
-        if Path::new(name).extension().is_none_or(|ext| ext != "sol") {
-            return Err("RAP soil basename must end in .sol".into());
-        }
-        let file = dir.join(name).with_extension("cov");
+        };
+        let file = dir.join(&inputs.cover);
         let text = fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
         let data = cover(&text, first, years, planes)?;
-        let path = dir.join("firedate.txt");
-        let fire = if path.try_exists()? {
-            fire_date(&fs::read_to_string(path)?).ok_or("invalid Gregorian firedate.txt")?
+        let fire = if let Some(date) = &inputs.firedate {
+            fire_date(&fs::read_to_string(dir.join(date))?).ok_or("invalid Gregorian fire date")?
         } else {
             (0, 0)
         };
         Ok(Some(Self {
             first,
             fire,
-            simulated: dir.join("simfire.txt").try_exists()?,
+            simulated: inputs.simulated_fire,
             data,
             depths: vec![Cell::new(None); crops],
         }))

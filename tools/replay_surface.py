@@ -1,4 +1,5 @@
 """Replay complete histories with and without the experimental surface pools."""
+from convert_run import stage_control
 import argparse
 from collections import defaultdict
 import filecmp
@@ -77,6 +78,8 @@ def replay(folder, stem, baseline):
     manifest = runs / "experiment.wq"
     binary = ROOT / "target/release/wepp-forest-rs"
 
+    control = stage_control(runs / (stem + ".run"))
+
     def run(out, config, program=binary, diagnostic=False):
         out.mkdir(exist_ok=True)
         manifest.write_text(config)
@@ -86,7 +89,7 @@ def replay(folder, stem, baseline):
         if diagnostic:
             options["WEPP_WQ_SURFACE_FILE"] = str(out / "surface.csv")
         with (out / "daily.csv").open("wb") as stream:
-            subprocess.run([program, "run", stem + ".run"], cwd=runs, env=options,
+            subprocess.run([program, "run", control if program == binary else stem + ".run"], cwd=runs, env=options,
                            check=True, stdout=stream)
 
     def compare(left, right):
@@ -109,7 +112,7 @@ def replay(folder, stem, baseline):
                               (original + surface, "requires the coupled model"),
                               (coupled + surface, "create WQ surface")]:
             manifest.write_text(config)
-            result = subprocess.run([binary, "run", stem + ".run"], cwd=runs,
+            result = subprocess.run([binary, "run", control], cwd=runs,
                                     env=dict(env, WEPP_WQ_CONFIG=str(manifest),
                                              WEPP_WQ_SURFACE_FILE=str(folder / "surface.csv")),
                                     capture_output=True, text=True)

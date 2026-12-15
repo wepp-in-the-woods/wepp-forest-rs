@@ -28,6 +28,11 @@ pub struct ChannelDay {
 }
 
 impl<'a> Watershed<'a> {
+    /// Stage optional CSVs with the tables for no-clobber publication.
+    pub fn staging_directory(&self) -> &Path {
+        self.dataset.stage.path()
+    }
+
     pub fn new(
         output: &'a Path,
         years: i32,

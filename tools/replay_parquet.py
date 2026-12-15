@@ -1,5 +1,6 @@
 """Exercise direct writers on Forest M4 and P11 using WEPPpy as the consumer."""
 
+from convert_run import stage_control
 import argparse
 import csv
 import shutil
@@ -363,22 +364,22 @@ def main():
             output,
             "--write-pass",
             "3",
-            runs / "p3.run",
+            stage_control(runs / "p3.run"),
             "1",
-            runs / "p1.run",
+            stage_control(runs / "p1.run"),
             "2",
-            runs / "p2.run",
+            stage_control(runs / "p2.run"),
         ],
         check=True,
     )
     subprocess.run(
-        [binary, "watershed", runs / "pw0.run", output, "--parquet"], check=True
+        [binary, "watershed", stage_control(runs / "pw0.run"), output, "--parquet"], check=True
     )
     tables = check_tables(output, True)
     compare_pass(output, tables["H.pass"], args.native)
     check_loss(args.forest, runs, tables, args.native)
     text = dest / "text"
-    subprocess.run([binary, "watershed", runs / "pw0.run", text], check=True)
+    subprocess.run([binary, "watershed", stage_control(runs / "pw0.run"), text], check=True)
     events = tables["ebe_pw0"]
     with (text / "water_events.csv").open() as stream:
         for row, event in zip(csv.DictReader(stream), events.to_pylist(), strict=True):
@@ -437,7 +438,7 @@ def main():
                 ["git", "-C", args.forest, "show", f"{PIN}:{source}/{name}"]
             )
         )
-    deck = multi / "p11.run"
+    deck = stage_control(multi / "p11.run")
     subprocess.run([binary, "run", deck, "--parquet", multi, "11"], check=True)
     check_tables(multi, False)
     raw = load_hill_wat_dataframe(multi, 11, collapse=None)
