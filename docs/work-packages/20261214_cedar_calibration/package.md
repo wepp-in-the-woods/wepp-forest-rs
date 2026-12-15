@@ -1,6 +1,6 @@
 # Cedar Creek discharge calibration and Forest comparison
 
-Rust calibration and shared-input routing validation complete. Independent native validation stops on P296. The calibrated parameters apply to the archived Cedar Creek network only. Model defaults are unchanged.
+Rust calibration and shared-input routing validation complete. Independent native validation originally stopped on P296. The [P296 follow-up](../20261214_cedar_p296/package.md) completed both frost-off runs on all 864 hillslopes and both frost-on runs on P296. The calibrated parameters apply to the archived Cedar Creek network only. Model defaults are unchanged.
 
 The [follow-up calibration with hillslope frost](frost/README.md) selected the same parameters. Validation KGE changed from 0.81263 to 0.81299 and simulated sediment export increased 2.45%. This page retains the original frost-off results.
 

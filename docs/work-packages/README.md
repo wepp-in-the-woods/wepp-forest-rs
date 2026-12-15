@@ -2,7 +2,8 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Calibrated | [Cedar Creek calibration](20261214_cedar_calibration/package.md) | Validation KGE 0.813 with [hillslope frost on](20261214_cedar_calibration/frost/README.md) or off. Trace April 1990 sediment and resolve native P296. |
+| Fixed and verified | [Cedar P296 sediment compatibility](20261214_cedar_p296/package.md) | Trace storm and return runoff on OFE 1 with frost on 1991 day 339. |
+| Calibrated | [Cedar Creek calibration](20261214_cedar_calibration/package.md) | Validation KGE 0.813 with [hillslope frost on](20261214_cedar_calibration/frost/README.md) or off. Trace April 1990 sediment. |
 | Compared | [Lateral flow and anisotropy](20261214_anisotropy/package.md) | Confirm how daily balance should use measured horizon ratios and how hourly balance should handle legacy soils. |
 | Verified | [Daily water closure](20261214_daily_water_closure/package.md) | Include interception storage in daily audits. Largest current residual below 0.0003 mm across eight cases. |
 | Compared | [Hillslope balances since WEPP 260430](20261214_hillslope_balances/package.md) | Eight cases and two isolated fixes replayed. All five missing McMinnville PASS events were restored in the [Cedar replay](20261214_cedar_calibration/patches.md). |
