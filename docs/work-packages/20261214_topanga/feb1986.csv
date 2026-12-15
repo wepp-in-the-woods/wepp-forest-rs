@@ -1,0 +1,16 @@
+case,date,quantity,forest,rust
+baseline,1986-02-15,peak_mm_h,2.98,2.9801412
+baseline,1986-02-15,sed_leave_kg_m,0.016,0.0156653295615
+baseline,1986-02-15,runoff_mm,43.25257,43.25257
+dense-canopy,1986-02-15,peak_mm_h,3.126,3.1261685
+dense-canopy,1986-02-15,sed_leave_kg_m,0,0
+dense-canopy,1986-02-15,runoff_mm,43.58105,43.581047
+lower-ground-cover,1986-02-15,peak_mm_h,2.422,2.4222984
+lower-ground-cover,1986-02-15,sed_leave_kg_m,0,0
+lower-ground-cover,1986-02-15,runoff_mm,43.21252,43.212532
+weppcloud-burned,1986-02-15,peak_mm_h,17.657,17.657375
+weppcloud-burned,1986-02-15,sed_leave_kg_m,7.679,7.67938402174
+weppcloud-burned,1986-02-15,runoff_mm,41.69506,41.69507
+weppcloud-undisturbed,1986-02-15,peak_mm_h,3.323,3.323322
+weppcloud-undisturbed,1986-02-15,sed_leave_kg_m,0.086,0.0864932092031
+weppcloud-undisturbed,1986-02-15,runoff_mm,36.6601,36.6601
