@@ -1,0 +1,1 @@
+ ENRICH class supply deficit: year, day, OFE, segment, routed load, class supplies:        1989         294           1           2   8.59880995E-04   1.38211426E-05   9.96680537E-05   8.65319744E-05   3.73872899E-05   6.81143356E-05

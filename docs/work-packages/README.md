@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Paused at Forest defect | [Blackwood hillslope sources and flood water](20261215_blackwood_sources/package.md) | Reproduce H535 on 21 October 1989 and isolate the ENRICH supply deficit before resuming. |
 | Evaluated | [Blackwood channel calibration](20261215_blackwood_calibration/package.md) | Retain 19 Pa and K = 10⁻⁶. Audit bare hillslopes 334 and 535 and the 1986 flood water deficits. |
 | Implemented and tested | [Interval channel sediment](20261215_interval_channel/package.md) | Keep daily as default. See the [May trace and calibration](20261215_blackwood_calibration/package.md). |
 | Investigated | [Hourly watershed processing in openWEPP and Rust](20261215_watershed_hourly_review/package.md) | See the [Blackwood interval comparison](20261215_interval_channel/package.md). |
