@@ -2,6 +2,8 @@
 
 Rust calibration and shared-input routing validation complete. Independent native validation stops on P296. The calibrated parameters apply to the archived Cedar Creek network only. Model defaults are unchanged.
 
+The [follow-up calibration with hillslope frost](frost/README.md) selected the same parameters. Validation KGE changed from 0.81263 to 0.81299 and simulated sediment export increased 2.45%. This page retains the original frost-off results.
+
 **Held-out daily KGE increased from 0.720 to 0.813.** The calibrated hydrograph captures more of the observed day-to-day variation. It underestimates total validation volume by 2.4% and misses the largest flood. The corresponding increase in simulated sediment export is large enough to warrant a separate sediment evaluation.
 
 | Sample | Days | Daily KGE | Daily NSE | Bias in volume | Daily RMSE, m³/s | Monthly KGE |
