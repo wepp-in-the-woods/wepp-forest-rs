@@ -182,3 +182,34 @@ Next, resolve the McCall rain and snow overlap in a dedicated Forest and
 Rust correction. For P395, check whether the modeled return discharge
 actually reaches exposed rills under 99.9% modeled rill cover, and verify
 the change in soil and management at the last OFE before calibration.
+
+## Forest port follow-up and HBP interoperability
+
+The results above refer to 850538e. The Forest port exposed two distinct
+loads at the same deposition endpoint on Tahoe P45, simulation year 52
+day 49, OFE 12 hour 21. For the captured Forest transfer the no-source
+grid load is 1.41745495e-5. The old Rust scalar is 1.41782890665e-5
+after converting DU with DEPC. Native Forest returned 1.41782193e-5.
+Both now use the bounded grid load on exact coordinate coincidence and
+keep the analytic derivative. Run `cargo test --locked p45_deposition`.
+P45 completes 100 years in both models. The new release build reproduced
+the 850538e daily CSV bytes on all 1,672 accepted inventory histories.
+IDs 1498 and 1501 still have invalid slope order and NaN dew point.
+
+The hourly writer now labels the producer `wepp-forest-rs/hourly-v1`
+and derives peak and equivalent duration from the serialized water
+volumes. This implements SC-INFILE-HBP-001 section 8.5, including
+dry-weather return. `--forest-sources` writes `wepp-forest-rs/sources-v1`
+with storm duration and Forest's signed deposition. Compare the magnitude
+of deposition across historical files. Hourly records use positive gross
+masses and export equals detachment minus deposition. Daily 2.0 is unchanged.
+
+The parser recognizes both Forest profiles and both earlier Rust layouts.
+Legacy Rust wrote the same producer name for both. The old 26-state
+registry leaves exactly 408 bytes after particle fractions and before
+the snapshots for hourly events, or 17/233 for source events. Reject
+mixed layouts within a shard. Named producers take precedence over the
+command-line fallback. The Forest work package of the same name includes
+the paired inventory, cross-reader procedure and remaining differences.
+Use wepppyo3 488137c or newer for WEPPpy reporting. The native module
+must be rebuilt and deployed before switching consumers.

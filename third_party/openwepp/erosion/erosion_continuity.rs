@@ -1247,6 +1247,11 @@ fn wave1_depos(
         if *ldlast < 0.0 {
             *ldlast = 0.0;
         }
+        // Forest DEPOS. At a shared endpoint use the already bounded grid
+        // load, including its no-source constraint. Keep the analytic rate.
+        if wave1_grid_x(grid.ilast) == xe {
+            *ldlast = grid.load[grid.ilast];
+        }
     }
 }
 
@@ -2761,6 +2766,55 @@ mod flux_tests {
             assert!((drivers.pkro - peak).abs() < 1e-18);
             assert!((drivers.phi - 2.49897671).abs() < 3e-7);
         }
+    }
+
+    #[test]
+    fn p45_deposition_reports_one_bounded_outlet_load() {
+        // Forest P45 52/049, OFE 12, hour 21, segment 4. Only the
+        // transport polynomial and normalized deposition drivers enter DEPOS.
+        let seg = Wave1SegmentCoefficients {
+            xu: 0.999927580,
+            xl: 1.,
+            a: 0.,
+            b: 0.,
+            c: 0.,
+            atc: 0.105386533,
+            btc: -0.475954473,
+            ctc: 0.370567918,
+        };
+        let drivers = Wave1Drivers {
+            eta: 0.,
+            taucn: 0.,
+            theta: 0.,
+            phi: 101.862373,
+            ktrato: 0.739216447,
+            qostar: 3.06843233,
+            qout_m2_s: 0.,
+            pkro: 0.,
+            beta: 0.,
+        };
+        let mut grid = Wave1RouteGrid::new();
+        grid.ilast = 99;
+        let entering = 1.41745495e-5;
+        grid.load[99] = entering;
+        let mut load = entering;
+        let mut rate = 0.;
+        let cdep = wave1_depc(
+            seg.xu,
+            seg.atc,
+            seg.btc,
+            drivers.phi,
+            drivers.theta,
+            1.37768509e-7,
+            drivers.ktrato,
+            drivers.qostar,
+        );
+        wave1_depos(
+            &mut grid, seg.xu, seg.xl, cdep, &seg, &drivers, &mut rate, &mut load,
+        );
+        assert_eq!(grid.ilast, 100);
+        assert_eq!(load, grid.load[100]);
+        assert!(load <= entering);
     }
 
     #[test]

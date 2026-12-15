@@ -440,7 +440,7 @@ fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count
 
 #[test]
 fn forest_pass_preserves_hourly_return_and_separate_storm_peak() {
-    use openwepp_input_contract::parsers::hbp::{self, EventLayout};
+    use openwepp_input_contract::parsers::hbp;
     use wepp_forest_rs::pass_day::HillDay;
     let root = tempfile::tempdir().unwrap();
     let dir = root.path();
@@ -482,13 +482,12 @@ fn forest_pass_preserves_hourly_return_and_separate_storm_peak() {
     assert!(direct.status.success());
     assert!(bytes == direct.stdout);
     let mut checked = vec![];
-    hbp::visit_hbp_days_with_event_layout(
+    hbp::visit_hbp_days(
         &bytes,
         &path,
         hbp::HbpParseOptions {
             expected_hillslope_id: Some(1),
         },
-        EventLayout::ForestSources,
         |record| {
             let ((year, day), hill) = HillDay::decode(&record).unwrap();
             if year == 1 && matches!(day, 1 | 4) {
@@ -540,6 +539,7 @@ fn check_hourly_pass(dir: &Path) -> usize {
             let peak = water.iter().copied().fold(0., f64::max) / 3600.;
             assert!((volume - e.runoff_volume_m3).abs() <= 0.5e-9 + 24. * f64::EPSILON * volume);
             assert!((peak - e.peak_runoff_m3_s).abs() <= 32. * f64::from(f32::EPSILON) * peak);
+            assert!((peak * e.duration_seconds - volume).abs() <= 24. * f64::EPSILON * volume);
             assert!(water.iter().zip(masses).all(|(&v, &m)| v > 0. || m == 0.));
             let gross = e.total_detachment_kg + e.total_deposition_kg;
             assert!(

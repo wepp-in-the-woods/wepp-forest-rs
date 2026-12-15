@@ -89,6 +89,14 @@ pub enum EventLayout {
     ForestSources,
 }
 
+#[derive(Clone, Copy)]
+enum Producer {
+    HistoricalRust,
+    Hourly,
+    Sources,
+    Other,
+}
+
 pub fn visit_hbp_days_with_event_layout(
     bytes: &[u8],
     source_path: &Path,
@@ -109,8 +117,10 @@ pub fn visit_hbp_days_with_event_layout(
         });
     }
 
+    let mut profile = None;
     for entry in &layout.entries {
-        let payload_validation = validate_payload(bytes, &layout, entry, event_layout)?;
+        let payload_validation =
+            validate_payload(bytes, &layout, entry, event_layout, &mut profile)?;
         visit(payload_validation.latest_event_state);
     }
 

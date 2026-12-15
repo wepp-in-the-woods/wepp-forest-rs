@@ -2134,7 +2134,9 @@ fn simulate(
                             fractions,
                             area,
                             det,
-                            dep,
+                            // Forest SRC3 reports signed deposition. The hourly HBP
+                            // contract reports its magnitude (SC-INFILE-HBP-001).
+                            dep: if forest_sources { -dep } else { dep },
                         };
                         if let Some(hill) = reports.as_deref_mut() {
                             hill.pass(crate::interchange::Date::new(d, julian, day_index)?, &r)?;

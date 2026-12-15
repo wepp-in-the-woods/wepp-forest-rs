@@ -180,6 +180,21 @@ impl Record {
             0
         }
     }
+    // SC-INFILE-HBP-001 section 8.5 uses the equivalent rectangle for hourly events.
+    pub(super) fn peak(&self) -> f64 {
+        self.hourly
+            .as_ref()
+            .map_or(f64::from(self.flux.peak), |(water, _)| {
+                water.iter().copied().fold(0., f64::max) / 3600.
+            })
+    }
+    pub(super) fn duration(&self) -> f64 {
+        if self.hourly.is_some() {
+            f64::from(self.flux.surface) / self.peak()
+        } else {
+            f64::from(self.flux.duration)
+        }
+    }
     pub(super) fn alpha(&self) -> f32 {
         (self.tcs * 3600. * self.flux.peak / self.flux.surface).max(self.tcs / 24.)
     }
@@ -209,7 +224,7 @@ impl Writer {
         if kind == 2 {
             put!(
                 p,
-                r.flux.duration as f64,
+                r.duration(),
                 r.tcs as f64,
                 r.alpha() as f64,
                 scaled(r.runoff_m.into()),
@@ -226,7 +241,7 @@ impl Writer {
             );
         }
         if kind == 2 {
-            put!(p, r.flux.peak as f64, scaled(r.det), scaled(r.dep), 5u32);
+            put!(p, r.peak(), scaled(r.det), scaled(r.dep), 5u32);
             for m in r.flux.classes {
                 put!(p, m / f64::from(r.flux.surface));
             }
@@ -308,7 +323,11 @@ impl Writer {
         );
         b.push(1);
         for s in [
-            "wepp-forest-rs",
+            match (self.minor, self.forest_sources) {
+                (1, true) => "wepp-forest-rs/sources-v1",
+                (1, false) => "wepp-forest-rs/hourly-v1",
+                _ => "wepp-forest-rs",
+            },
             path,
             "1970-01-01T00:00:00Z",
             "ps02-si-scaled-i64-v1",

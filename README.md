@@ -52,8 +52,8 @@ on single and multiple OFEs. The default hourly HBP 2.1 pass carries
 24 water volumes and 24 sediment masses per surface event. The watershed
 command reads those passes directly. Daily water balance still writes HBP 2.0.
 
-For the native Forest HBP 2.1 layout, select `--forest-sources` on both
-commands. This stores separate storm and return-flow components. It
+For the Forest SRC3 layout, select `--forest-sources` when writing.
+This stores separate storm and return-flow components. It
 changes the pass format and how routing reconstructs the hydrograph.
 The hillslope solver is selected by the water balance mode.
 
@@ -305,7 +305,7 @@ The command builds with Cargo, copies only the inputs into a new directory, simu
 
 The watershed command defaults to Forest's point-sampled source reconstruction. Add `--interval-average` to select Forest's `mofapp=2` calculation. It integrates shaped hillslope runoff over each 600-second interval, splits at the peak, and clips the recession at the event end. The MC4 lateral update uses the resulting interval mean directly. This option can be combined with `--forest-sources`.
 
-For passes from the native Forest SRC3 writer, run `wepp-forest-rs watershed pw0.run NEW_OUTPUT_DIR --forest-sources` or `wepp-forest-rs pass-boundary pw0.run --forest-sources`. Forest and openWEPP use different EVENT layouts under the same minor version 1. The flag selects Forest's storm and return-flow fields for the deck; the default reads openWEPP's hourly runoff and sediment arrays. Both modes accept minor-0 passes.
+The watershed and pass-boundary commands recognize the hourly and SRC3 layouts from Forest and Rust automatically, including older Rust files. Use `--forest-sources` on read only for an unrecognized producer that writes SRC3. Both modes accept 2.0 files. Hourly events carry equivalent duration and positive deposition magnitude. SRC3 uses storm duration and signed deposition. Reporting requires a wepppyo3 build with commit `488137c` or later.
 
 The reference directories are `baseline` and `sediment`. Each additional directory ends in the producer and consumer names. All eight runs produced 1,095 daily balances and 1,095 outlet events. Sums below use daily outflows rounded to the channel file's precision.
 

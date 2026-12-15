@@ -30,11 +30,35 @@ struct StateSchemaFields {
     dims: Vec<u32>,
 }
 
+// Older Rust shards used one producer string for two different minor-1
+// profiles. Their registry has 12 layer matrices, 13 OFE vectors and a
+// scalar. Every snapshot has 11 header bytes and 4 per dimension.
+// The rest is 16 groundwater bytes plus a 1/217-byte Forest source record
+// or two counted 24-element f64 arrays. Never probe arbitrary flux bytes.
+fn historic_hourly(
+    tail: usize,
+    ofes: u64,
+    layers: u64,
+    states: usize,
+) -> Result<bool, &'static str> {
+    if states != 26 {
+        return Err("unexpected historical Rust state count");
+    }
+    let (ofes, layers) = (u128::from(ofes), u128::from(layers));
+    let snapshots = 12 * (19 + 8 * ofes * layers) + 13 * (15 + 8 * ofes) + 19;
+    match (tail as u128).checked_sub(snapshots) {
+        Some(408) => Ok(true),
+        Some(17 | 233) => Ok(false),
+        _ => Err("invalid historical Rust EVENT length"),
+    }
+}
+
 pub(super) fn validate_payload(
     data: &[u8],
     layout: &Layout,
     entry: &DirectoryEntry,
     event_layout: EventLayout,
+    profile: &mut Option<EventLayout>,
 ) -> Result<PayloadValidationResult, HbpParseError> {
     let payload = extract_payload(data, layout, entry)?;
     let mut cursor = Cursor::new(payload, 0);
@@ -42,16 +66,52 @@ pub(super) fn validate_payload(
     let header = read_payload_header(&mut cursor)?;
     validate_payload_key(&header, entry)?;
     validate_payload_minor(layout.schema_major, header.payload_schema_minor)?;
-    if event_layout == EventLayout::ForestSources
-        && header.payload_schema_minor != layout.schema_minor
-    {
+    if header.payload_schema_minor != layout.schema_minor {
         return Err(format_violation(
             HbpFormatErrorCode::HbpE013,
             "native Forest payload minor differs from header",
         ));
     }
 
-    let latest_event_state = parse_latest_event_state(&mut cursor, layout, &header, event_layout)?;
+    let mut selected = event_layout;
+    if header.event_kind == 2 && header.payload_schema_minor == 1 {
+        selected = match layout.producer {
+            Producer::Other => event_layout,
+            Producer::Hourly => EventLayout::HourlySurfaces,
+            Producer::Sources => EventLayout::ForestSources,
+            Producer::HistoricalRust => {
+                // The common EVENT prefix includes two counted particle vectors.
+                let tail = payload
+                    .len()
+                    .checked_sub(cursor.pos + 96 + 8 + 16 * usize::from(layout.npart))
+                    .ok_or_else(|| {
+                        format_violation(HbpFormatErrorCode::HbpE013, "truncated Rust EVENT")
+                    })?;
+                if historic_hourly(
+                    tail,
+                    layout.nofe.into(),
+                    layout.max_layers.into(),
+                    header.state_snapshot_count,
+                )
+                .map_err(|msg| format_violation(HbpFormatErrorCode::HbpE013, msg))?
+                {
+                    EventLayout::HourlySurfaces
+                } else {
+                    EventLayout::ForestSources
+                }
+            }
+        };
+        if profile
+            .replace(selected)
+            .is_some_and(|prior| prior != selected)
+        {
+            return Err(format_violation(
+                HbpFormatErrorCode::HbpE013,
+                "mixed EVENT profiles in shard",
+            ));
+        }
+    }
+    let latest_event_state = parse_latest_event_state(&mut cursor, layout, &header, selected)?;
     let state_ids_seen =
         validate_state_snapshots(payload, &mut cursor, layout, header.state_snapshot_count)?;
 
@@ -347,6 +407,12 @@ fn parse_runoff_event_payload(
                 "event hourly sediment-mass count mismatch",
             )?;
             validate_hourly_surface(&volumes, "hourly_runoff_volume_m3")?;
+            if !volumes.iter().any(|v| *v > 0.) {
+                return Err(format_violation(
+                    HbpFormatErrorCode::HbpE015,
+                    "hourly EVENT has no water",
+                ));
+            }
             validate_hourly_surface(&sediment, "hourly_sediment_mass_kg")?;
             (volumes, sediment)
         } else {
@@ -443,6 +509,7 @@ mod native_source_tests {
     #[test]
     fn minor_one_profiles_read_their_own_event_tail() {
         let layout = Layout {
+            producer: Producer::Other,
             schema_major: 2,
             schema_minor: 1,
             hillslope_id: 1,

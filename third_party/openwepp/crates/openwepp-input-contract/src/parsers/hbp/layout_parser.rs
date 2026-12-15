@@ -5,6 +5,7 @@ use super::*;
 
 #[derive(Clone, Copy)]
 struct ParsedHeader {
+    producer: Producer,
     schema_major: u16,
     schema_minor: u16,
 }
@@ -101,7 +102,16 @@ fn parse_header(data: &[u8], cursor: &mut Cursor<'_>) -> Result<ParsedHeader, Hb
             "unsupported artifact role",
         ));
     }
-    read_string(cursor, "header")?;
+    let producer = match read_string(cursor, "header")?.as_str() {
+        "wepp-forest-rs" => Producer::HistoricalRust,
+        "openwepp-hillslope-cli" | "wepp-forest/hourly-v1" | "wepp-forest-rs/hourly-v1" => {
+            Producer::Hourly
+        }
+        "wepp-forest-ps04-legacy-adapter"
+        | "wepp-forest-ps04-writer"
+        | "wepp-forest-rs/sources-v1" => Producer::Sources,
+        _ => Producer::Other,
+    };
     read_string(cursor, "header")?;
     read_string(cursor, "header")?;
     read_string(cursor, "header")?;
@@ -112,6 +122,7 @@ fn parse_header(data: &[u8], cursor: &mut Cursor<'_>) -> Result<ParsedHeader, Hb
     validate_header_crc(data, cursor.pos, header_bytes, header_crc_pos, header_crc)?;
 
     Ok(ParsedHeader {
+        producer,
         schema_major,
         schema_minor,
     })
@@ -1018,6 +1029,7 @@ fn build_layout(
     raw_payload_blocks: Vec<Vec<u8>>,
 ) -> Layout {
     Layout {
+        producer: header.producer,
         schema_major: header.schema_major,
         schema_minor: header.schema_minor,
         hillslope_id: metadata.hillslope_id,
