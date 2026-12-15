@@ -2,7 +2,8 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Implemented and tested | [Interval channel sediment](20261215_interval_channel/package.md) | Keep daily as default. Trace slow-flow channel detachment on 1 May 1987. |
+| Evaluated | [Blackwood channel calibration](20261215_blackwood_calibration/package.md) | Retain 19 Pa and K = 10⁻⁶. Audit bare hillslopes 334 and 535 and the 1986 flood water deficits. |
+| Implemented and tested | [Interval channel sediment](20261215_interval_channel/package.md) | Keep daily as default. See the [May trace and calibration](20261215_blackwood_calibration/package.md). |
 | Investigated | [Hourly watershed processing in openWEPP and Rust](20261215_watershed_hourly_review/package.md) | See the [Blackwood interval comparison](20261215_interval_channel/package.md). |
 | Resolved | [Winter rain and new snow](20261215_winter_rain/package.md) | Keep the precipitation and channel controls. Investigate the existing coupled Pullman differences separately. |
 | Implemented with findings | [Hourly sediment on single and multiple OFEs](20261214_hourly_event/package.md) | Check the large P395 export against field constraints and see the [McCall fix](20261215_winter_rain/package.md). |

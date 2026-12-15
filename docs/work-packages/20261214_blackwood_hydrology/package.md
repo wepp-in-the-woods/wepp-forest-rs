@@ -90,8 +90,8 @@ threshold before further sediment calibration.
 ## Inputs, method and repeatability
 
 * Rust `20c1661b8a0c6e6513a010e713e9131e36616aa5` only. Archived
-  `throbbing-sylvan` uses ObservedPRISM, hourly PM, V9002 hillslopes
-  (584 frost flags off, two on), 306 channels, V7778 channel soil,
+  `throbbing-sylvan` uses ObservedPRISM, hourly PM, 584 V9002 hillslopes
+  with frost off, two V7778 hillslopes with frost on, 306 channels, V7778 channel soil,
   600 s routing and zero ponds. All trials preserve the archived
   frost flags, snow densities, vegetation and channel properties.
   Native Forest did not enter selection or validation.
