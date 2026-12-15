@@ -1,0 +1,16 @@
+scenario,hill,year,day,ofe,case,metric,forest_incongruent,forest_change,rust_incongruent,rust_change
+burned,10,2005,52,1,cover-minus,runoff_mm,True,0,False,7.45058059692e-06
+burned,48,1980,48,1,cover-minus,runoff_mm,False,7.45058059692e-06,True,0
+burned,78,2006,94,1,cover-minus,runoff_mm,False,0.0157803297043,True,-0.107299769297
+burned,103,1983,80,1,ksat-plus,runoff_mm,False,-5.58793544769e-05,True,7.45058059692e-06
+burned,107,2005,51,1,cover-minus,runoff_mm,True,0,False,3.72529029846e-06
+undisturbed,103,1983,80,1,ksat-plus,runoff_mm,False,-5.58793544769e-05,True,7.45058059692e-06
+undisturbed,127,2001,57,1,ksat-plus,runoff_mm,False,-1.97906047106e-06,True,2.32830643654e-07
+burned,65,2005,51,1,cover-minus,sediment_kg_m,True,0,False,0.1
+undisturbed,72,2021,357,1,ksat-plus,sediment_kg_m,False,-0.1,True,0
+burned,76,2005,3,1,cover-plus,peak_mm_h,False,-5.72981662117e-05,True,4.2564352043e-05
+burned,103,1983,80,1,ksat-plus,peak_mm_h,False,-7.46922523831e-06,True,0
+burned,127,1980,48,1,ksat-minus,peak_mm_h,True,0,False,1.63709046319e-06
+burned,132,1991,363,1,ksat-plus,peak_mm_h,True,0,False,-8.18545231596e-07
+undisturbed,103,1983,80,1,ksat-plus,peak_mm_h,False,-7.46922523831e-06,True,0
+undisturbed,114,1995,3,1,cover-minus,peak_mm_h,True,-0.00259969965555,False,0.0304826244246

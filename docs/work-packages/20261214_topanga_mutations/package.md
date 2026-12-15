@@ -27,6 +27,84 @@ models. The [historical reproduction](../20261214_topanga/package.md#hill-106-pe
 used larger cover and canopy changes. The current models agree closely
 in both experiments.
 
+## Directional incongruence
+
+The original Topanga study expects increasing Ksat or cover to lower
+the response and decreasing either to raise it. The dark markers in
+the plots include responses that move in the same direction as the
+parameter and exact ties. This classification measures direction within
+a model. It is independent of the twofold and fivefold magnitude guides.
+
+| Metric | Eligible | Rust incongruent | Forest incongruent | Rust ties included | Different labels |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Runoff | 221,091 | 71,844 | 71,841 | 16 | 7 |
+| Sediment delivery | 127,170 | 82,733 | 82,733 | 68,871 | 2 |
+| Peak flow | 198,423 | 48,796 | 48,796 | 4 | 6 |
+
+Sediment is especially sensitive to the original EBE precision. Only
+13,862 of the 82,733 Rust sediment responses in this class moved in the
+same direction as the input. The other 68,871 tied at 0.1 kg/m precision.
+
+### Peak flow by scenario and parameter
+
+| Scenario | Mutation | Eligible | Rust incongruent | Rust rate | Forest incongruent |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Undisturbed | Cover ±0.01 | 43,066 | 37,186 | 86.35% | 37,187 |
+| Burned | Cover ±0.01 | 52,440 | 9,376 | 17.88% | 9,375 |
+| Undisturbed | Ksat ±1% | 47,179 | 890 | 1.89% | 889 |
+| Burned | Ksat ±1% | 55,738 | 1,344 | 2.41% | 1,345 |
+
+Cover accounted for 46,562 of the 48,796 incongruent peaks in both
+models. For undisturbed cover changes, Rust classified 37,045 of 40,679
+pairs with surface return in either run as incongruent (91.07%), versus
+141 of 2,387 without return (5.91%). This association does not isolate
+a cause. The median absolute change among all incongruent Rust peaks was
+2.15% of the control. Only 356 of those peaks crossed the twofold guides.
+
+[Detailed counts](incongruence.csv) include mutation direction, return
+presence and the original control peak bins within the inclusive 0.5–2
+ratio band. Each grouping is a separate view of the same pairs.
+[Label disagreements](label-disagreements.csv) identify the 15 pairs
+where the models assigned different binary labels. The six sign
+reversals all change labels. Of 17 one-model ties, nine change labels
+and eight pair a tie with a same-direction response.
+
+## Before the defect campaign and port
+
+[Historical sensitivity](historical-sensitivity.csv) compares each version's
+own eligible events and the intersection with Rust on trial ID, year,
+Julian day and OFE. The April baseline and the Forest revision pinned by
+the first Rust commit each completed 1,368 new runs on the exact staged
+inputs above. The ten H106 observer checks also passed for each.
+The August and October rows use archived IRS event pairs for context.
+Only runoff and peak metrics were extracted from those two archives.
+
+| Forest revision or port | Incongruent peaks | Eligible | Rate | Beyond 5× |
+| --- | ---: | ---: | ---: | ---: |
+| 260430 source, `dac3c950` | 71,429 | 199,088 | 35.88% | 603 |
+| Original August study | 71,421 | 199,086 | 35.87% | 604 |
+| 261010 study | 51,590 | 200,984 | 25.67% | 209 |
+| Pre-port Forest, `b96bfced2` | 50,423 | 201,460 | 25.03% | 221 |
+| Current Forest, `23918d27f` | 48,796 | 198,423 | 24.59% | 187 |
+| Rust, `c1cb58f` | 48,796 | 198,423 | 24.59% | 187 |
+
+On the 191,787 peak pairs eligible in both April and Rust, incongruence
+fell from 36.82% to 24.26%. Most of the aggregate improvement was already
+present before the port. Undisturbed cover remains an exception. Across
+41,336 common pairs, 3,474 became incongruent and 2,484 became inverse.
+Sediment also warrants separate evaluation. Excluding exact EBE ties,
+the share of same-direction responses rose from 14.39% in April to
+23.78% in Rust. No comparison here measures accuracy against observations.
+
+For the two new historical runs, use the same Forest build script and
+observer patch with each revision's `src` tree (also `fpm-src` for
+`b96bfced2`). Feed each staged hill deck to the observer in a fresh
+directory. Apply the same event and EBE filters as above, retaining
+the original trial IDs. The August and October input snapshots agree
+on all hillslope deck files and hydrology sidecars. The August archive
+omits three channel-only files. The optional historical table is separate
+from the current-model replay checks.
+
 ## What differed
 
 The overview plots each mutation's change from its own control in Forest
@@ -108,7 +186,7 @@ Run `bash docs/work-packages/20261214_topanga_mutations/run.sh` from the
 Rust repository with GNU Fortran, Cargo, NumPy, pandas, PyArrow and
 Matplotlib. [The script](run.sh) pins Rust
 `c1cb58f64d9c6dba202cb24634e812a22786279c` and Forest
-`23918d27f54dde8e45ee55b244080f1091fec517`. It checks the eight CSV files
+`23918d27f54dde8e45ee55b244080f1091fec517`. It checks the ten CSV files
 against this package. Set `FOREST_REPO`, `PYTHON`, `WORK_ROOT`, `JOBS` or
 `CENSUS` to override the local paths and parallelism. Allow about 15 GB.
 

@@ -22,9 +22,10 @@ bash "$pkg/build-forest.sh" "$work/native" > "$work/forest.log" 2>&1
 "$py" -B "$pkg/replay.py" "$ref" "$work" "$work/plain-rust" --jobs "${JOBS:-32}"
 "$py" -B "$pkg/extract.py" "$ref" "$work"
 "$py" -B "$pkg/analyze.py" "$ref" "$work"
+"$py" -B "$pkg/incongruence.py" "$work"
 "$py" -B "$pkg/figures.py" "$work/native" "$work"
 "$py" -B "$pkg/report.py" "$work"
-for name in counts presence parity largest case-results strata responses directions; do
+for name in counts presence parity largest case-results strata responses directions incongruence label-disagreements; do
     cmp "$work/$name.csv" "$pkg/$name.csv"
 done
 echo "$work/topanga-mutations.pdf"
