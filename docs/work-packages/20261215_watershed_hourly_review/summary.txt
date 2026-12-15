@@ -1,0 +1,35 @@
+m4 hills, events, positive, multi-hour, peak hour differs 3 61 23 1 0
+kg total, multi-hour, redistributed 6553.461902825214 107.39265664544844 760.9449592470359
+m3 surface, lateral+tile, base 3096.9751386642456 8085.291179962997 41006.22123252034
+max abs discrepancies m3, kg (concentrations), kg (gross) 4.960902e-10 1.7703314e-09 4.506262e-10
+road_route hills, events, positive, multi-hour, peak hour differs 3 99 78 60 39
+kg total, multi-hour, redistributed 352.28875214269453 348.7024784632544 128.96937378086366
+m3 surface, lateral+tile, base 3821.9960854947567 21979.967051297994 1463.5554750119966
+max abs discrepancies m3, kg (concentrations), kg (gross) 4.941433e-10 5.94324e-11 8.40064e-10
+bw hills, events, positive, multi-hour, peak hour differs 586 58968 10056 8545 43
+kg total, multi-hour, redistributed 15419357.835100621 15166273.460589254 3078668.409036477
+m3 surface, lateral+tile, base 71085478.7409488 233318513.96184856 1170942.0465893643
+max abs discrepancies m3, kg (concentrations), kg (gross) 5.05679e-10 7.5960997e-09 9.060983e-10
+top hills and kg 158 9124898.812908644
+partial local event days 25160
+diameter sets, mixed days, mixed with both positive 3 543 0
+point within 50% 7
+period m3, kg 305619617.56236 29417768.12326083
+average within 50% 7
+period m3, kg 305619727.54361004 29412204.025203086
+windows kg 6654517.5825598 2253682.9889862654 2253363.867444041
+largest two kg 5227760.926419999 602631.9977231518 602566.4058364807
+volume_m3 largest change 1986-02-17 645051.1 646085.6
+peak_m3_s largest change 1981-11-13 21.556885 22.29929
+outlet_sediment_kg largest change 1982-10-25 649579.5638451774 649308.3522011942
+network total, detaching, exposure > day, det kg, det kg on long days 1453194 890756 387236 14017943.496422939 11643290.020507174
+positive volume, negative coefficient among positive, negative raw outlet 1353632 1353274 24435
+longest 1980 17 891 187366.4 2.1758602 7051.447550974786 60.06340814181196 0.0 7111.511024134587 157325.39362320988
+outlet total, detaching, exposure > day, det kg, det kg on long days 4749 4643 3632 1054213.0395049383 977488.3471873293
+positive volume, negative coefficient among positive, negative raw outlet 4749 4743 9
+longest 1982 301 892 185646.45 2.1545393 8547.128638536362 687.337452677899 0.0 9234.46593912747 145981.4594490004
+1987/121 total, detaching, exposure > day, det kg, det kg on long days 306 242 158 7647.316970590254 7276.8413579957305
+positive volume, negative coefficient among positive, negative raw outlet 302 302 7
+longest 1987 121 818 1553.9353 0.018260274 15.591352626681328 4.170171108622759 0.0 19.761522500354435 147746.18925429008
+1987/121 outlet kg 7647.310152311541
+incoming sediment under dry guard count, kg 0 0.0

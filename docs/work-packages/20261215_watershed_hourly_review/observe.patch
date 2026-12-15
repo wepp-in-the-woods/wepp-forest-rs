@@ -1,0 +1,67 @@
+--- a/src/channel.rs
++++ b/src/channel.rs
+@@ -270,6 +270,8 @@
+ }
+ #[derive(Default)]
+ struct Reach {
++    min_c: f32,
++    raw_min: f32,
+     sampling: SourceSampling,
+     nodes: Vec<f32>,
+     prev_side: f32,
+@@ -381,6 +383,7 @@
+         let c1 = (DT - 2. * tk * cx) * c0;
+         let c2 = (DT + 2. * tk * cx) * c0;
+         let c3 = 1. - c1 - c2;
++        self.min_c = c1.min(c2).min(c3);
+         if std::env::var_os("WEPP_MC_TRACE").is_some() {
+             eprintln!(
+                 "MC qref={qref} depth={y} focal={} width={} ck={ck} n={n} dx={dx} cx={cx} c0={c0} c1={c1} c2={c2} c3={c3}",
+@@ -444,6 +447,7 @@
+         if !raw_store.is_finite() || out.iter().any(|q| !q.is_finite()) {
+             return Err("nonfinite raw MC4 storage or outlet discharge".into());
+         }
++        self.raw_min=out[1..].iter().copied().fold(0.,f32::min);
+         self.storage = accept_mc4_outlet(opening_nodes[n], &mut out, raw_store);
+         let volume = (f64::from(DT)
+             * (out[1..].iter().map(|&v| f64::from(v)).sum::<f64>()
+@@ -647,6 +651,7 @@
+                 .map(|v| v.sediment.downstream_mass_kg[k])
+                 .sum::<f64>()
+         });
++        state.bed.exposure_s = 0.;
+         let sediment = sediment_reach(
+             &state.geometry,
+             &h,
+@@ -663,6 +668,7 @@
+
+         let inlet_sediment =
+             incoming_classes.iter().sum::<f64>() + h.iter().flat_map(|v| v.classes).sum::<f64>();
++        eprintln!("diag,{year},{j},{element},{volume},{peak},{inlet_sediment},{},{},{},{},{},{},{},{},{},{}",sediment.detached_kg,sediment.deposited_kg,sediment.export_kg,state.bed.exposure_s,state.reach.min_c,state.reach.raw_min,balance,h.iter().map(|x|x.surface).sum::<f32>(),h.iter().map(|x|x.slow()).sum::<f32>(),loss);
+         Ok(RoutedDay {
+             out,
+             volume,
+@@ -2106,6 +2112,7 @@
+ // lower endpoint (A, indices 1..=10) once on the accepted detachment path.
+ #[derive(Clone)]
+ struct Bed {
++    exposure_s: f64,
+     depth_ft: [f32; 11],
+     erodible_width: [f32; 11],
+     bottom: [f64; 11],
+@@ -2119,6 +2126,7 @@
+ impl Bed {
+     fn new(depth_m: f64, side_m: f64, erodibility: f64, bottom: f64) -> Self {
+         Self {
++            exposure_s: 0.,
+             depth_ft: [depth_m as f32 * 3.281; 11],
+             erodible_width: [0.; 11],
+             bottom: [bottom; 11],
+@@ -2150,6 +2158,7 @@
+         }
+         let interval = 2. * duration;
+         let exposure = interval * (1. - critical / shear);
++        self.exposure_s = self.exposure_s.max(exposure);
+         let incision = excess * self.erodibility * (shear - critical);
+         let depth = f64::from(self.depth_ft[i]);
+         let floor_time = depth * 96. / incision;
