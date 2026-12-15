@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Verified | [Topanga mutation study](20261214_topanga_mutations/package.md) | Trace burned Hill 78 on 4 April 2006 after reducing cover by 0.01. |
 | Verified | [Topanga fire study](20261214_topanga/package.md) | Both scenarios complete. Trace undisturbed inflow to element 201 on 29 December 2003 for closer low-flow agreement. |
 | Fixed and verified | [Cedar P296 sediment compatibility](20261214_cedar_p296/package.md) | Trace storm and return runoff on OFE 1 with frost on 1991 day 339. |
 | Calibrated | [Cedar Creek calibration](20261214_cedar_calibration/package.md) | Validation KGE 0.813 with [hillslope frost on](20261214_cedar_calibration/frost/README.md) or off. Trace April 1990 sediment. |

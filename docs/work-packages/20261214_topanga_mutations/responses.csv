@@ -1,0 +1,4 @@
+metric,common,forest_only,rust_only,different_2x,different_5x,opposite,one_tie,both_tie,return_disagreement,max_response_gap,scenario,hill,year,day,ofe,case,forest_base,forest_mut,rust_base,rust_mut
+runoff_mm,221091,0,0,0,0,4,7,13,0,0.123080099002,burned,78,2006,94,1,cover-minus,3.63292195834,3.64870228805,3.63291776739,3.52561799809
+sediment_kg_m,127170,0,0,0,0,0,5,68868,0,0.1,burned,81,1995,9,1,cover-minus,26.5,26.7,26.5,26.8
+peak_mm_h,198423,0,0,0,0,2,5,2,0,0.0330823240802,undisturbed,114,1995,3,1,cover-minus,70.9745836502,70.9719839506,70.957911521,70.9883941454

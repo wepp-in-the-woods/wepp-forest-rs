@@ -1,0 +1,18 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -205,2 +205,3 @@
+     tile: f32,
++    observed_return: f32,
+     water: [f32; 13],
+@@ -1715,2 +1716,3 @@
+                 upstream: upstream_volume,
++                observed_return: returnflow,
+                 water: [
+@@ -1950,2 +1952,7 @@
+             }
++            if irs_active || event_day {
++                eprintln!("{},{},{},{},{:.16e},{:.16e},{:.16e},{},{:.16e}",
++                    d.year, julian, index+1, irs_active as u8, day.q, peak,
++                    day.observed_return, event_day as u8, sediment);
++            }
+             inflow = f64::from(peak * day.effective);

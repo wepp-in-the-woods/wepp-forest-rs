@@ -1,0 +1,7 @@
+model,metric,n,outside_2x,outside_5x,outside_axis_limits,return_2x
+forest,runoff_mm,221091,174,17,67,81
+rust,runoff_mm,221091,174,17,67,81
+forest,sediment_kg_m,127170,244,49,0,199
+rust,sediment_kg_m,127170,244,49,0,199
+forest,peak_mm_h,198423,790,187,181,399
+rust,peak_mm_h,198423,790,187,181,399
