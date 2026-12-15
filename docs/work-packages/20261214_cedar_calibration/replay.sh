@@ -31,6 +31,7 @@ trial base0.08 .08 1.1 .25
 trial base0.12 .12 1.1 .25
 "$py" -B "$pkg/score.py" "$work" "${cases[@]}"
 "$py" -B "$pkg/report.py" "$work" --rust-only
+"$py" -B "$pkg/hydrographs.py" --csv "$work/daily.csv" --output "$work/hydrographs"
 if [[ ${3:-} == --rust-only ]]; then exit 0; fi
 selected=$(cat "$work/selection.txt")
 [[ "$selected" == base0.12 ]] || { echo "Check changed selection before native validation"; exit 1; }

@@ -15,6 +15,17 @@ Rust calibration and shared-input routing validation complete. Independent nativ
 
 ![Monthly discharge and flow duration for each period. The calibrated series follows observed high flows more closely and overstates low flows. November discharge remains low.](flow.png)
 
+## Hydrographs
+
+[Download all four figures as a PDF](hydrographs/cedar-creek-hydrographs.pdf). The plots compare USGS daily mean discharge with the default and calibrated Rust runs. The simulated series use the Rust router.
+
+* [Monthly flows](hydrographs/monthly.png) show both study periods. Calibration reduced the absolute error in 67 of 104 complete validation months.
+* [Water year 2000](hydrographs/water_year.png) pairs daily precipitation and discharge for the year containing the largest observed flood.
+* [Flood hydrographs](hydrographs/floods.png) show the highest observed and calibrated daily mean in each period. The dotted vertical lines mark the dates used for the three reported values.
+* [Nine validation summers](hydrographs/summers.png) compare 1 July through 29 September on a common logarithmic scale. The calibrated median exceeds the observed median in all nine windows.
+
+Run `python hydrographs.py` in this directory to regenerate the figures from [daily.csv](daily.csv) without replaying WEPP. The [plotting script](hydrographs.py) also accepts `--csv` and `--output` for new runs.
+
 ## Design
 
 * The WEPPcloud run is `warming-championship` on **Cedar Creek, Oregon**. The [USGS station 14139700](https://waterdata.usgs.gov/monitoring-location/USGS-14139700/) and [Oregon DEQ station table](https://www.oregon.gov/deq/wq/Documents/tmdlRepLCsandyQAPP.pdf#page=135) identify the gauge. The modeled outlet at 45.4585905, −122.0317200 is about 47 m from the gauge. WEPPcloud reports 19.328028 km² versus 7.93 mi² (20.538606 km²) at the gauge, about 5.9% smaller. Raw discharge comparisons use each actual volume without area scaling. Depth comparisons use the respective areas.
