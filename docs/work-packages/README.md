@@ -2,6 +2,7 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| In progress | [Interval channel sediment](20261215_interval_channel/package.md) | Verify the sediment clock and compare the three Blackwood histories. |
 | Investigated | [Hourly watershed processing in openWEPP and Rust](20261215_watershed_hourly_review/package.md) | Test interval channel erosion and HBP sediment timing separately on unchanged Rust hydrographs. |
 | Resolved | [Winter rain and new snow](20261215_winter_rain/package.md) | Keep the precipitation and channel controls. Investigate the existing coupled Pullman differences separately. |
 | Implemented with findings | [Hourly sediment on single and multiple OFEs](20261214_hourly_event/package.md) | Check the large P395 export against field constraints and see the [McCall fix](20261215_winter_rain/package.md). |

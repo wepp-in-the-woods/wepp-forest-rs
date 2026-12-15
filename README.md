@@ -52,6 +52,16 @@ on single and multiple OFEs. The default hourly HBP 2.1 pass carries
 24 water volumes and 24 sediment masses per surface event. The watershed
 command reads those passes directly. Daily water balance still writes HBP 2.0.
 
+Watershed channel sediment defaults to `--sediment daily`. For an
+[experimental comparison](docs/work-packages/20261215_interval_channel/package.md),
+select `--sediment runoff` or `--sediment hourly` on the same watershed command
+with a fresh output directory for each run. Both use the 600-second water grid.
+The first allocates daily class loads by hourly runoff, the second by hourly
+HBP sediment mass. Both require paired hourly HBP 2.1 surface events and are
+incompatible with `--forest-sources`. Text runs add `sediment_budget.csv`
+(daily network exchange) and `sediment_steps.csv` (outlet discharge and five
+class masses per interval). Parquet runs keep the standard daily tables.
+
 For the Forest SRC3 layout, select `--forest-sources` when writing.
 This stores separate storm and return-flow components. It
 changes the pass format and how routing reconstructs the hydrograph.

@@ -1,5 +1,6 @@
 //! Transpose validated hill histories into bounded time windows. The scratch
 //! format is native to this process and disappears when the file is dropped.
+use crate::channel::SedimentMode;
 use crate::pass_boundary::{Network, Shard};
 use openwepp_input_contract::parsers::hbp::HbpLatestEventState;
 use rayon::prelude::*;
@@ -97,6 +98,7 @@ pub struct PassStore {
     pub areas: Vec<f32>,
     days: usize,
     records: Window<Day>,
+    weights: Option<Window<[f64; 24]>>,
 }
 
 impl PassStore {
@@ -105,6 +107,7 @@ impl PassStore {
         calendar: &[(i32, u16)],
         pool: &rayon::ThreadPool,
         output: &Path,
+        mode: SedimentMode,
     ) -> Result<Self, Box<dyn Error>> {
         let hills = network.topology.nhill;
         let days = calendar.len();
@@ -113,7 +116,8 @@ impl PassStore {
         }
         // Both minor-1 layouts carry a timing vector. Reuse the same
         // bounded window and distinguish them by the per-day tag.
-        let bytes = size_of::<Day>();
+        let interval = mode != SedimentMode::Daily;
+        let bytes = size_of::<Day>() + if interval { size_of::<[f64; 24]>() } else { 0 };
         let span = (WINDOW_BYTES / hills / bytes).clamp(1, days);
         // Prefer an explicitly selected scratch volume. Otherwise use the
         // output filesystem, since a system temp directory may be RAM-backed.
@@ -127,6 +131,9 @@ impl PassStore {
                     .to_owned()
             });
         let mut records = Window::new(hills, days, span, &scratch)?;
+        let mut weights = interval
+            .then(|| Window::new(hills, days, span, &scratch))
+            .transpose()?;
         let mut areas = Vec::with_capacity(hills);
         // Backpressure: at most one full shard per worker, even if an early
         // hill is slow. Consume results in ID order for deterministic errors.
@@ -139,13 +146,16 @@ impl PassStore {
                         let id = (i + 1) as i32;
                         network
                             .shard(id)
-                            .and_then(|shard| pack(shard, calendar))
+                            .and_then(|shard| pack(shard, calendar, mode))
                             .map_err(|e| format!("HBP hill {id}: {e}"))
                     })
                     .collect::<Vec<_>>()
             });
             for shard in shards {
-                let (area, data) = shard?;
+                let (area, data, timing) = shard?;
+                if let Some(w) = &mut weights {
+                    w.put(areas.len(), &timing)?;
+                }
                 records.put(areas.len(), &data)?;
                 areas.push(area);
             }
@@ -154,18 +164,26 @@ impl PassStore {
             areas,
             days,
             records,
+            weights,
         })
     }
 
     pub fn start_day(&mut self, day: usize) -> io::Result<()> {
         if day % self.records.span == 0 {
             self.records.load(day, self.days - day)?;
+            if let Some(w) = &mut self.weights {
+                w.load(day, self.days - day)?;
+            }
         }
         Ok(())
     }
 
     pub fn get(&self, hill: usize, day: usize) -> &Day {
         self.records.get(hill, day)
+    }
+
+    pub fn weights(&self, hill: usize, day: usize) -> Option<&[f64; 24]> {
+        self.weights.as_ref().map(|w| w.get(hill, day))
     }
 
     pub fn inflow(&self, hill: usize, day: usize) -> HillDay {
@@ -185,9 +203,69 @@ impl PassStore {
     }
 }
 
-type Packed = (f32, Vec<Day>);
+type Packed = (f32, Vec<Day>, Vec<[f64; 24]>);
 
-fn pack(shard: Shard, calendar: &[(i32, u16)]) -> Result<Packed, Box<dyn Error>> {
+// Both trials keep Forest's five ordinal classes and daily concentration-derived
+// masses. The hourly profile changes only their time of arrival. Diameters vary
+// by soil, so transport uses the receiving channel's properties for each class.
+fn source_weights(
+    record: &HbpLatestEventState,
+    mode: SedimentMode,
+) -> Result<[f64; 24], Box<dyn Error>> {
+    let HbpLatestEventState::EventPayload(e) = record else {
+        return Ok([0.; 24]);
+    };
+    let q = &e.hourly_runoff_volume_m3;
+    let m = &e.hourly_sediment_mass_kg;
+    if (q.len(), m.len()) != (24, 24) {
+        return Err("interval sediment requires paired hourly HBP 2.1 events".into());
+    }
+    let v = q.iter().sum::<f64>();
+    let kg = m.iter().sum::<f64>();
+    let peak = q.iter().copied().fold(0., f64::max) / 3600.;
+    let gross = e.total_detachment_kg + e.total_deposition_kg;
+    let concentration = e.sediment_concentration_kg_m3.iter().sum::<f64>();
+    // PS02 stores volume, detachment and deposition at 1e-9 resolution.
+    // Forest hourly_route.for rounds each gross mass to REAL. sloss.for
+    // converts the sum of hourly exports to REAL, then uses width, runoff
+    // and length to form five concentrations. Bound those conversions,
+    // products and divisions separately from summing the f64 hour bins.
+    let real_eps = f64::from(f32::EPSILON);
+    let gross_error = 1e-9 + (real_eps + 256. * f64::EPSILON) * gross;
+    let class_error = (8. * real_eps + 32. * f64::EPSILON) * kg;
+    if ![v, kg, peak, gross, concentration]
+        .iter()
+        .all(|x| x.is_finite())
+        || v <= 0.
+        || (v - e.runoff_volume_m3).abs() > 0.5e-9 + 24. * f64::EPSILON * v
+        || (peak - e.peak_runoff_m3_s).abs() > 32. * real_eps * peak
+        || (kg - e.total_detachment_kg + e.total_deposition_kg).abs() > gross_error
+        || (v * concentration - kg).abs() > class_error
+        || q.iter().zip(m).any(|(v, m)| *v == 0. && *m > 0.)
+    {
+        return Err(format!(
+            "inconsistent hourly HBP on {}/{}: {v} m3, {peak} m3/s, {kg} kg",
+            e.calendar_year, e.julian_day
+        )
+        .into());
+    }
+    if kg == 0. {
+        return Ok([0.; 24]);
+    }
+    Ok(std::array::from_fn(|i| {
+        if mode == SedimentMode::Runoff {
+            q[i] / v
+        } else {
+            m[i] / kg
+        }
+    }))
+}
+
+fn pack(
+    shard: Shard,
+    calendar: &[(i32, u16)],
+    mode: SedimentMode,
+) -> Result<Packed, Box<dyn Error>> {
     if shard.days.len() < calendar.len() {
         return Err("HBP ended before climate".into());
     }
@@ -195,10 +273,14 @@ fn pack(shard: Shard, calendar: &[(i32, u16)]) -> Result<Packed, Box<dyn Error>>
         return Err("incomplete pass history".into());
     }
     let mut data = Vec::with_capacity(calendar.len());
+    let mut weights = Vec::new();
     for (record, &date) in shard.days.iter().zip(calendar) {
         let (key, hill) = HillDay::decode(record)?;
         if key != date {
             return Err(format!("HBP calendar differs from climate: {key:?} vs {date:?}").into());
+        }
+        if mode != SedimentMode::Daily {
+            weights.push(source_weights(record, mode)?);
         }
         data.push(Day {
             loss: HillTotals::from(record),
@@ -228,7 +310,7 @@ fn pack(shard: Shard, calendar: &[(i32, u16)]) -> Result<Packed, Box<dyn Error>>
             },
         });
     }
-    Ok((shard.area_m2, data))
+    Ok((shard.area_m2, data, weights))
 }
 
 #[cfg(test)]
@@ -260,18 +342,20 @@ mod tests {
             hourly_runoff_volume_m3: vec![],
             hourly_sediment_mass_kg: vec![],
         });
+        assert!(source_weights(&event, SedimentMode::Hourly).is_err());
         let shard = || Shard {
             area_m2: 500.,
             days: vec![event.clone()],
         };
-        assert!(pack(shard(), &[(2000, 2)]).is_err());
-        let (area, data) = pack(shard(), &[(2000, 1)]).unwrap();
+        assert!(pack(shard(), &[(2000, 2)], SedimentMode::Daily).is_err());
+        let (area, data, _) = pack(shard(), &[(2000, 1)], SedimentMode::Daily).unwrap();
         let dir = std::env::temp_dir();
         let mut records = Window::new(1, 2, 1, &dir).unwrap();
         records.put(0, &[Day::default(), data[0]]).unwrap();
         let mut store = PassStore {
             areas: vec![area],
             days: 2,
+            weights: None,
             records,
         };
         store.start_day(0).unwrap();
@@ -288,6 +372,88 @@ mod tests {
             (1., 2., 3.)
         );
         assert_eq!(source.weights, std::array::from_fn(|i| (i + 4) as f32));
+    }
+
+    #[test]
+    fn paired_timing_checks_the_hbp_ledger_before_selecting_weights() {
+        use openwepp_input_contract::parsers::hbp::HbpLatestEventPayload;
+        let mut e = HbpLatestEventPayload {
+            calendar_year: 2000,
+            julian_day: 1,
+            sim_year_index: 1,
+            forest_source_components: None,
+            runoff_volume_m3: 4.,
+            subsurface_flow_volume_m3: 0.,
+            tile_drainage_volume_m3: 0.,
+            baseflow_volume_m3: 0.,
+            duration_seconds: 4800.,
+            time_of_concentration_hours: 1.,
+            peak_runoff_m3_s: 3. / 3600.,
+            total_detachment_kg: 3.,
+            total_deposition_kg: 1.,
+            deep_seepage_volume_m3: 0.,
+            particle_diameter_m: vec![0.001; 5],
+            sediment_concentration_kg_m3: vec![0.1; 5],
+            particle_flow_fraction: vec![0.2; 5],
+            hourly_runoff_volume_m3: vec![0.; 24],
+            hourly_sediment_mass_kg: vec![0.; 24],
+        };
+        e.hourly_runoff_volume_m3[..2].copy_from_slice(&[3., 1.]);
+        e.hourly_sediment_mass_kg[1] = 2.;
+        let event = HbpLatestEventState::EventPayload(e.clone());
+        assert_eq!(
+            source_weights(&event, SedimentMode::Runoff).unwrap()[..2],
+            [0.75, 0.25]
+        );
+        assert_eq!(
+            source_weights(&event, SedimentMode::Hourly).unwrap()[..2],
+            [0., 1.]
+        );
+        // Forest a5f02931c, M4 H3 year 1 day 138. Gross mass and the
+        // concentration sum round independently of the HBP hourly doubles.
+        let mut native = e.clone();
+        native.hourly_runoff_volume_m3[..2]
+            .copy_from_slice(&[79.32253201607287, 9.767861050333382]);
+        native.runoff_volume_m3 = 89.090393066;
+        native.peak_runoff_m3_s = 0.022034036671131352;
+        native.hourly_sediment_mass_kg[0] = 362.66335712545083;
+        native.hourly_sediment_mass_kg[1] = 0.;
+        native.total_detachment_kg = 362.663360596;
+        native.total_deposition_kg = 0.;
+        native.sediment_concentration_kg_m3 = vec![
+            0.08043771982192993,
+            0.3549680709838867,
+            0.556876540184021,
+            1.1592060327529907,
+            1.9192466735839844,
+        ];
+        native.particle_flow_fraction = vec![
+            0.019759999588131905,
+            0.08719999343156815,
+            0.13680000603199005,
+            0.2847657799720764,
+            0.47147423028945923,
+        ];
+        assert!(
+            source_weights(
+                &HbpLatestEventState::EventPayload(native),
+                SedimentMode::Hourly
+            )
+            .is_ok()
+        );
+        for i in 0..6 {
+            let mut bad = e.clone();
+            match i {
+                0 => bad.runoff_volume_m3 += 0.1,
+                1 => bad.peak_runoff_m3_s *= 2.,
+                2 => bad.total_detachment_kg += 1.,
+                3 => bad.sediment_concentration_kg_m3[0] += 1.,
+                4 => bad.hourly_sediment_mass_kg.swap(1, 2),
+                _ => bad.hourly_sediment_mass_kg.clear(),
+            }
+            let event = HbpLatestEventState::EventPayload(bad);
+            assert!(source_weights(&event, SedimentMode::Runoff).is_err());
+        }
     }
 
     #[test]

@@ -7,11 +7,11 @@ const WS18_YALCON: f64 = 0.635;
 const WS18_SHIELD_REYNOLDS: [f64; 8] = [1.0, 2.0, 4.0, 8.0, 12.0, 100.0, 400.0, 1000.0];
 const WS18_SHIELD_VALUES: [f64; 8] = [0.0772, 0.0579, 0.04, 0.035, 0.034, 0.045, 0.055, 0.057];
 struct Ws18TrncapState {
-    coef: Vec<f64>,
-    p: Vec<f64>,
-    dltrat: Vec<f64>,
-    ws: Vec<f64>,
-    qs_local: Vec<f64>,
+    coef: [f64; 5],
+    p: [f64; 5],
+    dltrat: [f64; 5],
+    ws: [f64; 5],
+    qs_local: [f64; 5],
 }
 fn ws18_shield_parameter(reyn: f64) -> f64 {
     if reyn <= WS10_ZERO_THRESHOLD {
@@ -48,10 +48,14 @@ fn ws18_shield_parameter(reyn: f64) -> f64 {
     WS18_SHIELD_VALUES[WS18_SHIELD_VALUES.len() - 1]
 }
 
-pub(super) fn ws18_trncap(effsh: f64, qs: &[f64], crdia_ft: &[f64], crspg: &[f64]) -> Vec<f64> {
-    let class_count = qs.len();
-    if class_count == 0 || effsh <= 0.0 {
-        return vec![0.0; class_count];
+pub(super) fn ws18_trncap(
+    effsh: f64,
+    qs: &[f64; 5],
+    crdia_ft: &[f64; 5],
+    crspg: &[f64; 5],
+) -> [f64; 5] {
+    if effsh <= 0.0 {
+        return [0.0; 5];
     }
 
     let mut state = ws18_trncap_initial_state(effsh, qs, crdia_ft, crspg);
@@ -66,20 +70,20 @@ pub(super) fn ws18_trncap(effsh: f64, qs: &[f64], crdia_ft: &[f64], crspg: &[f64
 
 fn ws18_trncap_initial_state(
     effsh: f64,
-    qs: &[f64],
-    crdia_ft: &[f64],
-    crspg: &[f64],
+    qs: &[f64; 5],
+    crdia_ft: &[f64; 5],
+    crspg: &[f64; 5],
 ) -> Ws18TrncapState {
     let class_count = qs.len();
     let vstar = (effsh / WS18_MSDH2O).sqrt();
     let coef_base = vstar * WS18_AGRAV * WS18_MSDH2O;
 
-    let mut coef = vec![0.0_f64; class_count];
-    let mut delta = vec![0.0_f64; class_count];
-    let mut p = vec![0.0_f64; class_count];
-    let mut dltrat = vec![0.0_f64; class_count];
-    let mut ws = vec![0.0_f64; class_count];
-    let mut qs_local = vec![0.0_f64; class_count];
+    let mut coef = [0.0_f64; 5];
+    let mut delta = [0.0_f64; 5];
+    let mut p = [0.0_f64; 5];
+    let mut dltrat = [0.0_f64; 5];
+    let mut ws = [0.0_f64; 5];
+    let mut qs_local = [0.0_f64; 5];
 
     for k in 0..class_count {
         coef[k] = coef_base * crdia_ft[k] * crspg[k];
@@ -122,12 +126,12 @@ fn ws18_trncap_initial_state(
 }
 
 #[allow(clippy::needless_range_loop)]
-fn ws18_trncap_terminal_result(state: &Ws18TrncapState, mycount: &mut u32) -> Option<Vec<f64>> {
+fn ws18_trncap_terminal_result(state: &Ws18TrncapState, mycount: &mut u32) -> Option<[f64; 5]> {
     let class_count = state.qs_local.len();
     let mut flagd1 = 0_usize;
     let mut flagd2 = 0_usize;
     let mut flagd3 = 0_usize;
-    let mut wsqrat = vec![0.0_f64; class_count];
+    let mut wsqrat = [0.0_f64; 5];
 
     for k in 0..class_count {
         if state.qs_local[k] > 0.0 {
@@ -145,7 +149,7 @@ fn ws18_trncap_terminal_result(state: &Ws18TrncapState, mycount: &mut u32) -> Op
     }
 
     if flagd2 == class_count || flagd3 == class_count {
-        return Some(state.ws.clone());
+        return Some(state.ws);
     }
 
     if flagd3 != class_count {
@@ -168,7 +172,7 @@ fn ws18_trncap_terminal_result(state: &Ws18TrncapState, mycount: &mut u32) -> Op
                 1.0
             };
 
-            return Some(state.qs_local.iter().map(|value| a * value).collect());
+            return Some(state.qs_local.map(|value| a * value));
         }
     }
 

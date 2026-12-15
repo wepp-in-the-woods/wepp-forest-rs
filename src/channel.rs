@@ -18,6 +18,9 @@ use wepp_forest_rs::continuous::channel_water::{
 const N: usize = 144;
 const DT: f32 = 600.;
 const EPS: f32 = 1e-8;
+#[path = "channel_interval.rs"]
+mod interval;
+pub use interval::SedimentMode;
 type Rates = [f32; N + 1];
 use wepp_forest_rs::interchange::{ChannelDay, Date, Watershed};
 use wepp_forest_rs::{KG_PER_LB, pass_day::HillDay as Hill};
@@ -270,6 +273,7 @@ impl Manning {
 }
 #[derive(Default)]
 struct Reach {
+    interval: Option<Box<interval::WaterGrid>>,
     sampling: SourceSampling,
     nodes: Vec<f32>,
     prev_side: f32,
@@ -444,6 +448,9 @@ impl Reach {
         if !raw_store.is_finite() || out.iter().any(|q| !q.is_finite()) {
             return Err("nonfinite raw MC4 storage or outlet discharge".into());
         }
+        if let Some(grid) = &mut self.interval {
+            grid.record(top, side, &out, c1.min(c2).min(c3), self.sampling);
+        }
         self.storage = accept_mc4_outlet(opening_nodes[n], &mut out, raw_store);
         let volume = (f64::from(DT)
             * (out[1..].iter().map(|&v| f64::from(v)).sum::<f64>()
@@ -551,6 +558,7 @@ struct RoutedDay {
     admitted_base: f32,
     inlet_sediment: f64,
     sediment: ReachSediment,
+    intervals: Option<Box<interval::Transport>>,
     flux: WaterFlux,
     hill_hours: [f32; 3],
 }
@@ -573,6 +581,7 @@ impl Job<'_> {
         element: i32,
         section: &channel::ChannelDefinition,
         results: &[OnceLock<RoutedDay>],
+        weights: [Option<&[f64; 24]>; 3],
     ) -> Result<RoutedDay, Box<dyn Error>> {
         let Job {
             index,
@@ -647,18 +656,42 @@ impl Job<'_> {
                 .map(|v| v.sediment.downstream_mass_kg[k])
                 .sum::<f64>()
         });
-        let sediment = sediment_reach(
-            &state.geometry,
-            &h,
-            upstream_volume,
-            incoming_classes,
-            volume,
-            peak,
-            section.chntcr * 0.021,
-            section.chnnbr,
-            &state.particles,
-            &mut state.bed,
-        )?;
+        let (sediment, intervals) = if let Some(grid) = &state.reach.interval {
+            let parents = upstream
+                .clone()
+                .map(|p| p.intervals.as_deref().expect("interval parent"))
+                .collect::<Vec<_>>();
+            let (daily, steps) = interval::route(
+                grid,
+                &out,
+                &h,
+                weights,
+                &parents,
+                &state.geometry,
+                section.chntcr * 0.021,
+                section.chnnbr,
+                &state.particles,
+                &mut state.bed,
+            )
+            .map_err(|e| format!("sediment {year}/{j} element {element}: {e}"))?;
+            (daily, Some(steps))
+        } else {
+            (
+                sediment_reach(
+                    &state.geometry,
+                    &h,
+                    upstream_volume,
+                    incoming_classes,
+                    volume,
+                    peak,
+                    section.chntcr * 0.021,
+                    section.chnnbr,
+                    &state.particles,
+                    &mut state.bed,
+                )?,
+                None,
+            )
+        };
         let balance = inlet + local - volume - delta - loss;
 
         let inlet_sediment =
@@ -672,6 +705,7 @@ impl Job<'_> {
             admitted_base,
             inlet_sediment,
             sediment,
+            intervals,
             flux,
             hill_hours,
         })
@@ -746,8 +780,15 @@ fn route_day(
         let route = |job: Job| {
             let i = job.index;
             let element = (passes.areas.len() + i + 1) as i32;
+            let weights = job.state.hills.map(|id| {
+                if id > 0 {
+                    passes.weights(id as usize - 1, day_index)
+                } else {
+                    None
+                }
+            });
             let result = job
-                .route(d, j, element, &sections[i], results)
+                .route(d, j, element, &sections[i], results, weights)
                 .map_err(|e| e.to_string())?;
             assert!(results[i].set(result).is_ok());
             Ok::<_, String>(())
@@ -785,6 +826,7 @@ pub fn run(
     output: &Path,
     layout: openwepp_input_contract::parsers::hbp::EventLayout,
     sampling: SourceSampling,
+    mode: SedimentMode,
     parquet: bool,
     threads: usize,
 ) -> Result<(), Box<dyn Error>> {
@@ -873,7 +915,7 @@ pub fn run(
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
         .build()?;
-    let mut passes = crate::pass_store::PassStore::open(&network, &calendar, &pool, output)?;
+    let mut passes = crate::pass_store::PassStore::open(&network, &calendar, &pool, output, mode)?;
     let mut inputs =
         wepp_forest_rs::continuous::channel_water::Inputs::read(dir, names[6], names[3])?;
     let mut channels: Vec<ChannelState> = Vec::new();
@@ -938,6 +980,7 @@ pub fn run(
             particles,
             bed,
             reach: Reach {
+                interval: (mode != SedimentMode::Daily).then(Box::default),
                 sampling,
                 ..Reach::default()
             },
@@ -981,6 +1024,11 @@ pub fn run(
             "year,day,element,volume_m3,peak_m3_s,inlet_sediment_kg,outlet_sediment_kg,detached_kg,deposited_kg"
         )?;
         Some((wb, ts, ebe))
+    };
+    let mut diagnostics = if mode != SedimentMode::Daily && !parquet {
+        Some(interval::Diagnostics::new(output)?)
+    } else {
+        None
     };
     let timing = parquet && dir.join("tc.txt").try_exists()?;
     let mut paths = Vec::new();
@@ -1027,6 +1075,7 @@ pub fn run(
                 admitted_base,
                 inlet_sediment,
                 sediment,
+                intervals,
                 flux,
                 hill_hours,
             } = results[index].take().expect("routed channel");
@@ -1034,6 +1083,14 @@ pub fn run(
             let element = topology.rows[index].element_id;
             let channel_id = index + 1;
             let year = d.year;
+            if let (Some(log), Some(steps), Some(grid)) =
+                (&mut diagnostics, intervals, &state.reach.interval)
+            {
+                log.add(grid, &steps, &sediment, balance);
+                if channel_id == channels.len() {
+                    log.finish_day(year, j, element, &out, &steps, &sediment)?;
+                }
+            }
             let report = if let Some(tables) = &mut tables {
                 let report = ChannelDay {
                     date: Date::new(d, j, day_index)?,
@@ -1136,6 +1193,9 @@ pub fn run(
             tables.loss.end_day(Date::new(d, j, day_index)?, d.prcp)?;
         }
     }
+    if let Some(log) = diagnostics {
+        log.flush()?;
+    }
     if let Some((mut wb, mut ts, mut ebe)) = text {
         ts.flush()?;
         wb.flush()?;
@@ -1189,7 +1249,7 @@ mod tests {
         assert_eq!(peak_time(&flow, 0.2), 1200);
     }
 
-    fn matched_water_fixture() -> (Geometry, [(f64, f64, f64, f64); 5]) {
+    pub(super) fn matched_water_fixture() -> (Geometry, [(f64, f64, f64, f64); 5]) {
         // Low-gradient P23, measured HBP class supplies and CHNRT outlet water.
         let geometry = Geometry {
             width: 0.7,
@@ -1779,7 +1839,7 @@ mod tests {
             let mut hills = std::array::from_fn(|_| Hill::default());
             hills[1].classes = historical_lateral_flux_kg(classes);
             let mut bed = Bed::new(900., 0.0001, 0.002, 2.29669996);
-            bed.depth_ft[10] = depth;
+            bed.depth_ft[10] = f64::from(depth as f32);
             let (export, _, _) = sediment(
                 &geometry, &hills, volume, peak, 0.0105, 0.03, &particles, &mut bed,
             )
@@ -1788,7 +1848,7 @@ mod tests {
                 (export - updated_export_kg(forest_kg)).abs() < 2e-5,
                 "{export} versus {forest_kg}"
             );
-            assert_eq!(bed.depth_ft[10], accepted_depth);
+            assert_eq!(bed.depth_ft[10] as f32, accepted_depth);
         }
     }
 
@@ -1809,7 +1869,7 @@ mod tests {
                 shear,
                 0.0105,
                 w,
-                86399.9765,
+                Clock::Daily(86399.9765),
                 1.,
                 f64::INFINITY,
                 0.07214502,
@@ -2106,7 +2166,7 @@ mod tests {
 // lower endpoint (A, indices 1..=10) once on the accepted detachment path.
 #[derive(Clone)]
 struct Bed {
-    depth_ft: [f32; 11],
+    depth_ft: [f64; 11],
     erodible_width: [f32; 11],
     bottom: [f64; 11],
     side_ft: f64,
@@ -2119,7 +2179,7 @@ struct Bed {
 impl Bed {
     fn new(depth_m: f64, side_m: f64, erodibility: f64, bottom: f64) -> Self {
         Self {
-            depth_ft: [depth_m as f32 * 3.281; 11],
+            depth_ft: [f64::from(depth_m as f32 * 3.281); 11],
             erodible_width: [0.; 11],
             bottom: [bottom; 11],
             side_ft: side_m * 3.281,
@@ -2138,7 +2198,7 @@ impl Bed {
         shear: f64,
         critical: f64,
         width: f64,
-        duration: f64,
+        clock: Clock,
         excess: f64,
         max_rate: f64,
         q: f64,
@@ -2148,10 +2208,18 @@ impl Bed {
         if shear <= critical || excess <= 0. || self.erodibility == 0. {
             return Ok(0.);
         }
-        let interval = 2. * duration;
-        let exposure = interval * (1. - critical / shear);
+        // openWEPP kernel/routing/01_ws22_ws23_ws26_detachment.rs
+        // ws26_dcap_interval uses the actual step for both DCAP clocks.
+        let (interval, exposure) = match clock {
+            Clock::Daily(d) => (2. * d, 2. * d * (1. - critical / shear)),
+            Clock::Interval(dt) => (dt, dt),
+        };
+        let store = |depth: f64| match clock {
+            Clock::Daily(_) => f64::from(depth as f32),
+            Clock::Interval(_) => depth,
+        };
         let incision = excess * self.erodibility * (shear - critical);
-        let depth = f64::from(self.depth_ft[i]);
+        let depth = self.depth_ft[i];
         let floor_time = depth * 96. / incision;
         let was_rectangular = depth <= 1e-4;
         let ab = q * bare / (1.49 * sf.sqrt());
@@ -2164,8 +2232,14 @@ impl Bed {
         let erodible = f64::from(self.erodible_width[i]);
         if floor_time >= exposure {
             let incision = incision.min(max_rate * interval / exposure);
-            let remaining = self.depth_ft[i] - (incision * exposure / 96.) as f32;
-            self.depth_ft[i] = if remaining < 0.005 { 0. } else { remaining };
+            // Individual interval increments can be below one f32 ulp of a
+            // deep bed. Preserve the original REAL updates only for daily runs.
+            let remaining = store(depth - store(incision * exposure / 96.));
+            self.depth_ft[i] = if remaining < f64::from(0.005_f32) {
+                0.
+            } else {
+                remaining
+            };
             return Ok(incision * exposure / interval * width);
         }
         let xb = inverse_table((ab / erodible.powf(8. / 3.)).min(9999.99), &H, &X);
@@ -2178,7 +2252,7 @@ impl Bed {
         let side_shear = shear * distribution - critical;
         if side_shear <= 0. {
             let removed = depth.min(max_rate * width * interval / (96. * erodible));
-            self.depth_ft[i] = (depth - removed) as f32;
+            self.depth_ft[i] = store(depth - removed);
             return Ok(removed * erodible * 96. / interval);
         }
         const F: [f64; 17] = [
@@ -2207,7 +2281,7 @@ impl Bed {
         let erosion = growth * self.side_ft + depth * erodible;
         let limit_area = max_rate * width * interval / 96.;
         if limit_area < depth * erodible {
-            self.depth_ft[i] = (depth - limit_area / erodible) as f32;
+            self.depth_ft[i] = store(depth - limit_area / erodible);
             return Ok(max_rate * width);
         }
         let growth = if erosion > limit_area {
@@ -2528,6 +2602,7 @@ fn sediment(
 
 #[derive(Default)]
 struct ReachSediment {
+    exchange: interval::Exchange,
     export_kg: f64,
     detached_kg: f64,
     deposited_kg: f64,
@@ -2553,6 +2628,24 @@ fn segment_positions_ft(length_m: f32, effective_length_m: f32) -> [f32; 11] {
 const CHANNEL_FT3_PER_M3: f32 = 35.31984;
 const CHANNEL_LB_PER_KG: f64 = 1. / KG_PER_LB;
 
+#[derive(Clone, Copy)]
+enum Clock {
+    Daily(f64),
+    Interval(f64),
+}
+
+// Forest chnero.for:103-118, CHNERO_TOP_LIMIT. The original crash guard
+// limits the virtual profile length for near-uniform flow. The reason for
+// this particular dimensionless ratio is unknown. Keep both sediment inputs.
+const HEAD_LATERAL_LIMIT: f32 = 1e5;
+fn profile_lateral(head: f32, side: f32) -> f32 {
+    if side > 0. && head / side <= HEAD_LATERAL_LIMIT {
+        side
+    } else {
+        0.
+    }
+}
+
 fn sediment_reach(
     g: &Geometry,
     h: &[Hill; 3],
@@ -2569,27 +2662,61 @@ fn sediment_reach(
         return Ok(ReachSediment::default());
     }
     let duration = f64::from(volume / peak);
-    let qe = peak * CHANNEL_FT3_PER_M3;
     let topvol = h[2].surface + upstream_volume_m3;
-    let mut lateral = volume - topvol;
-    if lateral > 0. && topvol / lateral > 1e5 {
-        lateral = 0.;
-    }
+    let lateral = profile_lateral(topvol, volume - topvol);
+    sediment_step(
+        g,
+        std::array::from_fn(|k| h[2].classes[k] + upstream_mass_kg[k]),
+        std::array::from_fn(|k| h[0].classes[k] + h[1].classes[k]),
+        topvol,
+        lateral,
+        volume,
+        peak,
+        Clock::Daily(duration),
+        critical,
+        bare,
+        particles,
+        bed,
+    )
+}
+
+// For an interval the hydraulic ratio uses the head and distributed source
+// rates. Storage makes outlet minus head an unsuitable lateral-flow estimate.
+fn sediment_step(
+    g: &Geometry,
+    head: [f64; 5],
+    sides: [f64; 5],
+    topvol: f32,
+    lateral: f32,
+    volume: f32,
+    peak: f32,
+    clock: Clock,
+    critical: f64,
+    bare: f64,
+    particles: &[(f64, f64, f64, f64); 5],
+    bed: &mut Bed,
+) -> Result<ReachSediment, Box<dyn Error>> {
+    let duration = match clock {
+        Clock::Daily(d) | Clock::Interval(d) => d,
+    };
+    let mut exchange_kg = interval::Exchange::default();
+    let qe = peak * CHANNEL_FT3_PER_M3;
     let ratio = if lateral > 0. { topvol / lateral } else { 0. };
     let effective_m = g.length * (1. + ratio);
     let x = segment_positions_ft(g.length, effective_m);
-    let span = f64::from(x[10] - x[0]);
+    // Normalize the distributed load by the sum of the actual segment
+    // lengths. Daily Forest uses a REAL subtraction before conversion.
+    let span = match clock {
+        Clock::Daily(_) => f64::from(x[10] - x[0]),
+        Clock::Interval(_) => f64::from(x[10]) - f64::from(x[0]),
+    };
     let effective_ft = effective_m * 3.281;
     let mut friction_slope =
         sediment_friction_slope(g, qe.into(), effective_ft.into(), lateral > 0., bare);
     let diam = particles.map(|p| p.0);
     let spg = particles.map(|p| p.1);
-    let mut flux: [f64; 5] = std::array::from_fn(|k| {
-        (h[2].classes[k] + upstream_mass_kg[k]) * CHANNEL_LB_PER_KG / duration
-    });
-    let side: [f64; 5] = std::array::from_fn(|k| {
-        (h[0].classes[k] + h[1].classes[k]) * CHANNEL_LB_PER_KG / (duration * span)
-    });
+    let mut flux: [f64; 5] = std::array::from_fn(|k| head[k] * CHANNEL_LB_PER_KG / duration);
+    let side: [f64; 5] = std::array::from_fn(|k| sides[k] * CHANNEL_LB_PER_KG / (duration * span));
 
     let mut upper_capacity = [0.; 5];
     let mut previous = [0.; 5];
@@ -2630,7 +2757,7 @@ fn sediment_reach(
             shear,
             critical,
             w,
-            duration,
+            clock,
             excess,
             f64::INFINITY,
             inlet_q,
@@ -2767,6 +2894,7 @@ fn sediment_reach(
             for k in 0..5 {
                 start_flux[k] += side[k] * (end - transitions[k]);
                 let change = start_flux[k] - flux[k] - side[k] * (end - upper_x);
+                exchange_kg.add(k, change * duration * KG_PER_LB);
                 deposited += (-change).max(0.) * duration * KG_PER_LB;
                 detached += change.max(0.) * duration * KG_PER_LB;
             }
@@ -2863,9 +2991,8 @@ fn sediment_reach(
             // Every DCAP evaluation starts from the same endpoint geometry.
             let evaluate = |excess, max_rate| -> Result<_, Box<dyn Error>> {
                 let mut trial = bed.clone();
-                let rate = trial.rate(
-                    i, shear, critical, w, duration, excess, max_rate, q, sf, bare,
-                )?;
+                let rate =
+                    trial.rate(i, shear, critical, w, clock, excess, max_rate, q, sf, bare)?;
                 let rates = particles.map(|p| rate * p.2);
                 // At a low-flow inlet the upper exchange can be negative.
                 // Deposition cannot consume more than the supplied class.
@@ -2945,6 +3072,7 @@ fn sediment_reach(
         for k in 0..5 {
             let supplied = start_flux[k] + side[k] * remaining;
             let exchange = (flux[k] - supplied) * duration * KG_PER_LB;
+            exchange_kg.add(k, exchange);
             detached += exchange.max(0.);
             deposited += (-exchange).max(0.);
         }
@@ -2957,6 +3085,17 @@ fn sediment_reach(
         upper_width = w;
         upper_capacity = lower_capacity;
     }
+    if let Clock::Interval(dt) = clock {
+        let kg = flux.map(|rate| rate * dt * KG_PER_LB);
+        return Ok(ReachSediment {
+            export_kg: kg.iter().sum(),
+            detached_kg: detached,
+            deposited_kg: deposited,
+            export_by_class_kg: kg,
+            downstream_mass_kg: kg,
+            exchange: exchange_kg,
+        });
+    }
     let report_mass = |rate: f64| {
         rate / f64::from(qe) * f64::from(volume) * f64::from(CHANNEL_FT3_PER_M3) * KG_PER_LB
     };
@@ -2967,6 +3106,7 @@ fn sediment_reach(
         f64::from(volume * concentration)
     });
     Ok(ReachSediment {
+        exchange: exchange_kg,
         export_kg: report_mass(flux.iter().sum()),
         export_by_class_kg: flux.map(report_mass),
         detached_kg: detached,

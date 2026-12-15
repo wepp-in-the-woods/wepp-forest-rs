@@ -5,6 +5,7 @@ mod channel;
 mod channel_capacity;
 mod pass_boundary;
 mod pass_store;
+use channel::SedimentMode;
 use openwepp_input_contract::parsers::hbp::EventLayout;
 use wepp_forest_rs::infiltration::cumulative_infiltration_m;
 
@@ -16,11 +17,18 @@ fn event_layout(args: &[String]) -> Result<EventLayout, Box<dyn Error>> {
     }
 }
 
-fn watershed_options(
-    args: &[String],
-) -> Result<(EventLayout, channel::SourceSampling, bool, usize), Box<dyn Error>> {
+struct WatershedOptions {
+    layout: EventLayout,
+    sampling: channel::SourceSampling,
+    parquet: bool,
+    threads: usize,
+    sediment: SedimentMode,
+}
+
+fn watershed_options(args: &[String]) -> Result<WatershedOptions, Box<dyn Error>> {
     let mut layout = EventLayout::HourlySurfaces;
     let mut parquet = false;
+    let mut sediment = None;
     let mut sampling = channel::SourceSampling::Point;
     const MAX_THREADS: usize = 16;
     let mut threads = None;
@@ -40,20 +48,41 @@ fn watershed_options(
                     .ok_or("--threads requires an integer from 1 to 16")?;
                 threads = Some(n);
             }
+            "--sediment" => {
+                if sediment.is_some() {
+                    return Err("duplicate --sediment".into());
+                }
+                sediment = Some(match args.next().map(String::as_str) {
+                    Some("daily") => SedimentMode::Daily,
+                    Some("runoff") => SedimentMode::Runoff,
+                    Some("hourly") => SedimentMode::Hourly,
+                    _ => return Err("--sediment requires daily, runoff or hourly".into()),
+                });
+            }
             "--interval-average" => sampling = channel::SourceSampling::IntervalAverage,
             _ => return Err(format!("unknown watershed option {arg}").into()),
         }
     }
     let threads = threads
         .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get().min(8)));
-    Ok((layout, sampling, parquet, threads))
+    let sediment = sediment.unwrap_or_default();
+    if sediment != SedimentMode::Daily && layout == EventLayout::ForestSources {
+        return Err("interval sediment requires hourly HBP passes".into());
+    }
+    Ok(WatershedOptions {
+        layout,
+        sampling,
+        parquet,
+        threads,
+        sediment,
+    })
 }
 
 const USAGE: &str = "wepp-forest-rs run DECK.run [--output daily|element|outlet|boundary|harvest] [--trace YEAR JULIAN_DAY]
 wepp-forest-rs run DECK.run --parquet OUTPUT_DIR HILL_ID
 wepp-forest-rs hillslopes OUTPUT_DIR [--write-pass [--forest-sources]] HILL_ID DECK.run [HILL_ID DECK.run ...]
 wepp-forest-rs write-pass DECK.run HILL_ID [--forest-sources] > HILL.hbp
-wepp-forest-rs watershed pw0.run OUTPUT_DIR [--threads N] [--forest-sources] [--interval-average] [--parquet]
+wepp-forest-rs watershed pw0.run OUTPUT_DIR [--threads N] [--forest-sources] [--interval-average] [--sediment daily|runoff|hourly] [--parquet]
 wepp-forest-rs pass-boundary pw0.run [--forest-sources]
 wepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man
 wepp-forest-rs forcing CLIMATE.cli
@@ -99,14 +128,15 @@ fn run() -> Result<(), Box<dyn Error>> {
             )?;
         }
         [cmd, deck, out, rest @ ..] if cmd == "watershed" => {
-            let (layout, sampling, parquet, threads) = watershed_options(rest)?;
+            let options = watershed_options(rest)?;
             channel::run(
                 Path::new(deck),
                 Path::new(out),
-                layout,
-                sampling,
-                parquet,
-                threads,
+                options.layout,
+                options.sampling,
+                options.sediment,
+                options.parquet,
+                options.threads,
             )?
         }
         [cmd, deck, id, rest @ ..] if cmd == "write-pass" => {
@@ -260,17 +290,32 @@ mod tests {
                 "--parquet".into(),
                 "--forest-sources".into(),
             ];
-            let (layout, sampling, parquet, workers) = watershed_options(&args).unwrap();
-            assert_eq!(workers, n);
-            assert!(parquet && layout == EventLayout::ForestSources);
-            assert!(sampling == channel::SourceSampling::IntervalAverage);
+            let options = watershed_options(&args).unwrap();
+            assert_eq!(options.sediment, SedimentMode::Daily);
+            assert_eq!(options.threads, n);
+            assert!(options.parquet && options.layout == EventLayout::ForestSources);
+            assert!(options.sampling == channel::SourceSampling::IntervalAverage);
         }
-        assert!((1..=8).contains(&watershed_options(&[]).unwrap().3));
+        assert!((1..=8).contains(&watershed_options(&[]).unwrap().threads));
+        for (flag, expected) in [
+            ("daily", SedimentMode::Daily),
+            ("runoff", SedimentMode::Runoff),
+            ("hourly", SedimentMode::Hourly),
+        ] {
+            let options = watershed_options(&["--sediment".into(), flag.into()]).unwrap();
+            assert_eq!(options.sediment, expected);
+            assert!(options.sampling == channel::SourceSampling::Point);
+        }
         for flags in [
             "--threads",
             "--threads 0",
             "--threads 17",
             "--threads bad",
+            "--sediment",
+            "--sediment bad",
+            "--forest-sources --sediment hourly",
+            "--sediment runoff --forest-sources",
+            "--sediment daily --sediment hourly",
             "--threads 8 --threads 1",
         ] {
             let args = flags

@@ -330,6 +330,37 @@ fn leap_year_storm_routes_into_the_same_interchange() {
     assert!((values(&classes, fraction).iter().sum::<f64>() - 1.).abs() <= 5. * f64::EPSILON);
     assert!(!dir.join("output/loss_pw0.txt").exists());
     assert!(!dir.join("output/chan.out").exists());
+    // The interval solver must feed the same daily EBE and annual LOSS paths.
+    for mode in ["runoff", "hourly"] {
+        let dest = dir.join(mode);
+        fs::create_dir(&dest).unwrap();
+        let output = format!("{mode}/output");
+        run(
+            dir,
+            &[
+                "watershed",
+                "pw0.run",
+                &output,
+                "--parquet",
+                "--interval-average",
+                "--sediment",
+                mode,
+            ],
+        );
+        let trial = read(&dest, "ebe_pw0", 366);
+        assert_eq!(
+            values(&trial, "runoff_volume"),
+            values(&ebe, "runoff_volume")
+        );
+        assert_eq!(values(&trial, "peak_runoff"), values(&ebe, "peak_runoff"));
+        let kg = values(&trial, "sediment_yield");
+        assert!(kg.iter().all(|v| v.is_finite() && *v >= 0.));
+        let channel = read(&dest, "loss_pw0.all_years.chn", 1);
+        assert_eq!(
+            values(&channel, "Sediment Yield"),
+            &[kg.iter().sum::<f64>() / 1000.]
+        );
+    }
 }
 
 #[test]
@@ -434,6 +465,33 @@ fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count
             fs::read(file.path()).unwrap() == fs::read(parallel).unwrap(),
             "{:?}",
             file.file_name()
+        );
+    }
+    for (out, threads) in [("one", "1"), ("many", "8")] {
+        run(
+            dir,
+            &[
+                "watershed",
+                "pw0.run",
+                out,
+                "--threads",
+                threads,
+                "--sediment",
+                "hourly",
+            ],
+        );
+    }
+    for name in [
+        "chanwb.out",
+        "chan.out",
+        "water_events.csv",
+        "sediment_budget.csv",
+        "sediment_steps.csv",
+    ] {
+        let bytes = fs::read(dir.join("one").join(name)).unwrap();
+        assert!(
+            bytes == fs::read(dir.join("many").join(name)).unwrap(),
+            "{name}"
         );
     }
 }
