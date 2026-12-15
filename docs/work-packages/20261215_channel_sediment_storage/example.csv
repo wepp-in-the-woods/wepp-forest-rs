@@ -1,0 +1,13 @@
+step,origin,opening_kg,input_kg,fresh_kg,remobilized_kg,deposited_kg,export_kg,closing_kg
+pulse,initial,6,0,0,0,0,0,6
+pulse,hill,0,8,0,0,4,4,4
+pulse,substrate,0,0,2,0,1,1,1
+dry,initial,6,0,0,0,0,0,6
+dry,hill,4,0,0,0,0,0,4
+dry,substrate,1,0,0,0,0,0,1
+flush,initial,6,0,0,6,0,6,0
+flush,hill,4,0,0,4,0,4,0
+flush,substrate,1,0,0,1,0,1,0
+exhausted,initial,0,0,0,0,0,0,0
+exhausted,hill,0,0,0,0,0,0,0
+exhausted,substrate,0,0,0,0,0,0,0

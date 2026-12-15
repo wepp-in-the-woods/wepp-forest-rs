@@ -1,16 +1,28 @@
 //! Adapted from openWEPP ce22bcd2 kernel/hourly.rs, ws11_route_interval_sediment.
 //! Consume accepted MC4 water once. Same-step transfer has no suspended store.
 use super::*;
+#[path = "channel_storage.rs"]
+mod storage;
+pub(super) use storage::{ExchangeParameters, Inventory};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum SedimentMode {
     #[default]
+    Auto,
     Daily,
     Runoff,
     Hourly,
 }
 
-type Mass = [f64; 5];
+// Keep persistent deposits on the interval path in both output formats.
+const BED_STORAGE: bool = true;
+impl SedimentMode {
+    pub(super) fn stores_bed(self) -> bool {
+        BED_STORAGE && matches!(self, Self::Hourly | Self::Runoff)
+    }
+}
+
+type Mass<const C: usize = 5> = [f64; C];
 const PER_HOUR: usize = N / 24;
 
 pub(super) struct WaterGrid {
@@ -48,12 +60,21 @@ impl WaterGrid {
     }
 }
 
-#[derive(Default)]
-pub(super) struct Exchange {
-    det: Mass,
-    dep: Mass,
+pub(super) struct Exchange<const C: usize = 5> {
+    det: Mass<C>,
+    dep: Mass<C>,
+    release: Mass<C>,
 }
-impl Exchange {
+impl<const C: usize> Default for Exchange<C> {
+    fn default() -> Self {
+        Self {
+            det: [0.; C],
+            dep: [0.; C],
+            release: [0.; C],
+        }
+    }
+}
+impl<const C: usize> Exchange<C> {
     pub(super) fn add(&mut self, k: usize, change: f64) {
         self.det[k] += change.max(0.);
         self.dep[k] += (-change).max(0.);
@@ -65,7 +86,7 @@ impl Exchange {
         output: f64,
         steps: usize,
     ) -> Result<f64, Box<dyn Error>> {
-        let left = input + self.det[k];
+        let left = input + self.det[k] + self.release[k];
         let right = output + self.dep[k];
         let error = (left - right).abs();
         // Each of the ten segments can have two exchange phases. Allow
@@ -78,9 +99,10 @@ impl Exchange {
             && error <= tolerance)
         {
             return Err(format!(
-                "class {}: {input} + {} != {output} + {} kg",
+                "class {}: {input} + {} fresh + {} released != {output} + {} kg",
                 k + 1,
                 self.det[k],
+                self.release[k],
                 self.dep[k]
             )
             .into());
@@ -91,6 +113,7 @@ impl Exchange {
 
 pub(super) struct Transport {
     load: [Mass; N],
+    pub(super) history: Option<Box<storage::History>>,
     dry: f64,
     residual: f64,
     local: f64,
@@ -111,10 +134,12 @@ pub(super) fn route(
     bare: f64,
     particles: &[(f64, f64, f64, f64); 5],
     bed: &mut Bed,
+    mut inventory: Option<&mut Inventory>,
 ) -> Result<(ReachSediment, Box<Transport>), Box<dyn Error>> {
     let mut day = ReachSediment::default();
     let mut steps = Box::new(Transport {
         load: [[0.; 5]; N],
+        history: inventory.as_deref().map(storage::History::new),
         dry: 0.,
         residual: 0.,
         local: hills.iter().flat_map(|h| h.classes).sum(),
@@ -143,7 +168,18 @@ pub(super) fn route(
             // Losses can draw on the head or storage. Only positive lateral
             // contributions elongate the discharge profile.
             let lateral = profile_lateral(top, side);
-            let step = if q > 0. {
+            let step = if let Some(stock) = inventory.as_deref_mut() {
+                if q <= 0. {
+                    steps.dry += input.iter().sum::<f64>();
+                }
+                let history = steps.history.as_mut().unwrap();
+                let local = std::array::from_fn(|k| local[2][k] + sides[k]);
+                history
+                    .route(
+                        stock, bed, i, local, parents, g, q, critical, bare, particles,
+                    )
+                    .map_err(|e| format!("step {}: {e}", i + 1))?
+            } else if q > 0. {
                 sediment_step(
                     g,
                     head,
@@ -179,6 +215,7 @@ pub(super) fn route(
                 incoming[k] += input[k];
                 day.export_by_class_kg[k] += steps.load[i][k];
                 day.exchange.det[k] += step.exchange.det[k];
+                day.exchange.release[k] += step.exchange.release[k];
                 day.exchange.dep[k] += step.exchange.dep[k];
             }
         }
@@ -213,6 +250,7 @@ pub(super) fn route(
 struct Totals {
     local: f64,
     det: f64,
+    released: f64,
     dep: f64,
     dry: f64,
     residual: f64,
@@ -224,14 +262,24 @@ pub(super) struct Diagnostics {
     daily: BufWriter<fs::File>,
     series: BufWriter<fs::File>,
     totals: Totals,
+    pub(super) storage: Option<storage::Report>,
 }
 impl Diagnostics {
-    pub(super) fn new(output: &Path) -> std::io::Result<Self> {
+    pub(super) fn new(output: &Path, mode: SedimentMode) -> std::io::Result<Self> {
         let mut daily = BufWriter::new(fs::File::create(output.join("sediment_budget.csv"))?);
         let mut series = BufWriter::new(fs::File::create(output.join("sediment_steps.csv"))?);
+        let storage = mode
+            .stores_bed()
+            .then(|| storage::Report::new(output))
+            .transpose()?;
         writeln!(
             daily,
-            "year,day,hills_kg,detached_kg,deposited_kg,dry_deposit_kg,outlet_kg,residual_kg,max_class_error_kg,negative_coeff_reaches,negative_raw_reaches,water_residual_m3"
+            "year,day,hills_kg,detached_kg,deposited_kg,dry_deposit_kg,outlet_kg,residual_kg,max_class_error_kg,negative_coeff_reaches,negative_raw_reaches,water_residual_m3{}",
+            if storage.is_some() {
+                ",released_kg"
+            } else {
+                ""
+            }
         )?;
         writeln!(
             series,
@@ -241,6 +289,7 @@ impl Diagnostics {
             daily,
             series,
             totals: Totals::default(),
+            storage,
         })
     }
     pub(super) fn add(
@@ -253,6 +302,7 @@ impl Diagnostics {
         let t = &mut self.totals;
         t.local += steps.local;
         t.det += day.detached_kg;
+        t.released += day.exchange.release.iter().sum::<f64>();
         t.dep += day.deposited_kg;
         t.dry += steps.dry;
         t.residual = t.residual.max(steps.residual);
@@ -270,7 +320,7 @@ impl Diagnostics {
         day: &ReachSediment,
     ) -> std::io::Result<()> {
         let t = std::mem::take(&mut self.totals);
-        writeln!(
+        write!(
             self.daily,
             "{year},{j},{},{},{},{},{},{},{},{},{},{}",
             t.local,
@@ -278,12 +328,16 @@ impl Diagnostics {
             t.dep,
             t.dry,
             day.export_kg,
-            t.local + t.det - t.dep - day.export_kg,
+            t.local + t.det + t.released - t.dep - day.export_kg,
             t.residual,
             t.negative,
             t.raw,
             t.balance
         )?;
+        if self.storage.is_some() {
+            write!(self.daily, ",{}", t.released)?;
+        }
+        writeln!(self.daily)?;
         for (i, [a, b, c, d, e]) in steps.load.iter().enumerate() {
             writeln!(
                 self.series,
@@ -295,6 +349,9 @@ impl Diagnostics {
         Ok(())
     }
     pub(super) fn flush(mut self) -> std::io::Result<()> {
+        if let Some(storage) = self.storage {
+            storage.flush()?;
+        }
         self.daily.flush()?;
         self.series.flush()
     }
@@ -355,7 +412,7 @@ mod tests {
         let (g, particles) = super::super::tests::matched_water_fixture();
         let mut bed = Bed::new(900., 0.0001, 0., 2.29669996);
         route(
-            grid, out, hills, weights, parents, &g, 0.0105, 0.03, &particles, &mut bed,
+            grid, out, hills, weights, parents, &g, 0.0105, 0.03, &particles, &mut bed, None,
         )
         .unwrap()
     }
@@ -458,7 +515,7 @@ mod tests {
 
     #[test]
     fn exchange_cannot_balance_a_missing_class_against_another() {
-        let mut e = Exchange::default();
+        let mut e: Exchange = Exchange::default();
         e.add(0, 1.);
         e.add(1, -1.);
         assert!(e.check(0, 0., 1., 1).is_ok());

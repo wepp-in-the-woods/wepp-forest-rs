@@ -355,6 +355,9 @@ fn leap_year_storm_routes_into_the_same_interchange() {
         assert_eq!(values(&trial, "peak_runoff"), values(&ebe, "peak_runoff"));
         let kg = values(&trial, "sediment_yield");
         assert!(kg.iter().all(|v| v.is_finite() && *v >= 0.));
+        if mode == "hourly" {
+            assert_eq!(kg, values(&ebe, "sediment_yield"));
+        }
         let channel = read(&dest, "loss_pw0.all_years.chn", 1);
         assert_eq!(
             values(&channel, "Sediment Yield"),
@@ -386,6 +389,19 @@ fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count
             .replace("p1.sol\n0\n3", "p1.sol\n0\n1"),
     )
     .unwrap();
+    // Drive sediment through both headwaters. The unmodified first year
+    // is dry enough to give identical zero ledgers for any exchange settings.
+    let management = fs::read_to_string(p.join("p1.man"))
+        .unwrap()
+        .replace("1.50000 0.75000 330", "0.90000 0.75000 0")
+        .replace("400.00000 0.04000", "0.00000 0.04000");
+    fs::write(dir.join("p1.man"), management).unwrap();
+    let climate = fs::read_to_string(p.join("p1.cli")).unwrap().replacen(
+        " 4.3  6.13 0.00   1.01  -1.4 -14.6",
+        "80.0  1.30 0.10   3.10  15.0   8.0",
+        1,
+    );
+    fs::write(dir.join("p1.cli"), climate).unwrap();
     run(
         dir,
         &[
@@ -468,31 +484,46 @@ fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count
         );
     }
     for (out, threads) in [("one", "1"), ("many", "8")] {
-        run(
-            dir,
-            &[
-                "watershed",
-                "pw0.run",
-                out,
-                "--threads",
-                threads,
-                "--sediment",
-                "hourly",
-            ],
-        );
+        run(dir, &["watershed", "pw0.run", out, "--threads", threads]);
     }
+    run(
+        dir,
+        &["watershed", "pw0.run", "explicit", "--sediment", "hourly"],
+    );
     for name in [
         "chanwb.out",
         "chan.out",
         "water_events.csv",
         "sediment_budget.csv",
         "sediment_steps.csv",
+        "bed_storage.csv",
     ] {
         let bytes = fs::read(dir.join("one").join(name)).unwrap();
+        for folder in ["many", "explicit"] {
+            assert!(
+                bytes == fs::read(dir.join(folder).join(name)).unwrap(),
+                "{folder} {name}"
+            );
+        }
+    }
+    fs::write(
+        dir.join("channel_sediment.txt"),
+        "settling_factor=0.1\nremobilization_share=0.25\n",
+    )
+    .unwrap();
+    run(dir, &["watershed", "pw0.run", "tuned"]);
+    for name in ["chanwb.out", "chan.out"] {
         assert!(
-            bytes == fs::read(dir.join("many").join(name)).unwrap(),
-            "{name}"
+            fs::read(dir.join("one").join(name)).unwrap()
+                == fs::read(dir.join("tuned").join(name)).unwrap()
         );
+    }
+    let table = fs::read_to_string(dir.join("one/bed_storage.csv")).unwrap();
+    assert!(table != fs::read_to_string(dir.join("tuned/bed_storage.csv")).unwrap());
+    assert_eq!(table.lines().count(), 1 + 365 * 4 * 5);
+    // Network + three requested elements. Day 1 has no carry-in.
+    for line in table.lines().skip(1).take(20) {
+        assert_eq!(&line.split(',').collect::<Vec<_>>()[4..6], &["0", "0"]);
     }
 }
 

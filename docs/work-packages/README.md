@@ -2,7 +2,10 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Evaluated | [Blackwood hillslope sources and flood water](20261215_blackwood_sources/package.md) | Forest H535 resolved. Check storm phase and mixed rock cover before changing channel parameters. |
+| Enabled for paired hourly passes | [Channel sediment storage and remobilization](20261215_channel_sediment_storage/package.md) | [Blackwood precipitation and sediment calibration](20261215_channel_sediment_storage/calibration/README.md) follows the [initial exchange study](20261215_channel_sediment_storage/report.md). |
+| Evaluated | [Channel armoring by normalized shear](20261215_channel_armoring/package.md) | See the [flow distributions](20261215_channel_armoring/flow/README.md). Check sharp hillslope pulses and sustained spring channel erosion separately. |
+| Evaluated | [Blackwood channel transport](20261215_blackwood_transport/package.md) | Keep combined discharge. Check June melt timing and mobile sediment supply after bed depletion. |
+| Evaluated | [Blackwood hillslope sources and flood water](20261215_blackwood_sources/package.md) | Use the [forest assignment](20261215_blackwood_sources/forest/README.md) on five bare outcrops. Check spring channel detachment and winter storm phase. |
 | Evaluated | [Blackwood channel calibration](20261215_blackwood_calibration/package.md) | Retain 19 Pa and K = 10⁻⁶. See the [source and flood audit](20261215_blackwood_sources/package.md). |
 | Implemented and tested | [Interval channel sediment](20261215_interval_channel/package.md) | Keep daily as default. See the [May trace and calibration](20261215_blackwood_calibration/package.md). |
 | Investigated | [Hourly watershed processing in openWEPP and Rust](20261215_watershed_hourly_review/package.md) | See the [Blackwood interval comparison](20261215_interval_channel/package.md). |

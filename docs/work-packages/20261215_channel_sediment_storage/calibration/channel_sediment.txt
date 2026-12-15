@@ -1,0 +1,2 @@
+settling_factor = 0.1
+remobilization_share = 0.5

@@ -520,6 +520,7 @@ struct ChannelState {
     water: wepp_forest_rs::continuous::channel_water::Water,
     particles: [(f64, f64, f64, f64); 5],
     bed: Bed,
+    loose: Option<interval::Inventory>,
     reach: Reach,
     hills: [i32; 3],
     parents: Vec<usize>,
@@ -672,6 +673,7 @@ impl Job<'_> {
                 section.chnnbr,
                 &state.particles,
                 &mut state.bed,
+                state.loose.as_mut(),
             )
             .map_err(|e| format!("sediment {year}/{j} element {element}: {e}"))?;
             (daily, Some(steps))
@@ -915,9 +917,14 @@ pub fn run(
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
         .build()?;
-    let mut passes = crate::pass_store::PassStore::open(&network, &calendar, &pool, output, mode)?;
+    let (mut passes, mode) =
+        crate::pass_store::PassStore::open(&network, &calendar, &pool, output, mode)?;
     let mut inputs =
         wepp_forest_rs::continuous::channel_water::Inputs::read(dir, names[6], names[3])?;
+    let exchange = mode
+        .stores_bed()
+        .then(|| interval::ExchangeParameters::read(dir))
+        .transpose()?;
     let mut channels: Vec<ChannelState> = Vec::new();
     for (index, row) in topology.rows.iter().enumerate() {
         let plane = &slopes.ofes[index];
@@ -979,6 +986,7 @@ pub fn run(
             water,
             particles,
             bed,
+            loose: exchange.map(interval::Inventory::new),
             reach: Reach {
                 interval: (mode != SedimentMode::Daily).then(Box::default),
                 sampling,
@@ -1026,7 +1034,7 @@ pub fn run(
         Some((wb, ts, ebe))
     };
     let mut diagnostics = if mode != SedimentMode::Daily && !parquet {
-        Some(interval::Diagnostics::new(output)?)
+        Some(interval::Diagnostics::new(output, mode)?)
     } else {
         None
     };
@@ -1087,6 +1095,16 @@ pub fn run(
                 (&mut diagnostics, intervals, &state.reach.interval)
             {
                 log.add(grid, &steps, &sediment, balance);
+                if let Some(report) = &mut log.storage {
+                    report.record(
+                        year,
+                        j,
+                        element,
+                        steps.history.as_ref().expect("storage history"),
+                        selected.contains(&element),
+                        channel_id == channels.len(),
+                    )?;
+                }
                 if channel_id == channels.len() {
                     log.finish_day(year, j, element, &out, &steps, &sediment)?;
                 }
@@ -1652,6 +1670,45 @@ mod tests {
         assert_eq!(x[2] - x[1], 128.5);
         assert_eq!(x[10] - x[9], 127.5);
         assert_eq!(x[10], 8_130_600.5);
+    }
+
+    #[test]
+    fn ten_class_reach_conserves_a_pulse_in_the_last_class() {
+        let (mut geometry, normal) = matched_water_fixture();
+        geometry.critical_outlet = false;
+        let mut particles = [normal[0]; 10];
+        particles[9] = normal[4];
+        for p in &mut particles {
+            p.2 = 0.1;
+        }
+        let mut supplied = [0.; 10];
+        supplied[9] = 100.;
+        for clock in [Clock::Daily(600.), Clock::Interval(600.)] {
+            let mut bed = Bed::new(900., 0.0001, 0., 2.29669996);
+            let r = sediment_step(
+                &geometry,
+                supplied,
+                [0.; 10],
+                1.,
+                0.,
+                60.,
+                0.1,
+                clock,
+                19. * 0.021,
+                0.03,
+                &particles,
+                &mut bed,
+            )
+            .unwrap();
+            assert!(r.deposited_kg > 0. && r.deposited_kg < supplied[9]);
+            assert_eq!(r.detached_kg, 0.);
+            assert_eq!(&r.export_by_class_kg[..9], &[0.; 9]);
+            // The daily volume/peak conversion uses single-precision discharge.
+            assert!(
+                (r.export_by_class_kg[9] + r.deposited_kg - supplied[9]).abs()
+                    < f64::from(f32::EPSILON) * supplied[9]
+            );
+        }
     }
 
     #[test]
@@ -2601,13 +2658,16 @@ fn sediment(
 }
 
 #[derive(Default)]
-struct ReachSediment {
-    exchange: interval::Exchange,
+struct ReachSediment<const C: usize = 5>
+where
+    [f64; C]: Default,
+{
+    exchange: interval::Exchange<C>,
     export_kg: f64,
     detached_kg: f64,
     deposited_kg: f64,
-    export_by_class_kg: [f64; 5],
-    downstream_mass_kg: [f64; 5],
+    export_by_class_kg: [f64; C],
+    downstream_mass_kg: [f64; C],
 }
 
 // CHNCON accumulates the interior distances in metres and sets the last
@@ -2682,10 +2742,10 @@ fn sediment_reach(
 
 // For an interval the hydraulic ratio uses the head and distributed source
 // rates. Storage makes outlet minus head an unsuitable lateral-flow estimate.
-fn sediment_step(
+fn sediment_step<const C: usize>(
     g: &Geometry,
-    head: [f64; 5],
-    sides: [f64; 5],
+    head: [f64; C],
+    sides: [f64; C],
     topvol: f32,
     lateral: f32,
     volume: f32,
@@ -2693,9 +2753,15 @@ fn sediment_step(
     clock: Clock,
     critical: f64,
     bare: f64,
-    particles: &[(f64, f64, f64, f64); 5],
+    particles: &[(f64, f64, f64, f64); C],
     bed: &mut Bed,
-) -> Result<ReachSediment, Box<dyn Error>> {
+) -> Result<ReachSediment<C>, Box<dyn Error>>
+where
+    [f64; C]: Default,
+{
+    const {
+        assert!(C > 0);
+    }
     let duration = match clock {
         Clock::Daily(d) | Clock::Interval(d) => d,
     };
@@ -2715,11 +2781,11 @@ fn sediment_step(
         sediment_friction_slope(g, qe.into(), effective_ft.into(), lateral > 0., bare);
     let diam = particles.map(|p| p.0);
     let spg = particles.map(|p| p.1);
-    let mut flux: [f64; 5] = std::array::from_fn(|k| head[k] * CHANNEL_LB_PER_KG / duration);
-    let side: [f64; 5] = std::array::from_fn(|k| sides[k] * CHANNEL_LB_PER_KG / (duration * span));
+    let mut flux: [f64; C] = std::array::from_fn(|k| head[k] * CHANNEL_LB_PER_KG / duration);
+    let side: [f64; C] = std::array::from_fn(|k| sides[k] * CHANNEL_LB_PER_KG / (duration * span));
 
-    let mut upper_capacity = [0.; 5];
-    let mut previous = [0.; 5];
+    let mut upper_capacity = [0.; C];
+    let mut previous = [0.; C];
     let mut detached = 0.;
     let mut deposited = 0.;
     let mut upper_width = 0.;
@@ -2743,7 +2809,7 @@ fn sediment_step(
         upper_width = w;
         let cap = super::channel_capacity::ws18_trncap(shear, &load, &diam, &spg);
         upper_capacity = std::array::from_fn(|k| cap[k] * w);
-        let excess = (0..5)
+        let excess = (0..C)
             .map(|k| {
                 if cap[k] <= 1e-8 {
                     0.
@@ -2790,35 +2856,35 @@ fn sediment_step(
             bed.bottom[i],
             bed.depth_ft[i] <= 1e-4,
         );
-        let supply: [f64; 5] = std::array::from_fn(|k| (flux[k] + side[k] * dx) / w);
+        let supply: [f64; C] = std::array::from_fn(|k| (flux[k] + side[k] * dx) / w);
         let cap = super::channel_capacity::ws18_trncap(shear, &supply, &diam, &spg);
         // CHNRT selects CASE34 when every upper load is below capacity or
         // every upper detachment rate is positive. In CASE12 an immobile
         // class can hold the transition at the lower endpoint (xdemax=x[i]).
-        let mut lower_capacity: [f64; 5] = std::array::from_fn(|k| cap[k] * w);
+        let mut lower_capacity: [f64; C] = std::array::from_fn(|k| cap[k] * w);
         let settling_discharge = if lateral > 0. {
             f64::from(qe / effective_ft)
         } else {
             q
         };
         let phi = particles.map(|p| p.3 * (w + upper_width) * 0.5 / settling_discharge);
-        let gradient: [f64; 5] =
+        let gradient: [f64; C] =
             std::array::from_fn(|k| (lower_capacity[k] - upper_capacity[k]) / dx);
         if lateral > 0. && i == 1 && inlet_q < 0.001 {
-            for k in 0..5 {
+            for k in 0..C {
                 if gradient[k] < side[k] {
                     previous[k] = phi[k] / (1. + phi[k]) * (gradient[k] - side[k]);
                 }
             }
         }
         let case34 =
-            (0..5).all(|k| upper_capacity[k] > flux[k]) || previous.iter().all(|&v| v > 0.);
+            (0..C).all(|k| upper_capacity[k] > flux[k]) || previous.iter().all(|&v| v > 0.);
         let mut remaining = dx;
         let mut start_flux = flux;
-        let mut downstream = [0.; 5];
+        let mut downstream = [0.; C];
         if !case34 {
-            let mut transitions = [upper_x; 5];
-            for k in 0..5 {
+            let mut transitions = [upper_x; C];
+            for k in 0..C {
                 if lateral <= 0. {
                     let (stop, mass, rate) = constant_flow_phase(
                         dx,
@@ -2891,7 +2957,7 @@ fn sediment_step(
                 .fold(upper_x, f64::max)
                 .min(lower_x);
             remaining = lower_x - end;
-            for k in 0..5 {
+            for k in 0..C {
                 start_flux[k] += side[k] * (end - transitions[k]);
                 let change = start_flux[k] - flux[k] - side[k] * (end - upper_x);
                 exchange_kg.add(k, change * duration * KG_PER_LB);
@@ -2904,15 +2970,15 @@ fn sediment_step(
                     particles.map(|p| p.3)
                 );
             }
-            previous = [0.; 5];
+            previous = [0.; C];
         }
         let mut accepted_flux = None;
-        if case34 && (0..5).all(|k| cap[k] as f32 <= supply[k] as f32) {
+        if case34 && (0..C).all(|k| cap[k] as f32 <= supply[k] as f32) {
             let all_at_capacity = previous.iter().all(|rate| *rate > 0.)
-                && (0..5).all(|k| {
+                && (0..C).all(|k| {
                     (flux[k] / upper_width) as f32 == (upper_capacity[k] / upper_width) as f32
                 });
-            let mut crossings = [None; 5];
+            let mut crossings = [None; C];
             let accepted = std::array::from_fn(|k| {
                 let class = DepositionClass {
                     entering_flux: flux[k] as f32,
@@ -2936,10 +3002,10 @@ fn sediment_step(
             }
             accepted_flux = Some(accepted);
         } else if case34 {
-            let mut potential: [f64; 5] =
+            let mut potential: [f64; C] =
                 std::array::from_fn(|k| supply[k] + previous[k] * dx / (2. * w));
             let mut capacity = super::channel_capacity::ws18_trncap(shear, &potential, &diam, &spg);
-            if (0..5).all(|k| capacity[k] <= potential[k]) {
+            if (0..C).all(|k| capacity[k] <= potential[k]) {
                 // openWEPP ce22bcd ws27_case4_enddet_bracket_closure.
                 // Positions here are spans measured from the upper endpoint.
                 let mut low = 0.;
@@ -2948,7 +3014,7 @@ fn sediment_step(
                 let mut propose = true;
                 for evaluation in 1..=4 {
                     if propose {
-                        span = (0..5)
+                        span = (0..C)
                             .filter(|&k| potential[k] > capacity[k] && previous[k].abs() > 1e-12)
                             .map(|k| 2. * (capacity[k] * w - flux[k] - side[k] * dx) / previous[k])
                             .fold(dx, f64::min)
@@ -2962,7 +3028,7 @@ fn sediment_step(
                     let error = (total - potential.iter().sum::<f64>()).abs();
                     #[cfg(test)]
                     bed.enddet_trials
-                        .push((i, upper_x + span, capacity[4] * w, error / total));
+                        .push((i, upper_x + span, capacity[C - 1] * w, error / total));
                     if bed.trace {
                         eprintln!(
                             "SED enddet segment={i} evaluation={evaluation} position_ft={} tapered_detachment_kg={} width_ft={w} potential={potential:?} capacity={capacity:?} relative_error={}",
@@ -2974,7 +3040,7 @@ fn sediment_step(
                     if evaluation == 4 || (total > 1e-12 && error < 0.01 * total) {
                         break;
                     }
-                    propose = (0..5).all(|k| capacity[k] <= potential[k]);
+                    propose = (0..C).all(|k| capacity[k] <= potential[k]);
                     if propose {
                         high = span;
                     } else {
@@ -2999,7 +3065,7 @@ fn sediment_step(
                 // Forest DETACH sees TRNCAP's in-place underflow floor on
                 // POTLD. Keep that seed internal to capacity so an absent
                 // class carries exactly zero mass through the reach.
-                let candidate: [f64; 5] = std::array::from_fn(|k| {
+                let candidate: [f64; C] = std::array::from_fn(|k| {
                     let supplied = start_flux[k] + side[k] * remaining;
                     let exchange = (previous[k] + rates[k]) * remaining / 2.;
                     (supplied + exchange).max(0.)
@@ -3011,7 +3077,7 @@ fn sediment_step(
             let (mut trial, rates, mut potential, mut capacity, candidate) =
                 evaluate(1., f64::INFINITY)?;
             downstream = rates;
-            if (0..5).any(|k| potential[k] > capacity[k]) {
+            if (0..C).any(|k| potential[k] > capacity[k]) {
                 if bed.trace {
                     eprintln!(
                         "SED limited segment={i} case34={case34} span_ft={remaining} width_ft={w} start={start_flux:?} lateral={side:?} previous={previous:?} potential={potential:?} capacity={capacity:?} depth_ft={}",
@@ -3033,7 +3099,7 @@ fn sediment_step(
                         break;
                     }
                     let sumdf = downstream.iter().sum::<f64>() / w;
-                    let required: f64 = (0..5)
+                    let required: f64 = (0..C)
                         .map(|k| {
                             ((capacity[k] * w - start_flux[k] - side[k] * remaining) * 2.
                                 / remaining
@@ -3048,7 +3114,7 @@ fn sediment_step(
                         total / load
                     };
                 }
-                let accepted: [f64; 5] = std::array::from_fn(|k| capacity[k] * w);
+                let accepted: [f64; C] = std::array::from_fn(|k| capacity[k] * w);
                 if bed.trace {
                     eprintln!(
                         "SED accepted flux={accepted:?} depth_ft={}",
@@ -3069,7 +3135,7 @@ fn sediment_step(
         }
         // With no detaching span CASE12 has already accounted for exchange.
         flux = accepted_flux.unwrap_or(start_flux);
-        for k in 0..5 {
+        for k in 0..C {
             let supplied = start_flux[k] + side[k] * remaining;
             let exchange = (flux[k] - supplied) * duration * KG_PER_LB;
             exchange_kg.add(k, exchange);

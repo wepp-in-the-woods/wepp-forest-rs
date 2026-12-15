@@ -65,7 +65,11 @@ fn watershed_options(args: &[String]) -> Result<WatershedOptions, Box<dyn Error>
     }
     let threads = threads
         .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get().min(8)));
-    let sediment = sediment.unwrap_or_default();
+    let sediment = sediment.unwrap_or(if layout == EventLayout::ForestSources {
+        SedimentMode::Daily
+    } else {
+        SedimentMode::Auto
+    });
     if sediment != SedimentMode::Daily && layout == EventLayout::ForestSources {
         return Err("interval sediment requires hourly HBP passes".into());
     }
@@ -297,6 +301,7 @@ mod tests {
             assert!(options.sampling == channel::SourceSampling::IntervalAverage);
         }
         assert!((1..=8).contains(&watershed_options(&[]).unwrap().threads));
+        assert_eq!(watershed_options(&[]).unwrap().sediment, SedimentMode::Auto);
         for (flag, expected) in [
             ("daily", SedimentMode::Daily),
             ("runoff", SedimentMode::Runoff),
@@ -313,6 +318,8 @@ mod tests {
             "--threads bad",
             "--sediment",
             "--sediment bad",
+            "--sediment storage --parquet",
+            "--forest-sources --sediment storage",
             "--forest-sources --sediment hourly",
             "--sediment runoff --forest-sources",
             "--sediment daily --sediment hourly",

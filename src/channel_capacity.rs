@@ -1,17 +1,17 @@
 //! Class transport capacity from openWEPP ce22bcd, kernel/routing/00_ws15_ws18_scaffold_and_hydraulics.rs.
 const WS10_ZERO_THRESHOLD: f64 = 1.0e-12;
 const WS18_AGRAV: f64 = 32.2;
-const WS18_MSDH2O: f64 = 1.94;
+pub(super) const WS18_MSDH2O: f64 = 1.94;
 const WS18_KNVIS: f64 = 1.05e-05;
 const WS18_YALCON: f64 = 0.635;
 const WS18_SHIELD_REYNOLDS: [f64; 8] = [1.0, 2.0, 4.0, 8.0, 12.0, 100.0, 400.0, 1000.0];
 const WS18_SHIELD_VALUES: [f64; 8] = [0.0772, 0.0579, 0.04, 0.035, 0.034, 0.045, 0.055, 0.057];
-struct Ws18TrncapState {
-    coef: [f64; 5],
-    p: [f64; 5],
-    dltrat: [f64; 5],
-    ws: [f64; 5],
-    qs_local: [f64; 5],
+struct Ws18TrncapState<const N: usize> {
+    coef: [f64; N],
+    p: [f64; N],
+    dltrat: [f64; N],
+    ws: [f64; N],
+    qs_local: [f64; N],
 }
 fn ws18_shield_parameter(reyn: f64) -> f64 {
     if reyn <= WS10_ZERO_THRESHOLD {
@@ -48,14 +48,14 @@ fn ws18_shield_parameter(reyn: f64) -> f64 {
     WS18_SHIELD_VALUES[WS18_SHIELD_VALUES.len() - 1]
 }
 
-pub(super) fn ws18_trncap(
+pub(super) fn ws18_trncap<const N: usize>(
     effsh: f64,
-    qs: &[f64; 5],
-    crdia_ft: &[f64; 5],
-    crspg: &[f64; 5],
-) -> [f64; 5] {
+    qs: &[f64; N],
+    crdia_ft: &[f64; N],
+    crspg: &[f64; N],
+) -> [f64; N] {
     if effsh <= 0.0 {
-        return [0.0; 5];
+        return [0.0; N];
     }
 
     let mut state = ws18_trncap_initial_state(effsh, qs, crdia_ft, crspg);
@@ -68,22 +68,22 @@ pub(super) fn ws18_trncap(
     }
 }
 
-fn ws18_trncap_initial_state(
+fn ws18_trncap_initial_state<const N: usize>(
     effsh: f64,
-    qs: &[f64; 5],
-    crdia_ft: &[f64; 5],
-    crspg: &[f64; 5],
-) -> Ws18TrncapState {
+    qs: &[f64; N],
+    crdia_ft: &[f64; N],
+    crspg: &[f64; N],
+) -> Ws18TrncapState<N> {
     let class_count = qs.len();
     let vstar = (effsh / WS18_MSDH2O).sqrt();
     let coef_base = vstar * WS18_AGRAV * WS18_MSDH2O;
 
-    let mut coef = [0.0_f64; 5];
-    let mut delta = [0.0_f64; 5];
-    let mut p = [0.0_f64; 5];
-    let mut dltrat = [0.0_f64; 5];
-    let mut ws = [0.0_f64; 5];
-    let mut qs_local = [0.0_f64; 5];
+    let mut coef = [0.0_f64; N];
+    let mut delta = [0.0_f64; N];
+    let mut p = [0.0_f64; N];
+    let mut dltrat = [0.0_f64; N];
+    let mut ws = [0.0_f64; N];
+    let mut qs_local = [0.0_f64; N];
 
     for k in 0..class_count {
         coef[k] = coef_base * crdia_ft[k] * crspg[k];
@@ -126,12 +126,15 @@ fn ws18_trncap_initial_state(
 }
 
 #[allow(clippy::needless_range_loop)]
-fn ws18_trncap_terminal_result(state: &Ws18TrncapState, mycount: &mut u32) -> Option<[f64; 5]> {
+fn ws18_trncap_terminal_result<const N: usize>(
+    state: &Ws18TrncapState<N>,
+    mycount: &mut u32,
+) -> Option<[f64; N]> {
     let class_count = state.qs_local.len();
     let mut flagd1 = 0_usize;
     let mut flagd2 = 0_usize;
     let mut flagd3 = 0_usize;
-    let mut wsqrat = [0.0_f64; 5];
+    let mut wsqrat = [0.0_f64; N];
 
     for k in 0..class_count {
         if state.qs_local[k] > 0.0 {
@@ -180,7 +183,7 @@ fn ws18_trncap_terminal_result(state: &Ws18TrncapState, mycount: &mut u32) -> Op
 }
 
 #[allow(clippy::similar_names)]
-fn ws18_trncap_redistribute(state: &mut Ws18TrncapState) {
+fn ws18_trncap_redistribute<const N: usize>(state: &mut Ws18TrncapState<N>) {
     let class_count = state.qs_local.len();
     let mut smdrqt = 0.0_f64;
     let mut smdrat = 0.0_f64;
@@ -216,6 +219,38 @@ fn ws18_trncap_redistribute(state: &mut Ws18TrncapState) {
         };
         if ratio < 1.0 {
             state.ws[k] = state.dltrat[k] / smdrat_guard * excap * state.p[k] * state.coef[k];
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ten_identical_classes_share_the_one_class_capacity() {
+        // Same supply and properties. With all classes below capacity,
+        // their shares must sum to the single-class result.
+        let diameter = 0.0006562;
+        let one = ws18_trncap(0.2, &[0.], &[diameter], &[2.65])[0];
+        let ten = ws18_trncap(0.2, &[0.; 10], &[diameter; 10], &[2.65; 10]);
+        assert!(one > 0.);
+        for tc in ten {
+            assert!((10. * tc - one).abs() <= 16. * f64::EPSILON * one);
+        }
+    }
+
+    #[test]
+    fn permuting_properties_and_load_together_preserves_capacity() {
+        let d = [0.000006562, 0.0006562, 0.0009843];
+        let g = [2.6, 2.65, 1.6];
+        let q = [0.001, 1., 0.003];
+        let tc = ws18_trncap(0.2, &q, &d, &g);
+        let swap = |a: [f64; 3]| [a[2], a[1], a[0]];
+        let permuted = swap(ws18_trncap(0.2, &swap(q), &swap(d), &swap(g)));
+        for (x, y) in tc.into_iter().zip(permuted) {
+            assert!(x.is_finite() && x >= 0.);
+            assert!((x - y).abs() <= 64. * f64::EPSILON * x);
         }
     }
 }

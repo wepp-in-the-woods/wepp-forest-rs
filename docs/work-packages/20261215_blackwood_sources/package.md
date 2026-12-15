@@ -1,6 +1,6 @@
 # Blackwood hillslope sources and flood water
 
-**Completed 15 December 2026. Keep the 0 °C control and reference channel parameters for now.** Lowering the rain–snow threshold recovered much of the February 1986 flood. March still lacked water and sediment. The outcrop experiments reduced excess sediment on some days and deepened the deficit in major floods. The only production change is a Forest correction to the end of deposition. Rust already had the sign check.
+**Completed 15 December 2026. Use the [five-hillslope forest assignment](forest/README.md) with the 0 °C threshold and reference channel parameters for subsequent Blackwood work.** Lowering the rain–snow threshold recovered much of the February 1986 flood. March still lacked water and sediment. The outcrop experiments reduced excess sediment on some days and deepened the deficit in major floods. The only production change is a Forest correction to the end of deposition. Rust already had the sign check.
 
 ## What the 586 hillslopes delivered
 
@@ -22,6 +22,8 @@ The [36 event windows](events.csv) come from the [interval study](../20261215_in
 
 [All treatments](outlet.csv) include the combined conductivity edits, both directions of the soil and management swaps, and V9003 with the floor disabled. The five bare hills supplied 140.5 of the basin's 141.1 t of hillslope sediment on 25 October 1991. This date lies **outside** the event windows. H334 and H535 supplied 106.4 t. Replacing management on the five hills removed all four high misses but left nine low. The two 1986 floods together already accounted for 5,228 t of observed load. Management substitution lowered simulated export for those floods from 603 to 449 t. These controls show why a reduction in total bias or one more hit can be misleading.
 
+[Sediment sources by stream order](orders/README.md) separates the 35 simulated events without observed overlap from all days outside measured events.
+
 ## Where the flood water went
 
 ![Daily flow and sediment at Blackwood Creek during the February and March 1986 floods](floods.png)
@@ -37,7 +39,7 @@ The [water audit](floods.csv) weights OFE 1 by slope length times width across 2
 
 At −1 °C, February export **barely** entered the band at 50.25% of observed. March reached only 16.52%. Events 21, 22 and 25 became hits while 28, 30 and 33 left the band. [Daily discharge KGE](flow.csv) improved from 0.570 to 0.627 in the later period but fell from 0.557 to 0.500 during training. The later volume remained 23% low.
 
-**Next action.** Check February and March precipitation phase and antecedent SWE against independent elevation-specific observations before selecting a threshold. On the source side, test a mapped exposed and erodible fraction for the mixed rock cells with hydrology held fixed. Keep channel parameters unchanged through those checks.
+**Next action.** Check February and March precipitation phase and antecedent SWE against independent elevation-specific observations before selecting a threshold. Use the forest assignment for the five bare outcrops and examine spring channel detachment in the eight remaining unmatched windows. Keep channel parameters unchanged through those checks.
 
 ## Forest H535 failure and correction
 

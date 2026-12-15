@@ -52,15 +52,33 @@ on single and multiple OFEs. The default hourly HBP 2.1 pass carries
 24 water volumes and 24 sediment masses per surface event. The watershed
 command reads those passes directly. Daily water balance still writes HBP 2.0.
 
-Watershed channel sediment defaults to `--sediment daily`. For an
-[experimental comparison](docs/work-packages/20261215_interval_channel/package.md),
-select `--sediment runoff` or `--sediment hourly` on the same watershed command
-with a fresh output directory for each run. Both use the 600-second water grid.
-The first allocates daily class loads by hourly runoff, the second by hourly
-HBP sediment mass. Both require paired hourly HBP 2.1 surface events and are
-incompatible with `--forest-sources`. Text runs add `sediment_budget.csv`
-(daily network exchange) and `sediment_steps.csv` (outlet discharge and five
-class masses per interval). Parquet runs keep the standard daily tables.
+Watersheds with paired hourly HBP 2.1 events automatically route channel
+sediment on the 600-second water grid, with [deposition and remobilization](docs/work-packages/20261215_channel_sediment_storage/package.md)
+enabled for both text and Parquet. Deposited mass persists by reach, original
+source and class within a run. A cold start has zero loose material. Fresh
+substrate remains erodible. Channel files stay at 99.1.
+
+To tune exchange, put both dimensionless values in `channel_sediment.txt`
+beside `pw0.run`. Omitting the file gives the following defaults.
+
+```ini
+settling_factor = 1
+remobilization_share = 1
+```
+
+The first scales effective settling area and must be nonnegative. The second
+is the fraction of the excess-shear budget available to loose deposits
+before fresh erosion, from 0 to 1. The defaults are the original uncalibrated
+assumptions. See the [Blackwood sensitivity study](docs/work-packages/20261215_channel_sediment_storage/calibration/README.md)
+before applying site-specific values.
+
+HBP 2.0 and Forest SRC3 events use daily sediment routing. The existing
+`--sediment daily` comparison still selects the historical solver. The
+`hourly` and `runoff` comparisons both use persistent storage and allocate
+incoming loads by hourly sediment mass and water volume, respectively.
+Text interval runs include `sediment_budget.csv`, `sediment_steps.csv` and
+`bed_storage.csv`. Parquet keeps its existing schemas and reports fresh
+detachment separately from total sediment yield. Its tables omit the bed ledger.
 
 For the Forest SRC3 layout, select `--forest-sources` when writing.
 This stores separate storm and return-flow components. It

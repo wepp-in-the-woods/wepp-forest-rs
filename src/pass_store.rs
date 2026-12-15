@@ -108,7 +108,7 @@ impl PassStore {
         pool: &rayon::ThreadPool,
         output: &Path,
         mode: SedimentMode,
-    ) -> Result<Self, Box<dyn Error>> {
+    ) -> Result<(Self, SedimentMode), Box<dyn Error>> {
         let hills = network.topology.nhill;
         let days = calendar.len();
         if days == 0 {
@@ -135,6 +135,8 @@ impl PassStore {
             .then(|| Window::new(hills, days, span, &scratch))
             .transpose()?;
         let mut areas = Vec::with_capacity(hills);
+        let mut profile = None;
+        let mut all_minor_one = true;
         // Backpressure: at most one full shard per worker, even if an early
         // hill is slow. Consume results in ID order for deterministic errors.
         let batch = pool.current_num_threads();
@@ -146,13 +148,35 @@ impl PassStore {
                         let id = (i + 1) as i32;
                         network
                             .shard(id)
-                            .and_then(|shard| pack(shard, calendar, mode))
+                            .and_then(|shard| {
+                                let minor = shard.minor;
+                                let timing = if mode == SedimentMode::Auto {
+                                    event_profile(&shard.days)
+                                } else {
+                                    Some(mode)
+                                };
+                                // A dry shard has no event profile and contributes zero weights.
+                                let packed =
+                                    pack(shard, calendar, timing.unwrap_or(SedimentMode::Hourly))?;
+                                Ok((packed, timing, minor))
+                            })
                             .map_err(|e| format!("HBP hill {id}: {e}"))
                     })
                     .collect::<Vec<_>>()
             });
             for shard in shards {
-                let (area, data, timing) = shard?;
+                let ((area, data, timing), detected, minor) = shard?;
+                all_minor_one &= minor == 1;
+                if let Some(next) = detected
+                    && profile
+                        .replace(next)
+                        .is_some_and(|previous| previous != next)
+                {
+                    return Err("mixed daily and hourly HBP events in watershed".into());
+                }
+                if detected == Some(SedimentMode::Daily) {
+                    weights = None;
+                }
                 if let Some(w) = &mut weights {
                     w.put(areas.len(), &timing)?;
                 }
@@ -160,12 +184,24 @@ impl PassStore {
                 areas.push(area);
             }
         }
-        Ok(Self {
-            areas,
-            days,
-            records,
-            weights,
-        })
+        // A whole network without surface events can still erode under baseflow.
+        let resolved = profile.unwrap_or(if all_minor_one {
+            SedimentMode::Hourly
+        } else {
+            SedimentMode::Daily
+        });
+        if resolved == SedimentMode::Daily {
+            weights = None;
+        }
+        Ok((
+            Self {
+                areas,
+                days,
+                records,
+                weights,
+            },
+            resolved,
+        ))
     }
 
     pub fn start_day(&mut self, day: usize) -> io::Result<()> {
@@ -201,6 +237,21 @@ impl PassStore {
             hourly,
         }
     }
+}
+
+// Inspect the validated payload rather than assuming minor 1 implies
+// hourly sediment. Forest SRC3 also uses HBP 2.1 and has no mass bins.
+fn event_profile(days: &[HbpLatestEventState]) -> Option<SedimentMode> {
+    days.iter().find_map(|record| match record {
+        HbpLatestEventState::NoEvent(_) => None,
+        HbpLatestEventState::EventPayload(e) => Some(
+            if e.hourly_runoff_volume_m3.is_empty() && e.hourly_sediment_mass_kg.is_empty() {
+                SedimentMode::Daily
+            } else {
+                SedimentMode::Hourly
+            },
+        ),
+    })
 }
 
 type Packed = (f32, Vec<Day>, Vec<[f64; 24]>);
@@ -343,7 +394,13 @@ mod tests {
             hourly_sediment_mass_kg: vec![],
         });
         assert!(source_weights(&event, SedimentMode::Hourly).is_err());
+        assert_eq!(event_profile(&[]), None);
+        assert_eq!(
+            event_profile(std::slice::from_ref(&event)),
+            Some(SedimentMode::Daily)
+        );
         let shard = || Shard {
+            minor: 0,
             area_m2: 500.,
             days: vec![event.clone()],
         };

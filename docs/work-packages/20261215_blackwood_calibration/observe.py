@@ -24,8 +24,8 @@ def replace(old, new):
 
 
 replace(
-    "struct ReachSediment {",
-    """struct ReachSediment {
+    "    export_kg: f64,",
+    """    export_kg: f64,
     max_shear: f64,
     max_width: f64,""",
 )

@@ -3,6 +3,7 @@ use std::{error::Error, fs, io::Write, path::Path};
 
 pub struct Shard {
     pub area_m2: f32,
+    pub minor: u16,
     pub days: Vec<hbp::HbpLatestEventState>,
 }
 pub struct Network {
@@ -75,6 +76,7 @@ impl Network {
         });
         Ok(Shard {
             area_m2: meta.area_m2 as f32,
+            minor: meta.schema_minor,
             days,
         })
     }
