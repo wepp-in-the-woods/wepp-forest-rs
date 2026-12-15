@@ -2,7 +2,8 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Implemented with findings | [Hourly sediment on single and multiple OFEs](20261214_hourly_event/package.md) | Check the large P395 export against field constraints and resolve McCall warm rain double counting in both models. |
+| Resolved | [Winter rain and new snow](20261215_winter_rain/package.md) | Keep the precipitation and channel controls. Investigate the existing coupled Pullman differences separately. |
+| Implemented with findings | [Hourly sediment on single and multiple OFEs](20261214_hourly_event/package.md) | Check the large P395 export against field constraints and see the [McCall fix](20261215_winter_rain/package.md). |
 | Investigated | [Hourly runoff and sediment](20261214_hourly_sediment/package.md) | See the [hourly integration and verification](20261214_hourly_event/package.md). Check how soil return reaches rills. |
 | Investigated | [Hourly runoff trial](20261214_hourly_runoff_trial/package.md) | Keep hourly runoff as the candidate. See the [sediment and return-flow trials](20261214_hourly_sediment/package.md) against 261010. |
 | Investigated | [Legacy peak exceedance and openWEPP](20261214_disturbed_hourly_peak/package.md) | See the [full Rust trial](20261214_hourly_runoff_trial/package.md) against October MIXPEAK. |

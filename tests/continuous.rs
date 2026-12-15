@@ -174,3 +174,44 @@ fn forcing_validation_ends_with_the_requested_calendar_year() {
     assert!(!full.status.success());
     assert!(String::from_utf8_lossy(&full.stderr).contains("tdpt=NaN"));
 }
+
+#[test]
+fn mccall_bare_ground_snow_releases_the_storm_only_once() {
+    let deck = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/diagnostics/hillslopes/cloud/am/amateurish-regimentation/wepp/runs/p25.run"
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+        .args(["run", deck])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let csv = String::from_utf8(output.stdout).unwrap();
+    let mut opening = 0.;
+    let mut days = 0;
+    for line in csv.lines().skip(1) {
+        let r: Vec<f64> = line.split(',').map(|v| v.parse().unwrap()).collect();
+        if r[1] == 4. && (r[2] == 143. || r[2] == 144.) {
+            let (p, closing, liquid) = (r[3], r[5], r[8]);
+            // Native WAT reports RM and Snow-Water to 0.01 mm.
+            let (expected_p, expected_liquid, expected_swe) = if days == 0 {
+                assert_eq!(opening, 0.);
+                (28.70, 7.07, 21.63)
+            } else {
+                (0., 21.63, 0.)
+            };
+            assert_eq!(p, expected_p);
+            assert!((liquid - expected_liquid).abs() <= 0.005, "{line}");
+            assert!((closing - expected_swe).abs() <= 0.005, "{line}");
+            let roundoff = 24. * f64::from(f32::EPSILON) * (p + opening);
+            assert!((p + opening - liquid - closing).abs() <= roundoff, "{line}");
+            days += 1;
+        }
+        opening = r[5];
+    }
+    assert_eq!(days, 2);
+}

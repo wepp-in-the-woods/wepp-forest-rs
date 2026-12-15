@@ -858,8 +858,6 @@ fn simulate(
                 *kinetic_energy = 0.;
             }
             let sky = solar::sunmap(d.rad as f32, julian, geo);
-            // Forest b84898a CONTIN checks this OFE before WINTER changes its pack.
-            let warm_rain = pack.depth <= 0. && d.tmin >= 0. && d.prcp > 0.;
             let current_rough = soil_management.roughness;
             let initial_rough = soil_management.initial_roughness;
             let ridge_height = f64::from(soil_management.ridge_height);
@@ -905,13 +903,14 @@ fn simulate(
             let winter =
                 d.tmin <= 0. || pack.depth > 0. || frost.as_ref().is_some_and(|f| f.frozen());
             let mut hourly = [0.; 24];
+            let mut winter_input = false;
             let storm_duration = (d.stmdur / 3600.) as f32 * 3600.;
             if winter {
                 if let Some(f) = frost.as_mut() {
                     f.ingress(column);
                 }
                 let residue_depth = cover_state.thermal_depth(w);
-                hourly = pack.step(
+                let release = pack.step(
                     d,
                     julian,
                     sky,
@@ -939,13 +938,14 @@ fn simulate(
                         }
                     },
                 );
+                hourly = release.hourly;
+                winter_input = !release.bare_rain;
                 if let Some(f) = frost.as_mut() {
                     f.finish(column);
                 }
             } else {
                 pack.end_winter();
             }
-            let winter_input = winter && !warm_rain;
             let natural = if winter_input {
                 hourly.iter().sum()
             } else {

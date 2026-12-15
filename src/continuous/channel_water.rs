@@ -23,7 +23,10 @@ impl WeatherMemory {
     }
 
     pub fn include(&mut self, forcing: &ChannelForcing) {
-        self.melt |= forcing.melt;
+        // WSHDRV combines routing flags only after each plane has
+        // partitioned precipitation and selected its own storm.
+        self.warm_rain |= !forcing.winter_input && forcing.liquid > 0.;
+        self.melt |= forcing.winter_input && forcing.liquid > super::winter::TRACE_LIMIT;
     }
 
     // WSHCQI reads DUR from the last IDAT call in *deck* order, even
@@ -59,12 +62,11 @@ pub struct RoutingWeather {
 pub struct Preparation {
     sky: solar::SunmapResult,
     winter: bool,
-    warm_rain: bool,
     previous_temp: f32,
 }
 
 pub struct ChannelForcing {
-    melt: bool,
+    winter_input: bool,
     liquid: f32,
     dur: f32,
     peak_fraction: f32,
@@ -389,7 +391,6 @@ impl Water {
         let previous_temp = weather.last_hourly_temp;
         let winter =
             d.tmin <= 0. || self.pack.depth > 0. || self.frost.as_ref().is_some_and(|f| f.frozen());
-        weather.warm_rain |= self.pack.depth <= 0. && d.tmin >= 0. && d.prcp as f32 > 0.;
         if winter {
             let (lo, hi) = (d.tmin as f32, d.tmax as f32);
             weather.last_hourly_temp = if hi - lo <= 1. {
@@ -401,7 +402,6 @@ impl Water {
         Preparation {
             sky,
             winter,
-            warm_rain: weather.warm_rain,
             previous_temp,
         }
     }
@@ -434,7 +434,6 @@ impl Water {
         let Preparation {
             sky,
             winter,
-            warm_rain,
             mut previous_temp,
         } = plan;
         let rain = d.prcp as f32;
@@ -470,12 +469,13 @@ impl Water {
         }
         self.previous_ks = ks;
         let mut peak_fraction = if d.ip <= 1. { 1. } else { d.timep as f32 };
+        let mut winter_input = false;
         let (liquid, dur, shape) = if winter {
             if let Some(f) = &mut self.frost {
                 f.ingress(&self.column);
             }
             let residue_depth = self.cover_state.thermal_depth(ridge_fraction);
-            let hourly = self.pack.step(
+            let release = self.pack.step(
                 d,
                 j as i32,
                 sky,
@@ -506,13 +506,15 @@ impl Water {
             if let Some(f) = &mut self.frost {
                 f.finish(&mut self.column);
             }
-            if warm_rain {
+            winter_input = !release.bare_rain;
+            if release.bare_rain {
                 (
                     rain,
                     d.stmdur as f32,
                     forest_event_shape(rain, d.stmdur as f32, d.timep as f32, d.ip as f32)?,
                 )
             } else {
+                let hourly = release.hourly;
                 let (shape, peak) = event::melt_event(&hourly)?;
                 peak_fraction = peak;
                 (
@@ -530,7 +532,7 @@ impl Water {
             )
         };
         Ok(ChannelForcing {
-            melt: !warm_rain && liquid > 0.0001,
+            winter_input,
             peak_fraction,
             liquid,
             dur,
@@ -716,8 +718,7 @@ fn infiltration_storage(column: &Column) -> f32 {
 mod tests {
     use super::*;
 
-    #[test]
-    fn planned_winter_temperature_matches_snow_through_the_last_hour() {
+    fn channel_fixture() -> (Water, Day) {
         use openwepp_climate_runtime_adapter::{
             SharedClimateDailyForcing, build_forest_climate_runtime_request,
         };
@@ -746,6 +747,87 @@ mod tests {
             &cli.monthly,
         )
         .unwrap();
+        (water, d.clone())
+    }
+
+    #[test]
+    fn rain_and_snow_are_partitioned_before_combining_channel_flags() {
+        for rain_first in [false, true] {
+            let (mut a, mut d) = channel_fixture();
+            let (mut b, _) = channel_fixture();
+            d.tmin = 0.;
+            d.tmax = 0.;
+            d.vwind = 0.;
+            d.rad = 0.;
+            d.prcp = 0.012;
+            d.stmdur = 4. * 3600.;
+            d.ip = 3.;
+            d.timep = 0.5;
+            let mut weather = WeatherMemory::default();
+            let (rain, snow) = if rain_first {
+                (&mut a, &mut b)
+            } else {
+                (&mut b, &mut a)
+            };
+            rain.snow.rst = -0.01;
+            snow.snow.rst = 0.;
+            let pa = a.plan(&d, 1, &mut weather);
+            let pb = b.plan(&d, 1, &mut weather);
+            let fa = a.prepare_planned(&d, 1, true, pa).unwrap();
+            let fb = b.prepare_planned(&d, 1, true, pb).unwrap();
+            let (rain, snow, pack) = if rain_first {
+                (&fa, &fb, &b.pack)
+            } else {
+                (&fb, &fa, &a.pack)
+            };
+            weather.include(snow);
+            assert!(!weather.run_wshirs(0.));
+            assert_eq!(snow.liquid, 0.);
+            let p = d.prcp as f32;
+            assert!((pack.swe() - p).abs() <= 24. * f32::EPSILON * p);
+            weather.include(rain);
+            assert!(weather.run_wshirs(0.));
+            assert_eq!(rain.liquid, p);
+            assert_eq!(
+                rain.shape,
+                forest_event_shape(p, d.stmdur as f32, 0.5, 3.).unwrap()
+            );
+        }
+    }
+
+    #[test]
+    fn bare_channels_do_not_override_the_middle_channels_melt() {
+        let (mut first, mut d) = channel_fixture();
+        let (mut middle, _) = channel_fixture();
+        let (mut last, _) = channel_fixture();
+        // Forest three-channel control. 20 mm depth at 100 kg/m³ is 2 mm SWE.
+        middle.pack.depth = 0.02;
+        middle.pack.density = 100.;
+        d.tmin = 10.;
+        d.tmax = 10.;
+        d.vwind = 2.;
+        d.rad = 300.;
+        d.tdpt = 8.;
+        d.prcp = 0.012;
+        d.stmdur = 4. * 3600.;
+        d.ip = 3.;
+        d.timep = 0.5;
+        let mut weather = WeatherMemory::default();
+        for (water, expected) in [
+            (&mut first, 0.012),
+            (&mut middle, 0.014),
+            (&mut last, 0.012),
+        ] {
+            let forcing = water.prepare(&d, 1, true, &mut weather).unwrap();
+            assert!((forcing.liquid - expected).abs() <= 24. * f32::EPSILON * expected);
+            assert_eq!(water.pack.swe(), 0.);
+        }
+        assert!(weather.melt && weather.warm_rain);
+    }
+
+    #[test]
+    fn planned_winter_temperature_matches_snow_through_the_last_hour() {
+        let (water, ref mut d) = channel_fixture();
         let mut weather = WeatherMemory::default();
         let mut snow = Snow::default();
         let mut last = 0.;
@@ -776,34 +858,7 @@ mod tests {
     #[test]
     fn dry_upstream_flow_reaches_hourly_balance_before_surface_return() {
         // Grand Lake 2020/001, element 357.
-        use openwepp_climate_runtime_adapter::{
-            SharedClimateDailyForcing, build_forest_climate_runtime_request,
-        };
-        use openwepp_input_contract::parsers::climate;
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/channel-runon");
-        let cli = climate::parse_climate_file(
-            dir.join("channel.cli"),
-            climate::ParserMode::Compatibility(Default::default()),
-        )
-        .unwrap();
-        let forcing = build_forest_climate_runtime_request(&cli).unwrap();
-        let SharedClimateDailyForcing::NoBreakpoint(d) = &forcing.daily_forcing[0] else {
-            panic!("expected daily weather");
-        };
-        let mut water = Water::new(
-            &dir,
-            0,
-            "channel.sol",
-            "channel.man",
-            30.,
-            1.2,
-            0.1,
-            101.1998,
-            40.27,
-            2554.,
-            &cli.monthly,
-        )
-        .unwrap();
+        let (mut water, ref d) = channel_fixture();
         let mut weather = WeatherMemory::default();
         let day = water.prepare(d, 1, true, &mut weather).unwrap();
         assert_eq!(day.liquid, 0.);

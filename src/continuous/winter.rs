@@ -8,6 +8,12 @@ pub(super) const TRACE_LIMIT: f32 = 0.0001;
 const MAX_SNOW_DENSITY: f32 = 522.;
 const CLIGEN_WIND_HEIGHT_M: f32 = 10.;
 
+pub(super) struct WinterRelease {
+    pub hourly: [f32; 24],
+    /// CONTIN and WSHDRV may restore the original rainfall hyetograph.
+    pub bare_rain: bool,
+}
+
 #[derive(Default)]
 pub struct Snow {
     pub depth: f32,
@@ -19,7 +25,7 @@ impl Snow {
     pub fn swe(&self) -> f32 {
         self.depth * self.density / 1000.
     }
-    pub fn step(
+    pub(super) fn step(
         &mut self,
         day: &Day,
         j: i32,
@@ -30,9 +36,10 @@ impl Snow {
         previous_temp: &mut f32,
         first_day: bool,
         mut frost_hour: impl FnMut(f32, f32, f32, f32, f32),
-    ) -> [f32; 24] {
+    ) -> WinterRelease {
         let fresh_density = params.newsnw.min(f64::from(MAX_SNOW_DENSITY)) as f32;
         let wind_adjustment = 1.57 * CLIGEN_WIND_HEIGHT_M.powf(-1. / 6.);
+        let mut bare_rain = self.depth <= 0. && day.tmin >= 0. && day.prcp > 0.;
         let mut out = [0.; 24];
         let dur = (day.stmdur as f32 * 0.00027778).round().clamp(1., 24.);
         let start = if dur == 24. {
@@ -83,6 +90,9 @@ impl Snow {
             };
             let mut rain = if snow > 0. { 0. } else { water };
             if snow > 0. {
+                // WINTER totals snowfall before SNOWD. Even if all of it
+                // melts today, its timing belongs to the hourly release.
+                bare_rain = false;
                 self.age = 1;
             }
             if self.depth <= 0. {
@@ -158,7 +168,10 @@ impl Snow {
             self.density = self.density.min(MAX_SNOW_DENSITY);
             *release += rain;
         }
-        out
+        WinterRelease {
+            hourly: out,
+            bare_rain,
+        }
     }
     pub fn end_winter(&mut self) {
         self.active = false;
@@ -195,6 +208,70 @@ mod tests {
     }
 
     #[test]
+    fn bare_rain_requires_every_wet_hour_to_be_above_rst() {
+        let geo = geometry(39.17, 0., 0.);
+        let sky = sunmap(0., 1, geo);
+        let mut params = parse_snow_from_str("0\n100\n250\n", Default::default()).unwrap();
+        // HR_TMP uses the 0.5 C mean for this narrow temperature range.
+        let day = Day {
+            tmin: -0.,
+            tmax: 1.,
+            ..snowfall_day()
+        };
+        for rst in [0.5_f32.next_down(), 0.5, 0.5_f32.next_up()] {
+            params.rst = rst.into();
+            let mut pack = Snow::default();
+            let release = pack.step(
+                &day,
+                1,
+                sky,
+                geo.radlat,
+                0.,
+                &params,
+                &mut 0.,
+                true,
+                |_, _, _, _, _| {},
+            );
+            assert_eq!(release.bare_rain, rst < 0.5);
+            let liquid = release.hourly.iter().sum::<f32>();
+            let p = day.prcp as f32;
+            assert!((liquid + pack.swe() - p).abs() <= 24. * f32::EPSILON * p);
+            assert_eq!(pack.swe() > 0., rst >= 0.5);
+        }
+    }
+
+    #[test]
+    fn melting_all_new_snow_still_uses_hourly_timing() {
+        let geo = geometry(39.17, 0., 0.);
+        let params = parse_snow_from_str("32\n522\n250\n", Default::default()).unwrap();
+        let day = Day {
+            tmin: 0.,
+            tmax: 10.,
+            tdpt: 5.,
+            rad: 500.,
+            prcp: 0.001,
+            stmdur: 3600.,
+            ..snowfall_day()
+        };
+        let mut pack = Snow::default();
+        let release = pack.step(
+            &day,
+            1,
+            sunmap(500., 1, geo),
+            geo.radlat,
+            0.,
+            &params,
+            &mut 0.,
+            true,
+            |_, _, _, _, _| {},
+        );
+        assert_eq!(pack.swe(), 0.);
+        assert!(!release.bare_rain);
+        let p = day.prcp as f32;
+        assert!((release.hourly.iter().sum::<f32>() - p).abs() <= 24. * f32::EPSILON * p);
+    }
+
+    #[test]
     fn hourly_melt_uses_cligen_wind_height() {
         let geo = geometry(39.48, 0., 0.);
         let sky = sunmap(0., 1, geo);
@@ -227,7 +304,7 @@ mod tests {
                 true,
                 |_, _, _, _, _| {},
             );
-            for release in releases {
+            for release in releases.hourly {
                 let mm = release * 1000.;
                 assert!(
                     (mm - expected_mm).abs() < 0.00001,
@@ -274,7 +351,7 @@ mod tests {
             |_, _, _, depth, density| states.push((depth, density)),
         );
         assert_eq!(states[2], (0.0153256673, MAX_SNOW_DENSITY));
-        assert_eq!(release[..3], [0.; 3]);
+        assert_eq!(release.hourly[..3], [0.; 3]);
         assert_eq!(states[3], (0.0160680041, MAX_SNOW_DENSITY));
         assert!(states.iter().all(|&(_, rho)| rho <= MAX_SNOW_DENSITY));
     }
@@ -306,7 +383,7 @@ mod tests {
                         }
                     },
                 );
-                assert_eq!(release.iter().sum::<f32>(), 0.);
+                assert_eq!(release.hourly.iter().sum::<f32>(), 0.);
                 assert!((pack.swe() - j as f32 * 0.003).abs() < 1e-8);
             }
             let (depth, rho) = first_layer.unwrap();
