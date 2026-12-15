@@ -2715,6 +2715,71 @@ mod flux_tests {
     }
 
     #[test]
+    fn blackwood_zero_inflow_deposition_respects_interrill_supply() {
+        // Native H535, OFE 1, 1989 day 294 hour 8, segment 2. Promote
+        // Forest's REAL operands before evaluating the regular solution.
+        let [xl, a, b, k, phi, theta] = [
+            0.111100003_f32,
+            14.0788488,
+            0.286906987,
+            0.00418127282,
+            100000.,
+            0.00284510013,
+        ]
+        .map(f64::from);
+        let seg = Wave1SegmentCoefficients {
+            xu: 0.,
+            xl,
+            a,
+            b,
+            c: 0.,
+            atc: a,
+            btc: b,
+            ctc: 0.,
+        };
+        let drivers = Wave1Drivers {
+            eta: f64::from(7250.604_f32),
+            taucn: f64::from(157.218826_f32),
+            theta,
+            phi,
+            ktrato: k,
+            qostar: 0.,
+            qout_m2_s: f64::from(9.77869661e-8_f32),
+            pkro: f64::from(2.17691365e-10_f32),
+            beta: 0.5,
+        };
+        let du = inlet_rate(0., phi, 0., 0., k * b - theta);
+        let cdep = wave1_depc(0., a, b, phi, theta, du, k, 0.);
+        let x = wave1_depend(0., xl, a, b, cdep, phi, theta, k, 0.);
+        let root = (theta - b * k) * (phi + 2.) / (2. * a * k * (phi + 1.));
+        assert!((x - root).abs() <= 4. * f64::EPSILON * root);
+        let mut grid = Wave1RouteGrid::new();
+        let (mut rate, mut load) = (0., 0.);
+        wave1_depos(&mut grid, 0., x, cdep, &seg, &drivers, &mut rate, &mut load);
+        assert!(rate >= 0.);
+        // Subcritical shear. Capacity grows faster than the only source.
+        let shear = wave1_xcrit(a, b, 0., drivers.taucn, 0., xl).unwrap();
+        assert!(matches!(shear.regime, Wave1ShearRegime::BelowCritical));
+        assert!(k * (2. * a * x + b) > theta);
+        let outcome = wave1_dispatch_detachment(
+            &mut grid,
+            &seg,
+            &shear,
+            drivers.eta,
+            &drivers,
+            x,
+            &mut rate,
+            &mut load,
+        );
+        assert!(!outcome.ndep);
+        let capacity = |v| k * v * (a * v + b);
+        let expected = capacity(root) + theta * (xl - root);
+        // Allow one rounding per output station and the final partial step.
+        assert!((load - expected).abs() <= (grid.ilast + 1) as f64 * f64::EPSILON * expected);
+        assert!(load <= theta * xl && load < capacity(xl));
+    }
+
+    #[test]
     fn cedar_deposition_exit_does_not_restart_on_a_rising_capacity() {
         // P321 with half the horizon ratios, 2002 day 70, OFE 1.
         // The old exit at 0.209997... left excess through the next

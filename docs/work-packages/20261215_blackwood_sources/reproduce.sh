@@ -22,7 +22,7 @@ STAGE
     src="$w/bw"
 fi
 mkdir "$w/runs" "$w/output"
-cp "$src"/runs/{p535.*,*.txt} "$w/runs/"
+cp "$src"/runs/{p535.*,*.txt,chan.inp} "$w/runs/"
 "$py" -B - "$w/runs/p535.sol" <<'EDIT'
 import sys
 from pathlib import Path

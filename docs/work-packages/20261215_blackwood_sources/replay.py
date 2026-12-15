@@ -125,7 +125,7 @@ def native(job):
     runs.mkdir(parents=True)
     (d / "output").mkdir()
     for f in (work / case / "runs").iterdir():
-        if f.name.startswith(f"p{h}.") or f.suffix == ".txt":
+        if f.name.startswith(f"p{h}.") or f.suffix == ".txt" or f.name == "chan.inp":
             shutil.copyfile(f, runs / f.name)
     with (runs / f"p{h}.run").open("rb") as deck, (d / "log").open("wb") as out:
         subprocess.run(

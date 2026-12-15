@@ -1,4 +1,4 @@
-"""Summarize only completed source trials and the original failure, without rerouting."""
+"""Summarize the Rust trials, attribution overlays and native completion markers."""
 
 import sys
 from pathlib import Path

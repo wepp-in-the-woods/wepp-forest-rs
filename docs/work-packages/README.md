@@ -2,8 +2,8 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Paused at Forest defect | [Blackwood hillslope sources and flood water](20261215_blackwood_sources/package.md) | Reproduce H535 on 21 October 1989 and isolate the ENRICH supply deficit before resuming. |
-| Evaluated | [Blackwood channel calibration](20261215_blackwood_calibration/package.md) | Retain 19 Pa and K = 10⁻⁶. Audit bare hillslopes 334 and 535 and the 1986 flood water deficits. |
+| Evaluated | [Blackwood hillslope sources and flood water](20261215_blackwood_sources/package.md) | Forest H535 resolved. Check storm phase and mixed rock cover before changing channel parameters. |
+| Evaluated | [Blackwood channel calibration](20261215_blackwood_calibration/package.md) | Retain 19 Pa and K = 10⁻⁶. See the [source and flood audit](20261215_blackwood_sources/package.md). |
 | Implemented and tested | [Interval channel sediment](20261215_interval_channel/package.md) | Keep daily as default. See the [May trace and calibration](20261215_blackwood_calibration/package.md). |
 | Investigated | [Hourly watershed processing in openWEPP and Rust](20261215_watershed_hourly_review/package.md) | See the [Blackwood interval comparison](20261215_interval_channel/package.md). |
 | Resolved | [Winter rain and new snow](20261215_winter_rain/package.md) | Keep the precipitation and channel controls. Investigate the existing coupled Pullman differences separately. |
