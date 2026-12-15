@@ -1,0 +1,141 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -13,6 +13,8 @@
+ mod interception;
+ mod irrigation;
+ mod parquet;
++mod study;
++mod wave;
+ pub use parquet::{run_parquet, run_parquet_with_sources};
+ mod perennial;
+ mod plant;
+@@ -204,6 +206,9 @@
+     winter_trace: f32,
+     storage_change: f64,
+     trial_values: [f32; 8],
++    sources: study::Sources,
++    suppress_rill: bool,
++    suppress_inter: bool,
+     tile: f32,
+     water: [f32; 13],
+ }
+@@ -1740,6 +1745,13 @@
+                 },
+                 storage_change,
+                 trial_values,
++                sources: study::Sources {
++                    direct: partition.direct,
++                    returned: return_depths,
++                    soil: partition.soil,
++                },
++                suppress_rill: false,
++                suppress_inter: false,
+                 tile,
+                 contour,
+                 harvest,
+@@ -1804,6 +1816,7 @@
+         };
+         steps.push((state, prepare, route));
+     }
++    let mut probe = study::Study::new()?;
+     let mut year = 0;
+     let mut julian = 0;
+     let mut trace_written = false;
+@@ -1968,7 +1981,9 @@
+         let event_day = days.iter().any(|day| day.q > 0.);
+         let mut event = parquet::EventProfile::default();
+         let element_day = event_day || d.day == 1 || d.day == 15;
+-        for (index, day) in days.iter().enumerate() {
++        let day_count = days.len();
++        for index in 0..day_count {
++            let day = &mut days[index];
+             // SOIL may reset the rill at tillage even on a dry day without IRS.
+             if day.surface.rill_width_m == 0. {
+                 top_widths[index] = 0.;
+@@ -1991,6 +2006,20 @@
+                     &mut boundary,
+                 )?;
+             }
++            probe
++                .eval(
++                    day,
++                    &slope.ofes[index],
++                    &profile.ofes[index],
++                    initials[index],
++                    d.year,
++                    julian,
++                    irs_active,
++                    trace == Some((year, julian)),
++                    sediment,
++                    &mut widths[index],
++                )
++                .map_err(|e| format!("probe {} {julian} {e}", d.year))?;
+             if let Some(sim) = &mut quality {
+                 sim.advance(
+                     index,
+@@ -2017,7 +2046,7 @@
+                     event_day,
+                     &mut event,
+                 )?;
+-                if index + 1 == days.len() {
++                if index + 1 == day_count {
+                     hill.outlet(date, day, sediment, boundary.as_ref(), event_day, &event)?;
+                     if expected.0 > last_year {
+                         hill.loss(day)?;
+@@ -2034,7 +2063,7 @@
+                     dep += b.dep;
+                 }
+                 gradient += day.surface.slope * len;
+-                if index + 1 == days.len() {
++                if index + 1 == day_count {
+                     if let Some((base, seepage)) = groundwater_rates {
+                         groundwater = groundwater + transfer.recharge_volume
+                             - previous_base
+@@ -2138,7 +2167,7 @@
+                 continue;
+             }
+             if mode == Output::Outlet {
+-                if event_day && index + 1 == days.len() {
++                if event_day && index + 1 == day_count {
+                     writeln!(out, "{year},{julian},{},{}", day.water[1], sediment)?;
+                 }
+                 continue;
+@@ -2185,6 +2214,7 @@
+             writeln!(out)?;
+         }
+     }
++    probe.finish()?;
+     if let Some(sim) = quality {
+         sim.finish()?;
+     }
+--- a/src/continuous/erosion.rs
++++ b/src/continuous/erosion.rs
+@@ -22,6 +22,8 @@
+ use operands::*;
+ #[derive(Clone)]
+ pub struct Boundary {
++    pub shear_pa: f64,
++    pub critical_pa: f64,
+     pub intensity_m_s: f64,
+     pub enrichment: f64,
+     pub interrill_kg_m2: f64,
+@@ -334,8 +336,8 @@
+             veleff_m_s: erosion_falvel(gravity, diameter),
+             beta: if melt || dry_furrow { 1. } else { 0.5 },
+             strldn: incoming_load * spacing / (duration * width * transport.tcend_kg_s_m),
+-            surface_frozen: day.surface_frozen,
+-            theta_suppressed: melt || day.furrow_inflow > 0.,
++            surface_frozen: day.surface_frozen || day.suppress_rill,
++            theta_suppressed: day.suppress_inter || melt || day.furrow_inflow > 0.,
+             ..DirectWave1ContinuityInputs::zero()
+         },
+         true,
+@@ -348,6 +350,8 @@
+             0.
+         };
+     *boundary = Some(Boundary {
++        shear_pa: hydraulics.shrsol_pa,
++        critical_pa: soil.shcrit * adj.tcadjf,
+         intensity_m_s: intensity.effint_m_s,
+         enrichment: result.enrichment_ratio.unwrap_or_default(),
+         interrill_kg_m2: result.interrill_contribution_kg_m2,

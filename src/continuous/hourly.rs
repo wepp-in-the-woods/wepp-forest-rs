@@ -1,0 +1,454 @@
+//! Hourly water supplied to erosion. WB16 from openWEPP ce22bcd,
+//! crates/openwepp-hillslope-orchestrator/src/direct_runtime/runoff.rs.
+//! Forest GRNA/DEPSTO/QINF own the daily partition. All depths are metres.
+use crate::event::Row;
+
+pub(super) const HOUR: f64 = 3600.;
+const N: usize = 24;
+type Bins = [f64; N];
+
+pub(super) struct Partition {
+    pub soil: [f32; N],
+    pub direct: Bins,
+    pub rain: Bins,
+    // Local excess alone enables rainfall-driven interrill detachment.
+    excess: Bins,
+}
+
+fn deposit(bins: &mut Bins, start: f32, end: f32, depth: f64) {
+    let (a, b) = (f64::from(start), f64::from(end));
+    if depth <= 0. || b <= a {
+        return;
+    }
+    for (i, x) in bins.iter_mut().enumerate().skip((a / HOUR) as usize) {
+        let left = i as f64 * HOUR;
+        if left >= b {
+            break;
+        }
+        *x += depth * ((left + HOUR).min(b) - a.max(left)) / (b - a);
+    }
+}
+
+fn rescale(weights: Bins, depth: f64) -> Result<Bins, &'static str> {
+    if !depth.is_finite() || depth < 0. {
+        return Err("invalid daily source");
+    }
+    if depth == 0. {
+        return Ok([0.; N]);
+    }
+    let sum: f64 = weights.iter().sum();
+    if sum <= 0. || !sum.is_finite() {
+        return Err("positive depth lacks interval support");
+    }
+    Ok(weights.map(|x| x * depth / sum))
+}
+
+impl Partition {
+    pub fn new(
+        rows: &[Row],
+        shape: &[(f32, f32)],
+        duration: f32,
+        interception: f32,
+        fin: f32,
+        runoff: f32,
+        melt: Option<&[f32; N]>,
+    ) -> Result<Self, &'static str> {
+        let mut liquid = [0.; N];
+        let mut excess = [0.; N];
+        let end = duration;
+        if end as f64 > N as f64 * HOUR {
+            return Err("storm extends beyond day");
+        }
+        // A dry-day release of canopy carry has no storm clock.
+        // Retain WATBAL's uniform schedule for just that water.
+        if end == 0. && interception < 0. && fin > 0. && runoff == 0. {
+            let soil = [fin / N as f32; N];
+            check_total(soil.map(f64::from), fin)?;
+            return Ok(Self {
+                soil,
+                direct: [0.; N],
+                rain: soil.map(f64::from),
+                excess: [0.; N],
+            });
+        }
+        if rows.len() > 1 {
+            // GRNA cumulative liquid already excludes IDAT. The excess
+            // column is cumulative after depression storage.
+            for pair in rows.windows(2) {
+                let (a, b) = (pair[0], pair[1]);
+                deposit(
+                    &mut liquid,
+                    a.time,
+                    b.time.min(end),
+                    f64::from(b.liquid - a.liquid),
+                );
+                deposit(
+                    &mut excess,
+                    a.time,
+                    b.time.min(end),
+                    f64::from(b.excess - a.excess),
+                );
+            }
+        } else {
+            // Below the conductivity gate GRNA did not run. Remove
+            // interception from the leading rain before allocating FIN.
+            let mut loss = f64::from(interception.max(0.));
+            let mut t = 0.;
+            for &(stop, rate) in shape {
+                let rain = f64::from(rate) * f64::from(stop - t);
+                let take = loss.min(rain);
+                loss -= take;
+                if rain > take {
+                    deposit(
+                        &mut liquid,
+                        t + (take / f64::from(rate)) as f32,
+                        stop.min(end),
+                        rain - take,
+                    );
+                }
+                t = stop;
+            }
+        }
+        // IDAT's rounded interception can equal the supply even when
+        // the compensated throughfall is positive. Interception takes
+        // the first water, so this remainder belongs to the last wet
+        // interval. Bound it by REAL accumulation error in the input.
+        if fin > 0. && runoff == 0. && liquid.iter().all(|&x| x == 0.) {
+            let steps = (shape.len() + rows.len()) as f32;
+            if fin <= steps * f32::EPSILON * interception && end > 0. {
+                liquid[(f64::from(end) / HOUR).ceil() as usize - 1] = f64::from(fin);
+            }
+        }
+        // The daily QINF solution lacks a recession clock. Allocate its
+        // reduction in proportion to post-DEPSTO excess. Credit the
+        // retained water to the soil within those same hours.
+        let direct = rescale(excess, runoff.into()).map_err(|_| "missing direct excess")?;
+        let net = rescale(liquid, f64::from(fin) + f64::from(runoff))
+            .map_err(|_| "missing liquid timing")?;
+        let residual = std::array::from_fn(|i| (net[i] - direct[i]).max(0.));
+        let soil = rescale(residual, fin.into()).map_err(|_| "missing soil timing")?;
+        // Compare each bin independently to the local net supply.
+        for h in 0..N {
+            let difference = (net[h] - soil[h] - direct[h]).abs();
+            let ops = rows.len() + shape.len() + N;
+            if difference > ops as f64 * f64::from(f32::EPSILON) * f64::from(fin + runoff) {
+                return Err("hourly sources incompatible with supply");
+            }
+        }
+        let mut result = Self {
+            soil: [0.; N],
+            direct: [0.; N],
+            rain: [0.; N],
+            excess: [0.; N],
+        };
+        // DISAG fits only wet hours. Restore their actual slots, retaining
+        // the fitted amounts. Rain lacks clock times; start at midnight.
+        let mut wet = (0..N).filter(|&h| melt.is_some_and(|m| m[h] > 0.));
+        for i in 0..N {
+            let h = if melt.is_some() { wet.next() } else { Some(i) };
+            if let Some(h) = h {
+                result.soil[h] = soil[i] as f32;
+                result.direct[h] = direct[i];
+                result.excess[h] = direct[i];
+                result.rain[h] = direct[i] + f64::from(result.soil[h]);
+            } else if soil[i] + direct[i] > 0. {
+                return Err("water outside event support");
+            }
+        }
+        check_total(result.soil.map(f64::from), fin)?;
+        check_total(result.direct, runoff)?;
+        Ok(result)
+    }
+}
+
+// Daily totals include up to 24 REAL additions, length conversion
+// and the final division. Bound roundoff by their operation count.
+fn check_total(depths: Bins, total: f32) -> Result<(), &'static str> {
+    let sum: f64 = depths.iter().sum();
+    let tolerance = (N + 3) as f64 * f64::from(f32::EPSILON) * sum;
+    if !total.is_finite()
+        || depths.iter().any(|x| !x.is_finite() || *x < 0.)
+        || (sum - f64::from(total)).abs() > tolerance
+    {
+        return Err("hourly depths fail closure");
+    }
+    Ok(())
+}
+
+/// All water here is depth over this OFE, including runon from above.
+/// Multiplication by the local length gives m² per metre of field width.
+pub(super) struct Flow {
+    pub water: Bins,
+    pub rain: Bins,
+    pub excess: Bins,
+}
+
+impl Partition {
+    pub fn melt(hours: &[f32; N], net: f32) -> Result<Self, &'static str> {
+        let rain = if hours.iter().all(|&x| x == 0.) {
+            [f64::from(net) / N as f64; N]
+        } else {
+            rescale(hours.map(f64::from), net.into())?
+        };
+        Ok(Self {
+            rain,
+            direct: [0.; N],
+            excess: [0.; N],
+            soil: rain.map(|x| x as f32),
+        })
+    }
+
+    pub fn furrow(
+        start: f32,
+        applied: f32,
+        duration: f32,
+        arrival: f32,
+        fin: f32,
+        runoff: f32,
+    ) -> Result<Self, &'static str> {
+        // FURADV and FURRUN give the arrival and effective tail duration.
+        // Retain the daily budget for a recession extending past midnight.
+        let mut soil = [0.; N];
+        let mut direct = [0.; N];
+        deposit(&mut soil, start, start + applied, 1.);
+        deposit(&mut direct, arrival, arrival + duration, 1.);
+        let direct = rescale(direct, runoff.into())?;
+        Ok(Self {
+            soil: rescale(soil, fin.into())?.map(|x| x as f32),
+            direct,
+            rain: [0.; N],
+            excess: direct,
+        })
+    }
+
+    /// ROCHEK and GRNA give a daily outflow for the connected plane.
+    /// Allocate it from actual local liquid and entering direct water.
+    /// Upstream SURDRA already enters WATBAL separately. Debit only the
+    /// portion funding negative FIN and retain its original arrival hours.
+    #[allow(clippy::too_many_arguments)]
+    pub fn connected(
+        self,
+        rows: &[Row],
+        duration: f32,
+        melt: Option<&[f32; N]>,
+        entering: Bins,
+        funded: Bins,
+        funded_depth: f64,
+        fin: f32,
+        runoff: f32,
+    ) -> Result<Self, &'static str> {
+        let supply: Bins = std::array::from_fn(|i| self.rain[i] + entering[i]);
+        let mut excess = [0.; N];
+        for pair in rows.windows(2) {
+            deposit(
+                &mut excess,
+                pair[0].time,
+                pair[1].time.min(duration),
+                f64::from(pair[1].excess - pair[0].excess),
+            );
+        }
+        if let Some(clock) = melt {
+            let mut wet = excess.into_iter();
+            excess = clock.map(|x| if x > 0. { wet.next().unwrap() } else { 0. });
+        }
+        let total = supply.iter().sum::<f64>();
+        let mut direct = [0.; N];
+        // Prefer the surviving runon and local excess. Any additional
+        // equivalent-plane excess draws from remaining wet-hour supply.
+        let desired = f64::from(runoff) - funded_depth;
+        let preferred: Bins = std::array::from_fn(|i| entering[i] + excess[i].min(self.rain[i]));
+        let first = preferred.iter().sum::<f64>();
+        if first > 0. {
+            direct = rescale(preferred, desired.max(0.).min(first))?;
+        }
+        if desired > first && total > first {
+            let fraction = ((desired - first) / (total - first)).min(1.);
+            for i in 0..N {
+                direct[i] += fraction * (supply[i] - preferred[i]).max(0.);
+            }
+        }
+        let mut residual: Bins = std::array::from_fn(|i| (supply[i] - direct[i]).max(0.));
+        if fin > 0. && residual.iter().sum::<f64>() == 0. {
+            // REAL subtraction may leave a final ulp of retained water.
+            residual = supply;
+        }
+        let retained = rescale(residual, f64::from(fin.max(0.)))?;
+        let excess = std::array::from_fn(|i| (direct[i] - entering[i]).max(0.).min(self.rain[i]));
+        for i in 0..N {
+            direct[i] += funded[i];
+        }
+        // If outflow also draws from stored soil, the residual debit
+        // follows the existing WATBAL_HOURLY schedule.
+        let deficit = (f64::from(fin) + funded_depth).min(0.);
+        if deficit < 0. {
+            for x in &mut direct {
+                *x -= deficit / N as f64;
+            }
+        }
+        let direct = rescale(direct, runoff.into())?;
+        let soil = retained.map(|x| x as f32);
+        check_total(soil.map(f64::from), fin.max(0.))?;
+        Ok(Self {
+            soil,
+            direct,
+            rain: self.rain,
+            excess,
+        })
+    }
+
+    pub fn finish(self, returns: [f32; N], depth: f32) -> Result<Flow, &'static str> {
+        let water = std::array::from_fn(|i| self.direct[i] + f64::from(returns[i]));
+        check_total(water, depth)?;
+        Ok(Flow {
+            water,
+            rain: self.rain,
+            excess: self.excess,
+        })
+    }
+}
+
+impl Flow {
+    pub fn peak(&self) -> f32 {
+        (self.water.iter().copied().fold(0., f64::max) / HOUR) as f32
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dry() -> Partition {
+        Partition::new(&[], &[], 0., 0., 0., 0., None).unwrap()
+    }
+
+    #[test]
+    fn runon_retained_in_its_arrival_hours_is_not_local_rain() {
+        let mut incoming = [0.; N];
+        incoming[4] = 0.015625;
+        incoming[19] = 0.046875;
+        for runoff in [0., 0.03125, 0.0625] {
+            let p = dry()
+                .connected(
+                    &[],
+                    0.,
+                    None,
+                    incoming,
+                    [0.; N],
+                    0.,
+                    0.0625 - runoff,
+                    runoff,
+                )
+                .unwrap();
+            for (i, amount) in incoming.into_iter().enumerate() {
+                assert_eq!(p.direct[i], amount * f64::from(runoff) / 0.0625);
+                assert_eq!(p.direct[i] + f64::from(p.soil[i]), amount);
+            }
+            let flow = p.finish([0.; N], runoff).unwrap();
+            assert_eq!(flow.excess, [0.; N]);
+            assert_eq!(flow.rain, [0.; N]);
+        }
+        assert_eq!(dry().finish([0.; N], 0.).unwrap().peak(), 0.);
+    }
+
+    #[test]
+    fn negative_fin_uses_the_funding_hours_only_once() {
+        let mut returns = [0.; N];
+        returns[20] = 0.03125;
+        let p = dry()
+            .connected(&[], 0., None, [0.; N], returns, 0.03125, -0.03125, 0.03125)
+            .unwrap();
+        assert_eq!(p.soil, [0.; N]);
+        let flow = p.finish([0.; N], 0.03125).unwrap();
+        assert_eq!(flow.water, returns);
+        assert_eq!(flow.excess, [0.; N]);
+    }
+
+    #[test]
+    fn concurrent_sources() {
+        let mut a = [0.; N];
+        let mut b = [0.; N];
+        a[4] = 0.015625;
+        b[6] = 0.015625;
+        let make = || Partition {
+            direct: a,
+            excess: a,
+            soil: [0.; N],
+            rain: a,
+        };
+        assert_eq!(make().finish(b, 0.03125).unwrap().peak(), 0.015625 / 3600.);
+        b.swap(4, 6);
+        assert_eq!(make().finish(b, 0.03125).unwrap().peak(), 0.03125 / 3600.);
+        assert!(make().finish(b, 0.015625).is_err());
+    }
+
+    #[test]
+    fn uniform_return_preserves_a_day() {
+        let returns = [0.001; N];
+        let rate = Partition {
+            direct: [0.; N],
+            excess: [0.; N],
+            soil: [0.; N],
+            rain: [0.; N],
+        }
+        .finish(returns, 0.024)
+        .unwrap()
+        .peak();
+        assert!((0.024 / rate - 86400.).abs() <= 86400. * f32::EPSILON);
+    }
+
+    #[test]
+    fn support_around_hour_boundary() {
+        let h = 3600_f32;
+        for t in [h.next_down(), h, h.next_up()] {
+            let mut bins = [0.; N];
+            deposit(&mut bins, 0., t, t.into());
+            assert_eq!(bins[0], f64::from(t.min(h)));
+            assert_eq!(bins[1], f64::from((t - h).max(0.)));
+        }
+    }
+    #[test]
+    fn grna_recession_credits_soil_and_retains_both_sources() {
+        let rows = [
+            Row::default(),
+            Row {
+                time: 3600.,
+                liquid: 0.01,
+                excess: 0.,
+                ..Row::default()
+            },
+            Row {
+                time: 5400.,
+                liquid: 0.03,
+                excess: 0.02,
+                ..Row::default()
+            },
+        ];
+        let p = Partition::new(&rows, &[], 5400., 0., 0.02, 0.01, None).unwrap();
+        assert_eq!(p.direct[1], 0.01_f32 as f64);
+        assert_eq!(p.direct[0], 0.);
+        for i in 0..2 {
+            assert!((p.soil[i] - 0.01).abs() <= 0.01 * f32::EPSILON);
+        }
+        assert_eq!(p.soil[2..].iter().sum::<f32>(), 0.);
+    }
+
+    #[test]
+    fn melt_clock_preserves_gaps_and_const_endpoint_roundoff() {
+        let mut melt = [0.; N];
+        melt[17] = 0.006;
+        melt[19] = 0.006;
+        let shape = [(7200_f32.next_up(), 0.012 / 7200.)];
+        let p = Partition::new(&[], &shape, 7200., 0.002, 0.01, 0., Some(&melt)).unwrap();
+        assert_eq!(p.soil[18], 0.);
+        assert!((p.soil[17] - 0.004).abs() < 0.01 * f32::EPSILON);
+        assert!((p.soil[19] - 0.006).abs() < 0.01 * f32::EPSILON);
+    }
+
+    #[test]
+    fn carry_without_a_storm_keeps_its_existing_schedule() {
+        let depth = 8.731149e-10;
+        let p = Partition::new(&[], &[], 0., -depth, depth, 0., None).unwrap();
+        assert_eq!(p.soil, [depth / 24.; N]);
+        assert!(Partition::new(&[], &[], 0., 0., depth, 0., None).is_err());
+    }
+}

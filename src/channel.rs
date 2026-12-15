@@ -45,6 +45,22 @@ impl Inflow for Hill {
         q: &mut Rates,
         sampling: SourceSampling,
     ) -> Result<(), Box<dyn Error>> {
+        if let Some(hours) = &self.hourly {
+            // ADR-0036 water volumes in m³. Preserve each clock hour when
+            // spreading the admitted volume over the six MC4 intervals.
+            let total: f64 = hours.iter().copied().map(f64::from).sum();
+            if volume <= 0. {
+                return Ok(());
+            }
+            if !(total > 0. && total.is_finite()) {
+                return Err("missing hourly runoff volume".into());
+            }
+            for (i, rate) in q.iter_mut().enumerate().skip(start) {
+                let h = i.saturating_sub(1) / (N / 24);
+                *rate += (f64::from(volume) * f64::from(hours[h]) / total / 3600.) as f32;
+            }
+            return Ok(());
+        }
         if let Some(sources) = &self.sources {
             let all = f64::from(sources.storm_volume) + f64::from(sources.return_volume);
             if all <= 0. || sources.return_volume <= 0. {
@@ -857,8 +873,7 @@ pub fn run(
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
         .build()?;
-    let mut passes =
-        crate::pass_store::PassStore::open(&network, &calendar, layout, &pool, output)?;
+    let mut passes = crate::pass_store::PassStore::open(&network, &calendar, &pool, output)?;
     let mut inputs =
         wepp_forest_rs::continuous::channel_water::Inputs::read(dir, names[6], names[3])?;
     let mut channels: Vec<ChannelState> = Vec::new();
@@ -1860,6 +1875,28 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn hourly_pass_spreads_only_within_each_clock_hour() {
+        let mut hours = [0.; 24];
+        hours[7] = 36.;
+        hours[23] = 72.;
+        let hill = Hill {
+            hourly: Some(Box::new(hours)),
+            ..Default::default()
+        };
+        for start in [0, 1] {
+            let mut rates = [0.; N + 1];
+            hill.distribute(108., start, &mut rates, SourceSampling::Point)
+                .unwrap();
+            for (block, volume) in rates[1..].chunks_exact(N / 24).zip(hours) {
+                for &q in block {
+                    assert_eq!(q, volume / 3600.);
+                }
+            }
+            assert_eq!(rates[0], 0.);
+        }
+    }
+
     #[test]
     fn native_sources_route_storm_and_return_volumes_separately() {
         let mut weights = [0.; 24];

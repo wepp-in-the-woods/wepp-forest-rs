@@ -1,0 +1,10 @@
+--- a/crates/openwepp-hillslope-orchestrator/src/direct_runtime/runoff.rs
++++ b/crates/openwepp-hillslope-orchestrator/src/direct_runtime/runoff.rs
+@@ -797,6 +797,7 @@
+                     ),
+                 ))
+             })?;
++        eprintln!("WB16 {} {} {:?} {:?}",self.day_index,q_runoff_m,self.wb14_hourly_excess_m,subsurface.hourly_saturation_carry_m);
+         let (peak_runoff_rate_m_s, runoff_duration_s, peak_hour_index) =
+             source_complete_hourly_peak_runoff_depth_rate_m_s(
+                 q_runoff_m,

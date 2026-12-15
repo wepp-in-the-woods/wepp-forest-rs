@@ -1,7 +1,7 @@
 //! Transpose validated hill histories into bounded time windows. The scratch
 //! format is native to this process and disappears when the file is dropped.
 use crate::pass_boundary::{Network, Shard};
-use openwepp_input_contract::parsers::hbp::{EventLayout, HbpLatestEventState};
+use openwepp_input_contract::parsers::hbp::HbpLatestEventState;
 use rayon::prelude::*;
 use std::{
     error::Error,
@@ -30,14 +30,18 @@ pub struct Day {
     duration: f32,
     peak: f32,
     pub hours: f32,
+    timing: Components,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Default, FromBytes, IntoBytes, Immutable)]
 struct Components {
-    present: u32,
+    kind: u32,
     values: ForestSources,
 }
+
+const FOREST_SOURCES: u32 = 1;
+const HOURLY_VOLUMES: u32 = 2;
 
 struct Window<T> {
     data: Vec<T>,
@@ -93,14 +97,12 @@ pub struct PassStore {
     pub areas: Vec<f32>,
     days: usize,
     records: Window<Day>,
-    sources: Option<Window<Components>>,
 }
 
 impl PassStore {
     pub fn open(
         network: &Network,
         calendar: &[(i32, u16)],
-        layout: EventLayout,
         pool: &rayon::ThreadPool,
         output: &Path,
     ) -> Result<Self, Box<dyn Error>> {
@@ -109,8 +111,9 @@ impl PassStore {
         if days == 0 {
             return Err("empty watershed climate".into());
         }
-        let components = layout == EventLayout::ForestSources;
-        let bytes = size_of::<Day>() + usize::from(components) * size_of::<Components>();
+        // Both minor-1 layouts carry a timing vector. Reuse the same
+        // bounded window and distinguish them by the per-day tag.
+        let bytes = size_of::<Day>();
         let span = (WINDOW_BYTES / hills / bytes).clamp(1, days);
         // Prefer an explicitly selected scratch volume. Otherwise use the
         // output filesystem, since a system temp directory may be RAM-backed.
@@ -124,9 +127,6 @@ impl PassStore {
                     .to_owned()
             });
         let mut records = Window::new(hills, days, span, &scratch)?;
-        let mut sources = components
-            .then(|| Window::new(hills, days, span, &scratch))
-            .transpose()?;
         let mut areas = Vec::with_capacity(hills);
         // Backpressure: at most one full shard per worker, even if an early
         // hill is slow. Consume results in ID order for deterministic errors.
@@ -139,17 +139,14 @@ impl PassStore {
                         let id = (i + 1) as i32;
                         network
                             .shard(id)
-                            .and_then(|shard| pack(shard, calendar, components))
+                            .and_then(|shard| pack(shard, calendar))
                             .map_err(|e| format!("HBP hill {id}: {e}"))
                     })
                     .collect::<Vec<_>>()
             });
             for shard in shards {
-                let (area, data, extra) = shard?;
+                let (area, data) = shard?;
                 records.put(areas.len(), &data)?;
-                if let Some(window) = &mut sources {
-                    window.put(areas.len(), &extra)?;
-                }
                 areas.push(area);
             }
         }
@@ -157,16 +154,12 @@ impl PassStore {
             areas,
             days,
             records,
-            sources,
         })
     }
 
     pub fn start_day(&mut self, day: usize) -> io::Result<()> {
         if day % self.records.span == 0 {
             self.records.load(day, self.days - day)?;
-            if let Some(window) = &mut self.sources {
-                window.load(day, self.days - day)?;
-            }
         }
         Ok(())
     }
@@ -177,10 +170,8 @@ impl PassStore {
 
     pub fn inflow(&self, hill: usize, day: usize) -> HillDay {
         let r = self.get(hill, day);
-        let sources = self.sources.as_ref().and_then(|window| {
-            let c = window.get(hill, day);
-            (c.present != 0).then(|| Box::new(c.values))
-        });
+        let sources = (r.timing.kind == FOREST_SOURCES).then(|| Box::new(r.timing.values));
+        let hourly = (r.timing.kind == HOURLY_VOLUMES).then(|| Box::new(r.timing.values.weights));
         HillDay {
             surface: r.loss.runoff as f32,
             base: r.loss.base as f32,
@@ -189,13 +180,14 @@ impl PassStore {
             peak: r.peak,
             classes: r.classes,
             sources,
+            hourly,
         }
     }
 }
 
-type Packed = (f32, Vec<Day>, Vec<Components>);
+type Packed = (f32, Vec<Day>);
 
-fn pack(shard: Shard, calendar: &[(i32, u16)], components: bool) -> Result<Packed, Box<dyn Error>> {
+fn pack(shard: Shard, calendar: &[(i32, u16)]) -> Result<Packed, Box<dyn Error>> {
     if shard.days.len() < calendar.len() {
         return Err("HBP ended before climate".into());
     }
@@ -203,7 +195,6 @@ fn pack(shard: Shard, calendar: &[(i32, u16)], components: bool) -> Result<Packe
         return Err("incomplete pass history".into());
     }
     let mut data = Vec::with_capacity(calendar.len());
-    let mut extra = Vec::new();
     for (record, &date) in shard.days.iter().zip(calendar) {
         let (key, hill) = HillDay::decode(record)?;
         if key != date {
@@ -219,15 +210,25 @@ fn pack(shard: Shard, calendar: &[(i32, u16)], components: bool) -> Result<Packe
                 HbpLatestEventState::EventPayload(e) => e.time_of_concentration_hours as f32,
                 HbpLatestEventState::NoEvent(_) => 0.,
             },
+            timing: if let Some(hourly) = hill.hourly {
+                Components {
+                    kind: HOURLY_VOLUMES,
+                    values: ForestSources {
+                        weights: *hourly,
+                        ..Default::default()
+                    },
+                }
+            } else if let Some(values) = hill.sources {
+                Components {
+                    kind: FOREST_SOURCES,
+                    values: *values,
+                }
+            } else {
+                Components::default()
+            },
         });
-        if components {
-            extra.push(Components {
-                present: u32::from(hill.sources.is_some()),
-                values: *hill.sources.unwrap_or_default(),
-            });
-        }
     }
-    Ok((shard.area_m2, data, extra))
+    Ok((shard.area_m2, data))
 }
 
 #[cfg(test)]
@@ -263,20 +264,15 @@ mod tests {
             area_m2: 500.,
             days: vec![event.clone()],
         };
-        assert!(pack(shard(), &[(2000, 2)], true).is_err());
-        let (area, data, extra) = pack(shard(), &[(2000, 1)], true).unwrap();
+        assert!(pack(shard(), &[(2000, 2)]).is_err());
+        let (area, data) = pack(shard(), &[(2000, 1)]).unwrap();
         let dir = std::env::temp_dir();
         let mut records = Window::new(1, 2, 1, &dir).unwrap();
-        let mut components = Window::new(1, 2, 1, &dir).unwrap();
         records.put(0, &[Day::default(), data[0]]).unwrap();
-        components
-            .put(0, &[Components::default(), extra[0]])
-            .unwrap();
         let mut store = PassStore {
             areas: vec![area],
             days: 2,
             records,
-            sources: Some(components),
         };
         store.start_day(0).unwrap();
         assert!(store.inflow(0, 0).sources.is_none());

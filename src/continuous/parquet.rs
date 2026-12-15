@@ -405,6 +405,18 @@ struct Region {
     point: f64,
 }
 impl Region {
+    fn add(&mut self, load: f64, dx: f64, point: f64) {
+        if load == 0. {
+            return;
+        }
+        self.length += dx;
+        self.load += load;
+        let rate = load / dx;
+        if rate.abs() > self.extreme.abs() {
+            self.extreme = rate;
+            self.point = point;
+        }
+    }
     fn average(&self) -> f64 {
         if self.length > 0. {
             self.load / self.length
@@ -425,6 +437,15 @@ impl EventProfile {
         self.length += length;
         let Some(b) = boundary else { return };
         self.interrill += length * b.interrill_kg_m2;
+        if !b.gross.is_empty() {
+            let dx = length / b.gross.len() as f64;
+            for (i, cell) in b.gross.iter().enumerate() {
+                let point = start + (i as f64 + 0.5) * dx;
+                self.det.add(cell[0], dx, point);
+                self.dep.add(cell[1], dx, point);
+            }
+            return;
+        }
         if b.loads.len() < 2 {
             return;
         }
@@ -443,13 +464,7 @@ impl EventProfile {
             } else {
                 &mut self.dep
             };
-            region.length += dx;
-            region.load += load;
-            let rate = load / dx;
-            if rate.abs() > region.extreme.abs() {
-                region.extreme = rate;
-                region.point = start + (i as f64 + 0.5) * dx;
-            }
+            region.add(load, dx, start + (i as f64 + 0.5) * dx);
         }
     }
 }

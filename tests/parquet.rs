@@ -195,6 +195,7 @@ fn leap_year_storm_routes_into_the_same_interchange() {
         dir,
         &["hillslopes", "output", "--write-pass", "1", "p1.run"],
     );
+    assert!(check_hourly_pass(dir) > 0);
     let wat = read(dir, "H.wat", 366);
     let pass = read(dir, "H.pass", 366);
     assert_eq!(col::<Int8Array>(&wat, "day_of_month").value(59), 29);
@@ -511,4 +512,81 @@ fn forest_pass_preserves_hourly_return_and_separate_storm_peak() {
     )
     .unwrap();
     assert_eq!(checked, [1, 4]);
+}
+
+// Read actual serialized data through the openWEPP parser. HBP rounds
+// daily volume and gross masses to 1e-9. Hourly arrays retain f64 precision.
+fn check_hourly_pass(dir: &Path) -> usize {
+    use openwepp_input_contract::parsers::hbp::{self, EventLayout, HbpLatestEventState as Event};
+    let path = dir.join("output/H1.hbp");
+    let mut events = 0;
+    hbp::visit_hbp_days_with_event_layout(
+        &fs::read(&path).unwrap(),
+        &path,
+        hbp::HbpParseOptions {
+            expected_hillslope_id: Some(1),
+        },
+        EventLayout::HourlySurfaces,
+        |record| {
+            let Event::EventPayload(e) = record else {
+                return;
+            };
+            events += 1;
+            let water = &e.hourly_runoff_volume_m3;
+            let masses = &e.hourly_sediment_mass_kg;
+            assert_eq!((water.len(), masses.len()), (24, 24));
+            let volume = water.iter().sum::<f64>();
+            let mass = masses.iter().sum::<f64>();
+            let peak = water.iter().copied().fold(0., f64::max) / 3600.;
+            assert!((volume - e.runoff_volume_m3).abs() <= 0.5e-9 + 24. * f64::EPSILON * volume);
+            assert!((peak - e.peak_runoff_m3_s).abs() <= 32. * f64::from(f32::EPSILON) * peak);
+            assert!(water.iter().zip(masses).all(|(&v, &m)| v > 0. || m == 0.));
+            let gross = e.total_detachment_kg + e.total_deposition_kg;
+            assert!(
+                (mass - e.total_detachment_kg + e.total_deposition_kg).abs()
+                    <= 1e-9 + 256. * f64::EPSILON * gross
+            );
+            if mass > 0. {
+                assert!(
+                    (e.particle_flow_fraction.iter().sum::<f64>() - 1.).abs() <= 32. * f64::EPSILON
+                );
+                for (&c, &frac) in e
+                    .sediment_concentration_kg_m3
+                    .iter()
+                    .zip(&e.particle_flow_fraction)
+                {
+                    assert!((volume * c - mass * frac).abs() <= 32. * f64::EPSILON * mass);
+                }
+            }
+        },
+    )
+    .unwrap();
+    events
+}
+
+#[test]
+fn hourly_road_receiver_deposits_and_spatial_totals_recover_delivery() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    let road = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/diagnostics/hillslopes/roads/mcminnville/p1.run"
+    );
+    run(dir, &["hillslopes", "output", "--write-pass", "1", road]);
+    let events = read(dir, "H.ebe", 475);
+    let det = |i: usize| values(&events, "Av-det")[i] * values(&events, "Det-Len")[i];
+    let dep = |i: usize| values(&events, "Av-dep")[i] * values(&events, "Dep-Len")[i];
+    // 2000 day 9. OFE 2 exports sediment into a fully absorbing OFE 3.
+    assert_eq!(col::<Int32Array>(&events, "sim_day_index").value(0), 9);
+    assert_eq!(values(&events, "Runoff")[0], 0.);
+    assert_eq!(values(&events, "Sed.Del")[0], 0.);
+    assert!(det(0) > 0. && dep(0) < 0.);
+    for i in 0..events.num_rows() {
+        let error = det(i) + dep(i) - values(&events, "Sed.Del")[i];
+        assert!(
+            error.abs() <= 256. * f64::EPSILON * (det(i) - dep(i)),
+            "{i} {error}"
+        );
+    }
+    assert_eq!(check_hourly_pass(dir), 255);
 }

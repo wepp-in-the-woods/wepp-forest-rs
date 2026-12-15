@@ -53,13 +53,9 @@ pub(super) struct Storm {
 
 // Forest IRS builds a return profile on every connected OFE, including
 // dry receivers. CONTIN's hillslope weather check gates peak publication
-// after all OFEs have run. Single hourly OFEs use MIXPEAK on event days.
-pub(super) fn peak_surplus(depth: f32, hourly: bool, multiple: bool, local_event: bool) -> f32 {
-    if depth > 1e-6 && (!hourly || multiple || local_event) {
-        depth
-    } else {
-        0.
-    }
+// after all OFEs have run. Only the daily path uses this IRS threshold.
+pub(super) fn peak_surplus(depth: f32) -> f32 {
+    if depth > 1e-6 { depth } else { 0. }
 }
 
 // IRS calls FRCFAC and RDAT again after WATBAL adds surface return.
@@ -244,32 +240,33 @@ mod tests {
     fn tahoe_return_flow_keeps_the_connected_duration_across_dry_planes() {
         // IRS after WATBAL, P45 22/76 on OFE 12. OFE 11 supplied two hours.
         // P49 6/129 starts dry, then receives one hour of melt at OFE 13.
-        let solve = |depth, alpha, length, duration, local_event| {
+        let solve = |depth, alpha, length, duration| {
             event::PeakForcing {
                 alpha,
                 length,
                 local_length: length,
                 storm: 0.,
-                surplus: peak_surplus(depth, true, true, local_event),
+                surplus: peak_surplus(depth),
                 rain_duration: duration,
             }
             .solve_irs(&[], false, &mut 0.)
         };
-        let (peak, profile) = solve(1.37523389, 0.334139079, 3.90833235, 7200., false);
+        let (peak, profile) = solve(1.37523389, 0.334139079, 3.90833235, 7200.);
         assert_eq!(profile.duration, 7200.);
         assert!((peak - 1.91004714e-4).abs() < 1e-10);
-        let (_, dry) = solve(0.015946545, 1., 61.63, 0., false);
+        let (_, dry) = solve(0.015946545, 1., 61.63, 0.);
         assert_eq!(dry.duration, 86400.);
         let (peak, _) = solve(
             0.0915369242,
             0.468178302,
             47.4553833,
             dry.duration.max(3600.),
-            true,
         );
         assert!((peak - 1.05945514e-6).abs() < 1e-12);
-        assert_eq!(peak_surplus(1e-6, true, true, true), 0.);
-        assert_eq!(peak_surplus(0.001, true, false, false), 0.);
+        let threshold = 1e-6_f32;
+        assert_eq!(peak_surplus(threshold.next_down()), 0.);
+        assert_eq!(peak_surplus(threshold), 0.);
+        assert_eq!(peak_surplus(threshold.next_up()), threshold.next_up());
     }
 
     #[test]

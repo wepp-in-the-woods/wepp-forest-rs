@@ -1,4 +1,4 @@
-//! Forest P1 WAT with initialized canopy interception prints snow and soil to 0.01 mm.
+//! Check hourly P1 stocks at WAT precision (0.01 mm).
 use std::process::Command;
 
 #[test]
@@ -22,7 +22,8 @@ fn carries_snow_and_soil_across_years_from_run_control() {
         assert_eq!(r[4], 0.);
         let stocks = match i {
             0 => Some((4.30, 71.02)),
-            364 => Some((4.46, 16.69)),
+            // Timing infiltration within the storm moves year-end soil from 16.69 to 16.70.
+            364 => Some((4.46, 16.70)),
             365 => Some((7.46, 16.40)),
             729 => Some((2.30, 17.06)),
             730 => Some((2.30, 16.46)),
@@ -100,7 +101,19 @@ fn established_perennial_consolidates_before_the_first_storm() {
         .arg(deck.join("p1.run"))
         .output()
         .unwrap();
+    // Removing the hourly sentinel must leave the original IRS peak intact.
+    fs::remove_file(deck.join("wepp_ui.txt")).unwrap();
+    let daily = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+        .arg("run")
+        .arg(deck.join("p1.run"))
+        .output()
+        .unwrap();
     fs::remove_dir_all(deck).unwrap();
+    assert!(daily.status.success());
+    let control = String::from_utf8(daily.stdout).unwrap();
+    let first: Vec<_> = control.lines().nth(1).unwrap().split(',').collect();
+    let daily_peak: f32 = first[18].parse().unwrap();
+    assert!((daily_peak - 81.420).abs() < 0.0005);
     assert!(
         output.status.success(),
         "{}",
@@ -112,7 +125,9 @@ fn established_perennial_consolidates_before_the_first_storm() {
     let runoff: f32 = row[4].parse().unwrap();
     let peak: f32 = row[18].parse().unwrap();
     assert!((runoff - 31.425).abs() < 0.0005, "runoff {runoff} mm");
-    assert!((peak - 81.420).abs() < 0.0005, "peak {peak} mm/h");
+    // The 1.30 hour storm spans two bins, with most excess in the first.
+    assert!((runoff / 2. ..=runoff).contains(&peak));
+    assert!((peak - 31.406).abs() < 0.0005, "peak {peak} mm/h");
 }
 
 #[test]

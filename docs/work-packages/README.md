@@ -2,6 +2,10 @@
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Implemented with findings | [Hourly sediment on single and multiple OFEs](20261214_hourly_event/package.md) | Check the large P395 export against field constraints and resolve McCall warm rain double counting in both models. |
+| Investigated | [Hourly runoff and sediment](20261214_hourly_sediment/package.md) | See the [hourly integration and verification](20261214_hourly_event/package.md). Check how soil return reaches rills. |
+| Investigated | [Hourly runoff trial](20261214_hourly_runoff_trial/package.md) | Keep hourly runoff as the candidate. See the [sediment and return-flow trials](20261214_hourly_sediment/package.md) against 261010. |
+| Investigated | [Legacy peak exceedance and openWEPP](20261214_disturbed_hourly_peak/package.md) | See the [full Rust trial](20261214_hourly_runoff_trial/package.md) against October MIXPEAK. |
 | Investigated | [Disturbed peak timing](20261214_disturbed_equifinality/timing.md) | Test time-varying soil input and routing of hourly return separately. See [peak distributions](20261214_disturbed_equifinality/peaks.md). |
 | Completed | [Disturbed erodibility equifinality](20261214_disturbed_equifinality/package.md) | Keep current parameters pending independent storm observations. |
 | Investigated | [Blackwood 1986 flood sediment supply](20261214_blackwood_floods/package.md) | Check winter precipitation phase and peak timing. Legacy peak substitution only raises supply by 2.5%. |

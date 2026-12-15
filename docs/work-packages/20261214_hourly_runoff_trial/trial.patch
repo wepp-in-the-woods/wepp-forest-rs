@@ -1,0 +1,173 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -9,6 +9,7 @@
+ mod furrow;
+ mod hbp;
+ mod heat_units;
++mod hourly;
+ mod interception;
+ mod irrigation;
+ mod parquet;
+@@ -202,6 +203,7 @@
+     upstream: f32,
+     winter_trace: f32,
+     storage_change: f64,
++    trial_values: [f32; 8],
+     tile: f32,
+     water: [f32; 13],
+ }
+@@ -316,6 +318,10 @@
+     {
+         return Err("management rotation does not cover this hillslope run".into());
+     }
++    let trial = hourly::Trial::read()?;
++    if !hourly_balance || slope.ofes.len() != 1 || irrigated || mode != Output::Daily {
++        return Err("hourly trial requires a single rainfed hourly plane and daily output".into());
++    }
+     let rap_run = rap::Run::read(
+         dir,
+         sol,
+@@ -1282,6 +1288,26 @@
+             }
+             let storm_volume = q * effective;
+             let fin = throughfall + (transfer.storm_volume - storm_volume) / length;
++            if contour.is_some() {
++                return Err("contour flow is unsupported".into());
++            }
++            let direct = storm_volume / length;
++            let partition = hourly::Partition::new(
++                &rows,
++                &shape,
++                duration,
++                interception,
++                fin,
++                direct,
++                melt_event.then_some(&hourly),
++                trial == hourly::Trial::Late,
++            )
++            .map_err(|e| {
++                format!(
++                    "{e} {} {julian} fin={fin} direct={direct} melt={melt_event}",
++                    d.year
++                )
++            })?;
+             let mut tile = 0.;
+             let mut lateral = 0.;
+             let mut deep = 0.;
+@@ -1325,7 +1351,12 @@
+                             - return_fraction * f64::from(transfer.hourly_return_volume[hour]);
+                         ((f64::from(fin) + funded) / 24. + available / f64::from(area)) as f32
+                     } else {
+-                        fin / 24. + transfer.hourly_volume[hour] / area
++                        let local = if trial.timed() {
++                            partition.soil[hour]
++                        } else {
++                            fin / 24.
++                        };
++                        local + transfer.hourly_volume[hour] / area
+                     };
+                     deep += column.percolate(hour_input);
+                 } else {
+@@ -1579,6 +1610,46 @@
+             } else {
+                 86400.
+             };
++            let (hour, hourly_peak) = hourly::peak(partition.direct, return_depths, q)?;
++            let forest_peak = if irs_active { q / event_duration } else { 0. };
++            let direct_peak = if mixed {
++                storm_peak
++            } else if direct > 0. {
++                forest_peak
++            } else {
++                0.
++            };
++            let trial_values = [
++                direct * 1000.,
++                returnflow * 1000.,
++                max_hourly_return * 1000.,
++                forest_peak * 3.6e6,
++                hourly_peak * 3.6e6,
++                (hour + 1) as f32,
++                direct_peak * 3.6e6,
++                melt_event as u8 as f32,
++            ];
++            if trace == Some((year, julian)) {
++                let soil = if trial.timed() {
++                    partition.soil
++                } else {
++                    [fin / 24.; 24]
++                };
++                eprintln!(
++                    "soil_m={:?}\ndirect_m={:?}\nreturn_m={return_depths:?}",
++                    soil, partition.direct
++                );
++            }
++            let event_duration = if trial.concurrent() && q > 0. {
++                let rate = if trial == hourly::Trial::Direct {
++                    hourly_peak.max(direct_peak)
++                } else {
++                    hourly_peak
++                };
++                q / rate
++            } else {
++                event_duration
++            };
+             // Forest CONTIN, IRS and MIXPASS. On a dry day terminal
+             // drainage alone can start an event after the peak solve.
+             // Serialize its actual hourly depths, retaining zero storm time.
+@@ -1668,6 +1739,7 @@
+                     0.
+                 },
+                 storage_change,
++                trial_values,
+                 tile,
+                 contour,
+                 harvest,
+@@ -1773,8 +1845,8 @@
+         writeln!(
+             out,
+             "ofe,simulation_year,julian_day,precipitation_mm,runoff_mm,snow_water_mm,lateral_flow_mm,soil_water_total_mm,liquid_input_mm,storm_runoff_mm,transpiration_mm,evaporation_mm,deep_percolation_mm,surface_runon_mm,subsurface_runon_mm,qofe_mm,rill_width_m,sed_leave_kg_m,peak_mm_h{}{}",
+-            if tiles || furrows {
+-                ",storage_change_mm,winter_trace_mm,tile_mm"
++            if mode == Output::Daily {
++                ",storage_change_mm,winter_trace_mm,tile_mm,direct_mm,return_mm,peak_return_mm_h,mixpeak_mm_h,hourly_mm_h,peak_hour,direct_peak_mm_h,melt,detachment_kg_m,deposition_kg_m"
+             } else {
+                 ""
+             },
+@@ -1902,7 +1974,11 @@
+                 top_widths[index] = 0.;
+             }
+             widths[index] = day.surface.rill_width_m;
+-            let peak = if irs_active { day.q / day.duration } else { 0. };
++            let peak = if irs_active || trial.concurrent() {
++                day.q / day.duration
++            } else {
++                0.
++            };
+             if irs_active {
+                 (widths[index], sediment) = erosion::route(
+                     &slope.ofes[index],
+@@ -2081,7 +2157,7 @@
+                 write!(out, ",{}", value)?;
+             }
+             write!(out, ",{},{},{}", widths[index], sediment, peak * 3.6e6)?;
+-            if tiles || furrows {
++            if mode == Output::Daily {
+                 write!(
+                     out,
+                     ",{},{},{}",
+@@ -2089,6 +2165,14 @@
+                     day.winter_trace * 1000.,
+                     day.tile * 1000.
+                 )?;
++                for value in day.trial_values {
++                    write!(out, ",{}", value)?;
++                }
++                let width = slope.ofes[index].fwidth;
++                let (det, dep) = boundary
++                    .as_ref()
++                    .map_or((0., 0.), |b| (b.det / width, b.dep / width));
++                write!(out, ",{det},{dep}")?;
+             }
+             if irrigated {
+                 write!(out, ",{}", day.irrigation * 1000.)?;

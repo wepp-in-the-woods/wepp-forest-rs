@@ -9,6 +9,7 @@ mod frost;
 mod furrow;
 mod hbp;
 mod heat_units;
+mod hourly;
 mod interception;
 mod irrigation;
 mod parquet;
@@ -94,6 +95,7 @@ impl<'a> CropPhase<'a> {
 
 #[derive(Clone, Default)]
 struct Transfer {
+    direct_m2: [f64; 24],
     hourly_volume: [f32; 24],
     hourly_return_volume: [f32; 24],
     sources: Option<Box<crate::pass_day::ForestSources>>,
@@ -159,6 +161,7 @@ struct PreparedDay<'a> {
 }
 
 struct Daily {
+    flow: Option<Box<hourly::Flow>>,
     ks: f32,
     suction: f32,
     soil_evap: f32,
@@ -345,7 +348,7 @@ fn simulate(
     };
     let forest_sources = matches!(mode, Output::ForestPass(_));
     let pass_records = pass_id.is_some() || reports.is_some();
-    let mut writer = hbp::Writer::new(forest_sources);
+    let mut writer = hbp::Writer::new(forest_sources, hourly_balance);
     let area = slope
         .ofes
         .iter()
@@ -1292,7 +1295,6 @@ fn simulate(
             let area = plane.fwidth as f32 * length;
             let subsurface_runon = transfer.lateral_volume / area;
             let mut returnflow = 0.;
-            let mut max_hourly_return = 0_f32;
             let mut return_depths = [0.; 24];
             let mut daily_fin = if hourly_balance {
                 fin
@@ -1317,15 +1319,80 @@ fn simulate(
             } else {
                 0.
             };
+            let partition = if hourly_balance {
+                let direct = storm_volume / length;
+                let split = if furrow.applied > 0. {
+                    hourly::Partition::furrow(
+                        application.furrow.unwrap().start,
+                        furrow.supply_seconds,
+                        furrow.duration,
+                        furrow.arrival,
+                        fin,
+                        direct,
+                    )
+                } else if prior_length > 0. {
+                    // DISAG fits the connected melt profile. Local infiltration
+                    // and rain energy must use this OFE's own liquid supply.
+                    let local = if melt_event {
+                        hourly::Partition::melt(&hourly, throughfall.max(0.))
+                    } else {
+                        hourly::Partition::new(
+                            &[],
+                            &shape,
+                            duration,
+                            interception,
+                            throughfall.max(0.),
+                            0.,
+                            None,
+                        )
+                    };
+                    local.and_then(|local| {
+                        local.connected(
+                            &rows,
+                            duration,
+                            melt_event.then_some(&transfer.melt_volume),
+                            transfer.direct_m2.map(|x| x / f64::from(length)),
+                            transfer
+                                .hourly_return_volume
+                                .map(|v| return_fraction * f64::from(v) / f64::from(area)),
+                            funded,
+                            fin,
+                            direct,
+                        )
+                    })
+                } else {
+                    hourly::Partition::new(
+                        &rows,
+                        &shape,
+                        duration,
+                        interception,
+                        fin.max(0.),
+                        direct,
+                        melt_event.then_some(&hourly),
+                    )
+                };
+                Some(split.map_err(|e| {
+                    format!(
+                        "{e} on OFE {}, {} day {julian}, FIN={fin}, storm={direct}, net={throughfall}",
+                        index + 1,
+                        d.year
+                    )
+                })?)
+            } else {
+                None
+            };
             let substeps = if hourly_balance { 24 } else { 1 };
             for hour in 0..substeps {
                 if hourly_balance {
+                    // Negative FIN debits existing stores, never rainfall.
                     let hour_input = if funded > 0. {
                         let available = f64::from(transfer.hourly_volume[hour])
                             - return_fraction * f64::from(transfer.hourly_return_volume[hour]);
                         ((f64::from(fin) + funded) / 24. + available / f64::from(area)) as f32
-                    } else {
+                    } else if fin < 0. {
                         fin / 24. + transfer.hourly_volume[hour] / area
+                    } else {
+                        partition.as_ref().unwrap().soil[hour] + transfer.hourly_volume[hour] / area
                     };
                     deep += column.percolate(hour_input);
                 } else {
@@ -1367,7 +1434,6 @@ fn simulate(
                 lateral += lat;
                 returnflow += overflow;
                 if hourly_balance {
-                    max_hourly_return = max_hourly_return.max(overflow);
                     return_depths[hour] = overflow;
                     transfer.hourly_volume[hour] = (lat + overflow) * area;
                     transfer.hourly_return_volume[hour] = overflow * area;
@@ -1379,6 +1445,20 @@ fn simulate(
                 furrow.runoff + returnflow
             } else {
                 surface_volume / total_length
+            };
+            let flow = if let Some(partition) = partition {
+                transfer.direct_m2 = partition.direct.map(|x| x * f64::from(length));
+                let bins = partition.finish(return_depths, surface_volume / length)?;
+                if trace == Some((year, julian)) {
+                    eprintln!(
+                        "ofe={} hourly_outlet_m={:?} hourly_return_m={return_depths:?}",
+                        index + 1,
+                        bins.water
+                    );
+                }
+                Some(Box::new(bins))
+            } else {
+                None
             };
             let root_fraction = if plant.root > 0.6 {
                 0.42
@@ -1488,122 +1568,108 @@ fn simulate(
             if !active_growth {
                 plant.update(crop);
             }
-            let surplus_depth = returnflow * length / effective;
-            // IRS adds WATBAL return to the equivalent-plane peak solve on
-            // a wet multi-OFE day, including when GRNA already produced runoff.
-            // A single hourly OFE uses MIXPEAK's separate return component.
-            let peak_surplus =
-                forcing::peak_surplus(surplus_depth, hourly_balance, multiple_ofes, irs_active);
-            let augmented = peak_surplus > 0.;
-            let peak_volume = if augmented {
-                surface_volume
-            } else {
-                storm_volume
-            };
-            if augmented {
-                alpha = forcing::return_flow_alpha(&surface, plant.height);
-                // EPLANE on the next connected OFE reads the new ALPHAY.
-                transfer.alpha_integral = with_local_alpha(alpha);
-            }
-            let surplus_duration = if prior_length > 0. {
-                duration.max(transfer.excess.duration)
-            } else {
-                duration
-            };
-            let mixed = !multiple_ofes && hourly_balance && returnflow > 0. && irs_active;
-            // A connected multi-OFE runoff group has a single IRS peak solve.
-            // Its per-OFE evaluations cannot advance the shared inverse state.
-            if prior_length == 0.
-                && let Some(origin) = transfer.group_origin.take()
-            {
-                *inverse_origin = origin;
-            }
-            let saved_origin = *inverse_origin;
-            let mut candidate = saved_origin;
-            let forcing = event::PeakForcing {
-                alpha: if augmented { alpha } else { equivalent_alpha },
-                length: contour.map_or(effective, |row| row.length),
-                local_length: surface.length_m,
-                // CONRUN solves the crest peak before QINF removes recession water.
-                storm: if contour.is_some() {
-                    storm
+            let (event_duration, group_forcing, terminating_ponds) = if let Some(bins) = &flow {
+                // The equivalent rectangular duration is a report field only.
+                // Width, shear and sediment use the actual hourly discharges.
+                let peak = bins.peak();
+                let seconds = if peak > 0. {
+                    (surface_volume / length / peak).min(86400.)
                 } else {
-                    storm_volume / effective
-                },
-                surplus: peak_surplus,
-                rain_duration: surplus_duration,
-            };
-            let ponds = event::multiple_ponds(&rows) || (contour.is_some() && melt_event);
-            let (rain_peak, excess_profile) = if furrow.applied > 0. {
-                (furrow.peak, Default::default())
-            } else if storm == 0. && prior_length > 0. && storm_volume > 0. && !augmented {
-                transfer.excess.runon(
-                    upstream_volume / prior_length,
-                    storm_volume / effective,
-                    effective,
-                    alpha,
-                )
-            } else {
-                // IRS clears DURRE when GRNA produces no local runoff.
-                // ROCHEK runon can still supply volume for the peak solve.
-                let peak_rows = if storm > 0. { rows.as_slice() } else { &[] };
-                forcing.solve_irs(peak_rows, ponds, &mut candidate)
-            };
-            // On total reinfiltration ROCHEK backs KPLANE up one OFE. If
-            // GRNA ran on the receiver, TP(2) is now the receiver's flag.
-            let terminating_ponds =
-                (prior_length > 0. && storm == 0. && q == 0. && rows.len() > 1).then_some(ponds);
-            let group_forcing = (multiple_ofes && storm > 0. && q > 0.).then_some(forcing);
-            if q > 0. {
-                transfer.group_origin = Some(candidate);
-            }
-            transfer.excess = excess_profile;
-            let mut storm_peak = 0.;
-            let event_duration = if furrow.runoff > 0. && returnflow == 0. {
-                furrow.duration
-            } else if mixed {
-                let (peak, storm_only) = event::mixed_peak_from_origin(
-                    &surface,
-                    &rows,
-                    q - returnflow,
-                    max_hourly_return,
-                    saved_origin,
-                );
-
-                storm_peak = storm_only;
-                (q / peak).min(86400.)
-            } else if rain_peak > 0. {
-                (peak_volume / effective / rain_peak).clamp(1., 86400.)
-            } else if duration > 0. {
-                duration
-            } else {
-                86400.
-            };
-            // Forest CONTIN, IRS and MIXPASS. On a dry day terminal
-            // drainage alone can start an event after the peak solve.
-            // Serialize its actual hourly depths, retaining zero storm time.
-            if forest_sources && hourly_balance && contour.is_none() && returnflow > 0. {
-                transfer.sources = if storm_volume == 0. && (!irs_active || duration == 0.) {
+                    0.
+                };
+                transfer.sources = if forest_sources && contour.is_none() && returnflow > 0. {
                     Some(Box::new(crate::pass_day::ForestSources {
-                        storm_volume: 0.,
-                        storm_peak: 0.,
-                        return_volume: surface_volume * plane.fwidth as f32,
-                        weights: return_depths,
-                    }))
-                } else if mixed {
-                    let rain = (q - returnflow).max(0.);
-                    Some(Box::new(crate::pass_day::ForestSources {
-                        storm_volume: rain * area,
-                        storm_peak: storm_peak * area,
+                        storm_volume: storm_volume * plane.fwidth as f32,
+                        storm_peak: (transfer.direct_m2.iter().copied().fold(0., f64::max)
+                            * plane.fwidth
+                            / hourly::HOUR) as f32,
                         return_volume: returnflow * area,
                         weights: return_depths,
                     }))
                 } else {
                     None
                 };
+                (seconds, None, None)
             } else {
-                transfer.sources = None;
-            }
+                let surplus_depth = returnflow * length / effective;
+                // IRS adds WATBAL return to the equivalent-plane peak solve on
+                // a wet multi-OFE day, including when GRNA already produced runoff.
+                let peak_surplus = forcing::peak_surplus(surplus_depth);
+                let augmented = peak_surplus > 0.;
+                let peak_volume = if augmented {
+                    surface_volume
+                } else {
+                    storm_volume
+                };
+                if augmented {
+                    alpha = forcing::return_flow_alpha(&surface, plant.height);
+                    // EPLANE on the next connected OFE reads the new ALPHAY.
+                    transfer.alpha_integral = with_local_alpha(alpha);
+                }
+                let surplus_duration = if prior_length > 0. {
+                    duration.max(transfer.excess.duration)
+                } else {
+                    duration
+                };
+                // A connected multi-OFE runoff group has a single IRS peak solve.
+                // Its per-OFE evaluations cannot advance the shared inverse state.
+                if prior_length == 0.
+                    && let Some(origin) = transfer.group_origin.take()
+                {
+                    *inverse_origin = origin;
+                }
+                let saved_origin = *inverse_origin;
+                let mut candidate = saved_origin;
+                let forcing = event::PeakForcing {
+                    alpha: if augmented { alpha } else { equivalent_alpha },
+                    length: contour.map_or(effective, |row| row.length),
+                    local_length: surface.length_m,
+                    // CONRUN solves the crest peak before QINF removes recession water.
+                    storm: if contour.is_some() {
+                        storm
+                    } else {
+                        storm_volume / effective
+                    },
+                    surplus: peak_surplus,
+                    rain_duration: surplus_duration,
+                };
+                let ponds = event::multiple_ponds(&rows) || (contour.is_some() && melt_event);
+                let (rain_peak, excess_profile) = if furrow.applied > 0. {
+                    (furrow.peak, Default::default())
+                } else if storm == 0. && prior_length > 0. && storm_volume > 0. && !augmented {
+                    transfer.excess.runon(
+                        upstream_volume / prior_length,
+                        storm_volume / effective,
+                        effective,
+                        alpha,
+                    )
+                } else {
+                    // IRS clears DURRE when GRNA produces no local runoff.
+                    // ROCHEK runon can still supply volume for the peak solve.
+                    let peak_rows = if storm > 0. { rows.as_slice() } else { &[] };
+                    forcing.solve_irs(peak_rows, ponds, &mut candidate)
+                };
+                // On total reinfiltration ROCHEK backs KPLANE up one OFE. If
+                // GRNA ran on the receiver, TP(2) is now the receiver's flag.
+                let terminating_ponds =
+                    (prior_length > 0. && storm == 0. && q == 0. && rows.len() > 1)
+                        .then_some(ponds);
+                let group_forcing = (multiple_ofes && storm > 0. && q > 0.).then_some(forcing);
+                if q > 0. {
+                    transfer.group_origin = Some(candidate);
+                }
+                transfer.excess = excess_profile;
+                let event_duration = if furrow.runoff > 0. && returnflow == 0. {
+                    furrow.duration
+                } else if rain_peak > 0. {
+                    (peak_volume / effective / rain_peak).clamp(1., 86400.)
+                } else if duration > 0. {
+                    duration
+                } else {
+                    86400.
+                };
+                (event_duration, group_forcing, terminating_ponds)
+            };
             let chemistry = column.flows.as_mut().map(|log| {
                 let (heat, roots) = perennial
                     .as_ref()
@@ -1645,6 +1711,7 @@ fn simulate(
             let storage_change = closing - stored;
             stored = closing;
             Ok(Daily {
+                flow,
                 ks,
                 suction,
                 soil_evap: es,
@@ -1879,16 +1946,20 @@ fn simulate(
         if let Some(origin) = transfer.group_origin {
             inverse_origin = origin;
         }
-        for index in (1..days.len()).rev() {
-            if days[index].upstream > 0. && days[index].q > 0. {
-                days[index - 1].duration = days[index].duration;
+        if !hourly_balance {
+            for index in (1..days.len()).rev() {
+                if days[index].upstream > 0. && days[index].q > 0. {
+                    days[index - 1].duration = days[index].duration;
+                }
+            }
+            for index in 1..days.len() {
+                if days[index].upstream > 0. && days[index].q == 0. {
+                    days[index].duration = days[index - 1].duration;
+                }
             }
         }
-        for index in 1..days.len() {
-            if days[index].upstream > 0. && days[index].q == 0. {
-                days[index].duration = days[index - 1].duration;
-            }
-        }
+        let mut chain = erosion::HourlyChain::default();
+        let mut profile_length = 0.;
         let mut boundary = None;
         let (mut radius, mut friction, mut gradient, mut det, mut dep) = (0., 0., 0., 0., 0.);
         let mut sediment = 0.;
@@ -1902,8 +1973,25 @@ fn simulate(
                 top_widths[index] = 0.;
             }
             widths[index] = day.surface.rill_width_m;
-            let peak = if irs_active { day.q / day.duration } else { 0. };
-            if irs_active {
+            profile_length += slope.ofes[index].slplen as f32;
+            let peak = if let Some(flow) = &day.flow {
+                if irs_active {
+                    (widths[index], sediment, boundary) = chain
+                        .route(
+                            &slope.ofes[index],
+                            &profile.ofes[index],
+                            initials[index],
+                            day,
+                            flow,
+                            &mut top_widths[index],
+                            trace == Some((year, julian)),
+                        )
+                        .map_err(|e| {
+                            format!("{e} on OFE {}, {} day {julian}", index + 1, d.year)
+                        })?;
+                }
+                flow.peak() * (slope.ofes[index].slplen as f32 / profile_length)
+            } else if irs_active {
                 (widths[index], sediment) = erosion::route(
                     &slope.ofes[index],
                     &profile.ofes[index],
@@ -1914,7 +2002,10 @@ fn simulate(
                     &mut top_widths[index],
                     &mut boundary,
                 )?;
-            }
+                day.q / day.duration
+            } else {
+                0.
+            };
             if let Some(sim) = &mut quality {
                 sim.advance(
                     index,
@@ -1981,11 +2072,13 @@ fn simulate(
                     } else {
                         0.
                     };
-                    let mass = if event {
-                        sediment * f64::from(width)
+                    // SLOSS uses the input field width in double precision.
+                    let sediment_width = if hourly_balance {
+                        slope.ofes[index].fwidth
                     } else {
-                        0.
+                        f64::from(width)
                     };
+                    let mass = if event { sediment * sediment_width } else { 0. };
                     let lateral =
                         if event || transfer.tile_volume > 0. || transfer.lateral_volume > 0.01 {
                             transfer.lateral_volume
@@ -2006,16 +2099,33 @@ fn simulate(
                         };
                         let fractions = boundary.as_ref().map_or([0.; 5], |b| b.fractions);
                         let r = hbp::Record {
+                            hourly: day.flow.as_ref().filter(|_| event && !forest_sources).map(
+                                |flow| {
+                                    let total: f64 = flow.water.iter().sum();
+                                    let volumes = flow.water.map(|q| q / total * f64::from(volume));
+                                    let masses = chain.exports().map(|x| x * sediment_width);
+                                    (volumes, masses)
+                                },
+                            ),
                             runoff_m: if event { runoff } else { 0. },
                             tile_volume: transfer.tile_volume,
                             year: d.year,
                             day: julian as u16,
                             flux: crate::pass_day::HillDay {
+                                hourly: None,
                                 sources: transfer.sources.take(),
                                 surface: volume,
                                 lateral,
                                 base: previous_base,
-                                duration: day.storm_duration,
+                                duration: if hourly_balance
+                                    && event
+                                    && day.storm_duration == 0.
+                                    && transfer.storm_volume > 0.
+                                {
+                                    day.duration
+                                } else {
+                                    day.storm_duration
+                                },
                                 peak: peak * area,
                                 classes: fractions.map(|f| f * mass),
                             },

@@ -47,9 +47,15 @@ The watershed command can also read existing passes. Its sampling and
 `--forest-sources` options work with `--parquet`. Both writers refuse to
 replace existing files. The original CSV and text commands are unchanged.
 
-For hourly return flow, use Forest HBP 2.1 on both sides. A day can have
-surface flow with zero storm duration. The 24 hourly return depths supply
-the timing in that case. The default 2.0 writer omits those fields.
+Hourly water balance automatically enables [hourly runoff and sediment](docs/work-packages/20261214_hourly_event/package.md)
+on single and multiple OFEs. The default hourly HBP 2.1 pass carries
+24 water volumes and 24 sediment masses per surface event. The watershed
+command reads those passes directly. Daily water balance still writes HBP 2.0.
+
+For the native Forest HBP 2.1 layout, select `--forest-sources` on both
+commands. This stores separate storm and return-flow components. It
+changes the pass format and how routing reconstructs the hydrograph.
+The hillslope solver is selected by the water balance mode.
 
 ```sh
 "$bin" hillslopes output --write-pass --forest-sources 1 runs/p1.run 2 runs/p2.run 3 runs/p3.run
@@ -93,8 +99,8 @@ This setting applies to the watershed command only.
 For large runs, point `TMPDIR` at fast local disk. By default the runner
 uses the output filesystem. If the decoded history exceeds 512 MiB,
 the runner uses temporary files and reads a window of days at a time.
-Allow 104 bytes of scratch per hillslope-day, or 216 bytes with
-`--forest-sources`. At 50,000 hillslopes that's about 1.9 GB or 3.9 GB
+Allow 216 bytes of scratch per hillslope-day for either pass layout.
+At 50,000 hillslopes that's about 3.9 GB
 per year, in addition to the input and output files. The window size
 excludes channel state, report buffers and the HBP files being parsed.
 
@@ -160,7 +166,7 @@ Manifest paths resolve from its directory, including `cropReferenceNumbers.dat`.
 
 For a daily watershed input check, run `python3 tools/wq_inlet.py 2 p2.wq.csv p2.loads.csv`. The first argument is the hillslope ID. This exports terminal runoff, sediment and lateral loads in kg. It excludes tile and bottom losses.
 
-Continuous cropland runs select each OFE’s drain by crop phase. A zero `drset` switches drainage off. A positive index selects depth, daily capacity, diameter and spacing in m, m/day, m and m. An empty `wepp_ui.txt` enables hourly stepping. Schedules using drains append `tile_mm`, total `storage_change_mm` and excluded `winter_trace_mm` to daily output, `tile_m3` to the hillslope boundary and `tile` in kg/ha to the WQ ledger. Sum tile loads times local hectares over **all** OFEs. HBP carries the corresponding water separately from lateral flow. Watershed chemistry remains unsupported.
+Continuous cropland runs select each OFE’s drain by crop phase. A zero `drset` switches drainage off. A positive index selects depth, daily capacity, diameter and spacing in m, m/day, m and m. The presence of `wepp_ui.txt`, even when empty, enables hourly stepping. Peak runoff is the largest hourly mean. Erosion uses each active hour, retaining its water and sediment transfer to the next OFE. See the [verification and current limits](docs/work-packages/20261214_hourly_event/package.md) before interpreting sediment increases. Schedules using drains append `tile_mm`, total `storage_change_mm` and excluded `winter_trace_mm` to daily output, `tile_m3` to the hillslope boundary and `tile` in kg/ha to the WQ ledger. Sum tile loads times local hectares over **all** OFEs. HBP carries the corresponding water separately from lateral flow. Watershed chemistry remains unsupported.
 
 After a release build, run `python3 tools/replay_tile.py "$FOREST" "$NATIVE" "$TMP/tile"` with a fresh destination. The [tile package](docs/work-packages/20261212_tile_inlet/package.md) gives the native reference, spray treatments, field comparison and water budget. The five-year B2 passes agree with Forest, but both balance modes underpredict measured tile volume.
 
@@ -295,7 +301,7 @@ Use `--case baseline` for P1/P2/P3. To run an already assembled deck, supply a d
 python3 tools/run_m4.py /tmp/wepp-m4-results/sediment/runs /tmp/wepp-m4-rust
 ```
 
-The command builds with Cargo, copies only the inputs into a new directory, simulates three hillslopes, and routes their passes. The individual commands are `wepp-forest-rs write-pass p3.run 3 > ../output/H3.hbp` and `wepp-forest-rs watershed pw0.run NEW_OUTPUT_DIR`. The binary writes schema 2.0 zlib blocks with 366 slots per year. The router reads physical dates, orders the left, right and top hills by the structure file, and writes daily channel water balance, timestep discharge and `water_events.csv`. The CSV contains unrounded outlet volume, peak and sediment, plus inlet sediment and channel exchange. Water volumes are in m³, flow rates in m³/s and sediment masses in kg.
+The command builds with Cargo, copies only the inputs into a new directory, simulates three hillslopes, and routes their passes. The individual commands are `wepp-forest-rs write-pass p3.run 3 > ../output/H3.hbp` and `wepp-forest-rs watershed pw0.run NEW_OUTPUT_DIR`. The binary writes zlib blocks with 366 slots per year, schema 2.1 for hourly runs and 2.0 for daily runs. The router reads physical dates, orders the left, right and top hills by the structure file, and writes daily channel water balance, timestep discharge and `water_events.csv`. The CSV contains unrounded outlet volume, peak and sediment, plus inlet sediment and channel exchange. Water volumes are in m³, flow rates in m³/s and sediment masses in kg.
 
 The watershed command defaults to Forest's point-sampled source reconstruction. Add `--interval-average` to select Forest's `mofapp=2` calculation. It integrates shaped hillslope runoff over each 600-second interval, splits at the peak, and clips the recession at the event end. The MC4 lateral update uses the resulting interval mean directly. This option can be combined with `--forest-sources`.
 

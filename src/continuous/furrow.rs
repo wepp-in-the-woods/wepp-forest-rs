@@ -20,6 +20,8 @@ pub(super) struct Supply {
 #[derive(Debug, Default, Clone, Copy)]
 pub(super) struct Event {
     pub applied: f32,
+    pub arrival: f32,
+    pub supply_seconds: f32,
     pub runoff: f32,
     pub peak: f32,
     pub duration: f32,
@@ -599,6 +601,7 @@ impl Field {
         let applied = volume / self.length / self.width;
         let mut result = Event {
             applied,
+            supply_seconds: supply.duration,
             ..Event::default()
         };
         if front.end == N {
@@ -625,6 +628,8 @@ impl Field {
                 }
                 result = Event {
                     applied,
+                    arrival: front.arrival[N],
+                    supply_seconds: supply.duration,
                     runoff,
                     peak: runoff / duration,
                     duration,

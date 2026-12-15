@@ -1,4 +1,4 @@
-//! Schema 2.0 and Forest 2.1, Forest hillslope_binary_pass_writer and legacy adapter.
+//! Schema 2.0, openWEPP 2.1 hourly and Forest 2.1, Forest hillslope_binary_pass_writer and legacy adapter.
 use super::Daily;
 use flate2::{Compression, write::ZlibEncoder};
 use std::io::{self, Write};
@@ -73,6 +73,7 @@ pub(super) fn surface_event(runoff_m: f32) -> bool {
 }
 
 pub(super) struct Record {
+    pub hourly: Option<([f64; 24], [f64; 24])>,
     pub runoff_m: f32,
     pub tile_volume: f32,
     pub flux: crate::pass_day::HillDay,
@@ -164,6 +165,7 @@ pub(super) fn states(days: &[Daily], groundwater: f32) -> Bytes {
 #[derive(Default)]
 pub(super) struct Writer {
     minor: u16,
+    forest_sources: bool,
     directory: Bytes,
     raw: Bytes,
     blocks: Vec<(Bytes, u32, u32)>,
@@ -183,9 +185,10 @@ impl Record {
     }
 }
 impl Writer {
-    pub fn new(forest_sources: bool) -> Self {
+    pub fn new(forest_sources: bool, hourly: bool) -> Self {
         Self {
-            minor: u16::from(forest_sources),
+            minor: u16::from(forest_sources || hourly),
+            forest_sources,
             ..Self::default()
         }
     }
@@ -232,10 +235,23 @@ impl Writer {
                 put!(p, f);
             }
         }
+        // openWEPP ADR-0036. Both arrays precede baseflow and seepage.
+        if kind == 2 && self.minor == 1 && !self.forest_sources {
+            let (water, sediment) = r
+                .hourly
+                .as_ref()
+                .ok_or_else(|| io::Error::other("missing hourly event"))?;
+            for series in [water, sediment] {
+                put!(p, series.len() as u32);
+                for x in series {
+                    put!(p, *x);
+                }
+            }
+        }
         put!(p, scaled(r.flux.base.into()), scaled(r.seep.into()));
         // Forest hillslope_binary_pass_writer.f90 BUILD_PAYLOAD. This
         // extension is distinct from openWEPP's hourly surface arrays.
-        if kind == 2 && self.minor == 1 {
+        if kind == 2 && self.forest_sources {
             put!(p, u8::from(r.flux.sources.is_some()));
             if let Some(src) = &r.flux.sources {
                 put!(

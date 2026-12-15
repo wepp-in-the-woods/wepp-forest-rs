@@ -1,0 +1,3 @@
+group,n,median_uniform_return,median_early_return,median_late_return,median_rust_peak,both_above_rust_peak,both_above_twice_rust_peak
+mixed,890,3.45130545,12.21846425,12.203982,8.70583375,596,322
+return,9348,2.6034918,3.4153173,3.2409318,2.6034918,5820,3116

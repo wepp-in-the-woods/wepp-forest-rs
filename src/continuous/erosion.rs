@@ -10,6 +10,7 @@ mod enrichment;
 mod erosion_continuity;
 #[path = "../../third_party/openwepp/erosion/erosion_operands.rs"]
 mod operands;
+use super::hourly::{Flow, HOUR};
 use adjustments::*;
 pub(super) use adjustments::{ErosionFrostRegime, ErosionIfrostCarry};
 
@@ -27,6 +28,7 @@ pub struct Boundary {
     pub interrill_kg_m2: f64,
     pub load_scale_kg_m: f64,
     pub loads: Vec<f64>,
+    pub gross: Vec<[f64; 2]>,
     pub fractions: [f64; 5],
     pub det: f64,
     pub dep: f64,
@@ -159,10 +161,53 @@ pub fn route(
     top_width: &mut f64,
     boundary: &mut Option<Boundary>,
 ) -> Result<(f32, f64), DirectRuntimeError> {
+    solve(
+        plane,
+        soil,
+        ini,
+        day,
+        inflow,
+        incoming_load,
+        top_width,
+        boundary,
+        Quantum {
+            runoff: day.equivalent_runoff,
+            duration: day.duration,
+            peak: day.q / day.duration,
+            width: day.surface.rill_width_m,
+            rows: &day.rows,
+            length: day.effective,
+            furrow: day.furrow_inflow,
+        },
+    )
+}
+
+struct Quantum<'a> {
+    runoff: f32,
+    duration: f32,
+    peak: f32,
+    width: f32,
+    rows: &'a [crate::event::Row],
+    length: f32,
+    furrow: f32,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn solve(
+    plane: &SlopeOfe,
+    soil: &SoilOfe,
+    ini: &InitialCroplandData,
+    day: &super::Daily,
+    inflow: f64,
+    incoming_load: f64,
+    top_width: &mut f64,
+    boundary: &mut Option<Boundary>,
+    step: Quantum<'_>,
+) -> Result<(f32, f64), DirectRuntimeError> {
     let surface = &day.surface;
     let top = &day.top;
-    let (runoff, peak, melt) = (day.equivalent_runoff, day.q / day.duration, day.melt);
-    let width = surface.rill_width_m as f64;
+    let (runoff, peak, melt) = (step.runoff, step.peak, day.melt);
+    let width = f64::from(step.width);
     if runoff <= 0. && inflow <= 0. {
         *boundary = None;
         return Ok((width as f32, 0.));
@@ -185,7 +230,7 @@ pub fn route(
         .contour
         .map_or(plane.slplen, |row| f64::from(row.length));
     let strip_scale = plane.slplen / route_length;
-    let hydraulic_length = day.contour.map_or(day.effective, |row| row.length);
+    let hydraulic_length = day.contour.map_or(step.length, |row| row.length);
     let sand = f64::from(top.sand);
     let clay = f64::from(top.clay);
     let silt = 1. - sand - clay;
@@ -201,7 +246,7 @@ pub fn route(
             plane.points[0].slpinp
         },
     };
-    let dry_furrow = day.furrow_inflow > 0. && day.water[0] == 0.;
+    let dry_furrow = step.furrow > 0. && day.water[0] == 0.;
     let cover = ErosionRillCoverInputs {
         rilcov: surface.rill_cover.into(),
         // On a dry furrow day CONTIN skips IRS. PARAM therefore precedes
@@ -228,7 +273,7 @@ pub fn route(
         erosion_transport_coefficients(hydraulics.shrsol_pa, hydraulics.shrend_pa, &classes, sand)?;
     let rough = f64::from(surface.roughness_m);
     let adj = factors(day, soil)?;
-    let intervals = day
+    let intervals = step
         .rows
         .windows(2)
         .filter(|pair| pair[1].time > pair[0].time)
@@ -243,7 +288,7 @@ pub fn route(
         })
         .collect::<Vec<_>>();
     let intensity = erosion_effective_intensity(&intervals)?;
-    let duration = f64::from(day.duration);
+    let duration = f64::from(step.duration);
     let width = hydraulics.width_m;
     let delivery = erosion_interrill_delivery(true, rough, &classes)?;
     let detachment = erosion_detinr(
@@ -310,7 +355,7 @@ pub fn route(
             peakro_m_s: peak.into(),
             runoff_depth_m: runoff.into(),
             // XINFLO takes irrigation supply per row width at the inlet.
-            qin_m2_s: inflow + f64::from(day.furrow_inflow),
+            qin_m2_s: inflow + f64::from(step.furrow),
             efflen_m: hydraulic_length.into(),
             slplen_m: route_length,
             cntlen_m: route_length,
@@ -335,7 +380,7 @@ pub fn route(
             beta: if melt || dry_furrow { 1. } else { 0.5 },
             strldn: incoming_load * spacing / (duration * width * transport.tcend_kg_s_m),
             surface_frozen: day.surface_frozen,
-            theta_suppressed: melt || day.furrow_inflow > 0.,
+            theta_suppressed: melt || step.furrow > 0.,
             ..DirectWave1ContinuityInputs::zero()
         },
         true,
@@ -354,6 +399,7 @@ pub fn route(
         load_scale_kg_m: duration * transport.tcend_kg_s_m.max(WAVE1_TCEND_FLOOR) * width / spacing
             * strip_scale,
         loads: result.load,
+        gross: Vec::new(),
         fractions: result
             .exit_class_fractions
             .unwrap_or(classes.map(|p| p.frac)),
@@ -381,4 +427,190 @@ pub fn particles(
         silt,
         orgmat,
     })
+}
+
+// openWEPP ce22bcd direct_runtime/erosion.rs:732-982 and
+// direct_runtime/03_executor.rs:1059-1077. Preserve the *hour's* donor
+// coefficients and particle composition as well as its water and mass.
+#[derive(Default)]
+struct Outlet {
+    discharge: f64, // m²/s
+    load: f64,      // kg/m integrated over the hour
+    boundary: Option<Boundary>,
+}
+#[derive(Default)]
+pub(super) struct HourlyChain {
+    hours: [Outlet; 24],
+}
+
+/// Gross changes per cell, kg/m. A reach may deposit and detach on the
+/// same day. Scale each hour before adding, retaining both signs.
+fn accumulate_cells(cells: &mut Vec<[f64; 2]>, loads: &[f64], scale: f64) {
+    cells.resize(loads.len() - 1, [0.; 2]);
+    for (cell, edge) in cells.iter_mut().zip(loads.windows(2)) {
+        let delta = (edge[1] - edge[0]) * scale;
+        cell[usize::from(delta < 0.)] += delta;
+    }
+}
+impl HourlyChain {
+    pub fn exports(&self) -> [f64; 24] {
+        std::array::from_fn(|i| self.hours[i].load)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn route(
+        &mut self,
+        plane: &SlopeOfe,
+        soil: &SoilOfe,
+        ini: &InitialCroplandData,
+        day: &super::Daily,
+        flow: &Flow,
+        top_width: &mut f64,
+        trace: bool,
+    ) -> Result<(f32, f64, Option<Boundary>), String> {
+        let mut width = day.surface.rill_width_m;
+        let mut mass = 0.;
+        let mut classes = [0.; 5];
+        let mut enrichment = 0.;
+        let mut intensity = 0.;
+        let mut excess_hours = 0;
+        let mut det = 0.;
+        let mut dep = 0.;
+        let mut inter = 0.;
+        let mut cells = Vec::new();
+        let mut crest = 0.;
+        let mut result = None;
+        let length = plane.slplen as f32;
+        for (h, slot) in self.hours.iter_mut().enumerate() {
+            let depth = flow.water[h] as f32;
+            let entering = slot.discharge;
+            if depth == 0. && entering == 0. {
+                continue;
+            }
+            // A fully absorbed hour can end partway down the receiver.
+            // ROCHEK's shorter reach applies only when it ends the event.
+            let hydraulic_length = if depth > 0. {
+                day.effective.max(length)
+            } else {
+                day.effective.min(length)
+            };
+            let runoff = if hydraulic_length == length {
+                depth
+            } else {
+                depth * length / hydraulic_length
+            };
+            let rate = runoff / HOUR as f32;
+            let direct = flow.excess[h];
+            let mut rows = [crate::event::Row::default(); 2];
+            rows[0].rainfall_rate = if day.melt {
+                0.
+            } else {
+                (flow.rain[h] / HOUR) as f32
+            };
+            rows[1].time = HOUR as f32;
+            rows[1].excess = direct as f32;
+            let step = Quantum {
+                runoff,
+                peak: rate,
+                duration: HOUR as f32,
+                rows: &rows,
+                width,
+                length: hydraulic_length,
+                furrow: if direct > 0. { day.furrow_inflow } else { 0. },
+            };
+            let incoming = slot.load;
+            let (next, export) = solve(
+                plane,
+                soil,
+                ini,
+                day,
+                entering,
+                incoming,
+                top_width,
+                &mut slot.boundary,
+                step,
+            )
+            .map_err(|e| {
+                format!(
+                    "hour {}: {e}, incoming={entering} m2/s, load={incoming} kg/m, depth={depth} m",
+                    h + 1
+                )
+            })?;
+            let b = slot.boundary.as_mut().ok_or("missing hourly boundary")?;
+            if depth == 0. && export != 0. {
+                return Err(format!(
+                    "hour {} exported {export} kg/m without flow",
+                    h + 1
+                ));
+            }
+            width = next;
+            slot.discharge = f64::from(rate) * f64::from(hydraulic_length);
+            slot.load = export;
+            if trace {
+                eprintln!(
+                    "hour={} qin_m2_s={entering} qout_m2_s={} in_kg_m={incoming} out_kg_m={export} det_kg={} dep_kg={} width_m={width}",
+                    h + 1,
+                    slot.discharge,
+                    b.det,
+                    b.dep
+                );
+            }
+            if direct > 0. {
+                intensity += b.intensity_m_s;
+                excess_hours += 1;
+            }
+            let sum = b.fractions.iter().sum::<f64>();
+            if export > 0. {
+                if !(sum > 0. && sum.is_finite()) {
+                    return Err(format!("missing sediment composition at hour {}", h + 1));
+                }
+                for (m, frac) in classes.iter_mut().zip(&mut b.fractions) {
+                    *frac /= sum;
+                    *m += export * *frac;
+                }
+                enrichment += b.enrichment * export;
+            }
+            mass += export;
+            det += b.det;
+            dep += b.dep;
+            inter += b.interrill_kg_m2;
+            accumulate_cells(&mut cells, &b.loads, b.load_scale_kg_m);
+            // Only the peak-flow hydraulic radius and friction enter TCS.
+            // Mass, composition and SLOSS always include all active hours.
+            b.loads.clear();
+            if result.is_none() || depth > crest {
+                crest = depth;
+                result = Some(b.clone());
+            }
+            if depth == 0. {
+                *slot = Outlet::default();
+            }
+        }
+        if let Some(b) = &mut result {
+            b.gross = cells;
+            b.det = det;
+            b.dep = dep;
+            b.interrill_kg_m2 = inter;
+            b.intensity_m_s = intensity / f64::from(excess_hours.max(1));
+            b.fractions = if mass > 0. {
+                classes.map(|x| x / mass)
+            } else {
+                [0.; 5]
+            };
+            b.enrichment = if mass > 0. { enrichment / mass } else { 0. };
+        }
+        Ok((width, mass, result))
+    }
+}
+
+#[cfg(test)]
+mod hourly_tests {
+    use super::*;
+    #[test]
+    fn reversing_cell_keeps_gross_masses_and_hourly_scales() {
+        let mut cells = Vec::new();
+        accumulate_cells(&mut cells, &[0., 2., 1.], 2.);
+        accumulate_cells(&mut cells, &[1., 0., 1.], 3.);
+        assert_eq!(cells, [[4., -3.], [3., -2.]]);
+    }
 }

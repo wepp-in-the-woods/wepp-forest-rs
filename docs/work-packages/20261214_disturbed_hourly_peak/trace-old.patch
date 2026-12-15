@@ -1,0 +1,22 @@
+--- a/src/irs.for
++++ b/src/irs.for
+@@ -151,6 +151,7 @@
+ c
+ c     Added by S. Dun, June 15, 2007 for debug
+       include 'cupdate.inc'
++      include 'wathour.inc'
+ c     End adding
+ c
+ c     + + + LOCAL VARIABLES + + +
+@@ -563,6 +564,11 @@
+               else
+                 surpls = surdra(iplane) * slplen(iplane)/efflen(iplane)
+               endif
++              if (runtmp(1).gt.0.0) then
++                write(0,*) 'PRB',year,sdate,runtmp(1),surpls,
++     1            durre,maxval(ui_scrunf),sum(ui_scrunf),
++     1            wmelt(1),rain(1),xmxint(1),remax(1)
++              endif
+               if(surpls.gt.1.0E-6) then
+                 if(durre.gt.0.0) then
+                 do 35 ii = 1, nstemp - 1

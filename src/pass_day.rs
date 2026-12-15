@@ -3,6 +3,7 @@ use openwepp_input_contract::parsers::hbp::HbpLatestEventState as Event;
 use std::error::Error;
 #[derive(Default)]
 pub struct HillDay {
+    pub hourly: Option<Box<[f32; 24]>>,
     pub sources: Option<Box<ForestSources>>,
     pub surface: f32,
     pub lateral: f32,
@@ -28,6 +29,13 @@ impl HillDay {
                 (
                     (e.calendar_year, e.julian_day),
                     Self {
+                        hourly: if e.hourly_runoff_volume_m3.is_empty() {
+                            None
+                        } else {
+                            let volumes: &[f64; 24] =
+                                e.hourly_runoff_volume_m3.as_slice().try_into()?;
+                            Some(Box::new(volumes.map(|v| v as f32)))
+                        },
                         sources: e.forest_source_components.as_ref().map(|values| {
                             Box::new(ForestSources {
                                 storm_volume: values[0] as f32,

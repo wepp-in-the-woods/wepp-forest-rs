@@ -1,0 +1,5 @@
+liquid_above_precip,return_at_peak,days
+False,False,196
+False,True,1232
+True,False,119
+True,True,194
