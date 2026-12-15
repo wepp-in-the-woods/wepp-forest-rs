@@ -1,0 +1,85 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -204,4 +204,5 @@
+     storage_change: f64,
+     tile: f32,
++    observed_return: f32,
+     water: [f32; 13],
+ }
+@@ -1052,4 +1053,8 @@
+             })
+         };
++        // Scratch observer for the single-plane Topanga histories.
++        let control = std::env::var("CAPACITY").ok().map(std::fs::read).transpose()?;
++        let mut offset = 0;
++        let mut log = std::io::BufWriter::new(std::fs::File::create(std::env::var("OBSERVE")?)?);
+         let route = move |state: &mut PlaneState,
+                           prepared: PreparedDay,
+@@ -1140,4 +1145,9 @@
+             // IDAT uses the live shoots present at the start of the event.
+             let carry = annual_state.carry;
++            let request = event::interception(plant.residue, cover);
++            let capacity = control.as_ref().map_or(request, |bytes| {
++                f32::from_le_bytes(bytes[offset..offset+4].try_into().unwrap())
++            });
++            offset += 4;
+             let (mut plant_int, mut residue_int, runon_supply) =
+                 weather.intercept(irs_active, carry, || {
+@@ -1151,5 +1161,5 @@
+                     let requested = event::interception(live_mass, plant.cover);
+                     let residue = if pack.depth <= 0. {
+-                        event::interception(plant.residue, cover)
++                        capacity
+                     } else {
+                         0.
+@@ -1292,4 +1302,7 @@
+             let area = plane.fwidth as f32 * length;
+             let subsurface_runon = transfer.lateral_volume / area;
++            let start = stored;
++            let mut pre_et = 0.;
++            let mut post_et = 0.;
+             let mut returnflow = 0.;
+             let mut max_hourly_return = 0_f32;
+@@ -1333,4 +1346,5 @@
+                 }
+                 if hour + 1 == substeps {
++                    pre_et = column.layers[0].st;
+                     if let Some((kcb, rawp)) = coefficients {
+                         (ep, es) = plant.evaporation(
+@@ -1358,4 +1372,5 @@
+                         er = residue_evap;
+                     }
++                    post_et = column.layers[0].st;
+                 }
+                 let (lat, overflow, drained) = if hourly_balance {
+@@ -1645,4 +1660,14 @@
+             let storage_change = closing - stored;
+             stored = closing;
++            assert!(hourly_balance && !multiple_ofes && tile == 0. && irrigation == 0.);
++            let early = return_depths[..23].iter().copied().fold(0_f32, f32::max);
++            let fields = [d.year as f64, julian as f64, request.into(), residue_int.into(),
++                start, closing, d.prcp, ep.into(), es.into(), deep.into(), lateral.into(),
++                fin.into(), (storm_volume / length).into(), returnflow.into(), q.into(),
++                early.into(), return_depths[23].into(), storm_peak.into(), pre_et.into(),
++                post_et.into(), ks.into(), suction.into(), plant_int.into(), cover.into()];
++            for value in fields {
++                std::io::Write::write_all(&mut log, &value.to_le_bytes())?;
++            }
+             Ok(Daily {
+                 ks,
+@@ -1714,4 +1739,5 @@
+                 q,
+                 upstream: upstream_volume,
++                observed_return: returnflow,
+                 water: [
+                     (d.prcp * 1000.) as f32,
+@@ -1949,4 +1975,9 @@
+                 }
+             }
++            if irs_active || event_day {
++                eprintln!("{},{},{},{},{:.16e},{:.16e},{:.16e},{},{:.16e}",
++                    d.year, julian, index+1, irs_active as u8, day.q, peak,
++                    day.observed_return, event_day as u8, sediment);
++            }
+             inflow = f64::from(peak * day.effective);
+             if pass_records || mode == Output::Boundary {

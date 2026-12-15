@@ -1,0 +1,35 @@
+--- a/idat.for
++++ b/idat.for
+@@ -105,5 +105,5 @@
+ c
+ c     + + + LOCAL VARIABLES + + +
+-      integer savedyr,savedday,source,probe
++      integer savedyr,savedday,source,probe,point
+       logical fixed,firstprobe
+       save fixed,firstprobe,source,probe
+@@ -227,4 +227,9 @@
+       xx = 0.0
+       i = 2
++      if(year.eq.2006.and.sdate.eq.94) then
++        do point=1,ninten(iplane)-1
++          write(6,*) 'SHAPE ',timem(point+1),intsty(point)
++        enddo
++      endif
+       tr(1) = trf(1)
+       r(1) = rf(1)
+--- a/irs.for
++++ b/irs.for
+@@ -438,4 +438,13 @@
+               call qinf(m,ealpha,efflen(kplane),aveks(kplane),drlast,
+      1                  f(nstemp-1),runtmp(kplane))
++          if(year.eq.2006.and.sdate.eq.94) then
++            write(6,*) 'INPUT ',timep,ip,p,plaint(1),resint(1)
++            write(6,*) 'QINF ',m,ealpha,efflen(kplane),
++     1      aveks(kplane),drlast,f(nstemp-1),runoff(kplane),
++     1      runtmp(kplane),avesm(iplane),avedep
++            do ii=1,nstemp
++              write(6,*) 'ROW ',tf(ii),re(ii),f(ii)
++            enddo
++          endif
+           call wepp_observe('IR_QINF',year,sdate,0,iplane,0,
+      1      runtmp(kplane),runoff(kplane))

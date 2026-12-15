@@ -125,8 +125,9 @@ inverse hyperbolic sine axes to show small changes around zero.
   profile water respectively and received 44.5 mm rain. Neither had
   surface return. Closing water was 122.84 and 122.95762 mm. The
   finer sediment comparison gave 0.617 versus 0.597150 kg/m.
-  **Next action** is to trace infiltration and recession on this day
-  after replaying the preceding history. The cause remains open.
+  The [cover follow-up](../20261214_topanga_cover/package.md#burned-hill-78)
+  traced this to Rust rainfall disaggregation and verified the fix in
+  `2c8435c`. The original numbers above remain tied to this study.
 - **Undisturbed P114, 3 January 1995, cover −0.01.** The largest peak
   response gap came from a Forest decrease of 0.002600 mm/h and a Rust
   increase of 0.030483 mm/h on controls near 71 mm/h. The largest direct

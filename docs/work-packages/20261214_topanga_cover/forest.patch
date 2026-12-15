@@ -1,0 +1,47 @@
+--- a/watbal_hourly.for
++++ b/watbal_hourly.for
+@@ -202,0 +203,3 @@
++      integer probe
++      save probe
++      real before_et,after_et,intercepted,top_stock
+@@ -620,0 +624,2 @@
++             before_et = st(1,iplane)
++             intercepted = resint(iplane)
+@@ -621,0 +627 @@
++             after_et = st(1,iplane)
+@@ -900,0 +907 @@
++        top_stock = st(1,iplane)
+@@ -937,0 +945,9 @@
++      if (iflget.eq.1.or.ui_LFtstp.ne.24) stop 'wrong probe mode'
++      if (year.eq.1980.and.sdate.eq.1) then
++        open(newunit=probe,file='hour.bin',access='stream',
++     1    form='unformatted',status='replace')
++      endif
++      write(probe) real(year),real(sdate),real(iplane),fin,
++     1 intercepted,es(iplane),before_et,after_et,top_stock,fzul,
++     1 deepSeep,runoff(iplane),(ui_scrunf(i),i=1,24)
++      if (year.eq.2024.and.sdate.eq.366) close(probe)
+--- a/idat.for
++++ b/idat.for
+@@ -56,0 +57 @@
++      include 'cupdate.inc'
+@@ -105,0 +107,4 @@
++      integer savedyr,savedday,source,probe
++      logical fixed,firstprobe
++      save fixed,firstprobe,source,probe
++      data firstprobe /.true./
+@@ -295,0 +301,14 @@
++c     Scratch intervention before the snow and water-supply limits.
++      if (firstprobe) then
++        inquire(file='control.bin',exist=fixed)
++        if(fixed) open(newunit=source,file='control.bin',
++     1    access='stream',form='unformatted',status='old')
++        open(newunit=probe,file='request.bin',access='stream',
++     1    form='unformatted',status='replace')
++        firstprobe=.false.
++      endif
++      if (fixed) then
++        read(source) savedyr,savedday,resint(iplane)
++        if(savedyr.ne.year.or.savedday.ne.sdate) stop 'bad day'
++      endif
++      write(probe) year,sdate,resint(iplane)
