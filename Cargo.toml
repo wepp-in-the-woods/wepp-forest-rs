@@ -1,8 +1,24 @@
 [package]
 name = "wepp-forest-rs"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
-publish = false
+publish = ["crates-io"]
+include = [
+    "/src/**", "/LICENSE", "/NOTICE", "/README.md", "/CITATION.cff",
+    "/third_party/openwepp/erosion/*.rs", "/third_party/openwepp/LICENSE",
+    "/third_party/openwepp/NOTICE", "/third_party/openwepp/Apache-2.0.txt",
+    "/examples/p23-day94/state.rs", "/examples/p23-day94/p23.cli",
+    "/examples/delicate-game/*", "/examples/run-files/*", "!/examples/run-files/output/**",
+    "/examples/wq/coupled.toml", "/tests/fixtures/channel-runon/*",
+    "/docs/attribution.md", "/docs/run-files/v1/*.md",
+    "/docs/work-packages/20261212_alfalfa_frost/p2.sol",
+    "/docs/work-packages/20261212_alfalfa_frost/stock.txt",
+    "/docs/work-packages/20261212_tile_inlet/input.txt",
+    "/docs/work-packages/20261213_hourly_tile/event.in",
+    "/docs/work-packages/20261213_hourly_tile/b2_steps.txt",
+    "/docs/work-packages/20261213_sediment_precision/expected.txt",
+    "/docs/work-packages/20261213_sediment_precision/temperature.txt",
+]
 authors = ["Roger Lew <rogerlew@uidaho.edu>"]
 description = "WEPP-Forest hillslope hydrology, erosion, water quality and watershed routing"
 repository = "https://github.com/wepp-in-the-woods/wepp-forest-rs"
@@ -15,8 +31,8 @@ arrow-schema = "60.1.0"
 parquet = { version = "60.1.0", default-features = false, features = ["arrow", "snap"] }
 tempfile = "3"
 flate2 = "1"
-openwepp-climate-runtime-adapter = { path = "third_party/openwepp/crates/openwepp-climate-runtime-adapter" }
-openwepp-input-contract = { path = "third_party/openwepp/crates/openwepp-input-contract" }
+openwepp-climate-runtime-adapter = { package = "wepp-forest-climate", version = "=1.0.0", path = "third_party/openwepp/crates/openwepp-climate-runtime-adapter" }
+openwepp-input-contract = { package = "wepp-forest-input-contract", version = "=1.0.0", path = "third_party/openwepp/crates/openwepp-input-contract" }
 serde = { version = "1.0.230", features = ["derive"] }
 toml = "1.1.8"
 rayon = "1.12"
@@ -28,11 +44,11 @@ resolver = "3"
 
 # Metadata inherited by the imported openWEPP crates.
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.85"
 license = "Apache-2.0"
-repository = "https://github.com/rogerlew/openWEPP"
+repository = "https://github.com/wepp-in-the-woods/wepp-forest-rs"
 
 [workspace.lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage)"] }
