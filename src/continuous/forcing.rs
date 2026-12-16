@@ -113,10 +113,26 @@ impl Transfer {
             });
         }
         if let Some((applied, rate)) = sprinkler {
+            let mut shape = forest_sprinkler_shape(depth, duration, timep, ip, applied, rate)?;
+            // A scheduled full day ends at midnight. Dividing the rounded
+            // REAL capacity back by the rate can gain or lose one time ULP.
+            let seconds = if applied == 86400. * rate {
+                86400.
+            } else {
+                applied / rate
+            };
+            let duration = seconds.max(if depth > 0. { duration } else { 0. });
+            // DISAG sums relative endpoints in REAL. Preserve its
+            // within-day arithmetic unless either clock reaches midnight.
+            if let Some(last) = shape.last_mut()
+                && (duration == 86400. || last.0 >= 86400.)
+            {
+                last.0 = duration;
+            }
             return Ok(Storm {
-                shape: forest_sprinkler_shape(depth, duration, timep, ip, applied, rate)?,
+                shape,
                 depth: depth + applied,
-                duration: (applied / rate).max(if depth > 0. { duration } else { 0. }),
+                duration,
             });
         }
         Ok(Storm {
@@ -130,6 +146,37 @@ impl Transfer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn irrigation_round_trip_does_not_extend_the_day() {
+        let rate = 1.26e-8_f32;
+        let capacity = 86400. * rate;
+        assert_eq!(capacity / rate, 86400_f32.next_up());
+        for depth in [0., 0.003] {
+            let rain = Rain {
+                depth,
+                duration: 3600.,
+                timep: 0.5,
+                ip: 1.,
+            };
+            for amount in [capacity.next_down(), capacity] {
+                let s = Transfer::default()
+                    .disaggregate(1., None, rain, Some((amount, rate)), None)
+                    .unwrap();
+                assert_eq!(s.shape.last().unwrap().0, s.duration);
+                assert!(s.duration <= 86400.);
+                let mut start = 0.;
+                let mut total = 0.;
+                for &(end, rate) in &s.shape {
+                    total += (end - start) * rate;
+                    start = end;
+                }
+                assert!(
+                    (total - s.depth).abs() <= (s.shape.len() + 4) as f32 * f32::EPSILON * s.depth
+                );
+            }
+        }
+    }
 
     #[test]
     fn p43_downstream_melt_activates_upstream_interception() {

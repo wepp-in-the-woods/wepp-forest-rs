@@ -22,6 +22,7 @@ pub(super) struct Partition {
 #[derive(Default)]
 pub(super) struct History {
     pub steps: Vec<Step>,
+    pub furrow: Vec<super::furrow::Interval>,
     pub returns_m3: [f64; N],
     pub intake: Vec<Arrival>,
 }
@@ -420,24 +421,28 @@ impl Partition {
 
     pub fn furrow(
         start: f32,
-        applied: f32,
-        duration: f32,
-        arrival: f32,
+        seconds: f32,
         fin: f32,
-        runoff: f32,
+        steps: &[super::furrow::Interval],
     ) -> Result<Self, &'static str> {
-        // FURADV and FURRUN give the arrival and effective tail duration.
-        // Retain the daily budget for a recession extending past midnight.
+        let mut weights = [0.; N];
+        Clock::Elapsed(0.).deposit(&mut weights, start, start + seconds, 1.);
         let mut soil = [0.; N];
         let mut direct = [0.; N];
-        Clock::Elapsed(0.).deposit(&mut soil, start, start + applied, 1.);
-        Clock::Elapsed(0.).deposit(&mut direct, arrival, arrival + duration, 1.);
-        let direct = rescale(direct, runoff.into())?;
+        for step in steps {
+            let h = (step.end / HOUR).ceil() as usize - 1;
+            soil[h] += step.entry;
+            direct[h] += step.outlet;
+        }
+        // Fully infiltrating applications have no mobile history. Include
+        // any small natural throughfall separately from the tail budget.
+        if soil.iter().sum::<f64>() == 0. {
+            soil = weights;
+        }
         Ok(Self {
             soil: rescale(soil, fin.into())?.map(|x| x as f32),
             direct,
-            rain: [0.; N],
-            excess: direct,
+            ..Default::default()
         })
     }
 
@@ -1001,5 +1006,38 @@ mod tests {
         let p = Partition::new(&[], &[], 0., -depth, depth, 0., Clock::Elapsed(0.)).unwrap();
         assert_eq!(p.soil, [depth / 24.; N]);
         assert!(Partition::new(&[], &[], 0., 0., depth, 0., Clock::Elapsed(0.)).is_err());
+    }
+}
+
+#[test]
+fn furrow_overlaps_midnight() {
+    use super::furrow::{Event, Recession};
+    for arrival in [82799., 82800., 82801., 84600., 86400., 86401.] {
+        let event = Event {
+            applied: 0.010,
+            arrival,
+            supply_seconds: 7200.,
+            runoff: 0.006,
+            duration: 3600.,
+            ..Default::default()
+        };
+        let mut state = Recession::default();
+        let today = state.advance(1, 79200., event).unwrap();
+        let p = Partition::furrow(79200., 7200., 0.004, &today).unwrap();
+        let expected =
+            f64::from(event.runoff) * f64::from((86400. - arrival).clamp(0., 3600.)) / 3600.;
+        let tol = (today.len() + 8) as f64 * f64::EPSILON * f64::from(event.applied);
+        assert!((p.direct.iter().sum::<f64>() - expected).abs() <= tol);
+        assert!((state.depth() + expected - f64::from(event.runoff)).abs() <= tol);
+        let tomorrow = state.advance(2, 0., Event::default()).unwrap();
+        let q = Partition::furrow(0., 0., 0., &tomorrow).unwrap();
+        assert_eq!(q.soil, [0.; 24]);
+        assert!((q.direct.iter().sum::<f64>() + expected - f64::from(event.runoff)).abs() <= tol);
+        if arrival == 84600. {
+            assert_eq!(tomorrow[0].outlet, f64::from(event.runoff) / 60.);
+            assert_eq!(tomorrow.last().unwrap().end, 1800.);
+        }
+        assert_eq!(state.depth(), 0.);
+        assert!(state.advance(3, 0., Event::default()).unwrap().is_empty());
     }
 }

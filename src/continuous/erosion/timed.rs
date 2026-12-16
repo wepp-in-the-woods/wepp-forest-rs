@@ -4,6 +4,7 @@
 use super::*;
 use crate::continuous::{
     Daily,
+    furrow::Interval,
     hourly::History,
     wave::{CELLS, Step, Strip},
 };
@@ -75,6 +76,9 @@ struct Crossing {
 #[derive(Default, Clone, Debug, PartialEq)]
 pub(crate) struct State {
     mobile: [Load; CELLS],
+    // Distinct hydraulic advances can overlap. Never flush material from
+    // a later application before that advance reaches the toe.
+    furrows: std::collections::BTreeMap<usize, Load>,
     // Deposits are final soil additions as in hillslope SLOSS. There is
     // no separate erodible channel bed or remobilization debit here.
     bed: Classes,
@@ -84,13 +88,15 @@ pub(crate) struct State {
 impl State {
     fn inventory(&self) -> Load {
         let mut sum = Load::default();
-        for x in &self.mobile {
+        for x in self.mobile.iter().chain(self.furrows.values()) {
             sum.mix(x);
         }
         sum
     }
     pub fn unfinished(&self) -> bool {
-        !self.transit.is_empty() || self.mobile.iter().any(|x| !x.0.is_empty())
+        !self.furrows.is_empty()
+            || !self.transit.is_empty()
+            || self.mobile.iter().any(|x| !x.0.is_empty())
     }
     pub fn stocks(&self) -> (Classes, Classes, Classes) {
         let mut pending = [0.; 5];
@@ -151,6 +157,18 @@ impl Budget {
         self.shear = self.shear.max(b.shear);
         self.capacity = self.capacity.max(b.capacity);
     }
+}
+
+// Effective wetted area, discharge for shear, and the separate fraction
+// of mixed suspension actually leaving this control volume.
+struct Contact {
+    area: f64,
+    slope: f64,
+    q: f64,
+    dt: f64,
+    rain_rate: f64,
+    water: Strip,
+    volume: f64,
 }
 
 struct Physics {
@@ -241,9 +259,7 @@ impl Physics {
 
     fn cell(
         &self,
-        i: usize,
-        water: Strip,
-        step: &Step,
+        contact: Contact,
         width: f64,
         stock: &mut Load,
         source: Source,
@@ -251,16 +267,21 @@ impl Physics {
         exchange: &mut Exchange,
         gross: &mut [f64; 2],
     ) -> Result<Load, DirectRuntimeError> {
-        let area = self.area / CELLS as f64;
-        let volume = area * water.mobile;
-        let q = water.out * area / step.dt;
+        let Contact {
+            area,
+            slope,
+            q,
+            dt,
+            rain_rate,
+            water,
+            volume,
+        } = contact;
         let mut capacity = 0.;
         let mut shares = [0.; 5];
         let mut tau = 0.;
         let mut wetted = 0.;
         let mut inter = 0.;
         if q > 0. {
-            let slope = self.slopes[i];
             let h = erosion_rill_hydraulics(
                 q / self.width * self.spacing,
                 &ErosionShearSlopes {
@@ -283,25 +304,25 @@ impl Physics {
             budget.capacity = budget.capacity.max(rate);
             // PARAM's qi is the *local* rain excess feeding this strip,
             // excluding accepted runon and old mobile water.
-            if step.rain_rate > 0. && water.spill > 0. {
+            if rain_rate > 0. && water.spill > 0. {
                 inter = erosion_detinr(
                     self.ki,
                     1.,
-                    step.rain_rate,
+                    rain_rate,
                     water.spill,
-                    step.dt,
+                    dt,
                     self.delivery.ratio,
                     self.spacing,
                     h.width_m,
                 )? * wetted
-                    * step.dt;
+                    * dt;
             }
         }
         let splash = self.delivery.fractions.map(|f| f * inter);
         add(&mut budget.interrill, splash);
         stock.insert(source, splash);
         let available = stock.classes();
-        let rill = self.rill(tau, capacity, total(available), wetted, step.dt);
+        let rill = self.rill(tau, capacity, total(available), wetted, dt);
         let detached = self.particles.map(|p| p.frac * rill);
         add(&mut budget.rill, detached);
         gross[0] += (inter + rill) / self.width;
@@ -312,13 +333,13 @@ impl Physics {
         let fraction = if volume == 0. {
             [1.; 5]
         } else if total(available) > capacity {
-            let beta = if step.rain_rate > 0. { 0.5 } else { 1. };
+            let beta = if rain_rate > 0. { 0.5 } else { 1. };
             std::array::from_fn(|k| {
                 if available[k] == 0. {
                     return 0.;
                 }
                 let surplus = (1. - capacity * shares[k] / available[k]).max(0.);
-                surplus * -(-beta * self.particles[k].fall_m_s * wetted * step.dt / volume).exp_m1()
+                surplus * -(-beta * self.particles[k].fall_m_s * wetted * dt / volume).exp_m1()
             })
         } else {
             [0.; 5]
@@ -361,9 +382,15 @@ impl State {
         for (i, (cell, water)) in self.mobile.iter_mut().zip(step.strips).enumerate() {
             let out = physics
                 .cell(
-                    i,
-                    water,
-                    step,
+                    Contact {
+                        area: physics.area / CELLS as f64,
+                        slope: physics.slopes[i],
+                        q: water.out * (physics.area / CELLS as f64) / step.dt,
+                        dt: step.dt,
+                        rain_rate: step.rain_rate,
+                        water,
+                        volume: (physics.area / CELLS as f64) * water.mobile,
+                    },
                     if i == 0 && source.0 > 1 && widths.1 > 0. {
                         widths.1
                     } else {
@@ -386,6 +413,48 @@ impl State {
         budget.check(opening.classes(), closing.classes(), terms)?;
         add(&mut self.bed, budget.deposited);
         Ok((budget, moving))
+    }
+
+    fn furrow(
+        &mut self,
+        p: &Physics,
+        s: &Interval,
+        source: Source,
+        width: f64,
+        exchange: &mut Exchange,
+        gross: &mut [f64; 2],
+    ) -> Result<Budget, String> {
+        let stock = self.furrows.entry(s.source_day).or_default();
+        let opening = stock.classes();
+        let mut b = Budget::default();
+        // FURRUN supplies only the end discharges. Integrate a linear
+        // discharge profile over the wetted length. Inlet shuts off at
+        // cutoff, toe shear persists. No splash or extra hydraulic delay.
+        let mobile = s.outlet + s.closing;
+        let contact = Contact {
+            area: p.area * s.wetted_fraction,
+            slope: p.slopes.iter().sum::<f64>() / CELLS as f64,
+            q: 0.5 * (s.head + s.outlet) * p.area / s.dt,
+            dt: s.dt,
+            rain_rate: 0.,
+            water: Strip {
+                spill: 0.,
+                mobile,
+                out: s.outlet,
+            },
+            volume: mobile * p.area,
+        };
+        let out = p
+            .cell(contact, width, stock, source, &mut b, exchange, gross)
+            .map_err(|e| e.to_string())?;
+        b.exported = out.classes();
+        b.check(opening, stock.classes(), 2 + stock.0.len() + out.0.len())?;
+        if stock.0.is_empty() {
+            self.furrows.remove(&s.source_day);
+        }
+        exchange.exported.mix(&out);
+        add(&mut self.bed, b.deposited);
+        Ok(b)
     }
 
     fn receive(&mut self, incoming: Vec<Crossing>) -> Vec<Crossing> {
@@ -445,10 +514,14 @@ impl Chain {
         top_width: &mut f64,
         trace: bool,
     ) -> Result<(f32, f64, Option<Boundary>), String> {
-        let p = Physics::new(plane, soil, ini, day).map_err(|e| e.to_string())?;
+        let mut p = Physics::new(plane, soil, ini, day).map_err(|e| e.to_string())?;
+        if !history.furrow.is_empty() && day.water[0] == 0. {
+            // CONTIN evaluates dry irrigation before WATBAL growth.
+            p.cover.canhgt_m = day.surface.canopy_height_m.into();
+        }
         let (mobile, pending, _) = state.stocks();
         self.opening_kg += total(mobile) + total(pending);
-        self.updates += CELLS * (1 + history.steps.len());
+        self.updates += CELLS * (1 + history.steps.len()) + history.furrow.len();
         let due = state.receive(std::mem::take(&mut self.departing));
         // The water solver combines simultaneous midnight direct and
         // return volumes into one opening intake. Check every subsequent
@@ -486,6 +559,8 @@ impl Chain {
         let mut width = day.surface.rill_width_m;
         let mut next = 0;
         let mut steps = history.steps.iter().peekable();
+        let mut tails = history.furrow.iter().peekable();
+        let mut furrow_gross = [0.; 2];
         let mut daily = Budget::default();
         let mut peak_shear = 0_f64;
         let mut intensity = 0.;
@@ -544,6 +619,28 @@ impl Chain {
                     });
                 }
             }
+            while let Some(step) = tails.next_if(|s| s.end <= end) {
+                count += 1;
+                let b = state.furrow(
+                    &p,
+                    step,
+                    source,
+                    width.into(),
+                    &mut self.exchange,
+                    &mut furrow_gross,
+                )?;
+                volume += step.outlet * p.area;
+                if trace {
+                    eprintln!(
+                        "furrow_interval={step:?} detached_kg={:?} deposited_kg={:?} exported_kg={:?} mobile_kg={:?}",
+                        b.rill,
+                        b.deposited,
+                        b.exported,
+                        state.inventory().classes()
+                    );
+                }
+                hour.accumulate(&b);
+            }
             // Retain the hourly Gilley width clock used by the water
             // calculation. Update at hour close so no earlier
             // strip uses the width from a later discharge.
@@ -577,7 +674,7 @@ impl Chain {
                 });
             }
             if (volume - flow.water[h] * p.area).abs()
-                > (self.departing.len() + CELLS) as f64 * f64::EPSILON * volume
+                > (self.departing.len() + CELLS + 2 * count) as f64 * f64::EPSILON * volume
             {
                 return Err(format!(
                     "hour {} sediment carrier differs from water",
@@ -615,8 +712,14 @@ impl Chain {
             }
             daily.accumulate(&hour);
         }
-        if next != due.len() || steps.next().is_some() {
+        if next != due.len() || steps.next().is_some() || tails.next().is_some() {
             return Err("unconsumed sediment interval".into());
+        }
+        if !history.furrow.is_empty() {
+            for x in &mut gross {
+                x[0] += furrow_gross[0] / CELLS as f64;
+                x[1] += furrow_gross[1] / CELLS as f64;
+            }
         }
         self.exchange.closing = state.inventory();
         for crossing in &state.transit {
@@ -627,7 +730,7 @@ impl Chain {
         let kg = total(daily.exported);
         let det = total(daily.interrill) + total(daily.rill);
         let dep = total(daily.deposited);
-        if peak_shear == 0. && det + dep == 0. {
+        if peak_shear == 0. && det + dep + kg == 0. {
             return Ok((width, 0., None));
         }
         let fractions = if kg > 0. {

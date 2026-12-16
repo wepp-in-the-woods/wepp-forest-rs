@@ -241,7 +241,8 @@ impl Hill<'_> {
         if !element_day {
             return Ok(());
         }
-        let [rain, snow, _] = irrigation::partition(d.q, d.tailwater, d.melt && d.water[5] > 0.);
+        let [rain, snow, _] =
+            irrigation::partition(d.q, d.tailwater, d.furrow_return, d.melt && d.water[5] > 0.);
         self.tables.element.push(Element {
             wepp_id,
             ofe_id: ofe,

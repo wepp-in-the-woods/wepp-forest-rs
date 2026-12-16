@@ -36,6 +36,8 @@ pub(super) struct EventState {
     clock_s: f64,
     next: usize,
     pending: Vec<Pending>,
+    pub sprinklers: super::irrigation::Sprinklers,
+    pub furrow: super::furrow::Recession,
     pub surface: super::wave::Wave,
     pub transit: super::wave::Arrival,
     pub sediment: super::erosion::timed::State,
@@ -63,6 +65,8 @@ impl EventState {
             clock_s: 0.,
             next: 0,
             pending: Vec::new(),
+            sprinklers: Default::default(),
+            furrow: Default::default(),
             surface: Default::default(),
             transit: Default::default(),
             sediment: Default::default(),
@@ -114,8 +118,30 @@ impl EventState {
         }
     }
 
+    pub fn today(&self) -> usize {
+        (self.clock_s / DAY) as usize
+    }
+
     pub fn report(&self, hill: i32, out: &mut impl std::io::Write) -> std::io::Result<()> {
         let pending_m: f64 = self.pending.iter().fold(0., |sum, p| sum + p.remaining_m);
+        if self.sprinklers.pending() > 0. {
+            writeln!(
+                out,
+                "hill={hill} ofe={} pending_sprinkler_m={} operations={:?}",
+                self.receiver,
+                self.sprinklers.pending(),
+                self.sprinklers
+            )?;
+        }
+        if self.furrow.depth() > 0. {
+            writeln!(
+                out,
+                "hill={hill} ofe={} furrow_mobile_m={} tails={:?}",
+                self.receiver,
+                self.furrow.depth(),
+                self.furrow
+            )?;
+        }
         let surface = self.surface.mean();
         let (mobile, transit, bed) = self.sediment.stocks();
         writeln!(
@@ -137,6 +163,8 @@ impl EventState {
 
     pub fn unfinished(&self) -> bool {
         !self.pending.is_empty()
+            || self.sprinklers.pending() > 0.
+            || self.furrow.depth() > 0.
             || self.surface.active()
             || self.transit.volume() > 0.
             || self.sediment.unfinished()

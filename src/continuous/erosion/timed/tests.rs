@@ -280,3 +280,119 @@ fn mr09_reports_leave_two_mixtures_and_shower_unchanged() {
     };
     assert_eq!(run(false), run(true));
 }
+
+#[test]
+fn furrow_midnight_matches_uninterrupted_transport() {
+    use crate::continuous::furrow::{Event, Recession};
+    let day = 24. * HOUR;
+    let mut p = receiver();
+    p.kr = 0.02;
+    p.area = 135.9 * p.width;
+    p.critical = 0.;
+    for arrival in [84600., 86400., 86401.] {
+        let event = Event {
+            applied: 0.010,
+            runoff: 0.006,
+            supply_seconds: 7200.,
+            arrival,
+            duration: 3600.,
+            ..Default::default()
+        };
+        let uninterrupted = Recession::default()
+            .advance_to(366, 79200., event, day * 2.)
+            .unwrap();
+        let mut reference = State::default();
+        let mut split = EventState::new(1);
+        let mut reference_exchange = Exchange::default();
+        let mut prior = 0.;
+        let mut count = 0;
+        let mut b = Budget::default();
+        let mut width = 0.05;
+        for date in [366, 367] {
+            let (start, input) = if date == 366 {
+                (79200., event)
+            } else {
+                (0., Event::default())
+            };
+            let steps = split.furrow.advance(date, start, input).unwrap();
+            let mut x = Exchange::default();
+            let mut hourly = 0.;
+            for mut s in steps {
+                if date == 367 {
+                    s.end += day;
+                    assert_eq!((s.head, s.entry), (0., 0.));
+                }
+                assert_eq!(s, uninterrupted[count]);
+                count += 1;
+                let residual = prior + s.head - s.entry - s.outlet - s.closing;
+                assert!(residual.abs() <= 16. * f64::EPSILON * f64::from(event.applied));
+                prior = s.closing;
+                let source = (1, date);
+                let expected = reference
+                    .furrow(
+                        &p,
+                        &uninterrupted[count - 1],
+                        source,
+                        width,
+                        &mut reference_exchange,
+                        &mut [0.; 2],
+                    )
+                    .unwrap();
+                let actual = split
+                    .sediment
+                    .furrow(&p, &s, source, width, &mut x, &mut [0.; 2])
+                    .unwrap();
+                assert_eq!(expected, actual);
+                assert_eq!(reference, split.sediment);
+                assert_eq!(actual.interrill, [0.; 5]);
+                if s.outlet == 0. {
+                    assert_eq!(actual.exported, [0.; 5]);
+                }
+                b.accumulate(&actual);
+                hourly += s.outlet;
+                if s.end % HOUR == 0. && hourly > 0. {
+                    width = erosion_rill_hydraulics(
+                        hourly * p.area / p.width / HOUR * p.spacing,
+                        &ErosionShearSlopes {
+                            cnslp: 0.1,
+                            slpend: 0.1,
+                        },
+                        &p.cover,
+                        width,
+                        p.spacing,
+                        p.temporary,
+                    )
+                    .unwrap()
+                    .width_m;
+                    hourly = 0.;
+                }
+            }
+            if date == 366 {
+                assert!(split.unfinished());
+                assert!(split.sediment.stocks().0.iter().all(|&m| m > 0.));
+                let before = split.clone();
+                let mut report = Vec::new();
+                split.report(1, &mut report).unwrap();
+                assert_eq!(before, split);
+                assert!(
+                    String::from_utf8(report)
+                        .unwrap()
+                        .contains("furrow_mobile_m=")
+                );
+            } else {
+                assert!(!split.unfinished());
+                assert!(x.exported.0.iter().any(|(k, _)| *k == (1, 366)));
+            }
+        }
+        assert_eq!(count, uninterrupted.len());
+        assert_eq!(prior, 0.);
+        for k in 0..5 {
+            assert!(b.exported[k] > 0.);
+            assert_eq!(b.deposited[k], split.sediment.bed[k]);
+            assert!(
+                (b.rill[k] - b.deposited[k] - b.exported[k]).abs()
+                    <= (count * 8) as f64 * f64::EPSILON * b.rill[k]
+            );
+        }
+    }
+}
