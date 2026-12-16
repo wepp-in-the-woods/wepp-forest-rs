@@ -6,6 +6,15 @@ Land working translations even while their callers are under construction. Descr
 
 Build with Cargo. The sample and the side-by-side replay command are in README.md.
 
+## Release notes
+
+Follow the [release checklist](docs/release-checklist.md). Update the
+[build ledger](change-log.md) and write the dated Markdown summary after
+the native builds. For notable releases start with the
+[scientific authoring guide](docs/release-notes/AUTHORING.md#drafting-the-report)
+and copy the canonical templates. Preserve issued revisions and separate
+report approval, binary publication and deployment.
+
 ## Numerical decisions
 
 Avoid magic constants and thresholds. Prefer a physical constraint, an input parameter or a bound derived from the calculation's scale and precision. Name necessary constants, give their units and explain their basis. Never tune a cutoff to close a replay gap.
@@ -13,6 +22,11 @@ Avoid magic constants and thresholds. Prefer a physical constraint, an input par
 When reproducing an unexplained Forest rule, isolate it, cite the source routine and record what it changes. Flag any unknown rationale. Test values just below, at and just above a threshold and check the affected physical quantity independently. Investigate discontinuities before treating the rule as a model requirement.
 
 ## Work packages
+
+Read the [campaign board](ROADMAP.md) for the branch goal and dependencies.
+Keep the live board forward only. Before a pull request merges into `main`,
+move outstanding actions into the linked packages and leave only the rules
+and template in `ROADMAP.md`.
 
 Start at the [work-package index](docs/work-packages/README.md) for open assignments. Read the linked package before editing. Keep its status, reproducible evidence, and next action current so another agent can resume. For development packages, use the documented physical and management invariants to decide correctness. Use Forest comparisons to investigate differences. Record justified deviations with an independent check.
 

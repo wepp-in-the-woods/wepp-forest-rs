@@ -1,0 +1,75 @@
+# Scientific and engineering release notes
+
+This workflow adapts Roger Lew's Forest authoring guide, templates and
+linter at [Fortran revision 1a86cb0](https://github.com/wepp-in-the-woods/wepp-forest/tree/1a86cb0d4ca83643347efcb3009d74d736e710db/docs/release-notes).
+The source of this Rust project is public. The guide preserves the distinction
+between explaining a method and redistributing material from other sources.
+See [attribution](../attribution.md) and [software management](../software-management.md).
+Only include information suitable for a public repository in tracked files.
+Keep any confidential review details outside Git.
+
+## Which record to update
+
+| Record | Responsibility |
+| --- | --- |
+| [Change log](../../change-log.md) | Add builds, rebuilds and version changes at the top. Link the dated summary and state compatibility consequences. |
+| [Dated Markdown summary](../../release/_release_notes_template.md) | After building, write one summary for both roles and all targets. Use the six required sections in order. Record test results, caveats, pairing, migration, rollback, source and hashes. |
+| [Build evidence](../../release/README.md) | Preserve the archive checksums, executable sidecars and native qualification results for that exact source. |
+| [Scientific report](AUTHORING.md) | For a notable release, explain changes, methods, evidence and consequences for readers who have no checkout. Carry changes from interim builds into the next report. |
+| [Work packages](../work-packages/README.md) | Preserve detailed investigations, experiments and failed attempts at their actual source revisions. |
+
+A Cargo version, dated build, source commit and document revision identify
+different things. A corrected PDF gets a new document revision. A rebuilt
+executable needs fresh provenance and qualification. Keep each issued pair
+of PDF and manifest unchanged.
+
+## Start a report
+
+Use a new dated name. Run from the checkout root after reviewing the
+[authoring guide](AUTHORING.md#drafting-the-report). Copy the templates once
+so later changes to them cannot change an issued document.
+
+```sh
+tag=wepp_forest_rs_YYMMDD
+report="docs/release-notes/$tag"
+mkdir "$report" && cp docs/release-notes/templates/* "$report/"
+cp -n release/_release_notes_template.md "release/${tag}_release_notes.md"
+```
+
+Fill the register from the shipped range. Replace every prompt and example
+in the copies, including the placeholder bibliography. Record a separate
+disposition for each review role. List the shipping triples in `targets`. Use the exact executable name prefixed
+by its target triple as each manifest key because different platforms share
+the same role names. Keep draft approvals and the issued PDF hash null.
+
+## Check the report
+
+Run the [release checklist](../release-checklist.md) and compile locally
+with TeX Live and Poppler. The template also compiles in its own directory.
+
+```sh
+cd "$report"
+mkdir -p build
+pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode -output-directory=build main.tex
+pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode -output-directory=build main.tex
+pdftotext -layout build/main.pdf build/main.txt
+pdfinfo build/main.pdf
+pdfdetach -list build/main.pdf
+```
+
+Inspect the rendered pages and extracted text. Record the reviewed draft
+revision and digest. Resolve warnings and compare the approved edition
+against the reviewed text. The [publication steps](AUTHORING.md#review-and-publication)
+cover approval, source freezing, verification and corrections.
+
+## Handoff to WEPPpy
+
+Only after explicit authorization, copy the approved PDF and public manifest
+to `wepppy/weppcloud/static/reports/wepp/release-notes/<tag>/` in the
+WEPPpy checkout. Name them `<tag>_release-notes-r<revision>.pdf` and
+`publication-manifest-r<revision>.json`. Verify hashes before and after
+copying, add the navigation link and verify the content type and digest of
+the public download under `/weppcloud/static/reports/`. Link the issued
+edition from all applicable summaries. Leave drafts, raw inputs, authoring
+sources, review records and build logs out of the static tree. PDF publication,
+binary vendoring, registry publication and deployment have separate decisions.

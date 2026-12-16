@@ -1,6 +1,6 @@
 # Software management and public release plan
 
-**Status on December 15, 2026.** The repository is private. The team plans
+**Status on December 15, 2026.** The [source repository](https://github.com/wepp-in-the-woods/wepp-forest-rs) is public. The team plans
 to add WEPP-Forest to the deliverables for NASA Science Mission Directorate
 (SMD) award **80NSSC26K0800**, *Leveraging NASA Earth Observations for
 High-Resolution, GPU-Accelerated Modeling of Water Quality Dynamics in
@@ -78,9 +78,9 @@ describes the proposed bundles.
 | Item | Status and evidence to retain |
 | --- | --- |
 | Award alignment (§§ II, III.G, VII) | Pending. Retain the scope decision and applicable version of the OSDMP. Identify covered work, restrictions and release dates. |
-| Rights and access (§§ II.C, III.D) | [License](../LICENSE), [notices](../NOTICE) and [provenance](attribution.md) recorded. Complete the public source and data review below. Obtain the relevant approval before any restricted material is made public. |
+| Rights and access (§§ II.C, III.D) | [License](../LICENSE), [notices](../NOTICE) and [provenance](attribution.md) recorded. The maintainer confirmed clearance for the existing repository and its history, including diagnostic inputs and Fortran excerpts. Review additions and separately distributed artifacts before publication. |
 | Participation (§ III.D.iv) | [Code of conduct](../CODE_OF_CONDUCT.md) and [contribution guide](../CONTRIBUTING.md) included. Verify issue and contribution access from outside the organization after opening the project. |
-| Source access (§§ III.D.v, VII.C–D) | Pending. Publish the approved source on [GitHub](https://github.com/wepp-in-the-woods/wepp-forest-rs). Test a clean anonymous checkout. Record the tag, immutable commit, build environment, commands and test results. |
+| Source access (§§ III.D.v, VII.C–D) | Verified anonymous GitHub access at `378acf8`. Record the tag, immutable commit, build environment, commands and test results. |
 | Reproducibility (OSDMP § 2) | Use Git, automated tests, documentation and semantic versions. Map each Cargo version to the dated artifact tag and source commit. The project commits to providing a containerized environment for reproducibility. Test the [optional reproducibility container](../release/README.md#optional-reproducibility-container) and preserve the environment and run instructions. |
 | Citation and preservation (§§ III.D.vii, III.I) | [Citation metadata](../CITATION.cff) included. Archive GitHub releases and processing scripts through Zenodo as planned. Verify the version DOI, contents, license and authors against the tested source. Retain the archive checksum and DOI in the release record. |
 | NASA reporting (§§ III.D.vi, III.E) | Pending award review. Arrange NASA software catalog reporting and any required new technology disclosures through the institution and [NASA's reporting system](https://invention.nasa.gov/). Record confirmations separately. Check investigator identifiers under § III.H. |
@@ -111,10 +111,10 @@ licensing only after checking the actual grant for each affected contribution.
 A license change for one upstream repository would not by itself change the
 terms of unrelated contributions.
 
-## Before opening the repository
+## Before distributing a release
 
 Review the exact public candidate, reachable history, tags, attachments and
-other resources that a visibility change would expose. Keep confidential
+other resources included in the release. Keep confidential
 approval records outside the public tree. Do not rely on deleting a file
 in the latest commit to remove it from history.
 
