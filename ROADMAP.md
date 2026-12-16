@@ -9,9 +9,9 @@
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
 | Now | [MR-05–06](docs/requirements/midnight-rollover.md#first-corrections) — Isolate pass admission from reporting thresholds. | The reader accounts for both halves of a split pulse, including sediment and lateral water. |
-| In parallel | [MR-02](docs/requirements/midnight-rollover.md#first-corrections) — Resolve receiving-hour winter phase. | Temperature reversal conserves precipitation on bare and snow-covered ground. |
+| In parallel | [MR-02](docs/work-packages/20261216_mr02_winter/package.md) — Resolve receiving-hour winter phase. | Temperature reversal conserves precipitation on bare and snow-covered ground. |
 | In parallel | [MR-10–14](docs/requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) — Follow sediment to the outlet. | Explain the [early sediment and water residual](docs/work-packages/20261216_mr09_sediment/package.md#grand-lake) and close interval budgets. |
-| Before merge | Replay full histories and protect [MR-15–18](docs/requirements/midnight-rollover.md#protect-existing-corrections). | Review [furrow yields](docs/work-packages/20261216_mr03_mr04_irrigation/package.md#sediment-sensitivity), document residuals and compatibility decisions, integrate the final 1.0.0 baseline and restore the blank board. |
+| Before merge | Replay full histories and protect [MR-15–18](docs/requirements/midnight-rollover.md#protect-existing-corrections). | Review [furrow yields](docs/backlog/20261216-furrow-sediment-validation.md), document residuals and compatibility decisions, integrate the final 1.0.0 baseline and restore the blank board. |
 
 **Stop here** — After the verified campaign merges into `main`, qualify **1.1.0** under the [release checklist](docs/release-checklist.md). Versioning and publication belong to that separate release.
 

@@ -4,7 +4,8 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Verified in supported schedules | [MR-03 and MR-04 irrigation](20261216_mr03_mr04_irrigation/package.md#verified-irrigation) | Preserve the P2 and terminal controls. Review the changed furrow sediment yields against field evidence. |
+| Ready | [MR-02 winter precipitation](20261216_mr02_winter/package.md) | Preserve the start and test receiving-hour phase on hillslopes and channels. |
+| Verified in supported schedules | [MR-03 and MR-04 irrigation](20261216_mr03_mr04_irrigation/package.md#verified-irrigation) | Preserve the P2 and terminal controls. Review the [furrow yield sensitivity](../backlog/20261216-furrow-sediment-validation.md). |
 | Verified for hillslope acceptance cases | [MR-19 persistent event state](20261216_mr19_event_state/package.md#acceptance-review) | Retain the uninterrupted, read-only and terminal comparisons. |
 | In progress | [Midnight rollover](20261216_midnight_rollover/package.md) | Resolve winter timing, pass admission and channel arrivals. |
 | Hourly timed rain verified | [MR-09 sediment continuity](20261216_mr09_sediment/package.md) | Trace early channel sediment under MR-10–12 and detachment dates under MR-14. |
