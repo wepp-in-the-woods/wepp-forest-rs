@@ -2,7 +2,7 @@
 
 **Hourly timed rain and sediment verified, MR-19 open · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#persistent-event-state)
 
-**Next action** — Carry the [MR-03 furrow recession](../20261216_midnight_rollover/package.md#three-bounded-observations)
+**Next action** — Carry the [MR-03 furrow recession](../20261216_mr03_mr04_irrigation/package.md)
 and its sediment onto a dry day. Repeat the first-interval and recovery
 comparisons before closing MR-19.
 

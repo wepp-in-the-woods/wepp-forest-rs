@@ -79,8 +79,8 @@ in Parquet. Track the [early routed sediment and residual](../20261216_mr09_sedi
 under MR-10–12.
 
 **Next action** — [MR-19 remains open](../20261216_mr19_event_state/package.md#acceptance-review).
-Resolve MR-03's dry-day furrow tail with sediment and the receiving-hour
-winter and irrigation limits under MR-02 and MR-04. Independently trace
+Use the [irrigation package](../20261216_mr03_mr04_irrigation/package.md)
+for MR-03 and MR-04. Resolve receiving-hour winter phase under MR-02. Independently trace
 MR-05 through the pass reader with 1.5 mm on one date and 0.75 mm on
 each of two dates at fixed area and sediment concentration.
 

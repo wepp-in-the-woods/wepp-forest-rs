@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Reproduced | [MR-03 and MR-04 irrigation](20261216_mr03_mr04_irrigation/package.md) | Carry the dry-day furrow tail and sediment first. Account separately for unapplied sprinkler water. |
 | Open | [MR-19 persistent event state](20261216_mr19_event_state/package.md#acceptance-review) | Carry the MR-03 furrow tail and sediment through a dry date. Repeat the first interval and recovery checks. |
 | Architecture in progress | [Midnight rollover](20261216_midnight_rollover/package.md) | Resolve winter and irrigation timing, pass admission and channel arrival timing. |
 | Hourly timed rain verified | [MR-09 sediment continuity](20261216_mr09_sediment/package.md) | Preserve five-class balances and rill state for MR-03. Trace early channel sediment under MR-10–12. |
