@@ -7,7 +7,7 @@ hourly water and sediment routing, and optional hillslope nutrient and
 pesticide transport. Channels can store deposited sediment and remobilize
 it during later flows.
 
-**Development status.** Review the [known limitations](release/wepp_forest_rs_unreleased_release_notes.md)
+**1.0.0 candidate.** Review the [release notes and limitations](release/wepp_forest_rs_261215_release_notes.md)
 and [model comparisons](docs/replays/README.md) before interpreting results.
 
 ## Run it

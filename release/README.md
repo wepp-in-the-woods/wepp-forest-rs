@@ -1,18 +1,55 @@
-# WEPP Forest Rust release guide
+# WEPP-Forest release guide
 
-**Draft for maintainers.** Today Cargo builds one executable,
-`wepp-forest-rs`. It runs both hillslope and watershed commands. The
-dated bundles, Zenodo archive, cross-platform CI and Cargo
-registry release described below are planned work.
+The [native build workflow](../.github/workflows/build.yml) prepares
+[WEPP-Forest 1.0.0 candidates](wepp_forest_rs_261215_release_notes.md) and tests the four source packages. Cargo
+builds one program for both roles. The workflow stages the same program
+under separate hillslope and watershed names and runs both after extraction.
+It has read-only repository permissions. Tags, GitHub Releases, crates.io
+uploads and Zenodo archiving are separate release steps.
 
-Read the [draft release notes](wepp_forest_rs_unreleased_release_notes.md)
-to decide which runs have supporting evidence. Keep one set of notes per
-release, shared by both roles and all targets. Update qualification there as
-evidence changes. The JSON sidecars describe the shipped bytes and capabilities.
+## Native build and comparison
+
+Push to `build/**` or `main`, open a pull request or start the workflow
+manually. All three jobs run the locked workspace tests and build on
+the target architecture with Rust 1.92.0.
+
+| System | Target | Runner | Archive |
+| --- | --- | --- | --- |
+| Linux x86-64, dynamically linked glibc | `x86_64-unknown-linux-gnu` | Ubuntu 22.04 | tar.gz |
+| Windows x86-64 | `x86_64-pc-windows-msvc` | Windows 2025 | zip |
+| macOS Apple Silicon | `aarch64-apple-darwin` | macOS 26 | tar.gz |
+
+Linux CI verifies the ELF interpreter and the dependency on `libc.so.6`
+and prints the highest glibc symbol version. The release matrix has no
+static builds. To reproduce a job from a clean checkout, set `TARGET`
+to the host triple from the table. Use Bash, Cargo's default target
+directory, Python 3.12 and an unused output path.
+
+```sh
+export RUSTUP_TOOLCHAIN=1.92.0
+TARGET=$(rustc -vV | tr -d '\r' | sed -n 's/^host: //p')
+cargo test --workspace --locked --no-fail-fast --target "$TARGET"
+cargo build --release --locked --target "$TARGET"
+python tools/release_candidate.py "$TARGET" --output "target/candidate-$TARGET"
+```
+
+Download all three artifacts from the **same** run to a fresh directory.
+Keep the evidence files with the candidate archives.
+
+```sh
+gh run download "$RUN_ID" --pattern 'candidate-*' --dir "target/results-$RUN_ID"
+python3 tools/compare_candidates.py "target/results-$RUN_ID"
+```
+
+The comparison checks archive SHA-256, commit, compiler, version and
+date. It compares 1,095 daily hillslope records and 365 days of channel
+water, peak flow and sediment results against Linux. A difference in any
+numeric field fails the job. Review the [qualification record](../docs/work-packages/20261215_release_builds/package.md)
+for the decks, water balance limitation and what the checks establish.
 
 ## Public distribution
 
-Before making a repository or release public, complete the
+Before publishing a release, complete the
 [software management and release checklist](../docs/software-management.md).
 Confirm the award and redistribution terms for the exact files, including
 Git history and example inputs. Recheck the [source credits](../docs/attribution.md)
@@ -106,23 +143,26 @@ suite stay outside the image. Distribute the recipe with the
 source. Before distributing a built image, review the dependencies and
 base image and provide all required notices and matching source.
 
-## Proposed release bundle
+## Bundle layout
 
-Use the basename `wepp_forest_rs_<tag>`. The example tag `261214` illustrates
-the dated Forest convention. It does not designate a published release.
+The candidate basename uses the commit date as YYMMDD, for example
+`wepp_forest_rs_261215`. Add the target triple and `-candidate` to the
+archive basename. Keep the role names stable inside the archive. Candidate
+sidecars carry `validation.status = "candidate"`. Only finalized bundles
+include the shared notes and reference them in both sidecars.
 
 | File in a Linux or macOS bundle | Purpose |
 | --- | --- |
-| `wepp_forest_rs_261214` | Watershed executable |
-| `wepp_forest_rs_261214.json` | Watershed identity and features |
-| `wepp_forest_rs_261214_hill` | Hillslope executable |
-| `wepp_forest_rs_261214_hill.json` | Hillslope identity and features |
-| `wepp_forest_rs_261214_release_notes.md` | Shared qualification, limitations and operational guidance |
+| `wepp_forest_rs_261215` | Watershed executable |
+| `wepp_forest_rs_261215.json` | Watershed identity and features |
+| `wepp_forest_rs_261215_hill` | Hillslope executable |
+| `wepp_forest_rs_261215_hill.json` | Hillslope identity and features |
+| `wepp_forest_rs_261215_release_notes.md` | Shared qualification, limitations and operational guidance |
 
 Use two copies of the same target build so each role has a distinct resolved
 filename. Append `.json` to the complete executable name. On Windows this
-gives `wepp_forest_rs_261214.exe.json` and
-`wepp_forest_rs_261214_hill.exe.json`. Keep the Markdown filename unchanged.
+gives `wepp_forest_rs_261215.exe.json` and
+`wepp_forest_rs_261215_hill.exe.json`. Keep the Markdown filename unchanged.
 
 **WEPPpy integration is still pending.** Its current launcher passes the
 run file on standard input. The Rust CLI expects a subcommand and paths.
@@ -136,7 +176,7 @@ sidecars share the release and source identity. The name, role and hash
 are checked against each staged file. Identical executables may have the
 same SHA-256.
 
-| Information | Proposed source |
+| Information | Source |
 | --- | --- |
 | `binary_name`, `binary_role`, `sha256` | Final staged executable and its role, either `watershed` or `hillslope` |
 | `release_tag`, `source_repo`, `source_branch`, `source_commit`, `built_utc` | Release inputs, exact Git revision and UTC build time |
@@ -145,38 +185,25 @@ same SHA-256.
 | `features` | The built program's `capabilities --json` command and the [run-file specification](../docs/run-files/v1/README.md) |
 | `validation.release_notes` | Relative filename of the shared notes shipped in the bundle |
 
-After staging the two executable copies and the named notes, run the
-[sidecar writer](../tools/release_sidecars.py) on the target host. Supply
-the full revision, branch and UTC time recorded by the build. Use
-`--windows` for `.exe` artifacts. The script queries both staged programs,
-checks that their bytes and capabilities match, and refuses to overwrite
-metadata. Signing or stripping after this step invalidates the hashes.
-
-```sh
-python3 tools/release_sidecars.py "$bundle" "$tag" \
-  --commit "$source_commit" --branch "$source_branch" --built-utc "$built_utc"
-```
+The [candidate builder](../tools/release_candidate.py) calls the
+[sidecar writer](../tools/release_sidecars.py) on the native host.
+It queries both programs and verifies matching hashes and capabilities.
+It includes the license, notices, citation, attribution and dependency
+license texts. Each Actions artifact also contains `SHA256SUMS`,
+`qualification.json` and the numerical comparison CSVs outside the archive.
 
 Both `features` objects declare `run_file_format = "toml"`,
 `run_file_version = 1` (JSON integer) and `run_file_schemas` keyed by
 `binary_role`. See the [dispatch rules](../docs/run-files/v1/README.md#release-metadata-and-wepppy).
-The generator currently records the fields needed for this contract,
-identity, basic capabilities and notes. The optional DOI, toolchain and
-target extensions remain future work.
-
-Use `Cargo.toml` for options that change compilation. Derive capability
-values from the code that implements each feature. For example, report
-the HBP writer version separately from the versions the reader accepts,
-and distinguish hillslope chemistry from watershed chemistry. Check that
-both roles agree on HBP support, multi-OFE support, user-defined inputs and
-any declared soil input capacity. Use the Rust CLI's actual limits.
+The builder records `rustc`, `target` and `package_version` alongside
+the binary identity. Omit the optional DOI until it is verified.
 
 The qualification reference in both sidecars should look like this fragment.
 
 ```json
 {
   "validation": {
-    "release_notes": "wepp_forest_rs_261214_release_notes.md"
+    "release_notes": "wepp_forest_rs_261215_release_notes.md"
   }
 }
 ```
@@ -188,28 +215,41 @@ published results and distinguish later corrections.
 
 ## Preparing a release
 
-1. Choose a tag and source commit. Copy the [working draft](wepp_forest_rs_unreleased_release_notes.md)
-   to `release/wepp_forest_rs_<tag>_release_notes.md`. Replace the draft
-   status, identify the intended users and state what changed since the
-   previous release. Keep evidence for older revisions labeled. Link to
-   the tested commits so references work outside the checkout.
-2. Build and test the same source for each intended target. Record which
-   checks ran on each target, which were skipped and why. For numerical
-   changes, include units, worst daily differences and full-period totals.
-   Explain the implications for users who compare runs across versions.
-3. Stage the role files, finish any signing or stripping, then hash each
-   executable. Generate both sidecars from the final artifacts. Preserve
-   the authored notes. A future `cargo xtask release --tag <tag>` could
-   automate these steps after Cargo finishes linking.
-4. Unpack each candidate into a clean directory. Check names, roles, hashes,
-   matching identities, the shared notes link and executable permissions.
-   Run the sample with the packaged files and record the outcome. Keep the
-   previous bundle and its inputs available for rollback.
-5. Once Zenodo is enabled, [finalize the DOI](#future-source-archiving-with-zenodo)
-   before distributing the bundles. Include the notes with every target.
-   For a rollback, restore the previous pair with its matching sidecars
-   and notes. Regenerate passes and reports from day one when the format
-   or model state has changed.
+1. Review the native comparisons and the workspace package job. Record
+   the tested commit and the executable hashes. Keep the downloaded
+   candidates intact. Any change to the executable requires a new run.
+2. After the builds, author `release/wepp_forest_rs_<tag>_release_notes.md`
+   for all three targets. Include the source link, test outcomes, skipped
+   checks, units, limitations and migration guidance.
+3. In fresh staging copies, add the reviewed notes and replace the
+   candidate validation object in both JSON files with the notes reference
+   above. Preserve the original binary identity, target, toolchain and
+   build time. Complete the [archive record](#future-source-archiving-with-zenodo)
+   when available.
+4. Repackage, recompute archive checksums and test each extracted pair on
+   its native host. Verify hashes against the original qualification data,
+   executable permissions, JSON role names and the shared notes link.
+   Keep the previous bundle with its inputs. Regenerate passes and reports
+   from day one if the producer or input history changes.
+
+## Cargo package checks
+
+The three Apache-2.0 dependencies use Forest-specific registry names.
+In dependency order they are `wepp-forest-management-schema`,
+`wepp-forest-input-contract` and `wepp-forest-climate`. The final
+package is `wepp-forest-rs` (AGPL-3.0-only). All four target version
+1.0.0. Local paths serve workspace builds and exact version requirements
+serve registry builds. Run the same checks as CI from a clean checkout.
+
+```sh
+cargo fmt --all -- --check
+cargo package --workspace --locked
+cargo publish --workspace --locked --dry-run
+```
+
+The dry run verifies the packages together and stops before upload.
+Review each archive in `target/package` before publication. Keep
+prebuilt sidecars with the exact binaries they describe.
 
 ## Future source archiving with Zenodo
 
@@ -233,22 +273,3 @@ The concept DOI resolves to the latest version and can change where it points.
    Repeat the bundle checks and verify that each SHA-256 still matches the
    tested executable. The DOI identifies the shared source archive, while
    each hash identifies the exact executable.
-
-## Future CI and Cargo distribution
-
-**Platform builds.** Put the Rust target triple in the archive name, for
-example `wepp_forest_rs_261214-x86_64-unknown-linux-gnu.tar.gz`. Keep each
-target in its own staging directory so the role filenames stay stable.
-Collect native smoke tests for Linux, macOS and Windows separately. Record
-any build-only targets explicitly in the shared notes. Finalize those notes
-once the results are in, then bundle the same file for each target.
-
-**Cargo releases.** Keep the Cargo package name `wepp-forest-rs` and its
-semantic version distinct from the dated artifact tag. Map both to a single
-source commit in the release notes. The [root manifest](../Cargo.toml)
-currently disables publication and uses local openWEPP dependencies.
-The [climate adapter](../third_party/openwepp/crates/openwepp-climate-runtime-adapter/Cargo.toml)
-also disables publication. Resolve [registry dependencies](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#local-paths-in-published-crates)
-and test the packaged source in a clean environment before enabling
-publication. A locally compiled executable has its own hash. Keep the
-prebuilt bundle's sidecars with the binaries they describe.
