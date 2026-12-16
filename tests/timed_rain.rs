@@ -109,7 +109,7 @@ fn row(csv: &str, key: &str) -> Vec<f64> {
         .collect()
 }
 
-fn only_hour(trace: &str, field: &str, hour: usize) {
+fn only_hour(trace: &str, field: &str, hour: usize) -> f64 {
     let bins: Vec<f64> = trace
         .split_once(field)
         .unwrap()
@@ -128,6 +128,7 @@ fn only_hour(trace: &str, field: &str, hour: usize) {
             assert_eq!(*x, 0.);
         }
     }
+    bins[hour]
 }
 
 #[test]
@@ -256,4 +257,63 @@ fn reject_ambiguous_or_invalid_forcing_before_any_rows() {
             "{error}"
         );
     }
+}
+
+fn value(trace: &str, field: &str) -> f64 {
+    trace
+        .split_once(field)
+        .unwrap()
+        .1
+        .split([',', ' ', '\n', ']'])
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap()
+}
+
+#[test]
+fn mr07_retained_water_reaches_dry_soil_once_and_survives_the_final_report() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let mut events = deck(dir, false, false);
+    // Keep Grand Lake's soil and roughness, reduce the grade to retain water.
+    fs::write(
+        dir.join("p1.slp"),
+        "97.5\n1\n180 10.0\n2 20.0\n0, 0.01 1, 0.01\n",
+    )
+    .unwrap();
+    for day in [59, 365] {
+        writeln!(events,"\n[[inputs.rain_events]]\nstart_day = {day}\nstart_s = 84600\nduration_s = 1800\ndepth_mm = 40").unwrap();
+    }
+    let (csv, wet) = run(dir, &events, &["--trace", "1", "59"]);
+    let (replay, dry) = run(dir, &events, &["--trace", "1", "60"]);
+    let (plain, terminal) = run(dir, &events, &[]);
+    assert_eq!(csv, replay);
+    assert_eq!(csv, plain);
+    assert_eq!(terminal.lines().count(), 1);
+    assert!(terminal.contains("pending_rain_m=0 "));
+    let retained = value(&wet, "retained_m=");
+    assert!(retained > 0.);
+    assert_eq!(value(&terminal, "retained_m="), retained);
+    assert_eq!(value(&dry, "retained_m: "), retained);
+    assert_eq!(value(&dry, "retained_m="), 0.);
+    assert!(
+        (only_hour(&dry, "hourly_soil_m=[", 0) - retained).abs()
+            <= f64::from(f32::EPSILON) * retained
+    );
+    let soil = only_hour(&wet, "hourly_soil_m=[", 23);
+    let input = row(&csv, "1,1,59,");
+    let next = row(&csv, "1,1,60,");
+    // Net rain, direct runoff, retained depth and soil entry. Include
+    // REAL unit conversions and the serialized daily depths.
+    let accounted = 1000. * (value(&wet, "interception_m=") + soil + retained) + input[4];
+    assert!((accounted - input[8]).abs() <= 8. * f64::from(f32::EPSILON) * input[8]);
+    assert_eq!((next[3], next[4], next[8]), (0., 0., 0.));
+    let change = next[7] - input[7] + next[6] + next[10] + next[11] + next[12];
+    // 24 hourly updates of each of three layers plus output conversions.
+    assert!(
+        (change - 1000. * retained).abs() <= (24. * 3. + 8.) * f64::from(f32::EPSILON) * next[7]
+    );
+    let (_, daily) = run(dir, &events.replace("hourly", "daily"), &[]);
+    assert!(daily.is_empty());
 }

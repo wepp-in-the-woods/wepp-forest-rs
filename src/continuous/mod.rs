@@ -1263,8 +1263,34 @@ fn simulate(
             } else {
                 d.stmget_peak_m_s
             };
-            let solve = |flow_length, flow_alpha| {
-                if maximum_intensity > transfer.conductivity / effective {
+            let opening = state.event.surface;
+            let mut timed_day = None;
+            // Only commit the accepted contour or field solve. An overtopped
+            // contour retries with different hydraulics from the same state.
+            let mut solve = |flow_length, flow_alpha| {
+                if hourly_balance
+                    && (timed.is_some() || opening.active())
+                    && (!melt_event || natural == 0.)
+                    && furrow.applied == 0.
+                {
+                    let (day, rows, storm, q) = hourly::Timed::solve(
+                        opening,
+                        event::ponding::Plane {
+                            ks: f64::from(transfer.conductivity / effective),
+                            suction: f64::from((transfer.suction / effective).max(0.)),
+                            depression: f64::from(depression),
+                            length: flow_length,
+                            alpha: flow_alpha,
+                        },
+                        transfer.storage / effective,
+                        transfer.percolation / effective,
+                        timed.map_or(0., |rain| rain.start_s),
+                        &shape,
+                        throughfall,
+                    );
+                    timed_day = Some(day);
+                    Ok((rows, storm, q))
+                } else if maximum_intensity > transfer.conductivity / effective {
                     event::solve_plane(
                         &shape,
                         duration,
@@ -1282,7 +1308,7 @@ fn simulate(
                 }
             };
             let routed_row = if let Some(row) = contour {
-                row.route(&surface, *inverse_origin, melt_event, solve)?
+                row.route(&surface, *inverse_origin, melt_event, &mut solve)?
             } else {
                 None
             };
@@ -1299,6 +1325,10 @@ fn simulate(
                 *routing_spacing = spacing;
                 solve(effective, equivalent_alpha)?
             };
+            if let Some(day) = &timed_day {
+                state.event.surface = day.closing;
+            }
+            let released = opening.retained_m - state.event.surface.retained_m;
             // IRS clears P and interval rainfall on a locally dry plane,
             // leaving the preceding IDAT duration available to ROCHEK.
             if event_liquid > 0. {
@@ -1306,10 +1336,11 @@ fn simulate(
             }
             if storm == 0. && prior_length > 0. && transfer.storm_duration > 0. && suction > 0. {
                 let time = transfer.storm_duration * ks / suction;
-                let potential = (suction
-                    * (time + (2. * time).sqrt() - 0.02987 * time.powf(0.7913))
-                    + depression)
-                    * length;
+                // ROCHEK can credit only unoccupied local depressions.
+                let free = (depression - opening.retained_m as f32).max(0.);
+                let potential =
+                    (suction * (time + (2. * time).sqrt() - 0.02987 * time.powf(0.7913)) + free)
+                        * length;
                 let available = transfer.surface_volume + runon_supply * length;
                 q = ((available - potential) / effective).max(0.);
                 if available < potential {
@@ -1326,7 +1357,14 @@ fn simulate(
                 }
             }
             let storm_volume = q * effective;
-            let fin = throughfall + (transfer.storm_volume - storm_volume) / length;
+            let fin = if let Some(day) = &timed_day
+                && prior_length == 0.
+            {
+                // Avoid cancellation when nearly all net rain is retained.
+                day.partition.soil.iter().sum()
+            } else {
+                throughfall + (transfer.storm_volume - storm_volume) / length + released as f32
+            };
             let mut tile = 0.;
             let mut lateral = 0.;
             let mut deep = 0.;
@@ -1369,7 +1407,33 @@ fn simulate(
                     hourly::Clock::Elapsed(timed.map_or(0., |rain| rain.start_s))
                 };
                 let direct = storm_volume / length;
-                let split = if furrow.applied > 0. {
+                let connect = |local: hourly::Partition, duration, clock, available| {
+                    local.connected(
+                        &rows,
+                        duration,
+                        clock,
+                        available,
+                        transfer.direct_m2.map(|x| x / f64::from(length)),
+                        transfer
+                            .hourly_return_volume
+                            .map(|v| return_fraction * f64::from(v) / f64::from(area)),
+                        funded,
+                        fin,
+                        direct,
+                    )
+                };
+                let split = if let Some(day) = timed_day {
+                    if prior_length > 0. {
+                        connect(
+                            day.partition,
+                            86400.,
+                            hourly::Clock::Elapsed(0.),
+                            Some(day.available),
+                        )
+                    } else {
+                        Ok(day.partition)
+                    }
+                } else if furrow.applied > 0. {
                     hourly::Partition::furrow(
                         application.furrow.unwrap().start,
                         furrow.supply_seconds,
@@ -1395,22 +1459,12 @@ fn simulate(
                         )
                     };
                     local.and_then(|local| {
-                        local.connected(
-                            &rows,
-                            duration,
-                            if melt_event {
-                                hourly::Clock::Melt(&transfer.melt_volume)
-                            } else {
-                                clock
-                            },
-                            transfer.direct_m2.map(|x| x / f64::from(length)),
-                            transfer
-                                .hourly_return_volume
-                                .map(|v| return_fraction * f64::from(v) / f64::from(area)),
-                            funded,
-                            fin,
-                            direct,
-                        )
+                        let connected_clock = if melt_event {
+                            hourly::Clock::Melt(&transfer.melt_volume)
+                        } else {
+                            clock
+                        };
+                        connect(local, duration, connected_clock, None)
                     })
                 } else {
                     hourly::Partition::new(
@@ -1433,11 +1487,16 @@ fn simulate(
             } else {
                 None
             };
-            if timed.is_some()
+            if (timed.is_some() || opening.active())
                 && trace == Some((year, julian))
                 && let Some(p) = &partition
             {
                 eprintln!("ofe={} hourly_net_rain_m={:?}", index + 1, p.rain);
+                eprintln!(
+                    "ofe={} opening_surface={opening:?} hourly_soil_m={:?}",
+                    index + 1,
+                    p.soil
+                );
             }
             let substeps = if hourly_balance { 24 } else { 1 };
             for hour in 0..substeps {
@@ -1763,6 +1822,7 @@ fn simulate(
             annual_state.water_stress = water.stress;
             ep = water.et;
             let closing = f64::from(column.total())
+                + state.event.surface.retained_m
                 + f64::from(pack.swe())
                 + f64::from(annual_state.carry)
                 + f64::from(frost.as_ref().map_or(0., frost::Frost::thaw_storage));

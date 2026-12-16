@@ -36,6 +36,7 @@ pub(super) struct EventState {
     clock_s: f64,
     next: usize,
     pending: Vec<Pending>,
+    pub surface: crate::event::ponding::Ponding,
 }
 
 #[derive(Debug, PartialEq)]
@@ -60,6 +61,7 @@ impl EventState {
             clock_s: 0.,
             next: 0,
             pending: Vec::new(),
+            surface: Default::default(),
         }
     }
 
@@ -86,7 +88,7 @@ impl EventState {
         for p in &self.pending {
             end_s = end_s.min(p.end_s);
         }
-        let scheduled = self.unfinished();
+        let scheduled = !self.pending.is_empty();
         let mut depth_m = 0.;
         self.pending.retain_mut(|p| {
             let input = series.0[p.source];
@@ -112,13 +114,20 @@ impl EventState {
         let pending_m: f64 = self.pending.iter().fold(0., |sum, p| sum + p.remaining_m);
         writeln!(
             out,
-            "hill={hill} ofe={} event_clock_s={} next_input={} pending_rain_m={} sources={:?}",
-            self.receiver, self.clock_s, self.next, pending_m, self.pending
+            "hill={hill} ofe={} event_clock_s={} next_input={} pending_rain_m={} sources={:?} front_m={} ponded={} retained_m={}",
+            self.receiver,
+            self.clock_s,
+            self.next,
+            pending_m,
+            self.pending,
+            self.surface.front_m,
+            self.surface.ponded,
+            self.surface.retained_m
         )
     }
 
     pub fn unfinished(&self) -> bool {
-        !self.pending.is_empty()
+        !self.pending.is_empty() || self.surface.active()
     }
 
     pub fn day(&mut self, series: &Series, index: usize) -> Result<Option<TimedRain>, String> {
@@ -294,6 +303,104 @@ pub(super) fn weather(input: SharedClimateDailyForcing, rain: Option<&TimedRain>
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reports_bracket_onset_and_filling() {
+        use crate::event::ponding::Plane;
+        let k = 2f64.powi(-20);
+        for (suction, depression, threshold) in [(64. * k, 0., 32.), (0., 64. * k, 64.)] {
+            let plane = Plane {
+                ks: k,
+                suction,
+                depression,
+                length: 1.,
+                alpha: 1.,
+            };
+            for stop in [threshold - 1., threshold, threshold + 1.] {
+                let mut state = EventState::new(1);
+                let mut whole = state.surface;
+                let start = DAY - stop;
+                let series = Series(vec![pulse(start, start + 120., 2. * k * 120. * 1000.)]);
+                state.step(&series, start);
+                let water = state.step(&series, DAY).depth_m;
+                state.surface.step(plane, stop, water, false, 2.);
+                whole.step(plane, stop, water, false, 2.);
+                let snapshot = state.clone();
+                state.report(1, &mut std::io::sink()).unwrap();
+                assert_eq!(state, snapshot);
+                assert_eq!(state.surface, whole);
+                let end = start + 120.;
+                let water = state.step(&series, end).depth_m;
+                assert_eq!(
+                    state.surface.step(plane, end - DAY, water, false, 2.),
+                    whole.step(plane, end - DAY, water, false, 2.)
+                );
+                assert_eq!(state.surface, whole);
+            }
+        }
+    }
+
+    #[test]
+    fn mr07_reports_during_ponding_drainage_and_recovery() {
+        use crate::event::ponding::Plane;
+        // Two dry minutes with retained water, a new burst, a gap long
+        // enough to empty the store and finally a fully recovered burst.
+        let series = Series(vec![
+            pulse(84600., 88200., 80.),
+            pulse(88320., 88380., 2.),
+            pulse(90000., 90060., 2.),
+        ]);
+        for (suction, depression) in [(0.01, 0.), (0., 0.), (0., 0.001), (0.01, 0.001)] {
+            let p = Plane {
+                ks: 1e-6,
+                suction,
+                depression,
+                length: 1.,
+                alpha: 1.,
+            };
+            let run = |report| {
+                let mut state = EventState::new(1);
+                state.step(&series, 84600.);
+                let mut history = vec![];
+                for end in (84660..=91800).step_by(60) {
+                    let rain = state.step(&series, f64::from(end)).depth_m;
+                    let opening = state.surface.retained_m;
+                    let flux = state.surface.step(p, 60., rain, rain == 0., 2.);
+                    let supply = opening + rain;
+                    let recession = flux.excess - flux.runoff;
+                    assert!(recession >= 0. && flux.runoff >= 0.);
+                    // Supply addition, two differences and three fluxes.
+                    assert!(
+                        (supply - state.surface.retained_m - flux.entry - recession - flux.runoff)
+                            .abs()
+                            <= 6. * f64::EPSILON * supply
+                    );
+                    if report {
+                        let before = state.clone();
+                        state.report(1, &mut std::io::sink()).unwrap();
+                        assert_eq!(state, before);
+                    }
+                    if end == 86400 {
+                        assert!(state.surface.ponded);
+                        assert_eq!(state.surface.retained_m, depression);
+                    }
+                    if end == 88260 && depression > 0. {
+                        assert!(
+                            state.surface.retained_m > 0. && state.surface.retained_m < depression
+                        );
+                    }
+                    if end == 90000 || end == 91800 {
+                        assert!(!state.unfinished());
+                    }
+                    history.push((flux, state.clone()));
+                }
+                history
+            };
+            let whole = run(false);
+            let split = run(true);
+            assert_eq!(whole[30], split[30]);
+            assert_eq!(whole, split);
+        }
+    }
 
     fn pulse(start_s: f64, end_s: f64, mm: f64) -> Pulse {
         Pulse {

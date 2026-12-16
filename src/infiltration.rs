@@ -12,24 +12,38 @@ pub fn cumulative_infiltration_m(time_s: f32, previous_m: f32, ks_m_s: f32, suct
         return 0.0;
     }
 
-    let gravity_m = f64::from(time_s) * f64::from(ks_m_s);
-    let suction = f64::from(suction_m);
-    // Invert F - suction*log(1+F/suction) = Ks*t. The series preserves
-    // the quadratic term for very shallow fronts in frozen soil.
-    let residual = |depth: f64| {
-        let x = depth / suction;
-        let integral = if x < 1e-3 {
+    ponded_depth(
+        f64::from(time_s) * f64::from(ks_m_s),
+        f64::from(previous_m),
+        f64::from(suction_m),
+    ) as f32
+}
+
+/// Integrated Green-Ampt driving depth (m). Timed rain resumes from the
+/// wetting front itself, including after a change in suction or conductivity.
+pub(crate) fn integral(depth: f64, suction: f64) -> f64 {
+    if suction <= 0. {
+        return depth;
+    }
+    let x = depth / suction;
+    suction
+        * if x < 1e-3 {
             x * x * (0.5 - x * (1. / 3. - x * (0.25 - x / 5.)))
         } else {
             x - x.ln_1p()
-        };
-        gravity_m - suction * integral
-    };
+        }
+}
+
+pub(crate) fn ponded_depth(gravity_m: f64, previous_m: f64, suction: f64) -> f64 {
+    if suction <= 0. {
+        return gravity_m;
+    }
+    let residual = |depth| gravity_m - integral(depth, suction);
     let mut lower = 0.;
     let mut upper = if previous_m <= 0. {
         gravity_m + suction
     } else {
-        f64::from(previous_m)
+        previous_m
     };
     upper = upper.max(1.0e-9);
     for _ in 0..60 {
@@ -39,7 +53,7 @@ pub fn cumulative_infiltration_m(time_s: f32, previous_m: f32, ks_m_s: f32, suct
         upper = 2.0 * upper + 1.0e-9;
     }
     if residual(upper) > 0.0 {
-        return upper as f32;
+        return upper;
     }
     for _ in 0..80 {
         let mid = 0.5 * (lower + upper);
@@ -52,7 +66,7 @@ pub fn cumulative_infiltration_m(time_s: f32, previous_m: f32, ks_m_s: f32, suct
             break;
         }
     }
-    (0.5 * (lower + upper)) as f32
+    0.5 * (lower + upper)
 }
 
 #[cfg(test)]

@@ -1,18 +1,149 @@
 //! Hourly water supplied to erosion. WB16 from openWEPP ce22bcd,
 //! crates/openwepp-hillslope-orchestrator/src/direct_runtime/runoff.rs.
 //! Forest GRNA/DEPSTO/QINF own the daily partition. All depths are metres.
-use crate::event::Row;
+use crate::event::{
+    Row,
+    ponding::{Plane, Ponding},
+};
 
 pub(super) const HOUR: f64 = 3600.;
 const N: usize = 24;
 type Bins = [f64; N];
 
+#[derive(Default)]
 pub(super) struct Partition {
     pub soil: [f32; N],
     pub direct: Bins,
     pub rain: Bins,
     // Local excess alone enables rainfall-driven interrill detachment.
     excess: Bins,
+}
+
+// For a connected plane, the equivalent runoff is allocated downstream
+// from available water (after local storage). Keep actual net rainfall
+// separate for erosion. Each OFE owns just its local depression.
+pub(super) struct Timed {
+    pub closing: Ponding,
+    pub partition: Partition,
+    pub available: Bins,
+}
+
+impl Timed {
+    #[allow(clippy::too_many_arguments)]
+    pub fn solve(
+        mut surface: Ponding,
+        plane: Plane,
+        storage: f32,
+        percolation: f32,
+        start: f32,
+        shape: &[(f32, f32)],
+        throughfall: f32,
+    ) -> (Self, Vec<Row>, f32, f32) {
+        // Use GRNA's minute grid for short storms at every duration.
+        // Stop also at every rate change. A report never selects a grid.
+        const MINUTE: f64 = 60.;
+        const DAY: f64 = HOUR * N as f64;
+        let origin = f64::from(start);
+        // Adding the rounded relative time back in binary64 may put
+        // the final endpoint a fraction of a REAL ulp beyond midnight.
+        let endpoint = |s| (origin + f64::from(s)).min(DAY);
+        let mut last = origin;
+        let mut gross = 0.;
+        let mut last_wet = 0.;
+        for &(end, rate) in shape {
+            let stop = endpoint(end);
+            gross += (stop - last) * f64::from(rate);
+            if rate > 0. {
+                last_wet = stop;
+            }
+            last = stop;
+        }
+        // IDAT takes the leading water once. Use WATBAL's compensated
+        // remainder, even when the rounded interception equals all rain.
+        let mut net = f64::from(throughfall.max(0.));
+        let mut loss = (gross - net).max(0.);
+        let mut room = f64::from(storage);
+        let mut rows = vec![Row::default()];
+        let mut t = 0.;
+        let mut partition = Partition::default();
+        let mut available = [0.; N];
+        let (mut rain, mut entry, mut excess, mut runoff) = (0., 0., 0., 0.);
+        let mut periods = usize::from(surface.ponded);
+        let forcing = shape.iter().map(|&(s, r)| (endpoint(s), f64::from(r)));
+        for (stop, rate) in std::iter::once((origin, 0.))
+            .chain(forcing)
+            .chain([(DAY, 0.)])
+        {
+            while t < stop {
+                if rate == 0. && !surface.active() {
+                    // Drainage can restore depleted room during a gap.
+                    if room < f64::from(storage) {
+                        room = (room + f64::from(percolation) * (stop - t)).min(f64::from(storage));
+                    }
+                    t = stop;
+                    if t < DAY && rows.last().unwrap().time != t as f32 {
+                        rows.push(Row {
+                            time: t as f32,
+                            ..*rows.last().unwrap()
+                        });
+                    }
+                    break;
+                }
+                let h = (t / HOUR) as usize;
+                let end = stop.min(((t / MINUTE).floor() + 1.) * MINUTE);
+                let dt = end - t;
+                let raw = rate * dt;
+                let take = raw.min(loss);
+                loss -= take;
+                let water = if end == last_wet {
+                    net
+                } else {
+                    (raw - take).min(net)
+                };
+                net -= water;
+                let ponded = surface.ponded;
+                room += f64::from(percolation) * dt;
+                let flux = surface.step(plane, dt, water, rate == 0., room);
+                let recession = flux.excess - flux.runoff;
+                room = (room - flux.entry - recession).max(0.);
+                partition.rain[h] += water;
+                partition.direct[h] += flux.runoff;
+                available[h] += flux.entry + flux.excess;
+                rain += water;
+                entry += flux.entry;
+                excess += flux.excess;
+                runoff += flux.runoff;
+                periods += usize::from(!ponded && surface.ponded);
+                rows.last_mut().unwrap().rainfall_rate = (water / dt) as f32;
+                rows.push(Row {
+                    time: end as f32,
+                    liquid: rain as f32,
+                    infiltration: entry as f32,
+                    excess: excess as f32,
+                    ponding_periods: periods,
+                    ..Default::default()
+                });
+                t = end;
+            }
+        }
+        // Canopy carry on a rainless date has no storm clock.
+        for (h, supply) in available.iter_mut().enumerate() {
+            *supply += net / N as f64;
+            partition.rain[h] += net / N as f64;
+            partition.soil[h] = (*supply - partition.direct[h]).max(0.) as f32;
+            partition.excess[h] = partition.direct[h].min(partition.rain[h]);
+        }
+        (
+            Self {
+                closing: surface,
+                partition,
+                available,
+            },
+            rows,
+            excess as f32,
+            runoff as f32,
+        )
+    }
 }
 
 // Rain uses seconds from storm start, melt uses the compressed DISAG
@@ -254,13 +385,15 @@ impl Partition {
         rows: &[Row],
         duration: f32,
         clock: Clock,
+        available: Option<Bins>,
         entering: Bins,
         funded: Bins,
         funded_depth: f64,
         fin: f32,
         runoff: f32,
     ) -> Result<Self, &'static str> {
-        let supply: Bins = std::array::from_fn(|i| self.rain[i] + entering[i]);
+        let local = available.unwrap_or(self.rain);
+        let supply: Bins = std::array::from_fn(|i| local[i] + entering[i]);
         let mut excess = [0.; N];
         for pair in rows.windows(2) {
             clock.deposit(
@@ -279,7 +412,7 @@ impl Partition {
         // Prefer the surviving runon and local excess. Any additional
         // equivalent-plane excess draws from remaining wet-hour supply.
         let desired = f64::from(runoff) - funded_depth;
-        let preferred: Bins = std::array::from_fn(|i| entering[i] + excess[i].min(self.rain[i]));
+        let preferred: Bins = std::array::from_fn(|i| entering[i] + excess[i].min(local[i]));
         let first = preferred.iter().sum::<f64>();
         if first > 0. {
             direct = rescale(preferred, desired.max(0.).min(first))?;
@@ -339,6 +472,51 @@ impl Flow {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn timed_daily_buffers_can_be_dropped_during_ponding() {
+        // Same minute endpoints, including 30 dry minutes. Compare to one
+        // solve without a day boundary, with fixed soil and no interception.
+        for (suction, depression) in [(0.01, 0.), (0., 0.), (0., 0.001), (0.01, 0.001)] {
+            let p = Plane {
+                ks: 1e-6,
+                suction,
+                depression,
+                length: 1.,
+                alpha: 1.,
+            };
+            let solve = |state, start, n| {
+                let shape: Vec<_> = (1..=n).map(|i| (i as f32 * 60., 0.08 / 3600.)).collect();
+                Timed::solve(state, p, 2., 0., start, &shape, 0.08 * (n as f32 / 60.))
+            };
+            let (whole, rows, storm, q) = solve(Ponding::default(), 0., 60);
+            let (first, left, a, qa) = solve(Ponding::default(), 84600., 30);
+            let (second, right, b, qb) = solve(first.closing, 0., 30);
+            assert_eq!(second.closing, whole.closing);
+            assert_eq!(whole.closing, Ponding::default());
+            // Allow four REAL roundings for each cumulative comparison.
+            let check =
+                |x: f32, y: f32| assert!((x - y).abs() <= 4. * f32::EPSILON * 0.08, "{x} vs {y}");
+            check(a + b, storm);
+            check(qa + qb, q);
+            let midnight = left.last().unwrap();
+            assert_eq!(midnight.time, 86400.);
+            assert_eq!(right[1].time, 60.);
+            assert_eq!(rows.len(), 30 + right.len());
+            for (full, split) in rows[30..].iter().zip(right.iter()) {
+                assert_eq!(full.time, 1800. + split.time);
+                check(full.excess, midnight.excess + split.excess);
+                check(
+                    full.infiltration,
+                    midnight.infiltration + split.infiltration,
+                );
+                check(full.liquid, midnight.liquid + split.liquid);
+            }
+            check(
+                whole.partition.soil.iter().sum(),
+                first.partition.soil[23] + second.partition.soil[0],
+            );
+        }
+    }
 
     fn dry() -> Partition {
         Partition::new(&[], &[], 0., 0., 0., 0., Clock::Elapsed(0.)).unwrap()
@@ -355,6 +533,7 @@ mod tests {
                     &[],
                     0.,
                     Clock::Elapsed(0.),
+                    None,
                     incoming,
                     [0.; N],
                     0.,
@@ -382,6 +561,7 @@ mod tests {
                 &[],
                 0.,
                 Clock::Elapsed(0.),
+                None,
                 [0.; N],
                 returns,
                 0.03125,
