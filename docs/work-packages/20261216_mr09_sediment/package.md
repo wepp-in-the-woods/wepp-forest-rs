@@ -3,8 +3,8 @@
 **Hourly timed rain verified · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [MR-19](../20261216_mr19_event_state/package.md) · [Requirements](../../requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation)
 
 **Handoff** — Preserve [the interval budgets](intervals.csv) and dry-hour
-checks for [MR-03](../20261216_mr03_mr04_irrigation/package.md). [MR-19 remains open](../20261216_mr19_event_state/package.md#acceptance-review)
-for the furrow tail. Keep pass admission under MR-05–06 and the
+checks for [MR-03](../20261216_mr03_mr04_irrigation/package.md). [MR-19](../20261216_mr19_event_state/package.md#acceptance-review)
+now includes the verified dry furrow tail. Keep pass admission under MR-05–06 and the
 [downstream findings](#grand-lake) under MR-10–12. Native Forest changes
 remain deferred.
 

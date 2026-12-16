@@ -4,8 +4,8 @@
 
 **Handoff** — [MR-09](../20261216_mr09_sediment/package.md#connected-histories)
 now processes both dry-hour outlets, preserving the water results below.
-Keep the analytical controls for MR-03. [MR-19](../20261216_mr19_event_state/package.md#acceptance-review)
-remains open for the furrow tail. The measurements below describe the
+[MR-19](../20261216_mr19_event_state/package.md#acceptance-review)
+also verifies the separate MR-03 furrow recession. The measurements below describe the
 MR-08 revision. Track thresholds under MR-05–06 and channel timing and
 residuals under MR-10–12. Native Forest changes remain deferred.
 

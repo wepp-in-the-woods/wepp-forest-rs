@@ -4,10 +4,10 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Reproduced | [MR-03 and MR-04 irrigation](20261216_mr03_mr04_irrigation/package.md) | Carry the dry-day furrow tail and sediment first. Account separately for unapplied sprinkler water. |
-| Open | [MR-19 persistent event state](20261216_mr19_event_state/package.md#acceptance-review) | Carry the MR-03 furrow tail and sediment through a dry date. Repeat the first interval and recovery checks. |
-| Architecture in progress | [Midnight rollover](20261216_midnight_rollover/package.md) | Resolve winter and irrigation timing, pass admission and channel arrival timing. |
-| Hourly timed rain verified | [MR-09 sediment continuity](20261216_mr09_sediment/package.md) | Preserve five-class balances and rill state for MR-03. Trace early channel sediment under MR-10–12. |
+| Verified in supported schedules | [MR-03 and MR-04 irrigation](20261216_mr03_mr04_irrigation/package.md#verified-irrigation) | Preserve the P2 and terminal controls. Review the changed furrow sediment yields against field evidence. |
+| Verified for hillslope acceptance cases | [MR-19 persistent event state](20261216_mr19_event_state/package.md#acceptance-review) | Retain the uninterrupted, read-only and terminal comparisons. |
+| In progress | [Midnight rollover](20261216_midnight_rollover/package.md) | Resolve winter timing, pass admission and channel arrivals. |
+| Hourly timed rain verified | [MR-09 sediment continuity](20261216_mr09_sediment/package.md) | Trace early channel sediment under MR-10–12 and detachment dates under MR-14. |
 | Hourly timed rain verified | [MR-08 recession and runon](20261216_mr08_recession/package.md) | Preserve the analytical and connected water balances. |
 | Hourly timed rain verified | [MR-07 ponding and depression storage](20261216_mr07_ponding/package.md) | Keep the independent front and storage checks with MR-08. |
 | Verified | [1.0.0 candidate builds](20261215_release_builds/package.md) | Review the [candidate notes](../../release/wepp_forest_rs_261215_release_notes.md) and the Grand Lake water residual before publication. |

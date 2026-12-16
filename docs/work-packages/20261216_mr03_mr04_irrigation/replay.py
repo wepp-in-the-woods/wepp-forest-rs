@@ -23,14 +23,14 @@ def real(token):
 
 def overlap(trace):
     event = trace.split("Event { applied: ", 1)[1].split(" }", 1)[0]
-    fields = dict(item.split(": ") for item in event.split(", ")[1:])
+    fields = dict(item.split(": ") for item in event.split(", outline:")[0].split(", ")[1:])
     start, duration, depth = (real(fields[k]) for k in ("arrival", "duration", "runoff"))
     today = depth * min(duration, max(0, 86400 - start)) / duration
     print(f"  uniform tail from {start:.6f} s for {duration:.6f} s,"
           f" D {1000*today:.6f} mm, D+1 {1000*(depth-today):.6f} mm")
 
 
-def replay(binary, output, name):
+def replay(binary, output, name, daily):
     root = output / name
     if name in TRIALS:
         system, supply = TRIALS[name]
@@ -41,7 +41,10 @@ def replay(binary, output, name):
         shutil.copytree(ARCHIVE / name, root)
     subprocess.run([sys.executable, "tools/convert_run.py", root / "p2.run"],
                    stdout=subprocess.DEVNULL, check=True)
-    command = [binary, "run", root / "p2.run.toml"]
+    deck = root / "p2.run.toml"
+    if daily:
+        deck.write_text(deck.read_text().replace('water_balance = "hourly"', 'water_balance = "daily"'))
+    command = [binary, "run", deck]
     result = subprocess.run(command, capture_output=True)
     (root / "daily.csv").write_bytes(result.stdout)
     (root / "stderr.txt").write_bytes(result.stderr)
@@ -69,10 +72,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="new directory for decks, daily CSVs and traces")
     parser.add_argument("--binary", type=Path, default=Path("target/release/wepp-forest-rs"))
+    parser.add_argument("--daily", action="store_true")
     args = parser.parse_args()
     args.output.mkdir()
     for system in ("furrow", "sprinkler"):
         for schedule in ("fixed", "depletion", "both"):
-            replay(args.binary, args.output, f"{system}-{schedule}")
+            replay(args.binary, args.output, f"{system}-{schedule}", args.daily)
     for trial in TRIALS:
-        replay(args.binary, args.output, trial)
+        replay(args.binary, args.output, trial, args.daily)

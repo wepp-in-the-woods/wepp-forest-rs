@@ -78,9 +78,16 @@ uses disposition dates for detachment. Preserve physical gross dates
 in Parquet. Track the [early routed sediment and residual](../20261216_mr09_sediment/package.md#grand-lake)
 under MR-10–12.
 
-**Next action** — [MR-19 remains open](../20261216_mr19_event_state/package.md#acceptance-review).
-Use the [irrigation package](../20261216_mr03_mr04_irrigation/package.md)
-for MR-03 and MR-04. Resolve receiving-hour winter phase under MR-02. Independently trace
+## Irrigation and event state
+
+[MR-03 and MR-04](../20261216_mr03_mr04_irrigation/package.md#verified-irrigation)
+verify steady furrow recession, five-class carry and interrupted sprinkler
+requests. The [MR-19 review](../20261216_mr19_event_state/package.md#acceptance-review)
+closes the specified hillslope checks. Before release review the large
+change in absolute furrow yields under the transient transport model.
+
+**Next action** — Resolve receiving-hour winter phase under MR-02.
+Independently trace
 MR-05 through the pass reader with 1.5 mm on one date and 0.75 mm on
 each of two dates at fixed area and sediment concentration.
 

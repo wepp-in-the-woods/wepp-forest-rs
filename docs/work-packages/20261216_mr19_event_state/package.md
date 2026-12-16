@@ -1,15 +1,19 @@
 # MR-19 · Persistent event state
 
-**Hourly timed rain and sediment verified, MR-19 open · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#persistent-event-state)
+**MR-19 closed for the specified hillslope controls · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#persistent-event-state)
 
-**Next action** — Carry the [MR-03 furrow recession](../20261216_mr03_mr04_irrigation/package.md)
-and its sediment onto a dry day. Repeat the first-interval and recovery
-comparisons before closing MR-19.
+**Handoff** — Preserve the [irrigation controls](../20261216_mr03_mr04_irrigation/package.md#verified-irrigation)
+with the rain, ponding, runon and sediment controls. Winter phase,
+pass thresholds, channel continuity and field validation remain separate.
 
 ## Acceptance review
 
-Reviewed the [acceptance test and closeout rules](../../requirements/midnight-rollover.md#acceptance-test-for-mr-19)
-at Rust `96ec80c` with the additional width regression at `143ac0d`.
+At Rust `058ec635d1df60305aa871b8425a9b680a039f8d` the
+[acceptance test and closeout checks](../../requirements/midnight-rollover.md#acceptance-test-for-mr-19)
+pass for the specified hillslope cases. This supersedes the open decision
+at `143ac0d`. That revision still charged all 6 mm to the first date at
+84,600 s. The [historical probe](../20261216_mr03_mr04_irrigation/probe.sh)
+retains the failure.
 
 | Criterion | Evidence and disposition |
 | --- | --- |
@@ -19,7 +23,16 @@ at Rust `96ec80c` with the additional width regression at `143ac0d`.
 | Dry-date sediment and water transfers | [MR-09](../20261216_mr09_sediment/package.md#connected-histories) passes on rain recession. Both connected histories preserve MR-08 water. Five-class mobile, bed and link budgets close through the first dry hour. Further tests cover a second dry hour, simultaneous arrivals, reinfiltration, unequal widths and ±1 s about midnight. |
 | Completion and terminal stocks | Passed on timed rain. The fronts recover, mobile water and sediment and incoming transfers drain, and credited beds remain. [Executable controls](../../../tests/timed_rain.rs) retain real leap day, day 366 and January 1, plus separate final pending rain, water, mobile kg and pending kg without pulling them forward. No continuous restart interface exists to compare. |
 | Numerical and replay checks | [MR-09 verification](../20261216_mr09_sediment/package.md#verification) covers full single, connected and routed histories, within-day and cross-date storms, adjusted shear neighbors, precision bounds, daily controls and pass readback. Paired HBP dates detachment at disposition. MR-05–06 and MR-10–14 remain separate. |
-| Dry-day **furrow** tail with sediment | **Fails MR-03.** In a scratch export of the revised solver, append the unchanged `rollover_probe_furrow` test from the [campaign probe](../20261216_midnight_rollover/probe.sh) to hourly.rs and run `cargo test --locked --lib rollover_probe_furrow -- --nocapture`. The 82,799 and 82,800 s cases agree. At 82,801 s D gets 6 instead of 5.998333 mm. At 84,600 s D gets 6 instead of 3 mm. With no correctly timed carrier, the joint sediment test is still outstanding. |
+| Dry-day furrow water and sediment | Passed. The [uninterrupted solve](../../../src/continuous/erosion/timed/tests.rs) agrees through the report, first minute, later intervals and final withdrawal. The 23:30 tail gives 3 + 3 mm and empties at 00:30. All six overlap positions pass, including a wholly deferred tail. The [P2 histories](../20261216_mr03_mr04_irrigation/package.md#water-and-sediment) close opening water, application, entry, return, mobile stock and outlet. All five classes carry across the report, with zero outlet load before arrival. Rill widths, bed credits and suspension agree across hours 24 and 1. |
+| Unapplied irrigation and concurrent inputs | Passed. [Scheduling](../20261216_mr03_mr04_irrigation/package.md#scheduling) conserves 20 mm over three dates. A fixed interruption resumes the previous balance without retriggering depletion. A second head supply or a snow-free hourly shower can arrive during recession. Unsupported mixes and supply intervals fail explicitly. |
+| Furrow completion, calendars and reporting | Passed. The [P2 replay](../20261216_mr03_mr04_irrigation/package.md#water-and-sediment) and [executable checks](../../../tests/irrigation.rs) include full infiltration, a clear dry gap, February 29, real day 366, January 1, terminal water and mobile classes, and final pending sprinkler water. Both admitted HBP pulses preserve the receiving hour. The continuous driver has no restart interface. |
+| Repeat verification | Passed. [Parent comparisons](../20261216_mr03_mr04_irrigation/package.md#full-histories-and-checks) include 18 P2 histories with Parquet and reader checks, two connected storm durations in both modes, routed Grand Lake and 25,567 unchanged ordinary OFE-days. Maximum absolute furrow interval errors are 6.94 × 10⁻¹⁸ m and 3.64 × 10⁻¹² kg. The locked suite passed 501 tests with three ignored. |
+
+This closes the reporting-boundary acceptance cases. The one-volume
+furrow sediment approximation changes [absolute yields](../20261216_mr03_mr04_irrigation/package.md#sediment-sensitivity)
+substantially. Retain that uncertainty for scientific review. Mixed winter
+forcing, unsupported irrigation combinations, MR-05–06 admission and the
+MR-10–14 routing and reporting issues remain outside this decision.
 
 The following measurements retain their original revisions.
 
@@ -173,14 +186,13 @@ storm clock for GRNA and uses the supplied start for hourly placement.
 The new cross-date check uses overlap as the independent reference.
 Native Forest changes remain deferred.
 
-## Remaining checks
+## Separate campaign checks
 
-- Check application, infiltration, arrival and sediment budgets under MR-03.
-  The dry rain-recession case alone cannot close this criterion.
-- Timed rain currently requires snow-free, unfrozen conditions without
-  concurrent irrigation. Extend to receiving-hour winter phase and irrigation
-  under MR-02–04. Keep MR-05–06 pass admission independent. Address the
-  downstream findings above before claiming end-to-end continuity.
+- Preserve snow-free, unfrozen timing. MR-02 covers receiving-hour winter
+  phase. The [irrigation guide](../../run-files/v1/hillslope.md#additional-inputs)
+  describes unsupported simultaneous supply.
+- Keep MR-05–06 pass admission independent. Address the downstream timing
+  and water residual above before claiming end-to-end continuity.
 
 ## Breakpoint input controls
 
