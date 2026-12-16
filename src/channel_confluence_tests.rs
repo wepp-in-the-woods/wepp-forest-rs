@@ -457,3 +457,93 @@ fn baseflow_is_reported_once_at_the_admitting_channel() {
     assert_eq!(channel_baseflow(&mut disabled, 0., 50000., None), (0., 0.));
     assert_eq!(disabled[0].base, 0.);
 }
+
+// Grand Lake, element 2. Distinguish hourly volume inputs from accepted
+// upstream endpoint samples, including on the dry date after a late pulse.
+fn grand_lake() -> Geometry {
+    Geometry {
+        width: 0.7,
+        length: 894.,
+        slope: 0.03,
+        rough: 0.04,
+        focal: 0.7 * 19.99 / 8.,
+        critical_outlet: true,
+    }
+}
+
+fn check_supply(out: &Rates, delta: f32, supply: f64) {
+    let export = out
+        .windows(2)
+        .map(|pair| 0.5 * f64::from(DT) * (f64::from(pair[0]) + f64::from(pair[1])))
+        .sum::<f64>();
+    // Allow one REAL rounding per time step at the transported volume scale.
+    let bound =
+        N as f64 * f64::from(f32::EPSILON) * (export + f64::from(delta).abs() + supply.abs());
+    assert!(
+        (export + f64::from(delta) - supply).abs() <= bound,
+        "export {export}, storage change {delta}, supplied {supply}"
+    );
+}
+
+#[test]
+fn grand_lake_hourly_head_budget() {
+    let mut hills = std::array::from_fn(|_| Hill::default());
+    let mut hours = [0.; 24];
+    hours[..2].copy_from_slice(&[3352.212, 46.415894]);
+    hills[2] = Hill {
+        hourly: Some(Box::new(hours)),
+        surface: 3398.6277,
+        lateral: 154.24696,
+        ..Default::default()
+    };
+    let mut reach = Reach::default();
+    let local = 46.852024;
+    let loss = 2.4282227;
+    let (out, _, delta) = reach.route(&grand_lake(), &hills, local, loss).unwrap();
+    check_supply(
+        &out,
+        delta,
+        f64::from(hills[2].surface) + f64::from(hills[2].lateral) + f64::from(local)
+            - f64::from(loss),
+    );
+}
+
+#[test]
+fn grand_lake_hourly_pulse_and_tributary() {
+    for slot in 0..3 {
+        for sampling in [SourceSampling::Point, SourceSampling::IntervalAverage] {
+            let mut reach = Reach {
+                sampling,
+                ..Default::default()
+            };
+            let mut prior = 0.;
+            for day in 0..3 {
+                let mut hills = std::array::from_fn(|_| Hill::default());
+                let mut hours = [0.; 24];
+                let mut parent = [0.; N + 1];
+                if day == 1 {
+                    hours[23] = 360.;
+                    parent[N] = 0.01;
+                } else if day == 2 {
+                    parent[0] = 0.01;
+                }
+                hills[slot].surface = hours[23];
+                hills[slot].hourly = Some(Box::new(hours));
+                let (out, _, delta) = reach
+                    .route_network(
+                        &grand_lake(),
+                        &hills,
+                        0.,
+                        0.,
+                        &[&parent],
+                        &mut Manning::default(),
+                    )
+                    .unwrap();
+                assert_eq!(out[0], prior);
+                prior = out[N];
+                let tributary = if day == 0 { 0. } else { 3. };
+                check_supply(&out, delta, f64::from(hours[23]) + tributary);
+            }
+        }
+    }
+}

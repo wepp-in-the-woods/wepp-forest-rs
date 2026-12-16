@@ -47,12 +47,17 @@ impl WaterGrid {
     pub(super) fn record(
         &mut self,
         head: Rates,
+        hourly_head: &Rates,
         side: Rates,
         out: &Rates,
         min_c: f32,
         sampling: SourceSampling,
     ) {
-        self.head = head;
+        // Store the same interval discharge used in the MC4 budget.
+        for i in 1..=N {
+            self.head[i] =
+                mean(head[i - 1] - hourly_head[i - 1], head[i] - hourly_head[i]) + hourly_head[i];
+        }
         self.side = side;
         self.min_c = min_c;
         self.raw_min = out[1..].iter().copied().fold(0., f32::min);
@@ -159,7 +164,7 @@ pub(super) fn route(
                 }
             }
             let q = mean(out[i], out[i + 1]);
-            let top = mean(grid.head[i], grid.head[i + 1]);
+            let top = grid.head[i + 1];
             let side = match grid.sampling {
                 SourceSampling::Point => mean(grid.side[i], grid.side[i + 1]),
                 SourceSampling::IntervalAverage => grid.side[i + 1],

@@ -278,6 +278,7 @@ struct Reach {
     nodes: Vec<f32>,
     prev_side: f32,
     prev_top: f32,
+    prev_hourly_head: f32,
     prev_peak: f32,
     prev_outlet: f32,
     prev_ref: f32,
@@ -337,6 +338,25 @@ impl Reach {
             *v += h[2].lateral / 86400.;
             *v += h[2].base / 86400.;
         }
+        // CHRQIN paired hours are interval means. Save only the local
+        // contribution before adding any upstream channel endpoints.
+        let mut hourly_head = [0.; N + 1];
+        if h[2].hourly.is_some() {
+            hourly_head = top;
+        }
+        if start != 0 {
+            hourly_head[0] = self.prev_hourly_head;
+        }
+        self.prev_hourly_head = hourly_head[N];
+        let side_sampling = if h.iter().any(|hill| hill.hourly.is_some())
+            && h[..2]
+                .iter()
+                .all(|hill| hill.surface == 0. || hill.hourly.is_some())
+        {
+            SourceSampling::IntervalAverage
+        } else {
+            self.sampling
+        };
         // WSHCHR admits each upstream channel at the head, including
         // tributaries listed in the left and right channel slots. After
         // the first day the carried midnight endpoint is already complete.
@@ -410,7 +430,7 @@ impl Reach {
         let mut out = [0.; N + 1];
         out[0] = q0.max(0.);
         for t in 1..=N {
-            let lateral = match self.sampling {
+            let lateral = match side_sampling {
                 SourceSampling::Point => 0.5 * (side[t - 1] / g.length + side[t] / g.length),
                 SourceSampling::IntervalAverage => side[t] / g.length,
             };
@@ -426,11 +446,19 @@ impl Reach {
                 continue;
             }
             let c4 = 2. * lateral * dx * DT * c0;
+            // Forest WSHCHR MC4. With storage K[XI + (1-X)O], replace
+            // the head source trapezoid by DT * I[t]. Multiplying the
+            // volume difference by 2*c0 gives this first-cell increment.
+            let source_step = hourly_head[t] - hourly_head[t - 1];
             let mut old = old_inlet;
             for j in 1..=n {
                 let v = c1 * nodes[j - 1] + c2 * old + c3 * nodes[j] + c4;
                 old = nodes[j];
-                nodes[j] = v;
+                nodes[j] = if j == 1 && source_step != 0. {
+                    v + DT * c0 * source_step
+                } else {
+                    v
+                };
             }
             out[t] = nodes[n];
         }
@@ -449,7 +477,14 @@ impl Reach {
             return Err("nonfinite raw MC4 storage or outlet discharge".into());
         }
         if let Some(grid) = &mut self.interval {
-            grid.record(top, side, &out, c1.min(c2).min(c3), self.sampling);
+            grid.record(
+                top,
+                &hourly_head,
+                side,
+                &out,
+                c1.min(c2).min(c3),
+                side_sampling,
+            );
         }
         self.storage = accept_mc4_outlet(opening_nodes[n], &mut out, raw_store);
         let volume = (f64::from(DT)

@@ -357,7 +357,16 @@ fn pack(
                     values: *values,
                 }
             } else {
-                Components::default()
+                // Keep interval semantics for slow flow and the transition
+                // from the last wet hour, even on a NO_EVENT date.
+                Components {
+                    kind: if shard.hourly_surfaces {
+                        HOURLY_VOLUMES
+                    } else {
+                        0
+                    },
+                    ..Components::default()
+                }
             },
         });
     }
@@ -400,6 +409,7 @@ mod tests {
             Some(SedimentMode::Daily)
         );
         let shard = || Shard {
+            hourly_surfaces: false,
             minor: 0,
             area_m2: 500.,
             days: vec![event.clone()],
