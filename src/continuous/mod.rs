@@ -118,7 +118,16 @@ struct Transfer {
     melt_volume: [f32; 24],
 }
 
-// Stocks shared by the pre-event and routing passes on each OFE.
+// Both closures borrow the same OFE in different passes. Keep their inputs
+// immutable so persistent updates are visible through the state argument.
+struct Plane<'a, Prepare, Route> {
+    initial: &'a InitialCroplandData,
+    state: PlaneState,
+    prepare: Prepare,
+    route: Route,
+}
+
+// Per-OFE history survives reporting, including the last day of the year.
 struct PlaneState {
     column: soil::Column,
     plant: plant::Plant,
@@ -129,6 +138,14 @@ struct PlaneState {
     frost: Option<frost::Frost>,
     routing_spacing: f32,
     kinetic_energy: f32,
+    soil_management: tillage::SoilState,
+    temperatures: perennial::TemperatureHistory,
+    prior_irrigation_m: f32,
+    ifrost: erosion::ErosionIfrostCarry,
+    daily_et: daily_et::DailyEt,
+    stored_m: f64,
+    rill_width_m: f32,
+    top_width_m: f64,
 }
 
 // CONTIN finishes WINTER and IRRIG before IRS starts at the divide.
@@ -354,10 +371,7 @@ fn simulate(
     )?;
     let with_quality = quality.is_some();
     let calibrated = heat_units::calibrated(&mg, years, &climate.monthly)?;
-    let mut steps = Vec::new();
-    let mut initials = Vec::new();
-    let mut widths = Vec::new();
-    let mut top_widths = Vec::new();
+    let mut planes = Vec::with_capacity(slope.ofes.len());
     let elevation = climate.metadata.elev as f32;
     let mut total_length = 0.;
     let multiple_ofes = slope.ofes.len() > 1;
@@ -384,8 +398,7 @@ fn simulate(
         let InitialScenarioData::Cropland(ini) = initial else {
             return Err("expected cropland initial conditions".into());
         };
-        let mut daily_et =
-            daily_et::DailyEt::new(&column.layers[0], profile.ofes[index].salb as f32);
+        let daily_et = daily_et::DailyEt::new(&column.layers[0], profile.ofes[index].salb as f32);
         let mut pack = winter::Snow::default();
         pack.depth = ini.thaw_line[0] as f32;
         pack.density = 100.; // INIDAT initializes the existing pack separately from fresh snow.
@@ -571,10 +584,9 @@ fn simulate(
                     .map(|p| plants[p.crop_type - 1].meta.name.as_str()),
             )?;
         }
-        let mut soil_management = tillage::SoilState::new(&mut column.layers, ini);
+        let soil_management = tillage::SoilState::new(&mut column.layers, ini);
         let dynamic_perennials =
             rap.is_some() || crops.iter().flatten().any(CropPhase::needs_daily_updates);
-        let mut temperatures = perennial::TemperatureHistory::default();
         let perennial = None;
         let mut annual_state = annual::Annual::default();
         if first_perennial.is_some() && dynamic_perennials {
@@ -592,17 +604,13 @@ fn simulate(
                 );
             }
         }
-        widths.push(width.min(spacing));
-        top_widths.push(f64::from(width.min(spacing)));
-        initials.push(ini);
+        let rill_width_m = width.min(spacing);
         let snow_params = &snow_params;
         let schedule = &schedule;
-        let mut prior_irrigation = 0.;
         let routing_spacing = spacing;
         // Carry closing stocks across calendar years, including water held
         // outside the profile by interception and the winter routine.
-        let mut stored = f64::from(column.total()) + f64::from(pack.swe());
-        let mut ifrost = erosion::ErosionIfrostCarry::unfrozen();
+        let stored_m = f64::from(column.total()) + f64::from(pack.swe());
         let state = PlaneState {
             column,
             plant,
@@ -613,12 +621,19 @@ fn simulate(
             frost,
             routing_spacing,
             kinetic_energy,
+            soil_management,
+            temperatures: perennial::TemperatureHistory::default(),
+            prior_irrigation_m: 0.,
+            ifrost: erosion::ErosionIfrostCarry::unfrozen(),
+            daily_et,
+            stored_m,
+            rill_width_m,
+            top_width_m: f64::from(rill_width_m),
         };
         let prepare = move |state: &mut PlaneState,
                             d: &openwepp_climate_runtime_adapter::SharedNoBreakpointForcing,
                             year: usize,
                             julian: i32,
-                            width: f32,
                             depletion_applied: &mut bool,
                             previous_temp: &mut f32|
               -> Result<PreparedDay, Box<dyn Error>> {
@@ -632,7 +647,14 @@ fn simulate(
                 frost,
                 routing_spacing,
                 kinetic_energy,
+                soil_management,
+                temperatures,
+                prior_irrigation_m,
+                ifrost,
+                rill_width_m,
+                ..
             } = state;
+            let width = *rill_width_m;
             let w = (spacing - width) / spacing;
             let phase = *crops[year - 1]
                 .iter()
@@ -832,9 +854,8 @@ fn simulate(
             let ridge_height = f64::from(soil_management.ridge_height);
             let age = soil_management.disturbance_days;
             // SOIL precedes IRRIG, so RFCUM still sees yesterday's sprinkler.
-            soil_management.end_day(rain_m, mean, prior_irrigation);
-            let erosion_frost =
-                erosion::daily_frost(frost.as_mut(), &column.layers[0], &mut ifrost)?;
+            soil_management.end_day(rain_m, mean, *prior_irrigation_m);
+            let erosion_frost = erosion::daily_frost(frost.as_mut(), &column.layers[0], ifrost)?;
             let frozen_surface = frost
                 .as_ref()
                 .is_some_and(|f| f.top_layer_frozen_depths_m()[0] > 0.);
@@ -990,7 +1011,7 @@ fn simulate(
             if application.depth > 0. && natural + irrigation > 0.5 {
                 return Err("combined rain and sprinkler supply exceeds 500 mm".into());
             }
-            prior_irrigation = application.depth;
+            *prior_irrigation_m = application.depth;
 
             let weather = forcing::Weather {
                 overhead: natural + application.depth,
@@ -1043,6 +1064,9 @@ fn simulate(
                 frost,
                 routing_spacing,
                 kinetic_energy,
+                daily_et,
+                stored_m,
+                ..
             } = state;
             let PreparedDay {
                 phase,
@@ -1677,8 +1701,8 @@ fn simulate(
                 + f64::from(pack.swe())
                 + f64::from(annual_state.carry)
                 + f64::from(frost.as_ref().map_or(0., frost::Frost::thaw_storage));
-            let storage_change = closing - stored;
-            stored = closing;
+            let storage_change = closing - *stored_m;
+            *stored_m = closing;
             Ok(Daily {
                 flow,
                 ks,
@@ -1766,7 +1790,12 @@ fn simulate(
                 ],
             })
         };
-        steps.push((state, prepare, route));
+        planes.push(Plane {
+            initial: ini,
+            state,
+            prepare,
+            route,
+        });
     }
     let mut year = 0;
     let mut julian = 0;
@@ -1820,7 +1849,7 @@ fn simulate(
         )?;
     }
 
-    let mut prepared = Vec::with_capacity(steps.len());
+    let mut prepared = Vec::with_capacity(planes.len());
     let mut previous_temp = 0.;
     for (day_index, forcing_day) in forcing.daily_forcing.iter().enumerate() {
         let SharedClimateDailyForcing::NoBreakpoint(d) = forcing_day else {
@@ -1866,13 +1895,13 @@ fn simulate(
 
         trace_written |= trace == Some((year, julian));
         let mut depletion_applied = false;
-        for ((state, prepare, _), width) in steps.iter_mut().zip(&widths) {
+        for plane in &mut planes {
+            let prepare = &plane.prepare;
             prepared.push(prepare(
-                state,
+                &mut plane.state,
                 d,
                 year,
                 julian,
-                *width,
                 &mut depletion_applied,
                 &mut previous_temp,
             )?);
@@ -1883,10 +1912,11 @@ fn simulate(
             .iter()
             .any(|day| day.weather.starts_irs() || day.furrow.applied > 0.);
         let mut transfer = Transfer::default();
-        let mut days: Vec<Daily> = Vec::with_capacity(steps.len());
-        for ((state, _, route), input) in steps.iter_mut().zip(prepared.drain(..)) {
+        let mut days: Vec<Daily> = Vec::with_capacity(planes.len());
+        for (plane, input) in planes.iter_mut().zip(prepared.drain(..)) {
+            let route = &plane.route;
             let day = route(
-                state,
+                &mut plane.state,
                 input,
                 irs_active,
                 d,
@@ -1932,23 +1962,24 @@ fn simulate(
         let event_day = days.iter().any(|day| day.q > 0.);
         let mut event = parquet::EventProfile::default();
         let element_day = event_day || d.day == 1 || d.day == 15;
-        for (index, day) in days.iter().enumerate() {
+        for (index, (day, plane)) in days.iter().zip(&mut planes).enumerate() {
+            let state = &mut plane.state;
             // SOIL may reset the rill at tillage even on a dry day without IRS.
             if day.surface.rill_width_m == 0. {
-                top_widths[index] = 0.;
+                state.top_width_m = 0.;
             }
-            widths[index] = day.surface.rill_width_m;
+            state.rill_width_m = day.surface.rill_width_m;
             profile_length += slope.ofes[index].slplen as f32;
             let peak = if let Some(flow) = &day.flow {
                 if irs_active {
-                    (widths[index], sediment, boundary) = chain
+                    (state.rill_width_m, sediment, boundary) = chain
                         .route(
                             &slope.ofes[index],
                             &profile.ofes[index],
-                            initials[index],
+                            plane.initial,
                             day,
                             flow,
-                            &mut top_widths[index],
+                            &mut state.top_width_m,
                             trace == Some((year, julian)),
                         )
                         .map_err(|e| {
@@ -1957,14 +1988,14 @@ fn simulate(
                 }
                 flow.peak() * (slope.ofes[index].slplen as f32 / profile_length)
             } else if irs_active {
-                (widths[index], sediment) = erosion::route(
+                (state.rill_width_m, sediment) = erosion::route(
                     &slope.ofes[index],
                     &profile.ofes[index],
-                    initials[index],
+                    plane.initial,
                     day,
                     inflow,
                     sediment,
-                    &mut top_widths[index],
+                    &mut state.top_width_m,
                     &mut boundary,
                 )?;
                 day.q / day.duration
@@ -1989,7 +2020,7 @@ fn simulate(
                     day,
                     &slope.ofes[index],
                     &profile.ofes[index],
-                    widths[index],
+                    state.rill_width_m,
                     peak,
                     sediment,
                     boundary.as_ref(),
@@ -2159,7 +2190,7 @@ fn simulate(
             for value in water {
                 write!(out, ",{}", value)?;
             }
-            write!(out, ",{},{},{}", widths[index], sediment, peak * 3.6e6)?;
+            write!(out, ",{},{},{}", state.rill_width_m, sediment, peak * 3.6e6)?;
             if tiles || furrows {
                 write!(
                     out,
