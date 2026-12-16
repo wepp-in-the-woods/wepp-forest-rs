@@ -2,10 +2,12 @@
 
 **Hourly timed rain verified · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [MR-19](../20261216_mr19_event_state/package.md) · [Requirements](../../requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation)
 
-**Next action** — Follow the [dry-hour outlets](#connected-replays) through
-the weather gate and erosion chain under [MR-09](../20261216_mr09_sediment/package.md).
-MR-19 stays open for sediment. Track pass thresholds under MR-05–06 and the [channel findings](#grand-lake)
-under MR-10–12. Native Forest changes remain deferred.
+**Handoff** — [MR-09](../20261216_mr09_sediment/package.md#connected-histories)
+now processes both dry-hour outlets, preserving the water results below.
+Keep the analytical controls for MR-03. [MR-19](../20261216_mr19_event_state/package.md#acceptance-review)
+remains open for the furrow tail. The measurements below describe the
+MR-08 revision. Track thresholds under MR-05–06 and channel timing and
+residuals under MR-10–12. Native Forest changes remain deferred.
 
 ## Verified hourly routing
 

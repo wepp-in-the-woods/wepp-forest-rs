@@ -67,10 +67,22 @@ verified the last wet and first dry minutes, local entry and transfers in
 m³ on connected hourly timed storms. The dry day now receives the final
 direct or saturation return transfer once.
 
-**Next action** — Keep MR-19 open. Follow [MR-09](../20261216_mr09_sediment/package.md)
-through the connected replays and reconcile sediment by class.
-Independently trace MR-05 through the pass reader with 1.5 mm on one date and 0.75 mm
-on each of two dates at fixed area and sediment concentration.
+## Sediment through dry recession
+
+[MR-09 at 96ec80c](../20261216_mr09_sediment/package.md#connected-histories)
+matches erosion to actual water arrivals and closes five-class inventories.
+OFE 2 accepts 2.356771 m³ in the first dry hour after the 60-minute
+storm. After the shorter storm it receives 0.120986 kg left on the link
+at midnight plus new departures. The [paired pass](../20261216_mr09_sediment/package.md#output-compatibility)
+uses disposition dates for detachment. Preserve physical gross dates
+in Parquet. Track the [early routed sediment and residual](../20261216_mr09_sediment/package.md#grand-lake)
+under MR-10–12.
+
+**Next action** — [MR-19 remains open](../20261216_mr19_event_state/package.md#acceptance-review).
+Resolve MR-03's dry-day furrow tail with sediment and the receiving-hour
+winter and irrigation limits under MR-02 and MR-04. Independently trace
+MR-05 through the pass reader with 1.5 mm on one date and 0.75 mm on
+each of two dates at fixed area and sediment concentration.
 
 ## Starting points
 

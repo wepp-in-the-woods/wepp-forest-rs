@@ -1,19 +1,27 @@
 # MR-19 · Persistent event state
 
-**Hourly timed surface water verified, MR-19 open · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#persistent-event-state)
+**Hourly timed rain and sediment verified, MR-19 open · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#persistent-event-state)
 
-**Next action** — Follow [MR-09](../20261216_mr09_sediment/package.md) through the
-[two dry receiving hours](../20261216_mr08_recession/package.md#connected-replays). On day 60
-OFE 2 exports 9.421401 mm after the short storm and 22.892792 mm after the
-long one. The weather gate bypasses the new daily erosion chain on both.
-Trace shear, rill state, class supply and deposition from the last wet hour.
-Separate this from [pass admission and reach timing](../20261216_mr08_recession/package.md#grand-lake).
+**Next action** — Carry the [MR-03 furrow recession](../20261216_midnight_rollover/package.md#three-bounded-observations)
+and its sediment onto a dry day. Repeat the first-interval and recovery
+comparisons before closing MR-19.
 
-[MR-07](../20261216_mr07_ponding/package.md#verified-hourly-path) established
-the front and retention checks. [MR-08](../20261216_mr08_recession/package.md#verified-hourly-routing)
-now carries those quantities and mobile water by strip, plus the preceding
-OFE's unfinished transfer on the receiver. Preserve these across reports.
-The measurements below describe earlier revisions.
+## Acceptance review
+
+Reviewed the [acceptance test and closeout rules](../../requirements/midnight-rollover.md#acceptance-test-for-mr-19)
+at Rust `96ec80c` with the additional width regression at `143ac0d`.
+
+| Criterion | Evidence and disposition |
+| --- | --- |
+| Same grid with and without reading the report | Passed for hourly timed rain. [Cursor checks](#verified-snow-free-rain) preserve clock and pending sources exactly. [Water steps](../20261216_mr08_recession/package.md#recession-results) and [sediment snapshots](../20261216_mr09_sediment/package.md#independent-checks) compare the first receiving interval, subsequent fluxes, widths, stocks and completion. Real daily weather and management updates still run. |
+| Unfallen input, recipients and overlapping storms | Passed for MR-01. Each OFE holds 3.6 mm pending separately from storage and runon and receives it once by 00:30. The new shower makes 5.6 mm on D+1. Tests include simultaneous input, gaps, consecutive wet dates and a storm spanning three dates. |
+| Ponding, retention and drainage | [MR-07](../20261216_mr07_ponding/package.md#continuity-and-independent-checks) and [MR-08](../20261216_mr08_recession/package.md#verified-hourly-routing) pass independent onset, entry, wave and recovery checks. A dry date advances the tail. Closing the report cannot give back infiltration or storage capacity. |
+| Dry-date sediment and water transfers | [MR-09](../20261216_mr09_sediment/package.md#connected-histories) passes on rain recession. Both connected histories preserve MR-08 water. Five-class mobile, bed and link budgets close through the first dry hour. Further tests cover a second dry hour, simultaneous arrivals, reinfiltration, unequal widths and ±1 s about midnight. |
+| Completion and terminal stocks | Passed on timed rain. The fronts recover, mobile water and sediment and incoming transfers drain, and credited beds remain. [Executable controls](../../../tests/timed_rain.rs) retain real leap day, day 366 and January 1, plus separate final pending rain, water, mobile kg and pending kg without pulling them forward. No continuous restart interface exists to compare. |
+| Numerical and replay checks | [MR-09 verification](../20261216_mr09_sediment/package.md#verification) covers full single, connected and routed histories, within-day and cross-date storms, adjusted shear neighbors, precision bounds, daily controls and pass readback. Paired HBP dates detachment at disposition. MR-05–06 and MR-10–14 remain separate. |
+| Dry-day **furrow** tail with sediment | **Fails MR-03.** In a scratch export of the revised solver, append the unchanged `rollover_probe_furrow` test from the [campaign probe](../20261216_midnight_rollover/probe.sh) to hourly.rs and run `cargo test --locked --lib rollover_probe_furrow -- --nocapture`. The 82,799 and 82,800 s cases agree. At 82,801 s D gets 6 instead of 5.998333 mm. At 84,600 s D gets 6 instead of 3 mm. With no correctly timed carrier, the joint sediment test is still outstanding. |
+
+The following measurements retain their original revisions.
 
 ## First increment
 
@@ -167,8 +175,8 @@ Native Forest changes remain deferred.
 
 ## Remaining checks
 
-- Track sediment by class through a dry date. Keep MR-19 open through these
-  [acceptance cases](../../requirements/midnight-rollover.md#acceptance-test-for-mr-19).
+- Check application, infiltration, arrival and sediment budgets under MR-03.
+  The dry rain-recession case alone cannot close this criterion.
 - Timed rain currently requires snow-free, unfrozen conditions without
   concurrent irrigation. Extend to receiving-hour winter phase and irrigation
   under MR-02–04. Keep MR-05–06 pass admission independent. Address the

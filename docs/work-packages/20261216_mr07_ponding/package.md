@@ -4,8 +4,9 @@
 
 **Handoff** — [MR-08](../20261216_mr08_recession/package.md#recession-results)
 replaced the prefix estimate below with a mobile balance and verified
-dry-day runon. Preserve the onset, drainage and storage controls while
-following sediment under MR-09. Results below describe the MR-07 build.
+dry-day runon. [MR-09](../20261216_mr09_sediment/package.md#connected-histories)
+preserved the water controls through sediment recession. Retain them
+for MR-03. Results below describe the MR-07 build.
 
 ## Verified hourly path
 

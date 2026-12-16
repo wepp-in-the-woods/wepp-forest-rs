@@ -77,7 +77,12 @@ continues moving and infiltrating on dry dates. A dry strip with no
 incoming flow or surface water ends its wetting episode. A transfer at
 midnight enters the receiving OFE at the start of the next date. Daily
 balance retains a separate solve per date. Hourly passes aggregate within
-each hour. Sediment carry remains under development.
+each hour. [Five sediment classes](../../work-packages/20261216_mr09_sediment/package.md#verified-hourly-transport)
+travel with the actual water arrivals. A dry receiving date can detach
+rill material or deposit an incoming load. The paired HBP 2.1 file has
+hourly total kg and daily class fractions. It counts detachment when the
+material deposits or leaves the hillslope, which can shift it across a day
+or year boundary. Use Parquet for physical daily gross detachment.
 The watershed climate remains non-breakpoint.
 
 Use `run FILE --trace 1 1` to inspect the first day's storm shape and
@@ -91,7 +96,11 @@ still in transit separately as `transit_direct_m3` and `transit_return_m3`.
 Trace depths are metres unless otherwise marked. Timed infiltration rows
 include entry from standing and moving water. The trace separates direct
 entry from moving water (`reinfiltration_m`) and moving water that first
-fills depressions (`capture_m`).
+fills depressions (`capture_m`). The event report gives suspended
+`mobile_kg`, incoming `transit_kg` and cumulative deposited `bed_kg`
+in clay, silt, small aggregates, large aggregates and sand order. Traced
+`sediment` rows show hourly arrivals, gross detachment by mechanism,
+deposition and export in kg with opening and closing mobile stocks.
 
 ## Additional inputs
 

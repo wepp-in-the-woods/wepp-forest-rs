@@ -4,11 +4,11 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Timing failure reproduced | [MR-09 sediment continuity](20261216_mr09_sediment/package.md) | Match the first dry-hour erosion inputs to accepted runon, then reconcile all five classes through recovery. |
-| Hourly timed rain verified | [MR-08 recession and runon](20261216_mr08_recession/package.md) | Use the two dry-hour hydrographs for MR-09. Preserve the analytical and connected water balances. |
+| Open | [MR-19 persistent event state](20261216_mr19_event_state/package.md#acceptance-review) | Carry the MR-03 furrow tail and sediment through a dry date. Repeat the first interval and recovery checks. |
+| Architecture in progress | [Midnight rollover](20261216_midnight_rollover/package.md) | Resolve winter and irrigation timing, pass admission and channel arrival timing. |
+| Hourly timed rain verified | [MR-09 sediment continuity](20261216_mr09_sediment/package.md) | Preserve five-class balances and rill state for MR-03. Trace early channel sediment under MR-10–12. |
+| Hourly timed rain verified | [MR-08 recession and runon](20261216_mr08_recession/package.md) | Preserve the analytical and connected water balances. |
 | Hourly timed rain verified | [MR-07 ponding and depression storage](20261216_mr07_ponding/package.md) | Keep the independent front and storage checks with MR-08. |
-| Surface water verified for hourly timed rain, MR-19 open | [MR-19 persistent event state](20261216_mr19_event_state/package.md) | Track sediment by class across a dry date under MR-09. |
-| Architecture in progress | [Midnight rollover](20261216_midnight_rollover/package.md) | Track sediment, winter and irrigation timing. Check MR-05–06 independently at the pass reader. |
 | Verified | [1.0.0 candidate builds](20261215_release_builds/package.md) | Review the [candidate notes](../../release/wepp_forest_rs_261215_release_notes.md) and the Grand Lake water residual before publication. |
 | Implemented and verified | [Versioned TOML run files](20261215_toml_run_files/package.md) | Integrate [release-based run-file selection](../run-files/v1/README.md#release-metadata-and-wepppy) in WEPPpy. |
 | Enabled for paired hourly passes | [Channel sediment storage and remobilization](20261215_channel_sediment_storage/package.md) | [Blackwood precipitation and sediment calibration](20261215_channel_sediment_storage/calibration/README.md) follows the [initial exchange study](20261215_channel_sediment_storage/report.md). |
