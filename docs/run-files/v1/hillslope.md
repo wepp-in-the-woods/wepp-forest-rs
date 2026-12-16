@@ -69,14 +69,20 @@ depth_mm = 2
 
 Both timed paths require minimum temperature above 0 °C, no existing snow
 or frozen soil and no simultaneous irrigation on receiving dates. They
-preserve the rain clock through daily reporting. Infiltration and runoff
-are still solved by date. Hourly passes aggregate within each hour.
+preserve the rain clock through daily reporting. Hourly balance carries
+the [wetting front and depression water](../../work-packages/20261216_mr07_ponding/package.md#verified-hourly-path)
+through midnight. Rain and standing water share infiltration capacity.
+A dry interval with empty depressions ends the wetting episode. Daily
+balance retains a separate solve per date. Hourly passes aggregate within
+each hour. Mobile recession and sediment carry remain under development.
 The watershed climate remains non-breakpoint.
 
 Use `run FILE --trace 1 1` to inspect the first day's storm shape and
 per-OFE event clock on stderr. At the end of a run, any outstanding
 `pending_rain_m` is reported there even without tracing. It is excluded
-from delivered precipitation and physical water storage.
+from delivered precipitation and physical water storage. Hourly timed
+runs also report outstanding front depth (`front_m`), ponding status and
+retained surface water (`retained_m`). Only retained water adds to storage.
 
 ## Additional inputs
 

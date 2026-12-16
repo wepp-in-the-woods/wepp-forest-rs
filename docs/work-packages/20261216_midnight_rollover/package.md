@@ -52,9 +52,16 @@ verifies 3.6 mm pending across the midnight report and delivery once by
 [downstream limits](../20261216_mr19_event_state/package.md#routed-replay-and-limits)
 from the one-reach replay. The earlier baselines below remain historical.
 
-**Next action** — Follow the [MR-07 ponding package](../20261216_mr07_ponding/package.md)
-through the first receiving minute and dry-gap recovery. Keep MR-19 open
-through recession and sediment carry. Independently
+## Ponding and storage
+
+[MR-07 at ad7646c](../20261216_mr07_ponding/package.md#verified-hourly-path)
+verified the hourly timed-rain handoff. The 80 mm fixed-grid case retains
+33.960610 mm cumulative excess at 00:01 through either report schedule.
+The dry-day executable case delivers 8.96 mm from depressions once.
+See [replays and remaining limits](../20261216_mr07_ponding/package.md#full-histories).
+
+**Next action** — Keep MR-19 open. Under MR-08, trace mobile recession
+water and runon across a dry date, then follow sediment under MR-09. Independently
 trace MR-05 through the pass reader with 1.5 mm on one date and 0.75 mm
 on each of two dates at fixed area and sediment concentration.
 

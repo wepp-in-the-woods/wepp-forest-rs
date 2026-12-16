@@ -1,12 +1,15 @@
 # MR-19 · Persistent event state
 
-**Timed rain verified, MR-19 open · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#persistent-event-state)
+**Rain and ponding verified, MR-19 open · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#persistent-event-state)
 
-**Next action** — Follow the [MR-07 ponding package](../20261216_mr07_ponding/package.md).
-Preserve infiltration and depression storage through the first receiving
-interval.
-Use the [verified snow-free rain path](#verified-snow-free-rain)
-to hold the input clock fixed.
+**Next action** — Track surface recession and runon in transit under
+MR-08, then sediment through a dry receiving date under MR-09.
+[MR-07 at ad7646c](../20261216_mr07_ponding/package.md#verified-hourly-path)
+keeps the Green-Ampt front and depression water on each OFE for hourly
+timed rain. Reports leave interval fluxes unchanged through drainage.
+The [QINF limit](../20261216_mr07_ponding/package.md#recession-limit)
+still needs a mobile water balance. Use the [updated full histories](../20261216_mr07_ponding/package.md#full-histories)
+for that investigation. The measurements below describe earlier revisions.
 
 ## First increment
 
@@ -160,9 +163,7 @@ Native Forest changes remain deferred.
 
 ## Remaining checks
 
-- Compare uninterrupted infiltration with a split during ponding, including
-  depression storage and dry-gap recovery. Today's GRNA solve still starts
-  afresh each day. Then track recession, runon in transit and sediment by
+- Track recession, runon in transit and sediment by
   class through a dry date. Keep MR-19 open through these
   [acceptance cases](../../requirements/midnight-rollover.md#acceptance-test-for-mr-19).
 - Timed rain currently requires snow-free, unfrozen conditions without

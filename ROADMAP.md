@@ -8,10 +8,10 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | [MR-07 and MR-19](docs/work-packages/20261216_mr07_ponding/package.md) — Carry ponding and retained water through the midnight report. | Infiltration, depression storage and runoff match the uninterrupted solve through recovery. |
+| Now | [MR-08 and MR-19](docs/work-packages/20261216_mr19_event_state/package.md) — Trace mobile recession and runon from the [last wet minute](docs/work-packages/20261216_mr07_ponding/package.md#recession-limit) through a dry date. | Close interval water balances at both OFEs and verify arrival times. |
 | In parallel | [MR-05–06](docs/requirements/midnight-rollover.md#first-corrections) — Isolate pass admission from reporting thresholds. | The reader accounts for both halves of a split pulse, including sediment and lateral water. |
 | In parallel | [MR-02–04](docs/requirements/midnight-rollover.md#first-corrections) — Carry winter and irrigation inputs to the receiving hour. | Temperature reversal and dry-day furrow tests conserve water. |
-| After ponding | [MR-08–14](docs/requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) — Follow runon and sediment to the outlet. | Explain the [early sediment and water residual](docs/work-packages/20261216_mr19_event_state/package.md#routed-replay-and-limits) and close interval budgets. |
+| After surface routing | [MR-09–14](docs/requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) — Follow sediment to the outlet. | Explain the [early sediment and water residual](docs/work-packages/20261216_mr19_event_state/package.md#routed-replay-and-limits) and close interval budgets. |
 | Before merge | Replay full histories and protect [MR-15–18](docs/requirements/midnight-rollover.md#protect-existing-corrections). | Document residuals and compatibility decisions, integrate the final 1.0.0 baseline and restore the blank board. |
 
 **Stop here** — After the verified campaign merges into `main`, qualify **1.1.0** under the [release checklist](docs/release-checklist.md). Versioning and publication belong to that separate release.
