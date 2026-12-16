@@ -157,6 +157,8 @@ pub enum HbpLatestEventState {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HbpParseResult {
+    /// The source profile persists through days without an EVENT payload.
+    pub hourly_surfaces: bool,
     pub area_m2: f64,
     pub resolved_path: PathBuf,
     pub path_resolution: HbpPathResolution,

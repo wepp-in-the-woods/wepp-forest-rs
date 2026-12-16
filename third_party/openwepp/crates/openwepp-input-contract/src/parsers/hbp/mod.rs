@@ -201,6 +201,9 @@ pub fn visit_hbp_days_with_event_layout(
     };
 
     Ok(HbpParseResult {
+        hourly_surfaces: layout.schema_minor == 1
+            && (profile == Some(EventLayout::HourlySurfaces)
+                || matches!(layout.producer, Producer::Hourly)),
         area_m2: layout.area_m2,
         resolved_path,
         path_resolution,
