@@ -106,10 +106,11 @@ retain upstream results on 25,567 OFE-days. Physical tile readback
 passes. [Native tile differences](../20261216_mr05_mr06_pass/package.md#tile-histories)
 already occur in the parent water balance and require separate study.
 
-**Next action** — Follow [MR-10–14](../../requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation)
-through the reach. Start with the two [Grand Lake controls](../20261216_mr05_mr06_pass/package.md#routing-and-compatibility).
-Trace the early day 59 export, the −20.716832 and −5.067112 m³ annual
-water residuals and changes in class mixture across reporting dates.
+**Next action** — Execute [MR-10–12](../20261216_mr10_mr12_channel/package.md)
+from the verified inlet through the reach. Preserve class timing, resolve
+the early day 59 export and reconcile endpoint integration and dry-step
+losses in both Grand Lake controls. Use the resulting arrival times for
+MR-13 operations and chemistry and MR-14 reporting.
 Keep the historical observations below tied to their original revisions.
 
 ## Starting points

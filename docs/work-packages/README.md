@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Ready | [MR-10–12 channel timing and conservation](20261216_mr10_mr12_channel/package.md) | Preserve class and source timing, then close water and sediment budgets through the outlet. |
 | Verified through the reach inlet | [MR-05 and MR-06 pass admission](20261216_mr05_mr06_pass/package.md) | Preserve split deliveries and independent tile checks. Trace the downstream residual under MR-10–14. |
 | Verified for winter arrivals | [MR-02 winter precipitation](20261216_mr02_winter/package.md#verified-winter-arrivals) | Preserve the reversal, trace and frozen-channel controls. Review reach residuals under MR-10–14. |
 | Verified in supported schedules | [MR-03 and MR-04 irrigation](20261216_mr03_mr04_irrigation/package.md#verified-irrigation) | Preserve the P2 and terminal controls. Review the [furrow yield sensitivity](../backlog/20261216-furrow-sediment-validation.md). |
