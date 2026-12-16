@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Ready | [MR-05 and MR-06 pass admission](20261216_mr05_mr06_pass/package.md) | Verify split surface water, sediment and independent lateral deliveries at the reach inlet. |
 | Verified for winter arrivals | [MR-02 winter precipitation](20261216_mr02_winter/package.md#verified-winter-arrivals) | Preserve the reversal, trace and frozen-channel controls. Review reach residuals under MR-10–14. |
 | Verified in supported schedules | [MR-03 and MR-04 irrigation](20261216_mr03_mr04_irrigation/package.md#verified-irrigation) | Preserve the P2 and terminal controls. Review the [furrow yield sensitivity](../backlog/20261216-furrow-sediment-validation.md). |
 | Verified for hillslope acceptance cases | [MR-19 persistent event state](20261216_mr19_event_state/package.md#acceptance-review) | Retain the uninterrupted, read-only and terminal comparisons. |

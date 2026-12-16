@@ -95,9 +95,12 @@ cover 25,567 OFE-days. The largest absolute daily water residual was
 the reach still reports −0.253009 m³ over the year. Keep the reach and
 pass investigations separate from the local precipitation checks.
 
-**Next action** — Trace MR-05 through the pass reader
-with 1.5 mm on one date and 0.75 mm on each of two dates at fixed area
-and sediment concentration.
+**Next action** — Execute [MR-05 and MR-06](../20261216_mr05_mr06_pass/package.md).
+Both split pulses disappear at the writer. Verify delivery of water and
+five-class sediment at the reach inlet and account for lateral, tile and
+baseflow components separately. The [updated histories](../20261216_mr05_mr06_pass/package.md#executable-histories)
+include post-winter McCall and McMinnville controls and a small Grand Lake
+sediment export.
 
 ## Starting points
 
