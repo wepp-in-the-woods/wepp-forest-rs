@@ -8,8 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | [MR-05–06](docs/work-packages/20261216_mr05_mr06_pass/package.md) — Isolate pass admission from reporting thresholds. | The reader accounts for both halves of a split pulse, including sediment and lateral water. |
-| In parallel | [MR-10–14](docs/requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) — Follow sediment to the outlet. | Explain the [early sediment and water residual](docs/work-packages/20261216_mr09_sediment/package.md#grand-lake) and close interval budgets. |
+| Now | [MR-10–14](docs/requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) — Trace class timing and water from the [verified inlet](docs/work-packages/20261216_mr05_mr06_pass/package.md#routing-and-compatibility) to the outlet. | Explain early sediment and both Grand Lake residuals. Close interval budgets and record the compatibility decision. |
 | Before merge | Replay full histories and protect [MR-15–18](docs/requirements/midnight-rollover.md#protect-existing-corrections). | Review [furrow yields](docs/backlog/20261216-furrow-sediment-validation.md), document residuals and compatibility decisions, integrate the final 1.0.0 baseline and restore the blank board. |
 
 **Stop here** — After the verified campaign merges into `main`, qualify **1.1.0** under the [release checklist](docs/release-checklist.md). Versioning and publication belong to that separate release.

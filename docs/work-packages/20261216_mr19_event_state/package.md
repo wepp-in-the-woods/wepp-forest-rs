@@ -195,7 +195,7 @@ Native Forest changes remain deferred.
 - Preserve snow-free, unfrozen timing. MR-02 covers receiving-hour winter
   phase. The [irrigation guide](../../run-files/v1/hillslope.md#additional-inputs)
   describes unsupported simultaneous supply.
-- Keep MR-05–06 pass admission independent. Address the downstream timing
+- Preserve the [verified inlet](../20261216_mr05_mr06_pass/package.md#verified-delivery). Address the downstream timing
   and water residual above before claiming end-to-end continuity.
 
 ## Breakpoint input controls

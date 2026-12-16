@@ -95,12 +95,22 @@ cover 25,567 OFE-days. The largest absolute daily water residual was
 the reach still reports −0.253009 m³ over the year. Keep the reach and
 pass investigations separate from the local precipitation checks.
 
-**Next action** — Execute [MR-05 and MR-06](../20261216_mr05_mr06_pass/package.md).
-Both split pulses disappear at the writer. Verify delivery of water and
-five-class sediment at the reach inlet and account for lateral, tile and
-baseflow components separately. The [updated histories](../20261216_mr05_mr06_pass/package.md#executable-histories)
-include post-winter McCall and McMinnville controls and a small Grand Lake
-sediment export.
+## Hillslope delivery
+
+[MR-05 and MR-06](../20261216_mr05_mr06_pass/package.md#verified-delivery)
+are verified through the reach inlet at Rust `24c7bf2` against `0821257`.
+The writer now delivers each positive terminal flux independently.
+Across midnight each half of the split arrives with 0.75 m³ and 0.3 kg
+per class. All 23 missing quantities were recovered. The [five histories](../20261216_mr05_mr06_pass/histories.csv)
+retain upstream results on 25,567 OFE-days. Physical tile readback
+passes. [Native tile differences](../20261216_mr05_mr06_pass/package.md#tile-histories)
+already occur in the parent water balance and require separate study.
+
+**Next action** — Follow [MR-10–14](../../requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation)
+through the reach. Start with the two [Grand Lake controls](../20261216_mr05_mr06_pass/package.md#routing-and-compatibility).
+Trace the early day 59 export, the −20.716832 and −5.067112 m³ annual
+water residuals and changes in class mixture across reporting dates.
+Keep the historical observations below tied to their original revisions.
 
 ## Starting points
 

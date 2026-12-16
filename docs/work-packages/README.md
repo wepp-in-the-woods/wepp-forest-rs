@@ -4,11 +4,11 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Ready | [MR-05 and MR-06 pass admission](20261216_mr05_mr06_pass/package.md) | Verify split surface water, sediment and independent lateral deliveries at the reach inlet. |
+| Verified through the reach inlet | [MR-05 and MR-06 pass admission](20261216_mr05_mr06_pass/package.md) | Preserve split deliveries and independent tile checks. Trace the downstream residual under MR-10–14. |
 | Verified for winter arrivals | [MR-02 winter precipitation](20261216_mr02_winter/package.md#verified-winter-arrivals) | Preserve the reversal, trace and frozen-channel controls. Review reach residuals under MR-10–14. |
 | Verified in supported schedules | [MR-03 and MR-04 irrigation](20261216_mr03_mr04_irrigation/package.md#verified-irrigation) | Preserve the P2 and terminal controls. Review the [furrow yield sensitivity](../backlog/20261216-furrow-sediment-validation.md). |
 | Verified for hillslope acceptance cases | [MR-19 persistent event state](20261216_mr19_event_state/package.md#acceptance-review) | Retain the uninterrupted, read-only and terminal comparisons. |
-| In progress | [Midnight rollover](20261216_midnight_rollover/package.md) | Resolve pass admission and channel arrivals. |
+| In progress | [Midnight rollover](20261216_midnight_rollover/package.md) | Resolve channel arrivals, class timing and interval balances. |
 | Hourly timed rain verified | [MR-09 sediment continuity](20261216_mr09_sediment/package.md) | Trace early channel sediment under MR-10–12 and detachment dates under MR-14. |
 | Hourly timed rain verified | [MR-08 recession and runon](20261216_mr08_recession/package.md) | Preserve the analytical and connected water balances. |
 | Hourly timed rain verified | [MR-07 ponding and depression storage](20261216_mr07_ponding/package.md) | Keep the independent front and storage checks with MR-08. |

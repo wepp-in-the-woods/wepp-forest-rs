@@ -3,8 +3,8 @@
 **Verified for winter arrivals · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#first-corrections) · [State ownership](../../requirements/midnight-rollover.md#persistent-event-state)
 
 **Handoff** — Preserve the [verified controls](#verified-winter-arrivals).
-Resolve pass admission under MR-05–06 and reach timing and conservation
-under MR-10–14. Leave native Forest unchanged. Review
+Preserve [MR-05–06 inlet delivery](../20261216_mr05_mr06_pass/package.md#verified-delivery)
+and resolve reach timing and conservation under MR-10–14. Leave native Forest unchanged. Review
 [furrow validation](../../backlog/20261216-furrow-sediment-validation.md)
 separately. The assignment and parent results below are historical.
 

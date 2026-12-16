@@ -171,4 +171,19 @@ wepp-forest-rs run runs/p12.run.toml --output daily > daily.csv
 
 `hillslopes` combines six tables in ID order in `output/interchange`. Each requested pass is produced in the same simulation. Check dates, areas and runoff volume in `H.wat` and `H.pass`. The `H.pass.parquet` table is a report. Routing consumes the binary HBP.
 
+HBP, `H.pass` and `run --output boundary` include positive outlet volumes
+below the former 1 mm runoff and 0.01 m³ lateral reporting thresholds.
+Regenerate existing passes to include those deliveries. Surface water
+selects EVENT and carries five sediment concentrations in kg/m³. Lateral
+or tile water alone selects SUBEVENT. Baseflow can accompany any kind,
+including NO EVENT. Use `runvol` in m³ for routing. The reported runoff
+depth in metres can refer to a partial contributing length.
+
+Binary volumes round to 10⁻⁹ m³ per date and component. Values rounding
+to zero stay in the unrounded reports. The writer lists omitted m³ and
+associated class kg on stderr. Paired hourly HBP stores 24 water volumes
+and total sediment masses with one class mixture per day. Daily HBP and
+`--forest-sources` have different timing information. See the
+[layout checks](../../work-packages/20261216_mr05_mr06_pass/package.md#routing-and-compatibility).
+
 The separate `run` command streams a single CSV view to stdout, defaulting to `daily`. Other views are `element`, `outlet`, `boundary` and `harvest`. It does not publish batch outputs. For controlled replays, `run FILE --parquet DIR ID` writes tables only, `write-pass FILE ID` writes one HBP to stdout, and numeric `hillslopes DIR [--write-pass] ID FILE ...` explicitly overrides batch IDs and pass selection. These commands all require TOML. Use `--forest-sources` only for the separate SRC3 comparison layout.
