@@ -2322,6 +2322,14 @@ fn simulate(
             } else {
                 0.
             };
+            if final_day && reports.is_none() && mode != Output::Daily && state.pack.swe() > 0. {
+                eprintln!(
+                    "hill={} ofe={} snow_water_m={}",
+                    run.hillslope_id,
+                    index + 1,
+                    state.pack.swe()
+                );
+            }
             if (trace == Some((year, julian)) || final_day) && state.pack.pending() {
                 state
                     .pack
@@ -2331,6 +2339,12 @@ fn simulate(
                 state
                     .event
                     .report(run.hillslope_id, &mut std::io::stderr().lock())?;
+            } else if final_day {
+                // Completed soil additions remain reportable after the wave drains.
+                let bed = state.event.sediment.deposits();
+                if bed != [0.; 5] {
+                    eprintln!("hill={} ofe={} bed_kg={bed:?}", run.hillslope_id, index + 1);
+                }
             }
             if let Some(sim) = &mut quality {
                 timed_chain.exchange.closing_water_m3 = (state.event.surface.mean().mobile_m
@@ -2478,7 +2492,11 @@ fn simulate(
                             dep: if forest_sources { -dep } else { dep },
                         };
                         if let Some(hill) = reports.as_deref_mut() {
-                            hill.pass(crate::interchange::Date::new(d, julian, day_index)?, &r)?;
+                            hill.pass(
+                                crate::interchange::Date::new(d, julian, day_index)?,
+                                &r,
+                                day.history.is_some(),
+                            )?;
                         }
                         if pass_id.is_some() {
                             if let Some((water, _)) = &r.hourly {

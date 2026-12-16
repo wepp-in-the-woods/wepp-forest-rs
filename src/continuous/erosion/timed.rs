@@ -98,6 +98,9 @@ impl State {
             || !self.transit.is_empty()
             || self.mobile.iter().any(|x| !x.0.is_empty())
     }
+    pub fn deposits(&self) -> Classes {
+        self.bed
+    }
     pub fn stocks(&self) -> (Classes, Classes, Classes) {
         let mut pending = [0.; 5];
         for x in &self.transit {

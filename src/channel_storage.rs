@@ -124,6 +124,30 @@ where
         }
     }
 
+    // Read the persistent inventory directly. History is optional and
+    // contains transfers as well as stocks, including repeat bed visits.
+    pub(in crate::channel) fn report_terminal(
+        &self,
+        element: i32,
+        out: &mut impl Write,
+    ) -> std::io::Result<()> {
+        for (k, (&bed, &suspended)) in self.loose.iter().zip(&self.suspended).enumerate() {
+            if bed.total() > 0. || suspended.total() > 0. {
+                let held = suspended.stored();
+                writeln!(
+                    out,
+                    "channel_element={element} class={} bed_hill_kg={} bed_channel_kg={} suspended_hill_kg={} suspended_channel_kg={}",
+                    k + 1,
+                    bed.stored_hill,
+                    bed.stored_channel,
+                    held.stored_hill,
+                    held.stored_channel
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     fn advance(
         &mut self,
         incoming: [Load; C],
@@ -449,6 +473,22 @@ impl Report {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mr14_terminal_snapshot_preserves_origins_and_excludes_empty_classes() {
+        let mut stock = Inventory::<5>::default();
+        stock.loose[1].stored_hill = 5.;
+        stock.loose[1].stored_channel = 7.;
+        stock.suspended[1] = Load {
+            hill: 1.,
+            stored_hill: 2.,
+            channel: 4.,
+            stored_channel: 8.,
+        };
+        let mut log = Vec::new();
+        stock.report_terminal(2, &mut log).unwrap();
+        assert_eq!(log, b"channel_element=2 class=2 bed_hill_kg=5 bed_channel_kg=7 suspended_hill_kg=3 suspended_channel_kg=12\n");
+    }
 
     #[test]
     fn partial_mobility_allocates_the_balance_to_incision() {

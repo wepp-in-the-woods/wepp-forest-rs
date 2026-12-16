@@ -397,7 +397,10 @@ impl Water {
             .loss_particles()?
             .map(|p| (p.dia_m * 3.281, p.spg, p.frac, p.fall_m_s * 3.281)))
     }
-    pub fn report_pending(&self, element: i32) {
+    pub fn report_terminal(&self, element: i32, parquet: bool) {
+        if !parquet && self.pack.swe() > 0. {
+            eprintln!("channel_element={element} snow_water_m={}", self.pack.swe());
+        }
         if self.pack.pending() {
             self.pack.report(&format!("channel_element={element}"));
         }

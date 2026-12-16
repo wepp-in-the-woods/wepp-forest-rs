@@ -929,6 +929,12 @@ fn winter_calendar_leap_year_and_terminal_remainder() {
     }
     let (csv, report) = run(dir, &input, &[]);
     assert_eq!(report.matches("pending_rain_m=0.003").count(), 2);
+    let (_, outlet) = run(dir, &input, &["--output", "outlet"]);
+    for ofe in [1, 2] {
+        let mm = row(&csv, &format!("{ofe},2,365,"))[5];
+        let m = value(&outlet, &format!("hill=1 ofe={ofe} snow_water_m="));
+        assert!((1000. * m - mm).abs() <= 2. * f64::from(f32::EPSILON) * mm);
+    }
     for ofe in [1, 2] {
         for (y, j, arrival, stock) in [
             (1, 59, 1., 1.),
@@ -945,4 +951,72 @@ fn winter_calendar_leap_year_and_terminal_remainder() {
         }
     }
     assert_eq!(run(dir, &input, &["--trace", "1", "366"]).0, csv);
+}
+
+#[test]
+fn mr14_internal_detachment_and_dry_deposition_survive_zero_outlet() {
+    use arrow_array::Float64Array;
+    use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let mut events = deck(dir, true, false);
+    // A permeable second OFE absorbs the entire runon, including the dry tail.
+    let soil = dir.join("p1.sol");
+    let text = fs::read_to_string(&soil).unwrap();
+    let (first, last) = text.rsplit_once("1.29 29.3 ").unwrap();
+    fs::write(soil, format!("{first}1.29 293 {last}")).unwrap();
+    events.push_str("\n[[inputs.rain_events]]\nstart_day = 59\nstart_s = 84600\nduration_s = 1800\ndepth_mm = 50\n");
+    let (_, wet) = run(dir, &events, &["--trace", "1", "59"]);
+    let (_, dry) = run(dir, &events, &["--trace", "1", "60"]);
+    let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+        .current_dir(dir)
+        .args(["hillslopes", "output", "--write-pass", "1", "hill.run.toml"])
+        .output()
+        .unwrap();
+    let log = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{log}");
+    let pass = ParquetRecordBatchReaderBuilder::try_new(
+        fs::File::open(dir.join("output/interchange/H.pass.parquet")).unwrap(),
+    )
+    .unwrap()
+    .build()
+    .unwrap()
+    .next()
+    .unwrap()
+    .unwrap();
+    let field = |name, i| {
+        pass.column_by_name(name)
+            .unwrap()
+            .as_any()
+            .downcast_ref::<Float64Array>()
+            .unwrap()
+            .value(i)
+    };
+    for (i, trace) in [(58, &wet), (59, &dry)] {
+        assert_eq!(field("runvol", i), 0.);
+        let mass = |name| {
+            trace
+                .lines()
+                .filter(|l| l.starts_with("sediment "))
+                .flat_map(|l| classes(l, name))
+                .sum::<f64>()
+        };
+        for (key, expected) in [
+            ("tdet", mass("interrill_kg") + mass("rill_kg")),
+            ("tdep", mass("deposited_kg")),
+        ] {
+            assert!(
+                (field(key, i) - expected).abs() <= 32. * f64::EPSILON * expected,
+                "{key} day {} expected {expected}",
+                i + 1
+            );
+        }
+    }
+    assert!(field("tdet", 58) > 0. && field("tdep", 59) > 0.);
+    for ofe in 1..=2 {
+        assert_eq!(
+            classes(surface_report(&log, ofe), "bed_kg"),
+            classes(surface_report(&dry, ofe), "bed_kg")
+        );
+    }
 }

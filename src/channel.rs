@@ -649,6 +649,25 @@ fn peak_time(out: &Rates, peak: f32) -> usize {
         .map_or(0, |index| (index + 1) * DT as usize)
 }
 
+fn write_samples(
+    out: &Rates,
+    peak: f32,
+    volume: f32,
+    peak_only: bool,
+    mut sample: impl FnMut(usize, f32) -> Result<(), Box<dyn Error>>,
+) -> Result<(), Box<dyn Error>> {
+    if peak_only {
+        sample(peak_time(out, peak), peak)?;
+    } else if peak == 0. {
+        sample(86400, volume / 86400.)?;
+    } else {
+        for (i, q) in out.iter().enumerate().skip(1) {
+            sample(i * DT as usize, *q)?;
+        }
+    }
+    Ok(())
+}
+
 struct ChannelState {
     profile_slope: f32,
     geometry: Geometry,
@@ -1250,7 +1269,20 @@ pub fn run(
             let element = topology.rows[index].element_id;
             let channel_id = index + 1;
             if day_index + 1 == calendar.len() {
-                state.water.report_pending(element);
+                state.water.report_terminal(element, parquet);
+                let selected_reach = selected.contains(&element);
+                // Text chanwb rounds storage to hundredths of a cubic metre.
+                if (!selected_reach || !parquet) && state.reach.storage > 0. {
+                    eprintln!(
+                        "channel_element={element} storage_m3={}",
+                        state.reach.storage
+                    );
+                }
+                if (!selected_reach || reports.storage.is_none())
+                    && let Some(stock) = &state.loose
+                {
+                    stock.report_terminal(element, &mut std::io::stderr().lock())?;
+                }
             }
             let year = d.year;
             if let (Some(log), Some(steps), Some(grid)) =
@@ -1358,15 +1390,7 @@ pub fn run(
                     }
                     Ok(())
                 };
-                if routing.ichout == 1 {
-                    sample(peak_time(&out, peak), peak)?;
-                } else if peak == 0. {
-                    sample(86400, volume / 86400.)?;
-                } else {
-                    for (i, q) in out.iter().enumerate().skip(1) {
-                        sample(i * DT as usize, *q)?;
-                    }
-                }
+                write_samples(&out, peak, volume, routing.ichout == 1, &mut sample)?;
             }
         }
         if let Some(tables) = &mut tables {
@@ -1429,6 +1453,25 @@ mod tests {
         flow[2] = 0.2;
         flow[3] = 0.2;
         assert_eq!(peak_time(&flow, 0.2), 1200);
+    }
+
+    #[test]
+    fn mr14_writer_keeps_the_first_positive_tie_across_midnight() {
+        let mut closing = [0.; N + 1];
+        closing[N - 1] = 0.5;
+        closing[N] = 1.;
+        let mut opening = [0.; N + 1];
+        opening[..3].fill(1.);
+        let mut rows = Vec::new();
+        for out in [closing, opening] {
+            let peak = out.into_iter().fold(0., f32::max);
+            write_samples(&out, peak, 0., true, |seconds, q| {
+                writeln!(rows, "{seconds} {q:.2e}")?;
+                Ok(())
+            })
+            .unwrap();
+        }
+        assert_eq!(rows, b"86400 1.00e0\n600 1.00e0\n");
     }
 
     pub(super) fn matched_water_fixture() -> (Geometry, [(f64, f64, f64, f64); 5]) {
