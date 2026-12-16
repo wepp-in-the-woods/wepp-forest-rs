@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Ready · Required before merge | [wepppyo3 HBP 2.2 reporting](20261216_wepppyo3_hbp22/package.md) | Land the downstream reader and verify both Python APIs against the same ten passes in Rust. |
 | Verified for timed hillslopes and MC4 | [MR-14 report dates, peaks and final stocks](20261216_mr14_reporting/package.md#verified-reports) | Retain the zero-outlet deposition, tied peak, year-end stocks and chemical link controls. |
 | Verified for timed hillslopes | [MR-13 operations, chemistry and thaw](20261216_mr13_operations/package.md#verified-arrivals) | Retain the receiving interval, harvest, species budgets and hourly ice checks. Keep pending link kg separate from local kg/ha. |
 | Verified on the 600 s grid | [MR-10–12 channel timing and conservation](20261216_mr10_mr12_channel/package.md) | Retain HBP 2.2 timing, source compatibility and the independent outlet and stock checks. |

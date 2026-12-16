@@ -147,40 +147,17 @@ remain deferred.
 
 ## wepppyo3 before campaign closure
 
-**Open · Required before merging `midnight-rollover`.** Update the
-[wepppyo3 HBP reader](https://github.com/wepp-in-the-woods/wepppyo3/blob/fd01cc0c642a5c0e2703837d7708961edc458782/wepp_interchange/src/hill_hbp.rs#L22-L24)
-in a separate downstream change. At that main revision the highest
-supported 2.x minor is 1. The installed Linux CPython 3.12 extension
-(SHA-256 `7f67d3a8e56066d43b2fdb1ffc5360d357d61f2fcc963190c67fe288373702ad`)
-rejects both regenerated Grand Lake midnight and MR-13 harvest passes
-with `unsupported schema minor`. Reproduce from the Rust repository root
-using the Python environment containing the extension under test.
+**Open · Required before merging `midnight-rollover`.** Execute the
+[wepppyo3 reader package](../20261216_wepppyo3_hbp22/package.md).
+The [pinned downstream parent](../20261216_wepppyo3_hbp22/package.md#confirmed-parent-failure)
+rejects all seven 2.2 passes through both Python APIs. Record the landed
+wepppyo3 revision, Rust producer, extension hash and ten-file comparison
+before clearing the gate. Keep publication and deployment separate.
 
-```sh
-work=$(mktemp -d)
-cargo build --release --locked
-python3 -B docs/work-packages/20261216_mr10_mr12_channel/grand_lake.py "$work/routed" --check-onset
-/workdir/wepppy/.venv/bin/python -B - "$work/routed/midnight/output/H1.hbp" <<'CHECK'
-import sys
-from wepppyo3 import wepp_interchange
-wepp_interchange.hillslope_pass_to_columns(sys.argv[1], 1, 0)
-CHECK
-```
-
-- Parse the [Rust 2.2 EVENT](../../../src/continuous/hbp.rs#L295-L319)
-  from `wepp-forest-rs/interval-v1`. Validate both 24-hour arrays and
-  144 ordered rows of water volume and five class masses before reading
-  groundwater and state. Check counts, finite nonnegative values and
-  agreement with hourly and daily totals. Reject malformed records.
-- Test Python column and Parquet imports against Rust on identical files.
-  Compare IDs, dates, event kinds, surface, lateral, tile, groundwater and
-  sediment amounts, including leap days and common-year padding. Preserve
-  [older layouts](../../run-files/v1/watershed.md#source-timing) and existing
-  schema 1 support. Keep the [weighted routing guard](https://github.com/wepp-in-the-woods/wepppyo3/blob/fd01cc0c642a5c0e2703837d7708961edc458782/wepp_interchange/src/hill_hbp_routing.rs#L80-L89)
-  for any path that cannot preserve interval timing.
-- Record the landed wepppyo3 revision, Rust producer revision, tested
-  extension build, fixtures and comparison results here before clearing
-  the board. Keep release publication and deployment separate.
+The earlier installed Linux CPython 3.12 extension (SHA-256
+`7f67d3a8e56066d43b2fdb1ffc5360d357d61f2fcc963190c67fe288373702ad`)
+also rejected regenerated Grand Lake midnight and MR-13 harvest passes
+with `unsupported schema minor`.
 
 Keep the historical observations below tied to their original revisions.
 
