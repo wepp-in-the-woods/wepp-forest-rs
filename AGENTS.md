@@ -23,6 +23,11 @@ When reproducing an unexplained Forest rule, isolate it, cite the source routine
 
 ## Work packages
 
+Read the [campaign board](ROADMAP.md) for the branch goal and dependencies.
+Keep the live board forward only. Before a pull request merges into `main`,
+move outstanding actions into the linked packages and leave only the rules
+and template in `ROADMAP.md`.
+
 Start at the [work-package index](docs/work-packages/README.md) for open assignments. Read the linked package before editing. Keep its status, reproducible evidence, and next action current so another agent can resume. For development packages, use the documented physical and management invariants to decide correctness. Use Forest comparisons to investigate differences. Record justified deviations with an independent check.
 
 ## Comparing the models

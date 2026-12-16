@@ -7,7 +7,7 @@ These results apply to the revisions identified below. Run commands from the rep
 - [Continuous hillslope replay](#continuous-hillslope-replay)
 - [P23 event replay](#p23-event-replay)
 - [Imported modules](#imported-modules)
-- [Roadmap](#roadmap)
+- [Historical comparisons](#historical-comparisons)
 - [Compare with the running Fortran model](#compare-with-the-running-fortran-model)
 
 ## Continuous hillslope replay
@@ -31,7 +31,7 @@ Run `python3 tools/replay_m3.py ../wepp-forest /tmp/wepp-rs-m3-results` with a f
 
 ### M2 baseline daily results
 
-The following measurements and branch descriptions document the starting point before M3. Current measured differences and event comparisons are in the [roadmap](../../ROADMAP.md).
+The following measurements and branch descriptions document the starting point before M3. See the [historical comparisons](#historical-comparisons) for later measurements.
 
 Both decks produced 1,095 rows for OFE 1, January 1 of year 1 through December 31 of year 3. Each table cell gives the maximum absolute difference in mm followed by simulation year/Julian day. The flux sums use Rust minus Forest. The 0.00501 mm tolerance allows half the last WAT decimal place and 0.00001 mm for single-precision arithmetic. Scientific-format Q uses the M1 solver tolerance of 0.00005 mm.
 
@@ -78,9 +78,9 @@ To regenerate the reference, run `bash tools/capture_p23.sh /path/to/wepp-forest
 
 The audited openWEPP default branch is the ecohydrology reset. Its own plan distinguishes active baseline qualification from the later work preserved on archived main. The input and management crates retain the donor parsers. The climate adapter also exposes the Forest peak-intensity policy and REAL-width event disaggregation. The continuous driver adapts the donor hourly solar geometry and winter forcing helpers from `runtime_inputs/06_simimpl28_hourly_forcing.rs`. License and attribution travel with them under `third_party/openwepp`. [openWEPP source](https://github.com/rogerlew/openWEPP/tree/ce22bcd2248800d7cd254a8ee5e6c3177e09ffb2/crates) · [Reset and archive history](https://github.com/rogerlew/openWEPP/blob/ce22bcd2248800d7cd254a8ee5e6c3177e09ffb2/docs/specifications/ecohydrology-incremental-delivery.md) · [Bun rewrite](https://bun.com/blog/bun-in-rust) · [Bun implementation PR](https://github.com/oven-sh/bun/pull/30412)
 
-## Roadmap
+## Historical comparisons
 
-The continuous driver generates the entering state for P23. Remaining runoff differences and subsequent multi-OFE and erosion work are tracked in the roadmap. [Translation roadmap](../../ROADMAP.md)
+The continuous driver generates the entering state for P23. The [original milestone record](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/239e5082c06a0db30a1e5110e276a7704a88f689/ROADMAP.md#m3-measured-histories) preserves the P23 and P11 water and sediment comparisons. See the [work-package index](../work-packages/README.md) for subsequent investigations.
 
 The historical event inputs are pinned to Forest at `b96bfced25b7388e930100693f5549df93375a99`. Its `newton.for` uses bracket expansion and bisection despite its historical name. The Rust solver preserves the numerical branches and omits the optional Fortran warning-file probe. [Forest source](https://github.com/wepp-in-the-woods/wepp-forest/tree/b96bfced25b7388e930100693f5549df93375a99/src)
 

@@ -4,6 +4,7 @@
 # Adapted from Roger Lew's wepp-forest tools/lint_release_notes.py at 1a86cb0d4.
 import argparse
 import csv
+import hashlib
 from datetime import date
 import json
 import re
@@ -12,8 +13,6 @@ import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
-
-from release_candidate import digest
 
 ROOT = Path(__file__).resolve().parents[1]
 SUFFIX = "_release_notes.md"
@@ -182,7 +181,7 @@ def check_report(report, summary):
         if not data["approval_record"] or not data["approved_on"] or not data.get("reviewed_draft_revision"):
             raise ValueError(f"{tag}: missing approval record")
         date.fromisoformat(data["approved_on"])
-        if digest(report / data["pdf_filename"]) != data["pdf_sha256"]:
+        if hashlib.sha256((report / data["pdf_filename"]).read_bytes()).hexdigest() != data["pdf_sha256"]:
             raise ValueError(f"{tag}: issued PDF checksum mismatch")
     register = report / "change-register.csv"
     template = report.parent / "templates/change-register.csv"
