@@ -44,8 +44,8 @@ bash docs/work-packages/20261216_midnight_rollover/compare-ownership.sh "$before
 The locked workspace suite passed 456 tests on each build. Three external
 fixture tests were ignored on both. Formatting passed on the revised tree.
 
-**Next action** — Add pending precipitation to the OFE and run
-the [MR-19 continuity test](../../requirements/midnight-rollover.md#acceptance-test-for-mr-19).
+**Next action** — Follow the [MR-19 work package](../20261216_mr19_event_state/package.md)
+for pending precipitation and the continuity test.
 Compare an uninterrupted 7.2 mm storm with the same storm reported at
 midnight. Verify 3.6 mm remains pending through reporting and reaches
 the first half hour exactly once. Independently trace MR-05 through the

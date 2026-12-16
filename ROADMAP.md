@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| First | [MR-19](docs/requirements/midnight-rollover.md#persistent-event-state) — Add explicit pending precipitation to each OFE and exercise the MR-01 storm. | A midnight report preserves 3.6 mm for delivery once by 00:30. |
+| First | [MR-19](docs/work-packages/20261216_mr19_event_state/package.md) — Add explicit pending precipitation to each OFE and exercise the MR-01 storm. | A midnight report preserves 3.6 mm for delivery once by 00:30. |
 | In parallel | [MR-05–06](docs/requirements/midnight-rollover.md#first-corrections) — Isolate pass admission from reporting thresholds. | The reader accounts for both halves of a split pulse, including sediment and lateral water. |
 | After the timed storm | Extend timing through rain, snow, irrigation, infiltration, runon and erosion. | [MR-01–04 and MR-07–14](docs/requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) close through the receiving reach. |
 | Before merge | Replay full histories and protect [MR-15–18](docs/requirements/midnight-rollover.md#protect-existing-corrections). | Document residuals and compatibility decisions, integrate the final 1.0.0 baseline and restore the blank board. |

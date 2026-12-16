@@ -47,7 +47,7 @@ erase both halves even when the split is correct.
 
 ## Persistent event state
 
-**MR-19 · In progress.** The [daily loop](../../src/continuous/mod.rs#L1896-L1966)
+**MR-19 · [Work package](../work-packages/20261216_mr19_event_state/package.md) in progress.** The [daily loop](../../src/continuous/mod.rs#L1896-L1966)
 creates a fresh `Transfer` and `HourlyChain` each day. Those objects pass
 water and sediment between OFEs during the day. Keeping yesterday's 24
 slots would risk delivering completed transfers again. Give unfinished
@@ -121,6 +121,16 @@ gives the inputs, observations and limits of each probe.
 | MR-04 · Gap | [Irrigation](../../src/continuous/irrigation.rs) limits sprinkler depth to one day at the specified rate. Fixed furrow supply must end by 86,400 s. [Furrow hydraulics](../../src/continuous/furrow.rs) also bound durations. | Distinguish requested, applied and pending water. At 10⁻⁷ m/s a 20 mm request supplies 8.64 mm in a full day and leaves 11.36 mm to explain. Carry any accepted remainder or reject unsupported schedules explicitly. Do not reapply a depletion trigger at midnight. |
 | MR-05 · Reproduced | [WSHPAS admission](../../src/continuous/hbp.rs) uses a daily 1 mm threshold over the effective flow length. The [writer](../../src/continuous/mod.rs) sends zero surface volume and sediment below it. One 1.5 mm pulse passes. Two 0.75 mm portions both disappear. | Separate reporting eligibility from physical delivery. Read the generated pass back into a reach. Both representations must deliver the same 1.5 mm equivalent and associated kg. Test adjacent representable values around 1 mm, contours and partial contributing lengths. Document any legacy suppression separately. |
 | MR-06 · Gap | The [pass writer](../../src/continuous/mod.rs) also suppresses lateral volume at or below 0.01 m³ without a surface event or tile flow. Its admission can change with the date of an unrelated pulse. | Check two 0.006 m³ deliveries against one 0.012 m³ delivery, with and without tile or surface flow. Reconcile lateral, tile and baseflow separately at the reader. Test both sides and equality at the existing cutoff. |
+
+**MR-01 input validation.** Validate the entire breakpoint file before
+advancing any event or emitting forcing. Within each date require finite
+hours in [0, 24] in strictly increasing order and finite, nonnegative,
+nondecreasing cumulative precipitation in mm. A dry gap requires elapsed
+time. Reject duplicate or reversed times even when the depth is unchanged.
+Identify the offending line and both times. Never sort, merge, skip or infer
+a new date from a backward time. Only a later dated record may reset the
+clock. Hour 24 can close one date and hour 0 can open the next. See the
+[breakpoint controls](../work-packages/20261216_mr19_event_state/package.md#breakpoint-input-controls).
 
 For MR-02, also test the 0.1 mm winter trace rule. Compare 0.16 mm in one
 interval with two 0.08 mm portions spanning midnight. Record any omitted
