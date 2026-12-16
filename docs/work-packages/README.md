@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Ready | [MR-14 report dates, peaks and final stocks](20261216_mr14_reporting/package.md) | Reconcile the year-end storm through event and annual summaries, then verify terminal inventories and the next delivery. |
 | Verified for timed hillslopes | [MR-13 operations, chemistry and thaw](20261216_mr13_operations/package.md#verified-arrivals) | Retain the receiving interval, harvest, species budgets and hourly ice checks. Include pending chemical loads in MR-14. |
 | Verified on the 600 s grid | [MR-10–12 channel timing and conservation](20261216_mr10_mr12_channel/package.md) | Retain HBP 2.2 timing, source compatibility and the independent outlet and stock checks. |
 | Verified through the reach inlet | [MR-05 and MR-06 pass admission](20261216_mr05_mr06_pass/package.md) | Preserve split deliveries and independent tile checks. Track native tile discrepancies separately. |

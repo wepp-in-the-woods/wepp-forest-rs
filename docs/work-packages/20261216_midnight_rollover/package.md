@@ -129,9 +129,10 @@ hourly freeze–thaw balances. Local mobilization and reactions remain
 daily. Keep the [native inventory differences](../20261216_mr13_operations/package.md#native-comparison)
 separate from the arrival test.
 
-**Next action** — Execute MR-14 report dating, peaks and terminal
-stocks. Include suspended sediment, completed detachment, chemicals in
-moving and depression water, and pending link loads. Check day 366
+**Next action** — Execute [MR-14 report dates, peaks and final stocks](../20261216_mr14_reporting/package.md).
+Reconcile the stopped 2021 history with the run through 2022. Include
+suspended sediment, completed detachment, chemicals in moving and
+depression water, and pending link loads. Check day 366
 padding and the real leap day. Continue to defer native Forest changes.
 
 ## wepppyo3 before campaign closure
