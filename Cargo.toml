@@ -3,6 +3,11 @@ name = "wepp-forest-rs"
 version = "0.1.0"
 edition = "2024"
 publish = false
+authors = ["Roger Lew <rogerlew@uidaho.edu>"]
+description = "WEPP-Forest hillslope hydrology, erosion, water quality and watershed routing"
+repository = "https://github.com/wepp-in-the-woods/wepp-forest-rs"
+license = "AGPL-3.0-only"
+readme = "README.md"
 
 [dependencies]
 arrow-array = "60.1.0"

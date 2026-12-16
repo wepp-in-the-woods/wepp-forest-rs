@@ -1,3 +1,4 @@
+// Modified by Roger Lew for WEPP-Forest, December 2026. Derived from openWEPP ce22bcd (Apache-2.0).
 #![allow(clippy::missing_errors_doc, clippy::too_many_lines)]
 
 use std::error::Error;

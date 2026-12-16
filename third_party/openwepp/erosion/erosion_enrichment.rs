@@ -1,3 +1,4 @@
+// Modified by Roger Lew for WEPP-Forest, December 2026. Derived from openWEPP ce22bcd (Apache-2.0).
 //! Wave-1 particle-class enrichment (E.4 / Increment 3): the `enrich.for`
 //! port. The flow composition `frcflw` is per-quantum solver state,
 //! blended at every enrichment call point (`enrich.for` do-10),

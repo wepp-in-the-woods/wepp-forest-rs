@@ -2014,6 +2014,8 @@ fn simulate(
                 }
                 gradient += day.surface.slope * len;
                 if index + 1 == days.len() {
+                    // Anurag Srivastava's groundwater storage, baseflow and deep
+                    // seepage in Forest src/contin.for. See docs/attribution.md.
                     if let Some((base, seepage)) = groundwater_rates {
                         groundwater = groundwater + transfer.recharge_volume
                             - previous_base

@@ -1,3 +1,4 @@
+// Modified by Roger Lew for WEPP-Forest, December 2026. Derived from openWEPP ce22bcd (Apache-2.0).
 pub(super) struct YearEntry {
     pub(super) sim_year_index: u32,
     pub(super) calendar_year: i32,

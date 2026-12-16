@@ -1,3 +1,4 @@
+// Modified by Roger Lew for WEPP-Forest, December 2026. Derived from openWEPP ce22bcd (Apache-2.0).
 //! Wave-1 daily erodibility adjustment producers (erosion port
 //! Increment-1b-B, portable subset).
 //!

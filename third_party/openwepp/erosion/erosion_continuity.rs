@@ -1,3 +1,4 @@
+// Modified by Roger Lew for WEPP-Forest, December 2026. Derived from openWEPP ce22bcd (Apache-2.0).
 //! Wave-1 hillslope sediment-continuity spatial solver (single OFE).
 //!
 //! Source-intent port (ADR-0024, baseline `dac3c950`) of the legacy

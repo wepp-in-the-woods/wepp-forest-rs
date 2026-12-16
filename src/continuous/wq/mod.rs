@@ -1,3 +1,8 @@
+//! Hillslope water quality, translated and modified by Roger Lew, December 2026.
+//! Based on Ryan P. McGehee's WEPP-WQ Fortran, including earlier work by
+//! Reza Savabi and adaptations from SWAT 2012. See NOTICE and docs/attribution.md.
+//! SPDX-License-Identifier: AGPL-3.0-only
+//!
 //! Continuous hillslope coupling. Forest contin.for and patched SRC/chemical.f90.
 //! Internal inventories are kg element (or active ingredient) per local hectare.
 mod carbon;

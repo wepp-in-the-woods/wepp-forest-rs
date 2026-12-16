@@ -1,6 +1,44 @@
 # wepp-forest-rs
 
-A translation-first Rust port of WEPP Forest. The executable runs the delicate-game P1 and P23 hillslopes and the three-OFE P11 hillslope from day one. It reports daily water balance, rill width and event sediment delivery.
+WEPP-Forest simulates water, erosion and sediment delivery from hillslopes
+through a watershed. This Rust implementation of the Water Erosion Prediction
+Project (WEPP) simulates hillslopes with one or more overland flow
+elements, routes water and sediment through channels and optionally
+simulates hillslope water quality.
+
+Start with the [bundled hillslope](#run-it) or the
+[connected watershed](#direct-wepppy-parquet). Consult the
+[run-file specifications](docs/run-files/v1/README.md) and
+[model limitations](release/wepp_forest_rs_unreleased_release_notes.md)
+before interpreting results.
+
+For a reproducible Linux environment, [run the CLI in a container](release/README.md#run-in-a-container).
+
+## License, credit and citation
+
+Copyright © 2026 Roger Lew, University of Idaho. This project uses the
+[GNU Affero General Public License, version 3 only](LICENSE)
+(`AGPL-3.0-only`). See [NOTICE](NOTICE) for the scope of the grant and
+the rights retained by contributors.
+
+WEPP-Forest builds on USDA WEPP and Anurag Srivastava's WEPP-UI and Forest
+work. The hillslope chemistry translates and adapts Ryan P. McGehee's
+WEPP-WQ Fortran, including contributions from Reza Savabi and routines
+adapted from SWAT 2012. The imported openWEPP components retain their
+[Apache-2.0 terms](third_party/openwepp/LICENSE).
+
+Use [CITATION.cff](CITATION.cff) to cite the software. Include the exact
+Git commit or archived release and cite the [relevant model sources](docs/attribution.md)
+for the processes used. No release DOI has been assigned.
+
+## Funding acknowledgment for [I-CREWS](https://idahocrews.org/)
+
+This project, "RII Track-1: Idaho Community-engaged Resilience for Energy-Water Systems (I-CREWS)," was funded under National Science Foundation grant No. OIA-2242769. The total amount of federal funds for the project is $20 million, while the total amount of non-federal funds for the project is $4 million.
+
+## Participate
+
+See the [contribution guide](CONTRIBUTING.md), [code of conduct](CODE_OF_CONDUCT.md)
+and [software management and public release plan](docs/software-management.md).
 
 Open development assignments and their replay instructions are in the [work-package index](docs/work-packages/README.md).
 
@@ -46,6 +84,10 @@ case=examples/run-files
 "$bin" watershed "$case/pw0.run.toml" "$case/output" --threads 8
 ls "$case/output/interchange"
 ```
+
+Use this example to check file exchange. The [connected storm replay](docs/work-packages/20261215_toml_run_files/package.md)
+reports a first-day channel water residual of −279.35 m³. Water closure
+for that event remains unresolved.
 
 For a larger network, submit the run files together with
 `"$bin" hillslopes output runs/p1.run.toml runs/p2.run.toml runs/p3.run.toml`.
@@ -154,6 +196,10 @@ channels using the bundled P1 history. The work package also gives the
 
 ## Water quality on continuous hillslopes
 
+For water-quality studies, cite [McGehee, Flanagan and Engel (2023)](https://doi.org/10.1016/j.iswcr.2023.02.002).
+The [Fortran source history and Rust changes](docs/attribution.md#wepp-wq-fortran)
+identify which routines and versions informed this implementation.
+
 Set `WEPP_WQ_CONFIG` to a schema-1 manifest to simulate nitrogen, phosphorus and pesticide fate in Rust. Chemistry uses the hillslope water, crop and sediment state and feeds nutrient limitation back into growth. The usual CSV stays on stdout. Omit all WQ variables for the original run.
 
 The experimental [coupled microbial N model](docs/work-packages/20261212_coupled_n/package.md) uses `model = "coupled"` under `[denitrification]`. It changes residue decay and N retention as well as gas production.
@@ -183,21 +229,27 @@ For a Rust run with surface immobilization, replace the manifest's denitrificati
 
 Optionally set `WEPP_WQ_SURFACE_FILE` to a new CSV path for daily surface C and N by OFE. Both carbon diagnostics are optional.
 
-This example extracts the Indian Head wheat control from the pinned neighboring Forest repository. It needs no Fortran build.
+This example stages the bundled Indian Head wheat control for 2017. Its
+[archive entry](diagnostics/hillslopes/inventory.csv) records the Forest source
+revision and input digest. Run it from the checkout root with Python 3.11+
+and Cargo. The staged copy keeps the original inputs intact.
 
 ```sh
-work=$(mktemp -d "$PWD/wq-example-XXXXXX")
-export TMPDIR="$work"
+work=$(mktemp -d)
 cargo build --release --locked
-fixture=tests/fixtures/wepp_wq_indian_head
-git -C ../wepp-forest archive 4c46152ccd91a7de8a55fc417b9dbc20814c527e "$fixture" | tar -xC "$work"
-python3 tools/convert_run.py "$work/$fixture/p2.run"
-WEPP_WQ_CONFIG="$work/$fixture/p2.wq" \
+python3 tools/stage_hillslope.py wq/indian/p2.run "$work/indian"
+fixture="$work/indian/runs"
+python3 tools/convert_run.py "$fixture/p2.run"
+WEPP_WQ_CONFIG="$fixture/p2.wq" \
 WEPP_WQ_BUDGET_FILE="$work/ledger.csv" \
 WEPP_WQ_LAYER_FILE="$work/layers.csv" \
-target/release/wepp-forest-rs run "$work/$fixture/p2.run.toml" > "$work/daily.csv"
+target/release/wepp-forest-rs run "$fixture/p2.run.toml" > "$work/daily.csv"
 head -3 "$work/ledger.csv"
 ```
+
+Expect 365 daily rows, 730 species budget rows and 7,300 layer rows,
+excluding the headers. Running this example checks the software and inputs.
+It provides no independent validation of pollutant loads.
 
 Manifest paths resolve from its directory, including `cropReferenceNumbers.dat`. Output paths resolve from the working directory and must be new. The daily ledger defaults to `p2.wq.csv` beside `p2.wq`. The layer file is optional. Rows use calendar dates, one-based OFEs and kg per local hectare. Species 1 is elemental N, 2 is elemental P and 2 plus the pesticide ID is parent active ingredient. Multiply by `area_ha` for kg. Use `outlet=1` for surface and lateral delivery and sum bottom leaching separately across OFEs.
 

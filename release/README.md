@@ -10,6 +10,33 @@ to decide which runs have supporting evidence. Keep one set of notes per
 release, shared by both roles and all targets. Update qualification there as
 evidence changes. The JSON sidecars describe the shipped bytes and capabilities.
 
+## Public distribution
+
+Before making a repository or release public, complete the
+[software management and release checklist](../docs/software-management.md).
+Confirm the award and redistribution terms for the exact files, including
+Git history and example inputs. Recheck the [source credits](../docs/attribution.md)
+and the license of each dependency shipped with the target.
+
+Build from the approved revision and retain the corresponding source,
+build instructions and exact lockfile. For a downloadable executable,
+provide equally accessible matching source at no additional charge. Link
+it prominently next to each download and in the release notes. Test those
+links without credentials. Include [LICENSE](../LICENSE), [NOTICE](../NOTICE),
+[CITATION.cff](../CITATION.cff), the openWEPP [license](../third_party/openwepp/LICENSE)
+with its [full text](../third_party/openwepp/Apache-2.0.txt) and
+[notice](../third_party/openwepp/NOTICE), and all other required dependency
+notices in each bundle. Retain attribution and modification dates.
+Preserve the [I-CREWS acknowledgment](../NOTICE). For work under NASA
+award 80NSSC26K0800, identify the supported work and include the
+[award acknowledgment and disclaimer](../docs/software-management.md#reconciling-the-project-plan-with-a-public-release)
+where applicable. Keep the two funding statements separate.
+
+Validate citation metadata with `cffconvert --validate` from the root.
+Use the tested version, release date and verified DOI in release metadata.
+Confirm that [Cargo.toml](../Cargo.toml) identifies `wepp-forest-rs` as
+`AGPL-3.0-only` and the three imported openWEPP crates as `Apache-2.0`.
+
 ## Build and check the current CLI
 
 From the checkout root on Linux, choose a writable temporary directory with
@@ -41,6 +68,34 @@ For changes to routing or report formats, use the
 and [WEPPpy readback](../docs/work-packages/20261214_direct_parquet/package.md#replay).
 Record the exact inputs, source revisions and results in the notes, linking
 long tables or traces to their work packages.
+
+## Run in a container
+
+The [Dockerfile](Dockerfile) pins the Rust builder and Debian runtime by
+digest. From a clean checkout on Linux with Docker, build the CLI and
+mount the bundled hillslope read-only. The build downloads locked crates.
+The simulation runs offline and writes CSV to the host.
+
+```sh
+docker build -f release/Dockerfile -t wepp-forest-rs:local .
+work=$(mktemp -d)
+docker run --rm --network none --read-only --user "$(id -u):$(id -g)" \
+  --mount "type=bind,src=$PWD/examples/delicate-game,dst=/input,readonly" \
+  wepp-forest-rs:local run /input/p1.run.toml > "$work/p1.csv"
+wc -l "$work/p1.csv"
+docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' wepp-forest-rs:local
+```
+
+Expect 1,095 daily rows and one header. Save the image ID, architecture,
+source commit, inputs and command with the run. For commands that write
+files, mount a writable output directory and pass its container path.
+The runtime image contains the CLI and notices. The diagnostic event
+replay embeds [state.rs](../examples/p23-day94/state.rs) and
+[p23.cli](../examples/p23-day94/p23.cli) in the executable. Review both
+files before distribution. Other decks, Python utilities and the test
+suite stay outside the image. Distribute the recipe with the
+source. Before distributing a built image, review the dependencies and
+base image and provide all required notices and matching source.
 
 ## Proposed release bundle
 
@@ -154,14 +209,18 @@ so each new GitHub release archives the source code. Use the
 [version DOI](https://zenodo.org/help/versioning) for that exact release.
 The concept DOI resolves to the latest version and can change where it points.
 
-1. After testing the candidate bundles, publish the GitHub release for the
+1. After rights review and testing the candidate bundles, publish the GitHub release for the
    tested tag. Wait for the Zenodo record and verify its repository and
    version against the tag. Check that the tag resolves to `source_commit`.
 2. Write the bare version DOI to the top-level `source_doi` field in both
    sidecars for every target. Link to `https://doi.org/<source_doi>` in the
    shared notes distributed with the bundles. If archiving is delayed, keep
    the tested binaries and retry finalization when the record is available.
-3. Repackage the unchanged executables with the completed sidecars and notes.
+3. Download the archived source, compare it with the tested revision,
+   rebuild and rerun the sample. Verify that the archived inputs needed by
+   the tests are present. Record the archive hash and the software catalog
+   and reporting status in the release record.
+4. Repackage the unchanged executables with the completed sidecars and notes.
    Repeat the bundle checks and verify that each SHA-256 still matches the
    tested executable. The DOI identifies the shared source archive, while
    each hash identifies the exact executable.

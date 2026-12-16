@@ -1,0 +1,45 @@
+WEPP-Forest (wepp-forest-rs)
+Copyright (c) 2026 Roger Lew, University of Idaho
+
+Original work in this project is licensed under the GNU Affero General
+Public License, version 3 only (AGPL-3.0-only). See LICENSE. This notice
+covers the rights the project can grant. Earlier contributions retain
+their copyright, attribution and applicable terms.
+
+Core WEPP
+The Water Erosion Prediction Project was developed by USDA Agricultural
+Research Service and collaborators. US federal employees' contributions
+made as part of their official duties are public domain in the United
+States under 17 U.S.C. §§ 101 and 105(a). No copyright is claimed in
+those contributions.
+
+WEPP-Forest Fortran
+Copyright (c) Anurag Srivastava for his original non-core modifications.
+He implemented groundwater storage, baseflow and deep seepage and
+integrated his WEPP-UI work with NSERL 2014.2 changes. He authorized
+distribution of his contributions and their Rust translations under
+GNU AGPL version 3. He retains his copyright.
+
+WEPP-WQ Fortran
+Ryan P. McGehee authored the original WEPP-WQ additions to WEPP and SWAT.
+The hillslope chemistry in src/continuous/wq translates and modifies
+routines from WEPP-WQ, released under GNU AGPL version 3. Its authors
+adapted SWAT 2012 chemical processes to WEPP. Source headers credit
+Reza Savabi for earlier routines and Ryan P. McGehee for modifications
+and new routines. Roger Lew adapted the chemistry for WEPP-Forest.
+The Rust translation and subsequent changes began December 12, 2026.
+Upstream source: https://github.com/ryanpmcg/WEPP-WQ
+License text: LICENSE
+
+openWEPP
+Copyright 2026 Roger Lew. The imported and adapted openWEPP components
+in third_party/openwepp retain the Apache License, Version 2.0.
+Preserve third_party/openwepp/LICENSE and third_party/openwepp/NOTICE.
+
+See docs/attribution.md for the source revisions, changes, publications
+and scope of these notices. Data, example inputs, historical patches
+and other third-party materials may have separate terms.
+
+Funding acknowledgment for I-CREWS (https://idahocrews.org/)
+
+This project, "RII Track-1: Idaho Community-engaged Resilience for Energy-Water Systems (I-CREWS)," was funded under National Science Foundation grant No. OIA-2242769. The total amount of federal funds for the project is $20 million, while the total amount of non-federal funds for the project is $4 million.
