@@ -10,6 +10,10 @@ to decide which runs have supporting evidence. Keep one set of notes per
 release, shared by both roles and all targets. Update qualification there as
 evidence changes. The JSON sidecars describe the shipped bytes and capabilities.
 
+Use the [release checklist](../docs/release-checklist.md) for each build.
+The [report workflow](../docs/release-notes/README.md) covers authoring,
+review, approval and publication.
+
 ## Public distribution
 
 Before making a repository or release public, complete the
