@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Baseline measured | [MR-08 recession and runon](20261216_mr08_recession/package.md) | Reconcile the last wet minute, closing mobile water and the first dry release before connecting two OFEs. |
 | Hourly timed rain verified | [MR-07 ponding and depression storage](20261216_mr07_ponding/package.md) | Follow the bounded QINF adjustment into mobile recession under MR-08. |
 | Rain and ponding verified, MR-19 open | [MR-19 persistent event state](20261216_mr19_event_state/package.md) | Track recession, runon and sediment through a dry date under MR-08–09. |
 | Architecture in progress | [Midnight rollover](20261216_midnight_rollover/package.md) | Track surface routing and winter timing. Check MR-05–06 independently at the pass reader. |

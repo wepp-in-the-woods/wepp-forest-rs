@@ -60,8 +60,8 @@ verified the hourly timed-rain handoff. The 80 mm fixed-grid case retains
 The dry-day executable case delivers 8.96 mm from depressions once.
 See [replays and remaining limits](../20261216_mr07_ponding/package.md#full-histories).
 
-**Next action** — Keep MR-19 open. Under MR-08, trace mobile recession
-water and runon across a dry date, then follow sediment under MR-09. Independently
+**Next action** — Follow [MR-08](../20261216_mr08_recession/package.md)
+across a dry date. Keep MR-19 open through sediment under MR-09. Independently
 trace MR-05 through the pass reader with 1.5 mm on one date and 0.75 mm
 on each of two dates at fixed area and sediment concentration.
 

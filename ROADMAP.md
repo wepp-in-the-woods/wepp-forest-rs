@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | [MR-08 and MR-19](docs/work-packages/20261216_mr19_event_state/package.md) — Trace mobile recession and runon from the [last wet minute](docs/work-packages/20261216_mr07_ponding/package.md#recession-limit) through a dry date. | Close interval water balances at both OFEs and verify arrival times. |
+| Now | [MR-08 and MR-19](docs/work-packages/20261216_mr08_recession/package.md) — Carry mobile water into the first dry minute and deliver runon once. | Close interval water balances at both OFEs and verify arrival times. |
 | In parallel | [MR-05–06](docs/requirements/midnight-rollover.md#first-corrections) — Isolate pass admission from reporting thresholds. | The reader accounts for both halves of a split pulse, including sediment and lateral water. |
 | In parallel | [MR-02–04](docs/requirements/midnight-rollover.md#first-corrections) — Carry winter and irrigation inputs to the receiving hour. | Temperature reversal and dry-day furrow tests conserve water. |
 | After surface routing | [MR-09–14](docs/requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) — Follow sediment to the outlet. | Explain the [early sediment and water residual](docs/work-packages/20261216_mr19_event_state/package.md#routed-replay-and-limits) and close interval budgets. |

@@ -2,8 +2,8 @@
 
 **Hourly timed rain verified · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [MR-19](../20261216_mr19_event_state/package.md) · [Requirements](../../requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation)
 
-**Next action** — Under MR-08 and MR-19, follow mobile water from the last
-wet minute into recession and the next OFE. Start with the [QINF limit](#recession-limit)
+**Next action** — Follow [MR-08](../20261216_mr08_recession/package.md) from
+the last wet minute into recession and the next OFE. Start with the [QINF limit](#recession-limit)
 and the [connected replay](#full-histories). Keep MR-05–06 pass admission
 and MR-10–12 channel timing and closure separate. Native Forest remains
 unchanged.

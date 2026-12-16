@@ -2,8 +2,8 @@
 
 **Rain and ponding verified, MR-19 open · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#persistent-event-state)
 
-**Next action** — Track surface recession and runon in transit under
-MR-08, then sediment through a dry receiving date under MR-09.
+**Next action** — Track [surface recession and runon in transit under MR-08](../20261216_mr08_recession/package.md),
+then sediment through a dry receiving date under MR-09.
 [MR-07 at ad7646c](../20261216_mr07_ponding/package.md#verified-hourly-path)
 keeps the Green-Ampt front and depression water on each OFE for hourly
 timed rain. Reports leave interval fluxes unchanged through drainage.
