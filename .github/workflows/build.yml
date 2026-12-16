@@ -25,7 +25,7 @@ jobs:
             target: x86_64-unknown-linux-musl
           - os: windows-2025
             target: x86_64-pc-windows-msvc
-          - os: macos-15
+          - os: macos-26
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -50,7 +50,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ matrix.target }}
-      - run: cargo test --workspace --locked --target "$TARGET"
+      - run: cargo test --workspace --locked --no-fail-fast --target "$TARGET"
       - run: cargo build --release --locked --target "$TARGET"
       - name: Verify static linking
         if: runner.os == 'Linux'

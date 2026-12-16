@@ -127,7 +127,10 @@ impl Field {
         for _ in 0..20 {
             let a = self.area(depth);
             let p = b + depth * sides;
-            let delta = (p - (p * (q / chezy)).powi(2) / (self.slope * a.powi(3)))
+            // FURGPS uses REAL products. The regression below is sensitive
+            // to rounding area cubed before fitting the discharge curve.
+            let scaled = p * (q / chezy);
+            let delta = (p - (scaled * scaled) / (self.slope * (a * a * a)))
                 / (3. * (b + depth * (2. * s)) * p / a - sides);
             let old = depth;
             depth -= delta;
@@ -139,7 +142,10 @@ impl Field {
                 let mut area = 0.;
                 for _ in 1..50 {
                     area += step;
-                    fit.add(area, chezy * ((self.slope / p) * area.powi(3)).sqrt());
+                    fit.add(
+                        area,
+                        chezy * ((self.slope / p) * (area * area * area)).sqrt(),
+                    );
                 }
                 return fit.finish();
             }
@@ -664,7 +670,11 @@ mod tests {
         let rating = field.rating(supply.flow).unwrap();
         let mut front = Front::new(&field, supply, rating).unwrap();
         assert!(front.advance(86400., true).unwrap());
-        assert!((front.arrival[N] - 2051.2065).abs() < 0.01);
+        assert!(
+            (front.arrival[N] - 2051.2065).abs() < 0.01,
+            "arrival {} s",
+            front.arrival[N]
+        );
         assert!(front.arrival.windows(2).all(|t| t[1] > t[0]));
         let event = field.irrigate(supply).unwrap();
         assert!((event.applied - 0.04027509).abs() < 1e-6, "{event:?}");

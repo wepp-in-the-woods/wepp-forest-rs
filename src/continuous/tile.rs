@@ -112,11 +112,13 @@ fn equivalent_depth(soil_depth: f32, pipe: &Pipe) -> f32 {
     }
     let spacing = pipe.spacing * 100.;
     let radius = pipe.diameter / 2. * 100.;
+    // DRAIN uses LOG on REAL operands through Forest portable_math.c.
+    use super::portable::log;
     let ratio = d / spacing;
     if ratio > 0. && ratio <= 0.3 {
-        d / (1. + ratio * ((8. / std::f32::consts::PI) * (d / radius).ln() - 3.4))
+        d / (1. + ratio * ((8. / std::f32::consts::PI) * log(d / radius) - 3.4))
     } else {
-        spacing * std::f32::consts::PI / (8. * ((spacing / radius).ln() - 1.15))
+        spacing * std::f32::consts::PI / (8. * (log(spacing / radius) - 1.15))
     }
 }
 
