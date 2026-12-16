@@ -226,9 +226,11 @@ fn furrow_pass_and_new_shower_use_the_receiving_hour() {
     )
     .unwrap();
     let (rows, trace) = read(run("furrow", schedule, 1, "", &["--trace", "1", "151"]));
-    assert!(trace.contains("end: 624.171875"));
-    let tail = 0.006182743_f32 as f64;
-    let today = tail * (86400. - 84850.4375) / 2173.734375;
+    // The complete winter history changes opening soil water. Integrate
+    // the resulting production outlet interval on both sides of midnight.
+    assert!(trace.contains("end: 621.6328125"));
+    let tail = 0.006183883_f32 as f64;
+    let today = tail * (86400. - 84851.3984375) / (87021.6328125 - 84851.3984375);
     for (date, h, depth) in [(150, 23, today), (151, 0, tail - today)] {
         let row = &rows[date - 1];
         let e = events.iter().find(|e| e.julian_day == date as u16).unwrap();
@@ -261,4 +263,19 @@ fn furrow_pass_and_new_shower_use_the_receiving_hour() {
     assert_eq!(wet[150][22], 0.);
     assert_eq!(wet[150][25], rows[150][25]);
     assert!(trace.contains("source_day: 150"));
+}
+
+#[test]
+fn fixed_application_conflicting_with_a_timed_tail_fails_before_reporting() {
+    let output = run(
+        "furrow",
+        "1 151 1\n1\n0.003 82800 86400",
+        1,
+        "[[inputs.rain_events]]\nstart_day=150\nstart_s=85500\nduration_s=1800\ndepth_mm=5",
+        &[],
+    );
+    assert!(!output.status.success() && output.stdout.is_empty());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("fixed irrigation on simulation day 151")
+    );
 }

@@ -731,7 +731,7 @@ fn route_day(
     weather.start_day();
     let plans = channels
         .iter()
-        .map(|state| state.water.plan(d, j, weather))
+        .map(|state| state.water.plan(d, j))
         .collect::<Vec<_>>();
     let forcing = channels
         .par_iter_mut()
@@ -1063,7 +1063,6 @@ pub fn run(
     let mut results = (0..channels.len())
         .map(|_| OnceLock::new())
         .collect::<Vec<_>>();
-    // WINTER saves its last hourly temperature across channel calls.
     let mut weather = wepp_forest_rs::continuous::channel_water::WeatherMemory::default();
     for (day_index, &(_, julian)) in calendar.iter().enumerate() {
         let SharedClimateDailyForcing::NoBreakpoint(d) = &forcing.daily_forcing[day_index] else {
@@ -1091,6 +1090,9 @@ pub fn run(
                 &results,
             )
         })?;
+        // LOSS has one catchment precipitation series. Use the outlet
+        // climate clock, including arrivals from the preceding year.
+        let mut precipitation_m = d.prcp;
         paths.clear();
         // Publish in original deck order, including TC path tie-breaking.
         for (index, state) in channels.iter().enumerate() {
@@ -1107,9 +1109,13 @@ pub fn run(
                 flux,
                 hill_hours,
             } = results[index].take().expect("routed channel");
+            precipitation_m = flux.precip_mm / 1000.;
             let (local, loss) = (flux.local_m3, flux.loss_m3);
             let element = topology.rows[index].element_id;
             let channel_id = index + 1;
+            if day_index + 1 == calendar.len() {
+                state.water.report_pending(element);
+            }
             let year = d.year;
             if let (Some(log), Some(steps), Some(grid)) =
                 (&mut diagnostics, intervals, &state.reach.interval)
@@ -1135,7 +1141,7 @@ pub fn run(
                     simulation_year: (year - cli.metadata.ibyear + 1).try_into()?,
                     element,
                     channel: channel_id.try_into()?,
-                    precip_mm: d.prcp * 1000.,
+                    precip_mm: flux.precip_mm,
                     inflow_m3: inlet + local,
                     volume_m3: volume,
                     storage_m3: state.reach.storage,
@@ -1228,7 +1234,9 @@ pub fn run(
             }
         }
         if let Some(tables) = &mut tables {
-            tables.loss.end_day(Date::new(d, j, day_index)?, d.prcp)?;
+            tables
+                .loss
+                .end_day(Date::new(d, j, day_index)?, precipitation_m)?;
         }
     }
     if let Some(log) = diagnostics {

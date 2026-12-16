@@ -734,7 +734,7 @@ fn hourly_road_receiver_deposits_and_spatial_totals_recover_delivery() {
         "/tests/fixtures/run-files/road.run.toml"
     );
     run(dir, &["hillslopes", "output", "--write-pass", "1", road]);
-    let events = read(dir, "H.ebe", 475);
+    let events = read(dir, "H.ebe", 469);
     let det = |i: usize| values(&events, "Av-det")[i] * values(&events, "Det-Len")[i];
     let dep = |i: usize| values(&events, "Av-dep")[i] * values(&events, "Dep-Len")[i];
     // 2000 day 9. OFE 2 exports sediment into a fully absorbing OFE 3.

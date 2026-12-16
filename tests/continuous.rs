@@ -25,12 +25,12 @@ fn carries_snow_and_soil_across_years_from_run_control() {
         assert_eq!(r[4], 0.);
         let stocks = match i {
             0 => Some((4.30, 71.02)),
-            // Timing infiltration within the storm moves year-end soil from 16.69 to 16.70.
-            364 => Some((4.46, 16.70)),
-            365 => Some((7.46, 16.40)),
-            729 => Some((2.30, 17.06)),
+            // Stocks after placing winter precipitation in the receiving hours.
+            364 => Some((6.87, 15.80)),
+            365 => Some((9.87, 15.59)),
+            729 => Some((2.30, 17.05)),
             730 => Some((2.30, 16.46)),
-            1094 => Some((0., 17.87)),
+            1094 => Some((0., 20.26)),
             _ => None,
         };
         if let Some((snow, soil)) = stocks {
@@ -210,18 +210,21 @@ fn mccall_bare_ground_snow_releases_the_storm_only_once() {
     let csv = String::from_utf8(output.stdout).unwrap();
     let mut opening = 0.;
     let mut days = 0;
+    let mut delivered = 0.;
     for line in csv.lines().skip(1) {
         let r: Vec<f64> = line.split(',').map(|v| v.parse().unwrap()).collect();
         if r[1] == 4. && (r[2] == 143. || r[2] == 144.) {
             let (p, closing, liquid) = (r[3], r[5], r[8]);
-            // Native WAT reports RM and Snow-Water to 0.01 mm.
+            // Eight of nine wet slots precede midnight. Retain the
+            // single-release check at WAT precision (0.01 mm).
             let (expected_p, expected_liquid, expected_swe) = if days == 0 {
                 assert_eq!(opening, 0.);
-                (28.70, 7.07, 21.63)
+                (28.70 * 8. / 9., 3.27, 22.24)
             } else {
-                (0., 21.63, 0.)
+                (28.70 / 9., 25.43, 0.)
             };
-            assert_eq!(p, expected_p);
+            assert!((p - expected_p).abs() <= 3. * f64::from(f32::EPSILON) * p);
+            delivered += liquid;
             assert!((liquid - expected_liquid).abs() <= 0.005, "{line}");
             assert!((closing - expected_swe).abs() <= 0.005, "{line}");
             let roundoff = 24. * f64::from(f32::EPSILON) * (p + opening);
@@ -231,4 +234,5 @@ fn mccall_bare_ground_snow_releases_the_storm_only_once() {
         opening = r[5];
     }
     assert_eq!(days, 2);
+    assert!((delivered - 28.70).abs() <= 0.005);
 }

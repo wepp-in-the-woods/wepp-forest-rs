@@ -171,7 +171,9 @@ struct PreparedDay<'a> {
     min_perc: f32,
     storm_duration: f32,
     hourly: [f32; 24],
-    rain_m: f32,
+    precip_mm: f32,
+    winter_trace: f32,
+    released_rain: bool,
     natural: f32,
     application: irrigation::Application,
     furrow: furrow::Event,
@@ -345,7 +347,6 @@ fn simulate(
     if expected.0 <= last_year {
         return Err("climate ended before requested years".into());
     }
-    let series = precipitation::Series::new(&climate, &i.rain_events)?;
     let slope = slope::parse_slope_file(
         &dir.join(&i.slope),
         slope::SlopeParserOptions::compatibility(),
@@ -373,6 +374,7 @@ fn simulate(
     )?;
     let schedule = irrigation::Schedule::read(dir, fixed, depletion, slope.ofes.len(), furrows)?;
     schedule.check_dates(climate.metadata.ibyear, years)?;
+    let series = precipitation::Series::new(&climate, &i.rain_events, &schedule)?;
     let mut pm = runfile::pm(dir, i.pmetpara.as_deref())?;
     let snow_params = runfile::snow(i.snow.as_ref())?;
     let frost_params = runfile::frost(dir, i.frost.as_deref())?;
@@ -682,9 +684,8 @@ fn simulate(
                             d: &openwepp_climate_runtime_adapter::SharedNoBreakpointForcing,
                             year: usize,
                             julian: i32,
-                            timed: bool,
-                            depletion_applied: &mut bool,
-                            previous_temp: &mut f32|
+                            timed: Option<&precipitation::TimedRain>,
+                            depletion_applied: &mut bool|
               -> Result<PreparedDay, Box<dyn Error>> {
             let PlaneState {
                 column,
@@ -742,7 +743,18 @@ fn simulate(
                 annual_state.resume(prior);
             }
             let active_growth = annual.is_some() || perennial.is_some();
-            let rain_m = (d.prcp * 1000.) as f32 * 0.001;
+            let winter = d.tmin <= 0.
+                || pack.depth > 0.
+                || pack.pending()
+                || frost.as_ref().is_some_and(|f| f.frozen())
+                || timed.is_some_and(|rain| rain.winter);
+            let input = winter.then(|| pack.receive(d, julian, timed));
+            let precip_mm = input
+                .as_ref()
+                .map_or((d.prcp * 1000.) as f32, |i| i.precip_mm);
+            let rain_m = precip_mm * 0.001;
+            let winter_trace = input.as_ref().map_or(0., |i| i.omitted_m);
+            let mut released_rain = false;
             let mean = (d.tmax as f32 + d.tmin as f32) / 2.;
             let todays_operations = tillage
                 .into_iter()
@@ -915,7 +927,7 @@ fn simulate(
                 .filter(|_| rap.is_none() && !column.cover_adjusted())
             {
                 let warm = d.tmax + d.tmin > 0.;
-                let rain = d.prcp as f32;
+                let rain = if winter { rain_m } else { d.prcp as f32 };
                 let effective_cover = if warm && rain > 0.001 {
                     let canopy = plant.cover * (-0.3358 * plant.height / 2.).exp();
                     canopy + cover - canopy * cover
@@ -939,12 +951,10 @@ fn simulate(
             }
             let min_perc =
                 column.storm_percolation(frost.as_ref().is_some_and(|f| f.has_frost_front()));
-            let winter =
-                d.tmin <= 0. || pack.depth > 0. || frost.as_ref().is_some_and(|f| f.frozen());
             let mut hourly = [0.; 24];
             let mut winter_input = false;
             let storm_duration = (d.stmdur / 3600.) as f32 * 3600.;
-            if winter {
+            if let Some(input) = input {
                 if let Some(f) = frost.as_mut() {
                     f.ingress(column);
                 }
@@ -956,7 +966,8 @@ fn simulate(
                     geo.radlat,
                     plant.cover,
                     snow_params,
-                    previous_temp,
+                    input,
+                    trace == Some((year, julian)),
                     year == 1 && julian == 1,
                     |air, raw_air, radiation, snow, density| {
                         if let Some(f) = frost.as_mut() {
@@ -978,6 +989,7 @@ fn simulate(
                     },
                 );
                 hourly = release.hourly;
+                released_rain = release.released_rain;
                 winter_input = !release.bare_rain;
                 if let Some(f) = frost.as_mut() {
                     f.finish(column);
@@ -1010,7 +1022,7 @@ fn simulate(
             } else {
                 irrigation::Application::default()
             };
-            if timed && (application.depth > 0. || application.furrow.is_some()) {
+            if timed.is_some() && (application.depth > 0. || application.furrow.is_some()) {
                 return Err(format!(
                     "simultaneous timed rain and irrigation on OFE {}, year {year}, day {julian}",
                     index + 1
@@ -1111,7 +1123,9 @@ fn simulate(
                 min_perc,
                 storm_duration,
                 hourly,
-                rain_m,
+                precip_mm,
+                winter_trace,
+                released_rain,
                 natural,
                 application,
                 furrow,
@@ -1162,7 +1176,9 @@ fn simulate(
                 min_perc,
                 storm_duration,
                 hourly,
-                rain_m,
+                precip_mm,
+                winter_trace,
+                released_rain: _,
                 natural,
                 application,
                 furrow,
@@ -1196,7 +1212,7 @@ fn simulate(
                     depth: if application.depth > 0. {
                         natural
                     } else {
-                        rain_m
+                        precip_mm * 0.001
                     },
                     duration: storm_duration,
                     timep: d.timep as f32,
@@ -1303,6 +1319,18 @@ fn simulate(
                 if transfer.routed {
                     // Follow each reach once. Connected runon encounters
                     // the receiver's own capacity and local travel length.
+                    // DISAG compresses wet hours for the daily event solve.
+                    // The persistent wave needs this receiver's local clock,
+                    // including dry gaps and any release from its snowpack.
+                    let slots;
+                    let (origin, forcing) = if melt_event {
+                        slots = std::array::from_fn::<_, 24, _>(|i| {
+                            ((i + 1) as f32 * 3600., hourly[i] / 3600.)
+                        });
+                        (0., slots.as_slice())
+                    } else {
+                        (timed.map_or(0., |rain| rain.start_s), shape.as_slice())
+                    };
                     let (day, rows, storm, q) = hourly::Timed::solve(
                         state.event.surface.clone(),
                         event::ponding::Plane {
@@ -1314,8 +1342,8 @@ fn simulate(
                             alpha: flow_alpha,
                         },
                         capacity,
-                        timed.map_or(0., |rain| rain.start_s),
-                        &shape,
+                        origin,
+                        forcing,
                         throughfall,
                         f64::from(area),
                         state.event.transit,
@@ -1932,11 +1960,7 @@ fn simulate(
                 } else {
                     application.energy(natural)
                 },
-                winter_trace: if melt_event && rain_m <= winter::TRACE_LIMIT {
-                    rain_m
-                } else {
-                    0.
-                },
+                winter_trace,
                 storage_change,
                 tile,
                 contour,
@@ -1986,7 +2010,7 @@ fn simulate(
                 q,
                 upstream: upstream_volume,
                 water: [
-                    (d.prcp * 1000.) as f32,
+                    precip_mm,
                     q * 1000.,
                     pack.swe() * 1000.,
                     lateral * 1000.,
@@ -2061,25 +2085,26 @@ fn simulate(
     }
 
     let mut prepared = Vec::with_capacity(planes.len());
-    let mut previous_temp = 0.;
+
     for (day_index, forcing_day) in forcing.daily_forcing.into_iter().enumerate() {
         let final_day = day_index + 1 == climate.daily_records.len();
         // All OFEs receive the same weather. Each owns its own position in
         // that series, independently of surface and subsurface runon.
+        let cold = match &climate.daily_records[day_index] {
+            climate::ClimateDailyRecord::NoBreakpoint(d) => d.tmin <= 0.,
+            climate::ClimateDailyRecord::Breakpoint(d) => d.tmin <= 0.,
+        };
+        // A supplied clock is common to connected OFEs. If any needs
+        // hourly phase, integrate its exact overlaps for all of them.
+        let winter = cold
+            || planes.iter().any(|p| {
+                p.state.pack.pending()
+                    || p.state.pack.depth > 0.
+                    || p.state.frost.as_ref().is_some_and(|f| f.frozen())
+            });
         let mut timed = None;
         for (index, plane) in planes.iter_mut().enumerate() {
-            let state = &mut plane.state;
-            let rain = state.event.day(&series, day_index)?;
-            if rain.is_some()
-                && (state.pack.depth > 0. || state.frost.as_ref().is_some_and(|f| f.frozen()))
-            {
-                return Err(format!(
-                    "timed rain with snow or frost on OFE {}, simulation day {}",
-                    index + 1,
-                    day_index + 1
-                )
-                .into());
-            }
+            let rain = plane.state.event.receive(&series, day_index, winter)?;
             if index == 0 {
                 timed = rain;
             } else if rain != timed {
@@ -2119,9 +2144,8 @@ fn simulate(
                 d,
                 year,
                 julian,
-                timed.is_some(),
+                timed.as_ref(),
                 &mut depletion_applied,
-                &mut previous_temp,
             )?);
         }
         // A downstream melt can activate IRS even at the first OFE.
@@ -2148,9 +2172,9 @@ fn simulate(
             return Err("furrow supply during active timed rain routing is unsupported".into());
         }
         let irs_active = receding
-            || prepared
-                .iter()
-                .any(|day| day.weather.starts_irs() || day.furrow.applied > 0.);
+            || prepared.iter().any(|day| {
+                day.released_rain || day.weather.starts_irs() || day.furrow.applied > 0.
+            });
         // All connected OFEs use the same transfer protocol, including
         // a dry receiver or an upstream OFE that has already drained.
         let routed = hourly_balance
@@ -2159,9 +2183,7 @@ fn simulate(
                 || planes.iter().any(|p| {
                     p.state.event.surface.active() || p.state.event.transit.volume() > 0.
                 }))
-            && prepared
-                .iter()
-                .all(|p| p.furrow.applied == 0. && (!p.weather.melt || p.natural == 0.));
+            && prepared.iter().all(|p| p.furrow.applied == 0.);
         let mut transfer = Transfer {
             routed,
             ..Default::default()
@@ -2282,6 +2304,11 @@ fn simulate(
             } else {
                 0.
             };
+            if (trace == Some((year, julian)) || final_day) && state.pack.pending() {
+                state
+                    .pack
+                    .report(&format!("hill={} ofe={}", run.hillslope_id, index + 1));
+            }
             if trace == Some((year, julian)) || (final_day && state.event.unfinished()) {
                 state
                     .event

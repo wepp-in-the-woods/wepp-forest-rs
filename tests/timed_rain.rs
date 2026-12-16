@@ -1,4 +1,4 @@
-//! MR-01 / MR-19. Run the whole calendar with fixed, snow-free weather.
+//! MR-01, MR-02 and MR-19. Run complete calendars with controlled weather.
 //! Compare a storm assigned to its start with independent dated observations.
 use std::{fmt::Write, fs, path::Path, process::Command};
 
@@ -237,11 +237,6 @@ fn reject_ambiguous_or_invalid_forcing_before_any_rows() {
             events.clone(),
             climate.replacen("2 1 1 0 0 0 0", "2 1 1 2 1 0.5 1", 1),
             "overlap untimed",
-        ),
-        (
-            events,
-            climate.replacen("2 1 1 0 0 0 0 11 1", "2 1 1 0 0 0 0 11 -1", 1),
-            "snow-free",
         ),
     ] {
         fs::write(dir.join("p1.cli"), cli).unwrap();
@@ -747,4 +742,88 @@ fn mr09_grown_rill_and_top_width_survive_dry_recession() {
     assert_eq!(classes(second, "interrill_kg"), [0.; 5]);
     assert_eq!(classes(second, "closing_kg"), [0.; 5]);
     assert_eq!(classes(surface_report(&dry, 2), "transit_kg"), [0.; 5]);
+}
+
+#[test]
+fn winter_generated_arrivals_drive_daily_water() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let input = deck(dir, false, false).replace(STORM, "");
+    let path = dir.join("p1.cli");
+    let cli = fs::read_to_string(&path)
+        .unwrap()
+        .replace(
+            "\n24 1 1 0 0 0 0 11 1 180 2 170 -2",
+            "\n24 1 1 3 3 0.5 1 -2 -2 0 0 0 -2",
+        )
+        .replace(
+            "\n25 1 1 0 0 0 0 11 1 180 2 170 -2",
+            "\n25 1 1 0 0 0 0 2 2 0 0 0 2",
+        );
+    fs::write(path, cli).unwrap();
+    let (csv, trace) = run(dir, &input, &["--trace", "1", "24"]);
+    assert_eq!(row(&csv, "1,1,24,")[3], 2.);
+    assert_eq!(row(&csv, "1,1,25,")[3], 1.);
+    assert_eq!(value(&trace, "pending_winter_m="), 0.001);
+    assert_eq!(run(dir, &input, &[]).0, csv);
+}
+
+#[test]
+fn winter_breakpoints_use_the_same_hourly_overlap_as_start_dated_events() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let mut results = vec![];
+    for observed in [false, true] {
+        let input = deck(dir, false, observed);
+        let path = dir.join("p1.cli");
+        let cli = fs::read_to_string(&path)
+            .unwrap()
+            .replacen("11 1 180 2 170 -2", "-2 -2 0 0 0 -2", 1)
+            .replacen("11 1 180 2 170 -2", "-0.5 -0.5 0 0 0 -0.5", 1);
+        fs::write(path, cli).unwrap();
+        let input = input + "\n[inputs.snow]\nrst=-1\nnewsnw=100\nssd=250\n";
+        let (csv, trace) = run(dir, &input, &["--trace", "1", "2"]);
+        assert!((row(&csv, "1,1,1,")[5] - 3.6).abs() < 24. * f64::from(f32::EPSILON) * 3.6);
+        assert_eq!(row(&csv, "1,1,2,")[3], 5.6);
+        assert_eq!(only_hour(&trace, "hourly_liquid_m=[", 0), 0.0056);
+        results.push(csv);
+    }
+    assert_eq!(results[0], results[1]);
+}
+
+#[test]
+fn winter_calendar_leap_year_and_terminal_remainder() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let mut input = deck(dir, true, false).replace(STORM, "");
+    let path = dir.join("p1.cli");
+    let cli = fs::read_to_string(&path)
+        .unwrap()
+        .replace("11 1 180 2 170 -2", "-5 -5 0 0 0 -5");
+    fs::write(path, cli).unwrap();
+    for day in [59, 60, 366, 731] {
+        writeln!(
+            input,
+            "\n[[inputs.rain_events]]\nstart_day={day}\nstart_s=85500\nduration_s=3600\ndepth_mm=4"
+        )
+        .unwrap();
+    }
+    let (csv, report) = run(dir, &input, &[]);
+    assert_eq!(report.matches("pending_rain_m=0.003").count(), 2);
+    for ofe in [1, 2] {
+        for (y, j, arrival, stock) in [
+            (1, 59, 1., 1.),
+            (1, 60, 4., 5.),
+            (1, 61, 3., 8.),
+            (1, 366, 1., 9.),
+            (2, 1, 3., 12.),
+            (2, 365, 1., 13.),
+        ] {
+            let r = row(&csv, &format!("{ofe},{y},{j},"));
+            assert_eq!((r[3], r[8]), (arrival, 0.));
+            // The pack settles hourly until it reaches its settling density.
+            assert!((r[5] - stock).abs() <= 4. * 24. * 731. * f64::from(f32::EPSILON) * stock);
+        }
+    }
+    assert_eq!(run(dir, &input, &["--trace", "1", "366"]).0, csv);
 }
