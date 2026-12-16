@@ -8,8 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | [MR-13](docs/work-packages/20261216_mr13_operations/package.md) — Align dissolved loads with arrivals and verify operations and thaw. | Each operation applies once. Water, residue, nutrients and pesticide stocks reconcile. |
-| Next | [MR-14](docs/requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) — Follow the same peak, detachment and recession through every report. | Daily, event and year-end reports account for the dated fluxes and all final stocks. |
+| Now | [MR-14](docs/requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) — Follow the same peak, detachment and recession through every report. | Daily, event and year-end reports account for the dated fluxes and all final stocks. |
 | Before merge | [Update wepppyo3 for HBP 2.2](docs/work-packages/20261216_midnight_rollover/package.md#wepppyo3-before-campaign-closure). | The Python reader imports regenerated passes, matches Rust and retains older layout support. |
 | Before merge | Replay full histories and protect [MR-15–18](docs/requirements/midnight-rollover.md#protect-existing-corrections). | Review [furrow yields](docs/backlog/20261216-furrow-sediment-validation.md), document residuals and compatibility decisions, integrate the final 1.0.0 baseline and restore the blank board. |
 

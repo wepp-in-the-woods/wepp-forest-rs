@@ -3,7 +3,7 @@
 **Verified on the 600 s grid · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) · [Verified inlet](../20261216_mr05_mr06_pass/package.md#verified-delivery)
 
 **Handoff** — Preserve the [verified controls](#verified-channel-routing)
-for MR-13 operations and chemistry and MR-14 reporting. Use regenerated
+for MR-14 reporting alongside the [MR-13 checks](../20261216_mr13_operations/package.md#verified-arrivals). Use regenerated
 2.2 passes for timed runs. Keep [native tile parity](../20261216_mr05_mr06_pass/package.md#tile-histories)
 and field validation separate. Native Forest was left unchanged.
 The assignment and parent observations below describe the starting point.

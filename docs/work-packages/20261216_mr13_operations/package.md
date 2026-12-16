@@ -1,18 +1,17 @@
 # MR-13 · Operations, chemistry and thaw across midnight
 
-**Ready · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) · [Verified arrival times](../20261216_mr10_mr12_channel/package.md#verified-channel-routing)
+**Verified for hourly timed hillslopes · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) · [Verified arrival times](../20261216_mr10_mr12_channel/package.md#verified-channel-routing)
 
-**Next action** — Reproduce the early dissolved transfer from OFE 1 to
-OFE 2. Add a failing regression at the receiving interval and follow
-each species through dry recovery. Verify management and thaw separately.
-Keep report dating under MR-14 and the [wepppyo3 reader](../20261216_midnight_rollover/package.md#wepppyo3-before-campaign-closure)
-as a separate campaign requirement. Leave native Forest unchanged.
+**Handoff** — Preserve the [verified arrivals](#verified-arrivals) and include
+the terminal chemical inventories in MR-14. The [wepppyo3 reader](../20261216_midnight_rollover/package.md#wepppyo3-before-campaign-closure)
+remains a separate requirement before merge. Native Forest is unchanged.
+The assignment and observations below describe the parent.
 
 ## Reproduce the parent
 
 Rust `18c95e835304036b92655ffdeabf2f3587c3253a` passed 528 workspace
 tests with four ignored. All 19 ordinary water-quality histories and
-invalid-input checks passed. From the clean scaffold on `midnight-rollover`,
+invalid-input checks passed. From scaffold `64399f83809c53871fc0b2096f8721722bf660e5` on `midnight-rollover`,
 retain the parent release before editing. Use Python with PyArrow.
 
 ```sh
@@ -143,3 +142,213 @@ largest daily differences, totals, units and precision under the
 [closure rules](../../requirements/midnight-rollover.md#how-to-close-an-item).
 Update this package, requirements, campaign, index and roadmap. Keep the
 downstream reader task visible. Commit and push to `midnight-rollover`.
+
+## Verified arrivals
+
+Rust `245365818c60b08f30a4f4bce2c812765de24173` against scaffold
+`64399f83809c53871fc0b2096f8721722bf660e5`, with the fixtures, soil versions,
+sidecars, weather histories and switches above. The scaffold failed
+`--verify` at OFE 2. The first water packet on day 180 arrives at
+86,322.598549 s with 3.094310196 × 10⁻¹⁰ m³. The parent has only a daily
+chemistry credit. Its first observable error is at the close of day 180
+when the 86,400 s arrivals are still pending.
+
+| P11 OFE 2, kg | Day 180 accepted | Pending at midnight | Day 181 accepted |
+| --- | ---: | ---: | ---: |
+| Dissolved N | 1.133752e−12 | 7.118893e−9 | 7.118893e−9 |
+| Dissolved P | 3.470121e−11 | 2.178909e−7 | 2.178909e−7 |
+| Dissolved pesticide | 3.564765e−10 | 2.238336e−6 | 2.238336e−6 |
+| Attached pesticide | 2.526489e−14 | 1.715275e−14 | 1.715275e−14 |
+
+The first day's dissolved concentration is 0.059430 mg/L. The two
+receipts recover 2.238692712 × 10⁻⁶ kg. OFE 2 retains 2.909473442 × 10⁻¹⁰ kg
+in depression water at midnight. OFE 1 retains 8.163381379 × 10⁻¹² kg
+on suspended mineral. Those stocks and both incoming link stocks clear
+during dry recovery. No pesticide leaves OFE 2 by surface water on either
+date. The attached receipts already had the correct dates on the parent.
+The correction prevents later deposits from funding earlier withdrawals.
+
+[Daily differences and totals](comparison.csv) pair both versions by
+calendar year, Julian day, OFE and species. Flux totals sum all OFEs,
+including internal crossings. Closing totals sum the last date. Each
+maximum identifies the earliest largest absolute local gap and both
+values. For dissolved pesticide receipts, the full three-year sum is
+0.003911964520 kg before and 0.003911965527 kg after, with the largest
+gap of 2.238336236 × 10⁻⁶ kg on OFE 2 day 180. Moving exposure to soil
+reactions changes later decay and export. Daily and harvest CSVs and
+regenerated HBPs in the scaffold controls are byte-identical across
+revisions. Chemical ledgers print 17 significant digits. Water depths
+originate in REAL/f32, timed steps and chemical inventories use f64.
+
+### Transfer and balance checks
+
+- [Runon](../../../src/continuous/wq/runon.rs) checks each direct or
+  hour-close return packet against the receiving water time and volume.
+  The receiving OFE owns the packets from its immediate predecessor,
+  separately per species. A 24:00 departure waits for the next 00:00
+  intake. Mass travels through the same 32 strips as water. Local water
+  and depression storage supply infiltration first, then moving water.
+  Remaining mobile water can refill depressions. Spills and face exports
+  take their mixed shares. A new local withdrawal uses only the remaining
+  solubility of each packet. Unused mass stays in soil.
+- [Attached transfers](../../../src/continuous/wq/transport.rs) use
+  MR-09's accepted, deposited, suspended, exported and pending mineral
+  by source OFE and generating day. The source concentration survives
+  class sorting and mixing. A local detachment that settles locally
+  the same day makes no net chemical withdrawal.
+- The timed ledger's `suspended` and `routed_dissolved` are included in
+  local closing kg/ha. The incoming link's `pending_dissolved_kg` and
+  `pending_attached_kg` sit outside that inventory. Both
+  [Python](../../../tools/wq_inlet.py) [checks](../../../tools/replay_wq.py)
+  reconcile opening pending + upstream export = accepted + closing
+  pending, converting kg/ha at each local area. Lateral delivery remains
+  a separate same-date transfer. Tile and bottom are external losses at
+  each OFE. Surface, attached and lateral losses leave the slope only
+  at the outlet.
+- [Independent reconstruction](audit.py) sums plant, residue, snow,
+  soil fractions, suspension and dissolved water. It counts wet and dry
+  deposition, fixation, doses, residue additions and removals, harvest,
+  grazing, gas components, parent decay and external exports once.
+  Uptake, return, burial, sorption, mineralization, nitrification,
+  immobilization, washoff and internal vertical movement stay internal.
+  The maximum reconstructed local residual across scenarios is
+  1.951 × 10⁻¹³ kg/ha or less. Whole-period absolute slope residuals
+  stay below 2.73 × 10⁻¹² kg. Retain the prior ledger's 10⁻¹² scaled
+  and 10⁻¹⁰ kg/ha absolute checks. Paired link checks use 10⁻¹² relative
+  or 10⁻¹⁵ kg absolute tolerance. Water conversions allow four f32
+  epsilons for area, depth and serialization.
+- The fixed-grid unit control shifts the report within the same wave.
+  Packets arrive one second before, exactly at and one second after the
+  cut, with simultaneous direct and return water. The first receiving
+  step, subsequent exported masses and timestamps, partial infiltration,
+  final stocks and completion time agree with the uninterrupted solve.
+  Tests reject a packet without intake and straddle the remaining
+  solubility with neighboring f64 values.
+- [Additional histories](controls.py) include a noon pulse, overlapping
+  showers at 00:00 and 00:00:01, and an OFE 2 spray on dry day 181.
+  The new dose leaves earlier history and both incoming loads unchanged.
+  In separate calendar trials the same 72 mm pulse replaces the CLI
+  rain on February 29 (18.7 mm) or December 31 (4.2 mm) of 2000.
+  Leap day carries 0.000267006300 kg dissolved pesticide to March.
+  Stopping on day 366 preserves every ledger row of the longer prefix,
+  with 0.000218436116 kg dissolved and 5.807653 × 10⁻¹⁰ kg attached
+  pending at OFE 2. January 1 receives 0.000219524328 kg dissolved
+  including new departures. This is a prefix check, with no restart file.
+
+### Operations and thaw
+
+The existing host order passed. Daily residue decay and management
+precede growth. Growth uses the prior nutrient limitation. Chemistry
+updates temperature, plant removals, returns, uptake and stress, then
+dated products, reactions, deposition, washoff, decay and transport.
+On August 25 the 0.09103059 kg/m² shoot supplies 0.02842667 grain
+and 0.06260394 standing plus flat residue. Dead roots gain 0.02658604
+kg/m². Buried mass stays at 0.10597761 kg/m² during harvest. Plant
+N debits split into 6.824142 harvested and 1.706036 returned kg/ha.
+P splits into 1.449760 and 1.412500 kg/ha. New uptake is zero that day.
+Two fertilizer records and one spray supply 4, 1 and 1 kg/ha of N, P
+and pesticide. One half-life consumes 0.5 kg/ha of pesticide. Runoff
+exports 0.148944530 and sediment 0.000038566 kg/ha. Delaying the
+spray with the fertilizers leaves only the original trace on day 237
+and moves the 0.5 kg/ha decay to day 238 with zero surface export.
+The split and unsplit controls match byte for byte across daily,
+harvest and species reports. Trace, harvest and pass selection leave
+the chemistry ledger unchanged.
+
+[Scratch probes](probe.py) read the ice and liquid in each fine cell,
+the freeze reserve, ponded thaw and bottom water, hourly snowfall,
+release and SWE. Over hours 1–24 on days 4–6 the largest absolute
+soil and pack residuals are 0.00001371 and 0.00000180 mm, within
+four f32 epsilons of the entering stocks plus inputs. The thaw reserves
+are zero in this window. Day 4 ends with 7.930776 mm ice and 635.104232
+mm liquid. Hour 1 of day 5 has 7.861118 mm ice and 635.173898 mm liquid
+before daily drainage. Day 5 ends with 6.250619 and 634.912143 mm.
+SWE rises from 3 to 6 mm during that first hour. Day 6 releases
+8.600001 mm and closes with 4.022141 mm ice and 640.213812 mm liquid.
+The archived day 5 has 0.244559 mm ice. MR-17's existing frost and
+winter guards pass.
+
+| Full daily water balance | Largest signed residual, mm | Simulation year, day, OFE | Signed sum, mm over OFE-days |
+| --- | ---: | --- | ---: |
+| P1 harvest | +0.00003272 | 2, 125, 1 | +0.013610 |
+| P1 delayed | +0.00003096 | 1, 105, 1 | +0.013488 |
+| P11 late | −0.00030088 | 2, 351, 2 | −0.039614 |
+| P2 archive | −0.00029371 | 1, 213, 1 | −0.010465 |
+| P2 thaw | −0.00030271 | 1, 219, 1 | −0.010843 |
+
+These are local depth diagnostics. The audit differences consecutive
+soil, snow, interception, mobile, retained and thaw stocks and checks
+inputs less ET, drainage, trace and QOFE. It allows 24 f32 epsilons
+times the sum of stocks and flows for hourly updates. P11 water
+crossings are checked separately in m³. Over 2,556 days P2 precipitation
+rises from 2,611.453850 to 2,617.453850 mm. QOFE rises from 147.952271
+to 159.479767 mm. The largest change is year 1 day 8, zero versus
+7.256966 mm on the same 11.900003 mm liquid input. The extra runoff
+also draws on lower period ET (−2.837652 mm), lateral (−2.413794 mm)
+and deep drainage (−0.275534 mm). The paired histories use different
+forcing and retain the resulting soil differences.
+
+### Native comparison
+
+The pinned openWEPP Rust search found no soluble pesticide transport.
+[Matched calls](native.sh) assemble Forest `b96bfced25b7388e930100693f5549df93375a99`
+with WEPP-WQ `f2a99bf7906db066763f27a8f0bbb65ce84750c3`. With fresh
+6 kg/ha donors, 50 mm saturated water, 100 mm layer, 1.5 g/cm³ soil,
+Kd 1 and the fixture solubility, 0.15478964 mm runoff at percop 0.5
+exports 0.000773948210 kg/ha in Forest and 0.000773948200 in Rust.
+For 100 Mg/ha sediment and enrichment 1 the attached results are
+0.300000012 and approximately 0.300000 kg/ha within REAL precision.
+
+The pinned host rejected the newer TOML manifest at
+`getAllocationSizes.f90:69`. The [paired replay](paired.py) uses the
+old positional manifest and soil equivalents in scratch. Both hosts
+read a common P11 CLI storm on June 28, 72 mm in one hour, peak
+fraction 0.5 and ratio 1.1. This control has no 23:00 clock. Both
+export zero dissolved pesticide that day. All 9,864 rows pair.
+Forest already opens OFE 1 on January 1 with 11.788749 kg/ha pesticide
+versus 6 in Rust and 39.866246 kg/ha N versus 60.589552. Preserve
+the [labeled pesticide inventory decision](../20261212_wq/package.md#decisions-and-follow-up).
+Day 180 opens with 9.189152 versus 5.091743 kg/ha pesticide. OFE 3
+runoff pesticide totals are 0.001877092 versus 0.225594842 kg/ha.
+The largest daily gap occurs on 2002 day 25 at 0.000259368 versus
+0.034403821 kg/ha. Different entering inventories and runoff histories
+preclude attribution to the matched transport equation. No tuning or
+native edits were made.
+
+### Reproduction and limits
+
+Run the parent and verification blocks above, then from the revised
+root run the following with fresh scratch paths.
+
+```sh
+"$py" -B "$pkg/controls.py" "$work/revised" "$work/extra"
+"$py" -B "$pkg/probe.py" "$work/probe" "$work/revised"
+"$py" -B "$pkg/audit.py" "$work/parent" "$work/revised" "$work/extra" "$work/probe"
+cmp "$pkg/comparison.csv" "$work/extra/comparison.csv"
+bash "$pkg/native.sh" "$work/matched"
+git -C "$forest" archive b96bfced25b7388e930100693f5549df93375a99 fpm-src | tar -xC "$work/matched/forest"
+bash "$work/matched/forest/tools/build_wepp_wq_pair.sh" /workdir/WEPP-WQ "$work/bin"
+python3 -B "$pkg/paired.py" "$work/revised" "$work/bin/wepp_hill" "$work/pair"
+python3 -B -m unittest discover -s tools -p 'test*wq*.py'
+python3 -B tools/wq_inlet.py 11 "$work/revised/cases/multi/late/daily.csv.ledger" "$work/loads.csv"
+```
+
+Formatting and the locked release build passed. WQ passed 34 tests,
+frost 79 and the workspace 531 with four external fixture tests ignored.
+Eleven Python WQ tests passed. The inlet exported 3,288 dated rows.
+All 19 ordinary histories (55,124 species rows) and invalid inputs
+passed. Repeating with `--binary "$work/before"` in a new directory
+gave 42 identical daily, ledger and layer files. All 25 files from
+the five WQ-disabled histories match the parent on 25,567 OFE-days,
+including regenerated 2.2 passes and the daily control. Grand Lake
+retains the 23:50 first export, zero through 23:30 and annual residuals
+−0.00002244 and +0.00005866 m³ on both routing settings.
+
+Local chemical mobilization remains a daily mixture over the departing
+volume. The model assigns no hour to a fertilizer or spray. On timed
+days infiltrated solute, lateral input and deposited chemicals enter
+soil after the day's withdrawals so they cannot supply earlier exports.
+This can delay same-day reuse. Suspended, moving and pending mass
+retains its source chemistry while traveling. Ordinary untimed links
+retain their daily mixing rule. Field rates, watershed chemistry,
+report dating and downstream Python import remain separate questions.

@@ -118,11 +118,21 @@ is +0.000059 m³. The routed winter residual is −0.000015 m³.
 Retain the [compatibility matrix](../../run-files/v1/watershed.md#source-timing).
 Older hourly totals cannot identify the first wet step within the hour.
 
-**Next action** — Execute [MR-13](../20261216_mr13_operations/package.md).
-Follow the early dissolved load across the OFE boundary and verify
-operations and thaw. Follow with MR-14 report dating, peaks and terminal
-stocks, including suspended sediment and completed detachment. Continue
-to defer native Forest changes.
+## Operations and chemical arrivals
+
+[MR-13](../20261216_mr13_operations/package.md#verified-arrivals)
+at Rust `2453658` moves dissolved species with the direct and return
+crossings and preserves the source of attached mass. P11 receives
+3.564765 × 10⁻¹⁰ kg pesticide before midnight and 2.238336 × 10⁻⁶ kg
+on the dry day. Retain the P1 harvest, dose and residue checks and P2
+hourly freeze–thaw balances. Local mobilization and reactions remain
+daily. Keep the [native inventory differences](../20261216_mr13_operations/package.md#native-comparison)
+separate from the arrival test.
+
+**Next action** — Execute MR-14 report dating, peaks and terminal
+stocks. Include suspended sediment, completed detachment, chemicals in
+moving and depression water, and pending link loads. Check day 366
+padding and the real leap day. Continue to defer native Forest changes.
 
 ## wepppyo3 before campaign closure
 

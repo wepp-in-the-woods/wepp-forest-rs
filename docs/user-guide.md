@@ -224,6 +224,15 @@ It provides no independent validation of pollutant loads.
 
 Manifest paths resolve from its directory, including `cropReferenceNumbers.dat`. Output paths resolve from the working directory and must be new. The daily ledger defaults to `p2.wq.csv` beside `p2.wq`. The layer file is optional. Rows use calendar dates, one-based OFEs and kg per local hectare. Species 1 is elemental N, 2 is elemental P and 2 plus the pesticide ID is parent active ingredient. Multiply by `area_ha` for kg. Use `outlet=1` for surface and lateral delivery and sum bottom leaching separately across OFEs.
 
+For hourly breakpoint or timed rain and for furrow schedules, the ledger
+also reports `suspended` and `routed_dissolved` in kg/ha. Both are
+included in `closing`. The receiver's `pending_dissolved_kg` and
+`pending_attached_kg` are **kg on the incoming link**, excluded from
+local stocks until arrival. Add them once to the whole hillslope
+inventory. Each link's opening pending mass plus today's upstream export
+equals today's accepted load plus closing pending mass. See the
+[MR-13 controls and timing limits](work-packages/20261216_mr13_operations/package.md#verified-arrivals).
+
 For a daily watershed input check, run `python3 tools/wq_inlet.py 2 p2.wq.csv p2.loads.csv`. The first argument is the hillslope ID. This exports terminal runoff, sediment and lateral loads in kg. It excludes tile and bottom losses.
 
 Continuous cropland runs select each OFE’s drain by crop phase. A zero `drset` switches drainage off. A positive index selects depth, daily capacity, diameter and spacing in m, m/day, m and m. Set `water_balance = "hourly"` in the hillslope TOML control to enable hourly stepping. Peak runoff is the largest hourly mean. Erosion uses each active hour, retaining its water and sediment transfer to the next OFE. See the [verification and current limits](work-packages/20261214_hourly_event/package.md) before interpreting sediment increases. Schedules using drains append `tile_mm`, total `storage_change_mm` and excluded `winter_trace_mm` to daily output, `tile_m3` to the hillslope boundary and `tile` in kg/ha to the WQ ledger. Sum tile loads times local hectares over **all** OFEs. HBP carries the corresponding water separately from lateral flow. Watershed chemistry remains unsupported.

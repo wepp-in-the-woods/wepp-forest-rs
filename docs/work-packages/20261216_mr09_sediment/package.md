@@ -63,8 +63,8 @@ hourly snow-free timed rain and its recession, including dry dates.
   or pending load clears. The daily model uses that concentration across
   the source's classes. Count receiving deposits once and include suspended
   stocks in the budget. The focused test covers nutrient and pesticide
-  pools. Dissolved routing and the full management histories remain separate
-  MR-13 checks.
+  pools. See the [MR-13 balances](../20261216_mr13_operations/package.md#verified-arrivals)
+  for dissolved transport, attached arrivals and the full management histories.
 
 ### Independent checks
 
