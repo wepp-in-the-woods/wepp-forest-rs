@@ -683,7 +683,7 @@ pub(crate) fn solve_plane_with_runon(
     Ok((rows, storm, runoff))
 }
 
-fn recession_runoff(
+pub(crate) fn recession_runoff(
     mut runoff: f32,
     wet_duration: f32,
     terminal_rate: f32,
@@ -804,6 +804,7 @@ mod tests {
 
     fn plane(suction: f64, depression: f64) -> Plane {
         Plane {
+            percolation: 0.,
             ks: 1e-6,
             suction,
             depression,
@@ -823,7 +824,7 @@ mod tests {
                 super::solve_plane(&shape, 3600., 1e-6, s as f32, 2., 0., 0., d as f32, 1., 1.)
                     .unwrap();
             let mut state = Ponding::default();
-            let (mut excess, mut runoff, mut recession) = (0., 0., 0.);
+            let mut excess = 0.;
             let r = 0.080 / 3600.;
             let fp = p.ks * s / (r - p.ks);
             let mut max_loss = 0_f64;
@@ -831,8 +832,8 @@ mod tests {
                 let t = f64::from(i) * 60.;
                 let flux = state.step(p, 60., r * 60., false, 2.);
                 excess += flux.excess;
-                runoff += flux.runoff;
-                recession += flux.excess - flux.runoff;
+                // Isolate the pre-routing source as in the native probe.
+                state.mobile_m = 0.;
                 let row = full.iter().find(|row| row.time == t as f32).unwrap();
                 // REAL products and cumulative sums plus two subtractions.
                 let tol = (2. * f64::from(i) + 2.) * f64::from(f32::EPSILON) * r * t;
@@ -848,7 +849,7 @@ mod tests {
                 let rhs = p.ks * (t - fp / r);
                 // One root bracket of relative width 1e-12 per step.
                 assert!((lhs - rhs).abs() <= f64::from(i) * 1e-12 * f);
-                assert!((r * t - f - d - runoff - recession).abs() <= tol);
+                assert!((r * t - f - d - excess).abs() <= tol);
                 assert_eq!(state.retained_m, d);
                 // Independent QINF reduction for unit length and alpha,
                 // m=3/2. Loss cannot decrease after entering the soil.
@@ -866,14 +867,12 @@ mod tests {
                     0.6 * (v * terminal / (v + terminal)).powf(2. / 3.)
                 };
                 max_loss = max_loss.max(loss);
-                // Two REAL powers and the products and divisions in QINF.
-                assert!((recession - max_loss).abs() <= 16. * f64::from(f32::EPSILON) * excess);
                 if i == 60 {
                     assert!((f64::from(q) - (excess - loss)).abs() < tol);
                 }
                 if [30, 31, 60].contains(&i) {
                     eprintln!(
-                        "S={s} D={d} t={t} F={f} excess={excess} runoff={runoff} recession={recession} full_q={q}"
+                        "S={s} D={d} t={t} F={f} excess={excess} historical_max_loss={max_loss} full_q={q}"
                     );
                 }
             }

@@ -36,7 +36,8 @@ pub(super) struct EventState {
     clock_s: f64,
     next: usize,
     pending: Vec<Pending>,
-    pub surface: crate::event::ponding::Ponding,
+    pub surface: super::wave::Wave,
+    pub transit: super::wave::Arrival,
 }
 
 #[derive(Debug, PartialEq)]
@@ -62,6 +63,7 @@ impl EventState {
             next: 0,
             pending: Vec::new(),
             surface: Default::default(),
+            transit: Default::default(),
         }
     }
 
@@ -112,22 +114,26 @@ impl EventState {
 
     pub fn report(&self, hill: i32, out: &mut impl std::io::Write) -> std::io::Result<()> {
         let pending_m: f64 = self.pending.iter().fold(0., |sum, p| sum + p.remaining_m);
+        let surface = self.surface.mean();
         writeln!(
             out,
-            "hill={hill} ofe={} event_clock_s={} next_input={} pending_rain_m={} sources={:?} front_m={} ponded={} retained_m={}",
+            "hill={hill} ofe={} event_clock_s={} next_input={} pending_rain_m={} sources={:?} front_m={} ponded={} retained_m={} mobile_m={} transit_direct_m3={} transit_return_m3={}",
             self.receiver,
             self.clock_s,
             self.next,
             pending_m,
             self.pending,
-            self.surface.front_m,
-            self.surface.ponded,
-            self.surface.retained_m
+            surface.front_m,
+            surface.ponded,
+            surface.retained_m,
+            surface.mobile_m,
+            self.transit.direct_m3,
+            self.transit.return_m3
         )
     }
 
     pub fn unfinished(&self) -> bool {
-        !self.pending.is_empty() || self.surface.active()
+        !self.pending.is_empty() || self.surface.active() || self.transit.volume() > 0.
     }
 
     pub fn day(&mut self, series: &Series, index: usize) -> Result<Option<TimedRain>, String> {
@@ -303,12 +309,14 @@ pub(super) fn weather(input: SharedClimateDailyForcing, rain: Option<&TimedRain>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::continuous::wave::CELLS;
     #[test]
     fn reports_bracket_onset_and_filling() {
         use crate::event::ponding::Plane;
         let k = 2f64.powi(-20);
         for (suction, depression, threshold) in [(64. * k, 0., 32.), (0., 64. * k, 64.)] {
             let plane = Plane {
+                percolation: 0.,
                 ks: k,
                 suction,
                 depression,
@@ -317,13 +325,15 @@ mod tests {
             };
             for stop in [threshold - 1., threshold, threshold + 1.] {
                 let mut state = EventState::new(1);
-                let mut whole = state.surface;
+                let mut whole = state.surface.clone();
                 let start = DAY - stop;
                 let series = Series(vec![pulse(start, start + 120., 2. * k * 120. * 1000.)]);
                 state.step(&series, start);
                 let water = state.step(&series, DAY).depth_m;
-                state.surface.step(plane, stop, water, false, 2.);
-                whole.step(plane, stop, water, false, 2.);
+                state
+                    .surface
+                    .advance(plane, stop, water, false, &mut [2.; CELLS], |_, _| {});
+                whole.advance(plane, stop, water, false, &mut [2.; CELLS], |_, _| {});
                 let snapshot = state.clone();
                 state.report(1, &mut std::io::sink()).unwrap();
                 assert_eq!(state, snapshot);
@@ -331,8 +341,15 @@ mod tests {
                 let end = start + 120.;
                 let water = state.step(&series, end).depth_m;
                 assert_eq!(
-                    state.surface.step(plane, end - DAY, water, false, 2.),
-                    whole.step(plane, end - DAY, water, false, 2.)
+                    state.surface.advance(
+                        plane,
+                        end - DAY,
+                        water,
+                        false,
+                        &mut [2.; CELLS],
+                        |_, _| {}
+                    ),
+                    whole.advance(plane, end - DAY, water, false, &mut [2.; CELLS], |_, _| {})
                 );
                 assert_eq!(state.surface, whole);
             }
@@ -351,6 +368,7 @@ mod tests {
         ]);
         for (suction, depression) in [(0.01, 0.), (0., 0.), (0., 0.001), (0.01, 0.001)] {
             let p = Plane {
+                percolation: 0.,
                 ks: 1e-6,
                 suction,
                 depression,
@@ -363,16 +381,34 @@ mod tests {
                 let mut history = vec![];
                 for end in (84660..=91800).step_by(60) {
                     let rain = state.step(&series, f64::from(end)).depth_m;
-                    let opening = state.surface.retained_m;
-                    let flux = state.surface.step(p, 60., rain, rain == 0., 2.);
-                    let supply = opening + rain;
-                    let recession = flux.excess - flux.runoff;
-                    assert!(recession >= 0. && flux.runoff >= 0.);
-                    // Supply addition, two differences and three fluxes.
+                    let opening = state.surface.mean();
+                    let flux = state.surface.advance(
+                        p,
+                        60.,
+                        rain,
+                        rain == 0.,
+                        &mut [2.; CELLS],
+                        |_, _| {},
+                    );
+                    let supply = opening.retained_m + opening.mobile_m + rain;
+                    let closing = state.surface.mean();
+                    // Include one strip sum for each source and sink, with
+                    // a CFL step count bounded by travel at supply depth.
+                    let steps = 1. + 60. * 1.5 * supply.sqrt() * CELLS as f64;
+                    let tol = 8. * CELLS as f64 * steps * f64::EPSILON * supply;
                     assert!(
-                        (supply - state.surface.retained_m - flux.entry - recession - flux.runoff)
+                        (supply - closing.retained_m - closing.mobile_m - flux.entry - flux.runoff)
                             .abs()
-                            <= 6. * f64::EPSILON * supply
+                            <= tol
+                    );
+                    assert!(
+                        (opening.mobile_m + flux.excess
+                            - flux.reinfiltration
+                            - flux.capture
+                            - flux.runoff
+                            - closing.mobile_m)
+                            .abs()
+                            <= tol
                     );
                     if report {
                         let before = state.clone();
@@ -380,13 +416,14 @@ mod tests {
                         assert_eq!(state, before);
                     }
                     if end == 86400 {
-                        assert!(state.surface.ponded);
-                        assert_eq!(state.surface.retained_m, depression);
-                    }
-                    if end == 88260 && depression > 0. {
+                        assert!(closing.ponded);
                         assert!(
-                            state.surface.retained_m > 0. && state.surface.retained_m < depression
+                            (closing.retained_m - depression).abs()
+                                <= CELLS as f64 * f64::EPSILON * depression
                         );
+                    }
+                    if end == 88500 && depression > 0. {
+                        assert!(closing.retained_m > 0. && closing.retained_m < depression);
                     }
                     if end == 90000 || end == 91800 {
                         assert!(!state.unfinished());

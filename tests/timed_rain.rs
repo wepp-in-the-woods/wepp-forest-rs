@@ -297,23 +297,170 @@ fn mr07_retained_water_reaches_dry_soil_once_and_survives_the_final_report() {
     assert_eq!(value(&terminal, "retained_m="), retained);
     assert_eq!(value(&dry, "retained_m: "), retained);
     assert_eq!(value(&dry, "retained_m="), 0.);
-    assert!(
-        (only_hour(&dry, "hourly_soil_m=[", 0) - retained).abs()
-            <= f64::from(f32::EPSILON) * retained
-    );
+    let mobile = value(&wet, "mobile_m=");
+    assert!(mobile > 0. && value(&terminal, "mobile_m=") > 0.);
+    assert_eq!(value(&dry, "mobile_m: "), mobile);
+    assert_eq!(value(&dry, "mobile_m="), 0.);
+    let admission = only_hour(&dry, "hourly_soil_m=[", 0);
+    let release = only_hour(&dry, "hourly_outlet_m=[", 0);
+    let opening = retained + mobile;
+    assert!((admission + release - opening).abs() <= 2. * f64::from(f32::EPSILON) * opening);
     let soil = only_hour(&wet, "hourly_soil_m=[", 23);
     let input = row(&csv, "1,1,59,");
     let next = row(&csv, "1,1,60,");
     // Net rain, direct runoff, retained depth and soil entry. Include
     // REAL unit conversions and the serialized daily depths.
-    let accounted = 1000. * (value(&wet, "interception_m=") + soil + retained) + input[4];
+    let accounted = 1000. * (value(&wet, "interception_m=") + soil + opening) + input[4];
     assert!((accounted - input[8]).abs() <= 8. * f64::from(f32::EPSILON) * input[8]);
-    assert_eq!((next[3], next[4], next[8]), (0., 0., 0.));
+    assert_eq!((next[3], next[8]), (0., 0.));
+    assert!((next[4] - release * 1000.).abs() <= 4. * f64::from(f32::EPSILON) * next[4]);
     let change = next[7] - input[7] + next[6] + next[10] + next[11] + next[12];
     // 24 hourly updates of each of three layers plus output conversions.
     assert!(
-        (change - 1000. * retained).abs() <= (24. * 3. + 8.) * f64::from(f32::EPSILON) * next[7]
+        (change - 1000. * admission).abs() <= (24. * 3. + 8.) * f64::from(f32::EPSILON) * next[7]
     );
     let (_, daily) = run(dir, &events.replace("hourly", "daily"), &[]);
     assert!(daily.is_empty());
+}
+
+fn surface_report(trace: &str, ofe: usize) -> &str {
+    trace
+        .lines()
+        .find(|l| l.starts_with(&format!("hill=1 ofe={ofe} ")))
+        .unwrap()
+}
+
+fn transit(trace: &str) -> f64 {
+    let report = surface_report(trace, 2);
+    value(report, "transit_direct_m3=") + value(report, "transit_return_m3=")
+}
+
+#[test]
+fn mr08_connected_dry_date() {
+    for duration in [3600, 1800] {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut events = deck(tmp.path(), true, false);
+        writeln!(events,"\n[[inputs.rain_events]]\nstart_day = 59\nstart_s = {}\nduration_s = {duration}\ndepth_mm = 80",86400-duration).unwrap();
+        let (csv, wet) = run(tmp.path(), &events, &["--trace", "1", "59"]);
+        let (replay, dry) = run(tmp.path(), &events, &["--trace", "1", "60"]);
+        assert_eq!(csv, replay);
+        assert_eq!(csv.lines().count(), 1463);
+        let mut carried = 0.;
+        let mut stocks = [0., 0.];
+        for (date, trace) in [(59, &wet), (60, &dry)] {
+            let donor = row(&csv, &format!("1,1,{date},"))[15] * 0.2;
+            let receiver = row(&csv, &format!("2,1,{date},"))[13] * 0.1;
+            let pending = transit(trace);
+            // REAL depth, area, mm conversion and serialization on each side.
+            assert!(
+                (carried + donor - receiver - pending).abs()
+                    <= 8. * f64::from(f32::EPSILON) * (carried + donor)
+            );
+            eprintln!(
+                "duration={duration} day={date} out_m3={donor} in_m3={receiver} pending_m3={pending}"
+            );
+            carried = pending;
+            for ofe in [1, 2] {
+                let r = row(&csv, &format!("{ofe},1,{date},"));
+                let prior = row(&csv, &format!("{ofe},1,{},", date - 1));
+                let report = surface_report(trace, ofe);
+                let closing = 1000. * (value(report, "retained_m=") + value(report, "mobile_m="));
+                // This warm deck has no snow, opening or closing canopy
+                // carry, irrigation or tile drains. Include lateral exchange.
+                let input = r[3] + r[13] + r[14] + stocks[ofe - 1] + prior[7];
+                let spent = r[15] + r[6] + r[10] + r[11] + r[12] + closing + r[7];
+                // 24 hourly REAL rounds per layer plus the printed terms.
+                let layers = trace
+                    .split_once("layers_ul_ice_st_m=")
+                    .unwrap()
+                    .1
+                    .lines()
+                    .next()
+                    .unwrap()
+                    .matches("[")
+                    .count()
+                    - 1;
+                assert!(
+                    (input - spent).abs()
+                        <= (24 * layers + 12) as f64 * f64::from(f32::EPSILON) * input,
+                    "{date} {ofe} {input} {spent}"
+                );
+                stocks[ofe - 1] = closing;
+                if date == 60 {
+                    assert_eq!(r[3], 0.);
+                }
+                if r[15] > 0. {
+                    only_hour(
+                        trace,
+                        &format!("ofe={ofe} hourly_outlet_m=["),
+                        if date == 59 { 23 } else { 0 },
+                    );
+                }
+            }
+        }
+        assert_eq!(carried, 0.);
+        assert_eq!(stocks, [0., 0.]);
+        assert!(transit(&wet) > 0.);
+        if duration == 3600 {
+            // The whole donor pulse emerges from WATBAL at the hour end.
+            assert_eq!(value(surface_report(&wet, 2), "transit_direct_m3="), 0.);
+            assert_eq!(row(&csv, "2,1,59,")[13], 0.);
+            assert_eq!(row(&csv, "1,1,60,")[15], 0.);
+            assert!(row(&csv, "2,1,60,")[15] > 0.);
+        } else {
+            assert_eq!(value(surface_report(&wet, 2), "transit_return_m3="), 0.);
+            assert!(value(surface_report(&wet, 1), "mobile_m=") > 0.);
+            assert!(value(&dry, "direct_m=[") > 0.);
+        }
+    }
+}
+
+#[test]
+fn mr08_year_end_acceptance_and_unfinished_last_transfer() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut events = deck(tmp.path(), true, false);
+    for d in [366, 731] {
+        writeln!(events,"\n[[inputs.rain_events]]\nstart_day = {d}\nstart_s = 84600\nduration_s = 1800\ndepth_mm = 80").unwrap();
+    }
+    let (csv, dec) = run(tmp.path(), &events, &["--trace", "1", "366"]);
+    let (again, jan) = run(tmp.path(), &events, &["--trace", "2", "1"]);
+    let (plain, terminal) = run(tmp.path(), &events, &[]);
+    assert_eq!(csv, again);
+    assert_eq!(csv, plain);
+    let x = transit(&dec);
+    assert!(x > 0. && transit(&terminal) > 0.);
+    let exported = row(&csv, "1,2,1,")[15] * 0.2;
+    let received = row(&csv, "2,2,1,")[13] * 0.1;
+    assert!(
+        (x + exported - received - transit(&jan)).abs()
+            <= 8. * f64::from(f32::EPSILON) * (x + exported)
+    );
+    assert_eq!(csv.lines().count(), 1463);
+}
+
+#[test]
+fn mr08_unequal_widths_transfer_volume_and_report_profile_depth() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut events = deck(tmp.path(), true, false);
+    fs::write(
+        tmp.path().join("p1.slp"),
+        "2023.3\n2\n180 10 1000\n2 20\n0, 0.1 1, 0.1\n180 4 998\n2 10\n0, 0.1 1, 0.1\n",
+    )
+    .unwrap();
+    writeln!(events,"\n[[inputs.rain_events]]\nstart_day = 59\nstart_s = 84600\nduration_s = 1800\ndepth_mm = 80").unwrap();
+    let (csv, trace) = run(tmp.path(), &events, &["--trace", "1", "59"]);
+    let donor = row(&csv, "1,1,59,");
+    let receiver = row(&csv, "2,1,59,");
+    let exported = donor[15] * 0.2;
+    let received = receiver[13] * 0.04;
+    assert!(received > 0.);
+    // Check REAL output against m³ calculated with the local width,
+    // then the same volume over both contributing areas.
+    assert!(
+        (exported - received - transit(&trace)).abs() < 8. * f64::from(f32::EPSILON) * exported
+    );
+    assert!(
+        (receiver[15] * 40. - receiver[4] * 240.).abs()
+            < 8. * f64::from(f32::EPSILON) * receiver[4] * 240.
+    );
 }
