@@ -50,9 +50,10 @@ case=examples/run-files
 ls "$case/output/interchange"
 ```
 
-Use this example to check file exchange. The [connected storm replay](work-packages/20261215_toml_run_files/package.md)
-reports a first-day channel water residual of −279.35 m³. Water closure
-for that event remains unresolved.
+Use this example to check file exchange and hourly channel routing.
+The [corrected Grand Lake replay](work-packages/20261216_grand_lake_balance/package.md#coordinated-correction)
+has a first-day water residual of +0.000458 m³. Candidate 261215 reports
+−279.35 m³ for that day and predates the correction.
 
 For a larger network, submit the run files together with
 `"$bin" hillslopes output runs/p1.run.toml runs/p2.run.toml runs/p3.run.toml`.

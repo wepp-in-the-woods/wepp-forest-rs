@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Corrected in both sources | [Grand Lake MC4 water balance](20261216_grand_lake_balance/package.md) | Trace the independent 0.05 m³ day 3 transmission loss difference. |
 | Implemented and verified | [Versioned TOML run files](20261215_toml_run_files/package.md) | Integrate [release-based run-file selection](../run-files/v1/README.md#release-metadata-and-wepppy) in WEPPpy. |
 | Enabled for paired hourly passes | [Channel sediment storage and remobilization](20261215_channel_sediment_storage/package.md) | [Blackwood precipitation and sediment calibration](20261215_channel_sediment_storage/calibration/README.md) follows the [initial exchange study](20261215_channel_sediment_storage/report.md). |
 | Evaluated | [Channel armoring by normalized shear](20261215_channel_armoring/package.md) | See the [flow distributions](20261215_channel_armoring/flow/README.md). Check sharp hillslope pulses and sustained spring channel erosion separately. |
