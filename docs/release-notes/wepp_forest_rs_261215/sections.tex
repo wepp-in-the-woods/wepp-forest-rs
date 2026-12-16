@@ -1,9 +1,55 @@
 \section{Release in Brief}
 
-A hillslope can deliver sediment during a short storm, leave some on the
-channel bed and export it in a later flow. The hourly model carries the
-timing of the hillslope supply into the channel. Downstream, the model
-keeps a record of the loose sediment available to move again.
+Version 1.0.0 is the first planned public release of
+\texttt{wepp-forest-rs}, a full Rust rewrite of
+WEPP-Forest, the University of Idaho's fixed-form Fortran fork of the
+Water Erosion Prediction Project (WEPP) model. The Rust programs simulate
+runoff and erosion on hillslopes and route water and sediment through
+channels. Sediment deposited during one storm can move again in a later
+flow. Pond routing and watershed chemistry remain outside this release.
+
+\subsection*{What should carry over to tomorrow?}
+
+A hillslope starts each day with the water still in its soil and snowpack.
+Its daily tally of runoff from irrigation starts at zero. Translating the
+equations was only part of the rewrite. For every quantity we also had
+to establish where it belonged, when it changed and how long it remained
+valid.
+
+In WEPP-Forest, several Fortran routines can read and write the same
+variables through a shared region of memory called a \texttt{COMMON}
+block. The irrigation block holds daily, monthly and annual totals side
+by side. None of these values needs to appear in a routine's argument
+list. To find out which day's runoff a report uses, a reader has to trace
+the last assignment, including any updates the model skipped on dry days.
+
+In a Forest simulation of a furrow-irrigated barley field, 1.509~mm of
+irrigation water ran off the field on day 150. On day 151 there was no
+irrigation and no runoff, yet the daily tally still held 1.509~mm.
+The model could skip the runoff calculation on a dry day without clearing
+the tally. Later that year, leftover irrigation values caused
+Forest to count two snowmelt events as rain or irrigation. Clearing the
+tally for each hillslope element at the start of every day changed
+reported winter runoff from zero to 6.98~mm. Total runoff on every day
+stayed the same~\cite{ledger,barley}.
+
+\subsection*{Why Rust?}
+
+As the openWEPP team explains~\cite{rust}, Rust makes these dependencies
+visible where one routine calls another. Each hillslope
+element owns its soil and snow history. A routine that needs to update
+that history must request write access. Rust checks at compile time
+that this access is exclusive. It also requires explicit
+conversions between single and double precision, so reviewers can see
+where a calculation rounds back to single precision.
+
+In the Rust model, each day begins with zero furrow runoff. The
+routine that classifies runoff receives the day's total runoff, irrigation
+runoff and snowmelt indicator directly. The compiler cannot tell whether
+the water came from melting snow. A test supplies the two melt events
+and checks both the source and the sum of the parts~\cite{partition}.
+
+\subsection*{What the native builds show}
 
 The three native builds produced the same daily results in two example
 runs. In the connected example, the channel retained about 9.9 metric tons
@@ -11,11 +57,12 @@ of sediment over the year. A separate water check found a day-one
 discrepancy of 279.35 cubic meters. Users evaluating a water budget should
 investigate that discrepancy before relying on this example for closure.
 
+\clearpage
 \section{Scope and Change Coverage}
 
-The first three entries describe capabilities already in the development
-snapshot. The last three cover the four commits preparing the native
-builds. The comparison includes the final source tree and excludes abandoned
+RN-01 through RN-03 and RN-07 describe capabilities already in the
+development snapshot. RN-04 through RN-06 cover the four commits
+preparing the native builds. The comparison includes the final source tree and excludes abandoned
 trials. The ledger and package notices change how the model is distributed.
 No physical parameter default changed in these four commits.
 
@@ -31,6 +78,7 @@ RN-03 & TOML controls and paired passes & Connected example \\
 RN-04 & Portable evaporation, furrow and tile math & Windows regressions \\
 RN-05 & Recession infiltration arithmetic & Day 251 replay \\
 RN-06 & Packages, provenance and native comparisons & Three extracted pairs \\
+RN-07 & Daily irrigation runoff by source & Barley melt events \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -228,7 +276,8 @@ Fortran reference is revision \texttt{48e50aa} of WEPP-Forest.
 
 \section{Document Provenance}
 
-Revision 0.1 covers the first 1.0.0 candidate series. The report is a
+Revision 0.2 adds the rationale for the rewrite and the irrigation example
+to the first 1.0.0 candidate report. The report is a
 draft for Roger Lew's review. No independent review or publication
 decision is recorded. The document revision can change without rebuilding
 the model.

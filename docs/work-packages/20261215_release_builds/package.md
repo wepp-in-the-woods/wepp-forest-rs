@@ -5,7 +5,10 @@ passed for [122577e229dd88acdc4f02e86d008949a79e5936](https://github.com/wepp-in
 The source repository and its history are public. The [candidate notes](../../../release/wepp_forest_rs_261215_release_notes.md)
 were authored after the run and identify the executable hashes.
 The [scientific report](../../release-notes/wepp_forest_rs_261215/README.md)
-is at draft 0.1 under the [release checklist](../../release-checklist.md).
+is at draft 0.2 under the [release checklist](../../release-checklist.md).
+The introduction traces Forest ledger entry 119 to the barley replay.
+The candidate passed `cargo test --lib --locked irrigation_is_local_to_the_runoff_day`
+for the corresponding Rust runoff classification.
 Next, review the report, source coverage and water balance limitation
 before finalizing the bundles. No tag, GitHub Release, registry upload or DOI was created.
 

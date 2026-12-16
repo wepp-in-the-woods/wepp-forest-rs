@@ -6,10 +6,33 @@ report approval are pending.
 
 ## Executive summary
 
-Use the paired binaries to evaluate hourly hillslope and channel simulations
-on Linux, Windows or Apple Silicon. Convert legacy controls to TOML v1 and
-regenerate passes. The three builds agree on both examples, including a
-large unresolved first-day channel water balance error.
+Version 1.0.0 is the first planned public release of `wepp-forest-rs`,
+a full Rust rewrite of WEPP-Forest, the University of Idaho's fixed-form
+Fortran fork of the Water Erosion Prediction Project (WEPP) model.
+To evaluate hourly hillslope runoff, erosion and channel sediment delivery,
+convert legacy controls to TOML v1 and regenerate passes with the paired
+binaries. The Linux, Windows and Apple Silicon builds agree on both
+examples, including a large unresolved first-day channel water balance error.
+
+### Why Rust for WEPP-Forest?
+
+Soil water carries over from one day to the next. The amount of runoff
+attributed to today's irrigation must start at zero. In the Fortran model,
+routines share variables through `COMMON` blocks. To tell which values a
+routine might inherit, a reader has to trace earlier calls, including
+those the model skips on dry days.
+
+In a [barley simulation][furrow], an old irrigation value caused Forest
+to report zero winter runoff. Clearing that value each day restored
+6.98 mm of winter runoff to the annual report. Total runoff was unchanged
+on every day of the simulation.
+
+Following [openWEPP's rationale][rust], we chose Rust to make those
+dependencies visible. Each hillslope element keeps its own soil and snow
+history. The [runoff classification][partition] takes the day's irrigation
+runoff as an explicit input. Rust checks which code can change shared
+data. A separate test checks that snowmelt goes into the right category
+and that the parts add up to total runoff.
 
 ## Highlights
 
@@ -117,7 +140,7 @@ your previous full-history run before switching operational projects.
 The [native builds][build] used Rust 1.92.0 and
 [source commit 122577e229dd88acdc4f02e86d008949a79e5936][source].
 No version DOI or release tag has been issued. The scientific report is
-at draft revision 0.1. The candidate JSON files identify both roles and
+at draft revision 0.2. The candidate JSON files identify both roles and
 retain candidate status.
 
 Each digest applies to both role names on that platform. Archive checksums
@@ -132,6 +155,9 @@ are in `SHA256SUMS` beside each candidate archive.
 See the included LICENSE, NOTICE, CITATION.cff and dependency notices for
 licensing, citation, funding and source acknowledgments.
 
+[rust]: https://github.com/rogerlew/openWEPP/blob/ce22bcd2248800d7cd254a8ee5e6c3177e09ffb2/README.md#why-rust
+[furrow]: https://github.com/wepp-in-the-woods/wepp-forest/blob/a18d67db0b561fe61ea03df2c2393e4594fc100f/docs/work-packages/20261213_furrow_runoff/package.md
+[partition]: https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/122577e229dd88acdc4f02e86d008949a79e5936/src/continuous/irrigation.rs#L294-L323
 [build]: https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/49728527931
 [source]: https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/122577e229dd88acdc4f02e86d008949a79e5936
 [controls]: https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/122577e229dd88acdc4f02e86d008949a79e5936/docs/run-files/v1/README.md
