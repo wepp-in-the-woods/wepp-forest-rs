@@ -1,0 +1,120 @@
+# Midnight rollover requirements for WEPP-Forest Rust
+
+**Proposed · 16 December 2026** · [Reproduction and work status](../work-packages/20261216_midnight_rollover/package.md)
+
+A storm can continue into tomorrow. So can infiltration, runoff and sediment
+transport after the rain stops. Closing a daily report must leave the physical
+trajectory unchanged. A real change in weather, management or soil state at
+midnight still takes effect at its scheduled time.
+
+This register covers day boundaries from hillslope forcing to watershed
+output at Rust `0777dce`. The first target is continuous hourly simulation
+with paired hourly hillslope binary passes (HBP). Daily and legacy formats
+need explicit compatibility tests. No Fortran COMMON block changes are
+required to work through this list in Rust.
+
+**Start with MR-01 and MR-05.** An exact split is easy to test independently.
+The current pass cutoff can erase both halves even if the split is correct.
+
+## What must stay true
+
+1. **Keep the clock.** Use elapsed seconds on the simulation calendar. Day D
+   owns the half-open interval [0, 86,400). An input starting exactly at the
+   boundary belongs to D+1. A rate ending there contributes through the last
+   interval of D. Integrate over actual overlap, including gaps. Keep source
+   date and receiving date distinct. A shared discharge sample can bound two
+   adjacent integration intervals without adding a second volume.
+2. **Carry each stock once.** For each overland flow element (OFE), reach
+   and interval, opening stock + inputs = closing stock + outputs. Closing
+   stock becomes the next opening stock. Include water in transit, snow water
+   equivalent (SWE), soil liquid and ice, interception and surface storage.
+   Account for ET, drainage and boundary losses. Convert local depths to m³
+   using contributing area before canceling internal transfers. Exclude
+   pending, unfallen rain from water already in the soil or on the surface.
+3. **Keep sediment with its transport.** For every particle class in kg,
+   opening mobile mass + arrivals + detachment + remobilization equals
+   export + deposition + closing mobile mass. Debit and credit the bed
+   separately. Rerouting, deposition and reinfiltration must not duplicate
+   material or create a dry export. Track dissolved and attached loads
+   separately when chemistry is enabled.
+4. **Separate events from dates.** Reset daily sums and extrema once. End
+   an event only under a documented physical or input condition. Carry prior
+   releases into a dry day and combine them once with new inputs on a wet
+   day. At simulation end report outstanding stocks and pending forcing
+   separately. Never pull tomorrow's mass into the last record.
+
+## Defect register
+
+**Reproduced** means a pinned Rust routine or executable exhibited the
+behavior. **Gap** identifies a missing capability or an explicit approximation
+in the source. **Investigate** means a failure still needs to be demonstrated.
+**Protect** identifies existing behavior with regression evidence.
+The [baseline record](../work-packages/20261216_midnight_rollover/package.md)
+gives the inputs, observations and limits of each probe.
+
+### First corrections
+
+| ID and status | Current behavior | Required result and first check |
+| --- | --- | --- |
+| MR-01 · Gap | The [climate adapter](../../third_party/openwepp/crates/openwepp-climate-runtime-adapter/src/lib.rs) retains breakpoint starts, but the [continuous driver](../../src/continuous/mod.rs) accepts only no-breakpoint CLIGEN days. The adapter caps their duration at 23.999 h. [Hourly rain](../../src/continuous/hourly.rs) starts at midnight when the clock is unknown. | Preserve supplied starts, durations and cumulative depths. Explicitly label the assumption for untimed storms. A uniform 7.2 mm from 23:30 to 00:30 gives 3.6 mm on each date. Add 2 mm of new rain on D+1 and require 5.6 mm there. Reject ambiguous input before changing state. |
+| MR-02 · Reproduced | [Winter precipitation](../../src/continuous/winter.rs) rounds duration to whole hours and moves late starts earlier. The synthetic three-hour case starts at index 23 but wets indices 21–23. This can change rain versus snow. | Preserve the selected start. With one-based hourly slots, 23, 24 and next-day 1 each receive 1 mm. Evaluate phase against the receiving hour's weather. Test a temperature reversal at midnight on bare and snow-covered ground, including [channel weather](../../src/continuous/channel_water.rs). |
+| MR-03 · Reproduced | [Furrow allocation](../../src/continuous/hourly.rs) distributes a recession over the available bins and rescales them to the entire runoff depth. For a 6 mm one-hour tail arriving at 23:30 it assigns all 6 mm to D. | Deliver 3 mm on each date, with unchanged application and infiltration totals. Exercise a tail ending one second before, exactly at and one second after midnight, then a tail entirely on D+1. Preserve the irrigation origin in reports. |
+| MR-04 · Gap | [Irrigation](../../src/continuous/irrigation.rs) limits sprinkler depth to one day at the specified rate. Fixed furrow supply must end by 86,400 s. [Furrow hydraulics](../../src/continuous/furrow.rs) also bound durations. | Distinguish requested, applied and pending water. At 10⁻⁷ m/s a 20 mm request supplies 8.64 mm in a full day and leaves 11.36 mm to explain. Carry any accepted remainder or reject unsupported schedules explicitly. Do not reapply a depletion trigger at midnight. |
+| MR-05 · Reproduced | [WSHPAS admission](../../src/continuous/hbp.rs) uses a daily 1 mm threshold over the effective flow length. The [writer](../../src/continuous/mod.rs) sends zero surface volume and sediment below it. One 1.5 mm pulse passes. Two 0.75 mm portions both disappear. | Separate reporting eligibility from physical delivery. Read the generated pass back into a reach. Both representations must deliver the same 1.5 mm equivalent and associated kg. Test adjacent representable values around 1 mm, contours and partial contributing lengths. Document any legacy suppression separately. |
+| MR-06 · Gap | The [pass writer](../../src/continuous/mod.rs) also suppresses lateral volume at or below 0.01 m³ without a surface event or tile flow. Its admission can change with the date of an unrelated pulse. | Check two 0.006 m³ deliveries against one 0.012 m³ delivery, with and without tile or surface flow. Reconcile lateral, tile and baseflow separately at the reader. Test both sides and equality at the existing cutoff. |
+
+For MR-02, also test the 0.1 mm winter trace rule. Compare 0.16 mm in one
+interval with two 0.08 mm portions spanning midnight. Record any omitted
+trace alongside SWE and liquid delivery. A date split must not apply a
+second loss to forcing already accepted. For MR-01 and MR-02, distinguish
+an observed daily total from an event assigned to its start date. Two wet
+CLIGEN days alone do not establish that the same storm continued.
+
+### Follow the same event through the calculation
+
+| ID and status | Risk or limitation | Required result and first check |
+| --- | --- | --- |
+| MR-07 · Investigate | [GRNA and DEPSTO](../../src/event.rs) initialize ponding and depression storage within a solve. The driver supplies daily events. A date split may restart infiltration or refill a depression twice. | Compare one continuous storm with the same storm split during ponding. Hold soil, ET and temperature inputs fixed. Match cumulative infiltration, surface water and runoff. Repeat with a real dry gap and check the documented recovery rule. |
+| MR-08 · Gap | [QINF and the hourly partition](../../src/continuous/hourly.rs) allocate daily recession infiltration to excess hours. Connected planes redistribute daily quantities within 24 slots. Downstream travel beyond the day has no explicit surface stock. | Track direct flow, saturation return, retained water and water in transit separately. Test a late upstream pulse, a dry receiver, partial and complete reinfiltration, unequal widths and a wet next day. Release only after arrival. Keep [choice of routing physics](../backlog/20261215-lane-d-multi-ofe-surface-routing.md) separate. |
+| MR-09 · Investigate | The [daily driver](../../src/continuous/mod.rs) creates a new hourly erosion chain and gates it on current weather or irrigation. Return flow can occur on a dry date. | Test a wet last hour followed by dry weather with continuing flow. Account for incoming sediment and rill state, even when local rainfall detachment is zero. Decide from shear and supply whether the continuing flow erodes. Check deposition where water stops. |
+| MR-10 · Gap | [Hourly HBP](../../src/continuous/hbp.rs) carries hourly total kg and daily fractions. The [interval channel solver](../../src/channel_interval.rs) redistributes daily class masses using shared hourly weights. Moving the date boundary can change the inferred mixture. | Send a clay pulse followed by a sand pulse, first within a day and then across midnight. Compare per-class arrivals by interval. Preserve actual class timing where required and version any format extension. Keep total kg and five-class daily checks. |
+| MR-11 · Gap | Daily HBP 2.0 and Forest-source 2.1 differ from paired hourly 2.1. The [Forest-source reader](../../src/channel.rs) infers return duration from weights and applies it from day start. A late pulse can appear early. | Repeat the same volume in the first and last hours. Require distinct timing on the paired path through six 600 s intervals per hour. Explicitly document or reject unrepresentable timing on compatibility paths. |
+| MR-12 · Investigate | [Channel-local water](../../src/continuous/channel_water.rs) uses daily duration and weather for loss and local runoff. [Interval sediment](../../src/channel_interval.rs) transfers load within a step. Deposited bed mass and suspended mass in transit are distinct. | Trace a late inflow through a losing reach and a confluence. Reconcile water, class arrivals, deposition and downstream export before and after midnight. Quantify any lag mismatch before adding a suspended store. |
+| MR-13 · Investigate | Date changes also drive frost exchange, management, crop operations and [water quality](../../src/continuous/wq/). A delayed pulse could be counted twice, assigned to the wrong operation or lose its load. | Test midnight harvest or tillage, fertilizer followed by runoff, and ice thaw during a continuing event. Apply each operation once in documented order. Check opening and closing water, residue, nutrients and pesticide mass against independent balances. |
+| MR-14 · Investigate | Daily peaks, event summaries, pass dates and final stocks can disagree even when period totals match. | Compare CSV, Parquet, HBP and the downstream reader on a midnight peak, a tied peak and an unfinished recession. Distinguish peak hourly mean from sampled channel peak. Confirm the terminal stock is visible and the next date consumes it exactly once. |
+
+### Protect existing corrections
+
+| ID | Regression to retain |
+| --- | --- |
+| MR-15 · Protect | [MC4 routing](../../src/channel_confluence_tests.rs) carries a late pulse, preserves the shared endpoint and counts half an interval for a midnight-only ordinate. Keep [peak tie order and hourly placement](../../src/channel.rs). The historical Forest kinematic-wave defects are [separate from MC4](../replays/regressions.md#forest-channel-defect-regression-coverage). |
+| MR-16 · Protect | [Tributary timing](../../src/channel_interval.rs) and [mobile bed inventory](../../src/channel_storage.rs) retain class, reach and source through a dry day. Keep the dry-front and remobilization tests. |
+| MR-17 · Protect | Keep [McCall rain and snow](../work-packages/20261215_winter_rain/package.md), [P114's shallow frost front](../work-packages/20261213_archive_parity/p114.md), [early frost shutdown](../work-packages/20261212_frost_daily_exchange/package.md) and [first-hour residual ice](../work-packages/20261212_first_hour_frost_ice/package.md). Check actual ending stocks before the next weather update. |
+| MR-18 · Protect | [Pond library](../../src/impoundment.rs) steps stop at inlet shutoff and midnight. Test late inflow, outlet, losses, storage and sediment together when the watershed executable supports ponds. Current coverage is library-only. |
+
+## How to close an item
+
+- Reproduce the first failing interval with entering stocks and forcing.
+  Compare against an independent overlap integral, balance or uninterrupted
+  solve. Move only the reporting boundary for the continuity test. Moving
+  rainfall against real temperatures or management can legitimately change
+  the result.
+- Include a dry next day, overlapping inputs, consecutive wet days, leap day,
+  year end, final day and a storm wholly inside one day. Check just below,
+  at and just above every affected time or quantity threshold. Bound roundoff
+  from units, arithmetic scale, operation count and serialization precision.
+- For MR-14, verify that the [HBP reader](../../src/pass_boundary.rs) skips
+  the padding record for day 366 in common years. Carry December 31 stocks
+  straight to January 1. On leap years retain the real day 366. If restart
+  is supported, compare a resumed run at that boundary with the same
+  uninterrupted history, including pending forcing and in-transit water.
+- Verify each transfer at the receiving routine and in the executable.
+  Compare hourly and daily views of the same run. Keep daily-mode controls
+  separate. Replay complete histories from initialization, including a
+  single OFE, connected OFEs and a routed watershed.
+- In the [work package](../work-packages/20261216_midnight_rollover/package.md)
+  record ID, revisions, configuration, first divergent interval, values,
+  units, precision, largest daily difference, full-period totals and remaining
+  uncertainty. Add a regression, run `cargo test --workspace --locked`,
+  rebuild release and replay. Explain any departure from native Forest with
+  the independent check. Update this register and the work-package index.

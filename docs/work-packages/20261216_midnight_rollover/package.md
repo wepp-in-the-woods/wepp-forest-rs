@@ -1,0 +1,120 @@
+# Midnight rollover in continuous Rust runs
+
+**Requirements drafted · 16 December 2026.** The [defect register and acceptance
+checks](../../requirements/midnight-rollover.md) define the work. No simulator
+changes or Fortran backports are part of this study.
+
+**Next action** — Start MR-01 with a timed two-day input and an independent
+overlap calculation. In parallel, test MR-05 from HBP writer to reader with
+1.5 mm on one date and 0.75 mm on each of two dates, at fixed area and
+sediment concentration. Preserve the current result as a compatibility
+control. Record the corrected result separately before changing defaults.
+
+## Starting points
+
+- Rust `0777dceef27a95bbde51b8fab57dd37bb71ff2c5` is the executable and
+  routine baseline below. Reproduce in a checkout of that revision with the
+  commands below or use the pinned [scratch probe](probe.sh) from this branch.
+- Forest [WINTER](https://github.com/wepp-in-the-woods/wepp-forest/blob/b96bfced25b7388e930100693f5549df93375a99/src/winter.for#L226-L235)
+  selects the start. [STMTIM](https://github.com/wepp-in-the-woods/wepp-forest/blob/b96bfced25b7388e930100693f5549df93375a99/src/stmtim.for#L48-L64)
+  rounds the duration and shifts a late start earlier. This is source evidence.
+  The measurements here compare Rust with time overlap or its own pass reader.
+  No native Forest run was used.
+- Pinned [openWEPP surface routing](https://github.com/rogerlew/openWEPP/blob/ce22bcd2248800d7cd254a8ee5e6c3177e09ffb2/docs/specifications/science-contracts/contracts/SC-OFEROUTE-001.md#L274-L280)
+  permits six hours of drainage, folds late discharge into hour 24 for erosion
+  and resets the remaining surface stock. These are risks when considering
+  [Lane D](../../backlog/20261215-lane-d-multi-ofe-surface-routing.md).
+  Rust currently uses Forest's connected planes.
+- The separate [openWEPP half-hour experiment](https://github.com/rogerlew/openWEPP/blob/6a5da664d206070706752e6764986eb5347bf91e/tests/integration/snow_free_half_hour_forcing_adapter_contract.rs#L542-L603)
+  splits 7.2 mm at midnight and restores the next-day precipitation through
+  a saved cursor. Reuse the test idea. The pinned openWEPP revision and
+  the Rust continuous executable lack this adapter.
+
+## Three bounded observations
+
+From the repository root, run `bash docs/work-packages/20261216_midnight_rollover/probe.sh`.
+It exports the pinned Rust tree into a temporary directory and calls the
+production routines there. The three tests print historical observations.
+Successful execution means the probes ran. Their outputs describe the defects.
+
+| ID | Supplied input | Rust observation | Independent check |
+| --- | --- | --- | --- |
+| MR-02 | Synthetic year 1, Julian day 24, 3 mm over 10,800 s, minimum −0.25 °C, maximum 0.75 °C, phase threshold 0 °C, bare initial surface | Generated start index 23. Snow::step released 1 mm each in slots 21, 22 and 23. Bare rain override was false. | Keeping that one-based index gives 2 mm on D and 1 mm on D+1 at constant phase. The model generates this index from the date. |
+| MR-03 | Fixed hourly partition input, 4 mm infiltration and 6 mm runoff, 3,600 s uniform tail. Arrival in seconds after day start below. | Full runoff appears today for every arrival tested. | Multiply the actual binary32 runoff by the fraction of the tail before 86,400 s. This isolates partitioning after the furrow solve. |
+| MR-05 | Fixed effective area, surface runoff [1.5, 0] or [0.75, 0.75] mm on D and D+1 | The predicate admits 1.5 or 0 mm respectively. | Either sum is 1.5 mm. The comparison isolates the reporting threshold from infiltration and routing. |
+
+| Arrival (s) | End relative to midnight (s) | Rust D (mm) | Overlap D (mm) | Overlap D+1 (mm) |
+| ---: | ---: | ---: | ---: | ---: |
+| 82,799 | −1 | 6.000000 | 6.000000 | 0.000000 |
+| 82,800 | 0 | 6.000000 | 6.000000 | 0.000000 |
+| 82,801 | +1 | 6.000000 | 5.998333 | 0.001667 |
+| 84,600 | +1,800 | 6.000000 | 3.000000 | 3.000000 |
+
+## McCall P25 pass readback
+
+Replayed the [archived P25 deck](../../../diagnostics/hillslopes/cloud/am/amateurish-regimentation/wepp/runs/p25.run)
+from the beginning through all ten synthetic years. One OFE, soil 9002,
+KSFLAG 0, management 98.4, hourly balance, original climate, PMET and
+groundwater files, snow settings 32, 6243 and 15610. The converter reads
+the archived sidecars. No parameter changes. Use the example's single
+inlet to read P25 as hill 1. Only the structure and pass mapping are used.
+This measures the handoff before channel routing.
+
+```bash
+set -e
+work=$(mktemp -d)
+src=diagnostics/hillslopes/cloud/am/amateurish-regimentation/wepp/runs
+mkdir "$work/output"
+cp "$src"/p25.* "$src"/*.txt "$work/"
+cp examples/run-files/pw0.{run.toml,str} "$work/"
+python3 tools/convert_run.py "$work/p25.run"
+cargo build --release --locked
+bin=target/release/wepp-forest-rs
+"$bin" run "$work/p25.run.toml" > "$work/daily.csv"
+"$bin" write-pass "$work/p25.run.toml" 1 > "$work/output/H1.hbp"
+"$bin" pass-boundary "$work/pw0.run.toml" > "$work/pass.csv"
+python3 - "$work" <<'PY'
+import csv
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+area = 798.0769333333334 * 300.0  # P25 width and length in m
+with (root / "daily.csv").open() as f, (root / "pass.csv").open() as g:
+    rows = []
+    for d, p in zip(csv.DictReader(f), csv.DictReader(g), strict=True):
+        key = (d["simulation_year"], d["julian_day"])
+        assert d["ofe"] == "1" and key == (p["year"], p["day"])
+        q, volume = float(d["runoff_mm"]), float(p["surface_m3"])
+        rows.append((key, q, volume))
+missed = [row for row in rows if row[1] > 0 and row[2] == 0]
+print(len(rows), len(missed), missed)
+print("largest gap", max(rows, key=lambda r: abs(r[1] - r[2] * 1000 / area)))
+print("mm", sum(q for _, q, _ in rows), sum(v for _, _, v in rows) * 1000 / area)
+PY
+```
+
+The two CSVs matched on 3,652 dates. **Six of 61 positive runoff days
+had zero surface volume in the pass.** The first was 5/097 at 0.40280634 mm.
+The largest daily difference was 9/107 at 0.89764595 mm over 239,423.08 m²,
+about 214.917 m³ versus 0 m³. The six omitted depths totaled 2.98152494 mm.
+Over the full history the hillslope reported 747.17977644 mm and the reader
+returned 178,178.228943 m³, equivalent to 744.198216 mm. The small additional
+difference includes rounding and area conversion. Daily CSV displays
+round-trip values and the HBP volume field uses 10⁻⁹ m³ increments.
+The P25 replay establishes the effect of the daily cutoff. It cannot identify
+a storm spanning midnight. P25 exported no sediment, so the paired sediment
+case still needs a separate test.
+
+## Verification and follow-up
+
+The release build, all three observations and the P25 readback completed.
+`cargo test --workspace --locked` passed 456 tests with three ignored,
+including passing checks for the MC4 endpoint, channel sediment carry,
+hourly placement, frost exchange and pond step limits.
+
+For each correction, keep this baseline intact. Record the new Rust and
+Forest revisions, any parameter or sidecar differences and the first
+changed date and hour by OFE or reach. Follow the [hourly event study](../20261214_hourly_event/package.md)
+for multi-OFE controls and the [channel comparisons](../../replays/channels.md)
+for downstream checks. Track implementation and verification by MR number.
