@@ -22,6 +22,8 @@ pub enum ParserMode {
 pub struct CompatibilityOptions {
     pub allow_single_storm: bool,
     pub allow_breakpoint_cardinality_override: bool,
+    /// Retained for source compatibility. Ignored because even dry intervals
+    /// need advancing timestamps to preserve the storm clock.
     pub allow_legacy_zero_drain_non_positive_dtime: bool,
 }
 
@@ -37,13 +39,6 @@ impl ParserMode {
         match self {
             Self::Strict => false,
             Self::Compatibility(options) => options.allow_breakpoint_cardinality_override,
-        }
-    }
-
-    fn allow_legacy_zero_drain_non_positive_dtime(self) -> bool {
-        match self {
-            Self::Strict => false,
-            Self::Compatibility(options) => options.allow_legacy_zero_drain_non_positive_dtime,
         }
     }
 }
@@ -719,7 +714,7 @@ fn parse_breakpoint_day(
     let wind = parse_f64(tokens[8], line.number, "wind")?;
     let tdpt = parse_f64(tokens[9], line.number, "tdpt")?;
 
-    let breakpoints = parse_breakpoint_points(lines, cursor, nbrkpt, mode)?;
+    let breakpoints = parse_breakpoint_points(lines, cursor, nbrkpt)?;
 
     Ok(ClimateDailyRecord::Breakpoint(BreakpointDay {
         day,
@@ -740,12 +735,11 @@ fn parse_breakpoint_points(
     lines: &[LocatedLine<'_>],
     cursor: &mut usize,
     nbrkpt: usize,
-    mode: ParserMode,
 ) -> Result<Vec<BreakpointPoint>, ClimateParseError> {
     let mut breakpoints = Vec::with_capacity(nbrkpt);
     let mut previous_timem: Option<f64> = None;
     let mut previous_pptcum = 0.0;
-    for index in 0..nbrkpt {
+    for _ in 0..nbrkpt {
         let point_line = require_line(lines, cursor, "breakpoint pair record")?;
         let point_tokens = tokenize(point_line.text);
         expect_arity_exact(
@@ -764,29 +758,25 @@ fn parse_breakpoint_points(
                 value: timem,
             });
         }
-        if pptcum < 0.0 {
+        if !pptcum.is_finite() || pptcum < 0.0 {
             return Err(ClimateParseError::FieldRange {
                 line: point_line.number,
                 field: "pptcum",
                 value: pptcum,
             });
         }
-        if let Some(previous_timem_value) = previous_timem {
-            let delta_time_h = timem - previous_timem_value;
-            if delta_time_h <= FLOAT_EQ_TOLERANCE {
-                let drain = pptcum - previous_pptcum;
-                let allow_legacy_bug = mode.allow_legacy_zero_drain_non_positive_dtime()
-                    && drain.abs() <= FLOAT_EQ_TOLERANCE;
-                if !allow_legacy_bug {
-                    return Err(ClimateParseError::BreakpointTimeMonotonicity {
-                        line: point_line.number,
-                        previous: previous_timem_value,
-                        current: timem,
-                    });
-                }
+        // Compare the input hours directly. A dry gap has zero depth change,
+        // but still consumes time (Forest src/brkpt.for, DRAIN == 0).
+        if let Some(previous) = previous_timem {
+            if timem <= previous {
+                return Err(ClimateParseError::BreakpointTimeMonotonicity {
+                    line: point_line.number,
+                    previous,
+                    current: timem,
+                });
             }
         }
-        if index > 0 && pptcum + FLOAT_EQ_TOLERANCE < previous_pptcum {
+        if pptcum < previous_pptcum {
             return Err(ClimateParseError::BreakpointMonotonicity {
                 line: point_line.number,
                 previous: previous_pptcum,
