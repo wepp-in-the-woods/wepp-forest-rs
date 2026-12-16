@@ -1,6 +1,6 @@
 # WEPP-Forest 1.0.0 candidate builds
 
-**In progress.** Build Linux x86-64 (static musl), Windows x86-64 (MSVC)
+**In progress.** Build Linux x86-64 (GNU), Windows x86-64 (MSVC)
 and macOS Apple Silicon from one revision. Prepare the four Cargo packages
 without uploading them. Stage the dated WEPPpy roles, JSON metadata,
 notices, checksums and native test evidence. Defer release notes until
