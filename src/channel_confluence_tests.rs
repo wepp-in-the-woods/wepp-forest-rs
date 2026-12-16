@@ -30,7 +30,7 @@ fn subtle_shipowner_first_confluence() {
     let mut manning = Manning::default();
     let left = continued(&[0.000429929525, 0.000429929525, 0.000429929583]);
     let right = continued(&[0.000344809116, 0.000344809087]);
-    let (_, volume, _) = reach
+    let (first, volume, change) = reach
         .route_network(
             &geometry,
             &hills((5.91537905, 0.273134679), (4.21871042, 0.141037285)),
@@ -40,7 +40,20 @@ fn subtle_shipowner_first_confluence() {
             &mut manning,
         )
         .unwrap();
-    assert!((volume - 76.5061).abs() < 0.0002);
+    // The two external hydrographs supply the opening rate. The dated
+    // slow sources supply their full daily amounts, with no opening stock.
+    let integral = |q: &Rates| {
+        q.windows(2)
+            .map(|w| 300. * (f64::from(w[0]) + f64::from(w[1])))
+            .sum::<f64>()
+    };
+    check_supply(
+        &first,
+        change,
+        integral(&left) + integral(&right) + 5.91537905 + 0.273134679 + 4.21871042 + 0.141037285
+            - 0.97959137,
+    );
+    assert!((volume - 76.58532).abs() < 0.0002);
     let left = continued(&[
         0.000429929583,
         0.000495929387,
@@ -65,7 +78,7 @@ fn subtle_shipowner_first_confluence() {
         0.000882508582,
         0.000882510561,
     ]);
-    let side0 = reach.prev_side;
+
     let (flow, volume, delta) = reach
         .route_network(
             &geometry,
@@ -76,22 +89,17 @@ fn subtle_shipowner_first_confluence() {
             &mut manning,
         )
         .unwrap();
-    for (index, expected) in [(0, 0.000885487185), (4, 0.00165648735), (12, 0.00225049676)] {
+    assert_eq!(first[N], flow[0]);
+    for (index, expected) in [(0, 0.000885487185), (4, 0.0016564139), (12, 0.00225049676)] {
         assert!(
             (flow[index] - expected).abs() < 1e-8,
             "{index}: {}",
             flow[index]
         );
     }
-    assert!((volume - 191.51698).abs() < 0.001);
-    let inlet_volume = left
-        .windows(2)
-        .chain(right.windows(2))
-        .map(|w| 0.5 * f64::from(DT) * (f64::from(w[0]) + f64::from(w[1])))
-        .sum::<f64>();
+    assert!((volume - 191.73523).abs() < 0.001);
     let lateral = 13.8719206 + 0.535343945 + 9.89386272 + 0.27643308 - 0.698669434;
-    let side_volume = lateral + 0.5 * f64::from(DT) * (f64::from(side0) - lateral / 86400.);
-    assert!((inlet_volume + side_volume - f64::from(volume + delta)).abs() < 0.001);
+    check_supply(&flow, delta, integral(&left) + integral(&right) + lateral);
 }
 
 #[test]
@@ -300,6 +308,7 @@ fn midnight_only_mc4_export_counts_half_an_interval() {
         nodes: vec![0.; 102],
         prev_ref: 0.5,
         prev_outlet: 1.1e-8,
+        storage: 300. * f64::from(1.1e-8_f32),
         ..Reach::default()
     };
     *reach.nodes.last_mut().unwrap() = reach.prev_outlet;
@@ -338,8 +347,12 @@ fn trace_pulse_crosses_old_threshold_without_instant_outflow() {
             .unwrap();
         assert!(out.iter().all(|&q| (0. ..1e-8).contains(&q)));
         assert!(exported < 0.002 * volume);
-        assert!((exported + reach.storage - volume).abs() < 2e-10);
-        assert!((reach.storage - store).abs() < 2e-10);
+        assert!((f64::from(exported) + reach.storage - f64::from(volume)).abs() < 2e-10);
+        // Native MC4OUT reports "store" after an oscillatory trace.
+        // At 0.00259 m/s, six steps travel only 9.3 m in this 5 km reach.
+        assert!(reach.storage >= store);
+        assert_eq!(exported, 0.);
+        assert_eq!(reach.storage, 6. * f64::from(DT) * f64::from(inlet[138]));
         assert_eq!(reach.prev_ref, inlet[138] * 0.5);
         let interior = reach.nodes.clone();
         reach.route(&geometry, &hills, 0., 0.).unwrap();
@@ -373,11 +386,11 @@ fn short_reach_delivers_trace_pulse_after_transit() {
         )
         .unwrap();
     assert!((volume - 3.17711165e-5).abs() < 2e-10);
-    assert!((volume + reach.storage - 7.19999e-5).abs() < 2e-10);
+    assert!((f64::from(volume) + reach.storage - 7.19999e-5).abs() < 2e-10);
     let (recession, drained, _) = reach.route(&geometry, &hills, 0., 0.).unwrap();
     assert_eq!(recession[0], out[N]);
     assert!(recession.iter().any(|&q| q > 0. && q < EPS));
-    assert!((volume + drained + reach.storage - 7.19999e-5).abs() < 2e-10);
+    assert!((f64::from(volume + drained) + reach.storage - 7.19999e-5).abs() < 2e-10);
     let first = out.iter().position(|&rate| rate > 0.).unwrap();
     assert_eq!(first, 139);
 }
@@ -404,7 +417,7 @@ fn midnight_trace_undershoot_leaves_only_supplied_water_for_recession() {
         .route_network(&g, &hills, 0., 0., &[&inlet], &mut manning)
         .unwrap();
     assert_eq!(volume, 0.);
-    assert!((reach.storage - 0.5 * DT * rate).abs() < 1e-11);
+    assert!((reach.storage - 300. * f64::from(rate)).abs() < 1e-11);
     inlet.fill(0.);
     inlet[..6].fill(rate);
     let (second, volume, _) = reach
@@ -460,7 +473,7 @@ fn baseflow_is_reported_once_at_the_admitting_channel() {
 
 // Grand Lake, element 2. Distinguish hourly volume inputs from accepted
 // upstream endpoint samples, including on the dry date after a late pulse.
-fn grand_lake() -> Geometry {
+pub(super) fn grand_lake() -> Geometry {
     Geometry {
         width: 0.7,
         length: 894.,
@@ -471,7 +484,7 @@ fn grand_lake() -> Geometry {
     }
 }
 
-fn check_supply(out: &Rates, delta: f32, supply: f64) {
+pub(super) fn check_supply(out: &Rates, delta: f32, supply: f64) {
     let export = out
         .windows(2)
         .map(|pair| 0.5 * f64::from(DT) * (f64::from(pair[0]) + f64::from(pair[1])))

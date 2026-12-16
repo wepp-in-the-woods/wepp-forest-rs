@@ -1,4 +1,4 @@
-//! Schema 2.0, openWEPP 2.1 hourly and Forest 2.1, Forest hillslope_binary_pass_writer and legacy adapter.
+//! HBP 2.0, Forest SRC3 2.1 and the Rust 2.2 extension of openWEPP hourly events.
 use super::Daily;
 use flate2::{Compression, write::ZlibEncoder};
 use std::io::{self, Write};
@@ -202,7 +202,13 @@ impl Record {
 impl Writer {
     pub fn new(forest_sources: bool, hourly: bool) -> Self {
         Self {
-            minor: u16::from(forest_sources || hourly),
+            minor: if forest_sources {
+                1
+            } else if hourly {
+                2
+            } else {
+                0
+            },
             forest_sources,
             ..Self::default()
         }
@@ -286,7 +292,7 @@ impl Writer {
             }
         }
         // openWEPP ADR-0036. Both arrays precede baseflow and seepage.
-        if kind == 2 && self.minor == 1 && !self.forest_sources {
+        if kind == 2 && self.minor == 2 {
             let (water, sediment) = r
                 .hourly
                 .as_ref()
@@ -295,6 +301,18 @@ impl Writer {
                 put!(p, series.len() as u32);
                 for x in series {
                     put!(p, *x * factor);
+                }
+            }
+            let rows = r
+                .flux
+                .intervals
+                .as_ref()
+                .ok_or_else(|| io::Error::other("missing interval arrivals"))?;
+            put!(p, (rows.len() * 6) as u32);
+            for row in rows.iter() {
+                put!(p, row[0] * ratio);
+                for &m in &row[1..] {
+                    put!(p, m);
                 }
             }
         }
@@ -372,7 +390,7 @@ impl Writer {
         for s in [
             match (self.minor, self.forest_sources) {
                 (1, true) => "wepp-forest-rs/sources-v1",
-                (1, false) => "wepp-forest-rs/hourly-v1",
+                (2, false) => "wepp-forest-rs/interval-v1",
                 _ => "wepp-forest-rs",
             },
             path,
@@ -456,6 +474,15 @@ mod tests {
         hourly: bool,
         forest: bool,
     ) -> Vec<openwepp_input_contract::parsers::hbp::HbpLatestEventState> {
+        readback_with(pulses, hourly, forest, |_| {})
+    }
+
+    fn readback_with(
+        pulses: &[(f32, f32, f32, usize, usize)],
+        hourly: bool,
+        forest: bool,
+        edit: impl Fn(&mut Record),
+    ) -> Vec<openwepp_input_contract::parsers::hbp::HbpLatestEventState> {
         use openwepp_input_contract::parsers::hbp;
         let mut writer = Writer::new(forest, hourly);
         // One OFE, ten layer slots. The synthetic pass has no stock changes.
@@ -488,9 +515,16 @@ mod tests {
             let mut mass = [0.; 24];
             water[start..start + count].fill(f64::from(surface) / count as f64);
             mass[start..start + count].fill(kg / count as f64);
-            let record = Record {
+            let mut record = Record {
                 hourly: (hourly && !forest && surface > 0.).then_some((water, mass)),
                 flux: crate::pass_day::HillDay {
+                    intervals: (hourly && !forest && surface > 0.).then(|| {
+                        Box::new(std::array::from_fn(|i| {
+                            let mut r = [mass[i / 6] / 30.; 6];
+                            r[0] = water[i / 6] / 6.;
+                            r
+                        }))
+                    }),
                     surface,
                     lateral,
                     base: if day <= pulses.len() { 0.003 } else { 0. },
@@ -510,6 +544,9 @@ mod tests {
                 dep: 0.,
                 fractions: [0.2; 5],
             };
+            if surface > 0. {
+                edit(&mut record);
+            }
             writer.append(&record, &state, 2000, day as u16).unwrap();
         }
         let mut buf = Vec::new();
@@ -693,5 +730,43 @@ mod tests {
         let (liquid, frozen) = water_stores(0.003491875, 0.001183637, 0.106, 0.1, 0.02);
         assert!((liquid - 0.011971874).abs() < 2e-9);
         assert!((frozen - 0.003303637).abs() < 1e-9);
+    }
+    #[test]
+    fn interval_and_source_profiles_round_trip_distinct_clocks() {
+        use crate::pass_day::{ForestSources, HillDay};
+        let pulses = [(36., 0., 0., 0, 1), (36., 0., 0., 23, 1)];
+        for src in [false, true] {
+            let dates = readback_with(&pulses, true, src, |record| {
+                let h = if record.day == 1 { 0 } else { 23 };
+                if src {
+                    let mut s = ForestSources {
+                        return_volume: 36.,
+                        ..Default::default()
+                    };
+                    s.weights[h] = 1.;
+                    record.flux.sources = Some(Box::new(s));
+                } else {
+                    let rows = record.flux.intervals.as_mut().unwrap();
+                    rows.fill([0.; 6]);
+                    // Coincident hourly totals hide a dry gap and sorting.
+                    rows[6 * h + 1] = [18., 24., 0., 0., 0., 0.];
+                    rows[6 * h + 4] = [18., 0., 0., 0., 0., 48.];
+                    record.flux.classes = [24., 0., 0., 0., 48.];
+                    record.fractions = record.flux.classes.map(|x| x / 72.);
+                }
+            });
+            for (d, h) in [(0, 0), (1, 23)] {
+                let (_, hill) = HillDay::decode(&dates[d]).unwrap();
+                if src {
+                    assert_eq!(hill.sources.unwrap().weights[h], 1.);
+                    assert!(hill.intervals.is_none());
+                } else {
+                    let r = hill.intervals.unwrap();
+                    assert_eq!(r[6 * h + 1], [18., 24., 0., 0., 0., 0.]);
+                    assert_eq!(r[6 * h + 4], [18., 0., 0., 0., 0., 48.]);
+                    assert_eq!(r.iter().flatten().sum::<f64>(), 108.);
+                }
+            }
+        }
     }
 }

@@ -475,14 +475,35 @@ impl State {
 pub(crate) struct Chain {
     departing: Vec<Crossing>,
     pub exchange: Exchange,
+    pub arrivals: Option<Box<crate::pass_day::Arrivals>>,
     pub hourly_kg: [f64; 24],
     opening_kg: f64,
     closing_kg: f64,
     updates: usize,
 }
 
+// Intersect each accepted flux interval with the receiving clock. The
+// furrow and direct fluxes can straddle adjacent steps.
+fn record_departure(rows: &mut crate::pass_day::Arrivals, end: f64, dt: f64, v: f64, kg: Classes) {
+    const STEP: f64 = 600.;
+    let last = (end / STEP).ceil() as usize;
+    let mut remaining = dt;
+    for i in (0..last).rev() {
+        let overlap = remaining.min(end.min((i + 1) as f64 * STEP) - i as f64 * STEP);
+        let share = overlap / dt;
+        rows[i][0] += v * share;
+        for (x, m) in rows[i][1..].iter_mut().zip(kg) {
+            *x += m * share;
+        }
+        remaining -= overlap;
+        if remaining <= 0. {
+            break;
+        }
+    }
+}
+
 impl Chain {
-    // Paired HBP 2.1 requires det - dep = export and has no mobile-stock
+    // Paired HBP requires det - dep = export and has no mobile-stock
     // field. Recognize detachment there when material finishes its trip
     // (deposits or exits). The physical daily gross stays in Parquet.
     pub fn completed(&self, det: f64, dep: f64) -> Result<f64, String> {
@@ -551,6 +572,7 @@ impl Chain {
             return Err("sediment crossing without accepted water".into());
         }
         self.hourly_kg = [0.; 24];
+        let arrivals = self.arrivals.insert(Box::new([[0.; 6]; 144]));
         self.exchange = Exchange {
             opening: state.inventory(),
             ..Default::default()
@@ -609,6 +631,7 @@ impl Chain {
                 hour.accumulate(&balance);
                 let direct = step.strips[CELLS - 1].out / CELLS as f64 * p.area;
                 if direct > 0. {
+                    record_departure(arrivals, step.end, step.dt, direct, balance.exported);
                     volume += direct;
                     self.departing.push(Crossing {
                         at_s: step.end,
@@ -629,6 +652,13 @@ impl Chain {
                     &mut self.exchange,
                     &mut furrow_gross,
                 )?;
+                record_departure(
+                    arrivals,
+                    step.end,
+                    step.dt,
+                    step.outlet * p.area,
+                    b.exported,
+                );
                 volume += step.outlet * p.area;
                 if trace {
                     eprintln!(
@@ -664,6 +694,8 @@ impl Chain {
             // contact is the next OFE after the hour closes.
             let returned = history.returns_m3[h];
             if returned > 0. {
+                // The toe returns at hour close, in the last receiving bin.
+                arrivals[(h + 1) * (arrivals.len() / 24) - 1][0] += returned;
                 volume += returned;
                 self.departing.push(Crossing {
                     at_s: end,

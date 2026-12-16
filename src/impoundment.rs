@@ -1593,6 +1593,7 @@ mod tests {
             particle_diameter_m: vec![],
             particle_flow_fraction: vec![],
             hourly_runoff_volume_m3: vec![],
+            intervals: None,
             hourly_sediment_mass_kg: vec![],
             total_detachment_kg: 0.,
             total_deposition_kg: 0.,

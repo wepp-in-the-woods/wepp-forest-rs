@@ -103,7 +103,15 @@ fn parse_header(data: &[u8], cursor: &mut Cursor<'_>) -> Result<ParsedHeader, Hb
             "unsupported artifact role",
         ));
     }
-    let producer = match read_string(cursor, "header")?.as_str() {
+    let tag = read_string(cursor, "header")?;
+    if (schema_minor == 2) != (tag == "wepp-forest-rs/interval-v1") {
+        return Err(format_violation(
+            HbpFormatErrorCode::HbpE006,
+            "interval producer and minor disagree",
+        ));
+    }
+    let producer = match tag.as_str() {
+        "wepp-forest-rs/interval-v1" => Producer::Hourly,
         "wepp-forest-rs" => Producer::HistoricalRust,
         "openwepp-hillslope-cli" | "wepp-forest/hourly-v1" | "wepp-forest-rs/hourly-v1" => {
             Producer::Hourly

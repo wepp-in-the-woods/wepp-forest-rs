@@ -12,7 +12,7 @@ use std::{
 };
 use wepp_forest_rs::{
     interchange::HillTotals,
-    pass_day::{ForestSources, HillDay},
+    pass_day::{Arrivals, ForestSources, HillDay},
 };
 use zerocopy::{FromBytes, Immutable, IntoBytes};
 
@@ -24,6 +24,7 @@ const WINDOW_BYTES: usize = 512 * 1024 * 1024;
 #[derive(Clone, Copy, Default, FromBytes, IntoBytes, Immutable)]
 pub struct Day {
     pub loss: HillTotals,
+    event_index: u64,
     classes: [f64; 5],
     // Routing adds tile and lateral after separate REAL conversions. LOSS
     // needs the double precision sum, so it cannot supply this field.
@@ -98,7 +99,29 @@ pub struct PassStore {
     pub areas: Vec<f32>,
     days: usize,
     records: Window<Day>,
+    // Only wet dates occupy scratch space. Keep one reporting day of
+    // interval arrays in memory, including when the Day window spills.
+    events: Option<File>,
+    arrivals: Vec<Option<Box<Arrivals>>>,
     weights: Option<Window<[f64; 24]>>,
+}
+
+fn persist(
+    events: &mut Option<File>,
+    count: &mut u64,
+    scratch: &Path,
+    data: &mut [Day],
+    arrivals: Vec<(usize, Box<Arrivals>)>,
+) -> io::Result<()> {
+    for (i, rows) in arrivals {
+        if events.is_none() {
+            *events = Some(tempfile::tempfile_in(scratch)?);
+        }
+        events.as_mut().unwrap().write_all(rows.as_bytes())?;
+        *count += 1;
+        data[i].event_index = *count;
+    }
+    Ok(())
 }
 
 impl PassStore {
@@ -136,7 +159,9 @@ impl PassStore {
             .transpose()?;
         let mut areas = Vec::with_capacity(hills);
         let mut profile = None;
-        let mut all_minor_one = true;
+        let mut all_paired = true;
+        let mut events = None;
+        let mut event_index = 0;
         // Backpressure: at most one full shard per worker, even if an early
         // hill is slow. Consume results in ID order for deterministic errors.
         let batch = pool.current_num_threads();
@@ -165,8 +190,9 @@ impl PassStore {
                     .collect::<Vec<_>>()
             });
             for shard in shards {
-                let ((area, data, timing), detected, minor) = shard?;
-                all_minor_one &= minor == 1;
+                let ((area, mut data, timing, arrivals), detected, minor) = shard?;
+                all_paired &= minor >= 1;
+                persist(&mut events, &mut event_index, &scratch, &mut data, arrivals)?;
                 if let Some(next) = detected
                     && profile
                         .replace(next)
@@ -185,7 +211,7 @@ impl PassStore {
             }
         }
         // A whole network without surface events can still erode under baseflow.
-        let resolved = profile.unwrap_or(if all_minor_one {
+        let resolved = profile.unwrap_or(if all_paired {
             SedimentMode::Hourly
         } else {
             SedimentMode::Daily
@@ -196,6 +222,8 @@ impl PassStore {
         Ok((
             Self {
                 areas,
+                events,
+                arrivals: vec![None; hills],
                 days,
                 records,
                 weights,
@@ -209,6 +237,18 @@ impl PassStore {
             self.records.load(day, self.days - day)?;
             if let Some(w) = &mut self.weights {
                 w.load(day, self.days - day)?;
+            }
+        }
+        if let Some(file) = &mut self.events {
+            for (hill, slot) in self.arrivals.iter_mut().enumerate() {
+                let id = self.records.get(hill, day).event_index;
+                if id == 0 {
+                    *slot = None;
+                    continue;
+                }
+                let rows = slot.get_or_insert_with(|| Box::new([[0.; 6]; 144]));
+                file.seek(SeekFrom::Start((id - 1) * size_of::<Arrivals>() as u64))?;
+                file.read_exact(rows.as_mut_bytes())?;
             }
         }
         Ok(())
@@ -227,6 +267,7 @@ impl PassStore {
         let sources = (r.timing.kind == FOREST_SOURCES).then(|| Box::new(r.timing.values));
         let hourly = (r.timing.kind == HOURLY_VOLUMES).then(|| Box::new(r.timing.values.weights));
         HillDay {
+            intervals: self.arrivals[hill].clone(),
             surface: r.loss.runoff as f32,
             base: r.loss.base as f32,
             lateral: r.lateral,
@@ -254,7 +295,7 @@ fn event_profile(days: &[HbpLatestEventState]) -> Option<SedimentMode> {
     })
 }
 
-type Packed = (f32, Vec<Day>, Vec<[f64; 24]>);
+type Packed = (f32, Vec<Day>, Vec<[f64; 24]>, Vec<(usize, Box<Arrivals>)>);
 
 // Both trials keep Forest's five ordinal classes and daily concentration-derived
 // masses. The hourly profile changes only their time of arrival. Diameters vary
@@ -269,7 +310,7 @@ fn source_weights(
     let q = &e.hourly_runoff_volume_m3;
     let m = &e.hourly_sediment_mass_kg;
     if (q.len(), m.len()) != (24, 24) {
-        return Err("interval sediment requires paired hourly HBP 2.1 events".into());
+        return Err("interval sediment requires paired hourly HBP 2.1 or 2.2 events".into());
     }
     let v = q.iter().sum::<f64>();
     let kg = m.iter().sum::<f64>();
@@ -323,6 +364,7 @@ fn pack(
     if shard.days.len() != calendar.len() {
         return Err("incomplete pass history".into());
     }
+    let mut arrivals = Vec::new();
     let mut data = Vec::with_capacity(calendar.len());
     let mut weights = Vec::new();
     for (record, &date) in shard.days.iter().zip(calendar) {
@@ -330,11 +372,24 @@ fn pack(
         if key != date {
             return Err(format!("HBP calendar differs from climate: {key:?} vs {date:?}").into());
         }
+        if let Some(mut rows) = hill.intervals {
+            // The explicit runoff trial deliberately uses common water
+            // shares. Auto/hourly transport preserves the measured classes.
+            if mode == SedimentMode::Runoff {
+                let volume = rows.iter().map(|r| r[0]).sum::<f64>();
+                for r in rows.iter_mut() {
+                    let share = r[0] / volume;
+                    r[1..].copy_from_slice(&hill.classes.map(|m| m * share));
+                }
+            }
+            arrivals.push((data.len(), rows));
+        }
         if mode != SedimentMode::Daily {
             weights.push(source_weights(record, mode)?);
         }
         data.push(Day {
             loss: HillTotals::from(record),
+            event_index: 0,
             classes: hill.classes,
             lateral: hill.lateral,
             duration: hill.duration,
@@ -370,7 +425,7 @@ fn pack(
             },
         });
     }
-    Ok((shard.area_m2, data, weights))
+    Ok((shard.area_m2, data, weights, arrivals))
 }
 
 #[cfg(test)]
@@ -504,6 +559,7 @@ mod tests {
             sediment_concentration_kg_m3: vec![0.125; 5],
             particle_flow_fraction: vec![],
             hourly_runoff_volume_m3: vec![],
+            intervals: None,
             hourly_sediment_mass_kg: vec![],
         });
         assert!(source_weights(&event, SedimentMode::Hourly).is_err());
@@ -519,11 +575,13 @@ mod tests {
             days: vec![event.clone()],
         };
         assert!(pack(shard(), &[(2000, 2)], SedimentMode::Daily).is_err());
-        let (area, data, _) = pack(shard(), &[(2000, 1)], SedimentMode::Daily).unwrap();
+        let (area, data, _, _) = pack(shard(), &[(2000, 1)], SedimentMode::Daily).unwrap();
         let dir = std::env::temp_dir();
         let mut records = Window::new(1, 2, 1, &dir).unwrap();
         records.put(0, &[Day::default(), data[0]]).unwrap();
         let mut store = PassStore {
+            events: None,
+            arrivals: vec![None],
             areas: vec![area],
             days: 2,
             weights: None,
@@ -565,6 +623,7 @@ mod tests {
             sediment_concentration_kg_m3: vec![0.1; 5],
             particle_flow_fraction: vec![0.2; 5],
             hourly_runoff_volume_m3: vec![0.; 24],
+            intervals: None,
             hourly_sediment_mass_kg: vec![0.; 24],
         }
     }
@@ -593,13 +652,15 @@ mod tests {
             e.hourly_sediment_mass_kg[start..start + count].fill(1.5);
             shard.days.push(HbpLatestEventState::EventPayload(e));
         }
-        let (area, data, timing) = pack(shard, &calendar, SedimentMode::Hourly).unwrap();
+        let (area, data, timing, _) = pack(shard, &calendar, SedimentMode::Hourly).unwrap();
         let dir = tempfile::tempdir().unwrap();
         let mut records = Window::new(1, 3, 1, dir.path()).unwrap();
         records.put(0, &data).unwrap();
         let mut weights = Window::new(1, 3, 1, dir.path()).unwrap();
         weights.put(0, &timing).unwrap();
         let mut store = PassStore {
+            events: None,
+            arrivals: vec![None],
             areas: vec![area],
             days: 3,
             records,
@@ -701,5 +762,56 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn interval_events_survive_single_day_spill_windows() {
+        let mut shard = Shard {
+            hourly_surfaces: true,
+            minor: 2,
+            area_m2: 1000.,
+            days: Vec::new(),
+        };
+        for (date, k, i, kg) in [(1, 0, 143, 1.), (2, 4, 1, 3.)] {
+            let mut e = paired_event();
+            e.julian_day = date;
+            e.total_detachment_kg = kg;
+            e.total_deposition_kg = 0.;
+            e.sediment_concentration_kg_m3.fill(0.);
+            e.sediment_concentration_kg_m3[k] = kg / 4.;
+            e.hourly_runoff_volume_m3[i / 6] = 4.;
+            e.hourly_sediment_mass_kg[i / 6] = kg;
+            e.peak_runoff_m3_s = 4. / 3600.;
+            let mut rows = Box::new([[0.; 6]; 144]);
+            rows[i][0] = 4.;
+            rows[i][k + 1] = kg;
+            e.intervals = Some(rows);
+            shard.days.push(HbpLatestEventState::EventPayload(e));
+        }
+        let (area, mut data, _, arrivals) =
+            pack(shard, &[(2000, 1), (2000, 2)], SedimentMode::Hourly).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let mut events = None;
+        persist(&mut events, &mut 0, dir.path(), &mut data, arrivals).unwrap();
+        data.push(Day::default());
+        let mut records = Window::new(1, 3, 1, dir.path()).unwrap();
+        records.put(0, &data).unwrap();
+        let mut store = PassStore {
+            events,
+            arrivals: vec![None],
+            areas: vec![area],
+            days: 3,
+            weights: None,
+            records,
+        };
+        for (d, k, i, kg) in [(0, 0, 143, 1.), (1, 4, 1, 3.)] {
+            store.start_day(d).unwrap();
+            let h = store.inflow(0, d);
+            assert_eq!(h.classes[k], kg);
+            let r = h.intervals.unwrap();
+            assert_eq!((r[i][0], r[i][k + 1]), (4., kg));
+            assert_eq!(r.iter().flatten().sum::<f64>(), 4. + kg);
+        }
+        store.start_day(2).unwrap();
+        assert!(store.inflow(0, 2).intervals.is_none());
     }
 }

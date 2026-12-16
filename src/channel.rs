@@ -48,6 +48,16 @@ impl Inflow for Hill {
         q: &mut Rates,
         sampling: SourceSampling,
     ) -> Result<(), Box<dyn Error>> {
+        if let Some(rows) = &self.intervals {
+            let total = rows.iter().map(|r| r[0]).sum::<f64>();
+            if !total.is_finite() || total <= 0. {
+                return Err("invalid interval volume".into());
+            }
+            for (rate, row) in q[1..].iter_mut().zip(rows.iter()) {
+                *rate += (f64::from(volume) * row[0] / total / f64::from(DT)) as f32;
+            }
+            return Ok(());
+        }
         if let Some(hours) = &self.hourly {
             // ADR-0036 water volumes in m³. Preserve each clock hour when
             // spreading the admitted volume over the six MC4 intervals.
@@ -77,22 +87,15 @@ impl Inflow for Hill {
                     return Err("invalid return storm duration".into());
                 }
                 let total = sources.weights.iter().map(|v| f64::from(*v)).sum::<f64>();
-                let highest = sources.weights.iter().copied().fold(0.0_f32, f32::max);
-                if highest <= 0. {
+                // Forest mixpass.for MIXWRITELATE writes MIXHOURS. MIXRETURN
+                // uses only their sum and maximum, losing the clock hour.
+                if !(total > 0. && total.is_finite()) {
                     return Err("empty return-flow weights".into());
                 }
-                let support = f64::from(self.duration).max(3600. * total / f64::from(highest));
-                if !support.is_finite() || support <= 0. || support > 86400. {
-                    return Err("invalid return support".into());
-                }
-                let rate = f64::from(returned) / support;
-                if start == 0 {
-                    q[0] = (f64::from(q[0]) + rate) as f32;
-                }
-                for (index, value) in q.iter_mut().enumerate().skip(start.max(1)) {
-                    let hi = index as f64 * f64::from(DT);
-                    let overlap = (hi.min(support) - (hi - f64::from(DT))).max(0.);
-                    *value = (f64::from(*value) + rate * overlap / f64::from(DT)) as f32;
+                for (i, v) in q.iter_mut().enumerate().skip(start) {
+                    let h = i.saturating_sub(1) / (N / 24);
+                    *v += (f64::from(returned) * f64::from(sources.weights[h]) / total / 3600.)
+                        as f32;
                 }
             }
             return Ok(());
@@ -108,13 +111,13 @@ fn distribute_storm(
     q: &mut Rates,
     sampling: SourceSampling,
 ) -> Result<(), Box<dyn Error>> {
-    if volume <= 1e-6 {
+    if volume == 0. {
         return Ok(());
     }
     if !(td > 0. && td <= 86400.) {
         return Err("invalid runoff duration. For hourly return flow, regenerate the passes and route with --forest-sources".into());
     }
-    if volume >= peak * td - 1e-6 {
+    if volume >= peak * td {
         let rate = f64::from(volume) / f64::from(td);
         if start == 0 {
             q[0] += rate as f32;
@@ -271,6 +274,51 @@ impl Manning {
         0.5 * (self.area(g, up) + self.area(g, down)) * g.length
     }
 }
+// CHRQIN supplies amounts over each interval. A tributary supplies
+// endpoint discharges instead. Only the latter share a midnight ordinate.
+struct Sources {
+    upstream: Rates,
+    head: Rates,
+    side: Rates,
+    amounts: [f64; N],
+}
+impl Sources {
+    fn new(
+        h: &[Hill; 3],
+        upstream: &[&Rates],
+        sampling: SourceSampling,
+    ) -> Result<Self, Box<dyn Error>> {
+        let mut grid = Self {
+            upstream: [0.; N + 1],
+            head: [0.; N + 1],
+            side: [0.; N + 1],
+            amounts: [0.; N],
+        };
+        for flow in upstream {
+            for (x, v) in grid.upstream.iter_mut().zip(flow.iter()) {
+                *x += *v;
+            }
+        }
+        for (slot, hill) in h.iter().enumerate() {
+            let rates = if slot == 2 {
+                &mut grid.head
+            } else {
+                &mut grid.side
+            };
+            hill.distribute(hill.surface, 1, rates, sampling)?;
+            for rate in &mut rates[1..] {
+                *rate += hill.slow() / 86400.;
+            }
+        }
+        for t in 1..=N {
+            let inherited = 0.5 * (f64::from(grid.upstream[t - 1]) + f64::from(grid.upstream[t]));
+            grid.amounts[t - 1] =
+                (inherited + f64::from(grid.head[t]) + f64::from(grid.side[t])) * f64::from(DT);
+        }
+        Ok(grid)
+    }
+}
+
 #[derive(Default)]
 struct Reach {
     interval: Option<Box<interval::WaterGrid>>,
@@ -278,11 +326,12 @@ struct Reach {
     nodes: Vec<f32>,
     prev_side: f32,
     prev_top: f32,
-    prev_hourly_head: f32,
     prev_peak: f32,
     prev_outlet: f32,
     prev_ref: f32,
-    storage: f32,
+    storage: f64,
+    // Signed MC4 undershoot still to be recovered on the current grid (m³/s).
+    undershoot: f64,
 }
 impl Reach {
     #[cfg(test)]
@@ -296,6 +345,7 @@ impl Reach {
         self.route_network(g, h, local, loss, &[], &mut Manning::default())
     }
 
+    #[cfg(test)]
     fn route_network(
         &mut self,
         g: &Geometry,
@@ -305,65 +355,59 @@ impl Reach {
         upstream: &[&Rates],
         manning: &mut Manning,
     ) -> Result<(Rates, f32, f32), Box<dyn Error>> {
+        let sources = Sources::new(h, upstream, self.sampling)?;
+        let exchange = std::array::from_fn(|i| {
+            let add = f64::from(local) / N as f64;
+            add - (add + sources.amounts[i]).min(f64::from(loss) / N as f64)
+        });
+        self.solve(g, sources, &exchange, manning)
+    }
+
+    fn solve(
+        &mut self,
+        g: &Geometry,
+        sources: Sources,
+        exchange: &[f64; N],
+        manning: &mut Manning,
+    ) -> Result<(Rates, f32, f32), Box<dyn Error>> {
         let start = usize::from(!self.nodes.is_empty());
-        let mut top = [0.; N + 1];
-        let mut side = [0.; N + 1];
-        top[0] = self.prev_top;
-        side[0] = self.prev_side;
-        let side_lateral = h[0].lateral + h[1].lateral;
-        let side_base = h[0].base + h[1].base;
-        let slow = side_lateral + side_base;
-        let surf = h[0].surface + h[1].surface;
-        // WSHCQI adds each subsurface volume to the surface total before
-        // admitting baseflow, while WSHCHR adds the two daily rates separately.
-        let vol = surf + h[0].lateral + h[1].lateral + side_base + local - loss;
-        if vol <= slow || surf <= 0. {
-            side[start..].fill(vol / 86400.);
-        } else {
-            for hill in &h[..2] {
-                hill.distribute(
-                    hill.surface * ((vol - slow) / surf),
-                    start,
-                    &mut side,
-                    self.sampling,
-                )?;
+        let Sources {
+            upstream,
+            head,
+            mut side,
+            amounts,
+        } = sources;
+        let mut top = upstream;
+        let mut head_mean = [0.; N + 1];
+        for t in 1..=N {
+            // A withdrawal uses the available fluxes in proportion to their
+            // contributions, before routing. This cannot create a negative
+            // lateral source in an empty channel.
+            let net = amounts[t - 1] + exchange[t - 1];
+            if !net.is_finite() || net < 0. {
+                return Err(format!(
+                    "invalid water supply at {t}: {} + {}",
+                    amounts[t - 1],
+                    exchange[t - 1]
+                )
+                .into());
             }
-            for v in &mut side[start..] {
-                *v += side_lateral / 86400.;
-                *v += side_base / 86400.;
-            }
+            let fraction = if amounts[t - 1] > 0. {
+                (net / amounts[t - 1]).clamp(0., 1.)
+            } else {
+                1.
+            };
+            side[t] =
+                (f64::from(side[t]) * fraction + exchange[t - 1].max(0.) / f64::from(DT)) as f32;
+            let up = 0.5 * (f64::from(upstream[t - 1]) + f64::from(upstream[t]));
+            head_mean[t] = ((up + f64::from(head[t])) * fraction) as f32;
+            top[t] = ((f64::from(upstream[t]) + f64::from(head[t])) * fraction) as f32;
         }
-        h[2].distribute(h[2].surface, start, &mut top, self.sampling)?;
-        for v in &mut top[start..] {
-            *v += h[2].lateral / 86400.;
-            *v += h[2].base / 86400.;
-        }
-        // CHRQIN paired hours are interval means. Save only the local
-        // contribution before adding any upstream channel endpoints.
-        let mut hourly_head = [0.; N + 1];
-        if h[2].hourly.is_some() {
-            hourly_head = top;
-        }
+        // A cold start has no hill-derived opening stock. Preserve an
+        // externally supplied upstream endpoint on the initial grid.
         if start != 0 {
-            hourly_head[0] = self.prev_hourly_head;
-        }
-        self.prev_hourly_head = hourly_head[N];
-        let side_sampling = if h.iter().any(|hill| hill.hourly.is_some())
-            && h[..2]
-                .iter()
-                .all(|hill| hill.surface == 0. || hill.hourly.is_some())
-        {
-            SourceSampling::IntervalAverage
-        } else {
-            self.sampling
-        };
-        // WSHCHR admits each upstream channel at the head, including
-        // tributaries listed in the left and right channel slots. After
-        // the first day the carried midnight endpoint is already complete.
-        for flow in upstream {
-            for i in start..=N {
-                top[i] += flow[i];
-            }
+            top[0] = self.prev_top;
+            side[0] = self.prev_side;
         }
         let q0 = if start == 0 {
             top[0] + side[0]
@@ -371,7 +415,7 @@ impl Reach {
             self.prev_outlet
         };
         let initial = if start == 0 {
-            manning.storage(g, top[0], q0)
+            f64::from(manning.storage(g, top[0], q0))
         } else {
             self.storage
         };
@@ -380,15 +424,23 @@ impl Reach {
             qref = qref.max(top[i]).max(top[i] + 0.5 * side[i]);
         }
         qref *= 0.5;
-        if qref <= EPS && self.prev_ref > qref && self.nodes.iter().skip(1).any(|q| *q != 0.) {
+        if qref <= EPS
+            && self.prev_ref > qref
+            && (self.storage > 0. || self.nodes.iter().skip(1).any(|q| *q != 0.))
+        {
             qref = self.prev_ref;
         }
+        let changed = qref != self.prev_ref;
         if qref > 0. {
             self.prev_ref = qref;
         }
         let y = manning.depth(g, qref);
         let ck = g.celerity(qref, y);
-        let n = (g.length / if ck > 0. { DT * ck } else { 1. }).clamp(1., 101.) as usize;
+        // WSHCHR has room for 101 cells. At slower wave speeds the
+        // cap can force a spacing much longer than one step of travel.
+        const MAX_CELLS: usize = 101;
+        let ideal = g.length / if ck > 0. { DT * ck } else { 1. };
+        let n = ideal.clamp(1., MAX_CELLS as f32) as usize;
         let dx = g.length / n as f32;
         let (tk, cx) = if qref > 0. && ck > 0. {
             let denominator = g.top_width(y) * ck * g.slope * dx;
@@ -397,7 +449,16 @@ impl Reach {
             } else {
                 0.
             };
-            (dx / ck, weight)
+            let k = dx / ck;
+            // When the cap prevents resolving the wave, enforce the
+            // Muskingum positivity condition 2KX <= dt. Otherwise an
+            // alternating front can cross all 101 cells in a single step.
+            let x = if ideal > MAX_CELLS as f32 {
+                weight.min(DT / (2. * k))
+            } else {
+                weight
+            };
+            (k, x)
         } else {
             (0., 0.)
         };
@@ -427,13 +488,26 @@ impl Reach {
         }
         nodes[0] = top[0];
         let opening_nodes = nodes.clone();
+        // A new K, X or spacing changes numerical storage for the same
+        // ordinates. Project the carried volume onto the new cells as
+        // equal volumes per unit length at the opening step. Keep both
+        // shared endpoint rates untouched.
+        let numerical = |q: &[f32]| {
+            f64::from(tk)
+                * (f64::from(cx) * f64::from(q[0])
+                    + q[1..n].iter().map(|&v| f64::from(v)).sum::<f64>()
+                    + (1. - f64::from(cx)) * f64::from(q[n]))
+        };
+        let regrid = if changed || nodes.iter().all(|v| *v == 0.) {
+            initial - numerical(&nodes)
+        } else {
+            0.
+        };
+        let remap = (2. * f64::from(c0) * regrid / n as f64) as f32;
         let mut out = [0.; N + 1];
         out[0] = q0.max(0.);
         for t in 1..=N {
-            let lateral = match side_sampling {
-                SourceSampling::Point => 0.5 * (side[t - 1] / g.length + side[t] / g.length),
-                SourceSampling::IntervalAverage => side[t] / g.length,
-            };
+            let lateral = side[t] / g.length;
             let old_inlet = nodes[0];
             nodes[0] = top[t];
             // WSHCHR only advances an empty MC4 interior when there is
@@ -441,52 +515,77 @@ impl Reach {
             // would create an artificial negative profile before the storm.
             if top[t - 1].max(top[t]).max(out[t - 1]) <= 0.
                 && lateral <= 0.
+                && (t != 1 || remap == 0.)
                 && nodes[1..].iter().all(|&q| q == 0.)
             {
                 continue;
             }
-            let c4 = 2. * lateral * dx * DT * c0;
-            // Forest WSHCHR MC4. With storage K[XI + (1-X)O], replace
-            // the head source trapezoid by DT * I[t]. Multiplying the
-            // volume difference by 2*c0 gives this first-cell increment.
-            let source_step = hourly_head[t] - hourly_head[t - 1];
+            let c4 = 2. * lateral * dx * DT * c0 + if t == 1 { remap } else { 0. };
             let mut old = old_inlet;
             for j in 1..=n {
-                let v = c1 * nodes[j - 1] + c2 * old + c3 * nodes[j] + c4;
-                old = nodes[j];
-                nodes[j] = if j == 1 && source_step != 0. {
-                    v + DT * c0 * source_step
+                // C1 and C2 integrate two ordinates by the trapezoid.
+                // Replace only their volume term with the actual interval
+                // integral, retaining the KX boundary-storage difference.
+                let correction = if j == 1 {
+                    2. * DT * c0 * (head_mean[t] - 0.5 * (old + nodes[0]))
                 } else {
-                    v
+                    0.
                 };
+                let v = c1 * nodes[j - 1] + c2 * old + c3 * nodes[j] + c4 + correction;
+                old = nodes[j];
+                nodes[j] = v;
             }
             out[t] = nodes[n];
         }
-        // Forest WSHCHR: fixed K and X apply to opening and closing nodes
-        // on the same daily grid, including the upstream boundary.
-        let mut change = 0.;
-        let mut upstream_change = f64::from(nodes[0]) - f64::from(opening_nodes[0]);
-        for j in 1..=n {
-            let downstream_change = f64::from(nodes[j]) - f64::from(opening_nodes[j]);
-            change += f64::from(tk)
-                * (f64::from(cx) * upstream_change + (1. - f64::from(cx)) * downstream_change);
-            upstream_change = downstream_change;
-        }
-        let raw_store = f64::from(initial) + change;
+        let raw_store = numerical(&nodes) + initial - numerical(&opening_nodes) - regrid;
         if !raw_store.is_finite() || out.iter().any(|q| !q.is_finite()) {
             return Err("nonfinite raw MC4 storage or outlet discharge".into());
         }
         if let Some(grid) = &mut self.interval {
             grid.record(
-                top,
-                &hourly_head,
+                head_mean,
                 side,
                 &out,
                 c1.min(c2).min(c3),
-                side_sampling,
+                SourceSampling::IntervalAverage,
             );
         }
-        self.storage = accept_mc4_outlet(opening_nodes[n], &mut out, raw_store);
+        // Forest MC4OUT rescales all positive ordinates on a date.
+        // That lets a late undershoot change already delivered water.
+        // Offset only subsequent positives, including across midnight.
+        // A grid projection already accounts for the entire raw/accepted
+        // difference via the carried physical volume.
+        if regrid != 0. || changed {
+            self.undershoot = 0.;
+        }
+        for q in &mut out[1..] {
+            let signed = f64::from(*q) + self.undershoot;
+            self.undershoot = signed.min(0.);
+            *q = signed.max(0.) as f32;
+        }
+        // Accept only discharge supported by water already present. Reserve
+        // the second half of each ordinate for the next interval, including
+        // step 144. Neither raw nodes nor tomorrow's input are a water stock.
+        let dt = f64::from(DT);
+        let mut stock = initial;
+        for t in 1..=N {
+            let supplied = amounts[t - 1] + exchange[t - 1];
+            let available = stock + supplied - 0.5 * dt * f64::from(out[t - 1]);
+            let max_rate = (available / dt).max(0.);
+            if f64::from(out[t]) > max_rate {
+                out[t] = max_rate as f32;
+                if f64::from(out[t]) > max_rate {
+                    out[t] = out[t].next_down();
+                }
+            }
+            stock = (available - 0.5 * dt * f64::from(out[t])).max(0.);
+            if let Some(grid) = &mut self.interval {
+                grid.opening = initial;
+                grid.supplied[t - 1] = supplied;
+                grid.storage[t - 1] = stock;
+            }
+        }
+        self.storage = stock;
         let volume = (f64::from(DT)
             * (out[1..].iter().map(|&v| f64::from(v)).sum::<f64>()
                 + 0.5 * (f64::from(out[0]) - f64::from(out[N])))) as f32;
@@ -496,11 +595,12 @@ impl Reach {
         self.prev_side = side[N];
         self.prev_outlet = out[N];
         self.prev_peak = out[1..].iter().copied().fold(0., f32::max);
-        Ok((out, volume, self.storage - initial))
+        Ok((out, volume, (self.storage - initial) as f32))
     }
 }
 // Forest src/wshchr.for, MC4OUT. The opening outlet was passed to the
 // receiving reach yesterday. Only today's positive-time samples are mutable.
+#[cfg(test)]
 fn accept_mc4_outlet(raw_opening: f32, out: &mut Rates, raw_store: f64) -> f32 {
     let weight = |i| {
         if i == N {
@@ -645,7 +745,11 @@ impl Job<'_> {
             .clone()
             .map(|v| v.flux.effective_length_m)
             .fold(0., f32::max);
-        let flux = state.water.step_planned(
+        let upstream_rates = upstream.clone().map(|v| &v.out).collect::<Vec<_>>();
+        let sources = Sources::new(&h, &upstream_rates, state.reach.sampling)?;
+        let subsurface =
+            std::array::from_fn(|hour| upstream.clone().map(|v| v.flux.drainage_m3[hour]).sum());
+        let flux = state.water.step_on_grid(
             d,
             j,
             forcing,
@@ -654,22 +758,19 @@ impl Job<'_> {
             duration,
             subrunon_m3,
             upstream_length,
+            &sources.amounts,
+            &subsurface,
         )?;
         let (local, loss) = (flux.local_m3, flux.loss_m3);
-        let upstream_rates = upstream.clone().map(|v| &v.out).collect::<Vec<_>>();
         let mut manning = Manning::default();
         manning.select(channel_id);
-        let (out, volume, delta) = state.reach.route_network(
-            &state.geometry,
-            &h,
-            local,
-            loss,
-            &upstream_rates,
-            &mut manning,
-        )?;
+        let (out, volume, delta) =
+            state
+                .reach
+                .solve(&state.geometry, sources, &flux.exchange_m3, &mut manning)?;
         let peak = out.iter().copied().fold(0., f32::max);
         if !out.iter().all(|v| v.is_finite())
-            || ![volume, state.reach.storage, loss]
+            || ![volume, state.reach.storage as f32, loss]
                 .iter()
                 .all(|v| v.is_finite())
         {
@@ -1155,7 +1256,7 @@ pub fn run(
             if let (Some(log), Some(steps), Some(grid)) =
                 (&mut diagnostics, intervals, &state.reach.interval)
             {
-                log.add(grid, &steps, &sediment, balance);
+                log.add(grid, &steps, &sediment, balance, flux.unmet_m3);
                 if let Some(report) = &mut log.storage {
                     report.record(
                         year,
@@ -1167,7 +1268,7 @@ pub fn run(
                     )?;
                 }
                 if channel_id == channels.len() {
-                    log.finish_day(year, j, element, &out, &steps, &sediment)?;
+                    log.finish_day(year, j, element, &out, &steps, &sediment, grid)?;
                 }
             }
             let report = if let Some(tables) = &mut tables {
@@ -1179,7 +1280,7 @@ pub fn run(
                     precip_mm: flux.precip_mm,
                     inflow_m3: inlet + local,
                     volume_m3: volume,
-                    storage_m3: state.reach.storage,
+                    storage_m3: state.reach.storage as f32,
                     baseflow_m3: admitted_base,
                     loss_m3: loss,
                     balance_m3: balance,
@@ -2021,7 +2122,7 @@ mod tests {
                     (100.862366, 741.61365),
                 ],
                 10.86,
-                1764.82,
+                1733.5981,
             ),
             (
                 [
@@ -2030,7 +2131,7 @@ mod tests {
                     (131.70357, 712.0399),
                 ],
                 2.48,
-                1794.46,
+                1797.2936,
             ),
         ] {
             let hills = inflows.map(|(lateral, base)| Hill {
@@ -2038,20 +2139,18 @@ mod tests {
                 base,
                 ..Default::default()
             });
-            let entering = r.prev_top + r.prev_side;
+            let entering = r.prev_outlet;
             let (out, v, delta) = r.route(&g, &hills, 0., loss).unwrap();
             assert!((v - volume).abs() < 0.015, "{v} != {volume}");
             let today = inflows.iter().map(|(lat, base)| lat + base).sum::<f32>() - loss;
-            let end_rate = today / 86400.;
-            let start_rate = if loss == 2.48 { entering } else { end_rate };
-            let supplied = today + 0.5 * DT * (start_rate - end_rate);
-            assert!((v + delta - supplied).abs() < 0.01);
+            assert_eq!(out[0], entering);
+            assert!((v + delta - today).abs() < 0.01);
             if loss == 10.86 {
-                assert!((r.storage - 35.96).abs() < 0.01);
+                assert!((r.storage - 31.22767).abs() < 0.01);
             }
             if loss == 2.48 {
                 let first = out.iter().position(|&q| q >= 0.02075).unwrap();
-                assert_eq!(first * 600, 2400);
+                assert_eq!(first * 600, 600);
             }
         }
     }
@@ -2078,6 +2177,70 @@ mod tests {
     }
 
     #[test]
+    fn dated_return_and_trace_storm_keep_their_support() {
+        for sampling in [SourceSampling::Point, SourceSampling::IntervalAverage] {
+            for h in [0, 23] {
+                let mut weights = [0.; 24];
+                weights[h] = 1.;
+                let hill = Hill {
+                    sources: Some(Box::new(wepp_forest_rs::pass_day::ForestSources {
+                        weights,
+                        return_volume: 36.,
+                        ..Default::default()
+                    })),
+                    ..Default::default()
+                };
+                let mut rates = [0.; N + 1];
+                hill.distribute(36., 1, &mut rates, sampling).unwrap();
+                for i in 1..=N {
+                    assert_eq!(rates[i], if (i - 1) / 6 == h { 0.01 } else { 0. });
+                }
+            }
+            let edge = 1e-6_f32;
+            for v in [0., edge.next_down(), edge, edge.next_up()] {
+                let mut q = [0.; N + 1];
+                distribute_storm(v, DT, v / DT, 1, &mut q, sampling).unwrap();
+                assert!((q[1] * DT - v).abs() <= f32::EPSILON * v);
+            }
+        }
+    }
+
+    #[test]
+    fn first_and_last_hour_volumes_close_at_both_inlets() {
+        let g = Geometry {
+            width: 1.,
+            length: 100.,
+            slope: 0.01,
+            rough: 0.04,
+            focal: 0.5,
+            critical_outlet: false,
+        };
+        for source in 0..3 {
+            for sampling in [SourceSampling::Point, SourceSampling::IntervalAverage] {
+                let mut reach = Reach {
+                    sampling,
+                    ..Default::default()
+                };
+                for h in [0, 23, 0, 23] {
+                    let mut hills: [Hill; 3] = Default::default();
+                    let mut bins = [0.; 24];
+                    bins[h] = 36.;
+                    hills[source] = Hill {
+                        surface: 36.,
+                        hourly: Some(Box::new(bins)),
+                        ..Default::default()
+                    };
+                    let (_, v, ds) = reach.route(&g, &hills, 0., 0.).unwrap();
+                    assert!(
+                        (v + ds - 36.).abs() <= 32. * f32::EPSILON * 36.,
+                        "{source} {h} {v} {ds}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn native_sources_route_storm_and_return_volumes_separately() {
         let mut weights = [0.; 24];
         weights[22] = 1.;
@@ -2097,10 +2260,17 @@ mod tests {
                 let mut rates = [0.; N + 1];
                 hill.distribute(storm + 45., start, &mut rates, SourceSampling::Point)
                     .unwrap();
-                assert!((rates.iter().skip(1).sum::<f32>() * DT - storm - 45.).abs() < 1e-5);
-                assert!((rates[1] - (storm / 1200. + 0.01)).abs() < 1e-8);
-                assert_eq!(rates[8], 0.005);
-                assert_eq!(rates[9], 0.);
+                let total = rates[1..]
+                    .iter()
+                    .map(|v| f64::from(*v) * f64::from(DT))
+                    .sum::<f64>();
+                assert!(
+                    (total - f64::from(storm + 45.)).abs() <= 2. * f64::from(f32::EPSILON) * total
+                );
+                assert_eq!(rates[1], storm / 1200.);
+                assert_eq!(&rates[3..133], &[0.; 130]);
+                assert_eq!(&rates[133..139], &[0.01; 6]);
+                assert_eq!(&rates[139..], &[0.0025; 6]);
                 assert_eq!(rates[0], if start == 0 { rates[1] } else { 0. });
             }
         }
@@ -2151,10 +2321,10 @@ mod tests {
             .unwrap();
         assert_eq!(q[0], 0.25);
         for (i, expected) in [41.206214, 44.353766, 14.440022].into_iter().enumerate() {
-            assert!(((q[i + 1] - 0.01) * DT - expected).abs() < 0.00003);
+            assert!((q[i + 1] * DT - expected).abs() < 0.00003);
         }
-        assert_eq!(q[4..7], [0.01; 3]);
-        assert_eq!(q[7..], [0.; N - 6]);
+        assert_eq!(&q[4..139], &[0.; 135]);
+        assert_eq!(&q[139..], &[0.01; 6]);
         for sampling in [SourceSampling::Point, SourceSampling::IntervalAverage] {
             let mut short = [0.; N + 1];
             distribute_storm(100., 300., 1., 0, &mut short, sampling).unwrap();
@@ -2272,11 +2442,11 @@ mod tests {
             .enumerate()
             .max_by(|a, b| a.1.total_cmp(b.1))
             .unwrap();
-        assert_eq!(peak.0, 5);
+        assert_eq!(peak.0, 4);
         assert_eq!(r.nodes.len(), 4);
         let depth = g.normal_depth(r.prev_ref);
         assert!((g.top_width(depth) - 1.08744).abs() < 1e-5);
-        assert!((*peak.1 - 0.020026214).abs() < 1e-5, "{peak:?} {vol}");
+        assert!((*peak.1 - 0.019266803).abs() < 1e-5, "{peak:?} {vol}");
         assert!((vol - 30.).abs() < 0.002, "{vol} {peak:?}");
     }
 }

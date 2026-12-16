@@ -514,9 +514,17 @@ fn check_terminal_pass(dir: &Path, csv: &str, width: f64) {
                 );
                 if matches!(date, (2020, 366) | (2021, 365)) {
                     assert!(hours[23] > 0.);
+                    let r = hill.intervals.as_ref().unwrap();
+                    assert!(r[..141].iter().flatten().all(|&x| x == 0.));
+                    assert!(r[141..].iter().any(|x| x[0] > 0.));
                 }
                 if date == (2021, 1) {
                     assert!(hours[0] > 0.);
+                    assert!(
+                        hill.intervals.as_ref().unwrap()[..6]
+                            .iter()
+                            .any(|x| x[0] > 0.)
+                    );
                 }
             }
         },

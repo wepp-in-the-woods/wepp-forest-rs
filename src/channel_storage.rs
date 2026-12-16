@@ -62,6 +62,8 @@ impl Load {
 #[derive(Default, Clone, Copy)]
 struct Ledger {
     opening: Load,
+    suspended_start: Load,
+    suspended_end: Load,
     local: f64,
     incoming: Load,
     fresh: f64,
@@ -76,6 +78,7 @@ where
     [Load; C]: Default,
 {
     loose: [Load; C],
+    suspended: [Load; C],
     parameters: ExchangeParameters,
 }
 pub(in crate::channel) struct History {
@@ -188,7 +191,7 @@ where
                 deposited,
                 outgoing,
                 closing,
-                local: 0.,
+                ..Default::default()
             };
         }
         self.loose = result.map(|v| v.closing);
@@ -298,6 +301,7 @@ impl History {
         bed: &mut Bed,
         index: usize,
         local: Mass,
+        water_store: f64,
         parents: &[&Transport],
         g: &Geometry,
         q: f32,
@@ -315,12 +319,36 @@ impl History {
                 x.add(*y);
             }
         }
-        let rows = stock.step(bed, input, g, q, critical, bare, particles, f64::from(DT))?;
+        // Conservative mixing before bed exchange. Water still in the
+        // reach retains its share, including across a zero-outlet front.
+        // Without residual water, stranded grains settle on the dry bed.
+        let opening = stock.suspended;
+        let out = f64::from(q) * f64::from(DT);
+        let mut closing = [Load::default(); 5];
+        let through = std::array::from_fn(|k| {
+            let mut supply = opening[k];
+            supply.add(input[k]);
+            let (moving, held) = supply.split(if water_store > 0. {
+                out / (out + water_store)
+            } else {
+                1.
+            });
+            closing[k] = held;
+            moving
+        });
+        let rows = stock.step(bed, through, g, q, critical, bare, particles, f64::from(DT))?;
+        stock.suspended = closing;
         let mut step = ReachSediment::default();
         for (k, r) in rows.iter().enumerate() {
             let d = &mut self.day[k];
             d.local += local[k];
-            d.incoming.add(r.incoming);
+            d.incoming.add(input[k]);
+            if index == 0 {
+                d.suspended_start = opening[k];
+            }
+            d.suspended_end = closing[k];
+            step.exchange.opening[k] = opening[k].total();
+            step.exchange.closing[k] = closing[k].total();
             d.fresh += r.fresh;
             d.released.add(r.released);
             d.deposited.add(r.deposited);
@@ -345,7 +373,7 @@ impl Report {
         let mut file = BufWriter::new(fs::File::create_new(path)?);
         writeln!(
             file,
-            "year,day,element,class,opening_hill_kg,opening_channel_kg,local_hill_kg,in_hill_kg,in_channel_kg,fresh_kg,released_hill_kg,released_channel_kg,deposited_hill_kg,deposited_channel_kg,out_hill_kg,out_channel_kg,out_stored_hill_kg,out_stored_channel_kg,closing_hill_kg,closing_channel_kg"
+            "year,day,element,class,opening_hill_kg,opening_channel_kg,local_hill_kg,in_hill_kg,in_channel_kg,fresh_kg,released_hill_kg,released_channel_kg,deposited_hill_kg,deposited_channel_kg,out_hill_kg,out_channel_kg,out_stored_hill_kg,out_stored_channel_kg,closing_hill_kg,closing_channel_kg,opening_suspended_hill_kg,opening_suspended_channel_kg,closing_suspended_hill_kg,closing_suspended_channel_kg"
         )?;
         Ok(Self {
             file,
@@ -367,6 +395,8 @@ impl Report {
             }
             let d = &mut self.network[k];
             d.opening.add(r.opening);
+            d.suspended_start.add(r.suspended_start);
+            d.suspended_end.add(r.suspended_end);
             d.local += r.local;
             d.incoming.hill += r.local;
             d.fresh += r.fresh;
@@ -402,6 +432,10 @@ impl Report {
             r.outgoing.stored_channel,
             r.closing.stored_hill,
             r.closing.stored_channel,
+            r.suspended_start.stored().stored_hill,
+            r.suspended_start.stored().stored_channel,
+            r.suspended_end.stored().stored_hill,
+            r.suspended_end.stored().stored_channel,
         ] {
             write!(self.file, ",{x}")?;
         }
@@ -657,5 +691,47 @@ mod tests {
         );
         assert_eq!(bed.depth_ft, start);
         assert_eq!(stock.loose, [Load::default(); 5]);
+    }
+    #[test]
+    fn conservative_front_retains_classes_until_the_water_leaves() {
+        let (g, particles) = super::super::super::tests::matched_water_fixture();
+        let mut bed = Bed::new(900., 0.0001, 0., 2.3);
+        let mut stock = Inventory::new(ExchangeParameters {
+            settling: 0.,
+            release_share: 0.,
+        });
+        let mut day = History::new(&stock);
+        let pulse = [0.001, 0.002, 0.003, 0.004, 0.005];
+        for (i, water, q, held, export) in [
+            (N - 1, 1200., 0., 1., 0.),
+            (0, 600., 1., 0.5, 0.5),
+            (1, 0., 1., 0., 0.5),
+        ] {
+            if i == 0 {
+                day = History::new(&stock);
+            }
+            let local = if i == N - 1 { pulse } else { [0.; 5] };
+            let step = day
+                .route(
+                    &mut stock,
+                    &mut bed,
+                    i,
+                    local,
+                    water,
+                    &[],
+                    &g,
+                    q,
+                    0.0105,
+                    0.03,
+                    &particles,
+                )
+                .unwrap();
+            for (k, kg) in pulse.into_iter().enumerate() {
+                assert_eq!(stock.loose[k].total(), 0.);
+                assert_eq!(stock.suspended[k].hill, held * kg);
+                assert_eq!(step.export_by_class_kg[k], export * kg);
+                step.exchange.check(k, local[k], export * kg, 1).unwrap();
+            }
+        }
     }
 }

@@ -1,5 +1,5 @@
 //! Adapted from openWEPP ce22bcd2 kernel/hourly.rs, ws11_route_interval_sediment.
-//! Consume accepted MC4 water once. Same-step transfer has no suspended store.
+//! Consume accepted MC4 water once. Mixed suspended load follows accepted water.
 use super::*;
 #[path = "channel_storage.rs"]
 mod storage;
@@ -27,6 +27,9 @@ const PER_HOUR: usize = N / 24;
 
 pub(super) struct WaterGrid {
     head: Rates,
+    pub(super) opening: f64,
+    pub(super) supplied: [f64; N],
+    pub(super) storage: [f64; N],
     side: Rates,
     min_c: f32,
     raw_min: f32,
@@ -36,6 +39,9 @@ impl Default for WaterGrid {
     fn default() -> Self {
         Self {
             head: [0.; N + 1],
+            opening: 0.,
+            supplied: [0.; N],
+            storage: [0.; N],
             side: [0.; N + 1],
             min_c: 0.,
             raw_min: 0.,
@@ -47,17 +53,12 @@ impl WaterGrid {
     pub(super) fn record(
         &mut self,
         head: Rates,
-        hourly_head: &Rates,
         side: Rates,
         out: &Rates,
         min_c: f32,
         sampling: SourceSampling,
     ) {
-        // Store the same interval discharge used in the MC4 budget.
-        for i in 1..=N {
-            self.head[i] =
-                mean(head[i - 1] - hourly_head[i - 1], head[i] - hourly_head[i]) + hourly_head[i];
-        }
+        self.head = head;
         self.side = side;
         self.min_c = min_c;
         self.raw_min = out[1..].iter().copied().fold(0., f32::min);
@@ -66,6 +67,8 @@ impl WaterGrid {
 }
 
 pub(super) struct Exchange<const C: usize = 5> {
+    opening: Mass<C>,
+    closing: Mass<C>,
     det: Mass<C>,
     dep: Mass<C>,
     release: Mass<C>,
@@ -73,6 +76,8 @@ pub(super) struct Exchange<const C: usize = 5> {
 impl<const C: usize> Default for Exchange<C> {
     fn default() -> Self {
         Self {
+            opening: [0.; C],
+            closing: [0.; C],
             det: [0.; C],
             dep: [0.; C],
             release: [0.; C],
@@ -91,8 +96,8 @@ impl<const C: usize> Exchange<C> {
         output: f64,
         steps: usize,
     ) -> Result<f64, Box<dyn Error>> {
-        let left = input + self.det[k] + self.release[k];
-        let right = output + self.dep[k];
+        let left = self.opening[k] + input + self.det[k] + self.release[k];
+        let right = self.closing[k] + output + self.dep[k];
         let error = (left - right).abs();
         // Each of the ten segments can have two exchange phases. Allow
         // roundoff in the flux differences, conversions and daily sums.
@@ -151,12 +156,16 @@ pub(super) fn route(
     });
     let mut incoming = [0.; 5];
     for hour in 0..24 {
-        let local: [Mass; 3] = std::array::from_fn(|i| {
-            let share = weights[i].map_or(0., |v| v[hour]) / PER_HOUR as f64;
-            hills[i].classes.map(|m| m * share)
-        });
-        let sides = std::array::from_fn(|k| local[0][k] + local[1][k]);
         for i in hour * PER_HOUR..(hour + 1) * PER_HOUR {
+            let local: [Mass; 3] = std::array::from_fn(|slot| {
+                if let Some(rows) = &hills[slot].intervals {
+                    return std::array::from_fn(|k| rows[i][1 + k]);
+                }
+                let i = slot;
+                let share = weights[i].map_or(0., |v| v[hour]) / PER_HOUR as f64;
+                hills[i].classes.map(|m| m * share)
+            });
+            let sides = std::array::from_fn(|k| local[0][k] + local[1][k]);
             let mut head = local[2];
             for parent in parents {
                 for (v, x) in head.iter_mut().zip(parent.load[i]) {
@@ -164,7 +173,11 @@ pub(super) fn route(
                 }
             }
             let q = mean(out[i], out[i + 1]);
-            let top = grid.head[i + 1];
+            let top = if grid.sampling == SourceSampling::IntervalAverage {
+                grid.head[i + 1]
+            } else {
+                mean(grid.head[i], grid.head[i + 1])
+            };
             let side = match grid.sampling {
                 SourceSampling::Point => mean(grid.side[i], grid.side[i + 1]),
                 SourceSampling::IntervalAverage => grid.side[i + 1],
@@ -174,14 +187,21 @@ pub(super) fn route(
             // contributions elongate the discharge profile.
             let lateral = profile_lateral(top, side);
             let step = if let Some(stock) = inventory.as_deref_mut() {
-                if q <= 0. {
-                    steps.dry += input.iter().sum::<f64>();
-                }
                 let history = steps.history.as_mut().unwrap();
                 let local = std::array::from_fn(|k| local[2][k] + sides[k]);
                 history
                     .route(
-                        stock, bed, i, local, parents, g, q, critical, bare, particles,
+                        stock,
+                        bed,
+                        i,
+                        local,
+                        grid.storage[i],
+                        parents,
+                        g,
+                        q,
+                        critical,
+                        bare,
+                        particles,
                     )
                     .map_err(|e| format!("step {}: {e}", i + 1))?
             } else if q > 0. {
@@ -210,7 +230,14 @@ pub(super) fn route(
                     ..Default::default()
                 }
             };
+            if inventory.is_some() && q <= 0. {
+                steps.dry += step.exchange.dep.iter().sum::<f64>();
+            }
             steps.load[i] = step.export_by_class_kg;
+            if i == 0 {
+                day.exchange.opening = step.exchange.opening;
+            }
+            day.exchange.closing = step.exchange.closing;
             for k in 0..5 {
                 let err = step
                     .exchange
@@ -253,6 +280,9 @@ pub(super) fn route(
 
 #[derive(Default)]
 struct Totals {
+    unmet: f64,
+    opening: f64,
+    closing: f64,
     local: f64,
     det: f64,
     released: f64,
@@ -285,13 +315,13 @@ impl Diagnostics {
         if let Some(file) = &mut daily {
             writeln!(
                 file,
-                "year,day,hills_kg,detached_kg,deposited_kg,dry_deposit_kg,outlet_kg,residual_kg,max_class_error_kg,negative_coeff_reaches,negative_raw_reaches,water_residual_m3,released_kg"
+                "year,day,hills_kg,detached_kg,deposited_kg,dry_deposit_kg,outlet_kg,residual_kg,max_class_error_kg,negative_coeff_reaches,negative_raw_reaches,water_residual_m3,released_kg,opening_suspended_kg,closing_suspended_kg,unmet_m3"
             )?;
         }
         if let Some(file) = &mut series {
             writeln!(
                 file,
-                "year,day,element,end_s,mean_m3_s,class1_kg,class2_kg,class3_kg,class4_kg,class5_kg"
+                "year,day,element,end_s,mean_m3_s,class1_kg,class2_kg,class3_kg,class4_kg,class5_kg,supply_m3,opening_m3,closing_m3"
             )?;
         }
         Ok(Self {
@@ -307,8 +337,11 @@ impl Diagnostics {
         steps: &Transport,
         day: &ReachSediment,
         balance: f32,
+        unmet: f64,
     ) {
         let t = &mut self.totals;
+        t.opening += day.exchange.opening.iter().sum::<f64>();
+        t.closing += day.exchange.closing.iter().sum::<f64>();
         t.local += steps.local;
         t.det += day.detached_kg;
         t.released += day.exchange.release.iter().sum::<f64>();
@@ -317,6 +350,7 @@ impl Diagnostics {
         t.residual = t.residual.max(steps.residual);
         t.negative += usize::from(grid.min_c < 0.);
         t.raw += usize::from(grid.raw_min < 0.);
+        t.unmet += unmet;
         t.balance += f64::from(balance);
     }
     pub(super) fn finish_day(
@@ -327,6 +361,7 @@ impl Diagnostics {
         out: &Rates,
         steps: &Transport,
         day: &ReachSediment,
+        grid: &WaterGrid,
     ) -> std::io::Result<()> {
         let t = std::mem::take(&mut self.totals);
         if let Some(daily) = &mut self.daily {
@@ -338,13 +373,17 @@ impl Diagnostics {
                 t.dep,
                 t.dry,
                 day.export_kg,
-                t.local + t.det + t.released - t.dep - day.export_kg,
+                t.opening + t.local + t.det + t.released - t.dep - day.export_kg - t.closing,
                 t.residual,
                 t.negative,
                 t.raw,
                 t.balance
             )?;
-            writeln!(daily, ",{}", t.released)?;
+            writeln!(
+                daily,
+                ",{},{},{},{}",
+                t.released, t.opening, t.closing, t.unmet
+            )?;
         }
         let Some(series) = &mut self.series else {
             return Ok(());
@@ -352,9 +391,16 @@ impl Diagnostics {
         for (i, [a, b, c, d, e]) in steps.load.iter().enumerate() {
             writeln!(
                 series,
-                "{year},{j},{element},{},{},{a},{b},{c},{d},{e}",
+                "{year},{j},{element},{},{},{a},{b},{c},{d},{e},{},{},{}",
                 (i + 1) * DT as usize,
-                mean(out[i], out[i + 1])
+                (f64::from(out[i]) + f64::from(out[i + 1])) * 0.5,
+                grid.supplied[i],
+                if i == 0 {
+                    grid.opening
+                } else {
+                    grid.storage[i - 1]
+                },
+                grid.storage[i]
             )?;
         }
         Ok(())
@@ -537,5 +583,127 @@ mod tests {
         assert!(e.check(1, 1., 1., 1).is_err());
         assert!(e.check(2, 0., -1., 1).is_err());
         assert!(e.check(2, 0., f64::NAN, 1).is_err());
+    }
+    #[test]
+    fn class_arrivals_keep_pulse_order_across_cuts_and_confluences() {
+        let grid = WaterGrid {
+            head: [1.; N + 1],
+            ..Default::default()
+        };
+        let out = [1.; N + 1];
+        for (a, b) in [(0, 4), (4, 0)] {
+            let physical = |start: usize| {
+                let mut series = Vec::new();
+                for d in 0..=1 {
+                    let mut hills: [Hill; 3] = Default::default();
+                    for (i, k, kg, slot) in [
+                        (start, a, 1., 2),
+                        (start + 2, b, 2., 0),
+                        (start + 2, 2, 0.25, 1),
+                    ] {
+                        if i / N == d {
+                            let h = &mut hills[slot];
+                            h.classes[k] = kg;
+                            let r = h.intervals.get_or_insert_with(|| Box::new([[0.; 6]; N]));
+                            r[i % N][0] = 1.;
+                            r[i % N][1 + k] = kg;
+                        }
+                    }
+                    let (_, steps) = run(&grid, &out, &hills, [None; 3], &[]);
+                    series.extend(steps.load);
+                }
+                let mut expected = vec![[0.; 5]; N * 2];
+                expected[start][a] = 1.;
+                expected[start + 2][b] = 2.;
+                expected[start + 2][2] = 0.25;
+                for (r, e) in series.iter().zip(expected) {
+                    for (&kg, m) in r.iter().zip(e) {
+                        assert!((kg - m).abs() <= 32. * f64::EPSILON * m);
+                    }
+                }
+                series[start..start + 3].to_vec()
+            };
+            assert_eq!(physical(30), physical(N - 1));
+        }
+    }
+    #[test]
+    fn fixed_grid_pulse_carries_the_same_hydrograph_across_the_report_cut() {
+        // Equal input maxima in each wet block keep K,X and spacing fixed.
+        // Shift the cut inside a 1200 s pulse while preserving its support.
+        let route = |g: &Geometry, first: usize| {
+            let mut reach = Reach {
+                interval: Some(Box::default()),
+                ..Default::default()
+            };
+            let (_, particles) = super::super::tests::matched_water_fixture();
+            let mut bed = Bed::new(900., 0.0001, 0., 2.3);
+            let mut stock = Inventory::new(wepp_forest_rs::runfile::ExchangeParameters {
+                settling: 1.,
+                release_share: 1.,
+            });
+            let mut samples = Vec::new();
+            for day in 0..2 {
+                let mut rows = Box::new([[0.; 6]; N]);
+                for i in first..first + 2 {
+                    if i / N == day {
+                        rows[i % N][0] = 60.;
+                        rows[i % N][1 + 4 * (i - first)] = 0.1;
+                    }
+                }
+                let mut hills: [Hill; 3] = Default::default();
+                let volume = rows.iter().map(|r| r[0]).sum::<f64>();
+                if volume > 0. {
+                    hills[2].classes = std::array::from_fn(|k| rows.iter().map(|r| r[1 + k]).sum());
+                    hills[2].intervals = Some(rows);
+                    hills[2].surface = volume as f32;
+                }
+                let (out, _, delta) = reach.route(g, &hills, 0., 0.).unwrap();
+                super::super::confluence_tests::check_supply(&out, delta, volume);
+                let grid = reach.interval.as_ref().unwrap();
+                let (_, steps) = super::route(
+                    grid,
+                    &out,
+                    &hills,
+                    [None; 3],
+                    &[],
+                    g,
+                    0.0105,
+                    0.03,
+                    &particles,
+                    &mut bed,
+                    Some(&mut stock),
+                )
+                .unwrap();
+                for i in 0..N {
+                    samples.push((out[1 + i], grid.storage[i], steps.load[i]));
+                }
+            }
+            assert!(
+                samples[..first]
+                    .iter()
+                    .all(|&(q, _, m)| q == 0. && m == [0.; 5])
+            );
+            samples[first..first + N / 2].to_vec()
+        };
+        for g in [
+            super::super::confluence_tests::grand_lake(),
+            Geometry {
+                length: 6.,
+                slope: 0.001,
+                ..super::super::confluence_tests::grand_lake()
+            },
+        ] {
+            let whole = route(&g, 20);
+            let split = route(&g, N - 1);
+            assert!(whole.iter().any(|&(q, _, _)| q > 0.));
+            for (i, ((a, sa, ma), (b, sb, mb))) in whole.into_iter().zip(split).enumerate() {
+                assert_eq!(sa, sb);
+                assert_eq!(ma, mb);
+                assert!(
+                    (a - b).abs() <= N as f32 * f32::EPSILON * 0.1,
+                    "step {i}: {a} vs {b}"
+                );
+            }
+        }
     }
 }

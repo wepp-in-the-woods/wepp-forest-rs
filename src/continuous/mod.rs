@@ -2444,6 +2444,7 @@ fn simulate(
                             year: d.year,
                             day: julian as u16,
                             flux: crate::pass_day::HillDay {
+                                intervals: None,
                                 hourly: None,
                                 sources: transfer.sources.take(),
                                 surface: volume,
@@ -2474,6 +2475,27 @@ fn simulate(
                             hill.pass(crate::interchange::Date::new(d, julian, day_index)?, &r)?;
                         }
                         if pass_id.is_some() {
+                            if let Some((water, _)) = &r.hourly {
+                                let mut rows = if day.history.is_some() {
+                                    timed_chain
+                                        .arrivals
+                                        .take()
+                                        .ok_or("missing timed departures")?
+                                } else {
+                                    chain.arrivals(water, sediment_width)
+                                };
+                                for (bins, &volume) in rows.chunks_exact_mut(6).zip(water) {
+                                    let sum = bins.iter().map(|r| r[0]).sum::<f64>();
+                                    if sum > 0. {
+                                        for bin in bins {
+                                            bin[0] *= volume / sum;
+                                        }
+                                    } else if volume > 0. {
+                                        return Err("missing interval discharge".into());
+                                    }
+                                }
+                                r.flux.intervals = Some(rows);
+                            }
                             if day.history.is_some() && !forest_sources {
                                 r.det = timed_chain.completed(det, dep)?;
                             }

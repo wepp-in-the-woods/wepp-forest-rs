@@ -396,3 +396,19 @@ fn furrow_midnight_matches_uninterrupted_transport() {
         }
     }
 }
+
+#[test]
+fn receiving_steps_use_only_departure_overlap() {
+    let mut r = [[0.; 6]; 144];
+    record_departure(&mut r, 601., 2., 8., MASS);
+    record_departure(&mut r, 86400., 1800., 9., MASS);
+    for (i, row) in r.iter().enumerate() {
+        let (v, portion) = match i {
+            0 | 1 => (4., 0.5),
+            141..=143 => (3., 1. / 3.),
+            _ => (0., 0.),
+        };
+        assert_eq!(row[0], v);
+        assert_eq!(row[1..], MASS.map(|m| m * portion));
+    }
+}

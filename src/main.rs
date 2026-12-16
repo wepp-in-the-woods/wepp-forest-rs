@@ -126,7 +126,7 @@ fn run() -> Result<(), Box<dyn Error>> {
   "single_user_defined_inputs_supported": false,
   "hbp_supported": true,
   "hbp_schema_major": 2,
-  "hbp_schema_minor": 1,
+  "hbp_schema_minor": 2,
   "hbp_pass_family": "H*.hbp",
   "hbp_calendar_policy": "wepp-gregorian-v1"
 }}"#
