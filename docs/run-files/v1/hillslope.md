@@ -72,17 +72,26 @@ or frozen soil and no simultaneous irrigation on receiving dates. They
 preserve the rain clock through daily reporting. Hourly balance carries
 the [wetting front and depression water](../../work-packages/20261216_mr07_ponding/package.md#verified-hourly-path)
 through midnight. Rain and standing water share infiltration capacity.
-A dry interval with empty depressions ends the wetting episode. Daily
+[Mobile surface water](../../work-packages/20261216_mr08_recession/package.md#verified-hourly-routing)
+continues moving and infiltrating on dry dates. A dry strip with no
+incoming flow or surface water ends its wetting episode. A transfer at
+midnight enters the receiving OFE at the start of the next date. Daily
 balance retains a separate solve per date. Hourly passes aggregate within
-each hour. Mobile recession and sediment carry remain under development.
+each hour. Sediment carry remains under development.
 The watershed climate remains non-breakpoint.
 
 Use `run FILE --trace 1 1` to inspect the first day's storm shape and
 per-OFE event clock on stderr. At the end of a run, any outstanding
 `pending_rain_m` is reported there even without tracing. It is excluded
 from delivered precipitation and physical water storage. Hourly timed
-runs also report outstanding front depth (`front_m`), ponding status and
-retained surface water (`retained_m`). Only retained water adds to storage.
+runs also report the mean front depth (`front_m`), ponding status,
+retained depth (`retained_m`) and moving depth (`mobile_m`). The latter
+two contribute to local storage. The receiver reports incoming water
+still in transit separately as `transit_direct_m3` and `transit_return_m3`.
+Trace depths are metres unless otherwise marked. Timed infiltration rows
+include entry from standing and moving water. The trace separates direct
+entry from moving water (`reinfiltration_m`) and moving water that first
+fills depressions (`capture_m`).
 
 ## Additional inputs
 

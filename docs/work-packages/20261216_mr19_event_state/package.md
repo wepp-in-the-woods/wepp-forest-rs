@@ -1,15 +1,19 @@
 # MR-19 · Persistent event state
 
-**Rain and ponding verified, MR-19 open · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#persistent-event-state)
+**Hourly timed surface water verified, MR-19 open · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#persistent-event-state)
 
-**Next action** — Track [surface recession and runon in transit under MR-08](../20261216_mr08_recession/package.md),
-then sediment through a dry receiving date under MR-09.
-[MR-07 at ad7646c](../20261216_mr07_ponding/package.md#verified-hourly-path)
-keeps the Green-Ampt front and depression water on each OFE for hourly
-timed rain. Reports leave interval fluxes unchanged through drainage.
-The [QINF limit](../20261216_mr07_ponding/package.md#recession-limit)
-still needs a mobile water balance. Use the [updated full histories](../20261216_mr07_ponding/package.md#full-histories)
-for that investigation. The measurements below describe earlier revisions.
+**Next action** — Follow sediment under MR-09 through the [two dry receiving
+hours](../20261216_mr08_recession/package.md#connected-replays). On day 60
+OFE 2 exports 9.421401 mm after the short storm and 22.892792 mm after the
+long one. The weather gate bypasses the new daily erosion chain on both.
+Trace shear, rill state, class supply and deposition from the last wet hour.
+Separate this from [pass admission and reach timing](../20261216_mr08_recession/package.md#grand-lake).
+
+[MR-07](../20261216_mr07_ponding/package.md#verified-hourly-path) established
+the front and retention checks. [MR-08](../20261216_mr08_recession/package.md#verified-hourly-routing)
+now carries those quantities and mobile water by strip, plus the preceding
+OFE's unfinished transfer on the receiver. Preserve these across reports.
+The measurements below describe earlier revisions.
 
 ## First increment
 
@@ -163,8 +167,7 @@ Native Forest changes remain deferred.
 
 ## Remaining checks
 
-- Track recession, runon in transit and sediment by
-  class through a dry date. Keep MR-19 open through these
+- Track sediment by class through a dry date. Keep MR-19 open through these
   [acceptance cases](../../requirements/midnight-rollover.md#acceptance-test-for-mr-19).
 - Timed rain currently requires snow-free, unfrozen conditions without
   concurrent irrigation. Extend to receiving-hour winter phase and irrigation

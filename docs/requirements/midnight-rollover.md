@@ -49,9 +49,10 @@ erase both halves even when the split is correct.
 
 **MR-19 · [Work package](../work-packages/20261216_mr19_event_state/package.md) in progress.** The [precipitation cursor](../../src/continuous/precipitation.rs)
 now retains unfinished snow-free rain on each OFE. Hourly timed rain
-also carries the [wetting front and depression water](../work-packages/20261216_mr07_ponding/package.md#verified-hourly-path).
-[Recession and runon in transit](../work-packages/20261216_mr08_recession/package.md)
-and sediment continuity remain open. The [daily loop](../../src/continuous/mod.rs#L2041-L2084)
+also carries the [wetting front and depression water](../work-packages/20261216_mr07_ponding/package.md#verified-hourly-path)
+and [mobile water and incoming transfers](../work-packages/20261216_mr08_recession/package.md#verified-hourly-routing).
+Each receiver owns its unfinished transfer until the next interval opens.
+Sediment continuity remains open. The [daily loop](../../src/continuous/mod.rs)
 creates a fresh `Transfer` and `HourlyChain` each day. Those objects pass
 water and sediment between OFEs during the day. Keeping yesterday's 24
 slots would risk delivering completed transfers again. Each unfinished
@@ -148,8 +149,8 @@ CLIGEN days alone do not establish that the same storm continued.
 
 | ID and status | Risk or limitation | Required result and first check |
 | --- | --- | --- |
-| MR-07 · Hourly timed rain verified | [The per-OFE state](../../src/event/ponding.rs) carries the front and retained water through reports and below-conductivity intervals. A dry interval with an empty store ends the episode. Daily mode retains the original solve. | [Fixed-grid and executable checks](../work-packages/20261216_mr07_ponding/package.md#continuity-and-independent-checks) match the uninterrupted timed solve through recovery. Preserve the independent onset, drainage, interval balance and final stock checks. |
-| MR-08 · Gap | [Timed rainfall](../work-packages/20261216_mr07_ponding/package.md#recession-limit) bounds incremental QINF discharge by available excess. Other storms allocate daily recession infiltration to excess hours. Connected planes redistribute daily quantities within 24 slots. The [last-minute probe](../work-packages/20261216_mr08_recession/package.md#last-wet-minute) shows no mobile stock for the dry date. | Track direct flow, saturation return, retained water and water in transit separately. Test a late upstream pulse, a dry receiver, partial and complete reinfiltration, unequal widths and a wet next day. Release only after arrival. Keep [choice of routing physics](../backlog/20261215-lane-d-multi-ofe-surface-routing.md) separate. |
+| MR-07 · Hourly timed rain verified | [The per-OFE state](../../src/event/ponding.rs) carries the front and retained water through reports and below-conductivity intervals. A dry interval without retained or mobile water or incoming flow ends the local episode. Daily mode retains the original solve. | [Fixed-grid and executable checks](../work-packages/20261216_mr07_ponding/package.md#continuity-and-independent-checks) match the uninterrupted timed solve through recovery. Preserve the independent onset, drainage, interval balance and final stock checks. |
+| MR-08 · Hourly timed rain verified | [Surface routing](../work-packages/20261216_mr08_recession/package.md#verified-hourly-routing) keeps mobile and retained depths on each OFE. Direct outflow crosses at substep close and saturation return at hour close. The receiver carries a midnight crossing into its first interval in m³. Daily and ordinary untimed solves retain their existing allocation. | Preserve the analytical minutes, refinement and [connected balances](../work-packages/20261216_mr08_recession/package.md#connected-replays) with dry and wet receivers, unequal widths and partial or complete reinfiltration. Keep [Lane D](../backlog/20261215-lane-d-multi-ofe-surface-routing.md) separate. |
 | MR-09 · Investigate | The [daily driver](../../src/continuous/mod.rs) creates a new hourly erosion chain and gates it on current weather or irrigation. Return flow can occur on a dry date. | Test a wet last hour followed by dry weather with continuing flow. Account for incoming sediment and rill state, even when local rainfall detachment is zero. Decide from shear and supply whether the continuing flow erodes. Check deposition where water stops. |
 | MR-10 · Gap | [Hourly HBP](../../src/continuous/hbp.rs) carries hourly total kg and daily fractions. The [interval channel solver](../../src/channel_interval.rs) redistributes daily class masses using shared hourly weights. Moving the date boundary can change the inferred mixture. | Send a clay pulse followed by a sand pulse, first within a day and then across midnight. Compare per-class arrivals by interval. Preserve actual class timing where required and version any format extension. Keep total kg and five-class daily checks. |
 | MR-11 · Gap | Daily HBP 2.0 and Forest-source 2.1 differ from paired hourly 2.1. The [Forest-source reader](../../src/channel.rs) infers return duration from weights and applies it from day start. A late pulse can appear early. | Repeat the same volume in the first and last hours. Require distinct timing on the paired path through six 600 s intervals per hour. Explicitly document or reject unrepresentable timing on compatibility paths. |
@@ -157,7 +158,7 @@ CLIGEN days alone do not establish that the same storm continued.
 | MR-13 · Investigate | Date changes also drive frost exchange, management, crop operations and [water quality](../../src/continuous/wq/). A delayed pulse could be counted twice, assigned to the wrong operation or lose its load. | Test midnight harvest or tillage, fertilizer followed by runoff, and ice thaw during a continuing event. Apply each operation once in documented order. Check opening and closing water, residue, nutrients and pesticide mass against independent balances. |
 | MR-14 · Investigate | Daily peaks, event summaries, pass dates and final stocks can disagree even when period totals match. | Compare CSV, Parquet, HBP and the downstream reader on a midnight peak, a tied peak and an unfinished recession. Distinguish peak hourly mean from sampled channel peak. Confirm the terminal stock is visible and the next date consumes it exactly once. |
 
-The [MR-19 routed replay](../work-packages/20261216_mr19_event_state/package.md#routed-replay-and-limits)
+The [MR-08 routed replay](../work-packages/20261216_mr08_recession/package.md#grand-lake)
 gives MR-10–12 a first receiving interval to trace. Element 2 exported
 sediment in the interval ending at 23:20 on day 59 before a 23:30 storm.
 Check within-hour timing and the channel water residual separately.

@@ -60,9 +60,16 @@ verified the hourly timed-rain handoff. The 80 mm fixed-grid case retains
 The dry-day executable case delivers 8.96 mm from depressions once.
 See [replays and remaining limits](../20261216_mr07_ponding/package.md#full-histories).
 
-**Next action** — Follow [MR-08](../20261216_mr08_recession/package.md)
-across a dry date. Keep MR-19 open through sediment under MR-09. Independently
-trace MR-05 through the pass reader with 1.5 mm on one date and 0.75 mm
+## Surface recession and runon
+
+[MR-08](../20261216_mr08_recession/package.md#verified-hourly-routing)
+verified the last wet and first dry minutes, local entry and transfers in
+m³ on connected hourly timed storms. The dry day now receives the final
+direct or saturation return transfer once.
+
+**Next action** — Keep MR-19 open. Follow sediment by class under MR-09
+through the [connected replays](../20261216_mr08_recession/package.md#connected-replays).
+Independently trace MR-05 through the pass reader with 1.5 mm on one date and 0.75 mm
 on each of two dates at fixed area and sediment concentration.
 
 ## Starting points

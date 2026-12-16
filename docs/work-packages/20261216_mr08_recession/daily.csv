@@ -1,0 +1,81 @@
+case,ofe,quantity,first_change,max_change_date,parent_at_max,revised_at_max,absolute_change,period_stat,parent_period,revised_period
+Grand Lake,1,precipitation_mm,,,3.6,3.6,0.0,sum,89.2,89.2
+Grand Lake,1,runoff_mm,1-059,1-059,8.186259,3.9359267,4.2503323,sum,34.651869,33.5502117
+Grand Lake,1,snow_water_mm,,,0,0,0,end,0,0
+Grand Lake,1,lateral_flow_mm,1-061,1-063,0.62132776,0.6753467,0.05401894,sum,32.535905634,33.209022803
+Grand Lake,1,soil_water_total_mm,1-059,1-059,45.53553,39.50722,6.02831,end,14.45185,14.451943
+Grand Lake,1,liquid_input_mm,,,3.6000001,3.6000001,0E-7,sum,89.2000085,89.2000085
+Grand Lake,1,storm_runoff_mm,1-059,1-060,26.46561,25.780443,0.685167,sum,40.680983,39.995817
+Grand Lake,1,transpiration_mm,1-059,1-084,0.9631685,1.0195166,0.0563481,sum,68.83842711393,69.25178208088
+Grand Lake,1,evaporation_mm,1-066,1-066,0.5283492,0.5331963,0.0048471,sum,10.673305235,10.688379335
+Grand Lake,1,deep_percolation_mm,,,0.02448,0.02448,0.00000,sum,1.353539998,1.353539998
+Grand Lake,1,surface_runon_mm,,,0,0,0,sum,0,0
+Grand Lake,1,subsurface_runon_mm,,,0,0,0,sum,0,0
+Grand Lake,1,qofe_mm,1-059,1-059,8.186259,3.9359267,4.2503323,sum,34.651869,33.5502127
+Grand Lake,1,rill_width_m,1-060,1-060,0.16733506,0.17313275,0.00579769,end,0.16733506,0.17313275
+Grand Lake,1,sed_leave_kg_m,1-059,1-059,5.6756899350129455,0.03330377715621546,5.64238615785673004,sum,37.0241360075641755,35.45986304918100546
+Grand Lake,1,peak_mm_h,1-059,1-059,8.186259,3.9359264,4.2503326,max,26.465609,29.614288
+McKenzie 30 min,1,precipitation_mm,,,3.6,3.6,0.0,sum,89.2,89.2
+McKenzie 30 min,1,runoff_mm,2020-059,2020-060,0.16115978,2.1961665,2.03500672,sum,11.39995778,12.0067155
+McKenzie 30 min,1,snow_water_mm,,,0,0,0,end,0,0
+McKenzie 30 min,1,lateral_flow_mm,,,0,0,0,sum,0,0
+McKenzie 30 min,1,soil_water_total_mm,2020-059,2020-059,330.15698,327.70706,2.44992,end,302.51343,301.9572
+McKenzie 30 min,1,liquid_input_mm,,,3.6000001,3.6000001,0E-7,sum,89.2000105,89.2000105
+McKenzie 30 min,1,storm_runoff_mm,,,0,0,0,sum,13.688741,13.688741
+McKenzie 30 min,1,transpiration_mm,,,1.0209556,1.0209556,0E-7,sum,1.0209556,1.0209556
+McKenzie 30 min,1,evaporation_mm,2020-095,2020-095,0.2349168,0.1549907,0.0799261,sum,46.01218748,45.93226138
+McKenzie 30 min,1,deep_percolation_mm,,,0,0,0,sum,0,0
+McKenzie 30 min,1,surface_runon_mm,,,0,0,0,sum,0,0
+McKenzie 30 min,1,subsurface_runon_mm,,,0,0,0,sum,0,0
+McKenzie 30 min,1,qofe_mm,2020-059,2020-060,0.16115978,2.1961665,2.03500672,sum,11.39995778,12.0067155
+McKenzie 30 min,1,rill_width_m,,,0.15,0.15,0.00,end,0.15,0.15
+McKenzie 30 min,1,sed_leave_kg_m,2020-059,2020-059,0.5646936235455783,0.4929312133437544,0.0717624102018239,sum,0.5646936235455783,0.4929312133437544
+McKenzie 30 min,1,peak_mm_h,2020-059,2020-060,0.16115978,2.1961665,2.03500672,max,11.238799,9.810549
+McKenzie 30 min,2,precipitation_mm,,,3.6,3.6,0.0,sum,89.2,89.2
+McKenzie 30 min,2,runoff_mm,2020-059,2020-060,0.25168806,3.140467,2.88877894,sum,11.38187706,11.799366
+McKenzie 30 min,2,snow_water_mm,,,0,0,0,end,0,0
+McKenzie 30 min,2,lateral_flow_mm,,,0,0,0,sum,0,0
+McKenzie 30 min,2,soil_water_total_mm,2020-059,2020-059,330.48282,327.70706,2.77576,end,302.5676,302.5287
+McKenzie 30 min,2,liquid_input_mm,,,3.6000001,3.6000001,0E-7,sum,89.2000105,89.2000105
+McKenzie 30 min,2,storm_runoff_mm,2020-059,2020-059,13.688738,13.688741,0.000003,sum,13.688738,13.688741
+McKenzie 30 min,2,transpiration_mm,,,1.0209556,1.0209556,0E-7,sum,1.0209556,1.0209556
+McKenzie 30 min,2,evaporation_mm,,,0.28549868,0.28549868,0E-8,sum,46.01218748,46.01218748
+McKenzie 30 min,2,deep_percolation_mm,,,0,0,0,sum,0,0
+McKenzie 30 min,2,surface_runon_mm,2020-059,2020-060,0.32231957,4.6266937,4.30437413,sum,22.79991557,24.0134297
+McKenzie 30 min,2,subsurface_runon_mm,,,0,0,0,sum,0,0
+McKenzie 30 min,2,qofe_mm,2020-059,2020-060,0.7550642,9.421401,8.6663368,sum,34.1456322,35.398099
+McKenzie 30 min,2,rill_width_m,,,0.15,0.15,0.00,end,0.15,0.15
+McKenzie 30 min,2,sed_leave_kg_m,2020-059,2020-059,0.8443118819891369,0.7104644776606569,0.1338474043284800,sum,0.8443118819891369,0.7104644776606569
+McKenzie 30 min,2,peak_mm_h,2020-059,2020-060,0.2516881,3.1404667,2.8887786,max,11.130188,8.658899
+McKenzie 60 min,1,precipitation_mm,,,3.6,3.6,0.0,sum,89.2,89.2
+McKenzie 60 min,1,runoff_mm,,,0,0,0,sum,11.783857,11.783857
+McKenzie 60 min,1,snow_water_mm,,,0,0,0,end,0,0
+McKenzie 60 min,1,lateral_flow_mm,,,0,0,0,sum,0,0
+McKenzie 60 min,1,soil_water_total_mm,,,274.0107,274.0107,0.0000,end,302.1838,302.1838
+McKenzie 60 min,1,liquid_input_mm,,,3.6000001,3.6000001,0E-7,sum,89.2000105,89.2000105
+McKenzie 60 min,1,storm_runoff_mm,,,0,0,0,sum,0,0
+McKenzie 60 min,1,transpiration_mm,,,1.0209556,1.0209556,0E-7,sum,1.0209556,1.0209556
+McKenzie 60 min,1,evaporation_mm,,,0.28549868,0.28549868,0E-8,sum,45.92856414,45.92856414
+McKenzie 60 min,1,deep_percolation_mm,,,0,0,0,sum,0,0
+McKenzie 60 min,1,surface_runon_mm,,,0,0,0,sum,0,0
+McKenzie 60 min,1,subsurface_runon_mm,,,0,0,0,sum,0,0
+McKenzie 60 min,1,qofe_mm,,,0,0,0,sum,11.783857,11.783857
+McKenzie 60 min,1,rill_width_m,,,0.15,0.15,0.00,end,0.15,0.15
+McKenzie 60 min,1,sed_leave_kg_m,,,0,0,0,sum,0,0
+McKenzie 60 min,1,peak_mm_h,,,0,0,0,max,11.783856,11.783856
+McKenzie 60 min,2,precipitation_mm,,,3.6,3.6,0.0,sum,89.2,89.2
+McKenzie 60 min,2,runoff_mm,2020-059,2020-059,11.620192,3.9279525,7.6922395,sum,11.620192,11.5588825
+McKenzie 60 min,2,snow_water_mm,,,0,0,0,end,0,0
+McKenzie 60 min,2,lateral_flow_mm,,,0,0,0,sum,0,0
+McKenzie 60 min,2,soil_water_total_mm,2020-059,2020-094,303.58932,303.01086,0.57846,end,302.7041,302.8044
+McKenzie 60 min,2,liquid_input_mm,,,3.6000001,3.6000001,0E-7,sum,89.2000105,89.2000105
+McKenzie 60 min,2,storm_runoff_mm,,,0,0,0,sum,0,0
+McKenzie 60 min,2,transpiration_mm,,,1.0209556,1.0209556,0E-7,sum,1.0209556,1.0209556
+McKenzie 60 min,2,evaporation_mm,2020-065,2020-096,0.32339805,0,0.32339805,sum,45.92856414,46.01218748
+McKenzie 60 min,2,deep_percolation_mm,,,0,0,0,sum,0,0
+McKenzie 60 min,2,surface_runon_mm,2020-059,2020-059,23.567715,0,23.567715,sum,23.567715,23.567715
+McKenzie 60 min,2,subsurface_runon_mm,,,0,0,0,sum,0,0
+McKenzie 60 min,2,qofe_mm,2020-059,2020-059,34.860573,11.783857,23.076716,sum,34.860573,34.676649
+McKenzie 60 min,2,rill_width_m,,,0.15,0.15,0.00,end,0.15,0.15
+McKenzie 60 min,2,sed_leave_kg_m,,,0,0,0,sum,0,0
+McKenzie 60 min,2,peak_mm_h,2020-059,2020-059,11.620192,3.9279523,7.6922397,max,11.620192,7.6309304
