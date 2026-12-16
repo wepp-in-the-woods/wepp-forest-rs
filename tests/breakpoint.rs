@@ -119,3 +119,12 @@ fn compare_input_hours_and_cumulative_mm_without_rounding() {
         assert!(parse(invalid, 3.6).is_err());
     }
 }
+
+#[test]
+fn initial_depth_has_no_interval_for_delivery() {
+    let input = CLIMATE.replace("23.5 0", "23.5 1");
+    assert!(matches!(
+        parse_climate_from_str(&input, ParserMode::Strict),
+        Err(ClimateParseError::InvariantViolation { line: 17, .. })
+    ));
+}

@@ -15,17 +15,35 @@ pub(super) struct Partition {
     excess: Bins,
 }
 
-fn deposit(bins: &mut Bins, start: f32, end: f32, depth: f64) {
-    let (a, b) = (f64::from(start), f64::from(end));
-    if depth <= 0. || b <= a {
-        return;
-    }
-    for (i, x) in bins.iter_mut().enumerate().skip((a / HOUR) as usize) {
-        let left = i as f64 * HOUR;
-        if left >= b {
-            break;
+// Rain uses seconds from storm start, melt uses the compressed DISAG
+// clock and is mapped back to the wet hours after partitioning.
+#[derive(Clone, Copy)]
+pub(super) enum Clock<'a> {
+    Elapsed(f32),
+    Melt(&'a [f32; N]),
+}
+
+impl Clock<'_> {
+    fn offset(self) -> f32 {
+        match self {
+            Self::Elapsed(start) => start,
+            Self::Melt(_) => 0.,
         }
-        *x += depth * ((left + HOUR).min(b) - a.max(left)) / (b - a);
+    }
+
+    fn deposit(self, bins: &mut Bins, start: f32, end: f32, depth: f64) {
+        let offset = f64::from(self.offset());
+        let (a, b) = (offset + f64::from(start), offset + f64::from(end));
+        if depth <= 0. || b <= a {
+            return;
+        }
+        for (i, x) in bins.iter_mut().enumerate().skip((a / HOUR) as usize) {
+            let left = i as f64 * HOUR;
+            if left >= b {
+                break;
+            }
+            *x += depth * ((left + HOUR).min(b) - a.max(left)) / (b - a);
+        }
     }
 }
 
@@ -51,12 +69,12 @@ impl Partition {
         interception: f32,
         fin: f32,
         runoff: f32,
-        melt: Option<&[f32; N]>,
+        clock: Clock,
     ) -> Result<Self, &'static str> {
         let mut liquid = [0.; N];
         let mut excess = [0.; N];
         let end = duration;
-        if end as f64 > N as f64 * HOUR {
+        if (clock.offset() + end) as f64 > N as f64 * HOUR {
             return Err("storm extends beyond day");
         }
         // A dry-day release of canopy carry has no storm clock.
@@ -76,13 +94,13 @@ impl Partition {
             // column is cumulative after depression storage.
             for pair in rows.windows(2) {
                 let (a, b) = (pair[0], pair[1]);
-                deposit(
+                clock.deposit(
                     &mut liquid,
                     a.time,
                     b.time.min(end),
                     f64::from(b.liquid - a.liquid),
                 );
-                deposit(
+                clock.deposit(
                     &mut excess,
                     a.time,
                     b.time.min(end),
@@ -99,7 +117,7 @@ impl Partition {
                 let take = loss.min(rain);
                 loss -= take;
                 if rain > take {
-                    deposit(
+                    clock.deposit(
                         &mut liquid,
                         t + (take / f64::from(rate)) as f32,
                         stop.min(end),
@@ -116,7 +134,8 @@ impl Partition {
         if fin > 0. && runoff == 0. && liquid.iter().all(|&x| x == 0.) {
             let steps = (shape.len() + rows.len()) as f32;
             if fin <= steps * f32::EPSILON * interception && end > 0. {
-                liquid[(f64::from(end) / HOUR).ceil() as usize - 1] = f64::from(fin);
+                liquid[(f64::from(clock.offset() + end) / HOUR).ceil() as usize - 1] =
+                    f64::from(fin);
             }
         }
         // The daily QINF solution lacks a recession clock. Allocate its
@@ -142,7 +161,11 @@ impl Partition {
             excess: [0.; N],
         };
         // DISAG fits only wet hours. Restore their actual slots, retaining
-        // the fitted amounts. Rain lacks clock times; start at midnight.
+        // the fitted amounts. Rain is already in the receiving hours.
+        let melt = match clock {
+            Clock::Melt(hours) => Some(hours),
+            Clock::Elapsed(_) => None,
+        };
         let mut wet = (0..N).filter(|&h| melt.is_some_and(|m| m[h] > 0.));
         for i in 0..N {
             let h = if melt.is_some() { wet.next() } else { Some(i) };
@@ -210,8 +233,8 @@ impl Partition {
         // Retain the daily budget for a recession extending past midnight.
         let mut soil = [0.; N];
         let mut direct = [0.; N];
-        deposit(&mut soil, start, start + applied, 1.);
-        deposit(&mut direct, arrival, arrival + duration, 1.);
+        Clock::Elapsed(0.).deposit(&mut soil, start, start + applied, 1.);
+        Clock::Elapsed(0.).deposit(&mut direct, arrival, arrival + duration, 1.);
         let direct = rescale(direct, runoff.into())?;
         Ok(Self {
             soil: rescale(soil, fin.into())?.map(|x| x as f32),
@@ -230,7 +253,7 @@ impl Partition {
         self,
         rows: &[Row],
         duration: f32,
-        melt: Option<&[f32; N]>,
+        clock: Clock,
         entering: Bins,
         funded: Bins,
         funded_depth: f64,
@@ -240,14 +263,14 @@ impl Partition {
         let supply: Bins = std::array::from_fn(|i| self.rain[i] + entering[i]);
         let mut excess = [0.; N];
         for pair in rows.windows(2) {
-            deposit(
+            clock.deposit(
                 &mut excess,
                 pair[0].time,
                 pair[1].time.min(duration),
                 f64::from(pair[1].excess - pair[0].excess),
             );
         }
-        if let Some(clock) = melt {
+        if let Clock::Melt(clock) = clock {
             let mut wet = excess.into_iter();
             excess = clock.map(|x| if x > 0. { wet.next().unwrap() } else { 0. });
         }
@@ -318,7 +341,7 @@ mod tests {
     use super::*;
 
     fn dry() -> Partition {
-        Partition::new(&[], &[], 0., 0., 0., 0., None).unwrap()
+        Partition::new(&[], &[], 0., 0., 0., 0., Clock::Elapsed(0.)).unwrap()
     }
 
     #[test]
@@ -331,7 +354,7 @@ mod tests {
                 .connected(
                     &[],
                     0.,
-                    None,
+                    Clock::Elapsed(0.),
                     incoming,
                     [0.; N],
                     0.,
@@ -355,7 +378,16 @@ mod tests {
         let mut returns = [0.; N];
         returns[20] = 0.03125;
         let p = dry()
-            .connected(&[], 0., None, [0.; N], returns, 0.03125, -0.03125, 0.03125)
+            .connected(
+                &[],
+                0.,
+                Clock::Elapsed(0.),
+                [0.; N],
+                returns,
+                0.03125,
+                -0.03125,
+                0.03125,
+            )
             .unwrap();
         assert_eq!(p.soil, [0.; N]);
         let flow = p.finish([0.; N], 0.03125).unwrap();
@@ -401,11 +433,24 @@ mod tests {
         let h = 3600_f32;
         for t in [h.next_down(), h, h.next_up()] {
             let mut bins = [0.; N];
-            deposit(&mut bins, 0., t, t.into());
+            Clock::Elapsed(0.).deposit(&mut bins, 0., t, t.into());
             assert_eq!(bins[0], f64::from(t.min(h)));
             assert_eq!(bins[1], f64::from((t - h).max(0.)));
         }
     }
+    #[test]
+    fn timed_storm_straddles_an_hour_and_leaves_a_dry_gap() {
+        // 3,600 s at 2 mm/h from 19:30, then a dry hour and 1 mm by 22:00.
+        let rate = 0.002 / HOUR as f32;
+        let shape = [(3600., rate), (7200., 0.), (9000., rate)];
+        let rain =
+            Partition::new(&[], &shape, 9000., 0., 0.003, 0., Clock::Elapsed(70200.)).unwrap();
+        for (hour, depth) in rain.soil.into_iter().enumerate() {
+            let expected = if (19..=21).contains(&hour) { 0.001 } else { 0. };
+            assert!((depth - expected).abs() <= f32::EPSILON * expected);
+        }
+    }
+
     #[test]
     fn grna_recession_credits_soil_and_retains_both_sources() {
         let rows = [
@@ -423,7 +468,7 @@ mod tests {
                 ..Row::default()
             },
         ];
-        let p = Partition::new(&rows, &[], 5400., 0., 0.02, 0.01, None).unwrap();
+        let p = Partition::new(&rows, &[], 5400., 0., 0.02, 0.01, Clock::Elapsed(0.)).unwrap();
         assert_eq!(p.direct[1], 0.01_f32 as f64);
         assert_eq!(p.direct[0], 0.);
         for i in 0..2 {
@@ -438,7 +483,7 @@ mod tests {
         melt[17] = 0.006;
         melt[19] = 0.006;
         let shape = [(7200_f32.next_up(), 0.012 / 7200.)];
-        let p = Partition::new(&[], &shape, 7200., 0.002, 0.01, 0., Some(&melt)).unwrap();
+        let p = Partition::new(&[], &shape, 7200., 0.002, 0.01, 0., Clock::Melt(&melt)).unwrap();
         assert_eq!(p.soil[18], 0.);
         assert!((p.soil[17] - 0.004).abs() < 0.01 * f32::EPSILON);
         assert!((p.soil[19] - 0.006).abs() < 0.01 * f32::EPSILON);
@@ -447,8 +492,8 @@ mod tests {
     #[test]
     fn carry_without_a_storm_keeps_its_existing_schedule() {
         let depth = 8.731149e-10;
-        let p = Partition::new(&[], &[], 0., -depth, depth, 0., None).unwrap();
+        let p = Partition::new(&[], &[], 0., -depth, depth, 0., Clock::Elapsed(0.)).unwrap();
         assert_eq!(p.soil, [depth / 24.; N]);
-        assert!(Partition::new(&[], &[], 0., 0., depth, 0., None).is_err());
+        assert!(Partition::new(&[], &[], 0., 0., depth, 0., Clock::Elapsed(0.)).is_err());
     }
 }

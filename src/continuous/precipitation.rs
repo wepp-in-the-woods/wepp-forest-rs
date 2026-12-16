@@ -1,0 +1,407 @@
+//! Timed rain on snow-free hillslopes. Forest src/brkpt.for keeps the
+//! hyetograph relative to STMSTR. Keep that origin for hourly placement.
+//! The immutable series uses elapsed simulation seconds and metres.
+use super::hourly::HOUR;
+use crate::runfile::RainEvent;
+use openwepp_climate_runtime_adapter::{
+    SharedClimateDailyForcing, SharedNoBreakpointForcing as Day,
+};
+use openwepp_input_contract::parsers::climate::{ClimateDailyRecord, ClimateFile};
+
+const DAY: f64 = 24. * HOUR;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Pulse {
+    source_day: usize,
+    start_s: f64,
+    end_s: f64,
+    depth_m: f64,
+}
+
+pub(super) struct Series(Vec<Pulse>);
+
+#[derive(Debug, Clone, PartialEq)]
+struct Pending {
+    source: usize,
+    source_day: usize,
+    end_s: f64,
+    remaining_m: f64,
+}
+
+/// The remaining interval of every active source starts at clock_s.
+/// next indexes the first input not yet admitted by this receiver.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct EventState {
+    receiver: usize,
+    clock_s: f64,
+    next: usize,
+    pending: Vec<Pending>,
+}
+
+#[derive(Debug, PartialEq)]
+struct Interval {
+    scheduled: bool,
+    start_s: f64,
+    end_s: f64,
+    depth_m: f64,
+}
+
+#[derive(Debug, PartialEq)]
+pub(super) struct TimedRain {
+    pub start_s: f32,
+    pub shape: Vec<(f32, f32)>,
+    depth_m: f64,
+}
+
+impl EventState {
+    pub fn new(receiver: usize) -> Self {
+        Self {
+            receiver,
+            clock_s: 0.,
+            next: 0,
+            pending: Vec::new(),
+        }
+    }
+
+    // Stop at the next change of rate or the caller's calculation boundary.
+    // Use the original depth and remaining fraction, avoiding repeated
+    // subtraction from a shrinking balance. The last step empties the source.
+    fn step(&mut self, series: &Series, until_s: f64) -> Interval {
+        let start_s = self.clock_s;
+        assert!(until_s > start_s);
+        let mut end_s = until_s;
+        while let Some(input) = series.0.get(self.next) {
+            if input.start_s > start_s {
+                end_s = end_s.min(input.start_s);
+                break;
+            }
+            self.pending.push(Pending {
+                source: self.next,
+                source_day: input.source_day,
+                end_s: input.end_s,
+                remaining_m: input.depth_m,
+            });
+            self.next += 1;
+        }
+        for p in &self.pending {
+            end_s = end_s.min(p.end_s);
+        }
+        let scheduled = self.unfinished();
+        let mut depth_m = 0.;
+        self.pending.retain_mut(|p| {
+            let input = series.0[p.source];
+            let duration = p.end_s - input.start_s;
+            depth_m += if end_s == p.end_s {
+                p.remaining_m
+            } else {
+                input.depth_m * ((end_s - start_s) / duration)
+            };
+            p.remaining_m = input.depth_m * ((p.end_s - end_s) / duration);
+            end_s < p.end_s
+        });
+        self.clock_s = end_s;
+        Interval {
+            scheduled,
+            start_s,
+            end_s,
+            depth_m,
+        }
+    }
+
+    pub fn report(&self, hill: i32, out: &mut impl std::io::Write) -> std::io::Result<()> {
+        let pending_m: f64 = self.pending.iter().fold(0., |sum, p| sum + p.remaining_m);
+        writeln!(
+            out,
+            "hill={hill} ofe={} event_clock_s={} next_input={} pending_rain_m={} sources={:?}",
+            self.receiver, self.clock_s, self.next, pending_m, self.pending
+        )
+    }
+
+    pub fn unfinished(&self) -> bool {
+        !self.pending.is_empty()
+    }
+
+    pub fn day(&mut self, series: &Series, index: usize) -> Result<Option<TimedRain>, String> {
+        let origin = index as f64 * DAY;
+        let midnight = origin + DAY;
+        assert_eq!(self.clock_s, origin);
+        let mut rain = TimedRain {
+            start_s: 0.,
+            shape: Vec::new(),
+            depth_m: 0.,
+        };
+        while self.clock_s < midnight {
+            let flux = self.step(series, midnight);
+            if rain.shape.is_empty() {
+                if !flux.scheduled {
+                    continue;
+                }
+                rain.start_s = (flux.start_s - origin) as f32;
+            }
+            if !flux.scheduled && flux.end_s == midnight {
+                break;
+            }
+            let stop = (flux.end_s - origin) as f32 - rain.start_s;
+            let dt = stop - rain.shape.last().map_or(0., |p| p.0);
+            let rate = (flux.depth_m / f64::from(dt)) as f32;
+            if dt <= 0. || !rate.is_finite() || (rate == 0. && flux.depth_m > 0.) {
+                return Err(format!(
+                    "unrepresentable rain interval on simulation day {} at {}..{} s",
+                    index + 1,
+                    flux.start_s,
+                    flux.end_s
+                ));
+            }
+            rain.shape.push((stop, rate));
+            rain.depth_m += flux.depth_m;
+        }
+        // The continuous balance converts daily mm to REAL, then to metres.
+        let stored_mm = (rain.depth_m * 1000.) as f32;
+        if !stored_mm.is_finite() || (rain.depth_m > 0. && stored_mm * 0.001 == 0.) {
+            return Err(format!(
+                "unrepresentable rain depth on simulation day {}",
+                index + 1
+            ));
+        }
+        Ok((rain.depth_m > 0.).then_some(rain))
+    }
+}
+
+impl Series {
+    pub fn new(climate: &ClimateFile, events: &[RainEvent]) -> Result<Self, String> {
+        let mut inputs = vec![];
+        if climate.mode.breakpoint_enabled {
+            if !events.is_empty() {
+                return Err(
+                    "rain_events cannot be combined with daily breakpoint observations".into(),
+                );
+            }
+            for (i, record) in climate.daily_records.iter().enumerate() {
+                let ClimateDailyRecord::Breakpoint(d) = record else {
+                    unreachable!()
+                };
+                let origin = i as f64 * DAY;
+                for pair in d.breakpoints.windows(2) {
+                    inputs.push(Pulse {
+                        source_day: i + 1,
+                        start_s: origin + pair[0].timem * HOUR,
+                        end_s: origin + pair[1].timem * HOUR,
+                        depth_m: (pair[1].pptcum - pair[0].pptcum) / 1000.,
+                    });
+                }
+            }
+        } else {
+            for (index, e) in events.iter().enumerate() {
+                if !(1..=climate.daily_records.len()).contains(&e.start_day)
+                    || !(0.0..DAY).contains(&e.start_s)
+                    || !e.depth_mm.is_finite()
+                    || e.depth_mm <= 0.
+                    || !e.duration_s.is_finite()
+                    || e.duration_s <= 0.
+                {
+                    return Err(format!("invalid rain_events entry {}", index + 1));
+                }
+                let start_s = (e.start_day - 1) as f64 * DAY + e.start_s;
+                inputs.push(Pulse {
+                    source_day: e.start_day,
+                    start_s,
+                    end_s: start_s + e.duration_s,
+                    depth_m: e.depth_mm / 1000.,
+                });
+            }
+        }
+        for (index, p) in inputs.iter().enumerate() {
+            if p.start_s >= p.source_day as f64 * DAY
+                || p.end_s <= p.start_s
+                || !p.end_s.is_finite()
+                || (index > 0 && p.start_s < inputs[index - 1].start_s)
+            {
+                return Err(format!(
+                    "invalid or reversed rain interval {} on simulation day {}",
+                    index + 1,
+                    p.source_day
+                ));
+            }
+        }
+        let series = Self(inputs);
+        // Validate all combined intervals at solver precision before opening
+        // any OFE or writing a report. No simulation cursor is advanced here.
+        if !series.0.is_empty() {
+            let mut check = EventState::new(1);
+            for (index, record) in climate.daily_records.iter().enumerate() {
+                if check.day(&series, index)?.is_none() {
+                    continue;
+                }
+                let min = match record {
+                    ClimateDailyRecord::Breakpoint(d) => d.tmin,
+                    ClimateDailyRecord::NoBreakpoint(d) => {
+                        if d.prcp > 0. {
+                            return Err(format!(
+                                "rain_events overlap untimed precipitation on simulation day {}",
+                                index + 1
+                            ));
+                        }
+                        d.tmin
+                    }
+                };
+                if min <= 0. {
+                    return Err(format!(
+                        "timed rain requires snow-free weather on simulation day {}",
+                        index + 1
+                    ));
+                }
+            }
+        }
+        Ok(series)
+    }
+}
+
+// Reuse the daily meteorology interface for ET, plant growth and reports.
+// Timed rain bypasses CLIGEN shape reconstruction entirely.
+pub(super) fn weather(input: SharedClimateDailyForcing, rain: Option<&TimedRain>) -> Day {
+    let mut day = match input {
+        SharedClimateDailyForcing::NoBreakpoint(d) => d,
+        SharedClimateDailyForcing::Breakpoint(d) => Day {
+            year: d.year,
+            mon: d.mon,
+            day: d.day,
+            tmax: d.tmax,
+            tmin: d.tmin,
+            rad: d.rad,
+            vwind: d.vwind,
+            wind: d.wind,
+            tdpt: d.tdpt,
+            prcp: 0.,
+            stmdur: 0.,
+            ip: 0.,
+            timep: 0.,
+            ninten: 0,
+            avrint: 0.,
+            mxint: 0.,
+            stmget_peak_m_s: 0.,
+            timem: vec![],
+            intsty: vec![],
+        },
+    };
+    if let Some(rain) = rain {
+        day.prcp = rain.depth_m;
+        day.stmdur = f64::from(rain.shape.last().unwrap().0);
+        day.stmget_peak_m_s = rain.shape.iter().map(|p| p.1).fold(0., f32::max);
+    }
+    day
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pulse(start_s: f64, end_s: f64, mm: f64) -> Pulse {
+        Pulse {
+            source_day: (start_s / DAY) as usize + 1,
+            start_s,
+            end_s,
+            depth_m: mm / 1000.,
+        }
+    }
+
+    fn check_m(actual: f64, mm: f64) {
+        // mm conversion, fraction, product, subtraction and up to two additions.
+        assert!(
+            (actual * 1000. - mm).abs() <= 6. * f64::EPSILON * 9.2,
+            "{actual} m vs {mm} mm"
+        );
+    }
+
+    #[test]
+    fn mr01_first_receiving_interval_survives_reporting() {
+        let series = Series(vec![pulse(84600., 88200., 7.2), pulse(89100., 90000., 2.)]);
+        let run = |report| {
+            let mut state = EventState::new(1);
+            let mut observations = vec![];
+            for stop in [84600., DAY, 88200., 89100., 90000.] {
+                let interval = state.step(&series, stop);
+                assert_eq!(interval.end_s, stop);
+                let seconds = (stop.min(88200.) - interval.start_s.max(84600.)).max(0.);
+                check_m(
+                    interval.depth_m,
+                    if stop == 90000. {
+                        2.
+                    } else {
+                        7.2 * seconds / 3600.
+                    },
+                );
+                if stop == DAY {
+                    assert_eq!(state.next, 1);
+                    assert_eq!(state.pending[0].end_s, 88200.);
+                    check_m(state.pending[0].remaining_m, 3.6);
+                    if report {
+                        let before = state.clone();
+                        let mut out = Vec::new();
+                        state.report(1, &mut out).unwrap();
+                        assert!(
+                            String::from_utf8(out)
+                                .unwrap()
+                                .contains("pending_rain_m=0.0036")
+                        );
+                        assert_eq!(state, before);
+                    }
+                } else {
+                    assert!(!state.unfinished());
+                }
+                observations.push((interval, state.clone()));
+            }
+            check_m(observations[..3].iter().map(|o| o.0.depth_m).sum(), 7.2);
+            check_m(observations[2..].iter().map(|o| o.0.depth_m).sum(), 5.6);
+            observations
+        };
+        assert_eq!(run(true), run(false));
+    }
+
+    #[test]
+    fn ends_around_midnight_then_dry() {
+        for end in [DAY - 1., DAY, DAY + 1.] {
+            let series = Series(vec![pulse(end - 3600., end, 7.2)]);
+            let mut state = EventState::new(1);
+            let day = state.day(&series, 0).unwrap().unwrap();
+            let remaining = 7.2 * (end - DAY).max(0.) / 3600.;
+            check_m(day.depth_m, 7.2 - remaining);
+            assert_eq!(state.unfinished(), end > DAY);
+            let next = state.day(&series, 1).unwrap();
+            check_m(next.map_or(0., |r| r.depth_m), remaining);
+            assert!(!state.unfinished());
+            assert_eq!(state.day(&series, 2).unwrap(), None);
+        }
+    }
+
+    #[test]
+    fn one_source_can_survive_more_than_one_report() {
+        let series = Series(vec![pulse(DAY / 2., 2.5 * DAY, 8.)]);
+        let mut state = EventState::new(2);
+        for (i, (delivered, pending)) in [(2., 6.), (4., 2.), (2., 0.)].into_iter().enumerate() {
+            let rain = state.day(&series, i).unwrap().unwrap();
+            check_m(rain.depth_m, delivered);
+            if pending > 0. {
+                assert_eq!(state.pending[0].source_day, 1);
+                check_m(state.pending[0].remaining_m, pending);
+            } else {
+                assert!(!state.unfinished());
+            }
+        }
+    }
+
+    #[test]
+    fn simultaneous_sources_have_independent_completion_times() {
+        let series = Series(vec![pulse(84600., 88200., 7.2), pulse(DAY, 87300., 2.)]);
+        let mut state = EventState::new(1);
+        state.day(&series, 0).unwrap();
+        assert_eq!(state.next, 1);
+        let first = state.step(&series, DAY + HOUR);
+        assert_eq!(first.end_s, 87300.);
+        check_m(first.depth_m, 3.8);
+        assert_eq!(state.pending.len(), 1);
+        let second = state.step(&series, DAY + HOUR);
+        assert_eq!(second.end_s, 88200.);
+        check_m(second.depth_m, 1.8);
+        assert!(!state.unfinished());
+    }
+}

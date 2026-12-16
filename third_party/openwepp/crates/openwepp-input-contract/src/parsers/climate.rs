@@ -767,6 +767,12 @@ fn parse_breakpoint_points(
         }
         // Compare the input hours directly. A dry gap has zero depth change,
         // but still consumes time (Forest src/brkpt.for, DRAIN == 0).
+        if previous_timem.is_none() && pptcum != 0. {
+            return Err(ClimateParseError::InvariantViolation {
+                line: point_line.number,
+                context: "first breakpoint must have zero cumulative precipitation",
+            });
+        }
         if let Some(previous) = previous_timem {
             if timem <= previous {
                 return Err(ClimateParseError::BreakpointTimeMonotonicity {

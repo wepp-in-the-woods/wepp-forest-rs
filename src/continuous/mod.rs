@@ -17,6 +17,7 @@ pub use parquet::{run_hillslopes, run_parquet, run_parquet_with_sources};
 mod perennial;
 mod plant;
 mod portable;
+mod precipitation;
 pub(crate) use portable::pow as real_pow;
 mod rap;
 mod soil;
@@ -26,9 +27,7 @@ mod tillage;
 mod winter;
 mod wq;
 use crate::event;
-use openwepp_climate_runtime_adapter::{
-    SharedClimateDailyForcing, build_forest_climate_runtime_request,
-};
+use openwepp_climate_runtime_adapter::build_forest_climate_runtime_request;
 use openwepp_input_contract::parsers::{climate, management::*, pmetpara, slope, soil as input};
 use std::{error::Error, fs, io::Write, path::Path};
 
@@ -129,6 +128,7 @@ struct Plane<'a, Prepare, Route> {
 
 // Per-OFE history survives reporting, including the last day of the year.
 struct PlaneState {
+    event: precipitation::EventState,
     column: soil::Column,
     plant: plant::Plant,
     cover_state: plant::ResidueCover,
@@ -288,8 +288,8 @@ fn simulate(
         dir.join(cli),
         climate::ParserMode::Compatibility(Default::default()),
     )?;
-    // CLIGEN files can extend beyond the management run. Validate forcing
-    // only for the requested prefix. The calendar loop checks every date.
+    // The parser checks the complete file. CLIGEN records can extend
+    // beyond the run, so only build forcing for the requested years.
     let last_year = climate
         .metadata
         .ibyear
@@ -302,6 +302,44 @@ fn simulate(
         climate.daily_records.truncate(end);
     }
     let forcing = build_forest_climate_runtime_request(&climate)?;
+    // A day index is an elapsed calendar day only after checking for gaps.
+    let mut expected = (climate.metadata.ibyear, 1, 1);
+    for record in &climate.daily_records {
+        let date = match record {
+            climate::ClimateDailyRecord::NoBreakpoint(d) => (d.year, d.mon, d.day),
+            climate::ClimateDailyRecord::Breakpoint(d) => (d.year, d.mon, d.day),
+        };
+        if date != expected {
+            return Err(format!("climate sequence expected {expected:?}, read {date:?}").into());
+        }
+        let (y, m, day) = date;
+        let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+        let days = [
+            31,
+            28 + i32::from(leap),
+            31,
+            30,
+            31,
+            30,
+            31,
+            31,
+            30,
+            31,
+            30,
+            31,
+        ];
+        if day < days[(m - 1) as usize] {
+            expected.2 += 1;
+        } else if m < 12 {
+            expected = (y, m + 1, 1);
+        } else {
+            expected = (y + 1, 1, 1);
+        }
+    }
+    if expected.0 <= last_year {
+        return Err("climate ended before requested years".into());
+    }
+    let series = precipitation::Series::new(&climate, &i.rain_events)?;
     let slope = slope::parse_slope_file(
         &dir.join(&i.slope),
         slope::SlopeParserOptions::compatibility(),
@@ -612,6 +650,7 @@ fn simulate(
         // outside the profile by interception and the winter routine.
         let stored_m = f64::from(column.total()) + f64::from(pack.swe());
         let state = PlaneState {
+            event: precipitation::EventState::new(index + 1),
             column,
             plant,
             cover_state,
@@ -634,6 +673,7 @@ fn simulate(
                             d: &openwepp_climate_runtime_adapter::SharedNoBreakpointForcing,
                             year: usize,
                             julian: i32,
+                            timed: bool,
                             depletion_applied: &mut bool,
                             previous_temp: &mut f32|
               -> Result<PreparedDay, Box<dyn Error>> {
@@ -953,6 +993,13 @@ fn simulate(
             } else {
                 irrigation::Application::default()
             };
+            if timed && (application.depth > 0. || application.furrow.is_some()) {
+                return Err(format!(
+                    "simultaneous timed rain and irrigation on OFE {}, year {year}, day {julian}",
+                    index + 1
+                )
+                .into());
+            }
             let surface = event::Surface {
                 canopy_height_m: plant.height,
                 initial_roughness_m: initial_rough,
@@ -1046,6 +1093,7 @@ fn simulate(
         };
         let route = move |state: &mut PlaneState,
                           prepared: PreparedDay,
+                          timed: Option<&precipitation::TimedRain>,
                           irs_active: bool,
                           d: &openwepp_climate_runtime_adapter::SharedNoBreakpointForcing,
                           year: usize,
@@ -1129,6 +1177,7 @@ fn simulate(
                     ip: d.ip as f32,
                 },
                 (application.depth > 0.).then_some((irrigation, application.rate)),
+                timed,
             )?;
             if frost.is_some() && !melt_event && overhead > 0. {
                 soil::accumulate_rain_energy(kinetic_energy, &shape);
@@ -1313,6 +1362,12 @@ fn simulate(
                 0.
             };
             let partition = if hourly_balance {
+                let clock = if melt_event {
+                    hourly::Clock::Melt(&hourly)
+                } else {
+                    // Untimed CLIGEN rain retains the midnight assumption.
+                    hourly::Clock::Elapsed(timed.map_or(0., |rain| rain.start_s))
+                };
                 let direct = storm_volume / length;
                 let split = if furrow.applied > 0. {
                     hourly::Partition::furrow(
@@ -1336,14 +1391,18 @@ fn simulate(
                             interception,
                             throughfall.max(0.),
                             0.,
-                            None,
+                            clock,
                         )
                     };
                     local.and_then(|local| {
                         local.connected(
                             &rows,
                             duration,
-                            melt_event.then_some(&transfer.melt_volume),
+                            if melt_event {
+                                hourly::Clock::Melt(&transfer.melt_volume)
+                            } else {
+                                clock
+                            },
                             transfer.direct_m2.map(|x| x / f64::from(length)),
                             transfer
                                 .hourly_return_volume
@@ -1361,7 +1420,7 @@ fn simulate(
                         interception,
                         fin.max(0.),
                         direct,
-                        melt_event.then_some(&hourly),
+                        clock,
                     )
                 };
                 Some(split.map_err(|e| {
@@ -1374,6 +1433,12 @@ fn simulate(
             } else {
                 None
             };
+            if timed.is_some()
+                && trace == Some((year, julian))
+                && let Some(p) = &partition
+            {
+                eprintln!("ofe={} hourly_net_rain_m={:?}", index + 1, p.rain);
+            }
             let substeps = if hourly_balance { 24 } else { 1 };
             for hour in 0..substeps {
                 if hourly_balance {
@@ -1801,7 +1866,6 @@ fn simulate(
     let mut julian = 0;
     let mut trace_written = false;
     let mut inverse_origin = 0.;
-    let mut expected = (climate.metadata.ibyear, 1, 1);
     let mut groundwater = 0.;
     let mut previous_base = 0.;
     let mut previous_seepage = 0.;
@@ -1851,49 +1915,51 @@ fn simulate(
 
     let mut prepared = Vec::with_capacity(planes.len());
     let mut previous_temp = 0.;
-    for (day_index, forcing_day) in forcing.daily_forcing.iter().enumerate() {
-        let SharedClimateDailyForcing::NoBreakpoint(d) = forcing_day else {
-            return Err("expected CLIGEN no-breakpoint forcing".into());
-        };
-        if expected.0 > last_year {
-            break;
+    for (day_index, forcing_day) in forcing.daily_forcing.into_iter().enumerate() {
+        let final_day = day_index + 1 == climate.daily_records.len();
+        // All OFEs receive the same weather. Each owns its own position in
+        // that series, independently of surface and subsurface runon.
+        let mut timed = None;
+        for (index, plane) in planes.iter_mut().enumerate() {
+            let state = &mut plane.state;
+            let rain = state.event.day(&series, day_index)?;
+            if rain.is_some()
+                && (state.pack.depth > 0. || state.frost.as_ref().is_some_and(|f| f.frozen()))
+            {
+                return Err(format!(
+                    "timed rain with snow or frost on OFE {}, simulation day {}",
+                    index + 1,
+                    day_index + 1
+                )
+                .into());
+            }
+            if index == 0 {
+                timed = rain;
+            } else if rain != timed {
+                return Err(format!(
+                    "inconsistent rainfall on OFE {}, simulation day {}",
+                    index + 1,
+                    day_index + 1
+                )
+                .into());
+            }
         }
-        if (d.year, d.mon, d.day) != expected {
-            return Err(format!(
-                "climate sequence expected {expected:?}, read {:?}",
-                (d.year, d.mon, d.day)
-            )
-            .into());
-        }
+        let d = &precipitation::weather(forcing_day, timed.as_ref());
         if (d.mon, d.day) == (1, 1) {
             year += 1;
             julian = 0;
         }
-        let leap = d.year % 4 == 0 && (d.year % 100 != 0 || d.year % 400 == 0);
-        let days = [
-            31,
-            28 + i32::from(leap),
-            31,
-            30,
-            31,
-            30,
-            31,
-            31,
-            30,
-            31,
-            30,
-            31,
-        ];
-        if d.day < days[(d.mon - 1) as usize] {
-            expected.2 += 1;
-        } else if d.mon < 12 {
-            expected = (d.year, d.mon + 1, 1);
-        } else {
-            expected = (d.year + 1, 1, 1);
-        }
         julian += 1;
 
         trace_written |= trace == Some((year, julian));
+        if trace == Some((year, julian))
+            && let Some(rain) = &timed
+        {
+            eprintln!(
+                "rain_start_s={} rain_shape_s_m_s={:?}",
+                rain.start_s, rain.shape
+            );
+        }
         let mut depletion_applied = false;
         for plane in &mut planes {
             let prepare = &plane.prepare;
@@ -1902,6 +1968,7 @@ fn simulate(
                 d,
                 year,
                 julian,
+                timed.is_some(),
                 &mut depletion_applied,
                 &mut previous_temp,
             )?);
@@ -1918,6 +1985,7 @@ fn simulate(
             let day = route(
                 &mut plane.state,
                 input,
+                timed.as_ref(),
                 irs_active,
                 d,
                 year,
@@ -1964,6 +2032,11 @@ fn simulate(
         let element_day = event_day || d.day == 1 || d.day == 15;
         for (index, (day, plane)) in days.iter().zip(&mut planes).enumerate() {
             let state = &mut plane.state;
+            if trace == Some((year, julian)) || (final_day && state.event.unfinished()) {
+                state
+                    .event
+                    .report(run.hillslope_id, &mut std::io::stderr().lock())?;
+            }
             // SOIL may reset the rill at tillage even on a dry day without IRS.
             if day.surface.rill_width_m == 0. {
                 state.top_width_m = 0.;
@@ -2030,7 +2103,7 @@ fn simulate(
                 )?;
                 if index + 1 == days.len() {
                     hill.outlet(date, day, sediment, boundary.as_ref(), event_day, &event)?;
-                    if expected.0 > last_year {
+                    if final_day {
                         hill.loss(day)?;
                     }
                 }
@@ -2143,7 +2216,8 @@ fn simulate(
                             diam = erosion::particles(&day.top)?.map(|p| p.dia_m as f32 as f64);
                             let state = hbp::states(&days, groundwater);
                             writer.append(&r, &state, climate.metadata.ibyear, r.day)?;
-                            if !leap && julian == 365 {
+                            // Pad only a common year, after its last real date.
+                            if julian == 365 && (d.mon, d.day) == (12, 31) {
                                 writer.append(&r, &state, climate.metadata.ibyear, 366)?;
                             }
                         }
@@ -2213,9 +2287,6 @@ fn simulate(
     }
     if let Some(sim) = quality {
         sim.finish()?;
-    }
-    if expected.0 <= last_year {
-        return Err("climate ended before requested years".into());
     }
     if let Some(id) = pass_id {
         writer.finish(
