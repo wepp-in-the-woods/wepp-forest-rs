@@ -67,8 +67,8 @@ verified the last wet and first dry minutes, local entry and transfers in
 m³ on connected hourly timed storms. The dry day now receives the final
 direct or saturation return transfer once.
 
-**Next action** — Keep MR-19 open. Follow sediment by class under MR-09
-through the [connected replays](../20261216_mr08_recession/package.md#connected-replays).
+**Next action** — Keep MR-19 open. Follow [MR-09](../20261216_mr09_sediment/package.md)
+through the connected replays and reconcile sediment by class.
 Independently trace MR-05 through the pass reader with 1.5 mm on one date and 0.75 mm
 on each of two dates at fixed area and sediment concentration.
 

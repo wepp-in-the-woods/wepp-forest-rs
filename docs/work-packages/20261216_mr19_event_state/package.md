@@ -2,8 +2,8 @@
 
 **Hourly timed surface water verified, MR-19 open · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#persistent-event-state)
 
-**Next action** — Follow sediment under MR-09 through the [two dry receiving
-hours](../20261216_mr08_recession/package.md#connected-replays). On day 60
+**Next action** — Follow [MR-09](../20261216_mr09_sediment/package.md) through the
+[two dry receiving hours](../20261216_mr08_recession/package.md#connected-replays). On day 60
 OFE 2 exports 9.421401 mm after the short storm and 22.892792 mm after the
 long one. The weather gate bypasses the new daily erosion chain on both.
 Trace shear, rill state, class supply and deposition from the last wet hour.

@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Timing failure reproduced | [MR-09 sediment continuity](20261216_mr09_sediment/package.md) | Match the first dry-hour erosion inputs to accepted runon, then reconcile all five classes through recovery. |
 | Hourly timed rain verified | [MR-08 recession and runon](20261216_mr08_recession/package.md) | Use the two dry-hour hydrographs for MR-09. Preserve the analytical and connected water balances. |
 | Hourly timed rain verified | [MR-07 ponding and depression storage](20261216_mr07_ponding/package.md) | Keep the independent front and storage checks with MR-08. |
 | Surface water verified for hourly timed rain, MR-19 open | [MR-19 persistent event state](20261216_mr19_event_state/package.md) | Track sediment by class across a dry date under MR-09. |

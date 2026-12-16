@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | [MR-09 under MR-19](docs/work-packages/20261216_mr19_event_state/package.md) — Follow sediment through the first dry hour of the [connected storms](docs/work-packages/20261216_mr08_recession/package.md#connected-replays). | Balance incoming, deposited and exported mass by class and verify shear and rill state through recovery. |
+| Now | [MR-09 under MR-19](docs/work-packages/20261216_mr09_sediment/package.md) — Match erosion inputs to water arrivals through the first dry hour. | Balance incoming, deposited and exported mass by class and verify shear and rill state through recovery. |
 | In parallel | [MR-05–06](docs/requirements/midnight-rollover.md#first-corrections) — Isolate pass admission from reporting thresholds. | The reader accounts for both halves of a split pulse, including sediment and lateral water. |
 | In parallel | [MR-02–04](docs/requirements/midnight-rollover.md#first-corrections) — Carry winter and irrigation inputs to the receiving hour. | Temperature reversal and dry-day furrow tests conserve water. |
 | After MR-09 | [MR-10–14](docs/requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) — Follow sediment to the outlet. | Explain the [early sediment and water residual](docs/work-packages/20261216_mr08_recession/package.md#grand-lake) and close interval budgets. |
