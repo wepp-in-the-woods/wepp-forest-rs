@@ -1,12 +1,90 @@
 //! SRC/computeSoluble*, computeSediment*, computeEnrichmentRatio.
 //! Across an OFE boundary carry kg, m3 and kg sediment, never kg/ha.
+use super::super::erosion::timed::{Exchange, Load as Mineral, Source};
 use super::*;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub(super) type Timed<'a> = (Source, &'a Exchange);
+
+// Daily WQ assigns each source a single set of bound pools per kg of
+// mineral. Transport in each class retains that source's concentration.
+#[derive(Default)]
+struct Attached {
+    concentration: BTreeMap<(Source, usize), Pool>,
+    live: BTreeSet<Source>,
+}
+
+fn generated(source: Source, x: &Exchange) -> f64 {
+    x.exported
+        .0
+        .iter()
+        .chain(&x.closing.0)
+        .filter(|(k, _)| *k == source)
+        .map(|(_, m)| m.iter().sum::<f64>())
+        .sum()
+}
+
+impl Attached {
+    fn mass(&self, load: &Mineral, id: usize, exclude: Option<Source>) -> Pool {
+        let mut result = Pool::default();
+        for &(key, m) in &load.0 {
+            if Some(key) == exclude {
+                continue;
+            }
+            let amount = m.iter().sum::<f64>();
+            let c = self.concentration[&(key, id)];
+            result.mobile += c.mobile * amount;
+            result.fresh += c.fresh * amount;
+            result.active += c.active * amount;
+            result.stable += c.stable * amount;
+            result.sorbed += c.sorbed * amount;
+            result.fixed += c.fixed * amount;
+        }
+        result
+    }
+
+    fn exchange(
+        &mut self,
+        (source, x): Timed<'_>,
+        s: &mut Species,
+        area: f64,
+        net: f64,
+        fraction: f64,
+        pesticide: bool,
+    ) {
+        // Locally detached material that settled on the same OFE that
+        // day never left its chemical stock. Return all other deposits.
+        let mut deposit = self.mass(&x.deposited, s.id, Some(source));
+        exchange_bound(&mut s.soil[0], &mut deposit, area, 0., fraction, pesticide);
+        if net > 0. {
+            // exchange_bound consumed the incoming load and left only
+            // the local withdrawal, in kg over the full OFE.
+            self.concentration.insert(
+                (source, s.id),
+                Pool {
+                    mobile: deposit.mobile / net,
+                    fresh: deposit.fresh / net,
+                    active: deposit.active / net,
+                    stable: deposit.stable / net,
+                    sorbed: deposit.sorbed / net,
+                    fixed: deposit.fixed / net,
+                    ..Default::default()
+                },
+            );
+        }
+        s.opening += self.mass(&x.opening, s.id, None).total() / area;
+        s.flux.sediment_in = self.mass(&x.accepted, s.id, None).total() / area;
+        s.flux.sediment = self.mass(&x.exported, s.id, None).total() / area;
+        s.flux.suspended = self.mass(&x.closing, s.id, None).total() / area;
+    }
+}
 
 #[derive(Default)]
 pub(super) struct Routing {
     water: f64,
     sediment: f64,
     loads: Vec<Load>,
+    attached: Attached,
 }
 #[derive(Default)]
 struct Load {
@@ -156,6 +234,7 @@ impl Routing {
         day: &Daily,
         sediment: f64,
         outlet: bool,
+        timed: Option<Timed<'_>>,
     ) {
         let h = day.chemistry.as_ref().unwrap();
         let area = state.area;
@@ -175,9 +254,20 @@ impl Routing {
         let (down, horizontal) = top_water(mm, &h.flows);
         let volume = mm * 10. * area;
         let sediment = if volume > 0. { sediment.max(0.) } else { 0. };
-        let net = (sediment - self.sediment).max(0.);
+        let (net, carrier, mineral) = if let Some((source, x)) = timed {
+            self.attached
+                .live
+                .extend(x.pending.0.iter().chain(&x.closing.0).map(|(key, _)| *key));
+            (
+                generated(source, x),
+                volume + x.closing_water_m3,
+                sediment + x.closing.classes().iter().sum::<f64>(),
+            )
+        } else {
+            ((sediment - self.sediment).max(0.), volume, sediment)
+        };
         let enrichment = if net > 0. {
-            0.78 * (sediment / 1000. / volume).powf(-0.2468)
+            0.78 * (mineral / 1000. / carrier).powf(-0.2468)
         } else {
             0.
         };
@@ -210,15 +300,27 @@ impl Routing {
                 enrichment
             };
             let fraction = (net * factor / (area * soil_mass(top))).min(1.);
-            exchange_bound(
-                &mut s.soil[0],
-                &mut load.bound,
-                area,
-                pass(sediment, self.sediment),
-                fraction,
-                matches!(solute, Solute::Pesticide(_)),
-            );
-            f.sediment = load.bound.total() / area;
+            if let Some(input) = timed {
+                self.attached.exchange(
+                    input,
+                    s,
+                    area,
+                    net,
+                    fraction,
+                    matches!(solute, Solute::Pesticide(_)),
+                );
+            } else {
+                exchange_bound(
+                    &mut s.soil[0],
+                    &mut load.bound,
+                    area,
+                    pass(sediment, self.sediment),
+                    fraction,
+                    matches!(solute, Solute::Pesticide(_)),
+                );
+                f.sediment = load.bound.total() / area;
+            }
+            let f = &mut s.flux;
             let mix = match solute {
                 Solute::Pesticide(v) => Some(pesticide_mix(
                     v,
@@ -290,7 +392,15 @@ impl Routing {
         self.sediment = sediment;
         self.water = volume;
         if outlet {
-            *self = Self::default();
+            self.water = 0.;
+            self.sediment = 0.;
+            self.loads.clear();
+            if timed.is_some() {
+                self.attached
+                    .concentration
+                    .retain(|(key, _), _| self.attached.live.contains(key));
+                self.attached.live.clear();
+            }
         }
     }
 }
@@ -449,6 +559,82 @@ mod tests {
             exchange_bound(&mut down, &mut load, 0.5, pass(0., 1.), 0., pesticide);
             assert_eq!(load.total(), 0.);
             assert_eq!(down.total(), 8.);
+        }
+    }
+    #[test]
+    fn mr09_bound_load_follows_its_own_source_and_suspension() {
+        let mut a = Attached::default();
+        let source = (1, 59);
+        let mineral = |kg| Mineral(vec![(source, [kg, 0., 0., 0., 0.])]);
+        for pesticide in [false, true] {
+            let mut s = Species {
+                id: if pesticide { 3 } else { 1 },
+                soil: vec![if pesticide {
+                    Pool {
+                        mobile: 4.,
+                        ..Default::default()
+                    }
+                } else {
+                    Pool {
+                        fresh: 4.,
+                        ..Default::default()
+                    }
+                }],
+                plant: 0.,
+                surface: 0.,
+                snow: [0.; 2],
+                stress: 1.,
+                flux: Flux::default(),
+                opening: 4.,
+            };
+            // Two hectares lose 4 kg with 2 kg of mineral. Half of that
+            // mineral is still suspended and half crosses at midnight.
+            let first = Exchange {
+                exported: mineral(1.),
+                closing: mineral(1.),
+                ..Default::default()
+            };
+            a.exchange((source, &first), &mut s, 2., 2., 0.5, pesticide);
+            assert_eq!((s.total(), s.flux.sediment, s.flux.suspended), (2., 1., 1.));
+            let dry = Exchange {
+                opening: mineral(1.),
+                exported: mineral(0.75),
+                deposited: mineral(0.25),
+                ..Default::default()
+            };
+            s.opening = s.total();
+            a.exchange(((1, 60), &dry), &mut s, 2., 0., 0., pesticide);
+            assert_eq!(
+                (s.opening, s.total(), s.flux.sediment, s.flux.suspended),
+                (3., 2.25, 0.75, 0.)
+            );
+            // The half-hectare receiver retains the midnight packet,
+            // then exports the later 0.75 kg. Its own 1 kg carries a
+            // different concentration from the incoming material.
+            s.soil[0] = if pesticide {
+                Pool {
+                    mobile: 2.,
+                    ..Default::default()
+                }
+            } else {
+                Pool {
+                    fresh: 2.,
+                    ..Default::default()
+                }
+            };
+            let mut exported = mineral(0.75);
+            exported.0.push(((2, 60), [0., 1., 0., 0., 0.]));
+            let x = Exchange {
+                accepted: mineral(1.75),
+                deposited: mineral(1.),
+                exported,
+                ..Default::default()
+            };
+            a.exchange(((2, 60), &x), &mut s, 0.5, 1., 0.5, pesticide);
+            assert_eq!(
+                (s.flux.sediment_in, s.total(), s.flux.sediment),
+                (7., 5., 4.)
+            );
         }
     }
 }

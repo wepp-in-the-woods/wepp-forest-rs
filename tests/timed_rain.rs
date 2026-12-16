@@ -350,6 +350,13 @@ fn mr08_connected_dry_date() {
         for (date, trace) in [(59, &wet), (60, &dry)] {
             let donor = row(&csv, &format!("1,1,{date},"))[15] * 0.2;
             let receiver = row(&csv, &format!("2,1,{date},"))[13] * 0.1;
+            let hour = if date == 59 { 24 } else { 1 };
+            let erosion = trace
+                .lines()
+                .find(|line| line.starts_with(&format!("sediment ofe=2 hour={hour} ")))
+                .expect("receiver must process its wet and dry flows");
+            let entering = value(erosion, "accepted_m3=");
+            assert!((entering - receiver).abs() <= 4. * f64::from(f32::EPSILON) * receiver);
             let pending = transit(trace);
             // REAL depth, area, mm conversion and serialization on each side.
             assert!(
@@ -429,6 +436,21 @@ fn mr08_year_end_acceptance_and_unfinished_last_transfer() {
     assert_eq!(csv, plain);
     let x = transit(&dec);
     assert!(x > 0. && transit(&terminal) > 0.);
+    for trace in [&dec, &terminal] {
+        let report = surface_report(trace, 2);
+        assert_eq!(value(report, "pending_rain_m="), 0.);
+        assert!(classes(report, "transit_kg").iter().all(|m| *m > 0.));
+        assert!(classes(report, "mobile_kg").iter().all(|m| *m > 0.));
+    }
+    let pending = classes(surface_report(&dec, 2), "transit_kg");
+    let departed = classes(sediment_hour(&jan, 1, 1).unwrap(), "exported_kg");
+    let accepted = classes(sediment_hour(&jan, 2, 1).unwrap(), "accepted_kg");
+    for k in 0..5 {
+        assert!(
+            (pending[k] + departed[k] - accepted[k]).abs()
+                <= 24. * 32. * f64::EPSILON * accepted[k]
+        );
+    }
     let exported = row(&csv, "1,2,1,")[15] * 0.2;
     let received = row(&csv, "2,2,1,")[13] * 0.1;
     assert!(
@@ -451,6 +473,17 @@ fn mr08_unequal_widths_transfer_volume_and_report_profile_depth() {
     let (csv, trace) = run(tmp.path(), &events, &["--trace", "1", "59"]);
     let donor = row(&csv, "1,1,59,");
     let receiver = row(&csv, "2,1,59,");
+    let carried = classes(surface_report(&trace, 2), "transit_kg")
+        .iter()
+        .sum::<f64>();
+    let accepted = classes(sediment_hour(&trace, 2, 24).unwrap(), "accepted_kg")
+        .iter()
+        .sum::<f64>();
+    let leave = classes(sediment_hour(&trace, 2, 24).unwrap(), "exported_kg")
+        .iter()
+        .sum::<f64>();
+    assert!((donor[17] * 10. - accepted - carried).abs() <= 32. * f64::EPSILON * accepted);
+    assert!((receiver[17] * 4. - leave).abs() <= 8. * f64::EPSILON * leave);
     let exported = donor[15] * 0.2;
     let received = receiver[13] * 0.04;
     assert!(received > 0.);
@@ -463,4 +496,228 @@ fn mr08_unequal_widths_transfer_volume_and_report_profile_depth() {
         (receiver[15] * 40. - receiver[4] * 240.).abs()
             < 8. * f64::from(f32::EPSILON) * receiver[4] * 240.
     );
+}
+
+fn classes(line: &str, field: &str) -> [f64; 5] {
+    line.split_once(&format!(" {field}=["))
+        .unwrap()
+        .1
+        .split_once(']')
+        .unwrap()
+        .0
+        .split(", ")
+        .map(|x| x.parse().unwrap())
+        .collect::<Vec<_>>()
+        .try_into()
+        .unwrap()
+}
+
+fn sediment_hour(trace: &str, ofe: usize, h: usize) -> Option<&str> {
+    trace
+        .lines()
+        .find(|line| line.starts_with(&format!("sediment ofe={ofe} hour={h} ")))
+}
+
+#[test]
+fn mr09_classes_across_leap_day_and_outputs() {
+    use arrow_array::{Float64Array, Int16Array};
+    use openwepp_input_contract::parsers::hbp::{self, EventLayout, HbpLatestEventState as Event};
+    use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
+    for duration in [1800, 3600] {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut events = deck(dir, true, false);
+        writeln!(events,"\n[[inputs.rain_events]]\nstart_day = 59\nstart_s = {}\nduration_s = {duration}\ndepth_mm = 80",86400-duration).unwrap();
+        let (csv, wet) = run(dir, &events, &["--trace", "1", "59"]);
+        let (again, dry) = run(dir, &events, &["--trace", "1", "60"]);
+        assert_eq!(csv, again);
+        let result = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+            .current_dir(dir)
+            .args(["hillslopes", "output", "--write-pass", "1", "hill.run.toml"])
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let read = |table: &str| {
+            let path = dir.join(format!("output/interchange/H.{table}.parquet"));
+            ParquetRecordBatchReaderBuilder::try_new(fs::File::open(path).unwrap())
+                .unwrap()
+                .build()
+                .unwrap()
+                .next()
+                .unwrap()
+                .unwrap()
+        };
+        let pass = read("pass");
+        let ebe = read("ebe");
+        let element = read("element");
+        let number = |table: &arrow_array::RecordBatch, name: &str, i| {
+            table
+                .column_by_name(name)
+                .unwrap()
+                .as_any()
+                .downcast_ref::<Float64Array>()
+                .unwrap()
+                .value(i)
+        };
+        let julian = |table: &arrow_array::RecordBatch, i| {
+            table
+                .column_by_name("julian")
+                .unwrap()
+                .as_any()
+                .downcast_ref::<Int16Array>()
+                .unwrap()
+                .value(i)
+        };
+        let path = dir.join("output/H1.hbp");
+        let mut records = vec![];
+        hbp::visit_hbp_days_with_event_layout(
+            &fs::read(&path).unwrap(),
+            &path,
+            hbp::HbpParseOptions {
+                expected_hillslope_id: Some(1),
+            },
+            EventLayout::HourlySurfaces,
+            |r| {
+                if let Event::EventPayload(e) = r {
+                    records.push(e)
+                }
+            },
+        )
+        .unwrap();
+        let mut transit = [0.; 5];
+        let mut mobile = [[0.; 5]; 2];
+        let mut bed = [[0.; 5]; 2];
+        // Allow the measured strip count, substeps, and the products and
+        // sums of each serialized mass in different accumulation orders.
+        let steps = wet
+            .lines()
+            .chain(dry.lines())
+            .filter(|l| l.starts_with("sediment "))
+            .map(|l| value(l, "steps="))
+            .sum::<f64>();
+        let close = |a: f64, b: f64, scale: f64| {
+            assert!(
+                (a - b).abs() <= 32. * (steps + 1.) * f64::EPSILON * scale,
+                "{a} vs {b}"
+            )
+        };
+        for (date, h, trace) in [(59, 24, &wet), (60, 1, &dry)] {
+            let mut outgoing = [0.; 5];
+            let mut det = 0.;
+            let mut dep = 0.;
+            let pending = classes(surface_report(trace, 2), "transit_kg");
+            for ofe in [1, 2] {
+                let i = ofe - 1;
+                let report = surface_report(trace, ofe);
+                let Some(line) = sediment_hour(trace, ofe, h) else {
+                    assert_eq!((duration, date, ofe), (3600, 60, 1));
+                    continue;
+                };
+                let opening = classes(line, "opening_kg");
+                let accepted = classes(line, "accepted_kg");
+                let inter = classes(line, "interrill_kg");
+                let rill = classes(line, "rill_kg");
+                let deposit = classes(line, "deposited_kg");
+                let export = classes(line, "exported_kg");
+                let closing = classes(line, "closing_kg");
+                let end_bed = classes(report, "bed_kg");
+                assert_eq!(mobile[i], opening);
+                assert_eq!(classes(report, "mobile_kg"), closing);
+                if date == 60 {
+                    assert_eq!(inter, [0.; 5]);
+                    assert_eq!(closing, [0.; 5]);
+                    assert!(value(line, "max_shear_pa=") > value(line, "critical_pa="));
+                    assert!(rill.iter().sum::<f64>() > 0.);
+                    assert!(deposit.iter().sum::<f64>() > 0.);
+                    let previous = sediment_hour(&wet, ofe, 24).unwrap();
+                    for key in ["rill_m=", "top_m="] {
+                        assert_eq!(
+                            value(line, &format!("initial_{key}")),
+                            value(previous, &format!(" {key}"))
+                        );
+                    }
+                }
+                for k in 0..5 {
+                    let supply = opening[k] + accepted[k] + inter[k] + rill[k];
+                    close(supply, closing[k] + deposit[k] + export[k], supply);
+                    close(bed[i][k] + deposit[k], end_bed[k], end_bed[k]);
+                    if ofe == 2 {
+                        let in_link = transit[k] + outgoing[k];
+                        close(in_link, accepted[k] + pending[k], in_link);
+                    }
+                    det += inter[k] + rill[k];
+                    dep += deposit[k];
+                }
+                mobile[i] = closing;
+                bed[i] = end_bed;
+                outgoing = export;
+                let m = export.iter().sum::<f64>();
+                close(row(&csv, &format!("{ofe},1,{date},"))[17] * 10., m, m);
+                let pos = (0..element.num_rows())
+                    .find(|&j| {
+                        julian(&element, j) == date
+                            && element
+                                .column_by_name("OFE")
+                                .unwrap()
+                                .as_any()
+                                .downcast_ref::<Int16Array>()
+                                .unwrap()
+                                .value(j) as usize
+                                == ofe
+                    })
+                    .unwrap();
+                close(number(&element, "SedLeave", pos) * 10., m, m);
+            }
+            transit = pending;
+            if duration == 1800 && date == 59 {
+                assert!(pending.iter().all(|x| *x > 0.));
+            } else {
+                assert_eq!(pending, [0.; 5]);
+            }
+            let m = outgoing.iter().sum::<f64>();
+            let j = (0..ebe.num_rows())
+                .find(|&j| julian(&ebe, j) == date)
+                .unwrap();
+            close(number(&ebe, "Sed.Del", j) * 10., m, m);
+            for (prefix, expected, sign) in [("det", det, 1.), ("dep", dep, -1.)] {
+                let length = if prefix == "det" {
+                    "Det-Len"
+                } else {
+                    "Dep-Len"
+                };
+                let cell_mass =
+                    number(&ebe, &format!("Av-{prefix}"), j) * number(&ebe, length, j) * 10. * sign;
+                close(cell_mass, expected, expected);
+                close(
+                    number(&pass, &format!("t{prefix}"), date as usize - 1),
+                    expected,
+                    expected,
+                );
+            }
+            let e = records
+                .iter()
+                .find(|e| e.julian_day == date as u16)
+                .unwrap();
+            close(e.hourly_sediment_mass_kg[h - 1], m, m);
+            close(e.hourly_sediment_mass_kg.iter().sum(), m, m);
+            assert!(
+                (e.total_detachment_kg - e.total_deposition_kg - m).abs()
+                    <= 1e-9 + 32. * f64::EPSILON * (m + dep)
+            );
+            for (k, &kg) in outgoing.iter().enumerate() {
+                let day = date as usize - 1;
+                let c = number(&pass, &format!("sedcon_{}", k + 1), day);
+                close(c * number(&pass, "runvol", day), kg, m);
+                let concentration = e.sediment_concentration_kg_m3[k];
+                assert!(
+                    (concentration * e.runoff_volume_m3 - kg).abs()
+                        <= 0.5e-9 * concentration + 32. * f64::EPSILON * m
+                );
+            }
+        }
+    }
 }

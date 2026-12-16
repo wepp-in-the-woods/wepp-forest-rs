@@ -86,6 +86,7 @@ struct Flux {
     burial: f64,
     surface_in: f64,
     sediment_in: f64,
+    suspended: f64,
     lateral_in: f64,
     runoff: f64,
     sediment: f64,
@@ -127,7 +128,7 @@ impl Species {
     }
     fn write(&self, out: &mut impl Write, key: &str, tiles: bool) -> Result<()> {
         let f = &self.flux;
-        let closing = self.total();
+        let closing = self.total() + f.suspended;
         let source = f.applied
             + f.wet
             + f.dry
@@ -504,6 +505,7 @@ impl Simulation {
         d: &Weather,
         day: &Daily,
         sediment: f64,
+        timed: Option<transport::Timed<'_>>,
     ) -> Result<()> {
         let outlet = i + 1 == self.sites.len();
         let state = &mut self.sites[i];
@@ -570,7 +572,7 @@ impl Simulation {
             }
         }
         self.routing
-            .route(state, site, &self.config, day, sediment, outlet);
+            .route(state, site, &self.config, day, sediment, outlet, timed);
         let key = format!(
             "{},{},{},{julian},{},{},{},{},{},{}",
             d.year,

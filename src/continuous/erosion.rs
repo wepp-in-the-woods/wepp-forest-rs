@@ -10,6 +10,7 @@ mod enrichment;
 mod erosion_continuity;
 #[path = "../../third_party/openwepp/erosion/erosion_operands.rs"]
 mod operands;
+pub(super) mod timed;
 use super::hourly::{Flow, HOUR};
 use adjustments::*;
 pub(super) use adjustments::{ErosionFrostRegime, ErosionIfrostCarry};

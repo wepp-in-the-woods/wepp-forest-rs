@@ -34,6 +34,23 @@ impl Arrival {
     }
 }
 
+/// Strip depths after soil entry, before accepting the neighboring
+/// strip's discharge. Timed erosion consumes this same finite volume step.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Strip {
+    pub spill: f64,
+    pub mobile: f64,
+    pub out: f64,
+}
+
+pub(super) struct Step {
+    pub start: f64,
+    pub end: f64,
+    pub dt: f64,
+    pub rain_rate: f64,
+    pub strips: [Strip; CELLS],
+}
+
 #[derive(Debug, Default, PartialEq)]
 pub(super) struct Balance {
     pub entry: f64,
@@ -86,6 +103,7 @@ impl Wave {
 
     /// Rain and room are depths per unit area. Emit each face crossing at
     /// its own endpoint, before combining the outlets into hourly reports.
+    #[cfg(test)]
     pub fn advance(
         &mut self,
         plane: Plane,
@@ -95,12 +113,29 @@ impl Wave {
         room: &mut [f64],
         mut emit: impl FnMut(f64, f64),
     ) -> Balance {
+        self.advance_observed(plane, dt, rain, dry, room, |_, end, _, _, out| {
+            if out > 0. {
+                emit(end, out);
+            }
+        })
+    }
+
+    pub fn advance_observed(
+        &mut self,
+        plane: Plane,
+        dt: f64,
+        rain: f64,
+        dry: bool,
+        room: &mut [f64],
+        mut emit: impl FnMut(f64, f64, f64, &[Strip], f64),
+    ) -> Balance {
         let n = self.cells.len() as f64;
         assert_eq!(room.len(), self.cells.len());
         let dx = f64::from(plane.length) / n;
         let alpha = f64::from(plane.alpha);
         let mut sum = Balance::default();
         let mut elapsed = 0.;
+        let mut strips = vec![Strip::default(); self.cells.len()];
         while elapsed < dt {
             // Bound the largest characteristic speed dq/dh over the
             // proposed step, even on a dry start or a capacity reduction.
@@ -117,7 +152,9 @@ impl Wave {
                 left
             };
             let mut incoming = 0.;
-            for (cell, space) in self.cells.iter_mut().zip(room.iter_mut()) {
+            for ((cell, space), strip) in
+                self.cells.iter_mut().zip(room.iter_mut()).zip(&mut strips)
+            {
                 let start = cell.mobile_m;
                 *space += plane.percolation * step;
                 // Water arriving across a strip boundary sustains a
@@ -138,15 +175,21 @@ impl Wave {
                 // one strip and enters its neighbor. A drying cell cannot
                 // release water already admitted by the soil.
                 let out = (alpha * mean_power(start, cell.mobile_m) * step / dx).min(cell.mobile_m);
+                *strip = Strip {
+                    spill: f.excess,
+                    mobile: cell.mobile_m,
+                    out,
+                };
                 cell.mobile_m = (cell.mobile_m - out) + incoming;
                 cell.ponded = cell.mobile_m > 0. || cell.retained_m > 0.;
                 incoming = out;
             }
+            let start = elapsed;
             elapsed = if step == left { dt } else { elapsed + step };
             if incoming > 0. {
                 sum.runoff += incoming;
-                emit(elapsed, incoming / n);
             }
+            emit(start, elapsed, step, &strips, incoming / n);
         }
         sum.entry /= n;
         sum.excess /= n;

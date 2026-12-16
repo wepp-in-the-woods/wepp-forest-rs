@@ -1,7 +1,7 @@
 //! Hourly water supplied to erosion. WB16 from openWEPP ce22bcd,
 //! crates/openwepp-hillslope-orchestrator/src/direct_runtime/runoff.rs.
 //! Forest GRNA/DEPSTO/QINF own the daily partition. All depths are metres.
-use super::wave::{Arrival, CELLS, Wave};
+use super::wave::{Arrival, CELLS, Step, Wave};
 use crate::event::{Row, ponding::Plane};
 
 pub(super) const HOUR: f64 = 3600.;
@@ -19,7 +19,15 @@ pub(super) struct Partition {
 
 // The accepted contour or field trial owns both the closing surface and
 // the time-resolved hydrograph until the next OFE takes it.
+#[derive(Default)]
+pub(super) struct History {
+    pub steps: Vec<Step>,
+    pub returns_m3: [f64; N],
+    pub intake: Vec<Arrival>,
+}
+
 pub(super) struct Timed {
+    pub history: History,
     pub closing: Wave,
     pub partition: Partition,
     pub departures: Vec<Arrival>,
@@ -72,6 +80,10 @@ impl Timed {
         surface.accept(accepted_m3, area);
         let mut incoming = arrivals.iter().peekable();
         let mut departures = Vec::new();
+        let mut history = History::default();
+        if opening.volume() > 0. {
+            history.intake.push(opening);
+        }
         let mut reinfiltration = 0.;
         let mut capture = 0.;
         let forcing = shape.iter().map(|&(s, r)| (endpoint(s), f64::from(r)));
@@ -100,19 +112,31 @@ impl Timed {
                     while let Some(a) = incoming.next_if(|a| a.at_s <= now) {
                         surface.accept(a.volume(), area);
                         accepted_m3 += a.volume();
+                        history.intake.push(*a);
                     }
                     let next = incoming.peek().map_or(end, |a| end.min(a.at_s));
                     let seconds = next - now;
                     if surface.active() || rate > 0. {
-                        let flux = surface.advance(
+                        let flux = surface.advance_observed(
                             plane,
                             seconds,
                             water * (seconds / dt),
                             rate == 0.,
                             &mut room,
-                            |s, depth| {
+                            |offset, s, step, strips, depth| {
+                                let at_s = if s == seconds { next } else { now + s };
+                                history.steps.push(Step {
+                                    start: now + offset,
+                                    end: at_s,
+                                    dt: step,
+                                    rain_rate: water / dt,
+                                    strips: strips.try_into().unwrap(),
+                                });
+                                if depth == 0. {
+                                    return;
+                                }
                                 departures.push(Arrival {
-                                    at_s: if s == seconds { next } else { now + s },
+                                    at_s,
                                     direct_m3: depth * area,
                                     return_m3: 0.,
                                 });
@@ -172,6 +196,7 @@ impl Timed {
         }
         (
             Self {
+                history,
                 closing: surface,
                 partition,
                 departures,

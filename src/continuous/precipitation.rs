@@ -38,6 +38,7 @@ pub(super) struct EventState {
     pending: Vec<Pending>,
     pub surface: super::wave::Wave,
     pub transit: super::wave::Arrival,
+    pub sediment: super::erosion::timed::State,
 }
 
 #[derive(Debug, PartialEq)]
@@ -64,6 +65,7 @@ impl EventState {
             pending: Vec::new(),
             surface: Default::default(),
             transit: Default::default(),
+            sediment: Default::default(),
         }
     }
 
@@ -115,9 +117,10 @@ impl EventState {
     pub fn report(&self, hill: i32, out: &mut impl std::io::Write) -> std::io::Result<()> {
         let pending_m: f64 = self.pending.iter().fold(0., |sum, p| sum + p.remaining_m);
         let surface = self.surface.mean();
+        let (mobile, transit, bed) = self.sediment.stocks();
         writeln!(
             out,
-            "hill={hill} ofe={} event_clock_s={} next_input={} pending_rain_m={} sources={:?} front_m={} ponded={} retained_m={} mobile_m={} transit_direct_m3={} transit_return_m3={}",
+            "hill={hill} ofe={} event_clock_s={} next_input={} pending_rain_m={} sources={:?} front_m={} ponded={} retained_m={} mobile_m={} transit_direct_m3={} transit_return_m3={} mobile_kg={mobile:?} transit_kg={transit:?} bed_kg={bed:?}",
             self.receiver,
             self.clock_s,
             self.next,
@@ -133,7 +136,10 @@ impl EventState {
     }
 
     pub fn unfinished(&self) -> bool {
-        !self.pending.is_empty() || self.surface.active() || self.transit.volume() > 0.
+        !self.pending.is_empty()
+            || self.surface.active()
+            || self.transit.volume() > 0.
+            || self.sediment.unfinished()
     }
 
     pub fn day(&mut self, series: &Series, index: usize) -> Result<Option<TimedRain>, String> {

@@ -180,6 +180,7 @@ struct PreparedDay<'a> {
 }
 
 struct Daily {
+    history: Option<hourly::History>,
     flow: Option<Box<hourly::Flow>>,
     ks: f32,
     suction: f32,
@@ -1336,6 +1337,7 @@ fn simulate(
                     solve(effective, equivalent_alpha)?
                 }
             };
+            let mut history = None;
             let surface_runon = if let Some(day) = &mut timed_day {
                 if trace == Some((year, julian)) {
                     eprintln!(
@@ -1350,6 +1352,7 @@ fn simulate(
                     );
                 }
                 std::mem::swap(&mut state.event.surface, &mut day.closing);
+                history = Some(std::mem::take(&mut day.history));
                 state.event.transit = day.transit;
                 transfer.arrivals = std::mem::take(&mut day.departures);
                 (day.accepted_m3 / f64::from(area)) as f32
@@ -1574,6 +1577,8 @@ fn simulate(
                     // the downstream soil as lateral inflow.
                     transfer.hourly_volume[hour] = if transfer.routed {
                         if overflow > 0. {
+                            history.as_mut().unwrap().returns_m3[hour] =
+                                f64::from(overflow) * f64::from(area);
                             transfer.arrivals.push(wave::Arrival {
                                 at_s: (hour + 1) as f64 * hourly::HOUR,
                                 direct_m3: 0.,
@@ -1869,6 +1874,7 @@ fn simulate(
             let storage_change = closing - *stored_m;
             *stored_m = closing;
             Ok(Daily {
+                history,
                 flow,
                 ks,
                 suction,
@@ -2135,6 +2141,7 @@ fn simulate(
             }
         }
         let mut chain = erosion::HourlyChain::default();
+        let mut timed_chain = erosion::timed::Chain::default();
         let mut profile_length = 0.;
         let mut profile_area = 0.;
         let mut boundary = None;
@@ -2146,11 +2153,6 @@ fn simulate(
         let element_day = event_day || d.day == 1 || d.day == 15;
         for (index, (day, plane)) in days.iter().zip(&mut planes).enumerate() {
             let state = &mut plane.state;
-            if trace == Some((year, julian)) || (final_day && state.event.unfinished()) {
-                state
-                    .event
-                    .report(run.hillslope_id, &mut std::io::stderr().lock())?;
-            }
             // SOIL may reset the rill at tillage even on a dry day without IRS.
             if day.surface.rill_width_m == 0. {
                 state.top_width_m = 0.;
@@ -2160,7 +2162,24 @@ fn simulate(
             let local_area = slope.ofes[index].slplen as f32 * slope.ofes[index].fwidth as f32;
             profile_area += local_area;
             let peak = if let Some(flow) = &day.flow {
-                if irs_active {
+                if let Some(history) = &day.history {
+                    (state.rill_width_m, sediment, boundary) = timed_chain
+                        .route(
+                            (index + 1, day_index + 1),
+                            &mut state.event.sediment,
+                            &slope.ofes[index],
+                            &profile.ofes[index],
+                            plane.initial,
+                            day,
+                            flow,
+                            history,
+                            &mut state.top_width_m,
+                            trace == Some((year, julian)),
+                        )
+                        .map_err(|e| {
+                            format!("{e} on OFE {}, {} day {julian}", index + 1, d.year)
+                        })?;
+                } else if irs_active {
                     (state.rill_width_m, sediment, boundary) = chain
                         .route(
                             &slope.ofes[index],
@@ -2195,7 +2214,14 @@ fn simulate(
             } else {
                 0.
             };
+            if trace == Some((year, julian)) || (final_day && state.event.unfinished()) {
+                state
+                    .event
+                    .report(run.hillslope_id, &mut std::io::stderr().lock())?;
+            }
             if let Some(sim) = &mut quality {
+                timed_chain.exchange.closing_water_m3 =
+                    state.event.surface.mean().mobile_m * f64::from(local_area);
                 sim.advance(
                     index,
                     year,
@@ -2203,6 +2229,9 @@ fn simulate(
                     d,
                     day,
                     sediment * slope.ofes[index].fwidth,
+                    day.history
+                        .as_ref()
+                        .map(|_| ((index + 1, day_index + 1), &timed_chain.exchange)),
                 )?;
             }
             if let Some(hill) = reports.as_deref_mut() {
@@ -2289,12 +2318,16 @@ fn simulate(
                             0.
                         };
                         let fractions = boundary.as_ref().map_or([0.; 5], |b| b.fractions);
-                        let r = hbp::Record {
+                        let mut r = hbp::Record {
                             hourly: day.flow.as_ref().filter(|_| event && !forest_sources).map(
                                 |flow| {
                                     let total: f64 = flow.water.iter().sum();
                                     let volumes = flow.water.map(|q| q / total * f64::from(volume));
-                                    let masses = chain.exports().map(|x| x * sediment_width);
+                                    let masses = if day.history.is_some() {
+                                        timed_chain.hourly_kg
+                                    } else {
+                                        chain.exports().map(|x| x * sediment_width)
+                                    };
                                     (volumes, masses)
                                 },
                             ),
@@ -2333,6 +2366,9 @@ fn simulate(
                             hill.pass(crate::interchange::Date::new(d, julian, day_index)?, &r)?;
                         }
                         if pass_id.is_some() {
+                            if day.history.is_some() && !forest_sources {
+                                r.det = timed_chain.completed(det, dep)?;
+                            }
                             diam = erosion::particles(&day.top)?.map(|p| p.dia_m as f32 as f64);
                             let state = hbp::states(&days, groundwater);
                             writer.append(&r, &state, climate.metadata.ibyear, r.day)?;

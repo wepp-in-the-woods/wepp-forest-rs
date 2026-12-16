@@ -1,0 +1,685 @@
+//! Five-class transport on the same strips and clock as the timed water wave.
+//! Forest PARAM, SHEARS, YALIN and ENRICH (b96bfced). The transient balance
+//! replaces ROUTE's steady spatial load when surface storage changes.
+use super::*;
+use crate::continuous::{
+    Daily,
+    hourly::History,
+    wave::{CELLS, Step, Strip},
+};
+
+pub(crate) type Classes = [f64; 5]; // kg, in PRTCMP order
+pub(crate) type Source = (usize, usize); // generating OFE and simulation day
+
+fn total(x: Classes) -> f64 {
+    x.into_iter().sum()
+}
+fn add(x: &mut Classes, y: Classes) {
+    for (a, b) in x.iter_mut().zip(y) {
+        *a += b;
+    }
+}
+
+// Preserve the origin through mixing and selective deposition. Day is
+// part of the key because WQ evaluates soil concentrations once per day.
+#[derive(Default, Debug, Clone, PartialEq)]
+pub(crate) struct Load(pub Vec<(Source, Classes)>);
+
+impl Load {
+    fn insert(&mut self, key: Source, mass: Classes) {
+        if mass == [0.; 5] {
+            return;
+        }
+        if let Some((_, x)) = self.0.iter_mut().find(|(k, _)| *k == key) {
+            add(x, mass)
+        } else {
+            self.0.push((key, mass));
+        }
+    }
+    fn mix(&mut self, other: &Self) {
+        for &(key, x) in &other.0 {
+            self.insert(key, x);
+        }
+    }
+    pub fn classes(&self) -> Classes {
+        let mut sum = [0.; 5];
+        for &(_, x) in &self.0 {
+            add(&mut sum, x);
+        }
+        sum
+    }
+    // Subtract exactly the mass delivered, including a complete withdrawal.
+    fn withdraw(&mut self, fractions: Classes) -> Self {
+        let mut out = Self::default();
+        for (key, mass) in &mut self.0 {
+            let taken = std::array::from_fn(|k| mass[k] * fractions[k]);
+            for (m, x) in mass.iter_mut().zip(taken) {
+                *m -= x;
+            }
+            out.insert(*key, taken);
+        }
+        self.0.retain(|(_, m)| *m != [0.; 5]);
+        out
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct Crossing {
+    at_s: f64,
+    volume: f64,
+    duration: f64,
+    slope: f64,
+    load: Load,
+}
+
+#[derive(Default, Clone, Debug, PartialEq)]
+pub(crate) struct State {
+    mobile: [Load; CELLS],
+    // Deposits are final soil additions as in hillslope SLOSS. There is
+    // no separate erodible channel bed or remobilization debit here.
+    bed: Classes,
+    transit: Vec<Crossing>,
+}
+
+impl State {
+    fn inventory(&self) -> Load {
+        let mut sum = Load::default();
+        for x in &self.mobile {
+            sum.mix(x);
+        }
+        sum
+    }
+    pub fn unfinished(&self) -> bool {
+        !self.transit.is_empty() || self.mobile.iter().any(|x| !x.0.is_empty())
+    }
+    pub fn stocks(&self) -> (Classes, Classes, Classes) {
+        let mut pending = [0.; 5];
+        for x in &self.transit {
+            add(&mut pending, x.load.classes());
+        }
+        (self.inventory().classes(), pending, self.bed)
+    }
+}
+
+// The daily WQ exchange uses the same source-resolved transfers as the
+// mineral balance, including material that settles after the report.
+#[derive(Default)]
+pub(crate) struct Exchange {
+    pub accepted: Load,
+    pub deposited: Load,
+    pub exported: Load,
+    pub opening: Load,
+    pub closing: Load,
+    pub pending: Load,
+    pub closing_water_m3: f64,
+}
+
+#[derive(Default, Debug, PartialEq)]
+struct Budget {
+    accepted: Classes,
+    interrill: Classes,
+    rill: Classes,
+    deposited: Classes,
+    exported: Classes,
+    shear: f64,
+    capacity: f64,
+}
+
+impl Budget {
+    fn check(&self, opening: Classes, closing: Classes, terms: usize) -> Result<(), String> {
+        for k in 0..5 {
+            let supply = opening[k] + self.accepted[k] + self.interrill[k] + self.rill[k];
+            let spent = closing[k] + self.deposited[k] + self.exported[k];
+            // Per strip and source: two mixes, settling, advection, and
+            // the independent sums over the five stocks and fluxes.
+            let tol = (16 * terms) as f64 * f64::EPSILON * supply.max(spent);
+            if !spent.is_finite() || !supply.is_finite() || (supply - spent).abs() > tol {
+                return Err(format!(
+                    "sediment class {}: supply {supply} kg, accounted {spent} kg",
+                    k + 1
+                ));
+            }
+        }
+        Ok(())
+    }
+    fn accumulate(&mut self, b: &Budget) {
+        add(&mut self.accepted, b.accepted);
+        add(&mut self.interrill, b.interrill);
+        add(&mut self.rill, b.rill);
+        add(&mut self.deposited, b.deposited);
+        add(&mut self.exported, b.exported);
+        self.shear = self.shear.max(b.shear);
+        self.capacity = self.capacity.max(b.capacity);
+    }
+}
+
+struct Physics {
+    particles: [ErosionParticleClass; 5],
+    cover: ErosionRillCoverInputs,
+    delivery: InterrillDelivery,
+    slopes: [f64; CELLS],
+    sand: f64,
+    spacing: f64,
+    width: f64,
+    area: f64,
+    critical: f64,
+    kr: f64,
+    ki: f64,
+    temporary: bool,
+}
+
+impl Physics {
+    fn new(
+        plane: &SlopeOfe,
+        soil: &SoilOfe,
+        ini: &InitialCroplandData,
+        day: &Daily,
+    ) -> Result<Self, DirectRuntimeError> {
+        let s = &day.surface;
+        let particles = particles(&day.top)?;
+        let adj = factors(day, soil)?;
+        let slopes = std::array::from_fn(|i| {
+            if day.contour.is_some() {
+                return f64::from(s.slope);
+            }
+            let points = &plane.points;
+            let x = (i as f64 + 0.5) / CELLS as f64 * points.last().unwrap().xinput;
+            let j = points
+                .partition_point(|p| p.xinput < x)
+                .clamp(1, points.len() - 1);
+            let (a, b) = (&points[j - 1], &points[j]);
+            a.slpinp + (b.slpinp - a.slpinp) * (x - a.xinput) / (b.xinput - a.xinput)
+        });
+        Ok(Self {
+            particles,
+            cover: ErosionRillCoverInputs {
+                rilcov: s.rill_cover.into(),
+                canhgt_m: day.post_growth_canopy_height_m.into(),
+                hmax_m: s.max_height_m.into(),
+                flivmx: s.max_live_friction.into(),
+            },
+            delivery: erosion_interrill_delivery(true, s.roughness_m.into(), &particles)?,
+            slopes,
+            sand: day.top.sand.into(),
+            spacing: day.contour.map_or(s.rill_spacing_m, |c| c.spacing).into(),
+            width: plane.fwidth,
+            area: f64::from(plane.fwidth as f32 * plane.slplen as f32),
+            critical: soil.shcrit * adj.tcadjf,
+            kr: if day.surface_frozen {
+                0.
+            } else {
+                soil.kr * adj.kradjf
+            },
+            ki: soil.ki * adj.kiadjf * f64::from(day.nozzle_energy),
+            temporary: ini.rtyp == 1,
+        })
+    }
+
+    fn accept(&self, packet: &Crossing, top: &mut f64) -> Result<(), String> {
+        // SHEART sees discharge per receiving rill, even for unequal widths.
+        erosion_sheart(
+            packet.volume / packet.duration / self.width * self.spacing,
+            packet.slope,
+            &self.cover,
+            top,
+            self.spacing,
+            self.temporary,
+        )
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+    }
+
+    // Integrate Kr (tau - tau_c) (1 - G/Tc) over a mixed volume with
+    // constant hydraulics. Capacity here is kg suspended at Tc/Q.
+    fn rill(&self, tau: f64, capacity: f64, load: f64, wetted: f64, dt: f64) -> f64 {
+        if tau <= self.critical || load >= capacity {
+            return 0.;
+        }
+        let potential = self.kr * (tau - self.critical) * wetted * dt;
+        (capacity - load) * -(-potential / capacity).exp_m1()
+    }
+
+    fn cell(
+        &self,
+        i: usize,
+        water: Strip,
+        step: &Step,
+        width: f64,
+        stock: &mut Load,
+        source: Source,
+        budget: &mut Budget,
+        exchange: &mut Exchange,
+        gross: &mut [f64; 2],
+    ) -> Result<Load, DirectRuntimeError> {
+        let area = self.area / CELLS as f64;
+        let volume = area * water.mobile;
+        let q = water.out * area / step.dt;
+        let mut capacity = 0.;
+        let mut shares = [0.; 5];
+        let mut tau = 0.;
+        let mut wetted = 0.;
+        let mut inter = 0.;
+        if q > 0. {
+            let slope = self.slopes[i];
+            let h = erosion_rill_hydraulics(
+                q / self.width * self.spacing,
+                &ErosionShearSlopes {
+                    cnslp: slope,
+                    slpend: slope,
+                },
+                &self.cover,
+                width,
+                self.spacing,
+                self.temporary && width == 0.,
+            )?;
+            tau = h.shrsol_pa;
+            let (tc, mix) = erosion_yalin_with_class_shares(tau, &self.particles, self.sand)?;
+            let fraction = h.width_m / self.spacing;
+            wetted = area * fraction;
+            let rate = tc * self.width * fraction;
+            capacity = rate / q * volume;
+            shares = mix;
+            budget.shear = budget.shear.max(tau);
+            budget.capacity = budget.capacity.max(rate);
+            // PARAM's qi is the *local* rain excess feeding this strip,
+            // excluding accepted runon and old mobile water.
+            if step.rain_rate > 0. && water.spill > 0. {
+                inter = erosion_detinr(
+                    self.ki,
+                    1.,
+                    step.rain_rate,
+                    water.spill,
+                    step.dt,
+                    self.delivery.ratio,
+                    self.spacing,
+                    h.width_m,
+                )? * wetted
+                    * step.dt;
+            }
+        }
+        let splash = self.delivery.fractions.map(|f| f * inter);
+        add(&mut budget.interrill, splash);
+        stock.insert(source, splash);
+        let available = stock.classes();
+        let rill = self.rill(tau, capacity, total(available), wetted, step.dt);
+        let detached = self.particles.map(|p| p.frac * rill);
+        add(&mut budget.rill, detached);
+        gross[0] += (inter + rill) / self.width;
+
+        // ENRICH uses class settling speed and capacity shares. Relax
+        // overloaded suspension over the actual wet depth V/A. Infiltration
+        // removes no minerals. A stranded load deposits in its own strip.
+        let fraction = if volume == 0. {
+            [1.; 5]
+        } else if total(available) > capacity {
+            let beta = if step.rain_rate > 0. { 0.5 } else { 1. };
+            std::array::from_fn(|k| {
+                if available[k] == 0. {
+                    return 0.;
+                }
+                let surplus = (1. - capacity * shares[k] / available[k]).max(0.);
+                surplus * -(-beta * self.particles[k].fall_m_s * wetted * step.dt / volume).exp_m1()
+            })
+        } else {
+            [0.; 5]
+        };
+        let deposit = stock.withdraw(fraction);
+        exchange.deposited.mix(&deposit);
+        let settled = deposit.classes();
+        add(&mut budget.deposited, settled);
+        gross[1] -= total(settled) / self.width;
+        stock.insert(source, detached);
+        Ok(if water.out > 0. {
+            stock.withdraw([water.out / water.mobile; 5])
+        } else {
+            Load::default()
+        })
+    }
+}
+
+impl State {
+    // A neighbor's discharge enters *after* this strip advances. The
+    // receiving OFE, by contrast, accepts a shared-face crossing at start.
+    fn advance(
+        &mut self,
+        physics: &Physics,
+        step: &Step,
+        source: Source,
+        widths: (f64, f64),
+        arrivals: &[Crossing],
+        exchange: &mut Exchange,
+        gross: &mut [[f64; 2]],
+    ) -> Result<(Budget, Load), String> {
+        let opening = self.inventory();
+        let mut budget = Budget::default();
+        for a in arrivals {
+            self.mobile[0].mix(&a.load);
+            exchange.accepted.mix(&a.load);
+            add(&mut budget.accepted, a.load.classes());
+        }
+        let mut moving = Load::default();
+        for (i, (cell, water)) in self.mobile.iter_mut().zip(step.strips).enumerate() {
+            let out = physics
+                .cell(
+                    i,
+                    water,
+                    step,
+                    if i == 0 && source.0 > 1 && widths.1 > 0. {
+                        widths.1
+                    } else {
+                        widths.0
+                    },
+                    cell,
+                    source,
+                    &mut budget,
+                    exchange,
+                    &mut gross[i],
+                )
+                .map_err(|e| format!("{e} at strip {}, time {} s", i + 1, step.end))?;
+            cell.mix(&moving);
+            moving = out;
+        }
+        budget.exported = moving.classes();
+        exchange.exported.mix(&moving);
+        let closing = self.inventory();
+        let terms = CELLS * (1 + opening.0.len() + closing.0.len() + arrivals.len());
+        budget.check(opening.classes(), closing.classes(), terms)?;
+        add(&mut self.bed, budget.deposited);
+        Ok((budget, moving))
+    }
+
+    fn receive(&mut self, incoming: Vec<Crossing>) -> Vec<Crossing> {
+        let mut due = std::mem::take(&mut self.transit);
+        for mut packet in incoming {
+            if packet.at_s == 24. * HOUR {
+                packet.at_s = 0.;
+                self.transit.push(packet);
+            } else {
+                due.push(packet);
+            }
+        }
+        due
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Chain {
+    departing: Vec<Crossing>,
+    pub exchange: Exchange,
+    pub hourly_kg: [f64; 24],
+    opening_kg: f64,
+    closing_kg: f64,
+    updates: usize,
+}
+
+impl Chain {
+    // Paired HBP 2.1 requires det - dep = export and has no mobile-stock
+    // field. Recognize detachment there when material finishes its trip
+    // (deposits or exits). The physical daily gross stays in Parquet.
+    pub fn completed(&self, det: f64, dep: f64) -> Result<f64, String> {
+        let recognized = det + self.opening_kg - self.closing_kg;
+        let completed = dep + self.hourly_kg.iter().sum::<f64>();
+        let scale = det + self.opening_kg + self.closing_kg + completed;
+        let bound = (16 * self.updates + 24) as f64 * f64::EPSILON * scale;
+        if (recognized - completed).abs() > bound {
+            return Err(format!(
+                "timed hillslope mass imbalance: {recognized} vs {completed} kg"
+            ));
+        }
+        // Sum the two nonnegative fates to avoid cancellation on days
+        // when virtually all newly detached material remains suspended.
+        Ok(completed)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn route(
+        &mut self,
+        source: Source,
+        state: &mut State,
+        plane: &SlopeOfe,
+        soil: &SoilOfe,
+        ini: &InitialCroplandData,
+        day: &Daily,
+        flow: &Flow,
+        history: &History,
+        top_width: &mut f64,
+        trace: bool,
+    ) -> Result<(f32, f64, Option<Boundary>), String> {
+        let p = Physics::new(plane, soil, ini, day).map_err(|e| e.to_string())?;
+        let (mobile, pending, _) = state.stocks();
+        self.opening_kg += total(mobile) + total(pending);
+        self.updates += CELLS * (1 + history.steps.len());
+        let due = state.receive(std::mem::take(&mut self.departing));
+        // The water solver combines simultaneous midnight direct and
+        // return volumes into one opening intake. Check every subsequent
+        // acceptance at its exact endpoint too, before processing any load.
+        let mut packets = due.iter().peekable();
+        for water in &history.intake {
+            let volume = if water.at_s == 0. {
+                let mut opening = 0.;
+                while let Some(a) = packets.next_if(|a| a.at_s == 0.) {
+                    opening += a.volume;
+                }
+                opening
+            } else {
+                packets
+                    .next_if(|a| a.at_s == water.at_s)
+                    .map_or(0., |a| a.volume)
+            };
+            if volume != water.volume() {
+                return Err(format!(
+                    "sediment intake {volume} m³ differs from water {} m³ at {} s",
+                    water.volume(),
+                    water.at_s
+                ));
+            }
+        }
+        if packets.next().is_some() {
+            return Err("sediment crossing without accepted water".into());
+        }
+        self.hourly_kg = [0.; 24];
+        self.exchange = Exchange {
+            opening: state.inventory(),
+            ..Default::default()
+        };
+        let mut gross = vec![[0.; 2]; CELLS];
+        let mut width = day.surface.rill_width_m;
+        let mut next = 0;
+        let mut steps = history.steps.iter().peekable();
+        let mut daily = Budget::default();
+        let mut peak_shear = 0_f64;
+        let mut intensity = 0.;
+        let mut wet_hours = 0;
+        let grade = f64::from(day.surface.slope);
+        let slopes = ErosionShearSlopes {
+            cnslp: grade,
+            slpend: if day.contour.is_some() {
+                grade
+            } else {
+                plane.points.last().unwrap().slpinp
+            },
+        };
+        for h in 0..24 {
+            let end = (h + 1) as f64 * HOUR;
+            let opening = state.inventory().classes();
+            let first = next;
+            let mut hour = Budget::default();
+            let mut count = 0;
+            let mut accepted = 0.;
+            let mut volume = 0.;
+            let prior = (width, *top_width);
+            while let Some(step) = steps.next_if(|s| s.end <= end) {
+                count += 1;
+                let begin = next;
+                while let Some(a) = due.get(next).filter(|a| a.at_s <= step.start) {
+                    if a.at_s != step.start {
+                        return Err(format!(
+                            "missed crossing at {} s before {} s",
+                            a.at_s, step.start
+                        ));
+                    }
+                    accepted += a.volume;
+                    p.accept(a, top_width)?;
+                    next += 1;
+                }
+                let (balance, load) = state.advance(
+                    &p,
+                    step,
+                    source,
+                    (width.into(), *top_width),
+                    &due[begin..next],
+                    &mut self.exchange,
+                    &mut gross,
+                )?;
+                hour.accumulate(&balance);
+                let direct = step.strips[CELLS - 1].out / CELLS as f64 * p.area;
+                if direct > 0. {
+                    volume += direct;
+                    self.departing.push(Crossing {
+                        at_s: step.end,
+                        volume: direct,
+                        duration: step.dt,
+                        slope: slopes.slpend,
+                        load,
+                    });
+                }
+            }
+            // Retain the hourly Gilley width clock used by the water
+            // calculation. Update at hour close so no earlier
+            // strip uses the width from a later discharge.
+            let hydraulic_length = day.contour.map_or(plane.slplen, |c| f64::from(c.length));
+            let q = flow.water[h] * hydraulic_length / HOUR;
+            if q > 0. {
+                let r = erosion_rill_hydraulics(
+                    q * p.spacing,
+                    &slopes,
+                    &p.cover,
+                    width.into(),
+                    p.spacing,
+                    p.temporary,
+                )
+                .map_err(|e| e.to_string())?;
+                width = r.width_m as f32;
+                peak_shear = peak_shear.max(r.shrsol_pa);
+            }
+            // WATBAL saturation return originates at the toe. It has
+            // traversed no erodible strip on this OFE. Its first erosive
+            // contact is the next OFE after the hour closes.
+            let returned = history.returns_m3[h];
+            if returned > 0. {
+                volume += returned;
+                self.departing.push(Crossing {
+                    at_s: end,
+                    volume: returned,
+                    duration: HOUR,
+                    slope: slopes.slpend,
+                    load: Load::default(),
+                });
+            }
+            if (volume - flow.water[h] * p.area).abs()
+                > (self.departing.len() + CELLS) as f64 * f64::EPSILON * volume
+            {
+                return Err(format!(
+                    "hour {} sediment carrier differs from water",
+                    h + 1
+                ));
+            }
+            self.hourly_kg[h] = total(hour.exported);
+            if flow.excess[h] > 0. {
+                wet_hours += 1;
+                intensity += flow.rain[h] / HOUR;
+            }
+            if trace
+                && (first < next
+                    || volume > 0.
+                    || total(opening) > 0.
+                    || total(hour.interrill) > 0.)
+            {
+                let closing = state.inventory().classes();
+                eprintln!(
+                    "sediment ofe={} hour={} accepted_m3={accepted} outlet_m3={volume} steps={count} first_in_s={:?} opening_kg={opening:?} accepted_kg={:?} interrill_kg={:?} rill_kg={:?} deposited_kg={:?} exported_kg={:?} closing_kg={closing:?} max_shear_pa={} critical_pa={} max_capacity_kg_s={} initial_rill_m={} initial_top_m={} rill_m={width} top_m={top_width}",
+                    source.0,
+                    h + 1,
+                    due[first..next].first().map(|a| a.at_s),
+                    hour.accepted,
+                    hour.interrill,
+                    hour.rill,
+                    hour.deposited,
+                    hour.exported,
+                    hour.shear,
+                    p.critical,
+                    hour.capacity,
+                    prior.0,
+                    prior.1
+                );
+            }
+            daily.accumulate(&hour);
+        }
+        if next != due.len() || steps.next().is_some() {
+            return Err("unconsumed sediment interval".into());
+        }
+        self.exchange.closing = state.inventory();
+        for crossing in &state.transit {
+            self.exchange.pending.mix(&crossing.load);
+        }
+        let (mobile, pending, _) = state.stocks();
+        self.closing_kg += total(mobile) + total(pending);
+        let kg = total(daily.exported);
+        let det = total(daily.interrill) + total(daily.rill);
+        let dep = total(daily.deposited);
+        if peak_shear == 0. && det + dep == 0. {
+            return Ok((width, 0., None));
+        }
+        let fractions = if kg > 0. {
+            daily.exported.map(|m| m / kg)
+        } else {
+            [0.; 5]
+        };
+        let enrichment = if kg > 0. {
+            let clay = f64::from(day.top.clay);
+            let input = Wave1EnrichmentInputs {
+                classes: p.particles,
+                fidel: p.delivery.fractions,
+                tcf1: [0.; 5],
+                ssasol: erosion_surface_soil_ssa(
+                    p.sand,
+                    1. - p.sand - clay,
+                    clay,
+                    day.top.organic.into(),
+                )
+                .map_err(|e| e.to_string())?,
+                inflow_fractions: Some(fractions),
+            };
+            // The blend is already resolved by source and class. Use the
+            // terminal ENRICH evaluation with no further detachment.
+            let mut e = Wave1EnrichmentState::initialize(&input, true, true, 1.);
+            e.terminal(&input, 0., 1., true)
+                .map_err(|e| e.to_string())?;
+            e.enrichment_ratio.unwrap()
+        } else {
+            0.
+        };
+        let friction = f64::from(crate::event::rill_friction(&day.surface));
+        let boundary = Boundary {
+            fractions,
+            det,
+            dep,
+            gross,
+            slopes,
+            friction,
+            enrichment,
+            radius: peak_shear * friction / (1.11 * 9810. * grade),
+            intensity_m_s: intensity / f64::from(wet_hours.max(1)),
+            interrill_kg_m2: total(daily.interrill) / p.area,
+            // Only the legacy steady route reads the polynomials.
+            loads: vec![],
+            load_scale_kg_m: 0.,
+            shear: (0., 0., 0.),
+            transport: (0., 0., 0.),
+        };
+        Ok((width, kg / p.width, Some(boundary)))
+    }
+}
+
+#[cfg(test)]
+mod tests;
