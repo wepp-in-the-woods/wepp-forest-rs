@@ -69,7 +69,16 @@ and [WEPPpy readback](../docs/work-packages/20261214_direct_parquet/package.md#r
 Record the exact inputs, source revisions and results in the notes, linking
 long tables or traces to their work packages.
 
-## Run in a container
+## Optional reproducibility container
+
+For routine use, [build and run WEPP-Forest directly](../README.md#run-it).
+WEPP-Forest does not require Docker.
+
+Section 2 of the NASA ROSES project's Open Science and Data Management Plan
+commits to providing containerized environments for reproducibility. We
+provide this Docker recipe so researchers can repeat a run with the same
+compiler and Linux environment. See the [project plan](../docs/software-management.md)
+for the award context.
 
 The [Dockerfile](Dockerfile) pins the Rust builder and Debian runtime by
 digest. From a clean checkout on Linux with Docker, build the CLI and
