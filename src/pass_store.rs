@@ -369,6 +369,110 @@ mod tests {
     use super::*;
 
     #[test]
+    fn small_grand_lake_event_reaches_the_inlet() {
+        use openwepp_input_contract::parsers::hbp::EventLayout;
+        use wepp_forest_rs::{
+            continuous::{Output, run_output},
+            runfile::Watershed,
+        };
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let cases = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/run-files");
+        let read = |name: &str| std::fs::read_to_string(cases.join(name)).unwrap();
+        let hill = dir.join("p1.run.toml");
+        let text = read("p1.run.toml").replace(
+            "../delicate-game",
+            cases.join("../delicate-game").to_str().unwrap(),
+        );
+        let mut rows = read("p1.cli")
+            .lines()
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        rows[15] = rows[15].replacen("80.0", "30.0", 1);
+        std::fs::write(dir.join("p1.cli"), rows.join("\n") + "\n").unwrap();
+        std::fs::write(dir.join("pw0.str"), read("pw0.str")).unwrap();
+        let deck = cases.join("pw0.run.toml");
+        let inputs = Watershed::read(&deck).unwrap().inputs;
+        std::fs::create_dir(dir.join("output")).unwrap();
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .build()
+            .unwrap();
+        let calendar = (1..=365).map(|j| (1, j)).collect::<Vec<_>>();
+        for (mode, layout, hourly) in [
+            (Output::Pass(1), EventLayout::HourlySurfaces, true),
+            (Output::ForestPass(1), EventLayout::ForestSources, true),
+            (Output::Pass(1), EventLayout::HourlySurfaces, false),
+        ] {
+            std::fs::write(
+                &hill,
+                if hourly {
+                    text.clone()
+                } else {
+                    text.replace("\"hourly\"", "\"daily\"")
+                },
+            )
+            .unwrap();
+            let mut pass = Vec::new();
+            run_output(&hill, None, mode, &mut pass).unwrap();
+            std::fs::write(dir.join("output/H1.hbp"), pass).unwrap();
+            let network = Network::open(&dir.join("pw0.run.toml"), &inputs, layout).unwrap();
+            let (mut store, profile) =
+                PassStore::open(&network, &calendar, &pool, dir, SedimentMode::Auto).unwrap();
+            let mut daily = Vec::new();
+            run_output(&hill, None, Output::Daily, &mut daily).unwrap();
+            let daily = String::from_utf8(daily).unwrap();
+            for (i, line) in daily.lines().skip(1).enumerate() {
+                store.start_day(i).unwrap();
+                let flow = store.inflow(0, i);
+                let r = line
+                    .split(',')
+                    .map(|v| v.parse::<f64>().unwrap())
+                    .collect::<Vec<_>>();
+                let vol = r[15] * 372.4 * 248.9 / 1000.;
+                let kg = r[17] * 372.4;
+                if i == 0 && hourly {
+                    assert!(vol > 0. && r[15] < 1. && kg > 0.);
+                }
+                let close = |a: f64, b: f64| {
+                    assert!(
+                        (a - b).abs() <= 0.5e-9 + 8. * f64::from(f32::EPSILON) * b,
+                        "day {}: {a} vs {b}",
+                        i + 1
+                    )
+                };
+                close(flow.surface.into(), vol);
+                close(flow.lateral.into(), r[6] * 372.4 * 248.9 / 1000.);
+                close(flow.classes.iter().sum(), kg);
+                if vol > 0. {
+                    assert!(flow.peak.is_finite() && flow.peak > 0.);
+                    assert!(store.get(0, i).hours.is_finite());
+                    if profile == SedimentMode::Hourly {
+                        let water = flow.hourly.unwrap();
+                        let weights = store.weights(0, i).unwrap();
+                        close(water[0].into(), vol);
+                        assert_eq!(&water[1..], &[0.; 23]);
+                        assert_eq!(weights[0], 1.);
+                        assert_eq!(&weights[1..], &[0.; 23]);
+                        // First-hour SLOSS mixture. Both coarsest classes
+                        // have zero export for this storm.
+                        for (mass, fraction) in flow.classes.into_iter().zip([
+                            0.14896052010685482,
+                            0.5212096226035714,
+                            0.32982985728957387,
+                            0.,
+                            0.,
+                        ]) {
+                            close(mass, fraction * kg);
+                        }
+                    }
+                } else {
+                    assert_eq!(flow.classes, [0.; 5]);
+                }
+            }
+        }
+    }
+    #[test]
     fn spilled_event_preserves_source_weights_timing_and_routing_precision() {
         use openwepp_input_contract::parsers::hbp::HbpLatestEventPayload;
         let sources = std::array::from_fn(|i| (i + 1) as f64);
@@ -431,10 +535,8 @@ mod tests {
         assert_eq!(source.weights, std::array::from_fn(|i| (i + 4) as f32));
     }
 
-    #[test]
-    fn paired_timing_checks_the_hbp_ledger_before_selecting_weights() {
-        use openwepp_input_contract::parsers::hbp::HbpLatestEventPayload;
-        let mut e = HbpLatestEventPayload {
+    fn paired_event() -> openwepp_input_contract::parsers::hbp::HbpLatestEventPayload {
+        openwepp_input_contract::parsers::hbp::HbpLatestEventPayload {
             calendar_year: 2000,
             julian_day: 1,
             sim_year_index: 1,
@@ -454,7 +556,64 @@ mod tests {
             particle_flow_fraction: vec![0.2; 5],
             hourly_runoff_volume_m3: vec![0.; 24],
             hourly_sediment_mass_kg: vec![0.; 24],
+        }
+    }
+
+    #[test]
+    fn moving_the_date_cut_preserves_both_inlet_hours() {
+        let pulses = [(22, 2), (23, 1), (0, 1)];
+        let mut shard = Shard {
+            minor: 1,
+            area_m2: 1000.,
+            days: Vec::new(),
         };
+        let calendar = [(2000, 1), (2000, 2), (2000, 3)];
+        for ((start, count), (_, date)) in pulses.into_iter().zip(calendar) {
+            let mut e = paired_event();
+            e.julian_day = date;
+            e.duration_seconds = 3600. * count as f64;
+            e.peak_runoff_m3_s = 0.75 / 3600.;
+            e.runoff_volume_m3 = 0.75 * count as f64;
+            e.subsurface_flow_volume_m3 = 0.006 * count as f64;
+            e.total_detachment_kg = 1.5 * count as f64;
+            e.total_deposition_kg = 0.;
+            e.sediment_concentration_kg_m3.fill(0.4);
+            e.hourly_runoff_volume_m3[start..start + count].fill(0.75);
+            e.hourly_sediment_mass_kg[start..start + count].fill(1.5);
+            shard.days.push(HbpLatestEventState::EventPayload(e));
+        }
+        let (area, data, timing) = pack(shard, &calendar, SedimentMode::Hourly).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let mut records = Window::new(1, 3, 1, dir.path()).unwrap();
+        records.put(0, &data).unwrap();
+        let mut weights = Window::new(1, 3, 1, dir.path()).unwrap();
+        weights.put(0, &timing).unwrap();
+        let mut store = PassStore {
+            areas: vec![area],
+            days: 3,
+            records,
+            weights: Some(weights),
+        };
+        for (i, (start, count)) in pulses.into_iter().enumerate() {
+            store.start_day(i).unwrap();
+            let hill = store.inflow(0, i);
+            assert_eq!(hill.surface, 0.75 * count as f32);
+            assert_eq!(hill.slow(), 0.006 * count as f32);
+            let water = hill.hourly.unwrap();
+            for h in 0..24 {
+                let wet = (start..start + count).contains(&h);
+                assert_eq!(water[h], if wet { 0.75 } else { 0. });
+                for mass in hill.classes {
+                    let arrival = mass * store.weights(0, i).unwrap()[h];
+                    assert!((arrival - if wet { 0.3 } else { 0. }).abs() <= f64::EPSILON * mass);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn paired_timing_checks_the_hbp_ledger_before_selecting_weights() {
+        let mut e = paired_event();
         e.hourly_runoff_volume_m3[..2].copy_from_slice(&[3., 1.]);
         e.hourly_sediment_mass_kg[1] = 2.;
         let event = HbpLatestEventState::EventPayload(e.clone());

@@ -418,6 +418,115 @@ fn mr08_connected_dry_date() {
 }
 
 #[test]
+fn small_recession_arrives_in_the_first_dry_hour() {
+    use openwepp_input_contract::parsers::hbp::{self, EventLayout, HbpLatestEventState as Event};
+    use wepp_forest_rs::continuous::{Output, run_output};
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let mut events = deck(dir, false, false).replace(STORM, "");
+    writeln!(events,"\n[[inputs.rain_events]]\nstart_day = 59\nstart_s = 84600\nduration_s = 1800\ndepth_mm = 25").unwrap();
+    let (csv, _) = run(dir, &events, &[]);
+    let mut pass = Vec::new();
+    run_output(&dir.join("hill.run.toml"), None, Output::Pass(1), &mut pass).unwrap();
+    let mut wet = Vec::new();
+    hbp::visit_hbp_days_with_event_layout(
+        &pass,
+        &dir.join("H1.hbp"),
+        hbp::HbpParseOptions {
+            expected_hillslope_id: Some(1),
+        },
+        EventLayout::HourlySurfaces,
+        |record| {
+            let Event::EventPayload(e) = record else {
+                return;
+            };
+            let day = e.julian_day;
+            wet.push(day);
+            let r = row(&csv, &format!("1,1,{day},"));
+            assert!(r[15] > 0. && r[15] < 1. && r[17] > 0.);
+            if day == 60 {
+                assert_eq!(r[3], 0.);
+            }
+            let vol = r[15] * 372.4 * 248.9 / 1000.;
+            let kg = r[17] * 372.4;
+            for h in 0..24 {
+                let v = e.hourly_runoff_volume_m3[h];
+                let m = e.hourly_sediment_mass_kg[h];
+                if (day, h) == (59, 23) || (day, h) == (60, 0) {
+                    assert!((v - vol).abs() <= 8. * f64::from(f32::EPSILON) * vol);
+                    assert!((m - kg).abs() <= 8. * f64::EPSILON * kg);
+                } else {
+                    assert_eq!((v, m), (0., 0.));
+                }
+            }
+        },
+    )
+    .unwrap();
+    assert_eq!(wet, [59, 60]);
+}
+
+// Compare the emitted pass to independent terminal OFE depths and loads,
+// including any dry-day tail, the leap day slot and the final common year.
+fn check_terminal_pass(dir: &Path, csv: &str, width: f64) {
+    use openwepp_input_contract::parsers::hbp::{self, EventLayout};
+    use wepp_forest_rs::{
+        continuous::{Output, run_output},
+        pass_day::HillDay,
+    };
+    let mut buf = Vec::new();
+    run_output(&dir.join("hill.run.toml"), None, Output::Pass(1), &mut buf).unwrap();
+    let mut rows = csv.lines().filter(|line| line.starts_with("2,"));
+    let mut count = 0;
+    hbp::visit_hbp_days_with_event_layout(
+        &buf,
+        &dir.join("H1.hbp"),
+        hbp::HbpParseOptions {
+            expected_hillslope_id: Some(1),
+        },
+        EventLayout::HourlySurfaces,
+        |record| {
+            let (date, hill) = HillDay::decode(&record).unwrap();
+            count += 1;
+            if date == (2021, 366) {
+                assert_eq!((hill.surface, hill.slow(), hill.classes), (0., 0., [0.; 5]));
+                return;
+            }
+            let row = rows
+                .next()
+                .unwrap()
+                .split(',')
+                .map(|x| x.parse::<f64>().unwrap())
+                .collect::<Vec<_>>();
+            assert_eq!(date, (2019 + row[1] as i32, row[2] as u16));
+            let vol = row[15] * width * 10. / 1000.;
+            let kg = row[17] * width;
+            let eps = 8. * f64::from(f32::EPSILON);
+            assert!((f64::from(hill.surface) - vol).abs() <= eps * vol + 0.5e-9);
+            assert!(
+                (hill.classes.iter().sum::<f64>() - kg).abs()
+                    <= eps * kg + if vol > 0. { 0.5e-9 * kg / vol } else { 0. }
+            );
+            if vol > 0. {
+                let hours = hill.hourly.unwrap();
+                assert!(
+                    (f64::from(hours.iter().sum::<f32>()) - vol).abs()
+                        <= 24. * f64::from(f32::EPSILON) * vol + 0.5e-9
+                );
+                if matches!(date, (2020, 366) | (2021, 365)) {
+                    assert!(hours[23] > 0.);
+                }
+                if date == (2021, 1) {
+                    assert!(hours[0] > 0.);
+                }
+            }
+        },
+    )
+    .unwrap();
+    assert_eq!(count, 732);
+    assert!(rows.next().is_none());
+}
+
+#[test]
 fn mr08_year_end_acceptance_and_unfinished_last_transfer() {
     let tmp = tempfile::tempdir().unwrap();
     let mut events = deck(tmp.path(), true, false);
@@ -452,6 +561,7 @@ fn mr08_year_end_acceptance_and_unfinished_last_transfer() {
         (x + exported - received - transit(&jan)).abs()
             <= 8. * f64::from(f32::EPSILON) * (x + exported)
     );
+    check_terminal_pass(tmp.path(), &csv, 10.);
     assert_eq!(csv.lines().count(), 1463);
 }
 
@@ -466,6 +576,7 @@ fn mr08_unequal_widths_transfer_volume_and_report_profile_depth() {
     .unwrap();
     writeln!(events,"\n[[inputs.rain_events]]\nstart_day = 59\nstart_s = 84600\nduration_s = 1800\ndepth_mm = 80").unwrap();
     let (csv, trace) = run(tmp.path(), &events, &["--trace", "1", "59"]);
+    check_terminal_pass(tmp.path(), &csv, 4.);
     let donor = row(&csv, "1,1,59,");
     let receiver = row(&csv, "2,1,59,");
     let carried = classes(surface_report(&trace, 2), "transit_kg")

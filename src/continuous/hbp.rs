@@ -60,16 +60,12 @@ fn crc(b: &[u8]) -> u32 {
     !b.iter()
         .fold(!0u32, |c, &x| TABLE[((c as u8) ^ x) as usize] ^ (c >> 8))
 }
+// PS02 SI depth, volume and gross sediment fields use signed
+// integers with nine decimal places. Hourly arrays remain binary64.
+const QUANTUM: f64 = 1e-9;
 fn scaled(v: f64) -> i64 {
     assert!(v.is_finite() && v.abs() < 9.22e9);
-    (v / 1e-9).round() as i64
-}
-// WSHPAS tests a 1 mm depth over the effective flow length. WATBAL's
-// whole-hillslope Q can be smaller when only downstream OFEs contribute.
-// Forest does not document the basis for the 1 mm reporting threshold.
-pub(super) fn surface_event(runoff_m: f32) -> bool {
-    const PASS_MIN_RUNOFF_M: f32 = 0.001;
-    runoff_m >= PASS_MIN_RUNOFF_M
+    (v / QUANTUM).round() as i64
 }
 
 pub(super) struct Record {
@@ -169,16 +165,20 @@ pub(super) struct Writer {
     directory: Bytes,
     raw: Bytes,
     blocks: Vec<(Bytes, u32, u32)>,
+    // Diagnostics only. Never accumulate sub-quantum flux into a later day.
+    omitted_m3: [f64; 4],
+    omitted_kg: [f64; 5],
 }
+fn event_kind(surface: bool, slow: bool) -> u8 {
+    if surface { 2 } else { u8::from(slow) }
+}
+
 impl Record {
     pub(super) fn kind(&self) -> u8 {
-        if self.flux.surface > 0. {
-            2
-        } else if self.flux.lateral > 0. || self.tile_volume > 0. {
-            1
-        } else {
-            0
-        }
+        event_kind(
+            self.flux.surface > 0.,
+            self.flux.lateral > 0. || self.tile_volume > 0.,
+        )
     }
     // SC-INFILE-HBP-001 section 8.5 uses the equivalent rectangle for hourly events.
     pub(super) fn peak(&self) -> f64 {
@@ -210,7 +210,42 @@ impl Writer {
 
     pub fn append(&mut self, r: &Record, state: &[u8], first: i32, slot: u16) -> io::Result<()> {
         let year = (r.year - first + 1) as u32;
-        let kind = if slot != r.day { 0 } else { r.kind() };
+        // Only the binary format rounds. Never write an EVENT with
+        // zero stored volume, or charge an omitted quantity to tomorrow.
+        let surface = scaled(r.flux.surface.into());
+        let lateral = scaled(r.flux.lateral.into());
+        let tile = scaled(r.tile_volume.into());
+        let padding = slot != r.day;
+        let kind = if padding {
+            0
+        } else {
+            event_kind(surface > 0, lateral > 0 || tile > 0)
+        };
+        if !padding {
+            for (sum, volume) in self.omitted_m3.iter_mut().zip([
+                r.flux.surface,
+                r.flux.lateral,
+                r.tile_volume,
+                r.flux.base,
+            ]) {
+                if volume > 0. && scaled(volume.into()) == 0 {
+                    *sum += f64::from(volume);
+                }
+            }
+            if surface == 0 && r.flux.surface > 0. {
+                for (sum, kg) in self.omitted_kg.iter_mut().zip(r.flux.classes) {
+                    *sum += kg;
+                }
+            }
+        }
+        // If rounding changes the REAL volume at the inlet, express
+        // hourly volumes, peak and concentrations on the stored volume.
+        // Preserve the original mass, support and within-day shares.
+        let stored = surface as f64 * QUANTUM;
+        let raw = f64::from(r.flux.surface);
+        let adjust = kind == 2 && stored as f32 != r.flux.surface;
+        let water = if adjust { stored } else { raw };
+        let ratio = if adjust { stored / raw } else { 1. };
         let mut p = Bytes::new();
         put!(
             p,
@@ -228,22 +263,22 @@ impl Writer {
                 r.tcs as f64,
                 r.alpha() as f64,
                 scaled(r.runoff_m.into()),
-                scaled(r.flux.surface.into())
+                surface
             );
         }
         if kind >= 1 {
             put!(
                 p,
                 scaled((r.flux.lateral / r.area).into()),
-                scaled(r.flux.lateral.into()),
+                lateral,
                 scaled((r.tile_volume / r.area).into()),
-                scaled(r.tile_volume.into())
+                tile
             );
         }
         if kind == 2 {
-            put!(p, r.peak(), scaled(r.det), scaled(r.dep), 5u32);
+            put!(p, r.peak() * ratio, scaled(r.det), scaled(r.dep), 5u32);
             for m in r.flux.classes {
-                put!(p, m / f64::from(r.flux.surface));
+                put!(p, m / water);
             }
             put!(p, 5u32);
             for f in r.fractions {
@@ -256,14 +291,19 @@ impl Writer {
                 .hourly
                 .as_ref()
                 .ok_or_else(|| io::Error::other("missing hourly event"))?;
-            for series in [water, sediment] {
+            for (series, factor) in [(water, ratio), (sediment, 1.)] {
                 put!(p, series.len() as u32);
                 for x in series {
-                    put!(p, *x);
+                    put!(p, *x * factor);
                 }
             }
         }
-        put!(p, scaled(r.flux.base.into()), scaled(r.seep.into()));
+        // The common-year placeholder repeats the closing state only.
+        if padding {
+            put!(p, 0i64, 0i64);
+        } else {
+            put!(p, scaled(r.flux.base.into()), scaled(r.seep.into()));
+        }
         // Forest hillslope_binary_pass_writer.f90 BUILD_PAYLOAD. This
         // extension is distinct from openWEPP's hourly surface arrays.
         if kind == 2 && self.forest_sources {
@@ -271,12 +311,12 @@ impl Writer {
             if let Some(src) = &r.flux.sources {
                 put!(
                     p,
-                    src.storm_volume as f64,
-                    src.storm_peak as f64,
-                    src.return_volume as f64
+                    src.storm_volume as f64 * ratio,
+                    src.storm_peak as f64 * ratio,
+                    src.return_volume as f64 * ratio
                 );
                 for x in src.weights {
-                    put!(p, x as f64);
+                    put!(p, x as f64 * ratio);
                 }
             }
         }
@@ -314,6 +354,13 @@ impl Writer {
         area: f32,
         diam: [f64; 5],
     ) -> io::Result<()> {
+        let [surface, lateral, tile, base] = self.omitted_m3;
+        if self.omitted_m3.iter().any(|&v| v > 0.) {
+            eprintln!(
+                "hill={id} below PS02 precision surface_m3={surface} lateral_m3={lateral} tile_m3={tile} base_m3={base} omitted_kg={:?}",
+                self.omitted_kg
+            );
+        }
         let years = self.blocks.len() as u32;
         let mut b = b"WFPHBP01".to_vec();
         put!(b, 2u16, self.minor, 1u8, 0u32);
@@ -402,22 +449,241 @@ impl Writer {
 mod tests {
     use super::*;
 
-    #[test]
-    fn pass_uses_the_contributing_length_for_the_one_mm_event_test() {
-        let limit = 0.001_f32;
-        assert!(!surface_event(limit.next_down()));
-        assert!(surface_event(limit));
-        assert!(surface_event(limit.next_up()));
+    // Independent of GRNA and SLOSS. Keep the physical hours fixed and
+    // vary only the daily cut. Use the same PS02 writer and parser as run.
+    fn readback(
+        pulses: &[(f32, f32, f32, usize, usize)],
+        hourly: bool,
+        forest: bool,
+    ) -> Vec<openwepp_input_contract::parsers::hbp::HbpLatestEventState> {
+        use openwepp_input_contract::parsers::hbp;
+        let mut writer = Writer::new(forest, hourly);
+        // One OFE, ten layer slots. The synthetic pass has no stock changes.
+        let mut state = Vec::new();
+        for &(id, repr, unit, rank, _) in REGISTRY {
+            let mut field = vec![1, repr];
+            put!(field, unit, rank);
+            if rank > 0 {
+                put!(field, 1u32);
+            }
+            if rank == 2 {
+                put!(field, 10u32);
+            }
+            field.resize(field.len() + if rank == 2 { 80 } else { 8 }, 0);
+            put!(state, id, field.len() as u32);
+            state.extend(field);
+        }
+        for day in 1..=366 {
+            let (volume, lateral, tile, start, count) =
+                pulses.get(day - 1).copied().unwrap_or((0., 0., 0., 0, 1));
+            let transfer = super::super::Transfer {
+                surface_volume: volume / 10.,
+                lateral_volume: lateral,
+                tile_volume: tile,
+                ..Default::default()
+            };
+            let depth = volume / 1000.;
+            let (surface, lateral, kg) = transfer.outlet(10., 2. * f64::from(volume) / 10.);
+            let mut water = [0.; 24];
+            let mut mass = [0.; 24];
+            water[start..start + count].fill(f64::from(surface) / count as f64);
+            mass[start..start + count].fill(kg / count as f64);
+            let record = Record {
+                hourly: (hourly && !forest && surface > 0.).then_some((water, mass)),
+                flux: crate::pass_day::HillDay {
+                    surface,
+                    lateral,
+                    base: if day <= pulses.len() { 0.003 } else { 0. },
+                    classes: [kg / 5.; 5],
+                    peak: surface / (3600. * count as f32),
+                    duration: 3600. * count as f32,
+                    ..Default::default()
+                },
+                year: 2000,
+                day: day as u16,
+                runoff_m: depth,
+                tile_volume: tile,
+                area: 1000.,
+                tcs: 1.,
+                seep: 0.,
+                det: kg,
+                dep: 0.,
+                fractions: [0.2; 5],
+            };
+            writer.append(&record, &state, 2000, day as u16).unwrap();
+        }
+        let mut buf = Vec::new();
+        writer
+            .finish(
+                &mut buf,
+                1,
+                "H1.hbp",
+                "storm.cli",
+                2000,
+                1,
+                1000.,
+                [0.001; 5],
+            )
+            .unwrap();
+        let mut days = Vec::new();
+        let layout = if forest {
+            hbp::EventLayout::ForestSources
+        } else {
+            hbp::EventLayout::HourlySurfaces
+        };
+        hbp::visit_hbp_days_with_event_layout(
+            &buf,
+            std::path::Path::new("H1.hbp"),
+            hbp::HbpParseOptions {
+                expected_hillslope_id: Some(1),
+            },
+            layout,
+            |d| days.push(d),
+        )
+        .unwrap();
+        days
+    }
 
-        // Cedar P835, 1997 day 32. Only the third of three equal OFEs
-        // contributes. Independently recover volume from both depths.
+    #[test]
+    fn split_water_and_all_classes_reach_the_receiving_hours() {
+        use openwepp_input_contract::parsers::hbp::HbpLatestEventState as Event;
+        let pulses = [
+            (1.5, 0., 0., 23, 1),
+            (0.75, 0., 0., 23, 1),
+            (0.75, 0., 0., 0, 1),
+            (0., 0.012, 0., 0, 1),
+            (1.5, 0.012, 0., 22, 2),
+            (0.75, 0.006, 0.002, 23, 1),
+            (0.75, 0.006, 0., 0, 1),
+            (0., 0.006, 0., 0, 1),
+            (0., 0.006, 0.002, 0, 1),
+            (0., 0., 0.002, 0, 1),
+            (0., 0., 0., 0, 1),
+            (
+                0.001_f32.next_down() * 1000.,
+                0.01_f32.next_down(),
+                0.,
+                23,
+                1,
+            ),
+            (1., 0.01, 0., 23, 1),
+            (0.001_f32.next_up() * 1000., 0.01_f32.next_up(), 0., 23, 1),
+            (0., 0.01_f32.next_down(), 0., 0, 1),
+            (0., 0.01, 0., 0, 1),
+            (0., 0.01_f32.next_up(), 0., 0, 1),
+        ];
+        for (hourly, forest) in [(true, false), (false, false), (true, true)] {
+            let days = readback(&pulses, hourly, forest);
+            for (i, &(volume, lat, tile, start, count)) in pulses.iter().enumerate() {
+                let (_, hill) = crate::pass_day::HillDay::decode(&days[i]).unwrap();
+                let (l, t) = match &days[i] {
+                    Event::EventPayload(e) => {
+                        assert!(volume > 0.);
+                        assert!(
+                            e.peak_runoff_m3_s > 0. && e.time_of_concentration_hours.is_finite()
+                        );
+                        assert!(
+                            (e.duration_seconds - 3600. * count as f64).abs()
+                                <= 2. * f64::EPSILON * e.duration_seconds
+                        );
+                        if hourly && !forest {
+                            for h in 0..24 {
+                                let expected = if (start..start + count).contains(&h) {
+                                    f64::from(volume) / count as f64
+                                } else {
+                                    0.
+                                };
+                                assert!(
+                                    (e.hourly_runoff_volume_m3[h] - expected).abs()
+                                        <= f64::from(f32::EPSILON) * expected
+                                );
+                                assert_eq!(e.hourly_sediment_mass_kg[h], 2. * expected);
+                            }
+                        }
+                        (e.subsurface_flow_volume_m3, e.tile_drainage_volume_m3)
+                    }
+                    Event::NoEvent(e) => {
+                        assert_eq!(volume, 0., "missing day {}", i + 1);
+                        assert_eq!(e.subsurface_flow_volume_m3.is_some(), lat + tile > 0.);
+                        (
+                            e.subsurface_flow_volume_m3.unwrap_or_default(),
+                            e.tile_drainage_volume_m3.unwrap_or_default(),
+                        )
+                    }
+                };
+                assert!((l - f64::from(lat)).abs() <= 0.5e-9);
+                assert!((t - f64::from(tile)).abs() <= 0.5e-9);
+                assert_eq!(hill.slow(), (l as f32 + t as f32) + 0.003);
+                assert_eq!(hill.surface, volume);
+                for kg in hill.classes {
+                    assert!((kg - 0.4 * f64::from(volume)).abs() <= 1e-9);
+                }
+            }
+            assert_eq!(
+                crate::pass_day::HillDay::decode(&days[pulses.len()])
+                    .unwrap()
+                    .1
+                    .slow(),
+                0.
+            );
+        }
+    }
+
+    #[test]
+    fn ps02_rounds_each_delivery_on_its_own_date() {
+        let half = QUANTUM / 2.;
+        assert_eq!(
+            [half.next_down(), half, half.next_up()].map(scaled),
+            [0, 1, 1]
+        );
+        let below = half as f32;
+        let above = below.next_up();
+        assert!(f64::from(below) < half && f64::from(above) > half);
+        let days = readback(
+            &[
+                (below, below, above, 23, 1),
+                (above, above, below, 0, 1),
+                (0., 0., 0., 0, 1),
+            ],
+            true,
+            false,
+        );
+        let decode = |i: usize| crate::pass_day::HillDay::decode(&days[i]).unwrap().1;
+        let first = decode(0);
+        assert_eq!(
+            (first.surface, first.lateral, first.classes),
+            (0., QUANTUM as f32, [0.; 5])
+        );
+        let next = decode(1);
+        assert_eq!(
+            (next.surface, next.lateral),
+            (QUANTUM as f32, QUANTUM as f32)
+        );
+        assert_eq!(next.hourly.unwrap()[0], QUANTUM as f32);
+        for kg in next.classes {
+            assert!((kg - 0.4 * f64::from(above)).abs() <= 2. * f64::EPSILON * kg);
+        }
+        let dry = decode(2);
+        assert_eq!((dry.surface, dry.lateral, dry.classes), (0., 0., [0.; 5]));
+    }
+
+    #[test]
+    fn contributing_length_and_width_do_not_gate_volume() {
+        // Cedar P835, 1997 day 32. Only OFE 3 contributes. WSHPAS
+        // compares its local 2.958767 mm against 1 mm. The whole-plane
+        // equivalent is under 1 mm, but both give the same 196.22722 m³.
         let local = 0.002958767_f32;
-        let area = 68.07 * 974.3;
-        let mean = local / 3.;
-        assert!(!surface_event(mean));
-        assert!(surface_event(local));
-        assert!((local * area - 196.22722).abs() < 0.0001);
-        assert!((local * area - mean * (3. * area)).abs() <= f32::EPSILON * local * area);
+        let transfer = super::super::Transfer {
+            surface_volume: local * 68.07,
+            ..Default::default()
+        };
+        let (v, _, mass) = transfer.outlet(974.3, 0.25);
+        assert!((v - 196.22722).abs() < 0.0001);
+        assert!((v - local / 3. * (3. * 68.07 * 974.3)).abs() <= 2. * f32::EPSILON * v);
+        assert_eq!(mass, 0.25 * 974.3);
+        let (narrow, _, kg) = transfer.outlet(12., 0.25);
+        assert_eq!(narrow, transfer.surface_volume * 12.);
+        assert_eq!(kg, 3.);
     }
 
     #[test]

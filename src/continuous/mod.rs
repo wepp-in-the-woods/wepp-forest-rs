@@ -129,6 +129,18 @@ struct Plane<'a, Prepare, Route> {
     route: Route,
 }
 
+impl Transfer {
+    // WSHPAS (Forest b96bfced, lines 170 and 260–264) suppresses reports
+    // below 1 mm or at most 0.01 m³ of unaccompanied lateral flow. Neither
+    // is a sink. Surface water and sediment leave per metre of outlet
+    // width, whereas lateral and accumulated tile are already in m³.
+    fn outlet(&self, width: f64, sediment: f64) -> (f32, f32, f64) {
+        let volume = self.surface_volume * width as f32;
+        let mass = if volume > 0. { sediment * width } else { 0. };
+        (volume, self.lateral_volume, mass)
+    }
+}
+
 // Per-OFE history survives reporting, including the last day of the year.
 struct PlaneState {
     event: precipitation::EventState,
@@ -2382,33 +2394,31 @@ fn simulate(
                     } else {
                         day.equivalent_runoff
                     };
-                    let event = hbp::surface_event(runoff);
-                    let volume = if event {
-                        transfer.surface_volume * width
-                    } else {
-                        0.
-                    };
                     // SLOSS uses the input field width in double precision.
                     let sediment_width = if hourly_balance {
                         slope.ofes[index].fwidth
                     } else {
                         f64::from(width)
                     };
-                    let mass = if event { sediment * sediment_width } else { 0. };
-                    let lateral =
-                        if event || transfer.tile_volume > 0. || transfer.lateral_volume > 0.01 {
-                            transfer.lateral_volume
-                        } else {
-                            0.
-                        };
+                    let (volume, lateral, mass) = transfer.outlet(sediment_width, sediment);
+                    let event = volume > 0.;
                     if pass_records {
                         let length = slope.ofes.iter().map(|p| p.slplen as f32).sum::<f32>();
                         let mann =
                             (friction / length * (radius / length).cbrt() / (8. * 9.807)).sqrt();
-                        let tcs = if event {
+                        // An admitted return or dry-day recession can have
+                        // no rain duration. Use the outlet rectangle in that
+                        // case. SRC3 retains zero storm time for pure return.
+                        let support = if day.storm_duration > 0. {
+                            day.storm_duration
+                        } else {
+                            day.duration
+                        };
+                        let return_only = transfer.sources.is_some() && transfer.storm_volume == 0.;
+                        let tcs = if event && runoff > 0. && support > 0. && gradient > 0. {
                             0.0216
                                 * (day.contour.map_or(length, |row| row.length) * mann).powf(0.75)
-                                / ((runoff / day.storm_duration.max(1e-12) * 3.6e6).powf(0.25)
+                                / ((runoff / support * 3.6e6).powf(0.25)
                                     * (gradient / length).powf(0.375))
                         } else {
                             0.
@@ -2439,16 +2449,16 @@ fn simulate(
                                 surface: volume,
                                 lateral,
                                 base: previous_base,
-                                duration: if hourly_balance
-                                    && event
-                                    && day.storm_duration == 0.
-                                    && transfer.storm_volume > 0.
-                                {
-                                    day.duration
-                                } else {
+                                duration: if return_only {
                                     day.storm_duration
+                                } else {
+                                    support
                                 },
-                                peak: peak * area,
+                                peak: if event && peak == 0. && support > 0. {
+                                    volume / support
+                                } else {
+                                    peak * area
+                                },
                                 classes: fractions.map(|f| f * mass),
                             },
                             seep: previous_seepage,
