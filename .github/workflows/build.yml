@@ -53,6 +53,16 @@ jobs:
         run: |
           rustc -vV | tr -d '\r' | grep -Fx "host: $TARGET"
       - run: cargo build --release --locked --target "$TARGET"
+      - name: Require the GNU dynamic loader and glibc
+        if: runner.os == 'Linux'
+        run: |
+          bin="target/$TARGET/release/wepp-forest-rs"
+          readelf -lW "$bin" | grep -F '[Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]'
+          readelf -dW "$bin" | grep -F '(NEEDED)' | grep -F '[libc.so.6]'
+          readelf -VW "$bin" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1
+      - name: Test Python tools against the release binary
+        if: runner.os == 'Linux'
+        run: WEPP_FOREST_TEST_BIN="$PWD/target/$TARGET/release/wepp-forest-rs" python -m unittest discover -s tools
       - name: Stage and verify the packaged roles
         run: python tools/release_candidate.py "$TARGET" --output candidate
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

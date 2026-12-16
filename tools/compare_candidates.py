@@ -11,7 +11,7 @@ def compare(root):
     reference = {}
     identity = None
     print("## WEPP-Forest native comparisons\n")
-    print(f"Reference: `{TARGETS[0]}`. Differences are absolute, in the column units.\n")
+    print(f"Absolute differences from `{TARGETS[0]}` use the column units.\n")
     print("| Target | Record | Quantity | Largest daily difference | Year/day | Difference in sums |")
     print("| --- | --- | --- | ---: | --- | ---: |")
     changed = False
@@ -25,7 +25,7 @@ def compare(root):
         archive = folder / data["archive"]
         if (folder / "SHA256SUMS").read_text().split() != [digest(archive), archive.name]:
             raise ValueError(f"archive hash mismatch for {target}")
-        for report, length in (("daily", 1095), ("budget", 365)):
+        for report, length in (("daily", 1095), ("budget", 365), ("events", 365), ("water", 365)):
             rows = records(folder / (report + ".csv"), length)
             baseline = reference.setdefault(report, rows)
             if any(r.keys() != b.keys() for r, b in zip(rows, baseline, strict=True)):
@@ -39,8 +39,8 @@ def compare(root):
                 if largest:
                     changed = True
                     row = rows[next(i for i, x in enumerate(delta) if abs(x) == largest)]
-                    year = row.get("year", row.get("simulation_year"))
-                    day = row.get("day", row.get("julian_day"))
+                    year = row.get("year", row.get("simulation_year", row.get("Year")))
+                    day = row.get("day", row.get("julian_day", row.get("Day")))
                     print(f"| {target} | {report} | {column} | {largest} | {year:g}/{day:g} | {abs(math.fsum(delta))} |")
     if changed:
         raise SystemExit("Review numerical differences before finalizing these candidates.")

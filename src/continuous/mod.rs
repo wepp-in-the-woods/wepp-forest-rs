@@ -17,6 +17,7 @@ pub use parquet::{run_hillslopes, run_parquet, run_parquet_with_sources};
 mod perennial;
 mod plant;
 mod portable;
+pub(crate) use portable::pow as real_pow;
 mod rap;
 mod soil;
 mod solar;

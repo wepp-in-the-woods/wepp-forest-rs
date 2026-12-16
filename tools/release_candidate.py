@@ -88,6 +88,22 @@ def exercise(folder, stem, ext, evidence):
             if sum(1 for _ in f) != count + 1:
                 raise ValueError(f"unexpected length for {name}")
     budget = shutil.copyfile(output / "sediment_budget.csv", evidence / "budget.csv")
+    # Repeat routing with the same pass to compare daily outlet discharge,
+    # peak rate and printed channel storage as well as the sediment ledger.
+    control = deck / "text.toml"
+    control.write_text((deck / "pw0.run.toml").read_text().replace('format = "parquet"', 'format = "text"'))
+    text = work / "text"
+    subprocess.run([watershed, "watershed", control, text], check=True)
+    if digest(text / "sediment_budget.csv") != digest(budget):
+        raise ValueError("text and Parquet runs have different sediment budgets")
+    events = shutil.copyfile(text / "water_events.csv", evidence / "events.csv")
+    water = evidence / "water.csv"
+    water.write_text("".join(",".join(row.split()) + "\n"
+                             for row in (text / "chanwb.out").read_text().splitlines()))
+    for i, (event, wb) in enumerate(zip(records(events, 365), records(water, 365), strict=True), 1):
+        if ((event["year"], event["day"], event["element"]) != (1, i, 2)
+                or (wb["Year"], wb["Day"], wb["Element"], wb["Channel"]) != (1, i, 2, 1)):
+            raise ValueError(f"unexpected channel key on day {i}")
     days = records(budget, 365)
     terms = ("hills_kg", "detached_kg", "released_kg", "deposited_kg", "outlet_kg")
     for i, day in enumerate(days, 1):
@@ -115,6 +131,8 @@ def build(target, dest):
     binary = ROOT / "target" / target / "release" / ("wepp-forest-rs" + ext)
     if command(binary, "--version") != "wepp-forest-rs " + version:
         raise ValueError("binary and Cargo versions differ")
+    if f"host: {target}" not in command("rustc", "-vV").splitlines():
+        raise ValueError(f"expected a native {target} build")
     rustc = command("rustc", "-V")
     built = datetime.fromtimestamp(binary.stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     dest.mkdir(parents=True)

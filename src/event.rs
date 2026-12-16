@@ -689,19 +689,25 @@ fn recession_runoff(
     length: f32,
     alpha: f32,
 ) -> f32 {
+    // Forest src/qinf.for and src/portable_math.c evaluate each power in
+    // double precision, then round to REAL before the next operation.
+    use crate::continuous::real_pow;
     if terminal_rate > 0. {
         let exponent = 1.5;
         let velocity = runoff / wet_duration;
-        let relative_time =
-            (length / (alpha * velocity.powf(exponent - 1.))).powf(1. / exponent) / wet_duration;
+        let te = real_pow(
+            length / (alpha * real_pow(velocity, exponent - 1.)),
+            1. / exponent,
+        );
+        let relative_time = te / wet_duration;
         let relative_rate = terminal_rate / velocity;
         let ratio = (relative_rate + 1.) / relative_rate;
-        let factor = if relative_time >= ratio.powf(1. / exponent) {
+        let factor = if relative_time >= real_pow(ratio, 1. / exponent) {
             1. / (exponent + 1.) * (relative_rate + 1.) / relative_rate
-                * relative_time.powf(-exponent)
+                * real_pow(relative_time, -exponent)
         } else {
             1. - exponent / (exponent + 1.)
-                * (relative_rate / (relative_rate + 1.)).powf(1. / exponent)
+                * real_pow(relative_rate / (relative_rate + 1.), 1. / exponent)
                 * relative_time
         };
         runoff *= factor;
@@ -1115,6 +1121,16 @@ mod tests {
         assert!((super::recession_runoff(1., 1., 1., 1., 1.) - 0.6220237).abs() < 1e-6);
         assert!((super::recession_runoff(1., 1., 1., 8., 1.) - 0.1).abs() < 1e-7);
         assert_eq!(super::recession_runoff(1., 1., 0., 8., 1.), 1.);
+    }
+
+    #[test]
+    fn grand_lake_channel_recession() {
+        // Grand Lake, element 2, year 1 day 251. Forest QINF at identical
+        // inputs returns 0.276048869 m³ over the 625.8 m² channel.
+        let runoff =
+            super::recession_runoff(0.0030864845, 1896.6934, 3.0247875e-7, 894., 0.4751413);
+        assert_eq!(runoff, 0.00044111357);
+        assert_eq!(runoff * 625.8, 0.27604887);
     }
 
     #[test]
