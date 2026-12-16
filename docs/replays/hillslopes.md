@@ -1,0 +1,95 @@
+# Hillslope and event comparisons
+
+[Comparison index](README.md) · [Current CLI](../user-guide.md)
+
+These results apply to the revisions identified below. Run commands from the repository root.
+
+- [Continuous hillslope replay](#continuous-hillslope-replay)
+- [P23 event replay](#p23-event-replay)
+- [Imported modules](#imported-modules)
+- [Roadmap](#roadmap)
+- [Compare with the running Fortran model](#compare-with-the-running-fortran-model)
+
+## Continuous hillslope replay
+
+Run these commands from the Rust checkout. The Python comparator requires Linux x86-64 and a local Forest clone containing the reference commit. Give it a fresh destination for each run.
+
+```sh
+cargo build --release --locked
+target/release/wepp-forest-rs run examples/delicate-game/p1.run.toml > p1-daily.csv
+python3 tools/replay_continuous.py ../wepp-forest /tmp/wepp-rs-m2-results
+target/release/wepp-forest-rs run /tmp/wepp-rs-m2-results/p23/runs/p23.run.*.toml --trace 1 94 > p23-daily.csv 2> day94.trace
+python3 tools/replay_event.py
+cargo test --workspace --locked
+```
+
+The comparator extracts both full decks, their side files and the pinned executable from Forest Git. Each reference simulation has its own run and output directories. Rust reads only the inputs. The comparator checks the complete set of (OFE, simulation year, Julian day) keys, finite values, positive-Q dates and the day 94 event intervals. Add `--require-match` to make a field outside tolerance return a failing exit status.
+
+### M3 erosion and multi-OFE replay
+
+Run `python3 tools/replay_m3.py ../wepp-forest /tmp/wepp-rs-m3-results` with a fresh destination. Inside it, each deck has a separate Forest output directory and Rust daily, element and outlet CSVs. Run a deck directly with `wepp-forest-rs run DECK.run.toml --output daily|element|outlet` (choose one output). The element view includes all OFEs on hillslope event dates and on the first and fifteenth of each month. Outlet records retain kg/m precision even when Forest EBE rounds to zero. The replay checks the September 2013 water transfers and all three element sediment values, and reports full-history differences. Add `--require-match` to enforce every numerical tolerance.
+
+### M2 baseline daily results
+
+The following measurements and branch descriptions document the starting point before M3. Current measured differences and event comparisons are in the [roadmap](../../ROADMAP.md).
+
+Both decks produced 1,095 rows for OFE 1, January 1 of year 1 through December 31 of year 3. Each table cell gives the maximum absolute difference in mm followed by simulation year/Julian day. The flux sums use Rust minus Forest. The 0.00501 mm tolerance allows half the last WAT decimal place and 0.00001 mm for single-precision arithmetic. Scientific-format Q uses the M1 solver tolerance of 0.00005 mm.
+
+| Field | Tolerance (mm) | P1 max (date) | P23 max (date) | P1 flux sum difference (mm) | P23 flux sum difference (mm) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Precipitation | 0.00501 | 1.78e-15 (1/222) | 1.78e-15 (1/296) | +2.03e-14 | +1.71e-14 |
+| Runoff | 0.00005 | 0 (all dates) | 0.093447 (3/153) | 0 | −0.156575201 |
+| Snow-Water | 0.00501 | 0.005000 (2/349) | 0.00499998 (1/62) | — | — |
+| Lateral flow | 0.00501 | 0.00450660 (1/22) | 0.00506836 (3/73) | +0.02101756 | −0.01177374 |
+| SoilWaterTotal | 0.00501 | 0.004997 (2/224) | 0.044688 (3/153) | — | — |
+
+P1 remained within tolerance on every date, including both year transitions. Both models produced zero runoff on P1 and positive runoff on the same 99 P23 dates. P23 cumulative Q was 283.157697014 mm in Rust and 283.314272215 mm in Forest. The daily maxima were 15.392068 and 15.39217 mm.
+
+### Event and state differences
+
+- On P23 year 1/day 94, the continuous driver derived five wet hours (18–22) of 0.84 mm each. In this WINTER branch the hourly liquid includes rain added to melt. Residue interception was 0.12851089 mm, effective conductivity was 2.7777778e-8 m/s and suction was 0.015797772 m. The second layer held 3.6064936 mm available water at event entry, compared with 3.60649545 mm in the capture. All 61 endpoints aligned. The maximum interval depth error was 0.00000981 mm. GRNA storm runoff was 0.23941416 mm and QINF returned 0.043804962 mm. The Forest values were 0.239420682 and 0.04380913 mm.
+- Three changes resolved early differences. EVAPPM reads the upper-layer stock after hourly infiltration and sums root-zone water independently. IDAT selects its grid from storm duration before rounding the final disaggregation endpoint. In SNOWD a full melt of an unchanged pack sets the ending depth to zero, preventing a floating-point remainder from generating an extra melt hour. For warm rain, the Forest INFILE branch for CLIGEN 5.323 preserves the input peak intensity.
+- The first outstanding difference outside tolerance is P23 Q on year 1/day 126, 5.809765 mm versus 5.809712 mm. Storm depths agree within 0.000002 mm before recession. QINF also uses the infiltration rate in the final excess interval, so a difference in that rate survives into daily Q.
+- The largest residual is P23 Q on year 3/day 153, 15.205503 mm versus 15.29895 mm. At 9,600 s the storm has supplied 19.26628 mm in both traces. GRNA takes different sides of its 0.1 mm ponding threshold. Cumulative infiltration is then 3.72580 mm in Rust and 3.62579 mm in Forest. The difference propagates into end-of-day soil water. Forest also carries rill width updated by SHEARS (0.16114 m by this event). The continuous hydrology port uses the management width of 0.15 m. Erosion-driven width feedback remains open.
+
+### Translated branches
+
+The run directory supplies the named slope, soil, climate and management files, the empty hourly-mode sentinel, snow parameters and crop-specific Penman–Monteith coefficients. The translated path covers 9003 disturbed soils and the established perennial cropland schedules exercised here. The 395 mm input soil becomes a 400 mm modeled profile through Forest bottom-horizon extension, 200 mm regridding and the split upper tillage layer. Each day advances snowpack depth and density, plant and residue state, interception, event infiltration and recession, and 24 water-balance steps with percolation, evaporation, lateral drainage and root uptake. Both decks set `ksflag=0`, which skips FROSTN and leaves layer ice at zero. Both specify zero biomass production and zero residue decomposition rate. Standing residue still transfers to the surface pool. Other crop operations, dynamic soil frost, multi-OFE routing and erosion are outside the verified path.
+
+## P23 event replay
+
+For the single-event comparison, run `python3 tools/replay_event.py` from this checkout. Use `cargo run --release --locked -- event` to inspect all 61 interval endpoints. The liquid column accumulates melt reaching the soil after interception. All three depth columns use metres. The final two values use millimetres.
+
+P23, OFE 1, year 1, day 94 receives 4.20 mm precipitation. The openWEPP adapter reads that day from the original climate deck. Forest DISAG selects the captured winter melt distribution for infiltration. Five equal melt hours produce a constant intensity. IDAT subtracts residue interception and IRS enters GRNA because the melt intensity exceeds effective conductivity. Depression storage clamps to zero. NEWTON solves the ponded intervals. REID accumulates the positive excess duration and With the corrected GRNA continued-ponding test, QINF reduces 0.438419163 mm of storm runoff to 0.200532362 mm of daily runoff. The original Forest capture at `b96bfced` gave 0.239420682 and 0.04380913 mm, respectively.
+
+The comparator checks interval times to 0.0001 s and each depth to 0.00005 mm, allowing several 1e-8 m NEWTON bracket widths for default REAL arithmetic. It reads the interval and daily references separately from the entering operands in `examples/p23-day94/state.rs`.
+
+To regenerate the reference, run `bash tools/capture_p23.sh /path/to/wepp-forest /tmp/p23-capture` with a new destination. The script rebuilds the historical capture at `b96bfced`, compares its day-94 WAT row with the dated hillslope executable, and then supplies its exact forcing grid, soil operands and routing coefficients to the native event routines at `0b04bc201`. The new reference CSVs are in `corrected/` under the scratch directory. The complete run uses `tests/fixtures/delicate_game_pw0/runs/p23.run`. The Rust fixture retains its climate header and April 4 record.
+
+## Imported modules
+
+| Source | Bring across | Reason |
+| --- | --- | --- |
+| openWEPP input-contract and management-schema | Both crates are vendored. The CLI exercises the slope, climate, soil and management readers. The remaining readers, including HBP and watershed inputs, compile with them. | Real decks already encode version quirks. Keeping the parsers together saves redoing that work. |
+| openWEPP climate-runtime-adapter | Vendored and wired. It converts CLIGEN records into daily forcing, including the intensity correction, time grid and storm disaggregation. | This is working model code with a narrow interface. The rainfall intervals are the natural input to the next storm routine. |
+| openWEPP hydrology and routing | Extract substantial numerical sections when their operands match. Start with disturbed-soil effective conductivity in `hydrology/support_helpers_mod/ksatadj.rs`. Later candidates include the sediment fall-velocity interpolation and detachment code in `lib_mod/kernel/routing/01_ws22_ws23_ws26_detachment.rs`. | These routines already name their inputs and units. Their enclosing implementations also depend on phase classes, symbol registries and diagnostics that the caller here can avoid. |
+| openWEPP ecohydrology, outputs and governance | Defer the alternative snow physics, native Parquet schema, restart framework, assurance crates, ADRs and package promotion rules. Use archived-main implementations as additional donors. | They answer other questions. The first comparison needs the same physics, inputs and observable quantities as WEPP Forest. |
+| Bun’s rewrite | Translate in broad batches, keep recognizable routine names and call order, use compiler errors to connect the pieces, then run existing cases to find discrepancies. | Bun reached a working executable before tackling suite-wide differences. A stub that returns zero can compile and silently turn a wet hillslope into a dry one. Surface missing calls explicitly. |
+
+The audited openWEPP default branch is the ecohydrology reset. Its own plan distinguishes active baseline qualification from the later work preserved on archived main. The input and management crates retain the donor parsers. The climate adapter also exposes the Forest peak-intensity policy and REAL-width event disaggregation. The continuous driver adapts the donor hourly solar geometry and winter forcing helpers from `runtime_inputs/06_simimpl28_hourly_forcing.rs`. License and attribution travel with them under `third_party/openwepp`. [openWEPP source](https://github.com/rogerlew/openWEPP/tree/ce22bcd2248800d7cd254a8ee5e6c3177e09ffb2/crates) · [Reset and archive history](https://github.com/rogerlew/openWEPP/blob/ce22bcd2248800d7cd254a8ee5e6c3177e09ffb2/docs/specifications/ecohydrology-incremental-delivery.md) · [Bun rewrite](https://bun.com/blog/bun-in-rust) · [Bun implementation PR](https://github.com/oven-sh/bun/pull/30412)
+
+## Roadmap
+
+The continuous driver generates the entering state for P23. Remaining runoff differences and subsequent multi-OFE and erosion work are tracked in the roadmap. [Translation roadmap](../../ROADMAP.md)
+
+The historical event inputs are pinned to Forest at `b96bfced25b7388e930100693f5549df93375a99`. Its `newton.for` uses bracket expansion and bisection despite its historical name. The Rust solver preserves the numerical branches and omits the optional Fortran warning-file probe. [Forest source](https://github.com/wepp-in-the-woods/wepp-forest/tree/b96bfced25b7388e930100693f5549df93375a99/src)
+
+## Compare with the running Fortran model
+
+On Linux x86-64, point the helper at a WEPP Forest clone containing the pinned commit and give it a new output directory.
+
+```sh
+python3 tools/replay_p1.py ../wepp-forest /tmp/wepp-rs-p1-first-run
+```
+
+This runs the pinned release binary `wepp_261207_hill` (SHA-256 `3679bc0e6b9d33338d1e6f7ca3cc6799e6f3c4f41692b4c922874fda961e2ef7`) on the same four inputs with the original run control and side files. It joins Rust forcing to the legacy WAT rows in calendar order and checks precipitation at WAT's printed precision (0.01 mm). The initial replay matched all 1,095 dates. The helper retains both outputs, including the legacy runoff, soil-water and erosion files for subsequent translations. Storm duration and peak intensity currently have Rust output only.

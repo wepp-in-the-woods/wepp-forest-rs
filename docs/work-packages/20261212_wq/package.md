@@ -1,6 +1,6 @@
 # Native water quality in continuous hillslopes
 
-Implemented and replayed at Rust `ff611092d9c8c6cffb917356539d0d74dbf2a215` on `d19453883a97b8bea569c4ff98ad297e023f30e1`. The [CLI example](../../../README.md#water-quality-on-continuous-hillslopes) runs a complete growing season. This package supersedes the agricultural discrepancy hunt. It establishes a working coupled model and conservation checks. It does not establish field accuracy.
+Implemented and replayed at Rust `ff611092d9c8c6cffb917356539d0d74dbf2a215` on `d19453883a97b8bea569c4ff98ad297e023f30e1`. The [CLI example](../../user-guide.md#water-quality-on-continuous-hillslopes) runs a complete growing season. This package supersedes the agricultural discrepancy hunt. It establishes a working coupled model and conservation checks. It does not establish field accuracy.
 
 ## Reproduce
 

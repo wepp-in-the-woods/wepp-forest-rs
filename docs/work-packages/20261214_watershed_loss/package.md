@@ -1,7 +1,7 @@
 # Direct watershed LOSS reports
 
 **Implemented and verified** at Rust `4ac07968ef895c73feb6218e6e886e40e0342f8f`,
-parent `2379824cc7418cf4a505aea6c69c41fa52c68038`. The [CLI](../../../README.md#direct-wepppy-parquet)
+parent `2379824cc7418cf4a505aea6c69c41fa52c68038`. The [CLI](../../user-guide.md#direct-wepppy-parquet)
 writes eight summaries alongside the existing MC4 reports in the same
 staged publication. No text report is required. The [implementation](../../../src/interchange/loss.rs)
 keeps one annual and one full-period accumulator per hill and channel.

@@ -1,0 +1,254 @@
+# Running WEPP-Forest
+
+Run commands from the repository root. Start with the
+[complete hillslope example](../README.md#run-it) or use the checks below
+to inspect individual inputs and calculations.
+
+- [Input and forcing checks](#input-and-forcing-checks)
+- [TOML run files](#toml-run-files)
+- [Hillslope passes, watershed routing and Parquet outputs](#direct-wepppy-parquet)
+- [Large watersheds](#large-watersheds)
+- [Hillslope water quality](#water-quality-on-continuous-hillslopes)
+- [Agricultural management and irrigation](#agricultural-management)
+
+## Input and forcing checks
+
+```sh
+cargo build --release --locked
+p=examples/delicate-game/p1
+target/release/wepp-forest-rs inputs "$p.slp" "$p.cli" "$p.sol" "$p.man"
+target/release/wepp-forest-rs forcing "$p.cli" > forcing.csv
+target/release/wepp-forest-rs infiltration 3600 0 0.000001 0.01
+cargo test --workspace --locked
+```
+
+The example has one overland flow element (OFE) and 1,095 climate days. The CSV reports precipitation depth, storm duration and peak rainfall intensity. The infiltration command takes the effective ponded time (s), previous depth (m), effective conductivity (m/s) and suction term (m). For those inputs it returns about 0.011037 m. A full storm needs GRNA to determine when ponding starts and ends.
+
+## TOML run files
+
+The current executable takes [version 1 run files](run-files/v1/README.md).
+See the [hillslope specification](run-files/v1/hillslope.md) and the
+[watershed specification](run-files/v1/watershed.md) for required inputs,
+defaults and output choices. The old positional controls remain useful for
+Forest comparisons. Convert a copy offline with `python3 tools/convert_run.py
+runs/p1.run runs/pw0.run`. The [historical comparisons](replays/README.md) record commands for
+their original revisions.
+
+## Direct WEPPpy Parquet
+
+Run the bundled one-year storm from the checkout root. Use a fresh
+`examples/run-files/output` directory. The hillslope writes its six
+tables and `H1.hbp`. Routing adds watershed tables and the three selected
+sediment reports.
+
+```sh
+cargo build --release --locked
+bin=target/release/wepp-forest-rs
+case=examples/run-files
+"$bin" hillslopes "$case/output" "$case/p1.run.toml"
+"$bin" watershed "$case/pw0.run.toml" "$case/output" --threads 8
+ls "$case/output/interchange"
+```
+
+Use this example to check file exchange. The [connected storm replay](work-packages/20261215_toml_run_files/package.md)
+reports a first-day channel water residual of −279.35 m³. Water closure
+for that event remains unresolved.
+
+For a larger network, submit the run files together with
+`"$bin" hillslopes output runs/p1.run.toml runs/p2.run.toml runs/p3.run.toml`.
+The writer combines reports in numeric ID order. Set `pass = "H1.hbp"`
+under `[outputs]` for hill 1 to save its pass or omit the key for tables alone.
+The watershed command can also read existing passes. Both writers refuse
+to replace existing files.
+
+Hourly water balance automatically enables [hourly runoff and sediment](work-packages/20261214_hourly_event/package.md)
+on single and multiple OFEs. The default hourly HBP 2.1 pass carries
+24 water volumes and 24 sediment masses per surface event. The watershed
+command reads those passes directly. Daily water balance still writes HBP 2.0.
+
+Watersheds with paired hourly HBP 2.1 events automatically route channel
+sediment on the 600-second water grid, with [deposition and remobilization](work-packages/20261215_channel_sediment_storage/package.md)
+enabled for both text and Parquet. Deposited mass persists by reach, original
+source and class within a run. A cold start has zero loose material. Fresh
+substrate remains erodible. Channel files stay at 99.1.
+
+To tune exchange, put both dimensionless values in the watershed run file.
+Omitting this table gives the following defaults.
+
+```toml
+[inputs.channel_sediment]
+settling_factor = 1.0
+remobilization_share = 1.0
+```
+
+The first scales effective settling area and must be nonnegative. The second
+is the fraction of the excess-shear budget available to loose deposits
+before fresh erosion, from 0 to 1. The defaults are the original uncalibrated
+assumptions. See the [Blackwood sensitivity study](work-packages/20261215_channel_sediment_storage/calibration/README.md)
+before applying site-specific values.
+
+HBP 2.0 and Forest SRC3 events use daily sediment routing. The existing
+`--sediment daily` comparison still selects the historical solver. The
+`hourly` and `runoff` comparisons both use persistent storage and allocate
+incoming loads by hourly sediment mass and water volume, respectively.
+Select any of the three CSV reports under `[outputs.channel_sediment]`
+for text or Parquet interval runs. All three are optional. Omit both
+channel sediment tables for daily routing. Parquet keeps its existing schemas and reports fresh
+detachment separately from total sediment yield. Its tables omit the bed ledger.
+
+For the Forest SRC3 layout, select `--forest-sources` when writing.
+This stores separate storm and return-flow components. It
+changes the pass format and how routing reconstructs the hydrograph.
+The hillslope solver is selected by the water balance mode.
+
+```sh
+"$bin" hillslopes output --forest-sources runs/p1.run.toml runs/p2.run.toml runs/p3.run.toml
+"$bin" watershed runs/pw0.run.toml output --forest-sources --threads 8 --parquet
+```
+
+For a single pass, use `"$bin" write-pass runs/p1.run.toml 1 --forest-sources > H1.hbp`.
+The [Cedar Creek study](work-packages/20261214_cedar_calibration/package.md)
+checks both routers and the hillslope exports.
+
+| Coverage | WEPPpy interchange 1.2 files |
+| --- | --- |
+| Hillslopes | `H.wat.parquet`, `H.soil.parquet`, `H.element.parquet`, `H.ebe.parquet`, `H.pass.parquet`, `H.loss.parquet` |
+| All channel planes | `chnwb.parquet`, `soil_pw0.parquet` |
+| Channels selected in `chan.inp` | `chanwb.parquet`, `chan.out.parquet`, `ebe_pw0.parquet` |
+| Annual watershed summaries | `loss_pw0.all_years.{hill,chn,out,class_data}.parquet` |
+| Average annual watershed summaries | `loss_pw0.{hill,chn,out,class_data}.parquet` |
+| Outlet timing with `outlet_timing = true` | `tc_out.parquet` |
+
+Rust writes model values directly before text rounding. No Python or
+conversion step is required. [Watershed LOSS](work-packages/20261214_watershed_loss/package.md)
+covers every hill and channel, including reaches omitted from `chan.inp`.
+The average reports carry the number of simulated years. Pollutant values
+are null. Routing uses HBP. Legacy watershed PASS, ponds, watershed WQ
+and derived products such as TotalWatSed3 remain outside this set.
+
+For [outlet timing](work-packages/20261214_watershed_tc/package.md),
+set `outlet_timing = true` in `[outputs]`. The report is omitted when no outlet day
+exceeds 0.005 m³. See the [direct interchange package](work-packages/20261214_direct_parquet/package.md)
+for conventions and the WEPPpy readback test.
+
+### Large watersheds
+
+`watershed --threads N` accepts 1–16 workers. Put the option after the
+input and output paths. The default is the available CPU count up to 8.
+The same workers validate HBP files, advance channel snow and soil, and
+route independent reaches. Days and report rows stay in deck order.
+This setting applies to the watershed command only.
+
+For large runs, point `TMPDIR` at fast local disk. By default the runner
+uses the output filesystem. If the decoded history exceeds 512 MiB,
+the runner uses temporary files and reads a window of days at a time.
+Allow 216 bytes of scratch per hillslope-day for either pass layout.
+At 50,000 hillslopes that's about 3.9 GB
+per year, in addition to the input and output files. The window size
+excludes channel state, report buffers and the HBP files being parsed.
+
+To reproduce the [scale test](work-packages/20261214_watershed_scale/package.md)
+after a release build, choose a new project directory on disk.
+
+```sh
+control=$(python3 tools/watershed_scale.py scale-test)
+target/release/wepp-forest-rs watershed "$control" scale-test/reports --threads 16 --parquet
+```
+
+This creates a synthetic one-year network of 50,000 hillslopes and 25,000
+channels using the bundled P1 history. The work package also gives the
+21-year, 1,349-hillslope archive replay.
+
+## Water quality on continuous hillslopes
+
+For water-quality studies, cite [McGehee, Flanagan and Engel (2023)](https://doi.org/10.1016/j.iswcr.2023.02.002).
+The [Fortran source history and Rust changes](attribution.md#wepp-wq-fortran)
+identify which routines and versions informed this implementation.
+
+Set `WEPP_WQ_CONFIG` to a schema-1 manifest to simulate nitrogen, phosphorus and pesticide fate in Rust. Chemistry uses the hillslope water, crop and sediment state and feeds nutrient limitation back into growth. The usual CSV stays on stdout. Omit all WQ variables for the original run.
+
+The experimental [coupled microbial N model](work-packages/20261212_coupled_n/package.md) uses `model = "coupled"` under `[denitrification]`. It changes residue decay and N retention as well as gas production.
+
+Rust accepts optional calibration parameters in the WQ manifest. Set `model` in the existing denitrification section, then add the nested table. All eight values below are defaults. Omitted fields retain those values.
+
+```toml
+[denitrification]
+model = "coupled"
+
+[denitrification.coupled]
+decay_multiplier = 1.0
+efficiency = 0.4
+microbial_cn = 8.0
+turnover_rate = 0.05
+turnover_return = 0.5
+fresh_retained = 0.2
+ammonium_share = 0.0
+gas_rate = 0.08
+```
+
+The [N and C calibration guide](work-packages/20261212_coupled_calibration/package.md) defines the parameters and explains how to assess mechanisms, timing and magnitude and report agreement within ±50% of observations. The table applies to every OFE. Stock and soiln reject it. The experimental Forest calibration backport accepts the same table. Earlier Forest builds through f0ce3349e lack this option.
+
+For a coupled run, set `WEPP_WQ_CARBON_FILE` to a new CSV path to audit incorporated residue carbon by OFE, layer and day in kg C/ha. [Carbon balance and limitations](work-packages/20261212_residue_carbon/package.md) explains how to interpret microbial turnover and the implied respiratory loss. At crop termination the coupled model distributes dead roots by the physical root masses in the upper 15 cm, 15–30 cm, 30–60 cm and below 60 cm. The file excludes background soil respiration and carbon transport.
+
+For a Rust run with surface immobilization, replace the manifest's denitrification section with the [coupled starting profile](../examples/wq/coupled.toml). Keep the existing input files and OFE definitions. Omitting the surface table retains proportional release. Use measured residue composition when available. The [baseline and replay results](work-packages/20261212_wq_baseline/package.md) explain the calibration limits and Forest integration status.
+
+Optionally set `WEPP_WQ_SURFACE_FILE` to a new CSV path for daily surface C and N by OFE. Both carbon diagnostics are optional.
+
+This example stages the bundled Indian Head wheat control for 2017. Its
+[archive entry](../diagnostics/hillslopes/inventory.csv) records the Forest source
+revision and input digest. Run it from the checkout root with Python 3.11+
+and Cargo. The staged copy keeps the original inputs intact.
+
+```sh
+work=$(mktemp -d)
+cargo build --release --locked
+python3 tools/stage_hillslope.py wq/indian/p2.run "$work/indian"
+fixture="$work/indian/runs"
+python3 tools/convert_run.py "$fixture/p2.run"
+WEPP_WQ_CONFIG="$fixture/p2.wq" \
+WEPP_WQ_BUDGET_FILE="$work/ledger.csv" \
+WEPP_WQ_LAYER_FILE="$work/layers.csv" \
+target/release/wepp-forest-rs run "$fixture/p2.run.toml" > "$work/daily.csv"
+head -3 "$work/ledger.csv"
+```
+
+Expect 365 daily rows, 730 species budget rows and 7,300 layer rows,
+excluding the headers. Running this example checks the software and inputs.
+It provides no independent validation of pollutant loads.
+
+Manifest paths resolve from its directory, including `cropReferenceNumbers.dat`. Output paths resolve from the working directory and must be new. The daily ledger defaults to `p2.wq.csv` beside `p2.wq`. The layer file is optional. Rows use calendar dates, one-based OFEs and kg per local hectare. Species 1 is elemental N, 2 is elemental P and 2 plus the pesticide ID is parent active ingredient. Multiply by `area_ha` for kg. Use `outlet=1` for surface and lateral delivery and sum bottom leaching separately across OFEs.
+
+For a daily watershed input check, run `python3 tools/wq_inlet.py 2 p2.wq.csv p2.loads.csv`. The first argument is the hillslope ID. This exports terminal runoff, sediment and lateral loads in kg. It excludes tile and bottom losses.
+
+Continuous cropland runs select each OFE’s drain by crop phase. A zero `drset` switches drainage off. A positive index selects depth, daily capacity, diameter and spacing in m, m/day, m and m. The presence of `wepp_ui.txt`, even when empty, enables hourly stepping. Peak runoff is the largest hourly mean. Erosion uses each active hour, retaining its water and sediment transfer to the next OFE. See the [verification and current limits](work-packages/20261214_hourly_event/package.md) before interpreting sediment increases. Schedules using drains append `tile_mm`, total `storage_change_mm` and excluded `winter_trace_mm` to daily output, `tile_m3` to the hillslope boundary and `tile` in kg/ha to the WQ ledger. Sum tile loads times local hectares over **all** OFEs. HBP carries the corresponding water separately from lateral flow. Watershed chemistry remains unsupported.
+
+After a release build, run `python3 tools/replay_tile.py "$FOREST" "$NATIVE" "$TMP/tile"` with a fresh destination. The [tile package](work-packages/20261212_tile_inlet/package.md) gives the native reference, spray treatments, field comparison and water budget. The five-year B2 passes agree with Forest, but both balance modes underpredict measured tile volume.
+
+See the [input units, budget identity, model choices and limits](work-packages/20261212_wq/package.md). For the full controls run `python3 tools/replay_wq.py ../wepp-forest "$work/check" --washington`. The [winter deposition replay](work-packages/20261212_coupled_calibration/package.md#winter-deposition-repair-and-rust-review) checks precipitation inputs and snow storage. Plant N and pesticide runoff still differ between the two models. The [paired replays](work-packages/20261212_wq_hunt/package.md) include a synthetic June 8 spray on Indian Head wheat and a Grand Lake control without wet deposition.
+
+## Agricultural management
+
+Continuous cropland runs accept fixed-date, depletion and combined sprinkler
+schedules under `[inputs.irrigation]` with `system = "sprinkler"`. Use simulation years for application dates. Daily output appends
+`irrigation_mm` for these schedules. `liquid_input_mm` already includes
+the applied water. `precipitation_mm` contains weather only.
+See the [P2 checks and limits](work-packages/20261213_hillslope_support/package.md#corrected-sprinkler-histories).
+
+Use `system = "furrow"` for fixed-date, depletion or combined furrow irrigation. The solver supports
+one steady supply on a single cropland OFE with a positive ridge height.
+It excludes cutback, surge and contour irrigation. Furrow output adds
+`rain_runoff_mm`, `snow_runoff_mm` and `irrigation_runoff_mm` for
+the daily runoff partition, plus storage change, winter trace and tile
+flux for the water balance. See the [P2 comparisons](work-packages/20261213_hillslope_support/package.md#furrow-root-zone-precision).
+
+```sh
+p=diagnostics/hillslopes/management/release_audit
+work=$(mktemp -d)
+cp -R "$p/furrow-both" "$work/"
+python3 tools/convert_run.py "$work/furrow-both/p2.run"
+target/release/wepp-forest-rs run "$work/furrow-both/p2.run.toml" --trace 1 186 > furrow.csv
+```
+
+Use `wepp-forest-rs run DECK.run.toml --output harvest` to report annual grain and silage harvests and perennial forage cuts. Rows identify the OFE, simulation year, Julian day, one-based plant type in the management file, operation and exported dry mass in kg/m². Fallow periods have no harvest rows. Scheduled standing-residue cuts transfer dry matter to flat field residue without exporting a harvest. The [agricultural management package](work-packages/20261211_agricultural_management/package.md) includes the 25-deck replay and crop-operation checks.
+
+Cropland perennial grazing uses the active cycle’s herd size, animal weight, pasture area and digestibility to debit shoot dry mass before daily growth. [Grazing cycle regression](work-packages/20261212_grazing_cycle_area/package.md)

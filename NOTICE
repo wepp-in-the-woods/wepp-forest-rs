@@ -15,10 +15,14 @@ those contributions.
 
 WEPP-Forest Fortran
 Copyright (c) Anurag Srivastava for his original non-core modifications.
-He implemented groundwater storage, baseflow and deep seepage and
-integrated his WEPP-UI work with NSERL 2014.2 changes. He authorized
+Copyright (c) Roger Lew, University of Idaho, for his original non-core
+modifications.
+
+Srivastava implemented groundwater storage, baseflow and deep seepage
+and integrated his WEPP-UI work with NSERL 2014.2 changes. He authorized
 distribution of his contributions and their Rust translations under
-GNU AGPL version 3. He retains his copyright.
+GNU AGPL version 3. Lew's Fortran contributions include WEPP-WQ
+integration, watershed pass routing and soil water accounting.
 
 WEPP-WQ Fortran
 Ryan P. McGehee authored the original WEPP-WQ additions to WEPP and SWAT.

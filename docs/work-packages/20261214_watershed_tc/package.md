@@ -1,7 +1,7 @@
 # Direct outlet time of concentration
 
 **Implemented and verified** at Rust `5d7917a2197600e32a7eff7edb2df5f8a8743213`,
-parent `4ac0796`. The [watershed command](../../../README.md#direct-wepppy-parquet)
+parent `4ac0796`. The [watershed command](../../user-guide.md#direct-wepppy-parquet)
 recognizes tc.txt beside the control file. With Parquet enabled, it
 creates tc_out.parquet on the first qualifying event. A deck without
 the sentinel produces the same other 19 tables when both drivers run.

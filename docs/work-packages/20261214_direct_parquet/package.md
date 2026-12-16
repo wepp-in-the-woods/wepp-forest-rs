@@ -1,7 +1,7 @@
 # Direct hillslope and watershed Parquet
 
 **Implemented and verified** at Rust `b84728aa02324134b47df381f2b5e416eb5d855f`,
-parent `7c4234c5`. The [CLI examples](../../../README.md#direct-wepppy-parquet)
+parent `7c4234c5`. The [CLI examples](../../user-guide.md#direct-wepppy-parquet)
 cover single hills, combined hills, simultaneous HBP generation and routing.
 The [schema declarations](../../../src/interchange/schema.rs) follow WEPPpy
 `32d8efa320e54a017a879e7b6a1c09d670e8b478`. The pinned openWEPP `ce22bcd`

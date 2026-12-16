@@ -43,7 +43,7 @@ Set `model = "coupled"` in the existing `[denitrification]` section
 of the schema 1 manifest. Add any subset of the keys under
 `[denitrification.coupled]` in that file. They apply to all OFEs, layers
 and days. Keep the stock and soiln rate fields for their respective
-models. Neither controls this reaction. See the [default example](../../../README.md#water-quality-on-continuous-hillslopes).
+models. Neither controls this reaction. See the [default example](../../user-guide.md#water-quality-on-continuous-hillslopes).
 
 | Key | Default | Meaning |
 | --- | ---: | --- |

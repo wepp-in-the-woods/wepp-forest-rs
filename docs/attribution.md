@@ -15,7 +15,8 @@ papers and data used in the analysis separately.
 A study using hillslope chemistry can use this acknowledgment.
 
 > We used WEPP-Forest (Roger Lew, University of Idaho), derived from USDA
-> WEPP and the Forest implementation of Anurag Srivastava and collaborators.
+> WEPP and the WEPP-Forest Fortran work of Anurag Srivastava, Roger Lew
+> and collaborators.
 > Its hillslope water-quality routines adapt the WEPP-WQ Fortran model of
 > Ryan P. McGehee and contributors (McGehee, Flanagan and Engel, 2023),
 > including earlier work by Reza Savabi and chemical processes from SWAT 2012.
@@ -40,7 +41,7 @@ This project claims no ownership of public-domain material. Check the
 provenance of each nonfederal contribution and any applicable source-access
 agreement separately.
 
-## WEPP-UI and WEPP-Forest
+## WEPP-UI and WEPP-Forest Fortran
 
 Anurag Srivastava implemented the daily groundwater reservoir, baseflow and
 deep seepage routines and integrated NSERL 2014.2 changes with his WEPP-UI
@@ -50,8 +51,12 @@ for the implementation history and the groundwater block in Forest
 `src/contin.for` for the author credit. The Rust [continuous driver](../src/continuous/mod.rs)
 updates groundwater storage and computes baseflow and deep seepage.
 
-**Permission record.** Anurag Srivastava retains copyright in his original
-non-core changes. On December 15, 2026, Roger Lew confirmed that Srivastava
+Roger Lew (University of Idaho) contributed to the Fortran implementation,
+including [WEPP-WQ integration and calendar-aligned watershed pass routing](https://github.com/wepp-in-the-woods/wepp-forest/commit/e8e55d645891e6cad0726e5e1a2b39ae3f4be9a7)
+and [accounting for ice in reported soil water](https://github.com/wepp-in-the-woods/wepp-forest/commit/6147b618dba8807c6072721f52bde4b63e262c27).
+
+**Permission record.** Anurag Srivastava and Roger Lew each retain copyright
+in their own original non-core changes. On December 15, 2026, Lew confirmed that Srivastava
 authorized distribution of those changes and their Rust translations under
 AGPLv3. This records the maintainer's confirmation. It does not assign
 ownership, cover other authors' work or authorize a different license.
