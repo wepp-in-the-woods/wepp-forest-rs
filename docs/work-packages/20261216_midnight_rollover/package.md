@@ -1,16 +1,26 @@
 # Midnight rollover in continuous Rust runs
 
-**Requirements drafted · 16 December 2026.** The [defect register and acceptance
-checks](../../requirements/midnight-rollover.md) define the work. No simulator
-changes or Fortran backports are part of this study.
+**Architecture in progress · 16 December 2026.** The [branch board](../../../ROADMAP.md)
+orders the campaign. Use the [defect register](../../requirements/midnight-rollover.md)
+for physical acceptance. The branch starts from the 1.0.0 candidate line
+with shared governance from `main` at `8081723`. Keep the release candidate
+review separate. Target 1.1.0 qualification after this campaign merges.
 
-**Next action** — Start MR-01 with a timed two-day input and an independent
-overlap calculation. Apply [MR-19](../../requirements/midnight-rollover.md#persistent-event-state)
-by checking that reporting leaves 3.6 mm pending at midnight and the first
-half hour consumes it once. In parallel, test MR-05 from HBP writer to reader with
-1.5 mm on one date and 0.75 mm on each of two dates, at fixed area and
-sediment concentration. Preserve the current result as a compatibility
-control. Record the corrected result separately before changing defaults.
+## First increment — MR-19
+
+Move persistent per-OFE history out of the preparation and routing closures
+and collect rill widths with their owner. Preserve the shared hillslope
+weather and routing sequence. Compare the parent and revised release
+executables from the first day through the final day, including binary passes.
+The architecture change alone must leave these outputs identical.
+
+**Next action** — After the ownership refactor, exercise explicit pending
+forcing with the [MR-19 continuity test](../../requirements/midnight-rollover.md#acceptance-test-for-mr-19).
+Compare an uninterrupted 7.2 mm storm with the same storm reported at
+midnight. Verify 3.6 mm remains pending through reporting and reaches
+the first half hour exactly once. Independently trace MR-05 through the
+pass reader with 1.5 mm on one date and 0.75 mm on each of two dates at
+fixed area and sediment concentration. Keep the historical observations below.
 
 ## Starting points
 
