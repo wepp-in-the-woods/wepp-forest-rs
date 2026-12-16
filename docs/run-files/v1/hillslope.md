@@ -32,7 +32,7 @@ pass = "H12.hbp"
 
 ## Timed rain
 
-For snow-free hillslopes, choose one of two ways to supply a rain clock.
+Choose one of two ways to supply a hillslope precipitation clock.
 
 - With breakpoint climate, give a separate series for each date. Start at
   zero cumulative mm. Hours must increase within [0, 24] and cumulative
@@ -67,9 +67,22 @@ duration_s = 900
 depth_mm = 2
 ```
 
-Both timed paths require minimum temperature above 0 °C, no existing snow
-or frozen soil and no simultaneous irrigation on receiving dates. They
-preserve the rain clock through daily reporting. Hourly balance carries
+Both paths support [winter precipitation](../../work-packages/20261216_mr02_winter/package.md#verified-winter-arrivals).
+When any connected OFE needs winter processing, timed depths are integrated
+over each receiving hour before local phase and melt. The winter source
+must exceed 0.1 mm to reach the pack or ground. Each start-dated event is
+one source. Each dated breakpoint series is one observation. A trace
+omitted by this rule remains in gross precipitation. A timed tail keeps
+its original admission decision. Simultaneous irrigation is unsupported.
+
+For untimed winter precipitation the generated start is a one-based slot.
+A rounded 24-hour storm starts in slot 1. Other storms keep their selected
+start, even if some precipitation falls tomorrow. Daily precipitation
+counts arrivals, including any overlap with a new source. The pack and
+liquid release use the receiving hour's temperature. Winter release is
+hourly, so subhourly phase changes are unresolved.
+
+Hourly balance carries
 the [wetting front and depression water](../../work-packages/20261216_mr07_ponding/package.md#verified-hourly-path)
 through midnight. Rain and standing water share infiltration capacity.
 [Mobile surface water](../../work-packages/20261216_mr08_recession/package.md#verified-hourly-routing)
@@ -87,7 +100,8 @@ The watershed climate remains non-breakpoint.
 
 Use `run FILE --trace 1 1` to inspect the first day's storm shape and
 per-OFE event clock on stderr. At the end of a run, any outstanding
-`pending_rain_m` is reported there even without tracing. It is excluded
+`pending_rain_m` (supplied clocks) or `pending_winter_m` (generated
+storms) is reported there even without tracing. It is excluded
 from delivered precipitation and physical water storage. Hourly timed
 runs also report the mean front depth (`front_m`), ponding status,
 retained depth (`retained_m`) and moving depth (`mobile_m`). The latter

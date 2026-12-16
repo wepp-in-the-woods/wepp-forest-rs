@@ -8,6 +8,10 @@ All nine now stay below 0.00084 mm. No model parameters were changed.
 
 ## McCall P25
 
+The following table records the original correction. [MR-02](../20261216_mr02_winter/package.md#mccall-and-frost-controls)
+later placed the final ninth of this storm on day 144. The single-release
+invariant still holds.
+
 [ID 51](../../../diagnostics/hillslopes/cloud/am/amateurish-regimentation/wepp/runs/p25.run)
 uses V9002, KSFLAG 0, hourly balance and the original snow.txt values
 32, 6243 and 15610. Their suitability for calibration is unverified.

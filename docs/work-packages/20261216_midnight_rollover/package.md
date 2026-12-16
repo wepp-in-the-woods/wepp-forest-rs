@@ -86,8 +86,16 @@ requests. The [MR-19 review](../20261216_mr19_event_state/package.md#acceptance-
 closes the specified hillslope checks. Before release review the large
 change in [absolute furrow yields](../../backlog/20261216-furrow-sediment-validation.md) under the transient transport model.
 
-**Next action** — Resolve [MR-02 winter phase](../20261216_mr02_winter/package.md)
-on hillslopes and channels. Independently trace MR-05 through the pass reader
+[MR-02 winter phase](../20261216_mr02_winter/package.md#verified-winter-arrivals)
+is verified at Rust `9cff319` against `c20bdf2`. Slot 23 now starts the
+three-hour control. Both the OFE and the channel receive 2 mm today and
+classify 1 mm tomorrow. The [matched histories](../20261216_mr02_winter/histories.csv)
+cover 25,567 OFE-days. The largest absolute daily water residual was
+0.000621 mm. In the [routed control](../20261216_mr02_winter/package.md#routed-grand-lake)
+the reach still reports −0.253009 m³ over the year. Keep the reach and
+pass investigations separate from the local precipitation checks.
+
+**Next action** — Trace MR-05 through the pass reader
 with 1.5 mm on one date and 0.75 mm on each of two dates at fixed area
 and sediment concentration.
 

@@ -46,7 +46,7 @@ depth_mm = 0.16
     return path
 
 
-def run(binary, root, name, temperatures, **options):
+def run(binary, root, name, temperatures, verify=False, **options):
     folder = root / name
     folder.mkdir()
     path = generate(folder, temperatures, **options)
@@ -69,6 +69,26 @@ def run(binary, root, name, temperatures, **options):
                 raise ValueError(f"{name} has {len(rows)} OFE-days")
         elif result.stdout != (folder / "daily.csv").read_text():
             raise ValueError(f"{name} output depends on trace date")
+        if verify:
+            row = rows[day - 1]
+            pending = sum(float(line.split("pending_winter_m=")[1].split()[0]) * 1000
+                          for line in result.stderr.splitlines()
+                          if "pending_winter_m=" in line)
+            if options.get("timed"):
+                pending = float(result.stderr.split("pending_rain_m=")[1].split()[0]) * 1000
+            if day == 24:
+                source = 0.16 if options.get("timed") else options.get("storm", (3, 3))[0]
+                opening = 0
+            else:
+                source = 0
+            p = float(row["precipitation_mm"])
+            omitted = float(result.stderr.split("winter_omitted_m=")[1].split()[0]) * 1000
+            phase = (float(rows[day - 2]["snow_water_mm"]) + p - omitted
+                     - float(row["snow_water_mm"]) - float(row["liquid_input_mm"]))
+            assert abs(phase) <= 96 * 2**-23 * (p + float(rows[day - 2]["snow_water_mm"]))
+            assert abs(source + opening - pending - p) <= 6 * 2**-23 * (source + opening)
+            assert pending == 0 or day == 24
+            opening = pending
         prefix = "hourly_liquid_m="
         traces = [
             json.loads(line.removeprefix(prefix))
@@ -111,7 +131,7 @@ def main():
     failures = []
 
     def check(name, temperatures, stocks, liquid, **options):
-        result = run(binary, root, name, temperatures, **options)
+        result = run(binary, root, name, temperatures, args.verify, **options)
         if mismatch(result, (stocks, liquid)):
             failures.append(name)
 
@@ -124,8 +144,11 @@ def main():
     check("exact-end", (-0.5, -2), [0, 0, 0], last_two, storm=(2, 2))
     check("trace-single", (-2, -2), [0, 0.16, 0.16], {}, storm=(0.16, 1))
     check("trace-crossing", (-2, -2), [0, 0.08, 0.16], {}, storm=(0.16, 4))
-    timed = run(binary, root, "timed", (-2, -2), timed=True)
-    if timed is not None and mismatch(timed, ([0, 0.08, 0.16], {})):
+    if args.verify:
+        check("warm-dry", (-0.5, 3), [0, 0, 0], {**last_two, (25, 1): 1})
+        check("trace-equal", (-2, -2), [0, 0, 0], {}, storm=(0.1, 4))
+    timed = run(binary, root, "timed", (-2, -2), args.verify, timed=True)
+    if timed is None or mismatch(timed, ([0, 0.08, 0.16], {})):
         failures.append("timed")
     control = Path("tests/fixtures/run-files/mccall.run.toml")
     with (root / "mccall.csv").open("w") as output:

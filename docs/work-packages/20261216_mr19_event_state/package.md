@@ -3,8 +3,12 @@
 **MR-19 closed for the specified hillslope controls · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#persistent-event-state)
 
 **Handoff** — Preserve the [irrigation controls](../20261216_mr03_mr04_irrigation/package.md#verified-irrigation)
-with the rain, ponding, runon and sediment controls. Winter phase,
-pass thresholds, channel continuity and field validation remain separate.
+with the rain, ponding, runon and sediment controls.
+[MR-02](../20261216_mr02_winter/package.md#verified-winter-arrivals)
+extends the forcing checks to winter. The snow owner retains the
+generated tail and temperature on each receiver. The OFE cursor retains
+timed source admission. Pass thresholds, reach continuity and field
+validation remain separate.
 
 ## Acceptance review
 

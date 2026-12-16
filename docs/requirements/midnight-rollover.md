@@ -48,7 +48,7 @@ erase both halves even when the split is correct.
 ## Persistent event state
 
 **MR-19 · [Work package](../work-packages/20261216_mr19_event_state/package.md) verified for the specified hillslope controls.** The [precipitation cursor](../../src/continuous/precipitation.rs)
-now retains unfinished snow-free rain on each OFE. Hourly timed rain
+retains unfinished timed precipitation on each OFE. Hourly timed rain
 also carries the [wetting front and depression water](../work-packages/20261216_mr07_ponding/package.md#verified-hourly-path)
 and [mobile water and incoming transfers](../work-packages/20261216_mr08_recession/package.md#verified-hourly-routing).
 Each receiver owns its unfinished transfer until the next interval opens.
@@ -58,7 +58,10 @@ can discard completed hourly transfers because each OFE retains unfinished
 mobile and incoming mass and its bed credits. The [acceptance review](../work-packages/20261216_mr19_event_state/package.md#acceptance-review)
 includes the [dry-day furrow tail with sediment](../work-packages/20261216_mr03_mr04_irrigation/package.md#verified-irrigation).
 The source OFE retains the paid-in tail independently of pending sprinkler
-requests. MR-02, pass admission and downstream routing have separate gates.
+requests. [MR-02](../work-packages/20261216_mr02_winter/package.md#verified-winter-arrivals)
+adds a generated precipitation interval and previous temperature to each
+OFE and channel snow state. Unfallen water is excluded from physical
+storage. Pass admission and downstream routing have separate gates.
 
 ### Ownership and lifetime
 
@@ -122,8 +125,8 @@ gives the inputs, observations and limits of each probe.
 
 | ID and status | Current behavior | Required result and first check |
 | --- | --- | --- |
-| MR-01 · Snow-free rain verified | The [continuous driver](../../src/continuous/mod.rs) accepts date-bounded breakpoints or [start-dated events](../run-files/v1/hillslope.md#timed-rain). Untimed CLIGEN rain retains the midnight assumption and 23.999 h duration cap. | The [paired test](../../src/continuous/precipitation.rs#L316) verifies 3.6 mm on each date, 5.6 mm on D+1 with the shower and no change on reporting. Preserve supplied intensity changes and reject ambiguous forcing before advancing. Extend timing to winter and irrigation under MR-02–04. |
-| MR-02 · Reproduced | [Winter precipitation](../../src/continuous/winter.rs) rounds duration to whole hours and moves late starts earlier. The [three-hour replay](../work-packages/20261216_mr02_winter/package.md#measured-reversal) selects slot 23 but wets slots 21–23. Both hillslope and channel assign 1 mm to the wrong phase on reversal. | Preserve the selected start. With one-based hourly slots, 23, 24 and next-day 1 each receive 1 mm. Evaluate phase against the receiving hour's weather. Test a temperature reversal at midnight on bare and snow-covered ground, including [channel weather](../../src/continuous/channel_water.rs). |
+| MR-01 · Snow-free rain verified | The [continuous driver](../../src/continuous/mod.rs) accepts date-bounded breakpoints or [start-dated events](../run-files/v1/hillslope.md#timed-rain). Untimed CLIGEN rain retains the midnight assumption and 23.999 h duration cap. | The [paired test](../../src/continuous/precipitation.rs#L316) verifies 3.6 mm on each date, 5.6 mm on D+1 with the shower and no change on reporting. Preserve supplied intensity changes and reject ambiguous forcing before advancing. See MR-02–04 for winter and irrigation. |
+| MR-02 · Verified for winter arrivals | [Winter precipitation](../../src/continuous/winter.rs) retains the selected start, whole-hour duration and source trace decision. [Timed hillslope input](../../src/continuous/precipitation.rs) uses exact hourly overlap. Each receiver applies its local temperature and snow threshold at arrival. | Preserve the [reversal and balance checks](../work-packages/20261216_mr02_winter/package.md#verified-winter-arrivals). Slots 23, 24 and next-day 1 receive 1 mm each on bare and snow-covered surfaces. A warm dry day still receives its tail. Channel weather accepts generated storms only. |
 | MR-03 · Verified for steady one-OFE furrows | [Recession](../../src/continuous/furrow.rs) retains the original advance, wetted lengths, cutoff and toe hydrograph. [Transport](../../src/continuous/erosion/timed.rs) retains five classes through dry recession. | The [overlap controls](../work-packages/20261216_mr03_mr04_irrigation/package.md#water-and-sediment) deliver 3 mm per date and 0.1 mm in the first dry minute. Preserve independent soil entry and saturation return. Validate the changed sediment yields against field constraints before release. |
 | MR-04 · Verified in supported schedules | [Sprinklers](../../src/continuous/irrigation.rs) carry remaining depth, rate, nozzle and source date. One fixed request can interrupt another dose. Depletion waits. Overlong steady furrow supplies are rejected. | The [20 mm control](../work-packages/20261216_mr03_mr04_irrigation/package.md#scheduling) gives 8.64, 8.64 and 2.72 mm. Retain pending depth separately through leap day, year end, interruption and termination. |
 | MR-05 · Reproduced | [WSHPAS admission](../../src/continuous/hbp.rs) uses a daily 1 mm threshold over the effective flow length. The [writer](../../src/continuous/mod.rs) sends zero surface volume and sediment below it. One 1.5 mm pulse passes. Two 0.75 mm portions both disappear. | Separate reporting eligibility from physical delivery. Read the generated pass back into a reach. Both representations must deliver the same 1.5 mm equivalent and associated kg. Test adjacent representable values around 1 mm, contours and partial contributing lengths. Document any legacy suppression separately. |
