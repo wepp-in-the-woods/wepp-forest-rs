@@ -7,6 +7,10 @@ under separate hillslope and watershed names and runs both after extraction.
 It has read-only repository permissions. Tags, GitHub Releases, crates.io
 uploads and Zenodo archiving are separate release steps.
 
+Follow the [release checklist](../docs/release-checklist.md) for each build.
+The [release-note workflow](../docs/release-notes/README.md) covers the
+[ledger](../change-log.md), dated summaries and scientific reports.
+
 ## Native build and comparison
 
 Push to `build/**` or `main`, open a pull request or start the workflow
@@ -218,8 +222,11 @@ published results and distinguish later corrections.
 1. Review the native comparisons and the workspace package job. Record
    the tested commit and the executable hashes. Keep the downloaded
    candidates intact. Any change to the executable requires a new run.
-2. After the builds, author `release/wepp_forest_rs_<tag>_release_notes.md`
-   for all three targets. Include the source link, test outcomes, skipped
+2. After the builds, copy the [summary template](_release_notes_template.md) to
+   `release/wepp_forest_rs_<tag>_release_notes.md`
+   for all three targets.
+   Update the ledger, run [release-note lint](../docs/release-checklist.md#release-note-lint)
+   and record the report decision separately. Include the source link, test outcomes, skipped
    checks, units, limitations and migration guidance.
 3. In fresh staging copies, add the reviewed notes and replace the
    candidate validation object in both JSON files with the notes reference

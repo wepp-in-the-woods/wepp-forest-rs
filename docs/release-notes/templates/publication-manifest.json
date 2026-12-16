@@ -1,0 +1,18 @@
+{
+  "schema": "wepp-release-notes-v1",
+  "release_tag": "wepp_forest_rs_YYMMDD",
+  "package_version": null,
+  "document_revision": "0.1-draft",
+  "publication_status": "draft",
+  "approved_on": null,
+  "approval_record": null,
+  "reviewed_draft_revision": null,
+  "pdf_filename": "wepp_forest_rs_YYMMDD_release-notes-r0.1-draft.pdf",
+  "pdf_sha256": null,
+  "model_source_identity": null,
+  "binary_sha256": {},
+  "previous_document_revision": null,
+  "public_evidence_references": [],
+  "scope_note": "Template only. No publication, source-license or institutional-endorsement claim.",
+  "targets": []
+}

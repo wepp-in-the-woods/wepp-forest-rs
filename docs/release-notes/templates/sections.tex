@@ -1,0 +1,148 @@
+\section{Release in Brief}
+\DraftPrompt{Explain the problem, affected users, principal changes and
+practical consequences in domain language. Introduce each place and process
+before using its results. Lead with general changes before optional features.}
+
+\section{Scope and Change Coverage}
+\DraftPrompt{Reconcile the shipped source range with the change register.
+Distinguish cumulative changes since the last public report from the delta
+against the immediate predecessor. Account for withdrawn builds and minor
+engineering changes without reproducing a debugging diary.}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.18\linewidth}
+  >{\raggedright\arraybackslash}p{0.26\linewidth}
+  >{\raggedright\arraybackslash}p{0.21\linewidth}
+  >{\raggedright\arraybackslash}p{0.22\linewidth}}
+\toprule
+Change ID & Change and domain & Report location & Evidence and disposition \\
+\midrule
+\endhead
+RN-EXAMPLE & Replace with a reviewed change & Relevant section & Pending audit \\
+\bottomrule
+\end{longtable}
+
+\section{Scientific and Numerical Context}
+\DraftPrompt{Describe the modeled processes and the assumptions inherited from
+the legacy implementation. Define symbols, units, spatial bases, time origins
+and numerical resolution. Cite the scientific basis without implying that a
+paper validates this particular implementation.}
+
+\subsection{Quantities That Must Remain Distinct}
+\DraftPrompt{Identify distinctions relevant to this release. Compare runoff versus
+returned water, hillslope yield versus routed discharge, reported volume
+versus sampled integral, gross detachment versus delivered sediment and
+effective duration versus channel support and actual timing. Mark unrelated
+domains not applicable with a reason.}
+
+\section{Detailed Change Account}
+\label{sec:change}
+\DraftPrompt{Repeat this section structure for each substantive change ID.
+Detailed legacy-code descriptions are explicitly allowed. Explain routine
+roles, equations, branches, invocation order, indexing and state updates.
+Do not substitute a private repository link for the explanation.}
+
+\subsection{Problem and Intended Behavior}
+\DraftPrompt{Identify the relevant scientific hypothesis, implementation defect,
+parameter inconsistency or reporting error. State the intended behavior and
+the evidence establishing the problem. For a coding defect, show the old and
+corrected operations with one input worked both ways.}
+
+\subsection{Legacy Method and Failure Mechanism}
+\DraftPrompt{Describe the legacy algorithm precisely in prose, equations,
+diagrams or independently authored pseudocode. Include eligibility, boundaries,
+units, time origin, numerical floors/caps and shared-state effects when relevant.
+Avoid copying restricted legacy source or mixed-origin patch context.}
+
+\subsection{Revised Method and Assumptions}
+\DraftPrompt{Give the revised equations and algorithm, distinguish calculations
+from assumptions, explain continuity and limiting cases, and state what remains
+unchanged. Explain the simplicity-versus-fidelity decision and alternatives.}
+
+\subsection{Implementation and Original Code}
+\DraftPrompt{Explain the actual changed components and downstream consumers.
+Include our newly authored code where useful, with authorship and origin.
+Label shipped implementation, explanatory stub, observer or test code accurately.}
+
+The following listing is an \textbf{original illustrative stub authored by
+Codex for this documentation template}. It is not extracted from legacy WEPP,
+not a production patch, and not validation evidence. Its only purpose is to
+show how an independently authored listing can accompany a precise description.
+
+For fixed-duration output samples $Q_i$ in $\mathrm{m^3\,s^{-1}}$ and a step
+$\Delta t$ in seconds, one explicitly declared sampling convention is
+\begin{equation}
+  V_{\mathrm{sampled}} = \Delta t\sum_{i=1}^{N} Q_i.
+  \label{eq:sampled-volume}
+\end{equation}
+The supplied sequence excludes the initial time-zero endpoint. This rectangle
+sum is not an exact continuous integral or a guarantee of model conservation.
+
+\begin{lstlisting}[language=Python,caption={Original explanatory stub for Equation~\ref{eq:sampled-volume}. Only the stated sampling convention applies.}]
+def sampled_volume(discharge_m3_s, step_s):
+    """Positive-time samples at a fixed interval. Return m3."""
+    return sum(discharge_m3_s) * step_s
+\end{lstlisting}
+
+\DraftPrompt{Replace this teaching example with a relevant, reviewed original
+listing, or omit it. Record author, source/version, production relationship,
+inputs, units, omitted details and evidence. A modified legacy file is not
+automatically original code that can be copied wholesale.}
+
+\subsection{Cross-Domain Consequences}
+\DraftPrompt{Trace impacts on hydrology, erosion hydraulics, sediment,
+channel routing, water/soil/snow state, chemistry where applicable, reports
+and data interfaces. Explain downstream recalculations and possible overwrites.
+Do not promise unchanged sediment merely because runoff is unchanged.}
+
+\section{Evaluation Methods}
+\DraftPrompt{Identify exact builds and configurations, forcing, geometry,
+periods, initial conditions, input lineage, same-build passes, observer checks
+and reproducibility. Separate synthetic probes, generated model output and
+field observations. State the actual acceptance standard and decision owner.}
+
+\subsection{Comparisons and Metrics}
+\DraftPrompt{Specify integration, event selection, aggregation, missing-event
+treatment and precision. Explain fit metrics and their limits. Include ordinary
+controls, smaller events and dry periods, not just the motivating anomaly.
+Do not invent strict tolerances or require universal closure.}
+
+\section{Results and Practical Interpretation}
+\DraftPrompt{Present target correction, full-record/annual/daily/event
+behavior, timing and adverse departures. Discuss magnitude, frequency,
+affected conditions and practical consequences. Support conclusions with
+readable figures and tables. For calibrated sites, introduce the field trial,
+explain each tuning, and distinguish measurements used to fit the model from
+those used to check it. Report coupled outcomes and consequential misses.}
+
+\subsection{Figure and Table Requirements}
+\DraftPrompt{Insert reviewed figures using graphicx. Captions must identify
+builds, units, periods, scenario, sample/aggregation convention, exclusions and
+data provenance. Describe the important result in text. Include uncertainty,
+rounding and peak-time ties where they affect interpretation.}
+
+\section{Compatibility and Operational Guidance}
+\DraftPrompt{State file/schema and reader requirements, binary pairing,
+parameter/default changes, required regeneration, migration and rollback.
+Separate existing project behavior from newly generated inputs and document
+changes to workflows even where numerical equations are unchanged.}
+
+\section{Limitations and Decisions}
+\DraftPrompt{Retain unresolved legacy discrepancies, failed attempts relevant
+to interpretation, known approximations, untested domains and tradeoffs sent
+to the decision owner. Identify what was approved and what was not. Do not
+equate successful execution with scientific or observational validation.}
+
+\appendix
+\section{Symbols, Units and Interface Contracts}
+\DraftPrompt{Provide sufficient detail for multidisciplinary readers to
+interpret equations and data fields without the source tree. Include time
+origins, area conversions, state lifetime and interface version semantics.}
+
+\section{Implementation Traceability and Reproduction}
+\DraftPrompt{Provide a reader-facing change/evidence map and approved artifact
+identities. Explain tests and reproducibility without requiring private data
+as a public gate. Do not embed the internal review record or source archive.}
+
+\section{Document Provenance}
+\DraftPrompt{Record document revision, model release, author contributions,
+review scope, approval date and corrections to prior document revisions.
+Do not assert institutional endorsement or a source license not granted.}

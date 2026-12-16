@@ -3,9 +3,11 @@
 **Verified on December 15, 2026.** [Native builds and package checks](https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/49728527931)
 passed for [122577e229dd88acdc4f02e86d008949a79e5936](https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/122577e229dd88acdc4f02e86d008949a79e5936).
 The source repository and its history are public. The [candidate notes](../../../release/wepp_forest_rs_261215_release_notes.md)
-were authored after the run and identify the executable hashes. Next,
-review the notes and water balance limitation before finalizing the
-bundles. No tag, GitHub Release, registry upload or DOI was created.
+were authored after the run and identify the executable hashes.
+The [scientific report](../../release-notes/wepp_forest_rs_261215/README.md)
+is at draft 0.1 under the [release checklist](../../release-checklist.md).
+Next, review the report, source coverage and water balance limitation
+before finalizing the bundles. No tag, GitHub Release, registry upload or DOI was created.
 
 ## Reproduce the checks
 

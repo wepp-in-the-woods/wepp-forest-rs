@@ -6,6 +6,15 @@ Land working translations even while their callers are under construction. Descr
 
 Build with Cargo. The sample and the side-by-side replay command are in README.md.
 
+## Release notes
+
+Follow the [release checklist](docs/release-checklist.md). Update the
+[build ledger](change-log.md) and write the dated Markdown summary after
+the native builds. For notable releases start with the
+[scientific authoring guide](docs/release-notes/AUTHORING.md#drafting-the-report)
+and copy the canonical templates. Preserve issued revisions and separate
+report approval, binary publication and deployment.
+
 ## Numerical decisions
 
 Avoid magic constants and thresholds. Prefer a physical constraint, an input parameter or a bound derived from the calculation's scale and precision. Name necessary constants, give their units and explain their basis. Never tune a cutoff to close a replay gap.
