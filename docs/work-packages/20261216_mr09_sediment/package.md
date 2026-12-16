@@ -4,8 +4,8 @@
 
 **Handoff** — Preserve [the interval budgets](intervals.csv) and dry-hour
 checks for [MR-03](../20261216_mr03_mr04_irrigation/package.md). [MR-19](../20261216_mr19_event_state/package.md#acceptance-review)
-now includes the verified dry furrow tail. Keep pass admission under MR-05–06 and the
-[downstream findings](#grand-lake) under MR-10–12. Native Forest changes
+now includes the verified dry furrow tail. Keep the verified MR-05–06 inlet and
+[MR-10–12 routed checks](../20261216_mr10_mr12_channel/package.md#verified-channel-routing) together. Native Forest changes
 remain deferred.
 
 ## Verified hourly transport

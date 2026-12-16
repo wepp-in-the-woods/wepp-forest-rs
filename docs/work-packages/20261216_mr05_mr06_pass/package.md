@@ -3,9 +3,9 @@
 **Verified through the reach inlet · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#first-corrections) · [Board](../../../ROADMAP.md)
 
 **Handoff** — Preserve the [inlet controls](#verified-delivery) at Rust
-`24c7bf2`. Continue with [MR-10–14](../../requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation).
-The [channel residual](#routing-and-compatibility) and the [independent
-tile discrepancy](#tile-histories) remain open. Native Forest is unchanged.
+`24c7bf2`. The [verified channel replay](../20261216_mr10_mr12_channel/package.md#verified-channel-routing)
+resolves the Grand Lake residual and supersedes the default 2.1 writer.
+The [independent tile discrepancy](#tile-histories) remains open. Native Forest is unchanged.
 The parent evidence and assignment below describe the starting point.
 
 ## Reproduce the parent

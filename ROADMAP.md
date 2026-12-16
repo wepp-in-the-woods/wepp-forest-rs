@@ -8,8 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | [MR-10–12](docs/work-packages/20261216_mr10_mr12_channel/package.md) — Preserve arrivals through channel routing. | Both Grand Lake controls close interval budgets. Class timing and pass compatibility are verified. |
-| Next | [MR-13–14](docs/requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) — Check operations, chemistry and reports against the verified arrival times. | Operations apply once and reported dates, peaks and final stocks reconcile. |
+| Now | [MR-13](docs/requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) — Check operations and chemistry on the [verified arrival times](docs/work-packages/20261216_mr10_mr12_channel/package.md#verified-channel-routing). | Each operation applies once. Water, residue, nutrients and pesticide stocks reconcile. |
+| Next | [MR-14](docs/requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) — Follow the same peak, detachment and recession through every report. | Daily, event and year-end reports account for the dated fluxes and all final stocks. |
 | Before merge | Replay full histories and protect [MR-15–18](docs/requirements/midnight-rollover.md#protect-existing-corrections). | Review [furrow yields](docs/backlog/20261216-furrow-sediment-validation.md), document residuals and compatibility decisions, integrate the final 1.0.0 baseline and restore the blank board. |
 
 **Stop here** — After the verified campaign merges into `main`, qualify **1.1.0** under the [release checklist](docs/release-checklist.md). Versioning and publication belong to that separate release.

@@ -75,8 +75,8 @@ OFE 2 accepts 2.356771 m³ in the first dry hour after the 60-minute
 storm. After the shorter storm it receives 0.120986 kg left on the link
 at midnight plus new departures. The [paired pass](../20261216_mr09_sediment/package.md#output-compatibility)
 uses disposition dates for detachment. Preserve physical gross dates
-in Parquet. Track the [early routed sediment and residual](../20261216_mr09_sediment/package.md#grand-lake)
-under MR-10–12.
+in Parquet. The [early routed sediment and residual](../20261216_mr09_sediment/package.md#grand-lake)
+are the parent controls for MR-10–12.
 
 ## Irrigation and event state
 
@@ -106,11 +106,23 @@ retain upstream results on 25,567 OFE-days. Physical tile readback
 passes. [Native tile differences](../20261216_mr05_mr06_pass/package.md#tile-histories)
 already occur in the parent water balance and require separate study.
 
-**Next action** — Execute [MR-10–12](../20261216_mr10_mr12_channel/package.md)
-from the verified inlet through the reach. Preserve class timing, resolve
-the early day 59 export and reconcile endpoint integration and dry-step
-losses in both Grand Lake controls. Use the resulting arrival times for
-MR-13 operations and chemistry and MR-14 reporting.
+## Channel routing
+
+[MR-10–12](../20261216_mr10_mr12_channel/package.md#verified-channel-routing)
+at Rust `51efa4f` includes the `main` fix through `46e594b`. HBP 2.2
+delivers the actual timed water and five class amounts to the 600 s grid.
+The revised Grand Lake reach exports zero sediment before the 23:30
+storm and 37.111693 kg by midnight. It carries 237.608675 m³ of water
+and 298.319581 kg suspended into day 60. The annual water residual
+is +0.000059 m³. The routed winter residual is −0.000015 m³.
+Retain the [compatibility matrix](../../run-files/v1/watershed.md#source-timing).
+Older hourly totals cannot identify the first wet step within the hour.
+
+**Next action** — Verify MR-13 operations, ice exchange and chemistry
+at the receiving interval. Follow with MR-14 report dating, peaks and
+terminal stocks, including suspended sediment and completed detachment.
+Continue to defer native Forest changes.
+
 Keep the historical observations below tied to their original revisions.
 
 ## Starting points

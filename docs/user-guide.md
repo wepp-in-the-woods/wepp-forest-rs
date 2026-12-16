@@ -63,14 +63,17 @@ The watershed command can also read existing passes. Both writers refuse
 to replace existing files.
 
 Hourly water balance automatically enables [hourly runoff and sediment](work-packages/20261214_hourly_event/package.md)
-on single and multiple OFEs. The default hourly HBP 2.1 pass carries
-24 water volumes and 24 sediment masses per surface event. The watershed
-command reads those passes directly. Daily water balance still writes HBP 2.0.
+on single and multiple OFEs. The default hourly writer now produces **HBP
+2.2**. Each surface event carries hourly totals and 144 intervals of water
+and five sediment classes. Upgrade the watershed reader before generating
+new passes. Readers limited to 2.1 reject them. Daily balance writes HBP
+2.0. See the [format and timing limits](run-files/v1/watershed.md#source-timing).
 
-Watersheds with paired hourly HBP 2.1 events automatically route channel
+Watersheds with paired HBP 2.1 or 2.2 events automatically route channel
 sediment on the 600-second water grid, with [deposition and remobilization](work-packages/20261215_channel_sediment_storage/package.md)
-enabled for both text and Parquet. Deposited mass persists by reach, original
-source and class within a run. A cold start has zero loose material. Fresh
+enabled for both text and Parquet. Suspended mass stays with water remaining
+in the reach. Deposits and suspension persist separately by reach, original
+source and class within a run. Both start empty. Fresh
 substrate remains erodible. Channel files stay at 99.1.
 
 To tune exchange, put both dimensionless values in the watershed run file.
@@ -91,7 +94,8 @@ before applying site-specific values.
 HBP 2.0 and Forest SRC3 events use daily sediment routing. The existing
 `--sediment daily` comparison still selects the historical solver. The
 `hourly` and `runoff` comparisons both use persistent storage and allocate
-incoming loads by hourly sediment mass and water volume, respectively.
+incoming loads by recorded class arrival and water volume, respectively.
+Older paired 2.1 events have only hourly total mass and daily class proportions.
 Select any of the three CSV reports under `[outputs.channel_sediment]`
 for text or Parquet interval runs. All three are optional. Omit both
 channel sediment tables for daily routing. Parquet keeps its existing schemas and reports fresh
@@ -143,10 +147,11 @@ This setting applies to the watershed command only.
 For large runs, point `TMPDIR` at fast local disk. By default the runner
 uses the output filesystem. If the decoded history exceeds 512 MiB,
 the runner uses temporary files and reads a window of days at a time.
-Allow 216 bytes of scratch per hillslope-day for either pass layout.
-At 50,000 hillslopes that's about 3.9 GB
-per year, in addition to the input and output files. The window size
-excludes channel state, report buffers and the HBP files being parsed.
+Allow 224 bytes of scratch per hillslope-day for the daily records and
+another 192 for hourly weights when these windows spill. Each 2.2 surface
+event always uses 6,912 bytes of temporary disk for its interval amounts.
+The window limit excludes one day of active interval arrays, channel state,
+report buffers and the HBP files being parsed.
 
 To reproduce the [scale test](work-packages/20261214_watershed_scale/package.md)
 after a release build, choose a new project directory on disk.

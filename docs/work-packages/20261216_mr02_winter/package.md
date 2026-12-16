@@ -4,7 +4,7 @@
 
 **Handoff** — Preserve the [verified controls](#verified-winter-arrivals).
 Preserve [MR-05–06 inlet delivery](../20261216_mr05_mr06_pass/package.md#verified-delivery)
-and resolve reach timing and conservation under MR-10–14. Leave native Forest unchanged. Review
+and the [MR-12 routed winter checks](../20261216_mr10_mr12_channel/package.md#full-histories-and-limits). Leave native Forest unchanged. Review
 [furrow validation](../../backlog/20261216-furrow-sediment-validation.md)
 separately. The assignment and parent results below are historical.
 

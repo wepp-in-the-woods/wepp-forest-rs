@@ -150,7 +150,7 @@ output. Values below are rounded for display.
 | Outlet sediment (kg) | 523.958284 | 1,932.462816 | 2,456.421100 |
 | Channel water residual (m³) | +42.693008 | −63.146744 | −20.716784 |
 
-**MR-10–12 remain open.** Hourly HBP cannot locate a shower within its
+**Historical MR-10–12 failure.** Hourly HBP cannot locate a shower within its
 hour. At outlet element 2, day 59, the first sediment appeared in
 [83,400, 84,000) s, before the 84,600 s start. The five classes totaled
 97.967745 kg versus 0 kg expected before rain. Check the within-hour
@@ -195,8 +195,7 @@ Native Forest changes remain deferred.
 - Preserve snow-free, unfrozen timing. MR-02 covers receiving-hour winter
   phase. The [irrigation guide](../../run-files/v1/hillslope.md#additional-inputs)
   describes unsupported simultaneous supply.
-- Preserve the [verified inlet](../20261216_mr05_mr06_pass/package.md#verified-delivery). Address the downstream timing
-  and water residual above before claiming end-to-end continuity.
+- Preserve the [verified inlet](../20261216_mr05_mr06_pass/package.md#verified-delivery). Retain the [MR-10–12 timing and balance checks](../20261216_mr10_mr12_channel/package.md#verified-channel-routing) on regenerated passes.
 
 ## Breakpoint input controls
 

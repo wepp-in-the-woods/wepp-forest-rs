@@ -28,7 +28,7 @@ pass = "H12.hbp"
 | `hillslope_id` | Required positive integer. IDs must be unique in a batch. Use the same ID in the receiving watershed. |
 | `water_balance` | Required `"hourly"` or `"daily"`. Hourly uses hourly runoff and event sediment on single and multiple OFEs. Daily uses daily water balance. |
 | `outputs.format` | Optional. `"parquet"` is the supported batch format and default. |
-| `outputs.pass` | Optional. Use exactly `H<ID>.hbp` to create a routing pass in the output directory. Omit for tables alone. Hourly passes use paired HBP 2.1. Daily passes use HBP 2.0. |
+| `outputs.pass` | Optional. Use exactly `H<ID>.hbp` to create a routing pass in the output directory. Omit for tables alone. Hourly passes use HBP 2.2. Daily passes use HBP 2.0. |
 
 ## Timed rain
 
@@ -89,11 +89,9 @@ through midnight. Rain and standing water share infiltration capacity.
 continues moving and infiltrating on dry dates. A dry strip with no
 incoming flow or surface water ends its wetting episode. A transfer at
 midnight enters the receiving OFE at the start of the next date. Daily
-balance retains a separate solve per date. Hourly passes aggregate within
-each hour. [Five sediment classes](../../work-packages/20261216_mr09_sediment/package.md#verified-hourly-transport)
+balance retains a separate solve per date. Timed passes retain departures on the 600 s grid. [Five sediment classes](../../work-packages/20261216_mr09_sediment/package.md#verified-hourly-transport)
 travel with the actual water arrivals. A dry receiving date can detach
-rill material or deposit an incoming load. The paired HBP 2.1 file has
-hourly total kg and daily class fractions. It counts detachment when the
+rill material or deposit an incoming load. The paired pass counts detachment when the
 material deposits or leaves the hillslope, which can shift it across a day
 or year boundary. Use Parquet for physical daily gross detachment.
 The watershed climate remains non-breakpoint.
@@ -181,9 +179,11 @@ depth in metres can refer to a partial contributing length.
 
 Binary volumes round to 10⁻⁹ m³ per date and component. Values rounding
 to zero stay in the unrounded reports. The writer lists omitted m³ and
-associated class kg on stderr. Paired hourly HBP stores 24 water volumes
-and total sediment masses with one class mixture per day. Daily HBP and
-`--forest-sources` have different timing information. See the
-[layout checks](../../work-packages/20261216_mr05_mr06_pass/package.md#routing-and-compatibility).
+associated class kg on stderr. The default hourly writer keeps the two 24-value water
+and sediment arrays. HBP 2.2 adds a count of 864 little-endian binary64
+amounts before groundwater on every EVENT. Each successive 600 s row
+contains m³ then kg for classes 1–5. Producer `wepp-forest-rs/interval-v1`
+identifies this Rust extension. Readers limited to 2.1 reject it. See the
+[layout checks](../../work-packages/20261216_mr10_mr12_channel/package.md#source-clocks-and-compatibility).
 
 The separate `run` command streams a single CSV view to stdout, defaulting to `daily`. Other views are `element`, `outlet`, `boundary` and `harvest`. It does not publish batch outputs. For controlled replays, `run FILE --parquet DIR ID` writes tables only, `write-pass FILE ID` writes one HBP to stdout, and numeric `hillslopes DIR [--write-pass] ID FILE ...` explicitly overrides batch IDs and pass selection. These commands all require TOML. Use `--forest-sources` only for the separate SRC3 comparison layout.
