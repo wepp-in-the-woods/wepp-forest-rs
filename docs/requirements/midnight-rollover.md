@@ -47,11 +47,13 @@ erase both halves even when the split is correct.
 
 ## Persistent event state
 
-**MR-19 · [Work package](../work-packages/20261216_mr19_event_state/package.md) in progress.** The [daily loop](../../src/continuous/mod.rs#L1896-L1966)
+**MR-19 · [Work package](../work-packages/20261216_mr19_event_state/package.md) in progress.** The [precipitation cursor](../../src/continuous/precipitation.rs)
+now retains unfinished snow-free rain on each OFE. Ponding, recession and
+sediment continuity remain open. The [daily loop](../../src/continuous/mod.rs#L1918-L2037)
 creates a fresh `Transfer` and `HourlyChain` each day. Those objects pass
 water and sediment between OFEs during the day. Keeping yesterday's 24
-slots would risk delivering completed transfers again. Give unfinished
-work an explicit owner that survives the daily loop.
+slots would risk delivering completed transfers again. Each unfinished
+process needs an owner that survives the daily loop.
 
 ### Ownership and lifetime
 
@@ -115,7 +117,7 @@ gives the inputs, observations and limits of each probe.
 
 | ID and status | Current behavior | Required result and first check |
 | --- | --- | --- |
-| MR-01 · Gap | The [climate adapter](../../third_party/openwepp/crates/openwepp-climate-runtime-adapter/src/lib.rs) retains breakpoint starts, but the [continuous driver](../../src/continuous/mod.rs) accepts only no-breakpoint CLIGEN days. The adapter caps their duration at 23.999 h. [Hourly rain](../../src/continuous/hourly.rs) starts at midnight when the clock is unknown. | Preserve supplied starts, durations and cumulative depths. Explicitly label the assumption for untimed storms. A uniform 7.2 mm from 23:30 to 00:30 gives 3.6 mm on each date. Add 2 mm of new rain on D+1 and require 5.6 mm there. Reject ambiguous input before changing state. |
+| MR-01 · Snow-free rain verified | The [continuous driver](../../src/continuous/mod.rs) accepts date-bounded breakpoints or [start-dated events](../run-files/v1/hillslope.md#timed-rain). Untimed CLIGEN rain retains the midnight assumption and 23.999 h duration cap. | The [paired test](../../src/continuous/precipitation.rs#L316) verifies 3.6 mm on each date, 5.6 mm on D+1 with the shower and no change on reporting. Preserve supplied intensity changes and reject ambiguous forcing before advancing. Extend timing to winter and irrigation under MR-02–04. |
 | MR-02 · Reproduced | [Winter precipitation](../../src/continuous/winter.rs) rounds duration to whole hours and moves late starts earlier. The synthetic three-hour case starts at index 23 but wets indices 21–23. This can change rain versus snow. | Preserve the selected start. With one-based hourly slots, 23, 24 and next-day 1 each receive 1 mm. Evaluate phase against the receiving hour's weather. Test a temperature reversal at midnight on bare and snow-covered ground, including [channel weather](../../src/continuous/channel_water.rs). |
 | MR-03 · Reproduced | [Furrow allocation](../../src/continuous/hourly.rs) distributes a recession over the available bins and rescales them to the entire runoff depth. For a 6 mm one-hour tail arriving at 23:30 it assigns all 6 mm to D. | Deliver 3 mm on each date, with unchanged application and infiltration totals. Exercise a tail ending one second before, exactly at and one second after midnight, then a tail entirely on D+1. Preserve the irrigation origin in reports. |
 | MR-04 · Gap | [Irrigation](../../src/continuous/irrigation.rs) limits sprinkler depth to one day at the specified rate. Fixed furrow supply must end by 86,400 s. [Furrow hydraulics](../../src/continuous/furrow.rs) also bound durations. | Distinguish requested, applied and pending water. At 10⁻⁷ m/s a 20 mm request supplies 8.64 mm in a full day and leaves 11.36 mm to explain. Carry any accepted remainder or reject unsupported schedules explicitly. Do not reapply a depletion trigger at midnight. |
@@ -125,8 +127,9 @@ gives the inputs, observations and limits of each probe.
 **MR-01 input validation.** Validate the entire breakpoint file before
 advancing any event or emitting forcing. Within each date require finite
 hours in [0, 24] in strictly increasing order and finite, nonnegative,
-nondecreasing cumulative precipitation in mm. A dry gap requires elapsed
-time. Reject duplicate or reversed times even when the depth is unchanged.
+nondecreasing cumulative precipitation in mm, starting at zero. A dry gap
+requires elapsed time. Reject duplicate or reversed times even when the
+depth is unchanged.
 Identify the offending line and both times. Never sort, merge, skip or infer
 a new date from a backward time. Only a later dated record may reset the
 clock. Hour 24 can close one date and hour 0 can open the next. See the
@@ -151,6 +154,11 @@ CLIGEN days alone do not establish that the same storm continued.
 | MR-12 · Investigate | [Channel-local water](../../src/continuous/channel_water.rs) uses daily duration and weather for loss and local runoff. [Interval sediment](../../src/channel_interval.rs) transfers load within a step. Deposited bed mass and suspended mass in transit are distinct. | Trace a late inflow through a losing reach and a confluence. Reconcile water, class arrivals, deposition and downstream export before and after midnight. Quantify any lag mismatch before adding a suspended store. |
 | MR-13 · Investigate | Date changes also drive frost exchange, management, crop operations and [water quality](../../src/continuous/wq/). A delayed pulse could be counted twice, assigned to the wrong operation or lose its load. | Test midnight harvest or tillage, fertilizer followed by runoff, and ice thaw during a continuing event. Apply each operation once in documented order. Check opening and closing water, residue, nutrients and pesticide mass against independent balances. |
 | MR-14 · Investigate | Daily peaks, event summaries, pass dates and final stocks can disagree even when period totals match. | Compare CSV, Parquet, HBP and the downstream reader on a midnight peak, a tied peak and an unfinished recession. Distinguish peak hourly mean from sampled channel peak. Confirm the terminal stock is visible and the next date consumes it exactly once. |
+
+The [MR-19 routed replay](../work-packages/20261216_mr19_event_state/package.md#routed-replay-and-limits)
+gives MR-10–12 a first receiving interval to trace. Element 2 exported
+sediment in the interval ending at 23:20 on day 59 before a 23:30 storm.
+Check within-hour timing and the channel water residual separately.
 
 ### Protect existing corrections
 

@@ -30,6 +30,54 @@ pass = "H12.hbp"
 | `outputs.format` | Optional. `"parquet"` is the supported batch format and default. |
 | `outputs.pass` | Optional. Use exactly `H<ID>.hbp` to create a routing pass in the output directory. Omit for tables alone. Hourly passes use paired HBP 2.1. Daily passes use HBP 2.0. |
 
+## Timed rain
+
+For snow-free hillslopes, choose one of two ways to supply a rain clock.
+
+- With breakpoint climate, give a separate series for each date. Start at
+  zero cumulative mm. Hours must increase within [0, 24] and cumulative
+  depths must never decrease. Equal depths at different times specify a
+  dry gap. A closing 24 on one date and an opening 0 on the next are valid.
+- With non-breakpoint climate, use optional `[[inputs.rain_events]]` tables
+  to specify whole uniform events. Give zero climate precipitation on every
+  date touched by these events, including dates receiving a remainder.
+  Elsewhere, untimed CLIGEN rain retains its midnight start assumption for
+  hourly placement. Winter retains its separate generated schedule.
+
+`start_day` counts actual calendar days from 1 at the beginning of the run.
+It includes leap days and continues across years. Use seconds since midnight
+in [0, 86400) for `start_s`. Give positive finite `duration_s` and `depth_mm`.
+List events in start order. Overlapping events add their rates. Each OFE
+receives the specified depth independently of runon.
+
+This storm supplies 3.6 mm on day 1 and 3.6 mm in the first half hour of
+day 2. The second shower raises day 2 to 5.6 mm.
+
+```toml
+[[inputs.rain_events]]
+start_day = 1
+start_s = 84600
+duration_s = 3600
+depth_mm = 7.2
+
+[[inputs.rain_events]]
+start_day = 2
+start_s = 2700
+duration_s = 900
+depth_mm = 2
+```
+
+Both timed paths require minimum temperature above 0 °C, no existing snow
+or frozen soil and no simultaneous irrigation on receiving dates. They
+preserve the rain clock through daily reporting. Infiltration and runoff
+are still solved by date. Hourly passes aggregate within each hour.
+The watershed climate remains non-breakpoint.
+
+Use `run FILE --trace 1 1` to inspect the first day's storm shape and
+per-OFE event clock on stderr. At the end of a run, any outstanding
+`pending_rain_m` is reported there even without tracing. It is excluded
+from delivered precipitation and physical water storage.
+
 ## Additional inputs
 
 For irrigation add the following table. Choose `"sprinkler"` or `"furrow"`. Give `fixed` for dates, `depletion` for a soil water trigger, or both in either order. Omit the entire table for rainfed management. Dates in schedules use simulation years. Furrow operation is limited to steady supply on a single cropland OFE with positive ridge height.

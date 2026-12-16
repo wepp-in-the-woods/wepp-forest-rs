@@ -1,13 +1,11 @@
 # MR-19 · Persistent event state
 
-**In progress · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#persistent-event-state)
+**Timed rain verified, MR-19 open · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#persistent-event-state)
 
-**Next action** — Write the paired storm test below against the production
-interval step. Start with one snow-free OFE, one timed input and fixed
-weather. Add an owned `EventState` to [`PlaneState`](../../../src/continuous/mod.rs)
-with a cursor for pending precipitation. The ownership refactor and the
-breakpoint input checks are in place. The continuous driver still accepts
-only no-breakpoint CLIGEN days. Timed delivery remains open.
+**Next action** — Exercise MR-07 with a report during ponding. Preserve the
+infiltration and depression storage needed for the first receiving interval.
+Use the [verified snow-free rain path](#verified-snow-free-rain)
+to hold the input clock fixed.
 
 ## First increment
 
@@ -39,22 +37,137 @@ storage precision. Compare the first receiving interval and subsequent
 fluxes, stocks and completion times in both runs. A matching period total
 alone can hide early delivery.
 
+## Verified snow-free rain
+
+[Rust 5114d5e](https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/5114d5ee5654d7183de0c1ee40e3bfdc07dcbce6)
+adds [per-OFE event state](../../../src/continuous/precipitation.rs) to
+[PlaneState](../../../src/continuous/mod.rs). The immutable series uses
+elapsed seconds from the start of the run. Each receiver advances to the
+next rate change or calculation boundary. An active source retains its
+index, source day, end time and remaining metres. The event clock gives the
+start of its remaining interval. A source retires at its end time, including
+when another source is still active. Unfallen rain never enters interception,
+soil, SWE or runoff. The daily preparation, hillslope IRS decision and
+routing passes retain their order. The driver discards daily work buffers.
+
+At parent `b1c735e902d6c210587c86733a3179b9722f9f80`, the [replay](replay.py)
+failed before OFE 1, year 1 day 1, 23:30–24:00. The continuous driver
+rejected breakpoint climate after the header. The unsplit input failed on
+the unknown `rain_events` key. Neither produced a depth to compare with
+the expected 3.6 mm. The new [run-file input](../../run-files/v1/hillslope.md#timed-rain)
+distinguishes a whole storm assigned to its start from cumulative daily
+observations. It rejects a nonzero initial breakpoint because no interval
+accounts for that depth.
+
+The [paired test](../../../src/continuous/precipitation.rs#L316) produced
+the table above. Reading the midnight report left all state exactly equal.
+The two runs agreed at every interval, including completion at 88,200 s,
+the dry gap and the new shower. The independent integral uses elapsed
+overlap. The test allows six binary64 epsilons at the combined 9.2 mm
+scale for conversions, products and sums. A 3,600 s storm ending at
+86,399, 86,400 or 86,401 s left 0, 0 or 0.002 mm respectively. A second
+source beginning at midnight delivered 2 mm in 900 s alongside 1.8 mm
+from the first. Only the first source remained for the next 900 s.
+Another test delivers 2, 4 and 2 mm across three dates.
+
+### Executable and receiver checks
+
+The [executable tests](../../../tests/timed_rain.rs) use fixed 11/1 °C
+weather, 180 langleys/day and no irrigation. With and without the event
+report, all daily fluxes and closing stocks matched byte for byte. The
+driver still performs the daily physical calculation in both runs.
+There is no continuous restart interface.
+
+- Grand Lake P1, synthetic year 1, soil 9003, KSFLAG 0, management 98.4,
+  original geometry and PMET. The unsplit storm and shower matched the
+  dated breakpoint fixture over 365 days, separately in hourly and daily
+  balance. Maximum daily and total differences were zero at CSV precision.
+  Both delivered 9.2 mm. Hourly net rain fell only in hour 24 and then
+  hour 1. The 900 s zero rate remained in the event shape.
+- McKenzie Bridge P1, 2020–21, soil 7777, KSFLAG 1, management 98.4,
+  hourly balance, no sidecars. The test sets 10 m width and 20 and 10 m
+  lengths. Each OFE received 100 mm over 731 days. An additional 80 mm
+  storm split equally across February 28–29. On day 60 the first OFE
+  exported 11.011449 mm over 200 m². The second received 22.022898 mm
+  over 100 m², both 2.2022898 m³ at printed precision. Both outlets
+  flowed only in hour 1. The local rain remained 40 mm on each OFE.
+  The test bounds REAL conversion and area arithmetic by four binary32
+  epsilons at the measured scale. December 31, 2020 and January 1, 2021
+  each received 3.6 mm. December 31, 2021 delivered 3.6 mm and reported
+  another 0.0036 m pending per OFE on stderr. No extra date was emitted.
+
+### Routed replay and limits
+
+[Replay](replay.py) uses the same Grand Lake inputs and weather, hourly
+balance, the original single reach and dry channel weather. In addition
+to the MR-01 pair it supplies 80 mm over one hour starting at 23:30 on
+day 59. The second run uses independently dated breakpoints. Across both
+runs the daily and pass-reader CSVs, 52,560 outlet steps, 3,650 bed rows
+and 365 sediment budgets matched byte for byte. The largest daily and
+full-period differences were zero. Daily depths use round-trip REAL
+printing, surface volume is reported to 10⁻⁹ m³ and sediment uses binary64
+output. Values below are rounded for display.
+
+| Quantity | Day 59 | Day 60 | Year 1 |
+| --- | ---: | ---: | ---: |
+| Delivered rain (mm) | 40 | 40 | 89.2 |
+| Runoff (mm) | 8.186265 | 14.935796 | 23.122061 |
+| Surface volume read from HBP (m³) | 758.787781 | 1,384.404297 | 2,143.192078 |
+| Hillslope sediment read from HBP (kg) | 2,113.629979 | 5,971.001944 | 8,084.631923 |
+| Outlet sediment (kg) | 523.958284 | 1,932.462816 | 2,456.421100 |
+| Channel water residual (m³) | +42.693008 | −63.146744 | −20.716784 |
+
+**MR-10–12 remain open.** Hourly HBP cannot locate a shower within its
+hour. At outlet element 2, day 59, the first sediment appeared in
+[83,400, 84,000) s, before the 84,600 s start. The five classes totaled
+97.967745 kg versus 0 kg expected before rain. Check the within-hour
+allocation and water balance independently. The largest absolute daily
+water residual was 63.146744 m³ on day 60. Feeding the very same pass to
+the parent router reproduced all three channel CSVs byte for byte.
+Agreement between representations does not establish physical closure.
+
+### Reproduce
+
+Linux x86-64, Rust 1.92.0. Build the parent with `cargo build --release --locked`
+in a separate checkout of `b1c735e`. Set `before` to the absolute path of
+its executable. Run from the revised root.
+
+```sh
+cargo fmt --all -- --check
+cargo test --locked --lib continuous::precipitation
+cargo test --locked --test timed_rain --test breakpoint
+cargo test --workspace --locked
+cargo build --release --locked
+python3 docs/work-packages/20261216_mr19_event_state/replay.py "$before"
+bash docs/work-packages/20261216_midnight_rollover/compare-ownership.sh "$before" "$PWD/target/release/wepp-forest-rs"
+```
+
+The locked suite passed 469 tests with three external fixtures ignored.
+The [five parent controls](../20261216_midnight_rollover/package.md#first-increment--mr-19)
+matched over 25,567 OFE-days in all four CSV views and HBP. The unmodified
+[connected example](../../run-files/v1/README.md#run-the-included-storm)
+also matched in its HBP, 19 Parquet files and three CSVs. All differences
+were zero at output precision.
+
+Pinned openWEPP `ce22bcd2248800d7cd254a8ee5e6c3177e09ffb2` has the
+climate adapter but lacks this continuous cursor. The unmodified Forest
+[BRKPT](https://github.com/wepp-in-the-woods/wepp-forest/blob/b96bfced25b7388e930100693f5549df93375a99/src/brkpt.for#L59-L99)
+probe below reproduced the historical results. Rust keeps its relative
+storm clock for GRNA and uses the supplied start for hourly placement.
+The new cross-date check uses overlap as the independent reference.
+Native Forest changes remain deferred.
+
 ## Remaining checks
 
-- Repeat with two OFEs. Give each its assigned rain once. Trace runon as a
-  separate transfer and reconcile volumes using each OFE's area.
-- Test storm ends one second before, at and after midnight, a dry following
-  date, overlapping forcing, leap day, year end and a final report while
-  3.6 mm is still pending. Check restart if supported.
-- Integrate the timed input with the driver under MR-01. Preserve intensity
-  changes and gaps. Keep observed daily precipitation separate from events
-  assigned in full to their start date.
-- Keep MR-19 open through the ponding, recession and sediment cases in the
-  [acceptance test](../../requirements/midnight-rollover.md#acceptance-test-for-mr-19).
-  Add persistent fields as those processes connect. Use their physical
-  completion conditions. Keep pass admission under MR-05–06 independent.
-- Follow the [replay and closeout checks](../../requirements/midnight-rollover.md#how-to-close-an-item)
-  and record the first differing OFE, date, interval and quantity here.
+- Compare uninterrupted infiltration with a split during ponding, including
+  depression storage and dry-gap recovery. Today's GRNA solve still starts
+  afresh each day. Then track recession, runon in transit and sediment by
+  class through a dry date. Keep MR-19 open through these
+  [acceptance cases](../../requirements/midnight-rollover.md#acceptance-test-for-mr-19).
+- Timed rain currently requires snow-free, unfrozen conditions without
+  concurrent irrigation. Extend to receiving-hour winter phase and irrigation
+  under MR-02–04. Keep MR-05–06 pass admission independent. Address the
+  downstream findings above before claiming end-to-end continuity.
 
 ## Breakpoint input controls
 

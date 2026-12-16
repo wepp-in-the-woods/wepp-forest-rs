@@ -44,13 +44,18 @@ bash docs/work-packages/20261216_midnight_rollover/compare-ownership.sh "$before
 The locked workspace suite passed 456 tests on each build. Three external
 fixture tests were ignored on both. Formatting passed on the revised tree.
 
-**Next action** — Follow the [MR-19 work package](../20261216_mr19_event_state/package.md)
-for pending precipitation and the continuity test.
-Compare an uninterrupted 7.2 mm storm with the same storm reported at
-midnight. Verify 3.6 mm remains pending through reporting and reaches
-the first half hour exactly once. Independently trace MR-05 through the
-pass reader with 1.5 mm on one date and 0.75 mm on each of two dates at
-fixed area and sediment concentration. Keep the historical observations below.
+## Snow-free precipitation
+
+At Rust `5114d5e`, the [MR-19 work package](../20261216_mr19_event_state/package.md)
+verifies 3.6 mm pending across the midnight report and delivery once by
+00:30 on each receiver. It records the unchanged parent controls and
+[downstream limits](../20261216_mr19_event_state/package.md#routed-replay-and-limits)
+from the one-reach replay. The earlier baselines below remain historical.
+
+**Next action** — Test the same reporting boundary during ponding under
+MR-07. Keep MR-19 open through recession and sediment carry. Independently
+trace MR-05 through the pass reader with 1.5 mm on one date and 0.75 mm
+on each of two dates at fixed area and sediment concentration.
 
 ## Starting points
 
