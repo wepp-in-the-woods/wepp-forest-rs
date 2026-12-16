@@ -4,7 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Ready · Required before merge | [wepppyo3 HBP 2.2 reporting](20261216_wepppyo3_hbp22/package.md) | Land the downstream reader and verify both Python APIs against the same ten passes in Rust. |
+| Verified on wepppyo3 main | [wepppyo3 HBP 2.2 reporting](20261216_wepppyo3_hbp22/package.md#verified-reader) | Keep both APIs, all ten passes and rejection of lossy weighted routing in the compatibility checks. |
 | Verified for timed hillslopes and MC4 | [MR-14 report dates, peaks and final stocks](20261216_mr14_reporting/package.md#verified-reports) | Retain the zero-outlet deposition, tied peak, year-end stocks and chemical link controls. |
 | Verified for timed hillslopes | [MR-13 operations, chemistry and thaw](20261216_mr13_operations/package.md#verified-arrivals) | Retain the receiving interval, harvest, species budgets and hourly ice checks. Keep pending link kg separate from local kg/ha. |
 | Verified on the 600 s grid | [MR-10–12 channel timing and conservation](20261216_mr10_mr12_channel/package.md) | Retain HBP 2.2 timing, source compatibility and the independent outlet and stock checks. |
@@ -12,7 +12,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 | Verified for winter arrivals | [MR-02 winter precipitation](20261216_mr02_winter/package.md#verified-winter-arrivals) | Preserve the reversal, trace and frozen-channel controls. Keep the routed winter balance with the channel regressions. |
 | Verified in supported schedules | [MR-03 and MR-04 irrigation](20261216_mr03_mr04_irrigation/package.md#verified-irrigation) | Preserve the P2 and terminal controls. Review the [furrow yield sensitivity](../backlog/20261216-furrow-sediment-validation.md). |
 | Verified for hillslope acceptance cases | [MR-19 persistent event state](20261216_mr19_event_state/package.md#acceptance-review) | Retain the uninterrupted, read-only and terminal comparisons. |
-| In progress | [Midnight rollover](20261216_midnight_rollover/package.md) | Require [wepppyo3 HBP 2.2 support](20261216_midnight_rollover/package.md#wepppyo3-before-campaign-closure). |
+| In progress | [Midnight rollover](20261216_midnight_rollover/package.md) | Protect [MR-15–18](../requirements/midnight-rollover.md#protect-existing-corrections), review furrow yields and replay the final 1.0.0 baseline. |
 | Hourly timed rain verified | [MR-09 sediment continuity](20261216_mr09_sediment/package.md) | Preserve interval class balances and the MR-14 physical and completed dates. |
 | Hourly timed rain verified | [MR-08 recession and runon](20261216_mr08_recession/package.md) | Preserve the analytical and connected water balances. |
 | Hourly timed rain verified | [MR-07 ponding and depression storage](20261216_mr07_ponding/package.md) | Keep the independent front and storage checks with MR-08. |

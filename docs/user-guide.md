@@ -158,6 +158,14 @@ leaves. A slot without a surface event has no mineral payload. It cannot
 describe internal settlement. Use `H.pass` for the physical dates and
 the five concentrations times `runvol` for exported kg.
 
+To read an HBP 2.2 file in Python, use a build containing
+[wepppyo3 `4a38afa`](work-packages/20261216_wepppyo3_hbp22/package.md#verified-reader).
+The older packaged extension rejects this layout.
+`hillslope_pass_to_columns` and `hillslope_pass_files_to_parquet`
+validate the 600 s data and return daily pass fields. Select `auto`
+or `hbp` for `H{id}.hbp`. AgFields weighted routing cannot preserve
+these intervals and rejects 2.2 inputs.
+
 Save stderr along with the reports. A simulation can end mid-storm.
 The [year-end example](work-packages/20261216_mr14_reporting/package.md#verified-reports)
 shows how to reconcile the last record without extending the storm.

@@ -4,7 +4,7 @@
 
 **Handoff** — Preserve the [verified arrivals](#verified-arrivals) and the
 [MR-14 terminal chemical inventories](../20261216_mr14_reporting/package.md#connected-stocks). The [wepppyo3 reader](../20261216_midnight_rollover/package.md#wepppyo3-before-campaign-closure)
-remains a separate requirement before merge. Native Forest is unchanged.
+passed the ten-file comparison. Native Forest is unchanged.
 The assignment and observations below describe the parent.
 
 ## Reproduce the parent

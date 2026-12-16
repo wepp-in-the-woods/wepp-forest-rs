@@ -3,9 +3,9 @@
 **Verified for timed hillslopes and MC4 · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) · [MR-13 handoff](../20261216_mr13_operations/package.md#verified-arrivals)
 
 **Handoff** — Keep the [verified reports](#verified-reports) and
-[connected stocks](#connected-stocks) in the campaign replay. Require
-[wepppyo3 HBP 2.2 support](../20261216_midnight_rollover/package.md#wepppyo3-before-campaign-closure)
-before merge. Native Forest remains unchanged.
+[connected stocks](#connected-stocks) in the campaign replay. Retain
+the [verified wepppyo3 HBP 2.2 controls](../20261216_wepppyo3_hbp22/package.md#verified-reader).
+Native Forest remains unchanged.
 
 ## Reproduce the parent
 
@@ -331,4 +331,4 @@ settings passed. The midnight case exported zero through 23:30 and
 5,490.365247 kg over the year. Keep the [MR-15–18 protections](../../requirements/midnight-rollover.md#protect-existing-corrections).
 Ponds remain library-only. Persisted restart, watershed chemistry,
 native tile parity and field calibration remain outside this verification.
-The separate wepppyo3 update and final baseline review still block merge.
+The wepppyo3 reader requirement is met. The final baseline review remains open.

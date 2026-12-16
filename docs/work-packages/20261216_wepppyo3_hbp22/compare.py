@@ -5,13 +5,12 @@ import calendar
 import csv
 import datetime as dt
 import hashlib
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 import pyarrow.parquet as pq
-
 
 # Expected schema minor and relative file. Keep the original H{id}.hbp names.
 CASES = [
@@ -56,14 +55,14 @@ def reference(root, path):
     return rows
 
 
-def compare(reader, path, rows, reject):
+def compare(reader, path, rows, reject, family):
     with tempfile.TemporaryDirectory() as tmp:
         dest = Path(tmp) / "H.pass.parquet"
         reports = {}
         for name, call in [
-            ("columns", lambda: reader.hillslope_pass_to_columns(str(path), 1, 0)),
+            ("columns", lambda: reader.hillslope_pass_to_columns(str(path), 1, 0, pass_family=family)),
             ("parquet", lambda: reader.hillslope_pass_files_to_parquet(
-                [str(path)], str(dest), 1, 0, pass_family="hbp")),
+                [str(path)], str(dest), 1, 0, pass_family=family)),
         ]:
             try:
                 result = call()
@@ -73,7 +72,11 @@ def compare(reader, path, rows, reject):
                 raise
             if reject:
                 raise ValueError(f"{name} unexpectedly accepted {path}")
-            reports[name] = result if name == "columns" else pq.read_table(dest).to_pydict()
+            if name == "columns":
+                reports[name] = result
+            else:
+                table = pq.read_table(dest)
+                reports[name] = table.to_pydict()
         if reject:
             return
         for name, columns in reports.items():
@@ -85,7 +88,8 @@ def compare(reader, path, rows, reject):
                     if actual != expected:
                         raise ValueError((path, name, i + 1, field, actual, expected))
         if reports["columns"] != reports["parquet"]:
-            raise ValueError((path, "Python columns and Parquet differ"))
+            raise ValueError((path, family, "Python columns and Parquet differ"))
+        return table
 
 
 def main():
@@ -105,6 +109,8 @@ def main():
         raise ValueError(f"unexpected extension {extension}")
     print("Python", sys.version.split()[0], "extension", extension, digest(extension))
     print("Rust", (root / "producer").read_text().strip())
+    schema = stopped = None
+    total = interval = 0
     for minor, name in CASES:
         path = root / name
         with path.open("rb") as stream:
@@ -117,8 +123,29 @@ def main():
                 r["event"] == "EVENT" and r["gwbfv"] > r["gwdsv"] > 0 for r in rows):
             raise ValueError("groundwater control needs distinct nonzero EVENT volumes")
         reject = args.expect_rejection and minor == 2
-        compare(reader, path, rows, reject)
+        total += len(rows)
+        if minor == 2:
+            interval += len(rows)
+        auto = compare(reader, path, rows, reject, "auto")
+        explicit = compare(reader, path, rows, reject, "hbp")
+        if not reject:
+            if schema is None:
+                schema = auto.schema  # Daily 2.0 control, including existing unit metadata.
+            if not auto.schema.equals(schema, check_metadata=True) or not auto.equals(
+                    explicit, check_metadata=True):
+                raise ValueError((name, "schema or family selection differs"))
+            if name.startswith("calendar/stop/"):
+                stopped = auto
+            if name.startswith("calendar/full/"):
+                if stopped is None or stopped.num_rows != 731 or auto.num_rows != 1096:
+                    raise ValueError("expected stopped and full calendar controls")
+                if not auto.slice(0, 731).equals(stopped, check_metadata=True):
+                    raise ValueError("stopped history differs from full prefix")
         print(name, digest(path), len(rows), "days", "both rejected 2.2" if reject else "both match")
+
+    if (total, interval) != (10590, 6574):
+        raise ValueError(("unexpected physical row counts", total, interval))
+    print(total, "physical rows,", interval, "HBP 2.2 rows, auto and explicit hbp")
 
 
 if __name__ == "__main__":

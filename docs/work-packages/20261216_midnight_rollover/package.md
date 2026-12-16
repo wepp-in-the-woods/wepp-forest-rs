@@ -139,7 +139,7 @@ annual totals, tied peaks, incoming P11 chemical loads and terminal
 reports passed. See the [inventory guide](../../user-guide.md#reading-a-storm-across-midnight).
 Binary slots without surface export cannot encode internal settlement.
 
-**Next action** — Complete the downstream reader gate below. Retain
+**Next action** — Retain
 [MR-15–18](../../requirements/midnight-rollover.md#protect-existing-corrections),
 review [furrow yields](../../backlog/20261216-furrow-sediment-validation.md)
 and replay against the final 1.0.0 baseline before merge. Native changes
@@ -147,12 +147,13 @@ remain deferred.
 
 ## wepppyo3 before campaign closure
 
-**Open · Required before merging `midnight-rollover`.** Execute the
-[wepppyo3 reader package](../20261216_wepppyo3_hbp22/package.md).
-The [pinned downstream parent](../20261216_wepppyo3_hbp22/package.md#confirmed-parent-failure)
-rejects all seven 2.2 passes through both Python APIs. Record the landed
-wepppyo3 revision, Rust producer, extension hash and ten-file comparison
-before clearing the gate. Keep publication and deployment separate.
+**Requirement met · 16 December 2026.** The [verified reader](../20261216_wepppyo3_hbp22/package.md#verified-reader)
+landed on wepppyo3 `main` at `4a38afac97ee30eb520f355d636bd4a6e5840442`.
+A fresh build from that revision matched Rust `e8d59ca` through both
+Python APIs on all 10,590 rows in ten passes, including the 6,574
+rows rejected by the [parent](../20261216_wepppyo3_hbp22/package.md#confirmed-parent-failure).
+Keep the daily schema and the guard against weighted rewriting of
+interval passes. The packaged extension and deployment are unchanged.
 
 The earlier installed Linux CPython 3.12 extension (SHA-256
 `7f67d3a8e56066d43b2fdb1ffc5360d357d61f2fcc963190c67fe288373702ad`)

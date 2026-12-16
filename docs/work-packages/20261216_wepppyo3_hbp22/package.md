@@ -1,12 +1,11 @@
 # wepppyo3 · Read HBP 2.2 reports
 
-**Ready · 16 December 2026** · [Required before campaign merge](../20261216_midnight_rollover/package.md#wepppyo3-before-campaign-closure) · [MR-14 reports](../20261216_mr14_reporting/package.md#verified-reports) · [Pass layouts](../../run-files/v1/watershed.md#source-timing)
+**Verified on wepppyo3 main · 16 December 2026** · [Campaign requirement met](../20261216_midnight_rollover/package.md#wepppyo3-before-campaign-closure) · [MR-14 reports](../20261216_mr14_reporting/package.md#verified-reports) · [Pass layouts](../../run-files/v1/watershed.md#source-timing)
 
-**Next action** — Reproduce the rejection below. Implement and test the
-reader in [wepppyo3](https://github.com/wepp-in-the-woods/wepppyo3).
-Keep the fixture generator, Rust reference and cross-repository evidence
-on `midnight-rollover` here. Clear this gate only after the downstream
-change lands and a build from that revision passes both Python APIs.
+**Handoff** — Preserve the [ten-file comparison](#verified-reader)
+when changing pass layouts or reporting. The source requirement is
+complete. The packaged py312 extension still rejects 2.2.
+The original controls and assignment follow.
 
 ## Confirmed parent failure
 
@@ -53,11 +52,11 @@ compares 23 fields to the [Rust contract decoder](reference.rs) and
 Gregorian dates on the same bytes. Require exact equality for decoded
 scalars, IDs, event kinds and dates. Check all 10,590 rows across the
 ten files, including the overlapping histories. The 6,574 rows from
-2.2 currently fail admission. Use binary detachment at deposition or
+2.2 failed admission on the parent. Use binary detachment at deposition or
 export for this comparison. Direct [physical Parquet](../../user-guide.md#reading-a-storm-across-midnight)
 can include internal deposition that a zero-outlet pass slot cannot encode.
 
-## Downstream assignment
+## Original downstream assignment
 
 Read both repositories' AGENTS.md. At scaffolding, the local wepppyo3
 checkout was behind the remote and had edits to the reader, calendar
@@ -149,3 +148,88 @@ Keep the gate open if downstream landing or parity remains outstanding.
 Leave native Forest, the Rust pass format, packaged shared objects and
 deployment unchanged. Final MR-15–18 checks and the 1.0.0 baseline review
 remain separate. Qualify 1.1.0 after campaign merge.
+
+## Verified reader
+
+On 16 December 2026 the remote default branch of wepppyo3 was `main`.
+A clean single-branch clone started at `fd01cc0c642a5c0e2703837d7708961edc458782`.
+After pushing [the reader and regressions](https://github.com/wepp-in-the-woods/wepppyo3/commit/4a38afac97ee30eb520f355d636bd4a6e5840442),
+`git ls-remote --symref origin HEAD refs/heads/main` returned
+`4a38afac97ee30eb520f355d636bd4a6e5840442` for both HEAD and main.
+The existing local checkout with three edits was left alone.
+
+Rust `e8d59ca6e855082a7eea9e98eb5ebba8a0a2c6c6` generated the controls
+using the commands above. The tile deck comes from Forest `b96bfced`,
+the operations inputs from `4c46152c` and the two Forest 2.1 shards
+from wepppyo3 `fd01cc0`. The [fixture hashes](fixtures.sha256) identify
+the exact bytes. On Linux x86-64 with Rust 1.92.0, CPython 3.12.3 and
+PyArrow 16.1.0 the staged release builds had these SHA-256 values.
+
+| wepp_interchange_rust.so | SHA-256 | Result through both APIs |
+| --- | --- | --- |
+| Rebuilt parent | `04253999a2020ef2e7b4bf7547e91609be57b8a985c5118613ae82aa1d86b53e` | First rejection at the Grand Lake header, then the same failure for the other six 2.2 files. All 4,016 older rows matched. |
+| Candidate and rebuild after remote verification | `175fd507126419862ee315aebce165ec0edfbe04321de69e808aff22503a1755` | All ten files matched. No first differing row. |
+
+The comparison ran with both `pass_family="auto"` and `"hbp"` for
+**each** API. The 23 independently checked fields matched exactly
+on 10,590 physical dates, including repeated histories. Maximum daily
+and full-period differences were zero for every compared amount.
+The two Python outputs agreed on all 32 columns. Arrow names, types,
+units and other metadata matched the daily 2.0 schema. The 731-day
+stopped table equaled the full table's prefix, including 2020/366 and
+excluding 2021 padding. In the 6,574 interval rows there were 83 EVENT,
+2,303 SUBEVENT and 4,188 NO EVENT records. Day 59 in the reservoir
+case retained 20.772708893 m³ of baseflow and 10.386354446 m³ of seepage.
+The P2 daily and hourly histories reported 34,513.570104533 and
+23,491.497051050 m³ of tile drainage, respectively. Their separate
+lateral volumes were 25.633364344 and 0 m³.
+
+The [reader](https://github.com/wepp-in-the-woods/wepppyo3/blob/4a38afac97ee30eb520f355d636bd4a6e5840442/wepp_interchange/src/hill_hbp.rs)
+checks the producer and version before interpreting any day. It reads
+the two hourly series and sums the six steps per hour directly from
+the cursor. It bounds regrouping error by 864 binary64 epsilons times
+the larger amount. Class kg use the unrounded hourly volume. Daily
+checks retain the producer's REAL conversion bounds and half a
+10⁻⁹ quantum per serialized m³ or kg scalar. A low-flow test retains
+the binary32 value of 0.001 m³ and rejects a one-quantum error in the
+rounded volume. The malformed-day tests recompute the slice CRC.
+Moving mass between dry and wet steps within hour 24 of day 59 or
+swapping classes on day 60 fails even when daily totals agree.
+
+The [weighted writer](https://github.com/wepp-in-the-woods/wepppyo3/blob/4a38afac97ee30eb520f355d636bd4a6e5840442/wepp_interchange/src/hill_hbp_routing.rs)
+cannot preserve 2.2 timing. Both wet and dry-only inputs fail before
+output. Schema 1, daily, paired hourly, SRC3, historical length
+disambiguation, ASCII and weighted daily/SRC3 controls passed.
+The reporting APIs expose daily rows only. Internal settlement on a
+zero-outlet day still requires the direct physical report.
+
+### Verification record
+
+Run the preparation and verification blocks above with the indicated
+revisions. For a repeat, use a fresh staging directory and run these
+additional checks from the Rust branch root.
+
+```bash
+cargo test --workspace --locked
+(cd "$fixtures" && sha256sum -c "$pkg/fixtures.sha256")
+(cd "$reader" && PYTHONPATH="$stage" "$py" -B -m pytest -q tests/wepp_interchange)
+git -C "$reader" ls-remote --symref origin HEAD refs/heads/main
+git -C "$reader" diff --exit-code fd01cc0 -- release
+```
+
+- Rust producer passed 534 tests with four external agricultural and
+  tile replay tests ignored. Preparation rebuilt the release executable
+  and contract decoder and ran the full histories.
+- The candidate and landed build each passed 146 Rust tests, the 33
+  focused Python tests and all 191 Python interchange tests. The
+  comparison output agreed across the two builds.
+- Focused rustfmt, downstream Markdown links and both Git whitespace
+  checks passed. Crate-wide formatting output was byte-identical to
+  the parent differences listed above. Ruff passed on `compare.py`.
+  Its import-order and string-join findings in the downstream Python
+  test file were identical on the parent. The spelling check flagged
+  only unchanged release provenance text.
+- No producer format, native Forest, packaged library or deployment
+  changed. Users need a build containing the reader fix. Keep the
+  [remaining campaign checks](../20261216_midnight_rollover/package.md#wepppyo3-before-campaign-closure)
+  separate from qualification and publication.

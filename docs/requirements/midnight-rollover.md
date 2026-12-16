@@ -10,8 +10,8 @@ midnight still takes effect at its scheduled time.
 This register covers day boundaries from hillslope forcing to watershed
 output at Rust `0777dce`. The first target is continuous hourly simulation
 with paired hourly hillslope binary passes (HBP). Daily and legacy formats
-need explicit compatibility tests. Verify [wepppyo3 HBP 2.2 import](../work-packages/20261216_wepppyo3_hbp22/package.md)
-before closing the campaign. No Fortran COMMON block changes are
+need explicit compatibility tests. The required [wepppyo3 HBP 2.2 import](../work-packages/20261216_wepppyo3_hbp22/package.md#verified-reader)
+passed on downstream main at `4a38afa`. No Fortran COMMON block changes are
 required to work through this list in Rust.
 
 Use the MR-01 two-day storm to exercise
@@ -163,7 +163,7 @@ CLIGEN days alone do not establish that the same storm continued.
 | MR-11 · Verified for represented sources | [SRC3](../work-packages/20261216_mr10_mr12_channel/package.md#source-clocks-and-compatibility) retains dated return weights. Daily and SRC3 storm onset is unknown. Slow flow is uniform. | Keep both sampling modes, the first and last hours, adjacent REAL storm volumes, the generated daily and mixed controls and rejection of hourly sediment on daily profiles. |
 | MR-12 · Verified on the controlled grid | [MC4](../../src/channel.rs) accepts interval supplies and shared discharge endpoints. Actual soil transfers, suspension and deposited mass persist separately. The reference grid can still change with the date. | Retain [water, soil, bed and origin balances](../work-packages/20261216_mr10_mr12_channel/package.md#mr-12-water-and-sediment), conservative lag, confluence, shifted fixed-grid pulses, dry recovery and terminal stocks. Field calibration remains separate. |
 | MR-13 · Verified for hourly timed hillslopes | [Operations, chemistry and thaw](../work-packages/20261216_mr13_operations/package.md#verified-arrivals) carry dissolved loads with direct and return water and attached mass with its mineral source. Local chemistry and management retain their daily order. | Preserve the unequal-area link and terminal stocks, harvest and delayed doses, independent plant and species balances, and hourly P2 thaw. Reconcile both pending loads in kg separately from accepted inventories. |
-| MR-14 · [Verified for timed hillslopes and MC4](../work-packages/20261216_mr14_reporting/package.md#verified-reports) | Physical Parquet detachment and deposition include zero-outlet dates. Paired HBP events recognize completed fates and slots without surface export have no mineral payload. Keep hourly means distinct from sampled endpoint peaks. | Preserve the 731/1,096-day prefixes, leap and padding controls, tied maxima, annual and period LOSS, five-class and WQ balances and [terminal inventory](../user-guide.md#reading-a-storm-across-midnight) with diagnostics off. [wepppyo3 HBP 2.2 support](../work-packages/20261216_wepppyo3_hbp22/package.md) remains required before merge. |
+| MR-14 · [Verified for timed hillslopes and MC4](../work-packages/20261216_mr14_reporting/package.md#verified-reports) | Physical Parquet detachment and deposition include zero-outlet dates. Paired HBP events recognize completed fates and slots without surface export have no mineral payload. Keep hourly means distinct from sampled endpoint peaks. | Preserve the 731/1,096-day prefixes, leap and padding controls, tied maxima, annual and period LOSS, five-class and WQ balances and [terminal inventory](../user-guide.md#reading-a-storm-across-midnight) with diagnostics off. Retain the [ten-file comparison](../work-packages/20261216_wepppyo3_hbp22/package.md#verified-reader) for both daily Python APIs. Reject weighted rewriting of 2.2 even on dry shards. |
 
 At Rust `51efa4f` both regenerated [Grand Lake controls](../work-packages/20261216_mr10_mr12_channel/package.md#full-histories-and-limits)
 close within the arithmetic bounds. Annual water residuals are −0.000022

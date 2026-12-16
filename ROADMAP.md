@@ -8,8 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · Required before merge | [Update wepppyo3 for HBP 2.2](docs/work-packages/20261216_wepppyo3_hbp22/package.md). | The Python reader imports regenerated passes, matches Rust and retains older layout support. |
-| Before merge | Replay full histories and protect [MR-15–18](docs/requirements/midnight-rollover.md#protect-existing-corrections). | Review [furrow yields](docs/backlog/20261216-furrow-sediment-validation.md), document residuals and compatibility decisions, integrate the final 1.0.0 baseline and restore the blank board. |
+| Now | Replay full histories and protect [MR-15–18](docs/requirements/midnight-rollover.md#protect-existing-corrections). | Review [furrow yields](docs/backlog/20261216-furrow-sediment-validation.md) and document residuals and compatibility decisions. |
+| Before merge | Integrate the final 1.0.0 baseline. | Recheck affected histories, transfer open actions to their packages and restore the blank board. |
 
 **Stop here** — After the verified campaign merges into `main`, qualify **1.1.0** under the [release checklist](docs/release-checklist.md). Versioning and publication belong to that separate release.
 
