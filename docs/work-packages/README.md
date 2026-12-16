@@ -4,7 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Requirements drafted | [Midnight rollover](20261216_midnight_rollover/package.md) | Start [MR-01 and MR-05](../requirements/midnight-rollover.md#first-corrections) with a timed two-day storm and a pass readback across the 1 mm cutoff. |
+| Requirements drafted | [Midnight rollover](20261216_midnight_rollover/package.md) | Check [persistent event state (MR-19)](../requirements/midnight-rollover.md#persistent-event-state) with the MR-01 storm, then read back the MR-05 pass across the 1 mm cutoff. |
 | Verified | [1.0.0 candidate builds](20261215_release_builds/package.md) | Review the [candidate notes](../../release/wepp_forest_rs_261215_release_notes.md) and the Grand Lake water residual before publication. |
 | Implemented and verified | [Versioned TOML run files](20261215_toml_run_files/package.md) | Integrate [release-based run-file selection](../run-files/v1/README.md#release-metadata-and-wepppy) in WEPPpy. |
 | Enabled for paired hourly passes | [Channel sediment storage and remobilization](20261215_channel_sediment_storage/package.md) | [Blackwood precipitation and sediment calibration](20261215_channel_sediment_storage/calibration/README.md) follows the [initial exchange study](20261215_channel_sediment_storage/report.md). |

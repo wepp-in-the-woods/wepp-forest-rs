@@ -5,7 +5,9 @@ checks](../../requirements/midnight-rollover.md) define the work. No simulator
 changes or Fortran backports are part of this study.
 
 **Next action** — Start MR-01 with a timed two-day input and an independent
-overlap calculation. In parallel, test MR-05 from HBP writer to reader with
+overlap calculation. Apply [MR-19](../../requirements/midnight-rollover.md#persistent-event-state)
+by checking that reporting leaves 3.6 mm pending at midnight and the first
+half hour consumes it once. In parallel, test MR-05 from HBP writer to reader with
 1.5 mm on one date and 0.75 mm on each of two dates, at fixed area and
 sediment concentration. Preserve the current result as a compatibility
 control. Record the corrected result separately before changing defaults.

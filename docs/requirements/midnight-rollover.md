@@ -13,8 +13,10 @@ with paired hourly hillslope binary passes (HBP). Daily and legacy formats
 need explicit compatibility tests. No Fortran COMMON block changes are
 required to work through this list in Rust.
 
-**Start with MR-01 and MR-05.** An exact split is easy to test independently.
-The current pass cutoff can erase both halves even if the split is correct.
+**Start with MR-01 and MR-05.** Use the two-day storm to exercise
+[persistent event state (MR-19)](#persistent-event-state) through the first
+interval after midnight. Check the pass separately because its cutoff can
+erase both halves even when the split is correct.
 
 ## What must stay true
 
@@ -42,6 +44,63 @@ The current pass cutoff can erase both halves even if the split is correct.
    releases into a dry day and combine them once with new inputs on a wet
    day. At simulation end report outstanding stocks and pending forcing
    separately. Never pull tomorrow's mass into the last record.
+
+## Persistent event state
+
+**MR-19 · Gap in the Rust driver.** The [daily loop](../../src/continuous/mod.rs#L1867-L1940)
+creates a fresh `Transfer` and `HourlyChain` each day. Those objects pass
+water and sediment between OFEs during the day. Keeping yesterday's 24
+slots would risk delivering completed transfers again. Give unfinished
+work an explicit owner that survives the daily loop.
+
+### Ownership and lifetime
+
+| Lifetime | Owner | What survives a reporting boundary |
+| --- | --- | --- |
+| Simulation | [`PlaneState`](../../src/continuous/mod.rs#L121-L132), per-OFE rill widths and [`ChannelState`](../../src/channel.rs#L517-L529) | Soil, ice, snow, interception, vegetation, rill geometry, reach hydraulics and bed stocks remain with their existing owners. Event completion cannot clear them. |
+| Event | An explicit `EventState` on each OFE, with shared forcing and routed transfers owned once at the appropriate source or connection | Each process retains the information needed to advance its next interval, even across several dates. |
+| Reporting | Daily accumulators and output records | Publish sums, extrema and stock snapshots. Reset only the reporting accumulators. Daily work buffers may be discarded once all unfinished work has a persistent owner. |
+
+Use named Rust fields for event memory so tests can inspect the state before
+and after each step. Each step borrows that state for the call. Event memory
+must remain accessible outside the preparation and routing closures and
+own any data it needs after `PreparedDay`, `Daily` and hourly buffers expire.
+The governing equations determine the fields needed for each process.
+
+| Component | Minimum information to retain |
+| --- | --- |
+| Pending forcing (MR-01–04) | Source and destination, remaining time interval in seconds, undelivered precipitation or irrigation depth and progress through the input series. Preserve intensity changes and gaps. Apply shared weather once per intended receiver. |
+| Infiltration (MR-07) | Cumulative infiltration depth, ponding status and the time or equivalent state needed to resume infiltration and dry-gap recovery. Keep infiltrated water in the soil balance only once. |
+| Depression storage (MR-07) | Retained depth and available capacity. Release or infiltrate the retained water before crediting the same capacity again. |
+| Surface routing (MR-03, MR-08) | Remaining recession, surface water and in-transit volume, with source, destination and arrival times. Distinguish direct runoff, return flow and irrigation. |
+| Sediment routing (MR-09–13) | Any undelivered mass by class and source, associated water and arrival interval, plus attached loads when enabled. Keep deposited material in the bed inventory. |
+
+### Advancing an event
+
+1. **Prepare the day.** Preserve the hillslope-wide decision after winter
+   and irrigation preparation. Merge due inputs with new forcing in time
+   order. A dry weather record cannot suppress an existing recession.
+2. **Advance one interval.** Borrow the current OFE mutably, consume each
+   incoming transfer once and return outgoing fluxes. A transfer in transit
+   remains with one owner until the receiver accepts it. A new storm may
+   overlap an older recession without replacing it.
+3. **Finish the report.** Read closing stocks and publish the day's fluxes.
+   Leave the event clock and pending quantities unchanged. Retire each
+   process only when its documented completion or recovery condition holds.
+   Rain ending alone cannot retire downstream flow or sediment.
+
+### Acceptance test for MR-19
+
+Run the same timed inputs on the same calculation grid with and without a
+report at midnight. Compare state immediately before and after reporting,
+then compare the **first receiving interval** and all later fluxes, stocks
+and event completion times. For MR-01, 3.6 mm must remain pending at midnight
+and arrive once by 00:30. With two OFEs, check each one's assigned rainfall
+separately from runon received from its neighbor.
+Repeat during ponding and with a dry next day carrying a furrow tail and
+sediment. Check that completed events leave no pending transfers and that
+stopping mid-event reports the remaining quantities. Apply the numerical
+and restart checks in [How to close an item](#how-to-close-an-item).
 
 ## Defect register
 
