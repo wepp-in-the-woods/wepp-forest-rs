@@ -3,9 +3,9 @@
 import argparse
 import datetime as dt
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "20261216_mr10_mr12_channel"))
 from grand_lake import stage
@@ -44,13 +44,30 @@ def run(binary, folder, years):
 
     for view in ("daily", "element", "outlet", "boundary"):
         save(view + ".csv", "run", hill, "--output", view)
-    save("trace.csv", "run", hill, "--trace", "2", "365")
+    for y, j in [(1, 59), (1, 60), (1, 366), (2, 1), (2, 365), (3, 1)]:
+        if y <= years:
+            name = f"trace-{y}-{j}.csv"
+            save(name, "run", hill, "--trace", str(y), str(j))
+            assert (folder / name).read_bytes() == (folder / "daily.csv").read_bytes()
+
     save("direct.hbp", "write-pass", hill, "1")
     save("batch.txt", "hillslopes", out, "--write-pass", "1", hill)
     if (folder / "direct.hbp").read_bytes() != (out / "H1.hbp").read_bytes():
         raise ValueError("direct and batch HBP differ")
     save("inlet.csv", "pass-boundary", deck)
     save("peak.txt", "watershed", deck, folder / "peak", "--threads", "1")
+    quiet = folder / "quiet.toml"
+    quiet.write_text(deck.read_text().split("[outputs.channel_sediment]")[0])
+    save("quiet.txt", "watershed", quiet, folder / "quiet", "--threads", "1")
+    if years == 2:
+        # Keep the hill pass fixed. Freeze only the channel plane on the last date.
+        weather = (folder / "p1.cli").read_text().splitlines()
+        weather[-1] = "31 12 2021 3 3 0.5 1 -5 -5 0 0 0 -5"
+        (folder / "frozen.cli").write_text("\n".join(weather) + "\n")
+        cold = folder / "frozen.toml"
+        cold.write_text(quiet.read_text().replace("p1.cli", "frozen.cli").replace('"parquet"', '"text"'))
+        save("cold.txt", "watershed", cold, folder.parent / "cold-text", "--threads", "1")
+        save("cold-pq.txt", "watershed", cold, folder.parent / "cold-pq", "--threads", "1", "--parquet")
     if years == 3:
         (folder / "steps.inp").write_text("3 600\n0\n1\n2\n")
         steps = folder / "steps.run.toml"

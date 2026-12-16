@@ -110,7 +110,10 @@ include entry from standing and moving water. The trace separates direct
 entry from moving water (`reinfiltration_m`) and moving water that first
 fills depressions (`capture_m`). The event report gives suspended
 `mobile_kg`, incoming `transit_kg` and cumulative deposited `bed_kg`
-in clay, silt, small aggregates, large aggregates and sand order. Traced
+in clay, silt, small aggregates, large aggregates and sand order. After
+the wave drains, stderr retains the nonzero deposit totals. See the
+[report inventory](../../user-guide.md#reading-a-storm-across-midnight)
+for snow, link and channel stocks and zero-export deposition. Traced
 `sediment` rows show hourly arrivals, gross detachment by mechanism,
 deposition and export in kg with opening and closing mobile stocks.
 

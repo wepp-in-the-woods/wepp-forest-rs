@@ -7,6 +7,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!(
         "year,day,kind,surface_m3,lateral_m3,baseflow_m3,seep_m3,det_kg,dep_kg,peak_m3_s,hour_max_m3,interval_max_m3,interval_water_m3,interval_sed_kg"
     );
+    use std::io::Write;
+    let mut bins = Vec::new();
+    writeln!(
+        bins,
+        "year,day,end_s,duration_s,hour_m3,hour_kg,m3,c1,c2,c3,c4,c5"
+    )?;
     let parsed = hbp::visit_hbp_days(
         &fs::read(&path)?,
         &path,
@@ -26,6 +32,25 @@ fn main() -> Result<(), Box<dyn Error>> {
             ),
             Record::EventPayload(e) => {
                 let steps = e.intervals.expect("expected HBP 2.2 intervals");
+                for (i, row) in steps.iter().enumerate() {
+                    writeln!(
+                        bins,
+                        "{},{},{},{},{},{},{},{},{},{},{},{}",
+                        e.calendar_year,
+                        e.julian_day,
+                        (i + 1) * 600,
+                        e.duration_seconds,
+                        e.hourly_runoff_volume_m3[i / 6],
+                        e.hourly_sediment_mass_kg[i / 6],
+                        row[0],
+                        row[1],
+                        row[2],
+                        row[3],
+                        row[4],
+                        row[5]
+                    )
+                    .unwrap();
+                }
                 println!(
                     "{},{},Event,{},{},{},{},{},{},{},{},{},{},{}",
                     e.calendar_year,
@@ -46,5 +71,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         },
     )?;
     assert!(parsed.hourly_surfaces && parsed.schema_minor == 2);
+    fs::write(
+        env::args_os().nth(2).ok_or("expected interval CSV path")?,
+        bins,
+    )?;
     Ok(())
 }

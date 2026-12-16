@@ -129,11 +129,21 @@ hourly freeze–thaw balances. Local mobilization and reactions remain
 daily. Keep the [native inventory differences](../20261216_mr13_operations/package.md#native-comparison)
 separate from the arrival test.
 
-**Next action** — Execute [MR-14 report dates, peaks and final stocks](../20261216_mr14_reporting/package.md).
-Reconcile the stopped 2021 history with the run through 2022. Include
-suspended sediment, completed detachment, chemicals in moving and
-depression water, and pending link loads. Check day 366
-padding and the real leap day. Continue to defer native Forest changes.
+## Report dates and final stocks
+
+[MR-14 at 04d6c10](../20261216_mr14_reporting/package.md#verified-reports)
+preserves internal detachment and deposition when all runon infiltrates.
+The stopped Grand Lake history carries 2,735.218287 kg on the hill and
+303.195179 kg suspended in the reach into 2022. All dated prefixes,
+annual totals, tied peaks, incoming P11 chemical loads and terminal
+reports passed. See the [inventory guide](../../user-guide.md#reading-a-storm-across-midnight).
+Binary slots without surface export cannot encode internal settlement.
+
+**Next action** — Complete the downstream reader gate below. Retain
+[MR-15–18](../../requirements/midnight-rollover.md#protect-existing-corrections),
+review [furrow yields](../../backlog/20261216-furrow-sediment-validation.md)
+and replay against the final 1.0.0 baseline before merge. Native changes
+remain deferred.
 
 ## wepppyo3 before campaign closure
 

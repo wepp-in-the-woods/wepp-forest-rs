@@ -4,10 +4,10 @@ import argparse
 import ast
 import calendar
 import csv
-from itertools import groupby
 import math
-from pathlib import Path
 import re
+from itertools import groupby
+from pathlib import Path
 
 import pyarrow.parquet as pq
 
@@ -93,6 +93,11 @@ def check_peaks(folder, expected):
         points = [(s["Time (s)"], s["Peak_Discharge (m^3/s)"]) for s in group]
         if points != [(86400, 0.)]:
             assert [t for t, _ in points] == list(range(600, 86401, 600)), key
+        if key == (2021, 3):
+            # An actual positive tie in the two Parquet writers.
+            best = max(q for _, q in points)
+            assert best > 0 and [t for t, q in points if q == best][:2] == [64800, 68400]
+            assert report["Time (s)"] == 64800
         # WSHCHR gives equal positive endpoints priority over the entering ordinate.
         peak = max(opening, max(q for _, q in points))
         time = next((t for t, q in points if q == peak and peak > 0), 0)

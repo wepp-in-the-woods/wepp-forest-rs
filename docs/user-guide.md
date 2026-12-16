@@ -136,6 +136,42 @@ set `outlet_timing = true` in `[outputs]`. The report is omitted when no outlet 
 exceeds 0.005 m³. See the [direct interchange package](work-packages/20261214_direct_parquet/package.md)
 for conventions and the WEPPpy readback test.
 
+### Reading a storm across midnight
+
+Use calendar year and Julian day with the hill, OFE or reach ID. In the
+CSV hillslope views and watershed EBE, simulation year 1 is the first
+climate year. The channel time series and balances retain the calendar
+year. Water year changes on October 1. Common-year HBP slot 366 is padding.
+
+For paired hourly events, `H.pass.peakro` is the largest hourly volume
+divided by 3,600 s. Its equivalent duration is daily volume divided by
+that peak. `H.element` gives the peak in mm/h and duration in hours.
+`chan.out` reports sampled reach discharge in m³/s. A midnight maximum
+can appear at 86,400 s and again at 0 s. Each adjacent 600 s interval
+uses half the shared ordinate. The first positive-time maximum wins a tie.
+
+For [timed hillslopes](run-files/v1/hillslope.md#timed-rain), sum
+`H.pass.tdet` and `tdep` in kg over **all real dates**. Runon can settle
+inside a hill on a day with no surface export. In paired HBP events and
+watershed hill LOSS, detachment is recognized when material settles or
+leaves. A slot without a surface event has no mineral payload. It cannot
+describe internal settlement. Use `H.pass` for the physical dates and
+the five concentrations times `runvol` for exported kg.
+
+Save stderr along with the reports. A simulation can end mid-storm.
+The [year-end example](work-packages/20261216_mr14_reporting/package.md#verified-reports)
+shows how to reconcile the last record without extending the storm.
+
+| Owner | Where to find closing amounts |
+| --- | --- |
+| OFE | Daily CSV or `H.wat` has snow water in mm. `H.wat` also gives soil, ice and interception. Without a daily table, stderr gives nonzero `snow_water_m`. |
+| Pending sources | Stderr gives `pending_rain_m`, `pending_winter_m` or `pending_sprinkler_m` per receiver. These depths have yet to arrive. |
+| Surface and incoming link | Stderr gives `retained_m`, `mobile_m`, `furrow_mobile_m` and the receiver's `transit_direct_m3` and `transit_return_m3`. The front depth tracks infiltration. Count only retained and moving depths as surface water. |
+| Hillslope sediment | Stderr gives five classes of `mobile_kg`, incoming `transit_kg` and cumulative soil additions `bed_kg` in clay, silt, small aggregate, large aggregate and sand order. Deposits remain visible after recession. |
+| Channel | `chanwb` reports reach storage in m³. `chnwb` reports plane snow and surface storage in mm. Text mode also gives nonzero storage and snow on stderr in m³ and m. |
+| Channel sediment | The optional storage CSV gives bed and suspended kg by class and original source. Element 0 is the network total. When a reach has no storage row, stderr gives its nonempty classes as `bed_hill_kg`, `bed_channel_kg`, `suspended_hill_kg` and `suspended_channel_kg`. Unselected reaches also report remaining water on stderr. |
+| Hillslope chemistry | The daily WQ ledger includes `suspended` and `routed_dissolved` in `closing` (kg/ha). Multiply by OFE hectares before adding incoming `pending_dissolved_kg` and `pending_attached_kg` once. |
+
 ### Large watersheds
 
 `watershed --threads N` accepts 1–16 workers. Put the option after the

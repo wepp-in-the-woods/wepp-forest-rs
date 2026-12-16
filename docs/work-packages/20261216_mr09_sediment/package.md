@@ -8,6 +8,10 @@ now includes the verified dry furrow tail. Keep the verified MR-05–06 inlet an
 [MR-10–12 routed checks](../20261216_mr10_mr12_channel/package.md#verified-channel-routing) together. Native Forest changes
 remain deferred.
 
+[MR-14](../20261216_mr14_reporting/package.md#verified-reports) extends
+physical Parquet accounting to days with only internal transfers. Paired
+HBP slots without surface runoff omit both mineral fields.
+
 ## Verified hourly transport
 
 [Rust 96ec80c](https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/96ec80ce4e994ca575df225734bbfc5768f0400c)

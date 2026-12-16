@@ -3,7 +3,7 @@
 **Verified on the 600 s grid · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) · [Verified inlet](../20261216_mr05_mr06_pass/package.md#verified-delivery)
 
 **Handoff** — Preserve the [verified controls](#verified-channel-routing)
-for MR-14 reporting alongside the [MR-13 checks](../20261216_mr13_operations/package.md#verified-arrivals). Use regenerated
+for [MR-14 reporting](../20261216_mr14_reporting/package.md#verified-reports) alongside the [MR-13 checks](../20261216_mr13_operations/package.md#verified-arrivals). Use regenerated
 2.2 passes for timed runs. Keep [native tile parity](../20261216_mr05_mr06_pass/package.md#tile-histories)
 and field validation separate. Native Forest was left unchanged.
 The assignment and parent observations below describe the starting point.
@@ -385,5 +385,4 @@ The fixed-grid result does not prove identical travel times under a
 changed grid or altered soil and management. The empirical potential
 loss and mixed-reach residence model remain uncalibrated. There is no
 substep resolution inside a 600 s report, general restart, routed pond
-support or watershed chemistry here. MR-14 still needs independent report
-dating and peak checks. Native Forest and its published binaries remain unchanged.
+support or watershed chemistry here. MR-14 verified report dates, tied peaks and terminal inventories. Native Forest and its published binaries remain unchanged.

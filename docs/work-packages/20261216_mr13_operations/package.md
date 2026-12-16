@@ -2,8 +2,8 @@
 
 **Verified for hourly timed hillslopes · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#follow-the-same-event-through-the-calculation) · [Verified arrival times](../20261216_mr10_mr12_channel/package.md#verified-channel-routing)
 
-**Handoff** — Preserve the [verified arrivals](#verified-arrivals) and include
-the terminal chemical inventories in MR-14. The [wepppyo3 reader](../20261216_midnight_rollover/package.md#wepppyo3-before-campaign-closure)
+**Handoff** — Preserve the [verified arrivals](#verified-arrivals) and the
+[MR-14 terminal chemical inventories](../20261216_mr14_reporting/package.md#connected-stocks). The [wepppyo3 reader](../20261216_midnight_rollover/package.md#wepppyo3-before-campaign-closure)
 remains a separate requirement before merge. Native Forest is unchanged.
 The assignment and observations below describe the parent.
 
