@@ -4,7 +4,8 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Timed rain verified, MR-19 open | [MR-19 persistent event state](20261216_mr19_event_state/package.md) | Compare infiltration and depression storage through a report during ponding under MR-07. |
+| Reset reproduced | [MR-07 ponding and depression storage](20261216_mr07_ponding/package.md) | Compare the first minute after midnight with the uninterrupted storm and carry the state through recovery. |
+| Timed rain verified, MR-19 open | [MR-19 persistent event state](20261216_mr19_event_state/package.md) | Extend the per-OFE state under MR-07, then check recession and sediment. |
 | Architecture in progress | [Midnight rollover](20261216_midnight_rollover/package.md) | Track ponding and winter timing. Check MR-05–06 independently at the pass reader. |
 | Verified | [1.0.0 candidate builds](20261215_release_builds/package.md) | Review the [candidate notes](../../release/wepp_forest_rs_261215_release_notes.md) and the Grand Lake water residual before publication. |
 | Implemented and verified | [Versioned TOML run files](20261215_toml_run_files/package.md) | Integrate [release-based run-file selection](../run-files/v1/README.md#release-metadata-and-wepppy) in WEPPpy. |

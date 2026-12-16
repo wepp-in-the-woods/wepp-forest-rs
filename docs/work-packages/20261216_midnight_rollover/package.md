@@ -52,8 +52,9 @@ verifies 3.6 mm pending across the midnight report and delivery once by
 [downstream limits](../20261216_mr19_event_state/package.md#routed-replay-and-limits)
 from the one-reach replay. The earlier baselines below remain historical.
 
-**Next action** — Test the same reporting boundary during ponding under
-MR-07. Keep MR-19 open through recession and sediment carry. Independently
+**Next action** — Follow the [MR-07 ponding package](../20261216_mr07_ponding/package.md)
+through the first receiving minute and dry-gap recovery. Keep MR-19 open
+through recession and sediment carry. Independently
 trace MR-05 through the pass reader with 1.5 mm on one date and 0.75 mm
 on each of two dates at fixed area and sediment concentration.
 

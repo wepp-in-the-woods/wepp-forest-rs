@@ -2,8 +2,9 @@
 
 **Timed rain verified, MR-19 open · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [Requirements](../../requirements/midnight-rollover.md#persistent-event-state)
 
-**Next action** — Exercise MR-07 with a report during ponding. Preserve the
-infiltration and depression storage needed for the first receiving interval.
+**Next action** — Follow the [MR-07 ponding package](../20261216_mr07_ponding/package.md).
+Preserve infiltration and depression storage through the first receiving
+interval.
 Use the [verified snow-free rain path](#verified-snow-free-rain)
 to hold the input clock fixed.
 
