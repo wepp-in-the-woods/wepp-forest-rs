@@ -416,6 +416,8 @@ fn simulate(
     });
     let mut quality = wq::Simulation::open(
         tiles,
+        furrows
+            || (hourly_balance && (climate.mode.breakpoint_enabled || !i.rain_events.is_empty())),
         climate.metadata.ibyear,
         years,
         slope.ofes.len(),
@@ -672,8 +674,10 @@ fn simulate(
         // Carry closing stocks across calendar years, including water held
         // outside the profile by interception and the winter routine.
         let stored_m = f64::from(column.total()) + f64::from(pack.swe());
+        let mut event = precipitation::EventState::new(index + 1);
+        event.surface.track_runon = with_quality && index > 0;
         let state = PlaneState {
-            event: precipitation::EventState::new(index + 1),
+            event,
             column,
             plant,
             cover_state,
@@ -1577,7 +1581,9 @@ fn simulate(
                 None
             };
             if furrow_day {
-                history.get_or_insert_with(Default::default).furrow = tail;
+                let h = history.get_or_insert_with(Default::default);
+                h.area_m2 = f64::from(area);
+                h.furrow = tail;
             }
             if (transfer.routed || furrow_day || application.depth > 0.)
                 && trace == Some((year, julian))

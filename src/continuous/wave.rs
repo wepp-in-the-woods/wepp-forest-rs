@@ -11,6 +11,7 @@ pub(super) const CELLS: usize = 32;
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Wave {
     cells: Vec<Ponding>,
+    pub track_runon: bool,
 }
 
 impl Default for Wave {
@@ -43,7 +44,18 @@ pub(super) struct Strip {
     pub out: f64,
 }
 
+/// Fractions withdrawn from each successive donor by Ponding::step.
+/// Only connected chemistry receivers need this history.
+#[derive(Default, Clone, Copy)]
+pub(super) struct Mixing {
+    pub local_entry: f64,
+    pub spill: f64,
+    pub reinfiltration: f64,
+    pub capture: f64,
+}
+
 pub(super) struct Step {
+    pub mixing: Option<Box<[Mixing; CELLS]>>,
     pub start: f64,
     pub end: f64,
     pub dt: f64,
@@ -74,6 +86,7 @@ impl Wave {
     pub fn new(n: usize) -> Self {
         Self {
             cells: vec![Ponding::default(); n],
+            track_runon: false,
         }
     }
 
@@ -113,7 +126,7 @@ impl Wave {
         room: &mut [f64],
         mut emit: impl FnMut(f64, f64),
     ) -> Balance {
-        self.advance_observed(plane, dt, rain, dry, room, |_, end, _, _, out| {
+        self.advance_observed(plane, dt, rain, dry, room, |_, end, _, _, _, out| {
             if out > 0. {
                 emit(end, out);
             }
@@ -127,7 +140,7 @@ impl Wave {
         rain: f64,
         dry: bool,
         room: &mut [f64],
-        mut emit: impl FnMut(f64, f64, f64, &[Strip], f64),
+        mut emit: impl FnMut(f64, f64, f64, &[Strip], Option<Box<[Mixing; CELLS]>>, f64),
     ) -> Balance {
         let n = self.cells.len() as f64;
         assert_eq!(room.len(), self.cells.len());
@@ -152,10 +165,18 @@ impl Wave {
                 left
             };
             let mut incoming = 0.;
-            for ((cell, space), strip) in
-                self.cells.iter_mut().zip(room.iter_mut()).zip(&mut strips)
+            let mut mixing = self
+                .track_runon
+                .then(|| Box::new([Mixing::default(); CELLS]));
+            for (i, ((cell, space), strip)) in self
+                .cells
+                .iter_mut()
+                .zip(room.iter_mut())
+                .zip(&mut strips)
+                .enumerate()
             {
                 let start = cell.mobile_m;
+                let local = cell.retained_m + rain * (step / dt);
                 *space += plane.percolation * step;
                 // Water arriving across a strip boundary sustains a
                 // wetting episode even when local rain has stopped.
@@ -166,6 +187,21 @@ impl Wave {
                     dry && incoming == 0.,
                     *space,
                 );
+                if let Some(row) = &mut mixing {
+                    let share = |taken: f64, supply: f64| {
+                        if supply > 0. {
+                            (taken / supply).min(1.)
+                        } else {
+                            0.
+                        }
+                    };
+                    row[i] = Mixing {
+                        local_entry: share(f.entry, local),
+                        spill: share(f.excess, local - f.entry),
+                        reinfiltration: share(f.reinfiltration, start),
+                        capture: share(f.capture, start - f.reinfiltration),
+                    };
+                }
                 *space -= f.entry;
                 sum.entry += f.entry;
                 sum.excess += f.excess;
@@ -189,7 +225,7 @@ impl Wave {
             if incoming > 0. {
                 sum.runoff += incoming;
             }
-            emit(start, elapsed, step, &strips, incoming / n);
+            emit(start, elapsed, step, &strips, mixing, incoming / n);
         }
         sum.entry /= n;
         sum.excess /= n;

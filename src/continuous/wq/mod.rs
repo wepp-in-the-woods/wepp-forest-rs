@@ -9,6 +9,7 @@ mod carbon;
 mod coupled;
 mod input;
 mod reaction;
+mod runon;
 mod surface;
 mod transport;
 use super::{
@@ -87,6 +88,9 @@ struct Flux {
     surface_in: f64,
     sediment_in: f64,
     suspended: f64,
+    routed: f64,
+    pending_dissolved_kg: f64,
+    pending_attached_kg: f64,
     lateral_in: f64,
     runoff: f64,
     sediment: f64,
@@ -126,9 +130,9 @@ impl Species {
             + self.snow.iter().sum::<f64>()
             + self.soil.iter().map(|s| s.total()).sum::<f64>()
     }
-    fn write(&self, out: &mut impl Write, key: &str, tiles: bool) -> Result<()> {
+    fn write(&self, out: &mut impl Write, key: &str, tiles: bool, timed: bool) -> Result<()> {
         let f = &self.flux;
-        let closing = self.total() + f.suspended;
+        let closing = self.total() + f.suspended + f.routed;
         let source = f.applied
             + f.wet
             + f.dry
@@ -221,11 +225,25 @@ impl Species {
         if tiles {
             write!(out, ",{:.16e}", f.tile)?;
         }
+        if timed {
+            for x in [
+                f.suspended,
+                f.routed,
+                f.pending_dissolved_kg,
+                f.pending_attached_kg,
+            ] {
+                if !x.is_finite() || x < 0. {
+                    return Err(format!("{key} invalid routed mass {x}").into());
+                }
+                write!(out, ",{x:.16e}")?;
+            }
+        }
         writeln!(out)?;
         Ok(())
     }
 }
 struct State {
+    runon: Vec<runon::Runon>,
     species: Vec<Species>,
     area: f64,
     albedo: f64,
@@ -239,6 +257,7 @@ struct State {
 }
 pub(super) struct Simulation {
     tiles: bool,
+    timed: bool,
     config: Config,
     sites: Vec<State>,
     annual: f64,
@@ -252,6 +271,7 @@ pub(super) struct Simulation {
 impl Simulation {
     pub fn open(
         tiles: bool,
+        timed: bool,
         first: i32,
         years: usize,
         count: usize,
@@ -335,11 +355,17 @@ impl Simulation {
         );
         writeln!(
             out,
-            "year,month,day,julian_day,ofe,area_ha,outlet,top_temp_c,biomass_kg_ha,root_mm,species,operations,opening,closing,applied,wet,dry,fixation,residue_added,residue_removed,burial,surface_in,sediment_in,lateral_in,runoff,sediment,lateral_out,bottom,gas,denitrification,volatilization,decay,harvest,grazed,returned,uptake,mineralized,immobilized,nitrified,sorption,washoff,demand,vertical,plant,surface,snow,stress,residual,scaled_residual,mobile,ammonium,fresh,active_organic,stable_organic,sorbed,fixed{}",
-            if tiles { ",tile" } else { "" }
+            "year,month,day,julian_day,ofe,area_ha,outlet,top_temp_c,biomass_kg_ha,root_mm,species,operations,opening,closing,applied,wet,dry,fixation,residue_added,residue_removed,burial,surface_in,sediment_in,lateral_in,runoff,sediment,lateral_out,bottom,gas,denitrification,volatilization,decay,harvest,grazed,returned,uptake,mineralized,immobilized,nitrified,sorption,washoff,demand,vertical,plant,surface,snow,stress,residual,scaled_residual,mobile,ammonium,fresh,active_organic,stable_organic,sorbed,fixed{}{}",
+            if tiles { ",tile" } else { "" },
+            if timed {
+                ",suspended,routed_dissolved,pending_dissolved_kg,pending_attached_kg"
+            } else {
+                ""
+            }
         )?;
         Ok(Some(Self {
             tiles,
+            timed,
             config,
             sites: vec![],
             annual,
@@ -471,6 +497,7 @@ impl Simulation {
             litter
         });
         self.sites.push(State {
+            runon: vec![runon::Runon::default(); species.len()],
             litter,
             species,
             area,
@@ -572,7 +599,7 @@ impl Simulation {
             }
         }
         self.routing
-            .route(state, site, &self.config, day, sediment, outlet, timed);
+            .route(state, site, &self.config, day, sediment, outlet, timed)?;
         let key = format!(
             "{},{},{},{julian},{},{},{},{},{},{}",
             d.year,
@@ -586,7 +613,7 @@ impl Simulation {
             host.root_mm
         );
         for s in &state.species {
-            s.write(&mut self.out, &key, self.tiles)?;
+            s.write(&mut self.out, &key, self.tiles, self.timed)?;
             if let Some(w) = self.profiles.as_mut() {
                 let mut bottom = 0.;
                 for (j, pool) in s.soil.iter().enumerate() {

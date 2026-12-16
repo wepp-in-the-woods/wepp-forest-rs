@@ -51,23 +51,30 @@ impl Attached {
         net: f64,
         fraction: f64,
         pesticide: bool,
-    ) {
+    ) -> Pool {
         // Locally detached material that settled on the same OFE that
         // day never left its chemical stock. Return all other deposits.
-        let mut deposit = self.mass(&x.deposited, s.id, Some(source));
-        exchange_bound(&mut s.soil[0], &mut deposit, area, 0., fraction, pesticide);
+        let settled = self.mass(&x.deposited, s.id, Some(source));
+        let mut withdrawn = Pool::default();
+        exchange_bound(
+            &mut s.soil[0],
+            &mut withdrawn,
+            area,
+            0.,
+            fraction,
+            pesticide,
+        );
         if net > 0. {
-            // exchange_bound consumed the incoming load and left only
-            // the local withdrawal, in kg over the full OFE.
+            // This withdrawal is in kg over the full OFE.
             self.concentration.insert(
                 (source, s.id),
                 Pool {
-                    mobile: deposit.mobile / net,
-                    fresh: deposit.fresh / net,
-                    active: deposit.active / net,
-                    stable: deposit.stable / net,
-                    sorbed: deposit.sorbed / net,
-                    fixed: deposit.fixed / net,
+                    mobile: withdrawn.mobile / net,
+                    fresh: withdrawn.fresh / net,
+                    active: withdrawn.active / net,
+                    stable: withdrawn.stable / net,
+                    sorbed: withdrawn.sorbed / net,
+                    fixed: withdrawn.fixed / net,
                     ..Default::default()
                 },
             );
@@ -76,6 +83,8 @@ impl Attached {
         s.flux.sediment_in = self.mass(&x.accepted, s.id, None).total() / area;
         s.flux.sediment = self.mass(&x.exported, s.id, None).total() / area;
         s.flux.suspended = self.mass(&x.closing, s.id, None).total() / area;
+        s.flux.pending_attached_kg = self.mass(&x.pending, s.id, None).total();
+        settled
     }
 }
 
@@ -88,6 +97,7 @@ pub(super) struct Routing {
 }
 #[derive(Default)]
 struct Load {
+    packets: Vec<runon::Packet>,
     dissolved: f64,
     bound: Pool,
     lateral: f64,
@@ -117,6 +127,12 @@ enum Pathway {
 struct PesticideMix {
     vertical: f64,
     horizontal: f64,
+}
+
+fn sorbed_fraction(top: &Layer, compound: &input::Compound) -> f64 {
+    let kd = compound.koc * carbon(top) / 100.;
+    let bound = kd * soil_mass(top);
+    bound / ((top.ul + top.wp * top.dz) as f64 * 1e7 + bound)
 }
 
 fn pesticide_mix(
@@ -235,7 +251,7 @@ impl Routing {
         sediment: f64,
         outlet: bool,
         timed: Option<Timed<'_>>,
-    ) {
+    ) -> Result<()> {
         let h = day.chemistry.as_ref().unwrap();
         let area = state.area;
         let layers = &day.layers;
@@ -272,7 +288,12 @@ impl Routing {
             0.
         };
         self.loads.resize_with(state.species.len(), Load::default);
-        for (s, load) in state.species.iter_mut().zip(&mut self.loads) {
+        for ((s, load), runon) in state
+            .species
+            .iter_mut()
+            .zip(&mut self.loads)
+            .zip(&mut state.runon)
+        {
             let f = &mut s.flux;
             let solute = match s.id {
                 1 => Solute::Nitrate,
@@ -280,15 +301,24 @@ impl Routing {
                 id => Solute::Pesticide(&config.pesticides[&(id - 2)]),
             };
             f.lateral_in = load.lateral / area;
-            f.surface_in = load.dissolved / area;
-            f.sediment_in = load.bound.total() / area;
-            let through = pass(volume, self.water) * f.surface_in;
-            s.soil[0].mobile += f.surface_in - through + 0.5 * f.lateral_in;
-            s.soil[1].mobile += 0.5 * f.lateral_in;
+            let opening_runon = runon.stock() / area;
+            let mut delivery = None;
+            let mut through = 0.;
+            if let Some(history) = &day.history {
+                let d = runon.advance(history, std::mem::take(&mut load.packets))?;
+                f.surface_in = d.accepted / area;
+                f.routed = runon.stock() / area;
+                f.pending_dissolved_kg = runon.pending();
+                delivery = Some(d);
+            } else {
+                f.surface_in = load.dissolved / area;
+                f.sediment_in = load.bound.total() / area;
+                through = pass(volume, self.water) * f.surface_in;
+                s.soil[0].mobile += f.surface_in - through + 0.5 * f.lateral_in;
+                s.soil[1].mobile += 0.5 * f.lateral_in;
+            }
             let factor = if let Solute::Pesticide(v) = solute {
-                let kd = v.koc * carbon(top) / 100.;
-                let bound = kd * soil_mass(top)
-                    / ((top.ul + top.wp * top.dz) as f64 * 1e7 + kd * soil_mass(top));
+                let bound = sorbed_fraction(top, v);
                 let ratio = site
                     .soil
                     .pesticide
@@ -300,15 +330,14 @@ impl Routing {
                 enrichment
             };
             let fraction = (net * factor / (area * soil_mass(top))).min(1.);
+            let pesticide = matches!(solute, Solute::Pesticide(_));
+            let mut settled = Pool::default();
             if let Some(input) = timed {
-                self.attached.exchange(
-                    input,
-                    s,
-                    area,
-                    net,
-                    fraction,
-                    matches!(solute, Solute::Pesticide(_)),
-                );
+                settled = self
+                    .attached
+                    .exchange(input, s, area, net, fraction, pesticide);
+                // Sum in the same order as yesterday’s closing inventory.
+                s.opening += opening_runon;
             } else {
                 exchange_bound(
                     &mut s.soil[0],
@@ -316,7 +345,7 @@ impl Routing {
                     area,
                     pass(sediment, self.sediment),
                     fraction,
-                    matches!(solute, Solute::Pesticide(_)),
+                    pesticide,
                 );
                 f.sediment = load.bound.total() / area;
             }
@@ -344,7 +373,15 @@ impl Routing {
                     s.soil[0].mobile,
                 ),
             };
-            f.runoff = through + take(&mut s.soil[0].mobile, amount);
+            f.runoff = if let Some(d) = &mut delivery {
+                let limit = match solute {
+                    Solute::Pesticide(v) => v.solubility_mg_l / 1000.,
+                    _ => f64::INFINITY,
+                };
+                d.enrich(&mut s.soil[0].mobile, area, amount, limit)
+            } else {
+                through + take(&mut s.soil[0].mobile, amount)
+            };
             for &flow in &h.flows {
                 let (i, destination, m) = match flow {
                     Flow::Down(i, m) => (i, Some(i + 1), m),
@@ -386,8 +423,18 @@ impl Routing {
                     }
                 }
             }
+            // Daily soil withdrawals have no substep clock. Late intake
+            // and deposits cannot supply earlier exports. Credit these
+            // donors after withdrawals for the next daily chemistry step.
+            if let Some(d) = delivery {
+                s.soil[0].mobile += d.infiltrated / area + 0.5 * f.lateral_in;
+                s.soil[1].mobile += 0.5 * f.lateral_in;
+                exchange_bound(&mut s.soil[0], &mut settled, area, 0., 0., pesticide);
+                load.packets = d.outgoing;
+            } else {
+                load.dissolved = f.runoff * area;
+            }
             load.lateral = f.lateral * area;
-            load.dissolved = f.runoff * area;
         }
         self.sediment = sediment;
         self.water = volume;
@@ -402,12 +449,36 @@ impl Routing {
                 self.attached.live.clear();
             }
         }
+        Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mr13_matched_native_pesticide_donors() {
+        // See MR-13 native.sh for the two production calls with fresh donors.
+        let mut top = super::super::test_layers().remove(0);
+        top.dz = 0.1;
+        top.ul = 0.05;
+        top.wp = 0.;
+        top.dry_density = 1500.;
+        top.organic = 0.0173;
+        let v = input::Compound {
+            koc: 100.,
+            solubility_mg_l: 1.,
+            ..Default::default()
+        };
+        let mm = 0.15478964;
+        let c = pesticide_mix(&v, &top, 6., 0., mm, 0.5);
+        let eps = f64::from(f32::EPSILON);
+        assert!((c.horizontal * mm - 7.73948210e-4).abs() < eps * 0.001);
+        // 100 Mg/ha, enrichment 1, 6 kg/ha parent.
+        let fraction = 100_000. * sorbed_fraction(&top, &v) / soil_mass(&top);
+        assert!((6. * fraction - 0.300000012).abs() < eps);
+    }
+
     #[test]
     fn carrier_and_solubility_limit_exports() {
         let l = &super::super::test_layers()[0];
@@ -603,7 +674,8 @@ mod tests {
                 ..Default::default()
             };
             s.opening = s.total();
-            a.exchange(((1, 60), &dry), &mut s, 2., 0., 0., pesticide);
+            let mut settled = a.exchange(((1, 60), &dry), &mut s, 2., 0., 0., pesticide);
+            exchange_bound(&mut s.soil[0], &mut settled, 2., 0., 0., pesticide);
             assert_eq!(
                 (s.opening, s.total(), s.flux.sediment, s.flux.suspended),
                 (3., 2.25, 0.75, 0.)
@@ -630,7 +702,8 @@ mod tests {
                 exported,
                 ..Default::default()
             };
-            a.exchange(((2, 60), &x), &mut s, 0.5, 1., 0.5, pesticide);
+            let mut settled = a.exchange(((2, 60), &x), &mut s, 0.5, 1., 0.5, pesticide);
+            exchange_bound(&mut s.soil[0], &mut settled, 0.5, 0., 0., pesticide);
             assert_eq!(
                 (s.flux.sediment_in, s.total(), s.flux.sediment),
                 (7., 5., 4.)

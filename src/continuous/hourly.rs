@@ -22,6 +22,7 @@ pub(super) struct Partition {
 #[derive(Default)]
 pub(super) struct History {
     pub steps: Vec<Step>,
+    pub area_m2: f64,
     pub furrow: Vec<super::furrow::Interval>,
     pub returns_m3: [f64; N],
     pub intake: Vec<Arrival>,
@@ -81,7 +82,10 @@ impl Timed {
         surface.accept(accepted_m3, area);
         let mut incoming = arrivals.iter().peekable();
         let mut departures = Vec::new();
-        let mut history = History::default();
+        let mut history = History {
+            area_m2: area,
+            ..Default::default()
+        };
         if opening.volume() > 0. {
             history.intake.push(opening);
         }
@@ -124,7 +128,7 @@ impl Timed {
                             water * (seconds / dt),
                             rate == 0.,
                             &mut room,
-                            |offset, s, step, strips, depth| {
+                            |offset, s, step, strips, mixing, depth| {
                                 let at_s = if s == seconds { next } else { now + s };
                                 history.steps.push(Step {
                                     start: now + offset,
@@ -132,6 +136,7 @@ impl Timed {
                                     dt: step,
                                     rain_rate: water / dt,
                                     strips: strips.try_into().unwrap(),
+                                    mixing,
                                 });
                                 if depth == 0. {
                                     return;
