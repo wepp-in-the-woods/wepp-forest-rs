@@ -139,11 +139,10 @@ annual totals, tied peaks, incoming P11 chemical loads and terminal
 reports passed. See the [inventory guide](../../user-guide.md#reading-a-storm-across-midnight).
 Binary slots without surface export cannot encode internal settlement.
 
-**Next action** — Retain
-[MR-15–18](../../requirements/midnight-rollover.md#protect-existing-corrections),
-review [furrow yields](../../backlog/20261216-furrow-sediment-validation.md)
-and replay against the final 1.0.0 baseline before merge. Native changes
-remain deferred.
+**Next action** — Execute [final integration and acceptance](../20261216_midnight_acceptance/package.md).
+Verify MR-15–18 and review [furrow yields](../20261216_midnight_acceptance/package.md#furrow-review).
+The candidate comparisons use `122577e`. Confirm the final 1.0.0 source
+before closing integration. Native changes remain deferred.
 
 ## wepppyo3 before campaign closure
 
@@ -153,7 +152,8 @@ A fresh build from that revision matched Rust `e8d59ca` through both
 Python APIs on all 10,590 rows in ten passes, including the 6,574
 rows rejected by the [parent](../20261216_wepppyo3_hbp22/package.md#confirmed-parent-failure).
 Keep the daily schema and the guard against weighted rewriting of
-interval passes. The packaged extension and deployment are unchanged.
+interval passes. The packaged extension and deployment are unchanged. Track the py312
+refresh separately before distributing HBP 2.2 to packaged consumers.
 
 The earlier installed Linux CPython 3.12 extension (SHA-256
 `7f67d3a8e56066d43b2fdb1ffc5360d357d61f2fcc963190c67fe288373702ad`)

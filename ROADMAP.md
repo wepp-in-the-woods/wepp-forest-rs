@@ -8,8 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Replay full histories and protect [MR-15–18](docs/requirements/midnight-rollover.md#protect-existing-corrections). | Review [furrow yields](docs/backlog/20261216-furrow-sediment-validation.md) and document residuals and compatibility decisions. |
-| Before merge | Integrate the final 1.0.0 baseline. | Recheck affected histories, transfer open actions to their packages and restore the blank board. |
+| Now | [Final acceptance](docs/work-packages/20261216_midnight_acceptance/package.md) — Verify MR-15–18 and review furrow yields. | Explain the five full histories and P2 results, record residuals and assign remaining risks. |
+| Before merge | Confirm and integrate the [final 1.0.0 baseline](docs/work-packages/20261216_midnight_acceptance/package.md#establish-the-baseline). | Recheck the integrated revision against both parents and restore the blank board. |
 
 **Stop here** — After the verified campaign merges into `main`, qualify **1.1.0** under the [release checklist](docs/release-checklist.md). Versioning and publication belong to that separate release.
 

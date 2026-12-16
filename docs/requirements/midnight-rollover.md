@@ -173,6 +173,9 @@ router with the old hourly pass 24.264637 kg and the 2.2 path zero.
 
 ### Protect existing corrections
 
+Use the [final acceptance package](../work-packages/20261216_midnight_acceptance/package.md#acceptance-decisions)
+to record the integrated revision, controls and limits for MR-15–18.
+
 | ID | Regression to retain |
 | --- | --- |
 | MR-15 · Protect | [MC4 routing](../../src/channel_confluence_tests.rs) carries a late pulse, preserves the shared endpoint and counts half an interval for a midnight-only ordinate. Keep [peak tie order and hourly placement](../../src/channel.rs). The historical Forest kinematic-wave defects are [separate from MC4](../replays/regressions.md#forest-channel-defect-regression-coverage). |
