@@ -721,3 +721,30 @@ fn mr09_classes_across_leap_day_and_outputs() {
         }
     }
 }
+
+#[test]
+fn mr09_grown_rill_and_top_width_survive_dry_recession() {
+    // Stress the same 30-minute deck beyond its initial 15 cm rill
+    // geometry. Resetting either width at midnight must be observable.
+    let tmp = tempfile::tempdir().unwrap();
+    let mut events = deck(tmp.path(), true, false);
+    events.push_str("\n[[inputs.rain_events]]\nstart_day = 59\nstart_s = 84600\nduration_s = 1800\ndepth_mm = 250\n");
+    let (csv, wet) = run(tmp.path(), &events, &["--trace", "1", "59"]);
+    let (again, dry) = run(tmp.path(), &events, &["--trace", "1", "60"]);
+    assert_eq!(csv, again);
+    let prior = sediment_hour(&wet, 2, 24).unwrap();
+    let first = sediment_hour(&dry, 2, 1).unwrap();
+    let second = sediment_hour(&dry, 2, 2).unwrap();
+    for key in ["rill_m=", "top_m="] {
+        let opening = format!("initial_{key}");
+        let closing = format!(" {key}");
+        assert!(value(prior, &closing) > value(prior, &opening));
+        assert_eq!(value(prior, &closing), value(first, &opening));
+        assert_eq!(value(first, &closing), value(second, &opening));
+    }
+    assert_eq!(classes(prior, "closing_kg"), classes(first, "opening_kg"));
+    assert_eq!(classes(first, "closing_kg"), classes(second, "opening_kg"));
+    assert_eq!(classes(second, "interrill_kg"), [0.; 5]);
+    assert_eq!(classes(second, "closing_kg"), [0.; 5]);
+    assert_eq!(classes(surface_report(&dry, 2), "transit_kg"), [0.; 5]);
+}
