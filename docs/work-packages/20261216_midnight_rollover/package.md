@@ -8,14 +8,44 @@ review separate. Target 1.1.0 qualification after this campaign merges.
 
 ## First increment — MR-19
 
-Move persistent per-OFE history out of the preparation and routing closures
-and collect rill widths with their owner. Preserve the shared hillslope
-weather and routing sequence. Compare the parent and revised release
-executables from the first day through the final day, including binary passes.
-The architecture change alone must leave these outputs identical.
+Rust [`e003d71`](https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/e003d71363ac5bd2921a881f616acf8a1efe2b03)
+gives [each OFE](../../../src/continuous/mod.rs#L121-L150) its initial inputs,
+preparation and routing functions, and mutable state. Both functions now
+use shared references to their closures. Temperature, tillage, prior
+irrigation, erosion frost history, ET deficits, previous water storage and
+both rill widths live in `PlaneState`. The hillslope still owns the shared
+temperature and routing order. This step preserves existing timing. Pending
+precipitation and cross-day routing remain open.
 
-**Next action** — After the ownership refactor, exercise explicit pending
-forcing with the [MR-19 continuity test](../../requirements/midnight-rollover.md#acceptance-test-for-mr-19).
+**Verification** — Linux x86-64, Rust 1.92.0. Compared the revised release
+executable with the one built at `0e9b690`. Its simulation sources, dependency
+lock and fixtures match the parent `96b0f2d`. For all five full histories the
+daily, element, outlet and boundary CSVs and the binary passes matched byte
+for byte. All printed daily differences and period total differences were
+zero at the original output precision. These checks isolate the ownership
+refactor. They do not establish physical correctness of rollover.
+
+| Case | Balance | OFEs | OFE-days |
+| --- | --- | ---: | ---: |
+| McCall P25 | Hourly | 1 | 3,652 |
+| McMinnville road | Hourly | 3 | 17,532 |
+| McKenzie Bridge | Daily | 2 | 1,462 |
+| Corn, soybean, wheat and alfalfa | Hourly | 1 | 2,556 |
+| Sprinkler schedules | Hourly | 1 | 365 |
+
+Run `cargo build --release --locked` at each revision and retain both
+executables separately. From the revised checkout, run the
+[comparison](compare-ownership.sh) with their absolute paths.
+
+```sh
+bash docs/work-packages/20261216_midnight_rollover/compare-ownership.sh "$before" "$after"
+```
+
+The locked workspace suite passed 456 tests on each build. Three external
+fixture tests were ignored on both. Formatting passed on the revised tree.
+
+**Next action** — Add pending precipitation to the OFE and run
+the [MR-19 continuity test](../../requirements/midnight-rollover.md#acceptance-test-for-mr-19).
 Compare an uninterrupted 7.2 mm storm with the same storm reported at
 midnight. Verify 3.6 mm remains pending through reporting and reaches
 the first half hour exactly once. Independently trace MR-05 through the

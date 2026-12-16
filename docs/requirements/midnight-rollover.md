@@ -13,9 +13,9 @@ with paired hourly hillslope binary passes (HBP). Daily and legacy formats
 need explicit compatibility tests. No Fortran COMMON block changes are
 required to work through this list in Rust.
 
-**Start with MR-01 and MR-05.** Use the two-day storm to exercise
+Use the MR-01 two-day storm to exercise
 [persistent event state (MR-19)](#persistent-event-state) through the first
-interval after midnight. Check the pass separately because its cutoff can
+interval after midnight. Check MR-05 separately because its cutoff can
 erase both halves even when the split is correct.
 
 ## What must stay true
@@ -47,7 +47,7 @@ erase both halves even when the split is correct.
 
 ## Persistent event state
 
-**MR-19 · Gap in the Rust driver.** The [daily loop](../../src/continuous/mod.rs#L1867-L1940)
+**MR-19 · In progress.** The [daily loop](../../src/continuous/mod.rs#L1896-L1966)
 creates a fresh `Transfer` and `HourlyChain` each day. Those objects pass
 water and sediment between OFEs during the day. Keeping yesterday's 24
 slots would risk delivering completed transfers again. Give unfinished
@@ -57,7 +57,7 @@ work an explicit owner that survives the daily loop.
 
 | Lifetime | Owner | What survives a reporting boundary |
 | --- | --- | --- |
-| Simulation | [`PlaneState`](../../src/continuous/mod.rs#L121-L132), per-OFE rill widths and [`ChannelState`](../../src/channel.rs#L517-L529) | Soil, ice, snow, interception, vegetation, rill geometry, reach hydraulics and bed stocks remain with their existing owners. Event completion cannot clear them. |
+| Simulation | [`PlaneState`](../../src/continuous/mod.rs#L121-L150) and [`ChannelState`](../../src/channel.rs#L517-L529) | Soil, ice, snow, interception, vegetation, rill geometry, reach hydraulics and bed stocks remain with their existing owners. Event completion cannot clear them. |
 | Event | An explicit `EventState` on each OFE, with shared forcing and routed transfers owned once at the appropriate source or connection | Each process retains the information needed to advance its next interval, even across several dates. |
 | Reporting | Daily accumulators and output records | Publish sums, extrema and stock snapshots. Reset only the reporting accumulators. Daily work buffers may be discarded once all unfinished work has a persistent owner. |
 
