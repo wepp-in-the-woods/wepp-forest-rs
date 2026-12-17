@@ -242,16 +242,16 @@ ax.set(xlim=(0, 234), ylim=(-0.7, 0.7))
 ax.axis("off")
 save(fig, "history")
 
-# Development process example. The same input enters each check.
+# Overview of the different kinds of checks used during development and evaluation.
 fig, ax = plt.subplots(figsize=(9.2, 1.85))
 ax.set(xlim=(0, 4), ylim=(0, 1))
 ax.axis("off")
 for i, (title, detail) in enumerate(
     [
-        ("Start together", "Bare ground\nNo stored snow"),
-        ("Apply weather", "5.90 mm falls\nBelow freezing"),
-        ("Change one input", "Vary the density\nof fresh snow"),
-        ("Check the result", "Does the snow still\nhold 5.90 mm?"),
+        ("Match the inputs", "Same hillside,\nsame weather"),
+        ("Trace differences", "Find the first day\nresults diverge"),
+        ("Check the balance", "Follow the water\nand the soil"),
+        ("Use observations", "Compare streamflow\nwith gauges"),
     ]
 ):
     x = i + 0.50

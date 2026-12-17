@@ -2,7 +2,18 @@
 
 **[Read the plan and full appendix](review.pdf)** · [Plan only](report-plan.pdf) · [Forest ledger only](forest-ledger.pdf)
 
-This is a local working draft, separate from [report 0.1](../README.md). The first eleven pages show how to present the transition from WEPP-Forest 261210 WQbeta6 revision 2 to Rust 1.0.0. The appendix starts on page 12. It covers Forest history from the May 2020 root through December 16, 2026. Its 275 entries include 234 patches with repairs. The original 001–144 numbers, historical ratings and separate open rainfall finding are preserved. This draft has not been approved for distribution.
+This is a local working draft, separate from [report 0.1](../README.md). The first twelve pages show how to present the transition from WEPP-Forest 261210 WQbeta6 revision 2 to Rust 1.0.0. The appendix starts on page 13. It covers Forest history from the May 2020 root through December 16, 2026. Its 275 entries include 234 patches with repairs. The original 001–144 numbers, historical ratings and separate open rainfall finding are preserved. This draft has not been approved for distribution.
+
+The first three pages preview the regular opening, the changes since the last report and a controlled snow example. In the combined proof, select a linked entry number to jump to the relevant defect. Select a number in the appendix to return to its contents.
+
+## Finding a defect
+
+The shaded note for each record gives a primary location in Forest and names the operation to inspect. For changes affecting several routines, start there and follow the related variables in the note. A line can identify the affected calculation even when the repair added a check elsewhere.
+
+- `source_file` is the historical path. `line` counts from one. Dates identify changes, not the onset of defects.
+- `source_version` is `prior` for 228 locations in the parent revision and `revised` for 47 locations in newly added or revised code. The PDF labels these “Before” and “After.”
+- `inspection_cue` describes the trigger, branch or quantity to check. For an integrated dependency, the location may be a Forest patch file or build selection. The note points to the affected calculation.
+- For a later checkout, search for the routine or variable first. Maintainers can join the ID to the exact source revision in the separate Forest key. The appendix reproduces no legacy source.
 
 ## Evidence and scope
 

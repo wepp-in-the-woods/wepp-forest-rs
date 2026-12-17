@@ -1,10 +1,46 @@
-# What changed when WEPP-Forest moved to Rust?
+# WEPP-Forest 1.0.0
 
-**Editorial plan for the 1.0.0 retrospective** · Forest 261210 WQbeta6 revision 2 → Rust 1.0.0, build 261215
+**Scientific and Engineering Release Notes** · December 15, 2026 build · Retrospective draft
 
-## Open with water a reader can count
+## Release in Brief
 
-*Proposed opening.* WEPP-Forest still follows water from a hillside to a stream. We rebuilt the model in Rust so that people can inspect how those calculations work. We compared the two programs on the same hillsides, checked where water and soil went, and compared simulated streamflow with gauges. One small snowfall shows why we did all three.
+WEPP-Forest estimates how much water runs off a hillside, how much soil it carries and how much reaches a stream. With version 1.0.0, we moved those calculations from Fortran to Rust. The [Rust source](https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/122577e229dd88acdc4f02e86d008949a79e5936) is public, so anyone can inspect the calculations and repeat the tests.
+
+The [December 10 release notes](https://wepp.cloud/weppcloud/static/reports/wepp/release-notes/wepp_261210_wqbeta6/wepp_261210_wqbeta6_release-notes-r1.0.pdf) described changes to streamflow and crop nutrients in WEPP-Forest 261210 WQbeta6. This release builds on that work. Hourly runs now follow when water and eroded soil leave a hillside and reach a stream. Soil that settles on the bed can move again in a later storm. Changes to snow storage, drainage and irrigation can also affect results on the hillside.
+
+### How we checked the new model
+
+![We ran both models with matching inputs, traced the first difference, checked the water and soil accounts and compared streamflow with gauges.](method.png)
+
+We started with the established Forest calculations and drew on earlier work in the openWEPP project. We tested one process at a time, then connected hillsides to streams and ran years of weather. To investigate a difference, we went back to the first day the results diverged. That helped us distinguish mistakes in the new program from problems in the old one.
+
+**What the comparisons tell us.** In two watersheds with settings previously adjusted to local conditions, simulated streamflow over several years came within 6% of the measured volume. Individual floods were harder to reproduce. At the site with sediment measurements, the model carried too little sediment during the largest floods.
+
+**For existing projects.** Keep a copy of your earlier results. Convert the run file, rerun the same years and compare the timing of runoff, drainage and soil loss before changing your model settings.
+
+## Scope and Change Coverage
+
+The starting point is the pair of programs distributed as WEPP-Forest 261210 WQbeta6, revision 2. The comparison ends with the first Rust release, build 261215. Development overlapped. Some corrections were already in the December 10 programs, and others came after 1.0.0.
+
+| Where to look | What the last release covered | What to check in 1.0.0 |
+| --- | --- | --- |
+| Hillsides | Forest already simulated snow, runoff, drainage and irrigation. | Snow storage, water reaching buried drains and the dates of irrigation can differ. Check both daily and hourly runs. |
+| Streams | The last release corrected channel bed infiltration as flow receded and routed water returning from hillsides after rain. | Hourly runs pass the timing of water and sediment to streams. A channel can hold loose deposits and move them again during a later flow. |
+| Crops and water quality | The beta corrected the effects of crop residue on soil temperature, nutrient uptake by roots and nutrient removal at silage harvest. | Check soil and crop inventories separately in the optional hillslope calculations. The 1.0.0 programs do not route chemicals through a watershed. |
+| Running a project | The beta used named settings for water quality. | The entire run now uses named settings in a TOML v1 file. Regenerate the files that carry hillslope results to the watershed. |
+
+### What the evidence covers
+
+The following examples separate three questions. **Do the programs agree?** Running the same project twice shows what changes for a user. **Does the calculation make physical sense?** A simple test can tell us how much water should remain after a storm. **How closely does the model describe a real stream?** For that we need measurements.
+
+The **Forest ledger** traces the full history of repairs in Forest, including older work and later corrections. Each entry identifies where to inspect the calculation. The release comparisons in the main text identify which differences we actually measured between these two versions.
+
+## Scientific and Numerical Context
+
+### How we checked a change in snow storage
+
+A hillside starts each day with the soil water, snow and ground cover left from the day before. Even a small error in storage can affect runoff weeks later. To see where a difference began, we went back to the first snowfall on bare ground.
+
 
 ![In three runs of the same 5.90 mm snowfall, Forest stored 2.95, 5.90 and 11.80 mm. Rust stored 5.90 mm each time.](snow.png)
 
@@ -12,25 +48,9 @@
 
 **What this establishes.** This is a controlled comparison of the two named programs. The test isolates storage on the first day. Getting that right gives us a reason to trust this calculation. How much water eventually reaches a stream is a different question.
 
-**The editorial choice.** Put this figure above the fold. Follow it with a flood the model underestimates. Readers should see both results before they encounter a performance score, test count or release timeline.
+### What to look for in the next comparisons
 
-## Give skimmers three reading paths
-
-**Two minutes.** Use the snow figure, one paired gauge figure and a short box headed “What should I recheck?” on the opening spread. Include a visible link to the current release. Identify this report as a retrospective of the designated 1.0.0 build.
-
-**Ten minutes.** Follow a storm from canopy to outlet. At each stop give the reader one old behavior, one new behavior, an example in everyday units and a decision it could change. Keep each page intelligible on its own. Aim for 16–20 illustrated pages before the appendices.
-
-**A closer look.** Use stable entry numbers to reach the full Forest ledger, a separate Rust change register and the evidence tables. Put methods, equations and numerical details here. Each entry needs enough context for a reader who cannot access the former source.
-
-### How to explain the development method
-
-*Proposed text.* We started with the established Forest calculations and drew on the openWEPP project for parts that were already available in Rust. We rebuilt the model in stages, starting with a single storm, then running through seasons and connecting hillsides to streams. Each hillside keeps track of such things as water in the soil, snow on the ground and what is left after harvest. Tomorrow starts with what is there tonight.
-
-When two runs disagreed, we went back to the first day they differed. We checked whether the programs started with the same amount of water and received the same weather. Then we tried the disputed calculation by itself. Sometimes the new program needed fixing. Sometimes the old rule failed a simple physical check. We saved examples to catch the problem if it returned.
-
-![The method starts with the same bare ground and storm, changes only fresh snow density and checks the stored water.](method.png)
-
-**Visual treatment.** Show this as four frames of one hillside. Label them “Start from the same ground”, “Run the same weather”, “Find the first difference” and “Check where the water went”. Use the snow example throughout. Leave implementation details for the technical appendix.
+Holding the weather and soil fixed let us test a single calculation here. In a full irrigation season or a watershed with many hillsides, several processes can change together. We show the results first and identify where the cause still needs investigation.
 
 ## What the old and new binaries actually did
 
@@ -49,7 +69,7 @@ A small release-to-release study now anchors the plan. The original Linux hillsl
 
 **Investigate before explaining the gap.** The hourly drainage difference deserves an early warning. Trace restrictive-layer settings, soil water, pipe supply and reporting, then isolate them in matched tests. Neither program is a gauge. The legacy daily tile column is rounded to 0.01 mm. Even half that increment on all 1,826 days cannot account for this gap.
 
-Keep the original McCall input separate. Its snow file specifies 32 °C and densities of 6,243 and 15,610 kg/m³. The beta already stores 87.05 mm on day one against 5.90 mm in Rust. Show this as an input-sensitivity warning. The opening experiment instead fixes the threshold at 0 °C and settling density at 250 kg/m³.
+Keep the original McCall input separate. Its snow file specifies 32 °C and densities of 6,243 and 15,610 kg/m³. The beta already stores 87.05 mm on day one against 5.90 mm in Rust. Show this as an input-sensitivity warning. The controlled experiment fixes the threshold at 0 °C and settling density at 250 kg/m³.
 
 ## How closely did the model follow the gauges?
 
@@ -80,7 +100,7 @@ The gauge estimates suspended load. The model also includes coarse material. Sho
 
 At Grand Lake the 1.0.0 example received 16,324.69 kg from the hillslopes and detached 2.87 kg of fresh channel material. About 6,442.89 kg left the outlet. Deposition minus material picked back up left about 9,884.66 kg on the bed. Draw the stored material once, with a small loop for the 18.39 kg lifted again. The reported sediment budget balanced.
 
-**Keep the water warning alongside the figure.** The same example had a channel water residual of −279.35 m³ on day one and −280.04 m³ for the year. Later tests traced an error to how the program counted water entering each time interval. The 1.0.0 build retains that error. Agreement across computers reproduced it too.
+**Keep the water warning alongside the figure.** The same example had a channel water residual of −279.35 m³ on day one and −280.04 m³ for the year. Later tests traced an error to how the program counted water entering each time interval. The 1.0.0 build retains that error. See entry **145**. Agreement across computers reproduced it too.
 
 ## Storyboard for the eleven required sections
 
@@ -88,7 +108,7 @@ Use the established report headings in order. Put the reader question and the ma
 
 | Section and reader question | Anchor figure and evidence |
 | --- | --- |
-| **1 · Release in brief** — Why look again? | **Same snow, same water.** Use the controlled McCall figure on page one. Name both builds and the physical expectation. |
+| **1 · Release in brief** — Why look again? | **How we checked the new model.** Open with the transition to Rust, what changed since WQbeta6 and what users should recheck. Show the four steps from matched inputs to stream gauges. |
 | **2 · Scope and change coverage** — What did I already have? | **Two tracks through time.** Mark the Forest import, WQbeta6 revision 2, Rust 1.0.0 and subsequent fixes. Show the overlap of the two development efforts. Mark beta features already present and separate historical repair counts from verified differences. |
 | **3 · Scientific and numerical context** — How was the model rebuilt? | **One storm in four frames.** Show initial water, weather, individual transfers and what remains. Include a second morning to illustrate memory. Add a small comparison of 5.90 mm falling as shallow dense snow or deep light snow. |
 | **4 · Detailed change account** — What can change my results? | **A cutaway from field to stream.** Number the stops and give each a worked example on the following spreads. Show a clock at the field edge and deposits on the bed. See the process list on the next page. |
@@ -111,15 +131,15 @@ Use short conclusion titles, direct labels, visible units and distinguishable li
 
 ## The change account readers need
 
-**Winter and infiltration.** Contrast the depth of snow with the water stored inside it. Then show how frozen soil accepts water, what is held back and what melts. Use 066 and the separate double-release example in 143. Explain that 143’s before and after values are for a later Forest parent and correction. The original beta entered that day with different snow storage.
+**Winter and infiltration.** Contrast the depth of snow with the water stored inside it. Then show how frozen soil accepts water, what is held back and what melts. Use **066** and the separate double-release example in **143**. Explain that **143**’s before and after values are for a later Forest parent and correction. The original beta entered that day with different snow storage.
 
-**Soil water, drains and irrigation.** Draw the pipe, the boundary below it and which soil layers can contribute. Use 069, 116 and 118 as diagnostic leads. Separate event volume, peak, drainage and application date. The two named builds differ in several places, so a single patch cannot explain an entire run without an isolation test.
+**Soil water, drains and irrigation.** Draw the pipe, the boundary below it and which soil layers can contribute. Use **069**, **116** and **118** as diagnostic leads. Separate event volume, peak, drainage and application date. The two named builds differ in several places, so a single patch cannot explain an entire run without an isolation test.
 
 **Crops, ground cover, fire and roads.** Follow a harvest through the next planting. Account for what is removed, what falls to the ground, roots and water held by cover. Show a matched management calendar and a storm crossing several slope sections. Test roads, disturbed soil and burned Topanga separately before generalizing.
 
 **Erosion and streams.** Contrast a daily total with the largest hourly mean. Follow water, return flow and five sediment sizes between slope sections and into a channel. Show where a deposit can move again. Mark when the calculation uses an assumed distribution within the hour. Include channel losses, network connections and what happens on a dry day.
 
-**Optional water quality.** Show a crop budget with fertilizer, uptake, harvest, remaining soil nitrogen and losses. Include phosphorus and pesticide initialization. Use 109’s controlled 4.00 versus 7.014 kg/ha inventory as a historical example. Repeat it on both named builds before calling it a direct result. Separate stock, linear and experimental coupled choices. WQbeta6 already supported named chemistry files and nutrient uptake corrections 003, 004, 006 and 007.
+**Optional water quality.** Show a crop budget with fertilizer, uptake, harvest, remaining soil nitrogen and losses. Include phosphorus and pesticide initialization. Use **109**’s controlled 4.00 versus 7.014 kg/ha inventory as a historical example. Repeat it on both named builds before calling it a direct result. Separate stock, linear and experimental coupled choices. WQbeta6 already supported named chemistry files and nutrient uptake corrections **003**, **004**, **006** and **007**.
 
 **Interfaces and scope.** Document named run controls, pass compatibility, report formats and platforms. Distinguish calculations, changed defaults, rounding, optional studies, corrected reports and unavailable capabilities. A pond repair in the Forest history supplies no evidence of executable pond routing in Rust 1.0.0.
 
@@ -133,7 +153,7 @@ Each comparison answers a different question. Keep the following evidence labels
 | **Development history** | At one point 1,672 paired histories covered 12,576,520 slope-section days. Three chemistry histories needed water-only substitutions. Two malformed inputs were rejected. In a later winter audit across 1,647 hourly cases, the largest single-section daily water discrepancy fell from 21.63 to 0.00155 mm. These are overlapping snapshots. |
 | **Processes and networks** | Earlier checks covered 25 farm rotations with 83 harvest operations, 22 chemistry histories with 100,414 paired records, and 11 routing networks with 57,711 outlet days. Show unresolved nitrogen differences at Pullman. Four networks required input adjustments. Shared water inputs test the routers alone. |
 | **On the 1.0.0 build** | Each of three operating systems passed 456 Rust tests. Three external checks were skipped. Linux passed 13 additional tool tests. A zero-runoff hill and an active channel matched on all compared fields. Include the portability problems found before qualification and the unresolved water residual. |
-| **Other Forest comparisons** | The release check used Forest 48e50aa5 for the two tile tests and furrow test. Its hourly drainage was 295.73 mm, far from the beta’s printed 2.53 mm. Preserve that third result in the methods appendix. An earlier eight-history study compared against 260430. |
+| **Other Forest comparisons** | The release check used a later Forest build for the two tile tests and furrow test. Its hourly drainage was 295.73 mm, far from the beta’s printed 2.53 mm. Preserve that third result in the methods appendix. An earlier eight-history study compared against 260430. |
 | **Later work using 1.0.0** | Use the two gauge series, winter timing and five-history comparison covering 25,567 slope-section days. Distinguish a rebuild from an archived executable. Verify any injected pass or changed inputs in captions. |
 
 Show the Topanga burn and residue trials, road and contour checks, drainage and irrigation studies, network scale and output readback in a searchable evidence appendix. Include the failed sediment calibration and the decision to keep even residue release experimental. Avoid a single “percent validated” score.
@@ -144,9 +164,9 @@ Show the Topanga burn and residue trials, road and contour checks, drainage and 
 
 ![Of 234 Forest patches containing a repair, 98 are in beta ancestry and 136 came later. The chart also locates the original ledger window.](history.png)
 
-**Which ones were new to a beta user?** Ancestry can only narrow the question. The earlier 91 repair patches and entries 001–007 are in the beta history. Some were superseded. The existing December list contributes another 135 repair patches after the beta. Entry 145 came after the Rust 1.0.0 build. Entries 114 and 115 refine precision. Keep the open breakpoint timestamp problem outside the patch count.
+**Which ones were new to a beta user?** Ancestry can only narrow the question. The earlier 91 repair patches and entries **001**–**007** are in the beta history. Some were superseded. The existing December list contributes another 135 repair patches after the beta. Entry **145** came after the Rust 1.0.0 build. Entries **114** and **115** refine precision. Keep the open breakpoint timestamp problem outside the patch count.
 
-Each ledger entry records what could go wrong, what changed and the strength of the evidence. Preserve the original ratings only where assigned. Use a separate mapping to the Rust release with one of five outcomes for every item.
+Each ledger entry records what could go wrong, what changed, the strength of the evidence and where to inspect the affected operation. Preserve the original ratings only where assigned. Use a separate mapping to the Rust release with one of five outcomes for every item.
 
 - **Already present** in the beta and still present in 1.0.0.
 - **Changed and verified** in the two named builds.
