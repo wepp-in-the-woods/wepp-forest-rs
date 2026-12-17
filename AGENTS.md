@@ -15,9 +15,9 @@ For five-minute peak flow and erosion sensitivity, use the
 python3 tools/subhourly.py diagnostics/hillslopes/disturbed/p4-one-year/p4.run --minutes 5 -o "$(mktemp -d)/p4"
 ```
 
-It uses the committed model at HEAD, one rainfed OFE, untimed CLIGEN and
-hourly soil balance. Compare generated runoff peaks and sediment in
-`comparison.csv`. Keep production stepping unchanged. After clock or harness
+It uses the committed model at HEAD, one rainfed OFE, CLIGEN and
+hourly soil balance. Compare untimed generation or routed breakpoint
+peaks and sediment in `comparison.csv`. Keep production stepping unchanged. After clock or harness
 edits run `cargo test --locked --test subhourly_clock` and
 `python3 -B tools/test_subhourly.py -v`. The [pinned study](docs/work-packages/20261217_five_minute/package.md)
 shares the clock and includes a separate routing test.
@@ -26,8 +26,9 @@ For the [240-control suite](docs/work-packages/20261217_peakflow_suite/package.m
 run `python3 -B docs/work-packages/20261217_peakflow_suite/suite.py "$(mktemp -d)/decks" --run`.
 The production hillslope runner accepts breakpoint CLIGEN files. The
 `bp5` and `bp60` labels specify rain input spacing. Both production
-outputs still report hourly peaks. Use the scratch clock on `cligen`
-controls only until timed reporting is implemented.
+outputs still report hourly peaks. Hold a breakpoint input fixed and compare
+`hourly_direct_peak_mm_h` with `direct_peak_mm_h` in the scratch output.
+The combined rate includes the entire soil return at hour close.
 
 ## Release notes
 

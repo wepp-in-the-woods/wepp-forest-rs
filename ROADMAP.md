@@ -8,8 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | [Observe timed departures on both clocks](docs/work-packages/20261217_peakflow_suite/package.md#next-work). | Five-minute observations preserve hourly outlet water, sediment accounting and daily state. |
-| In parallel | Check generated and routed peaks against measured short-interval storms. | Rain timing, outlet discharge and event sediment are available on the same sites. |
+| Now | Check generated and [routed peaks](docs/work-packages/20261217_peakflow_suite/package.md#breakpoint-reporting-intervals) against measured short-interval storms. Separate hourly soil return from the surface wave. | Rain timing, outlet discharge and event sediment are available on the same sites. |
 | After timing checks | Compare selective refinement with integrated delivery on held-out storms. | Direct runoff and mixed events have separate accuracy and cost estimates. |
 
 **Stop here** — Keep experiments in scratch. Production adoption needs independent observations.

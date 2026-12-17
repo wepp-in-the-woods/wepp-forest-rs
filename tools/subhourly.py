@@ -85,6 +85,8 @@ def build(revision):
         (tree / "src/continuous/diagnostic_clock.rs").write_bytes(CLOCK.read_bytes())
         with (tree / "src/continuous/erosion.rs").open("ab") as f:
             f.write(b"\n" + (PROBE / "diagnostic.rs").read_bytes())
+        with (tree / "src/continuous/erosion/timed.rs").open("ab") as f:
+            f.write(b"\n" + (PROBE / "outlet.rs").read_bytes())
         driver = tree / "src/bin/subhourly.rs"
         driver.parent.mkdir(exist_ok=True)
         driver.write_bytes((PROBE / "main.rs").read_bytes())
@@ -107,9 +109,9 @@ def control(path, scratch):
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
-        epilog=("One rainfed OFE, hourly water balance, untimed CLIGEN. "
-                "Refine direct-runoff days only. Soil return stays hourly. "
-                "Reports runoff generation before routing. "
+        epilog=("One rainfed OFE, hourly balance. Untimed CLIGEN refines runoff generation and erosion. "
+                "Breakpoint CLIGEN observes routed outlet water and sediment. "
+                "Toe return is booked at hour close. "
                 "See docs/subhourly.md for CSV units and replay instructions."),
     )
     parser.add_argument("deck", type=Path, help="hillslope TOML or archived .run, hourly, one OFE")

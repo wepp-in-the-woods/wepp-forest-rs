@@ -1,11 +1,53 @@
-//! Reconstruct untimed, single-OFE rainfall on the model's midnight clock.
-//! The model owns the hourly depths after infiltration and recession. Storm
-//! rows determine only the proportions within each hour. All depths are m.
+//! Single-OFE reporting intervals on the model midnight clock.
+//! Untimed storms preserve hourly depths. Routed hydraulic steps use their
+//! accepted start and end times directly. Depths are metres, times seconds.
 use crate::event::Row;
 
 pub const SECONDS_PER_MINUTE: usize = 60;
 pub const MINUTES_PER_HOUR: usize = 60;
 const HOURS_PER_DAY: usize = 24;
+
+#[derive(Clone, Copy, Debug)]
+pub struct Clock {
+    pub minutes: usize,
+}
+
+impl Clock {
+    pub fn new(minutes: usize) -> Result<Self, String> {
+        if minutes == 0 || !MINUTES_PER_HOUR.is_multiple_of(minutes) {
+            return Err("step must divide one hour into whole minutes".into());
+        }
+        Ok(Self { minutes })
+    }
+
+    pub fn seconds(self) -> f64 {
+        (self.minutes * SECONDS_PER_MINUTE) as f64
+    }
+
+    pub fn per_hour(self) -> usize {
+        MINUTES_PER_HOUR / self.minutes
+    }
+
+    pub fn per_day(self) -> usize {
+        self.per_hour() * HOURS_PER_DAY
+    }
+
+    // Timed::solve splits every hydraulic step at minute boundaries.
+    // An interval finishing exactly on a boundary belongs to the preceding bin.
+    pub fn slot(self, start: f64, end: f64) -> Result<usize, String> {
+        let i = (start / self.seconds()) as usize;
+        if i >= self.per_day() || !(0. <= start && start < end && end <= self.end(i)) {
+            return Err(format!(
+                "hydraulic step [{start}, {end}] s crosses a reporting boundary"
+            ));
+        }
+        Ok(i)
+    }
+
+    pub fn end(self, i: usize) -> f64 {
+        (i + 1) as f64 * self.seconds()
+    }
+}
 
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Bin {
@@ -23,9 +65,7 @@ pub fn intervals(
     direct: &[f64; HOURS_PER_DAY],
     rain: &[f64; HOURS_PER_DAY],
 ) -> Result<Vec<Bin>, String> {
-    if minutes == 0 || !MINUTES_PER_HOUR.is_multiple_of(minutes) {
-        return Err("step must divide one hour into whole minutes".into());
-    }
+    let clock = Clock::new(minutes)?;
     let mut hourly = [Bin::default(); HOURS_PER_DAY];
     for (h, bin) in hourly.iter_mut().enumerate() {
         if ![water[h], direct[h], rain[h]]
@@ -91,7 +131,7 @@ pub fn intervals(
         return Ok(entries);
     }
     Ok(entries
-        .chunks_exact(minutes)
+        .chunks_exact(clock.minutes)
         .map(|slot| Bin {
             rain: slot.iter().map(|v| v.rain).sum(),
             direct: slot.iter().map(|v| v.direct).sum(),

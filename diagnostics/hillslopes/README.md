@@ -14,7 +14,9 @@ Exclude partial outputs from hydrology totals.
 
 From the repository root, pass an archived control directly to the
 [subhourly diagnostic](../../docs/subhourly.md). It stages and converts the
-deck in scratch. Use one rainfed OFE with hourly balance and untimed CLIGEN.
+deck in scratch. Use one rainfed OFE with hourly balance. For breakpoint
+CLIGEN use the [routed example](../../docs/subhourly.md#observe-a-breakpoint-storm)
+to compare the same outlet wave at two reporting intervals.
 
 ```sh
 python3 tools/subhourly.py diagnostics/hillslopes/disturbed/p4-one-year/p4.run --minutes 5 -o "$(mktemp -d)/p4"

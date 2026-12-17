@@ -1,16 +1,16 @@
 # Subhourly hillslope diagnostics
 
-Use this scratch experiment to compare hourly runoff generation and sediment
-export with shorter intervals on the same simulated days. The peak is the
-**largest interval mean** of generated runoff before routing. Estimating
-instantaneous outlet discharge requires additional timing and travel information.
-Finer intervals test sensitivity to the assumed storm shape. They do not
-establish higher accuracy.
+The scratch clock accepts two kinds of CLIGEN climate. Each peak is the
+**largest interval mean**. Neither experiment establishes an instantaneous
+peak or field accuracy.
 
-For a larger comparison use the [30-year hillslope suite](work-packages/20261217_peakflow_suite/package.md).
-It runs 208 untimed cases through this diagnostic and tests 32 breakpoint
-controls in the production hillslope runner. The latter vary rainfall
-resolution and retain hourly peak reporting.
+| Climate | What the requested minutes change | Peak columns to compare in `comparison.csv` |
+| --- | --- | --- |
+| Untimed | Redistribute hourly rain and generated runoff and rerun erosion within each selected day | `hourly_peak_mm_h` and `peak_mm_h` before routing |
+| Breakpoint | Observe the same routed surface flow and sediment at different intervals | `hourly_direct_peak_mm_h` and `direct_peak_mm_h` at the outlet |
+
+The [30-year hillslope suite](work-packages/20261217_peakflow_suite/package.md)
+runs 208 untimed and 32 breakpoint controls at 60 and 5 minutes.
 
 ## Run a five-minute example
 
@@ -33,8 +33,8 @@ Use a [hillslope TOML](run-files/v1/hillslope.md) or a `.run` listed in the
 [hillslope archive](../diagnostics/hillslopes/README.md). The harness verifies
 and converts archived inputs in scratch. Run the full preceding history when
 comparing a later event. Use one rainfed overland flow element (OFE), hourly
-water balance and untimed CLIGEN rain. Irrigation, multiple OFEs, breakpoint
-climate, scheduled rain and connected or routed events are outside this test.
+water balance and a CLIGEN file. Irrigation, multiple OFEs and separate
+`[[inputs.rain_events]]` schedules are outside this test.
 The diagnostic writes no pass files and clears inherited `WEPP_WQ_*` settings
 for the run.
 
@@ -50,11 +50,33 @@ for step in 60 15 1; do
 done
 ```
 
+## Observe a breakpoint storm
+
+The [builder](work-packages/20261217_peakflow_suite/suite.py) can stage the
+suite without replaying it. This example holds the five-minute rain input
+fixed for both reporting intervals. Use a new directory on each run.
+
+```sh
+work=$(mktemp -d)
+python3 -B docs/work-packages/20261217_peakflow_suite/suite.py "$work/decks"
+for step in 60 5; do
+    python3 tools/subhourly.py "$work/decks/1342/p4-bp5.toml" \
+        --minutes "$step" -o "$work/out-$step"
+    grep '^6,208,1,' "$work/out-$step/comparison.csv"
+done
+cmp "$work/out-60/hourly.csv" "$work/out-5/hourly.csv"
+```
+
+On Middlebourne year 6 day 208 the routed surface peak rises from
+16.393 to 82.745 mm/h. Both reports retain 13.327 kg/m sediment export.
+Switching the input to `p4-bp60.toml` changes rainfall timing, which can
+change infiltration, sediment and subsequent model state.
+
 ## Read the outputs
 
 | File | Interpretation |
 | --- | --- |
-| `comparison.csv` | One row per day. Compare `hourly_peak_mm_h` with `peak_mm_h` and `hourly_export_kg_m` with `export_kg_m`. Both calculations share `runoff_mm`. |
+| `comparison.csv` | One row per day. Use the peak columns above. Compare `hourly_export_kg_m` with `export_kg_m`. Both reports share `runoff_mm`. |
 | `intervals.csv` | Every interval of each selected day, including zero flow. `start_min` counts from model midnight. A five-minute slot starting at 15 includes minute 15 and ends just before minute 20. |
 | `hourly.csv` | The hourly model's ordinary **daily** output. Only this calculation advances the simulation overnight. |
 | `run.txt` | Git source revision, SHA-256 digest of patched source inputs, deck path and requested minutes. Preserve the input files with the results for replay. |
@@ -66,6 +88,34 @@ one-based simulation year to the climate year with
 `first_year`. The comparison computes the hourly peak from double-precision
 depths. The standard daily output reports a single-precision peak. Use the
 paired columns in `comparison.csv` for equality checks.
+
+### Breakpoint outlet reporting
+
+`method=routed` includes every day handled by the timed wave, even a dry
+day with recession or deposition. Each interval records net liquid reaching
+the surface (`net_rain_mm`, including winter release), direct water leaving
+the toe (`direct_mm`), its mean rate (`direct_rate_mm_h`) and sediment
+export, detachment and positive deposition in kg/m. The clock groups
+accepted steps before ten-minute pass aggregation. It never reruns erosion
+on a coarser grid. Both daily export columns retain the production value
+after checking interval sums against hourly and daily production totals.
+
+**Soil return is booked at hour close.** The last interval of the hour
+contains the full `return_mm` from the hourly soil balance. The combined
+`rate_mm_h` and `peak_mm_h` include this amount. A return-only hour can
+therefore show a twelvefold increase at five minutes. Use the direct
+columns for physically resolved surface flow. The timing of return within
+the hour remains unknown.
+
+Daily `opening_mobile_mm` and `closing_mobile_mm` track water still moving
+on the surface. The corresponding `*_mobile_kg_m` fields on daily and
+interval rows track suspended sediment. For one OFE, opening suspended
+mass plus detachment should equal closing suspended mass plus deposition
+and export to numerical precision. A date with no routed history uses
+`method=dry` or `hourly`, keeps production values and has blank direct
+peak fields and no interval rows.
+
+### Untimed runoff generation
 
 `method=refined` identifies an active direct-runoff day, including days with
 soil return. It also identifies the days selected for the 60-minute control.
@@ -94,7 +144,8 @@ keep both hourly values and show 60 minutes. If no days qualify,
 [The CLI](../tools/subhourly.py) archives model files from Git HEAD. Local
 edits to production sources are excluded. It applies the working tree's
 [driver patch](../tools/subhourly/driver.patch) and adds the
-[clock](../tools/subhourly/clock.rs), [paired solver](../tools/subhourly/diagnostic.rs)
+[clock](../tools/subhourly/clock.rs), [outlet observer](../tools/subhourly/outlet.rs),
+[paired solver](../tools/subhourly/diagnostic.rs)
 and [entry point](../tools/subhourly/main.rs) only in scratch. If the patch
 fails after a driver change, check where the entering rill geometry is saved
 and where the hourly solve finishes. Keep the diagnostic out of production.
@@ -112,7 +163,8 @@ python3 -B tools/test_subhourly.py -v
 
 The Rust tests exercise clock boundaries and mixed flows. The CLI tests
 compare the hourly history with the normal executable and replay a full
-century for the hourly control. Set `WEPP_FOREST_TEST_BIN` to an absolute
+century for the hourly control. A breakpoint storm tests mobile water and
+sediment across midnight and a dry gap within a second storm. Set `WEPP_FOREST_TEST_BIN` to an absolute
 path to a matching release executable to reuse it. Otherwise the tests
 build the baseline with Cargo in the working tree.
 

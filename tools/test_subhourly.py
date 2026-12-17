@@ -1,4 +1,4 @@
-"""Check the diagnostic CLI on the first year and full history of McKenzie P4."""
+"""Check untimed McKenzie P4 and timed Grand Lake outlet diagnostics."""
 import csv
 import math
 import os
@@ -36,15 +36,18 @@ class Subhourly(unittest.TestCase):
         self.assertEqual(result.returncode == 0, success, result.stderr)
         return out, result.stderr
 
-    def test_reaggregate_and_preserve_history(self):
-        deck = subhourly.control(DECK, self.work)
+    def baseline(self, deck):
         binary = os.environ.get("WEPP_FOREST_TEST_BIN")
         command = [binary] if binary else [
             "cargo", "run", "--quiet", "--release", "--locked", "--bin", "wepp-forest-rs", "--"
         ]
-        baseline = subprocess.check_output(
+        return subprocess.check_output(
             [*command, "run", deck], cwd=ROOT, env=subhourly.model_environment()
         )
+
+    def test_reaggregate_and_preserve_history(self):
+        deck = subhourly.control(DECK, self.work)
+        baseline = self.baseline(deck)
         peaks = []
         for minutes in [60, 15, 5, 1]:
             out, _ = self.probe(minutes, str(minutes), deck if minutes == 60 else DECK)
@@ -102,6 +105,75 @@ class Subhourly(unittest.TestCase):
                 total = math.fsum(float(r[field]) for r in block)
                 self.assertTrue(math.isclose(total, float(hour[field]),
                                              rel_tol=60 * sys.float_info.epsilon), (h, field))
+
+    def test_breakpoint_recession_carries_water_and_sediment(self):
+        # Same late 25 mm storm as tests/timed_rain.rs, with a dated
+        # breakpoint file instead of an explicit rain_events table.
+        src = ROOT / "examples/delicate-game"
+        deck = self.work / "hill.toml"
+        deck.write_text((ROOT / "examples/run-files/p1.run.toml").read_text()
+                        .replace("../delicate-game/", str(src) + "/"))
+        header = (ROOT / "tests/fixtures/climate/midnight.cli").read_text().splitlines()[:15]
+        with (self.work / "p1.cli").open("w") as f:
+            print(*header, sep="\n", file=f)
+            for i, line in enumerate((src / "p1.cli").read_text().splitlines()[15:380], 1):
+                points = {59: ["23.5 0", "24 25"],
+                          70: ["1 0", "1.1 10", "2 10", "2.25 25"]}.get(i, [])
+                print(*line.split()[:3], len(points), "11 1 180 2 170 -2", file=f)
+                for point in points:
+                    print(point, file=f)
+        reference = self.baseline(deck)
+        # Budget::check counts 16 operations per strip. Give the independent
+        # CSV sums the same precision scale across 32 strips per source minute.
+        hourly_tol = 16 * 32 * 60 * sys.float_info.epsilon
+        reports = {}
+        for step in (60, 5, 1):
+            out, _ = self.probe(step, f"bp{step}", deck)
+            self.assertEqual((out / "hourly.csv").read_bytes(), reference)
+            days = rows(out / "comparison.csv")
+            if step == 60:
+                controls = days
+            first, dry = days[58:60]
+            self.assertEqual((first["method"], dry["method"]), ("routed", "routed"))
+            for unit in ("mm", "kg_m"):
+                self.assertGreater(float(first[f"closing_mobile_{unit}"]), 0)
+                self.assertEqual(first[f"closing_mobile_{unit}"], dry[f"opening_mobile_{unit}"])
+            by_day = {}
+            for r in rows(out / "intervals.csv"):
+                by_day.setdefault(int(r["julian_day"]), []).append(r)
+            reports[step] = by_day
+            self.assertTrue(all(float(r["net_rain_mm"]) == 0 for r in by_day[60]))
+            self.assertGreater(float(dry["export_kg_m"]), 0)
+            for day, bins in by_day.items():
+                row = days[day-1]
+                self.assertEqual(len(bins), 1440 // step)
+                self.assertEqual(row["export_kg_m"], row["hourly_export_kg_m"])
+                self.assertEqual(max(float(r["rate_mm_h"]) for r in bins), float(row["peak_mm_h"]))
+                self.assertEqual(row["hourly_direct_peak_mm_h"],
+                                 controls[day-1]["direct_peak_mm_h"])
+                self.assertEqual(float(row["direct_peak_mm_h"]),
+                                 max(float(r["direct_rate_mm_h"]) for r in bins))
+                if step == 60:
+                    self.assertEqual(row["peak_mm_h"], row["hourly_peak_mm_h"])
+                for r in bins:
+                    if (int(r["start_min"]) + step) % 60:
+                        self.assertEqual(float(r["return_mm"]), 0)
+                    supply = float(r["opening_mobile_kg_m"]) + float(r["detachment_kg_m"])
+                    spent = sum(float(r[k]) for k in
+                                ("closing_mobile_kg_m", "deposition_kg_m", "export_kg_m"))
+                    self.assertTrue(math.isclose(supply, spent, rel_tol=hourly_tol))
+        for day, hours in reports[60].items():
+            for h, hour in enumerate(hours):
+                for step in (5, 1):
+                    n = 60 // step
+                    block = reports[step][day][h*n:(h+1)*n]
+                    for field in ("net_rain_mm", "direct_mm", "return_mm", "export_kg_m",
+                                  "detachment_kg_m", "deposition_kg_m"):
+                        actual = math.fsum(float(b[field]) for b in block)
+                        self.assertTrue(math.isclose(actual, float(hour[field]), rel_tol=hourly_tol),
+                                        (day, h, step, field, actual, hour[field]))
+        self.assertTrue(all(float(r["net_rain_mm"]) == 0 for r in reports[5][70]
+                            if 70 <= int(r["start_min"]) < 120))
 
     def test_modified_cache_is_rejected(self):
         with patch.object(subhourly, "BUILD", self.work):

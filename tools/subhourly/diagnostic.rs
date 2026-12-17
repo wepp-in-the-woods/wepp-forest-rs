@@ -1,36 +1,44 @@
 // Compiled only in the diagnostic's scratch copy of continuous/erosion.rs.
 #[path = "diagnostic_clock.rs"]
 mod diagnostic_clock;
-use diagnostic_clock::{MINUTES_PER_HOUR, SECONDS_PER_MINUTE};
+use diagnostic_clock::{Clock, MINUTES_PER_HOUR};
 use std::io::{BufWriter, Write};
 type Csv = BufWriter<std::fs::File>;
 type DiagResult = Result<(), Box<dyn std::error::Error>>;
 
 pub(super) struct Diagnostic {
-    minutes: usize,
+    clock: Clock,
+    outlet: Option<timed::Outlet>,
     daily: Csv,
     bins: Csv,
     refined: usize,
 }
 
 impl Diagnostic {
-    pub(super) fn open() -> Result<Self, Box<dyn std::error::Error>> {
+    pub(super) fn open(breakpoint: bool) -> Result<Self, Box<dyn std::error::Error>> {
         let minutes = std::env::var("DIAGNOSTIC_MINUTES")?.parse::<usize>()?;
-        if minutes == 0 || !MINUTES_PER_HOUR.is_multiple_of(minutes) {
-            return Err("step must divide one hour into whole minutes".into());
-        }
+        let clock = Clock::new(minutes)?;
+        let (extra_daily, extra_bins) = if breakpoint {
+            (
+                ",hourly_direct_peak_mm_h,direct_peak_mm_h,opening_mobile_mm,closing_mobile_mm,opening_mobile_kg_m,closing_mobile_kg_m",
+                ",direct_rate_mm_h,opening_mobile_kg_m,closing_mobile_kg_m",
+            )
+        } else {
+            ("", "")
+        };
         let mut daily = BufWriter::new(std::fs::File::create_new("comparison.csv")?);
         let mut bins = BufWriter::new(std::fs::File::create_new("intervals.csv")?);
         writeln!(
             daily,
-            "year,julian_day,ofe,method,minutes,runoff_mm,hourly_peak_mm_h,peak_mm_h,hourly_export_kg_m,export_kg_m"
+            "year,julian_day,ofe,method,minutes,runoff_mm,hourly_peak_mm_h,peak_mm_h,hourly_export_kg_m,export_kg_m{extra_daily}"
         )?;
         writeln!(
             bins,
-            "year,julian_day,ofe,start_min,minutes,net_rain_mm,direct_mm,return_mm,rate_mm_h,export_kg_m,detachment_kg_m,deposition_kg_m"
+            "year,julian_day,ofe,start_min,minutes,net_rain_mm,direct_mm,return_mm,rate_mm_h,export_kg_m,detachment_kg_m,deposition_kg_m{extra_bins}"
         )?;
         Ok(Self {
-            minutes,
+            clock,
+            outlet: breakpoint.then(|| timed::Outlet::new(clock)),
             daily,
             bins,
             refined: 0,
@@ -49,8 +57,26 @@ impl Diagnostic {
         base: f64,
         year: i32,
         j: i32,
+        chain: &timed::Chain,
+        mobile_m: f64,
     ) -> DiagResult {
         let flow = day.flow.as_ref().ok_or("missing hourly partition")?;
+        if let Some(outlet) = &mut self.outlet {
+            outlet.report(
+                &mut self.daily,
+                &mut self.bins,
+                chain,
+                plane,
+                day,
+                flow,
+                base,
+                year,
+                j,
+                mobile_m,
+            )?;
+            self.refined += usize::from(day.history.is_some());
+            return Ok(());
+        }
         let water = flow.water.iter().sum::<f64>();
         let hourly = flow.water.iter().copied().fold(0., f64::max) * 1000.;
         let reason = if water == 0. {
@@ -78,8 +104,8 @@ impl Diagnostic {
             return Err("unsupported routed or connected event".into());
         }
         self.refined += 1;
-        let minutes = self.minutes;
-        let dt = (minutes * SECONDS_PER_MINUTE) as f64;
+        let minutes = self.clock.minutes;
+        let dt = self.clock.seconds();
         let mut width = day.surface.rill_width_m;
         let mut peak = 0_f64;
         let mut mass = 0.;
@@ -163,9 +189,20 @@ impl Diagnostic {
     pub(super) fn finish(mut self) -> DiagResult {
         self.daily.flush()?;
         self.bins.flush()?;
+        if self.outlet.is_some() {
+            eprintln!(
+                "Use direct_peak_mm_h for the routed wave. peak_mm_h includes soil return booked at hour close."
+            );
+        }
         eprintln!(
-            "Refined {} day(s) at {} minutes. Soil balance and next-day state remain hourly.",
-            self.refined, self.minutes
+            "{} {} day(s) at {} min. Production state unchanged.",
+            if self.outlet.is_some() {
+                "Observed routed flow on"
+            } else {
+                "Refined"
+            },
+            self.refined,
+            self.clock.minutes
         );
         Ok(())
     }

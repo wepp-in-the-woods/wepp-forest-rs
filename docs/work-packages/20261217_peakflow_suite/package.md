@@ -4,14 +4,15 @@
 non-breakpoint hillslopes and 32 additional breakpoint controls for 16 of
 those hillslopes. Each simulation covers the first 30 years of its station
 record. All 240 controls passed the production hillslope executable. The
-[diagnostic clock](../../subhourly.md) currently accepts the non-breakpoint
-controls only.
+[diagnostic clock](../../subhourly.md) checks all 240 against production.
+See the [routed comparison](#breakpoint-reporting-intervals) for the
+effect of changing only the reporting interval.
 
 ## Build and run
 
 Run from the repository root with a clean production checkout, Python 3.10
 or newer, Git, tar, patch and Cargo. The archive and profiles are local.
-The full replay writes about 1.1 GiB. Choose a fresh output directory.
+The full replay writes about 2.3 GiB. Choose a fresh output directory.
 
 ```sh
 work=$(mktemp -d)
@@ -33,10 +34,11 @@ python3 tools/subhourly.py "$work/decks/746/p4-cligen.toml" \
 ```
 
 With `--run`, each control has a sibling directory with the same stem
-containing production `daily.csv` and `model.log`. The `cligen` controls
+containing production `daily.csv` and `model.log`. All controls
 also have `60/` and `5/` [diagnostic outputs](../../subhourly.md#read-the-outputs).
-The builder runs the hourly control first, checks daily row counts and compares
-both hourly histories byte for byte with production. The production binary
+The builder checks daily row counts, runs the 60-minute control before the
+five-minute diagnostic and compares both daily histories byte for byte with
+production. The production binary
 builds from the checkout and the scratch diagnostic archives Git HEAD.
 `version.txt` records the revision and diagnostic source digest.
 Model runs clear inherited `WEPP_WQ_*` settings.
@@ -119,13 +121,70 @@ summed to 73,070.825 and 73,818.352 mm and export to 5,078.311 and
 | Hourly outlet peak (mm/h) | Alta, 1999, 153 | 1.4847189 | 8.486629 |
 | Export (kg/m) | Canoga Park, 1995, 3 | 51.11973 | 60.91522 |
 
+## Breakpoint reporting intervals
+
+**Verified 17 December 2026.** The [outlet observer](../../../tools/subhourly/outlet.rs)
+samples the [accepted wave and sediment steps](../../../src/continuous/erosion/timed.rs)
+before aggregation for the pass file. The hydraulic solver already splits
+steps at minute boundaries. All allowed reporting intervals align with those
+boundaries. The observer rejects any step spanning two reporting bins.
+The production source was `9ed4cb35def8a9b56f2fb0d4d51e4f9de6489f41`
+and the patched source digest was
+`0689a343a723375f3c44ce2b9274f1b25c13d2823e5529268236b181c207abfe`.
+
+For each [control](routed.csv) hold rainfall input fixed and compare the
+largest five-minute and hourly means of **direct routed surface outflow**.
+Each row below pools days with positive direct outflow. The CSV also
+reports the median within each control. The rainfall treatments produce
+different sets of wet days.
+
+| Rain input | Days with a routed history | Days with direct outflow | Median daily peak ratio, 5 min / 60 min | Export on routed days at either reporting interval (kg/m) |
+| --- | ---: | ---: | ---: | ---: |
+| Hourly | 49,858 | 1,059 | 2.89 | 2,703.315 |
+| Five-minute | 49,858 | 1,283 | 3.20 | 3,653.928 |
+
+The largest increase was at Middlebourne on profile 4, year 6 day 208
+with five-minute rainfall. The hourly peak was 16.39252 mm/h and the
+five-minute peak was 82.74490 mm/h. Export remained 13.32731 kg/m.
+For hourly rainfall the largest increase was Middlebourne profile 1,
+year 29 day 245, from 8.85235 to 48.64121 mm/h. See the
+[one-case example](../../subhourly.md#observe-a-breakpoint-storm).
+
+Keep the hourly soil return separate from the direct peak. In 4,431
+routed cases with positive water and zero direct outflow, all the water
+came from return. For example, on Alpine profile 2 with hourly rain,
+year 25 day 273, the combined hourly maximum was 2.24726 mm/h. Assigning
+the return to the last five minutes of each hour gives 26.96709 mm/h.
+The direct rate and sediment export were both zero. This illustrates the
+bookkeeping effect of the hourly soil clock.
+
+### Verification
+
+Both diagnostics preserved all 240 production daily histories byte for
+byte, including the full 350,632 breakpoint hillslope-days. Daily export,
+hourly peak references, runoff and opening and closing mobile stocks
+matched across reporting intervals. The [previous rainfall comparison](breakpoint.csv)
+and [untimed results](untimed.csv) reproduced byte for byte.
+
+An independent check grouped 28,718,208 five-minute rows by control,
+OFE, climate year, Julian day and hour. The maximum discrepancies from
+the 60-minute rows were 6.40 × 10⁻¹⁴ mm for liquid, 3.56 × 10⁻¹⁴ mm for
+direct water, zero for soil return and 1.07 × 10⁻¹⁴ kg/m for export.
+Opening suspended mass plus detachment minus deposition, export and
+closing mass agreed within 2.67 × 10⁻¹⁵ kg/m per interval. The observer
+also checks the five sediment classes individually against the
+model stocks.
+
+The generated storms left no mobile stocks at midnight. A separate
+[regression](../../../tools/test_subhourly.py) places 25 mm in the last
+half hour of day 59 at Grand Lake and checks water and sediment carry,
+dry-day export and an intrastorm gap at 1, 5 and 60 minutes. Run
+`cargo test --locked --test subhourly_clock` and
+`python3 -B tools/test_subhourly.py -v` for the focused checks.
+
 ## Next work
 
-Extend the scratch clock to observe [timed outflow and sediment](../../../src/continuous/erosion/timed.rs)
-before the 600-second pass aggregation. Compare five-minute and hourly
-means of the same departures. Preserve hourly toe return separately, include
-dry-day recession and mobile stocks across midnight, and require identical
-production daily histories. Use the [timed rain and breakpoint tests](../../../tests/timed_rain.rs)
-for midnight, dry gaps and winter cases. Keep this reporting experiment
-separate from changing rainfall resolution. Field validation still needs
-independent rain, outlet discharge and sediment on the same events.
+Compare direct outlet rates and integrated sediment with independent
+short-interval observations. Separate saturation return from measured
+quickflow where possible. Retain the hourly production soil clock until
+the timing of that return is independently constrained.

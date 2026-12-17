@@ -152,8 +152,6 @@ def replay(out, jobs):
         with (d / "daily.csv").open() as daily:
             if sum(1 for _ in daily) != expected + 1:
                 raise ValueError(f"{deck} incomplete production history")
-        if case["climate"] != "cligen":
-            return
         for step in STEPS:
             target = d / str(step)
             target.mkdir()
@@ -168,6 +166,34 @@ def replay(out, jobs):
         list(pool.map(run, cases))
     write(out / "untimed.csv", (untimed(out, r) for r in cases if r["climate"] == "cligen"))
     write(out / "breakpoint.csv", (timed(out, r) for r in cases if r["climate"] == "bp60"))
+    write(out / "routed.csv", (routed(out, r) for r in cases if r["climate"] != "cligen"))
+
+
+def routed(out, case):
+    """Compare two reporting intervals for the same breakpoint forcing."""
+    d = (out / case["control"]).with_suffix("")
+    hourly, fine = [records(d / str(step) / "comparison.csv") for step in STEPS]
+    fixed = ("year", "julian_day", "ofe", "method", "runoff_mm", "hourly_peak_mm_h",
+             "hourly_export_kg_m", "export_kg_m", "hourly_direct_peak_mm_h", "opening_mobile_mm", "closing_mobile_mm",
+             "opening_mobile_kg_m", "closing_mobile_kg_m")
+    ratios, exports = [], []
+    days = 0
+    for a, b in zip(hourly, fine, strict=True):
+        if (any(a[k] != b[k] for k in fixed) or a["peak_mm_h"] != a["hourly_peak_mm_h"]
+                or a["export_kg_m"] != a["hourly_export_kg_m"]):
+            raise ValueError(f"{d} reporting changed history on {a['year']} day {a['julian_day']}")
+        if a["method"] == "routed":
+            days += 1
+            exports.append(float(a["export_kg_m"]))
+            if a["direct_peak_mm_h"] != a["hourly_direct_peak_mm_h"]:
+                raise ValueError(f"{d} failed hourly direct control on {a['year']} day {a['julian_day']}")
+            surface = float(a["direct_peak_mm_h"])
+            if surface > 0:
+                ratios.append(float(b["direct_peak_mm_h"]) / surface)
+    return dict(id=case["id"], profile=case["profile"], severity=case["severity"],
+                climate=case["climate"], routed_days=days, direct_days=len(ratios),
+                median_direct_peak_ratio=statistics.median(ratios) if ratios else "",
+                routed_export_kg_m=math.fsum(exports))
 
 
 def untimed(out, case):
@@ -207,7 +233,7 @@ def timed(out, case):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="new scratch directory")
-    parser.add_argument("--run", action="store_true", help="also verify production and run untimed diagnostics")
+    parser.add_argument("--run", action="store_true", help="verify production and run both clocks on all controls")
     parser.add_argument("--jobs", type=int, default=4)
     args = parser.parse_args()
     out = args.output.resolve()

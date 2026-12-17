@@ -88,3 +88,26 @@ fn reject_incompatible_timing_and_depths() {
     wet[0] = f64::NAN;
     assert!(intervals(5, &[], 0., &wet, &zero, &zero).is_err());
 }
+
+#[test]
+fn routed_steps_respect_each_report_boundary() {
+    for minutes in 0..=61 {
+        let Ok(grid) = clock::Clock::new(minutes) else {
+            assert!(minutes == 0 || 60 % minutes != 0);
+            continue;
+        };
+        assert_eq!(grid.per_day(), 24 * grid.per_hour());
+        for i in 0..grid.per_day() {
+            let t = grid.end(i);
+            assert_eq!(grid.slot(t - 1., t.next_down()), Ok(i));
+            assert_eq!(grid.slot(t - 1., t), Ok(i));
+            assert!(grid.slot(t - 1., t.next_up()).is_err());
+            if i + 1 < grid.per_day() {
+                assert_eq!(grid.slot(t, t + 1.), Ok(i + 1));
+            }
+        }
+        assert!(grid.slot(-1., 1.).is_err());
+        assert!(grid.slot(0., 0.).is_err());
+        assert!(grid.slot(86400., 86401.).is_err());
+    }
+}
