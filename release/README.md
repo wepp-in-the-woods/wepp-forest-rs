@@ -1,7 +1,7 @@
 # WEPP-Forest release guide
 
 The [native build workflow](../.github/workflows/build.yml) prepares
-[WEPP-Forest 1.1.0 candidates](wepp_forest_rs_261216_release_notes.md) and tests the four source packages. Cargo
+[WEPP-Forest 1.1.1 builds](wepp_forest_rs_261217_release_notes.md) and tests the four source packages. Cargo
 builds one program for both roles. The workflow stages the same program
 under separate hillslope and watershed names and runs both after extraction.
 It has read-only repository permissions. Tags, GitHub Releases, crates.io
@@ -244,8 +244,7 @@ published results and distinguish later corrections.
 The three Apache-2.0 dependencies use Forest-specific registry names.
 In dependency order they are `wepp-forest-management-schema`,
 `wepp-forest-input-contract` and `wepp-forest-climate`. The final
-package is `wepp-forest-rs` (AGPL-3.0-only). All four target version
-1.0.0. Local paths serve workspace builds and exact version requirements
+package is `wepp-forest-rs` (AGPL-3.0-only). The three supporting crates target 1.0.0. Local paths serve workspace builds and exact version requirements
 serve registry builds. Run the same checks as CI from a clean checkout.
 
 ```sh

@@ -1,5 +1,7 @@
 # Scientific and engineering release notes
 
+[Approved revision 1.1](wepp_forest_rs_261217/wepp_forest_rs_261217_release-notes-r1.1.pdf) covers the 1.1.1 Cedar repair and the Blackwood and Cedar calibration study. The [operator summary](../../release/wepp_forest_rs_261217_release_notes.md) links the [1.1.1 downloads](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261217) and matching source.
+
 [WEPP-Forest 1.1.0, candidate 261216](wepp_forest_rs_261216/README.md)
 has an [approved report](wepp_forest_rs_261216/wepp_forest_rs_261216_release-notes-r1.0.pdf). The binaries remain unpublished. See the [operator summary](../../release/wepp_forest_rs_261216_release_notes.md)
 for compatibility and rollback. The [1.0.0 draft](wepp_forest_rs_261215/README.md)

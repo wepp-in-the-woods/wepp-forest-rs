@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Evaluated | [Blackwood and Cedar after midnight rollover](20261216_blackwood_cedar_110/package.md) | Check snow partition and bedrock conductivity against field data. Review the [1.1.1 repair](20261216_blackwood_cedar_110/cedar-298.md) and trace the outstanding sediment difference. |
 | Merged in PR 4 | [Channel timing and furrow transport](20261216_science_110/package.md) | Keep mixed as the default. Retain the field limitations in the [approved report](../release-notes/wepp_forest_rs_261216/README.md). Binary publication is separate. |
 | Independently reviewed | [Midnight rollover compared with 1.0.0](20261216_midnight_review/package.md) · [Figures](20261216_midnight_review/midnight-rollover.pdf) | Retain the timing controls and [follow-up experiments](20261216_science_110/package.md). |
 | Merged in PR 3 | [Midnight rollover final integration and acceptance](20261216_midnight_acceptance/package.md) | Review the [handoff](20261216_midnight_acceptance/package.md#review-handoff) against designated source `122577e`. Keep native parity and furrow field validation open. |
