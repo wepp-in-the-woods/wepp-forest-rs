@@ -1,0 +1,33 @@
+{
+  "schema": "wepp-release-notes-v1",
+  "release_tag": "wepp_forest_rs_261217",
+  "package_version": "1.1.1",
+  "document_revision": "1.1-draft",
+  "publication_status": "draft",
+  "approved_on": null,
+  "approval_record": null,
+  "reviewed_draft_revision": null,
+  "pdf_filename": "wepp_forest_rs_261217_release-notes-r1.1-draft.pdf",
+  "pdf_sha256": null,
+  "model_source_identity": "995f11f9765b94e21a9133ca19d907532b3684c9",
+  "binary_sha256": {
+    "aarch64-apple-darwin/wepp_forest_rs_261217": "26dd3bd381bf6fd03de2d6be2ed98b0397f1ae980b2699f668aa8a854b94961e",
+    "aarch64-apple-darwin/wepp_forest_rs_261217_hill": "26dd3bd381bf6fd03de2d6be2ed98b0397f1ae980b2699f668aa8a854b94961e",
+    "x86_64-pc-windows-msvc/wepp_forest_rs_261217.exe": "363ad2857d99428f46853f5c4fc1d58a2425f4bf82afe3a2f815d0dd780aa150",
+    "x86_64-pc-windows-msvc/wepp_forest_rs_261217_hill.exe": "363ad2857d99428f46853f5c4fc1d58a2425f4bf82afe3a2f815d0dd780aa150",
+    "x86_64-unknown-linux-gnu/wepp_forest_rs_261217": "fab1916a2eb7ddeda6be8f8b18bd03bab2aa3dff9b0a587e4d93043d91e9a63b",
+    "x86_64-unknown-linux-gnu/wepp_forest_rs_261217_hill": "fab1916a2eb7ddeda6be8f8b18bd03bab2aa3dff9b0a587e4d93043d91e9a63b"
+  },
+  "previous_document_revision": "1.0",
+  "public_evidence_references": [
+    "https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/49965079262",
+    "https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/995f11f9765b94e21a9133ca19d907532b3684c9",
+    "https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/5082e46/docs/work-packages/20261216_blackwood_cedar_110"
+  ],
+  "scope_note": "Review draft revising report 1.0 for 261216. Adds the Cedar transport repair and calibration study. Binaries remain unpublished.",
+  "targets": [
+    "aarch64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu"
+  ]
+}

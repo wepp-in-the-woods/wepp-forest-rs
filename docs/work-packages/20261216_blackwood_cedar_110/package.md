@@ -2,7 +2,7 @@
 
 **16 December 2026 · Complete for the two archived calibrations.** The two releases delivered nearly identical total water volumes. They delivered that water on different dates. Cedar gained daily flow skill with the same settings. Blackwood lost skill during winter floods. The clearest opportunity is Blackwood’s rain–snow partition. Cedar has a smaller, more consistent opportunity in bedrock conductivity.
 
-These are exploratory basin fits. Keep the existing project settings until snow, storm timing and low flows can be checked against independent observations. Investigate the [Cedar hillslope stop](replay.md#cedar-hillslope-298) before extending the crop coefficient search. This analysis changes no model defaults, live decks or approved release records.
+These are exploratory basin fits. Keep the existing project settings until snow, storm timing and low flows can be checked against independent observations. The [1.1.1 repair](cedar-298.md) completes the previously blocked crop coefficient trial. Keep the sediment comparison open. This analysis changes no model defaults, live decks or approved release records.
 
 ## How close are the releases?
 

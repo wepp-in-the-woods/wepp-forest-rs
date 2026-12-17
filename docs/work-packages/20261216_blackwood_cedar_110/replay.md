@@ -63,7 +63,7 @@ The six storage cases reuse the new Blackwood reference passes. From settling 0.
 
 ## Cedar hillslope 298
 
-**Open implementation finding.** Setting all five Kcb values to 1.0 stops 1.1.0 on OFE 3 at hour 17 on 26 November 1990 (day 330). [The reproducer](cedar298.py) reruns that hill from 1980. Version 1.0.0 completes all five settings. Version 1.1.0 completes 0.99, 1.01, 1.05 and 1.10. The 1.10 passes match each reference byte for byte. The failed trial has no basin score.
+**Reproduced in 1.1.0 and [corrected in 1.1.1](cedar-298.md).** Setting all five Kcb values to 1.0 stops 1.1.0 on OFE 3 at hour 17 on 26 November 1990 (day 330). [The reproducer](cedar298.py) reruns that hill from 1980. Version 1.0.0 completes all five settings. Version 1.1.0 completes 0.99, 1.01, 1.05 and 1.10. The 1.10 passes match each reference byte for byte. The failed 1.1.0 trial has no basin score. The follow-up records its first complete run separately.
 
 A scratch build at `0df6466` printed the operands immediately after division in [erosion_transport_coefficients](../../../third_party/openwepp/erosion/erosion_operands.rs). Average and end shear were 0.03160940994 and 0.00362399831 Pa. The calculated coefficients were 2.12441586 × 10⁻⁴ and 1.06866920 × 10⁻¹⁶. Their positive ratio, 5.03041434 × 10⁻¹³, failed the [continuity minimum](../../../third_party/openwepp/erosion/erosion_continuity.rs) of 10⁻¹². Incoming water and sediment were zero and depth was 0.00024821237 m.
 
