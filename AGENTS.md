@@ -12,7 +12,9 @@ Follow the [release checklist](docs/release-checklist.md). Update the
 [build ledger](change-log.md) and write the dated Markdown summary after
 the native builds. For notable releases start with the
 [scientific authoring guide](docs/release-notes/AUTHORING.md#drafting-the-report)
-and copy the canonical templates. Preserve issued revisions and separate
+and copy [the canonical templates](docs/release-notes/templates/). Keep
+`main.tex` unchanged. Match the [approved 1.1.1 report, revision 1.1](docs/release-notes/wepp_forest_rs_261217/wepp_forest_rs_261217_release-notes-r1.1.pdf)
+when drafting or revising a report. Preserve issued revisions and separate
 report approval, binary publication and deployment.
 
 ## Numerical decisions

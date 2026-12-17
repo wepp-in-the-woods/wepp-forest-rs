@@ -4,7 +4,7 @@
 
 [WEPP-Forest 1.1.0, candidate 261216](wepp_forest_rs_261216/README.md)
 has an [approved report](wepp_forest_rs_261216/wepp_forest_rs_261216_release-notes-r1.0.pdf). The binaries remain unpublished. See the [operator summary](../../release/wepp_forest_rs_261216_release_notes.md)
-for compatibility and rollback. The [1.0.0 retrospective draft](wepp_forest_rs_261215/wepp_forest_rs_261215_release-notes-r0.2-draft.pdf)
+for compatibility and rollback. The [1.0.0 retrospective draft](wepp_forest_rs_261215/wepp_forest_rs_261215_release-notes-r0.3-draft.pdf)
 and its [operator summary](../../release/wepp_forest_rs_261215_release_notes.md)
 remain available for the comparison baseline.
 
@@ -44,6 +44,14 @@ mkdir "$report" && cp docs/release-notes/templates/* "$report/"
 cp -n release/_release_notes_template.md "release/${tag}_release_notes.md"
 ```
 
+Use the [approved 1.1.1 report, revision 1.1](wepp_forest_rs_261217/wepp_forest_rs_261217_release-notes-r1.1.pdf)
+as the layout reference for every scientific report, including retrospectives.
+Keep the copy of [main.tex](templates/main.tex) unchanged. Put `PackageVersion`,
+the dated tag, document revision, status, disclosure and baselines in
+`metadata.tex`. Draft lint compares the main file with the template and
+the displayed version with the manifest. The
+[authoring guide](AUTHORING.md#drafting-the-report) describes the visual check.
+
 Fill the register from the shipped range. Replace every prompt and example
 in the copies, including the placeholder bibliography. Record a separate
 disposition for each review role. List the shipping triples in `targets`. Use the exact executable name prefixed
@@ -65,7 +73,8 @@ pdfinfo build/main.pdf
 pdfdetach -list build/main.pdf
 ```
 
-Inspect the rendered pages and extracted text. Record the reviewed draft
+If LaTeX requests another pass, rerun it and regenerate the text. Inspect
+the rendered pages and extracted text. Record the reviewed draft
 revision and digest. Resolve warnings and compare the approved edition
 against the reviewed text. The [publication steps](AUTHORING.md#review-and-publication)
 cover approval, source freezing, verification and corrections.

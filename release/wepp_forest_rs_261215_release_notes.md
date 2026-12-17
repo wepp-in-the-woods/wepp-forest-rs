@@ -2,7 +2,7 @@
 
 **Rust 1.0.0, build 261215.** Built on 2026-12-16 UTC from
 `build/1.0.0`. The identifier uses the source date.
-[Read the retrospective scientific report, draft 0.2](../docs/release-notes/wepp_forest_rs_261215/wepp_forest_rs_261215_release-notes-r0.2-draft.pdf).
+[Read the retrospective scientific report, draft 0.3](../docs/release-notes/wepp_forest_rs_261215/wepp_forest_rs_261215_release-notes-r0.3-draft.pdf).
 
 ## Executive summary
 
@@ -132,7 +132,7 @@ your previous full-history run before switching operational projects.
 The [native builds][build] used Rust 1.92.0 and
 [source commit 122577e229dd88acdc4f02e86d008949a79e5936][source].
 No version DOI or release tag has been issued. The scientific report is
-at draft revision 0.2. The candidate JSON files identify both roles and
+at draft revision 0.3. The candidate JSON files identify both roles and
 retain candidate status.
 
 Each digest applies to both role names on that platform. Archive checksums

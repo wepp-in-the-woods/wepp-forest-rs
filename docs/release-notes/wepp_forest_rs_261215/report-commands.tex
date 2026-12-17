@@ -1,0 +1,18 @@
+% Helpers for this report's text, figures and appendix links.
+\renewcommand{\tabularxcolumn}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\plot}[2]{\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{figures/#1.pdf}
+\caption{#2}\end{figure}}
+\newcommand{\trace}[1]{\par{\footnotesize\textbf{Evidence.} #1\par}}
+\newcommand{\refid}[1]{\hyperlink{study-#1}{#1}}
+\newcommand{\rec}[1]{\hyperlink{record-#1}{#1}}
+\newcommand{\src}[2]{\href{https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/122577e229dd88acdc4f02e86d008949a79e5936/#1}{#2}}
+\newcommand{\app}[2]{\clearpage\phantomsection\hypertarget{#1}{}%
+\bookmark[level=1,dest=#1]{#2}{\Large\bfseries #2\par}}
+\newcommand{\group}[2]{\par\addvspace{11pt}\phantomsection\hypertarget{#1}{}%
+\bookmark[level=2,dest=#1]{#2}{\large\bfseries #2\par}\nopagebreak}
+\newcommand{\recordhead}[2]{\par\noindent\hypertarget{record-#1}{}%
+{\bfseries\hyperlink{ledger}{#1}\quad #2}\par}
+\newcommand{\recordlabel}[1]{{\bfseries #1}\enspace}
+\newcommand{\slot}[1]{\par\noindent\begin{minipage}{\linewidth}\raggedright\setlength{\parskip}{2.5pt}
+#1\par\vspace{4pt}\hrule height .3pt\end{minipage}\par}

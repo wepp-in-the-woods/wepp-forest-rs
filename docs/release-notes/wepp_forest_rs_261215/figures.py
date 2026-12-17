@@ -89,118 +89,114 @@ def arrow(a, p, q, c=BLUE, width=1.6, r=0):
     )
 
 
-def overview():
-    f, a = board(241)
-    a.set_facecolor("white")
-    a.add_patch(Rectangle((0, 0), 700, 239, color="#EDF5F6"))
-    for p, c in [
+def parity():
+    metrics = table(WORK / "20261213_archive_parity/metrics.csv")
+    f, ax = board(201)
+    fields = [
+        ("Runoff  (mm)", "runoff_mm"),
+        ("Peak rate  (mm/h)", "peak_mm_h"),
+        ("Sediment leaving  (kg/m)", "sed_leave_kg_m"),
+        ("Soil water  (mm)", "soil_water_total_mm"),
+        ("Deep drainage  (mm)", "deep_percolation_mm"),
+    ]
+    tag(ax, 0, 189, "Largest daily difference in each history", align="left")
+    for x, label, color in [
+        (11, "0 to 0.01", BLUE),
+        (148, "Above 0.01 to 0.1", "#84BCC0"),
+        (370, "Above 0.1", OLD),
+    ]:
+        ax.add_patch(Rectangle((x - 10, 152), 12, 12, color=color))
+        tag(ax, x + 12, 158, label, align="left", size=9, bold=False)
+    tag(ax, 626, 158, "At most 0.1", size=9)
+    for i, (label, field) in enumerate(fields):
+        rows = [r for r in metrics if r["field"] == field]
+        assert len(rows) == len({r["id"] for r in rows}) == 1672
+        assert sum(int(r["records"]) for r in rows) == 12576520
+        v = np.array([float(r["abs_diff"]) for r in rows])
+        assert np.isfinite(v).all()
+        x, y = 182, 126 - i * 28
+        tag(ax, 0, y, label, align="left", size=9, bold=False)
+        n1, n2 = np.count_nonzero(v <= 0.01), np.count_nonzero(v <= 0.1)
+        for count, color in [(n1, BLUE), (n2 - n1, "#84BCC0"), (len(v) - n2, OLD)]:
+            w = 367 * count / len(v)
+            ax.add_patch(Rectangle((x, y - 8), w, 16, facecolor=color))
+            x += w
+        tag(ax, 626, y, f"{n2:,}   ({n2 / len(v):.1%})", size=9)
+    save(f, "parity")
+
+
+def storm():
+    study = WORK / "20261214_hourly_event"
+    rows = table(study / "extreme.csv")
+
+    def series(run, key):
+        part = [r for r in rows if r["run"] == run and r["ofe"] == "5"]
+        assert [int(r["hour"]) for r in part] == list(range(1, 12))
+        return np.array([float(r[key]) for r in part])
+
+    for key in ("qin_m2_s", "qout_m2_s", "in_kg_m", "width_m"):
+        np.testing.assert_array_equal(series("input", key), series("low_kr", key))
+    histories = [
+        r
+        for r in table(study / "verified.csv")
+        if r["balance"] == "hourly" and int(r["ofes"]) > 1
+    ]
+    delta = np.array(
+        [
+            float(r["sed_leave_kg_m_hourly_total"])
+            - float(r["sed_leave_kg_m_prior_total"])
+            for r in histories
+        ]
+    )
+    assert (len(delta), sum(delta > 0), sum(delta < 0), sum(delta == 0)) == (
+        424,
+        352,
+        24,
+        48,
+    )
+    for name, unit, labels, values, limit in [
         (
-            [
-                (0, 142),
-                (65, 170),
-                (112, 148),
-                (178, 198),
-                (260, 146),
-                (315, 161),
-                (456, 91),
-                (700, 128),
-                (700, 0),
-                (0, 0),
-            ],
-            "#CFE2E4",
+            "hourly",
+            "Water flow (liters per second per meter of hillside width)",
+            ("Entering the last section", "Leaving the last section"),
+            (1000 * series("input", "qin_m2_s"), 1000 * series("input", "qout_m2_s")),
+            1.65,
         ),
         (
-            [
-                (0, 154),
-                (80, 170),
-                (140, 124),
-                (212, 148),
-                (333, 83),
-                (430, 105),
-                (700, 71),
-                (700, 0),
-                (0, 0),
-            ],
-            "#AECFCA",
+            "sediment",
+            "Sediment leaving the hillside (kg per meter of width in each hour)",
+            ("Original soil", "Lower erodibility"),
+            (series("input", "out_kg_m"), series("low_kr", "out_kg_m")),
+            370,
         ),
     ]:
-        a.add_patch(Polygon(p, color=c))
-    a.add_patch(
-        Polygon(
-            [
-                (147, 173),
-                (178, 198),
-                (212, 177),
-                (192, 181),
-                (187, 174),
-                (173, 184),
-                (160, 172),
-                (159, 180),
-            ],
-            color="white",
-        )
-    )
-    x = np.arange(701)
-    z = np.interp(
-        x,
-        [0, 115, 210, 345, 435, 504, 581, 626, 676, 700],
-        [139, 138, 104, 99, 80, 70, 45, 44, 88, 88],
-    )
-    a.fill_between(x, 0, z, color="#D8B487")
-    a.fill_between(x, 0, z * 0.63, color="#A77753")
-    a.fill_between(x, 0, z * 0.38, color="#7D5A46")
-    a.fill_between(x, z - 10, z, color="#78956B")
-    a.fill_between(x, z - 7, z, where=(x > 204) & (x < 416), color="#E1AA4E")
-    for xx, h in [
-        (5, 38),
-        (23, 55),
-        (43, 70),
-        (59, 49),
-        (79, 63),
-        (104, 42),
-        (126, 49),
-        (145, 35),
-        (165, 40),
-        (185, 23),
-        (669, 36),
-        (691, 46),
-    ]:
-        y = z[xx]
-        a.plot([xx, xx], [y, y + h * 0.7], color="#725038", lw=2.4)
-        for j in range(3):
-            b = y + h * (0.19 + 0.2 * j)
-            w = h * (0.25 - 0.045 * j)
-            a.add_patch(
-                Polygon(
-                    [(xx - w, b), (xx + w, b), (xx, b + h * 0.4)],
-                    color=GREEN if xx % 2 else "#174F49",
-                )
+        f = plt.figure(figsize=(7, 2.58))
+        ax = f.add_axes([0.067, 0.185, 0.925, 0.625])
+        x = np.arange(1, 12)
+        for i, (data, label) in enumerate(zip(values, labels, strict=True)):
+            ax.bar(
+                x + (i - 0.5) * 0.39,
+                data,
+                width=0.37,
+                color=(BLUE, OLD)[i],
+                label=label,
             )
-    for i in range(214, 393, 8):
-        y = z[i]
-        a.plot(
-            [i - 3, i, i, i + 2], [y + 11, y + 7, y + 17, y + 21], color="#815B24", lw=1
+        grid(ax)
+        ax.set(
+            xticks=x,
+            xlim=(0.45, 11.55),
+            ylim=(0, limit),
+            xlabel="Hour of the simulated day",
         )
-        a.plot([i, i + 4], [y + 8, y + 13], color=GREEN, lw=1)
-    a.fill_between(x, z - 5, z + 2, where=(x > 405) & (x < 481), color="#B7AC97")
-    a.fill_between(x, z, 65, where=(z < 65), color="#368DA0")
-    a.plot([532, 631], [62, 62], color="#EDF5F6", lw=1.3)
-    a.plot([563, 613], [55, 55], color="#ADD4DD", lw=1.3)
-    for xx in [267, 290, 340, 497, 537]:
-        arrow(a, (xx + 14, 188), (xx, 148 if xx < 400 else 119), BLUE, 1.2)
-    arrow(a, (182, 126), (205, 82))
-    arrow(a, (335, 131), (415, 97))
-    arrow(a, (449, 95), (551, 69))
-    arrow(a, (270, 65), (535, 46), "#EBFAFF", 2, -0.02)
-    tag(a, 32, 222, "Forest", GREEN, 10, "left")
-    tag(a, 237, 218, "Crops and residue", GREEN)
-    tag(a, 400, 166, "Road", INK)
-    tag(a, 580, 200, "Rain or snow", BLUE)
-    tag(a, 96, 76, "Infiltration", INK)
-    tag(a, 465, 120, "Runoff", BLUE)
-    tag(a, 339, 39, "Water moving through soil", "white", 9.5)
-    tag(a, 598, 21, "Channel bed", "white", 9.5)
-    save(f, "landscape")
+        f.text(0.005, 0.924, unit, fontsize=10, weight="bold")
+        ax.legend(
+            loc="upper right",
+            framealpha=1,
+            edgecolor="none",
+            fontsize=9,
+            handlelength=1.6,
+        )
+        save(f, name)
 
 
 def path(name, labels, captions):
@@ -408,6 +404,37 @@ def numeric():
         "Topanga  /  Water at the outlet over 45 years (million m³)",
         2.05,
     )
+
+
+def road():
+    case = "roads/mcminnville"
+    water = one(table("water.csv"), case=case, ofe="3", quantity="runoff_mm")
+    soil = one(table("element.csv"), case=case, ofe="3")
+    assert int(water["days"]) == 5844 and int(soil["beta_rows"]) == 752
+    f = plt.figure(figsize=(7, 2.7))
+    for x, title, values in [
+        (0.075, "Runoff (mm)", [float(water[k]) for k in ("beta", "rust")]),
+        (
+            0.585,
+            "Sediment (kg/m)",
+            [
+                float(soil["beta_sum_kg_m"]),
+                float(soil["rust_same_rows_kg_m"])
+                + float(soil["rust_other_rows_kg_m"]),
+            ],
+        ),
+    ]:
+        ax = f.add_axes([x, 0.115, 0.395, 0.68])
+        grid(ax)
+        ax.set_title(title, fontsize=10, pad=13)
+        columns = ax.bar(
+            ["WQbeta6", "Rust 1.0.0"], values, color=[OLD, BLUE], width=0.63
+        )
+        ax.set_ylim(0, max(values) * 1.22)
+        ax.bar_label(
+            columns, labels=[f"{v:,.2f}" for v in values], padding=4, weight="bold"
+        )
+    save(f, "road")
 
 
 def irrigation():
@@ -657,7 +684,9 @@ def spans():
 
 
 if __name__ == "__main__":
-    overview()
+    parity()
+    storm()
+    road()
     numeric()
     irrigation()
     bed()

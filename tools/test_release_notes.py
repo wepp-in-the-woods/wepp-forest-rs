@@ -20,7 +20,8 @@ class ReleaseNotes(unittest.TestCase):
             shutil.copytree(templates, dest, ignore=shutil.ignore_patterns("build"))
         for name in ("metadata.tex", "sections.tex", "change-register.csv"):
             path = self.report / name
-            path.write_text(path.read_text().replace("YYMMDD", tag[-6:]).replace("RN-EXAMPLE", "RN-01"))
+            path.write_text(path.read_text().replace("YYMMDD", tag[-6:]).replace("X.Y.Z", "0.1.0")
+                            .replace("RN-EXAMPLE", "RN-01"))
         self.path = self.report / "publication-manifest.json"
         self.manifest = json.loads(self.path.read_text().replace("YYMMDD", tag[-6:]))
         targets = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
@@ -38,6 +39,18 @@ class ReleaseNotes(unittest.TestCase):
     def check(self):
         self.path.write_text(json.dumps(self.manifest))
         check_report(self.report, self.summary)
+
+    def test_draft_layout(self):
+        main = self.report / "main.tex"
+        main.write_text(main.read_text().replace("lmodern", "tgpagella"))
+        with self.assertRaisesRegex(ValueError, "templates/main.tex"):
+            self.check()
+
+    def test_displayed_package_version(self):
+        meta = self.report / "metadata.tex"
+        meta.write_text(meta.read_text().replace("0.1.0", "1.0.0"))
+        with self.assertRaisesRegex(ValueError, "PackageVersion"):
+            self.check()
 
     def test_report_identity(self):
         self.check()

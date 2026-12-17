@@ -1,8 +1,8 @@
 # Publication review for WEPP-Forest 1.0.0
 
-**Draft 0.2 · December 17, 2026 UTC** · [Reader PDF](wepp_forest_rs_261215_release-notes-r0.2-draft.pdf) · [Draft manifest](publication-manifest.json)
+**Draft 0.3 · December 17, 2026 UTC** · [Reader PDF](wepp_forest_rs_261215_release-notes-r0.3-draft.pdf) · [Draft manifest](publication-manifest.json)
 
-The review copy has SHA-256 `8d87e64add243df14f3ed86b5801f9892ca840c859c977968f16781e3cd1e929`. This digest identifies a draft. Approval, issue, binary publication and deployment remain separate decisions.
+The review copy has SHA-256 `1530993ec2bd6bb3221438c516b48807e5be9ac9acae9cf823cc002c2e104d0e`. This digest identifies a draft. Approval, issue, binary publication and deployment remain separate decisions.
 
 ## Identity and coverage
 
@@ -10,11 +10,14 @@ The comparison baseline is **261210 WQbeta6 revision 2**. The preceding publishe
 
 - [x] Reconciled 479 Rust commits, four manifests, the lock file and 28 [change groups](change-register.csv). The report distinguishes the experimental option, library paths, unshipped proposal, development comparisons and final executable results.
 - [x] Joined the [complete ledger](planning/ledger.csv) to the [release mapping](planning/pre-draft/forest-crosswalk.csv). The appendix contains 275 historical records plus the open rainfall finding. Nine records link to 87 [individual operations](planning/pre-draft/components.csv).
-- [x] Preserved the source of the previous unissued proof and its review at `3e9b646`. This draft supersedes the six-page preparation proof. It leaves all issued reports unchanged.
+- [x] Preserved the unissued proof at `3e9b646` and the first full draft at `677554f`. Issued reports remain unchanged.
+- [x] Matched the [1.1.1 revision 1.1 layout](../wepp_forest_rs_261217/wepp_forest_rs_261217_release-notes-r1.1.pdf) and compared the rendered opening and body. Removed the landscape overview. The title page links to the parity comparison, hourly hydrology and revised sediment transport.
 
 ## Scientific and implementation basis
 
 The release owner identified the completed validation program as the scientific review for this parity port on December 17. The text distinguishes the established WEPP research record from the checks of Rust and from the performance of particular site calibrations. See the [study index](planning/evidence.csv), [direct comparison](planning/pre-draft/README.md) and [review findings](planning/pre-draft/review.md). This records the evidence used. It makes no claim of a new external peer review.
+
+Pages 4–5 use the [original archive comparison](../../work-packages/20261213_archive_parity/metrics.csv) and [Topanga](../../work-packages/20261214_topanga/package.md) for port parity. The archive chart counts each history once per quantity using the largest daily difference. The 0.01 and 0.1 bands describe numerical agreement. Pages 7–8 pair the [hourly flows and sediment sensitivity](../../work-packages/20261214_hourly_event/extreme.csv) with the [history comparison](../../work-packages/20261214_hourly_event/verified.csv). Pages 13–21 evaluate physical consistency, upgrade effects and observations separately. The McMinnville figure uses the final section’s [water](planning/pre-draft/data/water.csv) and [sediment](planning/pre-draft/data/element.csv) records.
 
 The [deferred campaign](../../backlog/20261217-release-comparison.md) retains the input, withdrawal, postharvest and gauge findings. It starts after this report reaches `main`. No model changes are part of this draft.
 
@@ -29,10 +32,10 @@ The [deferred campaign](../../backlog/20261217-release-comparison.md) retains th
 
 ## Document checks
 
-- [x] Compiled with shell escape disabled and checked the log, extracted text, 27 numbered figures, navigation and metadata. PDF contains no embedded files. No accessibility certification is claimed.
-- [x] Rendered all 97 pages and inspected the main figures and representative appendix pages. Checked the 59 bookmarks and 700 internal links, the study destinations and cited Rust paths at their pinned revisions.
+- [x] Compiled with shell escape disabled and checked the log, extracted text, 30 numbered figures, navigation and metadata. PDF contains no embedded files. No accessibility certification is claimed.
+- [x] Rendered all 108 pages and inspected the main figures and representative appendix pages. Checked the 49 bookmarks and 606 internal links, the study destinations and cited Rust paths at their pinned revisions.
 - [x] Matched the Linux binary hash and ran the example from the 1.0.0 tree. The 19 Parquet tables and identical sediment budget confirm the example. The reported water discrepancy remains visible.
-- [x] Checked the [draft inputs](draft-inputs.sha256), executable hashes and draft manifest. The approval fields and issued PDF digest remain empty.
+- [x] Checked the [draft inputs](draft-inputs.sha256), executable hashes and draft manifest. A clean build from the staged sources regenerated the figures, appendices and PDF byte for byte. The approval fields and issued PDF digest remain empty.
 - [ ] Record the owner’s decision on this specific revision and complete the public disclosure check before issuing any approved edition.
 
 ## Review status

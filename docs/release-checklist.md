@@ -12,7 +12,9 @@
    Link the summary from the ledger. Include downstream effects and rollback.
 4. For notable releases follow the [report workflow](release-notes/README.md).
    Reconcile shipped changes and complete scientific, software and disclosure
-   reviews. Run the checks below and inspect the PDF.
+   reviews. Run the checks below. Compare the rendered title, contents and
+   a representative body page against [1.1.1 revision 1.1](release-notes/wepp_forest_rs_261217/wepp_forest_rs_261217_release-notes-r1.1.pdf).
+   Confirm the version, status and baselines apply to this release.
 5. Record the owner's decision and approved revision. Preserve prior editions.
    Follow the [bundle procedure](../release/README.md#preparing-a-release)
    and [PDF handoff](release-notes/README.md#handoff-to-wepppy) only for
@@ -35,7 +37,8 @@ The second requires a full report for the named release. The undated
 from the templates, checks their order and checks rendered prose, including
 captions. It also checks the change-log link, register coverage and report
 identity, checks paired role hashes against the summary and rejects draft
-approval fields. For approved reports it verifies the issued PDF hash.
+approval fields. For drafts it also checks the shared `main.tex` and the
+displayed package version. For approved reports it verifies the issued PDF hash.
 Compare the manifest against the downloaded builds separately. Code, math and reference titles keep their original spelling.
 Review findings manually. Passing lint cannot establish scientific validity,
 source clearance or permission to publish.

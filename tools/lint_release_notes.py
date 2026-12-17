@@ -175,6 +175,11 @@ def check_report(report, summary):
     if status != ("draft" if draft else "approved") or draft != ("DRAFT" in meta):
         raise ValueError(f"{tag}: inconsistent publication status")
     if draft:
+        template_main = report.parent / "templates/main.tex"
+        if (report / "main.tex").read_text() != template_main.read_text():
+            raise ValueError(f"{tag}: use templates/main.tex unchanged for the report layout")
+        if r"\newcommand{\PackageVersion}{" + data["package_version"] + "}" not in meta:
+            raise ValueError(f"{tag}: PackageVersion in metadata.tex differs from the manifest")
         if any(data[k] is not None for k in ("approval_record", "approved_on", "pdf_sha256")):
             raise ValueError(f"{tag}: draft contains approval or issued PDF fields")
     else:
