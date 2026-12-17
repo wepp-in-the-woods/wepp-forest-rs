@@ -444,10 +444,11 @@ mod tests {
         let cases = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/run-files");
         let read = |name: &str| std::fs::read_to_string(cases.join(name)).unwrap();
         let hill = dir.join("p1.run.toml");
-        let text = read("p1.run.toml").replace(
-            "../delicate-game",
-            cases.join("../delicate-game").to_str().unwrap(),
-        );
+        // Keep the TOML paths relative. Windows separators are escapes in quoted strings.
+        for name in ["p1.man", "p1.slp", "p1.sol", "pmetpara.txt"] {
+            std::fs::copy(cases.join("../delicate-game").join(name), dir.join(name)).unwrap();
+        }
+        let text = read("p1.run.toml").replace("../delicate-game/", "");
         let mut rows = read("p1.cli")
             .lines()
             .map(str::to_owned)

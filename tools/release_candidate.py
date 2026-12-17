@@ -63,6 +63,30 @@ def records(path, length):
     return rows
 
 
+def check_sediment(days):
+    """Check the connected example, which starts with no suspended sediment."""
+    fluxes = ("hills_kg", "detached_kg", "released_kg", "deposited_kg", "outlet_kg")
+    previous = 0.0
+    for i, day in enumerate(days, 1):
+        hills, fresh, released, deposited, outlet = (day[k] for k in fluxes)
+        opening = day["opening_suspended_kg"]
+        closing = day["closing_suspended_kg"]
+        if opening != previous:
+            raise ValueError(f"suspended sediment discontinuity on day {i}: {previous} -> {opening}")
+        amounts = (opening, hills, fresh, released, deposited, outlet, closing)
+        error = math.fsum((opening, hills, fresh, released, -deposited, -outlet, -closing))
+        # One unit in the last place per reported f64 operand at the ledger scale.
+        bound = len(amounts) * math.ulp(math.fsum(amounts))
+        if ((day["year"], day["day"]) != (1, i) or min(amounts) < 0
+                or max(abs(error), abs(day["residual_kg"])) > bound):
+            raise ValueError(f"check sediment budget on day {i}: {day}")
+        previous = closing
+    totals = {k: math.fsum(r[k] for r in days) for k in fluxes}
+    if min(totals.values()) <= 0:
+        raise ValueError(f"missing sediment process in connected example: {totals}")
+    return totals
+
+
 def exercise(folder, stem, ext, evidence):
     hill = folder / (stem + "_hill" + ext)
     watershed = folder / (stem + ext)
@@ -105,18 +129,7 @@ def exercise(folder, stem, ext, evidence):
                 or (wb["Year"], wb["Day"], wb["Element"], wb["Channel"]) != (1, i, 2, 1)):
             raise ValueError(f"unexpected channel key on day {i}")
     days = records(budget, 365)
-    terms = ("hills_kg", "detached_kg", "released_kg", "deposited_kg", "outlet_kg")
-    for i, day in enumerate(days, 1):
-        hills, fresh, released, deposited, outlet = (day[k] for k in terms)
-        error = math.fsum([hills, fresh, released, -deposited, -outlet])
-        # Five printed f64 operands and four sums in the daily ledger.
-        bound = len(terms) * math.ulp(hills + fresh + released + deposited + outlet)
-        if ((day["year"], day["day"]) != (1, i) or min(day[k] for k in terms) < 0
-                or max(abs(error), abs(day["residual_kg"])) > bound):
-            raise ValueError(f"check sediment budget on day {i}: {day}")
-    totals = {k: math.fsum(r[k] for r in days) for k in terms}
-    if min(totals.values()) <= 0:
-        raise ValueError(f"missing sediment process in connected example: {totals}")
+    totals = check_sediment(days)
     return dict(totals=totals, tables=len(tables), water_residual_day1_m3=days[0]["water_residual_m3"],
                 max_abs_sediment_residual_kg=max(abs(d["residual_kg"]) for d in days))
 
