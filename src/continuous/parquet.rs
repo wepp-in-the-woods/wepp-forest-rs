@@ -241,7 +241,8 @@ impl Hill<'_> {
         if !element_day {
             return Ok(());
         }
-        let [rain, snow, _] = irrigation::partition(d.q, d.tailwater, d.melt && d.water[5] > 0.);
+        let [rain, snow, _] =
+            irrigation::partition(d.q, d.tailwater, d.furrow_return, d.melt && d.water[5] > 0.);
         self.tables.element.push(Element {
             wepp_id,
             ofe_id: ofe,
@@ -357,7 +358,7 @@ impl Hill<'_> {
         Ok(())
     }
 
-    pub(super) fn pass(&mut self, date: Date, record: &hbp::Record) -> Result<()> {
+    pub(super) fn pass(&mut self, date: Date, record: &hbp::Record, timed: bool) -> Result<()> {
         let Date {
             year,
             sim_day_index,
@@ -398,8 +399,10 @@ impl Hill<'_> {
             drainq: (record.tile_volume / record.area).into(),
             drrunv: record.tile_volume.into(),
             peakro: if surface { record.peak() } else { 0. },
-            tdet: if surface { record.det } else { 0. },
-            tdep: if surface { record.dep } else { 0. },
+            // Internal erosion and settling can occur even if the last OFE
+            // absorbs all runon. Only EVENT has a mineral payload in HBP.
+            tdet: if surface || timed { record.det } else { 0. },
+            tdep: if surface || timed { record.dep } else { 0. },
             sedcon_1,
             sedcon_2,
             sedcon_3,

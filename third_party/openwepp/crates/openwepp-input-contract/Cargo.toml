@@ -1,12 +1,12 @@
 # Modified by Roger Lew for WEPP-Forest, December 2026. Derived from openWEPP ce22bcd (Apache-2.0).
 [package]
-name = "openwepp-input-contract"
+name = "wepp-forest-input-contract"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
-publish = true
+publish = ["crates-io"]
 description = "Typed openWEPP input parser contracts for WEPP source files"
 
 [lints]
@@ -15,4 +15,4 @@ workspace = true
 [dependencies]
 crc32c = "0.6"
 flate2 = "1.1.0"
-openwepp-management-schema = { path = "../openwepp-management-schema", version = "0.1.0" }
+openwepp-management-schema = { package = "wepp-forest-management-schema", version = "=1.0.0", path = "../openwepp-management-schema" }

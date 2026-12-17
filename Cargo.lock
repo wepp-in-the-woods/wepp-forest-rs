@@ -539,31 +539,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
-name = "openwepp-climate-runtime-adapter"
-version = "0.1.0"
-dependencies = [
- "openwepp-input-contract",
-]
-
-[[package]]
-name = "openwepp-input-contract"
-version = "0.1.0"
-dependencies = [
- "crc32c",
- "flate2",
- "openwepp-management-schema",
-]
-
-[[package]]
-name = "openwepp-management-schema"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_yaml",
- "sha2",
-]
-
-[[package]]
 name = "parquet"
 version = "60.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -930,19 +905,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "wepp-forest-climate"
+version = "1.0.0"
+dependencies = [
+ "wepp-forest-input-contract",
+]
+
+[[package]]
+name = "wepp-forest-input-contract"
+version = "1.0.0"
+dependencies = [
+ "crc32c",
+ "flate2",
+ "wepp-forest-management-schema",
+]
+
+[[package]]
+name = "wepp-forest-management-schema"
+version = "1.0.0"
+dependencies = [
+ "serde",
+ "serde_yaml",
+ "sha2",
+]
+
+[[package]]
 name = "wepp-forest-rs"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "arrow-array",
  "arrow-schema",
  "flate2",
- "openwepp-climate-runtime-adapter",
- "openwepp-input-contract",
  "parquet",
  "rayon",
  "serde",
  "tempfile",
  "toml",
+ "wepp-forest-climate",
+ "wepp-forest-input-contract",
  "zerocopy",
 ]
 

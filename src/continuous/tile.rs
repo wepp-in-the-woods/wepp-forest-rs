@@ -87,8 +87,9 @@ fn perched(layers: &mut [Layer], pipe: &Pipe, hours: f32, cap: f32, out: &mut Dr
                 .iter()
                 .map(|l| l.conductivity * overlap(l))
                 .sum();
-            let mut left =
-                cap.min(4. * trans * (pipe.depth - top) * 3600. * hours / pipe.spacing.powi(2));
+            let mut left = cap.min(
+                4. * trans * (pipe.depth - top) * 3600. * hours / (pipe.spacing * pipe.spacing),
+            );
             for j in (first..i).rev() {
                 let l = &mut layers[j];
                 let take = left.min(l.excess() * overlap(l) / l.thickness);
@@ -112,11 +113,13 @@ fn equivalent_depth(soil_depth: f32, pipe: &Pipe) -> f32 {
     }
     let spacing = pipe.spacing * 100.;
     let radius = pipe.diameter / 2. * 100.;
+    // DRAIN uses LOG on REAL operands through Forest portable_math.c.
+    use super::portable::log;
     let ratio = d / spacing;
     if ratio > 0. && ratio <= 0.3 {
-        d / (1. + ratio * ((8. / std::f32::consts::PI) * (d / radius).ln() - 3.4))
+        d / (1. + ratio * ((8. / std::f32::consts::PI) * log(d / radius) - 3.4))
     } else {
-        spacing * std::f32::consts::PI / (8. * ((spacing / radius).ln() - 1.15))
+        spacing * std::f32::consts::PI / (8. * (log(spacing / radius) - 1.15))
     }
 }
 
@@ -160,7 +163,8 @@ pub fn drain(layers: &mut [Layer], pipe: &Pipe, hours: f32) -> Drainage {
     let equivalent = equivalent_depth(soil_depth, pipe);
     let spacing = pipe.spacing * 100.;
     let head = (pipe.depth - table) * 100.;
-    let rate = (8. * k * equivalent * head + 4. * k * head.powi(2)) / spacing.powi(2);
+    // Preserve the two REAL squares in DRAIN, independent of target powi.
+    let rate = (8. * k * equivalent * head + 4. * k * (head * head)) / (spacing * spacing);
     out.depth = (rate / 100. * hours).min(cap);
     let mut left = out.depth;
     for j in (0..=tile).rev() {

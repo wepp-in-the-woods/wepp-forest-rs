@@ -82,7 +82,7 @@ impl DailyEt {
         layers: &mut [Layer],
         wind_supplied: bool,
     ) -> (f32, f32, f32) {
-        let bare = (-0.5 * (plant.standing + plant.residue + 0.1)).exp();
+        let bare = exp(-0.5 * (plant.standing + plant.residue + 0.1));
         let albedo = if plant.lai > 0. {
             0.23 * (1. - bare) + self.albedo * bare
         } else {
@@ -161,7 +161,10 @@ fn penman(
     let slope = saturation * (6790.5 / tk - 5.029) / tk;
     let gamma = 0.00066 * (101.3 - 0.01055 * elevation);
     let ra = radiation / 23.9;
-    let longwave = (0.34 - 0.14 * vapor.sqrt()) * 4.9e-9 * tk.powi(4);
+    // EVAP computes TK**4 in REAL. Keep the same two rounded products
+    // on targets where powi can call a different math runtime.
+    let tk2 = tk * tk;
+    let longwave = (0.34 - 0.14 * vapor.sqrt()) * 4.9e-9 * (tk2 * tk2);
     let net = (ra * (1. - albedo) - longwave * (0.9 * ra / (potential / 23.9) + 0.1)).max(0.);
     (slope * net / (2.501 - 0.0022 * t) + gamma * (2.7 + 1.63 * wind) * (saturation - vapor))
         * 0.001

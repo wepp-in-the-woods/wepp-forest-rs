@@ -76,6 +76,8 @@ pub struct HillInputs {
     pub management: String,
     pub slope: String,
     pub climate: String,
+    #[serde(default)]
+    pub rain_events: Vec<RainEvent>,
     pub soil: String,
     pub pmetpara: Option<String>,
     pub gwcoeff: Option<String>,
@@ -83,6 +85,15 @@ pub struct HillInputs {
     pub snow: Option<Snow>,
     pub irrigation: Option<Irrigation>,
     pub rap: Option<Rap>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RainEvent {
+    pub start_day: usize,
+    pub start_s: f64,
+    pub duration_s: f64,
+    pub depth_mm: f64,
 }
 
 #[derive(Deserialize)]

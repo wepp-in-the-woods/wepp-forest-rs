@@ -3,7 +3,7 @@
 Questions, documentation corrections, small reproducible examples and model
 changes are welcome. Read the [code of conduct](CODE_OF_CONDUCT.md). Start
 with the [run files](docs/run-files/v1/README.md), [work packages](docs/work-packages/README.md)
-and [known limitations](release/wepp_forest_rs_unreleased_release_notes.md).
+and [known limitations](release/wepp_forest_rs_261215_release_notes.md).
 
 ## Report an issue
 

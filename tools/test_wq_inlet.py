@@ -16,6 +16,16 @@ class Inlet(unittest.TestCase):
         self.assertEqual(list(loads(self.rows)),
                          [(2016, 60, s, 0.5, 1., 1.5) for s in (1, 2, 5)])
 
+    def test_midnight_unequal_areas_and_dry_recovery(self):
+        first = [dict(r, surface_in=0, sediment_in=0, pending_dissolved_kg=2,
+                      pending_attached_kg=4) if r["ofe"]==2 else r for r in self.rows]
+        dry = [dict(r, month=3, day=1, julian_day=61, runoff=0, sediment=0) for r in self.rows]
+        self.assertEqual(list(loads(first + dry)), list(loads(self.rows)) +
+                         [(2016, 61, s, 0., 0., 1.5) for s in (1, 2, 5)])
+        for field in ("pending_dissolved_kg", "pending_attached_kg"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                list(loads(first + dry[:-1] + [dict(dry[-1], **{field: 1})]))
+
     def test_broken_delivery(self):
         for key, value in (("surface_in", 0), ("outlet", 0), ("sediment", float("nan"))):
             with self.subTest(key=key), self.assertRaises(ValueError):

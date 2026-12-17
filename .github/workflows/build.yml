@@ -1,0 +1,97 @@
+name: Native builds
+on:
+  push:
+    branches: [main, 'build/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTUP_TOOLCHAIN: 1.92.0
+  CARGO_PROFILE_TEST_DEBUG: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  native:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - os: windows-2025
+            target: x86_64-pc-windows-msvc
+          - os: macos-26
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      TARGET: ${{ matrix.target }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Preserve checkout bytes on Windows
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target "$TARGET"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ matrix.target }}
+      - run: cargo test --workspace --locked --no-fail-fast --target "$TARGET"
+      - name: Verify runner architecture
+        run: |
+          rustc -vV | tr -d '\r' | grep -Fx "host: $TARGET"
+      - run: cargo build --release --locked --target "$TARGET"
+      - name: Require the GNU dynamic loader and glibc
+        if: runner.os == 'Linux'
+        run: |
+          bin="target/$TARGET/release/wepp-forest-rs"
+          readelf -lW "$bin" | grep -F '[Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]'
+          readelf -dW "$bin" | grep -F '(NEEDED)' | grep -F '[libc.so.6]'
+          readelf -VW "$bin" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1
+      - name: Test Python tools against the release binary
+        if: runner.os == 'Linux'
+        run: WEPP_FOREST_TEST_BIN="$PWD/target/$TARGET/release/wepp-forest-rs" python -m unittest discover -s tools
+      - name: Stage and verify the packaged roles
+        run: python tools/release_candidate.py "$TARGET" --output candidate
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-${{ matrix.target }}
+          path: candidate/
+          if-no-files-found: error
+
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt
+      - run: cargo fmt --all -- --check
+      - run: cargo package --workspace --locked
+      - run: cargo publish --workspace --locked --dry-run
+
+  compare:
+    needs: [native, packages]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: candidate-*
+          path: target/results
+      - run: python3 tools/compare_candidates.py target/results >> "$GITHUB_STEP_SUMMARY"

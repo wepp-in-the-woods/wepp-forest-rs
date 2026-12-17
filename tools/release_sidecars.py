@@ -8,7 +8,8 @@ import re
 import subprocess
 
 
-def write_pair(directory, tag, commit, branch, built_utc, *, windows=False):
+def write_pair(directory, tag, commit, branch, built_utc, *, windows=False, candidate=False,
+               target=None, package_version=None, rustc=None):
     if not re.fullmatch(r"[0-9]{6}", tag):
         raise ValueError("expected a YYMMDD release tag")
     datetime.strptime(tag, "%y%m%d")
@@ -17,7 +18,7 @@ def write_pair(directory, tag, commit, branch, built_utc, *, windows=False):
     datetime.strptime(built_utc, "%Y-%m-%dT%H:%M:%SZ")
     stem = f"wepp_forest_rs_{tag}"
     notes = f"{stem}_release_notes.md"
-    if not (directory / notes).is_file():
+    if not candidate and not (directory / notes).is_file():
         raise ValueError(f"missing {notes}")
     payloads = {}
     identity = None
@@ -43,8 +44,11 @@ def write_pair(directory, tag, commit, branch, built_utc, *, windows=False):
             schema="wepp-binary-release-metadata-v1", release_tag=tag, binary_role=role,
             binary_name=path.name, sha256=digest, source_repo="wepp-in-the-woods/wepp-forest-rs",
             source_branch=branch, source_commit=commit, built_utc=built_utc,
-            features=features, validation={"release_notes": notes},
+            features=features, validation=({"status": "candidate"} if candidate
+                                           else {"release_notes": notes}),
         )
+        if target:
+            payloads[sidecar].update(target=target, package_version=package_version, rustc=rustc)
     created = []
     try:
         for path, payload in payloads.items():

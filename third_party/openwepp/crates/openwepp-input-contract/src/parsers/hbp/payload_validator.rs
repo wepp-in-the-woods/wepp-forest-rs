@@ -75,7 +75,7 @@ pub(super) fn validate_payload(
     }
 
     let mut selected = event_layout;
-    if header.event_kind == 2 && header.payload_schema_minor == 1 {
+    if header.event_kind == 2 && header.payload_schema_minor >= 1 {
         selected = match layout.producer {
             Producer::Other => event_layout,
             Producer::Hourly => EventLayout::HourlySurfaces,
@@ -420,6 +420,23 @@ fn parse_runoff_event_payload(
             (Vec::new(), Vec::new())
         };
 
+    let intervals = if header.payload_schema_minor == 2 {
+        let values = read_counted_payload_f64_values(cursor, 144 * 6, "interval count mismatch")?;
+        validate_hourly_surface(&values, "interval amounts")?;
+        let mut rows = Box::new([[0.; 6]; 144]);
+        for (row, v) in rows.iter_mut().zip(values.chunks_exact(6)) {
+            row.copy_from_slice(v);
+        }
+        validate_intervals(
+            &rows,
+            &hourly_runoff_volume_m3,
+            &hourly_sediment_mass_kg,
+            &sediment_concentration_kg_m3,
+        )?;
+        Some(rows)
+    } else {
+        None
+    };
     let baseflow_volume_m3 = scaled_i64_to_nonnegative_volume(read_payload_i64(cursor)?)?;
     let deep_seepage_volume_m3 = scaled_i64_to_nonnegative_volume(read_payload_i64(cursor)?)?;
     let forest_source_components =
@@ -449,7 +466,50 @@ fn parse_runoff_event_payload(
         particle_flow_fraction,
         hourly_runoff_volume_m3,
         hourly_sediment_mass_kg,
+        intervals,
     }))
+}
+
+// Six 600 s intervals per hour. Compare class totals on the unrounded
+// hourly volume exactly as for the paired surface ledger.
+fn validate_intervals(
+    rows: &[[f64; 6]; 144],
+    water: &[f64],
+    mass: &[f64],
+    concentrations: &[f64],
+) -> Result<(), HbpParseError> {
+    let bad = || {
+        format_violation(
+            HbpFormatErrorCode::HbpE015,
+            "inconsistent interval water or class mass",
+        )
+    };
+    if concentrations.len() != 5
+        || rows
+            .iter()
+            .any(|r| r[0] == 0. && r[1..].iter().any(|v| *v > 0.))
+    {
+        return Err(bad());
+    }
+    // Accumulating the original strips and regrouping by class/step can
+    // change the addition order. Each day has 144 rows of six terms.
+    let matches = |a: f64, b: f64| {
+        a.is_finite() && b.is_finite() && (a - b).abs() <= (144. * 6.) * f64::EPSILON * a.max(b)
+    };
+    for (h, chunk) in rows.chunks_exact(6).enumerate() {
+        if !matches(chunk.iter().map(|r| r[0]).sum(), water[h])
+            || !matches(chunk.iter().flat_map(|r| &r[1..]).sum(), mass[h])
+        {
+            return Err(bad());
+        }
+    }
+    let v = water.iter().sum::<f64>();
+    for (k, c) in concentrations.iter().enumerate() {
+        if !matches(rows.iter().map(|r| r[1 + k]).sum(), v * c) {
+            return Err(bad());
+        }
+    }
+    Ok(())
 }
 
 fn scaled_i64_to_nonnegative_volume(value: i64) -> Result<f64, HbpParseError> {
@@ -969,4 +1029,42 @@ fn validate_required_state_ids(state_ids_seen: &HashSet<u16>) -> Result<(), HbpP
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod interval_tests {
+    use super::*;
+
+    #[test]
+    fn reject_corrupt_or_unbalanced_interval_payloads() {
+        let count = 863_u32.to_le_bytes();
+        assert!(
+            read_counted_payload_f64_values(&mut Cursor::new(&count, 0), 864, "count").is_err()
+        );
+        for x in [f64::NAN, f64::INFINITY, -1.] {
+            assert!(validate_hourly_surface(&[x], "amount").is_err());
+        }
+        let mut water = [0.; 24];
+        let mut mass = [0.; 24];
+        water[23] = 2.;
+        mass[23] = 3.;
+        let valid = |r: &[[f64; 6]; 144]| {
+            validate_intervals(r, &water, &mass, &[0.5, 0., 0., 0., 1.]).is_ok()
+        };
+        let mut rows = [[0.; 6]; 144];
+        rows[141] = [1., 1., 0., 0., 0., 0.];
+        rows[143] = [1., 0., 0., 0., 0., 2.];
+        assert!(valid(&rows));
+        for (i, k) in [(141, 0), (141, 1), (143, 5)] {
+            let mut bad = rows;
+            bad[i][k] += 1.;
+            assert!(!valid(&bad));
+        }
+        rows[141].swap(1, 2);
+        assert!(!valid(&rows));
+        rows[141].swap(1, 2);
+        rows[141][0] = 0.;
+        rows[142][0] = 1.;
+        assert!(!valid(&rows));
+    }
 }

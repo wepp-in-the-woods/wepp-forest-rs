@@ -8,7 +8,6 @@ use std::{error::Error, fs, path::Path};
 /// State shared by WSHDRV while processing a sequence of channel planes.
 #[derive(Default)]
 pub struct WeatherMemory {
-    last_hourly_temp: f32,
     local_duration: f32,
     pub storm_hours: Option<(f32, f32)>,
     warm_rain: bool,
@@ -26,7 +25,8 @@ impl WeatherMemory {
         // WSHDRV combines routing flags only after each plane has
         // partitioned precipitation and selected its own storm.
         self.warm_rain |= !forcing.winter_input && forcing.liquid > 0.;
-        self.melt |= forcing.winter_input && forcing.liquid > super::winter::TRACE_LIMIT;
+        self.melt |= forcing.winter_input
+            && (forcing.released_rain || forcing.liquid > super::winter::TRACE_LIMIT);
     }
 
     // WSHCQI reads DUR from the last IDAT call in *deck* order, even
@@ -62,10 +62,11 @@ pub struct RoutingWeather {
 pub struct Preparation {
     sky: solar::SunmapResult,
     winter: bool,
-    previous_temp: f32,
 }
 
 pub struct ChannelForcing {
+    precip_mm: f64,
+    released_rain: bool,
     winter_input: bool,
     liquid: f32,
     dur: f32,
@@ -77,7 +78,23 @@ pub struct ChannelForcing {
     radpot_ly: f32,
 }
 
+// GRNA rows and climate intensities are constant between dated endpoints.
+fn allocate(grid: &mut [f64; 144], start: f32, end: f32, amount: f64) {
+    if end <= start || amount <= 0. {
+        return;
+    }
+    let (a, b) = (f64::from(start), f64::from(end));
+    for (i, x) in grid.iter_mut().enumerate().skip((a / 600.) as usize) {
+        let t = i as f64 * 600.;
+        if t >= b {
+            break;
+        }
+        *x += amount * ((t + 600.).min(b) - t.max(a)) / (b - a);
+    }
+}
+
 pub struct WaterFlux {
+    pub precip_mm: f64,
     liquid: f32,
     /// Volume entering WSHRUN before MC4 routing, in cubic metres.
     pub routed: f32,
@@ -91,6 +108,10 @@ pub struct WaterFlux {
     pub effective_length_m: f32,
     pub local_m3: f32,
     pub loss_m3: f32,
+    /// Signed additions to each receiving interval, after actual withdrawals.
+    pub exchange_m3: Box<[f64; 144]>,
+    pub unmet_m3: f64,
+    pub drainage_m3: [f64; 24],
     pub duration_s: f32,
     pub subsurface_m3: f32,
 }
@@ -376,28 +397,23 @@ impl Water {
             .loss_particles()?
             .map(|p| (p.dia_m * 3.281, p.spg, p.frac, p.fall_m_s * 3.281)))
     }
-    // WINTER shares its final hourly temperature with the next plane.
-    // Smoothing ends at hour four, so hour 24 depends only on the weather
-    // and this plane's solar geometry. Save the opening value before
-    // advancing it. Inactive snowpacks still reset it in Snow::step.
-    pub fn plan(&self, d: &Day, j: u16, weather: &mut WeatherMemory) -> Preparation {
+    pub fn report_terminal(&self, element: i32, parquet: bool) {
+        if !parquet && self.pack.swe() > 0. {
+            eprintln!("channel_element={element} snow_water_m={}", self.pack.swe());
+        }
+        if self.pack.pending() {
+            self.pack.report(&format!("channel_element={element}"));
+        }
+    }
+
+    // Planning is read-only. Smoothing uses this channel's own prior hour.
+    pub fn plan(&self, d: &Day, j: u16) -> Preparation {
         let sky = solar::sunmap(d.rad as f32, j as i32, self.geo);
-        let previous_temp = weather.last_hourly_temp;
-        let winter =
-            d.tmin <= 0. || self.pack.depth > 0. || self.frost.as_ref().is_some_and(|f| f.frozen());
-        if winter {
-            let (lo, hi) = (d.tmin as f32, d.tmax as f32);
-            weather.last_hourly_temp = if hi - lo <= 1. {
-                (lo + hi) / 2.
-            } else {
-                solar::hrtmp(24, sky.halfdy, hi, lo)
-            };
-        }
-        Preparation {
-            sky,
-            winter,
-            previous_temp,
-        }
+        let winter = d.tmin <= 0.
+            || self.pack.pending()
+            || self.pack.depth > 0.
+            || self.frost.as_ref().is_some_and(|f| f.frozen());
+        Preparation { sky, winter }
     }
 
     pub fn prepare(
@@ -407,7 +423,7 @@ impl Water {
         first: bool,
         weather: &mut WeatherMemory,
     ) -> Result<ChannelForcing, Box<dyn Error>> {
-        let plan = self.plan(d, j, weather);
+        let plan = self.plan(d, j);
         let forcing = self.prepare_planned(d, j, first, plan)?;
         weather.include(&forcing);
         Ok(forcing)
@@ -425,12 +441,13 @@ impl Water {
         (self.surface.interrill_cover, self.surface.rill_cover) =
             self.cover_state.advance(&mut self.plant, ridge_fraction);
         self.surface.canopy_height_m = self.plant.height;
-        let Preparation {
-            sky,
-            winter,
-            mut previous_temp,
-        } = plan;
-        let rain = d.prcp as f32;
+        let Preparation { sky, winter } = plan;
+        let input = winter.then(|| self.pack.receive(d, j.into(), None));
+        let precip_mm = input
+            .as_ref()
+            .map_or(d.prcp * 1000., |i| f64::from(i.precip_mm));
+        let rain = (precip_mm / 1000.) as f32;
+        let mut released_rain = false;
         let (avks, sm) = self.column.hydraulic();
         let top = &self.column.layers[0];
         let sealing =
@@ -464,7 +481,7 @@ impl Water {
         self.previous_ks = ks;
         let mut peak_fraction = if d.ip <= 1. { 1. } else { d.timep as f32 };
         let mut winter_input = false;
-        let (liquid, dur, shape) = if winter {
+        let (liquid, dur, shape) = if let Some(input) = input {
             if let Some(f) = &mut self.frost {
                 f.ingress(&self.column);
             }
@@ -476,7 +493,8 @@ impl Water {
                 self.geo.radlat,
                 0.,
                 &self.snow,
-                &mut previous_temp,
+                input,
+                trace,
                 first,
                 |t, raw_air, r, s, rho| {
                     if let Some(f) = &mut self.frost {
@@ -501,6 +519,7 @@ impl Water {
                 f.finish(&mut self.column);
             }
             winter_input = !release.bare_rain;
+            released_rain = release.released_rain;
             if release.bare_rain {
                 (
                     rain,
@@ -509,7 +528,15 @@ impl Water {
                 )
             } else {
                 let hourly = release.hourly;
-                let (shape, peak) = event::melt_event(&hourly)?;
+                // DISAG retains the reported peak fraction. Its fitted
+                // event compresses wet hours to day start, so feed GRNA
+                // the actual hourly releases, including intervening gaps.
+                let (_, peak) = event::melt_event(&hourly)?;
+                let shape = hourly
+                    .iter()
+                    .enumerate()
+                    .map(|(i, depth)| ((i + 1) as f32 * 3600., *depth / 3600.))
+                    .collect();
                 peak_fraction = peak;
                 (
                     hourly.iter().sum(),
@@ -526,6 +553,8 @@ impl Water {
             )
         };
         Ok(ChannelForcing {
+            precip_mm,
+            released_rain,
             winter_input,
             peak_fraction,
             liquid,
@@ -574,11 +603,39 @@ impl Water {
         subrunon_m3: f32,
         upstream_length_m: f32,
     ) -> Result<WaterFlux, Box<dyn Error>> {
+        self.step_on_grid(
+            d,
+            j,
+            forcing,
+            weather,
+            runon,
+            upstream_duration,
+            subrunon_m3,
+            upstream_length_m,
+            &[f64::from(runon) / 144.; 144],
+            &[f64::from(subrunon_m3) / 24.; 24],
+        )
+    }
+
+    pub fn step_on_grid(
+        &mut self,
+        d: &Day,
+        j: u16,
+        forcing: ChannelForcing,
+        weather: RoutingWeather,
+        runon: f32,
+        upstream_duration: f32,
+        subrunon_m3: f32,
+        upstream_length_m: f32,
+        arrivals: &[f64; 144],
+        subsurface: &[f64; 24],
+    ) -> Result<WaterFlux, Box<dyn Error>> {
         let mut incoming_duration = upstream_duration.max(weather.previous_duration);
         if incoming_duration <= 0. && runon > 0. {
             incoming_duration = 86400.;
         }
         let ChannelForcing {
+            precip_mm,
             liquid,
             dur,
             shape,
@@ -600,10 +657,23 @@ impl Water {
         // WSHCQI extends the longest contributing channel flow path.
         let mut effective_length_m = self.length + upstream_length_m;
         let mut local = 0.;
-        let mut routed = 0.;
+        let mut excess_grid = [0.; 144];
+        let mut rainfall = [0.; 144];
+        let mut last = 0.;
+        for &(end, rate) in &shape {
+            allocate(
+                &mut rainfall,
+                last,
+                end,
+                f64::from(rate) * f64::from(end - last),
+            );
+            last = end;
+        }
+        let mut potential = 0.;
+        let mut support = 86400.;
         if run_wshirs && liquid > 0. && shape.iter().any(|r| r.1 > ks) {
             let storage = infiltration_storage(&self.column);
-            let (_, excess, runoff) = event::solve_plane_with_runon(
+            let (rows, excess, runoff) = event::solve_plane_with_runon(
                 &shape,
                 dur,
                 ks,
@@ -618,10 +688,19 @@ impl Water {
             )?;
             local = excess * self.area;
             if local > 0. {
-                routed = runoff * self.area;
+                for pair in rows.windows(2) {
+                    allocate(
+                        &mut excess_grid,
+                        pair[0].time,
+                        pair[1].time,
+                        f64::from((pair[1].excess - pair[0].excess).max(0.)),
+                    );
+                }
+                potential = (local + runon - runoff * self.area).max(0.);
+                support = dur.max(incoming_duration);
             }
         }
-        if run_wshirs && local == 0. && runon > 0.001 {
+        if run_wshirs && local == 0. && runon > 0. {
             let td = incoming_duration;
             if std::env::var_os("WEPP_CHANNEL_RECESSION_TRACE").is_some() {
                 eprintln!("TRNLOS {} {j} {ks} {sm} {td} {runon} {liquid}", d.year);
@@ -635,7 +714,14 @@ impl Water {
                 // contributes effective length to the downstream reach.
                 effective_length_m = self.length * available / pot;
             }
-            routed = (available - pot).max(0.);
+            potential = (pot - liquid * self.area).max(0.);
+            support = td;
+            // If TRNLOS cannot absorb local rain, put the surplus on its
+            // actual rainfall clock. It is not a negative withdrawal.
+            local = (liquid * self.area - pot).max(0.);
+            if local > 0. {
+                excess_grid = rainfall;
+            }
         }
         // WATBAL_HOURLY adds drainage from upstream channel soil columns
         // to infiltration on the receiving channel.
@@ -647,13 +733,61 @@ impl Water {
                 subrunon_m3 / self.area * 1000.
             );
         }
-        // A skipped WSHIRS leaves runoff at zero. All incoming water
-        // enters FIN and can still return to the surface during WATBAL.
-        let fin = (liquid + runon / self.area - routed / self.area) + subrunon_m3 / self.area;
+        // Integrate potential over the active duration. Unused capacity
+        // on a dry step cannot remove water from a later interval.
+        let area = f64::from(self.area);
+        let mut exchange_m3 = Box::new([0.; 144]);
+        let mut drainage_m3 = [0.; 24];
+        let mut withdrawals = [0.; 144];
+        let mut taken = 0.;
+        let mut returned = 0.;
+        let mut remaining = f64::from(potential);
+        let limit = if support > 0. {
+            remaining * 600. / f64::from(support)
+        } else {
+            0.
+        };
+        let rain = rainfall.iter().sum::<f64>();
+        let excess = excess_grid.iter().sum::<f64>();
         let mut lateral_depth = 0.;
         let (mut ep, mut es, mut deep) = (0., 0., 0.);
         for h in 1..=24 {
-            deep += self.column.percolate(fin / 24.);
+            let mut fin = subsurface[h - 1] / area;
+            for i in (h - 1) * 6..h * 6 {
+                let storm = if excess > 0. {
+                    f64::from(local) * excess_grid[i] / excess
+                } else {
+                    0.
+                };
+                let input = if rain > 0. {
+                    f64::from(liquid) * rainfall[i] / rain
+                } else {
+                    f64::from(liquid) / 144.
+                };
+                let available = arrivals[i] + storm;
+                // WSHIRS off admits runon to the column on arrival. Only
+                // WATBAL return can then re-enter surface routing.
+                let actual = if run_wshirs {
+                    available.min(limit).min(remaining)
+                } else {
+                    available
+                };
+                if run_wshirs {
+                    remaining -= actual;
+                }
+                withdrawals[i] = actual;
+                taken += actual;
+                // Preserve exact exhaustion. Subtracting the storm back
+                // out of the rounded sum can overdraw a small tributary.
+                exchange_m3[i] = if actual == available {
+                    -arrivals[i]
+                } else {
+                    storm - actual
+                };
+                fin += input - exchange_m3[i] / area;
+            }
+            let fin = fin as f32;
+            deep += self.column.percolate(fin);
             if h == 24 {
                 (ep, es) = self.plant.evaporation(
                     d,
@@ -668,17 +802,35 @@ impl Water {
             let (lateral, overflow, _) =
                 self.column.drain_hourly(fin, self.slope, self.length, None);
             lateral_depth += lateral;
-            routed += overflow * self.area;
+            drainage_m3[h - 1] = f64::from(lateral) * area;
+            let back = f64::from(overflow) * area;
+            returned += back;
+            // Saturation limits the amount the column can accept. Fill
+            // it in arrival order. Excess stays in its supplying interval.
+            // Only return from earlier soil stock enters at hour close.
+            let mut rejected = back;
+            for i in ((h - 1) * 6..h * 6).rev() {
+                let bypass = withdrawals[i].min(rejected);
+                exchange_m3[i] += bypass;
+                rejected -= bypass;
+            }
+            exchange_m3[h * 6 - 1] += rejected;
         }
         if trace && let Some(f) = &self.frost {
             let (_, _, ice) = f.observation();
             eprintln!("END {} {j} {}", d.year, ice * 1000.);
         }
+        let routed = arrivals
+            .iter()
+            .zip(exchange_m3.iter())
+            .map(|(a, b)| a + b)
+            .sum::<f64>() as f32;
         let mut water_duration = incoming_duration.max(weather.local_duration);
         if water_duration <= 0. && routed > 0. {
             water_duration = 86400.;
         }
         Ok(WaterFlux {
+            precip_mm,
             liquid,
             routed,
             ks,
@@ -690,7 +842,10 @@ impl Water {
             subrunon_m3,
             effective_length_m,
             local_m3: local,
-            loss_m3: runon + local - routed,
+            loss_m3: (taken - returned) as f32,
+            exchange_m3,
+            unmet_m3: remaining,
+            drainage_m3,
             duration_s: water_duration,
             subsurface_m3: lateral_depth * self.area,
         })
@@ -745,6 +900,92 @@ mod tests {
     }
 
     #[test]
+    fn winter_plans_keep_small_releases_and_local_histories_in_either_order() {
+        let simulate = |reverse: bool| {
+            let (a, mut d) = channel_fixture();
+            let (b, _) = channel_fixture();
+            let mut water = [a, b];
+            water[0].snow.rst = -1.;
+            water[1].snow.rst = 0.;
+            water[1].pack.depth = 0.02;
+            water[1].pack.density = 100.;
+            let mut weather = WeatherMemory::default();
+            let mut observations = [Vec::new(), Vec::new()];
+            for j in [24, 25, 26] {
+                weather.start_day();
+                d.prcp = if j == 24 { 0.00016 } else { 0. };
+                d.stmdur = if j == 24 { 14400. } else { 0. };
+                d.tmin = if j == 26 { 0. } else { -0.5 };
+                d.tmax = if j == 26 { 14. } else { d.tmin };
+                let mut plans = water.each_ref().map(|w| Some(w.plan(&d, j)));
+                for i in if reverse { [1, 0] } else { [0, 1] } {
+                    let w = &mut water[i];
+                    let f = w
+                        .prepare_planned(&d, j, j == 24, plans[i].take().unwrap())
+                        .unwrap();
+                    weather.include(&f);
+                    if j < 26 {
+                        assert!((f.precip_mm - 0.08).abs() < f64::from(f32::EPSILON) * 0.08);
+                        assert_eq!(f.liquid > 0., i == 0);
+                        assert_eq!(w.pack.pending(), j == 24);
+                    }
+                    observations[i].push((f.liquid, w.pack.swe(), w.pack.previous_temp));
+                }
+                if j < 26 {
+                    assert!(weather.run_wshirs(0.));
+                }
+            }
+            observations
+        };
+        assert_eq!(simulate(false), simulate(true));
+    }
+
+    #[test]
+    fn winter_channel_reversal() {
+        for opening in [0., 0.02] {
+            for temps in [[-0.5, -2.], [-2., -0.5]] {
+                let (mut water, mut d) = channel_fixture();
+                water.pack.depth = opening;
+                water.pack.density = 100.;
+                water.snow.rst = -1.;
+                let mut weather = WeatherMemory::default();
+                for (i, temp) in temps.into_iter().enumerate() {
+                    d.day = (24 + i) as _;
+                    d.mon = 1;
+                    d.year = 1;
+                    d.tmin = temp;
+                    d.tmax = temp;
+                    d.tdpt = temp;
+                    d.vwind = 0.;
+                    d.rad = 0.;
+                    d.prcp = if i == 0 { 0.003 } else { 0. };
+                    d.stmdur = if i == 0 { 10800. } else { 0. };
+                    d.ip = if i == 0 { 1. } else { 0. };
+                    d.timep = if i == 0 { 0.5 } else { 0. };
+                    let initial = water.pack.swe();
+                    let f = water
+                        .prepare(&d, 24 + i as u16, i == 0, &mut weather)
+                        .unwrap();
+                    let arrival = if i == 0 { 0.002 } else { 0.001 };
+                    let expected = if temp > -1. { arrival } else { 0. };
+                    assert!((f.liquid - expected).abs() < 24. * f32::EPSILON * arrival);
+                    assert!(
+                        (initial + arrival - f.liquid - water.pack.swe()).abs()
+                            < 96. * f32::EPSILON * (initial + arrival)
+                    );
+                    if i == 0 && expected > 0. {
+                        assert_eq!(f.shape.len(), 24);
+                        assert!(f.shape[..22].iter().all(|v| v.1 == 0.));
+                        assert!(f.shape[22..].iter().all(|v| v.1 > 0.));
+                    }
+                    assert_eq!(weather.run_wshirs(0.), expected > 0.);
+                    weather.start_day();
+                }
+            }
+        }
+    }
+
+    #[test]
     fn rain_and_snow_are_partitioned_before_combining_channel_flags() {
         for rain_first in [false, true] {
             let (mut a, mut d) = channel_fixture();
@@ -765,8 +1006,8 @@ mod tests {
             };
             rain.snow.rst = -0.01;
             snow.snow.rst = 0.;
-            let pa = a.plan(&d, 1, &mut weather);
-            let pb = b.plan(&d, 1, &mut weather);
+            let pa = a.plan(&d, 1);
+            let pb = b.plan(&d, 1);
             let fa = a.prepare_planned(&d, 1, true, pa).unwrap();
             let fb = b.prepare_planned(&d, 1, true, pb).unwrap();
             let (rain, snow, pack) = if rain_first {
@@ -821,31 +1062,22 @@ mod tests {
 
     #[test]
     fn planned_winter_temperature_matches_snow_through_the_last_hour() {
-        let (water, ref mut d) = channel_fixture();
-        let mut weather = WeatherMemory::default();
-        let mut snow = Snow::default();
-        let mut last = 0.;
+        let (mut water, mut d) = channel_fixture();
         d.tmin = 0.;
         for (index, high) in [1_f32.next_down(), 1., 1_f32.next_up(), 12.]
             .into_iter()
             .enumerate()
         {
             d.tmax = high.into();
-            let plan = water.plan(d, 1, &mut weather);
+            let plan = water.plan(&d, 1);
             assert!(plan.winter);
-            assert_eq!(plan.previous_temp, last);
-            snow.step(
-                d,
-                1,
-                plan.sky,
-                water.geo.radlat,
-                0.,
-                &water.snow,
-                &mut last,
-                index == 0,
-                |_, _, _, _, _| {},
-            );
-            assert_eq!(weather.last_hourly_temp, last);
+            let expected = if high <= 1. {
+                high / 2.
+            } else {
+                solar::hrtmp(24, plan.sky.halfdy, high, 0.)
+            };
+            water.prepare_planned(&d, 1, index == 0, plan).unwrap();
+            assert_eq!(water.pack.previous_temp, expected);
         }
     }
 
@@ -934,6 +1166,38 @@ mod tests {
                     "length {length}, excess {excess}"
                 );
             }
+        }
+    }
+    #[test]
+    fn late_runon_limits_loss_and_credits_only_the_receiving_soil() {
+        for amount in [0.001, 100.] {
+            let (mut w, d) = channel_fixture();
+            let mut memory = WeatherMemory::default();
+            let forcing = w.prepare(&d, 1, true, &mut memory).unwrap();
+            let weather = memory.routing(&forcing, amount);
+            let mut arrivals = [0.; 144];
+            arrivals[141] = f64::from(amount);
+            let soil = |w: &Water| w.column.layers.iter().map(|l| f64::from(l.st)).sum::<f64>();
+            let opening = soil(&w);
+            let f = w
+                .step_on_grid(
+                    &d, 1, forcing, weather, amount, 1800., 0., 0., &arrivals, &[0.; 24],
+                )
+                .unwrap();
+            assert!(f.unmet_m3 > 0.);
+            assert!(f.exchange_m3[..141].iter().all(|v| *v >= 0.));
+            assert!(f.exchange_m3[141] < 0. && -f.exchange_m3[141] <= arrivals[141]);
+            assert_eq!(f.local_m3, 0.);
+            let loss = -f.exchange_m3.iter().sum::<f64>();
+            assert!((loss - f64::from(f.loss_m3)).abs() <= loss.abs() * f64::from(f32::EPSILON));
+            let observed = (soil(&w) - opening + f64::from(f.deep + f.ep + f.es))
+                * f64::from(w.area)
+                + f.drainage_m3.iter().sum::<f64>();
+            let bound = 24. * f64::from(f32::EPSILON) * opening * f64::from(w.area);
+            assert!(
+                (observed - loss).abs() <= bound,
+                "soil {observed} vs loss {loss}, bound {bound}"
+            );
         }
     }
 }

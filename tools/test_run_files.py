@@ -1,6 +1,7 @@
 """Migration and packaged CLI tests. Run after cargo build --release --locked."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -12,7 +13,7 @@ from convert_run import render, stage_control
 from release_sidecars import write_pair
 
 ROOT = Path(__file__).resolve().parents[1]
-BINARY = ROOT / "target/release/wepp-forest-rs"
+BINARY = Path(os.environ.get("WEPP_FOREST_TEST_BIN", ROOT / "target/release/wepp-forest-rs"))
 
 
 class RunFiles(unittest.TestCase):

@@ -84,6 +84,7 @@ fn watershed_options(args: &[String]) -> Result<WatershedOptions, Box<dyn Error>
 
 const USAGE: &str = "wepp-forest-rs run DECK.run.toml [--output daily|element|outlet|boundary|harvest] [--trace YEAR JULIAN_DAY]
 wepp-forest-rs run DECK.run.toml --parquet OUTPUT_DIR HILL_ID
+wepp-forest-rs --version
 wepp-forest-rs capabilities --json
 wepp-forest-rs hillslopes OUTPUT_DIR [--forest-sources] DECK.run.toml ...
 wepp-forest-rs hillslopes OUTPUT_DIR [--write-pass [--forest-sources]] HILL_ID DECK.run.toml [HILL_ID DECK.run.toml ...]
@@ -97,6 +98,10 @@ wepp-forest-rs event";
 
 fn run() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = env::args().skip(1).collect();
+    if matches!(args.as_slice(), [flag] if flag == "--version" || flag == "-V") {
+        println!("wepp-forest-rs {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     if (env::var_os("WEPP_WQ_CONFIG").is_some()
         || env::var_os("WEPP_WQ_BUDGET_FILE").is_some()
         || env::var_os("WEPP_WQ_CARBON_FILE").is_some()
@@ -121,7 +126,7 @@ fn run() -> Result<(), Box<dyn Error>> {
   "single_user_defined_inputs_supported": false,
   "hbp_supported": true,
   "hbp_schema_major": 2,
-  "hbp_schema_minor": 1,
+  "hbp_schema_minor": 2,
   "hbp_pass_family": "H*.hbp",
   "hbp_calendar_policy": "wepp-gregorian-v1"
 }}"#

@@ -25,6 +25,8 @@ pub(super) struct Event {
     pub runoff: f32,
     pub peak: f32,
     pub duration: f32,
+    // Fractional plan lengths and the times each node is wet.
+    pub outline: Option<[(f32, f32, f32); N + 1]>,
 }
 
 #[derive(Debug)]
@@ -127,7 +129,10 @@ impl Field {
         for _ in 0..20 {
             let a = self.area(depth);
             let p = b + depth * sides;
-            let delta = (p - (p * (q / chezy)).powi(2) / (self.slope * a.powi(3)))
+            // FURGPS uses REAL products. The regression below is sensitive
+            // to rounding area cubed before fitting the discharge curve.
+            let scaled = p * (q / chezy);
+            let delta = (p - (scaled * scaled) / (self.slope * (a * a * a)))
                 / (3. * (b + depth * (2. * s)) * p / a - sides);
             let old = depth;
             depth -= delta;
@@ -139,7 +144,10 @@ impl Field {
                 let mut area = 0.;
                 for _ in 1..50 {
                     area += step;
-                    fit.add(area, chezy * ((self.slope / p) * area.powi(3)).sqrt());
+                    fit.add(
+                        area,
+                        chezy * ((self.slope / p) * (area * area * area)).sqrt(),
+                    );
                 }
                 return fit.finish();
             }
@@ -589,7 +597,10 @@ impl Field {
                 return Ok(Event::default());
             }
             let extra = (deficit - self.sm * log(1. + deficit / self.sm)) / self.ks;
-            supply.duration = (plan.arrival[N] + extra).min(86400.);
+            supply.duration = plan.arrival[N] + extra;
+            if supply.duration > 86400. {
+                return Err("depletion furrow supply would extend past 86400 s");
+            }
         }
         let mut front = Front::new(self, supply, rating)?;
         let cutoff = supply.start + supply.duration;
@@ -633,10 +644,179 @@ impl Field {
                     runoff,
                     peak: runoff / duration,
                     duration,
+                    outline: Some(std::array::from_fn(|i| {
+                        (front.x[i] / self.length, front.arrival[i], front.retreat[i])
+                    })),
                 };
             }
         }
         Ok(result)
+    }
+}
+
+// FURRUN supplies an effective rectangular hydrograph, not another
+// rainfall excess. Keep times relative to the source date to preserve
+// subsecond endpoints even late in a simulation.
+const DAY: f64 = 24. * super::hourly::HOUR;
+
+#[derive(Clone, Debug, PartialEq)]
+struct Tail {
+    source_day: usize,
+    start: f64,
+    cutoff: f64,
+    arrival: f64,
+    end: f64,
+    applied: f64,
+    runoff: f64,
+    remaining_m: f64,
+    outline: Option<[(f32, f32, f32); N + 1]>,
+}
+
+#[derive(Clone, Default, Debug, PartialEq)]
+pub(super) struct Recession(Vec<Tail>);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Interval {
+    pub source_day: usize,
+    pub end: f64,
+    pub dt: f64,
+    pub head: f64,
+    pub entry: f64,
+    pub outlet: f64,
+    pub closing: f64,
+    pub wetted_fraction: f64,
+}
+
+impl Tail {
+    // An interval's budget comes from differences of cumulative volumes,
+    // so the last withdrawal empties the store without a dry cutoff.
+    fn cumulative(&self, t: f64) -> (f64, f64, f64) {
+        let fraction = |start: f64, end: f64| ((t - start) / (end - start)).clamp(0., 1.);
+        let head = self.applied * fraction(self.start, self.cutoff);
+        let out = self.runoff * fraction(self.arrival, self.end);
+        // Spread the infiltrated remainder over the steady supply. If the
+        // effective tail finishes early, fund it by that endpoint and
+        // infiltrate all later head water.
+        let funded = self.runoff * fraction(self.start, self.cutoff.min(self.end));
+        (head, head - funded, funded - out)
+    }
+
+    fn step(&self, start: f64, end: f64, origin: f64) -> Interval {
+        let (a, i, opening) = self.cumulative(start);
+        let (b, j, closing) = self.cumulative(end);
+        let outlet = if start < self.arrival || start >= self.end {
+            0.
+        } else if end == self.end {
+            opening + (b - a) - (j - i)
+        } else {
+            self.runoff * ((end - start) / (self.end - self.arrival))
+        };
+        Interval {
+            source_day: self.source_day,
+            end: end - origin,
+            dt: end - start,
+            head: b - a,
+            entry: j - i,
+            outlet,
+            closing,
+            // Integrate wet time at the FURADV/FURREC nodes using
+            // trapezoids in distance. The analytical control is uniform.
+            wetted_fraction: self.outline.as_ref().map_or(1., |nodes| {
+                let wet = |(_, a, b): (f32, f32, f32)| {
+                    (end.min(b.into()) - start.max(a.into())).max(0.) / (end - start)
+                };
+                nodes
+                    .windows(2)
+                    .map(|pair| {
+                        let [a, b] = [pair[0], pair[1]];
+                        (f64::from(b.0) - f64::from(a.0)) * (wet(a) + wet(b)) * 0.5
+                    })
+                    .sum()
+            }),
+        }
+    }
+}
+
+impl Recession {
+    pub fn depth(&self) -> f64 {
+        self.0.iter().map(|r| r.remaining_m).sum()
+    }
+
+    pub fn advance(&mut self, day: usize, start: f32, event: Event) -> Result<Vec<Interval>> {
+        self.advance_to(day, start, event, DAY)
+    }
+
+    pub fn advance_to(
+        &mut self,
+        day: usize,
+        start: f32,
+        event: Event,
+        until: f64,
+    ) -> Result<Vec<Interval>> {
+        if event.runoff > 0. {
+            if event.peak > 0.
+                && (event.peak * event.duration - event.runoff).abs()
+                    > 2. * f32::EPSILON * event.runoff
+            {
+                return Err("furrow peak and duration disagree with tail volume");
+            }
+            let start = f64::from(start);
+            let arrival = f64::from(event.arrival);
+            let end = arrival + f64::from(event.duration);
+            let cutoff = start + f64::from(event.supply_seconds);
+            let runoff = f64::from(event.runoff);
+            let applied = f64::from(event.applied);
+            if !(arrival >= start
+                && end > arrival
+                && cutoff > start
+                && cutoff <= DAY
+                && runoff <= applied * ((end - start) / (cutoff - start)).min(1.))
+            {
+                return Err("furrow outlet cannot be funded by the scheduled supply");
+            }
+            self.0.push(Tail {
+                source_day: day,
+                start,
+                cutoff,
+                arrival,
+                end,
+                applied,
+                runoff,
+                remaining_m: 0.,
+                outline: event.outline,
+            });
+        }
+        let mut steps = Vec::new();
+        for r in &mut self.0 {
+            let origin = (day - r.source_day) as f64 * DAY;
+            let mut t = origin.max(r.start);
+            let stop = (origin + until).min(r.end.max(r.cutoff));
+            // Use the timed rainfall calculation grid with extra endpoints
+            // at every hydraulic transition, including fractional seconds.
+            const MINUTE: f64 = 60.;
+            while t < stop {
+                let mut next = stop.min(((t / MINUTE).floor() + 1.) * MINUTE);
+                for boundary in [r.arrival, r.cutoff, r.end] {
+                    if boundary > t {
+                        next = next.min(boundary);
+                    }
+                }
+                let step = r.step(t, next, origin);
+                let residual = r.remaining_m + step.head - step.entry - step.outlet - step.closing;
+                if step.outlet < 0.
+                    || step.closing < 0.
+                    || residual.abs() > 16. * f64::EPSILON * r.applied
+                {
+                    return Err("unbalanced furrow recession interval");
+                }
+                r.remaining_m = step.closing;
+                steps.push(step);
+                t = next;
+            }
+        }
+        self.0.retain(|r| r.remaining_m > 0.);
+        steps.sort_by(|a, b| a.end.total_cmp(&b.end));
+        Ok(steps)
     }
 }
 
@@ -664,7 +844,11 @@ mod tests {
         let rating = field.rating(supply.flow).unwrap();
         let mut front = Front::new(&field, supply, rating).unwrap();
         assert!(front.advance(86400., true).unwrap());
-        assert!((front.arrival[N] - 2051.2065).abs() < 0.01);
+        assert!(
+            (front.arrival[N] - 2051.2065).abs() < 0.01,
+            "arrival {} s",
+            front.arrival[N]
+        );
         assert!(front.arrival.windows(2).all(|t| t[1] > t[0]));
         let event = field.irrigate(supply).unwrap();
         assert!((event.applied - 0.04027509).abs() < 1e-6, "{event:?}");

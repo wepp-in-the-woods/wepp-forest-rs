@@ -734,7 +734,7 @@ fn hourly_road_receiver_deposits_and_spatial_totals_recover_delivery() {
         "/tests/fixtures/run-files/road.run.toml"
     );
     run(dir, &["hillslopes", "output", "--write-pass", "1", road]);
-    let events = read(dir, "H.ebe", 475);
+    let events = read(dir, "H.ebe", 469);
     let det = |i: usize| values(&events, "Av-det")[i] * values(&events, "Det-Len")[i];
     let dep = |i: usize| values(&events, "Av-dep")[i] * values(&events, "Dep-Len")[i];
     // 2000 day 9. OFE 2 exports sediment into a fully absorbing OFE 3.
@@ -749,5 +749,25 @@ fn hourly_road_receiver_deposits_and_spatial_totals_recover_delivery() {
             "{i} {error}"
         );
     }
-    assert_eq!(check_hourly_pass(dir), 255);
+    // Seven small discharges were previously suppressed at the pass.
+    assert_eq!(check_hourly_pass(dir), 262);
+    let pass = read(dir, "H.pass", 5844);
+    let mut small = 0;
+    for i in 0..pass.num_rows() {
+        let volume = values(&pass, "runvol")[i];
+        let kind = if volume > 0. {
+            if values(&pass, "runoff")[i] < f64::from(0.001_f32) {
+                small += 1;
+            }
+            assert!(values(&pass, "peakro")[i] > 0. && values(&pass, "dur")[i] > 0.);
+            assert!(values(&pass, "tcs")[i].is_finite() && values(&pass, "oalpha")[i].is_finite());
+            "EVENT"
+        } else if values(&pass, "sbrunv")[i] > 0. {
+            "SUBEVENT"
+        } else {
+            "NO EVENT"
+        };
+        assert_eq!(col::<StringArray>(&pass, "event").value(i), kind);
+    }
+    assert_eq!(small, 7);
 }

@@ -4,6 +4,21 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Independently reviewed | [Midnight rollover compared with 1.0.0](20261216_midnight_review/package.md) · [Figures](20261216_midnight_review/midnight-rollover.pdf) | Retain the timing controls and investigate the MC4 reference flow and furrow yield separately. |
+| Ready for review | [Midnight rollover final integration and acceptance](20261216_midnight_acceptance/package.md) | Review the [handoff](20261216_midnight_acceptance/package.md#review-handoff) against designated source `122577e`. Keep native parity and furrow field validation open. |
+| Verified on wepppyo3 main | [wepppyo3 HBP 2.2 reporting](20261216_wepppyo3_hbp22/package.md#verified-reader) | Keep both APIs, all ten passes and rejection of lossy weighted routing in the compatibility checks. |
+| Verified for timed hillslopes and MC4 | [MR-14 report dates, peaks and final stocks](20261216_mr14_reporting/package.md#verified-reports) | Retain the zero-outlet deposition, tied peak, year-end stocks and chemical link controls. |
+| Verified for timed hillslopes | [MR-13 operations, chemistry and thaw](20261216_mr13_operations/package.md#verified-arrivals) | Retain the receiving interval, harvest, species budgets and hourly ice checks. Keep pending link kg separate from local kg/ha. |
+| Verified on the 600 s grid | [MR-10–12 channel timing and conservation](20261216_mr10_mr12_channel/package.md) | Retain HBP 2.2 timing, source compatibility and the independent outlet and stock checks. |
+| Verified through the reach inlet | [MR-05 and MR-06 pass admission](20261216_mr05_mr06_pass/package.md) | Preserve split deliveries and independent tile checks. Track native tile discrepancies separately. |
+| Verified for winter arrivals | [MR-02 winter precipitation](20261216_mr02_winter/package.md#verified-winter-arrivals) | Preserve the reversal, trace and frozen-channel controls. Keep the routed winter balance with the channel regressions. |
+| Verified in supported schedules | [MR-03 and MR-04 irrigation](20261216_mr03_mr04_irrigation/package.md#verified-irrigation) | Preserve the P2 and terminal controls. Review the [furrow yield sensitivity](../backlog/20261216-furrow-sediment-validation.md). |
+| Verified for hillslope acceptance cases | [MR-19 persistent event state](20261216_mr19_event_state/package.md#acceptance-review) | Retain the uninterrupted, read-only and terminal comparisons. |
+| Verified for supported cases | [Midnight rollover](20261216_midnight_rollover/package.md) | Preserve MR-15–18 and both HBP readers. Refresh packaged py312 before distribution. |
+| Hourly timed rain verified | [MR-09 sediment continuity](20261216_mr09_sediment/package.md) | Preserve interval class balances and the MR-14 physical and completed dates. |
+| Hourly timed rain verified | [MR-08 recession and runon](20261216_mr08_recession/package.md) | Preserve the analytical and connected water balances. |
+| Hourly timed rain verified | [MR-07 ponding and depression storage](20261216_mr07_ponding/package.md) | Keep the independent front and storage checks with MR-08. |
+| Verified | [1.0.0 candidate builds](20261215_release_builds/package.md) | Review the [candidate notes](../../release/wepp_forest_rs_261215_release_notes.md) and the Grand Lake water residual before publication. |
 | Corrected in both sources | [Grand Lake MC4 water balance](20261216_grand_lake_balance/package.md) | Trace the independent 0.05 m³ day 3 transmission loss difference. |
 | Implemented and verified | [Versioned TOML run files](20261215_toml_run_files/package.md) | Integrate [release-based run-file selection](../run-files/v1/README.md#release-metadata-and-wepppy) in WEPPpy. |
 | Enabled for paired hourly passes | [Channel sediment storage and remobilization](20261215_channel_sediment_storage/package.md) | [Blackwood precipitation and sediment calibration](20261215_channel_sediment_storage/calibration/README.md) follows the [initial exchange study](20261215_channel_sediment_storage/report.md). |

@@ -4,6 +4,7 @@ use crate::infiltration::cumulative_infiltration_m;
 use openwepp_climate_runtime_adapter::{SharedClimateDailyForcing, build_climate_runtime_request};
 use openwepp_input_contract::parsers::climate;
 use std::error::Error;
+pub(crate) mod ponding;
 #[path = "../examples/p23-day94/state.rs"]
 mod state;
 use state::*;
@@ -682,26 +683,32 @@ pub(crate) fn solve_plane_with_runon(
     Ok((rows, storm, runoff))
 }
 
-fn recession_runoff(
+pub(crate) fn recession_runoff(
     mut runoff: f32,
     wet_duration: f32,
     terminal_rate: f32,
     length: f32,
     alpha: f32,
 ) -> f32 {
+    // Forest src/qinf.for and src/portable_math.c evaluate each power in
+    // double precision, then round to REAL before the next operation.
+    use crate::continuous::real_pow;
     if terminal_rate > 0. {
         let exponent = 1.5;
         let velocity = runoff / wet_duration;
-        let relative_time =
-            (length / (alpha * velocity.powf(exponent - 1.))).powf(1. / exponent) / wet_duration;
+        let te = real_pow(
+            length / (alpha * real_pow(velocity, exponent - 1.)),
+            1. / exponent,
+        );
+        let relative_time = te / wet_duration;
         let relative_rate = terminal_rate / velocity;
         let ratio = (relative_rate + 1.) / relative_rate;
-        let factor = if relative_time >= ratio.powf(1. / exponent) {
+        let factor = if relative_time >= real_pow(ratio, 1. / exponent) {
             1. / (exponent + 1.) * (relative_rate + 1.) / relative_rate
-                * relative_time.powf(-exponent)
+                * real_pow(relative_time, -exponent)
         } else {
             1. - exponent / (exponent + 1.)
-                * (relative_rate / (relative_rate + 1.)).powf(1. / exponent)
+                * real_pow(relative_rate / (relative_rate + 1.), 1. / exponent)
                 * relative_time
         };
         runoff *= factor;
@@ -793,6 +800,136 @@ fn surface_excess(rows: &mut [Row], depression: f32, forcing_points: usize) -> (
 
 #[cfg(test)]
 mod tests {
+    use super::ponding::{Plane, Ponding};
+
+    fn plane(suction: f64, depression: f64) -> Plane {
+        Plane {
+            percolation: 0.,
+            ks: 1e-6,
+            suction,
+            depression,
+            length: 1.,
+            alpha: 1.,
+        }
+    }
+
+    #[test]
+    fn midnight_ponding_and_storage_match_uninterrupted_grna() {
+        // The historical full solve is independent of the streaming kernel.
+        // Compare excess before GRNA rewrites the terminal infiltration.
+        let shape: Vec<_> = (1..=60).map(|i| (i as f32 * 60., 0.080 / 3600.)).collect();
+        for (s, d) in [(0.01, 0.), (0., 0.), (0., 0.001)] {
+            let p = plane(s, d);
+            let (full, _, q) =
+                super::solve_plane(&shape, 3600., 1e-6, s as f32, 2., 0., 0., d as f32, 1., 1.)
+                    .unwrap();
+            let mut state = Ponding::default();
+            let mut excess = 0.;
+            let r = 0.080 / 3600.;
+            let fp = p.ks * s / (r - p.ks);
+            let mut max_loss = 0_f64;
+            for i in 1..=60 {
+                let t = f64::from(i) * 60.;
+                let flux = state.step(p, 60., r * 60., false, 2.);
+                excess += flux.excess;
+                // Isolate the pre-routing source as in the native probe.
+                state.mobile_m = 0.;
+                let row = full.iter().find(|row| row.time == t as f32).unwrap();
+                // REAL products and cumulative sums plus two subtractions.
+                let tol = (2. * f64::from(i) + 2.) * f64::from(f32::EPSILON) * r * t;
+                assert!((f64::from(row.excess) - excess).abs() <= tol);
+                assert_eq!(state.ponded, row.ponding_periods > 0);
+                // Independent implicit solution, or constant capacity at S=0.
+                let f = state.front_m;
+                let lhs = if s == 0. {
+                    f
+                } else {
+                    f - fp - s * ((f + s) / (fp + s)).ln()
+                };
+                let rhs = p.ks * (t - fp / r);
+                // One root bracket of relative width 1e-12 per step.
+                assert!((lhs - rhs).abs() <= f64::from(i) * 1e-12 * f);
+                assert!((r * t - f - d - excess).abs() <= tol);
+                assert_eq!(state.retained_m, d);
+                // Independent QINF reduction for unit length and alpha,
+                // m=3/2. Loss cannot decrease after entering the soil.
+                let wet = t - fp / r;
+                let v = excess / wet;
+                let terminal = if i == 1 {
+                    (f - fp) / wet
+                } else {
+                    flux.entry / 60.
+                };
+                let ratio = (1. + v / terminal) * wet * excess.sqrt();
+                let loss = if ratio <= 1. {
+                    excess * (1. - 0.4 * ratio)
+                } else {
+                    0.6 * (v * terminal / (v + terminal)).powf(2. / 3.)
+                };
+                max_loss = max_loss.max(loss);
+                if i == 60 {
+                    assert!((f64::from(q) - (excess - loss)).abs() < tol);
+                }
+                if [30, 31, 60].contains(&i) {
+                    eprintln!(
+                        "S={s} D={d} t={t} F={f} excess={excess} historical_max_loss={max_loss} full_q={q}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn onset_filling_and_conductivity_have_physical_limits() {
+        // Exactly representable rates and times, onset at 32 s and filling
+        // at 64 s with zero suction. A single ulp in time is too small to
+        // resolve the quadratic excess at ponding, so bracket by one second.
+        let k = 2f64.powi(-20);
+        let p = Plane {
+            ks: k,
+            ..plane(64. * k, 0.)
+        };
+        for t in [31., 32., 33.] {
+            let mut state = Ponding::default();
+            let flow = state.step(p, t, 2. * k * t, false, 2.);
+            assert_eq!(flow.excess > 0., t > 32.);
+            assert_eq!(state.ponded, t > 32.);
+        }
+        let p = Plane {
+            ks: k,
+            ..plane(0., 64. * k)
+        };
+        for t in [64f64.next_down(), 64., 64f64.next_up()] {
+            let mut state = Ponding::default();
+            let flow = state.step(p, t, 2. * k * t, false, 2.);
+            assert_eq!(flow.entry, k * t);
+            assert_eq!(flow.excess, (k * t - p.depression).max(0.));
+            assert_eq!(state.retained_m, (k * t).min(p.depression));
+        }
+        for rate in [k.next_down(), k, k.next_up()] {
+            let mut state = Ponding::default();
+            let flow = state.step(p, 1., rate, false, 2.);
+            assert_eq!(flow.entry, rate.min(k));
+            assert_eq!(state.ponded, rate > k);
+        }
+    }
+
+    #[test]
+    fn drainage_shares_capacity_with_light_rain_and_respects_soil_room() {
+        let p = plane(0., 0.001);
+        let mut state = Ponding::default();
+        state.step(p, 60., 0.00056, false, 2.);
+        let light = state.step(p, 60., 0.00003, false, 2.);
+        assert!((light.entry - 0.00006).abs() < 4. * f64::EPSILON * 0.00056);
+        assert!((state.retained_m - 0.00047).abs() < 4. * f64::EPSILON * 0.00056);
+        let limited = state.step(p, 600., 0., true, 0.0001);
+        assert_eq!(limited.entry, 0.0001);
+        assert!((state.retained_m - 0.00037).abs() < 6. * f64::EPSILON * 0.00056);
+        let empty = state.step(p, 600., 0., true, 2.);
+        assert!((empty.entry - 0.00037).abs() < 6. * f64::EPSILON * 0.00056);
+        assert_eq!(state, Ponding::default());
+    }
+
     #[test]
     fn fallow_friction_uses_the_initialized_or_blended_surface() {
         // Same FRCFAC inputs as Forest's applied roughness probe.
@@ -1115,6 +1252,16 @@ mod tests {
         assert!((super::recession_runoff(1., 1., 1., 1., 1.) - 0.6220237).abs() < 1e-6);
         assert!((super::recession_runoff(1., 1., 1., 8., 1.) - 0.1).abs() < 1e-7);
         assert_eq!(super::recession_runoff(1., 1., 0., 8., 1.), 1.);
+    }
+
+    #[test]
+    fn grand_lake_channel_recession() {
+        // Grand Lake, element 2, year 1 day 251. Forest QINF at identical
+        // inputs returns 0.276048869 m³ over the 625.8 m² channel.
+        let runoff =
+            super::recession_runoff(0.0030864845, 1896.6934, 3.0247875e-7, 894., 0.4751413);
+        assert_eq!(runoff, 0.00044111357);
+        assert_eq!(runoff * 625.8, 0.27604887);
     }
 
     #[test]

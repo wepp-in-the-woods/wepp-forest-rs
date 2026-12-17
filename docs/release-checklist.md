@@ -3,10 +3,10 @@
 1. Resolve the default branch and record any candidate branch, source SHA,
    dated role names, Cargo version and toolchain. Review the
    [distribution checklist](software-management.md) and scope of approval.
-2. Follow the [release guide](../release/README.md) for native builds and
-   package checks. Inspect the extracted pairs, sidecars, checksums, run-file
-   contract and comparison evidence. Record skipped checks and unresolved
-   differences. Run a Cargo publication dry run for publishable packages.
+2. Run the [native release workflow](../release/README.md#native-build-and-comparison).
+   Inspect the extracted pairs, sidecars, checksums, run-file contract and
+   comparison evidence. Record skipped checks and unresolved differences.
+   Run the [Cargo dry run](../release/README.md#cargo-package-checks).
 3. Update the [change log](../change-log.md) and copy the
    [summary template](../release/_release_notes_template.md) for the dated pair.
    Link the summary from the ledger. Include downstream effects and rollback.
@@ -24,17 +24,12 @@
 Use Python 3.11 or later with `markdown-doc`, Pandoc and `uk2us` on PATH.
 Run from the checkout root. Use American English in prose and plot labels.
 
-Test the workflow independently of any candidate with
-`python3 -m unittest discover -s tools -p test_release_notes.py`.
-Once the first dated summary exists, set `tag` to the report directory
-name as in [Start a report](release-notes/README.md#start-a-report).
-
 ```sh
 python3 tools/lint_release_notes.py
-python3 tools/lint_release_notes.py --canonical "$tag"
+python3 tools/lint_release_notes.py --canonical wepp_forest_rs_261215
 ```
 
-The first command checks all dated summaries and their associated reports.
+The first command checks dated summaries and their associated reports.
 The second requires a full report for the named release. The undated
 0.1.0 working draft is an archival reference. The linter reads headings
 from the templates, checks their order and checks rendered prose, including

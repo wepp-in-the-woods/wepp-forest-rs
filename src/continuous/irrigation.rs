@@ -27,11 +27,87 @@ impl Application {
             return Err("invalid sprinkler depth, application rate or nozzle energy".into());
         }
         Ok(Self {
-            depth: depth.min(86400. * rate),
+            depth,
             rate,
             nozzle,
             furrow: None,
         })
+    }
+}
+
+// Pending water is a management commitment. It has no soil or surface
+// volume until delivered. An operation starts or resumes at midnight.
+#[derive(Debug, Clone, PartialEq)]
+struct Dose {
+    date: (usize, i32),
+    fixed: bool,
+    rate_m_s: f32,
+    nozzle: f32,
+    requested_m: f32,
+    remaining_m: f64,
+}
+
+#[derive(Default, Debug, Clone, PartialEq)]
+pub(super) struct Sprinklers(Vec<Dose>);
+
+impl Sprinklers {
+    pub fn pending(&self) -> f64 {
+        self.0.iter().map(|d| d.remaining_m).sum()
+    }
+
+    pub fn deliver(
+        &mut self,
+        date: (usize, i32),
+        fixed: bool,
+        request: Application,
+        ofe: usize,
+        trace: bool,
+    ) -> Application {
+        if request.furrow.is_some() {
+            return request;
+        }
+        if request.depth > 0. {
+            // A new fixed operation owns its date. Suspend the earlier
+            // operation without merging rates, nozzle energy or provenance.
+            debug_assert!(fixed || self.0.is_empty());
+            self.0.push(Dose {
+                date,
+                fixed,
+                requested_m: request.depth,
+                rate_m_s: request.rate,
+                nozzle: request.nozzle,
+                remaining_m: request.depth.into(),
+            });
+        }
+        let Some(dose) = self.0.last_mut() else {
+            return Application::default();
+        };
+        // Match IRRIG's REAL daily capacity. Carry the difference in
+        // double precision so a small final portion cannot be retriggered.
+        let capacity = 86400. * dose.rate_m_s;
+        let actual = dose.remaining_m.min(f64::from(capacity));
+        let applied = Application {
+            depth: actual as f32,
+            rate: dose.rate_m_s,
+            nozzle: dose.nozzle,
+            furrow: None,
+        };
+        dose.remaining_m -= actual;
+        if trace {
+            eprintln!(
+                "sprinkler ofe={ofe} source={:?} fixed={} requested_m={} applied_m={} remaining_m={} remaining_s={}",
+                dose.date,
+                dose.fixed,
+                dose.requested_m,
+                applied.depth,
+                dose.remaining_m,
+                dose.remaining_m / f64::from(dose.rate_m_s)
+            );
+        }
+        if dose.remaining_m == 0. {
+            self.0.pop();
+        }
+        applied
     }
 }
 
@@ -42,6 +118,22 @@ pub(super) struct Schedule {
 }
 
 impl Schedule {
+    pub fn fixed_on(&self, date: (usize, i32)) -> bool {
+        self.fixed.contains_key(&date)
+    }
+
+    pub fn check_dates(&self, first_year: i32, years: usize) -> Result<(), String> {
+        for &(year, day) in self.fixed.keys() {
+            if year <= years && day == 366 {
+                let y = first_year + (year - 1) as i32;
+                if y % 4 != 0 || (y % 100 == 0 && y % 400 != 0) {
+                    return Err(format!("fixed irrigation day 366 in common year {y}"));
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn read(
         dir: &Path,
         fixed: Option<&str>,
@@ -146,7 +238,9 @@ impl Schedule {
                         && row.tend <= 86400.
                         && row.qspply > 0.)
                     {
-                        return Err("invalid furrow supply or times".into());
+                        return Err(
+                            "expected positive steady furrow supply within [0, 86400] s".into()
+                        );
                     }
                     (
                         e.next_record,
@@ -293,8 +387,8 @@ fn depletion(layers: &[Layer], root: f32, incoming: f32) -> (f32, f32) {
 
 // CONTIN resets IRRUND with RUNOFF. SEDOUT subtracts only today's
 // irrigation before classifying the remainder.
-pub(super) fn partition(q: f32, tailwater: f32, melt: bool) -> [f32; 3] {
-    let rest = (q - tailwater).max(0.);
+pub(super) fn partition(q: f32, tailwater: f32, returned: f32, melt: bool) -> [f32; 3] {
+    let rest = (q - (tailwater + returned)).max(0.);
     if melt && tailwater == 0. {
         [0., rest, 0.]
     } else {
@@ -316,7 +410,7 @@ mod tests {
             (6.023517, 0., true, [0., 6.023517, 0.]),
             (3., 2., false, [1., 0., 2.]),
         ] {
-            let actual = partition(q, irrigation, melt);
+            let actual = partition(q, irrigation, 0., melt);
             assert_eq!(actual, expected);
             assert_eq!(actual.iter().sum::<f32>(), q);
         }
@@ -333,16 +427,50 @@ mod tests {
         };
         let s = parse("1\n0.001 1200 4800").unwrap().furrow.unwrap();
         assert_eq!((s.start, s.duration, s.flow), (1200., 3600., 0.001));
+        assert!(parse("1\n0.001 82800 86401").is_err());
         assert!(parse("2\n0.001 0 3600\n0.001 7200 10800").is_err());
     }
 
     #[test]
-    fn sprinkler_checks_rate_and_limits_operation_to_one_day() {
+    fn irrigation_sprinkler_continues_without_retriggering() {
         assert_eq!(Application::checked(0., 0., 1.).unwrap().depth, 0.);
         assert!(Application::checked(0.01, 0., 1.).is_err());
+        let rate = 1e-7_f32;
+        let limit = 86400. * rate;
+        for depth in [limit.next_down(), limit, limit.next_up(), 0.02] {
+            let mut pending = Sprinklers::default();
+            let request = Application::checked(depth, rate, 0.6).unwrap();
+            let first = pending.deliver((1, 366), false, request, 1, false);
+            assert_eq!(first.depth, depth.min(limit));
+            assert_eq!(pending.pending(), f64::from(depth) - f64::from(first.depth));
+            let mut delivered = f64::from(first.depth);
+            for day in 1..=3 {
+                let supply = pending.deliver((2, day), false, Application::default(), 1, false);
+                if supply.depth > 0. {
+                    assert_eq!(supply.energy(0.), 0.6);
+                }
+                delivered += f64::from(supply.depth);
+            }
+            assert_eq!(pending.pending(), 0.);
+            assert!((delivered - f64::from(depth)).abs() <= f64::from(f32::EPSILON * depth));
+        }
+    }
+
+    #[test]
+    fn irrigation_fixed_interrupts_pending_without_losing_the_balance() {
+        let mut pending = Sprinklers::default();
+        let request = Application::checked(0.02, 1e-7, 0.4).unwrap();
+        let first = pending.deliver((1, 365), false, request, 1, false);
+        let left = pending.pending();
+        let fixed = Application::checked(0.003, 1e-6, 0.9).unwrap();
+        let today = pending.deliver((2, 1), true, fixed, 1, false);
+        assert_eq!((today.depth, today.nozzle), (0.003, 0.9));
+        assert_eq!(pending.pending(), left);
+        let resumed = pending.deliver((2, 2), false, Application::default(), 1, false);
+        assert_eq!((resumed.depth, resumed.nozzle), (first.depth, 0.4));
         assert_eq!(
-            Application::checked(0.02, 1e-7, 1.).unwrap().depth,
-            86400. * 1e-7
+            pending.pending() + 2. * f64::from(first.depth),
+            f64::from(request.depth)
         );
     }
 

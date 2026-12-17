@@ -1,0 +1,31 @@
+{
+  "schema": "wepp-release-notes-v1",
+  "release_tag": "wepp_forest_rs_261215",
+  "package_version": "1.0.0",
+  "document_revision": "0.1-draft",
+  "publication_status": "draft",
+  "approved_on": null,
+  "approval_record": null,
+  "reviewed_draft_revision": null,
+  "pdf_filename": "wepp_forest_rs_261215_release-notes-r0.1-draft.pdf",
+  "pdf_sha256": null,
+  "model_source_identity": "122577e229dd88acdc4f02e86d008949a79e5936",
+  "binary_sha256": {
+    "aarch64-apple-darwin/wepp_forest_rs_261215": "5c3889e15ea7d5a38febd586c171d5d116124aa15c25d5600d83f1377df7d6ec",
+    "aarch64-apple-darwin/wepp_forest_rs_261215_hill": "5c3889e15ea7d5a38febd586c171d5d116124aa15c25d5600d83f1377df7d6ec",
+    "x86_64-unknown-linux-gnu/wepp_forest_rs_261215": "d96050ce4f91fd5269df6bbd4e10a5ca8a4812ab3eef06d1e8f253b7980d49a6",
+    "x86_64-unknown-linux-gnu/wepp_forest_rs_261215_hill": "d96050ce4f91fd5269df6bbd4e10a5ca8a4812ab3eef06d1e8f253b7980d49a6",
+    "x86_64-pc-windows-msvc/wepp_forest_rs_261215.exe": "b3484823a02b07d5faee5125be7354cd2b77b36fe2ee9eb3bea0ab8ecc18728e",
+    "x86_64-pc-windows-msvc/wepp_forest_rs_261215_hill.exe": "b3484823a02b07d5faee5125be7354cd2b77b36fe2ee9eb3bea0ab8ecc18728e"
+  },
+  "previous_document_revision": null,
+  "public_evidence_references": [
+    "https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/49728527931"
+  ],
+  "scope_note": "Review draft covering the three native candidate builds. Publication and deployment decisions are pending.",
+  "targets": [
+    "aarch64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu"
+  ]
+}

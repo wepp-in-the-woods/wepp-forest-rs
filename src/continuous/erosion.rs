@@ -10,6 +10,7 @@ mod enrichment;
 mod erosion_continuity;
 #[path = "../../third_party/openwepp/erosion/erosion_operands.rs"]
 mod operands;
+pub(super) mod timed;
 use super::hourly::{Flow, HOUR};
 use adjustments::*;
 pub(super) use adjustments::{ErosionFrostRegime, ErosionIfrostCarry};
@@ -177,7 +178,6 @@ pub fn route(
             width: day.surface.rill_width_m,
             rows: &day.rows,
             length: day.effective,
-            furrow: day.furrow_inflow,
         },
     )
 }
@@ -189,7 +189,6 @@ struct Quantum<'a> {
     width: f32,
     rows: &'a [crate::event::Row],
     length: f32,
-    furrow: f32,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -224,8 +223,7 @@ fn solve(
         width
     };
     let gradient = surface.slope as f64;
-    // XINFLO and PARAM route a uniform furrow. Replicate its kg/m export
-    // across the field by contributing area before publishing toe loads.
+    // Scale the route to contributing area before publishing toe loads.
     let route_length = day
         .contour
         .map_or(plane.slplen, |row| f64::from(row.length));
@@ -246,17 +244,9 @@ fn solve(
             plane.points[0].slpinp
         },
     };
-    let dry_furrow = step.furrow > 0. && day.water[0] == 0.;
     let cover = ErosionRillCoverInputs {
         rilcov: surface.rill_cover.into(),
-        // On a dry furrow day CONTIN skips IRS. PARAM therefore precedes
-        // the WATBAL growth step, using the same height as FURROW.
-        canhgt_m: if dry_furrow {
-            surface.canopy_height_m
-        } else {
-            day.post_growth_canopy_height_m
-        }
-        .into(),
+        canhgt_m: day.post_growth_canopy_height_m.into(),
         hmax_m: surface.max_height_m.into(),
         flivmx: surface.max_live_friction.into(),
     };
@@ -354,8 +344,7 @@ fn solve(
             inter_ofe,
             peakro_m_s: peak.into(),
             runoff_depth_m: runoff.into(),
-            // XINFLO takes irrigation supply per row width at the inlet.
-            qin_m2_s: inflow + f64::from(step.furrow),
+            qin_m2_s: inflow,
             efflen_m: hydraulic_length.into(),
             slplen_m: route_length,
             cntlen_m: route_length,
@@ -377,10 +366,10 @@ fn solve(
             tcend_kg_s_m: transport.tcend_kg_s_m,
             ktrato: transport.ktrato,
             veleff_m_s: erosion_falvel(gravity, diameter),
-            beta: if melt || dry_furrow { 1. } else { 0.5 },
+            beta: if melt { 1. } else { 0.5 },
             strldn: incoming_load * spacing / (duration * width * transport.tcend_kg_s_m),
             surface_frozen: day.surface_frozen,
-            theta_suppressed: melt || step.furrow > 0.,
+            theta_suppressed: melt,
             ..DirectWave1ContinuityInputs::zero()
         },
         true,
@@ -453,6 +442,21 @@ fn accumulate_cells(cells: &mut Vec<[f64; 2]>, loads: &[f64], scale: f64) {
     }
 }
 impl HourlyChain {
+    pub fn arrivals(&self, water: &[f64; 24], width: f64) -> Box<crate::pass_day::Arrivals> {
+        // This solver resolves one uniform export per hour. Keep that
+        // hour's own mixture even when adjacent hours carry other classes.
+        Box::new(std::array::from_fn(|i| {
+            let slot = &self.hours[i / 6];
+            let mut r = [0.; 6];
+            r[0] = water[i / 6] / 6.;
+            if let Some(b) = &slot.boundary {
+                for (m, f) in r[1..].iter_mut().zip(b.fractions) {
+                    *m = slot.load * width * f / 6.;
+                }
+            }
+            r
+        }))
+    }
     pub fn exports(&self) -> [f64; 24] {
         std::array::from_fn(|i| self.hours[i].load)
     }
@@ -516,7 +520,6 @@ impl HourlyChain {
                 rows: &rows,
                 width,
                 length: hydraulic_length,
-                furrow: if direct > 0. { day.furrow_inflow } else { 0. },
             };
             let incoming = slot.load;
             let (next, export) = solve(

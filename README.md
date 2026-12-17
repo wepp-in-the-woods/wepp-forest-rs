@@ -7,7 +7,7 @@ hourly water and sediment routing, and optional hillslope nutrient and
 pesticide transport. Channels can store deposited sediment and remobilize
 it during later flows.
 
-**Development status.** Review the [known limitations](release/wepp_forest_rs_unreleased_release_notes.md)
+**1.0.0 candidate.** Review the [release notes and limitations](release/wepp_forest_rs_261215_release_notes.md)
 and [model comparisons](docs/replays/README.md) before interpreting results.
 
 ## Run it
@@ -34,6 +34,7 @@ and sediment through a channel, try the [connected watershed example](docs/run-f
 | Running the model | [User guide](docs/user-guide.md) · [Optional reproducibility container](release/README.md#optional-reproducibility-container) |
 | TOML inputs | [Hillslope](docs/run-files/v1/hillslope.md) · [Watershed](docs/run-files/v1/watershed.md) |
 | Processes | [Hourly runoff and erosion](docs/work-packages/20261214_hourly_event/package.md) · [Channel deposition and remobilization](docs/work-packages/20261215_channel_sediment_storage/package.md) |
+| Storms across midnight | [Rollover requirements and defect register](docs/requirements/midnight-rollover.md) · [Reproduction cases](docs/work-packages/20261216_midnight_rollover/package.md) |
 | Management and chemistry | [Agriculture and irrigation](docs/user-guide.md#agricultural-management) · [Water quality](docs/user-guide.md#water-quality-on-continuous-hillslopes) |
 | Outputs | [Hillslope passes and Parquet tables](docs/user-guide.md#direct-wepppy-parquet) · [Large watersheds](docs/user-guide.md#large-watersheds) |
 | Testing | [Fortran comparisons](docs/replays/README.md) · [Archived hillslope inputs](diagnostics/hillslopes/README.md) |

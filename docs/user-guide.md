@@ -63,14 +63,17 @@ The watershed command can also read existing passes. Both writers refuse
 to replace existing files.
 
 Hourly water balance automatically enables [hourly runoff and sediment](work-packages/20261214_hourly_event/package.md)
-on single and multiple OFEs. The default hourly HBP 2.1 pass carries
-24 water volumes and 24 sediment masses per surface event. The watershed
-command reads those passes directly. Daily water balance still writes HBP 2.0.
+on single and multiple OFEs. The default hourly writer now produces **HBP
+2.2**. Each surface event carries hourly totals and 144 intervals of water
+and five sediment classes. Upgrade the watershed reader before generating
+new passes. Readers limited to 2.1 reject them. Daily balance writes HBP
+2.0. See the [format and timing limits](run-files/v1/watershed.md#source-timing).
 
-Watersheds with paired hourly HBP 2.1 events automatically route channel
+Watersheds with paired HBP 2.1 or 2.2 events automatically route channel
 sediment on the 600-second water grid, with [deposition and remobilization](work-packages/20261215_channel_sediment_storage/package.md)
-enabled for both text and Parquet. Deposited mass persists by reach, original
-source and class within a run. A cold start has zero loose material. Fresh
+enabled for both text and Parquet. Suspended mass stays with water remaining
+in the reach. Deposits and suspension persist separately by reach, original
+source and class within a run. Both start empty. Fresh
 substrate remains erodible. Channel files stay at 99.1.
 
 To tune exchange, put both dimensionless values in the watershed run file.
@@ -91,7 +94,8 @@ before applying site-specific values.
 HBP 2.0 and Forest SRC3 events use daily sediment routing. The existing
 `--sediment daily` comparison still selects the historical solver. The
 `hourly` and `runoff` comparisons both use persistent storage and allocate
-incoming loads by hourly sediment mass and water volume, respectively.
+incoming loads by recorded class arrival and water volume, respectively.
+Older paired 2.1 events have only hourly total mass and daily class proportions.
 Select any of the three CSV reports under `[outputs.channel_sediment]`
 for text or Parquet interval runs. All three are optional. Omit both
 channel sediment tables for daily routing. Parquet keeps its existing schemas and reports fresh
@@ -132,6 +136,55 @@ set `outlet_timing = true` in `[outputs]`. The report is omitted when no outlet 
 exceeds 0.005 m³. See the [direct interchange package](work-packages/20261214_direct_parquet/package.md)
 for conventions and the WEPPpy readback test.
 
+### Reading a storm across midnight
+
+Use calendar year and Julian day with the hill, OFE or reach ID. In the
+CSV hillslope views and watershed EBE, simulation year 1 is the first
+climate year. The channel time series and balances retain the calendar
+year. Water year changes on October 1. Common-year HBP slot 366 is padding.
+
+For paired hourly events, `H.pass.peakro` is the largest hourly volume
+divided by 3,600 s. Its equivalent duration is daily volume divided by
+that peak. `H.element` gives the peak in mm/h and duration in hours.
+`chan.out` reports sampled reach discharge in m³/s. A midnight maximum
+can appear at 86,400 s and again at 0 s. Each adjacent 600 s interval
+uses half the shared ordinate. The first positive-time maximum wins a tie.
+
+For [timed hillslopes](run-files/v1/hillslope.md#timed-rain), sum
+`H.pass.tdet` and `tdep` in kg over **all real dates**. Runon can settle
+inside a hill on a day with no surface export. In paired HBP events and
+watershed hill LOSS, detachment is recognized when material settles or
+leaves. A slot without a surface event has no mineral payload. It cannot
+describe internal settlement. Use `H.pass` for the physical dates and
+the five concentrations times `runvol` for exported kg.
+
+To read an HBP 2.2 file in Python, use a build containing
+[wepppyo3 `4a38afa`](work-packages/20261216_wepppyo3_hbp22/package.md#verified-reader).
+The older packaged extension rejects this layout.
+`hillslope_pass_to_columns` and `hillslope_pass_files_to_parquet`
+validate the 600 s data and return daily pass fields. Select `auto`
+or `hbp` for `H{id}.hbp`. AgFields weighted routing cannot preserve
+these intervals and rejects 2.2 inputs.
+
+For untimed CLIGEN rain the runoff calculation assumes a midnight
+start. Winter phase calculations can use later generated hours on
+the same date. Use [timed rain](run-files/v1/hillslope.md#timed-rain)
+when interpreting arrival times.
+
+Save stderr along with the reports. A simulation can end mid-storm.
+The [year-end example](work-packages/20261216_mr14_reporting/package.md#verified-reports)
+shows how to reconcile the last record without extending the storm.
+
+| Owner | Where to find closing amounts |
+| --- | --- |
+| OFE | Daily CSV or `H.wat` has snow water in mm. `H.wat` also gives soil, ice and interception. Without a daily table, stderr gives nonzero `snow_water_m`. |
+| Pending sources | Stderr gives `pending_rain_m`, `pending_winter_m` or `pending_sprinkler_m` per receiver. These depths have yet to arrive. |
+| Surface and incoming link | Stderr gives `retained_m`, `mobile_m`, `furrow_mobile_m` and the receiver's `transit_direct_m3` and `transit_return_m3`. The front depth tracks infiltration. Count only retained and moving depths as surface water. |
+| Hillslope sediment | Stderr gives five classes of `mobile_kg`, incoming `transit_kg` and cumulative soil additions `bed_kg` in clay, silt, small aggregate, large aggregate and sand order. Deposits remain visible after recession. |
+| Channel | `chanwb` reports reach storage in m³. `chnwb` reports plane snow and surface storage in mm. Text mode also gives nonzero storage and snow on stderr in m³ and m. |
+| Channel sediment | The optional storage CSV gives bed and suspended kg by class and original source. Element 0 is the network total. When a reach has no storage row, stderr gives its nonempty classes as `bed_hill_kg`, `bed_channel_kg`, `suspended_hill_kg` and `suspended_channel_kg`. Unselected reaches also report remaining water on stderr. |
+| Hillslope chemistry | The daily WQ ledger includes `suspended` and `routed_dissolved` in `closing` (kg/ha). Multiply by OFE hectares before adding incoming `pending_dissolved_kg` and `pending_attached_kg` once. |
+
 ### Large watersheds
 
 `watershed --threads N` accepts 1–16 workers. Put the option after the
@@ -143,10 +196,11 @@ This setting applies to the watershed command only.
 For large runs, point `TMPDIR` at fast local disk. By default the runner
 uses the output filesystem. If the decoded history exceeds 512 MiB,
 the runner uses temporary files and reads a window of days at a time.
-Allow 216 bytes of scratch per hillslope-day for either pass layout.
-At 50,000 hillslopes that's about 3.9 GB
-per year, in addition to the input and output files. The window size
-excludes channel state, report buffers and the HBP files being parsed.
+Allow 224 bytes of scratch per hillslope-day for the daily records and
+another 192 for hourly weights when these windows spill. Each 2.2 surface
+event always uses 6,912 bytes of temporary disk for its interval amounts.
+The window limit excludes one day of active interval arrays, channel state,
+report buffers and the HBP files being parsed.
 
 To reproduce the [scale test](work-packages/20261214_watershed_scale/package.md)
 after a release build, choose a new project directory on disk.
@@ -219,9 +273,18 @@ It provides no independent validation of pollutant loads.
 
 Manifest paths resolve from its directory, including `cropReferenceNumbers.dat`. Output paths resolve from the working directory and must be new. The daily ledger defaults to `p2.wq.csv` beside `p2.wq`. The layer file is optional. Rows use calendar dates, one-based OFEs and kg per local hectare. Species 1 is elemental N, 2 is elemental P and 2 plus the pesticide ID is parent active ingredient. Multiply by `area_ha` for kg. Use `outlet=1` for surface and lateral delivery and sum bottom leaching separately across OFEs.
 
+For hourly breakpoint or timed rain and for furrow schedules, the ledger
+also reports `suspended` and `routed_dissolved` in kg/ha. Both are
+included in `closing`. The receiver's `pending_dissolved_kg` and
+`pending_attached_kg` are **kg on the incoming link**, excluded from
+local stocks until arrival. Add them once to the whole hillslope
+inventory. Each link's opening pending mass plus today's upstream export
+equals today's accepted load plus closing pending mass. See the
+[MR-13 controls and timing limits](work-packages/20261216_mr13_operations/package.md#verified-arrivals).
+
 For a daily watershed input check, run `python3 tools/wq_inlet.py 2 p2.wq.csv p2.loads.csv`. The first argument is the hillslope ID. This exports terminal runoff, sediment and lateral loads in kg. It excludes tile and bottom losses.
 
-Continuous cropland runs select each OFE’s drain by crop phase. A zero `drset` switches drainage off. A positive index selects depth, daily capacity, diameter and spacing in m, m/day, m and m. The presence of `wepp_ui.txt`, even when empty, enables hourly stepping. Peak runoff is the largest hourly mean. Erosion uses each active hour, retaining its water and sediment transfer to the next OFE. See the [verification and current limits](work-packages/20261214_hourly_event/package.md) before interpreting sediment increases. Schedules using drains append `tile_mm`, total `storage_change_mm` and excluded `winter_trace_mm` to daily output, `tile_m3` to the hillslope boundary and `tile` in kg/ha to the WQ ledger. Sum tile loads times local hectares over **all** OFEs. HBP carries the corresponding water separately from lateral flow. Watershed chemistry remains unsupported.
+Continuous cropland runs select each OFE’s drain by crop phase. A zero `drset` switches drainage off. A positive index selects depth, daily capacity, diameter and spacing in m, m/day, m and m. Set `water_balance = "hourly"` in the hillslope TOML control to enable hourly stepping. Peak runoff is the largest hourly mean. Erosion uses each active hour, retaining its water and sediment transfer to the next OFE. See the [verification and current limits](work-packages/20261214_hourly_event/package.md) before interpreting sediment increases. Schedules using drains append `tile_mm`, total `storage_change_mm` and excluded `winter_trace_mm` to daily output, `tile_m3` to the hillslope boundary and `tile` in kg/ha to the WQ ledger. Sum tile loads times local hectares over **all** OFEs. HBP carries the corresponding water separately from lateral flow. Watershed chemistry remains unsupported.
 
 After a release build, run `python3 tools/replay_tile.py "$FOREST" "$NATIVE" "$TMP/tile"` with a fresh destination. The [tile package](work-packages/20261212_tile_inlet/package.md) gives the native reference, spray treatments, field comparison and water budget. The five-year B2 passes agree with Forest, but both balance modes underpredict measured tile volume.
 
@@ -240,7 +303,12 @@ one steady supply on a single cropland OFE with a positive ridge height.
 It excludes cutback, surge and contour irrigation. Furrow output adds
 `rain_runoff_mm`, `snow_runoff_mm` and `irrigation_runoff_mm` for
 the daily runoff partition, plus storage change, winter trace and tile
-flux for the water balance. See the [P2 comparisons](work-packages/20261213_hillslope_support/package.md#furrow-root-zone-precision).
+flux for the water balance. **Furrow sediment yields remain unvalidated.**
+In the [late P2 replay](work-packages/20261216_midnight_acceptance/package.md#matched-furrow-experiments)
+the transient calculation increased predicted export from 20.24 to
+111.91 kg/m. The estimate depends strongly on shear during advance.
+Use paired flow and sediment observations before relying on absolute
+yields. See the [P2 comparisons](work-packages/20261213_hillslope_support/package.md#furrow-root-zone-precision).
 
 ```sh
 p=diagnostics/hillslopes/management/release_audit

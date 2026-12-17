@@ -214,6 +214,7 @@ def audit(folder, first, years, planes, species):
         data[idx] = r
     assert len(data) == expected * species
     prior = {}
+    pending = {}
     snow_n = {}
     for i, host in enumerate(daily):
         dt = date(first, 1, 1)+timedelta(days=i//planes)
@@ -238,6 +239,7 @@ def audit(folder, first, years, planes, species):
             assert r["opening"] == prior.get((plane, s), r["opening"])
             prior[plane, s] = r["closing"]
             pools = "plant surface snow mobile ammonium fresh active_organic stable_organic sorbed fixed".split()
+            pools.extend(k for k in ("suspended", "routed_dissolved") if k in r)
             assert all(r[k] >= 0 for k in pools)
             assert math.isclose(math.fsum(r[k] for k in pools), r["closing"], rel_tol=1e-12, abs_tol=1e-13)
             sources = "applied wet dry fixation residue_added surface_in sediment_in lateral_in".split()
@@ -255,8 +257,15 @@ def audit(folder, first, years, planes, species):
                 assert host[carrier] > 0 or r[mass] == 0, (dt, mass, r[mass])
             if plane > 1:
                 up = data[plane-1, dt.year, j, s]
-                for src, dst in [("runoff", "surface_in"), ("sediment", "sediment_in"), ("lateral_out", "lateral_in")]:
-                    assert math.isclose(up[src]*up["area_ha"], r[dst]*r["area_ha"], rel_tol=1e-12, abs_tol=1e-15)
+                for src, dst, stock in [("runoff", "surface_in", "pending_dissolved_kg"),
+                                        ("sediment", "sediment_in", "pending_attached_kg"),
+                                        ("lateral_out", "lateral_in", None)]:
+                    opening = pending.get((plane, s, src), 0.)
+                    closing = r.get(stock, 0.)
+                    assert closing >= 0
+                    assert math.isclose(up[src]*up["area_ha"] + opening, r[dst]*r["area_ha"] + closing,
+                                        rel_tol=1e-12, abs_tol=1e-15)
+                    pending[plane, s, src] = closing
     print(folder.name, len(data), "max residual kg/ha, scaled",
           *(max(abs(r[k]) for r in data.values()) for k in ("residual", "scaled_residual")))
     return data

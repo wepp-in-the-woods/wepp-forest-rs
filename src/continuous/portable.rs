@@ -1,6 +1,6 @@
 //! Forest src/portable_math.c. Evaluate the intrinsic in double precision
 //! and round back to REAL before the next operation.
-pub(super) fn pow(x: f32, y: f32) -> f32 {
+pub(crate) fn pow(x: f32, y: f32) -> f32 {
     f64::from(x).powf(f64::from(y)) as f32
 }
 pub(super) fn log(x: f32) -> f32 {

@@ -47,7 +47,7 @@ pub(super) const SUPPORTED_MAJOR_V1: u16 = 1;
 // EVENT surfaces (`hourly_runoff_volume_m3[24]` + `hourly_sediment_mass_kg[24]`).
 pub(super) const SUPPORTED_MINOR_V1: u16 = 1;
 pub(super) const SUPPORTED_MAJOR_V2: u16 = 2;
-pub(super) const SUPPORTED_MINOR_V2: u16 = 1;
+pub(super) const SUPPORTED_MINOR_V2: u16 = 2;
 pub(super) const PAYLOAD_CODEC_ZLIB: u8 = 1;
 pub(super) const DIM_SCALAR: u8 = 0;
 pub(super) const DIM_NOFE: u8 = 1;
@@ -201,7 +201,7 @@ pub fn visit_hbp_days_with_event_layout(
     };
 
     Ok(HbpParseResult {
-        hourly_surfaces: layout.schema_minor == 1
+        hourly_surfaces: layout.schema_minor >= 1
             && (profile == Some(EventLayout::HourlySurfaces)
                 || matches!(layout.producer, Producer::Hourly)),
         area_m2: layout.area_m2,
