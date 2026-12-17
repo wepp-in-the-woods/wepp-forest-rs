@@ -88,5 +88,6 @@ class RunFiles(unittest.TestCase):
         subprocess.run([hill, "hillslopes", output, deck / "p1.run.toml"], check=True)
         subprocess.run([watershed, "watershed", deck / "pw0.run.toml", output], check=True)
         self.assertTrue((output / "H1.hbp").is_file())
-        self.assertEqual(len(list((output / "interchange").glob("*.parquet"))), 19)
+        self.assertEqual(len(list((output / "interchange").glob("*.parquet"))), 20)
+        self.assertTrue((output / "interchange" / "H.peak.parquet").is_file())
         self.assertEqual(len(list(output.glob("*.csv"))), 3)
