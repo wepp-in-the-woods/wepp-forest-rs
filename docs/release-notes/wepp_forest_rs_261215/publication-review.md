@@ -1,8 +1,15 @@
 # Publication review for WEPP-Forest 1.0.0
 
-**Draft 0.4 · December 17, 2026 UTC** · [Reader PDF](wepp_forest_rs_261215_release-notes-r0.4-draft.pdf) · [Draft manifest](publication-manifest.json)
+## Owner decision
 
-The review copy has SHA-256 `bc7f5c0c2c49108836df75aa78dec7a33f38f6fe4c7d6033d5db21cb3ecdf0d1`. This digest identifies a draft. Approval, issue, binary publication and deployment remain separate decisions.
+On December 17, 2026 UTC, Roger Lew approved [draft 0.4](wepp_forest_rs_261215_release-notes-r0.4-draft.pdf) at [9e9d96c](https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/9e9d96cb7435848c563ecf52ee18a2c40b6b8542) for issue as [report revision 1.0](wepp_forest_rs_261215_release-notes-r1.0.pdf) and authorized its merge into `main` by pull request. This is the first issued report for build 261215. The 1.0.0 executables retain candidate status. Binary distribution, downstream hosting and deployment remain separate decisions.
+
+| Report | SHA-256 |
+| --- | --- |
+| Reviewed draft 0.4 | `bc7f5c0c2c49108836df75aa78dec7a33f38f6fe4c7d6033d5db21cb3ecdf0d1` |
+| Approved revision 1.0 | `4c118d8f803db11ca9870286344f3ecc56982144e62131dbdcf38cee0df9e431` |
+
+The [publication manifest](publication-manifest.json) records the approved PDF and the six executable identities.
 
 ## Identity and coverage
 
@@ -21,24 +28,26 @@ Pages 4–5 use the [original archive comparison](../../work-packages/20261213_a
 
 Page 10 separates the original Rust development test from the [Fortran and Rust timing](planning/calibration/benchmark.md) with common regenerated passes. The runs wrote different reports. Pages 18–22 distinguish the matched basin runs from the [1.0.0 refit](planning/calibration/README.md). The refit selected by earlier daily KGE, reported the later dates and checked [measured peaks by date](planning/calibration/gauge_peaks.csv). It excluded the incomplete Cedar history and kept the original comparison visible.
 
-The [deferred campaign](../../backlog/20261217-release-comparison.md) retains the input, withdrawal, postharvest and gauge findings. It starts after this report reaches `main`. No model changes are part of this draft.
+The [deferred campaign](../../backlog/20261217-release-comparison.md) retains the input, withdrawal, postharvest and gauge findings. The follow-up also records the stopped Cedar trial. This report makes no model changes.
 
 ## Source and asset review
 
 | Material | Origin and scope | Disposition |
 | --- | --- | --- |
-| Narrative, diagrams and plots | Codex-assisted writing and original vector figures from project records and the cited sources. The [generator](figures.py) uses the retained tables. | Reviewed for labels, dates, versions, sample definitions and units. Confirm final attribution and reuse for issue. |
+| Narrative, diagrams and plots | Codex-assisted writing and original vector figures from project records and the cited sources. The [generator](figures.py) uses the retained tables. | Checked source attribution, labels, dates, versions, sample definitions and units. The plots were generated for the report. |
 | Commands and calculations | The example uses public 1.0.0 controls and commands, tested on Linux. The mass and unit calculations explain the model. | No legacy code listings, patches or original private source files. |
 | Forest descriptions | Independent summaries, historical file locations, dates and inspection cues. Rust references use the public 1.0.0 tree. | No private commit key attached. Routine names and locations are intentional. |
-| Observations and references | Earlier Washington report, project study tables, USDA model history and USGS series. | The report cites the sources and distinguishes estimated values. Public distribution review remains open. |
+| Observations and references | Earlier Washington report, project study tables, USDA model history and USGS series. | The report cites the sources, distinguishes estimated values and presents derived summaries and original plots. |
 
 ## Document checks
 
 - [x] Compiled with shell escape disabled and checked the log, extracted text, 33 numbered figures, navigation and metadata. PDF contains no embedded files. No accessibility certification is claimed.
 - [x] Rendered all 111 pages and inspected the main figures and representative appendix pages. Checked the 49 bookmarks and 612 internal links, the study destinations and cited Rust paths at their pinned revisions.
 - [x] Matched the Linux binary hash and ran the example from the 1.0.0 tree. The 19 Parquet tables and identical sediment budget confirm the example. The reported water discrepancy remains visible.
-- [x] Checked the [draft inputs](draft-inputs.sha256), executable hashes and draft manifest. A clean build from the staged sources regenerated the figures, appendices and PDF byte for byte. The approval fields and issued PDF digest remain empty.
-- [ ] Record the owner’s decision on this specific revision and complete the public disclosure check before issuing any approved edition.
+- [x] Verified the draft against its source inventory at `9e9d96c`. A clean build from the [issued inputs](inputs.sha256) regenerated the figures, appendices and PDF byte for byte.
+- [x] Compared the extracted text of every page against the approved draft. The only changes were the revision and approval wording. All bookmarks and links matched. The rendered bodies of the 109 pages outside the title and provenance pages matched pixel for pixel. The title, provenance statement and status footers reflect approval.
+- [x] Rechecked the three [archive hashes](archive-sha256.txt) against the qualification record. Verified the extracted programs and sidecars for both roles on all targets, including TOML v1, HBP 2.1, compiler, source, candidate status and version. Repeating the cross-platform comparison on the downloaded evidence gave zero differences.
+- [x] Recorded the owner decision, checked the report and public manifest for disclosure and verified the issued digest.
 
 ## Review status
 
@@ -46,5 +55,5 @@ The [deferred campaign](../../backlog/20261217-release-comparison.md) retains th
 | --- | --- |
 | Scientific | Completed validation program accepted by the owner as the basis for the port. Its scope and adverse results appear in Sections 3–6 and 8. |
 | Numerical and software | Codex and separate AI reviewers checked calculations, figures and implementation evidence. The [record](planning/pre-draft/review.md) identifies what each checked. |
-| Source and asset disclosure | Codex completed the draft checks above. Final publication clearance remains open. |
-| Release owner | Draft delivered for review. No approval of this PDF or publication is recorded. |
+| Source and asset disclosure | Codex checked the attribution, narrative, examples, generated plots, links, attachments and manifest for public release in this repository. |
+| Release owner | Roger Lew approved report revision 1.0 from draft 0.4 and requested the protected-branch merge. |
