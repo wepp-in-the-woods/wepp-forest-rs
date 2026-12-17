@@ -6,7 +6,7 @@ date and can differ from the UTC build date.
 
 | Date (UTC) | Source | Compiler | Version | Changes and compatibility |
 | --- | --- | --- | --- | --- |
-| 2026-12-17 | [0df6466](https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/0df6466e5848979e24fa58e0e1147c876fa3ca7b) | Rust 1.92.0 | 1.1.0 candidate 261216 | [Release notes](release/wepp_forest_rs_261216_release_notes.md) · [Scientific draft](docs/release-notes/wepp_forest_rs_261216/README.md). Regenerate hourly passes for HBP 2.2. Recheck channel peaks and furrow yield. |
+| 2026-12-17 | [0df6466](https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/0df6466e5848979e24fa58e0e1147c876fa3ca7b) | Rust 1.92.0 | 1.1.0 candidate 261216 | [Release notes](release/wepp_forest_rs_261216_release_notes.md) · [Approved report, revision 1.0](docs/release-notes/wepp_forest_rs_261216/wepp_forest_rs_261216_release-notes-r1.0.pdf). Regenerate hourly passes for HBP 2.2. Recheck channel peaks and furrow yield. |
 | 2026-12-16 | [122577e](https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/122577e229dd88acdc4f02e86d008949a79e5936) | Rust 1.92.0 | 1.0.0 candidate 261215 | [Release notes](release/wepp_forest_rs_261215_release_notes.md) · [Scientific draft](docs/release-notes/wepp_forest_rs_261215/README.md). Three native builds agree on the example outputs. Use TOML v1 and regenerate matching passes. |
 | 2026-12-16 | 18f4de6 | Rust 1.92.0 | Superseded candidate | Three native test suites passed. Two Apple Silicon water residuals differed. |
 | 2026-12-16 | 50b90f4 | Rust 1.92.0 | Superseded candidate | Revised evaporation and furrow arithmetic. Windows tile check still failed. |

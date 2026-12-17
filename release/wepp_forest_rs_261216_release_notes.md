@@ -1,8 +1,9 @@
 # WEPP-Forest 1.1.0 release notes
 
-**Review candidate 261216, built 2026-12-17 UTC.** The identifier
-follows the source date. No Git release tag, publication, deployment
-or DOI has been issued for this build.
+**Candidate 261216, built 2026-12-17 UTC.** The identifier follows the
+source date. The owner approved the [scientific report, revision 1.0](../docs/release-notes/wepp_forest_rs_261216/wepp_forest_rs_261216_release-notes-r1.0.pdf).
+The binaries remain unpublished. No release tag, deployment or DOI
+has been issued for this build.
 
 ## Executive summary
 
@@ -136,7 +137,7 @@ Source [main](https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/0df6466
 at `0df6466e5848979e24fa58e0e1147c876fa3ca7b`, Rust 1.92.0.
 The executable package is 1.1.0. The three support crates remain 1.0.0.
 Each row covers both role names. The [archive checksums](../docs/release-notes/wepp_forest_rs_261216/archive-sha256.txt)
-and [draft manifest](../docs/release-notes/wepp_forest_rs_261216/publication-manifest.json)
+and [report manifest](../docs/release-notes/wepp_forest_rs_261216/publication-manifest.json)
 identify the reviewed artifacts. No approved prior Rust report was identified.
 
 | Platform | Target | SHA-256 |

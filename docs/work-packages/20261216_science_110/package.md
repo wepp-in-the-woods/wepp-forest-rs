@@ -1,12 +1,12 @@
 # Channel timing and furrow sediment in 1.1.0
 
-**[Merged in PR 4](https://github.com/wepp-in-the-woods/wepp-forest-rs/pull/4) · [Candidate report](../../release-notes/wepp_forest_rs_261216/README.md)** · [Science contract](science.md) · [Independent review](../20261216_midnight_review/package.md)
+**[Merged in PR 4](https://github.com/wepp-in-the-woods/wepp-forest-rs/pull/4) · [Approved report](../../release-notes/wepp_forest_rs_261216/README.md)** · [Science contract](science.md) · [Independent review](../20261216_midnight_review/package.md)
 
 The pre-PR baseline is `36c3c575b8b848a145ccd7053966f1e44487f023`.
 The 1.0.0 behavioral baseline is `122577e`. Keep the simpler mixed
 furrow method by default, as selected by the owner. The spatial option
-is experimental. Use causal MC4 for all reaches. Review the native
-candidate and dated scientific report before publication.
+is experimental. Use causal MC4 for all reaches. The owner approved the
+scientific report. The native candidates remain unpublished.
 
 ## Where to choose furrow transport
 
