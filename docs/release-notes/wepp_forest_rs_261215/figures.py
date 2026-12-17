@@ -14,6 +14,7 @@ from matplotlib.patches import Circle, FancyArrowPatch, Polygon, Rectangle
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "planning/pre-draft/data"
 WORK = BASE.parents[1] / "work-packages"
+CAL = BASE / "planning/calibration"
 DEST = BASE / "figures"
 DEST.mkdir(exist_ok=True)
 INK, BLUE, OLD, GREEN = "#183747", "#006C82", "#AB481B", "#2B6552"
@@ -320,7 +321,7 @@ def numeric():
         ".3f",
         "Grand Lake  /  Soil leaving the slope in 2020–22 (kg per meter of width)",
     )
-    events = table("events.csv")
+    events = table(CAL / "sediment.csv")
     bars(
         "events",
         [
@@ -333,14 +334,14 @@ def numeric():
                 key,
                 c,
                 [
-                    float(one(events, event=j)[k])
+                    float(one(events, group=j)[k])
                     for j in ["two_largest", "other_events", "outside"]
                 ],
             )
             for key, c, k in [
-                ("Suspended load estimate", INK, "observed_suspended_t"),
-                ("WQbeta6 total", OLD, "BB_t"),
-                ("Rust paired total", BLUE, "paired_t"),
+                ("Gauge, suspended", INK, "suspended_t"),
+                ("Rust, original settings", OLD, "original_t"),
+                ("Rust, refitted", BLUE, "refit_t"),
             ]
         ],
         ",.0f",
@@ -406,35 +407,74 @@ def numeric():
     )
 
 
-def road():
-    case = "roads/mcminnville"
-    water = one(table("water.csv"), case=case, ofe="3", quantity="runoff_mm")
-    soil = one(table("element.csv"), case=case, ofe="3")
-    assert int(water["days"]) == 5844 and int(soil["beta_rows"]) == 752
-    f = plt.figure(figsize=(7, 2.7))
-    for x, title, values in [
-        (0.075, "Runoff (mm)", [float(water[k]) for k in ("beta", "rust")]),
-        (
-            0.585,
-            "Sediment (kg/m)",
-            [
-                float(soil["beta_sum_kg_m"]),
-                float(soil["rust_same_rows_kg_m"])
-                + float(soil["rust_other_rows_kg_m"]),
-            ],
-        ),
-    ]:
-        ax = f.add_axes([x, 0.115, 0.395, 0.68])
+def comparison(name, labels, panels):
+    count = len(panels)
+    f, axes = plt.subplots(1, count, figsize=(7, 2.25))
+    f.subplots_adjust(left=0.07, right=0.99, bottom=0.17, top=0.79, wspace=0.39)
+    for ax, (title, values) in zip(axes, panels, strict=True):
         grid(ax)
-        ax.set_title(title, fontsize=10, pad=13)
+        ax.set_title(title, size=9.6, pad=10)
         columns = ax.bar(
-            ["WQbeta6", "Rust 1.0.0"], values, color=[OLD, BLUE], width=0.63
+            labels, values, color=[GREY, OLD, BLUE][-len(labels) :], width=0.64
         )
         ax.set_ylim(0, max(values) * 1.22)
         ax.bar_label(
-            columns, labels=[f"{v:,.2f}" for v in values], padding=4, weight="bold"
+            columns,
+            labels=[f"{v:,.2f}" for v in values],
+            padding=4,
+            weight="bold",
+            fontsize=8.7,
         )
-    save(f, "road")
+        ax.tick_params(axis="x", labelsize=8.7)
+        ax.tick_params(axis="y", labelsize=7.8)
+    save(f, name)
+
+
+def hill_comparisons():
+    sample = table(CAL / "storms.csv")
+    early = one(
+        table(WORK / "20261214_disturbed_hourly_peak/largest.csv"),
+        id="93",
+        date="2088-02-10",
+    )
+    assert np.isclose(
+        float(early["returned"]) * 3600 / float(early["seconds"]),
+        float(early["packed_rate"]),
+    )
+    comparison(
+        "compression",
+        ["April 2026", "WQbeta6", "Rust 1.0.0"],
+        [
+            (
+                title,
+                [float(early[oldkey])]
+                + [float(one(sample, id="93", model=m)[key]) for m in ["beta", "rust"]],
+            )
+            for title, oldkey, key in [
+                ("Daily runoff (mm)", "q", "runoff_mm"),
+                ("Reported peak (mm/h)", "april", "peak_mm_h"),
+            ]
+        ],
+    )
+    road = table(CAL / "hillsides.csv")
+    comparison(
+        "road",
+        ["WQbeta6", "Rust 1.0.0"],
+        [
+            (
+                title,
+                [
+                    float(one(road, case="roads/mcminnville", model=m)[key])
+                    for m in ["beta", "rust"]
+                ],
+            )
+            for title, key in [
+                ("Runoff (mm)", "runoff_mm"),
+                ("Peak (mm/h)", "peak_mm_h"),
+                ("Sediment (kg/m)", "sediment_kg_m"),
+            ]
+        ],
+    )
 
 
 def irrigation():
@@ -482,57 +522,202 @@ def irrigation():
     save(f, "farm")
 
 
+def calibration():
+    rows = [
+        r
+        for r in table(CAL / "scores.csv")
+        if r["period"] == "fit" and r["case"] not in ("BB", "RR")
+    ]
+    assert len(rows) == 20
+    f = plt.figure(figsize=(7, 2.86))
+    low = min(float(r["kge"]) for r in rows)
+    high = max(float(r["kge"]) for r in rows)
+    palette = mpl.colors.LinearSegmentedColormap.from_list(
+        "fit", ["#edf6f6", "#8ec5c5", "#075870"]
+    )
+    for i, (name, site, cols, lines, xt, yt) in enumerate(
+        [
+            (
+                "Blackwood  ·  1982–85",
+                "black",
+                ["110", "115", "120"],
+                ["0", "10", "15", "20"],
+                ["+10%", "+15%", "+20%"],
+                ["0 °C", "−1 °C", "−1.5 °C", "−2 °C"],
+            ),
+            (
+                "Cedar  ·  1982–94",
+                "cedar",
+                ["ref", "rock1250", "rock625"],
+                ["ref", "kcb105", "kcb1"],
+                ["¼", "⅛", "¹⁄₁₆"],
+                ["1.10", "1.05", "1.00"],
+            ),
+        ]
+    ):
+        ax = f.add_axes([0.103 + i * 0.503, 0.284, 0.365, 0.476])
+        ax.set(xlim=(0, len(cols)), ylim=(len(lines), 0))
+        ax.set_xticks(np.arange(len(cols)) + 0.5, xt)
+        ax.set_yticks(np.arange(len(lines)) + 0.5, yt)
+        ax.set_title(name, loc="center", pad=17, size=10)
+        ax.text(
+            0.5,
+            1.043,
+            ["Rain–snow threshold by row", "Crop coefficient by row"][i],
+            ha="center",
+            fontsize=8.5,
+            transform=ax.transAxes,
+        )
+        ax.set_xlabel(
+            ["Change in precipitation", "Fraction of bedrock conductivity"][i],
+            labelpad=5,
+            fontsize=9.1,
+        )
+        ax.spines["bottom"].set_visible(False)
+        eligible = {r["case"]: r for r in rows if r["site"] == site}
+        best = max(eligible, key=lambda name: float(eligible[name]["kge"]))
+        for x, col in enumerate(cols):
+            for y, line in enumerate(lines):
+                key = f"{col}_{line}"
+                r = eligible.get(key)
+                if not r:
+                    assert site == "cedar" and key == "rock1250_kcb1"
+                    ax.text(
+                        x + 0.5,
+                        y + 0.5,
+                        "Stopped",
+                        ha="center",
+                        va="center",
+                        fontsize=8.6,
+                    )
+                    continue
+                selected = r["selected"] == "True"
+                assert selected == (key == best)
+                value = float(r["kge"])
+                strength = (value - low) / (high - low)
+                ax.add_patch(
+                    Rectangle(
+                        (x, y),
+                        1,
+                        1,
+                        facecolor=palette(strength),
+                        edgecolor="white",
+                        lw=1.7,
+                    )
+                )
+                if selected:
+                    ax.add_patch(
+                        Rectangle(
+                            (x + 0.025, y + 0.04),
+                            0.95,
+                            0.92,
+                            fill=False,
+                            edgecolor=GOLD,
+                            lw=2.5,
+                        )
+                    )
+                ax.text(
+                    x + 0.5,
+                    y + 0.5,
+                    f"{value:.3f}",
+                    ha="center",
+                    va="center",
+                    fontsize=9.5,
+                    color="white" if strength > 0.7 else INK,
+                    weight="bold" if selected else "normal",
+                )
+    f.text(
+        0.5,
+        0.024,
+        "Higher daily KGE is better. The outlined setting ranked first in each basin.",
+        ha="center",
+        color=GREY,
+        fontsize=9,
+    )
+    save(f, "fit")
+
+
+def gauge_peaks():
+    data = table(CAL / "gauge_peaks.csv")
+    f, axes = plt.subplots(
+        1, 2, figsize=(7, 2.88), gridspec_kw={"width_ratios": [1, 4]}
+    )
+    f.subplots_adjust(left=0.058, right=0.99, bottom=0.18, top=0.69, wspace=0.19)
+    for ax, rows, limit in zip(axes, [data[:1], data[1:]], [50, 10], strict=True):
+        x = np.arange(len(rows))
+        for j, (label, key, c) in enumerate(
+            [
+                ("Gauge", "gauge", INK),
+                ("WQbeta6", "beta", GREY),
+                ("Rust, original", "original", OLD),
+                ("Rust, refitted", "refit", BLUE),
+            ]
+        ):
+            ax.bar(
+                x + (j - 1.5) * 0.212,
+                [float(r[key]) for r in rows],
+                0.19,
+                color=c,
+                label=label,
+            )
+        ax.set_ylim(0, limit)
+        ax.set_yticks(np.linspace(0, limit, 6))
+        ax.set_xticks(
+            x, [date.fromisoformat(r["date"]).strftime("%b %d\n%Y") for r in rows]
+        )
+        grid(ax)
+    f.text(
+        0.008,
+        0.932,
+        "Blackwood    Peak flow on the date of each measured annual maximum (m³/s)",
+        weight="bold",
+        size=10.4,
+    )
+    h, l = axes[0].get_legend_handles_labels()
+    f.legend(
+        h,
+        l,
+        loc="upper left",
+        bbox_to_anchor=(0, 0.90),
+        ncol=4,
+        frameon=False,
+        borderaxespad=0,
+    )
+    save(f, "gauge-peaks")
+
+
 def flows():
+    data = table(CAL / "discharge.csv")
     for detail in [False, True]:
         f, axes = plt.subplots(1, 2, figsize=(7, 2.6))
         f.subplots_adjust(left=0.06, right=0.98, bottom=0.17, top=0.68, wspace=0.27)
         for i, (a, site) in enumerate(zip(axes, ["black", "cedar"], strict=True)):
             name = ["Blackwood", "Cedar"][i]
+            window = "flood" if detail else "month"
+            daily = [r for r in data if r["site"] == site and r["window"] == window]
+            x = range(len(daily))
             if detail:
-                sets = [
-                    ("Gauge", INK, "BB", "observed_m3_s"),
-                    ("Rust 1.0.0", BLUE, ["paired", "RR"][i], "mean_m3_s"),
-                    ("WQbeta6", OLD, "BB", "mean_m3_s"),
-                ]
-                for label, c, k, key in sets:
-                    daily = [
-                        r
-                        for r in table("floods.csv")
-                        if r["site"] == site and r["run"] == k
-                    ]
-                    t = [date.fromisoformat(r["date"]) for r in daily]
-                    y = [float(r[key]) for r in daily]
-                    a.plot(
-                        range(len(t)),
-                        y,
-                        "--" if c == OLD else "-",
-                        lw=1.6,
-                        color=c,
-                        marker="D" if c == INK else None,
-                        ms=2.6,
-                        label=label,
-                    )
+                t = [date.fromisoformat(r["x"]) for r in daily]
                 idx = np.linspace(0, len(t) - 1, 4).astype(int)
-                a.set_xticks(idx, [t[x].strftime("%b %d") for x in idx])
+                a.set_xticks(idx, [t[j].strftime("%b %d") for j in idx])
                 name += "  ·  " + str(t[0].year)
             else:
-                obs = table(
-                    WORK / "20261216_blackwood_cedar_110" / (site + "-plot.csv")
-                )[:12]
-                for label, c, k in [
-                    ("Gauge", INK, "q"),
-                    ("Rust 1.0.0", BLUE, "old-ref_q"),
-                ]:
-                    a.plot(
-                        range(12),
-                        [float(r[k]) for r in obs],
-                        color=c,
-                        lw=1.8,
-                        marker="D" if c == INK else "o",
-                        ms=3.3,
-                        label=label,
-                    )
-                a.set_xticks(range(12), list("JFMAMJJASOND"))
+                a.set_xticks(x, list("JFMAMJJASOND"))
+            for label, key, color, style, marker in [
+                ("Gauge", "gauge", INK, "-", "D"),
+                ("Rust 1.0.0, original settings", "original", OLD, "--", None),
+                ("Rust 1.0.0, refitted", "refit", BLUE, "-", "o"),
+            ]:
+                a.plot(
+                    x,
+                    [float(r[key]) for r in daily],
+                    style,
+                    color=color,
+                    marker=marker,
+                    ms=2.8 if detail else 3.2,
+                    lw=1.6,
+                    label=label,
+                )
             grid(a)
             a.set_title(name, loc="left", size=10.2, pad=6)
         f.text(
@@ -541,7 +726,7 @@ def flows():
             (
                 "Daily mean flow during two floods"
                 if detail
-                else "Mean flow by calendar month over the scoring dates"
+                else "Mean flow by calendar month on the later dates"
             )
             + " (m³/s)",
             size=10.5,
@@ -686,22 +871,24 @@ def spans():
 if __name__ == "__main__":
     parity()
     storm()
-    road()
+    hill_comparisons()
     numeric()
     irrigation()
     bed()
     flows()
+    calibration()
+    gauge_peaks()
     nitrate()
     units()
     spans()
     path(
         "scope",
-        ["Weather", "Hillslope", "Stream", "Outlet"],
+        ["Runoff", "Erosion", "Transfer", "Stream bed"],
         [
-            "Storms, soil and\nland management",
-            "Runoff, erosion and\ncrop growth",
-            "Flow, deposition\nand bed erosion",
-            "Water volume, peak\nand sediment yield",
+            "Locate water in\neach active hour",
+            "Update rill width\nand soil loss",
+            "Send hourly water\nand sediment together",
+            "Carry deposits into\nthe next storm",
         ],
     )
     path(
