@@ -259,3 +259,13 @@ Compare direct outlet rates and integrated sediment with independent
 short-interval observations. Separate saturation return from measured
 quickflow where possible. Retain the hourly production soil clock until
 the timing of that return is independently constrained.
+
+## Candidate experiment
+
+Manual only. Compare P0 hourly and P5 native timed surface discharge with
+P1 reconstructed excess, P2 concentration time, P3 nonlinear storage,
+P4 reduced wave and P6 adaptive hydraulics and erosion. Freeze the interface
+in [contract.rs](../../../tools/peakflow/contract.rs). Keep candidate modules
+on separate branches. Measure the largest rolling 300 s mean separately from
+the highest step mean. Audit water remaining at midnight. Production stays
+hourly. A model comparison alone cannot establish field accuracy.
