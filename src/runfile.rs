@@ -108,9 +108,17 @@ pub struct Rap {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Irrigation {
+    pub furrow_transport: Option<FurrowTransport>,
     pub system: System,
     pub fixed: Option<String>,
     pub depletion: Option<String>,
+}
+
+#[derive(Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum FurrowTransport {
+    Mixed,
+    Spatial,
 }
 
 #[derive(Deserialize, PartialEq)]
@@ -133,6 +141,9 @@ impl Hillslope {
         let i = &run.inputs;
         paths(&[&i.management, &i.slope, &i.climate, &i.soil])?;
         if let Some(ir) = &i.irrigation {
+            if ir.system != System::Furrow && ir.furrow_transport.is_some() {
+                return Err("furrow_transport requires furrow irrigation".into());
+            }
             if ir.fixed.is_none() && ir.depletion.is_none() {
                 return Err("inputs.irrigation requires fixed or depletion".into());
             }

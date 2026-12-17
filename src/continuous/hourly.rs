@@ -24,6 +24,7 @@ pub(super) struct History {
     pub steps: Vec<Step>,
     pub area_m2: f64,
     pub furrow: Vec<super::furrow::Interval>,
+    pub spatial_furrow: bool,
     pub returns_m3: [f64; N],
     pub intake: Vec<Arrival>,
 }

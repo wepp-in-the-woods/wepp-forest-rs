@@ -283,6 +283,12 @@ fn mr09_reports_leave_two_mixtures_and_shower_unchanged() {
 
 #[test]
 fn furrow_midnight_matches_uninterrupted_transport() {
+    for spatial in [false, true] {
+        check_furrow_midnight(spatial);
+    }
+}
+
+fn check_furrow_midnight(spatial: bool) {
     use crate::continuous::furrow::{Event, Recession};
     let day = 24. * HOUR;
     let mut p = receiver();
@@ -328,20 +334,28 @@ fn furrow_midnight_matches_uninterrupted_transport() {
                 assert!(residual.abs() <= 16. * f64::EPSILON * f64::from(event.applied));
                 prior = s.closing;
                 let source = (1, date);
-                let expected = reference
-                    .furrow(
-                        &p,
-                        &uninterrupted[count - 1],
-                        source,
-                        width,
-                        &mut reference_exchange,
-                        &mut [0.; 2],
-                    )
-                    .unwrap();
-                let actual = split
-                    .sediment
-                    .furrow(&p, &s, source, width, &mut x, &mut [0.; 2])
-                    .unwrap();
+                let advance = |state: &mut State, step: &Interval, x: &mut Exchange| {
+                    if spatial {
+                        state.spatial_furrow(&p, step, source, width, x, &mut [[0.; 2]; CELLS])
+                    } else {
+                        state.mixed_furrow(&p, step, source, width, x, &mut [0.; 2])
+                    }
+                    .unwrap()
+                };
+                let expected = advance(
+                    &mut reference,
+                    &uninterrupted[count - 1],
+                    &mut reference_exchange,
+                );
+                let actual = advance(&mut split.sediment, &s, &mut x);
+                if spatial && s.closing > 0. {
+                    let water = split.sediment.furrows[&s.source_day].water;
+                    assert!(water.iter().all(|v| *v >= 0.));
+                    assert!(
+                        (water.iter().sum::<f64>() - s.closing).abs()
+                            <= (CELLS * count) as f64 * f64::EPSILON * f64::from(event.applied)
+                    );
+                }
                 assert_eq!(expected, actual);
                 assert_eq!(reference, split.sediment);
                 assert_eq!(actual.interrill, [0.; 5]);
@@ -411,4 +425,42 @@ fn receiving_steps_use_only_departure_overlap() {
         assert_eq!(row[0], v);
         assert_eq!(row[1..], MASS.map(|m| m * portion));
     }
+}
+
+#[test]
+fn furrow_load_must_cross_the_downstream_grade() {
+    use crate::continuous::furrow::{Event, Recession};
+    let export = |reversed: bool| {
+        let mut p = receiver();
+        p.kr = 0.02;
+        // Same mean slope and constant throughflow. Only the location of
+        // the low-capacity reach changes. There is no prescribed inflow load.
+        for (i, s) in p.slopes.iter_mut().enumerate() {
+            *s = if (i < CELLS / 2) ^ reversed {
+                0.125
+            } else {
+                1. / 1024.
+            };
+        }
+        let event = Event {
+            applied: 0.006,
+            runoff: 0.006,
+            supply_seconds: 60.,
+            duration: 60.,
+            ..Default::default()
+        };
+        let mut state = State::default();
+        let steps = Recession::default().advance(1, 0., event).unwrap();
+        let mut x = Exchange::default();
+        for s in steps {
+            state
+                .spatial_furrow(&p, &s, (1, 1), 0.05, &mut x, &mut [[0.; 2]; CELLS])
+                .unwrap();
+        }
+        assert!(!state.unfinished());
+        total(x.exported.classes())
+    };
+    let flat_toe = export(false);
+    let steep_toe = export(true);
+    assert!(flat_toe < steep_toe, "flat {flat_toe}, steep {steep_toe}");
 }

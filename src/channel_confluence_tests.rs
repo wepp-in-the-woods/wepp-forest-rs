@@ -1,4 +1,5 @@
 use super::*;
+const EPS: f32 = 1e-8; // Historical WSHCHR trace cutoff in m³/s.
 
 // Boundary hydrographs from b96bfced, 1986 days 1 and 2, replayed with
 // corrected parabolic WSHCHR celerity. Element 43 receives
@@ -90,7 +91,9 @@ fn subtle_shipowner_first_confluence() {
         )
         .unwrap();
     assert_eq!(first[N], flow[0]);
-    for (index, expected) in [(0, 0.000885487185), (4, 0.0016564139), (12, 0.00225049676)] {
+    // The fourth step now sees the rising inflows through step 4.
+    // Using the eventual peak here gave 0.0016564139 m³/s.
+    for (index, expected) in [(0, 0.000885487185), (4, 0.001712677), (12, 0.00225049676)] {
         assert!(
             (flow[index] - expected).abs() < 1e-8,
             "{index}: {}",
@@ -559,4 +562,80 @@ fn grand_lake_hourly_pulse_and_tributary() {
             }
         }
     }
+}
+
+#[test]
+fn a_future_pulse_cannot_change_the_accepted_prefix() {
+    for length in [894., 5000.] {
+        let g = Geometry {
+            length,
+            ..grand_lake()
+        };
+        for slot in [0, 2] {
+            let run = |last: f64| {
+                let mut hills: [Hill; 3] = Default::default();
+                let mut amounts = Box::new([[0.; 6]; N]);
+                amounts[0][0] = 600.;
+                amounts[N - 1][0] = last;
+                hills[slot].surface = (600. + last) as f32;
+                hills[slot].intervals = Some(amounts);
+                let mut r = Reach {
+                    interval: Some(Box::default()),
+                    ..Default::default()
+                };
+                let (q, vol, _) = r.route(&g, &hills, 0., 0.).unwrap();
+                let grid = r.interval.unwrap();
+                let total = 600. + last;
+                assert!(
+                    (f64::from(vol) + r.storage - total).abs() <= f64::from(f32::EPSILON) * total
+                );
+                (q, grid.storage)
+            };
+            let (q0, s0) = run(0.);
+            let (q1, s1) = run(1200.);
+            for i in 1..N {
+                assert_eq!(q0[i], q1[i], "step {i}, length {length}, slot {slot}");
+                assert_eq!(s0[i - 1], s1[i - 1]);
+            }
+        }
+    }
+}
+
+#[test]
+fn reference_expires_by_elapsed_steps_even_across_a_report() {
+    let mut history = Reference::default();
+    let mut q = history.next(2., 0., true);
+    assert_eq!(q, 1.);
+    for _ in 1..N {
+        q = history.next(0.25, q, false);
+        assert_eq!(q, 1.);
+    }
+    q = history.next(0.25, q, false);
+    assert_eq!(q, 0.125);
+    assert_eq!(history.next(0.25, q, false), 0.125);
+    for _ in 0..=N {
+        assert_eq!(history.next(0., q, false), q);
+    }
+    assert_eq!(history.next(0., q, true), 0.);
+    assert_eq!(history.next(0.125, 0., true), 0.0625);
+}
+
+#[test]
+fn a_representable_tail_survives_projection_onto_many_cells() {
+    // Grand Lake day 79. The uniform projection rounds to zero in each
+    // of 18 cells. Two complete endpoint volumes can still be reported.
+    let quantum = f64::from(f32::from_bits(1)) * f64::from(DT);
+    let mut r = Reach {
+        prev_ref: 0.00002439165,
+        nodes: vec![0.; 19],
+        storage: 2.5 * quantum,
+        ..Default::default()
+    };
+    let (q, _, _) = r.route(&grand_lake(), &Default::default(), 0., 0.).unwrap();
+    let export = q
+        .windows(2)
+        .map(|pair| 300. * (f64::from(pair[0]) + f64::from(pair[1])))
+        .sum::<f64>();
+    assert_eq!(export, 2. * quantum);
+    assert_eq!(r.storage, 0.5 * quantum);
 }

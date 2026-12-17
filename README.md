@@ -7,8 +7,9 @@ hourly water and sediment routing, and optional hillslope nutrient and
 pesticide transport. Channels can store deposited sediment and remobilize
 it during later flows.
 
-**1.0.0 candidate.** Review the [release notes and limitations](release/wepp_forest_rs_261215_release_notes.md)
-and [model comparisons](docs/replays/README.md) before interpreting results.
+**1.1.0 candidate.** Review the [midnight rollover comparisons](docs/work-packages/20261216_midnight_review/package.md)
+and [channel and furrow evidence](docs/work-packages/20261216_science_110/package.md).
+Regenerate hourly passes for 600 s timing. Furrow transport defaults to mixed.
 
 ## Run it
 

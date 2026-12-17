@@ -279,3 +279,33 @@ fn fixed_application_conflicting_with_a_timed_tail_fails_before_reporting() {
         String::from_utf8_lossy(&output.stderr).contains("fixed irrigation on simulation day 151")
     );
 }
+
+#[test]
+fn spatial_furrow_is_explicit_and_preserves_the_water_history() {
+    let schedule = "1 150 1\n1\n0.003 82800 86400";
+    let simulate = |extra| run("furrow", schedule, 1, extra, &[]);
+    let default = simulate("");
+    let mixed = simulate("furrow_transport = \"mixed\"");
+    assert!(mixed.status.success());
+    assert_eq!(default.stdout, mixed.stdout);
+    let (baseline, _) = read(default);
+    let (spatial, warning) = read(simulate("furrow_transport = \"spatial\""));
+    assert!(warning.contains("Experimental spatial"));
+    assert_eq!(spatial.len(), 365);
+    for (a, b) in baseline.iter().zip(&spatial) {
+        assert_eq!(a[4], b[4]);
+        assert_eq!(&a[22..], &b[22..]);
+    }
+    assert_ne!(baseline[149][17], spatial[149][17]);
+    assert!(spatial[150][17] > 0.);
+    assert_eq!(spatial[151][17], 0.);
+    assert!(!simulate("furrow_transport = \"bad\"").status.success());
+    let invalid = run(
+        "sprinkler",
+        "1 150 1\n1e-7 .02 1",
+        1,
+        "furrow_transport = \"spatial\"",
+        &[],
+    );
+    assert!(String::from_utf8_lossy(&invalid.stderr).contains("requires furrow irrigation"));
+}

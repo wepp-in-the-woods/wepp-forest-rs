@@ -9,7 +9,6 @@ import pyarrow.parquet as pq
 
 from grand_lake import read
 
-work = Path(sys.argv[1]).resolve()
 real, double = 2**-23, 2**-52
 
 
@@ -113,25 +112,27 @@ def compare(old, new, label):
               "max", j+1, a[j], b[j], "totals", math.fsum(a), math.fsum(b))
 
 
-for mode in ("default","average"):
-    for case in ("first","midnight"):
-        parent = work / "parent" / case / mode
-        old = (pq.read_table(parent/"interchange/chanwb.parquet").to_pylist(),
-               read(parent/"sediment_budget.csv"))
-        for run in ("same","revised"):
-            compare(old, audit(work/run/case/mode), run)
-    audit(work/"calendar"/mode)
-    for name in ("daily", "src3"):
-        rows = pq.read_table(work/name/mode/"interchange/chanwb.parquet").to_pylist()
-        assert len(rows) == 365
-        prior = 0.
-        errors = []
-        outputs = []
-        for j, r in enumerate(rows, 1):
-            assert (r["year"],r["julian"]) == (1,j)
-            i,o,s,l = (r[k+" (m^3)"] for k in ("Inflow", "Outflow", "Storage", "Loss"))
-            errors.append(prior+i-l-s-o)
-            outputs.append(o)
-            assert abs(errors[-1]) <= 144*real*(prior+i+abs(l)+s+o)+144*600*2**-149
-            prior = s
-        print(name,mode,"outflow m3",math.fsum(outputs),"largest residual",max(map(abs,errors)))
+if __name__ == "__main__":
+    work = Path(sys.argv[1]).resolve()
+    for mode in ("default","average"):
+        for case in ("first","midnight"):
+            parent = work / "parent" / case / mode
+            old = (pq.read_table(parent/"interchange/chanwb.parquet").to_pylist(),
+                   read(parent/"sediment_budget.csv"))
+            for run in ("same","revised"):
+                compare(old, audit(work/run/case/mode), run)
+        audit(work/"calendar"/mode)
+        for name in ("daily", "src3"):
+            rows = pq.read_table(work/name/mode/"interchange/chanwb.parquet").to_pylist()
+            assert len(rows) == 365
+            prior = 0.
+            errors = []
+            outputs = []
+            for j, r in enumerate(rows, 1):
+                assert (r["year"],r["julian"]) == (1,j)
+                i,o,s,l = (r[k+" (m^3)"] for k in ("Inflow", "Outflow", "Storage", "Loss"))
+                errors.append(prior+i-l-s-o)
+                outputs.append(o)
+                assert abs(errors[-1]) <= 144*real*(prior+i+abs(l)+s+o)+144*600*2**-149
+                prior = s
+            print(name,mode,"outflow m3",math.fsum(outputs),"largest residual",max(map(abs,errors)))

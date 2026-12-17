@@ -628,7 +628,16 @@ mod tests {
     }
     #[test]
     fn fixed_grid_pulse_carries_the_same_hydrograph_across_the_report_cut() {
-        // Equal input maxima in each wet block keep K,X and spacing fixed.
+        check_pulse(60.);
+    }
+
+    #[test]
+    fn rising_pulse_preserves_water_and_classes_across_a_midnight_regrid() {
+        check_pulse(1200.);
+    }
+
+    fn check_pulse(second: f64) {
+        // Exercise a fixed grid and an increase of reference flow at midnight.
         // Shift the cut inside a 1200 s pulse while preserving its support.
         let route = |g: &Geometry, first: usize| {
             let mut reach = Reach {
@@ -646,7 +655,7 @@ mod tests {
                 let mut rows = Box::new([[0.; 6]; N]);
                 for i in first..first + 2 {
                     if i / N == day {
-                        rows[i % N][0] = 60.;
+                        rows[i % N][0] = if i == first { 60. } else { second };
                         rows[i % N][1 + 4 * (i - first)] = 0.1;
                     }
                 }
