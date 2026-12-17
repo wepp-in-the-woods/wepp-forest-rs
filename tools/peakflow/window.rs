@@ -38,6 +38,13 @@ pub struct Peak {
 /// Sweep both sets of knots in order. Each cursor visits each flux once.
 pub fn rolling(fluxes: &[Flux]) -> Peak {
     let mut peak = Peak::default();
+    // Two prefix sums with at most n additions and two fractional
+    // endpoints. Compare against the running maximum, retaining the first
+    // start within its floating-point uncertainty on a flat peak.
+    let roundoff = 2.
+        * (fluxes.len() + 3) as f64
+        * f64::EPSILON
+        * fluxes.iter().map(|f| f.depth_m).sum::<f64>();
     for offset in [0., WINDOW] {
         let cumulative = || {
             let mut pending = fluxes.iter().peekable();
@@ -58,8 +65,13 @@ pub fn rolling(fluxes: &[Flux]) -> Peak {
         for knot in fluxes.iter().flat_map(|f| [f.start_s, f.end_s]) {
             let start_s = (knot - offset).clamp(0., DAY - WINDOW);
             let depth_m = right(start_s + WINDOW) - left(start_s);
-            if depth_m > peak.depth_m || (depth_m == peak.depth_m && start_s < peak.start_s) {
-                peak = Peak { depth_m, start_s };
+            if depth_m > peak.depth_m + roundoff
+                || (depth_m >= peak.depth_m - roundoff && start_s < peak.start_s)
+            {
+                peak.start_s = start_s;
+            }
+            if depth_m > peak.depth_m {
+                peak.depth_m = depth_m;
             }
         }
     }
@@ -85,6 +97,7 @@ mod tests {
         let p = rolling(&[pulse(86390., DAY, 1.)]);
         assert_eq!((p.depth_m, p.start_s), (1., DAY - WINDOW));
         assert_eq!(rolling(&[]).depth_m, 0.);
+        assert_eq!(rolling(&[pulse(0., 3600., 1. / 128.)]).start_s, 0.);
     }
     #[test]
     fn matches_independent_half_second_enumeration() {

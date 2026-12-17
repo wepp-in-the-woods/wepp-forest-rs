@@ -46,7 +46,15 @@ def configure(tree, refs):
     (folder / "families.rs").write_text("\n".join(lines + ["];"]))
     file = src / "erosion.rs"
     code = file.read_text()
+    # Keep the original solve call sites on the original runoff operand.
+    # Diagnostic calls pass local excess independently of outlet water.
+    signature = code[code.index("fn solve("):code.index("    let surface = &day.surface;", code.index("fn solve("))]
+    adapter = signature.replace("fn solve(", "fn solve_generated(").replace(
+        "    step: Quantum<'_>,", "    step: Quantum<'_>,\n    generated: f32,")
     for before, after in (
+        (signature, signature + "    let generated = step.runoff;\n"
+         "    solve_generated(plane, soil, ini, day, inflow, incoming_load, top_width, boundary, step, generated)\n}\n" + adapter),
+        ("runoff.into(),\n        intensity.effdrr_s,", "generated.into(),\n        intensity.effdrr_s,"),
         ("pub(super) struct Diagnostic {",
          '#[path = "experiment/mod.rs"] mod experiment;\npub(super) struct Diagnostic {\n    trials: Csv,'),
         ("outlet: breakpoint.then", "trials: experiment::open()?,\n            outlet: breakpoint.then"),

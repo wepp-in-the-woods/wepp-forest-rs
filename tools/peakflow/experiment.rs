@@ -1,7 +1,7 @@
 //! Compiled only in a manual scratch copy of continuous::erosion.
 use super::{
     Csv, DiagResult, InitialCroplandData, Quantum, SlopeOfe, SoilOfe, diagnostic_clock, factors,
-    solve,
+    solve_generated,
 };
 use std::io::Write;
 use std::time::Instant;
@@ -17,7 +17,7 @@ pub(super) fn open() -> Result<Csv, std::io::Error> {
     let mut out = Csv::new(std::fs::File::create_new("candidates.csv")?);
     writeln!(
         out,
-        "year,julian_day,ofe,candidate,source_mm,return_mm,native_export_kg_m,out_mm,storage_mm,residual_mm,peak_mm_h,start_s,aligned_mm_h,hourly_mm_h,step_mm_h,last_input_s,tail_mm,export_kg_m,detachment_kg_m,deposition_kg_m,steps,rejected,solves,active_bins,gaps,route_ns,erosion_ns"
+        "year,julian_day,ofe,candidate,source_mm,return_mm,native_export_kg_m,out_mm,storage_mm,residual_mm,peak_mm_h,start_s,aligned_mm_h,hourly_mm_h,step_mm_h,last_input_s,tail_mm,export_kg_m,detachment_kg_m,deposition_kg_m,steps,rejected,solves,active_bins,gaps,route_ns,erosion_ns,sediment_ok"
     )?;
     Ok(out)
 }
@@ -226,34 +226,38 @@ impl Trial<'_> {
         {
             return Err("invalid erosion clock".into());
         }
-        let liquid: Vec<_> = self
-            .input
-            .rain_m
-            .iter()
-            .enumerate()
-            .filter(|(_, d)| **d > 0.)
-            .map(|(i, &depth_m)| Flux {
-                start_s: i as f64 * 60.,
-                end_s: (i + 1) as f64 * 60.,
-                depth_m,
-            })
-            .collect();
+        let minute_flux = |depths: &[f64]| -> Vec<Flux> {
+            depths
+                .iter()
+                .enumerate()
+                .filter(|(_, d)| **d > 0.)
+                .map(|(i, &depth_m)| Flux {
+                    start_s: i as f64 * 60.,
+                    end_s: (i + 1) as f64 * 60.,
+                    depth_m,
+                })
+                .collect()
+        };
+        let liquid = minute_flux(self.input.rain_m);
+        let generated = minute_flux(self.input.excess_m);
+        let mut success = true;
         let mut width = self.day.surface.rill_width_m;
         let mut upper = self.upper;
         let (mut mass, mut det, mut dep, mut calls) = (0., 0., 0., 0);
         let mut activity = [false; 288];
         let mut begin = 0.;
-        for ((&end, run), rain) in ends
+        for (((&end, run), rain), local) in ends
             .iter()
             .zip(integrate(flux, &ends))
             .zip(integrate(&liquid, &ends))
+            .zip(integrate(&generated, &ends))
         {
             let dt = end - begin;
             if run > 0. {
                 let mut rows = [crate::event::Row::default(); 2];
                 rows[0].rainfall_rate = (rain / dt) as f32;
                 rows[1].time = dt as f32;
-                rows[1].excess = run as f32;
+                rows[1].excess = local as f32;
                 let q = Quantum {
                     runoff: run as f32,
                     duration: dt as f32,
@@ -263,7 +267,7 @@ impl Trial<'_> {
                     length: self.plane.slplen as f32,
                 };
                 let mut boundary = None;
-                let (next, export) = solve(
+                let result = solve_generated(
                     self.plane,
                     self.soil,
                     self.ini,
@@ -273,11 +277,30 @@ impl Trial<'_> {
                     &mut upper,
                     &mut boundary,
                     q,
-                )
-                .map_err(|e| format!("[{begin},{end}) s, {run} m: {e}"))?;
-                let b = boundary.ok_or("missing sediment flux")?;
-                width = next;
+                    local as f32,
+                );
                 calls += 1;
+                let (next, export, b) = match (result, boundary) {
+                    (Ok((next, export)), Some(b))
+                        if [export, b.det, b.dep]
+                            .iter()
+                            .all(|v| v.is_finite() && *v >= 0.) =>
+                    {
+                        (next, export, b)
+                    }
+                    (result, _) => {
+                        let why = result
+                            .err()
+                            .map_or("invalid sediment result".to_owned(), |e| e.to_string());
+                        eprintln!(
+                            "SEDIMENT_HOLD,{},{},1,{name},{begin},{end},{run},{local},{why}",
+                            self.year, self.j
+                        );
+                        success = false;
+                        break;
+                    }
+                };
+                width = next;
                 mass += export;
                 det += b.det / self.plane.fwidth;
                 dep += b.dep / self.plane.fwidth;
@@ -297,9 +320,19 @@ impl Trial<'_> {
         if ![mass, det, dep].iter().all(|v| v.is_finite() && *v >= 0.) {
             return Err("invalid sediment".into());
         }
+        let sediment = if success {
+            format!("{mass},{det},{dep}")
+        } else {
+            ",,".into()
+        };
+        let counts = if success {
+            format!("{active},{gaps}")
+        } else {
+            ",".into()
+        };
         writeln!(
             out,
-            "{},{},1,{name},{},{},{},{},{storage},{balance},{},{},{},{},{},{last},{},{mass},{det},{dep},{},{},{calls},{active},{gaps},{ns},{elapsed}",
+            "{},{},1,{name},{},{},{},{},{storage},{balance},{},{},{},{},{},{last},{},{sediment},{},{},{calls},{counts},{ns},{elapsed},{success}",
             self.year,
             self.j,
             source * 1000.,
