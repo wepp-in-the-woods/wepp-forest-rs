@@ -1,11 +1,20 @@
 # Development infrastructure
 
 **Keep untrusted code off local machines.** This repository is public.
-Use the [GitHub-hosted workflow](../.github/workflows/build.yml) for pull
-requests, pushes to `main` and `build/**`, release qualification and the
-cross-platform comparison. A queued macOS job can be retried after a runner
-timeout. Check its annotations first. Do not change a pull request to target
-a local host to get around a queue.
+Keep pull requests and release qualification on GitHub-hosted runners.
+
+[Routine CI](../.github/workflows/ci.yml) runs one Linux job on pull
+requests and pushes to `main`. It checks Rust formatting, runs the locked
+workspace tests and reuses the resulting executable for the Python tests.
+Markdown, documentation images and PDFs, and dated release reports alone
+skip the job. The release checklist and summary template still trigger CI,
+as do test inputs under `docs/work-packages`.
+
+[Native builds](../.github/workflows/build.yml) run only on pushes to
+`build/**` or manual dispatch. Use the [release guide](../release/README.md#native-build-and-comparison)
+to qualify a candidate across Linux, Windows and Apple Silicon. If a macOS
+job times out in the queue, check its annotations and retry on GitHub.
+Keep local hosts out of the pull request workflow.
 
 The optional [Admin native check](../.github/workflows/trusted-native.yml)
 runs the locked workspace tests and a release build for one target. It is
