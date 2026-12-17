@@ -70,7 +70,7 @@ def cargo_binary(source, target, name):
     raise ValueError(f"Cargo did not report an executable for {name}")
 
 
-def build(revision):
+def build(revision, configure=None):
     """Reconstruct the scratch inputs each time. Cargo can reuse identical builds."""
     BUILD.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
@@ -90,6 +90,8 @@ def build(revision):
         driver = tree / "src/bin/subhourly.rs"
         driver.parent.mkdir(exist_ok=True)
         driver.write_bytes((PROBE / "main.rs").read_bytes())
+        if configure is not None:
+            configure(tree)
         source = cache_source(tree)
     binary = cargo_binary(source, source.parent / "target", "subhourly")
     return binary, source.parent.name
