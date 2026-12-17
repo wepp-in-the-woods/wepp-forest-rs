@@ -114,13 +114,13 @@ Nearly all of the day’s 58.52 mm of runoff had first soaked into the ground. T
 
 \subsubsection*{What had already changed by WQbeta6}
 
-In the April 2026 version, peak runoff exceeded peak rain on 2,007 of 46,745 simulated hillside days examined. All 2,007 had soil return assigned to short periods of rainfall excess. An October correction separated direct runoff from soil return on this type of slope. WQbeta6 already included that correction. Its peak for the day shown above was 4.99 mm/h.
+In Forest 260430, peak runoff exceeded peak rain on 2,007 of 46,745 simulated hillside days examined. All 2,007 had soil return assigned to short periods of rainfall excess. An October correction separated direct runoff from soil return on this type of slope. WQbeta6 already included that correction. Its peak for the day shown above was 4.99 mm/h.
 
 Direct runoff can peak during the rain and water can rise from the soil hours later. Adding the two maxima assumes they coincide. Spreading water entering the soil evenly over a day can also hide a surge. We needed to track both sources on the same clock.
 
 Rust follows both sources by hour and chooses the largest combined hourly mean. In this example the peak rose to 26.59 mm/h. On another hillside with runoff entirely from the storm, the peak fell from 125.32 to 65.00 mm/h.
 
-\trace{Disturbed forest study \refid{D076}, \refid{D077} and \refid{D080}. The April comparison used Forest 260430 and 60 slopes with the same weather. We counted days with positive rain and runoff peaks and no modeled melt in Rust. We replayed 2000--2099 on slopes 93 and 44 with WQbeta6 and Rust 1.0.0. Neither storm has a measured peak.}
+\trace{Disturbed forest study \refid{D076}, \refid{D077} and \refid{D080}. We compared 60 slopes under the same weather in Forest 260430. We counted days with positive rain and runoff peaks and no modeled melt in Rust. We replayed 2000--2099 on slopes 93 and 44 with WQbeta6 and Rust 1.0.0. Neither storm has a measured peak.}
 
 \clearpage
 \subsection*{Following the water hour by hour}

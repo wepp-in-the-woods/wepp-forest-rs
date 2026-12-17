@@ -2,7 +2,7 @@
 
 **Draft 0.4 · December 17, 2026 UTC** · [Reader PDF](wepp_forest_rs_261215_release-notes-r0.4-draft.pdf) · [Draft manifest](publication-manifest.json)
 
-The review copy has SHA-256 `3a7a315800bfcd0ca4a610504e1c05b98431344b45fa5f01d40ace547675181a`. This digest identifies a draft. Approval, issue, binary publication and deployment remain separate decisions.
+The review copy has SHA-256 `bc7f5c0c2c49108836df75aa78dec7a33f38f6fe4c7d6033d5db21cb3ecdf0d1`. This digest identifies a draft. Approval, issue, binary publication and deployment remain separate decisions.
 
 ## Identity and coverage
 

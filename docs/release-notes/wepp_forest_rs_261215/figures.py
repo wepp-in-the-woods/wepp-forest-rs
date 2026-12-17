@@ -443,7 +443,7 @@ def hill_comparisons():
     )
     comparison(
         "compression",
-        ["April 2026", "WQbeta6", "Rust 1.0.0"],
+        ["260430", "WQbeta6", "Rust 1.0.0"],
         [
             (
                 title,
