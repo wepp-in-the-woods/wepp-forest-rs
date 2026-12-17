@@ -34,17 +34,17 @@ H032,different,src/continuous/parquet.rs:279,Both component depths occupy named 
 H033,different,src/pass_boundary.rs:54,Rust reads a binary hillslope identifier and validates it against the requested ID. It has no fixed-width text field for the pass number.
 H034,different,src/pass_boundary.rs:50,Rust checks the expected hillslope identifier during binary decoding. Neither of the two Forest text layouts is parsed by this path.
 H035,retained,src/channel.rs:2412,Both exclude the endpoint 1.84866 from the descending table lookup. Rust sediment_section enters that lookup only above the final G entry.
-H036,unverified,src/channel.rs:371,"Rust bounds the segment count before integer conversion as WSHCHR does. The separate convergence, sediment and crop validation changes were not all established."
+H036,component-review,src/continuous/annual.rs:187,"The routing count, initial depth and iteration bounds carry over. The deposition rule differs. On the barley input the beta rejected zero height and Rust completed the year. See crop_height.csv. See components.csv."
 H037,different,src/continuous/mod.rs:1958,Beta IRS converts the effective length to a fraction of total length before reporting peaks. Rust scales actual hourly peaks by local length over profile length and uses separate contour forcing for daily peaks.
 H038,retained,third_party/openwepp/erosion/erosion_continuity.rs:2436,Both PARAM and the Rust continuity calculation guard the inner shear ratio and bound the signed reciprocal when adjacent shear terms coincide.
 H039,different,src/continuous/frost.rs:649,Rust checks the layer index and bounds the selected heat cell in a flattened profile. It relies on subdivision counts supplied at construction instead of repeating all LOCATE checks.
-H040,unverified,src/continuous/frost.rs:756,Rust advances the freezing front over a cell slice. Correspondence with every beta layer boundary and invalid heat or water fallback is unconfirmed.
-H041,unverified,src/channel.rs:375,Rust guards the routing weight denominator and handles sediment limits in the channel solver. The bundled WSHDRV phosphorus allocation is outside Rust channel routing.
+H040,component-review,src/continuous/frost.rs:509,"Both constrain the freezing front. The Rust cell layout, resistance calculation and validation differ. A bounds check cannot establish that all heat and water terms agree. See components.csv."
+H041,component-review,src/channel.rs:375,"Both protect the routing weight and several deposition divisions. The small flow, width and spacing treatments differ. The beta phosphorus share is outside Rust watershed support. See components.csv."
 H042,outside,src/channel_tc.rs:22,The end-of-run rise-time average from the Forest combined transfer file is absent from the Rust channel timing calculation.
 H043,outside,-,The temporary limit of 20 was superseded by the beta management dimensions of 32.
 H044,retained,src/continuous/frost.rs:2802,Both SAXFUN and the Rust conductivity and potential methods handle negligible porosity and the dry limit before taking powers of moisture.
 H045,retained,src/continuous/soil.rs:106,Both PERC and BottomBoundary return zero conductivity before evaluating bedrock resistance if either material blocks drainage.
-H046,unverified,src/continuous/mod.rs:2059,Rust bounds storm duration for the event travel time. The gradient and negligible volume fallbacks have not both been established.
+H046,component-review,src/continuous/mod.rs:2062,Both bound storm duration. Rust corrects local slopes before averaging and handles low volume in the event writer. The divisor and peak scaling checks differ. See components.csv.
 H047,different,src/continuous/soil.rs:377,Rust gives zero drainage coefficient at coincident rocky soil limits but rejects other invalid storage combinations during profile construction. Hourly Forest falls back to zero more broadly.
 H048,different,src/continuous/soil.rs:378,Daily Rust shares the checked layer constructor with hourly runs. Invalid storage outside the coincident rocky soil limits stops construction instead of continuing with zero as in WATBAL.
 H049,different,src/pass_boundary.rs:50,Rust validates each binary shard against its expected hillslope identifier and propagates read errors. The former fixed-format text header and Fortran unit diagnostic do not apply.
@@ -53,19 +53,19 @@ H051,outside,-,The observe flag controlled Forest diagnostic writes and has no r
 H052,retained,src/continuous/mod.rs:1843,Both climate readers apply the Gregorian century rule. The later sequence checks supersede the interim tolerance for extra dates.
 H053,outside,-,This repaired truncation at the Fortran fixed-form column limit. The source layout issue does not apply to Rust.
 H054,different,src/continuous/winter.rs:141,Rust bounds hourly melt energy at zero before releasing water from the pack. Forest WINTER reconciles negative hours against a signed daily total.
-H055,unverified,src/continuous/tillage.rs:191,"Rust blends roughness using disturbance with a minimum roughness. The combined changes to excess horizons, management limits and report precision lack a single confirmed match."
+H055,component-review,third_party/openwepp/crates/openwepp-input-contract/src/parsers/soil.rs:666,The soil reader and reporting paths differ. Both completed 23 horizons. With 24 the beta rejected the count and Rust completed five years. The historical discard behavior was superseded. See components.csv.
 H056,different,src/continuous/parquet.rs:147,"Rust checks the element number before writing a typed integer to Parquet, avoiding fixed text widths. Binary metadata was a separate build change."
 H057,retained,src/channel.rs:124,Both CHRQIN and Rust include partial rectangular intervals and normalize point samples by the contributing times. Reach routing adds local water to the side volume.
 H058,different,src/continuous/hourly.rs:299,Rust takes the peak of combined hourly direct and return volumes. The beta mixes separately estimated components for eligible events.
 H059,different,src/continuous/mod.rs:2069,Rust normally transfers hourly water and sediment together and keeps reach endpoints across days. The optional Forest source layout preserves separate component weights.
 H060,retained,src/channel.rs:147,Both CHRQIN and Rust point sampling remove the opening sample from the normalization only when sampling starts at time zero.
 H061,retained,src/pass_store.rs:328,Both validate dates against the expected calendar. Rust checks each binary transfer day against climate dates and rejects skipped or truncated climate sequences in continuous/mod.rs.
-H062,unverified,src/channel.rs:114,"Rust rejects invalid event durations and weights partial intervals. The bundled whole-slope withdrawal, groundwater and wet-reach conditions have not all been matched."
+H062,component-review,src/continuous/soil.rs:581,Both use whole-slope initial groundwater and partial routing intervals. Rust divides a negative hourly input between two layers. The beta limits withdrawals by donor stock. The paired hourly runs never exercised this branch. See components.csv.
 H063,retained,src/channel.rs:455,Both MC4 paths integrate outlet samples with the opening and closing half intervals. Rust also includes local side water and retains a reference flow while the reach remains wet.
 H064,retained,src/continuous/channel_water.rs:602,Forest clears reused runoff slots for each receiving channel. Rust initializes local and routed water to zero at each step while keeping channel state.
 H065,different,src/continuous/mod.rs:1549,Rust passes hourly water totals by default and can supply separate return volume and weights in Forest source mode. This avoids relying on the late-event marker alone.
 H066,outside,-,The fixed year and plant arrays and platform-specific Fortran compilation choices are outside the Rust build and storage model.
-H067,unverified,src/continuous/plant.rs:162,"Rust sums full rooted layers and the rooted fraction of the last layer. The other return timing, evaporation and report formatting changes have not all been matched."
+H067,component-review,src/continuous/mod.rs:1358,"Both use local input and area-scaled hourly return in the water calculation, then draw from the rooted profile. Rust numeric peak output replaces a fixed-width report. See components.csv."
 H068,different,src/continuous/mod.rs:1540,Rust uses current hourly discharges for shear and sediment and keeps an equivalent rectangular duration only for reports. Forest routes erosion by event.
 H069,retained,src/channel.rs:2749,Both CHNRT and Rust separate head and side particle masses using the actual sources. The Rust constant flow test checks capacity crossings and settling limits.
 H070,retained,src/lib.rs:16,Rust yalin_factor serves hillslope and channel calculations. Like Forest YALINF it uses a series near critical shear with a zero limit.
@@ -78,7 +78,7 @@ H076,retained,src/continuous/soil.rs:416,Rust stores field capacity and the perc
 H077,retained,third_party/openwepp/crates/openwepp-input-contract/src/parsers/soil.rs:814,Both parse all seven format 9005 fields including texture and conductivity limits. Rust rap.rs checks six ordered cover rows per element against the simulation calendar.
 H078,outside,-,The eleven-horizon trial was superseded by a beta limit of 23 input horizons. The later profile rules govern the comparison.
 H079,different,src/pass_boundary.rs:36,Rust sizes the structure parser from the supplied hillslope count and counted structure rows. This avoids writing into a fixed channel array before testing the beta capacity.
-H080,unverified,src/pass_boundary.rs:64,"Rust removes common-year padding and uses per-element chemistry states in continuous/wq. Equivalence across the combined harvest, export, area and input validation changes remains unconfirmed."
+H080,component-review,src/pass_store.rs:328,"All five routes kept the calendar and the five storm peaks through a common year and leap year. Area, harvest and compound handling have separate evidence. Soil-layer and transfer rules differ. See components.csv."
 H081,retained,src/pass_boundary.rs:64,Both binary transfer readers distinguish Gregorian leap years from common years when skipping slot 366. Rust writes the extra slot only as padding in common years.
 H082,different,src/continuous/wq/input.rs:399,Both load a crop mapping before daily calculations. Rust rejects duplicate names to require an unambiguous lookup while Forest keeps the first match.
 H083,retained,src/continuous/wq/input.rs:302,Both validate calendar dates and operation types before scheduling. Rust atmosphere also checks record lengths and numeric fields before simulation.
@@ -113,7 +113,7 @@ H091,retained,src/continuous/wq/reaction.rs:497,Both reach full nitrification re
 027,different,src/channel.rs:1142,Beta clears the groundwater field before reporting. Rust passes admitted_base from channel_baseflow to the balance record where groundwater first joins the network.
 031,different,src/channel.rs:151,Rust falls back to interval integration if point samples have negligible volume or their scale would overflow. The unresolved point peak test checks volume in the source interval.
 068,outside,src/interchange/loss.rs:371,The Rust watershed LOSS summary reports annual and average water and sediment quantities. It omits the beta ENDCHN storm and outlet event counts.
-145,outside,src/channel.rs:413,"Forest repaired its endpoint weighting after the Rust build. Rust uses hourly head means and normally side means as endpoints. Qualification L01 recorded a day-one Grand Lake residual of −279.35 m³. Follow-up L03 traced this to treating interval means as endpoints."
+145,outside,src/channel.rs:413,Forest repaired its endpoint weighting after the Rust build. Rust uses hourly head means and normally side means as endpoints. Qualification L01 recorded a day-one Grand Lake residual of −279.35 m³. Follow-up L03 traced this to treating interval means as endpoints.
 002,retained,src/infiltration.rs:19,Both ponded Green–Ampt solvers use a small-depth series and relative convergence in double precision. The frozen ponding test checks the resulting rate against endpoint capacities.
 056,different,src/continuous/mod.rs:871,Rust calls storm_percolation before winter processing each day. It takes the minimum across current layer conductivities so a stale beta SSCMIN cannot carry over.
 069,verified-change,src/continuous/soil.rs:102,Hoytville V2006.2 hourly controls varied only the bed conductivity. Beta tile totals stayed at 2.53 mm. Rust responded to the bed value. The daily control responds in both builds.
@@ -133,8 +133,8 @@ H091,retained,src/continuous/wq/reaction.rs:497,Both reach full nitrification re
 004,retained,src/continuous/wq/reaction.rs:302,"Both charge silage removal to plant nitrogen and phosphorus. Rust harvest_nutrient uses the harvested biomass share, with equal-donor tests for grain and silage."
 006,retained,src/continuous/wq/reaction.rs:120,"Rust uptake credits previous withdrawals against cumulative nitrate demand. The temperature calculation at line 160 also retains fractional residue cover, as in the beta."
 007,retained,src/continuous/wq/reaction.rs:333,Both apply the 1.5-fold phosphorus allowance to the profile deficit once. Rust uptake subtracts the amount taken above each layer from its cumulative request.
-109,verified-change,src/continuous/wq/mod.rs:448,"On wq/control, element 1, species 3 opened 1 January 2005 at 7.01363 kg/ha in the beta and 4 kg/ha in Rust. The Rust initializer reads soil_kg_ha directly, avoiding the beta’s second conversion."
-110,verified-change,src/continuous/wq/reaction.rs:569,On wq/zero_organic_n the beta stopped with a floating-point exception in computeNutrientMineralization. Rust mineralize_humus returns zero phosphorus release when organic nitrogen is empty and the full run completed.
+109,verified-change,src/continuous/wq/mod.rs:448,"On wq/control, element 1, species 3 opened 1 January 2005 at 7.01363 kg/ha in the beta and 4 kg/ha in Rust. The Rust initializer reads soil_kg_ha directly, avoiding the beta’s conversion of a supplied mass as if it were a concentration."
+110,verified-change,src/continuous/wq/reaction.rs:569,"The zero-organic-N test sets only the top layer to zero. The beta stopped at the mineralization division. Rust limits phosphorus release to zero for that layer and completed 1,095 days."
 111,different,src/continuous/wq/reaction.rs:326,"The beta reset stress after the calendar harvest date. Rust bases demand on live biomass and applies the prior nutrient limit to growth, covered by the autumn wheat test."
 112,different,src/continuous/wq/reaction.rs:506,"The beta supplied rain to chemistry after winter processing. Rust uses new precipitation for wet nitrogen input, stores nitrogen in each element’s snow and releases the liquid share."
 010,different,src/channel.rs:2924,"For a class entering below capacity, Rust sediment_step carries the incoming load and adds lateral supply before calculating where deposition begins. Beta CASE12 lacks this separate branch."
@@ -266,7 +266,7 @@ T026,outside,-,Reconstructing nitrate concentrations with an assumed rainfall co
 T027,outside,-,The registered Palouse and Cook Farm runs extend Forest regression coverage.
 T028,outside,-,"This updates regression drivers, inputs and watchlist coverage without changing the model."
 T029,outside,-,The roads test now compares at the coarser report precision. It does not change a runoff calculation.
-N001,unverified,src/continuous/soil.rs:258,Rust consumes horizon thickness until each calculation cell fills or the input ends. No failing profile establishes which historical drainage behavior this should reproduce.
+N001,component-review,src/continuous/soil.rs:258,The early input limit is absent. Both releases respond below the former restrictive-bed minimum. Rust checks available horizons as it fills each cell. The 2020 change remains a possible defect with no original failing profile. See components.csv.
 N002,different,src/continuous/soil.rs:560,"Rust applies a maximum to the adjusted conductivity and the supplied floor, which leaves nonnegative values unchanged for zero or the missing-value sentinel. Forest explicitly tests for a positive floor."
 N003,outside,-,Only a comment changed in the Forest transfer reader.
 N004,outside,-,The conflicting surface calculation and path length trial was undone by N007.

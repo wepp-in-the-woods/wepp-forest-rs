@@ -212,7 +212,7 @@ def controls(pdf):
         )
     finish(
         pdf,
-        "The input specifies 1 kg/ha on leaves and 1 in each of three soil layers.\nRust starts with all 4 kg/ha. The beta converts the soil amount twice.",
+        "The input specifies 1 kg/ha on leaves and 1 in each of three soil layers.\nRust starts at 4 kg/ha. The beta treats the soil mass as a concentration.",
         "Ledger 066 and 109  ·  water.csv and chemistry.csv. Runs include sensitivity tests with shared inputs.\nSix other cases finished only in Rust. Two stopped in both programs. All eight remain in panel.csv.",
     )
 
@@ -239,7 +239,9 @@ def decisions(pdf):
         10.2,
         muted,
     )
-    ax = panel(0.397, "Furrow irrigation   /   Would the model water on day 169?", 0.16)
+    ax = panel(
+        0.397, "LaCrosse, Washington   /   Year 1, day 169 of the furrow test", 0.16
+    )
     for i, v in enumerate(versions):
         series = [
             (100 * float(r["threshold"]), float(r["day169_mm"]))
@@ -249,7 +251,7 @@ def decisions(pdf):
         last = max(t for t, m in series if m)
         ax.plot([28, last], [1 - i] * 2, lw=8, c=colors[i], solid_capstyle="butt")
         ax.text(
-            last - 0.045,
+            last - 0.105 if i else last - 0.045,
             1 - i + 0.16,
             f"{last:.2f}%",
             color=colors[i],
@@ -266,8 +268,8 @@ def decisions(pdf):
     ax.set_yticks([1, 0], ["Beta", "Rust"])
     finish(
         pdf,
-        "The bars end at the highest depletion setting that still triggered watering.\nAt 30%, Rust applied 40.16 mm on day 169. The beta applied 41.00 on day 170.",
-        "Ledger 069  ·  water.csv, threshold.csv and focus.csv. The lower chart enlarges the 28–30.5% range.\nAll 551 settings per program had identical prior days within each version. Neither site has a gauge here.",
+        "The bars end at the highest soil depletion setting that triggered watering.\nAt 30%, Rust applied 40.16 mm on day 169. The beta applied 41.00 on day 170.",
+        "Ledger 069  ·  water.csv, threshold.csv and focus.csv. The lower chart enlarges the 28–30.5% range.\nAll 551 settings per program had identical prior days within each version. These are model tests.",
     )
 
 
@@ -275,8 +277,8 @@ def gauges(pdf):
     page(
         3,
         "streamflow",
-        "Both versions missed large floods",
-        "Over several years, simulated volumes at both gauges were within 6% of the measured\ntotals. The daily averages below show how much the differences grew during floods.",
+        "Both versions underestimated flood flows",
+        "The two models often overlap. Both came within 6% of the multi-year gauge totals\nincluding estimated days. Without those days, Rust was 7.2% low at Blackwood.",
         "Gauge",
     )
     for i, (site, layout, caption) in enumerate(
@@ -315,8 +317,8 @@ def gauges(pdf):
         ax.margins(x=0.025)
     finish(
         pdf,
-        "On March 8 the Blackwood gauge averaged 26.1 m³/s. The beta gave 3.9\nand Rust gave 3.6. Both models also missed Cedar’s high flow on November 25.",
-        "floods.csv and gauge.csv  ·  Previously fitted inputs. Blackwood uses 15% more precipitation and paired\nRust passes. Cedar uses a 2 °C cooling adjustment and the Forest layout. These are daily means.",
+        "On March 8, Blackwood averaged 26.1 m³/s against 3.9 and 3.6 simulated.\nOn November 25, Cedar averaged 42.8 m³/s against 28.5 and 28.1 simulated.",
+        "floods.csv and gauge.csv  ·  Previously fitted inputs. Blackwood uses 15% more precipitation and paired\nRust passes. Cedar uses a −2 °C rain–snow threshold and the Forest layout. Flows are daily means.",
     )
 
 
@@ -325,8 +327,8 @@ def soil(pdf):
         4,
         "sediment",
         "Soil loss can change in either direction",
-        "In two loam examples, Rust produced more runoff and carried less soil off the slope.\nIn the severely burned clay loam example, it carried more soil.",
-        "Gauge estimate  ·  Blackwood",
+        "In two loam examples, Rust produced more runoff and carried less soil off the slope.\nWith the severe-fire settings for clay loam, Rust carried more soil.",
+        "Suspended load  ·  gauge",
     )
     ax = panel(
         0.729,
@@ -344,11 +346,15 @@ def soil(pdf):
     text(
         0.075,
         0.475,
-        "These three-year totals use only dates in the beta’s slope report. Rust recorded no\nadditional export on other dates for these examples. The soils have no field target here.",
+        "We varied the soil settings for forest and fire, keeping weather, slope and vegetation\nmanagement fixed. Totals cover 2020–22. No field measurements enter this test.",
         10.2,
         muted,
     )
-    ax = panel(0.397, "Blackwood   /   Sediment passing the outlet, metric tons", 0.163)
+    ax = panel(
+        0.397,
+        "Blackwood   /   Total modeled export and suspended load, metric tons",
+        0.163,
+    )
     groups = [
         select(data["events"], event=k)
         for k in ["two_largest", "other_events", "outside"]
@@ -402,44 +408,39 @@ def washington(pdf):
         "When did the gap develop?   /   Modeled nitrate in the full 1.8 m, kg N/ha",
         0.16,
     )
-    times = ["2023-04-19", "2023-08-15", "2024-04-15"]
-    key = [dt.date.fromisoformat(t) for t in times]
-    for j, v in enumerate(versions):
-        vals = [
-            float(
-                select(data["wilke"], version=v, quantity=t + "_profile_nitrate")[
-                    "kg_N_ha"
-                ]
-            )
-            for t in times
-        ]
+    daily = data["wilke_daily"]
+    dates = [dt.date.fromisoformat(r["date"]) for r in daily]
+    for i, ver in enumerate(versions):
         ax.plot(
-            key,
-            vals,
-            c=colors[j],
-            lw=1.6,
-            ls="--",
-            marker="o" if j else "s",
-            markersize=7,
+            dates,
+            [float(r[ver + "_nitrate_kg_N_ha"]) for r in daily],
+            color=colors[i],
+            lw=1.9,
+            ls="--" if i else "-",
         )
-        for x, y in zip(key, vals, strict=True):
-            ax.annotate(
-                f"{y:.1f}",
-                (x, y),
-                xytext=(0, -14 if j else 8),
-                textcoords="offset points",
-                ha="center",
-                fontsize=9,
-                color=colors[j],
-                weight="bold",
-            )
-    ax.set_ylim(36, 73)
-    ax.margins(x=0.12)
-    ax.set_xticks(key, ["April 2023", "Harvest  ·  Aug 2023", "April 2024"])
+    harvest = dt.date(2023, 8, 15)
+    ax.axvline(harvest, ls=":", lw=1, color=muted)
+    ax.set_ylim(0, 170)
+    ax.set_yticks([0, 50, 100, 150])
+    ax.set_xlim(dates[0], dates[-1])
+    ax.set_xticks(
+        [dates[0], harvest, dt.date(2023, 11, 15), dates[-1]],
+        ["Apr 19, 2023", "Aug 15", "Nov 15", "Apr 15, 2024"],
+    )
+    ax.text(
+        harvest,
+        144,
+        "  Harvest",
+        ha="left",
+        va="top",
+        color=ink,
+        fontsize=9,
+        weight="bold",
+    )
     finish(
         pdf,
-        "At harvest the gap was below 1 kg/ha across all layers. By April it was\n19 kg/ha. Both programs balanced nitrogen across their own reported pools.",
-        "fields.csv and wilke.csv  ·  The first chart uses the sampled depth. The second includes deeper soil.\nLines connect three model snapshots. The beta study used the first April soil test to set starting conditions.",
+        "At harvest, the full soil profile differed by 0.84 kg N/ha. A month later,\nthe gap reached 12.44 kg N/ha. By April it was 19.35 kg N/ha.",
+        "fields.csv and wilke_daily.csv  ·  The upper chart uses the sampled depth. The lower one includes deeper\nsoil and shows all 363 daily values. Both versions peaked near 146 kg N/ha after spring fertilization.",
     )
 
 
@@ -448,7 +449,7 @@ def transfer(pdf):
         6,
         "cropping systems",
         "Do the soil results carry over?",
-        "We repeated two longer wheat rotations near Pullman, Washington, and a one-year\nIndian Head test. The programs also disagreed about nitrogen left in those soils.",
+        "At Pullman we ran the same 30-year wheat and pea rotation with two sets of fertilizer,\ncrop growth and nitrogen settings. Both gave much lower soil nitrate in Rust.",
     )
     ax = panel(0.729, "Pullman   /   Median March nitrate to 1.5 m, kg N/ha", 0.201)
     ref = select(table("references.csv"), site="pullman")
@@ -459,7 +460,7 @@ def transfer(pdf):
             fields("pullman-" + name, "median_nitrate_to_1500mm", "March")
             for name in ("stock", "soiln")
         ],
-        ["Stock calculation", "Linear SoilN calculation"],
+        ["Stock scenario", "Linear SoilN scenario"],
         1,
         limit=160,
     )
@@ -469,11 +470,11 @@ def transfer(pdf):
     text(
         0.075,
         0.479,
-        "These are five March samples per setting, late in each rotation. Nearby studies give\na useful range for comparison. They did not measure these exact fields and dates.",
+        "Each bar shows the middle of five March 15 values from the later years of the rotation.\nThe shaded range comes from nearby studies on other fields.",
         10.2,
         muted,
     )
-    ax = panel(0.395, "Indian Head   /   Modeled nitrate to 1 m, kg N/ha", 0.16)
+    ax = panel(0.395, "Indian Head, 2017   /   Modeled nitrate to 1 m, kg N/ha", 0.16)
     bars(
         ax,
         [

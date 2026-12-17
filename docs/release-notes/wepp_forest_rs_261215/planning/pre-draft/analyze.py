@@ -42,7 +42,7 @@ def measure(name, k, a, b, stock=False):
         "case": name,
         "quantity": k,
         "days": len(a),
-        "basis": "closing" if stock else "sum",
+        "basis": ("opening" if k == "opening" else "closing") if stock else "sum",
         "beta": fn(x),
         "rust": fn(y),
         "max_abs": gaps[p],

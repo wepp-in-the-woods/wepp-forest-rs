@@ -41,7 +41,7 @@ python3 element.py "$work/hill" "$src" "$BIN/rust" "$work/results"
 python3 fields.py "$work/hill" "$BIN/rust" "$work/field"
 python3 nitrogen.py "$work/hill" "$work/field"
 python3 threshold.py "$work/hill" "$BIN" "$work/sweep"
-cp "$work/field/fields.csv" "$work/field/wilke.csv" "$work/sweep/threshold.csv" "$work/results/"
+cp "$work/field/fields.csv" "$work/field/wilke.csv" "$work/field/wilke_daily.csv" "$work/sweep/threshold.csv" "$work/results/"
 for file in "$work/results/"*.csv
 do
     cmp "$file" "data/$(basename "$file")"
@@ -64,7 +64,7 @@ Separately, `cargo test --workspace --locked --offline -j 8` ran from the extrac
 | `forest/srivas42_claustrophobic_shortcut_p26` | Profile initialization | Beta stopped in PROFIL. Rust rejected slope point order. |
 | `forest/up_pedantry_h5` | Day 233, 2025 | Beta stopped in EVAPPM. Rust rejected a nonfinite dew point. |
 
-The last printed record can precede the failed calculation. No partial history or substituted setting enters the paired statistics. A second full run from fresh staging reproduced all nine hillside and field result tables byte for byte.
+The last printed record can precede the failed calculation. No partial history or substituted setting enters the paired statistics. A second full run from fresh staging reproduced the original nine hillside and field tables byte for byte. The [follow-up review](review.md) then corrected two labels in those tables and added a daily profile check.
 
 ### Water, soil and management
 
@@ -80,11 +80,11 @@ The [furrow sweep](threshold.py) split the original period after day 168. Only t
 
 The three Washington input directories matched every supplied file in `washington-decks.zip` from the [December 10 report directory](https://wepp.cloud/weppcloud/static/reports/wepp/release-notes/wepp_261210_wqbeta6/washington-decks.zip), SHA-256 `14927b64ad5b6fb0f657e38d6d533fcaf05bd6ee66b50ee038dfc60adbeeacfc`. The supplied beta verifier passed yield, profile nitrate and daily and period N and P budgets for both Pullman treatments and Wilke. It requires the original budget checker. The [reference table](references.csv) transcribes the Washington field and regional comparators separately from the simulation outputs.
 
-[Crop extraction](fields.py) aligns grain operations with nitrogen removal. Repeating Rust with harvest and layer reports produced the original Rust daily budgets byte for byte. The beta grain mass comes from its printed yield. Dry kg/m² times 10,000 gives kg/ha. The Washington verifier divides dry kg/ha by 52.2 × 1.12085116 for bu/acre. Soil nitrate is apportioned by the fraction of layer thickness inside the requested band. Beta layer values use the fixed columns of its daily chemical report. The Wilke four-foot total spans 1,219.2 mm. Pullman uses the last five harvests per crop and March 15 in simulation years 17, 20, 23, 26 and 29. Indian Head temperature uses the first 100 mm over 117 days.
+[Crop extraction](fields.py) aligns grain operations with nitrogen removal. Repeating Rust with harvest and layer reports produced the original Rust daily budgets byte for byte. The beta grain mass comes from its printed yield. Dry kg/m² times 10,000 gives kg/ha. For wheat, the Washington verifier divides dry kg/ha by 52.2 × 1.12085116 for bu/acre. The Pullman extraction checks crop type against its three-year sequence in both outputs. Type 3 is pea. Those harvests retain dry mass and nitrogen without a wheat conversion. Soil nitrate is apportioned by the fraction of layer thickness inside the requested band. Beta layer values use the fixed columns of its daily chemical report. The Wilke four-foot total spans 1,219.2 mm. Pullman uses the last five harvests per crop and March 15 in simulation years 17, 20, 23, 26 and 29. Indian Head temperature uses the first 100 mm over 117 days.
 
 [Chemical comparisons](data/chemistry.csv) use OFE, species and date. Inputs and outputs sum in kg/ha for the named species. The opening row is a one-day sample of the initial inventory. Closing is the final stock, with the largest daily stock difference also recorded. Compare like pools. Whole inventories can include different compartments in each version.
 
-[The Wilke calculation](nitrogen.py) independently sums imports and exports from the close of April 19, 2023 through the close of April 15, 2024. It checks continuity daily. The beta treats burial as an input. Rust follows surface residue inside its budget and records imports and removals. Only net terms for the respective boundary are counted. Residuals were +0.0000322 and −3.64 × 10⁻¹² kg N/ha. Summing pools cannot settle the allocation of nitrogen between them.
+[The Wilke calculation](nitrogen.py) independently sums imports and exports from the close of April 19, 2023 through the close of April 15, 2024. It checks continuity daily. The beta omits a separate surface-residue stock and reports zero burial throughout this case. The independent check includes that zero term on the input side. Rust follows surface residue inside its budget and records external imports and removals. Only net terms for the respective boundary are counted. Residuals were +0.0000322 and −3.64 × 10⁻¹² kg N/ha. Summing pools cannot settle the allocation of nitrogen between them.
 
 ## Watershed comparisons
 
@@ -97,7 +97,8 @@ python3 basins.py "$BIN" "$ARCHIVE" "$work/run" --jobs 8
 python3 bridge.py "$src" "$BIN" "$work/run" "$work/common" black
 python3 routing.py "$work" "$ARCHIVE" "$work/results"
 python3 events.py "$work" "$work/results"
-for file in routes contrasts gauge floods events
+python3 gauge_check.py "$work" "$work/results"
+for file in routes contrasts gauge floods events gauge_unflagged
 do
     cmp "$work/results/$file.csv" "data/$file.csv"
 done
@@ -105,12 +106,12 @@ done
 
 [The network driver](basins.py) checks the two archive input digests and regenerates all 1,450 passes in each program. Every regenerated study Rust pass matched its archive. The [compatibility runs](bridge.py) add a fresh 586-pass Rust set for Blackwood and the one-hill, one-reach synthetic Grand Lake test. It uses the bundled 80 mm storm, original physical files and a zero-impoundment declaration for the beta. An empty declaration failed during setup. The [unmodified example](migration.md#check-the-installation) independently produced the same paired pass, 19 Parquet tables and the qualification sediment and water budgets.
 
-In [routes.csv](data/routes.csv), the first letter identifies the hillside producer and the second the channel program. B denotes beta and R denotes Rust. BB, BR, RB and RR share the Forest-compatible layout for each basin. Each pair of routers consumed byte-identical files for a given producer. `paired` uses Rust at both ends with hourly water and five-class sediment delivery. The pass-set digest covers sorted file names, each followed by a zero byte and its binary SHA-256. The outlet digest covers the raw daily file.
+In [routes.csv](data/routes.csv), the first letter identifies the hillside producer and the second the channel program. B denotes beta and R denotes Rust. BB, BR, RB and RR share the Forest-compatible layout for each basin. Each pair of routers consumed byte-identical files for a given producer. `paired` uses Rust at both ends with hourly water and total sediment. The paired 2.1 file stores five daily class concentrations. All five classes share the same hourly mass fractions. The router distributes each hour over six 600-second steps. The Forest-compatible comparison routes sediment daily. The pass-set digest covers sorted file names, each followed by a zero byte and its binary SHA-256. The outlet digest covers the raw daily file.
 
 | Network | Original controls and scoring |
 | --- | --- |
 | Blackwood Creek, USGS 10336660 | 586 hills, 306 channels, outlet 892. Revised widths, precipitation +15%, crop coefficient 0.65, bedrock conductivity ×0.25 and recession 0.04/day. Fit 1982–85. Score January 1, 1986 through September 29, 1992. Paired settings use settling 0.1 and remobilization 0.5. |
-| Cedar Creek, USGS 14139700 | 864 hills, 1,904 sections, 371 channels, outlet 1235. Frost active, temperature −2 °C, crop coefficient 1.1, bedrock conductivity ×0.25 and recession 0.12/day. Fit 1982–94. Score January 1, 1995 through September 29, 2003. Both Rust steps use the Forest layout. |
+| Cedar Creek, USGS 14139700 | 864 hills, 1,904 sections, 371 channels, outlet 1235. Frost active, rain–snow threshold −2 °C, crop coefficient 1.1, bedrock conductivity ×0.25 and recession 0.12/day. Fit 1982–94. Score January 1, 1995 through September 29, 2003. Both Rust steps use the Forest layout. |
 | Grand Lake | One synthetic year, outlet 2. Default paired exchange. Storm on day 1. No field comparison. |
 
 Both real basins start in 1980 with two warm-up years. The later periods had been examined previously. Blackwood’s compatible comparison omits the interval-only sediment controls and uses `--forest-sources` on the Rust steps. A beta pass with the paired Blackwood controls failed before routing because interval sediment was absent. The beta rejected Rust paired passes at Blackwood for the state representation and at Grand Lake for the source component flag. No failed run was scored. The compatible and paired comparisons are distinct.
@@ -119,6 +120,48 @@ Five interrupted routes restarted from day one using the completed passes. Two b
 
 [The scoring script](routing.py) checks 14 full, unique outlet calendars of 365, 4,749 or 8,766 days and finite nonnegative outputs. It checks both Rust study outlet files byte for byte against the archives, then reproduces the published study’s `old-ref` scores. Daily means equal volume divided by 86,400 seconds. The beta event table prints volume and sediment to 0.01 m³ and kg respectively. Rust uses its decimal CSV. Full-history differences use alternative minus reference. Peaks use their own dates and are never added.
 
-Score only dates with observed daily flow. Signed volume bias is 100 times the simulated-to-observed volume ratio minus 100. KGE is one minus the Euclidean distance from perfect correlation, mean ratio and standard deviation ratio. NSE is one minus the ratio of squared error to observed squared deviations from the observed mean. [Flood windows](data/floods.csv) preserve both modeled daily means and within-day peaks. The figure plots the daily means only.
+Score dates with published gauge values, including estimated days. [The sensitivity run](gauge_check.py) recalculates the scores using only dates where the archive’s estimated flag equals zero. Signed volume bias is 100 times the simulated-to-observed volume ratio minus 100. KGE is one minus the Euclidean distance from perfect correlation, mean ratio and standard deviation ratio. NSE is one minus the ratio of squared error to observed squared deviations from the observed mean. [Flood windows](data/floods.csv) preserve both modeled daily means and within-day peaks. The figure plots the daily means only.
 
 [The sediment check](events.py) reuses the [17 Blackwood event windows and daily suspended load estimates](../../../../work-packages/20261214_sediment_calibration/10336660.csv) on those 2,464 later days. It selects the two largest windows by observed load, sums the other 15 separately and retains every day outside the windows. The script checks the daily model files against the stored hashes and reproduces the earlier [paired event totals](../../../../work-packages/20261216_blackwood_cedar_110/events.csv). The full total includes 16 days in the two largest floods, 73 in the other events and 2,375 outside them.
+
+## Follow-up checks
+
+Use the same Python environment and the fresh scratch tree from the preceding sections. The three release comparisons below check the executable hashes. The withdrawal test extracts a separate copy of the Rust source cut and needs Cargo with the locked dependencies cached locally. Give each script a new output directory.
+
+```bash
+python3 crop_height.py "$work/hill" "$BIN" "$work/heights"
+python3 soil_trial.py "$work/hill" "$BIN" "$work/soil"
+python3 calendar_trial.py "$work/grand2/source" "$BIN" "$work/calendar"
+python3 withdrawal_check.py "$work/hill" "$work/draw"
+cmp "$work/heights/crop_height.csv" data/crop_height.csv
+cmp "$work/soil/soil.csv" data/soil.csv
+cmp "$work/calendar/calendar.csv" data/calendar.csv
+cmp "$work/draw/withdrawal.csv" data/withdrawal.csv
+```
+
+- [Crop height](crop_height.py) changes only the last value on line 24 of the barley management file. The control has a maximum height of 1 m. Missing runoff values indicate incomplete runs. The beta exit code alone cannot establish success.
+- [Soil profile](soil_trial.py) retains the V7778 alfalfa soil depth and properties when subdividing the lowest horizon. Conductivity tests use four horizons with the restrictive layer enabled. The daily deep seepage differences use each program’s own four-horizon control. The date identifies the first maximum absolute difference.
+- [Storm calendar](calendar_trial.py) uses the small Grand Lake network with a common year, a leap year and another common year. Each nonzero surface input and the five largest outlet peaks must fall on the prescribed dates. The script checks the producer’s pass digest across routers.
+- [Withdrawals](withdrawal_check.py) uses the V7778 test fixture in the archived Rust soil module. It resets liquid and ice before every call to `Column::percolate`. After restoring that file it logs negative inputs at the hourly hillside call and checks all 168 complete hourly histories against the daily CSV hashes from the release binary. This diagnostic uses a debug build. The [results](review.md#hourly-withdrawals) distinguish the direct test from the panel screen.
+
+### Repeat the independent calculations
+
+These checks read daily and interval files separately from the scripts that prepared the figures. The small network uses the original example with all three sediment reports enabled. Continue from this directory.
+
+```bash
+python3 crop_audit.py "$work/hill" "$work/field"
+bin="$BIN/rust"
+example="$src/examples/run-files"
+"$bin" hillslopes "$example/output" "$example/p1.run.toml"
+"$bin" watershed "$example/pw0.run.toml" "$example/output"
+(
+    cd "$work/hill/tile/hourly/rust/runs"
+    "$bin" run p2.run.toml --output element > "$work/element.csv"
+)
+python3 hydro_audit.py --repo "$root" --work "$work" \
+    --grand-output "$example/output" --element "$work/element.csv"
+```
+
+[Crop and chemistry](crop_audit.py) reads the original fixed columns and Rust layers, then reconstructs model outputs for each retained row and day. [Hydrology and sediment](hydro_audit.py) recalculates daily means, gauge scores, flood windows, sediment loads and the small network balances. It reads stored gauge columns by default. To recheck source units and flags, pass `--blackwood` with the directory containing `10336660-00060.json` and `10336660-80155.json`, and `--cedar` with the original gauge CSV. The discharge files use cubic feet per second and Blackwood sediment uses US short tons per day. Use `--checks` to limit the work to the available archives.
+
+[The historical component table](components.csv) joins to [the crosswalk](forest-crosswalk.csv) by text ID. Use the indicated Forest routine and the Rust file and line at `122577e`. The public audit confirms that the Rust locations exist. Interpreting private historical code still requires authorized access.

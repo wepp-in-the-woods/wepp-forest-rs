@@ -60,15 +60,22 @@ def compute(n, root, binary, work):
             if r["species"] == "1" and float(r["harvest"]) > 0
         }
         if program == "beta":
-            yields = map(
-                float,
-                re.findall(
-                    r"yield=\s*([\d.]+)", (orig / "beta/output/yield.txt").read_text()
-                ),
+            grain = re.findall(
+                r"Crop Type #\s*(\d+).*?yield=\s*([\d.]+)",
+                (orig / "beta/output/yield.txt").read_text(),
             )
-            yield_by_day = dict(zip(harvest, yields, strict=True))
+            yield_by_day = {
+                d: float(y) for d, (_, y) in zip(harvest, grain, strict=True)
+            }
+            crop = {d: int(k) for d, (k, _) in zip(harvest, grain, strict=True)}
         else:
             start = next(rows(ledger))
+            crop = {
+                date(int(start["year"]) + int(r["simulation_year"]) - 1, 1, 1)
+                + timedelta(days=int(r["julian_day"]) - 1): int(r["crop_type"])
+                for r in rows(tmp / "crop.csv")
+                if r["operation"] == "grain"
+            }
             yield_by_day = {
                 date(int(start["year"]) + int(r["simulation_year"]) - 1, 1, 1)
                 + timedelta(days=int(r["julian_day"]) - 1): float(r["harvested_kg_m2"])
@@ -173,7 +180,9 @@ def compute(n, root, binary, work):
         for t, v in harvest.items():
             record("grain_N", t, "kg_N_ha", v, 1)
             record("grain_mass", t, "kg_ha", yield_by_day[t] * 10000, 1)
-            if n != "indian":
+            if n.startswith("pullman"):
+                assert crop[t] == 1 + (t.year - 1) % 3
+            if n != "indian" and crop[t] in (1, 2):
                 record(
                     "wheat_yield",
                     t,

@@ -352,7 +352,6 @@ pullman-stock,beta,grain_mass,0002-08-15,kg_ha,4540,1
 pullman-stock,beta,wheat_yield,0002-08-15,bu_ac,77.595655142,1
 pullman-stock,beta,grain_N,0003-08-15,kg_N_ha,95.347793579,1
 pullman-stock,beta,grain_mass,0003-08-15,kg_ha,3180,1
-pullman-stock,beta,wheat_yield,0003-08-15,bu_ac,54.351141707,1
 pullman-stock,beta,grain_N,0004-08-14,kg_N_ha,135.14054871,1
 pullman-stock,beta,grain_mass,0004-08-14,kg_ha,5880,1
 pullman-stock,beta,wheat_yield,0004-08-14,bu_ac,100.4983375,1
@@ -361,7 +360,6 @@ pullman-stock,beta,grain_mass,0005-08-15,kg_ha,4500,1
 pullman-stock,beta,wheat_yield,0005-08-15,bu_ac,76.911992982,1
 pullman-stock,beta,grain_N,0006-08-15,kg_N_ha,49.982105255,1
 pullman-stock,beta,grain_mass,0006-08-15,kg_ha,1670,1
-pullman-stock,beta,wheat_yield,0006-08-15,bu_ac,28.542895173,1
 pullman-stock,beta,grain_N,0007-08-15,kg_N_ha,130.18211365,1
 pullman-stock,beta,grain_mass,0007-08-15,kg_ha,5660,1
 pullman-stock,beta,wheat_yield,0007-08-15,bu_ac,96.738195617,1
@@ -370,7 +368,6 @@ pullman-stock,beta,grain_mass,0008-08-14,kg_ha,4710,1
 pullman-stock,beta,wheat_yield,0008-08-14,bu_ac,80.501219321,1
 pullman-stock,beta,grain_N,0009-08-15,kg_N_ha,65.42224884,1
 pullman-stock,beta,grain_mass,0009-08-15,kg_ha,2180,1
-pullman-stock,beta,wheat_yield,0009-08-15,bu_ac,37.259587711,1
 pullman-stock,beta,grain_N,0010-08-15,kg_N_ha,134.9342804,1
 pullman-stock,beta,grain_mass,0010-08-15,kg_ha,5870,1
 pullman-stock,beta,wheat_yield,0010-08-15,bu_ac,100.32742196,1
@@ -379,7 +376,6 @@ pullman-stock,beta,grain_mass,0011-08-15,kg_ha,4790,1
 pullman-stock,beta,wheat_yield,0011-08-15,bu_ac,81.868543641,1
 pullman-stock,beta,grain_N,0012-08-14,kg_N_ha,61.775989532,1
 pullman-stock,beta,grain_mass,0012-08-14,kg_ha,2060,1
-pullman-stock,beta,wheat_yield,0012-08-14,bu_ac,35.208601232,1
 pullman-stock,beta,grain_N,0013-08-15,kg_N_ha,136.89823914,1
 pullman-stock,beta,grain_mass,0013-08-15,kg_ha,5950,1
 pullman-stock,beta,wheat_yield,0013-08-15,bu_ac,101.69474628,1
@@ -388,7 +384,6 @@ pullman-stock,beta,grain_mass,0014-08-15,kg_ha,4690,1
 pullman-stock,beta,wheat_yield,0014-08-15,bu_ac,80.159388241,1
 pullman-stock,beta,grain_N,0015-08-15,kg_N_ha,52.137359619,1
 pullman-stock,beta,grain_mass,0015-08-15,kg_ha,1740,1
-pullman-stock,beta,wheat_yield,0015-08-15,bu_ac,29.739303953,1
 pullman-stock,beta,grain_N,0016-08-14,kg_N_ha,130.85566711,1
 pullman-stock,beta,grain_mass,0016-08-14,kg_ha,5690,1
 pullman-stock,beta,wheat_yield,0016-08-14,bu_ac,97.250942237,1
@@ -397,7 +392,6 @@ pullman-stock,beta,grain_mass,0017-08-15,kg_ha,4620,1
 pullman-stock,beta,wheat_yield,0017-08-15,bu_ac,78.962979461,1
 pullman-stock,beta,grain_N,0018-08-15,kg_N_ha,37.933254242,1
 pullman-stock,beta,grain_mass,0018-08-15,kg_ha,1260,1
-pullman-stock,beta,wheat_yield,0018-08-15,bu_ac,21.535358035,1
 pullman-stock,beta,grain_N,0019-08-15,kg_N_ha,139.01556396,1
 pullman-stock,beta,grain_mass,0019-08-15,kg_ha,6040,1
 pullman-stock,beta,wheat_yield,0019-08-15,bu_ac,103.23298614,1
@@ -406,7 +400,6 @@ pullman-stock,beta,grain_mass,0020-08-14,kg_ha,4630,1
 pullman-stock,beta,wheat_yield,0020-08-14,bu_ac,79.133895001,1
 pullman-stock,beta,grain_N,0021-08-15,kg_N_ha,50.516941071,1
 pullman-stock,beta,grain_mass,0021-08-15,kg_ha,1680,1
-pullman-stock,beta,wheat_yield,0021-08-15,bu_ac,28.713810713,1
 pullman-stock,beta,grain_N,0022-08-15,kg_N_ha,132.65940857,1
 pullman-stock,beta,grain_mass,0022-08-15,kg_ha,5770,1
 pullman-stock,beta,wheat_yield,0022-08-15,bu_ac,98.618266557,1
@@ -415,7 +408,6 @@ pullman-stock,beta,grain_mass,0023-08-15,kg_ha,4540,1
 pullman-stock,beta,wheat_yield,0023-08-15,bu_ac,77.595655142,1
 pullman-stock,beta,grain_N,0024-08-14,kg_N_ha,46.928649902,1
 pullman-stock,beta,grain_mass,0024-08-14,kg_ha,1560,1
-pullman-stock,beta,wheat_yield,0024-08-14,bu_ac,26.662824234,1
 pullman-stock,beta,grain_N,0025-08-15,kg_N_ha,132.68478394,1
 pullman-stock,beta,grain_mass,0025-08-15,kg_ha,5770,1
 pullman-stock,beta,wheat_yield,0025-08-15,bu_ac,98.618266557,1
@@ -424,7 +416,6 @@ pullman-stock,beta,grain_mass,0026-08-15,kg_ha,4480,1
 pullman-stock,beta,wheat_yield,0026-08-15,bu_ac,76.570161902,1
 pullman-stock,beta,grain_N,0027-08-15,kg_N_ha,60.789066315,1
 pullman-stock,beta,grain_mass,0027-08-15,kg_ha,2030,1
-pullman-stock,beta,wheat_yield,0027-08-15,bu_ac,34.695854612,1
 pullman-stock,beta,grain_N,0028-08-14,kg_N_ha,136.90420532,1
 pullman-stock,beta,grain_mass,0028-08-14,kg_ha,5950,1
 pullman-stock,beta,wheat_yield,0028-08-14,bu_ac,101.69474628,1
@@ -433,7 +424,6 @@ pullman-stock,beta,grain_mass,0029-08-15,kg_ha,4590,1
 pullman-stock,beta,wheat_yield,0029-08-15,bu_ac,78.450232842,1
 pullman-stock,beta,grain_N,0030-08-15,kg_N_ha,58.534503937,1
 pullman-stock,beta,grain_mass,0030-08-15,kg_ha,1950,1
-pullman-stock,beta,wheat_yield,0030-08-15,bu_ac,33.328530292,1
 pullman-stock,beta,mean_grain_N,winter,kg_N_ha,134.42392578,5
 pullman-stock,beta,mean_wheat_yield,winter,bu_ac,99.883041553,5
 pullman-stock,beta,median_nitrate_to_1500mm,winter,kg_N_ha,66.8505,5
@@ -764,7 +754,6 @@ pullman-stock,rust,grain_mass,0002-08-15,kg_ha,4204.058,1
 pullman-stock,rust,wheat_yield,0002-08-15,bu_ac,71.853884309,1
 pullman-stock,rust,grain_N,0003-08-15,kg_N_ha,95.31032145,1
 pullman-stock,rust,grain_mass,0003-08-15,kg_ha,3177.0107,1
-pullman-stock,rust,wheat_yield,0003-08-15,bu_ac,54.300049925,1
 pullman-stock,rust,grain_N,0004-08-14,kg_N_ha,85.493005076,1
 pullman-stock,rust,grain_mass,0004-08-14,kg_ha,4900.188,1
 pullman-stock,rust,wheat_yield,0004-08-14,bu_ac,83.751827792,1
@@ -773,7 +762,6 @@ pullman-stock,rust,grain_mass,0005-08-15,kg_ha,4184.5673,1
 pullman-stock,rust,wheat_yield,0005-08-15,bu_ac,71.520757958,1
 pullman-stock,rust,grain_N,0006-08-15,kg_N_ha,49.955619872,1
 pullman-stock,rust,grain_mass,0006-08-15,kg_ha,1665.1873,1
-pullman-stock,rust,wheat_yield,0006-08-15,bu_ac,28.460638651,1
 pullman-stock,rust,grain_N,0007-08-15,kg_N_ha,110.57241688,1
 pullman-stock,rust,grain_mass,0007-08-15,kg_ha,5286.998,1
 pullman-stock,rust,wheat_yield,0007-08-15,bu_ac,90.363011794,1
@@ -782,7 +770,6 @@ pullman-stock,rust,grain_mass,0008-08-14,kg_ha,4405.2178,1
 pullman-stock,rust,wheat_yield,0008-08-14,bu_ac,75.292017893,1
 pullman-stock,rust,grain_N,0009-08-15,kg_N_ha,65.321458876,1
 pullman-stock,rust,grain_mass,0009-08-15,kg_ha,2177.382,1
-pullman-stock,rust,wheat_yield,0009-08-15,bu_ac,37.214842023,1
 pullman-stock,rust,grain_N,0010-08-15,kg_N_ha,118.5576975,1
 pullman-stock,rust,grain_mass,0010-08-15,kg_ha,5667.9547,1
 pullman-stock,rust,wheat_yield,0010-08-15,bu_ac,96.874153802,1
@@ -791,7 +778,6 @@ pullman-stock,rust,grain_mass,0011-08-15,kg_ha,4445.5457,1
 pullman-stock,rust,wheat_yield,0011-08-15,bu_ac,75.981284373,1
 pullman-stock,rust,grain_N,0012-08-14,kg_N_ha,61.699748039,1
 pullman-stock,rust,grain_mass,0012-08-14,kg_ha,2056.6583,1
-pullman-stock,rust,wheat_yield,0012-08-14,bu_ac,35.151486386,1
 pullman-stock,rust,grain_N,0013-08-15,kg_N_ha,88.600855548,1
 pullman-stock,rust,grain_mass,0013-08-15,kg_ha,5082.6347,1
 pullman-stock,rust,wheat_yield,0013-08-15,bu_ac,86.870125417,1
@@ -800,7 +786,6 @@ pullman-stock,rust,grain_mass,0014-08-15,kg_ha,4271.1028,1
 pullman-stock,rust,wheat_yield,0014-08-15,bu_ac,72.999784129,1
 pullman-stock,rust,grain_N,0015-08-15,kg_N_ha,51.983503997,1
 pullman-stock,rust,grain_mass,0015-08-15,kg_ha,1732.7835,1
-pullman-stock,rust,wheat_yield,0015-08-15,bu_ac,29.615962754,1
 pullman-stock,rust,grain_N,0016-08-14,kg_N_ha,113.39510334,1
 pullman-stock,rust,grain_mass,0016-08-14,kg_ha,5459.638,1
 pullman-stock,rust,wheat_yield,0016-08-14,bu_ac,93.313697676,1
@@ -809,7 +794,6 @@ pullman-stock,rust,grain_mass,0017-08-15,kg_ha,4471.2386,1
 pullman-stock,rust,wheat_yield,0017-08-15,bu_ac,76.420415961,1
 pullman-stock,rust,grain_N,0018-08-15,kg_N_ha,37.907212973,1
 pullman-stock,rust,grain_mass,0018-08-15,kg_ha,1263.5738,1
-pullman-stock,rust,wheat_yield,0018-08-15,bu_ac,21.596439831,1
 pullman-stock,rust,grain_N,0019-08-15,kg_N_ha,118.61870556,1
 pullman-stock,rust,grain_mass,0019-08-15,kg_ha,5749.285,1
 pullman-stock,rust,wheat_yield,0019-08-15,bu_ac,98.264215016,1
@@ -818,7 +802,6 @@ pullman-stock,rust,grain_mass,0020-08-14,kg_ha,4036.47,1
 pullman-stock,rust,wheat_yield,0020-08-14,bu_ac,68.989544958,1
 pullman-stock,rust,grain_N,0021-08-15,kg_N_ha,50.511999428,1
 pullman-stock,rust,grain_mass,0021-08-15,kg_ha,1683.7333,1
-pullman-stock,rust,wheat_yield,0021-08-15,bu_ac,28.777618612,1
 pullman-stock,rust,grain_N,0022-08-15,kg_N_ha,116.1216574,1
 pullman-stock,rust,grain_mass,0022-08-15,kg_ha,5495.9184,1
 pullman-stock,rust,wheat_yield,0022-08-15,bu_ac,93.933786091,1
@@ -827,7 +810,6 @@ pullman-stock,rust,grain_mass,0023-08-15,kg_ha,3957.7737,1
 pullman-stock,rust,wheat_yield,0023-08-15,bu_ac,67.644502897,1
 pullman-stock,rust,grain_N,0024-08-14,kg_N_ha,46.871960163,1
 pullman-stock,rust,grain_mass,0024-08-14,kg_ha,1562.3987,1
-pullman-stock,rust,wheat_yield,0024-08-14,bu_ac,26.703821744,1
 pullman-stock,rust,grain_N,0025-08-15,kg_N_ha,115.40965204,1
 pullman-stock,rust,grain_mass,0025-08-15,kg_ha,5618.476,1
 pullman-stock,rust,wheat_yield,0025-08-15,bu_ac,96.028485929,1
@@ -836,7 +818,6 @@ pullman-stock,rust,grain_mass,0026-08-15,kg_ha,3881.2435,1
 pullman-stock,rust,wheat_yield,0026-08-15,bu_ac,66.336482852,1
 pullman-stock,rust,grain_N,0027-08-15,kg_N_ha,60.841213167,1
 pullman-stock,rust,grain_mass,0027-08-15,kg_ha,2028.0404,1
-pullman-stock,rust,wheat_yield,0027-08-15,bu_ac,34.662362003,1
 pullman-stock,rust,grain_N,0028-08-14,kg_N_ha,95.82219686,1
 pullman-stock,rust,grain_mass,0028-08-14,kg_ha,5236.627,1
 pullman-stock,rust,wheat_yield,0028-08-14,bu_ac,89.502093127,1
@@ -845,7 +826,6 @@ pullman-stock,rust,grain_mass,0029-08-15,kg_ha,4259.9142,1
 pullman-stock,rust,wheat_yield,0029-08-15,bu_ac,72.808553568,1
 pullman-stock,rust,grain_N,0030-08-15,kg_N_ha,58.538746834,1
 pullman-stock,rust,grain_mass,0030-08-15,kg_ha,1951.2916,1
-pullman-stock,rust,wheat_yield,0030-08-15,bu_ac,33.350605743,1
 pullman-stock,rust,mean_grain_N,winter,kg_N_ha,111.87346304,5
 pullman-stock,rust,mean_wheat_yield,winter,bu_ac,94.208455568,5
 pullman-stock,rust,median_nitrate_to_1500mm,winter,kg_N_ha,0.23014266351,5
@@ -1176,7 +1156,6 @@ pullman-soiln,beta,grain_mass,0002-08-15,kg_ha,4540,1
 pullman-soiln,beta,wheat_yield,0002-08-15,bu_ac,77.595655142,1
 pullman-soiln,beta,grain_N,0003-08-15,kg_N_ha,95.348701477,1
 pullman-soiln,beta,grain_mass,0003-08-15,kg_ha,3180,1
-pullman-soiln,beta,wheat_yield,0003-08-15,bu_ac,54.351141707,1
 pullman-soiln,beta,grain_N,0004-08-14,kg_N_ha,135.67907715,1
 pullman-soiln,beta,grain_mass,0004-08-14,kg_ha,5900,1
 pullman-soiln,beta,wheat_yield,0004-08-14,bu_ac,100.84016858,1
@@ -1185,7 +1164,6 @@ pullman-soiln,beta,grain_mass,0005-08-15,kg_ha,4500,1
 pullman-soiln,beta,wheat_yield,0005-08-15,bu_ac,76.911992982,1
 pullman-soiln,beta,grain_N,0006-08-15,kg_N_ha,49.98223877,1
 pullman-soiln,beta,grain_mass,0006-08-15,kg_ha,1670,1
-pullman-soiln,beta,wheat_yield,0006-08-15,bu_ac,28.542895173,1
 pullman-soiln,beta,grain_N,0007-08-15,kg_N_ha,130.61633301,1
 pullman-soiln,beta,grain_mass,0007-08-15,kg_ha,5680,1
 pullman-soiln,beta,wheat_yield,0007-08-15,bu_ac,97.080026697,1
@@ -1194,7 +1172,6 @@ pullman-soiln,beta,grain_mass,0008-08-14,kg_ha,4710,1
 pullman-soiln,beta,wheat_yield,0008-08-14,bu_ac,80.501219321,1
 pullman-soiln,beta,grain_N,0009-08-15,kg_N_ha,65.422416687,1
 pullman-soiln,beta,grain_mass,0009-08-15,kg_ha,2180,1
-pullman-soiln,beta,wheat_yield,0009-08-15,bu_ac,37.259587711,1
 pullman-soiln,beta,grain_N,0010-08-15,kg_N_ha,135.38174438,1
 pullman-soiln,beta,grain_mass,0010-08-15,kg_ha,5890,1
 pullman-soiln,beta,wheat_yield,0010-08-15,bu_ac,100.66925304,1
@@ -1203,7 +1180,6 @@ pullman-soiln,beta,grain_mass,0011-08-15,kg_ha,4800,1
 pullman-soiln,beta,wheat_yield,0011-08-15,bu_ac,82.039459181,1
 pullman-soiln,beta,grain_N,0012-08-14,kg_N_ha,61.775989532,1
 pullman-soiln,beta,grain_mass,0012-08-14,kg_ha,2060,1
-pullman-soiln,beta,wheat_yield,0012-08-14,bu_ac,35.208601232,1
 pullman-soiln,beta,grain_N,0013-08-15,kg_N_ha,137.3502655,1
 pullman-soiln,beta,grain_mass,0013-08-15,kg_ha,5970,1
 pullman-soiln,beta,wheat_yield,0013-08-15,bu_ac,102.03657736,1
@@ -1212,7 +1188,6 @@ pullman-soiln,beta,grain_mass,0014-08-15,kg_ha,4700,1
 pullman-soiln,beta,wheat_yield,0014-08-15,bu_ac,80.330303781,1
 pullman-soiln,beta,grain_N,0015-08-15,kg_N_ha,52.137332916,1
 pullman-soiln,beta,grain_mass,0015-08-15,kg_ha,1740,1
-pullman-soiln,beta,wheat_yield,0015-08-15,bu_ac,29.739303953,1
 pullman-soiln,beta,grain_N,0016-08-14,kg_N_ha,131.29223633,1
 pullman-soiln,beta,grain_mass,0016-08-14,kg_ha,5710,1
 pullman-soiln,beta,wheat_yield,0016-08-14,bu_ac,97.592773317,1
@@ -1221,7 +1196,6 @@ pullman-soiln,beta,grain_mass,0017-08-15,kg_ha,4630,1
 pullman-soiln,beta,wheat_yield,0017-08-15,bu_ac,79.133895001,1
 pullman-soiln,beta,grain_N,0018-08-15,kg_N_ha,37.933197021,1
 pullman-soiln,beta,grain_mass,0018-08-15,kg_ha,1260,1
-pullman-soiln,beta,wheat_yield,0018-08-15,bu_ac,21.535358035,1
 pullman-soiln,beta,grain_N,0019-08-15,kg_N_ha,139.47267151,1
 pullman-soiln,beta,grain_mass,0019-08-15,kg_ha,6060,1
 pullman-soiln,beta,wheat_yield,0019-08-15,bu_ac,103.57481722,1
@@ -1230,7 +1204,6 @@ pullman-soiln,beta,grain_mass,0020-08-14,kg_ha,4630,1
 pullman-soiln,beta,wheat_yield,0020-08-14,bu_ac,79.133895001,1
 pullman-soiln,beta,grain_N,0021-08-15,kg_N_ha,50.516967773,1
 pullman-soiln,beta,grain_mass,0021-08-15,kg_ha,1680,1
-pullman-soiln,beta,wheat_yield,0021-08-15,bu_ac,28.713810713,1
 pullman-soiln,beta,grain_N,0022-08-15,kg_N_ha,133.10017395,1
 pullman-soiln,beta,grain_mass,0022-08-15,kg_ha,5790,1
 pullman-soiln,beta,wheat_yield,0022-08-15,bu_ac,98.960097637,1
@@ -1239,7 +1212,6 @@ pullman-soiln,beta,grain_mass,0023-08-15,kg_ha,4540,1
 pullman-soiln,beta,wheat_yield,0023-08-15,bu_ac,77.595655142,1
 pullman-soiln,beta,grain_N,0024-08-14,kg_N_ha,46.928600311,1
 pullman-soiln,beta,grain_mass,0024-08-14,kg_ha,1560,1
-pullman-soiln,beta,wheat_yield,0024-08-14,bu_ac,26.662824234,1
 pullman-soiln,beta,grain_N,0025-08-15,kg_N_ha,133.12614441,1
 pullman-soiln,beta,grain_mass,0025-08-15,kg_ha,5790,1
 pullman-soiln,beta,wheat_yield,0025-08-15,bu_ac,98.960097637,1
@@ -1248,7 +1220,6 @@ pullman-soiln,beta,grain_mass,0026-08-15,kg_ha,4480,1
 pullman-soiln,beta,wheat_yield,0026-08-15,bu_ac,76.570161902,1
 pullman-soiln,beta,grain_N,0027-08-15,kg_N_ha,60.789104462,1
 pullman-soiln,beta,grain_mass,0027-08-15,kg_ha,2030,1
-pullman-soiln,beta,wheat_yield,0027-08-15,bu_ac,34.695854612,1
 pullman-soiln,beta,grain_N,0028-08-14,kg_N_ha,137.35585022,1
 pullman-soiln,beta,grain_mass,0028-08-14,kg_ha,5970,1
 pullman-soiln,beta,wheat_yield,0028-08-14,bu_ac,102.03657736,1
@@ -1257,7 +1228,6 @@ pullman-soiln,beta,grain_mass,0029-08-15,kg_ha,4600,1
 pullman-soiln,beta,wheat_yield,0029-08-15,bu_ac,78.621148382,1
 pullman-soiln,beta,grain_N,0030-08-15,kg_N_ha,58.534393311,1
 pullman-soiln,beta,grain_mass,0030-08-15,kg_ha,1950,1
-pullman-soiln,beta,wheat_yield,0030-08-15,bu_ac,33.328530292,1
 pullman-soiln,beta,mean_grain_N,winter,kg_N_ha,134.86941528,5
 pullman-soiln,beta,mean_wheat_yield,winter,bu_ac,100.22487263,5
 pullman-soiln,beta,median_nitrate_to_1500mm,winter,kg_N_ha,68.5305,5
@@ -1588,7 +1558,6 @@ pullman-soiln,rust,grain_mass,0002-08-15,kg_ha,4204.4544,1
 pullman-soiln,rust,wheat_yield,0002-08-15,bu_ac,71.860659401,1
 pullman-soiln,rust,grain_N,0003-08-15,kg_N_ha,95.333781838,1
 pullman-soiln,rust,grain_mass,0003-08-15,kg_ha,3177.7927,1
-pullman-soiln,rust,wheat_yield,0003-08-15,bu_ac,54.31341552,1
 pullman-soiln,rust,grain_N,0004-08-14,kg_N_ha,90.365358612,1
 pullman-soiln,rust,grain_mass,0004-08-14,kg_ha,5085.1154,1
 pullman-soiln,rust,wheat_yield,0004-08-14,bu_ac,86.912524435,1
@@ -1597,7 +1566,6 @@ pullman-soiln,rust,grain_mass,0005-08-15,kg_ha,3957.95,1
 pullman-soiln,rust,wheat_yield,0005-08-15,bu_ac,67.647516138,1
 pullman-soiln,rust,grain_N,0006-08-15,kg_N_ha,49.961024523,1
 pullman-soiln,rust,grain_mass,0006-08-15,kg_ha,1665.3675,1
-pullman-soiln,rust,wheat_yield,0006-08-15,bu_ac,28.463718549,1
 pullman-soiln,rust,grain_N,0007-08-15,kg_N_ha,109.02013023,1
 pullman-soiln,rust,grain_mass,0007-08-15,kg_ha,5269.99,1
 pullman-soiln,rust,wheat_yield,0007-08-15,bu_ac,90.072318643,1
@@ -1606,7 +1574,6 @@ pullman-soiln,rust,grain_mass,0008-08-14,kg_ha,4137.1235,1
 pullman-soiln,rust,wheat_yield,0008-08-14,bu_ac,70.709869688,1
 pullman-soiln,rust,grain_N,0009-08-15,kg_N_ha,65.3120175,1
 pullman-soiln,rust,grain_mass,0009-08-15,kg_ha,2177.0673,1
-pullman-soiln,rust,wheat_yield,0009-08-15,bu_ac,37.209463311,1
 pullman-soiln,rust,grain_N,0010-08-15,kg_N_ha,118.96902598,1
 pullman-soiln,rust,grain_mass,0010-08-15,kg_ha,5689.1423,1
 pullman-soiln,rust,wheat_yield,0010-08-15,bu_ac,97.236282811,1
@@ -1615,7 +1582,6 @@ pullman-soiln,rust,grain_mass,0011-08-15,kg_ha,4179.9974,1
 pullman-soiln,rust,wheat_yield,0011-08-15,bu_ac,71.442651265,1
 pullman-soiln,rust,grain_N,0012-08-14,kg_N_ha,61.69899255,1
 pullman-soiln,rust,grain_mass,0012-08-14,kg_ha,2056.6331,1
-pullman-soiln,rust,wheat_yield,0012-08-14,bu_ac,35.151055679,1
 pullman-soiln,rust,grain_N,0013-08-15,kg_N_ha,85.891338643,1
 pullman-soiln,rust,grain_mass,0013-08-15,kg_ha,5001.007,1
 pullman-soiln,rust,wheat_yield,0013-08-15,bu_ac,85.474981175,1
@@ -1624,7 +1590,6 @@ pullman-soiln,rust,grain_mass,0014-08-15,kg_ha,4043.145,1
 pullman-soiln,rust,wheat_yield,0014-08-15,bu_ac,69.103631081,1
 pullman-soiln,rust,grain_N,0015-08-15,kg_N_ha,51.983982325,1
 pullman-soiln,rust,grain_mass,0015-08-15,kg_ha,1732.7994,1
-pullman-soiln,rust,wheat_yield,0015-08-15,bu_ac,29.616234509,1
 pullman-soiln,rust,grain_N,0016-08-14,kg_N_ha,113.6929658,1
 pullman-soiln,rust,grain_mass,0016-08-14,kg_ha,5478.9466,1
 pullman-soiln,rust,wheat_yield,0016-08-14,bu_ac,93.643711655,1
@@ -1633,7 +1598,6 @@ pullman-soiln,rust,grain_mass,0017-08-15,kg_ha,4281.4514,1
 pullman-soiln,rust,wheat_yield,0017-08-15,bu_ac,73.176657784,1
 pullman-soiln,rust,grain_N,0018-08-15,kg_N_ha,37.909564376,1
 pullman-soiln,rust,grain_mass,0018-08-15,kg_ha,1263.6521,1
-pullman-soiln,rust,wheat_yield,0018-08-15,bu_ac,21.597778099,1
 pullman-soiln,rust,grain_N,0019-08-15,kg_N_ha,119.05265922,1
 pullman-soiln,rust,grain_mass,0019-08-15,kg_ha,5771.2406,1
 pullman-soiln,rust,wheat_yield,0019-08-15,bu_ac,98.639470339,1
@@ -1642,7 +1606,6 @@ pullman-soiln,rust,grain_mass,0020-08-14,kg_ha,3800.1582,1
 pullman-soiln,rust,wheat_yield,0020-08-14,bu_ac,64.950609069,1
 pullman-soiln,rust,grain_N,0021-08-15,kg_N_ha,50.511154532,1
 pullman-soiln,rust,grain_mass,0021-08-15,kg_ha,1683.7052,1
-pullman-soiln,rust,wheat_yield,0021-08-15,bu_ac,28.777138339,1
 pullman-soiln,rust,grain_N,0022-08-15,kg_N_ha,115.6316948,1
 pullman-soiln,rust,grain_mass,0022-08-15,kg_ha,5503.053,1
 pullman-soiln,rust,wheat_yield,0022-08-15,bu_ac,94.055727492,1
@@ -1651,7 +1614,6 @@ pullman-soiln,rust,grain_mass,0023-08-15,kg_ha,3703.3516,1
 pullman-soiln,rust,wheat_yield,0023-08-15,bu_ac,63.296033838,1
 pullman-soiln,rust,grain_N,0024-08-14,kg_N_ha,46.874512732,1
 pullman-soiln,rust,grain_mass,0024-08-14,kg_ha,1562.4838,1
-pullman-soiln,rust,wheat_yield,0024-08-14,bu_ac,26.705276236,1
 pullman-soiln,rust,grain_N,0025-08-15,kg_N_ha,108.70763691,1
 pullman-soiln,rust,grain_mass,0025-08-15,kg_ha,5545.624,1
 pullman-soiln,rust,wheat_yield,0025-08-15,bu_ac,94.783332037,1
@@ -1660,7 +1622,6 @@ pullman-soiln,rust,grain_mass,0026-08-15,kg_ha,3612.861,1
 pullman-soiln,rust,wheat_yield,0026-08-15,bu_ac,61.749408861,1
 pullman-soiln,rust,grain_N,0027-08-15,kg_N_ha,60.838276148,1
 pullman-soiln,rust,grain_mass,0027-08-15,kg_ha,2027.9425,1
-pullman-soiln,rust,wheat_yield,0027-08-15,bu_ac,34.66068874,1
 pullman-soiln,rust,grain_N,0028-08-14,kg_N_ha,99.563224597,1
 pullman-soiln,rust,grain_mass,0028-08-14,kg_ha,5360.93,1
 pullman-soiln,rust,wheat_yield,0028-08-14,bu_ac,91.626624564,1
@@ -1669,7 +1630,6 @@ pullman-soiln,rust,grain_mass,0029-08-15,kg_ha,4006.766,1
 pullman-soiln,rust,wheat_yield,0029-08-15,bu_ac,68.481857438,1
 pullman-soiln,rust,grain_N,0030-08-15,kg_N_ha,58.541961014,1
 pullman-soiln,rust,grain_mass,0030-08-15,kg_ha,1951.3987,1
-pullman-soiln,rust,wheat_yield,0030-08-15,bu_ac,33.352436249,1
 pullman-soiln,rust,mean_grain_N,winter,kg_N_ha,111.32963626,5
 pullman-soiln,rust,mean_wheat_yield,winter,bu_ac,94.549773217,5
 pullman-soiln,rust,median_nitrate_to_1500mm,winter,kg_N_ha,0.23133195463,5

@@ -72,9 +72,25 @@ def history():
         "different": 132,
         "outside": 88,
         "retained": 42,
-        "unverified": 9,
+        "component-review": 9,
     }
-    for r in links.values():
+    components = keyed("components.csv", "id", "component")
+    assert (
+        {name for name, _ in components}
+        == {k for k, v in links.items() if v["disposition"] == "component-review"}
+        == {"H036", "H040", "H041", "H046", "H055", "H062", "H067", "H080", "N001"}
+    )
+    assert Counter(r["disposition"] for r in components.values()) == {
+        "retained": 45,
+        "different": 33,
+        "outside": 7,
+        "tested-difference": 2,
+    }
+    for r in components.values():
+        assert r["evidence"] and all(r.values())
+        if r["evidence"] != "source inspection":
+            assert (ROOT / r["evidence"].split("#")[0]).is_file()
+    for r in [*links.values(), *components.values()]:
         assert r["basis"]
         if r["rust_100_site"] == "-":
             assert r["disposition"] == "outside"
@@ -122,6 +138,12 @@ def panel():
     assert len(trials) == 195 and len(matched) == 187
     assert sum(int(r["matched"]) for r in trials.values()) == 485379
     assert sum(r["rust"] == "complete" for r in trials.values()) == 193
+    hourly = [
+        int(r["matched"])
+        for r in trials.values()
+        if r["balance"] == "hourly" and int(r["matched"])
+    ]
+    assert len(hourly) == 168 and sum(hourly) == 438992
     for name, r in trials.items():
         if name in matched:
             year = int(r["start"])
@@ -203,6 +225,33 @@ def nitrogen():
     profiles = keyed("data/fields.csv", "site", "version", "quantity", "period")
     stocks = keyed("data/wilke.csv", "version", "quantity")
     chemistry = keyed("data/chemistry.csv", "case", "ofe", "species", "quantity")
+    assert len(chemistry) == 770 and len(profiles) == 1638
+    assert sum(r["basis"] == "opening" for r in chemistry.values()) == 77
+    assert all(
+        r["basis"] == r["quantity"]
+        for r in chemistry.values()
+        if r["quantity"] in ("opening", "closing")
+    )
+    for site, version, qty, t in profiles:
+        if qty == "grain_mass" and site.startswith("pullman"):
+            assert ((site, version, "wheat_yield", t) in profiles) == (
+                date.fromisoformat(t).year % 3 != 0
+            )
+    daily = keyed("data/wilke_daily.csv", "date")
+    assert [date.fromisoformat(t).toordinal() for t in daily] == list(
+        range(date(2023, 4, 19).toordinal(), date(2024, 4, 15).toordinal() + 1)
+    )
+    for t, r in daily.items():
+        assert close(
+            float(r["beta_nitrate_kg_N_ha"]) - float(r["rust_nitrate_kg_N_ha"]),
+            r["beta_minus_rust_kg_N_ha"],
+        )
+        for v in ("beta", "rust"):
+            if (v, t + "_profile_nitrate") in stocks:
+                assert close(
+                    stocks[v, t + "_profile_nitrate"]["kg_N_ha"],
+                    r[v + "_nitrate_kg_N_ha"],
+                )
     start = chemistry["wq/control", "1", "3", "opening"]
     assert close(start["rust"], 1 + 3) and close(start["beta"], 7.0136296749)
     for version in ["beta", "rust"]:
@@ -244,6 +293,15 @@ def network():
     routes = keyed("data/routes.csv", "site", "run")
     scores = keyed("data/gauge.csv", "site", "run")
     assert len(routes) == 14 and len(scores) == 9
+    reduced = keyed("data/gauge_unflagged.csv", "site", "run")
+    assert reduced.keys() == scores.keys()
+    for pair, r in reduced.items():
+        assert int(r["days"]) + int(r["omitted"]) == int(scores[pair]["days"])
+        assert int(r["omitted"]) == {"black": 322, "cedar": 145}[pair[0]]
+        assert close(
+            100 * (float(r["volume_m3"]) / float(r["observed_m3"]) - 1), r["bias_pct"]
+        )
+
     for (site, run), r in routes.items():
         assert int(r["days"]) == {"black": 4749, "cedar": 8766, "grand": 365}[site]
         if run in ["BR", "RR"]:
@@ -310,6 +368,75 @@ def network():
     )
 
 
+def controls():
+    crop = keyed("data/crop_height.csv", "height_m", "program")
+    assert len(crop) == 6
+    control = keyed("data/water.csv", "case", "ofe", "quantity")[
+        "agriculture/barley-conventional-tillage-palouse", "1", "runoff_mm"
+    ]
+    assert control["max_date"] == "0001-349"
+    for version in ("beta", "rust"):
+        row = crop["1.00000", version]
+        assert close(row["annual_runoff_mm"], control[version])
+        assert close(row["day349_runoff_mm"], control[version + "_at_max"])
+    assert float(crop["0.00000", "rust"]["annual_runoff_mm"]) == 0
+    for (h, program), r in crop.items():
+        if r["completed"] == "False":
+            assert r["annual_runoff_mm"] == r["day349_runoff_mm"] == ""
+        if float(h) > 0 or (float(h) == 0 and program == "rust"):
+            assert int(r["days_written"]) == 365 and r["completed"] == "True"
+        elif program == "beta":
+            assert (
+                int(r["days_written"]) == 0
+                and int(r["exit_code"]) == 0
+                and r["completed"] == "False"
+            )
+        else:
+            assert int(r["days_written"]) == 346 and r["completed"] == "False"
+    soil = keyed("data/soil.csv", "case", "program")
+    assert len(soil) == 16
+    for pair, r in soil.items():
+        assert int(r["days"]) == (0 if pair == ("24", "beta") else 1826)
+    for program in ("beta", "rust"):
+        ordered = [
+            float(soil["k_" + value, program]["day1_deep_mm"])
+            for value in ["0.00000036", "0.000005", "0.00001", "0.00002"]
+        ]
+        assert ordered == sorted(set(ordered))
+    # Soil stocks in the isolated Rust call are binary32 meters, printed as mm.
+    # Allow one binary32 epsilon at the scale of the input column or the demand.
+    draws = keyed("data/withdrawal.csv", "demand_mm")
+    assert list(draws) == ["0.1", "0.2", "0.4", "1.1", "1.2"]
+    for demand, row in draws.items():
+        amount = float(demand)
+        tol = 2**-23 * max(1.1, amount)
+        first, second = float(row["first_after_mm"]), float(row["second_after_mm"])
+        assert abs(first - (0.1 - amount / 2)) <= tol
+        assert abs(second - (1.0 - amount / 2)) <= tol
+        assert float(row["deep_mm"]) == 0
+        assert abs(first + second + amount - 1.1) <= tol
+    routes = keyed("data/calendar.csv", "producer", "router", "date")
+    storms = ["2003-01-01", "2004-01-02", "2004-02-29", "2004-12-31", "2005-01-03"]
+    pairs = [
+        ("beta", "beta"),
+        ("beta", "rust"),
+        ("rust", "beta"),
+        ("rust", "rust"),
+        ("paired", "rust"),
+    ]
+    assert set(routes) == {(p, r, t) for p, r in pairs for t in storms}
+    for (p, _, t), r in routes.items():
+        assert (
+            int(r["days"]) == 1096
+            and float(r["surface_m3"]) > 0
+            and float(r["peak_m3_s"]) > float(r["largest_off_date_peak_m3_s"])
+        )
+        assert r["pass_sha256"] == routes[p, "rust", t]["pass_sha256"]
+    print(
+        "Checked height rejection, horizon counts, low conductivity, hourly withdrawals and five storm calendars."
+    )
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Use normal Python with assertions enabled.")
@@ -317,3 +444,4 @@ if __name__ == "__main__":
     panel()
     nitrogen()
     network()
+    controls()

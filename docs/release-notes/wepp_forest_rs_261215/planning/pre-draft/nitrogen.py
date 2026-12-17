@@ -11,7 +11,64 @@ from pathlib import Path
 from fields import day, rows
 
 
+def daily(panel, path):
+    """Compare the same ten layers for every day from preplant through the soil test."""
+    file = panel / "wq/wilke-season/beta/runs/p2.wq.dailyChemicals.txt"
+    first, last = date(2023, 4, 19), date(2024, 4, 15)
+    data = {}
+    with file.open() as stream:
+        labels = next(stream).split()
+        next(stream)
+        for i, line in enumerate(stream):
+            if i == 0:
+                ends = dict(
+                    zip(
+                        labels,
+                        [m.end() for m in re.finditer(r"\S+", line)],
+                        strict=True,
+                    )
+                )
+            year, month, d, ofe, layer = map(int, line[:38].split())
+            t = date(year, month, d)
+            if not first <= t <= last:
+                continue
+            assert ofe == 1
+            end = ends["NITRATE-N"]
+            values = data.setdefault(t, [])
+            assert layer == len(values) + 1
+            values.append(float(line[end - 8 : end]))
+            if layer == 10:
+                bottom = ends["BOTTOM-DEPTH"]
+                assert float(line[bottom - 8 : bottom]) == 1800.0
+    assert len(data) == (last - first).days + 1
+    layers = {}
+    for row in rows(path / "wilke-season/layers.csv"):
+        t = day(row)
+        if row["species"] != "1" or t not in data:
+            continue
+        values = layers.setdefault(t, [])
+        assert int(row["layer"]) == len(values) + 1
+        values.append(float(row["mobile"]))
+        if len(values) == 10:
+            assert round(float(row["bottom_mm"]), 3) == 1800.0
+    with (path / "wilke_daily.csv").open("w") as stream:
+        output = csv.writer(stream, lineterminator="\n")
+        output.writerow(
+            (
+                "date",
+                "beta_nitrate_kg_N_ha",
+                "rust_nitrate_kg_N_ha",
+                "beta_minus_rust_kg_N_ha",
+            )
+        )
+        for t, values in sorted(data.items()):
+            assert len(values) == len(layers[t]) == 10
+            a, b = math.fsum(values), math.fsum(layers[t])
+            output.writerow([t, *[f"{v:.12g}" for v in (a, b, a - b)]])
+
+
 def check(panel, path):
+    daily(panel, path)
     events = []
     lower, upper = date(2023, 4, 19), date(2024, 4, 15)
     for version in ["beta", "rust"]:

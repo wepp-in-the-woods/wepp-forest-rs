@@ -1,0 +1,7 @@
+height_m,program,exit_code,days_written,completed,annual_runoff_mm,day349_runoff_mm
+1.00000,beta,0,365,True,4.78860652,4.7779
+1.00000,rust,0,365,True,6.9348062,6.0023737
+0.00000,beta,0,0,False,,
+0.00000,rust,0,365,True,0.0,0.0
+-1.00000,beta,0,0,False,,
+-1.00000,rust,1,346,False,,
