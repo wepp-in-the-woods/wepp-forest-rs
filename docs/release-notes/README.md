@@ -1,6 +1,6 @@
 # Scientific and engineering release notes
 
-[Revision 1.1 for review](wepp_forest_rs_261217/README.md) covers the 1.1.1 Cedar repair and the Blackwood and Cedar calibration study. The [operator summary](../../release/wepp_forest_rs_261217_release_notes.md) identifies the unpublished build.
+[Approved revision 1.1](wepp_forest_rs_261217/wepp_forest_rs_261217_release-notes-r1.1.pdf) covers the 1.1.1 Cedar repair and the Blackwood and Cedar calibration study. The [operator summary](../../release/wepp_forest_rs_261217_release_notes.md) identifies the unpublished build.
 
 [WEPP-Forest 1.1.0, candidate 261216](wepp_forest_rs_261216/README.md)
 has an [approved report](wepp_forest_rs_261216/wepp_forest_rs_261216_release-notes-r1.0.pdf). The binaries remain unpublished. See the [operator summary](../../release/wepp_forest_rs_261216_release_notes.md)

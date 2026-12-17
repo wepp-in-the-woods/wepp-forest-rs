@@ -1,6 +1,6 @@
 # WEPP-Forest 1.1.1 release notes
 
-**Candidate 261217, built 2026-12-17 UTC.** [Review report revision 1.1](../docs/release-notes/wepp_forest_rs_261217/wepp_forest_rs_261217_release-notes-r1.1-draft.pdf) adds the Cedar repair on page 12 and calibration results on pages 13–15. The [approved 1.1.0 report](../docs/release-notes/wepp_forest_rs_261216/README.md) remains unchanged. Binaries remain unpublished.
+**Candidate 261217, built 2026-12-17 UTC.** [Approved report revision 1.1](../docs/release-notes/wepp_forest_rs_261217/wepp_forest_rs_261217_release-notes-r1.1.pdf) adds the Cedar repair on page 12 and calibration results on pages 13–15. The [approved 1.1.0 report](../docs/release-notes/wepp_forest_rs_261216/README.md) remains unchanged. Binaries remain unpublished.
 
 ## Executive summary
 
@@ -35,7 +35,7 @@ Use the matching hillslope and watershed executables from the same target. The T
 
 ## Provenance and references
 
-Source [build/1.1.1](https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/995f11f9765b94e21a9133ca19d907532b3684c9) at `995f11f9765b94e21a9133ca19d907532b3684c9`, Rust 1.92.0. The executable package is 1.1.1. All three supporting crates remain 1.0.0. Each digest covers both role names on that target. See the [archive checksums](../docs/release-notes/wepp_forest_rs_261217/archive-sha256.txt) and [draft manifest](../docs/release-notes/wepp_forest_rs_261217/publication-manifest.json).
+Source [build/1.1.1](https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/995f11f9765b94e21a9133ca19d907532b3684c9) at `995f11f9765b94e21a9133ca19d907532b3684c9`, Rust 1.92.0. The executable package is 1.1.1. All three supporting crates remain 1.0.0. Each digest covers both role names on that target. See the [archive checksums](../docs/release-notes/wepp_forest_rs_261217/archive-sha256.txt) and [report manifest](../docs/release-notes/wepp_forest_rs_261217/publication-manifest.json).
 
 | Platform | Target | SHA-256 |
 | --- | --- | --- |
