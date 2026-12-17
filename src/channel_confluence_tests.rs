@@ -639,3 +639,55 @@ fn a_representable_tail_survives_projection_onto_many_cells() {
     assert_eq!(export, 2. * quantum);
     assert_eq!(r.storage, 0.5 * quantum);
 }
+
+#[test]
+fn capped_crest_uses_accepted_stock_on_the_falling_limb() {
+    // Simplify the 1990 day 50 outlet pulse at element 1909 to a single
+    // upstream endpoint. Each adjacent interval supplies Q dt/2. On a
+    // fast one-cell reach K(1-X) < dt/2, both computed outlets exceed
+    // the shared-endpoint budget. Each can deliver exactly Q/2. After
+    // those two ordinates only the closing half step remains in storage.
+    let g = Geometry {
+        length: 434.6,
+        width: 0.6,
+        slope: 0.01,
+        rough: 0.04,
+        focal: 0.6 * 19.99 / 8.,
+        critical_outlet: true,
+    };
+    for peak in [677.7547_f32, 29.192394] {
+        let grid = McGrid::new(&g, peak / 2., &mut Manning::default());
+        assert_eq!(grid.n, 1);
+        assert!(grid.c1 > 0.5 && grid.tk * (1. - grid.cx) < DT / 2.);
+        for start in [1, N] {
+            let mut reach = Reach::default();
+            let mut inlet = [0.; N + 1];
+            inlet[start] = peak;
+            let mut route = |rates: &Rates| {
+                reach
+                    .route_network(
+                        &g,
+                        &Default::default(),
+                        0.,
+                        0.,
+                        &[rates],
+                        &mut Manning::default(),
+                    )
+                    .unwrap()
+                    .0
+            };
+            let first = route(&inlet);
+            let mut next = [0.; N + 1];
+            next[0] = inlet[N];
+            let second = route(&next);
+            let tail = first[start..]
+                .iter()
+                .chain(&second[1..])
+                .copied()
+                .collect::<Vec<_>>();
+            assert_eq!(&tail[..2], &[peak / 2.; 2]);
+            assert!(tail[2..].iter().all(|q| *q == 0.));
+            assert_eq!(reach.storage, 0.);
+        }
+    }
+}

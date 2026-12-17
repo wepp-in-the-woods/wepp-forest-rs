@@ -450,6 +450,7 @@ struct Reach {
     storage: f64,
     // Signed MC4 undershoot still to be recovered on the current grid (m³/s).
     undershoot: f64,
+    capped: bool,
 }
 impl Reach {
     #[cfg(test)]
@@ -572,7 +573,15 @@ impl Reach {
                 ..
             } = grid;
             let unresolved = stock > 0. && nodes.iter().all(|&q| q == 0.);
-            let remap = if changed || nodes.len() != n + 1 || unresolved {
+            // A positive crest above the water budget was never delivered.
+            // Reusing it in the raw profile can create a false undershoot
+            // that withholds an entire day of subsequent inflow. Project
+            // the physical stock from the accepted boundary at the next step.
+            let capped = std::mem::take(&mut self.capped);
+            if capped {
+                *nodes.last_mut().unwrap() = out[t - 1];
+            }
+            let remap = if capped || changed || nodes.len() != n + 1 || unresolved {
                 self.undershoot = 0.;
                 grid.project(&mut nodes, stock)
             } else {
@@ -617,12 +626,7 @@ impl Reach {
             }
             if f64::from(out[t]) > max_rate {
                 out[t] = max_rate as f32;
-                // If every per-cell projection underflows, the combined
-                // volume can still fund a whole shared endpoint. Retain any
-                // fraction too small for that endpoint in the f64 ledger.
-                if unresolved && remap == 0. && supplied == 0. && available > 0. {
-                    out[t] = max_rate as f32;
-                }
+                self.capped = true;
                 if f64::from(out[t]) > max_rate {
                     out[t] = out[t].next_down();
                 }

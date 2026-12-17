@@ -148,11 +148,68 @@ from +0.00005866 to +0.00009537 m³. Annual outflow changes from
 modes agree. The independent audit also exposed a 2.4663 × 10⁻⁴² m³
 water remainder when every projected cell rounded to zero. The solver
 now accepts the representable combined endpoint and retains the
-unrepresentable fraction. The terminal inventory is 7.8473 × 10⁻⁴³ m³.
+unrepresentable fraction. The terminal inventory is 7.1746 × 10⁻⁴³ m³.
+
+### A rejected crest can suppress the falling limb
+
+A second check used the [560-channel network](../20261214_watershed_scale/package.md)
+and all 1,349 daily passes from 1990 through 2010. The archived deck
+and pass manifests matched. Both the parent and first causal build
+(`f30479e`) showed periods with a full day of water concentrated in
+one ten-minute endpoint. The first causal build raised the peak at
+element 1909 from 3,742.99 to 5,384.39 m³/s.
+
+On day 50 of 1990 at 00:10, the first causal build proposed
+1,288.5117 m³/s and could fund only 780.4005 m³/s. It fed the larger
+value into the next step, producing −280.05087 m³/s. Subsequent flow
+paid off this numerical deficit while real water accumulated until
+the next projection. The corrected solver projects from the accepted
+outlet and physical volume after each supply cap. It retains signed
+undershoot recovery for an ordinary unbounded profile. Projecting every
+negative sample as well changed the verified short trace and flat pulse.
+
+The [one-cell regression](../../../src/channel_confluence_tests.rs)
+isolates a 677.7547 m³/s upstream endpoint. Each adjacent interval
+delivers half the pulse. With the tested travel time, the implied
+recession coefficient is negative and both positive endpoints are
+supply limited. The second endpoint rose from 197.29889 to the
+independently funded 338.87735 m³/s. The third is zero. Moving this
+pulse across midnight preserves the result. The same check passes
+at 29.192394 m³/s.
+
+![Daily outlet peak and peak to mean ratio for 21 years.](network.png)
+
+At the outlet the peak was consistent with the entire day's water in
+one endpoint (peak divided by daily mean of 144, within single precision)
+on 2,694 of 7,670 parent dates and zero corrected dates. The largest
+ratio is now 6.795. The largest peak is 771.42 m³/s on day 323 of 1996.
+On day 25 of 2006 the peak changes from 3,742.99 to 7.83 m³/s.
+Over 21 years water export rises from 3.52646 to 3.54770 billion m³
+and sediment from 2.56629 to 2.86989 billion kg.
+
+The [full-precision comparisons](network.csv) include both selected
+elements, with the date of each largest absolute change. EBE daily
+runoff equals channel outflow on all 15,340 rows per build. A change
+in delivery timing also changes channel infiltration and sediment
+routing. This case tests numerical behavior on a large network.
+Observed discharge and sediment were unavailable.
+
+To reproduce, follow the linked network staging instructions through
+the two manifest checks, then return to the repository. Use `net` for
+the scratch directory. Preserve the legacy pass files. Use the same
+TOML control and eight threads in both builds.
+
+```bash
+python3 tools/convert_run.py "$net/runs/pw0.run"
+"$old" watershed "$net/runs/pw0.run.toml" "$net/old" --threads 8 --parquet
+"$bin" watershed "$net/runs/pw0.run.toml" "$net/corrected" --threads 8 --parquet
+"$PYTHON" -B "$p/network.py" "$net/old" "$net/corrected"
+"$PYTHON" -B "$p/network_plot.py" "$net/old" "$net/corrected"
+```
 
 ## Verification and reproduction
 
-The locked workspace passed 540 tests with four external checks ignored.
+The locked workspace passed 541 tests with four external checks ignored.
 All 23 tool tests passed. All 25 outputs for five histories (25,567
 OFE-days) matched the parent byte for byte. Every default P2 comparison
 matched. Only sediment changed on switching methods. Class closure
