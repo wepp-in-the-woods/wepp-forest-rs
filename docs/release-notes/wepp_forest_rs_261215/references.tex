@@ -1,6 +1,35 @@
-\begin{thebibliography}{9}
-\bibitem{source} WEPP-Forest. \href{https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/122577e229dd88acdc4f02e86d008949a79e5936}{Candidate source, 122577e}.
-See the hourly event, channel sediment storage and TOML work packages,
-the input examples and the release comparison scripts.
-\bibitem{run} WEPP-Forest. \href{https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/49728527931}{Native builds, run 49728527931}, 2026-12-16 UTC.
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{References and appendices, including the Forest defect ledger}
+\renewcommand{\refname}{References and study materials}
+\begin{thebibliography}{99}
+\small
+\bibitem{history} D. C. Flanagan, J. E. Gilley and T. G. Franti (2007).
+\href{https://www.ars.usda.gov/ARSUserFiles/50201000/WEPP/weppHistory.pdf}{Water Erosion Prediction Project (WEPP): Development History, Model Capabilities, and Future Enhancements}. Transactions of the ASABE. The authors describe the field program and the 1995 release.
+
+\bibitem{wepp} D. C. Flanagan and M. A. Nearing, editors (1995).
+\href{https://www.ars.usda.gov/ARSUserFiles/50201000/WEPP/abstract.pdf}{USDA Water Erosion Prediction Project. Hillslope Profile and Watershed Model Documentation}. NSERL Report No.~10. See also the \href{https://www.ars.usda.gov/ARSUserFiles/50201000/WEPP/usersum2024.pdf}{WEPP User Summary} for model inputs.
+
+\bibitem{beta} R. Lew (2026). \href{https://wepp.cloud/weppcloud/static/reports/wepp/release-notes/wepp_261210_wqbeta6/wepp_261210_wqbeta6_release-notes-r1.0.pdf}{WEPP-Forest 261210 WQbeta6 release notes}, revision 1.0.
+The \href{https://wepp.cloud/weppcloud/static/reports/wepp/release-notes/wepp_261210_wqbeta6/washington-decks.zip}{Washington examples} supply the Wilke and Pullman inputs. The reader can compare the field values on pp.~18--19 with the paired program results here.
+
+\bibitem{source} R. Lew and contributors (2026).
+\href{https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/122577e229dd88acdc4f02e86d008949a79e5936}{WEPP-Forest 1.0.0, Rust source and examples}.
+The \src{Cargo.lock}{dependency record} includes Arrow and Parquet 60.2.0. The project adapted input, climate and management code from \href{https://github.com/rogerlew/openWEPP/tree/ce22bcd2248800d7cd254a8ee5e6c3177e09ffb2}{openWEPP}. See the \src{docs/user-guide.md}{user guide} for executable options and the \src{docs/replays/README.md}{comparison guide} for development tests.
+
+\bibitem{wq} R. P. McGehee, D. C. Flanagan and B. A. Engel (2023).
+\href{https://doi.org/10.1016/j.iswcr.2023.02.002}{A WEPP-Water Quality model for simulating nonpoint source pollutants in nonuniform agricultural hillslopes: Model development and sensitivity}. International Soil and Water Conservation Research. The \src{docs/attribution.md}{project attribution record} distinguishes the adapted processes and earlier contributors.
+
+\bibitem{gauges} U.S. Geological Survey. Daily data for \href{https://waterdata.usgs.gov/monitoring-location/USGS-10336660/}{Blackwood Creek, California, 10336660} and \href{https://waterdata.usgs.gov/monitoring-location/USGS-14139700/}{Cedar Creek, Oregon, 14139700}. Discharge uses parameter 00060. Blackwood suspended sediment discharge uses parameter 80155. The studies preserve estimated discharge flags. The comparisons use actual volumes without area adjustment.
+
+\bibitem{equi} K. Beven and J. Freer (2001). \href{https://doi.org/10.1016/S0022-1694(01)00421-8}{Equifinality, data assimilation, and uncertainty estimation in mechanistic modelling of complex environmental systems using the GLUE methodology}. Journal of Hydrology 249, 11--29.
+
+\bibitem{process} J. W. Kirchner (2006). \href{https://doi.org/10.1029/2005WR004362}{Getting the right answers for the right reasons: Linking measurements, analyses, and models to advance the science of hydrology}. Water Resources Research 42, W03S04.
+
+\bibitem{run} WEPP-Forest. \href{https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/49728527931}{Native build and comparison run 49728527931}. See \refid{L01} for verification of the extracted programs and \refid{L02} for later replays using the original Linux binary.
 \end{thebibliography}
+\small
+\textbf{Acknowledgment.} The Idaho Community-engaged Resilience for Energy-Water Systems project (I-CREWS) received support from the National Science Foundation under grant OIA-2242769. See the \src{NOTICE}{project notice} for funding and attribution details.
+
+\normalfont\normalsize
+\input{appendix}

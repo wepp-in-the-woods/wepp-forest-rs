@@ -13,9 +13,14 @@ The [release-note workflow](../docs/release-notes/README.md) covers the
 
 ## Native build and comparison
 
-Push to `build/**` or `main`, open a pull request or start the workflow
-manually. All three jobs run the locked workspace tests and build on
-the target architecture with Rust 1.92.0.
+Push the candidate to a `build/**` branch or start **Native builds**
+manually on the candidate branch or tag. To qualify the current tip of
+`main`, run `gh workflow run build.yml --ref main`. Verify the run's
+commit before using its artifacts.
+
+Pull requests and pushes to `main` use [routine Linux CI](../docs/dev-infrastructure.md).
+They produce no release candidates. Each native job runs the locked
+workspace tests and builds on the target architecture with Rust 1.92.0.
 
 | System | Target | Runner | Archive |
 | --- | --- | --- | --- |
@@ -23,7 +28,7 @@ the target architecture with Rust 1.92.0.
 | Windows x86-64 | `x86_64-pc-windows-msvc` | Windows 2025 | zip |
 | macOS Apple Silicon | `aarch64-apple-darwin` | macOS 26 | tar.gz |
 
-Linux CI verifies the ELF interpreter and the dependency on `libc.so.6`
+The Linux release job verifies the ELF interpreter and the dependency on `libc.so.6`
 and prints the highest glibc symbol version. The release matrix has no
 static builds. To reproduce a job from a clean checkout, set `TARGET`
 to the host triple from the table. Use Bash, Cargo's default target

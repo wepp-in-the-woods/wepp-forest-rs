@@ -42,13 +42,22 @@ Use `tools/peakflow/report.py` on completed results for analysis without
 model execution. The same manual-only restriction applies to the candidate
 campaign. Keep isolated candidate routines off production branches.
 
+## Development infrastructure
+
+Read [development infrastructure](docs/dev-infrastructure.md) before using
+a build host, registering a runner or changing CI. Keep pull requests on
+GitHub-hosted runners. Self-hosted checks require a fresh repository-admin
+dispatch from protected `main` and an isolated runner.
+
 ## Release notes
 
 Follow the [release checklist](docs/release-checklist.md). Update the
 [build ledger](change-log.md) and write the dated Markdown summary after
 the native builds. For notable releases start with the
 [scientific authoring guide](docs/release-notes/AUTHORING.md#drafting-the-report)
-and copy the canonical templates. Preserve issued revisions and separate
+and copy [the canonical templates](docs/release-notes/templates/). Keep
+`main.tex` unchanged. Match the [approved 1.1.1 report, revision 1.1](docs/release-notes/wepp_forest_rs_261217/wepp_forest_rs_261217_release-notes-r1.1.pdf)
+when drafting or revising a report. Preserve issued revisions and separate
 report approval, binary publication and deployment.
 
 ## Numerical decisions

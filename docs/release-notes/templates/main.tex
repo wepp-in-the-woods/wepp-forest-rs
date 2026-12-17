@@ -5,11 +5,17 @@
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs,longtable,array}
 \usepackage{graphicx}
+\usepackage{tabularx,xurl,float}
 \usepackage{listings}
 \usepackage{fancyhdr}
 \usepackage{xcolor}
 \definecolor{water}{HTML}{11536B}
 \usepackage[colorlinks=true,linkcolor=water,urlcolor=water,citecolor=water]{hyperref}
+\usepackage{bookmark}
+\pdfstringdefDisableCommands{\def\quad{ }}
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\pdfsuppressptexinfo=15
 \input{metadata}
 
 \hypersetup{
@@ -36,10 +42,9 @@
   frame=single,
   captionpos=b
 }
-\newcommand{\DraftPrompt}[1]{\par\textit{Authoring prompt. #1}\par}
 
 \title{\color{water}WEPP-Forest Scientific and Engineering Release Notes\\[0.5em]
-  \large \ReleaseTag\ --- Document revision \DocumentRevision}
+  \large \PackageVersion \quad \ReleaseTag\ --- Document revision \DocumentRevision}
 \author{\ReportAuthors\\\small \ReportAffiliation\\
   \small \href{mailto:\ReportContact}{\ReportContact}}
 \date{\DocumentDate}
@@ -50,20 +55,17 @@
 
 {\small \textbf{AI authoring disclosure.} \AIAuthorshipDisclosure\par}
 
-Use detailed process descriptions and attributed original examples.
-Check the disclosure basis for third-party material before publication.
-
 \begin{description}
   \setlength{\itemsep}{0pt}
   \item[Source-change baseline] \ChangeBaseline
   \item[Behavioral comparison baseline] \BehaviorBaseline
   \item[Previous published report] \PriorPublicReport
 \end{description}
-\setcounter{tocdepth}{1}
+\setcounter{tocdepth}{2}
 \begingroup
 \setlength{\parskip}{0pt}
 \small
-\tableofcontents
+\hypertarget{contents}{}\tableofcontents
 \endgroup
 \clearpage
 \input{sections}

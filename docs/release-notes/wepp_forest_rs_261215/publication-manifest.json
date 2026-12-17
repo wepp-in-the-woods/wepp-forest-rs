@@ -2,13 +2,13 @@
   "schema": "wepp-release-notes-v1",
   "release_tag": "wepp_forest_rs_261215",
   "package_version": "1.0.0",
-  "document_revision": "0.1-draft",
-  "publication_status": "draft",
-  "approved_on": null,
-  "approval_record": null,
-  "reviewed_draft_revision": null,
-  "pdf_filename": "wepp_forest_rs_261215_release-notes-r0.1-draft.pdf",
-  "pdf_sha256": null,
+  "document_revision": "1.0",
+  "publication_status": "approved",
+  "approved_on": "2026-12-17",
+  "approval_record": "publication-review.md#owner-decision",
+  "reviewed_draft_revision": "0.4-draft",
+  "pdf_filename": "wepp_forest_rs_261215_release-notes-r1.0.pdf",
+  "pdf_sha256": "4c118d8f803db11ca9870286344f3ecc56982144e62131dbdcf38cee0df9e431",
   "model_source_identity": "122577e229dd88acdc4f02e86d008949a79e5936",
   "binary_sha256": {
     "aarch64-apple-darwin/wepp_forest_rs_261215": "5c3889e15ea7d5a38febd586c171d5d116124aa15c25d5600d83f1377df7d6ec",
@@ -20,9 +20,12 @@
   },
   "previous_document_revision": null,
   "public_evidence_references": [
-    "https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/49728527931"
+    "https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/49728527931",
+    "https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/122577e229dd88acdc4f02e86d008949a79e5936",
+    "https://wepp.cloud/weppcloud/static/reports/wepp/release-notes/wepp_261210_wqbeta6/wepp_261210_wqbeta6_release-notes-r1.0.pdf",
+    "https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/5312a05e0fe0899e489864553c5b6067f28e27cc/docs/work-packages/20261216_blackwood_cedar_110"
   ],
-  "scope_note": "Review draft covering the three native candidate builds. Publication and deployment decisions are pending.",
+  "scope_note": "Roger Lew approved the retrospective scientific report for Rust 1.0.0 build 261215 compared with WEPP-Forest 261210 WQbeta6 revision 2. The original programs retain candidate status.",
   "targets": [
     "aarch64-apple-darwin",
     "x86_64-pc-windows-msvc",

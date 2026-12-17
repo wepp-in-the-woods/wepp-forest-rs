@@ -5,22 +5,28 @@
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs,longtable,array}
 \usepackage{graphicx}
+\usepackage{tabularx,xurl,float}
 \usepackage{listings}
 \usepackage{fancyhdr}
 \usepackage{xcolor}
 \definecolor{water}{HTML}{11536B}
 \usepackage[colorlinks=true,linkcolor=water,urlcolor=water,citecolor=water]{hyperref}
+\usepackage{bookmark}
+\pdfstringdefDisableCommands{\def\quad{ }}
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\pdfsuppressptexinfo=15
 \input{metadata}
 
 \hypersetup{
-  pdftitle={WEPP-Forest 1.0.0},
+  pdftitle={WEPP-Forest Scientific and Engineering Release Notes},
   pdfsubject={\DocumentStatus},
   pdfauthor={\ReportAuthors},
   bookmarksnumbered=true
 }
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\color{water}\small WEPP-Forest 1.0.0}
+\fancyhead[L]{\color{water}\small WEPP-Forest Scientific and Engineering Release Notes}
 \fancyhead[R]{\small \ReleaseTag}
 \fancyfoot[L]{\scriptsize \DocumentStatus}
 \fancyfoot[R]{\scriptsize \thepage}
@@ -37,9 +43,8 @@
   captionpos=b
 }
 
-
-\title{\color{water}WEPP-Forest 1.0.0\\[0.25em]\large Hourly runoff and sediment routing\\[0.5em]
-  \large \ReleaseTag\ --- Document revision \DocumentRevision}
+\title{\color{water}WEPP-Forest Scientific and Engineering Release Notes\\[0.5em]
+  \large \PackageVersion \quad \ReleaseTag\ --- Document revision \DocumentRevision}
 \author{\ReportAuthors\\\small \ReportAffiliation\\
   \small \href{mailto:\ReportContact}{\ReportContact}}
 \date{\DocumentDate}
@@ -56,13 +61,13 @@
   \item[Behavioral comparison baseline] \BehaviorBaseline
   \item[Previous published report] \PriorPublicReport
 \end{description}
-\setcounter{tocdepth}{1}
+\setcounter{tocdepth}{2}
 \begingroup
 \setlength{\parskip}{0pt}
 \small
-\tableofcontents
+\hypertarget{contents}{}\tableofcontents
 \endgroup
 \clearpage
-\normalsize\input{sections}
+\input{sections}
 \input{references}
 \end{document}

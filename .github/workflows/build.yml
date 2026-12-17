@@ -1,8 +1,7 @@
 name: Native builds
 on:
   push:
-    branches: [main, 'build/**']
-  pull_request:
+    branches: ['build/**']
   workflow_dispatch:
 
 permissions:

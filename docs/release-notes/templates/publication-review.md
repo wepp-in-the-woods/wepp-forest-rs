@@ -10,6 +10,7 @@ Exclude this record from WEPPpy and the reader-facing PDF.
 - Behavioral comparison baseline/configuration: pending
 - Previous published report and undocumented carryover: pending
 - Document revision and reviewed PDF hash: pending
+- [ ] Compared the title page, contents and body with WEPP-Forest 1.1.1 report revision 1.1. Confirmed the version and all three baselines.
 - [ ] Register reconciled with shipped changes. Every change accounted for.
 - [ ] Experimental/superseded code clearly distinguished from shipped code.
 
