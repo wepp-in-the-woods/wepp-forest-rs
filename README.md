@@ -25,7 +25,9 @@ wc -l "$work/daily.csv"
 ```
 
 Expect 1,095 daily records plus a header. The CSV includes precipitation,
-runoff, lateral flow and soil water in millimeters. To route hillslope runoff
+runoff, lateral flow and soil water in millimeters. Rainfed single-OFE
+hourly runs also report a [rolling five-minute peak](docs/user-guide.md#five-minute-hillslope-peaks)
+in `peak_5min_mm_h`. To route hillslope runoff
 and sediment through a channel, try the [connected watershed example](docs/run-files/v1/README.md#run-the-included-storm).
 
 ## Documentation

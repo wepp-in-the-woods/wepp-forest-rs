@@ -8,7 +8,10 @@ Build with Cargo. The sample and the side-by-side replay command are in README.m
 
 ## Subhourly hillslope diagnostics
 
-For five-minute peak flow and erosion sensitivity, use the
+For the default rolling five-minute direct peak, see the [output fields](docs/user-guide.md#five-minute-hillslope-peaks)
+and [P6b integration checks](docs/work-packages/20261217_peakflow_suite/integration.md).
+Keep `src/continuous/peakflow.rs` reporting-only. The hourly peak and HBP
+still drive the existing model. For aligned peak and erosion sensitivity, use the
 [subhourly harness](docs/subhourly.md) in scratch. From the repository root run
 
 ```sh
@@ -29,8 +32,7 @@ Use the package's `--manual-run` command for the full replay. For existing
 results use [event_report.py](docs/work-packages/20261217_peakflow_suite/event_report.py)
 to compute activity and gaps without running the model.
 The production hillslope runner accepts breakpoint CLIGEN files. The
-`bp5` and `bp60` labels specify rain input spacing. Both production
-outputs still report hourly peaks. Hold a breakpoint input fixed and compare
+`bp5` and `bp60` labels specify rain input spacing. Both preserve the historical hourly peak alongside the P6b estimate. Hold a breakpoint input fixed and compare
 `hourly_direct_peak_mm_h` with `direct_peak_mm_h` in the scratch output.
 The combined rate includes the entire soil return at hour close.
 

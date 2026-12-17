@@ -263,6 +263,12 @@ short-interval observations. Separate saturation return from measured
 quickflow where possible. Retain the hourly production soil clock until
 the timing of that return is independently constrained.
 
+## Default five-minute report
+
+The [P6b integration](integration.md) adds a rolling direct peak to
+eligible hourly runs. The commands for aligned diagnostics and candidate
+comparisons remain manual.
+
 ## Candidate experiment
 
 [Screened on all 240 controls](candidates.md). Compared P0 hourly and P5 native timed surface discharge with

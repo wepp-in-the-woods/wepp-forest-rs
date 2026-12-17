@@ -1,5 +1,8 @@
 # Rolling five-minute hillslope peaks · 17 December 2026
 
+**Subsequent decision.** [P6b is now a default report](integration.md).
+The following record describes the screening before integration.
+
 **Manual diagnostic on revised-peakflow.** All 240 controls ran through
 30 years in each campaign. The [methods](methods.md) include commands,
 revision selection and units. Candidate code lives on four isolated

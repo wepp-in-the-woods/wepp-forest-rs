@@ -93,6 +93,26 @@ def configure(tree, refs):
     file.write_text(code)
 
 
+def check_history(directory, baseline):
+    """The first campaign predates the appended five-minute column."""
+    actual = (directory / "hourly.csv").read_bytes()
+    old = (baseline / "daily.csv").read_bytes()
+    if actual != old:
+        new_header = old.partition(b"\n")[0] + b",peak_5min_mm_h\n"
+        if not actual.startswith(new_header):
+            raise ValueError(f"{baseline} changed daily.csv")
+        # Only the new trailing estimate can differ from a historical suite.
+        projected = b"".join(
+            row.rsplit(b",", 1)[0] + b"\n" for row in actual.splitlines()
+        )
+        if projected != old:
+            raise ValueError(f"{baseline} changed historical daily values")
+    if (directory / "comparison.csv").read_bytes() != (
+        baseline / "5/comparison.csv"
+    ).read_bytes():
+        raise ValueError(f"{baseline} changed the aligned comparison")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -157,13 +177,7 @@ def main():
             )
         if p.returncode:
             raise ValueError(f"{deck} failed, see {directory}/model.log")
-        baseline = deck.with_suffix("")
-        for actual, expected in [
-            ("hourly.csv", "daily.csv"),
-            ("comparison.csv", "5/comparison.csv"),
-        ]:
-            if (directory / actual).read_bytes() != (baseline / expected).read_bytes():
-                raise ValueError(f"{deck} changed {expected}")
+        check_history(directory, deck.with_suffix(""))
         return dict(case, seconds=round(time.monotonic() - start, 3))
 
     with ThreadPoolExecutor(args.jobs) as pool, (out / "completed.csv").open("x") as f:

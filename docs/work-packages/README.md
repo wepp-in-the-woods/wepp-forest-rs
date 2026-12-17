@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Default report | [P6b five-minute direct peaks](20261217_peakflow_suite/integration.md) | Compare reported peaks with observed short-interval outlet discharge, especially where losses and overnight water matter. |
 | Manual only | [Rolling five-minute peak candidates](20261217_peakflow_suite/candidates.md) · [Methods](20261217_peakflow_suite/methods.md) | Check the screened alternatives against measured storm discharge and sediment. Keep the candidate branches separate. |
 | Manual only | [Paired 30-year hillslope suite](20261217_peakflow_suite/package.md) · [Builder](20261217_peakflow_suite/suite.py) | [Event activity and gaps](20261217_peakflow_suite/package.md#five-minute-erosion-activity). Check interrupted detachment and continuing sediment export against observations. Exclude this suite from broad tests and CI. |
 | Diagnostic available | [Five-minute runoff and erosion](20261217_five_minute/package.md) · [Run one hillslope](../subhourly.md) · [Clock review](20261217_five_minute/review.md) | Check routed peaks against observed discharge and test whether short intervals preserve rain and runoff timing on independent storms. |

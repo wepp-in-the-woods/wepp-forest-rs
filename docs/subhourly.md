@@ -1,5 +1,8 @@
 # Subhourly hillslope diagnostics
 
+For routine runs, use the [default P6b peak output](user-guide.md#five-minute-hillslope-peaks).
+The commands below are for a separate experiment with aligned reporting intervals.
+
 The scratch clock accepts two kinds of CLIGEN climate. Each peak is the
 **largest interval mean**. Neither experiment establishes an instantaneous
 peak or field accuracy.

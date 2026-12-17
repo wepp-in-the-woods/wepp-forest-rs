@@ -34,7 +34,9 @@ assembly. The package records the four revisions and model revision
 in [run.json](candidate-results/run.json). The experiment never writes
 to the production state. Every deck starts at its first day. A successful
 run requires both the production daily history and the original aligned
-clock comparison to remain byte identical. The reporter also verifies
+clock comparison to remain byte identical. For a saved production CSV
+predating P6b, compare every original column after removing only the new
+trailing `peak_5min_mm_h` column. The reporter also verifies
 the paired dates and native direct hourly and aligned five-minute peaks.
 
 ## What enters each calculation
