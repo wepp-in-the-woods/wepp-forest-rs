@@ -1,0 +1,277 @@
+id,disposition,rust_100_site,basis
+H001,retained,src/channel.rs:2741,Forest clears particle loads on its low-flow path. Rust sediment_reach returns zero loads at or below 0.001 m³ in daily routing.
+H002,outside,src/runfile.rs:341,Rust reads the evaporation settings through pm. The Forest console announcement about which method ran has no equivalent here.
+H003,outside,-,Forest later disabled this diagnostic. Rust has no Fortran command stream or unit 5 write.
+H004,outside,src/continuous/mod.rs:1826,"The Rust climate parser accepts up to 1,500 observations by default, but the simulation requires weather without breakpoints. The larger Forest storm arrays have no running counterpart."
+H005,outside,src/continuous/channel_water.rs:146,"The 3,000-entry limit was superseded before beta. Rust sizes yearly_ids from the parsed channel count."
+H006,different,src/interchange/loss.rs:47,Rust writes numeric identifiers and volumes into annual and average Parquet summaries to avoid field overflow. It does not reproduce the monthly text layout.
+H007,different,src/interchange/loss.rs:317,"Rust writes typed summary rows from accumulated fluxes, eliminating fixed-width numeric fields. The old operation and routing log changes are specific to Forest."
+H008,outside,src/interchange/watershed.rs:102,Rust leaves the soluble pollutant field empty because watershed chemistry is unsupported. The Forest inflow scaling rule is outside that scope.
+H009,outside,src/interchange/watershed.rs:102,ChannelDay reports water and sediment. The second Forest phosphorus routing path has no Rust pollutant calculation.
+H010,outside,src/continuous/mod.rs:1826,Rust winter calculations use air temperature and the configured threshold for supported storms. The version-zero breakpoint input that triggered this repair cannot run.
+H011,different,src/interchange/watershed.rs:89,WatershedEvent assigns a named element_id on every daily row. Using one typed record avoids the duplicated identifier in the old low-flow write.
+H012,retained,src/continuous/soil.rs:216,"Both readers retain the tenth horizon and add 200 mm before the 1,800 mm cap. Rust also applies the first conductivity to horizons intersecting the top 200 mm."
+H013,retained,third_party/openwepp/crates/openwepp-input-contract/src/parsers/soil.rs:1039,Both read the seven retention values from each 9002 horizon. Rust parse_rosetta_layer_row stores them on the SoilLayer.
+H014,retained,third_party/openwepp/crates/openwepp-input-contract/src/parsers/soil.rs:504,Forest excludes 9002 from the older bedrock read. Rust parses the layer records first and then checks for a restrictive row without the extra legacy read.
+H015,retained,src/continuous/channel_water.rs:159,"Both use the soil ksflag to enable channel frost. Hillslope initialization also allows estimated surface conductivity to activate frost, so this comparison covers the shared switch only."
+H016,outside,src/continuous/channel_water.rs:146,"The 3,600-entry limit was superseded before beta. Rust uses the parsed management count to allocate one slot per channel."
+H017,retained,src/continuous/soil.rs:558,Both apply the supplied positive minimum to moisture-dependent conductivity for supported 9003 soils. Rust obtains the floor from DisturbedPolicy when adjustment is enabled.
+H018,outside,src/runfile.rs:28,Later Forest releases superseded the 90-character read. Rust validates path strings and has no equivalent fixed-length output prompt.
+H019,outside,src/continuous/soil.rs:284,Forest replaced the two-layer report before beta as described in H023 and H024. Rust retains the separate 85% rock limit.
+H020,different,src/pass_boundary.rs:23,"Rust joins the supplied file names to the deck directory as paths, avoiding the fixed storage shared by the Forest climate and transfer file names."
+H021,outside,src/runfile.rs:141,Forest replaced this intermediate length. Rust names each hillslope pass from its identifier and uses paths for watershed inputs.
+H022,outside,src/pass_boundary.rs:50,The 128-column offset belongs to an earlier text format. Rust reads binary hillslope metadata through the HBP reader.
+H023,retained,src/continuous/parquet.rs:539,Both reconstruct the upper 100 mm water depth including the wilting-point stock. Rust also uses unscaled saturation in the 9003 curve.
+H024,retained,src/continuous/parquet.rs:556,"Forest and Rust divide topsoil water by porosity times 100 mm, without multiplying the denominator by a further rock factor."
+H025,outside,src/continuous/channel_water.rs:146,"The 15,000-entry limit was superseded by the larger Forest watershed build. Rust management slots use the input count."
+H026,different,src/interchange/loss.rs:352,Rust uses checked conversions for integer identifiers to avoid narrow text fields on large networks. The Forest structure listing is separate.
+H027,different,src/interchange/loss.rs:340,"Rust pushes one Channel record per channel. Its typed fields avoid line wrapping, and unsupported pollutant amounts are left empty."
+H028,different,src/continuous/parquet.rs:321,Rust stores event detachment and deposition statistics as numeric fields. These avoid fixed-width overflow but do not duplicate the full Forest segment listing.
+H029,retained,third_party/openwepp/erosion/erosion_continuity.rs:52,"Both use 0.001 as the deposition residual tolerance, with further refinement in Rust wave1_depend. The historical Intel compiler stall was not reproduced."
+H030,different,src/continuous/parquet.rs:244,"Rust partitions runoff and writes QRain and QSnow with actual runoff into the element table. The table uses calendar dates for joins, while the Forest text row uses simulation years."
+H031,different,src/continuous/parquet.rs:540,"Both return zero for zero capacity and bound the profile fraction. Rust divides for any positive capacity, while Forest skips very small capacities too."
+H032,different,src/continuous/parquet.rs:279,Both component depths occupy named fields on one Element record. Parquet removes the field-count constraint that split the Forest text row.
+H033,different,src/pass_boundary.rs:54,Rust reads a binary hillslope identifier and validates it against the requested ID. It has no fixed-width text field for the pass number.
+H034,different,src/pass_boundary.rs:50,Rust checks the expected hillslope identifier during binary decoding. Neither of the two Forest text layouts is parsed by this path.
+H035,retained,src/channel.rs:2412,Both exclude the endpoint 1.84866 from the descending table lookup. Rust sediment_section enters that lookup only above the final G entry.
+H036,unverified,src/channel.rs:371,"Rust bounds the segment count before integer conversion as WSHCHR does. The separate convergence, sediment and crop validation changes were not all established."
+H037,different,src/continuous/mod.rs:1958,Beta IRS converts the effective length to a fraction of total length before reporting peaks. Rust scales actual hourly peaks by local length over profile length and uses separate contour forcing for daily peaks.
+H038,retained,third_party/openwepp/erosion/erosion_continuity.rs:2436,Both PARAM and the Rust continuity calculation guard the inner shear ratio and bound the signed reciprocal when adjacent shear terms coincide.
+H039,different,src/continuous/frost.rs:649,Rust checks the layer index and bounds the selected heat cell in a flattened profile. It relies on subdivision counts supplied at construction instead of repeating all LOCATE checks.
+H040,unverified,src/continuous/frost.rs:756,Rust advances the freezing front over a cell slice. Correspondence with every beta layer boundary and invalid heat or water fallback is unconfirmed.
+H041,unverified,src/channel.rs:375,Rust guards the routing weight denominator and handles sediment limits in the channel solver. The bundled WSHDRV phosphorus allocation is outside Rust channel routing.
+H042,outside,src/channel_tc.rs:22,The end-of-run rise-time average from the Forest combined transfer file is absent from the Rust channel timing calculation.
+H043,outside,-,The temporary limit of 20 was superseded by the beta management dimensions of 32.
+H044,retained,src/continuous/frost.rs:2802,Both SAXFUN and the Rust conductivity and potential methods handle negligible porosity and the dry limit before taking powers of moisture.
+H045,retained,src/continuous/soil.rs:106,Both PERC and BottomBoundary return zero conductivity before evaluating bedrock resistance if either material blocks drainage.
+H046,unverified,src/continuous/mod.rs:2059,Rust bounds storm duration for the event travel time. The gradient and negligible volume fallbacks have not both been established.
+H047,different,src/continuous/soil.rs:377,Rust gives zero drainage coefficient at coincident rocky soil limits but rejects other invalid storage combinations during profile construction. Hourly Forest falls back to zero more broadly.
+H048,different,src/continuous/soil.rs:378,Daily Rust shares the checked layer constructor with hourly runs. Invalid storage outside the coincident rocky soil limits stops construction instead of continuing with zero as in WATBAL.
+H049,different,src/pass_boundary.rs:50,Rust validates each binary shard against its expected hillslope identifier and propagates read errors. The former fixed-format text header and Fortran unit diagnostic do not apply.
+H050,retained,src/continuous/plant.rs:175,Both EVAPPM and Rust set the stress factor to one when readily available water equals or exceeds total available water.
+H051,outside,-,The observe flag controlled Forest diagnostic writes and has no role in Rust model calculations.
+H052,retained,src/continuous/mod.rs:1843,Both climate readers apply the Gregorian century rule. The later sequence checks supersede the interim tolerance for extra dates.
+H053,outside,-,This repaired truncation at the Fortran fixed-form column limit. The source layout issue does not apply to Rust.
+H054,different,src/continuous/winter.rs:141,Rust bounds hourly melt energy at zero before releasing water from the pack. Forest WINTER reconciles negative hours against a signed daily total.
+H055,unverified,src/continuous/tillage.rs:191,"Rust blends roughness using disturbance with a minimum roughness. The combined changes to excess horizons, management limits and report precision lack a single confirmed match."
+H056,different,src/continuous/parquet.rs:147,"Rust checks the element number before writing a typed integer to Parquet, avoiding fixed text widths. Binary metadata was a separate build change."
+H057,retained,src/channel.rs:124,Both CHRQIN and Rust include partial rectangular intervals and normalize point samples by the contributing times. Reach routing adds local water to the side volume.
+H058,different,src/continuous/hourly.rs:299,Rust takes the peak of combined hourly direct and return volumes. The beta mixes separately estimated components for eligible events.
+H059,different,src/continuous/mod.rs:2069,Rust normally transfers hourly water and sediment together and keeps reach endpoints across days. The optional Forest source layout preserves separate component weights.
+H060,retained,src/channel.rs:147,Both CHRQIN and Rust point sampling remove the opening sample from the normalization only when sampling starts at time zero.
+H061,retained,src/pass_store.rs:328,Both validate dates against the expected calendar. Rust checks each binary transfer day against climate dates and rejects skipped or truncated climate sequences in continuous/mod.rs.
+H062,unverified,src/channel.rs:114,"Rust rejects invalid event durations and weights partial intervals. The bundled whole-slope withdrawal, groundwater and wet-reach conditions have not all been matched."
+H063,retained,src/channel.rs:455,Both MC4 paths integrate outlet samples with the opening and closing half intervals. Rust also includes local side water and retains a reference flow while the reach remains wet.
+H064,retained,src/continuous/channel_water.rs:602,Forest clears reused runoff slots for each receiving channel. Rust initializes local and routed water to zero at each step while keeping channel state.
+H065,different,src/continuous/mod.rs:1549,Rust passes hourly water totals by default and can supply separate return volume and weights in Forest source mode. This avoids relying on the late-event marker alone.
+H066,outside,-,The fixed year and plant arrays and platform-specific Fortran compilation choices are outside the Rust build and storage model.
+H067,unverified,src/continuous/plant.rs:162,"Rust sums full rooted layers and the rooted fraction of the last layer. The other return timing, evaporation and report formatting changes have not all been matched."
+H068,different,src/continuous/mod.rs:1540,Rust uses current hourly discharges for shear and sediment and keeps an equivalent rectangular duration only for reports. Forest routes erosion by event.
+H069,retained,src/channel.rs:2749,Both CHNRT and Rust separate head and side particle masses using the actual sources. The Rust constant flow test checks capacity crossings and settling limits.
+H070,retained,src/lib.rs:16,Rust yalin_factor serves hillslope and channel calculations. Like Forest YALINF it uses a series near critical shear with a zero limit.
+H071,retained,src/continuous/mod.rs:1175,Both EPLANE and Rust pair each length increment with its own flow coefficient. Rust recession runoff in event.rs uses the same continuous branch boundary as QINF.
+H072,different,third_party/openwepp/erosion/erosion_continuity.rs:1050,Rust further refines negative residuals on increasing flow to avoid restarting deposition above capacity. Beta DEPEND accepts either sign within tolerance.
+H073,retained,src/continuous/interception.rs:50,Both water budgets allocate the original supply and carry to plants before residue. Rust allocate returns the remaining water and tests the small positive infiltration case.
+H074,different,src/continuous/parquet.rs:265,Rust writes liquid water as a numeric soil moisture column. This avoids the seven-character field and eliminates the need to vary printed precision.
+H075,retained,src/continuous/frost.rs:786,Both freezing routines cap liquid restoration at available ice. Rust winter.rs also releases the full unchanged source pack on exhaustion as SNOWD does.
+H076,retained,src/continuous/soil.rs:416,Rust stores field capacity and the percolation coefficient on each layer of each soil column. Beta indexes both by layer and slope element.
+H077,retained,third_party/openwepp/crates/openwepp-input-contract/src/parsers/soil.rs:814,Both parse all seven format 9005 fields including texture and conductivity limits. Rust rap.rs checks six ordered cover rows per element against the simulation calendar.
+H078,outside,-,The eleven-horizon trial was superseded by a beta limit of 23 input horizons. The later profile rules govern the comparison.
+H079,different,src/pass_boundary.rs:36,Rust sizes the structure parser from the supplied hillslope count and counted structure rows. This avoids writing into a fixed channel array before testing the beta capacity.
+H080,unverified,src/pass_boundary.rs:64,"Rust removes common-year padding and uses per-element chemistry states in continuous/wq. Equivalence across the combined harvest, export, area and input validation changes remains unconfirmed."
+H081,retained,src/pass_boundary.rs:64,Both binary transfer readers distinguish Gregorian leap years from common years when skipping slot 366. Rust writes the extra slot only as padding in common years.
+H082,different,src/continuous/wq/input.rs:399,Both load a crop mapping before daily calculations. Rust rejects duplicate names to require an unambiguous lookup while Forest keeps the first match.
+H083,retained,src/continuous/wq/input.rs:302,Both validate calendar dates and operation types before scheduling. Rust atmosphere also checks record lengths and numeric fields before simulation.
+H084,retained,src/continuous/wq/mod.rs:411,"Both enumerate actual active pesticide identifiers. Rust keeps separate species records with individual runoff, sediment and subsurface fluxes and writes each species separately."
+H085,retained,src/continuous/wq/input.rs:202,"Both validate database records before using chemical identifiers. Rust checks finite numbers, row length and identifier bounds and verifies profile dimensions during loading."
+H086,retained,src/continuous/wq/reaction.rs:612,Both mineral phosphorus calculations limit competing withdrawals to the opening active pool using double precision. The Rust residue limit also branches before dividing by depleted phosphorus.
+H087,different,src/continuous/wq/reaction.rs:590,Rust oxidize uses double precision and exp_m1 throughout to resolve small reaction weights. Beta invokes a higher precision fallback when both ordinary weights round to zero.
+H088,different,src/continuous/wq/reaction.rs:221,Beta distributes buried dry residue without adding fresh nutrients. Rust moves nutrients from the existing surface stock to fresh soil pools as an internal transfer to conserve mass.
+H089,outside,src/channel.rs:891,The beta repair restores measured breakpoint rainfall after melt routing. Rust rejects breakpoint weather in the channel driver.
+H090,retained,src/continuous/tile.rs:138,"Both select the drainage scenario for the current element and crop, scale capacity by elapsed hours and permit drainage from a perched wet band spanning the pipe."
+H091,retained,src/continuous/wq/reaction.rs:497,Both reach full nitrification response one quarter of the way from wilting to field capacity. Rust uses storage above wilting and checks increasing depths in the soil parser.
+001,retained,src/event.rs:781,Beta WSHIRS keeps the final wet GRNA index when routing shortens the series. Rust surface_excess tracks that interval's infiltration rate separately for recession_runoff.
+005,retained,src/continuous/hbp.rs:269,The beta bridge retains storm and return flow separately. Rust writes both to Forest binary passes and tests their separate routing in native_sources_route_storm_and_return_volumes_separately.
+008,different,src/continuous/channel_water.rs:605,Beta GRNA can include other elements by index. Rust infiltration_storage and storm_percolation use the receiving channel's own soil column even with upstream runon.
+009,different,src/channel.rs:204,Beta uses flow width in the perimeter derivative. Rust celerity uses the parabolic focal parameter and a test compares wave speed against the Manning rating curve.
+011,different,src/channel.rs:251,"Beta MANN reuses nearby flows on the same channel. The Rust depth cache requires matching discharge, slope, roughness and focal parameter and resets between channels."
+012,different,src/channel.rs:220,Beta stops on a small depth adjustment or iteration count. Rust normal_depth checks the rated discharge against the request in double precision to resolve very small flows.
+013,outside,src/channel.rs:860,The Rust watershed runner accepts parabolic sections only. Rectangular and trapezoidal Manning depth solves fall outside its routing options.
+014,outside,src/channel.rs:860,The runner excludes triangular channels. Neither the dry triangular wave calculation nor triangular wetting depth runs in this release.
+015,outside,src/channel.rs:861,The runner accepts only fixed-reference Muskingum–Cunge routing. The kinematic-wave calculation of dry-node storage is outside its scope.
+016,different,src/channel.rs:230,Beta's shallow-flow logarithm can round its argument to one. Rust perimeter uses the inverse hyperbolic sine in double precision for both depth and wave speed.
+017,different,src/channel.rs:374,Beta uses the bottom width in its fixed-reference coefficient. Rust evaluates top_width at the reference depth for the supported parabolic section.
+018,outside,src/channel.rs:861,The affected kinematic-wave branch is unavailable. The separate MC4 peak_time routine considers the opening endpoint and tests ties.
+019,outside,src/channel.rs:861,The executable routes MC4 reaches only. Its outlet integration cannot establish conservation in the beta kinematic-wave cell calculation.
+020,outside,src/channel.rs:843,Watershed runs reject impoundments. The pond library does not connect a release hydrograph to the receiving channel's routing grid.
+021,different,src/channel.rs:126,"When a shaped event is shorter than the routing interval, distribute_storm puts its full admitted volume in the first interval. Beta point sampling can miss it."
+022,different,src/channel.rs:165,Rust distribute_storm ends the last integration interval at the storm duration. Beta CHRQIN can include the remainder of the routing interval after recession ends.
+023,different,src/channel.rs:178,Rust exponential_area uses a stable exponential difference and the zero-rate limit over each occupied interval. Beta's slow-decay shortcut can omit the partial interval.
+024,different,src/channel.rs:443,"Beta estimates storage from section geometry. Rust compares opening and closing MC4 cell profiles on one grid, weights both ends and carries the adjusted storage overnight."
+025,different,src/channel.rs:373,"Beta gates travel time on a minimum reference flow. Rust computes it for positive reference discharge and wave speed, retaining small waves in the routing calculation."
+026,different,src/channel.rs:469,Beta clips outlet samples independently of signed storage. Rust accept_mc4_outlet adjusts positive-time export and storage together while preserving the opening sample.
+027,different,src/channel.rs:1142,Beta clears the groundwater field before reporting. Rust passes admitted_base from channel_baseflow to the balance record where groundwater first joins the network.
+031,different,src/channel.rs:151,Rust falls back to interval integration if point samples have negligible volume or their scale would overflow. The unresolved point peak test checks volume in the source interval.
+068,outside,src/interchange/loss.rs:371,The Rust watershed LOSS summary reports annual and average water and sediment quantities. It omits the beta ENDCHN storm and outlet event counts.
+145,outside,src/channel.rs:413,"Forest repaired its endpoint weighting after the Rust build. Rust uses hourly head means and normally side means as endpoints. Qualification L01 recorded a day-one Grand Lake residual of −279.35 m³. Follow-up L03 traced this to treating interval means as endpoints."
+002,retained,src/infiltration.rs:19,Both ponded Green–Ampt solvers use a small-depth series and relative convergence in double precision. The frozen ponding test checks the resulting rate against endpoint capacities.
+056,different,src/continuous/mod.rs:871,Rust calls storm_percolation before winter processing each day. It takes the minimum across current layer conductivities so a stale beta SSCMIN cannot carry over.
+069,verified-change,src/continuous/soil.rs:102,Hoytville V2006.2 hourly controls varied only the bed conductivity. Beta tile totals stayed at 2.53 mm. Rust responded to the bed value. The daily control responds in both builds.
+074,different,src/event.rs:650,"Rust ends existing ponding only when calculated additional excess is negative. The 0.1 mm threshold applies to ponding onset, so smaller positive increments survive."
+075,different,src/event.rs:638,Rust derives the restart time shift from the preceding endpoint's liquid and accumulated excess. Beta GRNA can look up excess by the original forcing index.
+076,retained,src/continuous/parquet.rs:254,"On January 1, 2014 at Hoytville both water reports record 3.87 mm. Both periodic ELEMENT reports print zero precipitation. Check the melt flag on snowfall days without runoff."
+077,different,src/continuous/soil.rs:791,Rust checks has_lateral_drainage_support both when estimating hourly supply and when withdrawing it. Beta can debit a layer that did not qualify as a donor.
+080,different,src/event.rs:222,Rust updates the peak forcing maximum when return flow increases positive rainfall excess intervals. Beta IRS increases the interval rates but can retain the earlier maximum.
+116,different,src/continuous/tile.rs:150,The beta included the layer below a pipe boundary and reused surface wetness. Rust stops at equality and limits withdrawals by each donor’s own excess.
+118,different,third_party/openwepp/crates/openwepp-climate-runtime-adapter/src/lib.rs:620,"The beta left the rain-only tail scaled by combined supply. Rust forest_sprinkler_shape adds only the overlapping application and rescales all intervals, tested at a mid-interval stop."
+119,different,src/continuous/irrigation.rs:296,"The beta could carry prior furrow runoff into a later day. Rust partition takes only today’s tailwater, with a test for snowmelt following irrigation."
+125,different,src/continuous/forcing.rs:40,The beta mixed local and connected melt supplies. Rust Weather allocates interception from local overhead and carry before incoming runon enters the wetted-length calculation.
+127,different,src/continuous/forcing.rs:96,The beta overwrote rainfall timing during melt fitting. Rust disaggregate returns a separate melt profile and takes climate rain parameters by value on each element.
+135,different,src/event.rs:482,Roundoff could send uniform beta melt into a peaked fit. Rust detects identical wet hours explicitly and the climate adapter evaluates near-unity peaks and intervals in double precision.
+140,different,src/continuous/mod.rs:1159,"The beta saved opening moisture only on entering infiltration. Rust accumulates available storage from the top two layers before testing intensity, including upstream elements that skip infiltration."
+003,retained,src/continuous/wq/reaction.rs:113,Beta limits nitrate to the fraction of each layer reached by host roots. Rust uptake applies that fraction to the mobile stock before withdrawal.
+004,retained,src/continuous/wq/reaction.rs:302,"Both charge silage removal to plant nitrogen and phosphorus. Rust harvest_nutrient uses the harvested biomass share, with equal-donor tests for grain and silage."
+006,retained,src/continuous/wq/reaction.rs:120,"Rust uptake credits previous withdrawals against cumulative nitrate demand. The temperature calculation at line 160 also retains fractional residue cover, as in the beta."
+007,retained,src/continuous/wq/reaction.rs:333,Both apply the 1.5-fold phosphorus allowance to the profile deficit once. Rust uptake subtracts the amount taken above each layer from its cumulative request.
+109,verified-change,src/continuous/wq/mod.rs:448,"On wq/control, element 1, species 3 opened 1 January 2005 at 7.01363 kg/ha in the beta and 4 kg/ha in Rust. The Rust initializer reads soil_kg_ha directly, avoiding the beta’s second conversion."
+110,verified-change,src/continuous/wq/reaction.rs:569,On wq/zero_organic_n the beta stopped with a floating-point exception in computeNutrientMineralization. Rust mineralize_humus returns zero phosphorus release when organic nitrogen is empty and the full run completed.
+111,different,src/continuous/wq/reaction.rs:326,"The beta reset stress after the calendar harvest date. Rust bases demand on live biomass and applies the prior nutrient limit to growth, covered by the autumn wheat test."
+112,different,src/continuous/wq/reaction.rs:506,"The beta supplied rain to chemistry after winter processing. Rust uses new precipitation for wet nitrogen input, stores nitrogen in each element’s snow and releases the liquid share."
+010,different,src/channel.rs:2924,"For a class entering below capacity, Rust sediment_step carries the incoming load and adds lateral supply before calculating where deposition begins. Beta CASE12 lacks this separate branch."
+071,different,third_party/openwepp/erosion/erosion_enrichment.rs:67,Rust allocate_classes limits shares by available sediment and redistributes the remainder without the beta mass floor. A trace-load test checks particle composition.
+078,different,third_party/openwepp/erosion/erosion_continuity.rs:1016,"For decreasing flow, Rust wave1_depend bisects between the inlet and a nonnegative first trial to locate the first crossing within the sediment supply limit."
+079,different,third_party/openwepp/erosion/erosion_continuity.rs:998,"When the end rate stays negative, Rust wave1_depend also tests the interior maximum on increasing flow. A nonnegative maximum brackets the first deposition crossing."
+113,different,src/channel.rs:2804,The beta multiplied incoming head mass by 2.2064. Rust derives CHANNEL_LB_PER_KG from the same pound definition used for export so a passive boundary preserves mass.
+121,different,src/continuous/mod.rs:654,The beta could use contour geometry solely because a sequence was assigned. Rust filters the row by its active dates before hydraulics and erosion on supported single-element slopes.
+122,different,src/continuous/erosion.rs:229,"The beta mixed field and row dimensions. Rust uses row length for transport and enrichment, applies spacing to shear and scales the routed sediment back to field area."
+141,different,third_party/openwepp/erosion/erosion_continuity.rs:1617,The beta could change incoming load at a wet join or miss a crossing. Rust preserves ldlast to derive the new slope and wave1_depend bisects a bracket after Newton stalls.
+142,different,third_party/openwepp/erosion/erosion_continuity.rs:1254,"The beta could recompute a load above supply at a coincident endpoint, even before paired hourly routing existed. Rust wave1_depos reuses the bounded grid load there."
+144,different,third_party/openwepp/erosion/erosion_continuity.rs:1050,The beta accepted small negative rates on increasing flow. Rust wave1_depend retains the bracket until the nonnegative side of the deposition crossing is resolved.
+028,outside,src/impoundment.rs:864,The library's channel_sediment_inflow sums incoming mass separately for five particle classes. The watershed executable excludes pond connections.
+029,outside,src/impoundment.rs:540,The library's channel_water_inflow accepts positive trace volumes and tests inlet peaks. The executable does not route those inflows through a pond.
+030,outside,src/impoundment.rs:499,The library's PondBedReport compares both stages in feet and converts reported depth to metres. The executable produces no pond reports.
+032,outside,src/impoundment.rs:517,The library's hillslope_water_inflow includes lateral and tile water as steady inflow. The direct pond connection is unavailable in executable watersheds.
+033,outside,src/impoundment.rs:130,The pond library advances time and integrates release with the same accepted step in PondOutletDay. The executable has no pond hydraulic solver.
+034,outside,src/impoundment.rs:94,The pond library's from_opening_stage rates an initial level above the bed before testing for flow. Executable pond routing is unavailable.
+035,outside,src/impoundment.rs:142,"The library's inflow_mean_stage_ft integrates only the portion of each step with inflow, starting from zero accumulated time. No executable pond routing is available."
+036,outside,src/impoundment.rs:110,The library's after_daily_losses recalculates discharge for the adjusted morning stage. The executable does not simulate pond days.
+037,outside,src/impoundment.rs:840,The library's large_aggregate_median_mm interpolates between the occupied bin's own limits. The watershed executable has no pond sediment output.
+038,outside,src/impoundment.rs:274,The library's sediment_water_volume_ft3 uses the dry fallback only for nonpositive net storage. Ponds are outside the executable.
+039,outside,src/impoundment.rs:185,The library's water_volume_ft3 integrates area from the bed to the water surface to avoid subtracting two gross estimates. Executable pond routing is unavailable.
+040,outside,src/impoundment.rs:432,The library's settle_no_flow_day returns the concentration remaining in suspension after settling. The executable has no pond day transition.
+041,outside,src/impoundment.rs:773,The library's inlet_concentrations scales aggregate diameters to settling equivalents before binning them. The executable does not route pond sediment.
+042,outside,src/impoundment.rs:777,"The library checks first, interior and last mineral bin boundaries in inlet_concentrations. The executable does not produce pond particle records."
+043,outside,src/impoundment.rs:725,The library's daily_retention preserves the signed difference between incoming and exported mass. The executable has no pond retention report.
+044,outside,src/impoundment.rs:709,The library's pond_trapping_efficiency_percent returns no value for zero input. The executable does not write pond period summaries.
+045,outside,src/impoundment.rs:674,The library's PondInletPeaks clears monthly and yearly maxima independently while retaining the simulation maximum. Pond reporting is outside the executable.
+046,outside,src/impoundment.rs:689,The library's pond_outlet_peak_mg_l includes the opening concentration when discharge is positive. The executable does not route pond outflow.
+047,outside,src/impoundment.rs:482,The library's PondOvertopping returns and clears the current year's day count separately from the simulation count. There is no executable annual pond report.
+048,outside,src/impoundment.rs:979,A library test checks PondCleanoutEvent calendar-year formatting and stored_kg after sediment removal. The executable does not issue pond cleanout reports.
+049,outside,src/impoundment.rs:403,The library's clean_out_if_full recalculates water and settling elevations after excavation to preserve storage. The executable excludes ponds.
+050,outside,src/impoundment.rs:259,The library's apply_deposition adjusts water level for a raised bed on routed and no-flow days. The executable excludes ponds.
+051,outside,src/impoundment.rs:342,"The library's route_bin bounds deposition and export by available mass, and hillslope_sediment_inflow normalizes incoming fractions. The executable excludes pond routing."
+052,outside,src/impoundment.rs:601,The library's PondSedimentRelease accepts positive outlet volumes and keeps the event-count cutoff separate. The executable does not pass pond sediment downstream.
+053,different,src/continuous/annual.rs:139,Rust keeps stand_ended in effect across New Year until planting starts another stand. Beta PTGRA suppresses growth by comparing the current day with the herbicide date.
+054,different,src/continuous/plant.rs:540,Beta PTGRA overwrites the oldest dead roots. Rust transfer_roots pools both shallow and deep roots from the two oldest cohorts before adding the new one.
+081,different,src/continuous/mod.rs:676,"The beta advances a single implement date. Rust collects all matching operations and applies them in file order to residue and soil, aging the soil once."
+082,different,src/continuous/perennial.rs:134,The beta left live mass unchanged after a cut. Rust subtracts exported forage from live_mass so interception uses the remaining stand.
+083,different,src/continuous/plant.rs:410,The beta reused a crop slot for multiple stocks. Rust decay_stocks uses each residue and root cohort’s own decay rate and the standing crop’s slot.
+084,different,src/continuous/plant.rs:75,The beta reduced total shoots during shedding. Rust shed_shoots also debits the actual loss from live_mass and limits it to the remaining shoots.
+085,different,src/continuous/annual.rs:155,The beta indexed cutter height by rotation position. Rust reads the current crop’s canopy_line for both the short-plant test and silage removal.
+086,different,src/continuous/annual.rs:139,The beta used calendar position after the silage date. Rust ties suppression to stand_ended and lets the next planting start a new stand.
+087,different,src/continuous/plant.rs:571,The beta credited each flat cohort. Rust cut_standing credits the standing loss once through add_flat to the standing crop’s ridge and rill stocks.
+088,different,src/continuous/plant.rs:592,The beta mixed removal and burial across cohorts. Rust remove_flat debits each cohort before till computes burial from its own implement response and weighted surface losses.
+089,different,src/continuous/mod.rs:765,"The beta disturbed the newly added cohort. For operation 12 Rust tills the existing residue before add_residue, keeping the added material separate from the flattened stand."
+090,different,src/continuous/plant.rs:481,The beta reassigned standing residue to the newest crop. Rust tracks standing_slot across additions and protects its parameters when pooling the oldest cohorts.
+091,different,src/continuous/tillage.rs:74,The beta inferred mass from capped cover. Rust mix retains the original mass at zero disturbance and calculates burial directly from ridge and rill losses.
+092,different,src/continuous/mod.rs:728,The beta gated burning on the harvest calendar. Rust matches the scheduled burn day directly and applies both fractions to carryover residue.
+093,different,src/continuous/annual.rs:210,"Calendar checks in the beta could admit growth after New Year. Rust marks a burned stand as ended until planting, covered by the winter burn test."
+094,different,src/continuous/perennial.rs:232,The beta left rooting depth active after termination. Rust clears plant.root along with root mass and the three root bands after transfer.
+095,different,src/continuous/perennial.rs:403,"The beta could exceed the crop limit. Rust caps growing roots at the shallower of crop maximum and soil depth, including the non-tree RAP path in rap.rs."
+096,different,src/continuous/annual.rs:93,The beta initialized shoot mass without the matching interception stock. Rust initializes live_mass from plant.mass for established annuals and perennials before the first rain.
+097,different,src/continuous/annual.rs:105,The beta could distribute roots beyond the crop limit. Rust bounds established annual rooting depth by crop and soil before calling root_bands.
+098,different,src/continuous/perennial.rs:159,The beta let later grazing inputs overwrite earlier values. Rust graze uses area and digestibility from the cycle selected for that day.
+099,different,src/continuous/perennial.rs:162,The beta reduced total shoots alone. Rust graze deducts demand from both live_mass and plant.mass with a zero floor before growth.
+108,different,src/continuous/tillage.rs:191,The beta could read roughness from a future implement. Rust updates initial_roughness only as scheduled operations run and passes that value to the friction calculation.
+123,different,src/continuous/annual.rs:179,"The beta cleared shoots on planting before a coincident grain harvest. Rust transfers grain, stubble and roots from the outgoing stand before reset_stand."
+124,different,src/continuous/annual.rs:205,"The beta cleared a live stand on early replanting. Rust calls retain_stubble_and_roots before resetting the stand, keeping outgoing shoots and roots in residue."
+126,different,src/continuous/rap.rs:265,The beta applied a shoot-driven change twice. Rust derives one root stock from shoots and rebuilds root_bands when mass declines or rooting depth retreats.
+128,different,src/continuous/perennial.rs:264,The beta could count earlier recovery days after a fresh heat event. Rust restarts the five-day count on repeated exceedance and clears heat injury at planting.
+134,different,src/continuous/annual.rs:117,The beta retained harvest index and peak mass through fallow. Rust reset_stand clears both after harvest transfers and preserves the water balance’s interception carry.
+138,different,src/continuous/plant.rs:218,The beta could retain yesterday’s stress when interception met demand. Rust water_use returns neutral stress for zero root demand and uses uptake divided by demand otherwise.
+055,different,src/continuous/frost.rs:2098,Rust sums the resistance of every fine cell with positive conductivity in double precision. The beta threshold can omit the most resistive cells.
+057,different,src/continuous/frost.rs:691,Rust starts the lower heat path below the last frozen cell unless that cell has an open lower portion. Beta FROSTN can include the fully frozen cell.
+058,different,src/continuous/frost.rs:1133,"After more than 0.1 m of retreat, Rust recalculates the lower heat path using the updated front depth. Beta locates its endpoint using the earlier depth."
+059,different,src/continuous/frost.rs:1146,Rust stops bottom thaw when heat from below and the applicable surface flux no longer supply positive energy. Beta MLTBTM tests only the magnitude.
+060,different,src/continuous/frost.rs:1073,"Rust thaw_front combines existing liquid, melt and released water across the entire open thickness. Beta can divide held water by the latest retreat alone."
+061,different,src/continuous/frost.rs:773,Rust freeze_fine_front_step limits the frozen fraction to the energy available for latent heat. Beta can round a submillimetre remainder into a fully frozen cell.
+062,different,src/continuous/frost.rs:230,"Rust ingress_layer sums the actual openings and apportions liquid across positive open depths, including the thin portions excluded by the beta thickness test."
+063,different,src/continuous/frost.rs:1061,Rust thaw_front reduces thickness in proportion to the ice melted and preserves a partial front until melting finishes. Beta can round the last fraction away.
+064,different,src/continuous/frost.rs:418,"Below 1 mm of frost, Rust distributes the layer reserve into the open portions of fine cells before clearing it. Beta clears the reserve after adding it to layer totals."
+065,different,src/continuous/winter.rs:42,Rust initializes bare_rain for each snowpack and clears it on snowfall. Beta initializes its warm-rain override outside the loop over hillslope elements.
+066,verified-change,src/continuous/winter.rs:87,"Rust scales fresh depth by snow density. For 5.90 mm of snowfall at 50, 100 and 200 kg/m³, the McCall pilot stored 5.90 mm each time in Rust and 2.95, 5.90 and 11.80 mm in WQbeta6."
+067,different,src/continuous/winter.rs:41,Rust uses a floating negative one-sixth exponent to adjust wind from the 10 m observation height. Beta integer division removes the height dependence.
+070,different,src/continuous/frost.rs:460,"After checking net heat flow, Rust refreeze_cell limits ice formation by surface cooling over the available time, pore space and liquid supply."
+072,different,src/continuous/frost.rs:2016,Rust redistribute compares the receiving cell's gain with the donor's simultaneous loss before equalizing concentrations. Beta compares against the donor's starting concentration.
+073,different,src/continuous/frost.rs:2010,Rust redistribute skips transfer when the Darcy-selected donor is already drier. This prevents the concentration adjustment from moving water against the calculated flux.
+100,different,src/continuous/frost.rs:1820,"The beta could import morning water repeatedly. After the first call, reset_unfrozen_cells reconstructs water from current fine-cell liquid and ice to preserve intraday transfers."
+101,different,src/continuous/frost.rs:2035,The beta could miss the final exchange when frost stopped before hour 24. Rust finish publishes pending stocks and copies liquid and ice to the soil column.
+102,different,src/continuous/frost.rs:1815,The beta could lose carried ice on a reset. Rust sums fine-cell ice with incoming daily liquid before redistributing the first hour’s water.
+103,different,src/continuous/soil.rs:566,"The beta applied a bulk frost-depth threshold to profile water. Rust Column total includes layer ice even for shallow fronts, covered by the shallow-ice profile test."
+104,different,src/continuous/frost.rs:931,"The beta carried excess resistance across the first freezing boundary. Rust recomputes the heat path as the front advances, checked by the first-cell boundary test."
+105,different,src/continuous/frost.rs:1316,The beta retained a starting half-cell in the resistance sum. Rust restarts from resistance above the cleared cell and counts its full thickness once.
+106,different,src/continuous/frost.rs:232,"The beta dropped small changes at depth and concentration cutoffs. Rust ingress_layer exchanges daily storage changes with open cells, tested for thin cells and small gains and withdrawals."
+107,different,src/continuous/frost.rs:1320,"The beta retained old resistance over part of a thawed cell. Rust recomputes conductivity for the entire cleared cell after mixing, checked by day5_mixed_thaw_path."
+117,different,src/continuous/frost.rs:1690,The beta carried a partial-layer starting index into deeper layers. Rust initialize_frozen_cells computes each layer’s own bounds and fills every unfrozen cell from its layer’s water.
+120,different,src/continuous/frost.rs:1208,The beta started thaw at the nominal front even with ice above it. Rust locates the first ice-bearing cell and routes displaced meltwater to available storage.
+129,different,src/continuous/frost.rs:895,"The beta could spend time on a fully frozen upper cell. Rust searches for remaining unfrozen thickness before advancing, covered by the Grand Lake upper-front test."
+130,different,src/continuous/frost.rs:1008,"The beta could overfill opened pores during thaw. Rust route_thaw caps liquid at local capacity, fills adjacent openings and retains excess water at the boundary."
+131,different,src/continuous/frost.rs:1150,"The beta could revisit cleared cells and overdraw the frozen reserve. Rust finds the last active cell, releases only the exposed reserve and returns ponded water on complete thaw."
+132,different,src/continuous/frost.rs:2079,The beta’s shared frost index could skip ice on another element. Rust conductivity tests the current layer’s own fine cells before using unfrozen conductivity.
+133,different,src/continuous/frost.rs:4999,"The beta could charge a full starting cell during bottom freezing. Rust skips full cells, with the Pullman test checking that cell six receives the full hour."
+136,different,src/continuous/frost.rs:1061,"The beta suppressed retreat below 1 mm. Rust thaw_front reduces ice and thickness by the same energy-funded fraction for both fronts, including submillimetre steps."
+137,different,src/continuous/frost.rs:1783,"The beta cleared shallow frost before the first heat calculation. Rust ingress keeps the front when surface ice remains active, allowing first-hour thaw in the P114 test."
+139,different,src/continuous/frost.rs:1948,"The beta could restore a disabled surface flux at a transition. Rust passes a zero surface temperature to BottomOnlyThaw when the driver suppresses that flux, keeping it zero across cells."
+143,different,src/continuous/winter.rs:95,The beta’s rain override could count stored snowfall twice or persist across channels. Rust computes bare_rain locally for each call and cancels it on any snowfall.
+114,different,src/lib.rs:12,The beta used inconsistent rounded factors. Rust shares the exact international pound through KG_PER_LB in channel and impoundment calculations. Full watershed impoundment routing remains unsupported.
+115,different,src/continuous/tile.rs:120,"The beta used 3.14 for tile geometry and seasonal calculations. Rust equivalent_depth uses PI, frost seasonality uses TAU and initial stem area uses PI."
+P001,different,src/interchange/watershed.rs:99,Rust retains numeric channel flow and load fields in Parquet. Two-decimal text formatting is unnecessary and the pollutant columns remain empty.
+P002,outside,-,This was a change to Intel Fortran compilation and implicit promotion. It does not select Rust arithmetic.
+T001,outside,-,Excluding a backup from Fortran source discovery affects the Forest build only.
+T002,outside,-,The bundled runtime libraries were selected for the Forest linker.
+T003,outside,-,The dependency list controls incremental recompilation of a Forest routine.
+T004,outside,-,Changing a comment marker addressed a Fortran compiler diagnostic.
+T005,outside,-,This repaired Fortran input statement syntax and shared declarations. Rust parses soil records independently.
+T006,outside,-,The separate Forest executable builds copied target-specific dimension files. Rust does not compile those includes.
+T007,outside,-,Serializing the Forest builds avoided competing writes to shared build files.
+T008,outside,-,The date correction affected historical binary names and their release record.
+T009,outside,-,The checkout setting protected archived Forest evidence from byte conversion.
+T010,outside,-,This isolated a change to the Forest return-flow writer in a paired regression harness. It did not change model routing.
+T011,outside,-,The checkout change preserved the original bytes of a Forest evidence table.
+T012,outside,-,Search order for system tools affected the dated Forest release script.
+T013,outside,-,Normalizing archived table line endings before hashing affects evidence reproducibility.
+T014,outside,-,This refreshed stored checksums and source permissions for a Forest sediment comparison.
+T015,outside,-,The calendar dependency was missing from the exported Forest test build.
+T016,outside,-,This strengthened the Forest coefficient isolation test with nonzero neighboring elements. The model calculation is covered by H076.
+T017,outside,-,Exempting archived revegetation files from line ending conversion preserves their original bytes.
+T018,outside,-,The change separates shared Forest compilation from capacity include files for each executable.
+T019,outside,-,This selected measured rows in the Forest revegetation test output.
+T020,outside,-,The updated test expects the revised Forest channel capacity. H079 covers model storage.
+T021,outside,-,The capacity test now uses the Forest build preprocessor.
+T022,outside,-,This refreshed patch application against the external Fortran chemistry library. Rust runs its own chemistry routines.
+T023,outside,-,The Forest regression driver now isolates settings and requires chemistry output.
+T024,outside,-,The residue test verifies burial on successive recorded days. H088 covers the nutrient treatment.
+T025,outside,-,The change records the archived residue evidence inventory and checksums.
+T026,outside,-,Reconstructing nitrate concentrations with an assumed rainfall contribution changes the comparison method.
+T027,outside,-,The registered Palouse and Cook Farm runs extend Forest regression coverage.
+T028,outside,-,"This updates regression drivers, inputs and watchlist coverage without changing the model."
+T029,outside,-,The roads test now compares at the coarser report precision. It does not change a runoff calculation.
+N001,unverified,src/continuous/soil.rs:258,Rust consumes horizon thickness until each calculation cell fills or the input ends. No failing profile establishes which historical drainage behavior this should reproduce.
+N002,different,src/continuous/soil.rs:560,"Rust applies a maximum to the adjusted conductivity and the supplied floor, which leaves nonnegative values unchanged for zero or the missing-value sentinel. Forest explicitly tests for a positive floor."
+N003,outside,-,Only a comment changed in the Forest transfer reader.
+N004,outside,-,The conflicting surface calculation and path length trial was undone by N007.
+N005,outside,-,N006 removed the trial water cap before the replacement in H023.
+N006,outside,-,This temporary reversal was superseded by the later surface water calculation in H023.
+N007,outside,-,This removed N004 and its conflicting edits. H023 records the later replacement.
+N008,outside,-,The chemistry array performance experiment was withdrawn without establishing a numerical defect.
+BRKPT,outside,src/continuous/mod.rs:1826,"The beta’s zero-rainfall-increment branch accepts repeated or decreasing times. Rust requires no-breakpoint climate forcing here, so this check never runs."

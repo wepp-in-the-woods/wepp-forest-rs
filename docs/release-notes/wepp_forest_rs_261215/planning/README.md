@@ -2,6 +2,8 @@
 
 **[Read the plan and full appendix](review.pdf)** · [Plan only](report-plan.pdf) · [Forest ledger only](forest-ledger.pdf)
 
+**New evidence before drafting** · [Six-page figure review](pre-draft/evidence.pdf) · [Results and methods](pre-draft/README.md) · [Migration](pre-draft/migration.md) · [Review status](pre-draft/review.md)
+
 This is a local working draft, separate from [report 0.1](../README.md). The first twelve pages show how to present the transition from WEPP-Forest 261210 WQbeta6 revision 2 to Rust 1.0.0. The appendix starts on page 13. It covers Forest history from the May 2020 root through December 16, 2026. Its 275 entries include 234 patches with repairs. The original 001–144 numbers, historical ratings and separate open rainfall finding are preserved. This draft has not been approved for distribution.
 
 The first three pages preview the regular opening, the changes since the last report and a controlled snow example. In the combined proof, select a linked entry number to jump to the relevant defect. Select a number in the appendix to return to its contents.
@@ -46,4 +48,4 @@ python3 figures.py
 python3 render.py
 ```
 
-Before release, cross-reference every relevant entry with effective behavior in both named builds. Preserve failed runs, incompatible controls and unsupported features. Confirm original data redistribution terms. The ledger is a historical synthesis by Codex with agent-assisted review. It is neither an independent scientific sign-off nor a claim that all historic failures have been reproduced in both programs.
+The [Rust crosswalk](pre-draft/forest-crosswalk.csv) now gives a disposition for every ledger entry. Confirm the mapped behavior and flag any uncertain claims before issue. Preserve failed runs, incompatible controls and unsupported features. Confirm original data redistribution terms. The ledger is a historical synthesis by Codex with agent-assisted review. It is neither an independent scientific sign-off nor a claim that all historic failures have been reproduced in both programs.

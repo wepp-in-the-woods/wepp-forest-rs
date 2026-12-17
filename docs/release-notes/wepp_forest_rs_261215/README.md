@@ -10,8 +10,12 @@ Follow the [build instructions](../README.md#check-the-report) with
 `report=docs/release-notes/wepp_forest_rs_261215`. The local proof is
 `build/main.pdf`. The [draft manifest](publication-manifest.json) names
 the review copy. The [register](change-register.csv) maps the preparation
-range and selected inherited capabilities. Earlier, undocumented work
-still needs a full coverage audit before issue.
+range and selected inherited capabilities.
+
+The [retrospective comparison](planning/pre-draft/README.md) adds the
+[figure review](planning/pre-draft/evidence.pdf), [full change inventory](planning/pre-draft/change-register.csv)
+and [historical Forest appendix](planning/forest-ledger.pdf). These are
+working materials for the next draft. The original 0.1 proof is unchanged.
 
 The [review record](publication-review.md) distinguishes technical checks
 from reviewer decisions. No PDF has been approved for publication or
