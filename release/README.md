@@ -11,6 +11,11 @@ Follow the [release checklist](../docs/release-checklist.md) for each build.
 The [release-note workflow](../docs/release-notes/README.md) covers the
 [ledger](../change-log.md), dated summaries and scientific reports.
 
+Use the source commit date for the six-digit identifier. If its dated
+summary already exists in that revision, take the next unused calendar
+code. A build on December 17 can therefore use 261218. Read the actual
+UTC build time from the sidecars. Always rebuild from the recorded commit.
+
 ## Native build and comparison
 
 Push the candidate to a `build/**` branch or start **Native builds**
