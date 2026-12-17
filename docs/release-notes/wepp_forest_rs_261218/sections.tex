@@ -1,47 +1,56 @@
 \section{Release in Brief}
-\subsection*{How hard did the water run during the storm?}
-On a simulated burned hillslope in Oregon, 56.6 mm of water ran off in a day.
-The wettest hour averaged 50.9 mm/h. During the most intense five minutes,
-the new estimate reached \textbf{102.6 mm/h}. That rate represents 8.55 mm
-passing the foot of the slope in five minutes. The rest of the water passed
-earlier or later.
+\subsection*{From an event crest to a five-minute peak}
+\textbf{Why the original peak could be too high.}
+The original Fortran estimator aimed to capture the instantaneous crest
+of a runoff event. On a young forest slope simulated with Oregon weather,
+Forest 260430 reported a peak of 555.5 mm/h when rain peaked at 37.5 mm/h. Stored water can raise runoff above the rain rate. Here the soil model
+returned 58.5 mm
+to the surface over many hours. The peak calculation assigned it all to
+the 6.32 minutes when rain exceeded the soil's infiltration rate~\cite{hourly}.
 
-Version 1.2.0 reports both rates on eligible hillslopes. Use the hourly
-value for continuity with earlier Rust studies. Use the new value to examine
-brief pulses of direct surface flow. Keep the averaging period and the water
-source with each reported number. A gauge that records total flow, including
-water emerging from soil, measures a different quantity.
+That crest also drove erosion. For the same runoff depth, a higher crest
+meant a shorter effective flow duration and greater shear stress in rills.
+The stronger flow could detach and carry more soil. On a
+\href{https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/f6724597f9b819397e547bc5b5dbc696094f56ca/docs/work-packages/20261214_disturbed_equifinality/package.md}{sandy loam slope after a low-severity burn},
+a later Fortran version separated soil return from direct runoff. For the
+simulated storm of April 12, 2065, the peak fell from 168.6 to 6.4 mm/h. Simulated
+sediment export fell from 13.0 kg per meter of slope width to zero.
 
-\begin{center}
-\begin{tabularx}{\linewidth}{@{}lX@{}}
-\toprule
-Question & Quantity to use \\
-\midrule
-How much water left? & Daily runoff depth in mm. \\
-How high was sustained runoff? & Largest combined mean in a clock hour, including water returning from soil. \\
-How intense was a short pulse? & Highest rolling five-minute mean of estimated direct surface discharge within the day. \\
-How much soil left the field? & Sediment exported per meter of hillslope width. Material detached upslope can settle before reaching the outlet. \\
-\bottomrule
-\end{tabularx}
-\end{center}
+\textbf{What the hourly estimate missed.}
+Rust 1.0.0 was an internal release. It combined direct runoff
+with water returning from the soil in each hour. It reported the highest
+hourly mean. On the
+young forest slope that gave 26.6 mm/h. But averaging a brief surge over
+an hour can underpredict its intensity. On a simulated high-severity burn at
+McKenzie Bridge, Oregon, the wettest hour averaged 50.9 mm/h. A five-minute
+replay of the same storm gave a peak of 110.9 mm/h before water traveled
+down the slope~\cite{storm}.
 
-\textbf{The erosion calculation stays in place.} The new estimator, called
-P6b in the study, runs alongside the water and sediment calculations. It
-changes neither the volume delivered to the channel nor the sediment carried
-with it. A separate experiment shows why replacing an hour of flow with one
-short peak can misrepresent erosion.
+\textbf{How we obtained the controls.}
+We ran 240 hillslope histories at hourly and five-minute intervals in a
+diagnostic version. The soil balance stayed hourly. For ordinary storms,
+we divided rain and direct runoff within each hour using the modeled storm
+shape and recalculated erosion. For timed rainfall breakpoints, we sampled
+the existing outlet flow and sediment. To compare peaks, we slid a five-minute
+window over the routed direct flow at the outlet in each case.
+
+\textbf{How 1.2.0 follows a surge.}
+The new adaptive time stepper, P6b, tracks direct runoff down 32 strips
+of the slope. It excludes soil return because we know only the hour it emerged. It switches from five-minute to one-minute steps when a pulse starts
+or stops, water moves rapidly or shear could dislodge soil. It can take
+shorter steps for stability and longer ones as flow subsides.
+At McKenzie Bridge, the highest five-minute mean at the outlet was
+\textbf{102.6 mm/h}, equivalent to 8.55 mm in five minutes. Version 1.2.0 reports this estimate
+alongside the hourly peak and leaves the erosion calculation unchanged.
 
 \section{Scope and Change Coverage}
 The default estimate applies to a rainfed hillslope represented by one
-overland flow element (OFE) with hourly water balance. It requires no new
-soil parameter or run setting. Its use for comparing simulated events
-remains subject to the limits in Section 8.
+overland flow element (OFE) with hourly water balance. No new inputs are required. Section 8 explains the limits.
 
 The release adds a diagnostic clock (RN-01), a paired hillslope study
 (RN-02), a comparison of peak estimators (RN-03) and the new output
 (RN-04). Section 10 traces the packaging and documentation changes (RN-05).
-The field-scale example above comes from one continuous simulation. The
-study contains no measured storm discharge or sediment samples.
+These comparisons use simulated storms only.
 
 \clearpage
 \section{Scientific and Numerical Context}

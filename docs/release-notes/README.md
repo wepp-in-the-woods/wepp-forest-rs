@@ -1,6 +1,6 @@
 # Scientific and engineering release notes
 
-[Version 1.2.0 draft 0.1](wepp_forest_rs_261218/README.md) compares Fortran 260430 and Rust 1.0.0 with the five-minute estimates in 1.2.0. The [operator notes](../../release/wepp_forest_rs_261218_release_notes.md) describe the new output and limitations.
+[Version 1.2.0 draft 0.2](wepp_forest_rs_261218/README.md) compares Fortran 260430 and Rust 1.0.0 with the five-minute estimates in 1.2.0. The [operator notes](../../release/wepp_forest_rs_261218_release_notes.md) describe the new output and limitations.
 
 [Approved revision 1.1](wepp_forest_rs_261217/wepp_forest_rs_261217_release-notes-r1.1.pdf) covers the 1.1.1 Cedar repair and the Blackwood and Cedar calibration study. The [operator summary](../../release/wepp_forest_rs_261217_release_notes.md) links the [1.1.1 downloads](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261217) and matching source.
 

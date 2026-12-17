@@ -2,12 +2,12 @@
   "schema": "wepp-release-notes-v1",
   "release_tag": "wepp_forest_rs_261218",
   "package_version": "1.2.0",
-  "document_revision": "0.1-draft",
+  "document_revision": "0.2-draft",
   "publication_status": "draft",
   "approved_on": null,
   "approval_record": null,
   "reviewed_draft_revision": null,
-  "pdf_filename": "wepp_forest_rs_261218_release-notes-r0.1-draft.pdf",
+  "pdf_filename": "wepp_forest_rs_261218_release-notes-r0.2-draft.pdf",
   "pdf_sha256": null,
   "model_source_identity": "f6724597f9b819397e547bc5b5dbc696094f56ca",
   "binary_sha256": {
@@ -18,7 +18,7 @@
     "x86_64-unknown-linux-gnu/wepp_forest_rs_261218": "3f1220d6b30f5e886d5a307820e7912e653eb748ab169dd52fb565bd1df4b57c",
     "x86_64-unknown-linux-gnu/wepp_forest_rs_261218_hill": "3f1220d6b30f5e886d5a307820e7912e653eb748ab169dd52fb565bd1df4b57c"
   },
-  "previous_document_revision": null,
+  "previous_document_revision": "0.1-draft",
   "public_evidence_references": [
     "https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/50139711603",
     "https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/f6724597f9b819397e547bc5b5dbc696094f56ca/docs/work-packages/20261217_peakflow_suite"

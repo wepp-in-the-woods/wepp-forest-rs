@@ -1,6 +1,8 @@
 # WEPP-Forest 1.2.0 scientific report
 
-[Read draft 0.1 (PDF)](wepp_forest_rs_261218_release-notes-r0.1-draft.pdf) · [Operator notes](../../../release/wepp_forest_rs_261218_release_notes.md) · [Review record](publication-review.md) · [Build manifest](publication-manifest.json)
+[Read draft 0.2 (PDF)](wepp_forest_rs_261218_release-notes-r0.2-draft.pdf) · [Operator notes](../../../release/wepp_forest_rs_261218_release_notes.md) · [Review record](publication-review.md) · [Build manifest](publication-manifest.json)
+
+Draft 0.2 revises **Release in Brief** on page 2. It traces the historical event crest, the internal 1.0.0 hourly estimate, the five-minute controls and the adaptive time stepper. The [earlier draft](wepp_forest_rs_261218_release-notes-r0.1-draft.pdf) remains available.
 
 Pages 2–4 distinguish the historical crest, the hourly mean and the new rolling five-minute estimate. Pages 5–6 describe the 240 controls, P0 through P6c and why the release uses P6b. Pages 7–9 compare runoff and sediment from Fortran 260430, Rust 1.0.0 and Rust 1.2.0. Pages 10–12 give the field names, worktrees and maximum rates. See also the [1.0.0 report](../wepp_forest_rs_261215/README.md), pages 6–9.
 
