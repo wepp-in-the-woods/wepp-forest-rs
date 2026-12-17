@@ -38,6 +38,7 @@ and sediment through a channel, try the [connected watershed example](docs/run-f
 | Storms across midnight | [Rollover requirements and defect register](docs/requirements/midnight-rollover.md) · [Reproduction cases](docs/work-packages/20261216_midnight_rollover/package.md) |
 | Management and chemistry | [Agriculture and irrigation](docs/user-guide.md#agricultural-management) · [Water quality](docs/user-guide.md#water-quality-on-continuous-hillslopes) |
 | Outputs | [Hillslope passes and Parquet tables](docs/user-guide.md#direct-wepppy-parquet) · [Large watersheds](docs/user-guide.md#large-watersheds) |
+| Diagnostics | [Subhourly runoff and erosion for one hillslope](docs/work-packages/20261217_five_minute/package.md#run-a-diagnostic-on-the-current-model) |
 | Testing | [Fortran comparisons](docs/replays/README.md) · [Archived hillslope inputs](diagnostics/hillslopes/README.md) |
 | Development | [Roadmap](ROADMAP.md) · [Work packages](docs/work-packages/README.md) · [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) |
 | Releases | [Build history](change-log.md) · [Scientific reports](docs/release-notes/README.md) · [Build and verification](release/README.md) · [Software management and public release plan](docs/software-management.md) |

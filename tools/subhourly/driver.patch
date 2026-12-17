@@ -1,0 +1,42 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -372,6 +372,12 @@
+         &dir.join(&i.slope),
+         slope::SlopeParserOptions::compatibility(),
+     )?;
++    if !hourly_balance || slope.ofes.len() != 1 || irrigated
++        || climate.mode.breakpoint_enabled || !i.rain_events.is_empty()
++    {
++        return Err("subhourly diagnostics require one rainfed OFE, hourly balance and untimed CLIGEN rain".into());
++    }
++    let mut diagnostic = erosion::Diagnostic::open()?;
+     let profile = input::parse_soil(
+         &fs::read_to_string(dir.join(&i.soil))?,
+         input::SoilParserOptions {
+@@ -2279,6 +2285,7 @@
+             profile_length += slope.ofes[index].slplen as f32;
+             let local_area = slope.ofes[index].slplen as f32 * slope.ofes[index].fwidth as f32;
+             profile_area += local_area;
++            let opening_top = state.top_width_m;
+             let peak = if let Some(flow) = &day.flow {
+                 if let Some(history) = &day.history {
+                     (state.rill_width_m, sediment, boundary) = timed_chain
+@@ -2332,6 +2339,10 @@
+             } else {
+                 0.
+             };
++            diagnostic.record(
++                &slope.ofes[index], &profile.ofes[index], plane.initial, day, opening_top,
++                irs_active, sediment, d.year as i32, julian,
++            ).map_err(|e| format!("{} day {julian}: {e}", d.year))?;
+             if final_day && reports.is_none() && mode != Output::Daily && state.pack.swe() > 0. {
+                 eprintln!(
+                     "hill={} ofe={} snow_water_m={}",
+@@ -2631,6 +2642,7 @@
+             diam,
+         )?;
+     }
++    diagnostic.finish()?;
+     if trace.is_some() && !trace_written {
+         return Err("trace date is outside the simulation".into());
+     }

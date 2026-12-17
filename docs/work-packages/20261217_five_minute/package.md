@@ -6,6 +6,30 @@ On 442 simulated days with direct runoff alone, the median five-minute peak was 
 
 ![A modeled McKenzie fire event. The peak of direct runoff production rises from 50.9 to 110.9 mm/h with finer averaging. Routing reduces the five-minute peak to 101.2 mm/h. Sediment delivery depends on the timing of rainfall as well as runoff.](storm.png)
 
+## Run a diagnostic on the current model
+
+From this branch, run [the diagnostic](../../../tools/subhourly.py) with Python 3, Git, tar, patch and Cargo. The first run builds an instrumented archive of Git HEAD under `target/subhourly`. Later runs reuse that build while model inputs to the build and instrumentation are unchanged. Local uncommitted model changes stay outside the archive.
+
+```sh
+python3 tools/subhourly.py diagnostics/hillslopes/disturbed/p4-one-year/p4.run \
+    --minutes 5 --output target/p4-five
+```
+
+Supply a new output directory. The command accepts a [TOML hillslope control](../../run-files/v1/hillslope.md) or an archived positional control under `diagnostics/hillslopes`. Archived inputs are verified and converted in scratch. Select any positive integer divisor of 60 minutes. Five minutes is the default and 60 reruns the hourly control. Use a single rainfed OFE, hourly balance and untimed CLIGEN. Breakpoint and scheduled rain already have a separate routed solver on main. Water quality outputs and pass files are outside this diagnostic.
+
+* `hourly.csv` is the regular daily output of the hourly model. Only this model advances the next day's state.
+* `comparison.csv` pairs hourly and experimental generation peaks (mm/h) and outlet sediment export (kg/m) by calendar year, Julian day and OFE. The method column identifies refined days. Dry, inactive, melt, contour and return-only days retain hourly results.
+* `intervals.csv` includes every slot of each refined day, including zero flow. Start minutes count from midnight on the model clock. Inspect the net rain, direct runoff and return depths (mm), combined mean rate (mm/h), gross detachment, deposition and export (kg/m). A day with no qualifying direct runoff produces no interval rows.
+* `run.txt` records the source revision, diagnostic build identifier, input path and requested step.
+
+The [interval clock](clock.rs) preserves hourly totals. The [diagnostic](../../../tools/subhourly/diagnostic.rs) passes each wet interval to the current erosion solver and advances rill width within the day. Soil drainage, return timing, winter and overnight state remain on the production schedule. A generated peak alone cannot establish outlet discharge. The historical replay below adds a separate travel test.
+
+### Current model checks
+
+`python3 tools/test_subhourly.py -v` checks 1, 5, 15 and 60 minutes on P4's first year, water and sediment accounting, the untouched hourly history and rejection of incompatible controls or existing outputs.
+
+Using the 1.1.1 model at `5312a05e0fe0899e489864553c5b6067f28e27cc` with the [100-year P4 input](../../../diagnostics/hillslopes/disturbed/p4/p4.run), 425 of 36,525 days were refined at five minutes. The hourly CSV matched the uninstrumented binary byte for byte. Runoff summed to 47,779.569 mm. Paired export summed to 11,153.938 kg/m hourly and 11,201.517 kg/m with refined days. The largest changes were on 2079 day 197, from 50.86636 to 110.86772 mm/h and from 31.59788 to 37.13619 kg/m. Reaggregating interval water and sediment differed from daily values by at most 2.85 × 10⁻¹⁴ mm and 1.14 × 10⁻¹³ kg/m. These checks are separate from the 1.0.0 study below.
+
 ## What changed within a storm
 
 [McKenzie P4](../../../diagnostics/hillslopes/disturbed/p4/p4.run) represents high-severity fire on clay loam. On modeled 2079 day 197 (July 16), each calculation passed 56.5734 mm. This event had the largest hourly to five-minute differences in both peak and export. [Interval record](p4.csv)
@@ -23,7 +47,7 @@ For this event, nearly all of the extra export disappeared when the interrill ca
 
 ## What the architecture supports
 
-* [The weather adapter](../../../src/continuous/forcing.rs) reconstructs a storm from CLIGEN duration, time to peak and peak intensity. [GRNA and depression storage](../../../src/event.rs) yield irregular cumulative liquid and excess records. [Hourly partitioning](../../../src/continuous/hourly.rs) retains the daily runoff after recession infiltration and allocates it by excess. The continuous runner uses no-breakpoint climate inputs. The short intervals here are inferred.
+* [The weather adapter](../../../src/continuous/forcing.rs) reconstructs a storm from CLIGEN duration, time to peak and peak intensity. [GRNA and depression storage](../../../src/event.rs) yield irregular cumulative liquid and excess records. [Hourly partitioning](../../../src/continuous/hourly.rs) retains the daily runoff after recession infiltration and allocates it by excess. The 1.0.0 continuous runner used no-breakpoint climate inputs. The short intervals here are inferred.
 * [The erosion solver](../../../src/continuous/erosion.rs) takes a duration, depth, discharge rate, rain intervals and entering rill width. It can be called for an arbitrary interval. Each call still solves steady sediment continuity in space. Water travel and time-dependent sediment storage within rills are separate questions.
 * [Soil drainage](../../../src/continuous/soil.rs), the [24-slot water balance and OFE transfers](../../../src/continuous/mod.rs), erosion boundary arrays and hourly pass records assume hours. A fully coupled five-minute run would require reviewing percolation, lateral flow, tile drainage, melt, time alignment between elements and day-end carry. Hourly pass files cannot recover the intra-hour peaks.
 * The pinned [openWEPP WAT5 study](https://github.com/rogerlew/openWEPP/blob/ce22bcd2248800d7cd254a8ee5e6c3177e09ffb2/docs/work-packages/20260810-five-minute-generation-power-equivalent-cutover-001/package.md) kept five-minute generation diagnostic and declined a power-equivalent erosion reduction. WAT5 splits the forcing before infiltration. This experiment redistributes the post-storage increments already computed by Forest Rust.

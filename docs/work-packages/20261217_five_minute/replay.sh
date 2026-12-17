@@ -15,7 +15,7 @@ export CARGO_TARGET_DIR="$work/target"
 "$py" -B "$pkg/run.py" "$work" base
 (cd "$work" && patch --fuzz=0 -p1 < "$pkg/probe.patch")
 git -C "$root" show "$pin:docs/work-packages/20261214_hourly_sediment/wave.rs" > "$work/src/continuous/wave.rs"
-cat "$pkg/probe.rs" >> "$work/src/continuous/erosion.rs"
+cat "$pkg/clock.rs" "$pkg/probe.rs" >> "$work/src/continuous/erosion.rs"
 (cd "$work" && cargo build --release --locked)
 "$py" -B "$pkg/run.py" "$work" probe
 "$py" -B "$pkg/analyze.py" "$work"
