@@ -1,18 +1,5 @@
 # Campaign roadmap
 
-## Midnight rollover
-
-**Branch** `midnight-rollover` · [Work package](docs/work-packages/20261216_midnight_rollover/package.md) · [Requirements](docs/requirements/midnight-rollover.md)
-
-**Goal** — Keep storms, runoff and sediment continuous across midnight. Closing a report must leave the next interval unchanged.
-
-| When | Next action | Ready to move on when |
-| --- | --- | --- |
-| Now | [Final acceptance](docs/work-packages/20261216_midnight_acceptance/package.md) — Verify MR-15–18 and review furrow yields. | Explain the five full histories and P2 results, record residuals and assign remaining risks. |
-| Before merge | Confirm and integrate the [final 1.0.0 baseline](docs/work-packages/20261216_midnight_acceptance/package.md#establish-the-baseline). | Recheck the integrated revision against both parents and restore the blank board. |
-
-**Stop here** — After the verified campaign merges into `main`, qualify **1.1.0** under the [release checklist](docs/release-checklist.md). Versioning and publication belong to that separate release.
-
 ## Board rules
 
 - On `main`, keep the template and rules only. On a campaign branch, insert one live board above these rules. Small changes can use a work package alone.

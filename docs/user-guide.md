@@ -166,6 +166,11 @@ validate the 600 s data and return daily pass fields. Select `auto`
 or `hbp` for `H{id}.hbp`. AgFields weighted routing cannot preserve
 these intervals and rejects 2.2 inputs.
 
+For untimed CLIGEN rain the runoff calculation assumes a midnight
+start. Winter phase calculations can use later generated hours on
+the same date. Use [timed rain](run-files/v1/hillslope.md#timed-rain)
+when interpreting arrival times.
+
 Save stderr along with the reports. A simulation can end mid-storm.
 The [year-end example](work-packages/20261216_mr14_reporting/package.md#verified-reports)
 shows how to reconcile the last record without extending the storm.
@@ -298,7 +303,12 @@ one steady supply on a single cropland OFE with a positive ridge height.
 It excludes cutback, surge and contour irrigation. Furrow output adds
 `rain_runoff_mm`, `snow_runoff_mm` and `irrigation_runoff_mm` for
 the daily runoff partition, plus storage change, winter trace and tile
-flux for the water balance. See the [P2 comparisons](work-packages/20261213_hillslope_support/package.md#furrow-root-zone-precision).
+flux for the water balance. **Furrow sediment yields remain unvalidated.**
+In the [late P2 replay](work-packages/20261216_midnight_acceptance/package.md#matched-furrow-experiments)
+the transient calculation increased predicted export from 20.24 to
+111.91 kg/m. The estimate depends strongly on shear during advance.
+Use paired flow and sediment observations before relying on absolute
+yields. See the [P2 comparisons](work-packages/20261213_hillslope_support/package.md#furrow-root-zone-precision).
 
 ```sh
 p=diagnostics/hillslopes/management/release_audit

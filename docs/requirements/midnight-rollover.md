@@ -1,6 +1,6 @@
 # Midnight rollover requirements for WEPP-Forest Rust
 
-**Proposed · 16 December 2026** · [Reproduction and work status](../work-packages/20261216_midnight_rollover/package.md)
+**Verified for supported cases · 16 December 2026** · [Reproduction and work status](../work-packages/20261216_midnight_rollover/package.md)
 
 A storm can continue into tomorrow. So can infiltration, runoff and sediment
 transport after the rain stops. Closing a daily report must leave the physical
@@ -11,8 +11,10 @@ This register covers day boundaries from hillslope forcing to watershed
 output at Rust `0777dce`. The first target is continuous hourly simulation
 with paired hourly hillslope binary passes (HBP). Daily and legacy formats
 need explicit compatibility tests. The required [wepppyo3 HBP 2.2 import](../work-packages/20261216_wepppyo3_hbp22/package.md#verified-reader)
-passed on downstream main at `4a38afa`. No Fortran COMMON block changes are
-required to work through this list in Rust.
+passed on downstream main at `4a38afa`. The
+[integrated repeat](../work-packages/20261216_midnight_acceptance/package.md#hbp-handoff)
+passed both APIs. Refresh the packaged py312 reader before distribution.
+No Fortran COMMON block changes are required to work through this list in Rust.
 
 Use the MR-01 two-day storm to exercise
 [persistent event state (MR-19)](#persistent-event-state) through the first
@@ -129,7 +131,7 @@ gives the inputs, observations and limits of each probe.
 | --- | --- | --- |
 | MR-01 · Snow-free rain verified | The [continuous driver](../../src/continuous/mod.rs) accepts date-bounded breakpoints or [start-dated events](../run-files/v1/hillslope.md#timed-rain). Untimed CLIGEN rain retains the midnight assumption and 23.999 h duration cap. | The [paired test](../../src/continuous/precipitation.rs#L316) verifies 3.6 mm on each date, 5.6 mm on D+1 with the shower and no change on reporting. Preserve supplied intensity changes and reject ambiguous forcing before advancing. See MR-02–04 for winter and irrigation. |
 | MR-02 · Verified for winter arrivals | [Winter precipitation](../../src/continuous/winter.rs) retains the selected start, whole-hour duration and source trace decision. [Timed hillslope input](../../src/continuous/precipitation.rs) uses exact hourly overlap. Each receiver applies its local temperature and snow threshold at arrival. | Preserve the [reversal and balance checks](../work-packages/20261216_mr02_winter/package.md#verified-winter-arrivals). Slots 23, 24 and next-day 1 receive 1 mm each on bare and snow-covered surfaces. A warm dry day still receives its tail. Channel weather accepts generated storms only. |
-| MR-03 · Verified for steady one-OFE furrows | [Recession](../../src/continuous/furrow.rs) retains the original advance, wetted lengths, cutoff and toe hydrograph. [Transport](../../src/continuous/erosion/timed.rs) retains five classes through dry recession. | The [overlap controls](../work-packages/20261216_mr03_mr04_irrigation/package.md#water-and-sediment) deliver 3 mm per date and 0.1 mm in the first dry minute. Preserve independent soil entry and saturation return. Validate the changed sediment yields against field constraints before release. |
+| MR-03 · Verified for steady one-OFE furrows | [Recession](../../src/continuous/furrow.rs) retains the original advance, wetted lengths, cutoff and toe hydrograph. [Transport](../../src/continuous/erosion/timed.rs) retains five classes through dry recession. | The [overlap controls](../work-packages/20261216_mr03_mr04_irrigation/package.md#water-and-sediment) deliver 3 mm per date and 0.1 mm in the first dry minute. Preserve independent soil entry and saturation return. Validate the [changed sediment yields](../work-packages/20261216_midnight_acceptance/package.md#matched-furrow-experiments) against field constraints before release. |
 | MR-04 · Verified in supported schedules | [Sprinklers](../../src/continuous/irrigation.rs) carry remaining depth, rate, nozzle and source date. One fixed request can interrupt another dose. Depletion waits. Overlong steady furrow supplies are rejected. | The [20 mm control](../work-packages/20261216_mr03_mr04_irrigation/package.md#scheduling) gives 8.64, 8.64 and 2.72 mm. Retain pending depth separately through leap day, year end, interruption and termination. |
 | MR-05 · Verified through the inlet | [Terminal discharge](../../src/continuous/mod.rs) and five-class export use actual outlet width independent of the former 1 mm test. [HBP](../../src/continuous/hbp.rs) reports sub-precision omissions and preserves the receiving hours. | [Split controls](../work-packages/20261216_mr05_mr06_pass/package.md#verified-delivery) deliver 1.5 m³ and 3 kg either way, with 0.3 kg per class per half. Retain adjacent depths, contour, partial length, unequal width, dry tail and year-end checks. Preserve MR-10 interval composition in 2.2. |
 | MR-06 · Verified through the inlet | [Pass admission](../work-packages/20261216_mr05_mr06_pass/package.md#precision-and-physical-checks) admits lateral and tile volumes independently. Baseflow alone needs no event. | Two 0.006 m³ lateral deliveries match one 0.012 m³ delivery with or without companion pulses. Keep the 0.01 m³ neighbors, separate REAL conversions and [multi-OFE tile check](../work-packages/20261216_mr05_mr06_pass/package.md#tile-histories). Native tile production parity remains open. |
@@ -173,8 +175,10 @@ router with the old hourly pass 24.264637 kg and the 2.2 path zero.
 
 ### Protect existing corrections
 
-Use the [final acceptance package](../work-packages/20261216_midnight_acceptance/package.md#acceptance-decisions)
-to record the integrated revision, controls and limits for MR-15–18.
+All 20 [protection tests](../work-packages/20261216_midnight_acceptance/package.md#integrated-protections)
+passed at `e8b25b5` with the [designated source](../work-packages/20261216_midnight_acceptance/package.md#source-decision-and-integration)
+in the branch. Preserve these cases through review. Native agricultural
+event dates and tile volumes still [differ](../work-packages/20261216_midnight_acceptance/package.md#external-fixtures).
 
 | ID | Regression to retain |
 | --- | --- |

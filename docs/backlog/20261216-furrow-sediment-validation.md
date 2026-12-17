@@ -13,6 +13,12 @@ Refining the late calculation from 60 to 15 s changed export to
 shear during advance. The balances constrain mass accounting. The field
 magnitude remains uncertain.
 
+The [post-winter experiments](../work-packages/20261216_midnight_acceptance/package.md#matched-furrow-experiments)
+give 111.907556 kg/m late, 111.316002 kg/m at 15 s and 56.883973 kg/m
+with toe discharge alone. The advance phase stores 58,078.778 kg
+before the first outlet discharge on the 894 m wide plane. Obtain
+advance observations as well as tailwater samples.
+
 ## Independent check
 
 Obtain event records with inlet and toe discharge, advance and recession

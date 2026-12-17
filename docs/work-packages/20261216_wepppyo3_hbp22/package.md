@@ -230,6 +230,6 @@ git -C "$reader" diff --exit-code fd01cc0 -- release
   test file were identical on the parent. The spelling check flagged
   only unchanged release provenance text.
 - No producer format, native Forest, packaged library or deployment
-  changed. Users need a build containing the reader fix. Keep the
-  [remaining campaign checks](../20261216_midnight_rollover/package.md#wepppyo3-before-campaign-closure)
-  separate from qualification and publication.
+  changed. Users need a build containing the reader fix. The
+  [integrated repeat](../20261216_midnight_acceptance/package.md#hbp-handoff)
+  passed both APIs. Keep the packaged refresh separate.

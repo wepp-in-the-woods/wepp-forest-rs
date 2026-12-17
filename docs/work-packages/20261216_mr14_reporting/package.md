@@ -331,4 +331,4 @@ settings passed. The midnight case exported zero through 23:30 and
 5,490.365247 kg over the year. Keep the [MR-15–18 protections](../../requirements/midnight-rollover.md#protect-existing-corrections).
 Ponds remain library-only. Persisted restart, watershed chemistry,
 native tile parity and field calibration remain outside this verification.
-The wepppyo3 reader requirement is met. The final baseline review remains open.
+The wepppyo3 reader requirement is met. The [final baseline review](../20261216_midnight_acceptance/package.md#earlier-gates-and-reporting) repeated the parent failure and terminal checks.

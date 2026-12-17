@@ -101,6 +101,7 @@ calendar day is simulated.
 
 ### Sediment sensitivity
 
+The [final comparison](../20261216_midnight_acceptance/package.md#matched-furrow-experiments) repeats these experiments after MR-02.
 Absolute yields change substantially. Early P2 export rises from
 19.039405 to 112.141064 kg/m and late export from 20.237666 to
 111.875623 kg/m. The original hourly steady route balanced an inlet

@@ -1,10 +1,14 @@
 # Midnight rollover in continuous Rust runs
 
-**Architecture in progress · 16 December 2026.** The [branch board](../../../ROADMAP.md)
-orders the campaign. Use the [defect register](../../requirements/midnight-rollover.md)
-for physical acceptance. The branch starts from the 1.0.0 candidate line
-with shared governance from `main` at `8081723`. Keep the release candidate
-review separate. Target 1.1.0 qualification after this campaign merges.
+**Ready for protected-main review · 16 December 2026.** The
+[final verification](../20261216_midnight_acceptance/package.md#review-handoff)
+at `e8b25b5` covers the [supported cases](../../requirements/midnight-rollover.md).
+The branch includes the owner-designated 1.0.0 source `122577e` and
+main `46e594b`. No integration delta remained. The two optional native
+comparisons still differ on agricultural event dates and tile generation.
+The [field validation](../../backlog/20261216-furrow-sediment-validation.md)
+and packaged py312 refresh remain open. Keep 1.1.0 qualification separate
+until after merge.
 
 ## First increment — MR-19
 
@@ -139,10 +143,13 @@ annual totals, tied peaks, incoming P11 chemical loads and terminal
 reports passed. See the [inventory guide](../../user-guide.md#reading-a-storm-across-midnight).
 Binary slots without surface export cannot encode internal settlement.
 
-**Next action** — Execute [final integration and acceptance](../20261216_midnight_acceptance/package.md).
-Verify MR-15–18 and review [furrow yields](../20261216_midnight_acceptance/package.md#furrow-review).
-The candidate comparisons use `122577e`. Confirm the final 1.0.0 source
-before closing integration. Native changes remain deferred.
+**Final checks** — All [20 protections](../20261216_midnight_acceptance/package.md#integrated-protections)
+passed. The [five histories](../20261216_midnight_acceptance/package.md#integrated-histories)
+separate winter forcing from pass admission. The
+[matched P2 review](../20261216_midnight_acceptance/package.md#matched-furrow-experiments)
+isolates the large yield change to transport. The
+[external comparisons](../20261216_midnight_acceptance/package.md#external-fixtures)
+limit native parity claims. Keep native changes deferred.
 
 ## wepppyo3 before campaign closure
 
