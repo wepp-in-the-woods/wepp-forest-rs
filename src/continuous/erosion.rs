@@ -616,4 +616,154 @@ mod hourly_tests {
         accumulate_cells(&mut cells, &[1., 0., 1.], 3.);
         assert_eq!(cells, [[4., -3.], [3., -2.]]);
     }
+
+    // Cedar H298, OFE 3, 1990 day 330 hour 17, Kcb 1.0. The lower
+    // slope is just above the Shields threshold for primary clay.
+    fn cedar_298_hour() -> DirectWave1ContinuityInputs {
+        let sand = f64::from(0.427_f32);
+        let clay = f64::from(0.14_f32);
+        let silt = 1. - sand - clay;
+        // Soil initialization caps the deck's 12.5% organic matter at 10%.
+        let orgmat = f64::from(0.10_f32);
+        let classes = erosion_particle_composition(&ErosionTextureInputs {
+            sand,
+            clay,
+            silt,
+            orgmat,
+        })
+        .unwrap();
+        let shrsol_pa = 0.03160940993650973;
+        let shrend_pa = 0.0036239983057073785;
+        let transport =
+            erosion_transport_coefficients(shrsol_pa, shrend_pa, &classes, sand).unwrap();
+        let (capacity, tcf1) =
+            erosion_yalin_with_class_shares((shrsol_pa + shrend_pa) / 2., &classes, sand).unwrap();
+        assert!(capacity > 0. && transport.ktrato < WB11_ZERO_THRESHOLD);
+        assert_eq!(tcf1, [1., 0., 0., 0., 0.]);
+        let profile = [
+            (0., 0.0217),
+            (0.1999, 0.0217),
+            (0.3001, 0.0365),
+            (0.9001, 0.0258),
+            (1., 0.0011),
+        ];
+        let length = 50.77;
+        // Use the stored mean slope from the replay, including its f32 rounding.
+        let slope = 0.027287306264042854;
+        DirectWave1ContinuityInputs {
+            enabled: true,
+            enrichment: Some(Box::new(Wave1EnrichmentInputs {
+                classes,
+                tcf1,
+                fidel: classes.map(|p| p.frac),
+                ssasol: erosion_surface_soil_ssa(sand, silt, clay, orgmat).unwrap(),
+                inflow_fractions: None,
+            })),
+            segments: derive_wave1_slope_segments(&profile, length, slope).unwrap(),
+            peakro_m_s: 6.894787674127656e-8,
+            runoff_depth_m: 0.00024821236729621887,
+            efflen_m: f64::from(50.77_f32),
+            slplen_m: length,
+            cntlen_m: length,
+            rspace_m: 1.,
+            width_m: 0.15089266002178192,
+            field_width_m: 133.3,
+            effdrn_s: 3600.,
+            effdrr_s: 3600.,
+            kr_s_m: 6e-5,
+            kradjf: 0.5910348142543065,
+            shcrit_pa: 3.5,
+            tcadjf: 0.8750189546421249,
+            shrsol_pa,
+            tcend_kg_s_m: transport.tcend_kg_s_m,
+            ktrato: transport.ktrato,
+            veleff_m_s: 0.00023337740497063743,
+            beta: 1.,
+            surface_frozen: true,
+            theta_suppressed: true,
+            ..DirectWave1ContinuityInputs::zero()
+        }
+    }
+
+    #[test]
+    fn cedar_298_keeps_positive_transport_and_source_free_balance() {
+        let mut hour = cedar_298_hour();
+        let old = WB11_ZERO_THRESHOLD;
+        for ratio in [hour.ktrato, old.next_down(), old, old.next_up()] {
+            hour.ktrato = ratio;
+            let result = compute_direct_wave1_continuity_quantum(&hour, true).unwrap();
+            assert!(result.active && result.qout_m2_s > 0.);
+            // With no runon, the first segment's capacity is linear in x.
+            let expected = hour.segments[0].b * 0.1 * ratio;
+            assert_eq!(result.tcap[10], expected);
+            assert_eq!(result.total_detachment_kg, 0.);
+            assert_eq!(result.total_deposition_kg, 0.);
+            assert_eq!(result.exported_sediment_kg_m, 0.);
+            assert_eq!(
+                result.exit_class_fractions.unwrap(),
+                hour.enrichment.as_ref().unwrap().fidel
+            );
+        }
+    }
+
+    #[test]
+    fn cedar_298_rejects_invalid_transport_ratios() {
+        let mut hour = cedar_298_hour();
+        for ratio in [
+            0.,
+            -f64::EPSILON,
+            f64::NAN,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+        ] {
+            hour.ktrato = ratio;
+            assert!(matches!(
+                compute_direct_wave1_continuity_quantum(&hour, true),
+                Err(DirectRuntimeError::DirectDomainViolation {
+                    field: "erosion.wave1.ktrato"
+                })
+            ));
+        }
+    }
+
+    #[test]
+    fn cedar_298_tiny_capacity_deposits_only_available_classes() {
+        // Give the frozen receiver a uniform slope and upstream sediment.
+        // qin = qout / 2 and phi = 1 give capacity C = k (1+x)/2.
+        // During deposition d((1+x)L)/dx = C, so L(1) = (L(0) + 3k/4)/2.
+        let mut hour = cedar_298_hour();
+        hour.segments = vec![DirectWave1SlopeSegment {
+            xu: 0.,
+            xl: 1.,
+            a: 0.,
+            b: 1.,
+        }];
+        hour.qin_m2_s = hour.peakro_m_s * hour.efflen_m / 2.;
+        hour.veleff_m_s = hour.qin_m2_s / hour.cntlen_m;
+        let mix = hour.enrichment.as_mut().unwrap();
+        let incoming = mix.fidel;
+        mix.inflow_fractions = Some(incoming);
+        let old = WB11_ZERO_THRESHOLD;
+        for k in [hour.ktrato, old.next_down(), old, old.next_up()] {
+            hour.ktrato = k;
+            hour.strldn = 2. * k;
+            let result = compute_direct_wave1_continuity_quantum(&hour, true).unwrap();
+            let expected = (hour.strldn + 0.75 * k) / 2.;
+            let toe = *result.load.last().unwrap();
+            assert!(
+                (toe - expected).abs() <= 4. * f64::EPSILON * expected,
+                "{toe} {expected}"
+            );
+            assert_eq!(result.total_detachment_kg, 0.);
+            let exiting = result.exit_class_fractions.unwrap();
+            let mut deposited = 0.;
+            for (supply, fraction) in incoming.into_iter().zip(exiting) {
+                let out = toe * fraction;
+                let available = hour.strldn * supply;
+                assert!((0.0..=available).contains(&out), "{out} {available}");
+                deposited += available - out;
+            }
+            assert!((deposited + toe - hour.strldn).abs() <= 5. * f64::EPSILON * hour.strldn);
+        }
+    }
 }

@@ -1968,7 +1968,14 @@ fn validate_wave1_sediment_scalars(
         inputs.tcend_kg_s_m,
         WAVE1_TCEND_FLOOR,
     )?;
-    wave1_validate_min("erosion.wave1.ktrato", inputs.ktrato, WB11_ZERO_THRESHOLD)?;
+    // PARAM normalizes two positive TRCOEF values (kt2 / kt). As the
+    // end reach approaches incipient motion, kt2 can be arbitrarily
+    // small. Keep the actual ratio in the capacity and class equations.
+    if !inputs.ktrato.is_finite() || inputs.ktrato <= 0.0 {
+        return Err(DirectRuntimeError::DirectDomainViolation {
+            field: "erosion.wave1.ktrato",
+        });
+    }
     wave1_validate_min("erosion.wave1.veleff_m_s", inputs.veleff_m_s, 0.0)?;
     wave1_validate_min("erosion.wave1.beta", inputs.beta, 0.0)?;
     wave1_validate_min("erosion.wave1.strldn", inputs.strldn, 0.0)?;
