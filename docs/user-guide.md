@@ -7,6 +7,7 @@ to inspect individual inputs and calculations.
 - [Input and forcing checks](#input-and-forcing-checks)
 - [TOML run files](#toml-run-files)
 - [Hillslope passes, watershed routing and Parquet outputs](#direct-wepppy-parquet)
+- [Subhourly hillslope diagnostics for peak flow and erosion](subhourly.md)
 - [Large watersheds](#large-watersheds)
 - [Hillslope water quality](#water-quality-on-continuous-hillslopes)
 - [Agricultural management and irrigation](#agricultural-management)

@@ -1,3 +1,7 @@
+#[path = "diagnostic_clock.rs"]
+mod diagnostic_clock;
+use diagnostic_clock::{MINUTES_PER_HOUR as MIN, SECONDS_PER_MINUTE as SECS};
+
 pub(super) fn diagnose(
     plane: &SlopeOfe,
     soil: &SoilOfe,
@@ -38,7 +42,14 @@ pub(super) fn diagnose(
         eprintln!("{record}");
         return Ok(());
     }
-    let series = clock(day, flow)?;
+    let series = diagnostic_clock::intervals(
+        1,
+        &day.rows,
+        day.storm_duration,
+        &flow.water,
+        &flow.excess,
+        &flow.rain,
+    )?;
     let mut err: f64 = 0.;
     let mut mass_err: f64 = 0.;
     let mut excess_err: f64 = 0.;

@@ -6,6 +6,22 @@ Land working translations even while their callers are under construction. Descr
 
 Build with Cargo. The sample and the side-by-side replay command are in README.md.
 
+## Subhourly hillslope diagnostics
+
+For five-minute peak flow and erosion sensitivity, use the
+[subhourly harness](docs/subhourly.md) in scratch. From the repository root run
+
+```sh
+python3 tools/subhourly.py diagnostics/hillslopes/disturbed/p4-one-year/p4.run --minutes 5 -o "$(mktemp -d)/p4"
+```
+
+It uses the committed model at HEAD, one rainfed OFE, untimed CLIGEN and
+hourly soil balance. Compare generated runoff peaks and sediment in
+`comparison.csv`. Keep production stepping unchanged. After clock or harness
+edits run `cargo test --locked --test subhourly_clock` and
+`python3 -B tools/test_subhourly.py -v`. The [pinned study](docs/work-packages/20261217_five_minute/package.md)
+shares the clock and includes a separate routing test.
+
 ## Release notes
 
 Follow the [release checklist](docs/release-checklist.md). Update the

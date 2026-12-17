@@ -10,6 +10,20 @@ A listing implies neither successful execution nor agreement.
 Keep the duplicate P26 slope position and the P5 NaN dew points intact.
 Exclude partial outputs from hydrology totals.
 
+## Compare hourly and five-minute runoff and erosion
+
+From the repository root, pass an archived control directly to the
+[subhourly diagnostic](../../docs/subhourly.md). It stages and converts the
+deck in scratch. Use one rainfed OFE with hourly balance and untimed CLIGEN.
+
+```sh
+python3 tools/subhourly.py diagnostics/hillslopes/disturbed/p4-one-year/p4.run --minutes 5 -o "$(mktemp -d)/p4"
+```
+
+Read the paired daily peaks and sediment exports in `comparison.csv` under
+the printed path. For the complete century use `disturbed/p4/p4.run` under
+this archive. Only the hourly model advances overnight.
+
 ## Replay in scratch
 
 From the repository root, verify the archive and stage a copy. Native WEPP

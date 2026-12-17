@@ -8,25 +8,11 @@ On 442 simulated days with direct runoff alone, the median five-minute peak was 
 
 ## Run a diagnostic on the current model
 
-From this branch, run [the diagnostic](../../../tools/subhourly.py) with Python 3, Git, tar, patch and Cargo. The first run builds an instrumented archive of Git HEAD under `target/subhourly`. Later runs reuse that build while model inputs to the build and instrumentation are unchanged. Local uncommitted model changes stay outside the archive.
-
-```sh
-python3 tools/subhourly.py diagnostics/hillslopes/disturbed/p4-one-year/p4.run \
-    --minutes 5 --output target/p4-five
-```
-
-Supply a new output directory. The command accepts a [TOML hillslope control](../../run-files/v1/hillslope.md) or an archived positional control under `diagnostics/hillslopes`. Archived inputs are verified and converted in scratch. Select any positive integer divisor of 60 minutes. Five minutes is the default and 60 reruns the hourly control. Use a single rainfed OFE, hourly balance and untimed CLIGEN. Breakpoint and scheduled rain already have a separate routed solver on main. Water quality outputs and pass files are outside this diagnostic.
-
-* `hourly.csv` is the regular daily output of the hourly model. Only this model advances the next day's state.
-* `comparison.csv` pairs hourly and experimental generation peaks (mm/h) and outlet sediment export (kg/m) by calendar year, Julian day and OFE. The method column identifies refined days. Dry, inactive, melt, contour and return-only days retain hourly results.
-* `intervals.csv` includes every slot of each refined day, including zero flow. Start minutes count from midnight on the model clock. Inspect the net rain, direct runoff and return depths (mm), combined mean rate (mm/h), gross detachment, deposition and export (kg/m). A day with no qualifying direct runoff produces no interval rows.
-* `run.txt` records the source revision, diagnostic build identifier, input path and requested step.
-
-The [interval clock](clock.rs) preserves hourly totals. The [diagnostic](../../../tools/subhourly/diagnostic.rs) passes each wet interval to the current erosion solver and advances rill width within the day. Soil drainage, return timing, winter and overnight state remain on the production schedule. A generated peak alone cannot establish outlet discharge. The historical replay below adds a separate travel test.
+Follow the [subhourly guide](../../subhourly.md) to run one hillslope at Git HEAD, read the paired CSVs and check the hourly control. The [shared clock](../../../tools/subhourly/clock.rs) preserves hourly totals. The [diagnostic](../../../tools/subhourly/diagnostic.rs) advances rill width within the day. Only the hourly calculation carries state overnight. The historical replay below adds a separate travel test.
 
 ### Current model checks
 
-`python3 tools/test_subhourly.py -v` checks 1, 5, 15 and 60 minutes on P4's first year, water and sediment accounting, the untouched hourly history and rejection of incompatible controls or existing outputs.
+The [clock and harness review](review.md) records the hourly control correction, regression tests and ten-deck check on the 1.1.1 model. All 597 eligible days reproduced hourly peak and export exactly at 60 minutes.
 
 Using the 1.1.1 model at `5312a05e0fe0899e489864553c5b6067f28e27cc` with the [100-year P4 input](../../../diagnostics/hillslopes/disturbed/p4/p4.run), 425 of 36,525 days were refined at five minutes. The hourly CSV matched the uninstrumented binary byte for byte. Runoff summed to 47,779.569 mm. Paired export summed to 11,153.938 kg/m hourly and 11,201.517 kg/m with refined days. The largest changes were on 2079 day 197, from 50.86636 to 110.86772 mm/h and from 31.59788 to 37.13619 kg/m. Reaggregating interval water and sediment differed from daily values by at most 2.85 × 10⁻¹⁴ mm and 1.14 × 10⁻¹³ kg/m. These checks are separate from the 1.0.0 study below.
 

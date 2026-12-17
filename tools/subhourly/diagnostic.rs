@@ -1,4 +1,7 @@
 // Compiled only in the diagnostic's scratch copy of continuous/erosion.rs.
+#[path = "diagnostic_clock.rs"]
+mod diagnostic_clock;
+use diagnostic_clock::{MINUTES_PER_HOUR, SECONDS_PER_MINUTE};
 use std::io::{BufWriter, Write};
 type Csv = BufWriter<std::fs::File>;
 type DiagResult = Result<(), Box<dyn std::error::Error>>;
@@ -13,7 +16,7 @@ pub(super) struct Diagnostic {
 impl Diagnostic {
     pub(super) fn open() -> Result<Self, Box<dyn std::error::Error>> {
         let minutes = std::env::var("DIAGNOSTIC_MINUTES")?.parse::<usize>()?;
-        if minutes == 0 || !MIN.is_multiple_of(minutes) {
+        if minutes == 0 || !MINUTES_PER_HOUR.is_multiple_of(minutes) {
             return Err("step must divide one hour into whole minutes".into());
         }
         let mut daily = BufWriter::new(std::fs::File::create_new("comparison.csv")?);
@@ -76,16 +79,30 @@ impl Diagnostic {
         }
         self.refined += 1;
         let minutes = self.minutes;
-        let dt = (minutes * SECS) as f64;
+        let dt = (minutes * SECONDS_PER_MINUTE) as f64;
         let mut width = day.surface.rill_width_m;
         let mut peak = 0_f64;
         let mut mass = 0.;
-        for (i, slot) in clock(day, flow)?.chunks(minutes).enumerate() {
-            let rain = slot.iter().map(|s| s.rain).sum::<f64>();
-            let direct = slot.iter().map(|s| s.direct).sum::<f64>();
-            let returned = slot.iter().map(|s| s.returned).sum::<f64>();
-            let run = slot.iter().map(|s| s.direct + s.returned).sum::<f64>();
-            let rate = run * 1000. * HOUR / dt;
+        let bins = diagnostic_clock::intervals(
+            minutes,
+            &day.rows,
+            day.storm_duration,
+            &flow.water,
+            &flow.excess,
+            &flow.rain,
+        )?;
+        for (i, bin) in bins.iter().enumerate() {
+            let diagnostic_clock::Bin {
+                rain,
+                direct,
+                returned,
+                water: run,
+            } = *bin;
+            let rate = if minutes == MINUTES_PER_HOUR {
+                run * 1000.
+            } else {
+                run * 1000. * HOUR / dt
+            };
             peak = peak.max(rate);
             let (export, det, dep) = if run > 0. {
                 let mut rows = [crate::event::Row::default(); 2];
@@ -128,6 +145,12 @@ impl Diagnostic {
                 direct * 1000.,
                 returned * 1000.
             )?;
+        }
+        if minutes == MINUTES_PER_HOUR && (peak != hourly || mass != base) {
+            return Err(format!(
+                "hourly control mismatch: peaks {peak}/{hourly} mm/h, exports {mass}/{base} kg/m"
+            )
+            .into());
         }
         writeln!(
             self.daily,
