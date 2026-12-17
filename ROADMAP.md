@@ -1,18 +1,5 @@
 # Campaign roadmap
 
-## Hillslope peak flow and sediment
-
-**Branch** `revised-peakflow` · [Five-minute investigation and diagnostic](docs/work-packages/20261217_five_minute/package.md)
-
-**Goal** — Determine which parts of storm timing improve peak discharge and sediment predictions while retaining hourly production settings.
-
-| When | Next action | Ready to move on when |
-| --- | --- | --- |
-| Now | Check [reported P6b peaks](docs/work-packages/20261217_peakflow_suite/integration.md) against measured short-interval storms. Separate hourly soil return from the surface wave. | Rain timing, outlet discharge and event sediment are available on the same sites. |
-| After timing checks | Compare selective refinement with integrated delivery on held-out storms. | Direct runoff and mixed events have separate accuracy and cost estimates. |
-
-**Stop here** — Limit P6b to reporting. Changing routing or sediment needs independent observations.
-
 ## Board rules
 
 - On `main`, keep the template and rules only. On a campaign branch, insert one live board above these rules. Small changes can use a work package alone.
