@@ -4,7 +4,7 @@
 
 **New evidence before drafting** · [Six-page figure review](pre-draft/evidence.pdf) · [Results and methods](pre-draft/README.md) · [Migration](pre-draft/migration.md) · [Review status](pre-draft/review.md)
 
-This is a local working draft, separate from [report 0.1](../README.md). The first twelve pages show how to present the transition from WEPP-Forest 261210 WQbeta6 revision 2 to Rust 1.0.0. The appendix starts on page 13. It covers Forest history from the May 2020 root through December 16, 2026. Its 275 entries include 234 patches with repairs. The original 001–144 numbers, historical ratings and separate open rainfall finding are preserved. This draft has not been approved for distribution.
+The [new report draft](../README.md) supersedes this local planning preview. The first twelve pages show how to present the transition from WEPP-Forest 261210 WQbeta6 revision 2 to Rust 1.0.0. The appendix starts on page 13. It covers Forest history from the May 2020 root through December 16, 2026. Its 275 entries include 234 patches with repairs. The original 001–144 numbers, historical ratings and separate open rainfall finding are preserved. This draft has not been approved for distribution.
 
 The first three pages preview the regular opening, the changes since the last report and a controlled snow example. In the combined proof, select a linked entry number to jump to the relevant defect. Select a number in the appendix to return to its contents.
 

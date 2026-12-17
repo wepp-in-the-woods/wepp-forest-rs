@@ -5,9 +5,10 @@ passed for [122577e229dd88acdc4f02e86d008949a79e5936](https://github.com/wepp-in
 The source repository and its history are public. The [candidate notes](../../../release/wepp_forest_rs_261215_release_notes.md)
 were authored after the run and identify the executable hashes.
 The [scientific report](../../release-notes/wepp_forest_rs_261215/README.md)
-is at draft 0.1 under the [release checklist](../../release-checklist.md).
-Next, review the report, source coverage and water balance limitation
-before finalizing the bundles. No tag, GitHub Release, registry upload or DOI was created.
+is at draft 0.2 under the [release checklist](../../release-checklist.md).
+The December 17 retrospective compares the beta with this exact release source.
+The [review record](../../release-notes/wepp_forest_rs_261215/publication-review.md)
+tracks the report decision. No tag, GitHub Release, registry upload or DOI was created by this build exercise.
 
 ## Reproduce the checks
 

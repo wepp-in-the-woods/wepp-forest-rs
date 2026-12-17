@@ -1,68 +1,44 @@
 \documentclass[11pt,letterpaper]{article}
 \usepackage[T1]{fontenc}
-\usepackage{lmodern}
-\usepackage[margin=1in,headheight=15pt]{geometry}
-\usepackage{amsmath,amssymb}
-\usepackage{booktabs,longtable,array}
-\usepackage{graphicx}
-\usepackage{listings}
-\usepackage{fancyhdr}
-\usepackage{xcolor}
-\definecolor{water}{HTML}{11536B}
-\usepackage[colorlinks=true,linkcolor=water,urlcolor=water,citecolor=water]{hyperref}
+\usepackage{tgpagella}
+\usepackage[scale=.92]{tgheros}
+\usepackage[letterpaper,left=.92in,right=.92in,top=.92in,bottom=.92in,headheight=16pt,headsep=17pt,footskip=28pt]{geometry}
+\usepackage{microtype,amsmath,amssymb,booktabs,longtable,array,tabularx,graphicx,fancyhdr,xcolor,titlesec,xurl}
+\definecolor{ink}{HTML}{173749}
+\definecolor{water}{HTML}{00697D}
+\definecolor{mist}{HTML}{EAF3F3}
+\definecolor{muted}{HTML}{415D67}
+\definecolor{copper}{HTML}{A64213}
+\usepackage[colorlinks=true,linkcolor=water,urlcolor=water,citecolor=water,bookmarksdepth=2,bookmarksnumbered=true,bookmarksopen=false]{hyperref}
+\usepackage{bookmark}
 \input{metadata}
-
-\hypersetup{
-  pdftitle={WEPP-Forest 1.0.0},
-  pdfsubject={\DocumentStatus},
-  pdfauthor={\ReportAuthors},
-  bookmarksnumbered=true
-}
-\pagestyle{fancy}
-\fancyhf{}
-\fancyhead[L]{\color{water}\small WEPP-Forest 1.0.0}
-\fancyhead[R]{\small \ReleaseTag}
-\fancyfoot[L]{\scriptsize \DocumentStatus}
-\fancyfoot[R]{\scriptsize \thepage}
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{0.5em}
-\setlength{\emergencystretch}{2em}
-\lstset{
-  basicstyle=\small\ttfamily,
-  columns=fullflexible,
-  keepspaces=true,
-  breaklines=true,
-  showstringspaces=false,
-  frame=single,
-  captionpos=b
-}
-
-
-\title{\color{water}WEPP-Forest 1.0.0\\[0.25em]\large Hourly runoff and sediment routing\\[0.5em]
-  \large \ReleaseTag\ --- Document revision \DocumentRevision}
-\author{\ReportAuthors\\\small \ReportAffiliation\\
-  \small \href{mailto:\ReportContact}{\ReportContact}}
-\date{\DocumentDate}
+\hypersetup{pdftitle={WEPP-Forest 1.0.0 | Scientific and Engineering Release Notes},
+  pdfsubject={The transition from WEPP-Forest 261210 WQbeta6 to Rust build 261215},
+  pdfauthor={\ReportAuthors},pdflang={en-US}}
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\pdfsuppressptexinfo=15
+\input{layout}
+\pdfstringdefDisableCommands{\def\quad{ }}
 \begin{document}
+\color{ink}
 \maketitle
-\thispagestyle{fancy}
-\textbf{\DocumentStatus}
-
-{\small \textbf{AI authoring disclosure.} \AIAuthorshipDisclosure\par}
-
-\begin{description}
-  \setlength{\itemsep}{0pt}
-  \item[Source-change baseline] \ChangeBaseline
-  \item[Behavioral comparison baseline] \BehaviorBaseline
-  \item[Previous published report] \PriorPublicReport
-\end{description}
 \setcounter{tocdepth}{1}
 \begingroup
 \setlength{\parskip}{0pt}
-\small
+\sffamily\small
 \tableofcontents
 \endgroup
+\medskip
+\note{\textbf{Go directly to a feature}\quad
+\hyperref[read:stream]{Stream deposits, p.~\pageref*{read:stream}}\quad
+\hyperref[read:farm]{Irrigation, p.~\pageref*{read:farm}}\quad
+\hyperref[read:gauges]{Gauges, p.~\pageref*{read:gauges}}\quad
+\hyperref[read:wilke]{Soil tests, p.~\pageref*{read:wilke}}}
 \clearpage
-\normalsize\input{sections}
+\input{sections}
+\clearpage
 \input{references}
+\clearpage
+\input{appendix}
 \end{document}

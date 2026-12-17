@@ -1,89 +1,45 @@
-# Publication Review
+# Publication review for WEPP-Forest 1.0.0
 
-This draft checklist is public in Git. Keep private details outside the repository.
-Exclude this record from WEPPpy and the reader-facing PDF.
+**Draft 0.2 · December 17, 2026 UTC** · [Reader PDF](wepp_forest_rs_261215_release-notes-r0.2-draft.pdf) · [Draft manifest](publication-manifest.json)
 
-## Identity and Coverage
+The review copy has SHA-256 `8d87e64add243df14f3ed86b5801f9892ca840c859c977968f16781e3cd1e929`. This digest identifies a draft. Approval, issue, binary publication and deployment remain separate decisions.
 
-The 1.0.0 candidate uses `122577e229dd88acdc4f02e86d008949a79e5936`.
-The preparation audit covers four commits and 26 changed paths since
-`378acf8ecfe5e468da6366651fcb8b9f4cf3b942`. The register groups the
-release tooling, package renames, notices, CLI version and supporting
-documentation under RN-06. The numerical changes are RN-04 and RN-05.
-RN-01 through RN-03 cover selected inherited capabilities. This first
-report has no earlier issued Rust edition. Reconcile remaining historical
-carryover before approval.
+## Identity and coverage
 
-Linux GNU is the reference for the native example comparison. The selected
-Fortran comparisons use `48e50aa5b3c6bd3d17d820ca565e981163bf1a7a`.
-See the [qualification record](../../work-packages/20261215_release_builds/package.md).
+The comparison baseline is **261210 WQbeta6 revision 2**. The preceding published report has document revision 1.0. Rust build 261215 uses `122577e229dd88acdc4f02e86d008949a79e5936`, the [designated 1.0.0 comparison source](../../work-packages/20261216_midnight_acceptance/package.md). The [qualification record](../../work-packages/20261215_release_builds/package.md) retains its original build and separate Forest comparisons.
 
-Codex checked draft 0.1 on 2026-12-16 UTC. The local six-page PDF has
-SHA-256 `0bf9373d66bd137c99bc8c05d65c8ef7711c5aeb8fb1c9a64b9f73ce152bf4ca`.
-Its hash identifies this proof only. Approvals remain open.
+- [x] Reconciled 479 Rust commits, four manifests, the lock file and 28 [change groups](change-register.csv). The report distinguishes the experimental option, library paths, unshipped proposal, development comparisons and final executable results.
+- [x] Joined the [complete ledger](planning/ledger.csv) to the [release mapping](planning/pre-draft/forest-crosswalk.csv). The appendix contains 275 historical records plus the open rainfall finding. Nine records link to 87 [individual operations](planning/pre-draft/components.csv).
+- [x] Preserved the source of the previous unissued proof and its review at `3e9b646`. This draft supersedes the six-page preparation proof. It leaves all issued reports unchanged.
 
-- [ ] Register reconciled with shipped changes. Every change accounted for.
-- [ ] Experimental/superseded code clearly distinguished from shipped code.
+## Scientific and implementation basis
 
-## Science and Implementation
+The release owner identified the completed validation program as the scientific review for this parity port on December 17. The text distinguishes the established WEPP research record from the checks of Rust and from the performance of particular site calibrations. See the [study index](planning/evidence.csv), [direct comparison](planning/pre-draft/README.md) and [review findings](planning/pre-draft/review.md). This records the evidence used. It makes no claim of a new external peer review.
 
-- [ ] Legacy and revised science/algorithms described in adequate detail.
-- [ ] Units, area bases, time origins, assumptions and limits are explicit.
-- [ ] Numerical and shared-state behavior checked against the implementation.
-- [ ] Cross-domain consumers and untested consequences identified.
-- [ ] Targeted and ordinary-event results, failures and limitations retained.
-- [ ] Acceptance standard and decision owner are stated without invented gates.
+The [deferred campaign](../../backlog/20261217-release-comparison.md) retains the input, withdrawal, postharvest and gauge findings. It starts after this report reaches `main`. No model changes are part of this draft.
 
-## Disclosure Review
+## Source and asset review
 
-Detailed legacy-code descriptions and original team-authored stubs are allowed
-and encouraged. Review must not replace them with vague descriptions solely
-because legacy source publication has not been authorized.
+| Material | Origin and scope | Disposition |
+| --- | --- | --- |
+| Narrative, diagrams and plots | Codex-assisted writing and original vector figures from project records and the cited sources. The [generator](figures.py) uses the retained tables. | Reviewed for labels, dates, versions, sample definitions and units. Confirm final attribution and reuse for issue. |
+| Commands and calculations | The example uses public 1.0.0 controls and commands, tested on Linux. The mass and unit calculations explain the model. | No legacy code listings, patches or original private source files. |
+| Forest descriptions | Independent summaries, historical file locations, dates and inspection cues. Rust references use the public 1.0.0 tree. | No private commit key attached. Routine names and locations are intentional. |
+| Observations and references | Earlier Washington report, project study tables, USDA model history and USGS series. | The report cites the sources and distinguishes estimated values. Public distribution review remains open. |
 
-- [ ] Listings have origin, authorship and shipped/illustrative status.
-- [ ] Our original code is distinguished from modified legacy expressions.
-- [ ] No unauthorized raw legacy code, mixed-origin diffs or source attachments.
-- [ ] All third-party figures/text/data have an identified publication basis.
-- [ ] PDF metadata, images, links and attachments contain no unapproved material.
-- [ ] No unsupported claim of NSERL permission, authorship or endorsement.
+## Document checks
 
-| Item or listing | Origin/author | Production relationship | Publication basis | Reviewer/date | Decision |
-| --- | --- | --- | --- | --- | --- |
-| Budget table | Grand Lake, native run 49728527931 | Model output | Public example | Pending | Draft |
-| Equations | Project accounting and peak definitions | Explanation | No source listing | Pending | Draft |
+- [x] Compiled with shell escape disabled and checked the log, extracted text, 27 numbered figures, navigation and metadata. PDF contains no embedded files. No accessibility certification is claimed.
+- [x] Rendered all 97 pages and inspected the main figures and representative appendix pages. Checked the 59 bookmarks and 700 internal links, the study destinations and cited Rust paths at their pinned revisions.
+- [x] Matched the Linux binary hash and ran the example from the 1.0.0 tree. The 19 Parquet tables and identical sediment budget confirm the example. The reported water discrepancy remains visible.
+- [x] Checked the [draft inputs](draft-inputs.sha256), executable hashes and draft manifest. The approval fields and issued PDF digest remain empty.
+- [ ] Record the owner’s decision on this specific revision and complete the public disclosure check before issuing any approved edition.
 
-## Document and Artifact Checks
+## Review status
 
-- [ ] All prompts, placeholders and unsupported references resolved.
-- [x] Clean two-pass build, no missing references or unresolved overflow.
-- [x] Rendered pages, extracted text, figures, equations and navigation checked.
-- [ ] Approved TeX/assets frozen. Hashes and document revision recorded.
-- [ ] Public manifest reviewed separately from this internal record.
-- [ ] WEPPpy copy hash equals approved PDF. Public download/link verified.
-
-## Frozen Authoring Inputs
-
-The following candidate input digests were checked against Git clean
-filters using a temporary index. Repeat for the approved source freeze.
-No external figure or bibliography file is required beyond these inputs.
-
-| Path or artifact ID | SHA256 | Role | Disclosure disposition |
-| --- | --- | --- | --- |
-| `main.tex` | `57dc3a29a94a7f3ebf83f48cea6150fa6aea8ec30f5f3f1b9a754ccf48fcef50` | Draft input | Pending |
-| `metadata.tex` | `be1b69cc30e2e88b10a177cb72498150b2aa0c6124c020c7ce3cb46d97604681` | Draft input | Pending |
-| `references.tex` | `9284a5132f658d42b09300ba51be7b539621d5ddfc477328f3590d12da340202` | Draft input | Pending |
-| `sections.tex` | `f1efdbc612a00d14625e87e2cd64761f59abe780c755b4324b836a225fccc290` | Draft input | Pending |
-| `change-register.csv` | `a1eafb51ce1429b968000782617f6964a499b8c9a7a7153d2c61b2e8e070b136` | Draft input | Pending |
-| `publication-manifest.json` | `3380639b8e312f0cbd87b6e003893d255758d71799a1401474e89b81de8a3b91` | Draft input | Pending |
-
-## Signoff
-
-| Role | Reviewer | Date | Scope and disposition |
-| --- | --- | --- | --- |
-| Scientific review | Pending | Pending | Not approved |
-| Numerical/software review | Pending | Pending | Not approved |
-| Source/asset disclosure review | Pending | Pending | Not approved |
-| Release owner/publication decision | Pending | Pending | Not approved |
-
-Binary release approval is not blanket permission to disclose restricted
-source. Document publication approval is not authorization to deploy the model.
+| Role | Scope and status on December 17, 2026 |
+| --- | --- |
+| Scientific | Completed validation program accepted by the owner as the basis for the port. Its scope and adverse results appear in Sections 3–6 and 8. |
+| Numerical and software | Codex and separate AI reviewers checked calculations, figures and implementation evidence. The [record](planning/pre-draft/review.md) identifies what each checked. |
+| Source and asset disclosure | Codex completed the draft checks above. Final publication clearance remains open. |
+| Release owner | Draft delivered for review. No approval of this PDF or publication is recorded. |

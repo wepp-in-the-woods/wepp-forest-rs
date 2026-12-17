@@ -1,0 +1,18 @@
+\clearpage\normalfont\normalsize
+\group{openfinding}{An open Forest finding at the history cutoff}
+\textbf{Breakpoint rainfall times.} The Forest reader checked time order when total rainfall rose. With no additional rain it could accept a repeated or earlier time. At 00:30 a storm had delivered 3.6 mm. A dry interval brought the clock to 00:45. Entering another 3.6 mm at 00:15 reduced the reported duration to 15 minutes. Repeating 00:45 was also accepted. A later rise to 5.6 mm at 01:00 is valid.
+
+In \nolinkurl{src/brkpt.for}, lines 75--97, follow the change in time when the rainfall increment is zero. Both branches update storm duration. Only the increasing branch checks time order. The test measured time and rainfall. It provides no runoff or erosion estimate. This finding remains separate from the patch counts. Rust 1.0.0 uses continuous forcing without breakpoints.
+
+\topic{How to read the history}
+The inventory traced 830 reachable Forest commits, including 98 integrations, 421 supporting records and 36 feature changes. The remaining 275 records include 234 repair or mixed patches, 29 tool or evidence corrections, four precision changes, four uncertain cases and four reversals. The audit identified no additional repair solely in a merge.
+
+The original severity ratings covered 142 repairs. High (66) indicates a stop, a lost treatment or a large documented consequence. Moderate (63) covers more limited effects or incomplete evidence. Low (13) covers smaller or localized effects. Two precision changes also carried a low rating. A missing rating indicates an unrated record. Impact depends on the trigger. The ratings say nothing about how often it occurs.
+
+\topic{What carried into Rust}
+The release comparison supports four tested changes, 132 different treatments, 42 retained behaviors and 88 outside the compared scope. Nine records need individual descriptions in Appendix D. These groups identify the strength and scope of the comparison. A source difference alone cannot establish the size or direction of an effect. Some corrections also appear in other WEPP versions. For example, the September 2024 upstream notes discuss the wind-height correction in \rec{067}.
+\par\hyperlink{ledger}{Return to the Forest index.}
+\app{details}{D  /  Individual operations}{D\quad Individual operations in mixed records}
+\plot{operations}{Each mark represents one of 87 operations. A single patch can retain some behaviors and change others.}
+Nine patches combined 87 operations. Of these, 45 retain the relevant behavior, 33 handle it differently, seven fall outside scope and two show a difference on matched inputs. These counts describe parts of the records in Appendix C.
+\small\sffamily\setlength{\parskip}{4pt}

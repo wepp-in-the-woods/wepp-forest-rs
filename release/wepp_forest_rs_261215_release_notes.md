@@ -1,15 +1,19 @@
 # WEPP-Forest 1.0.0 release notes
 
-**Candidate 261215 for evaluation.** Built on 2026-12-16 UTC from
-`build/1.0.0`. The build identifier uses the commit date. Release and
-report approval are pending.
+**Rust 1.0.0, build 261215.** Built on 2026-12-16 UTC from
+`build/1.0.0`. The identifier uses the source date.
+[Read the retrospective scientific report, draft 0.2](../docs/release-notes/wepp_forest_rs_261215/wepp_forest_rs_261215_release-notes-r0.2-draft.pdf).
 
 ## Executive summary
 
-Use the paired binaries to evaluate hourly hillslope and channel simulations
-on Linux, Windows or Apple Silicon. Convert legacy controls to TOML v1 and
-regenerate passes. The three builds agree on both examples, including a
-large unresolved first-day channel water balance error.
+WEPP-Forest 1.0.0 moves the Forest model from Fortran to Rust. The public
+implementation carries forward WEPP’s hillslope and watershed calculations.
+The report compares it with 261210 WQbeta6 revision 2, from winter water and
+crop rotations to runoff and sediment at the watershed outlet. It includes
+the validation studies and the full historical Forest defect ledger.
+
+Use matching program pairs on Linux, Windows or Apple Silicon. Convert a copy
+of the run controls to TOML v1 and regenerate the hillslope transfer files.
 
 ## Highlights
 
@@ -19,11 +23,21 @@ large unresolved first-day channel water balance error.
   deposited earlier in the run.
 - [Run controls][controls] specify inputs, model settings and reports
   separately for each role.
+- Direct Parquet tables support spatial analysis. Independent reaches can run
+  in parallel. The [user guide][guide] covers irrigation, tile drainage and
+  optional daily hillslope chemistry.
 - [Native tests][build] exposed differences in evaporation, furrow advance,
   tile drainage and recession. The candidate uses explicit products and
   Forest's rounding convention for these calculations.
 
 ## Validation
+
+The [paired retrospective](../docs/release-notes/wepp_forest_rs_261215/planning/pre-draft/README.md)
+covers 187 complete hillside comparisons and 14 routed histories. At Blackwood
+and Cedar, both programs came within 6% of multi-year gauge volumes when
+estimated dates were included. Both underestimated large floods. The
+Washington examples show why crop yield and spring soil nitrate need
+separate checks.
 
 All three hosts passed 456 Rust tests each. Three additional tests need
 external agricultural, drainage and tile replay histories. Linux also passed
@@ -38,10 +52,11 @@ active storm, with a day-one outlet volume of 4,353.637 m³, a peak of
 ledger closed to reported precision. These examples check portability
 and accounting. They do not establish accuracy against observations.
 
-**The Grand Lake channel water balance remains open.** All three hosts
+**Grand Lake has a channel water imbalance in 1.0.0.** All three hosts
 reported −279.350586 m³ on day one and −280.040218 m³ over the year.
-Investigate the initial reach storage and MC4 routing before using this
-example as a water conservation benchmark. See the [earlier replay][water].
+A [later investigation](../docs/work-packages/20261216_grand_lake_balance/package.md)
+traced nearly all of the first-day error to interval inflow weighting. The
+[original replay][water] remains a software check.
 Tile drainage and furrow irrigation also differ from Fortran on some
 days. The [model comparisons][replays] document the scope of earlier
 validation. Watershed chemistry and pond routing are unavailable.
@@ -117,7 +132,7 @@ your previous full-history run before switching operational projects.
 The [native builds][build] used Rust 1.92.0 and
 [source commit 122577e229dd88acdc4f02e86d008949a79e5936][source].
 No version DOI or release tag has been issued. The scientific report is
-at draft revision 0.1. The candidate JSON files identify both roles and
+at draft revision 0.2. The candidate JSON files identify both roles and
 retain candidate status.
 
 Each digest applies to both role names on that platform. Archive checksums

@@ -1,12 +1,12 @@
 # Review of the 1.0.0 release comparison
 
-**December 17, 2026 UTC · Working evidence for the writer.** Three AI reviewers examined the preparation at `643f617`. The comparison uses 261210 WQbeta6 revision 2 and Rust build 261215 from `122577e`. The [updated figures](evidence.pdf), [results](README.md) and [reproduction instructions](methods.md#follow-up-checks) incorporate their findings. The [earlier draft review](../../publication-review.md) remains separate.
+**December 17, 2026 UTC · Working evidence for the writer.** Three AI reviewers examined the preparation at `643f617`. The comparison uses 261210 WQbeta6 revision 2 and Rust build 261215 from `122577e`. The [updated figures](evidence.pdf), [results](README.md) and [reproduction instructions](methods.md#follow-up-checks) incorporate their findings. The [publication review](../../publication-review.md) covers the complete report.
 
-**Decision for drafting.** Keep the gauge totals beside the missed floods. Show the postharvest soil results alongside the harvest. State which settings and dates were used. Include the zero-height input warning in the migration guidance. The checks support those comparisons. They leave several scientific explanations open.
+**Decision for drafting.** Keep the gauge totals beside the missed floods. Show the postharvest soil results alongside the harvest. State which settings and dates were used. Keep the zero-height test in the historical record and the deferred campaign. The checks support those comparisons. They leave several scientific explanations open.
 
 ## Who checked what
 
-The reviewers worked separately from the author of the comparison. They had contributed to earlier portions of the historical ledger. The new calculations used original outputs and separate analysis scripts. That gives the figures a second computational check. Independent human review and release approval are still pending.
+The reviewers worked separately from the author of the comparison. They had contributed to earlier portions of the historical ledger. The new calculations used original outputs and separate analysis scripts. That gives the figures a second computational check. The owner confirmed the existing scientific validation as the basis for this parity port. The decision to publish the draft remains separate.
 
 | Reviewer and scope | Evidence checked | Result and action |
 | --- | --- | --- |
@@ -70,10 +70,8 @@ In a scratch build of Rust 1.0.0 the [direct soil test](withdrawal_check.py) set
 
 The diagnostic then logged negative inputs at the hourly hillside call in `src/continuous/mod.rs`. **None occurred across 168 paired histories covering 438,992 section-days.** Daily CSVs matched the original release byte for byte. This is an isolated risk in the historical routine. There is no evidence from these runs that it explains a field or basin discrepancy. The screen excludes daily and channel paths and later releases.
 
-## Remaining human review
+## Handoff to the report
 
-- Have a hydrologist and a crop or erosion specialist review the interpretation, particularly missed floods, the tile comparison and nitrogen after harvest. Ask a maintainer to confirm the historical mappings and the migration checklist using an existing project and its reader.
-- Show each page to a first-time reader with the surrounding text hidden. Ask which values were measured, what changed, what remains uncertain and which project setting deserves a check. Record misunderstandings and retest revised figures.
-- Review source disclosure, study and observation reuse, accessibility, author credit and links against the [authoring guide](../../../AUTHORING.md). Keep the private Forest revision key and original inputs separate. Reconcile the report register and manifest against the actual draft before owner approval.
+On December 17 the owner identified the completed validation program as the scientific review for this parity port. The [release draft](../../README.md) uses the studies above, with the broader evidence from WEPP development. The [publication review](../../publication-review.md) tracks the decision on the draft. The [follow-up campaign](../../../../backlog/20261217-release-comparison.md) waits for the report to reach `main`.
 
-This record leaves the prior reports, release binaries and deployment unchanged.
+This record leaves prior reports, release binaries and deployment unchanged.

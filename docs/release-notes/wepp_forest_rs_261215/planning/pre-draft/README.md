@@ -2,7 +2,7 @@
 
 **[Open the six-page figure review](evidence.pdf)** · [Migration checklist](migration.md) · [Repeat the calculations](methods.md) · [Review findings](review.md)
 
-This working record compares the Linux programs distributed as **261210 WQbeta6, revision 2** with **Rust 1.0.0, build 261215**. It supplements the [report plan](../plan.md) and [historical appendix](../forest-ledger.pdf). It leaves the previous reports and the Rust 0.1 proof intact. Separate AI reviewers checked the scientific results, implementation and figure readability. [Human review and approval](review.md) remain open.
+This working record compares the Linux programs distributed as **261210 WQbeta6, revision 2** with **Rust 1.0.0, build 261215**. It supplements the [report plan](../plan.md) and [historical appendix](../forest-ledger.pdf). It leaves the previous reports and the Rust 0.1 proof intact. Separate AI reviewers checked the scientific results, implementation and figure readability. The [draft review](../../publication-review.md) records the completed validation program and pending publication decision.
 
 ## What belongs in the opening
 
