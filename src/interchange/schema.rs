@@ -278,3 +278,14 @@ table! { OutletTiming, "tc_out.parquet",
     duration: f64 => "Storm Duration (hr)", "hr", "Storm duration for the event";
     peak: f64 => "Storm Peak (hr)", "hr", "Time to storm peak for the event";
 }
+
+// Forest Rust extension. Keep all WEPPpy 1.2 interchange schemas unchanged.
+table! { Peak, "H.peak.parquet",
+    wepp_id: i32 => "wepp_id", "", "";
+    year: i16 => "year", "", "";
+    sim_day_index: i32 => "sim_day_index", "", "1-indexed simulation day";
+    julian: i16 => "julian", "", "";
+    peak_5min_mm_h: Option<f64> => "peak_5min_mm_h", "mm/h", "P6b maximum rolling 300 s mean direct runoff rate excluding soil return";
+    peak_5min_m3_s: Option<f64> => "peak_5min_m3_s", "m^3/s", "P6b peak rate times hillslope area";
+    start_s: Option<f64> => "peak_5min_start_s", "s", "Start of the earliest maximum window in seconds from midnight, null without a positive estimate";
+}

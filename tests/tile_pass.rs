@@ -38,6 +38,13 @@ fn tile_volume_reaches_importer_once() {
         let rust = volumes(&dir.join("port.hbp"), id, EventLayout::HourlySurfaces);
         let mut expected = BTreeMap::new();
         let daily = fs::read_to_string(dir.join("daily.csv")).unwrap();
+        let tile = daily
+            .lines()
+            .next()
+            .unwrap()
+            .split(',')
+            .position(|k| k == "tile_mm")
+            .unwrap();
         for line in daily.lines().skip(1) {
             let cells: Vec<_> = line.split(',').collect();
             let ofe = cells[0].parse::<usize>().unwrap();
@@ -49,7 +56,7 @@ fn tile_volume_reaches_importer_once() {
                 [7.2, 3.6, 3.6][ofe - 1] * 33.8
             };
             *expected.entry(key).or_insert(0.) +=
-                cells.last().unwrap().parse::<f64>().unwrap() * area / 1000.;
+                cells[tile].parse::<f64>().unwrap() * area / 1000.;
         }
 
         // The low-level parser also visits common-year padding.
