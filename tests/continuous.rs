@@ -140,6 +140,11 @@ fn established_perennial_consolidates_before_the_first_storm() {
     assert!((runoff - 31.425).abs() < 0.0005, "runoff {runoff} mm");
     // The 1.30 hour storm spans two bins, with most excess in the first.
     assert!((runoff / 2. ..=runoff).contains(&peak));
+    assert!(csv.lines().next().unwrap().ends_with(",peak_5min_mm_h"));
+    assert!(!control.lines().next().unwrap().contains("peak_5min_mm_h"));
+    let revised: f64 = row.last().unwrap().parse().unwrap();
+    // A 300 s mean of direct water cannot exceed delivery of the entire event.
+    assert!(revised > f64::from(peak) && revised <= f64::from(runoff) * 12.);
     assert!((peak - 31.406).abs() < 0.0005, "peak {peak} mm/h");
 }
 
@@ -212,7 +217,13 @@ fn mccall_bare_ground_snow_releases_the_storm_only_once() {
     let mut days = 0;
     let mut delivered = 0.;
     for line in csv.lines().skip(1) {
-        let r: Vec<f64> = line.split(',').map(|v| v.parse().unwrap()).collect();
+        let (water, peak) = line.rsplit_once(',').unwrap();
+        let r: Vec<f64> = water.split(',').map(|v| v.parse().unwrap()).collect();
+        if r[1] == 1. && r[2] == 104. {
+            // Snowmelt has no reconstructed rainfall crest.
+            assert!(r[18] > 0.);
+            assert_eq!(peak, "");
+        }
         if r[1] == 4. && (r[2] == 143. || r[2] == 144.) {
             let (p, closing, liquid) = (r[3], r[5], r[8]);
             // Eight of nine wet slots precede midnight. Retain the

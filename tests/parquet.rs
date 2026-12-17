@@ -93,6 +93,13 @@ fn dry_hills_combine_by_id_without_padding_or_empty_schema_loss() {
         "kg/m"
     );
     read(dir, "H.pass", 2190);
+    let peak = read(dir, "H.peak", 2190);
+    assert_eq!(col::<Float64Array>(&peak, "peak_5min_mm_h").null_count(), 0);
+    assert!(values(&peak, "peak_5min_mm_h").iter().all(|v| *v == 0.));
+    assert_eq!(
+        col::<Float64Array>(&peak, "peak_5min_start_s").null_count(),
+        2190
+    );
     read(dir, "H.loss", 10);
     read(dir, "H.soil", 2190);
     let element = read(dir, "H.element", 144);
@@ -204,6 +211,59 @@ fn leap_year_storm_routes_into_the_same_interchange() {
     assert!(check_hourly_pass(dir) > 0);
     let wat = read(dir, "H.wat", 366);
     let pass = read(dir, "H.pass", 366);
+    let peaks = read(dir, "H.peak", 366);
+    assert_eq!(
+        col::<Int32Array>(&peaks, "sim_day_index"),
+        col::<Int32Array>(&wat, "sim_day_index")
+    );
+    assert_eq!(
+        col::<Int16Array>(&peaks, "julian"),
+        col::<Int16Array>(&wat, "julian")
+    );
+    let rate = values(&peaks, "peak_5min_mm_h")[0];
+    let q = values(&peaks, "peak_5min_m3_s")[0];
+    let start = col::<Float64Array>(&peaks, "peak_5min_start_s");
+    assert!(!start.is_null(0) && (0. ..=86100.).contains(&start.value(0)));
+    assert!(q > values(&pass, "peakro")[0]);
+    // WAT area uses single precision. Check an independent unit conversion.
+    assert!((rate * values(&wat, "Area")[0] / 3.6e6 - q).abs() < 4. * f64::from(f32::EPSILON) * q);
+    for (view, expected) in [
+        ("daily", rate),
+        ("element", rate),
+        ("outlet", rate),
+        ("boundary", q),
+    ] {
+        let out = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+            .current_dir(dir)
+            .args(["run", "p1.run.toml", "--output", view])
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        let csv = String::from_utf8(out.stdout).unwrap();
+        let name = if view == "boundary" {
+            "peak_5min_m3_s"
+        } else {
+            "peak_5min_mm_h"
+        };
+        let column = csv
+            .lines()
+            .next()
+            .unwrap()
+            .split(',')
+            .position(|k| k == name)
+            .unwrap();
+        assert_eq!(
+            csv.lines()
+                .nth(1)
+                .unwrap()
+                .split(',')
+                .nth(column)
+                .unwrap()
+                .parse::<f64>()
+                .unwrap(),
+            expected
+        );
+    }
     assert_eq!(col::<Int8Array>(&wat, "day_of_month").value(59), 29);
     assert_eq!(col::<Int8Array>(&wat, "month").value(59), 2);
     assert_eq!(

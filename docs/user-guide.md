@@ -7,6 +7,8 @@ to inspect individual inputs and calculations.
 - [Input and forcing checks](#input-and-forcing-checks)
 - [TOML run files](#toml-run-files)
 - [Hillslope passes, watershed routing and Parquet outputs](#direct-wepppy-parquet)
+- [Five-minute hillslope peaks](#five-minute-hillslope-peaks)
+- [Subhourly hillslope diagnostics for peak flow and erosion](subhourly.md)
 - [Large watersheds](#large-watersheds)
 - [Hillslope water quality](#water-quality-on-continuous-hillslopes)
 - [Agricultural management and irrigation](#agricultural-management)
@@ -135,6 +137,48 @@ For [outlet timing](work-packages/20261214_watershed_tc/package.md),
 set `outlet_timing = true` in `[outputs]`. The report is omitted when no outlet day
 exceeds 0.005 m³. See the [direct interchange package](work-packages/20261214_direct_parquet/package.md)
 for conventions and the WEPPpy readback test.
+
+### Five-minute hillslope peaks
+
+For a rainfed single-OFE hillslope with `water_balance = "hourly"`,
+the model reports a rolling five-minute direct runoff estimate by default.
+No run-file change or scratch build is needed. Use this estimate to compare
+short surface-flow peaks. Use the historical hourly fields when comparing
+to earlier runs or checking routed volumes.
+
+| Output | Estimate |
+| --- | --- |
+| `run` daily CSV, `--output element` and `--output outlet` | `peak_5min_mm_h` in mm/h over the hillslope |
+| `run --output boundary` | `peak_5min_m3_s` in m³/s |
+| `hillslopes` in `output/interchange/H.peak.parquet` | Both rates and `peak_5min_start_s`, seconds from midnight to the start of the earliest maximum window |
+
+Join the companion table to `H.pass` by `wepp_id` and `sim_day_index`,
+or by hill ID, calendar `year` and `julian`. It has one row per hill
+and real calendar day. All six WEPPpy 1.2 schemas and the binary pass
+remain unchanged. The CSV estimate is an appended column on eligible
+decks. For multiple OFEs, daily balance or irrigation, the CSV omits
+the column and the companion table has null estimates.
+
+P6b routes generated excess over 32 strips. The hydraulic step changes
+with pulse timing, wave speed and potential critical shear. The reported
+peak is the maximum mean over any complete 300 seconds within the day.
+For example, 1 mm delivered over the maximum five minutes is 12 mm/h.
+Multiply mm/h by hillslope area in m² and divide by 3,600,000 for m³/s.
+A step maximum or an hourly rate answers a different question.
+
+Ordinary CLIGEN uses the modeled storm shape within each hour. Breakpoint
+and scheduled rain use spill from accepted hydraulic steps. P6b starts
+each day with empty routing storage, omits soil return and does not
+reapply capture or reinfiltration. Its result can exceed the native
+outlet peak. A dry or return-only day has zero estimated direct peak
+and no start time. Unavailable estimates are empty CSV cells or Parquet
+nulls. Examples include a melt-only runoff day, an active contour or
+a recession from yesterday without new spill.
+
+The [P6b comparison](work-packages/20261217_peakflow_suite/integration.md)
+checks numerical agreement. Field accuracy remains open. The estimate
+does not change water balance, erosion, pass duration, `peak_mm_h`,
+`H.element.PeakRO`, `H.pass.peakro` or watershed routing.
 
 ### Reading a storm across midnight
 
@@ -284,7 +328,7 @@ equals today's accepted load plus closing pending mass. See the
 
 For a daily watershed input check, run `python3 tools/wq_inlet.py 2 p2.wq.csv p2.loads.csv`. The first argument is the hillslope ID. This exports terminal runoff, sediment and lateral loads in kg. It excludes tile and bottom losses.
 
-Continuous cropland runs select each OFE’s drain by crop phase. A zero `drset` switches drainage off. A positive index selects depth, daily capacity, diameter and spacing in m, m/day, m and m. Set `water_balance = "hourly"` in the hillslope TOML control to enable hourly stepping. Peak runoff is the largest hourly mean. Erosion uses each active hour, retaining its water and sediment transfer to the next OFE. See the [verification and current limits](work-packages/20261214_hourly_event/package.md) before interpreting sediment increases. Schedules using drains append `tile_mm`, total `storage_change_mm` and excluded `winter_trace_mm` to daily output, `tile_m3` to the hillslope boundary and `tile` in kg/ha to the WQ ledger. Sum tile loads times local hectares over **all** OFEs. HBP carries the corresponding water separately from lateral flow. Watershed chemistry remains unsupported.
+Continuous cropland runs select each OFE’s drain by crop phase. A zero `drset` switches drainage off. A positive index selects depth, daily capacity, diameter and spacing in m, m/day, m and m. Set `water_balance = "hourly"` in the hillslope TOML control to enable hourly stepping. The historical peak runoff field is the largest hourly mean. Erosion uses each active hour, retaining its water and sediment transfer to the next OFE. See the [verification and current limits](work-packages/20261214_hourly_event/package.md) before interpreting sediment increases. Schedules using drains append `tile_mm`, total `storage_change_mm` and excluded `winter_trace_mm` to daily output, `tile_m3` to the hillslope boundary and `tile` in kg/ha to the WQ ledger. Sum tile loads times local hectares over **all** OFEs. HBP carries the corresponding water separately from lateral flow. Watershed chemistry remains unsupported.
 
 After a release build, run `python3 tools/replay_tile.py "$FOREST" "$NATIVE" "$TMP/tile"` with a fresh destination. The [tile package](work-packages/20261212_tile_inlet/package.md) gives the native reference, spray treatments, field comparison and water budget. The five-year B2 passes agree with Forest, but both balance modes underpredict measured tile volume.
 

@@ -6,6 +6,42 @@ Land working translations even while their callers are under construction. Descr
 
 Build with Cargo. The sample and the side-by-side replay command are in README.md.
 
+## Subhourly hillslope diagnostics
+
+For the default rolling five-minute direct peak, see the [output fields](docs/user-guide.md#five-minute-hillslope-peaks)
+and [P6b integration checks](docs/work-packages/20261217_peakflow_suite/integration.md).
+Keep `src/continuous/peakflow.rs` reporting-only. The hourly peak and HBP
+still drive the existing model. For aligned peak and erosion sensitivity, use the
+[subhourly harness](docs/subhourly.md) in scratch. From the repository root run
+
+```sh
+python3 tools/subhourly.py diagnostics/hillslopes/disturbed/p4-one-year/p4.run --minutes 5 -o "$(mktemp -d)/p4"
+```
+
+It uses the committed model at HEAD, one rainfed OFE, CLIGEN and
+hourly soil balance. Compare untimed generation or routed breakpoint
+peaks and sediment in `comparison.csv`. Keep production stepping unchanged. After clock or harness
+edits run `cargo test --locked --test subhourly_clock` and
+`python3 -B tools/test_subhourly.py -v`. The [pinned study](docs/work-packages/20261217_five_minute/package.md)
+shares the clock and includes a separate routing test.
+
+The [240-control suite](docs/work-packages/20261217_peakflow_suite/package.md)
+is **manual only**. Run it only for a specifically requested investigation.
+Never include it in broad tests, CI, release checks or routine verification.
+Use the package's `--manual-run` command for the full replay. For existing
+results use [event_report.py](docs/work-packages/20261217_peakflow_suite/event_report.py)
+to compute activity and gaps without running the model.
+The production hillslope runner accepts breakpoint CLIGEN files. The
+`bp5` and `bp60` labels specify rain input spacing. Both preserve the historical hourly peak alongside the P6b estimate. Hold a breakpoint input fixed and compare
+`hourly_direct_peak_mm_h` with `direct_peak_mm_h` in the scratch output.
+The combined rate includes the entire soil return at hour close.
+
+For P0–P6 see the [candidate decisions](docs/work-packages/20261217_peakflow_suite/candidates.md)
+and [manual replay instructions](docs/work-packages/20261217_peakflow_suite/methods.md).
+Use `tools/peakflow/report.py` on completed results for analysis without
+model execution. The same manual-only restriction applies to the candidate
+campaign. Keep isolated candidate routines off production branches.
+
 ## Development infrastructure
 
 Read [development infrastructure](docs/dev-infrastructure.md) before using

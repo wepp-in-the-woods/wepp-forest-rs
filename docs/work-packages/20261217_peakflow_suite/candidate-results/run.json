@@ -1,0 +1,11 @@
+{
+  "source": "e1ec5a880d069306a9ee1e4cb2a007e75dc5b534",
+  "families": {
+    "reconstruction": "7ad8909137cbe23e3bdc99cb63f7b1836157c51f",
+    "reservoir": "71b02520b83843a9b92f7ab94bf6853389510a23",
+    "wave": "871cbb860020729abe761c5b007c0a5c31317810",
+    "adaptive": "4a22f80297baf1011585ead0109ac65a6a6ce50d"
+  },
+  "digest": "35ede09a8da3fb2285cd2af2a88d937fa4e25ced037b1e24fabf9d901ea641e3",
+  "suite": "source=2ac95a97d15cd1b85a6cff94cf5a55ceb8a06262\ndiagnostic=0689a343a723375f3c44ce2b9274f1b25c13d2823e5529268236b181c207abfe\n"
+}

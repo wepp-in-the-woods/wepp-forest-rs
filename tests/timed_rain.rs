@@ -105,6 +105,9 @@ fn row(csv: &str, key: &str) -> Vec<f64> {
         .find(|line| line.starts_with(key))
         .unwrap()
         .split(',')
+        // Physical outputs through peak_mm_h. The appended five-minute
+        // estimate can be absent on an overnight recession.
+        .take(19)
         .map(|v| v.parse().unwrap())
         .collect()
 }
@@ -303,6 +306,17 @@ fn mr07_retained_water_reaches_dry_soil_once_and_survives_the_final_report() {
     let soil = only_hour(&wet, "hourly_soil_m=[", 23);
     let input = row(&csv, "1,1,59,");
     let next = row(&csv, "1,1,60,");
+    let estimate = |date: &str| {
+        csv.lines()
+            .find(|r| r.starts_with(date))
+            .unwrap()
+            .rsplit_once(',')
+            .unwrap()
+            .1
+    };
+    assert!(csv.lines().next().unwrap().ends_with(",peak_5min_mm_h"));
+    assert!(estimate("1,1,59,").parse::<f64>().unwrap() > 0.);
+    assert_eq!(estimate("1,1,60,"), "");
     // Net rain, direct runoff, retained depth and soil entry. Include
     // REAL unit conversions and the serialized daily depths.
     let accounted = 1000. * (value(&wet, "interception_m=") + soil + opening) + input[4];

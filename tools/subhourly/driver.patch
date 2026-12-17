@@ -1,0 +1,79 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -372,6 +372,10 @@
+         &dir.join(&i.slope),
+         slope::SlopeParserOptions::compatibility(),
+     )?;
++    if !hourly_balance || slope.ofes.len() != 1 || irrigated || !i.rain_events.is_empty() {
++        return Err("diagnostics require one rainfed OFE, hourly balance and CLIGEN without scheduled rain".into());
++    }
++    let mut diagnostic = erosion::Diagnostic::open(climate.mode.breakpoint_enabled)?;
+     let profile = input::parse_soil(
+         &fs::read_to_string(dir.join(&i.soil))?,
+         input::SoilParserOptions {
+@@ -2279,6 +2283,7 @@
+             profile_length += slope.ofes[index].slplen as f32;
+             let local_area = slope.ofes[index].slplen as f32 * slope.ofes[index].fwidth as f32;
+             profile_area += local_area;
++            let opening_top = state.top_width_m;
+             let peak = if let Some(flow) = &day.flow {
+                 if let Some(history) = &day.history {
+                     (state.rill_width_m, sediment, boundary) = timed_chain
+@@ -2291,6 +2296,7 @@
+                             day,
+                             flow,
+                             history,
++                            &mut diagnostic,
+                             &mut state.top_width_m,
+                             trace == Some((year, julian)),
+                         )
+@@ -2332,6 +2338,11 @@
+             } else {
+                 0.
+             };
++            diagnostic.record(
++                &slope.ofes[index], &profile.ofes[index], plane.initial, day, opening_top,
++                irs_active, sediment, d.year as i32, julian, &timed_chain,
++                state.event.surface.mean().mobile_m,
++            ).map_err(|e| format!("{} day {julian}: {e}", d.year))?;
+             if final_day && reports.is_none() && mode != Output::Daily && state.pack.swe() > 0. {
+                 eprintln!(
+                     "hill={} ofe={} snow_water_m={}",
+@@ -2631,6 +2642,7 @@
+             diam,
+         )?;
+     }
++    diagnostic.finish()?;
+     if trace.is_some() && !trace_written {
+         return Err("trace date is outside the simulation".into());
+     }
+--- a/src/continuous/erosion/timed.rs
++++ b/src/continuous/erosion/timed.rs
+@@ -636,9 +636,11 @@
+         day: &Daily,
+         flow: &Flow,
+         history: &History,
++        diagnostic: &mut super::Diagnostic,
+         top_width: &mut f64,
+         trace: bool,
+     ) -> Result<(f32, f64, Option<Boundary>), String> {
++        let clock = diagnostic.outlet.as_mut().ok_or("missing breakpoint clock")?;
+         let mut p = Physics::new(plane, soil, ini, day).map_err(|e| e.to_string())?;
+         if !history.furrow.is_empty() && day.water[0] == 0. {
+             // CONTIN evaluates dry irrigation before WATBAL growth.
+@@ -736,6 +738,7 @@
+                 )?;
+                 hour.accumulate(&balance);
+                 let direct = step.strips[CELLS - 1].out / CELLS as f64 * p.area;
++                clock.observe(step, direct, &balance, state, steps.peek().map(|s| s.start))?;
+                 if direct > 0. {
+                     record_departure(arrivals, step.end, step.dt, direct, balance.exported);
+                     volume += direct;
+@@ -809,6 +812,7 @@
+             // WATBAL saturation return originates at the toe. It has
+             // traversed no erodible strip on this OFE. Its first erosive
+             // contact is the next OFE after the hour closes.
++            clock.hourly_direct_m3[h] = volume;
+             let returned = history.returns_m3[h];
+             if returned > 0. {
+                 // The toe returns at hour close, in the last receiving bin.

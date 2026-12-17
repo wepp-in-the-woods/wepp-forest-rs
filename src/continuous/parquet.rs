@@ -1,7 +1,7 @@
 //! Direct hillslope reports. Forest WATBAL, WATBAL_HOURLY, CONTIN,
 //! SLOSS and SEDOUT. PASS shares its event decisions with the HBP encoder.
 use super::{Daily, Output, erosion, hbp, irrigation};
-use crate::interchange::{Dataset, Date, Element, Event, Loss, Pass, Soil, Table, Wat};
+use crate::interchange::{Dataset, Date, Element, Event, Loss, Pass, Peak, Soil, Table, Wat};
 use crate::runfile::Hillslope;
 use openwepp_input_contract::parsers::{slope::SlopeOfe, soil::SoilOfe};
 use std::{error::Error, path::Path};
@@ -14,10 +14,11 @@ struct Tables {
     element: Table<Element>,
     events: Table<Event>,
     pass: Table<Pass>,
+    peak: Table<Peak>,
     loss: Table<Loss>,
 }
 
-/// Simulate each hillslope once and combine the six reports in numeric ID order.
+/// Simulate each hillslope once and combine the reports in numeric ID order.
 pub fn run_parquet(output: &Path, decks: Vec<(i32, &Path)>, write_pass: bool) -> Result<()> {
     run_parquet_with_sources(output, decks, write_pass, false)
 }
@@ -65,6 +66,7 @@ fn batch(
         element: Table::new(&dataset)?,
         events: Table::new(&dataset)?,
         pass: Table::new(&dataset)?,
+        peak: Table::new(&dataset)?,
         loss: Table::new(&dataset)?,
     };
     for (id, deck, run, write_pass) in decks {
@@ -104,6 +106,7 @@ fn batch(
     tables.element.finish()?;
     tables.events.finish()?;
     tables.pass.finish()?;
+    tables.peak.finish()?;
     tables.loss.finish()?;
     dataset.publish()
 }
@@ -119,6 +122,23 @@ pub(super) fn mm(m: f32) -> f64 {
 }
 
 impl Hill<'_> {
+    pub(super) fn peak(
+        &mut self,
+        date: Date,
+        estimate: Option<super::peakflow::Peak>,
+        area_m2: f64,
+    ) -> Result<()> {
+        self.tables.peak.push(Peak {
+            wepp_id: self.id,
+            year: date.year,
+            sim_day_index: date.sim_day_index,
+            julian: date.julian,
+            peak_5min_mm_h: estimate.map(|p| p.mm_h()),
+            peak_5min_m3_s: estimate.map(|p| p.discharge(area_m2)),
+            start_s: estimate.and_then(|p| p.start()),
+        })
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(super) fn plane(
         &mut self,

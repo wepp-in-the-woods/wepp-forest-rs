@@ -13,6 +13,7 @@ mod hourly;
 mod interception;
 mod irrigation;
 mod parquet;
+mod peakflow;
 pub use parquet::{run_hillslopes, run_parquet, run_parquet_with_sources};
 mod perennial;
 mod plant;
@@ -2069,6 +2070,13 @@ fn simulate(
     let mut previous_base = 0.;
     let mut previous_seepage = 0.;
     let mut groundwater_rates = None;
+    // Only report the single-plane configuration of the P6b experiment. Never
+    // substitute the estimate into erosion, inter-OFE transfer or HBP.
+    let report_peak = hourly_balance
+        && !multiple_ofes
+        && !irrigated
+        && (reports.is_some() || (!pass_records && mode != Output::Harvest));
+    let peak_header = if report_peak { ",peak_5min_mm_h" } else { "" };
     if pass_records || mode == Output::Boundary {
         if let (Some(depth), Some(base), Some(seepage)) =
             (config.igwstrd, config.bfcoeff, config.dscoeff)
@@ -2079,8 +2087,9 @@ fn simulate(
         if !pass_records {
             writeln!(
                 out,
-                "year,day,surface_m3,lateral_m3,baseflow_m3,sediment_kg{}",
-                if tiles { ",tile_m3" } else { "" }
+                "year,day,surface_m3,lateral_m3,baseflow_m3,sediment_kg{}{}",
+                if tiles { ",tile_m3" } else { "" },
+                if report_peak { ",peak_5min_m3_s" } else { "" }
             )?;
         }
     } else if mode == Output::Harvest {
@@ -2091,12 +2100,12 @@ fn simulate(
     } else if mode == Output::Outlet {
         writeln!(
             out,
-            "simulation_year,julian_day,runoff_mm,sed_delivery_kg_m"
+            "simulation_year,julian_day,runoff_mm,sed_delivery_kg_m{peak_header}"
         )?;
     } else {
         writeln!(
             out,
-            "ofe,simulation_year,julian_day,precipitation_mm,runoff_mm,snow_water_mm,lateral_flow_mm,soil_water_total_mm,liquid_input_mm,storm_runoff_mm,transpiration_mm,evaporation_mm,deep_percolation_mm,surface_runon_mm,subsurface_runon_mm,qofe_mm,rill_width_m,sed_leave_kg_m,peak_mm_h{}{}",
+            "ofe,simulation_year,julian_day,precipitation_mm,runoff_mm,snow_water_mm,lateral_flow_mm,soil_water_total_mm,liquid_input_mm,storm_runoff_mm,transpiration_mm,evaporation_mm,deep_percolation_mm,surface_runon_mm,subsurface_runon_mm,qofe_mm,rill_width_m,sed_leave_kg_m,peak_mm_h{}{}{peak_header}",
             if tiles || furrows {
                 ",storage_change_mm,winter_trace_mm,tile_mm"
             } else {
@@ -2372,6 +2381,13 @@ fn simulate(
                         .map(|_| ((index + 1, day_index + 1), &timed_chain.exchange)),
                 )?;
             }
+            let geometry = &slope.ofes[index];
+            let estimate = if report_peak {
+                peakflow::estimate(day, geometry.slplen, &profile.ofes[index], irs_active)
+            } else {
+                None
+            };
+            let area_m2 = geometry.slplen * geometry.fwidth;
             if let Some(hill) = reports.as_deref_mut() {
                 let date = crate::interchange::Date::new(d, julian, day_index)?;
                 hill.plane(
@@ -2389,6 +2405,7 @@ fn simulate(
                     &mut event,
                 )?;
                 if index + 1 == days.len() {
+                    hill.peak(date, estimate, area_m2)?;
                     hill.outlet(date, day, sediment, boundary.as_ref(), event_day, &event)?;
                     if final_day {
                         hill.loss(day)?;
@@ -2550,6 +2567,9 @@ fn simulate(
                         if tiles {
                             write!(out, ",{}", transfer.tile_volume)?;
                         }
+                        if report_peak {
+                            peakflow::write_cell(out, estimate.map(|p| p.discharge(area_m2)))?;
+                        }
                         writeln!(out)?;
                     }
                 }
@@ -2567,7 +2587,11 @@ fn simulate(
             }
             if mode == Output::Outlet {
                 if event_day && index + 1 == days.len() {
-                    writeln!(out, "{year},{julian},{},{}", day.water[1], sediment)?;
+                    write!(out, "{year},{julian},{},{}", day.water[1], sediment)?;
+                    if report_peak {
+                        peakflow::write_cell(out, estimate.map(peakflow::Peak::mm_h))?;
+                    }
+                    writeln!(out)?;
                 }
                 continue;
             }
@@ -2612,6 +2636,9 @@ fn simulate(
                         day.furrow_return * 1000.
                     )?;
                 }
+            }
+            if report_peak {
+                peakflow::write_cell(out, estimate.map(peakflow::Peak::mm_h))?;
             }
             writeln!(out)?;
         }

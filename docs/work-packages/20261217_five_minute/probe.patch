@@ -1,0 +1,30 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -10,6 +10,7 @@
+ mod hbp;
+ mod heat_units;
+ mod hourly;
++mod wave;
+ mod interception;
+ mod irrigation;
+ mod parquet;
+@@ -1939,6 +1940,7 @@
+             }
+             widths[index] = day.surface.rill_width_m;
+             profile_length += slope.ofes[index].slplen as f32;
++            let start_top = top_widths[index];
+             let peak = if let Some(flow) = &day.flow {
+                 if irs_active {
+                     (widths[index], sediment, boundary) = chain
+@@ -1955,6 +1957,11 @@
+                             format!("{e} on OFE {}, {} day {julian}", index + 1, d.year)
+                         })?;
+                 }
++                assert_eq!(days.len(), 1);
++                if day.q > 0. {
++                    erosion::diagnose(&slope.ofes[index], &profile.ofes[index], initials[index],
++                        day, flow, start_top, irs_active, sediment, d.year as i32, julian)?;
++                }
+                 flow.peak() * (slope.ofes[index].slplen as f32 / profile_length)
+             } else if irs_active {
+                 (widths[index], sediment) = erosion::route(

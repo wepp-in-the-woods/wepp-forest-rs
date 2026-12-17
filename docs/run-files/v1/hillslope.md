@@ -30,6 +30,10 @@ pass = "H12.hbp"
 | `outputs.format` | Optional. `"parquet"` is the supported batch format and default. |
 | `outputs.pass` | Optional. Use exactly `H<ID>.hbp` to create a routing pass in the output directory. Omit for tables alone. Hourly passes use HBP 2.2. Daily passes use HBP 2.0. |
 
+Rainfed single-OFE hourly runs include the [five-minute direct peak](../../user-guide.md#five-minute-hillslope-peaks)
+by default for ordinary and breakpoint climate. Existing peak fields and pass
+files retain their original meanings.
+
 ## Timed rain
 
 Choose one of two ways to supply a hillslope precipitation clock.
