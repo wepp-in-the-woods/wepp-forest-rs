@@ -1,7 +1,7 @@
 # WEPP-Forest release guide
 
 The [native build workflow](../.github/workflows/build.yml) prepares
-[WEPP-Forest 1.1.1 builds](wepp_forest_rs_261217_release_notes.md) and tests the four source packages. Cargo
+[WEPP-Forest 1.2.0 builds](wepp_forest_rs_261218_release_notes.md) and tests the four source packages. Cargo
 builds one program for both roles. The workflow stages the same program
 under separate hillslope and watershed names and runs both after extraction.
 It has read-only repository permissions. Tags, GitHub Releases, crates.io
@@ -10,6 +10,11 @@ uploads and Zenodo archiving are separate release steps.
 Follow the [release checklist](../docs/release-checklist.md) for each build.
 The [release-note workflow](../docs/release-notes/README.md) covers the
 [ledger](../change-log.md), dated summaries and scientific reports.
+
+Use the source commit date for the six-digit identifier. If its dated
+summary already exists in that revision, take the next unused calendar
+code. A build on December 17 can therefore use 261218. Read the actual
+UTC build time from the sidecars. Always rebuild from the recorded commit.
 
 ## Native build and comparison
 

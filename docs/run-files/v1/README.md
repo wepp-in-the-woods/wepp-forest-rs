@@ -15,7 +15,7 @@ case=examples/run-files
 head -2 "$case/output/sediment_budget.csv"
 ```
 
-The example changes the first day of the bundled Grand Lake climate to an 80 mm storm and keeps one year. Expect 20 Parquet tables including `H.peak.parquet`, the interchange 1.2 manifest, one pass and three CSVs. Day 1 exports about 6,443 kg. This is a software check with synthetic forcing. See the [comparison and limitations](../../work-packages/20261215_toml_run_files/package.md).
+The example changes the first day of the bundled Grand Lake climate to an 80 mm storm and keeps one year. Expect 20 Parquet tables including `H.peak.parquet`, the interchange 1.2 manifest, one pass and three CSVs. Day 1 exports about 6,263 kg. This is a software check with synthetic forcing. See the [comparison and limitations](../../work-packages/20261215_toml_run_files/package.md).
 
 ## Rules shared by both files
 

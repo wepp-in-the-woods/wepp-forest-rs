@@ -7,6 +7,8 @@ hourly water and sediment routing, and optional hillslope nutrient and
 pesticide transport. Channels can store deposited sediment and remobilize
 it during later flows.
 
+**[1.2.0 downloads](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261218) · [Release notes](release/wepp_forest_rs_261218_release_notes.md) · [Five-minute peaks and erosion comparison](docs/release-notes/wepp_forest_rs_261218/README.md).** Eligible hillslopes now report a rolling five-minute direct peak alongside the existing hourly rate.
+
 **[1.1.1 downloads](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261217) · [Release notes](release/wepp_forest_rs_261217_release_notes.md).** The Cedar patch accepts physically valid small transport ratios. See the [midnight rollover comparisons](docs/work-packages/20261216_midnight_review/package.md)
 and [channel and furrow evidence](docs/work-packages/20261216_science_110/package.md).
 Regenerate hourly passes for 600 s timing. Furrow transport defaults to mixed.

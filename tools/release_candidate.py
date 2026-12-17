@@ -1,7 +1,7 @@
 """Build a dated archive from native Cargo output and test its extracted roles."""
 import argparse
 import csv
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
 import math
@@ -135,11 +135,20 @@ def exercise(folder, stem, ext, evidence):
                 max_abs_sediment_residual_kg=max(abs(d["residual_kg"]) for d in days))
 
 
+def available_tag(source_day, directory):
+    """Reserve prior builds' identifiers even when two commits share a date."""
+    day = source_day
+    while (directory / f"wepp_forest_rs_{day:%y%m%d}_release_notes.md").exists():
+        day += timedelta(days=1)
+    return day.strftime("%y%m%d")
+
+
 def build(target, dest):
     version = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
     commit = command("git", "rev-parse", "HEAD")
     branch = os.getenv("GITHUB_REF_NAME") or command("git", "rev-parse", "--abbrev-ref", "HEAD")
-    tag = command("git", "show", "-s", "--format=%cs", "HEAD").replace("-", "")[2:]
+    source_day = date.fromisoformat(command("git", "show", "-s", "--format=%cs", "HEAD"))
+    tag = available_tag(source_day, ROOT / "release")
     stem = f"wepp_forest_rs_{tag}"
     ext = ".exe" if "windows" in target else ""
     binary = ROOT / "target" / target / "release" / ("wepp-forest-rs" + ext)
