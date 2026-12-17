@@ -1,0 +1,32 @@
+{
+  "schema": "wepp-release-notes-v1",
+  "release_tag": "wepp_forest_rs_261216",
+  "package_version": "1.1.0",
+  "document_revision": "0.1-draft",
+  "publication_status": "draft",
+  "approved_on": null,
+  "approval_record": null,
+  "reviewed_draft_revision": null,
+  "pdf_filename": "wepp_forest_rs_261216_release-notes-r0.1-draft.pdf",
+  "pdf_sha256": null,
+  "model_source_identity": "0df6466e5848979e24fa58e0e1147c876fa3ca7b",
+  "binary_sha256": {
+    "aarch64-apple-darwin/wepp_forest_rs_261216": "16977db1c9462ad7336bae87fe7f3b598f5f5d888b2fe6e03b7f15365708a05c",
+    "aarch64-apple-darwin/wepp_forest_rs_261216_hill": "16977db1c9462ad7336bae87fe7f3b598f5f5d888b2fe6e03b7f15365708a05c",
+    "x86_64-pc-windows-msvc/wepp_forest_rs_261216.exe": "b3d1809490e6700c2dfc28178bd313d28ac0b5f0a2cf463a341a9c91b53b9db9",
+    "x86_64-pc-windows-msvc/wepp_forest_rs_261216_hill.exe": "b3d1809490e6700c2dfc28178bd313d28ac0b5f0a2cf463a341a9c91b53b9db9",
+    "x86_64-unknown-linux-gnu/wepp_forest_rs_261216": "7061a47f07a0e31bbd78bf25c9221d40e6e1d73dc900aa96d20a983d9644a7db",
+    "x86_64-unknown-linux-gnu/wepp_forest_rs_261216_hill": "7061a47f07a0e31bbd78bf25c9221d40e6e1d73dc900aa96d20a983d9644a7db"
+  },
+  "previous_document_revision": null,
+  "public_evidence_references": [
+    "https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/49951855609",
+    "https://github.com/wepp-in-the-woods/wepp-forest-rs/pull/4"
+  ],
+  "scope_note": "Draft for review of the three native candidates. No publication or deployment authorization.",
+  "targets": [
+    "aarch64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu"
+  ]
+}

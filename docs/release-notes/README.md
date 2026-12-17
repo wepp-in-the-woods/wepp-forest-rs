@@ -1,8 +1,10 @@
 # Scientific and engineering release notes
 
-[WEPP-Forest 1.0.0, candidate 261215](wepp_forest_rs_261215/README.md)
-has a draft report. The [operator summary](../../release/wepp_forest_rs_261215_release_notes.md)
-is the entry point for deciding whether to try the binaries.
+[WEPP-Forest 1.1.0, candidate 261216](wepp_forest_rs_261216/README.md)
+is ready for review. See the [operator summary](../../release/wepp_forest_rs_261216_release_notes.md)
+for compatibility and rollback. The [1.0.0 draft](wepp_forest_rs_261215/README.md)
+and its [operator summary](../../release/wepp_forest_rs_261215_release_notes.md)
+remain available for the comparison baseline.
 
 This workflow adapts Roger Lew's Forest authoring guide, templates and
 linter at [Fortran revision 1a86cb0](https://github.com/wepp-in-the-woods/wepp-forest/tree/1a86cb0d4ca83643347efcb3009d74d736e710db/docs/release-notes).

@@ -1,0 +1,452 @@
+\section{Release in Brief}
+A report at midnight can divide an event between two dates. It should never
+move rain earlier, empty the field, or release tomorrow's sediment today.
+WEPP-Forest 1.1.0 keeps unfinished events alive in continuous simulations.
+A hillside can still be draining, a sprinkler may owe part of a dose,
+and a channel may still carry sediment when a new day begins.
+
+\textbf{Regenerate hourly passes as a set.} In a simulated Grand Lake storm,
+the 1.0.0 router sent 39.67 kg of sediment downstream through the instant
+rain began. With the regenerated pass the candidate sent zero through that
+instant. Old hourly totals cannot recover when rain started within an hour.
+
+\textbf{Recheck peaks and erosion.} On a 560-reach network, the routing
+correction removed repeated spikes and increased total sediment export
+by 11.8\% relative to the first merged rollover model. A separate
+barley irrigation test produced 3.67 US short tons per acre against
+0.66 in 1.0.0. No field measurements establish either value on that slope.
+
+\section{Scope and Change Coverage}
+The register covers every revision after the designated 1.0.0 source
+through the main build \cite{source}. It includes the parallel Grand Lake
+repair and the campaign merges. The prior 1.0.0 draft describes the inherited
+port. No prior public edition or release DOI was identified. This
+report covers the increment and the inherited processes it changes.
+
+\small
+\begin{tabular}{@{}lp{0.47\linewidth}p{0.30\linewidth}@{}}
+\toprule ID & Change & Evidence in this report\\
+\midrule
+RN-01 & Event ownership, rain, infiltration and erosion & Split storms, Secs. 3--6\\
+RN-02 & Winter phase and irrigation clocks & Grand Lake and P2, Sec. 6\\
+RN-03 & Small flows, passes, reach water and sediment & Paired forcing, Secs. 4--6\\
+RN-04 & Chemistry and reporting dates & Receiving loads, Sec. 4\\
+RN-05 & Reference discharge and funded outlets & Pulse and network, Secs. 4--6\\
+RN-06 & Mixed and experimental spatial transport & Field comparison, Sec. 6\\
+RN-07 & Build, governance and reader support & Contracts, Secs. 7--11\\
+\bottomrule
+\end{tabular}
+\normalsize
+
+\clearpage
+\section{Scientific and Numerical Context}
+An overland flow element (OFE) represents a strip of hillside with its own
+soil and management. Water enters from rain, snowmelt, irrigation or the
+strip above. The infiltration calculation depends on prior wetting.
+Depressions hold water before it moves downslope. Mobile water can still
+infiltrate after rain ends. Clear water can detach soil where hydraulic
+shear exceeds the soil's resistance. A sediment load above local transport
+capacity favors deposition. These distinctions matter even when the
+daily water total is correct.
+
+A hillslope pass conveys water and sediment to the channel. Surface
+discharge, saturation return, subsurface lateral flow and tile drainage
+have different origins. The hillslope boundary volume does not determine
+the watershed outlet peak. Reaches exchange water with the soil, route
+inflows from other reaches and retain sediment. A sampled rate, an
+interval mean and a daily volume have different time support.
+
+\section{Detailed Change Account}
+\subsection*{RN-01 and RN-02 \quad The unfinished event belongs to the OFE}
+A daily clock formerly forced some storms to fit the current date. A
+3 mm winter storm starting at 22:00 could move to the hour beginning
+at 20:00. The revised solver gives each interval only its overlap with
+the event. For a constant rate $r$ from $a$ to $b$, the depth in a
+window from $l$ to $u$ is
+\[
+ d=r\max(0,\min(b,u)-\max(a,l)).
+\]
+Use hours on one continuous time axis and mm/h for $r$. Splitting a
+7.2 mm storm at its midpoint gives 3.6 mm on each date. The second
+portion and a 2 mm shower give 5.6 mm on day two. A storm ending
+at midnight adds nothing to the new day.
+
+Each OFE owns its forcing remainder, wetting and depression state,
+mobile flow, rill geometry and five sediment classes. Rust passes the
+current element a mutable reference and transfers an owned outflow
+to the next element. Reporting reads the state without resetting it.
+The receiving hour sets the winter phase on hillslopes and channels.
+The irrigation scheduler resumes the unpaid dose before a new request.
+In a 20 mm sprinkler control, the earlier calculation stopped after
+8.64 mm. The new schedule supplies 8.64, 8.64 and 2.72 mm exactly once.
+This state persists within a continuous run. Restart files are outside
+the supported contract.
+
+\clearpage
+\subsection*{RN-03 and RN-04 \quad Move the load with its carrier}
+A small positive volume may carry a measurable load. Applying an
+output threshold to an entire transfer dropped 23 quantities in the
+inlet controls. The repair retains the flux through the reach inlet
+and identifies precision losses at older output boundaries. Hourly
+binary passes (HBP) 2.2 add 144 ten-minute surface arrivals with five
+sediment classes. Daily and older hourly records lack these clocks.
+Reaches limit withdrawals to available water, transfer suspended
+material in arrival order and retain the remainder for later export
+or deposition. A day with no outlet flow can still have internal
+detachment and deposition. Physical reports retain the process date
+and expose ending inventories.
+
+For each mineral class, starting mass plus arrivals and newly detached
+soil equals export, deposition and ending suspension, with any bed
+release debited from its own store. Attached chemical mass follows
+the mineral transfer. Dissolved mass travels with its water. In the
+P11 receiving test, dividing premature pesticide mass by the first
+day's small volume implied 373.22 mg/L. The new first-day result is
+0.05943 mg/L, below the 1 mg/L solubility limit. The rest arrives
+on the next dry day. Local chemistry remains daily.
+
+\subsection*{RN-05 \quad A later storm cannot set the morning wave speed}
+The four-coefficient Muskingum--Cunge calculation (MC4) used the daily
+peak to choose a reference discharge for Manning depth, wave speed and
+cell spacing. Adding 1,200 m$^3$ at 23:50 after a 600 m$^3$ initial
+pulse changed the 00:10 endpoint from 0.6344 to 0.7865 m$^3$/s. For
+the same accepted inputs both cases now give 0.6344. For a supplied
+step $i$, with head and side rates $H$ and $L$, the new rule is
+\[
+ Q_{\rm ref}(i)=\tfrac12 \max_{i-143\le j\le i}
+   \left(H_j+\tfrac12 L_j\right).
+\]
+The maximum uses available history and the opening flow at cold start.
+The last reference stays fixed during free drainage. The history clears
+when both stock and outlet are empty. This trailing maximum is a model
+choice. It retains a day's scale without looking ahead.
+
+Over a step of $\Delta t=600$ s let $S$ be stored water and $V$ the net
+supplied volume after exchange. An endpoint is shared by two intervals.
+The available volume $A=S+V-Q_{\rm old}\Delta t/2$ funds at most
+$Q_{\rm new}=A/\Delta t$. The closing stock is $A-Q_{\rm new}\Delta t/2$.
+The raw calculation once reused a rejected crest. It then produced a
+negative discharge and withheld later flow. The solver now projects the
+accepted boundary and physical stock back onto the grid after a cap.
+The isolated falling limb changed from 197.30 to the independently
+funded 338.88 m$^3$/s, including across midnight.
+
+\clearpage
+\subsection*{RN-06 \quad How the furrow calculation changes sediment yield}
+The hourly baseline completed erosion on the application date. The
+revised model keeps the suspended mass through recession. Mixed
+transport uses one inventory per application, with the mean of head
+and toe discharges and the mean grade. A time step admits detachment,
+limits transport by available sediment and capacity, deposits excess
+and releases the load associated with exiting water. It does not
+assign rainfall splash to furrow water.
+
+The optional spatial calculation passes water and five classes through
+32 strips in order. It infers local flow from the same advance and
+recession history, withdrawals and storage. It evaluates shear and
+capacity at each strip's grade and discharge. Cleaner inlet water
+has more unused transport capacity. A flatter toe and lower flow
+allow much of the detached load to settle. No additional water enters
+when changing transport methods.
+
+\section{Evaluation Methods}
+The acceptance study ran complete histories from the first date,
+matching OFE, year and day. Five histories cover 25,567 OFE-days.
+A second comparison repeated the histories against the merged rollover
+parent. Fixed-grid experiments inserted a report into a continuous
+solve and checked the dated water and individual particle classes.
+A future-pulse experiment held earlier supplies and withdrawals fixed.
+The large-network test retained all 1,349 archived daily passes and
+matched both output elements by year and day for 21 years.
+
+Figures 1 and 2 show the prior controlled review at \texttt{aefa586}
+against \texttt{122577e} \cite{roll}. The 1.0.0 executable cannot
+generate the timed summer case. Producer \texttt{0a4eebb} supplied
+identical HBP 2.1 bytes to both routers. The third trace includes
+regeneration. We repeated the regenerated case after the routing
+repair \cite{science}. Figures 3--6 distinguish the parent, the
+candidate and measured records.
+
+The independent field comparison used untreated Kimberly furrows
+\cite{field}. We selected 283 corn silage records with sets of at most
+24 hours, reserving 21 from 2005 onward. For both kernels we prescribed
+measured water totals, dimensions and advance time. We assumed a
+linear advance, constant outlet flow from arrival to cutoff, uncovered
+soil and representative texture \cite{texture}. Two published parameter
+sets were fixed before scoring \cite{soil}. This test isolates transport
+under simplified hydraulics. The field records lack a recession trace
+and complete starting conditions.
+\clearpage
+\section{Results and Practical Interpretation}
+\subsection*{Winter rain and snow at Grand Lake}
+\begin{center}
+\includegraphics[width=\linewidth]{../../work-packages/20261216_midnight_review/winter.png}
+\end{center}
+\textbf{Figure 1.} Simulated hourly liquid and ending snow water equivalent
+for 1 mm/h from 22:00 to 01:00. At $-0.5$ then $-2\,^{\circ}$C, the
+last millimeter falls as snow across the $-1\,^{\circ}$C threshold.
+Reversing the temperatures reverses that last millimeter's phase.
+A two-hour storm ending at midnight remains on the first date.
+
+\subsection*{A small period change can hide a large daily difference}
+Hillslope surface volumes below compare 1.0.0 with the rollover study.
+The candidate matched all 25 ordinary output files from the merged
+rollover parent. The last column gives the signed change on the day
+with the largest absolute change. Dates use the deck year and Julian day.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrlr@{}}
+\toprule
+History & 1.0.0 (m$^3$) & Rollover (m$^3$) & Date & Change (m$^3$)\\
+\midrule
+McCall & 178178.23 & 178195.32 & 4/123 & $-787.07$\\
+McMinnville road & 10037.15 & 10106.15 & 2012/19 & $-67.09$\\
+Single input & 13.35 & 13.15 & 2020/319 & $-3.16$\\
+Crop rotation & 16717.85 & 17975.40 & 5/32 & $+615.90$\\
+Sprinkler & 730.69 & 392.86 & 1/349 & $-590.97$\\
+\bottomrule
+\end{tabular}
+\end{center}
+At McCall, the period gain was only 17.09 m$^3$. A change of nearly
+787 m$^3$ on one date still matters to an event analysis.
+
+\clearpage
+\subsection*{The hourly pass loses the time of onset}
+\begin{center}
+\includegraphics[width=\linewidth]{../../work-packages/20261216_midnight_review/channel.png}
+\end{center}
+\textbf{Figure 2.} Simulated Grand Lake outlet response around midnight.
+The 80 mm storm began at 23:30 on day 59 and ended at 00:30. The two
+hourly runs used the same pass. Distributing the hourly total over
+six steps still moved sediment ahead of the storm. The regenerated
+pass retained the quiet intervals.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Router and pass & First end & By onset & Annual mass & Annual balance\\
+& (clock) & (kg) & (kg) & (m$^3$)\\
+\midrule
+1.0.0, 2.1 & 23:20 & 39.67 & 4921.88 & $-20.716832$\\
+Rollover, 2.1 & 23:10 & 24.26 & 5098.79 & $-0.000067$\\
+Rollover, 2.2 & 23:50 & 0 & 5490.37 & $+0.000059$\\
+1.1.0, 2.2 & 23:50 & 0 & 5506.90 & $+0.000095$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The last row is the final calculation. The water column sums daily
+reported residuals. The small residual with the older pass coexists
+with early delivery. Timing needs an independent check. The first end
+time bounds arrival within a ten-minute interval. Between the two
+regenerated runs, annual outflow changed by less than 0.00004 m$^3$.
+Day 59 fell from 105.78 to 95.83 m$^3$. Day 60 sediment rose from
+5453.25 to 5471.21 kg. No measured yield selects between these values.
+
+\clearpage
+\subsection*{Network response to correcting an unfunded crest}
+\begin{center}
+\includegraphics[width=\linewidth]{../../work-packages/20261216_science_110/network.png}
+\end{center}
+\textbf{Figure 3.} Daily simulated peaks at outlet 1909 of the 560-reach
+test network. With 144 steps per day, a peak equal to 144 times the
+daily mean is consistent with the entire volume passing in one
+interior endpoint. The merged parent reached this ratio on 2,694 of
+7,670 dates within single precision. The candidate reached it on
+none. Its maximum ratio was 6.795.
+
+The initial causal reference alone made the largest peak worse, from
+3,743 to 5,384 m$^3$/s. At 00:10 on day 50 of 1990 it calculated
+1,288.51 m$^3$/s while only 780.40 could be funded. Reusing the larger
+value led to $-280.05$ m$^3$/s in the next raw calculation. The accepted
+outlet stayed at zero while the deficit consumed later inflow.
+
+With both repairs, the largest peak is 771.42 m$^3$/s on day 323 of
+1996. On day 25 of 2006 the former peak of 3,742.99 became 7.83
+m$^3$/s. Over 21 years, water export rose from 3.52646 to 3.54770
+billion m$^3$ and sediment from 2.56629 to 2.86989 billion kg.
+Daily event volumes match channel outflow on all 15,340 records per
+build. Routing timing affects transmission losses and sediment transport.
+This comparison tests numerical behavior. The archive supplied no
+observed hydrographs to establish peak accuracy.
+
+\clearpage
+\subsection*{One peak reading spans two intervals}
+\begin{center}
+\includegraphics[width=\linewidth]{../../work-packages/20261216_science_110/outlet.png}
+\end{center}
+\textbf{Figure 4.} Integrated outlet discharge on day 50 of 1990. The
+previous calculation sent 270,967 m$^3$ through each of the first two
+intervals. It sent nothing during the remaining 23 hours and 40 minutes.
+The repaired calculation delivered water throughout the day. Volumes
+ranged from 2,738 to 2,923 m$^3$ per ten minutes.
+
+The daily peak in Figure 3 is a value at an instant. It does not give
+the volume in a particular ten-minute interval. For endpoints $Q_{i-1}$
+and $Q_i$, the corresponding volume is
+\[
+ V_i=300\,\mathrm{s}\,(Q_{i-1}+Q_i).
+\]
+At midnight, 00:10 and 00:20 the old rates were 0, 903.224 and
+0 m$^3$/s. The isolated 00:10 endpoint contributed equally on both
+sides. Describing the entire daily volume as passing in ten minutes
+would overstate the concentration by a factor of two in this example.
+
+For each revision we recorded all 145 endpoint rates per date after
+routing. We checked the shared midnight rate and compared integrated
+volume and maximum rate against the original daily file. All 7,670 dates per run agreed at stored precision. The largest
+ten-minute share fell from 52.56\% to 4.71\%. The greatest share
+in two adjacent intervals fell from 100\% to 9.36\%. The parent
+delivered all water within twenty minutes on 2,722 days. The candidate
+did so on none. This count includes adjacent flows that the isolated
+peak test in Figure 3 misses.
+
+This comparison of model versions uses identical boundary
+passes through the full preceding history. The two daily volumes can
+differ as upstream storage and losses change. The comparison checks
+the numerical repair. It does not identify the true discharge on
+February 19.
+
+\clearpage
+\subsection*{Why the barley field loses more sediment}
+\begin{center}
+\includegraphics[width=\linewidth]{../../work-packages/20261216_science_110/irrigation.png}
+\end{center}
+\textbf{Figure 5.} Simulated P2 irrigation on silt loam from the P2 soil file.
+The 30.02-acre plane is 135.9 m long and 894 m wide. The model applies
+3 L/s to each furrow at 1.2 m spacing for one hour from 23:00 on day
+150. No rain or saturation return supplies this event.
+
+The 66.225 mm application is 2.61 inches. About 60.041 mm infiltrates.
+Water reaches the toe at 23:34:11. The rectangular equivalent outflow
+ends at 00:10:22. Runoff of 4.413 and 1.771 mm totals 751.31 m$^3$,
+or 9.34\% of application. Both transport methods use this water history.
+
+The early control also rose from 19.04 to 112.17 kg/m, so moving
+the late tail cannot explain the increase. The mixed method applies
+shear throughout wetting and recession. Using toe flow alone in a
+sensitivity run reduced late export from 111.91 to 56.88 kg/m. The
+spatial method raises peak shear from 8.87 to 15.46 Pa against a
+4.10 Pa threshold. It detaches 25.65 and redeposits 20.19 short tons
+per acre. Mixed detaches 3.84 and redeposits 0.17.
+
+The grade falls from 14.92\% to 1.53\%. Giving every strip the same
+9.46\% mean grade raises spatial export to 7.03 short tons per acre.
+Reversing the grades raises it to 7.97. The flatter toe moderates
+export. The spatial increase comes from local flow and load exposure.
+
+\clearpage
+\subsection*{What measured furrows can tell us}
+\begin{center}
+\includegraphics[width=\linewidth]{../../work-packages/20261216_science_110/field.png}
+\end{center}
+\textbf{Figure 6.} Measured Kimberly sediment export and conditional
+model estimates. The untreated archive includes 443 outlet records.
+Of 144 paired stations, 121 carried less mass per unit width at
+the bottom than at the middle. Deposition downstream is plausible.
+
+For the held-out 21 corn silage observations the mean was 32.82 kg/m.
+With the published Portneuf erodibility of 0.0003 s/m and critical shear
+of 1.2 Pa, mixed and spatial means were 85.27 and 105.64 kg/m.
+Median absolute errors were 56.61 and 77.75 kg/m. With the alternative
+pair of 0.02 s/m and 3.5 Pa both methods gave zero for every held-out
+record. The threshold can prevent detachment even at higher erodibility.
+
+The observed slopes span 1.25--4.7\% and applications last 8--35 hours.
+P2 is steeper and much shorter in duration. Neither method demonstrates
+absolute predictive skill for that event. Refining the spatial calculation
+from 32 to 128 strips at a 60 s step raised export from 166.32 to
+175.16 kg/m. A 15 s step at 32 strips gave 170.04 kg/m. No coefficients
+were fit. The owner selected the simpler mixed default. Treat the
+spatial option as an experiment pending steep-site measurements of
+hydraulics, cover, sediment and recession.
+\clearpage
+\section{Compatibility and Operational Guidance}
+Use a matching hillslope and watershed pair with their JSON metadata.
+Regenerate passes from the first simulation date, keeping management,
+climate, soil versions and sidecars together. Never concatenate halves
+of two histories. Reject duplicate or reversed breakpoint times,
+including dry gaps. Check dated arrivals, terminal stocks and downstream
+peak timing before accepting a changed result.
+
+The following original configuration example shows the optional field
+in a TOML v1 hillslope run file. Keep the actual schedule filename.
+Omission selects mixed transport. Only furrow irrigation accepts the
+field. There is no command-line switch or positional control change.
+\begin{lstlisting}
+[inputs.irrigation]
+system = "furrow"
+fixed = "furrow.fix"
+furrow_transport = "mixed"
+\end{lstlisting}
+For a sensitivity run set the value to \texttt{"spatial"} and keep the
+outputs separate. Remove the field when returning to a 1.0.0 executable.
+Restore the archived 1.0.0 role pair, matching inputs, passes and results
+together. Retain candidate outputs for comparison.
+
+\section{Limitations and Decisions}
+The source reader at wepppyo3 \texttt{4a38afa} matched both Python
+interfaces on 10,590 physical rows from ten fixtures. Refresh and test
+the packaged Python 3.12 extension before distributing HBP 2.2 to
+those users. The pinned native Forest reader rejected the newer hourly
+formats. The daily pass control passed the readback check. Binary
+passes cannot represent all internal deposition on zero-export days.
+Use physical Parquet outputs for that question.
+
+Agricultural event dates and tile drainage still differ from historical
+native comparisons. The discrepancies predate this build. Tile
+conservation checks pass independently. Pond checks are library-only.
+Watershed breakpoint forcing and saved restart state remain outside the
+supported scope. Receiving-hour checks do not establish field travel
+times, and a model that conserves mass can still overpredict erosion.
+
+\section{Symbols, Units and Interface Contracts}
+Rates $Q,H,L$ are in m$^3$/s and volumes $S,V,A$ in m$^3$.
+Time is elapsed from local midnight. Endpoint indices 0 and 144
+share a boundary with the adjacent day. A 600 s mean times 600 s is
+the interval volume. HBP 2.2 adds delivery intervals to the hourly
+information. Each carries water and five mineral masses in kg.
+For export $m$ in kg/m of field width and length $x$ in m, US short
+tons per acre equal $m(4046.8564224)/(907.18474 x)$. A deposited mass
+remains on the field and is excluded from export.
+
+\clearpage
+\section{Implementation Traceability and Reproduction}
+Build the executable at \texttt{0df6466} with Rust 1.92.0. The three
+vendored support crates remain at 1.0.0. The locked workspace passed
+541 tests and skipped four external checks. Running those separately passed the inlet and
+tile delivery checks. Native tile equality and cropland date equality
+failed as in the earlier review. The tool suite passed 23 tests.
+For a local repeat from the repository root use
+\begin{lstlisting}
+cargo test --workspace --locked
+cargo build --release --locked
+WEPP_FOREST_TEST_BIN="$PWD/target/release/wepp-forest-rs" \
+  python3 -B -m unittest discover -s tools
+\end{lstlisting}
+
+Repeat the controls in the science package \cite{science}.
+The code in \texttt{src/continuous} handles event ownership,
+winter, furrow and timed erosion. The hillslope HBP writer and the
+channel source reader define the delivery contract. The reference
+window, cell projection and shared endpoint are in \texttt{src/channel.rs}.
+The interval and storage modules track suspended material. Reproduce
+the rolling-window test by adding a late pulse while retaining all
+earlier inlet rates and exchanges. Check the complete output prefix,
+including stored water, on both one-cell and multi-cell reaches.
+
+Native qualification \cite{run} uses extracted pairs on GNU Linux x86-64,
+Windows x86-64 and Apple Silicon. The comparison checks 1,095 hillslope
+rows and 365 channel days against Linux. The archive includes executable
+metadata. The dated summary lists the binary hashes. The comparison
+covers the example decks. Production histories and the field study
+were run separately on Linux. Some archived decks require local access.
+
+\section{Document Provenance}
+This review copy describes the 1.1.0 build from \texttt{0df6466}.
+The dated identifier follows the source date, December 16, 2026.
+The builds ran on December 17 UTC. The report is separate from the
+executable version. Figures are original project plots of simulations
+and the cited public observations. The configuration example is
+illustrative. No third-party source listing is included. Scientific,
+software, disclosure and publication signoff remain pending.

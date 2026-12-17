@@ -1,0 +1,67 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in,headheight=15pt]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,longtable,array}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{xcolor}
+\definecolor{water}{HTML}{11536B}
+\usepackage[colorlinks=true,linkcolor=water,urlcolor=water,citecolor=water]{hyperref}
+\input{metadata}
+
+\hypersetup{
+  pdftitle={WEPP-Forest Scientific and Engineering Release Notes},
+  pdfsubject={\DocumentStatus},
+  pdfauthor={\ReportAuthors},
+  bookmarksnumbered=true
+}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\color{water}\small WEPP-Forest Scientific and Engineering Release Notes}
+\fancyhead[R]{\small \ReleaseTag}
+\fancyfoot[L]{\scriptsize \DocumentStatus}
+\fancyfoot[R]{\scriptsize \thepage}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\setlength{\emergencystretch}{2em}
+\lstset{
+  basicstyle=\small\ttfamily,
+  columns=fullflexible,
+  keepspaces=true,
+  breaklines=true,
+  showstringspaces=false,
+  frame=single,
+  captionpos=b
+}
+
+\title{\color{water}WEPP-Forest Scientific and Engineering Release Notes\\[0.5em]
+  \large \ReleaseTag\ --- Document revision \DocumentRevision}
+\author{\ReportAuthors\\\small \ReportAffiliation\\
+  \small \href{mailto:\ReportContact}{\ReportContact}}
+\date{\DocumentDate}
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+\textbf{\DocumentStatus}
+
+{\small \textbf{AI authoring disclosure.} \AIAuthorshipDisclosure\par}
+
+\begin{description}
+  \setlength{\itemsep}{0pt}
+  \item[Source-change baseline] \ChangeBaseline
+  \item[Behavioral comparison baseline] \BehaviorBaseline
+  \item[Previous published report] \PriorPublicReport
+\end{description}
+\setcounter{tocdepth}{1}
+\begingroup
+\setlength{\parskip}{0pt}
+\small
+\tableofcontents
+\endgroup
+\clearpage
+\input{sections}
+\input{references}
+\end{document}
