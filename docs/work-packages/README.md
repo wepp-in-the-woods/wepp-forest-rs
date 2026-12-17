@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Independently reviewed | [Midnight rollover compared with 1.0.0](20261216_midnight_review/package.md) · [Figures](20261216_midnight_review/midnight-rollover.pdf) | Retain the timing controls and investigate the MC4 reference flow and furrow yield separately. |
 | Ready for review | [Midnight rollover final integration and acceptance](20261216_midnight_acceptance/package.md) | Review the [handoff](20261216_midnight_acceptance/package.md#review-handoff) against designated source `122577e`. Keep native parity and furrow field validation open. |
 | Verified on wepppyo3 main | [wepppyo3 HBP 2.2 reporting](20261216_wepppyo3_hbp22/package.md#verified-reader) | Keep both APIs, all ten passes and rejection of lossy weighted routing in the compatibility checks. |
 | Verified for timed hillslopes and MC4 | [MR-14 report dates, peaks and final stocks](20261216_mr14_reporting/package.md#verified-reports) | Retain the zero-outlet deposition, tied peak, year-end stocks and chemical link controls. |

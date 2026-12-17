@@ -69,6 +69,11 @@ explicit interval amounts. The outlet hydrograph uses shared endpoint
 rates, so its first and last ordinates each contribute 300 s of discharge
 to the daily volume. A cold reach has no stored hillslope inflow.
 
+MC4 uses the full day's inlet rates to select routing coefficients.
+A later pulse can therefore change earlier discharge even when the cell
+count stays fixed. See the [two-pulse test](../../work-packages/20261216_midnight_review/package.md#a-future-pulse-changes-earlier-discharge)
+when interpreting travel times.
+
 ## Tune sediment exchange
 
 For paired HBP 2.1 and 2.2 passes, deposition and remobilization are active at every 600 s routing step. Stored mass carries across days by reach, particle class and original source. The initial loose and suspended stocks are zero. A well-mixed fraction of incoming and previously suspended mass stays with the water left in the reach. Fresh channel material can erode from the start.

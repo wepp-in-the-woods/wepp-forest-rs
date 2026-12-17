@@ -2,6 +2,8 @@
 
 **Ready for protected-main review · 16 December 2026** · [Campaign](../20261216_midnight_rollover/package.md) · [MR-15–18](../../requirements/midnight-rollover.md#protect-existing-corrections) · [Board](../../../ROADMAP.md)
 
+[Independent review against 1.0.0](../20261216_midnight_review/package.md) · [Four comparison plots](../20261216_midnight_review/midnight-rollover.pdf)
+
 **Decision** — The supported rollover cases pass at
 [`e8b25b59ecc4d9e4b4cea6cbe5711063348232ea`](https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/e8b25b59ecc4d9e4b4cea6cbe5711063348232ea).
 The campaign contains the designated source and current main. The
