@@ -1,0 +1,3 @@
+47fd7dbfcc5c5083071a7e216bcca977ab72a394ff57433da392ff856bd4e0af  wepp_forest_rs_261215-aarch64-apple-darwin-candidate.tar.gz
+cbeae384e299aba5e619425eebd57de93fecf704d21c28bf8ffc6b2d2c162c19  wepp_forest_rs_261215-x86_64-pc-windows-msvc-candidate.zip
+4934299fb610e6085c0d63a02d74a2695f8371592ea525d193c508ec6e2ff31f  wepp_forest_rs_261215-x86_64-unknown-linux-gnu-candidate.tar.gz

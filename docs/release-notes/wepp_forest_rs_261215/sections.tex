@@ -1,234 +1,706 @@
+\input{report-commands}
 \section{Release in Brief}
 
-A hillslope can deliver sediment during a short storm, leave some on the
-channel bed and export it in a later flow. The hourly model carries the
-timing of the hillslope supply into the channel. Downstream, the model
-keeps a record of the loose sediment available to move again.
+With WEPP-Forest 1.0.0 we moved the model from Fortran to Rust and made its source public. The model builds on more than 30 years of WEPP research and scientific review. Anyone can now follow the calculations from rain falling on a hillside to water and soil leaving a watershed.
 
-The three native builds produced the same daily results in two example
-runs. In the connected example, the channel retained about 9.9 metric tons
-of sediment over the year. A separate water check found a day-one
-discrepancy of 279.35 cubic meters. Users evaluating a water budget should
-investigate that discrepancy before relying on this example for closure.
+\textbf{What changed for users.} Follow runoff and eroded soil down a hillside hour by hour. See where soil settles and how much a stream picks up again during the next storm. Run independent tributaries in parallel and write analysis tables directly. Named settings make it easier to share a project across Linux, Windows and Apple Silicon.
+
+\textbf{Did the Rust port reproduce Forest?} Before revising the hourly calculations, we compared 1,672 full hillslope histories. We looked at the largest daily difference on any section of each slope.
+
+\begin{tabularx}{\linewidth}{@{}Xrr@{}}
+\toprule
+\textbf{Measure of agreement} & \textbf{Histories} & \textbf{Share}\\
+\midrule
+Runoff within 0.1 mm & 1,624 & 97.1\%\\
+Peak runoff rate within 0.1 mm/h & 1,610 & 96.3\%\\
+Sediment leaving a section within 0.1 kg/m & 1,638 & 98.0\%\\
+\bottomrule
+\end{tabularx}
+
+The erosion comparison measures how much soil moved past a section after some had settled. Section~3 shows the larger differences and a second test of peak flow and sediment at the outlet of a watershed.
 
 \section{Scope and Change Coverage}
 
-The first three entries describe capabilities already in the development
-snapshot. The last three cover the four commits preparing the native
-builds. The comparison includes the final source tree and excludes abandoned
-trials. The ledger and package notices change how the model is distributed.
-No physical parameter default changed in these four commits.
+Since the December 10 report~\cite{beta}, the largest change for a watershed user is how the model connects a storm on a hillside to sediment moving through a stream. With the hourly option, Rust 1.0.0~\cite{source} follows the water and soil together.
 
-\begin{center}
-\small
-\begin{tabular}{@{}lll@{}}
+\plot{scope}{The hourly calculation in 1.0.0. The model can now show how much deposited sediment remains in each reach for a later storm.}
+
+\clearpage
+\subsubsection*{What changed from WEPP-Forest 261210 WQbeta6, revision 2}
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}p{.18\linewidth}XX@{}}
 \toprule
-ID & Change carried by this candidate & Evidence \\
+\textbf{Process} & \textbf{WQbeta6} & \textbf{Rust 1.0.0}\\
 \midrule
-RN-01 & Hourly water and erosion & Hourly event replay \\
-RN-02 & Persistent channel deposits & Bed stock and outlet ledger \\
-RN-03 & TOML controls and paired passes & Connected example \\
-RN-04 & Portable evaporation, furrow and tile math & Windows regressions \\
-RN-05 & Recession infiltration arithmetic & Day 251 replay \\
-RN-06 & Packages, provenance and native comparisons & Three extracted pairs \\
+Runoff and peaks & The storm calculation supplied the peak even with hourly soil water. & Runoff follows hourly water supply. The highest hourly mean defines the peak.\\[3pt]
+Erosion & One set of flow conditions represented a storm. & Each active hour updates rill width, soil loss and deposition on connected slopes.\\[3pt]
+Streams & The model reconstructed inflows and routed daily sediment totals. & Hourly water and sediment enter together. Streams keep track of deposits they can lift again.\\[3pt]
+Snow & Fresh snow depth was ten times the water depth. & Snow depth varies with density while water mass stays fixed.\\[3pt]
+Drainage & Some hourly soils ignored changes in bottom conductivity. & The bottom restriction affects both seepage and drain flow.\\[3pt]
+Pesticides & Initial soil amounts were converted twice. & The initial mass enters once. A test with 4 kg/ha starts with 4 kg/ha.\\[3pt]
+Project files & Position specified each run setting. & TOML names each setting. The model writes Parquet tables and routes tributaries in parallel.\\
 \bottomrule
-\end{tabular}
-\end{center}
+\end{tabularx}\par\endgroup
+
+Daily balance, farming and grazing options remain available. See \hyperlink{studies}{Appendix A} for studies, \hyperlink{changes}{B} for release coverage and \hyperlink{ledger}{C} and \hyperlink{details}{D} for the full Forest history across releases.
 
 \section{Scientific and Numerical Context}
 
-Rainfall excess is water left after infiltration and surface storage.
-Water returning from soil may reach the surface later. Combining both
-into one daily volume loses information about when the flow can erode
-soil. Hourly allocation preserves a modeled sequence, although it cannot
-recover the time of a storm from daily measurements alone.
+The Water Erosion Prediction Project (WEPP) began in 1985. USDA researchers and their collaborators tested the model on cropland, rangeland and disturbed forest sites. They released a documented hillslope and watershed model in 1995~\cite{history,wepp}.
 
-A channel's transport capacity limits how much sediment it can carry.
-A load below that limit can still settle. The project models exchange
-with the bed separately from the supply of freshly detached material.
-These are modeling choices. Neither example measures actual settling
-rates or field sediment inventories.
+\textbf{How we developed the port.}
+We translated the equations and order of calculations from Forest and reused openWEPP components such as input readers. Our first goal was parity. Would both programs give the same results with the same weather, soil and management?
+
+\plot{method}{When a result changed, we traced the first difference back to its inputs. A known amount of water or a field observation can help decide which result makes sense.}
+
+In Fortran, many routines could change the same block of memory. In Rust, a soil profile, a crop or a channel has its own record. A routine receives the values it needs and explicit permission to update the record it owns. This makes it easier to follow yesterday’s snow into today’s soil water or a deposit into the next storm.
+
+\subsubsection*{How closely the port reproduced Forest}
+\phantomsection\addcontentsline{toc}{subsection}{Parity with Forest}
+
+We ran each project from its first weather record. For every slope section and date we compared twelve quantities. Each bar counts histories once, using the largest absolute daily difference anywhere on that hillside. Even a single day above 0.1 puts a history in the last group.
+
+\plot{parity}{Rust and Forest during the port, before the hourly revisions. Each bar spans all 1,672 histories and uses the unit on its left. We used 0.01 and 0.1 to group differences for investigation. Neither value defines an acceptable field error.}
+
+The largest differences were concentrated in a few projects. Daily runoff differed by more than 1 mm in 14 histories, peak rate by more than 1 mm/h in 24, and sediment export by more than 1 kg per meter of width in eight. The largest gaps were 9.42 mm, 515.69 mm/h and 8.85 kg/m, respectively. A short burst can produce a high peak even when its volume is small.
+
+\subsubsection*{How a small difference grew}
+
+In one two-year project, an early version of the port let a wet layer drain sideways while the surface was dry. Forest required a wet surface for that soil file. On January 3, 2020, Rust lost just 0.15 mm more water. By January 23, runoff on the next section differed by 7.15 mm.
+
+We restored the rule for that soil format and ran both years again. The largest daily runoff gap fell below 0.00002 mm. The archive results above include that correction to the translation. This is why we checked whole histories, even when only one storm drew our attention.
+
+\trace{RN-07. \refid{D058}, Rust \texttt{64c4ffd} and the contemporary Forest build, 12,576,520 section-days. Of 1,674 inputs, 1,669 ran as configured in both programs. Three more were compared with chemistry off. Both programs rejected two inputs. The \src{docs/work-packages/20261213_archive_parity/metrics.csv}{paired results} retain printed precision and count unreported events as zero.}
+
+\clearpage
+\subsection*{Did the fire study give the same answer?}
+
+Fire can remove protective cover and change how readily a soil absorbs rain. For a watershed study, the important comparison is how much more runoff and erosion the model predicts after a fire. We tested whether the port reproduced that change all the way to the stream outlet.
+
+At Topanga in Southern California, each program ran 140 hillsides and 61 channels for 1980--2024, under both undisturbed and burned conditions. Each supplied its own watershed inputs.
+
+\plot{topanga}{Both predicted about 39\% more water at the outlet after fire. The programs differed by less than 5 m$^3$ over 45 years in either scenario.}
+
+\textbf{Water and soil responded differently.} Both programs predicted about 1.4 times as much water and nearly three times as much sediment after fire. They put the largest flow on the same day, January 3, 1995.
+
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}Xrr@{}}
+\toprule
+\textbf{Topanga outlet, 1980--2024} & \textbf{Forest} & \textbf{Rust port}\\
+\midrule
+Undisturbed sediment (metric tons) & 18,648.94 & 18,648.96\\
+Burned sediment (metric tons) & 54,215.73 & 54,215.78\\
+Undisturbed peak flow (m$^3$/s) & 84.829 & 84.829\\
+Burned peak flow (m$^3$/s) & 130.087 & 130.087\\
+\bottomrule
+\end{tabularx}\par\endgroup
+
+\subsubsection*{Could differences on individual days cancel out?}
+The team also compared the 16,437 days in each scenario one at a time. Across both histories the largest absolute difference in daily volume was 1.20 m$^3$, rounded to two decimal places. The largest daily difference in peak flow was 0.00009 m$^3$/s and in sediment export was 1.94 kg.
+
+The port reproduced Forest’s predicted response to fire in this experiment. Judging how much soil an actual fire would send downstream requires observations. The next sections describe how we changed the calculations and what field records could tell us about those changes.
+
+\trace{RN-27. \refid{D085}, Rust \texttt{161b99d} and Forest before the hourly revisions. Both scenarios are simulations. Each program ran every hillside from the start of the weather record.}
 
 \clearpage
 \section{Detailed Change Account}
+\subsection*{Hourly hydrology}\phantomsection\addcontentsline{toc}{subsection}{Hourly hydrology}
 
-\subsection{RN-01 and RN-03. Hillslope delivery}
+\textbf{Unrealistically high peak flows led us to revisit hourly runoff.} In an early Forest simulation, rain on a young forest reached 37.47 mm/h. Runoff peaked at 555.49 mm/h, nearly fifteen times the rain rate. A wet hillside can release stored water, so we checked when that water came out of the soil.
 
-For a hillslope element draining cumulative area $A$ in square meters,
-let $V_h$ be its surface outflow volume in cubic meters in hour $h$.
-The hourly peak rate and equivalent duration are
-\[
- Q_{\rm peak}=\max_{1\le h\le24}\frac{V_h}{3600\ \mathrm{s}},
- \qquad T_{\rm eq}=\frac{\sum_h V_h}{Q_{\rm peak}}
- \quad (Q_{\rm peak}>0).
-\]
-The corresponding runoff depth in millimeters is $1000\sum_h V_h/A$.
-A dry day has zero peak. For example, 360 cubic meters delivered in
-one hour gives a peak of 0.1 cubic meters per second. Spreading it
-uniformly over 24 hours gives about 0.00417. Both have the same daily
-volume. The equivalent duration describes a rectangle with that volume.
+Nearly all of the day’s 58.52 mm of runoff had first soaked into the ground. The soil calculation released it over many hours. The peak calculation put all that returning water into the 6.32 minutes when rain fell faster than the soil could absorb it. That alone added 555 mm/h to the peak.
 
-The model allocates storm runoff using excess water and adds return water
-in its modeled hour. Rain defaults to midnight when timing is unavailable.
-For eligible erosion events, each active hour passes water and sediment
-to the next overland flow element. The binary hillslope pass (HBP)
-provides the watershed with paired hourly supply. A daily pass cannot
-reconstruct those pairs. These details follow the hourly event and run-file
-contracts in the source snapshot~\cite{source}.
+\plot{compression}{The same simulated day on February 10, 2088, under three versions of the model. Daily runoff changed by less than a tenth of a millimeter. The peak depended on when the model released that water.}
 
-\subsection{RN-02. Channel bed accounting}
+\subsubsection*{What had already changed by WQbeta6}
 
-Earlier interval routing could deliver a pulse below capacity with no
-deposition. A net mass difference alone could not identify how much of
-a previous deposit remained available. For each reach and particle class
-the revised model carries loose bed stock $B$ between 600-second steps.
-For dry sediment masses in kilograms,
-\[
- B_{t+1}=B_t+D_t-R_t,\qquad
- O_t=I_t+E_t+R_t-D_t.
-\]
-Here $I$ is incoming sediment, $E$ fresh erosion, $D$ deposition, $R$
-release from loose deposits and $O$ outgoing sediment. Internal transfers
-cancel across the network. Releasing a deposit reduces bed stock and
-cannot create a second external source.
+In Forest 260430, peak runoff exceeded peak rain on 2,007 of 46,745 simulated hillside days examined. All 2,007 had soil return assigned to short periods of rainfall excess. An October correction separated direct runoff from soil return on this type of slope. WQbeta6 already included that correction. Its peak for the day shown above was 4.99 mm/h.
 
-The example starts with zero loose mass. Fresh substrate is still erodible.
-The settling factor multiplies effective settling area. The remobilization
-share assigns a fraction of available erosion to deposits first. Both
-default to one. Five particle classes retain separate inventories through
-dry steps and year boundaries. The calculation has no suspended storage
-between steps. A cold restart discards the accumulated inventory.
+Direct runoff can peak during the rain and water can rise from the soil hours later. Adding the two maxima assumes they coincide. Spreading water entering the soil evenly over a day can also hide a surge. We needed to track both sources on the same clock.
+
+Rust follows both sources by hour and chooses the largest combined hourly mean. In this example the peak rose to 26.59 mm/h. On another hillside with runoff entirely from the storm, the peak fell from 125.32 to 65.00 mm/h.
+
+\trace{Disturbed forest study \refid{D076}, \refid{D077} and \refid{D080}. We compared 60 slopes under the same weather in Forest 260430. We counted days with positive rain and runoff peaks and no modeled melt in Rust. We replayed 2000--2099 on slopes 93 and 44 with WQbeta6 and Rust 1.0.0. Neither storm has a measured peak.}
 
 \clearpage
-\subsection{RN-04 and RN-05. Numerical portability}
+\subsection*{Following the water hour by hour}
 
-Evaporation affects the water left for later storms. Small changes to
-furrow geometry or drainage can also change when water reaches a field
-boundary. Windows produced a Penman result of $6.288221\times10^{-6}$ m
-where the reference case gave $6.2882036\times10^{-6}$ m. The candidate
-uses explicit single-precision products for small integer powers in
-evaporation, furrow and drainage calculations. Selected exponential and
-logarithm calls evaluate in double precision and round back to single
-precision. All three Windows regressions passed with the original tests.
+\textbf{When did the water reach the next section?} Forest could already update water in the soil every hour. Its storm calculation supplied a total for the day. The revision connects those two calculations. Direct runoff goes to the hours when water is available after infiltration and surface storage. Water that seeps back to the surface joins the flow in the hour it returns.
 
-Channel infiltration continues as runoff recedes. A difference in
-evaluating powers in the recession calculation appeared in the residual
-on two successive days on Apple Silicon. On day 251, the two values
-were 0.0009596348 and 0.0009598732 cubic meters, a difference of about
-0.24 milliliters. The revised calculation rounds each double-precision
-power back to the model's single precision before the next operation.
+On a connected slope, water from uphill can soak into the next soil or continue downhill. The model uses the timing of inflow and local excess water to distribute the daily storm total. It assumes no extra travel time between sections. It preserves gaps in snowmelt. When a daily weather record gives no start time, the storm starts at midnight. This is an estimate of timing within the day.
 
-With 0.0030864845 m excess and 1,896.6934 seconds of supply, the
-matched Fortran case returned a runoff depth of 0.00044111357 m.
-Multiplication by the channel area of 625.8 square meters gives
-0.27604887 cubic meters before routing. The candidate reproduces both
-quantities. This small correction leaves the first-day water error open.
+\plot{hourly}{A simulated 133.1 mm precipitation day on a five-section slope. In the second hour the last section received 1.24 liters per second per meter of width from uphill and discharged 1.54. The difference is the net contribution of that section.}
 
+\subsubsection*{What an hourly peak measures}
+
+Imagine spreading the water from a short burst over an entire hour. Its average rate falls while the amount stays the same. In a controlled 1.30-hour storm, both calculations produced 31.425 mm of runoff. The storm calculation reported a peak of 81.420 mm/h. The largest hourly mean was 31.406 mm/h. The hourly option reports that mean as the peak.
+
+A lower peak can reduce the force available to loosen and carry soil. Erosion also depends on how long the flow lasts, the cover, the soil and where material settles. In a full simulation the amount of water can change too. Water arriving while soil can still absorb it leaves less to travel downhill.
+
+\trace{RN-01 and RN-12. \refid{D079} and \refid{D081}. The \src{docs/work-packages/20261214_hourly_event/extreme.csv}{hourly results} follow section five of P395 on day 352 of 2025 during development. The controlled storm is a separate test. Daily balance retained its original peak calculation.}
+
+\clearpage
+\subsection*{Revised sediment transport}\phantomsection\addcontentsline{toc}{subsection}{Revised sediment transport}
+
+Raindrops loosen soil between small channels called rills. Water flowing in the rills can cut into the soil. As flow weakens, some particles settle. A daily total alone cannot tell us whether the sediment arrived when the water could still carry it.
+
+The earlier routine used one set of flow conditions for the event. The revision calculates erosion for each hour with water entering or leaving a section during the event. It updates rill width as flow changes and passes water and five classes of sediment to the next section together. Even if all the water soaks in, the routine accounts for the deposited soil. It adds the amounts detached, deposited and exported separately over the day.
+
+\plot{sediment}{The same storm and water flows as in the hourly hydrology example. We changed only how readily the last section’s soil erodes in rills. In hour two, sediment leaving the slope fell from 346 to 16.4 kg per meter of width.}
+
+\subsubsection*{How much does the soil matter?}
+
+Switching from the earlier Rust calculation to hourly water and erosion raised runoff on this day from 94.76 to 100.92 mm. Predicted sediment export rose from 0.024 to 1,885 kg/m, the largest daily change in the archive.
+
+In hour two only 2.34 kg/m arrived from above. Most of the soil came from the last section, which drops 53 to 72 m in 100 horizontal meters. We repeated the hourly run with the upstream soil’s lower erodibility. Export fell to 80 kg/m with identical flow. Field measurements would help decide which estimate is more plausible.
+
+Across 424 connected hillsides with their original soils, the hourly revision increased total sediment export in 352 histories, reduced it in 24 and left 48 unchanged. The amount and timing of runoff could both change.
+
+\trace{RN-15. \refid{D079} and \refid{D081}. The P395 sensitivity test changed rill erodibility from 0.0055 to 0.00008 s/m. The \src{docs/work-packages/20261214_hourly_event/verified.csv}{history comparison} covers each hillside’s final section. The 25 daily runs retained identical CSV results.}
+
+\clearpage
+\subsection*{From hillslope to stream}\label{read:stream}
+
+Soil detached in a field may settle farther down the slope. Material that reaches a stream can settle again. The outlet report counts only what leaves the watershed.
+
+For each qualifying event, the hillside supplies the watershed with 24 hourly water volumes and 24 sediment masses. During each hour the channel uses the same relative proportions of five particle classes calculated for the day. The paired calculation allows their settling rates to differ.
+
+\subsubsection*{A stream can store sediment between storms}
+The channel calculation divides an hour into six ten-minute steps. It follows what enters from hillsides and upstream channels, what the stream erodes and what the bed retains. Each reach remembers loose deposits by size and origin, including on dry days.
+
+\plot{bed}{A synthetic 80 mm storm at Grand Lake, Colorado. The diagram accounts for the full year. All sediment movement occurred on the first day. Arrows show transfers, with mass in kilograms.}
+
+Earlier routing could carry an entire pulse downstream when the flow had capacity to transport it. In the paired calculation, particles can settle even under those conditions. The next flow can pick up loose material before cutting into the bed underneath.
+
+The example began with an empty loose bed. About 9.9 metric tons stayed there. The 18.391 kg lifted again had already entered the reach, so adding it a second time would overstate the supply. A later storm can draw on the remaining stock during the same run.
+
+\trace{RN-02, RN-08, RN-09 and RN-10. See \refid{D079}, \refid{D081}, \refid{D096}, \refid{D097} and \refid{L01}. The separate water balance for this example appears in Section~8.}
+
+\clearpage
+\subsection*{Repeating a calculation across computers}
+
+A team can prepare a project on one computer and run it on another. We checked both hillslope and watershed calculations on Linux, Windows and Apple Silicon.
+
+\plot{checks}{Each platform ran both examples from the first day. The comparisons covered every reported daily value in the selected files, including dry days.}
+
+\subsubsection*{Why the order of calculations matters}
+A small difference in soil water can change the day a crop reaches its irrigation threshold. We kept the order of multiplication for small powers and rounded selected calculations at the same step on each platform. Across both examples the largest daily difference fell to zero at the precision compared. The tests kept their original tolerances.
+
+\subsubsection*{Watershed multithreading performance optimization}
+Independent tributaries can run at the same time. At each junction the model combines their flows in the original order. The program uses up to eight processors by default. Users can select one to sixteen workers. Temporary files reduce the memory needed for long histories.
+
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}Xrr@{}}
+\toprule
+\textbf{Development benchmark, 1,349 hillsides} & \textbf{Elapsed time} & \textbf{Peak memory}\\
+\midrule
+Rust, earlier sequential runner & 921.13 s & 2,657,252 KiB\\
+Rust, new runner, 8 workers & 152.34 s & 716,028 KiB\\
+Rust, new runner, 16 workers & 121.11 s & 869,852 KiB\\
+\midrule
+\textbf{Rebuilt hillside files, same network} & &\\
+Fortran WQbeta6 & 834.39 s & 9,783,060 KiB\\
+Rust 1.0.0, 8 workers & 128.53 s & 734,964 KiB\\
+\bottomrule
+\end{tabularx}\par\endgroup
+
+Each run routed 21 years through 560 channels. The first three used archived hillside files and Parquet output. For the last two, we rebuilt the files with WQbeta6 and timed routing alone. On this network Fortran used 9.33 GiB of memory and Rust used 0.70 GiB. The jobs shared a computer and wrote different text reports, so the time savings can vary.
+
+\trace{RN-04, RN-05, RN-06 and RN-24. Benchmark \refid{D090}. Native tests \refid{L01}. Peak memory is the largest resident set reported by Linux.}
+
+\clearpage
+\subsection*{Crops, range and irrigation through the season}\label{read:farm}
+
+A management schedule changes the next storm. Harvest can remove grain while leaving stems and roots. Tillage can flatten some residue, mix some into the soil and leave the rest in place.
+
+Rust follows each crop through planting, growth, dormancy, cutting, harvest and termination. It keeps track of which crop supplied the residue and how long it has been there. Implements act in sequence, even when two operations share a date. Contouring changes the route water follows while the practice is active.
+
+In grazed fields, herd size, animal weight and pasture area help determine how much plant material is removed. Rangeland can also use a prescribed cover history. Fire, grazing and regrowth change the live cover and roots that influence infiltration and erosion.
+
+\subsubsection*{Scheduling irrigation}
+For sprinklers or a steady furrow, you can specify dates, ask the model to irrigate when soil water falls below a chosen level, or combine the two approaches. A crop rotation can also switch tile drainage on or off and change the pipe settings.
+
+\plot{farm}{Eight applications in a one-year Washington furrow simulation. The programs irrigated on seven common dates. Around day 169, the open square and filled circle are a day apart.}
+
+The original schedule calls for irrigation at 30\% depletion. On day 169 Rust applied 40.16 mm. The beta applied 41.00 mm the next day. Over the season the totals were 329.75 mm in Rust and 329.51 mm in the beta.
+
+With the earlier weather and management fixed, we repeated 551 settings in each program. The highest tested threshold that triggered watering on day 169 was 30.07\% in Rust and 28.73\% in the beta. A small change in the water accessible to roots can move an application even when the season totals look familiar.
+
+\trace{RN-16, RN-17, RN-18, RN-19. Rotation tests \refid{D001}, \refid{D002}. Grazing \refid{D026}. Irrigation, rangeland and contours \refid{D058}, \refid{D059}. The timing example uses simulated weather and a single cropland section.}
+
+\clearpage
+\subsection*{Optional water quality on the hillside}
+
+The optional water quality model follows nitrogen, phosphorus and pesticides. A farmer can ask how much nitrogen reached the grain, how much left with water or soil, and what remains for the next crop. The daily reports follow each section and can show the individual soil layers~\cite{wq}.
+
+\plot{wq}{A crop moves nitrogen between the soil, living plants and residue. Grain leaving the farm is an export. Roots left in the soil carry nitrogen into the following season.}
+
+\subsubsection*{What the options change}
+\textbf{Standard and SoilN calculations.} The beta already connected nutrient uptake to roots and tracked removals at harvest. Rust carries those processes into the daily crop calculation. Users can keep the standard option or select the SoilN formulation for nitrogen losses to the atmosphere.
+
+\textbf{Experimental microbial option.} Decomposing residue supplies carbon to microbes. They can temporarily use nitrogen that would otherwise be available to the crop. The coupled option links those demands to residue decay and gas losses. It provides additional carbon reports. Selecting it changes several processes together. A comparison requires the same starting stocks and management in each run.
+
+\subsubsection*{Counting the starting inventory}
+A Grand Lake test put 1 kg of pesticide per hectare on leaves and 1 kg/ha in each of three soil layers. The expected total was 4 kg/ha. The beta read the soil amounts as concentrations and converted them again, starting at 7.014 kg/ha. Rust started at 4.000 kg/ha. Both programs received a further 1 kg/ha over the next three years. Checking the initial amount makes the subsequent differences in decay easier to understand.
+
+An optional report follows incorporated residue carbon by layer. A second one follows carbon and nitrogen in surface residue. Together they help trace how a season’s residue changes the starting conditions for the next planting.
+
+The reports separate surface runoff, eroded material, lateral water, drains and leaching below the profile. A field with several sections needs an area correction before adding their loads. Section~9 gives an example.
+
+\textbf{Where the calculation ends}\quad The chemical budgets cover hillslopes. The watershed program in this release routes water and sediment. It cannot predict a downstream nutrient or pesticide concentration.
+
+\trace{RN-21 and RN-22. See \refid{D017}, \refid{D051}, \refid{D053}, \refid{D056} and Forest records \rec{109} and \rec{110}.}
+
+\clearpage
+\subsection*{How water moves through a hillside}
+
+WEPP divides a hillside into sections called \textbf{overland flow elements} (OFEs). Each can have its own slope, soil and management. Runoff from an upper section can soak into the next one. A wet layer can carry water sideways, feed a drain or return water to the surface after rain stops.
+
+Plants and residue intercept rain. Water reaching the ground can collect in small depressions or enter the soil. In winter, freezing and thawing affect how much the soil can absorb. Rust tracks liquid water and ice in small cells, then combines them into layers for plant growth and drainage.
+
+Water passing below the root zone can replenish groundwater. Some of it sustains streamflow between storms. Some seeps deeper. The rest remains available the next day.
+
+\subsubsection*{A buried pipe competes with deep seepage}
+A drain can take water only from wet layers connected to it. A slowly draining layer below the pipe can leave more water available to the drain. At Hoytville, Ohio, we kept the weather, crop and pipe depth fixed and changed how easily water could pass through the bottom of the soil.
+
+\plot{tile}{Hourly runs for 2014--18, with a 1 m pipe depth. A larger conductivity lets more water through the lower boundary. The fourth run removes that restriction. These are simulated totals.}
+
+In this soil format, the beta hourly calculation produced identical water files in all four runs. Rust uses the conductivity on both sides of the boundary. As the bottom became more permeable, deep seepage in Rust rose from 69 to 830 mm. With the original setting and a daily water balance, the five-year drain totals were much closer, 396 mm in the beta and 394 mm in Rust.
+
+\textbf{For a drainage study}\quad Check the water balance mode, soil version, pipe depth and bottom conductivity together. The two profiles differed before the first drain flow. The boundary test explains only part of this history.
+
+\trace{RN-11, RN-12, RN-13, RN-14 and RN-20. V2006.2 soil. See \refid{D048}, \refid{D060}, \refid{D063}, \refid{D101} and records \rec{069}, \rec{116}.}
+
+\clearpage
 \section{Evaluation Methods}
 
-\textbf{RN-06.} The Linux, Windows and Apple Silicon jobs built the same
-locked workspace with Rust 1.92.0. Each ran 456 passing tests. Three
-additional tests require external agricultural or drainage histories.
-The jobs unpacked the archives and ran both program names~\cite{run}.
+\textbf{Evaluating the changes after the port.} Once we corrected defects and revised hourly hydrology and sediment transport, the programs could differ by design. We checked individual processes against known inputs, accounted for what entered and left the system and compared the complete model with measurements.
 
-The three-year Delicate Game hillslope tests a continuous record with
-lateral flow and zero surface runoff. The second example uses one year of
-generated Grand Lake, Colorado, climate and one hillslope feeding one
-parabolic channel. Each host created its own pass from the first day.
-The routing comparison includes every day, including dry days.
+\subsubsection*{One snowfall gives a known answer}
+\plot{snow}{A controlled first day on bare ground at McCall, Idaho. Only fresh snow density changes. The input is 5.90 mm of water in every run.}
 
-For each numeric field the comparison checks daily values against Linux
-and reports the largest absolute difference and difference in sums.
-A separate sediment check adds independently reported sources and sinks
-within a rounding bound derived from their magnitudes. The assessment
-uses model outputs. No discharge or sediment observations were fitted.
+At twice the default density, the beta counted 11.80 mm of water from a 5.90 mm input because the depth stayed fixed at 59 mm. Rust divides the mass of the snowfall by its density. At 200 kg/m$^3$, 5.90 mm of water makes 29.5 mm of snow instead of 59 mm. The resulting snow holds the original 5.90 mm of water. This test checks the first day. Later runoff also depends on melt, frost, storage and drainage.
+
+\trace{RN-14. Forest record \rec{066}. The comparison used a 0~\textdegree C rain threshold and 250 kg/m$^3$ settling density. The default fresh density is 100 kg/m$^3$.}
+
+
+\subsubsection*{Where did the soil go?}
+
+In four hillside tests, the team compared the net gain or loss at points along the slope with the sediment delivered at the bottom. Across 12,957 event records the largest difference was less than $10^{-12}$ kg/m. For 12,398 events that met the transfer threshold, the five sediment classes also accounted for the mass sent to the stream.
+
+Those checks can detect missing or duplicated soil. A simulation can still detach too much or too little, as the sensitivity to soil properties in Section~4 illustrates. Section~6 compares the timing and size of predicted loads with measurements from Blackwood Creek.
+
+\trace{\refid{D079}. The transfer requires 1 mm of runoff over the effective length. Section~8 describes a separate discrepancy in channel water accounting.}
+
+\clearpage
+\subsection*{What changed between the two releases?}
+
+We ran the WQbeta6 revision 2 and Rust 1.0.0 programs on the same projects. The results include all changes a user would encounter when upgrading.
+
+\plot{limits}{The direct Linux comparison covered 195 cases. Both programs finished 187. Six more finished in Rust alone and two stopped in both programs. All statistics for paired histories use complete runs.}
+
+\subsubsection*{Start with the same project}
+We converted the run controls, kept the physical inputs and started with the first weather record. Matching by section and date gave 485,379 section-days across 168 hourly and 19 daily runs. Variations on one field count as separate tests.
+
+We excluded partial histories. Three chemistry settings were unavailable in the beta. Three nutrient calculations stopped and two inputs had slope or weather problems.
+
+\subsubsection*{Check a whole watershed in two ways}
+First each program produced its own hillside results. Then we gave both channel programs the same compatible files to isolate changes in the stream network. We also tested Rust’s hourly sediment option. These runs produced 14 complete outlet histories across three networks. Three incompatible combinations stopped.
+
+\subsubsection*{How the broader validation fits}
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}p{.26\linewidth}X@{}}
+\toprule
+\textbf{Development test} & \textbf{What the team checked before the release}\\
+\midrule
+Winter water & 1,647 hourly histories. The largest daily imbalance on single-section slopes fell from 21.63 to 0.00155 mm after a winter correction.\\
+Farm management & All 83 expected harvest operations in 25 rotations ran.\\
+Nutrient accounting & 100,414 paired daily records across 22 histories, by substance and slope section.\\
+Stream network & 57,711 outlet days on 11 networks using identical hillside supplies. Four networks needed input adjustments.\\
+\bottomrule
+\end{tabularx}\par\endgroup
+\trace{RN-26. These overlapping development tests used different revisions. See \refid{D002}, \refid{D058}, \refid{D101}, \refid{R02}, \refid{R04}, \refid{R05} and the \hyperlink{studies}{study index}.}
 
 \clearpage
 \section{Results and Practical Interpretation}
+\subsection*{Fire and soil type}
 
-All 1,095 hillslope records and 365 daily channel records agreed across
-the three systems at the precision in the compared files. The hillslope
-received 957.2 mm precipitation and produced 20.434878 mm lateral flow.
-The connected example produced 9,328.806304 cubic meters at the outlet
-over the year, including 4,353.637 on day one. The largest modeled outlet
-rate was 0.93346936 cubic meters per second that day.
+How much will an existing estimate change when a project moves from WQbeta6 to 1.0.0? In three simulations of the same Colorado hillside, the answer depended on the soil.
 
-\begin{table}[h]
-\centering
-\caption{Simulated Grand Lake sediment budget for the full year. All
-nonzero transfers occurred on day one. Values are rounded to 0.001 kg
-after summing. Release and deposition are internal transfers.}
-\begin{tabular}{@{}lr@{}}
+At Grand Lake we compared three soil descriptions under identical 2020--22 weather and slope geometry. Vegetation management stayed fixed. Each simulation began with 40\% canopy cover and 30\% cover between rills. The severe-fire labels identify soil settings. A complete fire assessment would also consider changes in vegetation and cover.
+
+\plot{fire}{The beta and Rust produced different amounts of soil at the end of the slope. With the two loams, Rust delivered less. With the severely burned clay loam, it delivered more.}
+
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}Xrrrr@{}}
 \toprule
-Quantity & Mass (kg) \\
+ & \multicolumn{2}{c}{Runoff (mm)} & \multicolumn{2}{c}{Peak rate (mm/h)}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+\textbf{Three-year history} & WQbeta6 & Rust & WQbeta6 & Rust\\
 \midrule
-Hillslope input & 16,324.686 \\
-Fresh channel erosion & 2.869 \\
-Deposition & 9,903.052 \\
-Release of deposits & 18.391 \\
-Net increase in bed stock & 9,884.661 \\
-Outlet export & 6,442.894 \\
+Forest loam & 208.32 & 221.64 & 9.52 & 8.68\\
+Severe fire, loam & 225.17 & 238.22 & 9.69 & 8.79\\
+Severe fire, clay loam & 296.50 & 331.34 & 9.84 & 9.56\\
 \bottomrule
-\end{tabular}
-\end{table}
+\end{tabularx}\par\endgroup
 
-The largest reported daily sediment residual was zero kilograms. The
-water residual, computed as inflow plus local supply minus outflow,
-storage increase and loss, was $-279.350586$ cubic meters on day one
-and $-280.040218$ over the year. The first day accounts for nearly all
-of the discrepancy. Cross-platform reproducibility leaves open the
-physical cause and the contribution of initial storage.
+\subsubsection*{Which storm carried the soil?}
 
+All three Rust runs delivered more water at a lower maximum rate. Lower flow rates can reduce the force that detaches soil and the amount the water can carry. The timing matters too. The highest rates came on March 13, 2021, when neither program reported soil leaving the slope.
+
+On March 11, 2020 the burned loam produced nearly the same runoff in the two programs, 3.16 and 3.25 mm. With the lower Rust peak, 1.63 versus 2.50 mm/h, sediment export fell from 4.43 to 0.97 kg/m. On the burned clay loam a different storm reversed that pattern. On December 23, 2021 the peak rose from 0.51 to 1.28 mm/h and export rose from 0.52 to 4.34 kg/m.
+
+\trace{The table pairs total surface runoff with the largest reported rate. WQbeta6 reports a storm peak and Rust the highest hourly mean. Sediment is export per meter of width after deposition. See \refid{D076}, \refid{D083}, \refid{D086} and \refid{D087}.}
+
+\clearpage
+\subsection*{Water and soil leaving a road}
+
+We followed runoff and erosion along a road slope at McMinnville, Oregon, for 16 years. Water and sediment from the upper two sections could enter the third. To measure what actually left the slope, we compared the reports at the end of the third section.
+
+\plot{road}{Sixteen years at the bottom of the road. Rust predicted 31\% more runoff, a 57\% lower maximum rate and 46\% less sediment. The two programs reached their largest rates on different dates.}
+
+\subsubsection*{More water at a lower peak}
+
+On November 17, 2015, the day with the largest sediment difference, Rust delivered more water over the day but at a lower peak. Less soil left the road. The direction is consistent with weaker flow in the rills. Changing the averaging period also changes the reported peak, so this pair alone cannot isolate the effect of flow strength.
+
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}
+\toprule
+\textbf{November 17, 2015} & Runoff (mm) & Peak (mm/h) & Sediment (kg/m)\\
+\midrule
+WQbeta6 & 62.17 & 28.52 & 3.069\\
+Rust 1.0.0 & 66.36 & 22.76 & 0.847\\
+\bottomrule
+\end{tabularx}\par\endgroup
+
+The largest WQbeta6 peak occurred on November 28, 2001. The largest Rust hourly mean occurred on September 29, 2013. On that second date Rust also predicted a higher rate than the beta, 32.09 versus 23.13 mm/h, and more sediment, 2.27 versus 1.77 kg/m.
+
+In a separate five-year alfalfa simulation, runoff rose from 61.55 to 120.63 mm and the reported peak fell from 2.18 to 2.10 mm/h. Neither program reported sediment leaving that slope.
+
+\trace{The last road section was 43.105 m wide. Daily water records cover 5,844 days. The beta reported 752 event dates. Rust delivered 38.420 kg/m on those dates and another 0.002 kg/m on other dates. Both maximum rates were on dates reported by both programs.}
+
+\clearpage
+\subsection*{Two watersheds with stream gauges}\label{read:gauges}
+
+At Blackwood Creek near Lake Tahoe, much of the water arrives with spring snowmelt. At Cedar Creek in Oregon, flows rise in autumn and winter. We first compared the two programs with the same basin settings. Then we recalibrated Rust 1.0.0 for each basin.
+
+\plot{spans}{Both histories began in 1980. We allowed two years for soil water and snow to develop, chose settings using the earlier dates and reported performance on the later dates. The later records had already been studied.}
+
+\subsubsection*{What stayed the same?}
+
+At \textbf{Blackwood}, both programs used the revised channel widths, 15\% more precipitation than the weather file originally supplied, a 0~\textdegree C rain--snow threshold and a crop coefficient of 0.65. At \textbf{Cedar}, both used the original weather, active frost, a $-2$~\textdegree C threshold and a crop coefficient of 1.10. That coefficient scales water use by plants.
+
+Both basins used one-quarter of the original bedrock conductivity. This slows deep seepage. The groundwater recession rate controls how quickly stored water feeds the stream. Both programs used 0.04 per day at Blackwood and 0.12 at Cedar.
+
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}Xrrrr@{}}
+\toprule
+\textbf{Original settings, later dates} & \textbf{Runoff} & \textbf{Peak} & \textbf{KGE} & \textbf{NSE}\\
+\midrule
+Blackwood, WQbeta6 & 145.15 & 11.29 & 0.728 & 0.540\\
+Blackwood, Rust with Forest transfers & 144.62 & 13.53 & 0.700 & 0.511\\
+Blackwood, Rust with hourly pairs & 144.62 & 24.02 & 0.700 & 0.511\\
+Cedar, WQbeta6 & 504.10 & 43.32 & 0.816 & 0.648\\
+Cedar, Rust with Forest transfers & 503.98 & 49.05 & 0.809 & 0.623\\
+\bottomrule
+\end{tabularx}\par\endgroup
+
+Runoff is the total outlet volume in million m$^3$. Peak is the largest modeled rate within a day in m$^3$/s. Both scores use daily means. Kling--Gupta efficiency (KGE) combines correlation, variability and mean flow. Nash--Sutcliffe efficiency (NSE) gives larger errors more weight. Both reach 1 for a perfect fit.
+
+The modeled areas are about 8\% smaller than the Blackwood gauge basin and 6\% smaller at Cedar. We compared the actual volumes without adjusting for area.
+
+\trace{USGS stations 10336660 and 14139700~\cite{gauges}. Blackwood has 586 hillsides and 306 channels. Cedar has 864 hillsides and 371 channels. The matched rows use the Forest transfer format. Only the extra Blackwood row uses paired hourly water and sediment. See \refid{D067}, \refid{D072} and \refid{L02}.}
+
+\clearpage
+\subsection*{Recalibrating Rust 1.0.0}
+
+\textbf{Why repeat the fit?} Different combinations of model settings can reproduce much the same streamflow. Hydrologists call this \textbf{equifinality}~\cite{equi}. A fitted value can also compensate for an error. If a model releases snowmelt too early, another setting that slows drainage could hide part of that error at the gauge. Correcting the timing while keeping the old drainage setting could make the score worse~\cite{process}.
+
+This is one possible explanation for a change in fit. The gauge alone cannot identify a particular defect. We therefore kept the original comparison and asked how well Rust could fit each record when we adjusted two settings at a time.
+
+\plot{fit}{Daily flow scores for the early years only. All 12 Blackwood runs and eight of nine Cedar runs completed. The stopped Cedar run produced no score.}
+
+\textbf{Blackwood.} Cooler thresholds let more precipitation fall as rain and less accumulate as snow. We varied the threshold and the precipitation adjustment together, keeping the same hourly transfer and channel settings. The best fit used $-1$~\textdegree C and a 20\% increase over the original precipitation. The early score rose from 0.605 to 0.651.
+
+\textbf{Cedar.} We kept Forest transfers and varied plant water use and deep seepage. Early KGE rose from 0.688 to 0.735 with a crop coefficient of 1.00 and one-sixteenth of the original bedrock conductivity.
+
+For each basin we chose the highest KGE on the early years and kept that setting for every later comparison. These are the best settings among the combinations tested. Earlier work on these same gauges guided the search.
+
+Both choices lie at the edge of the range we tested. A nearby weather station or a soil measurement could help decide whether the selected values make sense for the site.
+
+\trace{The 1.0.0 refit used the original 261215 Linux program. A Cedar run with one-eighth conductivity and a 1.00 crop coefficient stopped on hillside 298 during sediment transport. No partial run entered the scores.}
+
+\clearpage
+\subsection*{How the selected settings performed on later dates}
+
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}Xrrrrr@{}}
+\toprule
+\textbf{Rust 1.0.0} & \textbf{Runoff} & \textbf{Peak} & \textbf{Bias} & \textbf{KGE} & \textbf{NSE}\\
+\midrule
+Blackwood, original & 144.62 & 24.02 & $-5.73$\% & 0.700 & 0.511\\
+Blackwood, refitted & 155.09 & 48.80 & $+1.10$\% & 0.792 & 0.585\\
+Cedar, original & 503.98 & 49.05 & $-2.40$\% & 0.809 & 0.623\\
+Cedar, refitted & 513.68 & 50.36 & $-0.53$\% & 0.810 & 0.618\\
+\bottomrule
+\end{tabularx}\par\endgroup
+
+Blackwood improved on both daily scores. At Cedar the volume came closer, but NSE fell slightly. The gauges recorded 153.41 and 516.40 million m$^3$ respectively. Bias measures the difference from those volumes. Runoff is in million m$^3$ and the peak is in m$^3$/s.
+
+\plot{season}{Mean discharge by calendar month. At Blackwood the refit reduced excess flow in June but still missed the observed May maximum. At Cedar, the refit captured more of the November rise but overshot January flow.}
+
+\plot{flood}{Daily means for two floods. On March 8 at Blackwood the gauge averaged 26.05 m$^3$/s, WQbeta6 3.93, original Rust 3.59 and refitted Rust 6.62. On November 25 at Cedar the values were 42.76, 28.50, 28.11 and 30.07.}
+
+\clearpage
+\subsection*{Did the model put the peak on the right day?}
+
+At Blackwood the largest peak after refitting was 48.80 m$^3$/s on February 16, 1986. The gauge reached 46.44 m$^3$/s on March 8. The two numbers look close until we check the dates. The highest modeled flow came nearly three weeks early.
+
+\plot{gauge-peaks}{The gauge recorded the highest instantaneous flow in each water year. The bars show that measurement alongside each model’s peak on the same day. The 1986 flood needs a scale five times larger than the other six.}
+
+The March 8 peak rose from 8.74 to 14.64 m$^3$/s after refitting. That was still less than a third of the measured peak. On six of seven dates the refitted model underestimated peak flow. A fit to daily averages can miss a short, intense flood that carries a large share of the year’s sediment.
+
+\subsubsection*{How much did one flood year matter?}
+
+We kept the simulations intact and left 1986 out of the Blackwood scores. Without that year, refitting improved daily KGE from 0.811 to 0.816. With it, the improvement was much larger, from 0.700 to 0.792. Much of the gain came from a single year.
+
+\subsubsection*{Would we choose differently with hindsight?}
+
+At Blackwood our choice also gave the highest later KGE. With the same temperature threshold, a 10\% precipitation increase gave the highest later NSE (0.644), but left an 11.37\% runoff shortfall. At Cedar, a crop coefficient of 1.00 with one-quarter of the original bedrock conductivity gave the highest later KGE (0.814) and NSE (0.627). Choosing again after seeing these dates would give an optimistic picture of performance.
+
+Excluding 322 estimated days at Blackwood and 145 at Cedar gave refitted KGE scores of 0.789 and 0.803. Both highlighted flood days had measurements.
+
+\trace{USGS~\cite{gauges}. The later daily scores cover 2,464 days at Blackwood from January 1, 1986 to September 29, 1992 and 3,194 days at Cedar from January 1, 1995 to September 29, 2003. A water year starts October 1.}
+
+\clearpage
+\subsection*{When did the sediment leave Blackwood?}
+
+The two original Rust runs at Blackwood scored 0.700 for daily flow to three decimal places. Yet the Forest transfer layout delivered 8,740 metric tons of sediment and the paired hourly calculation delivered 4,599. They also differed in their largest flow rates. Daily flow scores cannot tell us how well either model predicts erosion.
+
+\plot{events}{Blackwood’s two largest measured events occurred on February 13--22 and March 6--11, 1986. The remaining bars cover all other scoring dates. The gauge estimates suspended sediment. Modeled totals also include coarser particles.}
+
+\textbf{How did fitting streamflow affect sediment?} During the two largest events, the suspended load estimate was 5,228 metric tons. WQbeta6 delivered 477 tons. With paired hourly inputs, Rust delivered 450 tons with the original settings and 1,581 with the refitted settings. The refit increased the amount carried in floods but still missed most of the measured load.
+
+Across the full scoring period, the gauge estimate was 7,486 metric tons, WQbeta6 delivered 8,598 and refitted Rust delivered 6,115. Outside the 17 event windows, refitted Rust delivered 3,781 tons against a suspended load estimate of 831. A closer total can still hide a large error in when soil leaves a watershed.
+
+\subsubsection*{What the comparison can tell us}
+
+Both paired Rust runs used a settling factor of 0.1 and a remobilization share of 0.5. These reduce the effective settling area to one-tenth of the default and let the stream use half its erosion capacity on loose deposits first. We kept these settings fixed while fitting water. Changing the transfer layout also changes bed exchange, so the comparison between layouts combines both effects.
+
+\trace{The 17 event windows follow \refid{D084}. See also \refid{D066}, \refid{D093}, \refid{D096}, \refid{D097} and \refid{L02}. Cedar had no sediment observations in this study.}
+
+\clearpage
+
+\subsection*{The crop and the soil after harvest}\label{read:wilke}
+
+At Wilke, Washington, the field yielded 38.7 bushels of wheat per acre in 2023. The beta predicted 38.46 and Rust predicted 39.05. Grain protein suggested removal of 51.9 kg of nitrogen per hectare. The corresponding simulations gave 51.67 and 49.30. The agreement at harvest makes the following spring especially useful for checking the soil calculation.
+
+\plot{depth}{April 2023 soil tests set the initial conditions. The following April was held out of the original fit. To four feet the measured stock was 51.6 kg N/ha. The beta gave 51.03 and Rust 31.92. The two depth bands reveal differences even where the total looks close.}
+
+\plot{profile}{This second view follows the entire modeled soil profile, including soil below the sampled depth. Both simulations reached about 146 kg N/ha in early May after fertilization. The difference grew after harvest.}
+
+At harvest the full profiles differed by only 0.84 kg N/ha. One month later they differed by 12.44 and by spring by 19.35. Neither program reported nitrate leaving the bottom over this interval. The programs account for crop residue differently. The next crop depends on how much nitrogen becomes available as that residue decays.
+
+\trace{Washington examples in the December 10 report~\cite{beta}, pp.~18--19. Daily simulation from April 19, 2023 through April 15, 2024. Wheat bushels use 52.2 lb dry matter per bushel.}
+
+\clearpage
+\subsection*{What a second rotation tells us}
+
+The amount of grain a field produces and the amount of nitrogen it carries into the next season deserve separate checks. Two more examples show why.
+
+\subsubsection*{Pullman, Washington}
+The Pullman example repeats winter wheat, spring wheat and pea over 30 years. We compared soil nitrate to 1.5 m each March 15 in years 17, 20, 23, 26 and 29. The nearby studies cited in the previous report give a regional range of 105--150 kg N/ha. The range comes from regional studies and provides context for the simulation.
+
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}Xrr@{}}
+\toprule
+\textbf{Pullman measure} & \textbf{WQbeta6} & \textbf{Rust 1.0.0}\\
+\midrule
+Standard case, median March nitrate (kg N/ha) & 104.76 & 6.91\\
+Linear SoilN case, median March nitrate (kg N/ha) & 105.10 & 6.65\\
+Standard case, winter wheat (bu/acre) & 99.88 & 94.21\\
+Standard case, grain nitrogen (kg N/ha) & 134.42 & 111.87\\
+\bottomrule
+\end{tabularx}\par\endgroup
+
+The standard and SoilN cases also differ in spring fertilizer rates, 115 and 100 lb N/acre, and in wheat growth settings. Within each row both programs used the same scenario. They cannot isolate the effect of the nitrogen option by itself. Wheat results are means of the last five winter wheat harvests.
+
+\subsubsection*{Indian Head, Saskatchewan}
+For the 2017 input with 150 kg N/ha applied on May 5, the average temperature of the top 100 mm of soil through August 29 was 16.95~\textdegree C in both programs. Both produced about 1,900 kg/ha of dry grain and removed 38.015 kg N/ha. On August 29 the simulated nitrate stock to 1 m was 77.10 kg N/ha in the beta and 47.05 in Rust.
+
+\textbf{For nutrient management}\quad If a recommendation depends on the nitrogen available next spring, compare soil samples at the same depth and time of year. Yield alone cannot confirm the amount carried forward.
+
+\trace{Pullman scenarios and regional context~\cite{beta}. Chemistry and field comparisons \refid{D017}, \refid{D053}, \refid{D056}. The Indian Head beta report prints yield to 10 kg/ha.}
+
+
+\clearpage
 \section{Compatibility and Operational Guidance}
 
-Specify a version 1 TOML control for each role. The hillslope water
-balance setting selects the hourly or daily path. Regenerate the passes
-from day one before starting the watershed in a fresh output directory.
-Paired hourly HBP 2.1 includes 24 volumes and 24 masses per surface
-event. Other 2.1 layouts can carry source fields instead. Check the
-payload and producer before selecting a reader. Daily HBP 2.0 uses daily
-sediment routing. Channel inputs retain version 99.1.
+Keep the climate, slope, soil and management files that describe your site. Convert a copy of the run controls and give the new calculation a fresh output directory.
 
-Keep the matching executable pair, JSON files, inputs and original
-outputs. If reverting, use the previous program and controls and regenerate
-the full history. The legacy WEPPpy launcher needs a command adapter.
+\plot{migration}{The hillslope program writes a binary transfer file for each slope. The watershed program reads those files. Keeping both sides of that exchange together makes it possible to repeat a run or return to the earlier version.}
+
+\subsubsection*{Move a project to named settings}
+A TOML file is a text file in which each setting has a name. The beta already used named settings for chemistry. Version 1.0.0 extends this approach to the whole run. Give each hillslope its own control and use a separate control for the watershed. Relative input paths start in the directory containing the control.
+
+Run the converter from the matching source tree. For example, the following command converts two hillslopes and their watershed. Keep the old companion files in the project copy during conversion. They can select options such as hourly water balance and snow density.
+
+{\small\begin{verbatim}
+python3 tools/convert_run.py runs/p1.run runs/p2.run runs/pw0.run
+\end{verbatim}}
+Check the resulting \texttt{.run.toml} files before starting a long simulation. Rust reads the named choices from those files. The converter was tested for syntax on 1,674 hillslope controls and 13 watershed controls. Each project still needs a check of the physical inputs and intended settings.
+
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}p{.24\linewidth}X@{}}
+\toprule
+\textbf{Check first} & \textbf{What affects a comparison}\\
+\midrule
+Climate and soil & Dates, weather sequence, units, soil format, conductivity options, snow densities, rain threshold and frost setting.\\
+Management & Slope section order, crop rotation, cover, contour dates, drain selection, irrigation triggers and optional chemical inputs.\\
+Connections & Match each hillslope ID and pass file to its receiving channel. Keep the simulation years and the transfer layout consistent.\\
+Earlier results & Repeat the same warm-up and comparison dates. Check runoff, drainage, soil loss and peak definitions before adjusting parameters.\\
+\bottomrule
+\end{tabularx}\par\endgroup
+
+\trace{RN-03 and RN-23. See \refid{D099}, the \src{docs/run-files/v1/README.md}{run-file guide} and \src{tools/convert_run.py}{converter}. To roll back, restore the original program and controls together and regenerate their transfer files.}
+
+\clearpage
+\subsection*{Choose the transfer and reports}
+
+Three outputs serve different purposes. A hillslope binary pass (HBP) supplies the stream calculation. Analysis tables supply results for mapping and comparison. Optional reports explain what happened on the stream bed.
+
+\subsubsection*{Choose the water balance first}
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}p{.23\linewidth}p{.25\linewidth}X@{}}
+\toprule
+\textbf{Run choice} & \textbf{Binary pass (HBP)} & \textbf{Channel sediment calculation}\\
+\midrule
+Daily balance & Default HBP 2.0 & Daily input and daily sediment routing.\\[4pt]
+Hourly balance & Default paired HBP 2.1 & 24 water volumes and 24 sediment masses per surface event. The channel uses ten-minute steps.\\[4pt]
+Forest comparison & Forest source layout & The router reconstructs the supply and routes sediment daily. Both roles must use compatible settings.\\
+\bottomrule
+\end{tabularx}\par\endgroup
+
+A version number alone cannot identify the contents of an older 2.1 file. Regenerate the passes with the matching program. In the Rust paired layout all five particle sizes share the hourly pattern of total sediment. The individual class concentrations describe the day.
+
+\subsubsection*{Select reports for the question}
+\textbf{For a field or road,} start with the water and soil reports. The element report shows individual sections. The event report helps identify the days that account for most of the loss. Check what leaves the final section before adding erosion from higher on the slope.
+
+\textbf{For a watershed,} the model can write Parquet tables directly in the WEPPpy interchange 1.2 format. These store numeric results before text rounding. The annual and average LOSS tables include every hillside and channel. Outlet timing is optional. A Parquet pass table is a report. The router reads the binary HBP file.
+
+\textbf{For stream sediment,} request the daily budget, the stock left on the bed by size and origin, or the outlet series at ten-minute intervals. These optional CSV reports accompany the paired calculation. They can show whether a large load came from fresh erosion or from earlier deposits.
+
+\textbf{Before processing a large project}\quad Read a small output with the software you use downstream. Check dates, IDs, units and totals. A launcher must recognize the TOML version and both roles. A reader must understand the selected binary layout.
+
+\trace{RN-24. \refid{D075}, \refid{D089}, \refid{D090} and \refid{D091}. The \src{docs/user-guide.md}{user guide} lists all interchange tables and the options for running independent channels together.}
 
 \clearpage
 \section{Limitations and Decisions}
 
-The native examples establish reproducibility for these inputs. A separate
-five-year tile-drainage comparison produced 464.597 mm hourly-mode runoff
-in Rust and 405.399 mm in Fortran. On day 181 of 2017, the values were
-7.642 and 1.357 mm. The preparation changes left the Linux daily files
-unchanged. Users should check their own drainage and irrigation regimes.
-Pond routing and watershed chemistry are outside this candidate's scope.
-Review of the water residual, coverage and publication remains with the
-release owner.
+Choose a calculation that matches the question. For example, a study of stored sediment needs the paired hourly calculation, while a comparison with an older daily study may need the earlier transfer layout.
 
-\appendix
+\plot{reach}{The hourly supply describes the timing available at the hillside boundary. Ten-minute stream calculations subdivide it. They cannot recover a measured ten-minute rainfall record from a daily weather file.}
+
+\subsubsection*{Where the release applies}
+\textbf{Weather and timing.} Use continuous weather without breakpoint forcing. The 1.0.0 calculation can assign parts of an overnight event to the wrong calendar day. A major storm near midnight deserves a check across both dates. The later work on event continuity and HBP 2.2 belongs to the 1.1 series.
+
+\textbf{Irrigation.} Furrow runs require a single cropland section with positive ridge height and steady supply. Surge, cutback and contour furrow irrigation are outside this release. Sprinklers have their own schedule and controls.
+
+\textbf{Channels and ponds.} The watershed program supports parabolic channels with the MC4 routing method, a 600-second step and zero constant channel base inflow. Individual pond routines have library tests. The executable cannot route a connected pond project or watershed chemistry. Restarting begins with an empty loose bed. Suspended material does not persist between routing steps in 1.0.0.
+
+\subsubsection*{A limit on water accounting}
+The Grand Lake example balances sediment but shows a water difference of $-279.35$ m$^3$ on day one and $-280.04$ m$^3$ over the year. A later investigation traced nearly all of the first-day difference to how the model treated an average inflow rate at the ends of a time interval. The correction came after 1.0.0. Use this example to check the installation and the sediment reports. It cannot demonstrate a closed channel water balance.
+
+\textbf{Interpretation.} The local stream settings and optional nutrient treatments in the studies are examples. None establishes universal settings for another basin. The observed limitations of the flood and postharvest comparisons belong with any use of those results.
+
+\trace{RN-25 and RN-28. See \refid{D035}, \refid{D059}, \refid{D100} and \refid{L03}. Forest entry \rec{145} concerns a later correction. Subsequent changes, including the Cedar hillslope repair, are outside 1.0.0.}
+
+\clearpage
 \section{Symbols, Units and Interface Contracts}
 
-The hour index starts at midnight. A 600-second channel step is one
-sixth of an hour. The channel maximum is sampled on the routing grid.
-It can differ from a hillslope hourly mean. The sediment stock is dry
-mass per reach and class. The settling factor is nonnegative and the
-remobilization share lies between zero and one. Both are dimensionless.
-Requesting sediment reports changes which files are written.
+Water depth tells us how much rain or runoff a field received. Volume tells us how much water a stream received. Discharge adds the time it took to get there.
 
+\plot{units}{An illustrative hectare is 100 m by 100 m. A uniform 1 mm of runoff gives 10 cubic meters. Delivering it in ten minutes gives six times the mean rate of delivering it over an hour. Both examples assume steady flow during delivery.}
+
+\subsubsection*{Reading a report}
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}p{.22\linewidth}X@{}}
+\toprule
+\textbf{Quantity} & \textbf{How to interpret it}\\
+\midrule
+Water depth (mm) & Multiply by area in m$^2$ and divide by 1,000 for m$^3$. Sections can drain into each other. Adding their depths counts some water twice.\\
+Discharge (m$^3$/s) & Divide daily volume by 86,400 seconds for a daily mean. The hourly hillside peak uses the largest hourly volume divided by 3,600 seconds. The channel can report a peak within the day.\\
+Sediment (kg/m) & Multiply export per meter by the reporting width for kilograms. A metric ton is 1,000 kg. Detachment, deposition and export are separate quantities.\\
+Chemistry (kg/ha) & Multiply by local hectares for kilograms. For example, 2 kg N/ha on 3 ha gives 6 kg of nitrogen. Count tile and bottom losses from each contributing section separately.\\
+Inventory & A closing stock carries into the next calculation. Add daily transfers over a period and compare the starting and ending stocks. Never sum daily snow or soil water stocks as production.\\
+\bottomrule
+\end{tabularx}\par\endgroup
+
+\subsubsection*{Checking an account}
+For a channel reach and one sediment size, let $B$ be loose material on the bed at the start of a step, $D$ deposition and $R$ the amount lifted again, all in kg. With incoming mass $I$ and fresh erosion $E$, the step gives
+\[
+ B_{\rm end}=B+D-R,\qquad \text{mass leaving}=I+E+R-D.
+\]
+A transfer from the bed to the water reduces one stock while increasing the other. The two terms cancel when the whole reach is counted.
+
+\trace{See \refid{D062}, \refid{D096} and the \src{docs/run-files/v1/watershed.md}{watershed specification}. The daily average and the reported peak refer to different time intervals.}
+
+\clearpage
 \section{Implementation Traceability and Reproduction}
 
-Use the exact source in reference~\cite{source} and the candidate
-artifacts in reference~\cite{run}. From the source root, download run
-49728527931 with the GitHub CLI, keeping each target directory. Then run
-\texttt{python3 tools/compare\_candidates.py} with the download directory
-as its argument. The tool checks archive hashes, source and compiler
-identity before comparing numerical fields. The six role hashes are
-recorded in the companion manifest. Each archive uses two role names for its target's executable. The specific
-Fortran reference is revision \texttt{48e50aa} of WEPP-Forest.
+The model, run files and checks for this example are public. The original Forest program is needed only to repeat the historical comparison.
 
+\plot{scale}{Use the full source tree because the example refers to shared inputs. The watershed reads the pass produced by the hillslope. The two commands write a combined set of 19 Parquet tables.}
+
+\subsubsection*{Run the connected example}
+Use a fresh copy of \href{https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/122577e229dd88acdc4f02e86d008949a79e5936}{the 1.0.0 source}. From its top directory, run the following in a shell with Cargo installed. The native checks used Rust 1.92.0. Start with no existing example output files.
+
+{\small\begin{verbatim}
+cargo build --release --locked
+bin=target/release/wepp-forest-rs
+case=examples/run-files
+"$bin" hillslopes "$case/output" "$case/p1.run.toml"
+"$bin" watershed "$case/pw0.run.toml" "$case/output"
+head -2 "$case/output/sediment_budget.csv"
+\end{verbatim}}
+Look for one HBP file, 19 Parquet tables, an interchange manifest and three sediment CSVs. The first day exports 6,442.894 kg of sediment. The reported first-day water residual is $-279.35$ m$^3$. Annual outlet volume is 9,328.806 m$^3$. This is a synthetic storm used for repeatability.
+
+\subsubsection*{Check the program pair}
+The watershed name is \texttt{wepp\_forest\_rs\_261215}. The hillslope copy adds \texttt{\_hill}. Windows adds \texttt{.exe}. Each has a companion JSON file recording its role, target, source, control format and checksum. The command \texttt{capabilities --json} reports the interface. Check for TOML, run-file version 1 and the appropriate hillslope or watershed schema.
+
+Each native platform passed 456 tests. Three more required external fixtures. Linux passed 13 additional tool tests. The second example used for comparison, Delicate Game, produced 1,095 days, 957.2 mm of precipitation, 20.435 mm of lateral flow and no surface runoff.
+
+\trace{Native qualification~\cite{run}. The \src{tools/compare_candidates.py}{comparison script} uses Linux as its reference. The \src{examples/run-files/p1.run.toml}{hillslope} and \src{examples/run-files/pw0.run.toml}{watershed} controls specify the reports.}
+
+\clearpage
 \section{Document Provenance}
 
-Revision 0.1 covers the first 1.0.0 candidate series. The report is a
-draft for Roger Lew's review. No independent review or publication
-decision is recorded. The document revision can change without rebuilding
-the model.
+This retrospective describes version 1.0.0 as built. Later replays let us compare the original programs with additional evidence. Corrections in subsequent versions keep their own dates.
+
+\plot{versions}{The scientific model predates both implementations discussed here. The build identifier uses the source date, December 15, 2026. The native build job completed on December 16 UTC.}
+
+\subsubsection*{Identify the version}
+\textbf{Software.} WEPP-Forest 1.0.0, build 261215. Rust source revision\par
+\texttt{122577e229dd88acdc4f02e86d008949a79e5936}. The comparison uses the 261210 WQbeta6 revision 2 executables. The preceding Forest report is document revision 1.0. The report number and executable revision identify different things.
+
+\textbf{Executable checksums.} A SHA-256 checksum identifies an exact file. Both Rust role names on each platform have the same digest. The original Forest programs have separate digests.
+
+\begingroup\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Program} & \textbf{SHA-256 of the executable}\\
+\midrule
+Rust, GNU Linux & \texttt{d96050ce4f91fd5269df6bbd4e10a5ca8a4812ab3eef06d1e8f253b7980d49a6}\\
+Rust, Windows & \texttt{b3484823a02b07d5faee5125be7354cd2b77b36fe2ee9eb3bea0ab8ecc18728e}\\
+Rust, Apple Silicon & \texttt{5c3889e15ea7d5a38febd586c171d5d116124aa15c25d5600d83f1377df7d6ec}\\
+Beta, Linux hillside & \texttt{cee7ec692fd4b56a84959326d4c190a6da609ff11050f908a60fbbbaf6268eda}\\
+Beta, Linux basin & \texttt{9ff0f7b24adc62894299a27f892680a4d26b8e45ef8010f01f91461393626dab}\\
+\bottomrule
+\end{tabular}\par\endgroup
+
+\subsubsection*{Scientific basis and credit}
+USDA Agricultural Research Service, the National Soil Erosion Research Laboratory and collaborators developed WEPP. The port builds on the Forest work of Anurag Srivastava, Roger Lew and collaborators, including groundwater, baseflow and deep seepage. The water quality routines adapt work by Ryan McGehee and contributors, including earlier work by Reza Savabi and methods from SWAT. The project also adapts components from openWEPP.
+
+The scientific assessment draws on the completed validation studies in Appendix A. The software comparisons and figures received separate computational checks. The release owner approved this report. The original software, previous reports and their approval records remain unchanged.
+
+\trace{Source and attribution~\cite{source}. The Rust project uses AGPL version 3 only. Earlier contributions retain their terms. See \src{NOTICE}{notices} and \src{docs/attribution.md}{attribution}.}

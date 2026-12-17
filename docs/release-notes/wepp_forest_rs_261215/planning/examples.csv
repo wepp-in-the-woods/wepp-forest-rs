@@ -1,0 +1,17 @@
+case,ofe,year,julian_day,quantity,beta6,rust100
+furrow,1,1,150,irrigation_mm,40.54,40.261097
+furrow,1,1,154,irrigation_mm,35.72,36.20416
+furrow,1,1,160,irrigation_mm,38.65,39.102783
+furrow,1,1,169,irrigation_mm,0.00,40.159172
+furrow,1,1,170,irrigation_mm,41.00,0
+furrow,1,1,184,irrigation_mm,43.21,43.63885
+furrow,1,1,189,irrigation_mm,40.63,40.843338
+furrow,1,1,199,irrigation_mm,43.93,43.845543
+furrow,1,1,208,irrigation_mm,45.83,45.696457
+mccall,1,1,1,snow_water_mm,87.05,5.9
+mccall,1,4,142,snow_water_mm,3690.52,0
+mccall,1,4,143,snow_water_mm,3809.11,21.630064
+mccall,1,4,144,snow_water_mm,3752.54,0
+snow-50,1,1,1,snow_water_mm,2.95,5.8999996
+snow-100,1,1,1,snow_water_mm,5.90,5.8999996
+snow-200,1,1,1,snow_water_mm,11.80,5.8999996
