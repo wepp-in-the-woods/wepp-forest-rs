@@ -304,11 +304,13 @@ It excludes cutback, surge and contour irrigation. Furrow output adds
 `rain_runoff_mm`, `snow_runoff_mm` and `irrigation_runoff_mm` for
 the daily runoff partition, plus storage change, winter trace and tile
 flux for the water balance. **Furrow sediment yields remain unvalidated.**
-In the [late P2 replay](work-packages/20261216_midnight_acceptance/package.md#matched-furrow-experiments)
-the transient calculation increased predicted export from 20.24 to
-111.91 kg/m. The estimate depends strongly on shear during advance.
-Use paired flow and sediment observations before relying on absolute
-yields. See the [P2 comparisons](work-packages/20261213_hillslope_support/package.md#furrow-root-zone-precision).
+In the hillslope `.run.toml` file, under `[inputs.irrigation]`, leave
+`furrow_transport` out or set it to `"mixed"` for a single sediment
+pool per supply. Set it to `"spatial"` for experimental transport
+across 32 strips. The [P2 comparison](work-packages/20261216_science_110/package.md)
+gives 3.67 and 5.46 US short tons per acre respectively for the same
+irrigation. The field comparison does not validate either absolute
+yield. See the [P2 comparisons](work-packages/20261213_hillslope_support/package.md#furrow-root-zone-precision).
 
 ```sh
 p=diagnostics/hillslopes/management/release_audit

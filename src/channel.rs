@@ -1,4 +1,4 @@
-//! Parabolic fixed-parameter Muskingum–Cunge, Forest wshchr, chrqin, mann and chrstate.
+//! Parabolic causal Muskingum–Cunge, Forest wshchr, chrqin, mann and chrstate.
 use openwepp_climate_runtime_adapter::{
     SharedClimateDailyForcing, SharedNoBreakpointForcing as Day,
     build_forest_climate_runtime_request,
@@ -17,7 +17,7 @@ use wepp_forest_rs::continuous::channel_water::{
 };
 const N: usize = 144;
 const DT: f32 = 600.;
-const EPS: f32 = 1e-8;
+
 #[path = "channel_interval.rs"]
 mod interval;
 pub use interval::SedimentMode;
@@ -319,6 +319,124 @@ impl Sources {
     }
 }
 
+// Retain the one-day MC4 peak scale without inspecting a future boundary.
+// Monotone queue of (expiry step, inlet proxy in m³/s). Time advances
+// during recession as well as during supply, across report boundaries.
+#[derive(Default)]
+struct Reference {
+    step: u64,
+    peaks: std::collections::VecDeque<(u64, f32)>,
+}
+impl Reference {
+    fn next(&mut self, inlet: f32, prior: f32, empty: bool) -> f32 {
+        self.step += 1;
+        if empty {
+            self.peaks.clear();
+        }
+        while self.peaks.front().is_some_and(|p| p.0 <= self.step) {
+            self.peaks.pop_front();
+        }
+        if inlet == 0. {
+            // Keep the grid on which a free recession began.
+            return if empty { 0. } else { prior };
+        }
+        while self.peaks.back().is_some_and(|p| p.1 <= inlet) {
+            self.peaks.pop_back();
+        }
+        self.peaks.push_back((self.step + N as u64, inlet));
+        0.5 * self.peaks[0].1
+    }
+}
+
+struct McGrid {
+    n: usize,
+    dx: f32,
+    tk: f32,
+    cx: f32,
+    c0: f32,
+    c1: f32,
+    c2: f32,
+    c3: f32,
+}
+impl McGrid {
+    fn new(g: &Geometry, qref: f32, manning: &mut Manning) -> Self {
+        let y = manning.depth(g, qref);
+        let ck = g.celerity(qref, y);
+        // WSHCHR has room for 101 cells. At slower wave speeds the
+        // cap can force a spacing much longer than one step of travel.
+        const MAX_CELLS: usize = 101;
+        let ideal = g.length / if ck > 0. { DT * ck } else { 1. };
+        let n = ideal.clamp(1., MAX_CELLS as f32) as usize;
+        let dx = g.length / n as f32;
+        let (tk, cx) = if qref > 0. && ck > 0. {
+            let denominator = g.top_width(y) * ck * g.slope * dx;
+            let weight = if denominator.abs() > 1e-12 {
+                (0.5 * (1. - qref / denominator)).max(-10.)
+            } else {
+                0.
+            };
+            let k = dx / ck;
+            // When the cap prevents resolving the wave, enforce the
+            // Muskingum positivity condition 2KX <= dt. Otherwise an
+            // alternating front can cross all 101 cells in a single step.
+            let x = if ideal > MAX_CELLS as f32 {
+                weight.min(DT / (2. * k))
+            } else {
+                weight
+            };
+            (k, x)
+        } else {
+            (0., 0.)
+        };
+        let c0 = 1. / (2. * tk * (1. - cx) + DT);
+        let c1 = (DT - 2. * tk * cx) * c0;
+        let c2 = (DT + 2. * tk * cx) * c0;
+        let c3 = 1. - c1 - c2;
+        if std::env::var_os("WEPP_MC_TRACE").is_some() {
+            eprintln!(
+                "MC qref={qref} depth={y} focal={} width={} ck={ck} n={n} dx={dx} cx={cx} c0={c0} c1={c1} c2={c2} c3={c3}",
+                g.focal,
+                g.top_width(y)
+            );
+        }
+
+        Self {
+            n,
+            dx,
+            tk,
+            cx,
+            c0,
+            c1,
+            c2,
+            c3,
+        }
+    }
+
+    fn project(&self, nodes: &mut Vec<f32>, stock: f64) -> f32 {
+        // Preserve the boundary ordinates during interpolation. The signed
+        // difference from physical inventory is a uniform volume per length
+        // in this step only, as in the former day-boundary projection.
+        let n = self.n;
+        if nodes.len() != n + 1 {
+            let last = nodes.len() - 1;
+            *nodes = (0..=n)
+                .map(|j| {
+                    let x = j as f64 * last as f64 / n as f64;
+                    let i = x as usize;
+                    let w = x.fract();
+                    ((1. - w) * f64::from(nodes[i]) + w * f64::from(nodes[(i + 1).min(last)]))
+                        as f32
+                })
+                .collect();
+        }
+        let numerical = f64::from(self.tk)
+            * (f64::from(self.cx) * f64::from(nodes[0])
+                + nodes[1..n].iter().map(|&v| f64::from(v)).sum::<f64>()
+                + (1. - f64::from(self.cx)) * f64::from(nodes[n]));
+        (2. * f64::from(self.c0) * (stock - numerical) / n as f64) as f32
+    }
+}
+
 #[derive(Default)]
 struct Reach {
     interval: Option<Box<interval::WaterGrid>>,
@@ -326,12 +444,13 @@ struct Reach {
     nodes: Vec<f32>,
     prev_side: f32,
     prev_top: f32,
-    prev_peak: f32,
+    reference: Reference,
     prev_outlet: f32,
     prev_ref: f32,
     storage: f64,
     // Signed MC4 undershoot still to be recovered on the current grid (m³/s).
     undershoot: f64,
+    capped: bool,
 }
 impl Reach {
     #[cfg(test)]
@@ -419,113 +538,65 @@ impl Reach {
         } else {
             self.storage
         };
-        let mut qref = self.prev_peak.max(q0);
-        for i in 0..=N {
-            qref = qref.max(top[i]).max(top[i] + 0.5 * side[i]);
+
+        let mut out = [0.; N + 1];
+        let mut raw = [0.; N + 1];
+        out[0] = q0.max(0.);
+        let mut stock = initial;
+        let mut nodes = std::mem::take(&mut self.nodes);
+        if nodes.is_empty() {
+            nodes = vec![top[0], q0];
         }
-        qref *= 0.5;
-        if qref <= EPS
-            && self.prev_ref > qref
-            && (self.storage > 0. || self.nodes.iter().skip(1).any(|q| *q != 0.))
-        {
-            qref = self.prev_ref;
-        }
-        let changed = qref != self.prev_ref;
-        if qref > 0. {
-            self.prev_ref = qref;
-        }
-        let y = manning.depth(g, qref);
-        let ck = g.celerity(qref, y);
-        // WSHCHR has room for 101 cells. At slower wave speeds the
-        // cap can force a spacing much longer than one step of travel.
-        const MAX_CELLS: usize = 101;
-        let ideal = g.length / if ck > 0. { DT * ck } else { 1. };
-        let n = ideal.clamp(1., MAX_CELLS as f32) as usize;
-        let dx = g.length / n as f32;
-        let (tk, cx) = if qref > 0. && ck > 0. {
-            let denominator = g.top_width(y) * ck * g.slope * dx;
-            let weight = if denominator.abs() > 1e-12 {
-                (0.5 * (1. - qref / denominator)).max(-10.)
+        let dt = f64::from(DT);
+        let mut grid = McGrid::new(g, self.prev_ref, manning);
+        let mut min_c = 1_f32;
+        for t in 1..=N {
+            let empty = stock == 0. && out[t - 1] == 0.;
+            if empty {
+                nodes.fill(0.);
+                self.undershoot = 0.;
+            }
+            let inlet = (top[t] + 0.5 * side[t]).max(if start == 0 && t == 1 { q0 } else { 0. });
+            let qref = self.reference.next(inlet, self.prev_ref, empty);
+            let changed = qref != self.prev_ref;
+            if changed {
+                grid = McGrid::new(g, qref, manning);
+                self.prev_ref = qref;
+            }
+            let McGrid {
+                n,
+                dx,
+                c0,
+                c1,
+                c2,
+                c3,
+                ..
+            } = grid;
+            let unresolved = stock > 0. && nodes.iter().all(|&q| q == 0.);
+            // A positive crest above the water budget was never delivered.
+            // Reusing it in the raw profile can create a false undershoot
+            // that withholds an entire day of subsequent inflow. Project
+            // the physical stock from the accepted boundary at the next step.
+            let capped = std::mem::take(&mut self.capped);
+            if capped {
+                *nodes.last_mut().unwrap() = out[t - 1];
+            }
+            let remap = if capped || changed || nodes.len() != n + 1 || unresolved {
+                self.undershoot = 0.;
+                grid.project(&mut nodes, stock)
             } else {
                 0.
             };
-            let k = dx / ck;
-            // When the cap prevents resolving the wave, enforce the
-            // Muskingum positivity condition 2KX <= dt. Otherwise an
-            // alternating front can cross all 101 cells in a single step.
-            let x = if ideal > MAX_CELLS as f32 {
-                weight.min(DT / (2. * k))
-            } else {
-                weight
-            };
-            (k, x)
-        } else {
-            (0., 0.)
-        };
-        let c0 = 1. / (2. * tk * (1. - cx) + DT);
-        let c1 = (DT - 2. * tk * cx) * c0;
-        let c2 = (DT + 2. * tk * cx) * c0;
-        let c3 = 1. - c1 - c2;
-        if std::env::var_os("WEPP_MC_TRACE").is_some() {
-            eprintln!(
-                "MC qref={qref} depth={y} focal={} width={} ck={ck} n={n} dx={dx} cx={cx} c0={c0} c1={c1} c2={c2} c3={c3}",
-                g.focal,
-                g.top_width(y)
-            );
-        }
-        let mut nodes = vec![0.; n + 1];
-        for (j, v) in nodes.iter_mut().enumerate() {
-            *v = if start == 0 {
-                top[0] + (q0 - top[0]) * j as f32 / n as f32
-            } else {
-                let x = j as f64 * (self.nodes.len() - 1) as f64 / n as f64;
-                let i = x as usize;
-                let w = x.fract();
-                ((1. - w) * f64::from(self.nodes[i])
-                    + w * f64::from(self.nodes[(i + 1).min(self.nodes.len() - 1)]))
-                    as f32
-            };
-        }
-        nodes[0] = top[0];
-        let opening_nodes = nodes.clone();
-        // A new K, X or spacing changes numerical storage for the same
-        // ordinates. Project the carried volume onto the new cells as
-        // equal volumes per unit length at the opening step. Keep both
-        // shared endpoint rates untouched.
-        let numerical = |q: &[f32]| {
-            f64::from(tk)
-                * (f64::from(cx) * f64::from(q[0])
-                    + q[1..n].iter().map(|&v| f64::from(v)).sum::<f64>()
-                    + (1. - f64::from(cx)) * f64::from(q[n]))
-        };
-        let regrid = if changed || nodes.iter().all(|v| *v == 0.) {
-            initial - numerical(&nodes)
-        } else {
-            0.
-        };
-        let remap = (2. * f64::from(c0) * regrid / n as f64) as f32;
-        let mut out = [0.; N + 1];
-        out[0] = q0.max(0.);
-        for t in 1..=N {
-            let lateral = side[t] / g.length;
-            let old_inlet = nodes[0];
-            nodes[0] = top[t];
-            // WSHCHR only advances an empty MC4 interior when there is
-            // incoming water. Withdrawing lateral flow from dry nodes
-            // would create an artificial negative profile before the storm.
-            if top[t - 1].max(top[t]).max(out[t - 1]) <= 0.
-                && lateral <= 0.
-                && (t != 1 || remap == 0.)
-                && nodes[1..].iter().all(|&q| q == 0.)
-            {
-                continue;
+            if qref > 0. {
+                min_c = min_c.min(c1).min(c2).min(c3);
             }
-            let c4 = 2. * lateral * dx * DT * c0 + if t == 1 { remap } else { 0. };
-            let mut old = old_inlet;
+            let lateral = side[t] / g.length;
+            let mut old = nodes[0];
+            nodes[0] = top[t];
+            let c4 = 2. * lateral * dx * DT * c0 + remap;
             for j in 1..=n {
-                // C1 and C2 integrate two ordinates by the trapezoid.
-                // Replace only their volume term with the actual interval
-                // integral, retaining the KX boundary-storage difference.
+                // Keep the KX boundary-storage difference but use the
+                // supplied interval integral in the first cell.
                 let correction = if j == 1 {
                     2. * DT * c0 * (head_mean[t] - 0.5 * (old + nodes[0]))
                 } else {
@@ -535,45 +606,27 @@ impl Reach {
                 old = nodes[j];
                 nodes[j] = v;
             }
-            out[t] = nodes[n];
-        }
-        let raw_store = numerical(&nodes) + initial - numerical(&opening_nodes) - regrid;
-        if !raw_store.is_finite() || out.iter().any(|q| !q.is_finite()) {
-            return Err("nonfinite raw MC4 storage or outlet discharge".into());
-        }
-        if let Some(grid) = &mut self.interval {
-            grid.record(
-                head_mean,
-                side,
-                &out,
-                c1.min(c2).min(c3),
-                SourceSampling::IntervalAverage,
-            );
-        }
-        // Forest MC4OUT rescales all positive ordinates on a date.
-        // That lets a late undershoot change already delivered water.
-        // Offset only subsequent positives, including across midnight.
-        // A grid projection already accounts for the entire raw/accepted
-        // difference via the carried physical volume.
-        if regrid != 0. || changed {
-            self.undershoot = 0.;
-        }
-        for q in &mut out[1..] {
-            let signed = f64::from(*q) + self.undershoot;
+            if nodes.iter().any(|q| !q.is_finite()) {
+                return Err("nonfinite raw MC4 profile".into());
+            }
+            raw[t] = nodes[n];
+            let signed = f64::from(raw[t]) + self.undershoot;
             self.undershoot = signed.min(0.);
-            *q = signed.max(0.) as f32;
-        }
-        // Accept only discharge supported by water already present. Reserve
-        // the second half of each ordinate for the next interval, including
-        // step 144. Neither raw nodes nor tomorrow's input are a water stock.
-        let dt = f64::from(DT);
-        let mut stock = initial;
-        for t in 1..=N {
+            out[t] = signed.max(0.) as f32;
+            // Reserve the shared endpoint's second half before advancing
+            // the grid, so a change in reference uses only accepted stock.
             let supplied = amounts[t - 1] + exchange[t - 1];
             let available = stock + supplied - 0.5 * dt * f64::from(out[t - 1]);
             let max_rate = (available / dt).max(0.);
+            // If every per-cell projection underflows, the combined
+            // volume can still fund a whole shared endpoint. Retain any
+            // fraction too small for that endpoint in the f64 ledger.
+            if unresolved && remap == 0. && supplied == 0. && available > 0. {
+                out[t] = max_rate as f32;
+            }
             if f64::from(out[t]) > max_rate {
                 out[t] = max_rate as f32;
+                self.capped = true;
                 if f64::from(out[t]) > max_rate {
                     out[t] = out[t].next_down();
                 }
@@ -585,6 +638,15 @@ impl Reach {
                 grid.storage[t - 1] = stock;
             }
         }
+        if let Some(grid) = &mut self.interval {
+            grid.record(
+                head_mean,
+                side,
+                &raw,
+                min_c,
+                SourceSampling::IntervalAverage,
+            );
+        }
         self.storage = stock;
         let volume = (f64::from(DT)
             * (out[1..].iter().map(|&v| f64::from(v)).sum::<f64>()
@@ -594,7 +656,7 @@ impl Reach {
         self.prev_top = top[N];
         self.prev_side = side[N];
         self.prev_outlet = out[N];
-        self.prev_peak = out[1..].iter().copied().fold(0., f32::max);
+
         Ok((out, volume, (self.storage - initial) as f32))
     }
 }
@@ -2174,7 +2236,9 @@ mod tests {
                     (131.70357, 712.0399),
                 ],
                 2.48,
-                1797.2936,
+                // The inlet peak now excludes yesterday's downstream
+                // peak. The former 1797.2936 m³ drew down the profile.
+                1794.6033,
             ),
         ] {
             let hills = inflows.map(|(lateral, base)| Hill {
@@ -2193,7 +2257,15 @@ mod tests {
             }
             if loss == 2.48 {
                 let first = out.iter().position(|&q| q >= 0.02075).unwrap();
-                assert_eq!(first * 600, 600);
+                assert_eq!(first * 600, 1800);
+                // The reference for a uniform day is half the admitted
+                // head plus one quarter of lateral discharge. Check
+                // equilibrium against the independent net daily flux.
+                let up = hills[2].slow();
+                let gross = today + loss;
+                let reference = 0.25 * (gross + up) * (today / gross) / 86400.;
+                assert!((r.prev_ref - reference).abs() <= 4. * f32::EPSILON * reference);
+                assert!((out[N] * 86400. - today).abs() < N as f32 * f32::EPSILON * today);
             }
         }
     }

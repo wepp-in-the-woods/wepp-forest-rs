@@ -1,6 +1,7 @@
 # Validate absolute furrow sediment yields
 
-**State** `concept` · Deferred 2026-12-16 pending paired flow and sediment observations.
+**Promoted to [1.1.0 science review](../work-packages/20261216_science_110/package.md).**
+The original question and proposed checks follow.
 
 ## Question and evidence
 

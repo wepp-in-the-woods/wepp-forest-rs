@@ -74,11 +74,26 @@ struct Crossing {
 }
 
 #[derive(Default, Clone, Debug, PartialEq)]
+struct FurrowProfile {
+    water: [f64; CELLS], // retained volume / total plane area (m)
+    loads: [Load; CELLS],
+}
+impl FurrowProfile {
+    fn inventory(&self) -> Classes {
+        let mut mass = [0.; 5];
+        for load in &self.loads {
+            add(&mut mass, load.classes());
+        }
+        mass
+    }
+}
+
+#[derive(Default, Clone, Debug, PartialEq)]
 pub(crate) struct State {
     mobile: [Load; CELLS],
     // Distinct hydraulic advances can overlap. Never flush material from
     // a later application before that advance reaches the toe.
-    furrows: std::collections::BTreeMap<usize, Load>,
+    furrows: std::collections::BTreeMap<usize, FurrowProfile>,
     // Deposits are final soil additions as in hillslope SLOSS. There is
     // no separate erodible channel bed or remobilization debit here.
     bed: Classes,
@@ -88,7 +103,11 @@ pub(crate) struct State {
 impl State {
     fn inventory(&self) -> Load {
         let mut sum = Load::default();
-        for x in self.mobile.iter().chain(self.furrows.values()) {
+        for x in self
+            .mobile
+            .iter()
+            .chain(self.furrows.values().flat_map(|r| &r.loads))
+        {
             sum.mix(x);
         }
         sum
@@ -418,7 +437,7 @@ impl State {
         Ok((budget, moving))
     }
 
-    fn furrow(
+    fn mixed_furrow(
         &mut self,
         p: &Physics,
         s: &Interval,
@@ -427,7 +446,7 @@ impl State {
         exchange: &mut Exchange,
         gross: &mut [f64; 2],
     ) -> Result<Budget, String> {
-        let stock = self.furrows.entry(s.source_day).or_default();
+        let stock = &mut self.furrows.entry(s.source_day).or_default().loads[0];
         let opening = stock.classes();
         let mut b = Budget::default();
         // FURRUN supplies only the end discharges. Integrate a linear
@@ -453,6 +472,88 @@ impl State {
         b.exported = out.classes();
         b.check(opening, stock.classes(), 2 + stock.0.len() + out.0.len())?;
         if stock.0.is_empty() {
+            self.furrows.remove(&s.source_day);
+        }
+        exchange.exported.mix(&out);
+        add(&mut self.bed, b.deposited);
+        Ok(b)
+    }
+
+    fn spatial_furrow(
+        &mut self,
+        p: &Physics,
+        s: &Interval,
+        source: Source,
+        width: f64,
+        exchange: &mut Exchange,
+        gross: &mut [[f64; 2]],
+    ) -> Result<Budget, String> {
+        let profile = self.furrows.entry(s.source_day).or_default();
+        let opening = profile.inventory();
+        let mut b = Budget::default();
+        let mut out = Load::default();
+        // Allocate infiltration and closing water by wet area. Each
+        // withdrawal is limited by the water reaching that strip. Pass
+        // unmet demand down the profile, never borrow from the toe.
+        let mut remaining = s.entry + s.closing;
+        let retained = if remaining > 0. {
+            s.closing / remaining
+        } else {
+            0.
+        };
+        let area = s.wet.iter().sum::<f64>();
+        if area == 0. && (s.closing > 0. || s.outlet > 0.) {
+            return Err("mobile furrow water outside the wetted profile".into());
+        }
+        let mut face = s.head;
+        let mut carry = 0.;
+        let last = (0..CELLS)
+            .rfind(|&i| s.wet[i] > 0. || profile.water[i] > 0.)
+            .unwrap_or(0);
+        for i in 0..=last {
+            let supply = face + profile.water[i];
+            let demand = if i == last {
+                remaining
+            } else {
+                carry + (s.entry + s.closing) * s.wet[i] / area
+            };
+            let used = demand.min(supply).min(remaining);
+            carry = demand - used;
+            remaining -= used;
+            profile.water[i] = used * retained;
+            let leaving = if i == last { s.outlet } else { supply - used };
+            let mobile = leaving + profile.water[i];
+            let stock = &mut profile.loads[i];
+            stock.mix(&out);
+            let contact = Contact {
+                area: p.area * s.wet[i],
+                slope: p.slopes[i],
+                q: 0.5 * (face + leaving) * p.area / s.dt,
+                dt: s.dt,
+                rain_rate: 0.,
+                water: Strip {
+                    spill: 0.,
+                    mobile,
+                    out: leaving,
+                },
+                volume: mobile * p.area,
+            };
+            out = p
+                .cell(
+                    contact,
+                    width,
+                    stock,
+                    source,
+                    &mut b,
+                    exchange,
+                    &mut gross[i],
+                )
+                .map_err(|e| e.to_string())?;
+            face = leaving;
+        }
+        b.exported = out.classes();
+        b.check(opening, profile.inventory(), CELLS + out.0.len())?;
+        if s.closing == 0. {
             self.furrows.remove(&s.source_day);
         }
         exchange.exported.mix(&out);
@@ -545,7 +646,8 @@ impl Chain {
         }
         let (mobile, pending, _) = state.stocks();
         self.opening_kg += total(mobile) + total(pending);
-        self.updates += CELLS * (1 + history.steps.len()) + history.furrow.len();
+        self.updates += CELLS * (1 + history.steps.len())
+            + history.furrow.len() * if history.spatial_furrow { CELLS } else { 1 };
         let due = state.receive(std::mem::take(&mut self.departing));
         // The water solver combines simultaneous midnight direct and
         // return volumes into one opening intake. Check every subsequent
@@ -585,7 +687,8 @@ impl Chain {
         let mut next = 0;
         let mut steps = history.steps.iter().peekable();
         let mut tails = history.furrow.iter().peekable();
-        let mut furrow_gross = [0.; 2];
+
+        let mut mixed_gross = [0.; 2];
         let mut daily = Budget::default();
         let mut peak_shear = 0_f64;
         let mut intensity = 0.;
@@ -647,14 +750,25 @@ impl Chain {
             }
             while let Some(step) = tails.next_if(|s| s.end <= end) {
                 count += 1;
-                let b = state.furrow(
-                    &p,
-                    step,
-                    source,
-                    width.into(),
-                    &mut self.exchange,
-                    &mut furrow_gross,
-                )?;
+                let b = if history.spatial_furrow {
+                    state.spatial_furrow(
+                        &p,
+                        step,
+                        source,
+                        width.into(),
+                        &mut self.exchange,
+                        &mut gross,
+                    )?
+                } else {
+                    state.mixed_furrow(
+                        &p,
+                        step,
+                        source,
+                        width.into(),
+                        &mut self.exchange,
+                        &mut mixed_gross,
+                    )?
+                };
                 record_departure(
                     arrivals,
                     step.end,
@@ -750,10 +864,10 @@ impl Chain {
         if next != due.len() || steps.next().is_some() || tails.next().is_some() {
             return Err("unconsumed sediment interval".into());
         }
-        if !history.furrow.is_empty() {
+        if !history.furrow.is_empty() && !history.spatial_furrow {
             for x in &mut gross {
-                x[0] += furrow_gross[0] / CELLS as f64;
-                x[1] += furrow_gross[1] / CELLS as f64;
+                x[0] += mixed_gross[0] / CELLS as f64;
+                x[1] += mixed_gross[1] / CELLS as f64;
             }
         }
         self.exchange.closing = state.inventory();

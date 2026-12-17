@@ -2,6 +2,7 @@
 //! kostia.for, furadv.for, depirr.for, furrec.for, furlea.for and furrun.for.
 //! Lengths in m, times in s, discharge in m³/s per furrow.
 use super::portable::{log, pow};
+use super::wave::CELLS;
 use crate::infiltration::cumulative_infiltration_m;
 
 const N: usize = 30;
@@ -685,6 +686,7 @@ pub(super) struct Interval {
     pub outlet: f64,
     pub closing: f64,
     pub wetted_fraction: f64,
+    pub wet: [f64; CELLS], // fraction of whole plan area per strip
 }
 
 impl Tail {
@@ -711,6 +713,7 @@ impl Tail {
         } else {
             self.runoff * ((end - start) / (self.end - self.arrival))
         };
+        let (wetted_fraction, wet) = self.wet_areas(start, end);
         Interval {
             source_day: self.source_day,
             end: end - origin,
@@ -719,21 +722,40 @@ impl Tail {
             entry: j - i,
             outlet,
             closing,
-            // Integrate wet time at the FURADV/FURREC nodes using
-            // trapezoids in distance. The analytical control is uniform.
-            wetted_fraction: self.outline.as_ref().map_or(1., |nodes| {
-                let wet = |(_, a, b): (f32, f32, f32)| {
-                    (end.min(b.into()) - start.max(a.into())).max(0.) / (end - start)
-                };
-                nodes
-                    .windows(2)
-                    .map(|pair| {
-                        let [a, b] = [pair[0], pair[1]];
-                        (f64::from(b.0) - f64::from(a.0)) * (wet(a) + wet(b)) * 0.5
-                    })
-                    .sum()
-            }),
+            wetted_fraction,
+            wet,
         }
+    }
+
+    // Integrate the piecewise linear FURADV/FURREC wet-time fractions
+    // exactly over each erosion strip. Their sum is the original
+    // trapezoidal integral over the wetted length.
+    fn wet_areas(&self, start: f64, end: f64) -> (f64, [f64; CELLS]) {
+        let Some(nodes) = &self.outline else {
+            return (1., [1. / CELLS as f64; CELLS]);
+        };
+        let wet = |(_, a, b): (f32, f32, f32)| {
+            (end.min(b.into()) - start.max(a.into())).max(0.) / (end - start)
+        };
+        let mut area = [0.; CELLS];
+        let mut total = 0.;
+        for pair in nodes.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let (x, y) = (f64::from(a.0), f64::from(b.0));
+            // Preserve the original integration order for mixed runs.
+            total += (y - x) * (wet(a) + wet(b)) * 0.5;
+            let first = (x * CELLS as f64) as usize;
+            for (i, value) in area.iter_mut().enumerate().skip(first) {
+                let lo = x.max(i as f64 / CELLS as f64);
+                let hi = y.min((i + 1) as f64 / CELLS as f64);
+                if hi <= lo {
+                    break;
+                }
+                let r = ((lo + hi) * 0.5 - x) / (y - x);
+                *value += (hi - lo) * ((1. - r) * wet(a) + r * wet(b));
+            }
+        }
+        (total, area)
     }
 }
 

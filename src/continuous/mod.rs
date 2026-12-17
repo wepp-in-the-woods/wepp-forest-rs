@@ -295,6 +295,15 @@ fn simulate(
     let years = run.years as usize;
     let hourly_balance = run.water_balance == Balance::Hourly;
     let i = &run.inputs;
+    let spatial_furrow = i
+        .irrigation
+        .as_ref()
+        .is_some_and(|ir| ir.furrow_transport == Some(runfile::FurrowTransport::Spatial));
+    if spatial_furrow {
+        eprintln!(
+            "Experimental spatial furrow transport. Absolute sediment yields are unvalidated."
+        );
+    }
     let cli = &i.climate;
     let irrigated = i.irrigation.is_some();
     let (fixed, depletion, furrows) = i.irrigation.as_ref().map_or((None, None, false), |s| {
@@ -1583,6 +1592,7 @@ fn simulate(
             if furrow_day {
                 let h = history.get_or_insert_with(Default::default);
                 h.area_m2 = f64::from(area);
+                h.spatial_furrow = spatial_furrow;
                 h.furrow = tail;
             }
             if (transfer.routed || furrow_day || application.depth > 0.)

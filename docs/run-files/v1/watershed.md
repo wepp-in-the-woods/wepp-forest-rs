@@ -69,10 +69,11 @@ explicit interval amounts. The outlet hydrograph uses shared endpoint
 rates, so its first and last ordinates each contribute 300 s of discharge
 to the daily volume. A cold reach has no stored hillslope inflow.
 
-MC4 uses the full day's inlet rates to select routing coefficients.
-A later pulse can therefore change earlier discharge even when the cell
-count stays fixed. See the [two-pulse test](../../work-packages/20261216_midnight_review/package.md#a-future-pulse-changes-earlier-discharge)
-when interpreting travel times.
+MC4 updates the routing coefficients using the previous 24 hours of
+admitted input through the current step. During free recession the last
+reference remains in effect. A fully drained reach starts fresh.
+See the [two-pulse test](../../work-packages/20261216_science_110/package.md#mc4-discharge-before-a-later-pulse).
+A daily reconstruction cannot recover the original arrival times.
 
 ## Tune sediment exchange
 

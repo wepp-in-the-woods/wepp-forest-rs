@@ -126,7 +126,17 @@ For irrigation add the following table. Choose `"sprinkler"` or `"furrow"`. Give
 system = "furrow"
 fixed = "furrow.fix"
 depletion = "furrow.dep"
+furrow_transport = "mixed"
 ```
+
+In 1.1.0, `furrow_transport` is optional and valid only with
+`system = "furrow"`. Omit it or use `"mixed"` to mix sediment in one
+pool per active application. Use `"spatial"` for experimental transport
+through 32 strips with local discharge and grade. Both methods use the
+same water history and carry the suspended load across midnight.
+[The P2 comparison](../../work-packages/20261216_science_110/package.md)
+shows how strongly estimates can differ. Older readers require omitting
+the key. No positional irrigation input or command-line option changes.
 
 Sprinklers start at midnight. An accepted request continues at the specified
 rate until the requested depth is delivered. For example, 20 mm at 10⁻⁷ m/s

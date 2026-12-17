@@ -1,6 +1,7 @@
 # MC4 routing and the daily reference flow
 
-**Concept · 16 December 2026** · [Tracker](TRACKER.md) · [Independent review](../work-packages/20261216_midnight_review/package.md#a-future-pulse-changes-earlier-discharge)
+**Promoted to [1.1.0 science review](../work-packages/20261216_science_110/package.md).**
+The original question and proposed checks follow.
 
 ## Motivation and governing calculation
 
