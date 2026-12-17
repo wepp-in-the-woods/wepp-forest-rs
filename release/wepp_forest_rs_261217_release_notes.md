@@ -1,6 +1,8 @@
 # WEPP-Forest 1.1.1 release notes
 
-**Candidate 261217, built 2026-12-17 UTC.** [Approved report revision 1.1](../docs/release-notes/wepp_forest_rs_261217/wepp_forest_rs_261217_release-notes-r1.1.pdf) adds the Cedar repair on page 12 and calibration results on pages 13–15. The [approved 1.1.0 report](../docs/release-notes/wepp_forest_rs_261216/README.md) remains unchanged. Binaries remain unpublished.
+**[Release 261217](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261217), built 2026-12-17 UTC.** Download the [matching source archive](https://github.com/wepp-in-the-woods/wepp-forest-rs/archive/995f11f9765b94e21a9133ca19d907532b3684c9.tar.gz) and follow the [build instructions](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/995f11f9765b94e21a9133ca19d907532b3684c9/release/README.md#native-build-and-comparison).
+
+[Approved report revision 1.1](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/5c2e17a2a5e4c46f0c48243938b78ec068b41664/docs/release-notes/wepp_forest_rs_261217/wepp_forest_rs_261217_release-notes-r1.1.pdf) adds the Cedar repair on page 12 and calibration results on pages 13–15. The [approved 1.1.0 report](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/5c2e17a2a5e4c46f0c48243938b78ec068b41664/docs/release-notes/wepp_forest_rs_261216/README.md) remains unchanged. The PDF records the status at report approval, before binary distribution.
 
 ## Executive summary
 
@@ -8,8 +10,8 @@ Version 1.1.1 lets hillslopes finish when the model computes a very small positi
 
 ## Highlights
 
-- [Cedar hillslope 298](../docs/work-packages/20261216_blackwood_cedar_110/cedar-298.md) stopped in 1.1.0 on 26 November 1990. With 1.1.1 the same crop coefficient trial finishes December 2003.
-- [Blackwood and Cedar](../docs/work-packages/20261216_blackwood_cedar_110/package.md) have additional calibration potential. The highest scoring Blackwood trial overpredicts winter volume by 80%. At Cedar the smaller conductivity reduction recovers most of the flow improvement with a smaller increase in predicted sediment. These sensitivity runs leave defaults unchanged.
+- [Cedar hillslope 298](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/5c2e17a2a5e4c46f0c48243938b78ec068b41664/docs/work-packages/20261216_blackwood_cedar_110/cedar-298.md) stopped in 1.1.0 on 26 November 1990. With 1.1.1 the same crop coefficient trial finishes December 2003.
+- [Blackwood and Cedar](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/5c2e17a2a5e4c46f0c48243938b78ec068b41664/docs/work-packages/20261216_blackwood_cedar_110/package.md) have additional calibration potential. The highest scoring Blackwood trial overpredicts winter volume by 80%. At Cedar the smaller conductivity reduction recovers most of the flow improvement with a smaller increase in predicted sediment. These sensitivity runs leave defaults unchanged.
 
 ## Scientific basis
 
@@ -27,15 +29,15 @@ The extracted Linux pair reproduced all 8,766 outlet days for the previously blo
 
 Both native Forest and Rust report zero sediment at the affected element on the failure date. The 24-year totals differ substantially, including on a neighboring control unchanged by this patch. Keep absolute sediment yield under review. Historical agricultural date and tile drainage discrepancies also remain open.
 
-To roll back, restore the [1.1.0 pair](wepp_forest_rs_261216_release_notes.md), matching metadata, inputs, passes and output directory together. The prior pair can reproduce the stop. Preserve the 1.1.1 results separately.
+To roll back, restore the [1.1.0 pair](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/5c2e17a2a5e4c46f0c48243938b78ec068b41664/release/wepp_forest_rs_261216_release_notes.md), matching metadata, inputs, passes and output directory together. The prior pair can reproduce the stop. Preserve the 1.1.1 results separately.
 
 ## Operational guidance
 
-Use the matching hillslope and watershed executables from the same target. The TOML v1 schema, mixed furrow default and HBP 2.2 contract are unchanged from 1.1.0. For upgrades from 1.0.0, regenerate timed passes from the first date and verify downstream reader support. The packaged Python 3.12 reader still needs a separate refresh for HBP 2.2.
+Check the downloaded archive against [SHA256SUMS](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/download/wepp_forest_rs_261217/SHA256SUMS). Use the matching hillslope and watershed executables from the same target. The TOML v1 schema, mixed furrow default and HBP 2.2 contract are unchanged from 1.1.0. For upgrades from 1.0.0, regenerate timed passes from the first date and verify downstream reader support. The packaged Python 3.12 reader still needs a separate refresh for HBP 2.2.
 
 ## Provenance and references
 
-Source [build/1.1.1](https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/995f11f9765b94e21a9133ca19d907532b3684c9) at `995f11f9765b94e21a9133ca19d907532b3684c9`, Rust 1.92.0. The executable package is 1.1.1. All three supporting crates remain 1.0.0. Each digest covers both role names on that target. See the [archive checksums](../docs/release-notes/wepp_forest_rs_261217/archive-sha256.txt) and [report manifest](../docs/release-notes/wepp_forest_rs_261217/publication-manifest.json).
+Source [build/1.1.1](https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/995f11f9765b94e21a9133ca19d907532b3684c9) at `995f11f9765b94e21a9133ca19d907532b3684c9`, Rust 1.92.0. The executable package is 1.1.1. All three supporting crates remain 1.0.0. Each digest covers both role names on that target. See the [candidate archive checksums](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/5c2e17a2a5e4c46f0c48243938b78ec068b41664/docs/release-notes/wepp_forest_rs_261217/archive-sha256.txt) and [report manifest](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/5c2e17a2a5e4c46f0c48243938b78ec068b41664/docs/release-notes/wepp_forest_rs_261217/publication-manifest.json).
 
 | Platform | Target | SHA-256 |
 | --- | --- | --- |
