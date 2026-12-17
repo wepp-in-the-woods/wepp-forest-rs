@@ -1,0 +1,47 @@
+name: CI
+on:
+  pull_request:
+    # Some Rust tests read fixtures in docs/work-packages. Keep those in scope.
+    paths: &tested_paths
+      - '**'
+      - '!**/*.md'
+      - '!docs/**/*.pdf'
+      - '!docs/**/*.png'
+      - '!docs/release-notes/wepp_forest_rs_*/**'
+      - 'docs/release-checklist.md'
+      - 'release/_release_notes_template.md'
+  push:
+    branches: [main]
+    paths: *tested_paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: 1.92.0
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt
+      - run: cargo fmt --all -- --check
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: linux-tests
+      - run: cargo test --workspace --locked --no-fail-fast
+      - name: Run Python tests with the CLI built by Cargo integration tests
+        run: WEPP_FOREST_TEST_BIN="$PWD/target/debug/wepp-forest-rs" python -m unittest discover -s tools
