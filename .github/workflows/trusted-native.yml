@@ -1,0 +1,73 @@
+name: Admin native check
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Isolated native runner
+        type: choice
+        required: true
+        options:
+          - aarch64-apple-darwin
+          - x86_64-pc-windows-msvc
+          - x86_64-unknown-linux-gnu
+
+permissions:
+  contents: read
+
+jobs:
+  authorize:
+    if: >-
+      github.repository == 'wepp-in-the-woods/wepp-forest-rs' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      target: ${{ steps.check.outputs.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/authorize_native.py
+          sparse-checkout-cone-mode: false
+      - id: check
+        name: Check repository admin permission before allocating a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENABLED: ${{ vars.WEPP_SELF_HOSTED_ENABLED }}
+          REQUESTED_TARGET: ${{ inputs.target }}
+        run: python3 -I tools/authorize_native.py
+
+  native:
+    needs: authorize
+    # A partial rerun can reuse a successful authorization job.
+    if: >-
+      needs.authorize.result == 'success' && needs.authorize.outputs.target != '' &&
+      github.run_attempt == '1' && github.actor == github.triggering_actor &&
+      vars.WEPP_SELF_HOSTED_ENABLED == 'true'
+    runs-on:
+      group: wepp-forest-native
+      labels: ${{ needs.authorize.outputs.target }}
+    timeout-minutes: 45
+    env:
+      TARGET: ${{ needs.authorize.outputs.target }}
+      RUSTUP_TOOLCHAIN: 1.92.0
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the native toolchain and test the approved commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          rustc -vV | tr -d '\r' | grep -Fx "host: $TARGET"
+          cargo test --workspace --locked --no-fail-fast --target "$TARGET"
+          cargo build --release --locked --target "$TARGET"

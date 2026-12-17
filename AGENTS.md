@@ -6,6 +6,13 @@ Land working translations even while their callers are under construction. Descr
 
 Build with Cargo. The sample and the side-by-side replay command are in README.md.
 
+## Development infrastructure
+
+Read [development infrastructure](docs/dev-infrastructure.md) before using
+a build host, registering a runner or changing CI. Keep pull requests on
+GitHub-hosted runners. Self-hosted checks require a fresh repository-admin
+dispatch from protected `main` and an isolated runner.
+
 ## Release notes
 
 Follow the [release checklist](docs/release-checklist.md). Update the
