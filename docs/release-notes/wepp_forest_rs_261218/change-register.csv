@@ -1,0 +1,6 @@
+change_id,source_range_or_origin,domains,change_summary,report_section,implementation_status,evidence_ids,publication_disposition,omission_or_grouping_rationale
+RN-01,ba5e131 f8b3a71 ee1f99c 2ac95a9 f391839,hydrology and erosion,Separate aligned clock and event activity,4,manual,docs/subhourly.md,reported,Scratch instrumentation only
+RN-02,9ed4cb3 2ac95a9 f391839,weather and management,Paired controls including generated breakpoints,4 and 5,manual,20261217_peakflow_suite/package.md,reported,No automated replay
+RN-03,fc5e2e5 6b2df1c e1ec5a8 b04f4b2 8f8d127,numerical evaluation,Compare candidate families and two resolutions,5 and 6,manual,20261217_peakflow_suite/candidates.md,reported,Alternative implementations remain on local refs
+RN-04,7fd2f9f edb71d3,hydrology and reporting,Estimate rolling direct flow and write companion,6 through 10,shipped,20261217_peakflow_suite/integration.md,reported,No erosion substitution
+RN-05,995f11f..f672459,documentation and distribution,Prior report history and checks for routine CI and native builds and unique role names,10 and 11,shipped,50139711603,grouped,Includes previous report approvals and workflow changes without new model behavior

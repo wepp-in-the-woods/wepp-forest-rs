@@ -1,0 +1,516 @@
+\section{Release in Brief}
+\subsection*{How hard did the water run during the storm?}
+On a simulated burned hillslope in Oregon, 56.6 mm of water ran off in a day.
+The wettest hour averaged 50.9 mm/h. During the most intense five minutes,
+the new estimate reached \textbf{102.6 mm/h}. That rate represents 8.55 mm
+passing the foot of the slope in five minutes. The rest of the water passed
+earlier or later.
+
+Version 1.2.0 reports both rates on eligible hillslopes. Use the hourly
+value for continuity with earlier Rust studies. Use the new value to examine
+brief pulses of direct surface flow. Keep the averaging period and the water
+source with each reported number. A gauge that records total flow, including
+water emerging from soil, measures a different quantity.
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Question & Quantity to use \\
+\midrule
+How much water left? & Daily runoff depth in mm. \\
+How high was sustained runoff? & Largest combined mean in a clock hour, including water returning from soil. \\
+How intense was a short pulse? & Highest rolling five-minute mean of estimated direct surface discharge within the day. \\
+How much soil left the field? & Sediment exported per meter of hillslope width. Material detached upslope can settle before reaching the outlet. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{The erosion calculation stays in place.} The new estimator, called
+P6b in the study, runs alongside the water and sediment calculations. It
+changes neither the volume delivered to the channel nor the sediment carried
+with it. A separate experiment shows why replacing an hour of flow with one
+short peak can misrepresent erosion.
+
+\section{Scope and Change Coverage}
+The default estimate applies to a rainfed hillslope represented by one
+overland flow element (OFE) with hourly water balance. It requires no new
+soil parameter or run setting. Its use for comparing simulated events
+remains subject to the limits in Section 8.
+
+The release adds a diagnostic clock (RN-01), a paired hillslope study
+(RN-02), a comparison of peak estimators (RN-03) and the new output
+(RN-04). Section 10 traces the packaging and documentation changes (RN-05).
+The field-scale example above comes from one continuous simulation. The
+study contains no measured storm discharge or sediment samples.
+
+\clearpage
+\section{Scientific and Numerical Context}
+\subsection*{Three meanings of peak flow}
+\textbf{Forest Fortran 260430.} The historical event calculation estimates
+a crest from storm runoff and travel down the slope. Depending on the event,
+it uses a flow calculation or an approximation. Dividing the relevant runoff
+depth by that peak gives an effective flow duration. This is the duration of
+an equivalent rectangular pulse. It can differ substantially from the time
+water actually flowed. The reported crest has no fixed five-minute averaging
+period and cannot establish the instantaneous maximum in the field.
+
+\textbf{Rust 1.0.0.} Pages 6--9 of the
+\href{https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/2540a0546dfd5b8edd444e7dd59e4acada4399cc/docs/release-notes/wepp_forest_rs_261215/wepp_forest_rs_261215_release-notes-r1.0.pdf}{approved hourly hydrology and erosion report}~\cite{hourly}
+explain why the timing of return flow matters. Water can infiltrate during a
+short burst and reappear hours later. Assigning it all to the burst can
+inflate the crest. Rust combines direct runoff with return flow in the hour
+each occurs and reports the largest hourly mean. Averaging can hide a short
+burst even when the water balance is correct.
+
+\textbf{Rust 1.2.0.} The hourly series remains available. The new calculation
+tracks travel of direct water to the outlet and slides a five-minute window
+across the day. It can straddle the hour. Hourly soil return stays separate
+because the model cannot locate its arrival within the hour. As a result, the
+five-minute value can fall below the hourly value or even be zero.
+
+\subsection*{How time enters soil loss}
+Raindrop impact loosens soil between rills. Runoff delivers part of this
+material to concentrated flow. In a rill, the stress of moving water relative
+to the soil's resistance helps determine detachment. Flow can carry only a
+limited sediment load. Material can settle when supply exceeds transport
+capacity. Rain timing, bed cover, slope and rill geometry therefore matter
+even at the same daily runoff depth.
+
+For ordinary storms the solver estimates rates along the slope under the
+conditions of each interval. Multiplying an outlet sediment rate in kg per
+second per meter of field width by the interval in seconds gives kg/m.
+Summing gives daily export. Rill width can evolve between intervals. Two
+storms with the same peak can export different masses if their duration or
+the overlap between intense rain and fast flow differs. With timed rain the
+model also follows suspended sediment in five size classes, so export can
+continue after local detachment stops.
+
+\clearpage
+\section{Detailed Change Account}
+\subsection*{The clock separates two experiments}
+The diagnostic clock (RN-01) puts rain, water and sediment on common
+intervals. One hour gives a control. Five minutes gives 12 intervals per
+hour. Whole-minute divisors of an hour are available in a separate research
+build. The production soil balance still advances hourly.
+
+\textbf{Ordinary CLIGEN weather.} The weather generator describes the storm
+with duration, peak timing and intensity. The diagnostic uses the resulting
+storm shape to divide rain and excess water within each hour, preserving
+the model's totals after infiltration and storage. It reruns erosion over
+those intervals from the same morning soil and rill conditions. Only the
+original calculation carries state into the next day. These intervals
+describe reconstructed runoff production before travel down the slope.
+
+\textbf{Breakpoint weather.} A sequence of times and accumulated rain
+depths describes the storm. The timed solver already advances water and
+sediment in short steps. The clock collects their passage at the outlet
+in one-hour or five-minute bins without changing the storm. Changing the
+rain file is a separate test that can change infiltration, runoff, sediment
+and the next day's starting conditions.
+
+\subsection*{Erosion can stop and restart}
+Each active bin includes some gross soil detachment, even if material also
+settles. An interruption requires at least one full five-minute bin with no
+detachment between active groups. The table counts hillslope-days. The
+median covers only days with detachment.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Rain record & Days examined & Eroding & Median active bins & Interrupted \\
+\midrule
+Ordinary CLIGEN & 25,632 & 19,136 & 10 & 2,098 (11.0\%) \\
+Hourly breakpoints & 49,858 & 1,059 & 11 & 49 (4.6\%) \\
+Five-minute breakpoints & 49,858 & 1,283 & 9 & 47 (3.7\%) \\
+\bottomrule
+\end{tabular}
+\end{center}
+Ten bins cover 50 minutes. Detachment may occupy only part of a bin.
+Two bursts on one day share a row. Midnight splits a storm across rows.
+The first row selects days with direct runoff. The other rows include days
+without direct outflow. Their counts describe different populations.
+
+At Middlebourne, West Virginia, on year 6, day 208, the same timed flow
+averaged 16.39 mm/h in its busiest hour, 82.74 in the busiest fixed
+five-minute bin and 83.00 in the best sliding window. One short solver
+step reached 91.99. Export remained 13.33 kg/m. Changing the observation
+interval alone explains the different rates.
+
+\clearpage
+\section{Evaluation Methods}
+\subsection*{What the 240 controls hold constant}
+The paired study (RN-02) applied 30 years of weather at each of 13 stations
+to the same 87.9 m long, 102.4 m wide slope. The 208 ordinary CLIGEN
+controls cross four textures (clay loam, loam, sandy loam and silt loam)
+with unburned, low, moderate and high burn severity. These fixed treatments
+isolate differences in soil and cover. They do not simulate postfire recovery
+or describe actual conditions at the weather stations.
+
+An additional 32 controls use clay loam at Alpine, Arizona, Alta, Utah,
+Canoga Park, California, and Middlebourne, West Virginia. For each severity
+the same reconstructed storm supplies both five-minute and hourly rainfall
+breakpoints. Each twelfth five-minute depth matches the hourly depth.
+This design isolates the effect of rainfall resolution. Both records inherit
+the assumed storm shape and midnight start.
+
+The hourly diagnostic reproduced all 240 production daily histories byte
+for byte. The candidate comparison uses 25,632 ordinary days with eligible
+runoff, 1,283 with five-minute rain and 1,059 with hourly rain. The same
+storm recurs across treatments. High severity supplies 23,036 of the
+ordinary days (89.9\%). Thirty-seven controls had no eligible date.
+
+On ordinary days with direct runoff, the median of the individual controls'
+median ratios of five-minute to hourly generation peaks rose from 1.20
+on unburned slopes to 2.52 at high severity. Substituting five-minute
+erosion calculations reduced summed export by 9.4\% on unburned slopes
+and increased it by 17.9\% at high severity. These results describe the
+fixed treatment inputs in this experiment.
+
+\subsection*{Two ways to check an estimate}
+\textbf{Ordinary storms.} A reference calculation called W32 moves excess
+water down 32 equal strips of the slope. Each strip receives water from
+upslope and passes water to the next strip. The reference and the alternatives
+start empty and use the same excess, resistance and slope. They keep
+undelivered water in storage at the end of the day. Agreement tests how
+closely the methods represent the same assumptions.
+
+\textbf{Breakpoint storms.} Here the reference, P5, uses the existing
+timed outlet flow. It allows water to collect and infiltrate again as it
+travels. The alternative estimates start from water released locally before
+routing. They distribute it uniformly and omit further infiltration.
+Differences therefore include both travel time and water delivery.
+
+For each group we sum the absolute differences between daily peaks and
+divide by the sum of reference peaks. This gives large events more
+influence and prevents opposite errors from canceling. A small percentage
+means close agreement with the chosen simulation. Only independent
+observations can test accuracy at a field site.
+
+\clearpage
+\section{Results and Practical Interpretation}
+\subsection*{Why select P6b?}
+An intense burst can end before runoff reaches the foot of a slope. The
+first alternatives (RN-03) tested how much information about this travel
+we needed. The last three let the calculation change its step as the storm
+evolved. Smaller percentages indicate closer agreement with the reference.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}lXrrr@{}}
+\toprule
+& & Ordinary & 5 min rain & 1 h rain\\
+Method & Physical or numerical assumption & vs.\ W32 & vs.\ P5 & vs.\ P5 \\
+\midrule
+P0 & Hourly direct runoff &49.69\%&61.07\%&46.14\%\\
+P1 & Minute runoff with no travel delay &25.81\%&25.55\%&11.57\%\\
+P2 & One concentration time per event &6.01\%&5.98\%&2.41\%\\
+P3 & One nonlinear reservoir &7.54\%&9.03\%&2.37\%\\
+P4 & Wave moving through eight strips &4.67\%&5.96\%&1.63\%\\
+W32 & Same wave through 32 strips &---&1.85\%&0.65\%\\
+\midrule
+P6a & Five-minute supply during activity &2.111\%&2.248\%&0.705\%\\
+\textbf{P6b} & \textbf{Refine on physical triggers} &\textbf{0.056\%}&\textbf{1.842\%}&\textbf{0.641\%}\\
+P6c & Compare one step with two half steps &0.034\%&1.816\%&0.645\%\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+P2 was inexpensive but used one travel time even across several pulses.
+P3 released water too soon on the rising limb. P6a smoothed short pulses.
+P6b uses minute detail when supply starts or stops, sheet flow could reach
+the soil's critical stress, or a wave could cross the slope in five minutes.
+Otherwise it can use five minutes, extending to an hour during slow dry
+recession. The hydraulic solver takes shorter steps as needed for stability.
+
+\textbf{Space mattered as much as time.} With eight strips P6b differed
+from W32 by 4.69\% on ordinary days. With 32 strips, used for all P6 rows
+above, the difference fell to 0.056\%. In the Middlebourne example its
+estimate rose from 76.18 to 81.55 mm/h, near the timed value of 83.00.
+
+P6c reduced two differences slightly with repeated trial steps. In the
+experimental erosion replay it needed 9.57 million calls on ordinary days,
+compared with 3.33 million for P6b and 7.17 million for fixed five-minute
+steps. P6b saved 53.6\% of those fixed-step calls. This comparison describes
+research cost only. The release uses P6b for peak reporting alone.
+
+\textbf{Decision.} We selected P6b because it preserved short pulses,
+tracked the more detailed wave closely and avoided the repeated trial
+steps of P6c. P6c remains useful as a numerical check. In four complete
+30-year checks covering both climate formats, all 1,098 integrated peak
+estimates exactly matched the experimental values~\cite{evidence}.
+
+\clearpage
+\subsection*{One burned hillslope, three model versions}
+McKenzie Bridge, Oregon, profile P4 represents a high-severity burn on
+clay loam. On July 16 of model year 2079 (day 197), the three simulations
+produced similar runoff volumes. Their reported rates and sediment
+exports tell different stories.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+& Runoff (mm) & Peak (mm/h) & Export (kg/m) \\
+\midrule
+Fortran 260430, event crest &56.926&107.297&21.812\\
+Rust 1.0.0, combined hourly &56.573&50.866&31.598\\
+Rust 1.2.0, combined hourly &56.573&50.866&31.598\\
+\quad Same run, rolling direct estimate &---&102.592&---\\
+\bottomrule
+\end{tabular}
+\end{center}
+The fourth line gives a second view of the same water. Its proximity to
+the Fortran crest does not establish that either estimate matches the field.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.97\linewidth]{storm.pdf}
+\caption{First two hours of the McKenzie storm in the separate 1.0.0
+diagnostic~\cite{storm}. The upper panel shows runoff generated before
+travel. The lower panel shows what the five-minute erosion experiment
+delivered. The new 1.2.0 estimate includes travel and uses a sliding window.}
+\end{figure}
+
+The five-minute experiment raised daily export from 31.598 to 37.136 kg/m.
+Keeping the same fine runoff but restoring hourly rain intensity for
+interrill delivery gave 31.605 kg/m. Here, the timing of rainfall on exposed
+soil explains most of the increase. A larger runoff peak alone gives little
+guidance on how to change the sediment prediction.
+
+\clearpage
+\subsection*{Do the same conclusions hold over many years?}
+A separate comparison used the archived \texttt{wepp\_260430} Fortran
+executable and Rust 1.0.0 and 1.2.0. All three ran the same 12 complete
+hillslope histories, each with a single element and hourly water balance.
+The 647 simulated years include 236,318 matched days. These are original
+site inputs, distinct from the standardized 240 controls.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{Runoff (mm)} & \multicolumn{3}{c}{Sediment export (kg/m)}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Record & 260430 & 1.0.0 & 1.2.0 & 260430 & 1.0.0 & 1.2.0\\
+\midrule
+Tahoe, 44 years &1,153&1,084&858&73.6&102.4&48.6\\
+Alta, 39 years &4,174&4,028&4,459&355.6&607.8&677.1\\
+Canoga Park, 45 years &4,931&5,518&5,518&0.0&0.0&0.0\\
+Dayton, 45 years &13,779&11,999&12,041&42,643.1&31,912.8&31,879.0\\
+McKenzie P4, 100 years &47,410&47,828&47,780&8,711.2&11,382.3&11,153.9\\
+\midrule
+All 12 histories &121,084&121,977&122,330&56,091.9&49,931.7&49,564.8\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+These are period totals. The bottom line includes the seven other records.
+Sums over different slopes and periods serve as checks on the calculations.
+They have no basin area basis. Dayton alone supplies about 76\% of Fortran
+export. A pooled comparison masks the opposite direction at McKenzie.
+
+\textbf{A large historical peak with no direct runoff in Rust.} At Canoga
+Park on January 9, 2023, Fortran reported 65.161 mm of runoff and a peak
+of 254.372 mm/h. Both Rust versions reported 68.026 mm and 19.597 mm/h.
+Rust assigned no runoff to direct storm excess, so the new direct estimate
+was zero. All three reported zero exported sediment. The day illustrates
+why a direct peak cannot substitute for total discharge.
+
+\textbf{What changed between Rust versions?} At Tahoe on day 297 of
+2021, runoff fell from 118.515 mm in 1.0.0 to zero in 1.2.0. This was
+the largest daily runoff difference. The daily precipitation entering
+the comparison had already changed from 210.2 to 103.6 mm. Intervening
+releases revised storm timing across midnight~\cite{timing}. At Dayton on
+day 81 of 1984, export rose from 23.883 to 101.128 kg/m, the largest daily
+Rust export change. Neither difference arose from adding the peak report.
+
+\textbf{Check against 1.1.1.} All existing daily fields matched the published
+1.1.1 program on every date. Of 2,251 positive five-minute estimates,
+1,160 exceeded the combined hourly rate. There were 5,625 unavailable
+estimates. A missing value carries no information about the size of a peak.
+
+\clearpage
+\section{Compatibility and Operational Guidance}
+\subsection*{Choose the series before comparing treatments}
+For a paired treatment study, keep the rain record, date, slope area,
+water source and averaging window consistent. Compare wet and dry dates
+together. Tabulate missing days by treatment. Restricting the sample to
+positive estimates can exclude the days on which a treatment prevents
+surface runoff.
+
+For existing routing or water balance studies, keep the original hourly
+series. The new estimate (RN-04) appears automatically in eligible daily,
+element, outlet and boundary reports. Read columns by name. A companion
+table adds one record per hillslope and calendar day. Existing pass files,
+the six earlier hillslope tables and the run-file format retain their
+1.1.1 definitions.
+
+For comparisons with 1.0.0, rerun from the beginning with matching
+hillslope and watershed programs. Preserve the original inputs, weather,
+passes, binaries and reports together. To repeat a 1.1.1 analysis exactly,
+restore that set and use a separate output directory.
+
+\section{Limitations and Decisions}
+\textbf{Travel and infiltration.} P6b begins each day with empty surface
+storage. It cannot carry yesterday's wave through midnight. It does not
+reapply capture or infiltration along the slope. At Canoga Park on day 7
+of 1993 with five-minute breakpoint rain, P6b gave 20.209 mm/h and the
+native outlet gave 16.837 mm/h. They also differed by 3.306 mm in water
+delivered. Reducing the time step alone cannot settle that discrepancy.
+
+\textbf{Sediment.} In the experimental replay of ordinary storms, P6b
+and W32 differed by 0.89\% in export using the absolute-difference measure.
+Compared with production, P6b's experimental export differed by 19.35\%
+on direct-only days and 75.57\% on days with both direct water and soil
+return. How much returning water enters erosive rills is unresolved.
+The release retains the existing sediment model.
+
+\textbf{Next field test.} At the same plot, measure short-interval rain,
+outlet flow through recession and sediment mass over the storm. Record
+soil moisture and the timing of seepage. Compare five-minute means over
+the same windows, travel time and total water and sediment delivered.
+Include storms spanning midnight and lower burn severities. Agreement
+between simulated waves alone cannot show that finer stepping improves
+predictions of field erosion.
+
+\clearpage
+\section{Symbols, Units and Interface Contracts}
+Let $V(t)$ be cumulative direct outflow in cubic meters since midnight,
+$A$ hillslope area in square meters and $t$ elapsed seconds. The highest
+five-minute mean discharge and its equivalent depth rate are
+\[
+ Q_5=\max_{0\le t\le 86100}\frac{V(t+300)-V(t)}{300}
+ \quad [\mathrm{m^3/s}], \qquad
+ I_5=\frac{3{,}600{,}000\,Q_5}{A}\quad [\mathrm{mm/h}].
+\]
+The window must fit inside the day. A depth of 1 mm in five minutes
+corresponds to 12 mm/h. The algorithm tests both edges of the window at
+changes in the simulated flow rate. Ties use the earliest start.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Field & Interpretation \\
+\midrule
+\texttt{peak\_mm\_h} & Existing combined hourly maximum for these runs.\\
+\texttt{peak\_5min\_mm\_h} & $I_5$ in daily, element and outlet CSV output.\\
+\texttt{peak\_5min\_m3\_s} & $Q_5$ in boundary CSV output.\\
+\texttt{peak\_5min\_start\_s} & Seconds from midnight in \texttt{H.peak.parquet}, alongside both rates.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Join the companion to \texttt{H.pass} by \texttt{wepp\_id} and
+\texttt{sim\_day\_index}. A dry or return-only day has zero direct peak
+and no start time. A blank or null can indicate melt runoff, active contours
+or flow carried over from a preceding day. With irrigation, multiple
+elements or daily balance, the CSV omits the new column and the companion
+has null estimates.
+
+\section{Implementation Traceability and Reproduction}
+\textbf{Release boundary.} Relative to 1.1.1, the model changes are confined
+to daily output, the 32-strip estimator and the companion schema and writer.
+The estimator uses the existing depth--discharge relation $q=\alpha h^{3/2}$
+for discharge per unit width $q$, water depth $h$ and the day's hydraulic
+coefficient $\alpha$. A two-stage calculation averages the predicted and
+corrected transfers. The stability limit uses 0.9 of the time for the
+fastest estimated wave to cross a strip.
+
+The build changes (RN-05) separate routine tests from native qualification
+and check the twentieth table. Identifier 261218 is the next available code
+after 261217. Both builds ran on December 17, 2026 UTC.
+
+\clearpage
+\subsection*{Where to find the experiments}
+The main investigation was merged in
+\href{https://github.com/wepp-in-the-woods/wepp-forest-rs/pull/10}{pull request 10}. These local Git worktrees
+preserve alternatives for further study. Each directory uses the prefix
+\texttt{wepp-forest-rs-} followed by its branch name. The four families
+started at \texttt{fc5e2e5}. Only the selected hydraulic calculation entered
+the production model.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Branch & Commit & Purpose \\
+\midrule
+\texttt{revised-peakflow} & \texttt{9754fc4} & Clock, controls, P0, P5 and review \\
+\texttt{peakflow-reconstruction} & \texttt{7ad8909} & P1 and P2 \\
+\texttt{peakflow-reservoir} & \texttt{71b0252} & P3 \\
+\texttt{peakflow-wave} & \texttt{871cbb8} & P4 and W32 \\
+\texttt{peakflow-adaptive} & \texttt{4a22f80} & P6a, P6b and P6c with eight strips \\
+\texttt{peakflow-adaptive-32} & \texttt{7ac2966} & 32-strip revision, separate Git ref \\
+\texttt{peakflow-integration} & \texttt{edb71d3} & Production output and regression checks \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The \href{https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/f6724597f9b819397e547bc5b5dbc696094f56ca/docs/work-packages/20261217_peakflow_suite}{public study folder}
+contains the control design, candidate methods, revision lists and results.
+Full replays require the local candidate commits and explicit manual
+selection. They stay outside automated tests. For a single diagnostic run
+from the repository root use
+
+\begin{lstlisting}
+python3 tools/subhourly.py \
+  diagnostics/hillslopes/disturbed/p4-one-year/p4.run \
+  --minutes 5 --output /tmp/p4-new
+\end{lstlisting}
+
+Choose a fresh destination. Use 60 for the control. The separate comparison
+in Section 6 uses \texttt{compare.py} beside this report. It checks the
+Fortran binary hash and soil and management input manifests, then matches
+each overland flow element, calendar year and Julian day. We excluded
+inventory rows 26, 1342 and 1627 from the long-history comparison because
+the two calendars yielded unequal or repeated keys. The 30-year controls
+remain intact. See \texttt{periods.csv}, \texttt{maxima.csv} and
+\texttt{peaks.csv} for totals, daily extremes and positive estimates.
+
+\section{Document Provenance}
+This draft describes version 1.2.0 at \texttt{f672459}. The accompanying
+register records coverage since 1.1.1. The original reports remain unchanged.
+Scientific approval, distribution of executables and deployment are separate
+decisions.
+
+\clearpage
+\subsection*{Supplementary record of peak rates}
+The columns below give the largest reported daily peaks over each complete
+record in mm/h. Peaks in a row can occur on different dates. A small
+direct peak alongside a large hourly peak is possible where much of the
+water returns from soil. The final column counts days with a positive
+direct estimate. Unavailable estimates are excluded from the maximum.
+
+\begin{center}
+\small
+\begin{tabular}{@{}rlrrrrr@{}}
+\toprule
+& & Fortran & Rust 1.0.0 & \multicolumn{2}{c}{Rust 1.2.0} & Positive\\
+\cmidrule(lr){5-6}
+ID & Weather record & Event & Hourly & Hourly & Five min & days\\
+\midrule
+389 & Tahoe & 105.237 & 33.245 & 18.275 & 10.073 & 11\\
+392 & Alta & 2.636 & 11.153 & 18.372 & 0.003 & 1\\
+488 & Palma & 50.679 & 35.490 & 35.490 & 16.352 & 1\\
+601 & Pullman & 4.540 & 6.299 & 6.299 & 3.465 & 10\\
+746 & Canoga Park & 254.372 & 46.830 & 46.830 & 38.826 & 32\\
+748 & Dayton & 92.636 & 40.648 & 40.646 & 74.485 & 1716\\
+1338 & Mountain Park & 98.196 & 44.549 & 44.549 & 4.007 & 2\\
+1479 & Leaburg & 36.193 & 23.961 & 23.961 & 1.226 & 8\\
+1487 & McKenzie P4 & 151.957 & 50.866 & 50.866 & 102.592 & 425\\
+1489 & McKenzie 1489 & 169.740 & 27.951 & 27.951 & 35.270 & 14\\
+1491 & McKenzie 1491 & 169.575 & 28.469 & 27.944 & 42.520 & 14\\
+1596 & LaCrosse & 12.180 & 10.435 & 10.435 & 5.130 & 17\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Fortran element output reports peak and export to 0.001 mm/h and
+0.001 kg/m. Runoff comes from its water balance file. We used the
+original printed precision for all comparisons and rounded for presentation.
+Inventory IDs distinguish hillslopes sharing the same station. The Fortran
+sidecar identifies the archived executable at \texttt{dac3c950}. Its
+original build time is unknown. The Rust 1.0.0 comparison uses a locked
+source rebuild at \texttt{122577e}.
