@@ -1,9 +1,10 @@
-"""Build paired forest hillslopes from the local archive and optionally replay them."""
+"""Manual investigation only. Stage 240 hillslope controls or explicitly replay them."""
 import argparse
 import csv
 from datetime import date
 import hashlib
 import math
+import os
 import shutil
 import statistics
 import subprocess
@@ -132,10 +133,19 @@ format = "parquet"
                            climate_sha256=digest(climate))
 
 
+def require_manual():
+    # Keep this investigation out of generic test, release and build entry points.
+    if __name__ != "__main__" or any(os.getenv(k) for k in ("CI", "GITHUB_ACTIONS", "PYTEST_CURRENT_TEST")):
+        raise SystemExit("Use suite.py directly for manual investigations outside CI and test runners.")
+
+
 def replay(out, jobs):
+    require_manual()
+    from event_report import report
+
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     diagnostic, key = subhourly.build(revision)
-    # Production builds from the local checkout. Compare every untimed day to HEAD.
+    # Production builds from the local checkout. Compare every daily history to HEAD.
     production = subhourly.cargo_binary(ROOT, ROOT / "target", "wepp-forest-rs")
     (out / "version.txt").write_text(f"source={revision}\ndiagnostic={key}\n")
     env = subhourly.model_environment()
@@ -167,6 +177,7 @@ def replay(out, jobs):
     write(out / "untimed.csv", (untimed(out, r) for r in cases if r["climate"] == "cligen"))
     write(out / "breakpoint.csv", (timed(out, r) for r in cases if r["climate"] == "bp60"))
     write(out / "routed.csv", (routed(out, r) for r in cases if r["climate"] != "cligen"))
+    report(out, jobs)
 
 
 def routed(out, case):
@@ -231,14 +242,17 @@ def timed(out, case):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("output", type=Path, help="new scratch directory")
-    parser.add_argument("--run", action="store_true", help="verify production and run both clocks on all controls")
+    parser.add_argument("--manual-run", action="store_true", help="run the 240 controls and report five-minute event activity")
     parser.add_argument("--jobs", type=int, default=4)
     args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
+    require_manual()
     out = args.output.resolve()
     out.mkdir(parents=True)
     write(out / "manifest.csv", stage(out))
-    if args.run:
+    if args.manual_run:
         replay(out, args.jobs)
     print(out)

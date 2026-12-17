@@ -22,8 +22,12 @@ edits run `cargo test --locked --test subhourly_clock` and
 `python3 -B tools/test_subhourly.py -v`. The [pinned study](docs/work-packages/20261217_five_minute/package.md)
 shares the clock and includes a separate routing test.
 
-For the [240-control suite](docs/work-packages/20261217_peakflow_suite/package.md),
-run `python3 -B docs/work-packages/20261217_peakflow_suite/suite.py "$(mktemp -d)/decks" --run`.
+The [240-control suite](docs/work-packages/20261217_peakflow_suite/package.md)
+is **manual only**. Run it only for a specifically requested investigation.
+Never include it in broad tests, CI, release checks or routine verification.
+Use the package's `--manual-run` command for the full replay. For existing
+results use [event_report.py](docs/work-packages/20261217_peakflow_suite/event_report.py)
+to compute activity and gaps without running the model.
 The production hillslope runner accepts breakpoint CLIGEN files. The
 `bp5` and `bp60` labels specify rain input spacing. Both production
 outputs still report hourly peaks. Hold a breakpoint input fixed and compare

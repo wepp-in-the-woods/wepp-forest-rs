@@ -10,7 +10,10 @@ peak or field accuracy.
 | Breakpoint | Observe the same routed surface flow and sediment at different intervals | `hourly_direct_peak_mm_h` and `direct_peak_mm_h` at the outlet |
 
 The [30-year hillslope suite](work-packages/20261217_peakflow_suite/package.md)
-runs 208 untimed and 32 breakpoint controls at 60 and 5 minutes.
+is manual only for specific investigations. Keep it out of broad test runs
+and CI. Its [event report](work-packages/20261217_peakflow_suite/package.md#five-minute-erosion-activity)
+counts five-minute intervals with detachment and gaps separately from export
+and runoff.
 
 ## Run a five-minute example
 

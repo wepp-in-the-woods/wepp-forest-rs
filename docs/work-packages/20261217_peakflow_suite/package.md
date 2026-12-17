@@ -10,17 +10,23 @@ effect of changing only the reporting interval.
 
 ## Build and run
 
+**Manual investigation only.** Run the 240 controls only when explicitly
+requested for a specific investigation. Never attach this replay to Cargo
+tests, Python test discovery, CI, release checks or general verification.
+The CLI requires an explicit `--manual-run` to replay. It rejects CI and
+pytest execution contexts. Importing the module cannot start a replay.
+
 Run from the repository root with a clean production checkout, Python 3.10
 or newer, Git, tar, patch and Cargo. The archive and profiles are local.
 The full replay writes about 2.3 GiB. Choose a fresh output directory.
 
 ```sh
 work=$(mktemp -d)
-python3 -B docs/work-packages/20261217_peakflow_suite/suite.py "$work/decks" --run --jobs 4
-head "$work/decks/manifest.csv"
+python3 -B docs/work-packages/20261217_peakflow_suite/suite.py "$work/decks" --manual-run --jobs 4
+head "$work/decks/event-summary.csv"
 ```
 
-Omit `--run` to stage only. [The builder](suite.py) writes TOML controls
+Omit `--manual-run` to stage only. [The builder](suite.py) writes TOML controls
 relative to each station directory. The manifest gives the archive ID,
 station, first year, profile, burn severity, texture, climate type, control
 path and climate SHA-256. IDs are local to the station. Run controls
@@ -33,7 +39,7 @@ python3 tools/subhourly.py "$work/decks/746/p4-cligen.toml" \
     --minutes 5 -o "$work/diagnostic"
 ```
 
-With `--run`, each control has a sibling directory with the same stem
+With `--manual-run`, each control has a sibling directory with the same stem
 containing production `daily.csv` and `model.log`. All controls
 also have `60/` and `5/` [diagnostic outputs](../../subhourly.md#read-the-outputs).
 The builder checks daily row counts, runs the 60-minute control before the
@@ -181,6 +187,71 @@ half hour of day 59 at Grand Lake and checks water and sediment carry,
 dry-day export and an intrastorm gap at 1, 5 and 60 minutes. Run
 `cargo test --locked --test subhourly_clock` and
 `python3 -B tools/test_subhourly.py -v` for the focused checks.
+
+## Five-minute erosion activity
+
+The 17 December 2026 manual replay used production revision
+`2ac95a97d15cd1b85a6cff94cf5a55ceb8a06262` and the diagnostic digest above.
+The manifest, untimed, breakpoint and routed summaries matched the previous
+replay byte for byte. The [event report](event_report.py) writes
+`events.csv` and [event-summary.csv](event-summary.csv) under the replay
+directory. Rebuild just these two files from a completed replay with
+
+```sh
+python3 -B docs/work-packages/20261217_peakflow_suite/event_report.py "$work/decks" --jobs 4
+```
+
+The event key is control, climate year, Julian day and OFE. The control
+includes station, profile and forcing type. The same storm may occur in
+multiple treatments. Multiple pulses on one day share a row. A storm
+crossing midnight has a separate row on each modeled event day.
+
+* **Erosion** means positive gross detachment (`detachment_kg_m > 0`) in a
+  five-minute interval. A simultaneous deposit does not cancel detachment.
+  `erosion_intervals` counts active intervals. Multiply by five for the
+  minutes covered by active bins. Activity may occupy only part of a bin.
+* `erosion_runs` counts consecutive groups. `erosion_discontinuous` is 1
+  when at least two groups are separated by a complete zero-detachment
+  interval. Leading and trailing zeros do not count as gaps. The total
+  and longest internal gaps are in five-minute intervals.
+  `erosion_windows_min` lists start-inclusive, end-exclusive minute ranges
+  from midnight, separated by vertical bars.
+* `export_*`, `runoff_*` and `direct_*` independently count positive
+  sediment export, combined water and direct water. Interpret the combined
+  water gaps with care because of hourly toe return.
+* All 125,348 refined or routed days have exactly 288 time-ordered bins,
+  including 103,870 with no detachment. Missing, extra or repeated slots
+  fail the report. An additional 88,708 hourly-only days retain their daily
+  results with **blank** activity fields. Filter `minutes=5` for observed
+  interval counts. Days classified as dry without interval data are omitted.
+
+| Input | Five-minute event-days | With detachment | Median active bins when eroding | With interrupted detachment | Share of eroding days |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Untimed CLIGEN | 25,632 | 19,136 | 10 | 2,098 | 11.0% |
+| Hourly breakpoint | 49,858 | 1,059 | 11 | 49 | 4.6% |
+| Five-minute breakpoint | 49,858 | 1,283 | 9 | 47 | 3.7% |
+| All | 125,348 | 21,478 | 10 | 2,194 | 10.2% |
+
+Across the 305,904 erosive intervals, 2,118 event-days had two runs,
+62 had three and 14 had four. The median longest gap among interrupted
+days was 10 minutes. Of 96 breakpoint days with interrupted detachment,
+36 also had interrupted export. Another 59 had a single export period.
+In 54 of those 59, export stayed positive through every interval of every
+detachment gap. The last day had no export. On Canoga Park profile 4 with
+five-minute breakpoint rain, 1996 day 362, all 0.00001957 kg/m of detached
+sediment redeposited.
+
+For example, Canoga Park profile 4, five-minute breakpoint rain, 2009
+day 287, had 32 erosive bins in `0-70|80-170`. Gross detachment was
+24.62502 kg/m. Export was 24.53703 kg/m in 35 consecutive bins.
+This distinction matters when testing whether fewer solver calls can
+capture the timing of both detachment and delivery.
+
+The [model-free checks](check_events.py) exercise gaps, a run crossing an
+hour, missing observations and manual execution guards. Run them directly
+with `python3 -B docs/work-packages/20261217_peakflow_suite/check_events.py`.
+An independent scan of the raw intervals checked the active counts, run
+counts, gap lengths and export counts for every observed day.
 
 ## Next work
 

@@ -4,7 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Replayed | [Paired 30-year hillslope suite](20261217_peakflow_suite/package.md) · [Builder](20261217_peakflow_suite/suite.py) | [Routed reporting verified](20261217_peakflow_suite/package.md#breakpoint-reporting-intervals). Check the direct wave and soil return against measured outlet timing. |
+| Manual only | [Paired 30-year hillslope suite](20261217_peakflow_suite/package.md) · [Builder](20261217_peakflow_suite/suite.py) | [Event activity and gaps](20261217_peakflow_suite/package.md#five-minute-erosion-activity). Check interrupted detachment and continuing sediment export against observations. Exclude this suite from broad tests and CI. |
 | Diagnostic available | [Five-minute runoff and erosion](20261217_five_minute/package.md) · [Run one hillslope](../subhourly.md) · [Clock review](20261217_five_minute/review.md) | Check routed peaks against observed discharge and test whether short intervals preserve rain and runoff timing on independent storms. |
 | Evaluated | [Blackwood and Cedar after midnight rollover](20261216_blackwood_cedar_110/package.md) | Check snow partition and bedrock conductivity against field data. Review the [1.1.1 repair](20261216_blackwood_cedar_110/cedar-298.md) and trace the outstanding sediment difference. |
 | Merged in PR 4 | [Channel timing and furrow transport](20261216_science_110/package.md) | Keep mixed as the default. Retain the field limitations in the [approved report](../release-notes/wepp_forest_rs_261216/README.md). Binary publication is separate. |
