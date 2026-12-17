@@ -1,14 +1,15 @@
 """Explicit manual campaign. Replay a verified suite against isolated Git revisions."""
+
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import csv
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -30,7 +31,9 @@ def configure(tree, refs):
     folder = src / "experiment"
     folder.mkdir()
     for name in ("contract.rs", "experiment.rs", "window.rs"):
-        (folder / ("mod.rs" if name == "experiment.rs" else name)).write_bytes((HERE / name).read_bytes())
+        (folder / ("mod.rs" if name == "experiment.rs" else name)).write_bytes(
+            (HERE / name).read_bytes()
+        )
     lines = []
     for name, ref in refs.items():
         for file in ("contract.rs", "model.rs"):
@@ -48,19 +51,40 @@ def configure(tree, refs):
     code = file.read_text()
     # Keep the original solve call sites on the original runoff operand.
     # Diagnostic calls pass local excess independently of outlet water.
-    signature = code[code.index("fn solve("):code.index("    let surface = &day.surface;", code.index("fn solve("))]
+    signature = code[
+        code.index("fn solve(") : code.index(
+            "    let surface = &day.surface;", code.index("fn solve(")
+        )
+    ]
     adapter = signature.replace("fn solve(", "fn solve_generated(").replace(
-        "    step: Quantum<'_>,", "    step: Quantum<'_>,\n    generated: f32,")
+        "    step: Quantum<'_>,", "    step: Quantum<'_>,\n    generated: f32,"
+    )
     for before, after in (
-        (signature, signature + "    let generated = step.runoff;\n"
-         "    solve_generated(plane, soil, ini, day, inflow, incoming_load, top_width, boundary, step, generated)\n}\n" + adapter),
-        ("runoff.into(),\n        intensity.effdrr_s,", "generated.into(),\n        intensity.effdrr_s,"),
-        ("pub(super) struct Diagnostic {",
-         '#[path = "experiment/mod.rs"] mod experiment;\npub(super) struct Diagnostic {\n    trials: Csv,'),
-        ("outlet: breakpoint.then", "trials: experiment::open()?,\n            outlet: breakpoint.then"),
-        ('let flow = day.flow.as_ref().ok_or("missing hourly partition")?;',
-         'experiment::record(&mut self.trials, plane, soil, ini, day, upper, active, base, year, j, self.outlet.is_some())?;\n'
-         '        let flow = day.flow.as_ref().ok_or("missing hourly partition")?;'),
+        (
+            signature,
+            signature + "    let generated = step.runoff;\n"
+            "    solve_generated(plane, soil, ini, day, inflow, incoming_load, top_width, boundary, step, generated)\n}\n"
+            + adapter,
+        ),
+        (
+            "runoff.into(),\n        intensity.effdrr_s,",
+            "generated.into(),\n        intensity.effdrr_s,",
+        ),
+        (
+            "pub(super) struct Diagnostic {",
+            '#[path = "experiment/mod.rs"] mod experiment;\npub(super) struct Diagnostic {\n    trials: Csv,',
+        ),
+        (
+            "outlet: breakpoint.then",
+            "trials: experiment::open()?,\n            outlet: breakpoint.then",
+        ),
+        (
+            'let flow = day.flow.as_ref().ok_or("missing hourly partition")?;',
+            (
+                "experiment::record(&mut self.trials, plane, soil, ini, day, upper, active, base, year, j, self.outlet.is_some())?;\n"
+                '        let flow = day.flow.as_ref().ok_or("missing hourly partition")?;'
+            ),
+        ),
         ("self.daily.flush()?;", "self.trials.flush()?;\n        self.daily.flush()?;"),
     ):
         if code.count(before) != 1:
@@ -71,16 +95,26 @@ def configure(tree, refs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suite", type=Path, help="completed manual suite with production histories")
+    parser.add_argument(
+        "suite", type=Path, help="completed manual suite with production histories"
+    )
     parser.add_argument("out", type=Path, help="new directory")
     parser.add_argument("--manual-run", action="store_true", required=True)
     parser.add_argument("--jobs", type=int, default=4)
-    parser.add_argument("--control", action="append", help="restrict to a manifest path, repeatable")
+    parser.add_argument(
+        "--control", action="append", help="restrict to a manifest path, repeatable"
+    )
     for name in FAMILIES:
-        parser.add_argument("--" + name, default="peakflow-" + name, help="candidate Git revision")
+        parser.add_argument(
+            "--" + name, default="peakflow-" + name, help="candidate Git revision"
+        )
     args = parser.parse_args()
-    if __name__ != "__main__" or any(os.getenv(k) for k in ("CI", "GITHUB_ACTIONS", "PYTEST_CURRENT_TEST")):
-        parser.error("use directly for a manual investigation outside CI or test runners")
+    if __name__ != "__main__" or any(
+        os.getenv(k) for k in ("CI", "GITHUB_ACTIONS", "PYTEST_CURRENT_TEST")
+    ):
+        parser.error(
+            "use directly for a manual investigation outside CI or test runners"
+        )
     suite = args.suite.resolve(strict=True)
     out = args.out.absolute()
     with (suite / "manifest.csv").open() as f:
@@ -95,8 +129,18 @@ def main():
     head = revision("HEAD")
     out.mkdir(parents=True)
     binary, digest = subhourly.build(head, lambda tree: configure(tree, refs))
-    (out / "run.json").write_text(json.dumps(dict(source=head, families=refs, digest=digest,
-        suite=(suite / "version.txt").read_text()), indent=2) + "\n")
+    (out / "run.json").write_text(
+        json.dumps(
+            {
+                "source": head,
+                "families": refs,
+                "digest": digest,
+                "suite": (suite / "version.txt").read_text(),
+            },
+            indent=2,
+        )
+        + "\n"
+    )
     env = dict(subhourly.model_environment(), DIAGNOSTIC_MINUTES="5")
 
     def replay(case):
@@ -108,14 +152,19 @@ def main():
         directory.mkdir(parents=True)
         start = time.monotonic()
         with (directory / "model.log").open("x") as log:
-            p = subprocess.run([binary, deck], cwd=directory, env=env, stderr=log)
+            p = subprocess.run(
+                [binary, deck], cwd=directory, env=env, stderr=log, check=False
+            )
         if p.returncode:
             raise ValueError(f"{deck} failed, see {directory}/model.log")
         baseline = deck.with_suffix("")
-        for actual, expected in [("hourly.csv", "daily.csv"), ("comparison.csv", "5/comparison.csv")]:
+        for actual, expected in [
+            ("hourly.csv", "daily.csv"),
+            ("comparison.csv", "5/comparison.csv"),
+        ]:
             if (directory / actual).read_bytes() != (baseline / expected).read_bytes():
                 raise ValueError(f"{deck} changed {expected}")
-        return dict(case, seconds=round(time.monotonic()-start, 3))
+        return dict(case, seconds=round(time.monotonic() - start, 3))
 
     with ThreadPoolExecutor(args.jobs) as pool, (out / "completed.csv").open("x") as f:
         writer = csv.DictWriter(f, fieldnames=[*cases[0], "seconds"])
