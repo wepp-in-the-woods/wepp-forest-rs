@@ -22,6 +22,13 @@ edits run `cargo test --locked --test subhourly_clock` and
 `python3 -B tools/test_subhourly.py -v`. The [pinned study](docs/work-packages/20261217_five_minute/package.md)
 shares the clock and includes a separate routing test.
 
+For the [240-control suite](docs/work-packages/20261217_peakflow_suite/package.md),
+run `python3 -B docs/work-packages/20261217_peakflow_suite/suite.py "$(mktemp -d)/decks" --run`.
+The production hillslope runner accepts breakpoint CLIGEN files. The
+`bp5` and `bp60` labels specify rain input spacing. Both production
+outputs still report hourly peaks. Use the scratch clock on `cligen`
+controls only until timed reporting is implemented.
+
 ## Release notes
 
 Follow the [release checklist](docs/release-checklist.md). Update the

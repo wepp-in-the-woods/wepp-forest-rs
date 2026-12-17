@@ -7,6 +7,11 @@ instantaneous outlet discharge requires additional timing and travel information
 Finer intervals test sensitivity to the assumed storm shape. They do not
 establish higher accuracy.
 
+For a larger comparison use the [30-year hillslope suite](work-packages/20261217_peakflow_suite/package.md).
+It runs 208 untimed cases through this diagnostic and tests 32 breakpoint
+controls in the production hillslope runner. The latter vary rainfall
+resolution and retain hourly peak reporting.
+
 ## Run a five-minute example
 
 From the repository root with Python 3, Git, tar, patch and Cargo installed,

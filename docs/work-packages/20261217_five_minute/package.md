@@ -10,6 +10,8 @@ On 442 simulated days with direct runoff alone, the median five-minute peak was 
 
 Follow the [subhourly guide](../../subhourly.md) to run one hillslope at Git HEAD, read the paired CSVs and check the hourly control. The [shared clock](../../../tools/subhourly/clock.rs) preserves hourly totals. The [diagnostic](../../../tools/subhourly/diagnostic.rs) advances rill width within the day. Only the hourly calculation carries state overnight. The historical replay below adds a separate travel test.
 
+The [expanded suite](../20261217_peakflow_suite/package.md) crosses 13 station records with four soil textures and four burn severities. It also supplies matched breakpoint rainfall for a smaller production subset.
+
 ### Current model checks
 
 The [clock and harness review](review.md) records the hourly control correction, regression tests and ten-deck check on the 1.1.1 model. All 597 eligible days reproduced hourly peak and export exactly at 60 minutes.
