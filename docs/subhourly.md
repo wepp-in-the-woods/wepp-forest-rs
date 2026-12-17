@@ -15,6 +15,11 @@ and CI. Its [event report](work-packages/20261217_peakflow_suite/package.md#five
 counts five-minute intervals with detachment and gaps separately from export
 and runoff.
 
+For a rolling five-minute surface peak and tests of adaptive stepping,
+see the [candidate comparison](work-packages/20261217_peakflow_suite/candidates.md)
+and [manual methods](work-packages/20261217_peakflow_suite/methods.md).
+The single-deck command below reports aligned intervals.
+
 ## Run a five-minute example
 
 From the repository root with Python 3, Git, tar, patch and Cargo installed,

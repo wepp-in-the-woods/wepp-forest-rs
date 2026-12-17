@@ -8,6 +8,9 @@ record. All 240 controls passed the production hillslope executable. The
 See the [routed comparison](#breakpoint-reporting-intervals) for the
 effect of changing only the reporting interval.
 
+See the [rolling five-minute candidate comparison](candidates.md) for the
+separate P0–P6 replay and dispositions.
+
 ## Build and run
 
 **Manual investigation only.** Run the 240 controls only when explicitly
@@ -262,9 +265,9 @@ the timing of that return is independently constrained.
 
 ## Candidate experiment
 
-Manual only. Compare P0 hourly and P5 native timed surface discharge with
+[Screened on all 240 controls](candidates.md). Compared P0 hourly and P5 native timed surface discharge with
 P1 reconstructed excess, P2 concentration time, P3 nonlinear storage,
-P4 reduced wave and P6 adaptive hydraulics and erosion. Freeze the interface
+P4 reduced wave and P6 adaptive hydraulics and erosion. The common interface is
 in [contract.rs](../../../tools/peakflow/contract.rs). Keep candidate modules
 on separate branches. Measure the largest rolling 300 s mean separately from
 the highest step mean. Audit water remaining at midnight. Production stays

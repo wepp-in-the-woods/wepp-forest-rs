@@ -34,6 +34,12 @@ outputs still report hourly peaks. Hold a breakpoint input fixed and compare
 `hourly_direct_peak_mm_h` with `direct_peak_mm_h` in the scratch output.
 The combined rate includes the entire soil return at hour close.
 
+For P0–P6 see the [candidate decisions](docs/work-packages/20261217_peakflow_suite/candidates.md)
+and [manual replay instructions](docs/work-packages/20261217_peakflow_suite/methods.md).
+Use `tools/peakflow/report.py` on completed results for analysis without
+model execution. The same manual-only restriction applies to the candidate
+campaign. Keep isolated candidate routines off production branches.
+
 ## Release notes
 
 Follow the [release checklist](docs/release-checklist.md). Update the

@@ -18,7 +18,9 @@ def rows(path):
 
 def write(path, records):
     with path.open("w") as f:
-        writer = csv.DictWriter(f, fieldnames=records[0])
+        if not records:
+            return
+        writer = csv.DictWriter(f, fieldnames=records[0], lineterminator="\n")
         writer.writeheader()
         writer.writerows(records)
 
@@ -122,6 +124,14 @@ def summarize(root):
     groups = defaultdict(list)
     coverage = []
     holds = []
+    audit = {
+        "rows": 0,
+        "max_sediment_residual_kg_m": 0.0,
+        "max_water_residual_mm": 0.0,
+        "max_aligned_excess_mm_h": 0.0,
+        "hourly_direct_controls": 0,
+    }
+    failures = 0
     for case in rows(root / "completed.csv"):
         control = case["control"]
         directory = root / Path(control).with_suffix("")
@@ -158,9 +168,32 @@ def summarize(root):
                 {"P5"} if bp else set()
             ):
                 raise ValueError(f"unpaired candidates at {event}")
+            for name, m in values.items():
+                audit["rows"] += 1
+                if not all(math.isfinite(x) for x in m.values()):
+                    raise ValueError(f"non-finite value at {event} for {name}")
+                audit["max_aligned_excess_mm_h"] = max(
+                    audit["max_aligned_excess_mm_h"], m["aligned_mm_h"] - m["peak_mm_h"]
+                )
+                audit["max_water_residual_mm"] = max(
+                    audit["max_water_residual_mm"], abs(m["residual_mm"])
+                )
+                if not m["sediment_ok"]:
+                    failures += 1
+                    continue
+                residual = (
+                    m["detachment_kg_m"] - m["deposition_kg_m"] - m["export_kg_m"]
+                )
+                audit["max_sediment_residual_kg_m"] = max(
+                    audit["max_sediment_residual_kg_m"], abs(residual)
+                )
             count += 1
             if date in expected:
                 old = expected.pop(date)
+                if not bp and values["P0"]["return_mm"] == 0:
+                    if values["P0"]["export_kg_m"] != float(old["hourly_export_kg_m"]):
+                        raise ValueError(f"direct hourly export mismatch at {event}")
+                    audit["hourly_direct_controls"] += 1
                 if bp:
                     # Relative bound for regrouping nonnegative native steps.
                     tol = (values["P5"]["steps"] + 288) * math.ulp(1.0) * 2
@@ -251,6 +284,9 @@ def summarize(root):
             ]
         )
         w.writerows(holds)
+    if len(holds) != failures:
+        raise ValueError("sediment holds do not match failed event rows")
+    write(root / "audit.csv", [audit])
     write(root / "totals.csv", totals)
     write(root / "strata.csv", strata)
     write(root / "extremes.csv", extremes)
