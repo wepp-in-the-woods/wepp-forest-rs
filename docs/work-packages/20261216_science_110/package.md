@@ -1,12 +1,12 @@
 # Channel timing and furrow sediment in 1.1.0
 
-**Ready for review** · [Science contract](science.md) · [Independent review](../20261216_midnight_review/package.md)
+**[Merged in PR 4](https://github.com/wepp-in-the-woods/wepp-forest-rs/pull/4) · [Approved report](../../release-notes/wepp_forest_rs_261216/README.md)** · [Science contract](science.md) · [Independent review](../20261216_midnight_review/package.md)
 
-The direct parent is `36c3c575b8b848a145ccd7053966f1e44487f023`.
+The pre-PR baseline is `36c3c575b8b848a145ccd7053966f1e44487f023`.
 The 1.0.0 behavioral baseline is `122577e`. Keep the simpler mixed
 furrow method by default, as selected by the owner. The spatial option
-is experimental. Use causal MC4 for all reaches. Review the native
-candidate and dated scientific report before publication.
+is experimental. Use causal MC4 for all reaches. The owner approved the
+scientific report. The native candidates remain unpublished.
 
 ## Where to choose furrow transport
 
@@ -205,6 +205,66 @@ python3 tools/convert_run.py "$net/runs/pw0.run"
 "$bin" watershed "$net/runs/pw0.run.toml" "$net/corrected" --threads 8 --parquet
 "$PYTHON" -B "$p/network.py" "$net/old" "$net/corrected"
 "$PYTHON" -B "$p/network_plot.py" "$net/old" "$net/corrected"
+```
+
+### How much water crossed the outlet in ten minutes?
+
+![Day 50 of 1990. The parent delivered all 541,935 cubic meters in twenty minutes. The corrected model spread 402,935 cubic meters over the day.](outlet.png)
+
+A daily peak is an endpoint. Each interior endpoint contributes to
+two intervals. For consecutive rates in m³/s the physical volume in
+one ten-minute step is 300 s times their sum. On 1990/050 the parent
+reported 0, 903.22424 and 0 m³/s at midnight, 00:10 and 00:20 and
+zero thereafter. The first two intervals each carried 270,967.27 m³.
+The [corrected trace](outlet.csv) carried 2,737.68–2,922.76 m³
+per step throughout that date. Upstream timing, losses and stocks
+can change the daily volume even with identical input passes.
+
+Across 1,104,480 ten-minute intervals per revision, every shared
+midnight rate agreed. Integrated daily volumes and peaks matched the
+original daily records at stored precision. Both observer runs also
+matched the uninstrumented EBE and channel balance files byte for byte.
+
+| Maximum share of daily water at outlet 1909 | Parent 36c3c57 | Candidate 0df6466 |
+| --- | ---: | ---: |
+| Ten minutes | 52.56% on 2009/002 at 00:00 | 4.71% on 1992/267 at 04:00 |
+| Twenty minutes | 100% first on 1990/044 at 00:00 | 9.36% on 1992/267 at 04:00 |
+
+All dates had positive volume. Neither build passed a whole day's
+water in one ten-minute interval. The parent had 2,722 dates with
+every positive interval confined to twenty minutes, compared with
+zero in the candidate. This direct count includes 28 dates missed
+by the 2,694-date peak proxy above. The proxy requires one dominant
+endpoint. The direct count uses the span of all positive volumes
+within each date.
+
+To repeat the [interval audit](outlet.py), use the same `net` as above
+and run from a checkout containing this review. The [observer](outlet.inc)
+prints accepted ordinates only in scratch copies after each day's solve.
+For each revision, compare the observer's EBE and balance files with
+the uninstrumented output. Keep the staged deck, pass files and local
+Python with PyArrow, NumPy and Matplotlib.
+
+```bash
+p=docs/work-packages/20261216_science_110
+for v in 36c3c57 0df6466; do
+    dir="$net/src-$v"
+    mkdir "$dir"
+    git archive "$v" | tar -x -C "$dir"
+    sed -i "/let element = topology.rows\[index\].element_id;/,+1 { /let channel_id = index + 1;/r $PWD/$p/outlet.inc
+}" "$dir/src/channel.rs"
+    (cd "$dir" && cargo build --release --locked --bin wepp-forest-rs)
+    "$dir/target/release/wepp-forest-rs" watershed "$net/runs/pw0.run.toml" \
+        "$net/proof-$v" --threads 8 --parquet 2>"$net/end-$v"
+    original=old
+    if [ "$v" = 0df6466 ]; then original=corrected; fi
+    for file in ebe_pw0.parquet chanwb.parquet; do
+        cmp "$net/$original/interchange/$file" "$net/proof-$v/interchange/$file"
+    done
+done
+"$PYTHON" -B "$p/outlet.py" "$net/end-36c3c57" "$net/old" \
+    "$net/end-0df6466" "$net/corrected"
+"$PYTHON" -B "$p/outlet_plot.py"
 ```
 
 ## Verification and reproduction
