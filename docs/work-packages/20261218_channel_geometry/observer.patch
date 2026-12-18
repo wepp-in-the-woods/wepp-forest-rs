@@ -1,0 +1,98 @@
+--- a/src/channel.rs
++++ b/src/channel.rs
+@@ -944,2 +944,5 @@
+     weather.start_day();
++    // A counterfactual only in a separate copy with the control clock present.
++    static CLOCK: OnceLock<Option<Vec<u8>>> = OnceLock::new();
++    let clock = CLOCK.get_or_init(|| Path::new("control.bin").exists().then(|| fs::read("control.bin").unwrap()));
+     let plans = channels
+@@ -986,3 +989,10 @@
+             state,
+-            weather: weather.routing(&forcing, admitted_base),
++            weather: {
++                let mut w = weather.routing(&forcing, admitted_base);
++                if let Some(data) = clock {
++                    let pos = 4 * (day_index * sections.len() + index);
++                    w.previous_duration = f32::from_le_bytes(data[pos..pos+4].try_into().unwrap());
++                }
++                w
++            },
+             forcing,
+@@ -1283,2 +1293,4 @@
+     };
++    let mut audit = BufWriter::new(fs::File::create_new("reach.bin")?);
++    let mut clock = BufWriter::new(fs::File::create_new("previous.bin")?);
+     let timing = parquet && run.outputs.outlet_timing;
+@@ -1358,2 +1370,11 @@
+             {
++                clock.write_all(&flux.previous.to_le_bytes())?;
++                for x in [year as f64, j as f64, element as f64,
++                    state.geometry.slope.into(), state.profile_slope.into(),
++                    inlet.into(), local.into(), loss.into(), volume.into(), state.reach.storage,
++                    balance.into(), peak.into(), peak_time(&out, peak) as f64,
++                    flux.previous.into(), flux.duration_s.into(),
++                    state.loose.as_ref().unwrap().cut_kg,
++                ] { audit.write_all(&x.to_le_bytes())?; }
++                steps.history.as_ref().unwrap().audit(&mut audit)?;
+                 log.add(grid, &steps, &sediment, balance, flux.unmet_m3);
+--- a/src/channel_r3.rs
++++ b/src/channel_r3.rs
+@@ -249,2 +249,4 @@
+                 let (sent, rejected) = mobile.split(fraction);
++                r.tau = tau;
++                r.reject += rejected.total();
+                 retained.add(rejected.stored());
+--- a/src/channel_storage.rs
++++ b/src/channel_storage.rs
+@@ -77,2 +77,5 @@
+ struct Ledger {
++    tau: f64,
++    reject: f64,
++    dry: f64,
+     opening: Load,
+@@ -98,3 +101,3 @@
+     // Cumulative fresh erosion in kg. Loose turnover never debits this reserve.
+-    cut_kg: f64,
++    pub(in crate::channel) cut_kg: f64,
+ }
+@@ -105,2 +108,19 @@
+ impl History {
++    pub(in crate::channel) fn audit(&self, writer: &mut impl Write) -> std::io::Result<()> {
++        for r in &self.day {
++            let i = r.incoming.stored();
++            let o = r.outgoing.stored();
++            for x in [
++                r.tau / CHANNEL_PSF_PER_PA, r.reject, r.dry, r.local,
++                i.stored_hill, i.stored_channel, r.fresh,
++                r.released.stored_hill, r.released.stored_channel,
++                r.deposited.stored_hill, r.deposited.stored_channel,
++                o.stored_hill, o.stored_channel,
++                r.closing.stored_hill, r.closing.stored_channel,
++                r.suspended_end.stored().stored_hill, r.suspended_end.stored().stored_channel,
++            ] { writer.write_all(&x.to_le_bytes())?; }
++        }
++        Ok(())
++    }
++
+     pub(super) fn new(stock: &Inventory) -> Box<Self> {
+@@ -202,2 +222,5 @@
+             let d = &mut self.day[k];
++            d.tau = d.tau.max(r.tau);
++            d.reject += r.reject;
++            if q <= 0. { d.dry += r.deposited.total(); }
+             d.local += local[k];
+--- a/src/continuous/channel_water.rs
++++ b/src/continuous/channel_water.rs
+@@ -60,3 +60,3 @@
+ pub struct RoutingWeather {
+-    previous_duration: f32,
++    pub previous_duration: f32,
+     local_duration: f32,
+@@ -118,2 +118,3 @@
+     pub drainage_m3: [f64; 24],
++    pub previous: f32,
+     pub duration_s: f32,
+@@ -858,2 +859,3 @@
+             drainage_m3,
++            previous: weather.previous_duration,
+             duration_s: water_duration,

@@ -1017,8 +1017,13 @@ fn route_day(
     Ok(())
 }
 
-// Forest input.for uses CHNSLP for routing and profil.for uses AVGSLP
-// for the channel soil profile. Only nonpositive means get substitutes.
+// Slopes in m/m. Forest input.for uses this CHNSLP value at nonpositive
+// means. Extend it to a minimum so a small positive grade cannot route
+// more gently than a flat input. See 20261218_channel_routing_minimum.
+const MIN_ROUTING_SLOPE: f32 = 1e-4;
+// Forest profil.for substitutes AVGSLP only for nonpositive soil profiles.
+const FLAT_PROFILE_SLOPE: f32 = 1e-6;
+
 fn channel_slopes(plane: &slope::SlopeOfe) -> (f32, f32) {
     let gradient = plane
         .points
@@ -1030,12 +1035,19 @@ fn channel_slopes(plane: &slope::SlopeOfe) -> (f32, f32) {
         })
         .sum::<f32>()
         / plane.points.last().unwrap().xinput as f32;
-    if gradient <= 0. {
-        (0.0001, 0.000001)
+    let routing = if gradient < MIN_ROUTING_SLOPE {
+        MIN_ROUTING_SLOPE
     } else {
-        (gradient, gradient)
-    }
+        gradient
+    };
+    let profile = if gradient <= 0. {
+        FLAT_PROFILE_SLOPE
+    } else {
+        gradient
+    };
+    (routing, profile)
 }
+
 pub fn run(deck: &Path, output: &Path, threads: usize) -> Result<(), Box<dyn Error>> {
     use wepp_forest_rs::runfile;
     let run = runfile::Watershed::read(deck)?;
@@ -1507,9 +1519,91 @@ mod tests {
         assert!((depth - 0.16136785).abs() < 1e-7);
         assert!((reach.top_width(depth) - 3.5920708).abs() < 1e-6);
 
-        // A small positive gradient must not be raised to either fallback.
+        // Only routing uses the minimum. Soil and WSHTC retain the small positive mean.
         plane.points[1].slpinp = 1e-6;
-        assert_eq!(channel_slopes(plane), (5e-7, 5e-7));
+        assert_eq!(channel_slopes(plane), (1e-4, 5e-7));
+    }
+
+    #[test]
+    fn channel_routing_minimum_applies_after_profile_integration() {
+        let limit = 1e-4_f32;
+        for (mean, routing) in [
+            (limit.next_down(), limit),
+            (limit, limit),
+            (limit.next_up(), limit.next_up()),
+            (0.0011, 0.0011),
+        ] {
+            // A flat first ordinate makes clamping before integration observable.
+            let profile = slope::parse_slope_str(
+                &format!("99.1\n1\n90 5\n2 30\n0 0 1 {}\n", 2. * mean),
+                slope::SlopeParserOptions::compatibility(),
+            )
+            .unwrap();
+            assert_eq!(channel_slopes(&profile.ofes[0]), (routing, mean));
+        }
+    }
+
+    #[test]
+    fn channel_profile_drop_and_hydraulic_response() {
+        let read = |points: &str| {
+            let count = points.split_whitespace().count() / 2;
+            slope::parse_slope_str(
+                &format!("99.1\n1\n90 5\n{count} 32\n{points}\n"),
+                slope::SlopeParserOptions::compatibility(),
+            )
+        };
+        let slopes = |points: &str| channel_slopes(&read(points).unwrap().ofes[0]);
+        // First 8 m fall 1 m, last 24 m fall 3 m. Also check a mixed profile with an adverse tail.
+        assert_eq!(slopes("0 0 0.25 0.25 1 0"), (0.125, 0.125));
+        assert_eq!(slopes("0 0.375 32 -0.125"), (0.125, 0.125));
+        for points in ["0 0 1 0", "0 -0.25 1 0.25", "0 -0.25 1 0.24999999"] {
+            assert_eq!(slopes(points), (1e-4, 1e-6));
+        }
+        let next = 0.25_f32.next_up();
+        let mean = (next - 0.25) / 2.;
+        assert_eq!(slopes(&format!("0 -0.25 1 {next}")), (1e-4, mean));
+        let small = 1e-5_f32;
+        assert_eq!(slopes(&format!("0 {small} 1 {small}")), (1e-4, small));
+        assert_eq!(slopes(&format!("0 {small:.4} 1 {small:.4}")), (1e-4, 1e-6));
+        for bad in ["0 0 1 NaN", "0 0 0.75 0 0.5 0 1 0", "0 0 1", "0.1 0 1 0"] {
+            assert!(read(bad).is_err());
+        }
+
+        let flow = 1_f32;
+        let mut previous = (f32::INFINITY, 0.);
+        for input in [0., mean, 5e-7, small, 1e-4, 0.01, 0.25] {
+            let (grade, _) = slopes(&format!("0 {input} 1 {input}"));
+            let g = Geometry {
+                width: 5.,
+                length: 32.,
+                slope: grade,
+                rough: 0.04,
+                focal: 5. * 19.99 / 8.,
+                critical_outlet: false,
+            };
+            let depth = g.normal_depth(flow);
+            // Parabola area = 2/3 top width x depth. Re-rate the rounded depth.
+            let area = (2. / 3.) * f64::from(g.top_width(depth)) * f64::from(depth);
+            let q =
+                area * (area / g.perimeter(depth.into())).powf(2. / 3.) * f64::from(grade).sqrt()
+                    / f64::from(g.rough);
+            assert!((q - f64::from(flow)).abs() < 8. * f64::from(f32::EPSILON * flow));
+            let (_, tau) = sediment_section(
+                f64::from(flow * CHANNEL_FT3_PER_M3),
+                f64::from(grade).atan().sin(),
+                19. * CHANNEL_PSF_PER_PA,
+                0.03,
+                g.rough.into(),
+                f64::from(g.width) * 3.281,
+                false,
+            );
+            if input > 0. && input <= 1e-4 {
+                assert_eq!((depth, tau), previous);
+            } else {
+                assert!(depth < previous.0 && tau > previous.1);
+            }
+            previous = (depth, tau);
+        }
     }
 
     #[test]

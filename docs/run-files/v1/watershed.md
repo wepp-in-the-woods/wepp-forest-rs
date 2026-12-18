@@ -52,6 +52,13 @@ steps = "sediment_steps.csv"
 
 The four shared paths describe channel management, profiles, weather and soils. Use stable fallow management and a non-breakpoint climate. The router checks the HBP header ID and exact calendar. Keep all hillslope passes aligned. Mixed daily and hourly surface event histories fail. A fully dry network uses interval routing for minor versions 1 and 2 unless the Forest sources layout is selected.
 
+For each channel in `inputs.slope`, MC4 and sediment transport use the
+integrated mean with a minimum of 0.0001 m/m. Soil and time of concentration
+retain positive means and use 0.000001 m/m for nonpositive means. When
+upgrading a deck with positive means below 0.0001, replay the watershed
+from day one. Keep the measured profiles in the file. See
+[channel parameterization](../../usersum/channel-parameterization.md#check-each-reach-first).
+
 ## Source timing
 
 | Pass | Timing available to the reach |
