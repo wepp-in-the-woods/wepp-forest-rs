@@ -19,8 +19,9 @@ def run(root, start):
     channel.write_text("".join(line for line in channel.read_text().splitlines(True)
                                if not line.startswith("steps =")))
     dest = folder / "results"
-    subprocess.run([sys.executable, "-B", "tools/short_storm.py", channel, hill,
-                    "--seconds", "10", "-o", dest], check=True)
+    with channel.open("a") as runfile:
+        runfile.write('\n[short_storm]\nseconds = 10\noutput = "../../results"\n')
+    subprocess.run([sys.executable, "-B", "tools/short_storm.py", channel, hill], check=True)
     with (dest / "comparison.csv").open() as stream:
         row = next(csv.DictReader(stream))
     return [start, *[row[field] for step in (600, 10)

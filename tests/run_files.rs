@@ -66,6 +66,51 @@ fn reject_legacy_wrong_role_typos_and_invalid_ids() {
 }
 
 #[test]
+fn short_storm_settings_are_optional_and_specific_to_the_watershed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let file = tmp.path().join("control");
+    let read = |suffix: &str| {
+        fs::write(&file, format!("{WS}\n{suffix}")).unwrap();
+        Watershed::read(&file).map(|w| w.short_storm)
+    };
+    for suffix in ["", "[short_storm]", "[short_storm]\ncheck_spacing = false"] {
+        let settings = read(suffix).unwrap();
+        assert_eq!(settings.seconds, 10);
+        assert!(!settings.check_spacing);
+        assert_eq!(settings.output, "short_storm");
+    }
+    for step in [5, 10, 15, 30, 60, 120] {
+        let settings = read(&format!(
+            "[short_storm]\nseconds = {step}\ncheck_spacing = true\noutput = '../test results'"
+        ))
+        .unwrap();
+        assert_eq!(settings.seconds, step);
+        assert!(settings.check_spacing);
+        assert_eq!(settings.output, "../test results");
+    }
+    for field in [
+        "check_spacing = 1",
+        "check_spacing = 'false'",
+        "check_spacing = true\ncheck_spacing = false",
+        "check_spacings = true",
+        "seconds = 0",
+        "seconds = 600",
+        "seconds = 20",
+        "seconds = 10.0",
+        "output = ' '",
+        "output = false",
+    ] {
+        assert!(read(&format!("[short_storm]\n{field}")).is_err(), "{field}");
+    }
+    fs::write(
+        &file,
+        format!("{HILL}\n[short_storm]\ncheck_spacing = true"),
+    )
+    .unwrap();
+    assert!(Hillslope::read(&file).is_err());
+}
+
+#[test]
 fn exchange_requires_two_finite_coefficients_and_has_no_process_switch() {
     let tmp = tempfile::tempdir().unwrap();
     let path = tmp.path().join("control");
@@ -170,8 +215,14 @@ fn connected_storm_reports_are_optional_and_do_not_change_routing() {
         .to_owned()
         + "[[inputs.hillslopes_block]]"
         + quiet.split_once("[[inputs.hillslopes_block]]").unwrap().1;
-    fs::write(dir.join(ws), &quiet).unwrap();
+    // Diagnostic preferences have no effect on the standard watershed command.
+    fs::write(
+        dir.join(ws),
+        format!("{quiet}\n[short_storm]\nseconds = 5\ncheck_spacing = true\noutput = 'extra'"),
+    )
+    .unwrap();
     success(dir, &["watershed", ws, "quiet"]);
+    assert!(!base.join("extra").exists());
     for entry in fs::read_dir(dir.join("quiet/interchange")).unwrap() {
         let file = entry.unwrap();
         assert!(

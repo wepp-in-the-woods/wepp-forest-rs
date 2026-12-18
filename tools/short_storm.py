@@ -14,8 +14,6 @@ import subhourly
 ROOT = subhourly.ROOT
 DRIVER = ROOT / "tools/short_storm/main.rs"
 CONTROL = 600
-# Nested grids used by the convergence study, all exact divisors of an hour.
-STEPS = (120, 60, 30, 15, 10, 5)
 
 
 def replace(path, old, new):
@@ -145,31 +143,36 @@ def compare(root, step, *, spacing=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("watershed", type=Path)
+    parser.add_argument("watershed", type=Path, help="watershed TOML with optional [short_storm] settings")
     parser.add_argument("hillslopes", type=Path, nargs="+")
-    parser.add_argument("--seconds", type=int, choices=STEPS, default=10,
-                        help="refined step in seconds (default 10)")
-    parser.add_argument("--check-spacing", action="store_true",
-                        help="repeat the refined run with twice the MC4 cell limit")
-    parser.add_argument("-o", "--output", type=Path, required=True, help="new directory")
     args = parser.parse_args()
-    dest = args.output.absolute()
-    if dest.exists() or dest.is_symlink():
-        parser.error(f"output already exists: {dest}")
     decks = [p.resolve(strict=True) for p in (args.watershed, *args.hillslopes)]
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    dest.parent.mkdir(parents=True, exist_ok=True)
     env = subhourly.model_environment()
     env.update(RUST_MIN_STACK=str(64 * 1024 * 1024), RAYON_NUM_THREADS="1")
+    # Use the model's own strict TOML reader for defaults and validation.
+    control = build(revision, CONTROL, spacing=False)
+    try:
+        settings = subprocess.check_output([control[0], decks[0]], env=env).decode("utf-8")
+    except subprocess.CalledProcessError:
+        parser.error(f"could not read watershed settings from {decks[0]}")
+    seconds, spacing_setting, output = settings.split("\0")
+    check_spacing = {"true": True, "false": False}[spacing_setting]
+    refined = int(seconds)
+    dest = decks[0].parent / output
+    if dest.exists() or dest.is_symlink():
+        parser.error(f"output already exists: {dest}")
+    dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
         root = Path(tmp) / "results"
         root.mkdir()
         log = ["Experimental connected routing", f"source={revision}", *map(str, decks)]
-        runs = [(CONTROL, False), (args.seconds, False)]
-        if args.check_spacing:
-            runs.append((args.seconds, True))
+        log.append(f"seconds={refined} check_spacing={spacing_setting} output={dest}")
+        runs = [(CONTROL, False), (refined, False)]
+        if check_spacing:
+            runs.append((refined, True))
         for step, spacing in runs:
-            binary, key = build(revision, step, spacing=spacing)
+            binary, key = control if step == CONTROL else build(revision, step, spacing=spacing)
             folder = root / (f"{step}-double" if spacing else str(step))
             folder.mkdir()
             start = time.monotonic()
@@ -177,12 +180,12 @@ def main():
                 subprocess.run([binary, *decks], cwd=folder, env=env, stdout=out, check=True)
             log.append(f"step_s={step} build={key} runtime_s={time.monotonic()-start:.3f} "
                        f"cell_limit_factor={2 if spacing else 1}")
-        errors = check_delivery(root / "600/arrivals.csv", root / str(args.seconds) / "arrivals.csv",
-                                args.seconds)
+        errors = check_delivery(root / "600/arrivals.csv", root / str(refined) / "arrivals.csv",
+                                refined)
         log.append(f"max_abs_error_m3_then_kg={errors}")
-        compare(root, args.seconds)
-        if args.check_spacing:
-            compare(root, args.seconds, spacing=True)
+        compare(root, refined)
+        if check_spacing:
+            compare(root, refined, spacing=True)
         (root / "run.txt").write_text("\n".join(log) + "\n")
         root.rename(dest)
     print(dest)

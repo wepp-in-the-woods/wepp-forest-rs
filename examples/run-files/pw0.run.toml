@@ -5,6 +5,12 @@ run_name = "Grand Lake, one channel"
 unit_system = "metric"
 years = 1
 
+# Optional settings for tools/short_storm.py only.
+# [short_storm]
+# seconds = 10
+# check_spacing = true
+# output = "../../target/lake-10s"
+
 [inputs]
 structure = "pw0.str"
 channel = "pw0.chn"

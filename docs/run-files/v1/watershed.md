@@ -94,6 +94,24 @@ reference remains in effect. A fully drained reach starts fresh.
 See the [two-pulse test](../../work-packages/20261216_science_110/package.md#mc4-discharge-before-a-later-pulse).
 A daily reconstruction cannot recover the original arrival times.
 
+## Short-storm comparisons
+
+The optional `[short_storm]` table configures the [comparison tool](../../short-storms.md).
+The normal watershed command still runs once at 600 s. All three
+settings are optional. The following values are the defaults.
+
+```toml
+[short_storm]
+seconds = 10
+check_spacing = false
+output = "short_storm"
+```
+
+Choose 5, 10, 15, 30, 60 or 120 seconds for the refined run. Set
+`check_spacing = true` to repeat it with twice the MC4 cell limit.
+Give a new output directory, absolute or relative to this watershed
+file. The comparison tool refuses to replace an existing destination.
+
 ## Tune sediment exchange
 
 Paired HBP 2.1 and 2.2 passes use R3 automatically. Each 600 s routing interval has two 300 s sediment updates at the same mean discharge. Deposits and suspension start empty and carry across days by reach, particle class and original source. Fresh material is available from the first day.

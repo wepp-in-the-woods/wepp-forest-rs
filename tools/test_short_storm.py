@@ -1,5 +1,6 @@
 """Bounded checks for the paired routing diagnostic. Full grid runs stay manual."""
 import csv
+import io
 from pathlib import Path
 import shutil
 import tempfile
@@ -59,29 +60,54 @@ class ShortStorm(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changed hillslope"):
             storm.compare(self.root, 10, spacing=True)
 
-    def test_short_storm_default_and_opt_in_spacing(self):
-        deck = storm.ROOT / "examples/run-files"
-        args = ["short_storm.py", str(deck / "pw0.run.toml"), str(deck / "p1.run.toml")]
-        for flag in ([], ["--check-spacing"]):
-            dest = self.root / ("spatial" if flag else "default")
+    def test_launcher_uses_validated_watershed_settings(self):
+        watershed = self.root / "pw0.run.toml"
+        watershed.touch()
+        hill = storm.ROOT / "examples/run-files/p1.run.toml"
+        args = ["short_storm.py", str(watershed), str(hill)]
+        for seconds, spacing, output in [(10, False, "short_storm"), (30, True, "extra run")]:
+            dest = self.root / output
             calls = []
 
             def build(revision, step, *, spacing):
                 calls.append((step, spacing))
-                return "diagnostic", "key"
+                return f"diagnostic{step}", "key"
+
+            def read(command, **kwargs):
+                if command[0] == "git":
+                    return "HEAD"
+                self.assertEqual(command, ["diagnostic600", watershed.resolve()])
+                return f"{seconds}\0{str(spacing).lower()}\0{output}".encode()
 
             def run(command, *, cwd, env, stdout, check):
+                self.assertEqual(command[1:], [watershed.resolve(), hill.resolve()])
                 stdout.write("year,day,peak_s\n2024,1,0\n")
                 (cwd / "arrivals.csv").write_text("header\n")
 
-            with patch("sys.argv", args + flag + ["-o", str(dest)]), \
+            with patch("sys.argv", args), patch("sys.stdout", new_callable=io.StringIO), \
                     patch.object(storm, "build", build), \
-                    patch.object(storm.subprocess, "check_output", return_value="HEAD"), \
+                    patch.object(storm.subprocess, "check_output", read), \
                     patch.object(storm.subprocess, "run", run):
                 storm.main()
-            self.assertEqual(calls, [(600, False), (10, False)] + ([(10, True)] if flag else []))
+            expected = [(600, False), (seconds, False)]
+            if spacing:
+                expected.append((seconds, True))
+            self.assertEqual(calls, expected)
             self.assertTrue((dest / "comparison.csv").exists())
-            self.assertEqual((dest / "spacing.csv").exists(), bool(flag))
+            self.assertEqual((dest / "spacing.csv").exists(), spacing)
+            self.assertIn(f"seconds={seconds} check_spacing={str(spacing).lower()}",
+                          (dest / "run.txt").read_text())
+
+    def test_flags_cannot_override_the_watershed(self):
+        for option in (["--seconds", "5"], ["--check-spacing"], ["--no-check-spacing"],
+                       ["-o", "old"], ["--output", "old"]):
+            args = ["short_storm.py", "pw0.run.toml", "p1.run.toml", *option]
+            with self.subTest(option=option), patch("sys.argv", args), \
+                    patch("sys.stderr", new_callable=io.StringIO) as stderr, \
+                    self.assertRaises(SystemExit) as error:
+                storm.main()
+            self.assertEqual(error.exception.code, 2)
+            self.assertIn("unrecognized arguments", stderr.getvalue())
 
     def test_delivery_across_right_edge_and_midnight(self):
         header = "hill,year,day,end_s,m3,k1,k2,k3,k4,k5\n"

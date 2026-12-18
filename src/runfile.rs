@@ -178,6 +178,27 @@ pub struct Watershed {
     pub inputs: WatershedInputs,
     #[serde(default)]
     pub outputs: WatershedOutputs,
+    #[serde(default)]
+    pub short_storm: ShortStorm,
+}
+
+/// Settings for tools/short_storm.py only. Production routing stays at 600 s.
+#[derive(Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ShortStorm {
+    pub seconds: usize,
+    pub check_spacing: bool,
+    pub output: String,
+}
+
+impl Default for ShortStorm {
+    fn default() -> Self {
+        Self {
+            seconds: 10,
+            check_spacing: false,
+            output: "short_storm".into(),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -374,6 +395,13 @@ impl Watershed {
         }
         if let Some(response) = i.r3_response {
             response.validate()?;
+        }
+        // Supported nested grids divide each 600 s delivery interval exactly.
+        if !matches!(run.short_storm.seconds, 5 | 10 | 15 | 30 | 60 | 120) {
+            return Err("short_storm.seconds must be 5, 10, 15, 30, 60 or 120".into());
+        }
+        if run.short_storm.output.trim().is_empty() || run.short_storm.output.contains('\0') {
+            return Err("short_storm.output must be a nonempty directory path without NUL".into());
         }
         run.outputs.channel_sediment.validate()?;
         i.hillslopes_block.sort_unstable_by_key(|h| h.hillslope_id);
