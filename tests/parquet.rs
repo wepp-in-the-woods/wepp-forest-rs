@@ -1131,3 +1131,178 @@ config = "p11.wq"
     assert!(kg > 0.);
     assert!((loss.value(summary) - kg / 0.048672).abs() <= f64::EPSILON);
 }
+
+fn batch_events(dir: &Path, files: &[&str], n: &str, success: bool) -> Vec<serde_json::Value> {
+    let result = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+        .current_dir(dir)
+        .env("RAYON_NUM_THREADS", "64")
+        .env("WEPP_WQ_CONFIG", "obsolete")
+        .args(["hillslopes", "output"])
+        .args(files)
+        .args(["--progress-json", "--threads", n])
+        .output()
+        .unwrap();
+    assert_eq!(
+        result.status.success(),
+        success,
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let events: Vec<serde_json::Value> = std::str::from_utf8(&result.stdout)
+        .unwrap()
+        .lines()
+        .map(|s| serde_json::from_str(s).unwrap())
+        .collect();
+    assert!(events.iter().all(|e| e["v"] == 1));
+    assert_eq!(
+        events.iter().filter(|e| e["event"] == "terminal").count(),
+        files.len()
+    );
+    let summary = events.last().unwrap();
+    assert_eq!(summary["event"], "summary");
+    assert_eq!(summary["published"], success);
+    assert_eq!(summary["attempted"], files.len());
+    events
+}
+
+#[test]
+fn collect_control_input_and_wq_failures_without_losing_valid_peers() {
+    for n in ["1", "4"] {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path();
+        let mut files = Vec::new();
+        for id in 1..=4 {
+            let name = stage_hill(dir, id, true);
+            let path = dir.join(&name);
+            if id % 2 == 1 {
+                fs::write(
+                    &path,
+                    fs::read_to_string(&path)
+                        .unwrap()
+                        .replace("p1.cli", &format!("missing{id}")),
+                )
+                .unwrap();
+            }
+            files.push(name);
+        }
+        let wq = chemistry_deck(dir, 5, Some("[outputs]\nmeasures=['bad']"));
+        let valid = chemistry_deck(dir, 6, Some(""));
+        fs::write(dir.join("malformed"), "x=[").unwrap();
+        let events = batch_events(
+            dir,
+            &[
+                "missing",
+                &files[2],
+                &files[1],
+                &wq,
+                "malformed",
+                &files[3],
+                &valid,
+                &files[0],
+            ],
+            n,
+            false,
+        );
+        let failures: Vec<_> = events
+            .iter()
+            .filter(|e| e["event"] == "failure")
+            .map(|e| (e["id"].as_i64(), e["index"].as_u64().unwrap()))
+            .collect();
+        assert_eq!(
+            failures,
+            [
+                (Some(1), 7),
+                (Some(3), 1),
+                (Some(5), 3),
+                (None, 0),
+                (None, 4)
+            ]
+        );
+        assert_eq!(events.last().unwrap()["succeeded"], 3);
+        for id in [2, 4, 6] {
+            assert!(events.iter().any(|e| e["id"] == id
+                && e["event"] == "pass"
+                && e["bytes"].as_u64().unwrap() > 0));
+        }
+        assert!(dir.join("p6/p2.wq.csv").is_file());
+        assert_eq!(fs::read_dir(dir.join("output")).unwrap().count(), 0);
+    }
+}
+
+#[test]
+fn hard_link_collision_rolls_back_only_current_additions() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    let hill = stage_hill(dir, 1, true);
+    let tables = dir.join("output/interchange");
+    fs::create_dir_all(&tables).unwrap();
+    let manifest = tables.join("interchange_version.json");
+    fs::write(
+        &manifest,
+        "{\n  \"major\": 1,\n  \"minor\": 2,\n  \"version\": \"1.2\"\n}",
+    )
+    .unwrap();
+    let unrelated = tables.join("downstream");
+    fs::write(&unrelated, "keep").unwrap();
+    let collision = tables.join("H.wat.parquet");
+    fs::write(&collision, "original").unwrap();
+    let events = batch_events(dir, &[&hill], "1", false);
+    assert!(events.iter().filter(|e| e["event"] == "publish").count() >= 2);
+    assert_eq!(events.last().unwrap()["succeeded"], 1);
+    assert_eq!(fs::read_to_string(&collision).unwrap(), "original");
+    assert!(!dir.join("output/H1.hbp").exists());
+    assert_eq!(fs::read_dir(&tables).unwrap().count(), 3);
+    fs::remove_file(&collision).unwrap();
+    batch_events(dir, &[&hill], "2", true);
+    assert_eq!(fs::read_to_string(unrelated).unwrap(), "keep");
+    assert_eq!(fs::read_dir(&tables).unwrap().count(), 9);
+}
+
+#[test]
+fn supervisor_disconnect_after_rename_rolls_back_fresh_directory() {
+    use std::io::{self, Write};
+    struct Disconnect;
+    impl Write for Disconnect {
+        fn write(&mut self, line: &[u8]) -> io::Result<usize> {
+            let event: serde_json::Value = serde_json::from_slice(line).unwrap();
+            if event["event"] == "summary" {
+                return Err(io::ErrorKind::BrokenPipe.into());
+            }
+            Ok(line.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    let hill = dir.join(stage_hill(dir, 1, true));
+    let output = dir.join("output");
+    let result = wepp_forest_rs::continuous::run_hillslopes_with(
+        &output,
+        &[hill.display().to_string()],
+        1,
+        &false.into(),
+        Some(&mut Disconnect),
+    );
+    assert!(result.unwrap_err().to_string().contains("progress stream"));
+    assert_eq!(fs::read_dir(output).unwrap().count(), 0);
+}
+
+#[test]
+fn omitted_pass_and_disabled_chemistry_cannot_inherit_old_results() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let file = stage_hill(dir, 7, false);
+    let output = dir.join("output");
+    fs::create_dir_all(output.join("interchange")).unwrap();
+    for name in ["H7.hbp", "H23.hbp", "interchange/H.wq.daily.parquet"] {
+        let stale = output.join(name);
+        fs::write(&stale, "old").unwrap();
+        let events = batch_events(dir, &[&file], "1", false);
+        assert_eq!(events.last().unwrap()["succeeded"], 1);
+        assert_eq!(fs::read_to_string(&stale).unwrap(), "old");
+        assert!(!output.join("interchange/H.loss.parquet").exists());
+        fs::remove_file(stale).unwrap();
+    }
+}

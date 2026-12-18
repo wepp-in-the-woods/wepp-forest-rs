@@ -3,11 +3,12 @@ use openwepp_input_contract::parsers::{climate, slope, soil};
 use std::{env, error::Error, fs, path::Path, process::ExitCode};
 mod channel;
 mod channel_capacity;
+mod hillslopes;
 mod pass_boundary;
 mod pass_store;
 use wepp_forest_rs::infiltration::cumulative_infiltration_m;
 
-fn watershed_threads(args: &[String]) -> Result<usize, Box<dyn Error>> {
+fn worker_count(args: &[String]) -> Result<usize, Box<dyn Error>> {
     match args {
         [] => Ok(std::thread::available_parallelism().map_or(1, |n| n.get().min(8))),
         [flag, value] if flag == "--threads" => value
@@ -22,7 +23,8 @@ fn watershed_threads(args: &[String]) -> Result<usize, Box<dyn Error>> {
 const USAGE: &str = "wepp-forest-rs run DECK.run.toml [--trace YEAR JULIAN_DAY]
 wepp-forest-rs --help | --version
 wepp-forest-rs capabilities --json
-wepp-forest-rs hillslopes OUTPUT_DIR DECK.run.toml ...
+wepp-forest-rs hillslopes OUTPUT_DIR DECK.run.toml ... [--threads N] [--progress-json]
+  1-16 workers, default available CPUs capped at 8. Progress v1 JSON Lines on stdout.
 wepp-forest-rs write-pass DECK.run.toml > HILL.hbp
 wepp-forest-rs watershed pw0.run.toml OUTPUT_DIR [--threads N]
 wepp-forest-rs pass-boundary pw0.run.toml
@@ -55,6 +57,9 @@ fn run() -> Result<(), Box<dyn Error>> {
   "run_file_format": "toml",
   "run_file_version": {VERSION},
   "run_file_schemas": {{"hillslope":"{HILLSLOPE}", "watershed":"{WATERSHED}"}},
+  "hillslopes_threads_max": 16,
+  "hillslopes_progress": "jsonl-v1",
+  "hillslopes_attempt_all": true,
   "mofe_supported": true,
   "wq_supported": true,
   "wq_daily_schema": "wepp-forest-wq-daily-v2",
@@ -68,16 +73,10 @@ fn run() -> Result<(), Box<dyn Error>> {
             );
         }
         [cmd, output, files @ ..] if cmd == "hillslopes" && !files.is_empty() => {
-            if files
-                .iter()
-                .any(|f| f.starts_with('-') || f.parse::<i32>().is_ok())
-            {
-                return Err("hillslopes expects run-file paths only. Set hillslope_id, outputs.pass and outputs.pass_layout in TOML".into());
-            }
-            wepp_forest_rs::continuous::run_hillslopes(Path::new(output), files)?;
+            hillslopes::run(output, files)?;
         }
         [cmd, deck, out, rest @ ..] if cmd == "watershed" => {
-            channel::run(Path::new(deck), Path::new(out), watershed_threads(rest)?)?;
+            channel::run(Path::new(deck), Path::new(out), worker_count(rest)?)?;
         }
         [cmd, deck] if cmd == "write-pass" => {
             wepp_forest_rs::continuous::write_pass(Path::new(deck), &mut std::io::stdout().lock())?;
@@ -184,10 +183,10 @@ mod tests {
 
     #[test]
     fn watershed_accepts_only_one_bounded_thread_count() {
-        assert!((1..=8).contains(&watershed_threads(&[]).unwrap()));
+        assert!((1..=8).contains(&worker_count(&[]).unwrap()));
         for n in [1, 8, 16] {
             assert_eq!(
-                watershed_threads(&["--threads".into(), n.to_string()]).unwrap(),
+                worker_count(&["--threads".into(), n.to_string()]).unwrap(),
                 n
             );
         }
@@ -206,7 +205,7 @@ mod tests {
                 .split_whitespace()
                 .map(String::from)
                 .collect::<Vec<_>>();
-            assert!(watershed_threads(&args).is_err());
+            assert!(worker_count(&args).is_err());
         }
     }
 }

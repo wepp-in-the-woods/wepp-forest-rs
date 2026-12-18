@@ -363,6 +363,7 @@ def main():
             "hillslopes",
             output,
             *(stage_control(runs / f"p{id}.run", write_pass=True) for id in (3, 1, 2)),
+            "--threads", "3",
         ],
         check=True,
     )

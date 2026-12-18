@@ -1,8 +1,8 @@
 //! Reporting only. See docs/run-files/v1/water-quality.md for the physical
 //! boundaries and aggregation rules. A process mean is not outlet delivery.
 use super::*;
-use crate::interchange::{Dataset, Date, Row, Table, Wq};
-use crate::runfile::Hillslope;
+use crate::interchange::{Dataset, Date, Table, Wq};
+
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -279,115 +279,74 @@ impl Selection {
     }
 }
 
-pub(in crate::continuous) struct Report {
-    table: Table<Wq>,
+#[derive(Default)]
+pub(in crate::continuous) struct Plan {
     columns: Vec<Measure>,
     plans: BTreeMap<i32, Selection>,
-    days: usize,
 }
 
-impl Report {
-    pub(in crate::continuous) fn prepare<'a>(
-        dataset: &Dataset,
-        decks: impl Iterator<Item = (i32, &'a Path, &'a Hillslope, bool)> + Clone,
-    ) -> Result<Option<Self>> {
-        let mut union = BTreeMap::new();
-        let mut plans = BTreeMap::new();
-        // An all-off generation must not inherit a stale WQ table when
-        // extending an existing watershed directory.
-        let output = dataset.output().canonicalize()?;
-        let target = output.join("interchange");
-        let interchange = if target.try_exists()? {
-            target.canonicalize()?
-        } else {
-            target
-        };
-        let table = interchange.join(Wq::FILE);
-        if table.try_exists()? || table.is_symlink() {
-            return Err(format!("cannot publish over existing {}", table.display()).into());
-        }
-        if !decks
-            .clone()
-            .any(|(_, _, run, _)| run.water_quality.is_some())
-        {
+impl Plan {
+    pub(in crate::continuous) fn select(
+        &mut self,
+        id: i32,
+        path: &Path,
+        protect: impl FnMut(&Path),
+    ) -> Result<()> {
+        let selection = input::selection(path, protect)?;
+        selection.measures()?;
+        self.plans.insert(id, selection);
+        Ok(())
+    }
+
+    pub(in crate::continuous) fn table(&mut self, dataset: &Dataset) -> Result<Option<Table<Wq>>> {
+        if self.plans.is_empty() {
             return Ok(None);
         }
-        let mut diagnostics: BTreeSet<_> = decks
-            .clone()
-            .filter(|job| job.3)
-            .map(|job| output.join(format!("H{}.hbp", job.0)))
-            .collect();
-        for (id, deck, run, _) in decks {
-            let Some(wq) = &run.water_quality else {
-                continue;
-            };
-            let dir = deck.parent().unwrap_or(Path::new("."));
-            let path = dir.join(&wq.config);
-            let selection = input::selection(&path)
-                .map_err(|e| format!("hillslope {id} ({}): {e}", deck.display()))?;
-            for m in selection
-                .measures()
-                .map_err(|e| format!("hillslope {id} ({}): {e}", path.display()))?
-            {
+        let mut union = BTreeMap::new();
+        for selection in self.plans.values() {
+            for m in selection.measures()? {
                 let rank = DEFAULTS.iter().position(|&name| name == m.name);
                 union.insert((rank.unwrap_or(DEFAULTS.len()), m.name.clone()), m);
             }
-            plans.insert(id, selection);
-            let budget = wq
-                .budget
-                .as_ref()
-                .map(|p| dir.join(p))
-                .unwrap_or_else(|| path.with_extension("wq.csv"));
-            for file in std::iter::once(budget).chain(
-                [&wq.layers, &wq.carbon, &wq.surface]
-                    .into_iter()
-                    .flatten()
-                    .map(|p| dir.join(p)),
-            ) {
-                let name = file
-                    .file_name()
-                    .ok_or("expected a WQ diagnostic filename")?;
-                let parent = file
-                    .parent()
-                    .filter(|p| !p.as_os_str().is_empty())
-                    .unwrap_or(Path::new("."));
-                let key = parent
-                    .canonicalize()
-                    .map_err(|e| format!("hillslope {id} WQ diagnostic {}: {e}", file.display()))?
-                    .join(name);
-                if key.starts_with(&interchange) || !diagnostics.insert(key) || file.try_exists()? {
-                    return Err(format!(
-                        "hillslope {id} duplicate, reserved or existing WQ diagnostic {}",
-                        file.display()
-                    )
-                    .into());
-                }
-            }
         }
-        let columns: Vec<_> = union.into_values().collect();
-        let table = Table::chemistry(
+        self.columns = union.into_values().collect();
+        Ok(Some(Table::chemistry(
             dataset,
-            columns
+            self.columns
                 .iter()
                 .map(|m| (m.name.as_str(), m.units.as_str(), m.description.as_str())),
-        )?;
-        Ok(Some(Self {
-            table,
-            columns,
-            plans,
-            days: 0,
-        }))
+        )?))
     }
 
+    pub(in crate::continuous) fn report(&self, id: i32) -> Option<Report<'_>> {
+        Some(Report {
+            selection: self.plans.get(&id)?,
+            columns: &self.columns,
+            days: 0,
+            complete: false,
+        })
+    }
+}
+
+// Coverage belongs to a single simulation. Only the immutable projection is shared.
+pub(in crate::continuous) struct Report<'a> {
+    selection: &'a Selection,
+    columns: &'a [Measure],
+    days: usize,
+    complete: bool,
+}
+
+impl Report<'_> {
     pub(in crate::continuous) fn day(
         &mut self,
         id: i32,
         date: Date,
         sim: &Simulation,
         days: &[Daily],
+        mut emit: impl FnMut(Wq) -> Result<()>,
     ) -> Result<()> {
         let selection = &sim.config.outputs;
-        if self.plans.get(&id) != Some(selection) || date.sim_day_index as usize != self.days + 1 {
+        if self.selection != selection || date.sim_day_index as usize != self.days + 1 {
             return Err("changed WQ selection or missing WQ day".into());
         }
         let date = chrono::NaiveDate::from_ymd_opt(
@@ -428,7 +387,7 @@ impl Report {
                 Ok(Some(mean))
             })
             .collect::<Result<_>>()?;
-        self.table.push(Wq {
+        emit(Wq {
             id,
             date,
             level: "hillslope",
@@ -463,7 +422,7 @@ impl Report {
                         }
                     })
                     .collect::<Result<_>>()?;
-                self.table.push(Wq {
+                emit(Wq {
                     id,
                     date,
                     level: if layer.is_some() { "soil_layer" } else { "ofe" },
@@ -491,17 +450,17 @@ impl Report {
     }
 
     pub(in crate::continuous) fn complete(&mut self, id: i32, count: usize) -> Result<()> {
-        if self.plans.remove(&id).is_none() || self.days != count || count == 0 {
+        if self.complete || self.days != count || count == 0 {
             return Err(format!("incomplete WQ history for hillslope {id}").into());
         }
-        self.days = 0;
+        self.complete = true;
         Ok(())
     }
 
     pub(in crate::continuous) fn finish(self) -> Result<()> {
-        if !self.plans.is_empty() {
+        if !self.complete {
             return Err("missing WQ hillslopes".into());
         }
-        self.table.finish()
+        Ok(())
     }
 }

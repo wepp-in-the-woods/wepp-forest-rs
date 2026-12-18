@@ -42,7 +42,7 @@ output directory. A failed simulation cannot publish this staged table.
 The CSV diagnostics remain independent create-new files, including the
 default budget beside the manifest. Give each hill distinct paths
 outside interchange. After a failed batch, preserve any existing CSVs
-and choose fresh paths before retrying. `water_quality.layers` requests a
+until an authorized [batch retry](batch.md#admission-and-retry). Supply fresh paths or retire only the known generated files. `water_quality.layers` requests a
 pool CSV independently of `outputs.soil_layers`. Carbon and surface
 diagnostics, operation counts, thermal variables and the full species
 ledger remain CSV products. The individual `run` command keeps its

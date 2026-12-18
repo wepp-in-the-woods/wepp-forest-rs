@@ -68,9 +68,11 @@ Existing schema-1 chemistry manifests now produce a daily summary with
 `hillslopes`. See the [native WQ contract](water-quality.md) for optional
 detail, migration and capability checks.
 
+For continuous runs, pass all selected controls to one invocation. Existing commands work unchanged. Use [the batch runner guide](batch.md) to migrate supervisors to `--threads N` and `--progress-json`, verify fresh products and handle interrupted runs.
+
 ## Production argument policy
 
-Each scientific setting and output selection belongs to one run-file key. The executable rejects retired flags even when they agree with the file. It reads no model settings from the environment. Use command arguments for commands, file paths and destinations. Prefix a path starting with a dash with `./`. The remaining flags provide help, version, capability discovery, a hillslope stderr trace and watershed worker counts. Standalone diagnostics have their own interfaces.
+Each scientific setting and output selection belongs to one run-file key. The executable rejects retired flags even when they agree with the file. It reads no model settings from the environment. Use command arguments for commands, file paths and destinations. Prefix a path starting with a dash with `./`. The remaining flags provide help, version, capability discovery, a hillslope stderr trace, worker counts and live batch progress. Standalone diagnostics have their own interfaces.
 
 See the [migration table](../../work-packages/20261218_production_cli/package.md#migration) before updating an existing launcher. The new keys extend v1. Older binaries can reject them.
 

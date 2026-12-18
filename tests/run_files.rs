@@ -371,3 +371,34 @@ fn cropland_height_is_checked_at_input_precision_before_simulation() {
         }
     }
 }
+
+#[test]
+fn batch_flags_are_bounded_and_advertised() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    let result = invoke(dir, &["capabilities", "--json"]);
+    let caps: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(caps["hillslopes_threads_max"], 16);
+    assert_eq!(caps["hillslopes_attempt_all"], true);
+    assert_eq!(caps["hillslopes_progress"], "jsonl-v1");
+    for flags in [
+        "--threads",
+        "--threads -1",
+        "--threads 0",
+        "--threads 17",
+        "--threads +2",
+        "--threads 2.0",
+        "--threads abc",
+        "--threads 1 --threads 2",
+        "--progress-json --progress-json",
+        "--threads 3 4",
+        "--threads 2 --write-pass",
+    ] {
+        let mut args = vec!["hillslopes", "out", "missing"];
+        args.extend(flags.split_whitespace());
+        let result = invoke(dir, &args);
+        assert!(!result.status.success(), "{flags}");
+        assert!(!dir.join("out").exists());
+        assert!(result.stdout.is_empty());
+    }
+}

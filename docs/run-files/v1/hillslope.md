@@ -188,7 +188,7 @@ wepp-forest-rs hillslopes output runs/p12.run.toml runs/p13.run.toml
 wepp-forest-rs run runs/p12.run.toml > daily.csv
 ```
 
-`hillslopes` combines seven standard tables in ID order in `output/interchange`. Each requested pass is produced in the same simulation. Check dates, areas and runoff volume in `H.wat` and `H.pass`. The `H.pass.parquet` table is a report. Routing consumes the binary HBP.
+`hillslopes` combines seven standard tables in ID order in `output/interchange`. Each requested pass is produced in the same simulation. Check dates, areas and runoff volume in `H.wat` and `H.pass`. The `H.pass.parquet` table is a report. Routing consumes the binary HBP. See [batch execution](batch.md) for worker counts, live progress, failures and retry.
 
 HBP, `H.pass` and the `boundary` CSV include positive outlet volumes
 below the former 1 mm runoff and 0.01 m³ lateral reporting thresholds.
