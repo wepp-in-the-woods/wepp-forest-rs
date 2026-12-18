@@ -9,6 +9,7 @@ to inspect individual inputs and calculations.
 - [Hillslope passes, watershed routing and Parquet outputs](#direct-wepppy-parquet)
 - [Five-minute hillslope peaks](#five-minute-hillslope-peaks)
 - [Subhourly hillslope diagnostics for peak flow and erosion](subhourly.md)
+- [Short-storm outlet peak comparisons](short-storms.md)
 - [Large watersheds](#large-watersheds)
 - [Hillslope water quality](#water-quality-on-continuous-hillslopes)
 - [Agricultural management and irrigation](#agricultural-management)

@@ -1,0 +1,61 @@
+# Short-storm outlet peaks
+
+Use this **experimental comparison** when a short burst or a pair of
+storms might be obscured by the 600 s routing grid. It runs a complete
+hourly hillslope and watershed history twice. Each run uses its own
+intervals from the terminal hillslope through the outlet. It reads the
+original inputs and regenerates every pass. A saved production pass alone
+cannot recover the timing lost within a ten-minute interval.
+
+## Run a comparison
+
+From a Git checkout with Cargo, Python 3.10 or later and tar, supply the
+watershed TOML followed by the hourly hillslope TOMLs, one per ID.
+Use matching years, a standard 600 s MC4 channel deck and a new destination.
+For example, the following runs the ordinary Grand Lake storm.
+
+```sh
+python3 -B tools/short_storm.py examples/run-files/pw0.run.toml \
+    examples/run-files/p1.run.toml --seconds 10 -o target/lake-10s
+```
+
+For the 120 s rain pulse see the [replay instructions](work-packages/20261218_short_storm_peaks/package.md#replay).
+Prefer scheduled or breakpoint forcing when rain timing is measured.
+Ordinary CLIGEN retains the estimate based on modeled excess and the
+assumption of midnight onset. Finer bins cannot supply a missing storm
+start, travel time or within-hour class sorting. Soil return known only
+at hour close can produce a concentrated input on fine grids.
+
+The tool builds the committed model at HEAD in the local diagnostic
+cache. The two scratch builds use private pass signatures and remove
+their passes before publishing results locally. The original watershed
+pass paths are ignored. The diagnostic replaces each path with the new
+pass for its hillslope ID. It leaves input decks and production binaries
+alone. Use small networks first. Per-day arrays, optional step reports
+and work increase with resolution. On one connected year, requesting
+step output took about 20 s and 435 MiB at 10 s after compilation.
+Omit `outputs.channel_sediment.steps` in a copy to reduce output size.
+
+## Read the results
+
+- `comparison.csv` pairs each physical year and Julian day. Compare
+  `peak_m3_s_600s` and `peak_m3_s_10s` for solved outlet discharge.
+  The matching `peak_s` fields are seconds from that date's midnight.
+  An opening peak can occur at zero. A dry zero has no peak time to interpret.
+  For a recession crossing midnight inspect both dates.
+- Volume, net loss, closing storage and water residual are in m³ for
+  the outlet reach. Sediment export is in kg. Net loss can be negative
+  when soil return exceeds intake. All standard Parquet outputs and
+  requested channel reports are under each grid's `hills` and `watershed`
+  directories. The steps report gives interval means.
+- `arrivals.csv` contains wet intervals by hill and right edge in seconds,
+  with surface water in m³ and five class masses in kg. The tool checks
+  every ten-minute amount and date against the control before saving.
+  `run.txt` records source, build keys, inputs, runtime and maximum errors.
+
+Choose 120, 60, 30, 15, 10 or 5 seconds. For the two-minute Grand Lake
+test, compare 30 and 10 s first. Check the magnitude, timing, water,
+sediment and sensitivity to small shifts in onset. The 101-cell MC4
+limit can affect a finer run, especially at low speeds. If results change
+appreciably with the grid, report the range. The [numerical checks](work-packages/20261218_short_storm_peaks/package.md)
+do not establish accuracy for an observed flood.

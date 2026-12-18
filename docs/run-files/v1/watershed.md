@@ -77,7 +77,8 @@ Regenerate passes from the start of the simulation to obtain the revised
 timing. Earlier 2.2 files remain readable and retain their original
 intervals. A reader cannot recover two departures inside one interval.
 Use the [routing checks](../../work-packages/20261218_hydrograph_routing/package.md)
-when interpreting short storms or comparing versions.
+when comparing versions. To test finer routing, run the
+[short-storm comparison](../../short-storms.md) with the original hillslope inputs.
 
 The default reader recognizes the producer tag. Select `--forest-sources`
 on both commands for SRC3 comparisons. Slow water has only a daily volume
