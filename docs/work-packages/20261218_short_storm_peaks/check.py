@@ -9,8 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "20261218_hydrog
 from audit import differences, read, sediment
 
 
-def check(root, dt):
-    folder = root / str(dt)
+def daily_tables(folder):
     d = folder / "watershed"
     summary = read(folder / "peaks.csv").set_index(["year", "day"])
     history = sediment(d)
@@ -24,6 +23,13 @@ def check(root, dt):
     assert daily.index.difference(network.index).empty
     error = daily.reindex(network.index, fill_value=0).iloc[:, -5:].values - network.values
     print("max class delivery discrepancy kg", np.abs(error).max())
+    return summary, history, ebe
+
+
+def check(root, dt):
+    folder = root / str(dt)
+    d = folder / "watershed"
+    summary, history, ebe = daily_tables(folder)
     # Read in whole days. The five class columns are accepted outlet transfers.
     count = 86400 // dt
     steps = []

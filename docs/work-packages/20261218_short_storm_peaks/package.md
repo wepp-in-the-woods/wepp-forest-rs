@@ -1,15 +1,17 @@
 # Short-storm peak accuracy · 18 December 2026
 
-**Numerical comparison verified. Field validation open.** [Run the tool](../../short-storms.md) · [Phase sweep](phase.csv) · [Balances](changes.csv)
+**Reach and wet-plot checks complete. Watershed validation open.** [Run the tool](../../short-storms.md) · [Phase sweep](phase.csv) · [Balances](changes.csv)
 
 Use the [paired diagnostic](../../../tools/short_storm.py) to test the
-effect of timing on outlet peaks. For these two-minute pulses start with
-30 s and compare with 10 s. At 10 s the outlet responds to a one-minute
-change in start time and the isolated channel test recovers the analytical
+effect of timing on outlet peaks. For these two-minute pulses start at 10 s
+and use `--check-spacing` to test the MC4 cell limit. At 10 s the outlet
+responds to a one-minute change in start time and the isolated channel test recovers the analytical
 crest within 0.26%. This result is specific to the tested forcing and
-geometry. Retain HBP 2.2 and 600 s in production. Keep a finer grid out
-of a general forecast until its sensitivity to channel spacing and recorded
-storm inputs has been checked on the intended network.
+geometry. Retain HBP 2.2 and 600 s in production. The [spacing and field checks](field-and-spacing.md)
+found a 3.2% sensitivity to the cell limit at 5 s for separate pulses.
+On measured wet plots, 10 s improved peak magnitude but often located
+the first maximum late. Check the intended network against recorded
+forcing and outlet hydrographs before changing defaults.
 
 ## What was tested
 
@@ -204,9 +206,9 @@ For the other storms replace `edge` in the stage call with `hour`, `same`,
 `two`, `midnight`, `ordinary`, `t0`, `t600` or `breakpoint` from
 [replay.py](../20261218_hydrograph_routing/replay.py).
 Omit the optional steps CSV for the sweep and other runs that only need
-the daily peaks. For the cell test use a disposable checkout and change
-only MAX_CELLS in src/channel.rs from 101 to 202. Rebuild at 5 s and
-verify identical hillslope arrivals. The original trial reused fixed
+the daily peaks. For the cell test add `--check-spacing`. See the
+[seven-case replay](field-and-spacing.md#replay) for matching inputs and
+the daily and full-period budgets. The original trial reused fixed
 passes. Never mix private passes with production decks.
 
 ### Verification

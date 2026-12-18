@@ -2,9 +2,10 @@
 
 Use this **experimental comparison** when a short burst or a pair of
 storms might be obscured by the 600 s routing grid. It runs a complete
-hourly hillslope and watershed history twice. Each run uses its own
-intervals from the terminal hillslope through the outlet. It reads the
-original inputs and regenerates every pass. A saved production pass alone
+hourly hillslope and watershed history at 600 s and 10 s by default.
+Each run uses its own intervals from the terminal hillslope through the
+outlet. It reads the original inputs and regenerates every pass.
+A saved production pass alone
 cannot recover the timing lost within a ten-minute interval.
 
 ## Run a comparison
@@ -16,8 +17,14 @@ For example, the following runs the ordinary Grand Lake storm.
 
 ```sh
 python3 -B tools/short_storm.py examples/run-files/pw0.run.toml \
-    examples/run-files/p1.run.toml --seconds 10 -o target/lake-10s
+    examples/run-files/p1.run.toml --check-spacing -o target/lake-10s
 ```
+
+The optional `--check-spacing` adds a third run at the same refined step.
+It doubles the MC4 cell limit from 101 to 202. The travel-time rule
+still chooses the count, so only reaches and times affected by the limit
+get a different grid. This extra run can take longer than the other two
+combined. Use `--seconds` to select 120, 60, 30, 15, 10 or 5 s.
 
 For the 120 s rain pulse see the [replay instructions](work-packages/20261218_short_storm_peaks/package.md#replay).
 Prefer scheduled or breakpoint forcing when rain timing is measured.
@@ -27,7 +34,7 @@ start, travel time or within-hour class sorting. Soil return known only
 at hour close can produce a concentrated input on fine grids.
 
 The tool builds the committed model at HEAD in the local diagnostic
-cache. The two scratch builds use private pass signatures and remove
+cache. The scratch builds use private pass signatures and remove
 their passes before publishing results locally. The original watershed
 pass paths are ignored. The diagnostic replaces each path with the new
 pass for its hillslope ID. It leaves input decks and production binaries
@@ -52,10 +59,15 @@ Omit `outputs.channel_sediment.steps` in a copy to reduce output size.
   with surface water in m³ and five class masses in kg. The tool checks
   every ten-minute amount and date against the control before saving.
   `run.txt` records source, build keys, inputs, runtime and maximum errors.
+- With `--check-spacing`, `spacing.csv` pairs the same daily fields for
+  the standard and doubled limits. Compare `peak_m3_s_standard` and
+  `peak_m3_s_double`, then the two `peak_s` fields. At 10 s the detailed
+  outputs are under `10` and `10-double`. The tool requires byte-identical
+  decoded hillslope arrivals between the two. The build and cell limit
+  factor for each run are in `run.txt`.
 
-Choose 120, 60, 30, 15, 10 or 5 seconds. For the two-minute Grand Lake
-test, compare 30 and 10 s first. Check the magnitude, timing, water,
-sediment and sensitivity to small shifts in onset. The 101-cell MC4
-limit can affect a finer run, especially at low speeds. If results change
-appreciably with the grid, report the range. The [numerical checks](work-packages/20261218_short_storm_peaks/package.md)
-do not establish accuracy for an observed flood.
+For a two-minute pulse, start at 10 s. Check magnitude, timing, water,
+sediment and sensitivity to small shifts in onset. A shorter step may
+hit the cell limit even when 10 s does not. Report the range when
+the grid matters. The [reach and plot checks](work-packages/20261218_short_storm_peaks/field-and-spacing.md)
+show where the results remain sensitive. Production routing stays at 600 s.

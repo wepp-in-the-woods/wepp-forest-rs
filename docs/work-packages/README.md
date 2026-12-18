@@ -4,7 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Numerical comparison available | [Short-storm peak accuracy](20261218_short_storm_peaks/package.md) | Check matched high-frequency forcing and discharge on a mapped catchment before changing defaults. |
+| Reach and plot checks complete | [Short-storm peak accuracy](20261218_short_storm_peaks/package.md) · [Cell limit and measured runoff](20261218_short_storm_peaks/field-and-spacing.md) | Check the 10 s diagnostic against synchronized rainfall and discharge on a mapped watershed, including recession and tied peaks. |
 | Verified at 600 s | [Hydrograph routing](20261218_hydrograph_routing/package.md) | Use the [short-storm comparison](20261218_short_storm_peaks/package.md) and check measured departures. |
 | Verified in Rust | [1.0.0 comparison follow-up](20261217_defects_100/package.md) | Native DEPEND defect confirmed. Await authorization for a separate Forest repair. |
 | Default for interval routing | [R3 channel exchange](20261217_default_r3/package.md) · [Parameter guide](../usersum/channel-parameterization.md) | Revisit the process when independent bed inventories or sediment source measurements are available. |
