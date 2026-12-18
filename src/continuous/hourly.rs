@@ -551,7 +551,14 @@ type Delivery = [f64; N * PER_HOUR];
 /// Reconstruct direct export in m² per metre of field width. Partition::connected
 /// counts surviving runon first, then net local excess. Keep the incoming
 /// shape through partial absorption. QINF supplies a reduction, no travel clock.
-fn direct_delivery(incoming: &mut Delivery, flow: &Flow, length: f64, rows: &[Row], duration: f32) {
+fn direct_delivery(
+    incoming: &mut Delivery,
+    flow: &Flow,
+    length: f64,
+    rows: &[Row],
+    duration: f32,
+    connected: bool,
+) {
     let mut weights = [0.; N * PER_HOUR];
     for pair in rows.windows(2) {
         Clock::Elapsed(0.).deposit(
@@ -566,11 +573,17 @@ fn direct_delivery(incoming: &mut Delivery, flow: &Flow, length: f64, rows: &[Ro
         let generated = local.iter().sum::<f64>();
         let entering = bins.iter().sum::<f64>();
         let total = flow.direct[h] * length;
-        let resolved = if generated > 0. {
-            (flow.excess[h] * length).min(total)
+        // Partition::connected may draw extra water from the rest of
+        // the wet hour. Only the preferred local contribution has the
+        // GRNA clock. An isolated plane already scaled its excess by QINF.
+        let resolved = if connected {
+            flow.excess[h].min(generated)
+        } else if generated > 0. {
+            flow.excess[h]
         } else {
             0.
-        };
+        } * length;
+        let resolved = resolved.min(total);
         let surviving = entering.min(total - resolved);
         // Melt, soil debits and equivalent-plane surplus without GRNA
         // support are known only by hour. Do not borrow the rain clock.
@@ -608,6 +621,7 @@ pub(super) fn outlet_shares(days: &[super::Daily], planes: &[SlopeOfe]) -> Deliv
             f64::from(plane.slplen as f32),
             rows,
             day.storm_duration,
+            day.upstream > 0.,
         );
     }
     let flow = days.last().unwrap().flow.as_ref().unwrap();
@@ -656,6 +670,7 @@ mod tests {
             20.,
             &rows,
             3540.,
+            false,
         );
         // A 10 m dry receiver absorbs half the 0.04 m² per metre.
         let mut receiver = Partition::default();
@@ -663,7 +678,7 @@ mod tests {
         let mut returns = [0.; N];
         returns[..2].fill(0.001);
         let flow = receiver.finish(returns, 0.004).unwrap();
-        direct_delivery(&mut bins, &flow, 10., &[], 0.);
+        direct_delivery(&mut bins, &flow, 10., &[], 0., true);
         let shares = terminal_shares(bins, &flow, 10.);
         for (i, direct) in [0.005, 0.005, 0., 0., 0., 0.010].into_iter().enumerate() {
             assert!((bins[i] - direct).abs() <= f64::EPSILON);
@@ -672,6 +687,58 @@ mod tests {
             assert_eq!(shares[6 + i], 1. / 6.);
         }
         assert!(shares[12..].iter().all(|&v| v == 0.));
+    }
+
+    #[test]
+    fn connected_export_with_subhourly_timing_is_bounded_by_excess() {
+        // A 1 m receiver gets 1/256 m of runon in the last bin and 1/64 m
+        // of net local water. The connected solve exports 3/256 m and
+        // retains 1/128 m. Only the resolved part of the 1/128 m local export
+        // has subhourly timing. Keep the rest on hourly support.
+        let runon = 1. / 256.;
+        let local = 1. / 128.;
+        let mut incoming = [0.; N];
+        incoming[0] = runon;
+        let bound = local as f32;
+        for observed in [0., f32::EPSILON, bound.next_down(), bound, bound.next_up()] {
+            let mut receiver = Partition::default();
+            receiver.rain[0] = 2. * local;
+            let rows = [
+                Row::default(),
+                Row {
+                    time: 600.,
+                    excess: observed,
+                    ..Row::default()
+                },
+                Row {
+                    time: 3600.,
+                    excess: observed,
+                    ..Row::default()
+                },
+            ];
+            let flow = receiver
+                .connected(
+                    &rows,
+                    3600.,
+                    Clock::Elapsed(0.),
+                    incoming,
+                    [0.; N],
+                    0.,
+                    bound,
+                    (local + runon) as f32,
+                )
+                .unwrap()
+                .finish([0.; N], (local + runon) as f32)
+                .unwrap();
+            let mut bins = [0.; N * PER_HOUR];
+            bins[5] = runon;
+            direct_delivery(&mut bins, &flow, 1., &rows, 3600., true);
+            // Subtract the uniform background to isolate each timed source.
+            let error = PER_HOUR as f64 * f64::EPSILON * (local + runon);
+            assert!((bins[0] - bins[1] - f64::from(observed).min(local)).abs() <= error);
+            assert!((bins[5] - bins[1] - runon).abs() <= error);
+            assert!((bins.iter().sum::<f64>() - local - runon).abs() <= error);
+        }
     }
 
     #[test]
