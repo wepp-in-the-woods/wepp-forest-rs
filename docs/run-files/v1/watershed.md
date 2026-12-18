@@ -65,8 +65,11 @@ For ordinary hourly CLIGEN, each event starts at midnight. The writer
 places direct runoff within each hour in proportion to modeled excess
 after interception, infiltration and depression storage. It preserves
 the hourly recession adjustment, the timing of surviving direct runon
-and the hour's concentration of each class. Untimed soil return and
-sources with only hourly support, including melt, retain uniform shares.
+and the hour's concentration of each class. On connected OFEs, the
+amount assigned to the local excess pattern cannot exceed the modeled
+excess for that hour. Any additional runoff drawn from the hour's
+remaining supply gets six equal shares, as do untimed soil return and
+melt. These shares can include intervals before the first modeled excess.
 This reconstruction supplies no extra travel time or overnight storage.
 Scheduled and breakpoint rain use the accepted wave, including recession.
 

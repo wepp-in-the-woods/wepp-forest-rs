@@ -4,13 +4,14 @@
 
 ## Inputs and builds
 
-Remote HEAD resolved to main after fetch. The following Linux binaries were kept separately. The release used the verified local archive at `../wepp-forest-rs-blackwood-120/target/blackwood/v120`. Build the other two from clean worktrees with `cargo build --release --locked --bin wepp-forest-rs`. Keep their absolute paths. Hashes identify the files actually run.
+Remote HEAD resolved to main after fetch. The following Linux binaries were kept separately. The release used the verified local archive at `../wepp-forest-rs-blackwood-120/target/blackwood/v120`. Build the other three from clean worktrees with `cargo build --release --locked --bin wepp-forest-rs`. Keep their absolute paths. Hashes identify the files actually run.
 
 | Run | Source | Executable SHA-256 |
 | --- | --- | --- |
 | issued | f6724597f9b819397e547bc5b5dbc696094f56ca | 3f1220d6b30f5e886d5a307820e7912e653eb748ab169dd52fb565bd1df4b57c |
 | before | 24007a720633ac1a0a9f0299dd94700dd3b013c5 | 01c9dc67d35f8f7090fbd76d7781c87390e4435f7b4b5584710de8b1f1ae3f03 |
 | after | fac09dbcd3e1b8269e45f0257db61a11eec72f4d | 2e0563aaa5e64d9d1b3cc12b1c31533c6cafb2ed20b975036a794504cf574c70 |
+| reviewed | b931c435cf19513c3f01e50d609abda44840d557 | 3dc056c3c8ed8ada79bdeef5fa6839e08868661df5b05a86dff753cd66458294 |
 
 Use the unchanged parent Git trees `examples/run-files` (d2370910a1f588c1529c26051974a68fd4f366ed), `examples/delicate-game` (99093c2fb4c874617cacac1d7c10944fa7dfbf42) and `tests/fixtures/channel-runon` (e6ae2059fc0429a9de943490893cda7ede045ae5). The breakpoint header uses `tests/fixtures/climate/midnight.cli`. Python 3.12 with pandas, NumPy and PyArrow was available in `../wepppy/.venv`. From this branch with the three binary variables set, use fresh destinations.
 
@@ -77,3 +78,49 @@ diff -qr "$s/b0/output/interchange" "$s/b1/output/interchange"
 ```
 
 The archived text configuration reports outlet reach 950 and network sediment. Use element 0 for network stocks and arrivals. `chanwb.out` reports the outlet reach only to 0.01 m³. Loss totals here are for that reach. Daily flow and peak in water_events.csv are round-trip REAL. Compare chan.out seconds for the solved peak. Keep these histories manual.
+
+## Receiver diagnostic
+
+Use the same variables as above, adding `reviewed` for the corrected binary.
+The source tree for `diagnostics/hillslopes/roads/mcminnville` is
+`06c06ac9c2415b997ae8c7af44eb9137a7bf2ebb`. The road run file blob is
+`335792ea182139985a73f6b59e8839a77ecb0dfc`. Replay from 2000 day 1
+with hourly balance, soil 9002, PMET, groundwater and the original snow
+settings. [receiver.sh](receiver.sh) uses the pinned file layout to trim
+only the third OFE and stage a synthetic one-channel run in scratch.
+
+```bash
+for name in after reviewed; do
+    bin=${!name}
+    "$bin" hillslopes "$s/$name-road" --write-pass 1 tests/fixtures/run-files/road.run.toml
+    "$s/decode" "$s/$name-road/H1.hbp" >"$s/$name-road.csv"
+    bash "$p/receiver.sh" "$bin" "$s/decode" "$s/$name-cut"
+done
+diff -qr "$s/after-road/interchange" "$s/reviewed-road/interchange"
+"$after" run tests/fixtures/run-files/road.run.toml --trace 15 113 >"$s/road.csv" 2>"$s/road.trace"
+PYTHONPATH="$p" "$py" -B - "$s" <<'PY'
+from pathlib import Path
+import sys
+from audit import differences, grand
+root = Path(sys.argv[1])
+a, b = [grand(root / name, 600)[1] for name in ("after-cut", "reviewed-cut")]
+for row in differences("receiver", a, b):
+    print(*row)
+PY
+```
+
+In a disposable fac09db build, log the calendar year and Julian day before
+`chain.arrivals`. In `direct_delivery`, record hour, length, entering,
+total, resolved, generated and the six local increments whenever entering
+is positive and resolved exceeds generated times length. The 2014 day 113
+trace assigns all local excess to the bin ending 11400 s. Independently
+predict the decrease by taking the surplus
+(0.0019587633324 − 0.00001747533679 × 4.57000017) m² times the width
+43.1052284 m times 5/6. The predicted 0.067492049 m³ and decoded
+0.067492055 m³ differ by less than one REAL epsilon times the old bin.
+Return and surviving runon cancel in this comparison.
+
+For Grand Lake run replay.py again under a fresh root using reviewed.
+Compare each examples/run-files/output tree to after, excluding the
+manually added bins.csv. For Blackwood repeat just the hillslopes command
+above in a fresh copy and compare the complete output tree against b1.
