@@ -9,6 +9,7 @@ mod carbon;
 mod coupled;
 mod input;
 mod reaction;
+pub(super) mod report;
 mod runon;
 mod surface;
 mod transport;
@@ -77,6 +78,7 @@ impl Pool {
 }
 #[derive(Default)]
 struct Flux {
+    layers: Vec<report::Crossings>,
     applied: f64,
     wet: f64,
     dry: f64,
@@ -129,7 +131,7 @@ impl Species {
             + self.snow.iter().sum::<f64>()
             + self.soil.iter().map(|s| s.total()).sum::<f64>()
     }
-    fn write(&self, out: &mut impl Write, key: &str, tiles: bool, timed: bool) -> Result<()> {
+    fn balance(&self) -> (f64, f64, f64) {
         let f = &self.flux;
         let closing = self.total() + f.suspended + f.routed;
         let source = f.applied
@@ -153,6 +155,11 @@ impl Species {
             + f.grazed;
         let residual = self.opening + source - sink - closing;
         let scale = (self.opening + source).max(1.);
+        (closing, residual, scale)
+    }
+    fn write(&self, out: &mut impl Write, key: &str, tiles: bool, timed: bool) -> Result<()> {
+        let f = &self.flux;
+        let (closing, residual, scale) = self.balance();
         let mut stock = [0.; 7];
         for p in &self.soil {
             for (sum, x) in stock.iter_mut().zip(p.values()) {
@@ -283,7 +290,12 @@ impl Simulation {
             return Ok(None);
         };
         let path = dir.join(&options.config);
-        let config = Config::load(&path, first, years, count)?;
+        let config = Config::load(&path, first, years, count)
+            .and_then(|config| {
+                config.outputs.validate(&config, timed, tiles)?;
+                Ok(config)
+            })
+            .map_err(|e| format!("{}: {e}", path.display()))?;
         if options.surface.is_some() && config.reaction.surface.is_none() {
             return Err("water_quality.surface requires [denitrification.surface]".into());
         }
@@ -398,7 +410,7 @@ impl Simulation {
     ) -> Result<()> {
         let i = self.sites.len();
         let site = &self.config.sites[i];
-        if layers.len() != site.fractions.len() || area <= 0. {
+        if layers.len() != site.fractions.len() || !area.is_finite() || area <= 0. {
             return Err(format!(
                 "OFE {} requires {} chemistry layers and positive area",
                 i + 1,
@@ -536,7 +548,15 @@ impl Simulation {
             });
         for s in &mut state.species {
             s.opening = s.total();
-            s.flux = Flux::default();
+            let mut layers = std::mem::take(&mut s.flux.layers);
+            if self.config.outputs.soil_layers {
+                layers.clear();
+                layers.resize(s.soil.len(), report::Crossings::default());
+            }
+            s.flux = Flux {
+                layers,
+                ..Flux::default()
+            };
             s.stress = 1.;
         }
         state.temperature(&day.layers, host, d, self.annual);

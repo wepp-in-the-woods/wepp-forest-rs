@@ -1,0 +1,5 @@
+# Append to a schema-1 chemistry manifest (.wq).
+[outputs]
+measures = ["runoff_n", "sediment_n", "vertical_n", "runoff_p", "sediment_p", "vertical_p"]
+ofes = false
+soil_layers = false

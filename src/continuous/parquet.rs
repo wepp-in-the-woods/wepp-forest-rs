@@ -9,6 +9,7 @@ use std::{error::Error, path::Path};
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 struct Tables {
+    quality: Option<super::wq::report::Report>,
     wat: Table<Wat>,
     soil: Table<Soil>,
     element: Table<Element>,
@@ -60,7 +61,14 @@ fn batch(
         return Err("expected one or more distinct positive hillslope IDs".into());
     }
     let dataset = Dataset::new(output)?;
+    let quality = super::wq::report::Report::prepare(
+        &dataset,
+        decks
+            .iter()
+            .map(|(id, path, run, pass)| (*id, *path, run, *pass)),
+    )?;
     let mut tables = Tables {
+        quality,
         wat: Table::new(&dataset)?,
         soil: Table::new(&dataset)?,
         element: Table::new(&dataset)?,
@@ -108,6 +116,9 @@ fn batch(
     tables.pass.finish()?;
     tables.peak.finish()?;
     tables.loss.finish()?;
+    if let Some(report) = tables.quality {
+        report.finish()?;
+    }
     dataset.publish()
 }
 
@@ -122,6 +133,21 @@ pub(super) fn mm(m: f32) -> f64 {
 }
 
 impl Hill<'_> {
+    pub(super) fn chemistry(
+        &mut self,
+        date: Date,
+        sim: &super::wq::Simulation,
+        days: &[Daily],
+        count: usize,
+    ) -> Result<()> {
+        let report = self.tables.quality.as_mut().ok_or("missing WQ table")?;
+        report.day(self.id, date, sim, days)?;
+        if date.sim_day_index as usize == count {
+            report.complete(self.id, count)?;
+        }
+        Ok(())
+    }
+
     pub(super) fn peak(
         &mut self,
         date: Date,

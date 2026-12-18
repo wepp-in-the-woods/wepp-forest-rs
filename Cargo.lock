@@ -935,6 +935,7 @@ version = "1.2.0"
 dependencies = [
  "arrow-array",
  "arrow-schema",
+ "chrono",
  "flate2",
  "parquet",
  "rayon",
