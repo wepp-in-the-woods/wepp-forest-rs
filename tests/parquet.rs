@@ -831,3 +831,46 @@ fn hourly_road_receiver_deposits_and_spatial_totals_recover_delivery() {
     }
     assert_eq!(small, 7);
 }
+
+#[test]
+fn ordinary_pass_preserves_the_grand_lake_excess_clock() {
+    use openwepp_input_contract::parsers::hbp::{self, EventLayout, HbpLatestEventState as Event};
+    let root = tempfile::tempdir().unwrap();
+    let deck = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/examples/run-files/p1.run.toml"
+    );
+    run(root.path(), &["hillslopes", "output", deck]);
+    let path = root.path().join("output/H1.hbp");
+    let mut events = 0;
+    hbp::visit_hbp_days_with_event_layout(
+        &fs::read(&path).unwrap(),
+        &path,
+        hbp::HbpParseOptions {
+            expected_hillslope_id: Some(1),
+        },
+        EventLayout::HourlySurfaces,
+        |record| {
+            let Event::EventPayload(e) = record else {
+                return;
+            };
+            events += 1;
+            assert_eq!((e.calendar_year, e.julian_day), (1, 1));
+            let rows = e.intervals.as_ref().unwrap();
+            // Parent --trace 1 1, cumulative post-depression metres at
+            // 540, 627.51447 and 3600 s. Interpolate at the first edge.
+            let first = 0.0049176016 + (0.0063173217 - 0.0049176016) * 60. / (627.51447 - 540.);
+            let share = first / 0.04119482;
+            for k in 0..6 {
+                let hour: f64 = rows[..6].iter().map(|r| r[k]).sum();
+                assert!(hour > 0.);
+                // Three printed REAL depths and one REAL time.
+                assert!((rows[0][k] / hour - share).abs() <= 4. * f64::from(f32::EPSILON));
+                // The last contributing row closes at 4680 s.
+                assert!(rows[8..].iter().all(|r| r[k] == 0.));
+            }
+        },
+    )
+    .unwrap();
+    assert_eq!(events, 1);
+}
