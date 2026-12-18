@@ -1,5 +1,6 @@
 """Bounded checks for the paired routing diagnostic. Full grid runs stay manual."""
 import csv
+import filecmp
 from pathlib import Path
 import shutil
 import tempfile
@@ -56,6 +57,9 @@ class ShortStorm(unittest.TestCase):
                 ["year", "day", "peak_m3_s_standard", "peak_m3_s_double"],
                 ["2024", "366", "25", "26"]])
         (self.root / "10-double/arrivals.csv").write_text("diff\n")
+        # These same-size writes can share an mtime. Each comparison
+        # represents a separate diagnostic invocation with a fresh cache.
+        filecmp.clear_cache()
         with self.assertRaisesRegex(ValueError, "changed hillslope"):
             storm.compare(self.root, 10, spacing=True)
 
