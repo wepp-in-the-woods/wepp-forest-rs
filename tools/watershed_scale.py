@@ -14,7 +14,7 @@ def passes(runs, count):
     # this word and the footer file CRC change. CRC differences are linear
     # over XOR, so compute one correction per ID bit for this file length.
     data = bytearray(subprocess.check_output([
-        ROOT / "target/release/wepp-forest-rs", "write-pass", runs / "p1.run.toml", "1"
+        ROOT / "target/release/wepp-forest-rs", "write-pass", runs / "p1.run.toml"
     ]))
     assert data[:12] == b"WFPHBP01\x02\0\0\0" and data[-8:] == b"ENDHBP01"
     offset, = struct.unpack_from("<I", data, 13)
@@ -83,7 +83,7 @@ def stage(project, count):
             print(f"M\nY\n../output/H{hill}.hbp", file=stream)
         print("pw0.str\npw0.chn\npw0.imp\npw0.man\npw0.slp\np1.cli\npw0.sol\n0\n1", file=stream)
 
-    print(stage_control(runs / "pw0.run"))
+    print(stage_control(runs / "pw0.run", text_output=False))
 
 
 if __name__ == "__main__":

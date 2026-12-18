@@ -78,19 +78,26 @@ def replay(folder, stem, baseline):
     manifest = runs / "experiment.wq"
     binary = ROOT / "target/release/wepp-forest-rs"
 
-    control = stage_control(runs / (stem + ".run"))
 
     def run(out, config, program=binary, diagnostic=False):
         out.mkdir(exist_ok=True)
         manifest.write_text(config)
-        options = dict(env, WEPP_WQ_CONFIG=str(manifest),
-                       WEPP_WQ_BUDGET_FILE=str(out / "ledger.csv"),
-                       WEPP_WQ_CARBON_FILE=str(out / "carbon.csv"))
-        if diagnostic:
-            options["WEPP_WQ_SURFACE_FILE"] = str(out / "surface.csv")
+        if program == binary:
+            wq = dict(config=manifest, budget=out/"ledger.csv", carbon=out/"carbon.csv")
+            if diagnostic:
+                wq["surface"] = out/"surface.csv"
+            control = stage_control(runs / (stem + ".run"), water_quality=wq)
+            options = env
+        else:
+            # Archived releases use positional controls and the Forest environment.
+            control = stem + ".run"
+            options = dict(env, WEPP_WQ_CONFIG=str(manifest),
+                           WEPP_WQ_BUDGET_FILE=str(out/"ledger.csv"),
+                           WEPP_WQ_CARBON_FILE=str(out/"carbon.csv"))
+            if diagnostic:
+                options["WEPP_WQ_SURFACE_FILE"] = str(out/"surface.csv")
         with (out / "daily.csv").open("wb") as stream:
-            subprocess.run([program, "run", control if program == binary else stem + ".run"], cwd=runs, env=options,
-                           check=True, stdout=stream)
+            subprocess.run([program, "run", control], cwd=runs, env=options, check=True, stdout=stream)
 
     def compare(left, right):
         for name in ("daily.csv", "ledger.csv", "carbon.csv"):
@@ -112,10 +119,9 @@ def replay(folder, stem, baseline):
                               (original + surface, "requires the coupled model"),
                               (coupled + surface, "create WQ surface")]:
             manifest.write_text(config)
-            result = subprocess.run([binary, "run", control], cwd=runs,
-                                    env=dict(env, WEPP_WQ_CONFIG=str(manifest),
-                                             WEPP_WQ_SURFACE_FILE=str(folder / "surface.csv")),
-                                    capture_output=True, text=True)
+            wq = dict(config=manifest, surface=folder/"surface.csv")
+            control = stage_control(runs / (stem + ".run"), water_quality=wq)
+            result = subprocess.run([binary, "run", control], cwd=runs, capture_output=True, text=True)
             assert result.returncode and error in result.stderr, result.stderr
     manifest.write_text(enabled)
 

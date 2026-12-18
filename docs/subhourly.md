@@ -46,8 +46,8 @@ and converts archived inputs in scratch. Run the full preceding history when
 comparing a later event. Use one rainfed overland flow element (OFE), hourly
 water balance and a CLIGEN file. Irrigation, multiple OFEs and separate
 `[[inputs.rain_events]]` schedules are outside this test.
-The diagnostic writes no pass files and clears inherited `WEPP_WQ_*` settings
-for the run.
+The diagnostic writes no pass files and rejects hillslopes with a
+`[water_quality]` table.
 
 `--minutes` accepts whole-minute divisors of 60 and defaults to 5. Use 60 as
 an exact control, then compare shorter steps using the same deck. For example,

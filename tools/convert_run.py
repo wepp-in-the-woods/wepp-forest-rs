@@ -34,7 +34,7 @@ def exchange(path):
     return values
 
 
-def render(path, hill_id=None, *, reports=False, text_output=False):
+def render(path, hill_id=None, *, reports=False, text_output=False, write_pass=None):
     """Keep relative input references valid beside the original control."""
     path = Path(path)
     root = path.absolute().parent
@@ -61,7 +61,9 @@ def render(path, hill_id=None, *, reports=False, text_output=False):
         years = int(lines[-2])
         result += [f"hillslope_id = {ident}", 'water_balance = "hourly"' if
                    (root/"wepp_ui.txt").exists() else 'water_balance = "daily"']
-        if lines[4].lower() in ("y", "yes"):
+        if write_pass is None:
+            write_pass = lines[4].lower() in ("y", "yes")
+        if write_pass:
             outputs.append(f'pass = "H{ident}.hbp"')
         for kind, fields in enumerate([(), ("fixed",), ("depletion",), ("depletion", "fixed"),
                                        ("fixed",), ("depletion",), ("depletion", "fixed")]):
@@ -128,10 +130,19 @@ def render(path, hill_id=None, *, reports=False, text_output=False):
     return "\n".join(result) + "\n"
 
 
-def stage_control(path):
+def stage_control(path, *, csv_view=None, water_quality=None, text_output=True,
+                  write_pass=None, traces=()):
     """Freeze the current scratch inputs for replay tools that also run Fortran."""
     path = Path(path).absolute()
-    text = render(path, text_output=True)
+    text = render(path, text_output=text_output, write_pass=write_pass)
+    if csv_view is not None:
+        text += f"csv_view = {quote(csv_view)}\n"
+    if traces:
+        text += "\n[outputs.trace]\n" + "".join(f"{key} = true\n" for key in traces)
+    if water_quality is not None:
+        text += "\n[water_quality]\n"
+        for key, value in water_quality.items():
+            text += f"{key} = {quote(value)}\n"
     digest = hashlib.sha256(text.encode()).hexdigest()[:16]
     dest = path.with_name(f"{path.name}.{digest}.toml")
     try:

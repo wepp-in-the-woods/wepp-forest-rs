@@ -39,18 +39,24 @@ bin=$PWD/target/release/wepp-forest-rs
 deck=cloud/fr/fractious-injustice/wepp/runs/p143.run
 python3 tools/stage_hillslope.py "$deck" "$work/rust"
 python3 tools/stage_hillslope.py "$deck" "$work/forest"
-(cd "$work/rust/runs" && "$bin" run p143.run > ../daily.csv)
+python3 tools/convert_run.py "$work/rust/runs/p143.run"
+"$bin" run "$work/rust/runs/p143.run.toml" > "$work/rust/daily.csv"
 (cd "$work/forest/runs" && "$NATIVE" < p143.run > ../log)
 ```
 
 Set `NATIVE` to the absolute path of the desired Forest hillslope executable.
-Start without inherited `WEPP_WQ_*` settings. For an active `wq_config`,
-use the named file in each copy, for example
+For Rust, add the active `wq_config` to the converted run file.
 
 ```sh
 python3 tools/stage_hillslope.py wq/multi/p11.run "$work/wq"
-(cd "$work/wq/runs" && WEPP_WQ_CONFIG="$PWD/p11.wq" \
-  WEPP_WQ_BUDGET_FILE="$PWD/../ledger.csv" "$bin" run p11.run > ../daily.csv)
+deck="$work/wq/runs/p11.run"
+python3 tools/convert_run.py "$deck"
+cat >> "$deck.toml" <<'TOML'
+[water_quality]
+config = "p11.wq"
+budget = "../ledger.csv"
+TOML
+"$bin" run "$deck.toml" > "$work/wq/daily.csv"
 ```
 
 A blank configuration means chemistry off. Some projects retain older

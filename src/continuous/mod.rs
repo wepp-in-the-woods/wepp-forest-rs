@@ -269,7 +269,29 @@ pub fn run(
     trace: Option<(usize, i32)>,
     out: &mut impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    run_output(path, trace, Output::Daily, out)
+    use crate::runfile::{CsvView, Hillslope};
+    let run = Hillslope::read(path)?;
+    let mode = match run.outputs.csv_view {
+        CsvView::Daily => Output::Daily,
+        CsvView::Element => Output::Element,
+        CsvView::Outlet => Output::Outlet,
+        CsvView::Boundary => Output::Boundary,
+        CsvView::Harvest => Output::Harvest,
+    };
+    run_loaded(path, &run, trace, mode, out)
+}
+
+pub fn write_pass(path: &Path, out: &mut impl Write) -> Result<(), Box<dyn Error>> {
+    let run = crate::runfile::Hillslope::read(path)?;
+    run_loaded(path, &run, None, pass_mode(&run), out)
+}
+
+fn pass_mode(run: &crate::runfile::Hillslope) -> Output {
+    let id = run.hillslope_id as u32;
+    match run.outputs.pass_layout {
+        crate::runfile::PassLayout::Standard => Output::Pass(id),
+        crate::runfile::PassLayout::ForestSources => Output::ForestPass(id),
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -290,15 +312,25 @@ pub fn run_output(
     out: &mut impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let run = crate::runfile::Hillslope::read(path)?;
+    run_loaded(path, &run, trace, mode, out)
+}
+
+fn run_loaded(
+    path: &Path,
+    run: &crate::runfile::Hillslope,
+    trace: Option<(usize, i32)>,
+    mode: Output,
+    out: &mut impl Write,
+) -> Result<(), Box<dyn Error>> {
     if run.inputs.irrigation.is_some() {
         // Depletion and incompatible weather are known only while
         // simulating. Publish a complete irrigation history or an error.
         let mut rows = Vec::new();
-        simulate(path, &run, trace, mode, &mut rows, None)?;
+        simulate(path, run, trace, mode, &mut rows, None)?;
         out.write_all(&rows)?;
         Ok(())
     } else {
-        simulate(path, &run, trace, mode, out, None)
+        simulate(path, run, trace, mode, out, None)
     }
 }
 
@@ -444,6 +476,8 @@ fn simulate(
         matches!(&mg.registries.yearlies[i - 1].data, YearlyScenarioData::Cropland(y) if y.drset != 0)
     });
     let mut quality = wq::Simulation::open(
+        dir,
+        run.water_quality.as_ref(),
         tiles,
         furrows
             || (hourly_balance && (climate.mode.breakpoint_enabled || !i.rain_events.is_empty())),

@@ -656,12 +656,13 @@ fn mr09_classes_across_leap_day_and_outputs() {
         let dir = tmp.path();
         let mut events = deck(dir, true, false);
         writeln!(events,"\n[[inputs.rain_events]]\nstart_day = 59\nstart_s = {}\nduration_s = {duration}\ndepth_mm = 80",86400-duration).unwrap();
+        events.push_str("\n[outputs]\npass='H1.hbp'\n");
         let (csv, wet) = run(dir, &events, &["--trace", "1", "59"]);
         let (again, dry) = run(dir, &events, &["--trace", "1", "60"]);
         assert_eq!(csv, again);
         let result = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
             .current_dir(dir)
-            .args(["hillslopes", "output", "--write-pass", "1", "hill.run.toml"])
+            .args(["hillslopes", "output", "hill.run.toml"])
             .output()
             .unwrap();
         assert!(
@@ -943,7 +944,7 @@ fn winter_calendar_leap_year_and_terminal_remainder() {
     }
     let (csv, report) = run(dir, &input, &[]);
     assert_eq!(report.matches("pending_rain_m=0.003").count(), 2);
-    let (_, outlet) = run(dir, &input, &["--output", "outlet"]);
+    let (_, outlet) = run(dir, &format!("{input}\n[outputs]\ncsv_view='outlet'"), &[]);
     for ofe in [1, 2] {
         let mm = row(&csv, &format!("{ofe},2,365,"))[5];
         let m = value(&outlet, &format!("hill=1 ofe={ofe} snow_water_m="));
@@ -980,11 +981,12 @@ fn mr14_internal_detachment_and_dry_deposition_survive_zero_outlet() {
     let (first, last) = text.rsplit_once("1.29 29.3 ").unwrap();
     fs::write(soil, format!("{first}1.29 293 {last}")).unwrap();
     events.push_str("\n[[inputs.rain_events]]\nstart_day = 59\nstart_s = 84600\nduration_s = 1800\ndepth_mm = 50\n");
+    events.push_str("\n[outputs]\npass='H1.hbp'\n");
     let (_, wet) = run(dir, &events, &["--trace", "1", "59"]);
     let (_, dry) = run(dir, &events, &["--trace", "1", "60"]);
     let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .current_dir(dir)
-        .args(["hillslopes", "output", "--write-pass", "1", "hill.run.toml"])
+        .args(["hillslopes", "output", "hill.run.toml"])
         .output()
         .unwrap();
     let log = String::from_utf8(output.stderr).unwrap();

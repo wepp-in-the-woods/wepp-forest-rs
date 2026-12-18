@@ -46,12 +46,17 @@ fn carries_snow_and_soil_across_years_from_run_control() {
 
 #[test]
 fn scheduled_element_precipitation_matches_forest_rain_partition() {
-    let deck = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/examples/delicate-game/p1.run.toml"
-    );
+    let dir = tempfile::tempdir().unwrap();
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/delicate-game");
+    for name in ["p1.man", "p1.sol", "p1.slp", "p1.cli", "pmetpara.txt"] {
+        std::fs::copy(src.join(name), dir.path().join(name)).unwrap();
+    }
+    let deck = dir.path().join("element.toml");
+    let base = std::fs::read_to_string(src.join("p1.run.toml")).unwrap();
+    std::fs::write(&deck, format!("{base}\ncsv_view = 'element'")).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
-        .args(["run", deck, "--output", "element"])
+        .arg("run")
+        .arg(deck)
         .output()
         .unwrap();
     assert!(output.status.success());

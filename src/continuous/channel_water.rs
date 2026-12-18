@@ -121,6 +121,7 @@ pub struct WaterFlux {
 }
 
 pub struct Water {
+    pub trace: crate::runfile::ChannelTrace,
     column: Column,
     frost: Option<super::frost::Frost>,
     albedo: f32,
@@ -291,6 +292,7 @@ impl Water {
             .clone()
             .map(|controls| super::frost::Frost::new(&column, monthly, controls));
         Ok(Self {
+            trace: Default::default(),
             frost,
             albedo: profile.ofes[channel_index].salb as f32,
             column,
@@ -474,7 +476,7 @@ impl Water {
         let perc = self
             .column
             .storm_percolation(self.frost.as_ref().is_some_and(|f| f.has_frost_front()));
-        let trace = std::env::var_os("WEPP_CHANNEL_FROST_TRACE").is_some();
+        let trace = self.trace.frost;
         if trace && let Some(f) = &self.frost {
             let (depth, ice, _) = f.observation();
             eprintln!(
@@ -649,7 +651,7 @@ impl Water {
             radpot_ly,
             ..
         } = forcing;
-        let trace = std::env::var_os("WEPP_CHANNEL_FROST_TRACE").is_some();
+        let trace = self.trace.frost;
         let run_wshirs = weather.run_wshirs;
         if run_wshirs && liquid > 0. && d.tmin >= 0. {
             super::soil::accumulate_rain_energy(&mut self.kinetic_energy, &shape);
@@ -689,6 +691,7 @@ impl Water {
                 effective_length_m,
                 event::alpha(&self.surface),
                 runon / self.area,
+                self.trace.recession,
             )?;
             local = excess * self.area;
             if local > 0. {
@@ -706,7 +709,7 @@ impl Water {
         }
         if run_wshirs && local == 0. && runon > 0. {
             let td = incoming_duration;
-            if std::env::var_os("WEPP_CHANNEL_RECESSION_TRACE").is_some() {
+            if self.trace.recession {
                 eprintln!("TRNLOS {} {j} {ks} {sm} {td} {runon} {liquid}", d.year);
             }
             let t = td * ks / sm;
@@ -729,7 +732,7 @@ impl Water {
         }
         // WATBAL_HOURLY adds drainage from upstream channel soil columns
         // to infiltration on the receiving channel.
-        if std::env::var_os("WEPP_CHANNEL_RECESSION_TRACE").is_some() && subrunon_m3 > 0. {
+        if self.trace.recession && subrunon_m3 > 0. {
             eprintln!(
                 "SUBRIN {} {j} length_m={} volume_m3={subrunon_m3} depth_mm={}",
                 d.year,
@@ -1166,6 +1169,7 @@ mod tests {
                     length,
                     1.,
                     0.,
+                    false,
                 )
                 .unwrap();
                 assert!(

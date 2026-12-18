@@ -202,7 +202,7 @@ fn furrow_pass_and_new_shower_use_the_receiving_hour() {
     let dir = stage("furrow", schedule, 1, "");
     let result = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .current_dir(dir.path())
-        .args(["write-pass", "p2.run.toml", "2"])
+        .args(["write-pass", "p2.run.toml"])
         .output()
         .unwrap();
     assert!(

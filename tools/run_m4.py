@@ -61,7 +61,7 @@ def write_passes(binary, runs):
         if path.parent != runs.parent.resolve()/"output" or deck.read_text().splitlines()[5] != lines[4+3*hill]:
             raise ValueError(f"unexpected pass destination for slot {hill}")
         with path.open("xb") as stream:
-            subprocess.run([binary, "write-pass", stage_control(deck), str(hill)], stdout=stream, check=True)
+            subprocess.run([binary, "write-pass", stage_control(deck)], stdout=stream, check=True)
 
 
 def main():

@@ -48,7 +48,6 @@ fn cropland_pass_class_delivery() {
         let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
             .arg("write-pass")
             .arg(String::from_utf8(control.stdout).unwrap().trim())
-            .arg("2")
             .output()
             .unwrap();
         assert!(

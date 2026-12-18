@@ -5,21 +5,9 @@ use super::*;
 mod storage;
 pub(super) use storage::Inventory;
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub enum SedimentMode {
-    #[default]
-    Auto,
-    Daily,
-    Runoff,
-    Hourly,
-}
-
 // Keep persistent deposits on the interval path in both output formats.
-const BED_STORAGE: bool = true;
-impl SedimentMode {
-    pub(super) fn stores_bed(self) -> bool {
-        BED_STORAGE && matches!(self, Self::Hourly | Self::Runoff)
-    }
+pub(super) fn stores_bed(mode: SedimentMode) -> bool {
+    matches!(mode, SedimentMode::Hourly | SedimentMode::Runoff)
 }
 
 type Mass<const C: usize = 5> = [f64; C];

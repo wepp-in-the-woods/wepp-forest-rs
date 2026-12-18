@@ -39,6 +39,14 @@ fn reject_legacy_wrong_role_typos_and_invalid_ids() {
         HILL.replace("hillslope_id = 1", "hillslope_id = 0"),
         HILL.replace("H1.hbp", "H2.hbp"),
         HILL.replace("rst =", "rsst ="),
+        format!("{HILL}csv_view='other'"),
+        format!("{HILL}pass_layout='other'"),
+        format!("{HILL}csv_view='daily'\ncsv_view='daily'"),
+        format!("{HILL}[short_storm]\ncheck_spacing=true"),
+        format!("{HILL}[water_quality]\nlayers='a.csv'"),
+        format!("{HILL}[water_quality]\nconfig=' '"),
+        format!("{HILL}[water_quality]\nconfig='a.wq'\nlayers='a.wq.csv'"),
+        format!("{HILL}[water_quality]\nconfig='a.wq'\nbudget='b'\ncarbon='b'"),
         HILL.replace("p1.cli", " "),
         format!("{HILL}\n[inputs.irrigation]\nsystem='furrow'"),
     ] {
@@ -55,6 +63,14 @@ fn reject_legacy_wrong_role_typos_and_invalid_ids() {
         WS.replace("sediment_budget.csv", "bed_storage.csv"),
         WS.replace("sediment_budget.csv", "C:\\code.csv"),
         WS.replace("budget =", "enabled ="),
+        format!("{WS}\n[routing]\nsource_sampling='mean'"),
+        format!("{WS}\n[routing]\nsediment_mode='off'"),
+        format!("{WS}\n[outputs.trace]\nmc4=1"),
+        format!("{WS}\n[outputs.trace]\nunknown=true"),
+        format!(
+            "{}\n[routing]\nsediment_mode='hourly'",
+            WS.replace("[inputs]", "[inputs]\npass_layout='forest_sources'")
+        ),
         WS.replace("remobilization_share", "release"),
         format!("{WS}\n[inputs.r3_response]\nonset_ratio=0"),
         format!("{WS}\n[inputs.r3_response]\npickup_limit_ratio=nan"),
@@ -139,8 +155,49 @@ fn connected_storm_reports_are_optional_and_do_not_change_routing() {
     let hill = "examples/run-files/p1.run.toml";
     let ws = "examples/run-files/pw0.run.toml";
     let out = "examples/run-files/output";
+    for args in [
+        vec!["run", hill, "--output", "daily"],
+        vec!["run", hill, "--parquet", out, "1"],
+        vec!["write-pass", hill, "1"],
+        vec!["hillslopes", out, "1", hill],
+        vec!["hillslopes", out, "--write-pass", hill],
+        vec!["hillslopes", "--forest-sources", hill],
+        vec!["pass-boundary", ws, "--forest-sources"],
+    ] {
+        assert!(!invoke(dir, &args).status.success(), "{args:?}");
+    }
+    assert!(!dir.join(out).exists() && !dir.join("--forest-sources").exists());
     success(dir, &["hillslopes", out, hill]);
-    success(dir, &["watershed", ws, out]);
+    assert!(
+        !invoke(dir, &["watershed", ws, "--parquet"])
+            .status
+            .success()
+    );
+    assert!(!dir.join("--parquet").exists());
+    let poisoned = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+        .current_dir(dir)
+        .args(["watershed", ws, out, "--threads", "1"])
+        .env("WEPP_MC_TRACE", "1")
+        .env("WEPP_CHANNEL_SEDIMENT_TRACE", "1")
+        .env("WEPP_CHANNEL_RECESSION_TRACE", "1")
+        .env("WEPP_CHANNEL_FROST_TRACE", "1")
+        .env("TMPDIR", dir.join("missing"))
+        .output()
+        .unwrap();
+    assert!(
+        poisoned.status.success(),
+        "{}",
+        String::from_utf8_lossy(&poisoned.stderr)
+    );
+    assert!(!String::from_utf8_lossy(&poisoned.stderr).contains("MC qref="));
+    fs::write(
+        dir.join(ws),
+        WS.replace("[inputs]", "[inputs]\npass_layout='forest_sources'"),
+    )
+    .unwrap();
+    let mismatch = invoke(dir, &["pass-boundary", ws]);
+    assert!(!mismatch.status.success());
+    assert!(String::from_utf8_lossy(&mismatch.stderr).contains("inputs.pass_layout"));
     let first = dir.join(out);
     let budget = fs::read_to_string(first.join("sediment_budget.csv")).unwrap();
     assert_eq!(budget.lines().count(), 366);
@@ -170,8 +227,10 @@ fn connected_storm_reports_are_optional_and_do_not_change_routing() {
         .to_owned()
         + "[[inputs.hillslopes_block]]"
         + quiet.split_once("[[inputs.hillslopes_block]]").unwrap().1;
-    fs::write(dir.join(ws), &quiet).unwrap();
-    success(dir, &["watershed", ws, "quiet"]);
+    fs::write(dir.join(ws), format!("{quiet}\n[outputs.trace]\nmc4=true")).unwrap();
+    let traced = invoke(dir, &["watershed", ws, "quiet", "--threads", "8"]);
+    assert!(traced.status.success());
+    assert!(String::from_utf8_lossy(&traced.stderr).contains("MC qref="));
     for entry in fs::read_dir(dir.join("quiet/interchange")).unwrap() {
         let file = entry.unwrap();
         assert!(
@@ -230,13 +289,10 @@ fn connected_storm_reports_are_optional_and_do_not_change_routing() {
     }
     fs::write(
         dir.join(ws),
-        format!("{quiet}\n[inputs.r3_response]\nonset_ratio=0.5"),
+        format!("{quiet}\n[inputs.r3_response]\nonset_ratio=0.5\n[routing]\nsediment_mode='daily'"),
     )
     .unwrap();
-    let result = invoke(
-        dir,
-        &["watershed", ws, "daily-response", "--sediment", "daily"],
-    );
+    let result = invoke(dir, &["watershed", ws, "daily-response"]);
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("r3_response"));
     let channel = base.join("pw0.chn");

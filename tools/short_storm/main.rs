@@ -4,7 +4,7 @@ mod channel_capacity;
 mod pass_boundary;
 mod pass_store;
 
-use openwepp_input_contract::parsers::hbp::{EventLayout, HbpLatestEventState};
+use openwepp_input_contract::parsers::hbp::HbpLatestEventState;
 use std::{env, error::Error, fs, io::Write, path::Path};
 use wepp_forest_rs::{continuous, pass_day::STEP_SECONDS, runfile};
 
@@ -13,11 +13,26 @@ fn run() -> Result<(), Box<dyn Error>> {
     let file = args.next().ok_or("missing watershed file")?;
     let deck = Path::new(&file);
     let watershed = runfile::Watershed::read(deck)?;
+    if watershed.inputs.pass_layout == Some(runfile::PassLayout::ForestSources)
+        || watershed.outputs.format != runfile::Format::Parquet
+        || !matches!(
+            watershed.routing.sediment_mode,
+            runfile::SedimentMode::Auto | runfile::SedimentMode::Hourly
+        )
+    {
+        return Err("short-storm comparisons require standard hourly passes, automatic or hourly sediment and Parquet output".into());
+    }
     let paths = args.collect::<Vec<_>>();
     let mut jobs = Vec::new();
     for name in &paths {
         let path = Path::new(name);
         let hill = runfile::Hillslope::read(path)?;
+        if hill.water_quality.is_some() || hill.outputs.pass_layout != runfile::PassLayout::Standard
+        {
+            return Err(
+                format!("expected a standard hillslope without water_quality in {name}").into(),
+            );
+        }
         if hill.water_balance != runfile::Balance::Hourly || hill.years != watershed.years {
             return Err(format!("expected hourly balance and matching years in {name}").into());
         }
@@ -34,8 +49,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
     let hills = Path::new("hills");
     continuous::run_parquet(hills, jobs, true)?;
-    let layout = EventLayout::HourlySurfaces;
-    let network = pass_boundary::Network::open(deck, &watershed.inputs, layout)?;
+    let network = pass_boundary::Network::open(deck, &watershed.inputs)?;
     let mut bins = std::io::BufWriter::new(fs::File::create("arrivals.csv")?);
     writeln!(bins, "hill,year,day,end_s,m3,k1_kg,k2_kg,k3_kg,k4_kg,k5_kg")?;
     for h in &watershed.inputs.hillslopes_block {
@@ -61,15 +75,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     println!(
         "year,day,peak_m3_s,peak_s,volume_m3,loss_m3,storage_m3,water_residual_m3,sediment_kg"
     );
-    channel::run(
-        deck,
-        Path::new("watershed"),
-        layout,
-        channel::SourceSampling::Point,
-        channel::SedimentMode::Auto,
-        true,
-        1,
-    )?;
+    channel::run(deck, Path::new("watershed"), 1)?;
     for hill in watershed.inputs.hillslopes_block {
         fs::remove_file(hills.join(format!("H{}.hbp", hill.hillslope_id)))?;
     }

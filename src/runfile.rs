@@ -52,6 +52,7 @@ pub struct Hillslope {
     pub years: i32,
     pub water_balance: Balance,
     pub inputs: HillInputs,
+    pub water_quality: Option<WaterQuality>,
     #[serde(default)]
     pub outputs: HillOutputs,
 }
@@ -62,7 +63,50 @@ pub struct HillOutputs {
     pub pass: Option<String>,
     #[serde(default)]
     pub format: HillFormat,
+    #[serde(default)]
+    pub csv_view: CsvView,
+    #[serde(default)]
+    pub pass_layout: PassLayout,
 }
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CsvView {
+    #[default]
+    Daily,
+    Element,
+    Boundary,
+    Outlet,
+    Harvest,
+}
+
+#[derive(Clone, Copy, Default, Deserialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum PassLayout {
+    #[default]
+    Standard,
+    ForestSources,
+}
+
+impl PassLayout {
+    pub fn event_layout(self) -> openwepp_input_contract::parsers::hbp::EventLayout {
+        use openwepp_input_contract::parsers::hbp::EventLayout;
+        match self {
+            Self::Standard => EventLayout::HourlySurfaces,
+            Self::ForestSources => EventLayout::ForestSources,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WaterQuality {
+    pub config: String,
+    pub budget: Option<String>,
+    pub layers: Option<String>,
+    pub carbon: Option<String>,
+    pub surface: Option<String>,
+}
+
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum HillFormat {
@@ -157,6 +201,22 @@ impl Hillslope {
                 paths(&[date])?;
             }
         }
+        if let Some(wq) = &run.water_quality {
+            paths(&[&wq.config])?;
+            let mut outputs = std::collections::HashSet::new();
+            if wq.budget.is_none() {
+                outputs.insert(Path::new(&wq.config).with_extension("wq.csv"));
+            }
+            for name in [&wq.budget, &wq.layers, &wq.carbon, &wq.surface]
+                .into_iter()
+                .flatten()
+            {
+                paths(&[name])?;
+                if !outputs.insert(std::path::PathBuf::from(name)) {
+                    return Err("water_quality outputs must have distinct paths".into());
+                }
+            }
+        }
         if run.hillslope_id <= 0 {
             return Err("hillslope_id must be positive".into());
         }
@@ -177,12 +237,49 @@ pub struct Watershed {
     pub years: i32,
     pub inputs: WatershedInputs,
     #[serde(default)]
+    pub routing: Routing,
+    #[serde(default)]
     pub outputs: WatershedOutputs,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SedimentMode {
+    #[default]
+    Auto,
+    Daily,
+    Runoff,
+    Hourly,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceSampling {
+    #[default]
+    Point,
+    IntervalAverage,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct Routing {
+    pub source_sampling: SourceSampling,
+    pub sediment_mode: SedimentMode,
+}
+
+#[derive(Deserialize, Default, Clone, Copy)]
+#[serde(default, deny_unknown_fields)]
+pub struct ChannelTrace {
+    pub mc4: bool,
+    pub sediment: bool,
+    pub frost: bool,
+    pub recession: bool,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WatershedInputs {
+    pub pass_layout: Option<PassLayout>,
     pub structure: String,
     pub channel: String,
     pub chaninp: String,
@@ -211,6 +308,8 @@ pub struct Pass {
 pub struct WatershedOutputs {
     #[serde(default)]
     pub format: Format,
+    #[serde(default)]
+    pub trace: ChannelTrace,
     #[serde(default)]
     pub outlet_timing: bool,
     #[serde(default)]
@@ -374,6 +473,15 @@ impl Watershed {
         }
         if let Some(response) = i.r3_response {
             response.validate()?;
+        }
+        if i.pass_layout == Some(PassLayout::ForestSources) {
+            if !matches!(
+                run.routing.sediment_mode,
+                SedimentMode::Auto | SedimentMode::Daily
+            ) {
+                return Err("forest_sources passes require daily sediment".into());
+            }
+            run.routing.sediment_mode = SedimentMode::Daily;
         }
         run.outputs.channel_sediment.validate()?;
         i.hillslopes_block.sort_unstable_by_key(|h| h.hillslope_id);

@@ -146,7 +146,7 @@ def main():
             for hill in range(1, 38):
                 path = folder / f"output/H{hill}.hbp"
                 with path.open("wb") as stream:
-                    result = subprocess.run([rust, "write-pass", stage_control(rust_runs / f"p{hill}.run"), str(hill)],
+                    result = subprocess.run([rust, "write-pass", stage_control(rust_runs / f"p{hill}.run")],
                                             stdout=stream, stderr=subprocess.PIPE, text=True)
                 if result.returncode:
                     path.unlink()

@@ -106,6 +106,6 @@ For calibration, check flood volume, peak and timing first. Then compare annual 
 
 ## Compatibility
 
-Paired hourly passes select R3 automatically. The `--sediment hourly` and `--sediment runoff` comparisons also use R3, with different timing of incoming loads. HBP 2.0, Forest SRC3 and `--sediment daily` use daily sediment routing. Omit all three tables shown above for daily routing.
+Paired hourly passes select R3 automatically. The `routing.sediment_mode = "hourly"` and `routing.sediment_mode = "runoff"` comparisons also use R3, with different timing of incoming loads. HBP 2.0, Forest SRC3 and `routing.sediment_mode = "daily"` use daily sediment routing. Omit all three tables shown above for daily routing.
 
 This change follows 1.2.0. For an exact comparison with that release's interval solver, use the archived 1.2.0 executable with the same passes and omit `[inputs.r3_response]`. Recheck earlier calibrations when switching versions. The [Blackwood replay](../work-packages/20261217_default_r3/package.md) tests the implementation and illustrates parameter sensitivity. Field measurements would be needed to establish site-specific parameter values.

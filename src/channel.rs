@@ -22,17 +22,10 @@ const CHANNEL_PSF_PER_PA: f64 = 0.021;
 
 #[path = "channel_interval.rs"]
 mod interval;
-pub use interval::SedimentMode;
+pub use wepp_forest_rs::runfile::{SedimentMode, SourceSampling};
 type Rates = [f32; N + 1];
 use wepp_forest_rs::interchange::{ChannelDay, Date, Watershed};
 use wepp_forest_rs::{KG_PER_LB, pass_day::HillDay as Hill};
-#[derive(Clone, Copy, Default, PartialEq)]
-pub enum SourceSampling {
-    #[default]
-    Point,
-    IntervalAverage,
-}
-
 trait Inflow {
     fn distribute(
         &self,
@@ -117,7 +110,7 @@ fn distribute_storm(
         return Ok(());
     }
     if !(td > 0. && td <= 86400.) {
-        return Err("invalid runoff duration. For hourly return flow, regenerate the passes and route with --forest-sources".into());
+        return Err("invalid runoff duration. For hourly return flow, regenerate passes with outputs.pass_layout = 'forest_sources'".into());
     }
     if volume >= peak * td {
         let rate = f64::from(volume) / f64::from(td);
@@ -361,7 +354,7 @@ struct McGrid {
     c3: f32,
 }
 impl McGrid {
-    fn new(g: &Geometry, qref: f32, manning: &mut Manning) -> Self {
+    fn new(g: &Geometry, qref: f32, manning: &mut Manning, trace: bool) -> Self {
         let y = manning.depth(g, qref);
         let ck = g.celerity(qref, y);
         // WSHCHR has room for 101 cells. At slower wave speeds the
@@ -394,7 +387,7 @@ impl McGrid {
         let c1 = (DT - 2. * tk * cx) * c0;
         let c2 = (DT + 2. * tk * cx) * c0;
         let c3 = 1. - c1 - c2;
-        if std::env::var_os("WEPP_MC_TRACE").is_some() {
+        if trace {
             eprintln!(
                 "MC qref={qref} depth={y} focal={} width={} ck={ck} n={n} dx={dx} cx={cx} c0={c0} c1={c1} c2={c2} c3={c3}",
                 g.focal,
@@ -441,6 +434,7 @@ impl McGrid {
 
 #[derive(Default)]
 struct Reach {
+    trace_mc4: bool,
     interval: Option<Box<interval::WaterGrid>>,
     sampling: SourceSampling,
     nodes: Vec<f32>,
@@ -550,7 +544,7 @@ impl Reach {
             nodes = vec![top[0], q0];
         }
         let dt = f64::from(DT);
-        let mut grid = McGrid::new(g, self.prev_ref, manning);
+        let mut grid = McGrid::new(g, self.prev_ref, manning, self.trace_mc4);
         let mut min_c = 1_f32;
         for t in 1..=N {
             let empty = stock == 0. && out[t - 1] == 0.;
@@ -562,7 +556,7 @@ impl Reach {
             let qref = self.reference.next(inlet, self.prev_ref, empty);
             let changed = qref != self.prev_ref;
             if changed {
-                grid = McGrid::new(g, qref, manning);
+                grid = McGrid::new(g, qref, manning, self.trace_mc4);
                 self.prev_ref = qref;
             }
             let McGrid {
@@ -1042,22 +1036,16 @@ fn channel_slopes(plane: &slope::SlopeOfe) -> (f32, f32) {
         (gradient, gradient)
     }
 }
-pub fn run(
-    deck: &Path,
-    output: &Path,
-    layout: openwepp_input_contract::parsers::hbp::EventLayout,
-    sampling: SourceSampling,
-    mode: SedimentMode,
-    parquet: bool,
-    threads: usize,
-) -> Result<(), Box<dyn Error>> {
+pub fn run(deck: &Path, output: &Path, threads: usize) -> Result<(), Box<dyn Error>> {
     use wepp_forest_rs::runfile;
     let run = runfile::Watershed::read(deck)?;
     let i = &run.inputs;
-    let parquet = parquet || run.outputs.format == runfile::Format::Parquet;
+    let mode = run.routing.sediment_mode;
+    let sampling = run.routing.source_sampling;
+    let parquet = run.outputs.format == runfile::Format::Parquet;
     let reports = &run.outputs.channel_sediment;
     let dir = deck.parent().unwrap_or(Path::new("."));
-    let network = super::pass_boundary::Network::open(deck, i, layout)?;
+    let network = super::pass_boundary::Network::open(deck, i)?;
     let topology = &network.topology;
     if topology.summary.impoundment_count > 0 {
         return Err("watershed impoundment routing is unsupported".into());
@@ -1154,7 +1142,7 @@ pub fn run(
         i.snow.as_ref(),
         i.frost.as_deref(),
     )?;
-    if !mode.stores_bed()
+    if !interval::stores_bed(mode)
         && (reports.requested() || i.channel_sediment.is_some() || i.r3_response.is_some())
     {
         return Err(
@@ -1175,9 +1163,7 @@ pub fn run(
             }
         }
     }
-    let exchange = mode
-        .stores_bed()
-        .then(|| i.channel_sediment.unwrap_or_default());
+    let exchange = interval::stores_bed(mode).then(|| i.channel_sediment.unwrap_or_default());
     let mut channels: Vec<ChannelState> = Vec::new();
     for (index, row) in topology.rows.iter().enumerate() {
         let plane = &slopes.ofes[index];
@@ -1191,7 +1177,7 @@ pub fn run(
             focal: plane.fwidth as f32 * section.chnz as f32 / 8.,
             critical_outlet: section.icntrl == 1 && section.ienslp == 1,
         };
-        let water = wepp_forest_rs::continuous::channel_water::Water::from_inputs(
+        let mut water = wepp_forest_rs::continuous::channel_water::Water::from_inputs(
             &mut inputs,
             index,
             g.length,
@@ -1202,13 +1188,15 @@ pub fn run(
             cli.metadata.elev as f32,
             &cli.monthly,
         )?;
+        water.trace = run.outputs.trace;
         let particles = water.particles()?;
-        let bed = Bed::new(
+        let mut bed = Bed::new(
             section.chnedm,
             section.chneds,
             section.chnk,
             f64::from(g.width) * 3.281,
         );
+        bed.trace = run.outputs.trace.sediment;
         let hills = [row.nhleft, row.nhrght, row.nhtop];
         let parents = [row.nctop, row.ncleft, row.ncrght]
             .into_iter()
@@ -1241,6 +1229,7 @@ pub fn run(
             bed,
             loose: exchange.map(|p| interval::Inventory::new(p, response)),
             reach: Reach {
+                trace_mc4: run.outputs.trace.mc4,
                 interval: (mode != SedimentMode::Daily).then(Box::default),
                 sampling,
                 ..Reach::default()
@@ -2608,7 +2597,7 @@ impl Bed {
             erodibility,
             #[cfg(test)]
             enddet_trials: Vec::new(),
-            trace: std::env::var_os("WEPP_CHANNEL_SEDIMENT_TRACE").is_some(),
+            trace: false,
         }
     }
 
