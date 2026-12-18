@@ -27,9 +27,17 @@ Check the horizontal distance used in each calculation before converting
 fall to a gradient.
 
 Forest integrates the slope ordinates by trapezoids and divides by the final
-station. A positive mean in m/m passes through unchanged. For a nonpositive
-mean, routing and R3 use 0.0001 while channel soil and time of concentration
-use 0.000001. These numerical substitutes do not measure local slope.
+station. Routing and R3 use a **minimum reach mean of 0.0001 m/m** (0.01%).
+Channel soil and time of concentration use the original positive mean,
+or 0.000001 m/m for a nonpositive mean. The input profile stays intact.
+
+The routing minimum extends the flat-channel convention to small positive
+grades. It can increase shear and speed runoff through a genuinely flat
+valley. In a [one-channel sensitivity test](../work-packages/20261218_channel_routing_minimum/package.md)
+at 0.0000005 m/m, the highest 10-minute mean flow rose from 0.142 to
+1.413 m³/s. Check surveyed low grades and possible backwater before
+interpreting results. The minimum supplies no evidence about actual fall.
+
 If surveys support a revised profile, keep junction elevations consistent
 across all branches and check total fall between fixed endpoints. Supply the
 profile through the watershed run file's slope input and replay from day one.

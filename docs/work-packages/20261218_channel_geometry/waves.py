@@ -30,7 +30,8 @@ np.testing.assert_allclose(
     arrivals.values[:, 1:], reported, rtol=625 * 144 * np.finfo(float).eps
 )
 series = {}
-for name in ["noop", "joined"]:
+first, second = sys.argv[2:] or ["noop", "joined"]
+for name in [first, second]:
     report = root / ("wave-" + name) / "reports"
     assert (report / "bed_storage.csv").read_bytes() == (
         root / name / "reports/bed_storage.csv"

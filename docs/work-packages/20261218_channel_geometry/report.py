@@ -63,7 +63,7 @@ def largest(x):
     return np.abs(x).max()
 
 
-def read(root, name, geo):
+def read(root, name, geo, *, routing_minimum=False):
     case = root / name
     a = np.memmap(case / "reach.bin", dtype="<f8", mode="r").reshape(
         len(DATES), len(IDS), -1
@@ -80,7 +80,9 @@ def read(root, name, geo):
         length, x, s = parse(lines, i)
         assert length == geo.at[e, "deck_m"]
         g = real(x, s)
-        assert (w["routing"][:, i] == (g if g > 0 else float(np.float32(0.0001)))).all()
+        limit = float(np.float32(0.0001))
+        routing = max(g, limit) if routing_minimum else (g if g > 0 else limit)
+        assert (w["routing"][:, i] == routing).all()
         assert (w["soil"][:, i] == (g if g > 0 else float(np.float32(0.000001)))).all()
 
     # Water storage is MC4 carryover. Infer external inlet from reported
@@ -211,7 +213,7 @@ def read(root, name, geo):
     times = pd.read_csv(case / "reports/chan.out", sep=r"\s+")
     np.testing.assert_array_equal(v["seconds"][:, -1], times.Seconds)
     np.testing.assert_allclose(v["out"][:, -1], water.outlet_sediment_kg, rtol=bound)
-    return v, checks
+    return v, checks, w["routing"][0].copy()
 
 
 def network(v):
@@ -232,21 +234,22 @@ def total(k, x):
     return x.sum()
 
 
-def report(root, cases):
+def report(root, cases, *, minimum_cases=()):
     geo = pd.read_csv(root / "audit.csv").set_index("element")
     assert np.array_equal(geo.index, IDS)
     rows, checks, extremes, off, moved = [], [], [], [], []
     classes = []
     base = base_net = None
     for name in cases:
-        v, check = read(root, name, geo)
+        v, check, routing = read(root, name, geo, routing_minimum=name in minimum_cases)
+        lines = (root / name / "runs/pw0.slp").read_text().splitlines()
         checks.append(check)
         print(check, flush=True)
         net = network(v)
         if base is not None:
             np.testing.assert_array_equal(v["hill"], base["hill"])
         if base is None:
-            assert name == "noop"
+            orig, initial_routing = lines, routing
             base, base_net = v, net
         check["peak_time_changes"] = np.count_nonzero(
             net["seconds"] != base_net["seconds"]
@@ -270,12 +273,10 @@ def report(root, cases):
                     - summary["susp"]
                 )
                 classes.append(summary)
-        lines = (root / name / "runs/pw0.slp").read_text().splitlines()
-        orig = (root / "noop.slp").read_text().splitlines()
         path = set()
-        for e in IDS:
-            i = 4 + 3 * (e - 626)
-            if lines[i] != orig[i] or e in path:
+        for j, e in enumerate(IDS):
+            i = 4 + 3 * j
+            if lines[i] != orig[i] or routing[j] != initial_routing[j] or e in path:
                 path.add(e)
                 if geo.at[e, "down"]:
                     path.add(geo.at[e, "down"])
@@ -342,7 +343,7 @@ def report(root, cases):
                     }
                 )
                 rows.append(row)
-            if name == "noop" or e not in [0, 910]:
+            if name == cases[0] or e not in [0, 910]:
                 continue
             for k in b:
                 if k in ["previous", "bed_hill", "bed_channel", "dry"]:

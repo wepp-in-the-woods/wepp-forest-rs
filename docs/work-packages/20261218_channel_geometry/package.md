@@ -1,6 +1,8 @@
 # Channel geometry · revision 2 · 18 December 2026
 
-**Verified locally. Retain the Forest defaults and the original paired deck.** The historical gradient at Blackwood Creek element 910 remains unresolved. A small positive input should pass through. For a nonpositive integrated mean retain the native numerical substitutes, 0.0001 m/m for routing and 0.000001 for channel soil and timing. Neither estimates the historical energy gradient.
+**Historical results at `3d6396b`.** The [routing minimum follow-up](../20261218_channel_routing_minimum/package.md) supersedes the advice below about small positive routing grades. The evidence and recommendations for terrain and profile producers still apply.
+
+**Revision 2 decision.** Retain the Forest defaults and the original paired deck. The historical gradient at Blackwood Creek element 910 remains unresolved. A small positive input should pass through. For a nonpositive integrated mean retain the native numerical substitutes, 0.0001 m/m for routing and 0.000001 for channel soil and timing. Neither estimates the historical energy gradient.
 
 [Methods, builds and commands](methods.md) · [325 reaches](audit.csv) · [Connected profiles](anchors.csv) · [Event and period budgets](budgets.csv) · [Residuals](checks.csv)
 
