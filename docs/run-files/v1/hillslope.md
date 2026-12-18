@@ -46,7 +46,9 @@ Choose one of two ways to supply a hillslope precipitation clock.
   to specify whole uniform events. Give zero climate precipitation on every
   date touched by these events, including dates receiving a remainder.
   Elsewhere, untimed CLIGEN rain retains its midnight start assumption for
-  hourly placement. Winter retains its separate generated schedule.
+  hourly placement. For the hourly pass, Forest reconstructs the
+  [within-hour delivery](watershed.md#source-timing) from modeled excess.
+  Winter retains its separate generated schedule.
 
 `start_day` counts actual calendar days from 1 at the beginning of the run.
 It includes leap days and continues across years. Use seconds since midnight

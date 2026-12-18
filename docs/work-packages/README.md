@@ -4,7 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| In progress | [Hydrograph routing](20261218_hydrograph_routing/package.md) | Qualify ordinary and timed terminal departures through MC4. |
+| Verified at 600 s | [Hydrograph routing](20261218_hydrograph_routing/package.md) | Review short-storm limits and compare reconstructed timing with measured departures. |
 | Verified in Rust | [1.0.0 comparison follow-up](20261217_defects_100/package.md) | Native DEPEND defect confirmed. Await authorization for a separate Forest repair. |
 | Default for interval routing | [R3 channel exchange](20261217_default_r3/package.md) · [Parameter guide](../usersum/channel-parameterization.md) | Revisit the process when independent bed inventories or sediment source measurements are available. |
 | Native bundles verified | [1.2.0 and historical comparisons](../release-notes/wepp_forest_rs_261218/README.md) | Record the owner decision on the scientific draft separately. |

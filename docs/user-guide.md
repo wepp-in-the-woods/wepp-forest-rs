@@ -54,7 +54,7 @@ ls "$case/output/interchange"
 
 Use this example to check file exchange and hourly channel routing.
 The [corrected Grand Lake replay](work-packages/20261216_grand_lake_balance/package.md#coordinated-correction)
-has a first-day water residual of +0.000458 m³. Candidate 261215 reports
+had a first-day water residual of +0.000458 m³. With [reconstructed delivery](work-packages/20261218_hydrograph_routing/package.md) it is +0.000187 m³. Candidate 261215 reports
 −279.35 m³ for that day and predates the correction.
 
 For a larger network, submit the run files together with
@@ -177,7 +177,14 @@ year. Water year changes on October 1. Common-year HBP slot 366 is padding.
 
 For paired hourly events, `H.pass.peakro` is the largest hourly volume
 divided by 3,600 s. Its equivalent duration is daily volume divided by
-that peak. `H.element` gives the peak in mm/h and duration in hours.
+that peak. This duration can affect channel transmission loss. The
+largest ten-minute HBP mean is the maximum interval volume divided
+by 600 s. Ordinary CLIGEN now reconstructs that timing from excess and
+runon within each hour. This can change watershed peaks and sediment
+yield while the reported hillslope totals and peaks stay fixed. Regenerate
+the passes for a new comparison. See [source timing](run-files/v1/watershed.md#source-timing).
+
+`H.element` gives the peak in mm/h and duration in hours.
 `chan.out` reports sampled reach discharge in m³/s. A midnight maximum
 can appear at 86,400 s and again at 0 s. Each adjacent 600 s interval
 uses half the shared ordinate. The first positive-time maximum wins a tie.
