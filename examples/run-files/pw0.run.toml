@@ -18,7 +18,7 @@ pmetpara = "../delicate-game/pmetpara.txt"
 # Both values are dimensionless. Omit this table for the same defaults.
 [inputs.channel_sediment]
 settling_factor = 1.0       # Multiply effective settling area
-remobilization_share = 1.0  # Fraction of erosion budget available to deposits first
+remobilization_share = 1.0  # Scale R3 loose pickup demand (0 to 1)
 
 # Repeat this block once per hillslope. The structure defines connections.
 [[inputs.hillslopes_block]]

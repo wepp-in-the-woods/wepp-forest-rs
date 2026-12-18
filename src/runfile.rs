@@ -195,6 +195,7 @@ pub struct WatershedInputs {
     pub frost: Option<String>,
     pub snow: Option<Snow>,
     pub channel_sediment: Option<ExchangeParameters>,
+    pub r3_response: Option<R3Response>,
     pub hillslopes_block: Vec<Pass>,
 }
 
@@ -282,6 +283,72 @@ impl ExchangeParameters {
     }
 }
 
+/// Optional modifiers of R3 pickup and settling. All parameters are dimensionless.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct R3Response {
+    pub loose_critical_ratio: f64,
+    pub onset_ratio: f64,
+    pub pickup_limit_ratio: f64,
+    pub settling_exponent: f64,
+}
+
+impl Default for R3Response {
+    fn default() -> Self {
+        Self {
+            loose_critical_ratio: 1.,
+            onset_ratio: 1.,
+            pickup_limit_ratio: 1.,
+            settling_exponent: 0.,
+        }
+    }
+}
+
+impl R3Response {
+    fn validate(self) -> Result<()> {
+        if !(0.0..=1.).contains(&self.loose_critical_ratio) {
+            return Err("inputs.r3_response.loose_critical_ratio must be between 0 and 1".into());
+        }
+        if !self.onset_ratio.is_finite() || self.onset_ratio <= 0. {
+            return Err("inputs.r3_response.onset_ratio must be finite and positive".into());
+        }
+        if !self.pickup_limit_ratio.is_finite() || self.pickup_limit_ratio < 0. {
+            return Err(
+                "inputs.r3_response.pickup_limit_ratio must be finite and nonnegative".into(),
+            );
+        }
+        if !self.settling_exponent.is_finite() || self.settling_exponent < 0. {
+            return Err(
+                "inputs.r3_response.settling_exponent must be finite and nonnegative".into(),
+            );
+        }
+        Ok(())
+    }
+
+    pub fn active(self) -> bool {
+        self.loose_critical_ratio != 1.
+            || self.pickup_limit_ratio != 1.
+            || self.settling_exponent != 0.
+    }
+
+    /// Multipliers for loose pickup demand and effective settling area.
+    /// Use the same stress units for both inputs. This changes neither
+    /// substrate critical stress nor the threshold for loose entrainment.
+    pub fn factors(self, shear: f64, critical: f64) -> (f64, f64) {
+        let onset = critical * self.onset_ratio;
+        if !self.active() || shear <= onset {
+            return (1., 1.);
+        }
+        let ratio = onset / shear;
+        let pickup = if self.pickup_limit_ratio == 1. {
+            1.
+        } else {
+            ratio + (1. - ratio) * self.pickup_limit_ratio
+        };
+        (pickup, ratio.powf(self.settling_exponent))
+    }
+}
+
 impl Watershed {
     pub fn read(file: &Path) -> Result<Self> {
         let mut run: Self = read(file, WATERSHED)?;
@@ -304,6 +371,9 @@ impl Watershed {
         ])?;
         if let Some(p) = i.channel_sediment {
             p.validate()?;
+        }
+        if let Some(response) = i.r3_response {
+            response.validate()?;
         }
         run.outputs.channel_sediment.validate()?;
         i.hillslopes_block.sort_unstable_by_key(|h| h.hillslope_id);
@@ -383,4 +453,48 @@ pub(crate) fn frost(dir: &Path, name: Option<&str>) -> Result<frost::FrostParseO
         Some(text) => frost::parse_frost_from_str(&text, mode)?,
         None => frost::FrostParseOutput::defaults_for_missing_file(mode),
     })
+}
+
+#[cfg(test)]
+mod response_checks {
+    use super::R3Response;
+
+    #[test]
+    fn pickup_and_settling_change_continuously_above_onset() {
+        let response = R3Response {
+            pickup_limit_ratio: 2.,
+            settling_exponent: 2.,
+            onset_ratio: 0.5,
+            ..Default::default()
+        };
+        assert_eq!(response.factors(1.0_f64.next_down(), 2.), (1., 1.));
+        assert_eq!(response.factors(1., 2.), (1., 1.));
+        let (pickup, settling) = response.factors(1.0_f64.next_up(), 2.);
+        assert!(pickup > 1. && settling < 1.);
+        assert_eq!(response.factors(2., 2.), (1.5, 0.25));
+    }
+
+    #[test]
+    fn runfile_defaults_and_validation() {
+        let parse = |text: &str| toml::from_str::<R3Response>(text);
+        assert_eq!(parse("").unwrap(), R3Response::default());
+        let partial = parse("settling_exponent = 2.0").unwrap();
+        assert_eq!(partial.factors(2., 1.), (1., 0.25));
+        assert!(parse("settling_exp = 2.0").is_err());
+        for text in [
+            "loose_critical_ratio=-1",
+            "loose_critical_ratio=1.1",
+            "loose_critical_ratio=nan",
+            "onset_ratio=0",
+            "onset_ratio=nan",
+            "onset_ratio=-1",
+            "pickup_limit_ratio=inf",
+            "pickup_limit_ratio=-1",
+            "settling_exponent=-1",
+            "settling_exponent=nan",
+        ] {
+            assert!(parse(text).unwrap().validate().is_err(), "{text}");
+        }
+        assert!(parse("pickup_limit_ratio=0.0").unwrap().validate().is_ok());
+    }
 }

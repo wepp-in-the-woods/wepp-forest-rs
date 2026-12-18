@@ -10,7 +10,7 @@ include = [
     "/examples/p23-day94/state.rs", "/examples/p23-day94/p23.cli",
     "/examples/delicate-game/*", "/examples/run-files/*", "!/examples/run-files/output/**",
     "/examples/wq/coupled.toml", "/tests/fixtures/channel-runon/*",
-    "/docs/attribution.md", "/docs/run-files/v1/*.md",
+    "/docs/attribution.md", "/docs/usersum/channel-parameterization.md", "/docs/run-files/v1/*.md",
     "/docs/work-packages/20261212_alfalfa_frost/p2.sol",
     "/docs/work-packages/20261212_alfalfa_frost/stock.txt",
     "/docs/work-packages/20261212_tile_inlet/input.txt",

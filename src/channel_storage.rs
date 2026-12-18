@@ -1,13 +1,21 @@
 //! Mixed reach on the accepted 600 s water grid. All stocks and
-//! transfers are dry kg. Geometry and DCAP use Forest's US customary units.
+//! transfers are dry kg. Section hydraulics use Forest's US customary units.
 use super::*;
 
-use wepp_forest_rs::runfile::ExchangeParameters;
+use wepp_forest_rs::runfile::{ExchangeParameters, R3Response};
+
+#[path = "channel_r3.rs"]
+mod r3;
+// Two sediment exchanges per accepted 600 s MC4 water interval.
+pub(super) const UPDATES: usize = 2;
 
 // Provenance slots distinguish first passage from any number of bed visits.
 // The 99.1 cold start has no pre-existing material.
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
 pub(in crate::channel) struct Load {
+    // Subset of first-pass hillslope mass entering along the reach.
+    // Keep it with suspended water until it enters the exchange calculation.
+    side: f64,
     hill: f64,
     channel: f64,
     stored_hill: f64,
@@ -18,21 +26,27 @@ impl Load {
         self.hill + self.channel + self.stored_hill + self.stored_channel
     }
     fn add(&mut self, b: Self) {
+        self.side += b.side;
         self.hill += b.hill;
         self.channel += b.channel;
         self.stored_hill += b.stored_hill;
         self.stored_channel += b.stored_channel;
     }
-    fn split(self, fraction: f64) -> (Self, Self) {
-        let part = Self {
+    fn scale(self, fraction: f64) -> Self {
+        Self {
+            side: self.side * fraction,
             hill: self.hill * fraction,
             channel: self.channel * fraction,
             stored_hill: self.stored_hill * fraction,
             stored_channel: self.stored_channel * fraction,
-        };
+        }
+    }
+    fn split(self, fraction: f64) -> (Self, Self) {
+        let part = self.scale(fraction);
         (
             part,
             Self {
+                side: self.side - part.side,
                 hill: self.hill - part.hill,
                 channel: self.channel - part.channel,
                 stored_hill: self.stored_hill - part.stored_hill,
@@ -80,6 +94,9 @@ where
     loose: [Load; C],
     suspended: [Load; C],
     parameters: ExchangeParameters,
+    response: R3Response,
+    // Cumulative fresh erosion in kg. Loose turnover never debits this reserve.
+    cut_kg: f64,
 }
 pub(in crate::channel) struct History {
     loads: Box<[[Load; 5]; N]>,
@@ -97,29 +114,14 @@ impl History {
     }
 }
 
-// Well-mixed throughflow. A = wetted plan area (ft²), q in ft³/s.
-// The mobility factor interpolates between still-water settling and
-// turbulent suspension using the Rouse number P = ws / (kappa u*).
-// P/(1+P) is a hypothesis for testing, not a calibrated fall velocity.
-fn transmission(fall: f64, area: f64, q: f64, shear: f64) -> f64 {
-    const KAPPA: f64 = 0.4;
-    // Use the same water mass density as the Yalin calculation.
-    use crate::channel_capacity::WS18_MSDH2O as WATER_DENSITY_SLUG_FT3;
-    if fall == 0. {
-        return 1.;
-    }
-    let mixing = KAPPA * (shear / WATER_DENSITY_SLUG_FT3).sqrt();
-    let settling = fall * (fall / (fall + mixing));
-    q / (q + settling * area)
-}
-
 impl<const C: usize> Inventory<C>
 where
     [Load; C]: Default,
 {
-    pub(in crate::channel) fn new(parameters: ExchangeParameters) -> Self {
+    pub(in crate::channel) fn new(parameters: ExchangeParameters, response: R3Response) -> Self {
         Self {
             parameters,
+            response,
             ..Self::default()
         }
     }
@@ -147,184 +149,16 @@ where
         }
         Ok(())
     }
-
-    fn advance(
-        &mut self,
-        incoming: [Load; C],
-        fresh: f64,
-        release: f64,
-        fractions: [f64; C],
-        pass: [f64; C],
-        limit: [f64; C],
-    ) -> Result<[Ledger; C], Box<dyn Error>> {
-        let mut result = [Ledger::default(); C];
-        for k in 0..C {
-            let opening = self.loose[k];
-            let (released, mut closing) = opening.split(release);
-            let fresh = fresh * fractions[k];
-            let mut available = incoming[k];
-            available.add(released);
-            available.channel += fresh;
-            let amount = available.total();
-            let fraction = if amount > 0. {
-                pass[k].min(limit[k] / amount)
-            } else {
-                0.
-            };
-            let (outgoing, deposit) = available.split(fraction);
-            let deposited = deposit.stored();
-            closing.add(deposited);
-            if !([incoming[k], released, closing, outgoing, deposited]
-                .iter()
-                .all(|v| v.valid())
-                && fresh >= 0.
-                && fresh.is_finite()
-                && limit[k] >= 0.
-                && limit[k].is_finite()
-                && (0.0..=1.).contains(&pass[k])
-                && (0.0..=1.).contains(&release))
-            {
-                return Err(format!("invalid storage exchange in class {}", k + 1).into());
-            }
-            // Bound roundoff in splitting, mixing and summing the two pathways per origin.
-            let left = opening.total() + incoming[k].total() + fresh;
-            for (a, b) in [
-                (
-                    opening.stored_hill + incoming[k].hill + incoming[k].stored_hill,
-                    closing.stored_hill + outgoing.hill + outgoing.stored_hill,
-                ),
-                (
-                    opening.stored_channel
-                        + incoming[k].channel
-                        + incoming[k].stored_channel
-                        + fresh,
-                    closing.stored_channel + outgoing.channel + outgoing.stored_channel,
-                ),
-                (left, closing.total() + outgoing.total()),
-            ] {
-                if !a.is_finite() || !b.is_finite() || (a - b).abs() > 16. * f64::EPSILON * a.max(b)
-                {
-                    return Err(format!("class {} storage imbalance {a} vs {b} kg", k + 1).into());
-                }
-            }
-            result[k] = Ledger {
-                opening,
-                incoming: incoming[k],
-                fresh,
-                released,
-                deposited,
-                outgoing,
-                closing,
-                ..Default::default()
-            };
-        }
-        self.loose = result.map(|v| v.closing);
-        Ok(result)
-    }
-
-    // One uniform section per reach. Slot 1 is the representative DCAP
-    // geometry for this mode. Never run the ten-segment solver on this bed.
-    fn step(
-        &mut self,
-        bed: &mut Bed,
-        incoming: [Load; C],
-        g: &Geometry,
-        q_m3_s: f32,
-        critical: f64,
-        bare: f64,
-        particles: &[(f64, f64, f64, f64); C],
-        dt: f64,
-    ) -> Result<[Ledger; C], Box<dyn Error>> {
-        if q_m3_s <= 0. {
-            return self.advance(incoming, 0., 0., [0.; C], [0.; C], [0.; C]);
-        }
-        let q = f64::from(q_m3_s * CHANNEL_FT3_PER_M3);
-        let length = f64::from(g.length) * 3.281;
-        let sf = f64::from(g.slope).atan().sin();
-        let (w, shear) = sediment_section(
-            q,
-            sf,
-            critical,
-            bare,
-            f64::from(g.rough),
-            bed.bottom[1],
-            bed.depth_ft[1] <= 1e-4,
-        );
-        // The well-mixed reach exposes the mobile load to the entire wetted
-        // footprint. Both area and the mass budget use the same width.
-        let area = length * w;
-        let budget = bed.erodibility * (shear - critical).max(0.) * area * dt * KG_PER_LB;
-        if !(budget.is_finite() && budget >= 0. && area.is_finite() && area > 0.) {
-            return Err("invalid entrainment budget or reach area".into());
-        }
-        // Shares come from opening stocks only. A released grain can
-        // settle again here but cannot be released twice in one step.
-        let stock = self.loose.iter().map(|m| m.total()).sum::<f64>();
-        // Reserve at most this share of the shear budget for the opening
-        // deposit. Any unused allowance remains available for fresh erosion.
-        let mobilized = (self.parameters.release_share * budget).min(stock);
-        let release = if stock > 0. { mobilized / stock } else { 0. };
-        let mut trial = bed.clone();
-        let fresh = if budget > mobilized {
-            let rate = trial.rate(
-                1,
-                shear,
-                critical,
-                w,
-                Clock::Interval(dt),
-                (budget - mobilized) / budget,
-                (budget - mobilized) / (area * dt * KG_PER_LB),
-                q,
-                sf,
-                bare,
-            )?;
-            rate * length * dt * KG_PER_LB
-        } else {
-            0.
-        };
-        // DCAP reports the realized rate in lb/(ft s). Check both gross
-        // removals against the original budget before accepting the state.
-        let removed = release * stock + fresh;
-        if !removed.is_finite() || removed - budget > 16. * f64::EPSILON * budget {
-            return Err(
-                format!("removed {removed} kg exceeds entrainment budget {budget} kg").into(),
-            );
-        }
-        // Normalize the rounded PRTCMP fractions to partition fresh mass once.
-        let sum = particles.iter().map(|p| p.2).sum::<f64>();
-        let fractions = particles.map(|p| p.2 / sum);
-        // Yalin accepts lb/(ft s). Its capacity caps export only.
-        let scale = w * dt * KG_PER_LB;
-        let supply: [f64; C] = std::array::from_fn(|k| {
-            (incoming[k].total() + release * self.loose[k].total() + fresh * fractions[k]) / scale
-        });
-        let cap = crate::channel_capacity::ws18_trncap(
-            shear,
-            &supply,
-            &particles.map(|p| p.0),
-            &particles.map(|p| p.1),
-        );
-        let pass = particles.map(|p| transmission(p.3, self.parameters.settling * area, q, shear));
-        let transfer = self.advance(
-            incoming,
-            fresh,
-            release,
-            fractions,
-            pass,
-            cap.map(|c| c * scale),
-        )?;
-        *bed = trial;
-        Ok(transfer)
-    }
 }
 
 impl History {
     pub(super) fn route(
         &mut self,
         stock: &mut Inventory,
-        bed: &mut Bed,
+        bed: &Bed,
         index: usize,
         local: Mass,
+        sides: Mass,
         water_store: f64,
         parents: &[&Transport],
         g: &Geometry,
@@ -333,8 +167,9 @@ impl History {
         bare: f64,
         particles: &[(f64, f64, f64, f64); 5],
     ) -> Result<ReachSediment, Box<dyn Error>> {
-        let mut input = local.map(|hill| Load {
-            hill,
+        let mut input: [Load; 5] = std::array::from_fn(|k| Load {
+            hill: local[k],
+            side: sides[k],
             ..Load::default()
         });
         for parent in parents {
@@ -360,7 +195,7 @@ impl History {
             closing[k] = held;
             moving
         });
-        let rows = stock.step(bed, through, g, q, critical, bare, particles, f64::from(DT))?;
+        let rows = stock.step(bed, through, g, q, critical, bare, particles)?;
         stock.suspended = closing;
         let mut step = ReachSediment::default();
         for (k, r) in rows.iter().enumerate() {
@@ -480,6 +315,7 @@ mod tests {
         stock.loose[1].stored_hill = 5.;
         stock.loose[1].stored_channel = 7.;
         stock.suspended[1] = Load {
+            side: 0.,
             hill: 1.,
             stored_hill: 2.,
             channel: 4.,
@@ -491,150 +327,125 @@ mod tests {
     }
 
     #[test]
-    fn partial_mobility_allocates_the_balance_to_incision() {
+    fn r3_releases_loose_material_first_and_debits_only_the_fresh_residual() {
         let (g, particles) = super::super::super::tests::matched_water_fixture();
-        let pulse = |share, settling, loose| {
-            let mut bed = Bed::new(900., 0.0001, 1e-6, 2.3);
-            let mut stock = Inventory::<5>::new(ExchangeParameters {
-                release_share: share,
-                settling,
-            });
-            stock.loose[4].stored_hill = loose;
-            let ledger = stock
+        let bed = Bed::new(900., 0.0001, 1e-6, 2.3);
+        let critical = 0.0105;
+        let (width, tau) = sediment_section(
+            f64::from(CHANNEL_FT3_PER_M3),
+            f64::from(g.slope).atan().sin(),
+            critical,
+            0.03,
+            f64::from(g.rough),
+            bed.bottom[1],
+            false,
+        );
+        let excess = tau - critical;
+        let budget =
+            bed.erodibility * width * f64::from(g.length) * 3.281 * KG_PER_LB * 600. * excess;
+        let potential = budget * (excess / critical).sqrt();
+        assert!(potential > budget);
+        for share in [0., 0.5 * budget / potential, 1.] {
+            let mut stock = Inventory::<5>::new(
+                ExchangeParameters {
+                    release_share: share,
+                    settling: 0.,
+                },
+                Default::default(),
+            );
+            // Enough stock to meet demand during both updates, even at full passage.
+            stock.loose[4].stored_hill = potential
+                * (2.
+                    + f64::from(g.normal_depth(1.)) * 3.281
+                        / (tau / crate::channel_capacity::WS18_MSDH2O).sqrt()
+                        / 300.);
+            let rows = stock
                 .step(
-                    &mut bed,
+                    &bed,
                     [Load::default(); 5],
                     &g,
                     1.,
-                    0.0105,
+                    critical,
                     0.03,
                     &particles,
-                    600.,
                 )
                 .unwrap();
-            let fresh = ledger.iter().map(|r| r.fresh).sum::<f64>();
-            (
-                fresh,
-                ledger[4].released.stored_hill,
-                ledger[4].outgoing.stored_hill,
-            )
-        };
-        let budget = pulse(1., 1., 0.).0;
-        assert!(budget > 0.);
-        for share in [0., 0.25, 0.5, 1.] {
-            let (fresh, release, export) = pulse(share, 1., 2. * budget);
-            assert!((release - budget * share).abs() < 16. * f64::EPSILON * budget);
-            assert!((fresh + release - budget).abs() < 16. * f64::EPSILON * budget);
-            assert!(export <= release);
+            let gross = rows.iter().map(|r| r.released.total()).sum::<f64>();
+            let fresh = rows.iter().map(|r| r.fresh).sum::<f64>();
+            let tolerance = 32. * f64::EPSILON * potential;
+            assert!((gross - share * potential).abs() <= tolerance);
+            assert!((fresh - (budget - share * potential).max(0.)).abs() <= tolerance);
+            assert!((stock.cut_kg - fresh).abs() <= tolerance);
         }
-        let (a, b, c) = pulse(0.5, 0., 2. * budget);
-        let (x, y, z) = pulse(0.5, 1., 2. * budget);
-        assert_eq!((a, b), (x, y));
-        assert!(c > z && z > 0.);
     }
 
     #[test]
     fn a_pulse_survives_drought_and_repeated_storage_without_losing_its_origin() {
+        let (g, particles) = super::super::super::tests::matched_water_fixture();
+        // An exhausted substrate can still release stored grains.
+        let bed = Bed::new(0., 0.0001, 1e-6, 2.3);
         let mut stock = Inventory::<10>::default();
         let empty = [Load::default(); 10];
         let mut input = empty;
         input[9].hill = 8.;
-        let mut fractions = [0.; 10];
-        fractions[9] = 1.;
-        let first = stock
-            .advance(input, 2., 0., fractions, [0.5; 10], [100.; 10])
-            .unwrap();
-        assert_eq!(first[9].outgoing.hill, 4.);
-        assert_eq!(first[9].outgoing.channel, 1.);
-        assert_eq!(first[9].closing.total(), 5.);
-        let saved = stock.clone();
-        let mut restarted = saved.clone();
-        let (g, particles) = super::super::super::tests::matched_water_fixture();
-        let dry = stock
-            .step(
-                &mut Bed::new(900., 0.0001, 1e-6, 2.3),
-                empty,
-                &g,
-                0.,
-                0.01,
-                0.03,
-                &[particles[0]; 10],
-                600.,
-            )
-            .unwrap();
-        assert_eq!(dry[9].released.total(), 0.);
-        assert_eq!(stock.loose, saved.loose);
-        for bed in [&mut stock, &mut restarted] {
-            let event = bed
-                .advance(empty, 0., 1., fractions, [1.; 10], [2.5; 10])
-                .unwrap();
-            assert_eq!(event[9].released.total(), 5.);
-            assert_eq!(event[9].outgoing.stored_hill, 2.);
-            assert_eq!(event[9].outgoing.stored_channel, 0.5);
-            assert_eq!(event[9].deposited.total(), 2.5);
-            let flush = bed
-                .advance(empty, 0., 1., fractions, [1.; 10], [100.; 10])
-                .unwrap();
-            assert_eq!(event[9].outgoing, flush[9].outgoing);
-            assert_eq!(bed.loose, empty);
-            let exhausted = bed
-                .advance(empty, 0., 1., fractions, [1.; 10], [100.; 10])
-                .unwrap();
-            assert!(exhausted.iter().all(|e| e.outgoing.total() == 0.));
+        input[9].channel = 2.;
+        let route = |s: &mut Inventory<10>, v, q| {
+            s.step(&bed, v, &g, q, 0.0105, 0.03, &[particles[4]; 10])
+                .unwrap()
+        };
+        route(&mut stock, input, 0.);
+        let mut restarted = stock.clone();
+        route(&mut stock, empty, 0.);
+        assert_eq!(stock.loose, restarted.loose);
+        let mut delivered = 0.;
+        for _ in 0..2 {
+            let pulse = route(&mut stock, empty, 1.);
+            route(&mut restarted, empty, 1.);
+            assert_eq!(restarted.loose, stock.loose);
+            assert_eq!(pulse[9].fresh, 0.);
+            assert!(pulse[9].deposited.total() > 0.);
+            let sent = pulse[9].outgoing;
+            assert!(sent.stored_channel > 0.);
+            assert_eq!(sent.stored_hill, 4. * sent.stored_channel);
+            assert_eq!(sent.channel + sent.hill, 0.);
+            delivered += sent.total();
+            assert!((stock.loose[9].total() + delivered - 10.).abs() <= 32. * f64::EPSILON * 10.);
         }
-        assert_eq!(restarted.loose, stock.loose);
     }
 
     #[test]
-    fn release_uses_the_same_budget_as_fresh_incision() {
+    fn finite_substrate_is_debited_once_even_after_the_bed_refills() {
         let (g, particles) = super::super::super::tests::matched_water_fixture();
-        let mut bed = Bed::new(900., 0.0001, 1e-6, 2.3);
-        let mut control = bed.clone();
-        let empty = [Load::default(); 5];
+        let bed = Bed::new(1e-9, 0.0001, 1e-6, 2.3);
         let mut stock = Inventory::<5>::default();
-        let base = Inventory::<5>::default()
-            .step(&mut control, empty, &g, 1., 0.0105, 0.03, &particles, 600.)
-            .unwrap();
-        let gross = base.iter().map(|v| v.fresh).sum::<f64>();
-        assert!(gross > 0.);
-        let mut pulse = empty;
-        pulse[4].hill = 1.5 * gross;
-        let arrival = stock
-            .step(&mut bed, pulse, &g, 0., 0.0105, 0.03, &particles, 600.)
-            .unwrap();
-        assert_eq!(arrival[4].closing, pulse[4].stored());
-        let start = bed.depth_ft;
-        let first = stock
-            .step(&mut bed, empty, &g, 1., 0.0105, 0.03, &particles, 600.)
-            .unwrap();
-        assert_eq!(bed.depth_ft, start);
-        assert_eq!(first.iter().map(|v| v.fresh).sum::<f64>(), 0.);
-        assert!((first[4].released.stored_hill - gross).abs() <= 8. * f64::EPSILON * gross);
-        assert!(first[4].outgoing.stored_hill > 0.);
-        // Start with half the budget in loose mass. Only half the control
-        // incision can be charged to fresh substrate.
-        stock.loose[4].stored_hill = gross / 2.;
-        let second = stock
-            .step(&mut bed, empty, &g, 1., 0.0105, 0.03, &particles, 600.)
-            .unwrap();
-        assert_eq!(second[4].released.stored_hill, gross / 2.);
-        let fresh = second.iter().map(|v| v.fresh).sum::<f64>();
-        assert!((fresh - gross / 2.).abs() <= 8. * f64::EPSILON * gross);
-        assert!(
-            (2. * (start[1] - bed.depth_ft[1]) - (start[1] - control.depth_ft[1])).abs()
-                <= 2. * f64::EPSILON * start[1]
-        );
+        stock.parameters.release_share = 0.;
+        let reserve =
+            bed.depth_ft[1] * bed.bottom[1] * f64::from(g.length) * 3.281 * 96. * KG_PER_LB;
+        for expected in [reserve, 0.] {
+            let rows = stock
+                .step(&bed, [Load::default(); 5], &g, 1., 0.0105, 0.03, &particles)
+                .unwrap();
+            let fresh = rows.iter().map(|r| r.fresh).sum::<f64>();
+            assert!((fresh - expected).abs() <= 8. * f64::EPSILON * expected);
+            assert_eq!(stock.cut_kg, reserve);
+            assert!(stock.loose.iter().any(|m| m.total() > 0.));
+        }
     }
 
     #[test]
-    fn settling_responds_to_exposure_and_mixing_below_capacity() {
-        assert_eq!(transmission(0., 1., 1., 0.), 1.);
-        assert_eq!(transmission(0.01, 100., 1., 0.), 0.5);
-        let p = transmission(0.01, 100., 1., 0.2);
-        assert!(p > 0.5 && p < 1.);
-        assert!(transmission(0.01, 200., 1., 0.2) < p);
-        assert!(transmission(0.01, 100., 2., 0.2) > p);
-        assert!(transmission(0.02, 100., 1., 0.2) < p);
+    fn lateral_arrivals_have_less_distance_to_settle_than_head_arrivals() {
+        let (g, p) = super::super::super::tests::matched_water_fixture();
+        let bed = Bed::new(900., 0.0001, 0., 2.3);
+        let pulse = |side| {
+            let mut stock = Inventory::<5>::default();
+            let mut load = [Load::default(); 5];
+            load[4].hill = 0.01;
+            load[4].side = side;
+            let rows = stock.step(&bed, load, &g, 1., 0.0105, 0.03, &p).unwrap();
+            assert_eq!(rows[4].outgoing.side, 0.);
+            rows[4].outgoing.hill
+        };
+        assert!(pulse(0.01) > pulse(0.));
     }
 
     #[test]
@@ -668,7 +479,7 @@ mod tests {
                 ..Default::default()
             },
         );
-        let mut bed = Bed::new(900., 0.0001, 1e-6, 2.3);
+        let mut bed = Bed::new(0., 0.0001, 1e-6, 2.3);
         let mut stock = Inventory::default();
         let route_day =
             |out: &Rates, parents: &[&Transport], bed: &mut Bed, stock: &mut Inventory| {
@@ -711,22 +522,13 @@ mod tests {
     #[test]
     fn failed_trial_cannot_change_geometry_or_stock() {
         let (g, mut particles) = super::super::super::tests::matched_water_fixture();
-        let mut bed = Bed::new(900., 0.0001, 1e-6, 2.3);
+        let bed = Bed::new(900., 0.0001, 1e-6, 2.3);
         let start = bed.depth_ft;
         let mut stock = Inventory::<5>::default();
         particles[4].3 = f64::NAN;
         assert!(
             stock
-                .step(
-                    &mut bed,
-                    [Load::default(); 5],
-                    &g,
-                    1.,
-                    0.0105,
-                    0.03,
-                    &particles,
-                    600.
-                )
+                .step(&bed, [Load::default(); 5], &g, 1., 0.0105, 0.03, &particles,)
                 .is_err()
         );
         assert_eq!(bed.depth_ft, start);
@@ -735,11 +537,14 @@ mod tests {
     #[test]
     fn conservative_front_retains_classes_until_the_water_leaves() {
         let (g, particles) = super::super::super::tests::matched_water_fixture();
-        let mut bed = Bed::new(900., 0.0001, 0., 2.3);
-        let mut stock = Inventory::new(ExchangeParameters {
-            settling: 0.,
-            release_share: 0.,
-        });
+        let bed = Bed::new(900., 0.0001, 0., 2.3);
+        let mut stock = Inventory::new(
+            ExchangeParameters {
+                settling: 0.,
+                release_share: 0.,
+            },
+            Default::default(),
+        );
         let mut day = History::new(&stock);
         let pulse = [0.001, 0.002, 0.003, 0.004, 0.005];
         for (i, water, q, held, export) in [
@@ -754,9 +559,10 @@ mod tests {
             let step = day
                 .route(
                     &mut stock,
-                    &mut bed,
+                    &bed,
                     i,
                     local,
+                    [0.; 5],
                     water,
                     &[],
                     &g,

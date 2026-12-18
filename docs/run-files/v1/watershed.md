@@ -77,16 +77,16 @@ A daily reconstruction cannot recover the original arrival times.
 
 ## Tune sediment exchange
 
-For paired HBP 2.1 and 2.2 passes, deposition and remobilization are active at every 600 s routing step. Stored mass carries across days by reach, particle class and original source. The initial loose and suspended stocks are zero. A well-mixed fraction of incoming and previously suspended mass stays with the water left in the reach. Fresh channel material can erode from the start.
+Paired HBP 2.1 and 2.2 passes use R3 automatically. Each 600 s routing interval has two 300 s sediment updates at the same mean discharge. Deposits and suspension start empty and carry across days by reach, particle class and original source. Fresh material is available from the first day.
 
-Both coefficients are finite, dimensionless and apply to every reach. Omit `[inputs.channel_sediment]` for two unit defaults or supply both keys.
+See [channel parameterization](../../usersum/channel-parameterization.md) for the equations, ranges and worked examples. Both input tables are optional. Parameters apply to every reach.
 
-| Parameter | Range | Interpretation |
-| --- | --- | --- |
-| `settling_factor` | ≥ 0 | Multiplies effective settling area. Increasing exposure promotes settling. |
-| `remobilization_share` | 0 to 1 inclusive | Fraction of the shear-driven erosion allowance available first to stored sediment. Unused allowance remains available for fresh erosion. |
+| Table | Keys and defaults |
+| --- | --- |
+| `[inputs.channel_sediment]` | Supply both `settling_factor = 1.0` (effective settling area) and `remobilization_share = 1.0` (fraction of potential loose pickup). |
+| `[inputs.r3_response]` | Supply any subset of `loose_critical_ratio = 1.0`, `onset_ratio = 1.0`, `pickup_limit_ratio = 1.0` and `settling_exponent = 0.0`. These defaults retain the nonlinear pickup law. |
 
-Example calibration values are site specific. See the [Blackwood study](../../work-packages/20261215_channel_sediment_storage/calibration/README.md). Changing a report selection never changes either coefficient. For HBP 2.0, SRC3 or an explicit daily comparison, omit both channel sediment tables. Daily routing cannot provide these interval controls or reports.
+For HBP 2.0, SRC3 or an explicit daily comparison, omit both input tables and `[outputs.channel_sediment]`. Daily routing cannot provide these interval controls or reports.
 
 ## Choose outputs
 

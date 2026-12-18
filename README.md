@@ -38,7 +38,7 @@ and sediment through a channel, try the [connected watershed example](docs/run-f
 | --- | --- |
 | Running the model | [User guide](docs/user-guide.md) · [Optional reproducibility container](release/README.md#optional-reproducibility-container) |
 | TOML inputs | [Hillslope](docs/run-files/v1/hillslope.md) · [Watershed](docs/run-files/v1/watershed.md) |
-| Processes | [Hourly runoff and erosion](docs/work-packages/20261214_hourly_event/package.md) · [Channel deposition and remobilization](docs/work-packages/20261215_channel_sediment_storage/package.md) |
+| Processes | [Hourly runoff and erosion](docs/work-packages/20261214_hourly_event/package.md) · [R3 channel parameterization and bed storage](docs/usersum/channel-parameterization.md) |
 | Storms across midnight | [Rollover requirements and defect register](docs/requirements/midnight-rollover.md) · [Reproduction cases](docs/work-packages/20261216_midnight_rollover/package.md) |
 | Management and chemistry | [Agriculture and irrigation](docs/user-guide.md#agricultural-management) · [Water quality](docs/user-guide.md#water-quality-on-continuous-hillslopes) |
 | Outputs | [Hillslope passes and Parquet tables](docs/user-guide.md#direct-wepppy-parquet) · [Large watersheds](docs/user-guide.md#large-watersheds) |
