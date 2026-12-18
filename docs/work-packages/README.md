@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Verified, defaults retained | [Channel geometry](20261218_channel_geometry/package.md) · [Manual replay](20261218_channel_geometry/methods.md) | Flag erased means upstream and seek junction and water-surface surveys before selecting replacement grades. |
 | Verified in Rust | [Production CLI and environment governance](20261218_production_cli/package.md) | Migrate external launchers before release, especially environment-only chemistry runs. |
 | Reach and plot checks complete | [Short-storm peak accuracy](20261218_short_storm_peaks/package.md) · [Cell limit and measured runoff](20261218_short_storm_peaks/field-and-spacing.md) | Check the 10 s diagnostic against synchronized rainfall and discharge on a mapped watershed, including recession and tied peaks. |
 | Verified at 600 s | [Hydrograph routing](20261218_hydrograph_routing/package.md) | Use the [short-storm comparison](20261218_short_storm_peaks/package.md) and check measured departures. |

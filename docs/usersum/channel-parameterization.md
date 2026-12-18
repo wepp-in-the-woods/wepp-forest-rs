@@ -19,6 +19,23 @@ A flood can carry a large load while the bed **gains** mass. Hillslope delivery 
 
 Verify mapped width, length and gradient in the channel slope file (`pw0.slp` in the example), channel connections in the structure file and particle properties in the soil file. Width and slope influence flow depth and shear. A spurious narrow outlet or a flat reach can change the apparent sensitivity to pickup.
 
+For a flat or nearly flat reach, compare the exported ordinates with the
+flow-direction slope raster, conditioning record and shared junction elevations.
+A four-decimal file can lose a small positive slope. A positive raster value
+can also come from the increment used to make water drain across a flat cell.
+Check the horizontal distance used in each calculation before converting
+fall to a gradient.
+
+Forest integrates the slope ordinates by trapezoids and divides by the final
+station. A positive mean in m/m passes through unchanged. For a nonpositive
+mean, routing and R3 use 0.0001 while channel soil and time of concentration
+use 0.000001. These numerical substitutes do not measure local slope.
+If surveys support a revised profile, keep junction elevations consistent
+across all branches and check total fall between fixed endpoints. Supply the
+profile through the watershed run file's slope input and replay from day one.
+See the [Blackwood comparisons](../work-packages/20261218_channel_geometry/package.md)
+for the effects on flow and sediment storage.
+
 The channel file keeps the 99.1 format. These two consecutive records from [pw0.chn](../../examples/run-files/pw0.chn) illustrate the field order. Values are specific to the example.
 
 ```text

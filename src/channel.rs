@@ -1513,6 +1513,67 @@ mod tests {
     }
 
     #[test]
+    fn channel_profile_drop_and_hydraulic_response() {
+        let read = |points: &str| {
+            let count = points.split_whitespace().count() / 2;
+            slope::parse_slope_str(
+                &format!("99.1\n1\n90 5\n{count} 32\n{points}\n"),
+                slope::SlopeParserOptions::compatibility(),
+            )
+        };
+        let slopes = |points: &str| channel_slopes(&read(points).unwrap().ofes[0]);
+        // First 8 m fall 1 m, last 24 m fall 3 m. Also check a mixed profile with an adverse tail.
+        assert_eq!(slopes("0 0 0.25 0.25 1 0"), (0.125, 0.125));
+        assert_eq!(slopes("0 0.375 32 -0.125"), (0.125, 0.125));
+        for points in ["0 0 1 0", "0 -0.25 1 0.25", "0 -0.25 1 0.24999999"] {
+            assert_eq!(slopes(points), (1e-4, 1e-6));
+        }
+        let next = 0.25_f32.next_up();
+        let mean = (next - 0.25) / 2.;
+        assert_eq!(slopes(&format!("0 -0.25 1 {next}")), (mean, mean));
+        let small = 1e-5_f32;
+        assert_eq!(slopes(&format!("0 {small} 1 {small}")), (small, small));
+        assert_eq!(slopes(&format!("0 {small:.4} 1 {small:.4}")), (1e-4, 1e-6));
+        for bad in ["0 0 1 NaN", "0 0 0.75 0 0.5 0 1 0", "0 0 1", "0.1 0 1 0"] {
+            assert!(read(bad).is_err());
+        }
+
+        let flow = 1_f32;
+        let mut previous = (f32::INFINITY, 0.);
+        for grade in [mean, 5e-7, small, 1e-4, 0.01, 0.25] {
+            let g = Geometry {
+                width: 5.,
+                length: 32.,
+                slope: grade,
+                rough: 0.04,
+                focal: 5. * 19.99 / 8.,
+                critical_outlet: false,
+            };
+            let depth = g.normal_depth(flow);
+            // Parabola area = 2/3 top width x depth. Re-rate the rounded depth.
+            let area = (2. / 3.) * f64::from(g.top_width(depth)) * f64::from(depth);
+            let q =
+                area * (area / g.perimeter(depth.into())).powf(2. / 3.) * f64::from(grade).sqrt()
+                    / f64::from(g.rough);
+            assert!((q - f64::from(flow)).abs() < 8. * f64::from(f32::EPSILON * flow));
+            let (_, tau) = sediment_section(
+                f64::from(flow * CHANNEL_FT3_PER_M3),
+                f64::from(grade).atan().sin(),
+                19. * CHANNEL_PSF_PER_PA,
+                0.03,
+                g.rough.into(),
+                f64::from(g.width) * 3.281,
+                false,
+            );
+            assert!(
+                depth < previous.0 && tau > previous.1,
+                "{grade} {depth} {tau}"
+            );
+            previous = (depth, tau);
+        }
+    }
+
+    #[test]
     fn peak_time_preserves_the_wshchr_endpoint_tie_order() {
         let mut flow = [0.; N + 1];
         assert_eq!(peak_time(&flow, 0.), 0);
