@@ -33,11 +33,11 @@ pub fn run_parquet_with_sources(
         .into_iter()
         .map(|(id, path)| Ok((id, path, Hillslope::read(path)?, write_pass)))
         .collect::<Result<Vec<_>>>()?;
-    batch(output, jobs, forest_sources)
+    batch(output, jobs, Some(forest_sources))
 }
 
 /// Each TOML file describes one hillslope and its optional pass.
-pub fn run_hillslopes(output: &Path, files: &[String], forest_sources: bool) -> Result<()> {
+pub fn run_hillslopes(output: &Path, files: &[String]) -> Result<()> {
     let jobs = files
         .iter()
         .map(|name| {
@@ -47,13 +47,13 @@ pub fn run_hillslopes(output: &Path, files: &[String], forest_sources: bool) -> 
             Ok((run.hillslope_id, path, run, pass))
         })
         .collect::<Result<Vec<_>>>()?;
-    batch(output, jobs, forest_sources)
+    batch(output, jobs, None)
 }
 
 fn batch(
     output: &Path,
     mut decks: Vec<(i32, &Path, Hillslope, bool)>,
-    forest_sources: bool,
+    forest_sources: Option<bool>,
 ) -> Result<()> {
     decks.sort_unstable_by_key(|job| job.0);
     if decks.is_empty() || decks[0].0 <= 0 || decks.windows(2).any(|w| w[0].0 == w[1].0) {
@@ -81,10 +81,10 @@ fn batch(
                 deck,
                 &run,
                 None,
-                if forest_sources {
-                    Output::ForestPass(id.try_into()?)
-                } else {
-                    Output::Pass(id.try_into()?)
+                match forest_sources {
+                    None => super::pass_mode(&run),
+                    Some(true) => Output::ForestPass(id.try_into()?),
+                    Some(false) => Output::Pass(id.try_into()?),
                 },
                 &mut file,
                 Some(&mut hill),

@@ -40,7 +40,7 @@ def main():
             else:
                 path = folder / f"output/H{hill}.hbp"
                 with path.open("wb") as stream:
-                    result = subprocess.run([rust, "write-pass", stage_control(deck), str(hill)], stdout=stream,
+                    result = subprocess.run([rust, "write-pass", stage_control(deck)], stdout=stream,
                                             stderr=subprocess.PIPE, text=True)
                 if result.returncode:
                     path.unlink()

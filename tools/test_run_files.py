@@ -41,6 +41,31 @@ class RunFiles(unittest.TestCase):
             self.assertEqual(settings.pop("system"), "furrow" if kind > 3 else "sprinkler")
             self.assertEqual(settings, {key: key for key in fields})
 
+    def test_chemistry_is_owned_by_the_deck(self):
+        subprocess.run(["python3", ROOT / "tools/stage_hillslope.py", "wq/indian/p2.run",
+                        self.work / "indian"], check=True)
+        runs = self.work / "indian/runs"
+        legacy = self.work / "ignored.csv"
+        env = dict(os.environ, WEPP_WQ_CONFIG="invalid", WEPP_WQ_BUDGET_FILE=str(legacy),
+                   WEPP_WQ_LAYER_FILE="invalid", WEPP_WQ_CARBON_FILE="invalid",
+                   WEPP_WQ_SURFACE_FILE="invalid")
+        plain = stage_control(runs / "p2.run")
+        clean = {k: v for k, v in env.items() if not k.startswith("WEPP_WQ_")}
+        def daily(control, settings):
+            return subprocess.check_output([BINARY, "run", control], cwd=self.work, env=settings)
+        self.assertEqual(daily(plain, env), daily(plain, clean))
+        budget = runs / "p2.wq.csv"
+        self.assertFalse(budget.exists())
+        control = stage_control(runs / "p2.run", water_quality=dict(config="p2.wq", layers="../layers.csv"))
+        self.assertEqual(len(daily(control, env).splitlines()), 366)
+        self.assertEqual(len(budget.read_bytes().splitlines()), 731)
+        self.assertEqual(len((runs.parent / "layers.csv").read_bytes().splitlines()), 7301)
+        self.assertFalse(legacy.exists())
+        before = budget.read_bytes()
+        repeat = subprocess.run([BINARY, "run", control], cwd=self.work, capture_output=True)
+        self.assertNotEqual(repeat.returncode, 0)
+        self.assertEqual(budget.read_bytes(), before)
+
     def test_network_migration(self):
         source = self.work / "pw0.run"
         source.write_text("M\nYes\n1\n2\n../output/pass_pw0.txt\n1\nM\nY\n../output/H1.pass.dat\n"

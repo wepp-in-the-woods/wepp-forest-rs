@@ -132,7 +132,7 @@ def main():
             simulate(deck.name, BINARY, "HILLSLOPE")
             csvpath = work/f"rust-H{hill}.csv"
             with csvpath.open("w") as stream:
-                subprocess.run([rust, "run", stage_control(deck), "--output", "boundary"], stdout=stream, check=True)
+                subprocess.run([rust, "run", stage_control(deck, csv_view="boundary")], stdout=stream, check=True)
             with csvpath.open() as stream:
                 for row in csv.DictReader(stream):
                     record_hill(actual, row, hill)
@@ -209,9 +209,8 @@ def main():
                 for hill in range(1, 4):
                     shutil.copyfile(work/f"output/H{hill}.hbp", lane/f"output/H{hill}.hbp")
             with (lane/"frost.trace").open("w") as trace:
-                subprocess.run([rust, "watershed", stage_control(lr/"pw0.run"), lane/"routed"], check=True,
-                               env={**env, "WEPP_CHANNEL_FROST_TRACE": "1",
-                                    "WEPP_CHANNEL_RECESSION_TRACE": "1"}, stderr=trace)
+                control = stage_control(lr/"pw0.run", traces=("frost", "recession"))
+                subprocess.run([rust, "watershed", control, lane/"routed"], check=True, stderr=trace)
             check_frost(lane, work, runon)
             compare_rust(work, lane)
             if args.candidate_watershed:

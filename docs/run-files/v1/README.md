@@ -62,7 +62,13 @@ python3 tools/convert_run.py --reports runs/pw0.run
 
 Check IDs, pass destinations, length, irrigation schedules and output choices before running. Use `--hill-id N` for a single nonstandard hillslope name. A legacy pass request becomes `H<ID>.hbp`. Standard `.pass.dat` references become `.hbp`. Regenerate the passes. The tool does not translate the binary or ASCII data, replay interactive output prompts, or add support for unsupported physical inputs. Older master pass prompts have no equivalent. `--reports` is for interval watersheds only.
 
-The converter reads `wepp_ui.txt` presence, `snow.txt` values, `tc.txt` presence, the two values in `channel_sediment.txt`, native parameter paths and RAP settings. The model subsequently uses the TOML settings. Old marker files can remain without affecting the run. WQ uses its existing separate environment and manifest.
+The converter reads `wepp_ui.txt` presence, `snow.txt` values, `tc.txt` presence, the two values in `channel_sediment.txt`, native parameter paths and RAP settings. The model subsequently uses the TOML settings. Old marker files can remain without affecting the run. For chemistry, add `[water_quality]` to each applicable hillslope and point `config` at its manifest. **Inherited WQ variables are ignored. Omitting this table disables chemistry.**
+
+## Production argument policy
+
+Each scientific setting and output selection belongs to one run-file key. The executable rejects retired flags even when they agree with the file. It reads no model settings from the environment. Use command arguments for commands, file paths and destinations. Prefix a path starting with a dash with `./`. The remaining flags provide help, version, capability discovery, a hillslope stderr trace and watershed worker counts. Standalone diagnostics have their own interfaces.
+
+See the [migration table](../../work-packages/20261218_production_cli/package.md#migration) before updating an existing launcher. The new keys extend v1. Older binaries can reject them.
 
 ## Release metadata and WEPPpy
 

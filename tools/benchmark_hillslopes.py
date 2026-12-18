@@ -82,7 +82,7 @@ def measure(folder, row, mode, model, binary):
     log = folder / "log"
     if mode == "pass":
         product = out / f"H{hill}.hbp"
-        args = ["write-pass", deck.name, hill]
+        args = ["write-pass", deck.name]
     else:
         product = out / ("daily.csv" if rust else f"H{hill}.wat.dat")
         args = ["run", deck.name]

@@ -555,6 +555,7 @@ pub fn solve_plane(
         length,
         alpha,
         0.,
+        false,
     )
 }
 pub(crate) fn solve_plane_with_runon(
@@ -569,6 +570,7 @@ pub(crate) fn solve_plane_with_runon(
     length: f32,
     alpha: f32,
     runon: f32,
+    trace_recession: bool,
 ) -> Result<(Vec<Row>, f32, f32), Box<dyn Error>> {
     let mut times = vec![0.];
     let mut rates = Vec::new();
@@ -670,7 +672,7 @@ pub(crate) fn solve_plane_with_runon(
     }
     let (storm, wet_duration, terminal_rate) = surface_excess(&mut rows, depression, times.len());
     let runoff = if storm > 0. {
-        if runon > 0. && std::env::var_os("WEPP_CHANNEL_RECESSION_TRACE").is_some() {
+        if runon > 0. && trace_recession {
             eprintln!(
                 "QINF {alpha} {length} {ks} {wet_duration} {terminal_rate} {}",
                 storm + runon

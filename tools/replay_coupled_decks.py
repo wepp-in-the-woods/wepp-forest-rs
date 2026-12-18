@@ -51,25 +51,22 @@ def audit_carbon(folder, microbial_cn=8.):
     return [folder.name, opening, totals["buried_c"], totals["root_c"], totals["respired_c"], *stocks, peak]
 
 
-def check_calibration(folder, deck, manifest, settings):
+def check_calibration(folder, deck, manifest):
     # The optional writer must never change chemical transfers.
     output = folder/"without-carbon"
     output.mkdir()
-    env = dict(settings, WEPP_WQ_BUDGET_FILE=str(output/"ledger.csv"),
-               WEPP_WQ_LAYER_FILE=str(output/"layers.csv"))
-    del env["WEPP_WQ_CARBON_FILE"]
-    command = [ROOT/"target/release/wepp-forest-rs", "run", stage_control(manifest.parent/deck)]
+    wq = dict(config=manifest, budget=output/"ledger.csv", layers=output/"layers.csv")
+    command = [ROOT/"target/release/wepp-forest-rs", "run", stage_control(manifest.parent/deck, water_quality=wq)]
     with (output/"daily.csv").open("wb") as stream:
-        subprocess.run(command, cwd=manifest.parent, env=env, stdout=stream, check=True)
+        subprocess.run(command, cwd=manifest.parent, stdout=stream, check=True)
     for file in ("daily.csv", "ledger.csv", "layers.csv"):
         assert (folder/file).read_bytes() == (output/file).read_bytes()
     original = manifest.read_text()
     invalid = manifest.with_name("invalid.wq")
     for model in ("stock", "soiln"):
         invalid.write_text(original.replace('model = "coupled"', f'model = "{model}"'))
-        bad = {k: v for k, v in settings.items() if not k.startswith("WEPP_WQ_")}
-        result = subprocess.run(command, cwd=manifest.parent, capture_output=True,
-                                env=dict(bad, WEPP_WQ_CONFIG=str(invalid)))
+        bad = stage_control(manifest.parent/deck, water_quality=dict(config=invalid))
+        result = subprocess.run([*command[:2], bad], cwd=manifest.parent, capture_output=True)
         assert result.returncode and b"[denitrification.coupled] requires" in result.stderr, result.stderr
     invalid.unlink()
 
@@ -188,13 +185,13 @@ def main():
                                    input=(runs/deck).read_bytes(), stdout=subprocess.DEVNULL, check=True)
                     for name in ("ledger.csv", f"runs/{manifest.name}.dailyChemicals.txt"):
                         assert (native/name).read_bytes() == (disabled/name).read_bytes(), name
-            settings = dict(env, WEPP_WQ_CONFIG=str(manifest), WEPP_WQ_BUDGET_FILE=str(folder/"ledger.csv"),
-                            WEPP_WQ_LAYER_FILE=str(folder/"layers.csv"), WEPP_WQ_CARBON_FILE=str(folder/"carbon.csv"))
+            wq = dict(config=manifest, budget=folder/"ledger.csv",
+                      layers=folder/"layers.csv", carbon=folder/"carbon.csv")
             with (folder/"daily.csv").open("wb") as out:
-                subprocess.run([ROOT/"target/release/wepp-forest-rs","run",stage_control(runs/deck)],
-                               cwd=runs, env=settings, check=True, stdout=out)
+                subprocess.run([ROOT/"target/release/wepp-forest-rs","run",stage_control(runs/deck, water_quality=wq)],
+                               cwd=runs, check=True, stdout=out)
             if args.calibration:
-                check_calibration(folder, deck, manifest, settings)
+                check_calibration(folder, deck, manifest)
             data = audit(folder,year,years,1,3)
             balances.append(audit_carbon(folder, cn))
             if case == "indian_spray" and (not fragment or fitted):

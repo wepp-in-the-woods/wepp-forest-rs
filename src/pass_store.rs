@@ -12,7 +12,7 @@ use std::{
 };
 use wepp_forest_rs::{
     interchange::HillTotals,
-    pass_day::{Arrivals, ForestSources, HillDay},
+    pass_day::{Arrivals, ForestSources, HillDay, INTERVALS},
 };
 use zerocopy::{FromBytes, Immutable, IntoBytes};
 
@@ -142,20 +142,15 @@ impl PassStore {
         let interval = mode != SedimentMode::Daily;
         let bytes = size_of::<Day>() + if interval { size_of::<[f64; 24]>() } else { 0 };
         let span = (WINDOW_BYTES / hills / bytes).clamp(1, days);
-        // Prefer an explicitly selected scratch volume. Otherwise use the
-        // output filesystem, since a system temp directory may be RAM-backed.
-        let scratch = std::env::var_os("TMPDIR")
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| {
-                output
-                    .ancestors()
-                    .find(|p| p.is_dir())
-                    .unwrap_or(Path::new("."))
-                    .to_owned()
-            });
-        let mut records = Window::new(hills, days, span, &scratch)?;
+        // Keep the scratch windows on the output volume, including for a
+        // relative destination whose nearest existing ancestor is the cwd.
+        let scratch = output
+            .ancestors()
+            .find(|p| p.is_dir())
+            .unwrap_or(Path::new("."));
+        let mut records = Window::new(hills, days, span, scratch)?;
         let mut weights = interval
-            .then(|| Window::new(hills, days, span, &scratch))
+            .then(|| Window::new(hills, days, span, scratch))
             .transpose()?;
         let mut areas = Vec::with_capacity(hills);
         let mut profile = None;
@@ -192,7 +187,7 @@ impl PassStore {
             for shard in shards {
                 let ((area, mut data, timing, arrivals), detected, minor) = shard?;
                 all_paired &= minor >= 1;
-                persist(&mut events, &mut event_index, &scratch, &mut data, arrivals)?;
+                persist(&mut events, &mut event_index, scratch, &mut data, arrivals)?;
                 if let Some(next) = detected
                     && profile
                         .replace(next)
@@ -246,7 +241,7 @@ impl PassStore {
                     *slot = None;
                     continue;
                 }
-                let rows = slot.get_or_insert_with(|| Box::new([[0.; 6]; 144]));
+                let rows = slot.get_or_insert_with(|| Box::new([[0.; 6]; INTERVALS]));
                 file.seek(SeekFrom::Start((id - 1) * size_of::<Arrivals>() as u64))?;
                 file.read_exact(rows.as_mut_bytes())?;
             }
@@ -434,7 +429,7 @@ mod tests {
 
     #[test]
     fn small_grand_lake_event_reaches_the_inlet() {
-        use openwepp_input_contract::parsers::hbp::EventLayout;
+        use wepp_forest_rs::runfile::PassLayout;
         use wepp_forest_rs::{
             continuous::{Output, run_output},
             runfile::Watershed,
@@ -457,7 +452,7 @@ mod tests {
         std::fs::write(dir.join("p1.cli"), rows.join("\n") + "\n").unwrap();
         std::fs::write(dir.join("pw0.str"), read("pw0.str")).unwrap();
         let deck = cases.join("pw0.run.toml");
-        let inputs = Watershed::read(&deck).unwrap().inputs;
+        let mut inputs = Watershed::read(&deck).unwrap().inputs;
         std::fs::create_dir(dir.join("output")).unwrap();
         let pool = rayon::ThreadPoolBuilder::new()
             .num_threads(1)
@@ -465,9 +460,9 @@ mod tests {
             .unwrap();
         let calendar = (1..=365).map(|j| (1, j)).collect::<Vec<_>>();
         for (mode, layout, hourly) in [
-            (Output::Pass(1), EventLayout::HourlySurfaces, true),
-            (Output::ForestPass(1), EventLayout::ForestSources, true),
-            (Output::Pass(1), EventLayout::HourlySurfaces, false),
+            (Output::Pass(1), PassLayout::Standard, true),
+            (Output::ForestPass(1), PassLayout::ForestSources, true),
+            (Output::Pass(1), PassLayout::Standard, false),
         ] {
             std::fs::write(
                 &hill,
@@ -481,7 +476,8 @@ mod tests {
             let mut pass = Vec::new();
             run_output(&hill, None, mode, &mut pass).unwrap();
             std::fs::write(dir.join("output/H1.hbp"), pass).unwrap();
-            let network = Network::open(&dir.join("pw0.run.toml"), &inputs, layout).unwrap();
+            inputs.pass_layout = Some(layout);
+            let network = Network::open(&dir.join("pw0.run.toml"), &inputs).unwrap();
             let (mut store, profile) =
                 PassStore::open(&network, &calendar, &pool, dir, SedimentMode::Auto).unwrap();
             let mut daily = Vec::new();
@@ -782,7 +778,7 @@ mod tests {
             e.hourly_runoff_volume_m3[i / 6] = 4.;
             e.hourly_sediment_mass_kg[i / 6] = kg;
             e.peak_runoff_m3_s = 4. / 3600.;
-            let mut rows = Box::new([[0.; 6]; 144]);
+            let mut rows = Box::new([[0.; 6]; INTERVALS]);
             rows[i][0] = 4.;
             rows[i][k + 1] = kg;
             e.intervals = Some(rows);

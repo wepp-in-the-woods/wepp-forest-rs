@@ -91,7 +91,7 @@ def main():
         for mode, ext in [("daily", "wat"), ("element", "element"), ("outlet", "ebe")]:
             path = rust/f"{mode}.csv"
             with path.open("w") as stream:
-                subprocess.run([ROOT/"target/release/wepp-forest-rs", "run", stage_control(rust/deck), "--output", mode], cwd=rust, stdout=stream, check=True)
+                subprocess.run([ROOT/"target/release/wepp-forest-rs", "run", stage_control(rust/deck, csv_view=mode)], cwd=rust, stdout=stream, check=True)
             def rust_key(row):
                 year = first_year + int(row["simulation_year"]) - 1
                 when = date(year, 1, 1) + timedelta(days=int(row["julian_day"])-1)

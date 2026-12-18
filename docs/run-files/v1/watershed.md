@@ -77,11 +77,28 @@ Regenerate passes from the start of the simulation to obtain the revised
 timing. Earlier 2.2 files remain readable and retain their original
 intervals. A reader cannot recover two departures inside one interval.
 Use the [routing checks](../../work-packages/20261218_hydrograph_routing/package.md)
-when interpreting short storms or comparing versions.
+when comparing versions. To test finer routing, run the
+[short-storm comparison](../../short-storms.md) with the original hillslope inputs.
 
-The default reader recognizes the producer tag. Select `--forest-sources`
-on both commands for SRC3 comparisons. Slow water has only a daily volume
-and is uniform over the date. For reconstructed storms `--interval-average`
+The default reader recognizes the producer tag and falls back to the
+standard layout. For an explicit expectation, set `pass_layout` under
+`[inputs]` to `"standard"` or `"forest_sources"` (SRC3). This applies to
+both `watershed` and `pass-boundary`. Use the corresponding hillslope
+`outputs.pass_layout` when generating passes. SRC3 requires daily sediment.
+
+The following optional table shows the defaults.
+
+```toml
+[routing]
+source_sampling = "point"
+sediment_mode = "auto"
+```
+
+`auto` uses available pass timing. Choose `daily` for daily sediment,
+`runoff` to distribute sediment by runoff or `hourly` to use the paired
+sediment history. The latter two require compatible passes.
+Slow water has only a daily volume and is uniform over the date.
+For reconstructed storms `source_sampling = "interval_average"`
 integrates the fitted curve in each step. Both sampling choices preserve
 explicit interval amounts. The outlet hydrograph uses shared endpoint
 rates, so its first and last ordinates each contribute 300 s of discharge
@@ -108,7 +125,7 @@ For HBP 2.0, SRC3 or an explicit daily comparison, omit both input tables and `[
 
 ## Choose outputs
 
-Run `wepp-forest-rs watershed runs/pw0.run.toml output --threads 8`. Workers are optional, from 1 to 16. `outputs.format` defaults to `"parquet"`. It appends channel and watershed tables to `output/interchange`. Set `outlet_timing = true` for optional Parquet timing when outlet volume exceeds 0.005 m³. The default is false. Use `format = "text"` with a new directory for `chanwb.out`, `chan.out` and `water_events.csv`. The command-line `--parquet` overrides text for comparisons.
+Run `wepp-forest-rs watershed runs/pw0.run.toml output --threads 8`. Workers are optional, from 1 to 16. `outputs.format` defaults to `"parquet"`. It appends channel and watershed tables to `output/interchange`. Set `outlet_timing = true` for optional Parquet timing when outlet volume exceeds 0.005 m³. The default is false. Use `format = "text"` with a new directory for `chanwb.out`, `chan.out` and `water_events.csv`. For extra stderr diagnostics, set any of `mc4`, `sediment`, `frost` and `recession` to `true` under `[outputs.trace]`. Each defaults to `false`.
 
 Each optional key under `[outputs.channel_sediment]` names one CSV directly under the command's output directory, in either format. Choose distinct filenames ending in `.csv` without directories. `water_events.csv` is reserved. Omit any key to save its I/O. Omitting the table produces no extra CSVs.
 

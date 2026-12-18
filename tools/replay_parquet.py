@@ -362,18 +362,12 @@ def main():
             binary,
             "hillslopes",
             output,
-            "--write-pass",
-            "3",
-            stage_control(runs / "p3.run"),
-            "1",
-            stage_control(runs / "p1.run"),
-            "2",
-            stage_control(runs / "p2.run"),
+            *(stage_control(runs / f"p{id}.run", write_pass=True) for id in (3, 1, 2)),
         ],
         check=True,
     )
     subprocess.run(
-        [binary, "watershed", stage_control(runs / "pw0.run"), output, "--parquet"], check=True
+        [binary, "watershed", stage_control(runs / "pw0.run", text_output=False), output], check=True
     )
     tables = check_tables(output, True)
     compare_pass(output, tables["H.pass"], args.native)
@@ -438,8 +432,8 @@ def main():
                 ["git", "-C", args.forest, "show", f"{PIN}:{source}/{name}"]
             )
         )
-    deck = stage_control(multi / "p11.run")
-    subprocess.run([binary, "run", deck, "--parquet", multi, "11"], check=True)
+    deck = stage_control(multi / "p11.run", write_pass=False)
+    subprocess.run([binary, "hillslopes", multi, deck], check=True)
     check_tables(multi, False)
     raw = load_hill_wat_dataframe(multi, 11, collapse=None)
     daily = load_hill_wat_dataframe(multi, 11)

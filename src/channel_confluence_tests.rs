@@ -656,7 +656,7 @@ fn capped_crest_uses_accepted_stock_on_the_falling_limb() {
         critical_outlet: true,
     };
     for peak in [677.7547_f32, 29.192394] {
-        let grid = McGrid::new(&g, peak / 2., &mut Manning::default());
+        let grid = McGrid::new(&g, peak / 2., &mut Manning::default(), false);
         assert_eq!(grid.n, 1);
         assert!(grid.c1 > 0.5 && grid.tk * (1. - grid.cx) < DT / 2.);
         for start in [1, N] {

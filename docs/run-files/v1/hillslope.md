@@ -28,7 +28,9 @@ pass = "H12.hbp"
 | `hillslope_id` | Required positive integer. IDs must be unique in a batch. Use the same ID in the receiving watershed. |
 | `water_balance` | Required `"hourly"` or `"daily"`. Hourly uses hourly runoff and event sediment on single and multiple OFEs. Daily uses daily water balance. |
 | `outputs.format` | Optional. `"parquet"` is the supported batch format and default. |
-| `outputs.pass` | Optional. Use exactly `H<ID>.hbp` to create a routing pass in the output directory. Omit for tables alone. Hourly passes use HBP 2.2. Daily passes use HBP 2.0. |
+| `outputs.pass` | Optional. Use exactly `H<ID>.hbp` to create a routing pass in the output directory. Omit for tables alone. With the standard layout, hourly passes use HBP 2.2 and daily passes use HBP 2.0. |
+| `outputs.pass_layout` | Optional. Choose `"standard"` (default) or `"forest_sources"` for the SRC3 comparison layout (2.1). Applies to batch and streamed passes. |
+| `outputs.csv_view` | Optional. Choose `"daily"` (default), `"element"`, `"outlet"`, `"boundary"` or `"harvest"` for `run`. |
 
 Rainfed single-OFE hourly runs include the [five-minute direct peak](../../user-guide.md#five-minute-hillslope-peaks)
 by default for ordinary and breakpoint climate. Existing peak fields and pass
@@ -183,12 +185,12 @@ simulated_fire = false
 
 ```sh
 wepp-forest-rs hillslopes output runs/p12.run.toml runs/p13.run.toml
-wepp-forest-rs run runs/p12.run.toml --output daily > daily.csv
+wepp-forest-rs run runs/p12.run.toml > daily.csv
 ```
 
 `hillslopes` combines six tables in ID order in `output/interchange`. Each requested pass is produced in the same simulation. Check dates, areas and runoff volume in `H.wat` and `H.pass`. The `H.pass.parquet` table is a report. Routing consumes the binary HBP.
 
-HBP, `H.pass` and `run --output boundary` include positive outlet volumes
+HBP, `H.pass` and the `boundary` CSV include positive outlet volumes
 below the former 1 mm runoff and 0.01 m³ lateral reporting thresholds.
 Regenerate existing passes to include those deliveries. Surface water
 selects EVENT and carries five sediment concentrations in kg/m³. Lateral
@@ -205,4 +207,27 @@ contains m³ then kg for classes 1–5. Producer `wepp-forest-rs/interval-v1`
 identifies this Rust extension. Readers limited to 2.1 reject it. See the
 [layout checks](../../work-packages/20261216_mr10_mr12_channel/package.md#source-clocks-and-compatibility).
 
-The separate `run` command streams a single CSV view to stdout, defaulting to `daily`. Other views are `element`, `outlet`, `boundary` and `harvest`. It does not publish batch outputs. For controlled replays, `run FILE --parquet DIR ID` writes tables only, `write-pass FILE ID` writes one HBP to stdout, and numeric `hillslopes DIR [--write-pass] ID FILE ...` explicitly overrides batch IDs and pass selection. These commands all require TOML. Use `--forest-sources` only for the separate SRC3 comparison layout.
+The separate `run` command streams the selected CSV to stdout. Use
+`run FILE --trace YEAR JULIAN_DAY` for additional stderr diagnostics.
+Use `write-pass FILE > H12.hbp` to stream one pass with the ID and
+layout from the file. Only the batch command uses `outputs.pass` to
+decide whether to publish the pass in its output directory.
+
+## Water quality
+
+Omit `[water_quality]` to disable chemistry. Include it to simulate
+chemistry in any hillslope command. Relative paths below start at the
+hillslope TOML directory. Paths inside the schema-1 manifest start at
+the manifest directory. Use distinct new report files for each run and
+hillslope. Existing files are protected.
+
+```toml
+[water_quality]
+config = "p2.wq"        # Required manifest
+budget = "ledger.csv"   # Defaults to p2.wq.csv beside p2.wq
+layers = "layers.csv"   # Optional layer pools
+```
+
+Optional `carbon` requires the coupled model. Optional `surface` requires
+`[denitrification.surface]` in the manifest. Both name CSV files. See
+the [Indian Head example](../../user-guide.md#water-quality-on-continuous-hillslopes).

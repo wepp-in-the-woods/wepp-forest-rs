@@ -19,10 +19,9 @@ use super::{
 use input::{Config, Event, Params, Site};
 use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Weather;
 use std::{
-    env,
     fs::File,
     io::{BufWriter, Write},
-    path::PathBuf,
+    path::Path,
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -270,6 +269,8 @@ pub(super) struct Simulation {
 }
 impl Simulation {
     pub fn open(
+        dir: &Path,
+        options: Option<&crate::runfile::WaterQuality>,
         tiles: bool,
         timed: bool,
         first: i32,
@@ -278,27 +279,24 @@ impl Simulation {
         annual: f64,
         january: f64,
     ) -> Result<Option<Self>> {
-        let surface_file = env::var_os("WEPP_WQ_SURFACE_FILE");
-        let carbon_file = env::var_os("WEPP_WQ_CARBON_FILE");
-        let profiles = env::var_os("WEPP_WQ_LAYER_FILE");
-        let budget = env::var_os("WEPP_WQ_BUDGET_FILE");
-        let Some(path) = env::var_os("WEPP_WQ_CONFIG") else {
-            if budget.is_some()
-                || profiles.is_some()
-                || carbon_file.is_some()
-                || surface_file.is_some()
-            {
-                return Err("WEPP-WQ output requires WEPP_WQ_CONFIG".into());
-            }
+        let Some(options) = options else {
             return Ok(None);
         };
-        let path = PathBuf::from(path);
+        let path = dir.join(&options.config);
         let config = Config::load(&path, first, years, count)?;
-        let surface_out = if let Some(name) = surface_file {
-            if config.reaction.surface.is_none() {
-                return Err("WEPP_WQ_SURFACE_FILE requires [denitrification.surface]".into());
-            }
-            let file = PathBuf::from(name);
+        if options.surface.is_some() && config.reaction.surface.is_none() {
+            return Err("water_quality.surface requires [denitrification.surface]".into());
+        }
+        if options.carbon.is_some() && config.reaction.model != "coupled" {
+            return Err("water_quality.carbon requires the coupled model".into());
+        }
+        let file = options
+            .budget
+            .as_ref()
+            .map(|name| dir.join(name))
+            .unwrap_or_else(|| path.with_extension("wq.csv"));
+        let surface_out = if let Some(name) = &options.surface {
+            let file = dir.join(name);
             let mut writer = BufWriter::new(
                 File::create_new(&file)
                     .map_err(|e| format!("create WQ surface {}: {e}", file.display()))?,
@@ -308,11 +306,8 @@ impl Simulation {
         } else {
             None
         };
-        let carbon_out = if let Some(name) = carbon_file {
-            if config.reaction.model != "coupled" {
-                return Err("WEPP_WQ_CARBON_FILE requires the coupled model".into());
-            }
-            let file = PathBuf::from(name);
+        let carbon_out = if let Some(name) = &options.carbon {
+            let file = dir.join(name);
             let mut writer = BufWriter::new(
                 File::create_new(&file)
                     .map_err(|e| format!("create WQ carbon {}: {e}", file.display()))?,
@@ -322,11 +317,8 @@ impl Simulation {
         } else {
             None
         };
-        let file = budget
-            .map(PathBuf::from)
-            .unwrap_or_else(|| path.with_extension("wq.csv"));
-        let profiles = if let Some(name) = profiles {
-            let file = PathBuf::from(name);
+        let profiles = if let Some(name) = &options.layers {
+            let file = dir.join(name);
             let mut writer = BufWriter::new(
                 File::create_new(&file)
                     .map_err(|e| format!("create WQ layers {}: {e}", file.display()))?,
