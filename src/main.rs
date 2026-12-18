@@ -25,6 +25,9 @@ wepp-forest-rs --help | --version
 wepp-forest-rs capabilities --json
 wepp-forest-rs hillslopes OUTPUT_DIR DECK.run.toml ... [--threads N] [--progress-json]
   1-16 workers, default available CPUs capped at 8. Progress v1 JSON Lines on stdout.
+  Set outputs.totalwatsed3=true in every control for inline aggregation.
+wepp-forest-rs totalwatsed3 OUTPUT_DIR [SUBSET.toml DEST.parquet] [--progress-json]
+  One CPU. Subsets require a fresh file outside interchange.
 wepp-forest-rs write-pass DECK.run.toml > HILL.hbp
 wepp-forest-rs watershed pw0.run.toml OUTPUT_DIR [--threads N]
 wepp-forest-rs pass-boundary pw0.run.toml
@@ -60,6 +63,14 @@ fn run() -> Result<(), Box<dyn Error>> {
   "hillslopes_threads_max": 16,
   "hillslopes_progress": "jsonl-v1",
   "hillslopes_attempt_all": true,
+  "hillslope_watbal_aggregation": "mofe-water-v2",
+  "hillslope_watbal_file": "H.wat.annual.parquet",
+  "reporting_generation": "H.reporting.json",
+  "totalwatsed3_schema": "wepp-forest-totalwatsed3-v1",
+  "totalwatsed3_inline": true,
+  "totalwatsed3_standalone": true,
+  "totalwatsed3_subset": "wepp-forest-totalwatsed3-subset-v1",
+  "parquet_field_definitions": 1,
   "mofe_supported": true,
   "wq_supported": true,
   "wq_daily_schema": "wepp-forest-wq-daily-v2",
@@ -71,6 +82,9 @@ fn run() -> Result<(), Box<dyn Error>> {
   "hbp_calendar_policy": "wepp-gregorian-v1"
 }}"#
             );
+        }
+        [cmd, output, rest @ ..] if cmd == "totalwatsed3" && !output.starts_with('-') => {
+            hillslopes::summarize(output, rest)?;
         }
         [cmd, output, files @ ..] if cmd == "hillslopes" && !files.is_empty() => {
             hillslopes::run(output, files)?;

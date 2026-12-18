@@ -60,6 +60,8 @@ pub struct Hillslope {
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct HillOutputs {
+    #[serde(default)]
+    pub totalwatsed3: bool,
     pub pass: Option<String>,
     #[serde(default)]
     pub format: HillFormat,
@@ -561,6 +563,25 @@ pub(crate) fn frost(dir: &Path, name: Option<&str>) -> Result<frost::FrostParseO
         Some(text) => frost::parse_frost_from_str(&text, mode)?,
         None => frost::FrostParseOutput::defaults_for_missing_file(mode),
     })
+}
+
+/// A standalone export selects contributors by native identity only.
+pub(crate) fn report_selection(path: &Path) -> Result<std::collections::BTreeSet<i32>> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Selection {
+        schema: String,
+        wepp_ids: Vec<i32>,
+    }
+    const SCHEMA: &str = "wepp-forest-totalwatsed3-subset-v1";
+    let selection: Selection = read(path, SCHEMA)?;
+    if selection.schema != SCHEMA
+        || selection.wepp_ids.is_empty()
+        || selection.wepp_ids.iter().any(|id| *id <= 0)
+    {
+        return Err("expected a nonempty WEPP hillslope selection".into());
+    }
+    Ok(selection.wepp_ids.into_iter().collect())
 }
 
 #[cfg(test)]

@@ -131,9 +131,9 @@ struct Plane<'a, Prepare, Route> {
 }
 
 impl Transfer {
-    // WSHPAS (Forest b96bfced, lines 170 and 260–264) suppresses reports
-    // below 1 mm or at most 0.01 m³ of unaccompanied lateral flow. Neither
-    // is a sink. Surface water and sediment leave per metre of outlet
+    // The native outlet retains small flows below the old WSHPAS cutoffs
+    // (Forest b96bfced, lines 170 and 260–264).
+    // Surface water and sediment leave per metre of outlet
     // width, whereas lateral and accumulated tile are already in m³.
     fn outlet(&self, width: f64, sediment: f64) -> (f32, f32, f64) {
         let volume = self.surface_volume * width as f32;
@@ -452,6 +452,9 @@ fn simulate(
     let snow_params = runfile::snow(i.snow.as_ref())?;
     let frost_params = runfile::frost(dir, i.frost.as_deref())?;
     let config = runfile::groundwater(dir, i.gwcoeff.as_deref())?;
+    if let Some(hill) = reports.as_deref_mut() {
+        hill.configure(&slope.ofes, climate.daily_records.len(), &config)?;
+    }
     let pass_id = match mode {
         Output::Pass(id) | Output::ForestPass(id) => Some(id),
         _ => None,

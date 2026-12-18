@@ -125,6 +125,7 @@ struct Job<'a> {
     path: &'a Path,
     id: Option<i32>,
     run: Option<Hillslope>,
+    source: Option<reporting::HillSource>,
     pass: bool,
     failure: Option<(&'static str, String)>,
     succeeded: bool,
@@ -138,6 +139,7 @@ impl<'a> Job<'a> {
             path,
             id,
             run: None,
+            source: None,
             pass,
             failure: None,
             succeeded: false,
@@ -279,6 +281,25 @@ fn batch(
             monitor.emit(json!({"event":"finalize","table":table}));
             monitor.check()
         })?;
+        let inline = jobs[0].run.as_ref().unwrap().outputs.totalwatsed3;
+        if jobs
+            .iter()
+            .any(|j| j.run.as_ref().unwrap().outputs.totalwatsed3 != inline)
+        {
+            return Err("outputs.totalwatsed3 must agree across the batch".into());
+        }
+        let sources = jobs
+            .iter_mut()
+            .map(|j| j.source.take().ok_or("missing reporting source"))
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        reporting::bind(&dataset, sources, inline, &mut |event| {
+            monitor.emit(event);
+            monitor.check()
+        })?;
+        files.push(reporting::RECEIPT.into());
+        if inline {
+            files.push(reporting::TOTAL.into());
+        }
         paths::fresh(dataset.output())?;
         let mut published = 0;
         dataset.publish_with(|path| {
@@ -465,6 +486,8 @@ fn simulate_job(
         let mut hill = Hill {
             id,
             quality: plan.report(id),
+            annual: None,
+            source: None,
             exported: [0.; 5],
             rows: Buffer {
                 rows: Vec::new(),
@@ -476,6 +499,7 @@ fn simulate_job(
         if let Some(report) = hill.quality.take() {
             report.finish()?;
         }
+        job.source = hill.source.take();
         hill.rows.flush()
     })();
     match result {

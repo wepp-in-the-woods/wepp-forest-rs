@@ -149,9 +149,11 @@ pub(super) fn prepare(
 pub(super) fn fresh(output: &Path) -> Result<()> {
     // Omitted products are just as important as requested ones. A successful
     // all-off or no-pass batch must not appear to own a stale optional file.
-    let table = output.join("interchange").join(Wq::FILE);
-    if table.try_exists()? || table.is_symlink() {
-        return Err(format!("cannot publish over existing {}", table.display()).into());
+    for name in [Wq::FILE, reporting::TOTAL] {
+        let table = output.join("interchange").join(name);
+        if table.try_exists()? || table.is_symlink() {
+            return Err(format!("cannot publish over existing {}", table.display()).into());
+        }
     }
     for entry in fs::read_dir(output)? {
         let path = entry?.path();

@@ -42,6 +42,10 @@ impl<'a> Dataset<'a> {
         self.output
     }
 
+    pub(crate) fn staged(&self) -> std::path::PathBuf {
+        self.stage.path().join("interchange")
+    }
+
     pub(crate) fn pass_file(&self, id: i32) -> Result<File> {
         Ok(File::create_new(
             self.stage.path().join(format!("H{id}.hbp")),
@@ -171,6 +175,8 @@ fn field(name: &str, kind: DataType, units: Option<&str>, description: &str) -> 
 
 pub(crate) trait Row: Sized {
     const FILE: &'static str;
+    const METADATA: &'static [(&'static str, &'static str)] = &[];
+    const REQUIRE_FINITE: bool = false;
     fn fields() -> Vec<Field>;
     fn columns(rows: &[Self]) -> Vec<ArrayRef>;
 }
@@ -191,10 +197,15 @@ macro_rules! units {
 // Generate the typed row and the projection together so reordering fields
 // cannot silently swap two measurements of the same Arrow type.
 macro_rules! table {
-    ($row:ident, $file:expr, $($id:ident: $ty:ty => $name:literal, $units:tt, $desc:literal;)+) => {
-        pub(crate) struct $row { $(pub $id: $ty,)+ }
+    ($(#[$attr:meta])* $row:ident, $file:expr,
+        $(@metadata $meta:expr;)?
+        $(@finite $finite:literal;)?
+        $($id:ident: $ty:ty => $name:literal, $units:tt, $desc:literal;)+) => {
+        $(#[$attr])* pub(crate) struct $row { $(pub $id: $ty,)+ }
         impl Row for $row {
             const FILE: &'static str = $file;
+            $(const METADATA: &'static [(&'static str,&'static str)]=$meta;)?
+            $(const REQUIRE_FINITE: bool=$finite;)?
             fn fields() -> Vec<Field> {
                 vec![$(field($name, <$ty>::TYPE, units!($units), $desc)),+]
             }
@@ -204,6 +215,10 @@ macro_rules! table {
         }
     };
 }
+mod annual;
+pub(crate) use annual::Annual;
+pub(crate) use annual::Balance as AnnualBalance;
+pub mod reporting;
 mod schema;
 pub(crate) use schema::*;
 mod loss;
@@ -222,7 +237,7 @@ pub(crate) struct Table<R> {
 
 impl<R: Row> Table<R> {
     pub(crate) fn new(dataset: &Dataset) -> Result<Self> {
-        Self::with_metadata(dataset, &[])
+        Self::with_metadata(dataset, R::METADATA)
     }
 
     fn with_metadata(dataset: &Dataset, extra: &[(&str, &str)]) -> Result<Self> {
@@ -235,6 +250,7 @@ impl<R: Row> Table<R> {
             ("dataset_version_major", "1"),
             ("dataset_version_minor", "2"),
             ("schema_version", "1"),
+            ("field_definitions_version", "1"),
         ]
         .into_iter()
         .chain(extra.iter().copied())
@@ -266,6 +282,15 @@ impl<R: Row> Table<R> {
     fn flush(&mut self) -> Result<()> {
         if !self.rows.is_empty() {
             let batch = RecordBatch::try_new(self.schema.clone(), R::columns(&self.rows))?;
+            if R::REQUIRE_FINITE {
+                for (field, column) in batch.schema().fields().iter().zip(batch.columns()) {
+                    if let Some(values) = column.as_any().downcast_ref::<Float64Array>()
+                        && values.iter().flatten().any(|value| !value.is_finite())
+                    {
+                        return Err(format!("{} overflow in {}", R::FILE, field.name()).into());
+                    }
+                }
+            }
             self.writer.write(&batch)?;
             self.rows.clear();
         }
@@ -278,7 +303,7 @@ impl<R: Row> Table<R> {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Date {
     pub(crate) year: i16,
     pub(crate) month: i8,
