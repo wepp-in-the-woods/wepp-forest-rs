@@ -361,8 +361,24 @@ fn output_table<'de, D: serde::Deserializer<'de>>(
     table.try_into().map_err(serde::de::Error::custom)
 }
 
-pub(super) fn selection(path: &Path) -> Result<report::Selection> {
-    Ok(parse::<Manifest>(path)?.outputs)
+pub(super) fn selection(path: &Path, mut protect: impl FnMut(&Path)) -> Result<report::Selection> {
+    let m = parse::<Manifest>(path)?;
+    let dir = path.parent().unwrap_or(Path::new("."));
+    let f = &m.files;
+    for file in [
+        &f.crop_database,
+        &f.pesticide_database,
+        &f.fertilizer_database,
+        &f.atmospheric_deposition,
+    ] {
+        protect(&dir.join(file));
+    }
+    protect(&dir.join("cropReferenceNumbers.dat"));
+    for profile in &m.ofe {
+        protect(&dir.join(&profile.management));
+        protect(&dir.join(&profile.soil_chemistry));
+    }
+    Ok(m.outputs)
 }
 
 impl Config {

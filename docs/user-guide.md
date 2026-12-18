@@ -59,7 +59,8 @@ had a first-day water residual of +0.000458 m³. With [reconstructed delivery](w
 −279.35 m³ for that day and predates the correction.
 
 For a larger network, submit the run files together with
-`"$bin" hillslopes output runs/p1.run.toml runs/p2.run.toml runs/p3.run.toml`.
+`"$bin" hillslopes output runs/p1.run.toml runs/p2.run.toml runs/p3.run.toml --threads 4`.
+For live progress add `--progress-json` and follow the [batch runner guide](run-files/v1/batch.md).
 The writer combines reports in numeric ID order. Set `pass = "H1.hbp"`
 under `[outputs]` for hill 1 to save its pass or omit the key for tables alone.
 The watershed command can also read existing passes. Both writers refuse
@@ -234,7 +235,7 @@ shows how to reconcile the last record without extending the storm.
 input and output paths. The default is the available CPU count up to 8.
 The same workers validate HBP files, advance channel snow and soil, and
 route independent reaches. Days and report rows stay in deck order.
-This setting applies to the watershed command only.
+Set the hillslope worker count separately with the same limits and default.
 
 For large runs, place the output directory on fast local disk. The runner
 uses that filesystem for scratch files. If the decoded history exceeds 512 MiB,

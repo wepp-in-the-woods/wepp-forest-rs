@@ -38,6 +38,7 @@ serde = { version = "1.0.230", features = ["derive"] }
 toml = "1.1.8"
 rayon = "1.12"
 zerocopy = { version = "0.8", features = ["derive"] }
+serde_json = "1"
 
 [workspace]
 members = ["third_party/openwepp/crates/*"]
@@ -53,3 +54,7 @@ repository = "https://github.com/wepp-in-the-woods/wepp-forest-rs"
 
 [workspace.lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage)"] }
+
+[target."cfg(unix)".dependencies]
+rustix = { version = "1", features = ["event"] }
+signal-hook = { version = "0.3", default-features = false }

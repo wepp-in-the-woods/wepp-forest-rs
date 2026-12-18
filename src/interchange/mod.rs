@@ -49,6 +49,15 @@ impl<'a> Dataset<'a> {
     }
 
     pub(crate) fn publish(self) -> Result<()> {
+        self.publish_with(|_| Ok(()))
+    }
+
+    /// None is the commit checkpoint. A failed checkpoint (including a
+    /// disconnected supervisor) rolls back only entries added here.
+    pub(crate) fn publish_with(
+        self,
+        mut checkpoint: impl FnMut(Option<&Path>) -> Result<()>,
+    ) -> Result<()> {
         let target = self.output.join("interchange");
         let staged = self.stage.path().join("interchange");
         let extend = target.try_exists()? && fs::read_dir(&target)?.next().is_some();
@@ -60,6 +69,9 @@ impl<'a> Dataset<'a> {
             fs::write(staged.join(MANIFEST), VERSION)?;
         }
         let mut published = Vec::new();
+        let mut new_files = Vec::new();
+        let mut renamed = false;
+        let existed = target.try_exists()?;
         let result = (|| -> Result<()> {
             // HBP files sit alongside interchange. Use hard links for
             // no-clobber publication when adding files to an existing directory.
@@ -68,11 +80,17 @@ impl<'a> Dataset<'a> {
                 (&staged, target.as_path()),
             ] {
                 if source == staged && !extend {
+                    for entry in fs::read_dir(&staged)? {
+                        new_files.push(target.join(entry?.file_name()));
+                    }
                     fs::rename(&staged, &target)?;
+                    renamed = true;
+                    checkpoint(Some(&target))?;
                     break;
                 }
-                for entry in fs::read_dir(source)? {
-                    let entry = entry?;
+                let mut entries = fs::read_dir(source)?.collect::<std::io::Result<Vec<_>>>()?;
+                entries.sort_by_key(|e| e.file_name());
+                for entry in entries {
                     if !entry.file_type()?.is_file() {
                         continue;
                     }
@@ -80,13 +98,34 @@ impl<'a> Dataset<'a> {
                     fs::hard_link(entry.path(), &path)
                         .map_err(|e| format!("cannot publish {}: {e}", path.display()))?;
                     published.push(path);
+                    checkpoint(published.last().map(|p| p.as_path()))?;
                 }
             }
-            Ok(())
+            checkpoint(None)
         })();
         if let Err(error) = result {
+            let mut failures = Vec::new();
+            if renamed {
+                // Never move a directory back into TempDir for recursive
+                // deletion. Another stage may have added its own files.
+                // The names recorded before rename are the only ones we own.
+                published.extend(new_files);
+            }
             for file in published {
-                let _ = fs::remove_file(file);
+                if let Err(e) = fs::remove_file(&file) {
+                    failures.push(format!("{}: {e}", file.display()));
+                }
+            }
+            if renamed
+                && !existed
+                && let Err(e) = fs::remove_dir(&target)
+            {
+                failures.push(format!("{}: {e}", target.display()));
+            }
+            if !failures.is_empty() {
+                return Err(
+                    format!("{error}, rollback incomplete: {}", failures.join(", ")).into(),
+                );
             }
             return Err(error);
         }
@@ -174,7 +213,7 @@ pub use watershed::{ChannelDay, Watershed};
 
 // Bound rows in memory independently of simulation length. The WQ row
 // width depends on the requested union of species and measures.
-const BATCH_ROWS: usize = 4096;
+pub(crate) const BATCH_ROWS: usize = 4096;
 pub(crate) struct Table<R> {
     writer: ArrowWriter<File>,
     schema: SchemaRef,

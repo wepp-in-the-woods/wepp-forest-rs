@@ -14,7 +14,7 @@ mod interception;
 mod irrigation;
 mod parquet;
 mod peakflow;
-pub use parquet::{run_hillslopes, run_parquet, run_parquet_with_sources};
+pub use parquet::{run_hillslopes, run_hillslopes_with, run_parquet, run_parquet_with_sources};
 mod perennial;
 mod plant;
 mod portable;
@@ -2183,6 +2183,9 @@ fn simulate(
 
     let mut prepared = Vec::with_capacity(planes.len());
 
+    if let Some(hill) = reports.as_deref_mut() {
+        hill.completed(0, false)?;
+    }
     for (day_index, forcing_day) in forcing.daily_forcing.into_iter().enumerate() {
         let final_day = day_index + 1 == climate.daily_records.len();
         // All OFEs receive the same weather. Each owns its own position in
@@ -2706,6 +2709,9 @@ fn simulate(
                 peakflow::write_cell(out, estimate.map(peakflow::Peak::mm_h))?;
             }
             writeln!(out)?;
+        }
+        if let Some(hill) = reports.as_deref_mut() {
+            hill.completed(day_index + 1, final_day)?;
         }
     }
     if let Some(sim) = quality {

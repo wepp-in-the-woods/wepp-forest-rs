@@ -1,130 +1,76 @@
 //! Direct hillslope reports. Forest WATBAL, WATBAL_HOURLY, CONTIN,
 //! SLOSS and SEDOUT. PASS shares its event decisions with the HBP encoder.
 use super::{Daily, Output, erosion, hbp, irrigation};
-use crate::interchange::{Dataset, Date, Element, Event, Loss, Pass, Peak, Soil, Table, Wat};
+use crate::interchange::{
+    Dataset, Date, Element, Event, Loss, Pass, Peak, Row, Soil, Table, Wat, Wq,
+};
 use crate::runfile::Hillslope;
 use openwepp_input_contract::parsers::{slope::SlopeOfe, soil::SoilOfe};
 use std::{error::Error, path::Path};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
-struct Tables {
-    quality: Option<super::wq::report::Report>,
-    wat: Table<Wat>,
-    soil: Table<Soil>,
-    element: Table<Element>,
-    events: Table<Event>,
-    pass: Table<Pass>,
-    peak: Table<Peak>,
-    loss: Table<Loss>,
-}
+mod batch;
+pub use batch::{run_hillslopes, run_hillslopes_with, run_parquet, run_parquet_with_sources};
 
-/// Simulate each hillslope once and combine the reports in numeric ID order.
-pub fn run_parquet(output: &Path, decks: Vec<(i32, &Path)>, write_pass: bool) -> Result<()> {
-    run_parquet_with_sources(output, decks, write_pass, false)
+// Buffer at most one row group's worth of observations across *all* tables
+// per worker. The ordered writer retains the original Arrow batch boundaries.
+const WINDOW: usize = 4 * crate::interchange::BATCH_ROWS;
+struct Buffer<'a> {
+    rows: Vec<Observation>,
+    write: &'a mut dyn FnMut(&mut Vec<Observation>) -> Result<()>,
 }
-
-pub fn run_parquet_with_sources(
-    output: &Path,
-    decks: Vec<(i32, &Path)>,
-    write_pass: bool,
-    forest_sources: bool,
-) -> Result<()> {
-    let jobs = decks
-        .into_iter()
-        .map(|(id, path)| Ok((id, path, Hillslope::read(path)?, write_pass)))
-        .collect::<Result<Vec<_>>>()?;
-    batch(output, jobs, Some(forest_sources))
-}
-
-/// Each TOML file describes one hillslope and its optional pass.
-pub fn run_hillslopes(output: &Path, files: &[String]) -> Result<()> {
-    let jobs = files
-        .iter()
-        .map(|name| {
-            let path = Path::new(name);
-            let run = Hillslope::read(path)?;
-            let pass = run.outputs.pass.is_some();
-            Ok((run.hillslope_id, path, run, pass))
-        })
-        .collect::<Result<Vec<_>>>()?;
-    batch(output, jobs, None)
-}
-
-fn batch(
-    output: &Path,
-    mut decks: Vec<(i32, &Path, Hillslope, bool)>,
-    forest_sources: Option<bool>,
-) -> Result<()> {
-    decks.sort_unstable_by_key(|job| job.0);
-    if decks.is_empty() || decks[0].0 <= 0 || decks.windows(2).any(|w| w[0].0 == w[1].0) {
-        return Err("expected one or more distinct positive hillslope IDs".into());
-    }
-    let dataset = Dataset::new(output)?;
-    let quality = super::wq::report::Report::prepare(
-        &dataset,
-        decks
-            .iter()
-            .map(|(id, path, run, pass)| (*id, *path, run, *pass)),
-    )?;
-    let mut tables = Tables {
-        quality,
-        wat: Table::new(&dataset)?,
-        soil: Table::new(&dataset)?,
-        element: Table::new(&dataset)?,
-        events: Table::new(&dataset)?,
-        pass: Table::new(&dataset)?,
-        peak: Table::new(&dataset)?,
-        loss: Table::new(&dataset)?,
-    };
-    for (id, deck, run, write_pass) in decks {
-        let mut hill = Hill {
-            id,
-            tables: &mut tables,
-            exported: [0.; 5],
-        };
-        if write_pass {
-            let mut file = dataset.pass_file(id)?;
-            super::simulate(
-                deck,
-                &run,
-                None,
-                match forest_sources {
-                    None => super::pass_mode(&run),
-                    Some(true) => Output::ForestPass(id.try_into()?),
-                    Some(false) => Output::Pass(id.try_into()?),
-                },
-                &mut file,
-                Some(&mut hill),
-            )
-        } else {
-            super::simulate(
-                deck,
-                &run,
-                None,
-                Output::Boundary,
-                &mut std::io::sink(),
-                Some(&mut hill),
-            )
+impl Buffer<'_> {
+    fn push(&mut self, row: impl Into<Observation>) -> Result<()> {
+        self.rows.push(row.into());
+        if self.rows.len() == WINDOW {
+            self.flush()?;
         }
-        .map_err(|e| format!("hillslope {id} ({}): {e}", deck.display()))?;
+        Ok(())
     }
-    tables.wat.finish()?;
-    tables.soil.finish()?;
-    tables.element.finish()?;
-    tables.events.finish()?;
-    tables.pass.finish()?;
-    tables.peak.finish()?;
-    tables.loss.finish()?;
-    if let Some(report) = tables.quality {
-        report.finish()?;
+    fn flush(&mut self) -> Result<()> {
+        (self.write)(&mut self.rows)
     }
-    dataset.publish()
 }
+
+macro_rules! reports {
+    ($($name:ident : $row:ident),+) => {
+        struct Tables {
+            $($name: Table<$row>,)+
+            quality: Option<Table<Wq>>,
+        }
+        enum Observation { $($row($row),)+ Wq(Wq) }
+        $(impl From<$row> for Observation {
+            fn from(row: $row) -> Self { Self::$row(row) }
+        })+
+        impl Tables {
+            fn new(dataset: &Dataset, plan: &mut super::wq::report::Plan) -> Result<Self> {
+                Ok(Self { $($name: Table::new(dataset)?,)+ quality: plan.table(dataset)? })
+            }
+            fn push(&mut self, row: Observation) -> Result<()> {
+                match row {
+                    $(Observation::$row(r) => self.$name.push(r),)+
+                    Observation::Wq(r) => self.quality.as_mut().ok_or("missing WQ table")?.push(r),
+                }
+            }
+            fn finish(self, mut done: impl FnMut(&str) -> Result<()>) -> Result<()> {
+                $(self.$name.finish()?; done($row::FILE)?;)+
+                if let Some(wq) = self.quality {
+                    wq.finish()?;
+                    done(Wq::FILE)?;
+                }
+                Ok(())
+            }
+        }
+    };
+}
+reports!(wat: Wat, soil: Soil, element: Element, events: Event, pass: Pass, peak: Peak, loss: Loss);
 
 pub(super) struct Hill<'a> {
     id: i32,
-    tables: &'a mut Tables,
+    rows: Buffer<'a>,
+    quality: Option<super::wq::report::Report<'a>>,
+    progress: &'a mut dyn FnMut(usize, bool) -> Result<()>,
     exported: [f64; 5],
 }
 
@@ -133,6 +79,10 @@ pub(super) fn mm(m: f32) -> f64 {
 }
 
 impl Hill<'_> {
+    pub(super) fn completed(&mut self, days: usize, last: bool) -> Result<()> {
+        (self.progress)(days, last)
+    }
+
     pub(super) fn chemistry(
         &mut self,
         date: Date,
@@ -140,8 +90,10 @@ impl Hill<'_> {
         days: &[Daily],
         count: usize,
     ) -> Result<()> {
-        let report = self.tables.quality.as_mut().ok_or("missing WQ table")?;
-        report.day(self.id, date, sim, days)?;
+        let report = self.quality.as_mut().ok_or("missing WQ table")?;
+        report.day(self.id, date, sim, days, |row| {
+            self.rows.push(Observation::Wq(row))
+        })?;
         if date.sim_day_index as usize == count {
             report.complete(self.id, count)?;
         }
@@ -154,7 +106,7 @@ impl Hill<'_> {
         estimate: Option<super::peakflow::Peak>,
         area_m2: f64,
     ) -> Result<()> {
-        self.tables.peak.push(Peak {
+        self.rows.push(Peak {
             wepp_id: self.id,
             year: date.year,
             sim_day_index: date.sim_day_index,
@@ -221,7 +173,7 @@ impl Hill<'_> {
         // EVAPPM includes intercepted residue water in Es. Daily ET
         // reports it separately. The existing daily CSV combines both.
         let er = mm(d.residue_evap);
-        self.tables.wat.push(Wat {
+        self.rows.push(Wat {
             wepp_id,
             ofe_id: ofe,
             year,
@@ -258,7 +210,7 @@ impl Hill<'_> {
         let top = &d.top;
         let adj = erosion::factors(d, soil)?;
         let keff = f64::from(d.ks) * 3.6e6;
-        self.tables.soil.push(Soil {
+        self.rows.push(Soil {
             wepp_id,
             ofe_id: ofe,
             year,
@@ -289,7 +241,7 @@ impl Hill<'_> {
         }
         let [rain, snow, _] =
             irrigation::partition(d.q, d.tailwater, d.furrow_return, d.melt && d.water[5] > 0.);
-        self.tables.element.push(Element {
+        self.rows.push(Element {
             wepp_id,
             ofe_id: ofe,
             year,
@@ -355,7 +307,7 @@ impl Hill<'_> {
         }
         let det = &profile.det;
         let dep = &profile.dep;
-        self.tables.events.push(Event {
+        self.rows.push(Event {
             wepp_id: self.id,
             year,
             sim_day_index,
@@ -383,7 +335,7 @@ impl Hill<'_> {
         let total = self.exported.iter().sum::<f64>();
         for (i, p) in erosion::particles(&d.top)?.iter().enumerate() {
             let class = i8::try_from(i + 1)?;
-            self.tables.loss.push(Loss {
+            self.rows.push(Loss {
                 wepp_id: self.id,
                 class_id: class,
                 class,
@@ -426,7 +378,7 @@ impl Hill<'_> {
             [0.; 5]
         };
         let [clot, slot, saot, laot, sdot] = if surface { record.fractions } else { [0.; 5] };
-        self.tables.pass.push(Pass {
+        self.rows.push(Pass {
             wepp_id: self.id,
             event,
             year,
