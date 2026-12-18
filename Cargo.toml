@@ -28,6 +28,7 @@ readme = "README.md"
 [dependencies]
 arrow-array = "60.1.0"
 arrow-schema = "60.1.0"
+chrono = { version = "0.4", default-features = false }
 parquet = { version = "60.1.0", default-features = false, features = ["arrow", "snap"] }
 tempfile = "3"
 flate2 = "1"

@@ -56,6 +56,8 @@ fn run() -> Result<(), Box<dyn Error>> {
   "run_file_version": {VERSION},
   "run_file_schemas": {{"hillslope":"{HILLSLOPE}", "watershed":"{WATERSHED}"}},
   "mofe_supported": true,
+  "wq_supported": true,
+  "wq_daily_schema": "wepp-forest-wq-daily-v2",
   "single_user_defined_inputs_supported": false,
   "hbp_supported": true,
   "hbp_schema_major": 2,

@@ -40,7 +40,7 @@ their original revisions.
 ## Direct WEPPpy Parquet
 
 Run the bundled one-year storm from the checkout root. Use a fresh
-`examples/run-files/output` directory. The hillslope writes its six
+`examples/run-files/output` directory. The hillslope writes its seven
 tables and `H1.hbp`. Routing adds watershed tables and the three selected
 sediment reports.
 
@@ -110,7 +110,8 @@ checks both routers and the hillslope exports.
 
 | Coverage | WEPPpy interchange 1.2 files |
 | --- | --- |
-| Hillslopes | `H.wat.parquet`, `H.soil.parquet`, `H.element.parquet`, `H.ebe.parquet`, `H.pass.parquet`, `H.loss.parquet` |
+| Hillslopes | `H.wat.parquet`, `H.soil.parquet`, `H.element.parquet`, `H.ebe.parquet`, `H.pass.parquet`, `H.loss.parquet`, `H.peak.parquet` |
+| Hillslopes with chemistry | [`H.wq.daily.parquet`](run-files/v1/water-quality.md) |
 | All channel planes | `chnwb.parquet`, `soil_pw0.parquet` |
 | Channels selected in `chan.inp` | `chanwb.parquet`, `chan.out.parquet`, `ebe_pw0.parquet` |
 | Annual watershed summaries | `loss_pw0.all_years.{hill,chn,out,class_data}.parquet` |
@@ -264,6 +265,12 @@ identify which routines and versions informed this implementation.
 
 Set `config` under `[water_quality]` in the hillslope TOML to a schema-1 manifest to simulate nitrogen, phosphorus and pesticide fate in Rust. Chemistry uses the hillslope water, crop and sediment state and feeds nutrient limitation back into growth. The usual CSV stays on stdout. Omit the table to disable chemistry. Legacy environment variables have no effect.
 
+The `hillslopes` command writes one daily row per enabled hillslope in
+`interchange/H.wq.daily.parquet`. By default it reports runoff, sediment
+and below-profile losses of N and P per modeled hectare. To select
+other fields or add OFEs or soil layers, edit the referenced manifest's
+`[outputs]` table. See the [measure inventory and summary query](run-files/v1/water-quality.md).
+
 The experimental [coupled microbial N model](work-packages/20261212_coupled_n/package.md) uses `model = "coupled"` under `[denitrification]`. It changes residue decay and N retention as well as gas production.
 
 Rust accepts optional calibration parameters in the WQ manifest. Set `model` in the existing denitrification section, then add the nested table. All eight values below are defaults. Omitted fields retain those values.
@@ -315,6 +322,15 @@ head -3 "$work/ledger.csv"
 Expect 365 daily rows, 730 species budget rows and 7,300 layer rows,
 excluding the headers. Running this example checks the software and inputs.
 It provides no independent validation of pollutant loads.
+
+To produce Parquet instead, use the following command in place of the
+`run` line above, with fresh CSV paths. The same setup yields 365 summary
+rows. Appending the [example](../examples/wq/outputs.toml) to the staged
+`p2.wq` and setting both flags to true adds 365 OFE and 3,650 layer rows.
+
+```sh
+target/release/wepp-forest-rs hillslopes "$work/output" "$fixture/p2.run.toml"
+```
 
 Manifest paths resolve from its directory, including `cropReferenceNumbers.dat`. Water quality output paths resolve from the hillslope TOML directory and must be new. The daily ledger defaults to `p2.wq.csv` beside `p2.wq`. The layer file is optional. Rows use calendar dates, one-based OFEs and kg per local hectare. Species 1 is elemental N, 2 is elemental P and 2 plus the pesticide ID is parent active ingredient. Multiply by `area_ha` for kg. Use `outlet=1` for surface and lateral delivery and sum bottom leaching separately across OFEs.
 

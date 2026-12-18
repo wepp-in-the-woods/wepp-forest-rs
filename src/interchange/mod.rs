@@ -38,6 +38,10 @@ impl<'a> Dataset<'a> {
         Ok(Self { output, stage })
     }
 
+    pub(crate) fn output(&self) -> &Path {
+        self.output
+    }
+
     pub(crate) fn pass_file(&self, id: i32) -> Result<File> {
         Ok(File::create_new(
             self.stage.path().join(format!("H{id}.hbp")),
@@ -106,6 +110,7 @@ macro_rules! column {
 }
 column!(i8, Int8, Int8Array);
 column!(i16, Int16, Int16Array);
+column!(Option<i16>, Int16, Int16Array);
 column!(i32, Int32, Int32Array);
 column!(f64, Float64, Float64Array);
 column!(Option<f64>, Float64, Float64Array);
@@ -167,8 +172,8 @@ pub use loss::HillTotals;
 mod watershed;
 pub use watershed::{ChannelDay, Watershed};
 
-// One batch holds at most about 1 MiB of unencoded measurements even
-// for the widest (32 column) reports.
+// Bound rows in memory independently of simulation length. The WQ row
+// width depends on the requested union of species and measures.
 const BATCH_ROWS: usize = 4096;
 pub(crate) struct Table<R> {
     writer: ArrowWriter<File>,
@@ -182,6 +187,10 @@ impl<R: Row> Table<R> {
     }
 
     fn with_metadata(dataset: &Dataset, extra: &[(&str, &str)]) -> Result<Self> {
+        Self::with_fields(dataset, R::fields(), extra)
+    }
+
+    fn with_fields(dataset: &Dataset, fields: Vec<Field>, extra: &[(&str, &str)]) -> Result<Self> {
         let metadata: std::collections::HashMap<_, _> = [
             ("dataset_version", "1.2"),
             ("dataset_version_major", "1"),
@@ -192,7 +201,7 @@ impl<R: Row> Table<R> {
         .chain(extra.iter().copied())
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
         .collect();
-        let schema = Arc::new(Schema::new_with_metadata(R::fields(), metadata));
+        let schema = Arc::new(Schema::new_with_metadata(fields, metadata));
         let properties = WriterProperties::builder()
             .set_compression(Compression::SNAPPY)
             .set_max_row_group_row_count(Some(4 * BATCH_ROWS))

@@ -8,6 +8,8 @@ use std::{collections::BTreeMap, fs, path::Path};
 #[serde(deny_unknown_fields)]
 struct Manifest {
     schema_version: u32,
+    #[serde(default, deserialize_with = "output_table")]
+    outputs: report::Selection,
     files: Files,
     denitrification: Reaction,
     ofe: Vec<Profile>,
@@ -155,6 +157,7 @@ pub(super) struct Compound {
     pub solubility_mg_l: f64,
 }
 pub(super) struct Config {
+    pub outputs: report::Selection,
     pub reaction: Reaction,
     pub crops: BTreeMap<String, Crop>,
     pub pesticides: BTreeMap<usize, Compound>,
@@ -349,6 +352,19 @@ fn schedule(
     }
     Ok(events)
 }
+// Serde's derived struct reader also accepts positional sequences. Require
+// a TOML table even for an empty selection with all defaults.
+fn output_table<'de, D: serde::Deserializer<'de>>(
+    de: D,
+) -> std::result::Result<report::Selection, D::Error> {
+    let table = toml::Table::deserialize(de)?;
+    table.try_into().map_err(serde::de::Error::custom)
+}
+
+pub(super) fn selection(path: &Path) -> Result<report::Selection> {
+    Ok(parse::<Manifest>(path)?.outputs)
+}
+
 impl Config {
     pub fn load(path: &Path, first: i32, years: usize, count: usize) -> Result<Self> {
         let mut m: Manifest = parse(path)?;
@@ -528,6 +544,7 @@ impl Config {
             })
             .collect();
         Ok(Self {
+            outputs: m.outputs,
             reaction: r,
             crops,
             pesticides,

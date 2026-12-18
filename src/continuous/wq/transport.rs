@@ -413,6 +413,17 @@ impl Routing {
                     ),
                 };
                 let mass = take(&mut s.soil[i].mobile, amount);
+                // Observe the actual limited withdrawal at its donor. The
+                // profile bottom already has its own ledger boundary.
+                if let Some(layer) = f.layers.get_mut(i) {
+                    match flow {
+                        Flow::Down(..) if i + 1 < layers.len() => layer.down += mass,
+                        Flow::Down(..) => (),
+                        Flow::Up(..) => layer.up += mass,
+                        Flow::Lateral(..) => layer.lateral += mass,
+                        Flow::Tile(..) => layer.tile += mass,
+                    }
+                }
                 match destination {
                     None if tile => f.tile += mass,
                     None => f.lateral += mass,

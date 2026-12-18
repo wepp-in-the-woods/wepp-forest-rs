@@ -64,6 +64,10 @@ Check IDs, pass destinations, length, irrigation schedules and output choices be
 
 The converter reads `wepp_ui.txt` presence, `snow.txt` values, `tc.txt` presence, the two values in `channel_sediment.txt`, native parameter paths and RAP settings. The model subsequently uses the TOML settings. Old marker files can remain without affecting the run. For chemistry, add `[water_quality]` to each applicable hillslope and point `config` at its manifest. **Inherited WQ variables are ignored. Omitting this table disables chemistry.**
 
+Existing schema-1 chemistry manifests now produce a daily summary with
+`hillslopes`. See the [native WQ contract](water-quality.md) for optional
+detail, migration and capability checks.
+
 ## Production argument policy
 
 Each scientific setting and output selection belongs to one run-file key. The executable rejects retired flags even when they agree with the file. It reads no model settings from the environment. Use command arguments for commands, file paths and destinations. Prefix a path starting with a dash with `./`. The remaining flags provide help, version, capability discovery, a hillslope stderr trace and watershed worker counts. Standalone diagnostics have their own interfaces.

@@ -289,3 +289,96 @@ table! { Peak, "H.peak.parquet",
     peak_5min_m3_s: Option<f64> => "peak_5min_m3_s", "m^3/s", "P6b peak rate times hillslope area";
     start_s: Option<f64> => "peak_5min_start_s", "s", "Start of the earliest maximum window in seconds from midnight, null without a positive estimate";
 }
+
+// WQ has a fixed key followed by a generation-specific projection. Keep
+// the enclosing interchange at 1.2 while versioning this layout separately.
+pub(crate) struct Wq {
+    pub id: i32,
+    pub date: chrono::NaiveDate,
+    pub level: &'static str,
+    pub area: f64,
+    pub ofe: Option<i16>,
+    pub local: Option<f64>,
+    pub layer: Option<i16>,
+    pub bottom: Option<f64>,
+    pub values: Vec<Option<f64>>,
+}
+
+impl Table<Wq> {
+    pub(crate) fn chemistry<'a>(
+        dataset: &Dataset,
+        measures: impl Iterator<Item = (&'a str, &'a str, &'a str)>,
+    ) -> Result<Self> {
+        let mut fields = Wq::fields();
+        fields.extend(measures.map(|(name, units, description)| {
+            field(name, DataType::Float64, Some(units), description)
+        }));
+        Self::with_fields(
+            dataset,
+            fields,
+            &[
+                ("schema_version", "2"),
+                ("wq_schema", "wepp-forest-wq-daily-v2"),
+            ],
+        )
+    }
+}
+
+impl Row for Wq {
+    const FILE: &'static str = "H.wq.daily.parquet";
+    fn fields() -> Vec<Field> {
+        use DataType::*;
+        vec![
+            field("wepp_id", Int32, None, "WEPP hillslope ID").with_nullable(false),
+            field("date", Date32, None, "Physical Gregorian date").with_nullable(false),
+            field(
+                "level",
+                Utf8,
+                None,
+                "Select one level only (hillslope, ofe, soil_layer)",
+            )
+            .with_nullable(false),
+            field(
+                "area_ha",
+                Float64,
+                Some("ha"),
+                "Total modeled hillslope area",
+            )
+            .with_nullable(false),
+            field("ofe_id", Int16, None, "One-based OFE in flow order"),
+            field("ofe_area_ha", Float64, Some("ha"), "Local modeled OFE area"),
+            field(
+                "soil_layer",
+                Int16,
+                None,
+                "One-based physical soil layer from surface",
+            ),
+            field(
+                "bottom_mm",
+                Float64,
+                Some("mm"),
+                "Depth to lower face of this layer",
+            ),
+        ]
+    }
+    fn columns(rows: &[Self]) -> Vec<ArrayRef> {
+        use arrow_array::{Date32Array, types::Date32Type};
+        let mut columns = vec![
+            i32::array(rows.iter().map(|r| r.id)),
+            Arc::new(Date32Array::from_iter_values(
+                rows.iter().map(|r| Date32Type::from_naive_date(r.date)),
+            )),
+            <&str>::array(rows.iter().map(|r| r.level)),
+            f64::array(rows.iter().map(|r| r.area)),
+            Option::<i16>::array(rows.iter().map(|r| r.ofe)),
+            Option::<f64>::array(rows.iter().map(|r| r.local)),
+            Option::<i16>::array(rows.iter().map(|r| r.layer)),
+            Option::<f64>::array(rows.iter().map(|r| r.bottom)),
+        ];
+        columns.extend(
+            (0..rows[0].values.len())
+                .map(|i| Option::<f64>::array(rows.iter().map(|r| r.values[i]))),
+        );
+        columns
+    }
+}

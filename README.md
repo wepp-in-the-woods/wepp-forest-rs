@@ -18,7 +18,7 @@ Regenerate hourly passes for 600 s timing. Furrow transport defaults to mixed.
 **Upgrading to this development build?** Review the [CLI migration table](docs/work-packages/20261218_production_cli/package.md#migration).
 Model settings and report selections now live in the run files. Legacy
 environment variables are ignored. Add `[water_quality]` to each hillslope
-that needs chemistry.
+that needs chemistry. Its manifest selects [daily Parquet measures and detail](docs/run-files/v1/water-quality.md).
 
 With Rust and Cargo installed, run the bundled three-year hillslope from
 the repository root.

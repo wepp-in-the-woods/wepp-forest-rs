@@ -188,7 +188,7 @@ wepp-forest-rs hillslopes output runs/p12.run.toml runs/p13.run.toml
 wepp-forest-rs run runs/p12.run.toml > daily.csv
 ```
 
-`hillslopes` combines six tables in ID order in `output/interchange`. Each requested pass is produced in the same simulation. Check dates, areas and runoff volume in `H.wat` and `H.pass`. The `H.pass.parquet` table is a report. Routing consumes the binary HBP.
+`hillslopes` combines seven standard tables in ID order in `output/interchange`. Each requested pass is produced in the same simulation. Check dates, areas and runoff volume in `H.wat` and `H.pass`. The `H.pass.parquet` table is a report. Routing consumes the binary HBP.
 
 HBP, `H.pass` and the `boundary` CSV include positive outlet volumes
 below the former 1 mm runoff and 0.01 m³ lateral reporting thresholds.
@@ -231,3 +231,7 @@ layers = "layers.csv"   # Optional layer pools
 Optional `carbon` requires the coupled model. Optional `surface` requires
 `[denitrification.surface]` in the manifest. Both name CSV files. See
 the [Indian Head example](../../user-guide.md#water-quality-on-continuous-hillslopes).
+
+For daily Parquet use the [manifest outputs and measure inventory](water-quality.md).
+An enabled hill requests the six daily hillslope fluxes by default. Add
+`[outputs]` to its .wq file to select a subset, extra measures or detail.

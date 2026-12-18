@@ -2465,6 +2465,9 @@ fn simulate(
                     &mut event,
                 )?;
                 if index + 1 == days.len() {
+                    if let Some(sim) = &quality {
+                        hill.chemistry(date, sim, &days, climate.daily_records.len())?;
+                    }
                     hill.peak(date, estimate, area_m2)?;
                     hill.outlet(date, day, sediment, boundary.as_ref(), event_day, &event)?;
                     if final_day {
