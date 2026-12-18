@@ -2,9 +2,13 @@
 pub(crate) use super::erosion::ErosionParticleClass;
 use super::{plant::Plant, soil::Column, solar, winter::Snow};
 use crate::event;
+use crate::pass_day::{INTERVALS, PER_HOUR, STEP_SECONDS};
 use openwepp_climate_runtime_adapter::{SharedNoBreakpointForcing as Day, forest_event_shape};
 use openwepp_input_contract::parsers::{frost, management::*, pmetpara, snow, soil};
 use std::{error::Error, fs, path::Path};
+
+const STEP: f64 = STEP_SECONDS as f64;
+
 /// State shared by WSHDRV while processing a sequence of channel planes.
 #[derive(Default)]
 pub struct WeatherMemory {
@@ -79,17 +83,17 @@ pub struct ChannelForcing {
 }
 
 // GRNA rows and climate intensities are constant between dated endpoints.
-fn allocate(grid: &mut [f64; 144], start: f32, end: f32, amount: f64) {
+fn allocate(grid: &mut [f64; INTERVALS], start: f32, end: f32, amount: f64) {
     if end <= start || amount <= 0. {
         return;
     }
     let (a, b) = (f64::from(start), f64::from(end));
-    for (i, x) in grid.iter_mut().enumerate().skip((a / 600.) as usize) {
-        let t = i as f64 * 600.;
+    for (i, x) in grid.iter_mut().enumerate().skip((a / STEP) as usize) {
+        let t = i as f64 * STEP;
         if t >= b {
             break;
         }
-        *x += amount * ((t + 600.).min(b) - t.max(a)) / (b - a);
+        *x += amount * ((t + STEP).min(b) - t.max(a)) / (b - a);
     }
 }
 
@@ -109,7 +113,7 @@ pub struct WaterFlux {
     pub local_m3: f32,
     pub loss_m3: f32,
     /// Signed additions to each receiving interval, after actual withdrawals.
-    pub exchange_m3: Box<[f64; 144]>,
+    pub exchange_m3: Box<[f64; INTERVALS]>,
     pub unmet_m3: f64,
     pub drainage_m3: [f64; 24],
     pub duration_s: f32,
@@ -612,7 +616,7 @@ impl Water {
             upstream_duration,
             subrunon_m3,
             upstream_length_m,
-            &[f64::from(runon) / 144.; 144],
+            &[f64::from(runon) / INTERVALS as f64; INTERVALS],
             &[f64::from(subrunon_m3) / 24.; 24],
         )
     }
@@ -627,7 +631,7 @@ impl Water {
         upstream_duration: f32,
         subrunon_m3: f32,
         upstream_length_m: f32,
-        arrivals: &[f64; 144],
+        arrivals: &[f64; INTERVALS],
         subsurface: &[f64; 24],
     ) -> Result<WaterFlux, Box<dyn Error>> {
         let mut incoming_duration = upstream_duration.max(weather.previous_duration);
@@ -657,8 +661,8 @@ impl Water {
         // WSHCQI extends the longest contributing channel flow path.
         let mut effective_length_m = self.length + upstream_length_m;
         let mut local = 0.;
-        let mut excess_grid = [0.; 144];
-        let mut rainfall = [0.; 144];
+        let mut excess_grid = [0.; INTERVALS];
+        let mut rainfall = [0.; INTERVALS];
         let mut last = 0.;
         for &(end, rate) in &shape {
             allocate(
@@ -736,14 +740,14 @@ impl Water {
         // Integrate potential over the active duration. Unused capacity
         // on a dry step cannot remove water from a later interval.
         let area = f64::from(self.area);
-        let mut exchange_m3 = Box::new([0.; 144]);
+        let mut exchange_m3 = Box::new([0.; INTERVALS]);
         let mut drainage_m3 = [0.; 24];
-        let mut withdrawals = [0.; 144];
+        let mut withdrawals = [0.; INTERVALS];
         let mut taken = 0.;
         let mut returned = 0.;
         let mut remaining = f64::from(potential);
         let limit = if support > 0. {
-            remaining * 600. / f64::from(support)
+            remaining * STEP / f64::from(support)
         } else {
             0.
         };
@@ -753,7 +757,7 @@ impl Water {
         let (mut ep, mut es, mut deep) = (0., 0., 0.);
         for h in 1..=24 {
             let mut fin = subsurface[h - 1] / area;
-            for i in (h - 1) * 6..h * 6 {
+            for i in (h - 1) * PER_HOUR..h * PER_HOUR {
                 let storm = if excess > 0. {
                     f64::from(local) * excess_grid[i] / excess
                 } else {
@@ -762,7 +766,7 @@ impl Water {
                 let input = if rain > 0. {
                     f64::from(liquid) * rainfall[i] / rain
                 } else {
-                    f64::from(liquid) / 144.
+                    f64::from(liquid) / INTERVALS as f64
                 };
                 let available = arrivals[i] + storm;
                 // WSHIRS off admits runon to the column on arrival. Only
@@ -812,12 +816,12 @@ impl Water {
             // it in arrival order. Excess stays in its supplying interval.
             // Only return from earlier soil stock enters at hour close.
             let mut rejected = back;
-            for i in ((h - 1) * 6..h * 6).rev() {
+            for i in ((h - 1) * PER_HOUR..h * PER_HOUR).rev() {
                 let bypass = withdrawals[i].min(rejected);
                 exchange_m3[i] += bypass;
                 rejected -= bypass;
             }
-            exchange_m3[h * 6 - 1] += rejected;
+            exchange_m3[h * PER_HOUR - 1] += rejected;
         }
         if trace && let Some(f) = &self.frost {
             let (_, _, ice) = f.observation();
@@ -1178,7 +1182,7 @@ mod tests {
             let mut memory = WeatherMemory::default();
             let forcing = w.prepare(&d, 1, true, &mut memory).unwrap();
             let weather = memory.routing(&forcing, amount);
-            let mut arrivals = [0.; 144];
+            let mut arrivals = [0.; INTERVALS];
             arrivals[141] = f64::from(amount);
             let soil = |w: &Water| w.column.layers.iter().map(|l| f64::from(l.st)).sum::<f64>();
             let opening = soil(&w);

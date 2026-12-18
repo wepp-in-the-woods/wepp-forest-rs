@@ -545,7 +545,7 @@ impl Partition {
 
 // HBP 2.2 intervals per clock hour. Only the untimed solver needs this
 // reconstruction. Timed and furrow solves already own a departure history.
-pub(super) const PER_HOUR: usize = 6;
+pub(super) use crate::pass_day::PER_HOUR;
 type Delivery = [f64; N * PER_HOUR];
 
 /// Reconstruct direct export in m² per metre of field width. Partition::connected

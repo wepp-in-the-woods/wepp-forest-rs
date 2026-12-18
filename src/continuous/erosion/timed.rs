@@ -589,7 +589,7 @@ pub(crate) struct Chain {
 // Intersect each accepted flux interval with the receiving clock. The
 // furrow and direct fluxes can straddle adjacent steps.
 fn record_departure(rows: &mut crate::pass_day::Arrivals, end: f64, dt: f64, v: f64, kg: Classes) {
-    const STEP: f64 = 600.;
+    const STEP: f64 = crate::pass_day::STEP_SECONDS as f64;
     let last = (end / STEP).ceil() as usize;
     let mut remaining = dt;
     for i in (0..last).rev() {
@@ -677,7 +677,9 @@ impl Chain {
             return Err("sediment crossing without accepted water".into());
         }
         self.hourly_kg = [0.; 24];
-        let arrivals = self.arrivals.insert(Box::new([[0.; 6]; 144]));
+        let arrivals = self
+            .arrivals
+            .insert(Box::new([[0.; 6]; crate::pass_day::INTERVALS]));
         self.exchange = Exchange {
             opening: state.inventory(),
             ..Default::default()

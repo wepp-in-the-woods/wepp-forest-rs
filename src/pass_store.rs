@@ -12,7 +12,7 @@ use std::{
 };
 use wepp_forest_rs::{
     interchange::HillTotals,
-    pass_day::{Arrivals, ForestSources, HillDay},
+    pass_day::{Arrivals, ForestSources, HillDay, INTERVALS},
 };
 use zerocopy::{FromBytes, Immutable, IntoBytes};
 
@@ -246,7 +246,7 @@ impl PassStore {
                     *slot = None;
                     continue;
                 }
-                let rows = slot.get_or_insert_with(|| Box::new([[0.; 6]; 144]));
+                let rows = slot.get_or_insert_with(|| Box::new([[0.; 6]; INTERVALS]));
                 file.seek(SeekFrom::Start((id - 1) * size_of::<Arrivals>() as u64))?;
                 file.read_exact(rows.as_mut_bytes())?;
             }
@@ -782,7 +782,7 @@ mod tests {
             e.hourly_runoff_volume_m3[i / 6] = 4.;
             e.hourly_sediment_mass_kg[i / 6] = kg;
             e.peak_runoff_m3_s = 4. / 3600.;
-            let mut rows = Box::new([[0.; 6]; 144]);
+            let mut rows = Box::new([[0.; 6]; INTERVALS]);
             rows[i][0] = 4.;
             rows[i][k + 1] = kg;
             e.intervals = Some(rows);

@@ -15,8 +15,8 @@ use std::{
 use wepp_forest_rs::continuous::channel_water::{
     ChannelForcing, RoutingWeather, WaterFlux, WeatherMemory,
 };
-const N: usize = 144;
-const DT: f32 = 600.;
+use wepp_forest_rs::pass_day::{INTERVALS as N, STEP_SECONDS};
+const DT: f32 = STEP_SECONDS as f32;
 // Forest's rounded conversion for chntcr from Pa to lbf/ft².
 const CHANNEL_PSF_PER_PA: f64 = 0.021;
 

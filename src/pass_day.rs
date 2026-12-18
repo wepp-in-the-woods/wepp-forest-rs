@@ -1,8 +1,16 @@
 //! Per-hillslope fluxes and surface event timing consumed at the channel inlet.
 use openwepp_input_contract::parsers::hbp::HbpLatestEventState as Event;
 use std::error::Error;
-/// 600 s interval totals. Column zero is water in m³, then five classes in kg.
-pub type Arrivals = [[f64; 6]; 144];
+
+/// HBP 2.2 fixes the common hillslope export, channel exchange and MC4 clock.
+/// A diagnostic with a different step needs its own matching pass reader.
+pub const STEP_SECONDS: usize = 600;
+pub const PER_HOUR: usize = 3600 / STEP_SECONDS;
+pub const INTERVALS: usize = 24 * PER_HOUR;
+const _: () = assert!(3600 % STEP_SECONDS == 0);
+
+/// Interval totals. Column zero is water in m³, then five classes in kg.
+pub type Arrivals = [[f64; 6]; INTERVALS];
 
 #[derive(Default)]
 pub struct HillDay {
