@@ -1,6 +1,7 @@
 """Compare connected 600 s and refined routing in disposable builds of Git HEAD."""
 import argparse
 import csv
+import filecmp
 from itertools import groupby, zip_longest
 import math
 from pathlib import Path
@@ -24,7 +25,7 @@ def replace(path, old, new):
     path.write_text(text.replace(old, new))
 
 
-def configure(tree, step):
+def configure(tree, step, *, spacing=False):
     """Keep production 2.2 readers and writers isolated from the diagnostic."""
     src = tree / "src"
     parser = tree / "third_party/openwepp/crates/openwepp-input-contract/src/parsers/hbp"
@@ -48,6 +49,10 @@ def configure(tree, step):
     replace(src / "pass_boundary.rs", "dir.join(&h.pass_file)",
             'Path::new("hills").join(format!("H{}.hbp", h.hillslope_id))')
     channel = src / "channel.rs"
+    if spacing:
+        # Double the maximum number of cells, keeping the travel-time rule.
+        # The actual spacing only changes when that rule reaches the cap.
+        replace(channel, "const MAX_CELLS: usize = 101;", "const MAX_CELLS: usize = 2 * 101;")
     replace(channel, "routing.dtchr_norm_s != DT as i32", "routing.dtchr_norm_s != 600")
     anchor = "if day_index + 1 == calendar.len() {"
     replace(channel, anchor, """
@@ -58,7 +63,7 @@ def configure(tree, step):
             """ + anchor)
 
 
-def build(revision, step):
+def build(revision, step, *, spacing=False):
     subhourly.BUILD.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=subhourly.BUILD) as tmp:
         tree = Path(tmp) / "model"
@@ -67,7 +72,7 @@ def build(revision, step):
         subprocess.run(["git", "archive", "-o", archive, revision, *subhourly.MODEL],
                        cwd=ROOT, check=True)
         subprocess.run(["tar", "-xf", archive, "-C", tree], check=True)
-        configure(tree, step)
+        configure(tree, step, spacing=spacing)
         source = subhourly.cache_source(tree)
     binary = subhourly.cargo_binary(source, source.parent / "target", "wepp-forest-rs")
     return binary, source.parent.name
@@ -105,15 +110,25 @@ def check_delivery(control, refined, step):
     return maxima
 
 
-def compare(root, step):
-    with (root / "600/peaks.csv").open() as a, (root / str(step) / "peaks.csv").open() as b, \
-            (root / "comparison.csv").open("w", newline="") as out:
+def compare(root, step, *, spacing=False):
+    if spacing:
+        left, right = root / str(step), root / f"{step}-double"
+        if not filecmp.cmp(left / "arrivals.csv", right / "arrivals.csv", shallow=False):
+            raise ValueError("spatial replay changed hillslope arrivals")
+        labels = ("standard", "double")
+        report = root / "spacing.csv"
+    else:
+        left, right = root / str(CONTROL), root / str(step)
+        labels = (f"{CONTROL}s", f"{step}s")
+        report = root / "comparison.csv"
+    with (left / "peaks.csv").open() as a, (right / "peaks.csv").open() as b, \
+            report.open("w", newline="") as out:
         x, y = csv.DictReader(a), csv.DictReader(b)
         if not x.fieldnames or x.fieldnames != y.fieldnames or x.fieldnames[:2] != ["year", "day"]:
             raise ValueError("missing or incompatible peak headers")
         fields = x.fieldnames[2:]
         writer = csv.writer(out)
-        writer.writerow(["year", "day", *[f"{key}_{dt}s" for key in fields for dt in (600, step)]])
+        writer.writerow(["year", "day", *[f"{key}_{label}" for key in fields for label in labels]])
         previous = None
         for u, v in zip(x, y, strict=True):
             stamp = u["year"], u["day"]
@@ -132,7 +147,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("watershed", type=Path)
     parser.add_argument("hillslopes", type=Path, nargs="+")
-    parser.add_argument("--seconds", type=int, choices=STEPS, required=True)
+    parser.add_argument("--seconds", type=int, choices=STEPS, default=10,
+                        help="refined step in seconds (default 10)")
+    parser.add_argument("--check-spacing", action="store_true",
+                        help="repeat the refined run with twice the MC4 cell limit")
     parser.add_argument("-o", "--output", type=Path, required=True, help="new directory")
     args = parser.parse_args()
     dest = args.output.absolute()
@@ -147,18 +165,24 @@ def main():
         root = Path(tmp) / "results"
         root.mkdir()
         log = ["Experimental connected routing", f"source={revision}", *map(str, decks)]
-        for step in (CONTROL, args.seconds):
-            binary, key = build(revision, step)
-            folder = root / str(step)
+        runs = [(CONTROL, False), (args.seconds, False)]
+        if args.check_spacing:
+            runs.append((args.seconds, True))
+        for step, spacing in runs:
+            binary, key = build(revision, step, spacing=spacing)
+            folder = root / (f"{step}-double" if spacing else str(step))
             folder.mkdir()
             start = time.monotonic()
             with (folder / "peaks.csv").open("w") as out:
                 subprocess.run([binary, *decks], cwd=folder, env=env, stdout=out, check=True)
-            log.append(f"step_s={step} build={key} runtime_s={time.monotonic()-start:.3f}")
+            log.append(f"step_s={step} build={key} runtime_s={time.monotonic()-start:.3f} "
+                       f"cell_limit_factor={2 if spacing else 1}")
         errors = check_delivery(root / "600/arrivals.csv", root / str(args.seconds) / "arrivals.csv",
                                 args.seconds)
         log.append(f"max_abs_error_m3_then_kg={errors}")
         compare(root, args.seconds)
+        if args.check_spacing:
+            compare(root, args.seconds, spacing=True)
         (root / "run.txt").write_text("\n".join(log) + "\n")
         root.rename(dest)
     print(dest)
