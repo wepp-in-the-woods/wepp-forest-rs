@@ -5,41 +5,26 @@ storms might be obscured by the 600 s routing grid. It runs a complete
 hourly hillslope and watershed history at 600 s and 10 s by default.
 Each run uses its own intervals from the terminal hillslope through the
 outlet. It reads the original inputs and regenerates every pass.
-A saved production pass alone cannot recover the timing lost within
-a ten-minute interval.
+A saved production pass alone
+cannot recover the timing lost within a ten-minute interval.
 
 ## Run a comparison
 
 From a Git checkout with Cargo, Python 3.10 or later and tar, supply the
 watershed TOML followed by the hourly hillslope TOMLs, one per ID.
 Use matching years, a standard 600 s MC4 channel deck and a new destination.
-Set the comparison options in the [watershed run file](run-files/v1/watershed.md#short-storm-comparisons).
-For the Grand Lake example, uncomment this table in `examples/run-files/pw0.run.toml`.
-
-```toml
-[short_storm]
-seconds = 10
-check_spacing = true
-output = "../../target/lake-10s"
-```
-
-Pass only the run file paths to the tool. There are no command-line
-overrides for the comparison settings.
+For example, the following runs the ordinary Grand Lake storm.
 
 ```sh
-python3 tools/short_storm.py examples/run-files/pw0.run.toml examples/run-files/p1.run.toml
+python3 -B tools/short_storm.py examples/run-files/pw0.run.toml \
+    examples/run-files/p1.run.toml --check-spacing -o target/lake-10s
 ```
 
-The table and all three keys are optional. The defaults are 10 s,
-`check_spacing = false` and `output = "short_storm"`. Relative paths
-start at the watershed file's directory. Choose a new directory for
-each comparison. Existing destinations are refused.
-
-Setting `check_spacing = true` adds a third run at the same refined step.
+The optional `--check-spacing` adds a third run at the same refined step.
 It doubles the MC4 cell limit from 101 to 202. The travel-time rule
 still chooses the count, so only reaches and times affected by the limit
 get a different grid. This extra run can take longer than the other two
-combined. Use `seconds` to select 120, 60, 30, 15, 10 or 5 s.
+combined. Use `--seconds` to select 120, 60, 30, 15, 10 or 5 s.
 
 For the 120 s rain pulse see the [replay instructions](work-packages/20261218_short_storm_peaks/package.md#replay).
 Prefer scheduled or breakpoint forcing when rain timing is measured.
@@ -74,7 +59,7 @@ Omit `outputs.channel_sediment.steps` in a copy to reduce output size.
   with surface water in m³ and five class masses in kg. The tool checks
   every ten-minute amount and date against the control before saving.
   `run.txt` records source, build keys, inputs, runtime and maximum errors.
-- With `check_spacing = true`, `spacing.csv` pairs the same daily fields for
+- With `--check-spacing`, `spacing.csv` pairs the same daily fields for
   the standard and doubled limits. Compare `peak_m3_s_standard` and
   `peak_m3_s_double`, then the two `peak_s` fields. At 10 s the detailed
   outputs are under `10` and `10-double`. The tool requires byte-identical

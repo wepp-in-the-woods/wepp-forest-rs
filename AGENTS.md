@@ -6,27 +6,28 @@ Land working translations even while their callers are under construction. Descr
 
 Build with Cargo. The sample and the side-by-side replay command are in README.md.
 
-## Command-line arguments and run files
+## Production CLI and environment governance
 
-A saved deck and its inputs should reproduce a run on the same model
-revision without needing the original command history. Put every setting
-that determines model behavior or scientific outputs in the appropriate
-[run file](docs/run-files/v1/README.md). This includes process choices,
-time steps, routing, diagnostic comparisons and requested reports.
-Do not add flags or positional overrides for these settings.
+The production executable has one source for each model setting. Put
+scientific choices, identities, pass formats and requested reports in
+the applicable [run file](docs/run-files/v1/README.md). Reject unknown
+and duplicate keys. Define defaults and validation in the reader. Never
+provide a second way to set a field through a flag, positional override
+or environment variable, even if the values agree.
 
-Use positional arguments to select the command and supply file paths.
-Reserve flags for operational controls such as help, version or logging
-that leave the scientific results unchanged. Existing commands with
-model flags are legacy interfaces. When migrating one, update its
-callers, examples and replay instructions together.
+Use arguments to select commands and files. Keep flags operational,
+such as help, version, stderr diagnostics and worker counts. Verify that
+these leave scientific results unchanged. Avoid environment variables.
+Do not read ambient settings for model configuration, output selection
+or instrumentation. Keep any necessary platform concerns separate from
+the model and document them.
 
-Define defaults and validation in the run-file reader. Test omitted,
-explicit and invalid values and replay a real deck to verify that
-equivalent settings reproduce the same results. For example,
-[short-storm comparisons](docs/short-storms.md) take only run-file
-paths. The watershed `[short_storm]` table selects the refined step,
-spacing check and output directory.
+Scope this rule to the shipped CLI. Standalone diagnostics and replay
+tools may use their own flags. Keep their choices out of production
+schemas. For production changes, update current callers, tests and the
+migration guide together. Check omitted and invalid settings, obsolete
+arguments, inherited environments and equivalent full-deck results.
+See the [governance package](docs/work-packages/20261218_production_cli/package.md).
 
 ## Interval channel sediment
 

@@ -14,16 +14,6 @@ fn run() -> Result<(), Box<dyn Error>> {
     let deck = Path::new(&file);
     let watershed = runfile::Watershed::read(deck)?;
     let paths = args.collect::<Vec<_>>();
-    // With just the watershed, return the validated settings to the launcher.
-    // NUL separators keep paths containing whitespace intact.
-    if paths.is_empty() {
-        let settings = watershed.short_storm;
-        print!(
-            "{}\0{}\0{}",
-            settings.seconds, settings.check_spacing, settings.output
-        );
-        return Ok(());
-    }
     let mut jobs = Vec::new();
     for name in &paths {
         let path = Path::new(name);

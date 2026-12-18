@@ -24,10 +24,8 @@ def run(root, case, step):
     channel = deck / "pw0.run.toml"
     channel.write_text("".join(line for line in channel.read_text().splitlines(True)
                                if not line.startswith("steps =")))
-    with channel.open("a") as runfile:
-        runfile.write(f'\n[short_storm]\nseconds = {step}\ncheck_spacing = true\n'
-                      f'output = "../../../../{name}"\n')
-    subprocess.run([sys.executable, "-B", "tools/short_storm.py", channel, hill], check=True)
+    subprocess.run([sys.executable, "-B", "tools/short_storm.py", channel, hill,
+                    "--seconds", str(step), "--check-spacing", "-o", root / name], check=True)
 
 
 def history(folder):

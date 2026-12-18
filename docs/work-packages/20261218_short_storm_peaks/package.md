@@ -4,9 +4,8 @@
 
 Use the [paired diagnostic](../../../tools/short_storm.py) to test the
 effect of timing on outlet peaks. For these two-minute pulses start at 10 s
-and set `check_spacing = true` under `[short_storm]` in the watershed TOML
-to test the MC4 cell limit. At 10 s the outlet responds to a one-minute
-change in start time and the isolated channel test recovers the analytical
+and use `--check-spacing` to test the MC4 cell limit. At 10 s the outlet
+responds to a one-minute change in start time and the isolated channel test recovers the analytical
 crest within 0.26%. This result is specific to the tested forcing and
 geometry. Retain HBP 2.2 and 600 s in production. The [spacing and field checks](field-and-spacing.md)
 found a 3.2% sensitivity to the cell limit at 5 s for separate pulses.
@@ -188,13 +187,8 @@ mkdir -p target
 s=$(mktemp -d "$PWD/target/storm.XXXXXXXX")
 PYTHONPATH="$p" "$py" -B -c 'from pathlib import Path; import sys,replay; replay.stage(Path(sys.argv[1]),"edge")' "$s/edge"
 deck="$s/edge/examples/run-files"
-cat >> "$deck/pw0.run.toml" <<'TOML'
-
-[short_storm]
-seconds = 10
-output = "../../../pair"
-TOML
-python3 -B tools/short_storm.py "$deck/pw0.run.toml" "$deck/p1.run.toml"
+python3 -B tools/short_storm.py "$deck/pw0.run.toml" "$deck/p1.run.toml" \
+    --seconds 10 -o "$s/pair"
 "$py" -B "$q/check.py" "$s/pair" 10 "$s/changes.csv"
 python3 -B "$q/reference.py"
 bash "$q/rectangle.sh" "$(awk '/^step_s=10 / {print substr($2,7)}' "$s/pair/run.txt")"
@@ -212,8 +206,7 @@ For the other storms replace `edge` in the stage call with `hour`, `same`,
 `two`, `midnight`, `ordinary`, `t0`, `t600` or `breakpoint` from
 [replay.py](../20261218_hydrograph_routing/replay.py).
 Omit the optional steps CSV for the sweep and other runs that only need
-the daily peaks. For the cell test add `check_spacing = true` to the
-`[short_storm]` table above. See the
+the daily peaks. For the cell test add `--check-spacing`. See the
 [seven-case replay](field-and-spacing.md#replay) for matching inputs and
 the daily and full-period budgets. The original trial reused fixed
 passes. Never mix private passes with production decks.
@@ -249,35 +242,3 @@ WEPP_FOREST_TEST_BIN="$PWD/target/debug/wepp-forest-rs" python3 -B -m unittest d
 
 34 focused checks, 572 workspace tests with four ignored and 42 Python
 tests passed. Counts overlap. The large peakflow campaigns were excluded.
-
-### Run file reproducibility
-
-From 4ced8f9b63257a89e4d34a5890791dfb998c9a38 the watershed
-[`short_storm` table](../../run-files/v1/watershed.md#short-storm-comparisons)
-owns the comparison settings. Preserve this file with the hillslope
-inputs. The launcher takes only file paths and reads the settings through
-the control build's Rust parser. The ordinary watershed command accepts
-the table and keeps its existing 600 s routing. The next scientific
-check remains a mapped watershed with synchronized observations.
-
-For the 540 s onset, run [the spacing replay](spacing.py) with the
-10 s step. All 365 days of the 600 s, 10 s and doubled-limit directories,
-including arrivals and water and sediment outputs, matched the earlier
-5231383 study byte for byte. Both comparison CSVs matched too. The
-run log records the new source, build keys, settings and timings.
-Omitting the table and launching from outside the checkout produced
-the same two-grid comparison in the default directory beside the
-watershed file. A repeated run refused to replace that directory.
-An unsupported 11 s step failed before simulation.
-
-The [replay above](#replay) with step reporting reproduced changes.csv
-byte for byte. With `seconds = 30`, `check_spacing = false` and an
-absolute output path containing spaces, both grid directories and
-comparison.csv matched the dfe3084 replay of the same pulse. Neither
-two-grid case created a spacing report. The production connected storm
-test also compared Parquet output with the diagnostic table enabled.
-
-At 4ced8f9 the workspace passed 573 tests with four ignored. All 46
-Python tool tests passed, including rejection of the former overrides.
-The focused run-file, clock and subhourly tests overlap those totals.
-The release executable rebuilt with Cargo. No large campaign was run.
