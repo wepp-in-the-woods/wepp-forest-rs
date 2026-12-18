@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Default for interval routing | [R3 channel exchange](20261217_default_r3/package.md) · [Parameter guide](../usersum/channel-parameterization.md) | Revisit the process when independent bed inventories or sediment source measurements are available. |
 | Native bundles verified | [1.2.0 and historical comparisons](../release-notes/wepp_forest_rs_261218/README.md) | Record the owner decision on the scientific draft separately. |
 | Default report | [P6b five-minute direct peaks](20261217_peakflow_suite/integration.md) | Compare reported peaks with observed short-interval outlet discharge, especially where losses and overnight water matter. |
 | Manual only | [Rolling five-minute peak candidates](20261217_peakflow_suite/candidates.md) · [Methods](20261217_peakflow_suite/methods.md) | Check the screened alternatives against measured storm discharge and sediment. Keep the candidate branches separate. |

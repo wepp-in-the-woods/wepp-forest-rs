@@ -71,37 +71,25 @@ and five sediment classes. Upgrade the watershed reader before generating
 new passes. Readers limited to 2.1 reject them. Daily balance writes HBP
 2.0. See the [format and timing limits](run-files/v1/watershed.md#source-timing).
 
-Watersheds with paired HBP 2.1 or 2.2 events automatically route channel
-sediment on the 600-second water grid, with [deposition and remobilization](work-packages/20261215_channel_sediment_storage/package.md)
-enabled for both text and Parquet. Suspended mass stays with water remaining
-in the reach. Deposits and suspension persist separately by reach, original
-source and class within a run. Both start empty. Fresh
-substrate remains erodible. Channel files stay at 99.1.
+Watersheds with paired HBP 2.1 or 2.2 events use **R3 channel sediment
+exchange** by default for text and Parquet. Each 600-second water interval
+has two sediment updates at the same mean flow. Shear controls pickup of
+loose deposits. Fresh erosion draws on a finite substrate reserve. Loose
+and suspended stocks start empty and carry across years by reach, source
+and particle class. Run preceding years to build up the bed.
 
-To tune exchange, put both dimensionless values in the watershed run file.
-Omitting this table gives the following defaults.
+See [channel parameterization](usersum/channel-parameterization.md) for the
+99.1 channel fields, optional `[inputs.channel_sediment]` and
+`[inputs.r3_response]` settings and a wet-year balance check. Existing
+interval run files use R3 even when both input tables are absent. To save
+the bed ledger, select `storage` under `[outputs.channel_sediment]`.
+Standard Parquet tables retain separate fresh detachment and sediment yield.
 
-```toml
-[inputs.channel_sediment]
-settling_factor = 1.0
-remobilization_share = 1.0
-```
-
-The first scales effective settling area and must be nonnegative. The second
-is the fraction of the excess-shear budget available to loose deposits
-before fresh erosion, from 0 to 1. The defaults are the original uncalibrated
-assumptions. See the [Blackwood sensitivity study](work-packages/20261215_channel_sediment_storage/calibration/README.md)
-before applying site-specific values.
-
-HBP 2.0 and Forest SRC3 events use daily sediment routing. The existing
-`--sediment daily` comparison still selects the historical solver. The
-`hourly` and `runoff` comparisons both use persistent storage and allocate
-incoming loads by recorded class arrival and water volume, respectively.
-Older paired 2.1 events have only hourly total mass and daily class proportions.
-Select any of the three CSV reports under `[outputs.channel_sediment]`
-for text or Parquet interval runs. All three are optional. Omit both
-channel sediment tables for daily routing. Parquet keeps its existing schemas and reports fresh
-detachment separately from total sediment yield. Its tables omit the bed ledger.
+The `hourly` and `runoff` comparisons use R3 with incoming loads allocated
+by recorded arrival and water volume, respectively. Older paired 2.1 passes
+have only hourly total mass and daily class proportions. HBP 2.0, Forest
+SRC3 and `--sediment daily` use daily routing. Omit the three interval
+tables for these runs.
 
 For the Forest SRC3 layout, select `--forest-sources` when writing.
 This stores separate storm and return-flow components. It

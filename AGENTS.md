@@ -6,6 +6,14 @@ Land working translations even while their callers are under construction. Descr
 
 Build with Cargo. The sample and the side-by-side replay command are in README.md.
 
+## Interval channel sediment
+
+R3 is the default in `src/channel_r3.rs`. See [channel parameterization](docs/usersum/channel-parameterization.md)
+and the [Blackwood replay](docs/work-packages/20261217_default_r3/package.md).
+Keep the two sediment updates on one accepted MC4 water interval. Check
+source and class balances, remaining substrate and the connected storm.
+Keep the full Blackwood histories manual.
+
 ## Subhourly hillslope diagnostics
 
 For the default rolling five-minute direct peak, see the [output fields](docs/user-guide.md#five-minute-hillslope-peaks)

@@ -56,6 +56,9 @@ fn reject_legacy_wrong_role_typos_and_invalid_ids() {
         WS.replace("sediment_budget.csv", "C:\\code.csv"),
         WS.replace("budget =", "enabled ="),
         WS.replace("remobilization_share", "release"),
+        format!("{WS}\n[inputs.r3_response]\nonset_ratio=0"),
+        format!("{WS}\n[inputs.r3_response]\npickup_limit_ratio=nan"),
+        format!("{WS}\n[inputs.r3_response]\nunknown=1"),
     ] {
         fs::write(&path, &text).unwrap();
         assert!(Watershed::read(&path).is_err(), "{text}");
@@ -202,6 +205,52 @@ fn connected_storm_reports_are_optional_and_do_not_change_routing() {
         "prior"
     );
     assert!(!dir.join("existing/interchange").exists());
+    // Exercise the user guide's input and output fragments as written.
+    let guide = include_str!("../docs/usersum/channel-parameterization.md");
+    let tables = guide
+        .split("```toml\n")
+        .skip(1)
+        .map(|part| part.split_once("```").unwrap().0)
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mobile = format!(
+        "{WS}\n[inputs.r3_response]\nloose_critical_ratio=0.0\nonset_ratio=0.25\npickup_limit_ratio=4.0\nsettling_exponent=4.0"
+    );
+    for (name, deck) in [
+        ("neutral", format!("{quiet}\n{tables}")),
+        ("mobile", mobile),
+    ] {
+        fs::write(dir.join(ws), deck).unwrap();
+        success(dir, &["watershed", ws, name]);
+        let ledger = fs::read(dir.join(name).join("bed_storage.csv")).unwrap();
+        assert_eq!(
+            ledger == fs::read(first.join("bed_storage.csv")).unwrap(),
+            name == "neutral"
+        );
+    }
+    fs::write(
+        dir.join(ws),
+        format!("{quiet}\n[inputs.r3_response]\nonset_ratio=0.5"),
+    )
+    .unwrap();
+    let result = invoke(
+        dir,
+        &["watershed", ws, "daily-response", "--sediment", "daily"],
+    );
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("r3_response"));
+    let channel = base.join("pw0.chn");
+    let original = fs::read_to_string(&channel).unwrap();
+    fs::write(&channel, original.replace(" 19.0 ", " 0.0 ")).unwrap();
+    fs::write(
+        dir.join(ws),
+        format!("{WS}\n[inputs.r3_response]\nsettling_exponent=2.0"),
+    )
+    .unwrap();
+    let result = invoke(dir, &["watershed", ws, "zero-critical"]);
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("positive finite onset in channel 1"));
+    fs::write(&channel, original).unwrap();
     fs::write(dir.join(hill), HILL.replace("hourly", "daily")).unwrap();
     success(dir, &["hillslopes", "daily", hill]);
     assert_eq!(

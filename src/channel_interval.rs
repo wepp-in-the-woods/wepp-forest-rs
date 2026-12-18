@@ -102,6 +102,10 @@ impl<const C: usize> Exchange<C> {
         // Each of the ten segments can have two exchange phases. Allow
         // roundoff in the flux differences, conversions and daily sums.
         let tolerance = (steps + 10 * 2 * 8) as f64 * f64::EPSILON * left.max(right);
+        // Near underflow a relative tolerance can itself round to zero.
+        // Bound the split, scaling and accumulation roundoff by eight
+        // binary64 spacings per exchange update at zero.
+        let tolerance = tolerance.max((steps * storage::UPDATES * 8) as f64 * f64::from_bits(1));
         if !(left.is_finite()
             && right.is_finite()
             && input >= 0.
@@ -195,6 +199,7 @@ pub(super) fn route(
                         bed,
                         i,
                         local,
+                        sides,
                         grid.storage[i],
                         parents,
                         g,
@@ -573,6 +578,15 @@ mod tests {
     }
 
     #[test]
+    fn exchange_bounds_roundoff_when_relative_tolerance_underflows() {
+        let e = Exchange::<5>::default();
+        let bound = (storage::UPDATES * 8) as u64;
+        for n in [bound - 1, bound, bound + 1] {
+            assert_eq!(e.check(0, f64::from_bits(n), 0., 1).is_ok(), n <= bound);
+        }
+    }
+
+    #[test]
     fn exchange_cannot_balance_a_missing_class_against_another() {
         let mut e: Exchange = Exchange::default();
         e.add(0, 1.);
@@ -646,10 +660,13 @@ mod tests {
             };
             let (_, particles) = super::super::tests::matched_water_fixture();
             let mut bed = Bed::new(900., 0.0001, 0., 2.3);
-            let mut stock = Inventory::new(wepp_forest_rs::runfile::ExchangeParameters {
-                settling: 1.,
-                release_share: 1.,
-            });
+            let mut stock = Inventory::new(
+                wepp_forest_rs::runfile::ExchangeParameters {
+                    settling: 1.,
+                    release_share: 1.,
+                },
+                Default::default(),
+            );
             let mut samples = Vec::new();
             for day in 0..2 {
                 let mut rows = Box::new([[0.; 6]; N]);

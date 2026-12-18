@@ -17,6 +17,8 @@ use wepp_forest_rs::continuous::channel_water::{
 };
 const N: usize = 144;
 const DT: f32 = 600.;
+// Forest's rounded conversion for chntcr from Pa to lbf/ft².
+const CHANNEL_PSF_PER_PA: f64 = 0.021;
 
 #[path = "channel_interval.rs"]
 mod interval;
@@ -886,7 +888,7 @@ impl Job<'_> {
                 weights,
                 &parents,
                 &state.geometry,
-                section.chntcr * 0.021,
+                section.chntcr * CHANNEL_PSF_PER_PA,
                 section.chnnbr,
                 &state.particles,
                 &mut state.bed,
@@ -903,7 +905,7 @@ impl Job<'_> {
                     incoming_classes,
                     volume,
                     peak,
-                    section.chntcr * 0.021,
+                    section.chntcr * CHANNEL_PSF_PER_PA,
                     section.chnnbr,
                     &state.particles,
                     &mut state.bed,
@@ -1152,11 +1154,26 @@ pub fn run(
         i.snow.as_ref(),
         i.frost.as_deref(),
     )?;
-    if !mode.stores_bed() && (reports.requested() || i.channel_sediment.is_some()) {
+    if !mode.stores_bed()
+        && (reports.requested() || i.channel_sediment.is_some() || i.r3_response.is_some())
+    {
         return Err(
-            "channel_sediment parameters and reports require interval sediment with hourly passes"
+            "channel_sediment reports and inputs, including r3_response, require interval sediment with hourly passes"
                 .into(),
         );
+    }
+    let response = i.r3_response.unwrap_or_default();
+    if response.active() {
+        for (index, section) in params.channels.iter().enumerate() {
+            let onset = section.chntcr * CHANNEL_PSF_PER_PA * response.onset_ratio;
+            if !onset.is_finite() || onset <= 0. {
+                return Err(format!(
+                    "inputs.r3_response requires a positive finite onset in channel {}",
+                    index + 1
+                )
+                .into());
+            }
+        }
     }
     let exchange = mode
         .stores_bed()
@@ -1222,7 +1239,7 @@ pub fn run(
             water,
             particles,
             bed,
-            loose: exchange.map(interval::Inventory::new),
+            loose: exchange.map(|p| interval::Inventory::new(p, response)),
             reach: Reach {
                 interval: (mode != SedimentMode::Daily).then(Box::default),
                 sampling,
