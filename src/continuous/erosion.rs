@@ -686,6 +686,45 @@ mod hourly_tests {
     }
 
     #[test]
+    fn cedar_298_1993_deposition_cannot_create_sediment() {
+        // Rust 122577e, Cedar 1/8 conductivity, Kcb 1.00, OFE 3,
+        // 1993 day 341 hour 19. Same profile as the 1990 test.
+        let mut hour = DirectWave1ContinuityInputs {
+            peakro_m_s: 8.057389067062104e-8,
+            runoff_depth_m: 0.0002900660037994385,
+            width_m: 0.1695585548877716,
+            kradjf: 0.03,
+            tcadjf: 1.0000000004172325,
+            detinr_kg_s_m2: 1.4417345091885403e-10,
+            shrsol_pa: 0.032486159631799856,
+            tcend_kg_s_m: 1.3375806921273268e-6,
+            ktrato: 0.0032008892103700276,
+            beta: 0.5,
+            surface_frozen: false,
+            theta_suppressed: false,
+            ..cedar_298_hour()
+        };
+        // Restore the exact interrill class shares recorded for this hour.
+        hour.enrichment.as_mut().unwrap().fidel = [
+            0.03640000015497208,
+            0.18099998235702514,
+            0.2520000010728836,
+            0.3297276730813972,
+            0.200872343333722,
+        ];
+        let result = compute_direct_wave1_continuity_quantum(&hour, true).unwrap();
+        // No upstream supply or above-critical shear. All exported mass
+        // must have entered as interrill input over this hour.
+        let supply = hour.detinr_kg_s_m2 * hour.effdrr_s * hour.slplen_m;
+        assert!(result.exported_sediment_kg_m > 0.);
+        let fractions = result.exit_class_fractions.unwrap();
+        for (input, output) in hour.enrichment.unwrap().fidel.into_iter().zip(fractions) {
+            assert!((0.0..=supply * input).contains(&(result.exported_sediment_kg_m * output)));
+        }
+        assert!((fractions.iter().sum::<f64>() - 1.).abs() <= 5. * f64::EPSILON);
+    }
+
+    #[test]
     fn cedar_298_keeps_positive_transport_and_source_free_balance() {
         let mut hour = cedar_298_hour();
         let old = WB11_ZERO_THRESHOLD;

@@ -32,7 +32,7 @@ Place the following paths under `[inputs]`. Resolve relative input paths against
 
 | Key | File and behavior |
 | --- | --- |
-| `management` | Required `.man`. Management must match the modeled planes. |
+| `management` | Required `.man`. Management must match the modeled planes. Every cropland scenario needs a finite, positive maximum plant height (HMAX, metres, eighth value of the growth record). The solver checks single precision before growth or harvest. |
 | `slope` | Required `.slp`. Geometry and slope profiles. |
 | `climate` | Required CLIGEN `.cli`. |
 | `soil` | Required `.sol`. Includes soil version and conductivity controls. |

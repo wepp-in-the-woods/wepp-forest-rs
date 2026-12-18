@@ -1,5 +1,5 @@
 use openwepp_climate_runtime_adapter::{SharedClimateDailyForcing, build_climate_runtime_request};
-use openwepp_input_contract::parsers::{climate, management, slope, soil};
+use openwepp_input_contract::parsers::{climate, slope, soil};
 use std::{env, error::Error, fs, path::Path, process::ExitCode};
 mod channel;
 mod channel_capacity;
@@ -262,8 +262,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                     ..Default::default()
                 },
             )?;
-            let management =
-                management::parse_management_from_path(man, management::ParseMode::Compatibility)?;
+            let management = wepp_forest_rs::continuous::read_management(Path::new(man))?;
             println!(
                 "slope_ofes={} climate_days={} soil_profiles={} management_ofes={}",
                 slope.ofe_count,
