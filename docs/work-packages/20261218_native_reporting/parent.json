@@ -1,0 +1,124 @@
+{
+  "capabilities": {
+    "run_file_format": "toml",
+    "run_file_version": 1,
+    "run_file_schemas": {
+      "hillslope": "wepp-forest-hillslope-runfile-v1",
+      "watershed": "wepp-forest-watershed-runfile-v1"
+    },
+    "hillslopes_threads_max": 16,
+    "hillslopes_progress": "jsonl-v1",
+    "hillslopes_attempt_all": true,
+    "mofe_supported": true,
+    "wq_supported": true,
+    "wq_daily_schema": "wepp-forest-wq-daily-v2",
+    "single_user_defined_inputs_supported": false,
+    "hbp_supported": true,
+    "hbp_schema_major": 2,
+    "hbp_schema_minor": 2,
+    "hbp_pass_family": "H*.hbp",
+    "hbp_calendar_policy": "wepp-gregorian-v1"
+  },
+  "rows_fields_arrow_sha256": {
+    "H.ebe.parquet": [
+      1,
+      20,
+      "0eb1050732c8db900aec6f9ce17443ce1f16ad2c6ff31d7dd946c8ef77e7d4a6"
+    ],
+    "H.element.parquet": [
+      24,
+      30,
+      "948d610ce4274f92676c47d858dd046dd4b6075be3f239c806db194fadb166cc"
+    ],
+    "H.loss.parquet": [
+      5,
+      11,
+      "8a0bfa17d48c968e6fa3a63643841be9c63b76fe75c77f8d74fdea35347304b6"
+    ],
+    "H.pass.parquet": [
+      365,
+      32,
+      "ba72520e48168d2dd49411bc6a818d021e7af8e8c5257fc81c50732af5e1cf82"
+    ],
+    "H.peak.parquet": [
+      365,
+      7,
+      "f3f23c4ec71ece0494fcee9d0ac277bf647b02e026f1171fcc48d0010f7d2fe4"
+    ],
+    "H.soil.parquet": [
+      365,
+      21,
+      "edb1ec1c99eec2e13588f5138ee5cd69dbd616108f31efc0daac55e84e721000"
+    ],
+    "H.wat.parquet": [
+      365,
+      32,
+      "06487ca3349c4756d5ab80776db6f21408e58321fc9b810ba027d271efef6254"
+    ],
+    "chan.out.parquet": [
+      365,
+      10,
+      "ac26edd323ea59a4cd6ccd6e968d8eb8e537d9edbc8a4023d27e3ec00c2e581f"
+    ],
+    "chanwb.parquet": [
+      365,
+      14,
+      "862ea0a9f7bfb67d66b277e525de6351a0ae295c240e0183b5e6bba7f599b77e"
+    ],
+    "chnwb.parquet": [
+      365,
+      29,
+      "feea2028c1d54d6e62b4672e8676f1b8e42260be11346b37a08699295ea6a09b"
+    ],
+    "ebe_pw0.parquet": [
+      365,
+      15,
+      "63f49c68fe1e028f68881e6a93624130a2f9ff2c1003f3a64e92fb88f42b2352"
+    ],
+    "loss_pw0.all_years.chn.parquet": [
+      1,
+      12,
+      "8d98ba3cb5ba59dfb7b72814b6d811f05b62617b294d553ea5d963d4c0d90d8e"
+    ],
+    "loss_pw0.all_years.class_data.parquet": [
+      5,
+      9,
+      "996fa2f16affe8a443b543b001d3b8949a4b1279a42081e061dfa97ffd01e99c"
+    ],
+    "loss_pw0.all_years.hill.parquet": [
+      1,
+      13,
+      "6d44267e881572fd049ccbc5c1cc97e1e3a46c95223371d204e93cc2a637613f"
+    ],
+    "loss_pw0.all_years.out.parquet": [
+      9,
+      4,
+      "aed563b25d4e9ac8e8360538b968841aa00c6c5a27fc974525188beb61fc878e"
+    ],
+    "loss_pw0.chn.parquet": [
+      1,
+      12,
+      "9a5f14f7d0c30b4102ea2a4228a9517e20bc365c00a3ed407cf0498db8e2a664"
+    ],
+    "loss_pw0.class_data.parquet": [
+      5,
+      8,
+      "b63e052caf1ea60fe0f5af63d95eb480e55164a6a53fa29ca895400c273357ae"
+    ],
+    "loss_pw0.hill.parquet": [
+      1,
+      12,
+      "e32c341b13963231b5ef9b142f35321de1f5aef3b8099221e165327c107413b6"
+    ],
+    "loss_pw0.out.parquet": [
+      11,
+      3,
+      "6084f0367835efcbd58c14f7dd856e82d86626feb62592f4ce3b589483ed87e9"
+    ],
+    "soil_pw0.parquet": [
+      365,
+      21,
+      "d7758b3b3274e982beb794eb0ea9665150d8772848e57064fb2934137637c94f"
+    ]
+  }
+}
