@@ -6,6 +6,28 @@ Land working translations even while their callers are under construction. Descr
 
 Build with Cargo. The sample and the side-by-side replay command are in README.md.
 
+## Command-line arguments and run files
+
+A saved deck and its inputs should reproduce a run on the same model
+revision without needing the original command history. Put every setting
+that determines model behavior or scientific outputs in the appropriate
+[run file](docs/run-files/v1/README.md). This includes process choices,
+time steps, routing, diagnostic comparisons and requested reports.
+Do not add flags or positional overrides for these settings.
+
+Use positional arguments to select the command and supply file paths.
+Reserve flags for operational controls such as help, version or logging
+that leave the scientific results unchanged. Existing commands with
+model flags are legacy interfaces. When migrating one, update its
+callers, examples and replay instructions together.
+
+Define defaults and validation in the run-file reader. Test omitted,
+explicit and invalid values and replay a real deck to verify that
+equivalent settings reproduce the same results. For example,
+[short-storm comparisons](docs/short-storms.md) take only run-file
+paths. The watershed `[short_storm]` table selects the refined step,
+spacing check and output directory.
+
 ## Interval channel sediment
 
 R3 is the default in `src/channel_r3.rs`. See [channel parameterization](docs/usersum/channel-parameterization.md)

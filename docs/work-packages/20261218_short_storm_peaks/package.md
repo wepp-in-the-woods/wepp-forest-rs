@@ -249,3 +249,35 @@ WEPP_FOREST_TEST_BIN="$PWD/target/debug/wepp-forest-rs" python3 -B -m unittest d
 
 34 focused checks, 572 workspace tests with four ignored and 42 Python
 tests passed. Counts overlap. The large peakflow campaigns were excluded.
+
+### Run file reproducibility
+
+From 4ced8f9b63257a89e4d34a5890791dfb998c9a38 the watershed
+[`short_storm` table](../../run-files/v1/watershed.md#short-storm-comparisons)
+owns the comparison settings. Preserve this file with the hillslope
+inputs. The launcher takes only file paths and reads the settings through
+the control build's Rust parser. The ordinary watershed command accepts
+the table and keeps its existing 600 s routing. The next scientific
+check remains a mapped watershed with synchronized observations.
+
+For the 540 s onset, run [the spacing replay](spacing.py) with the
+10 s step. All 365 days of the 600 s, 10 s and doubled-limit directories,
+including arrivals and water and sediment outputs, matched the earlier
+5231383 study byte for byte. Both comparison CSVs matched too. The
+run log records the new source, build keys, settings and timings.
+Omitting the table and launching from outside the checkout produced
+the same two-grid comparison in the default directory beside the
+watershed file. A repeated run refused to replace that directory.
+An unsupported 11 s step failed before simulation.
+
+The [replay above](#replay) with step reporting reproduced changes.csv
+byte for byte. With `seconds = 30`, `check_spacing = false` and an
+absolute output path containing spaces, both grid directories and
+comparison.csv matched the dfe3084 replay of the same pulse. Neither
+two-grid case created a spacing report. The production connected storm
+test also compared Parquet output with the diagnostic table enabled.
+
+At 4ced8f9 the workspace passed 573 tests with four ignored. All 46
+Python tool tests passed, including rejection of the former overrides.
+The focused run-file, clock and subhourly tests overlap those totals.
+The release executable rebuilt with Cargo. No large campaign was run.
