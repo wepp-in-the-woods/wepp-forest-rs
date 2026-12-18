@@ -269,3 +269,49 @@ fn connected_storm_reports_are_optional_and_do_not_change_routing() {
     success(dir, &["hillslopes", "no-pass", hill]);
     assert!(!dir.join("no-pass/H1.hbp").exists());
 }
+
+#[test]
+fn cropland_height_is_checked_at_input_precision_before_simulation() {
+    let tmp = tempfile::tempdir().unwrap();
+    let file = tmp.path().join("crop.man");
+    let control = include_str!("../examples/delicate-game/p1.man");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for (value, valid) in [
+        ("-1", false),
+        ("-1e-45", false),
+        ("0", false),
+        ("1e-50", false),
+        ("1e-45", true),
+        ("1", true),
+        ("1e40", false),
+    ] {
+        fs::write(
+            &file,
+            control.replacen("0.42000 0.30000", &format!("0.42000 {value}"), 1),
+        )
+        .unwrap();
+        let result = invoke(
+            root,
+            &[
+                "inputs",
+                "examples/delicate-game/p1.slp",
+                "examples/run-files/p1.cli",
+                "examples/delicate-game/p1.sol",
+                file.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(
+            result.status.success(),
+            valid,
+            "{value}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        if !valid {
+            let message = String::from_utf8_lossy(&result.stderr);
+            assert!(
+                message.contains("maximum height") && message.contains("Tah_2823"),
+                "{message}"
+            );
+        }
+    }
+}

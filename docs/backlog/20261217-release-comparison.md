@@ -1,6 +1,6 @@
 # Follow-up to the 1.0.0 comparison
 
-**Deferred by the release owner on December 17, 2026.** Start a separate campaign after the [1.0.0 report](../release-notes/wepp_forest_rs_261215/README.md) lands on `main`. The report describes the historical executables. Test the current source before deciding which changes it needs.
+**Promoted and evaluated.** The [follow-up package](../work-packages/20261217_defects_100/package.md) records the Rust fixes and results for all five questions. The [1.0.0 report](../release-notes/wepp_forest_rs_261215/README.md) describes the historical executables.
 
 | Question | Starting evidence | First check for the follow-up |
 | --- | --- | --- |

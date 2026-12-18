@@ -243,6 +243,25 @@ struct Daily {
     water: [f32; 13],
 }
 
+/// Forest INFILE checks HMAX before computing the cutting height fraction.
+/// Check the value in the precision consumed by growth and harvest, including
+/// crops used only as initial residue or in later rotations.
+pub fn read_management(path: &Path) -> Result<ManagementParseOutput, Box<dyn Error>> {
+    let management = parse_management_from_path(path, ParseMode::Compatibility)?;
+    for (index, scenario) in management.registries.plants.iter().enumerate() {
+        if let PlantScenarioData::Cropland(crop) = &scenario.data {
+            let height = crop.growth_line[7] as f32;
+            if !height.is_finite() || height <= 0. {
+                return Err(format!(
+                    "{}: crop {} ({}) maximum height HMAX must be finite and positive in metres, got {}",
+                    path.display(), index + 1, scenario.meta.name, crop.growth_line[7],
+                ).into());
+            }
+        }
+    }
+    Ok(management)
+}
+
 /// Read the positional input-file block after the output prompts. Output names
 /// and extensions are arbitrary in a WEPP deck.
 pub fn run(
@@ -381,7 +400,7 @@ fn simulate(
             ..Default::default()
         },
     )?;
-    let mg = parse_management_from_path(dir.join(&i.management), ParseMode::Compatibility)?;
+    let mg = read_management(&dir.join(&i.management))?;
     if mg.topology_count != slope.ofes.len() || profile.ofes.len() != slope.ofes.len() || years == 0
     {
         return Err("management rotation does not cover this hillslope run".into());
@@ -1620,7 +1639,14 @@ fn simulate(
                     } else {
                         partition.as_ref().unwrap().soil[hour] + transfer.hourly_volume[hour] / area
                     };
-                    deep += column.percolate(hour_input);
+                    deep += column.percolate(hour_input).map_err(|e| {
+                        format!(
+                            "{} day {julian} OFE {} hour {}: {e}",
+                            d.year,
+                            index + 1,
+                            hour + 1
+                        )
+                    })?;
                 } else {
                     deep = column.percolate_daily(daily_fin);
                 }

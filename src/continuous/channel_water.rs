@@ -163,7 +163,7 @@ impl Inputs {
                 ..Default::default()
             },
         )?;
-        let mg = parse_management_from_path(dir.join(man), ParseMode::Compatibility)?;
+        let mg = super::read_management(&dir.join(man))?;
         let mut yearly_ids = vec![0; mg.topology_count];
         for slot in &mg.schedule.slots {
             let [id] = slot.yearly_refs.as_slice() else {
@@ -787,7 +787,10 @@ impl Water {
                 fin += input - exchange_m3[i] / area;
             }
             let fin = fin as f32;
-            deep += self.column.percolate(fin);
+            deep += self
+                .column
+                .percolate(fin)
+                .map_err(|e| format!("{} day {j} channel hour {h}: {e}", d.year))?;
             if h == 24 {
                 (ep, es) = self.plant.evaporation(
                     d,

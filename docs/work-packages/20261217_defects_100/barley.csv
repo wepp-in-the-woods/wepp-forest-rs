@@ -1,0 +1,10 @@
+height_m,program,status,days,runoff_mm,day349_mm
+1,beta,0,365,4.78860652,4.7779
+1,parent,0,365,3.1936673,1.1418462
+1,fixed,0,365,3.1936673,1.1418462
+0,beta,0,0,,
+0,parent,0,365,0.0,0.0
+0,fixed,1,0,,
+-1,beta,0,0,,
+-1,parent,1,346,,
+-1,fixed,1,0,,
