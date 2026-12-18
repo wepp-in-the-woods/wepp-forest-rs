@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Verified in Rust | [Daily hillslope WQ](20261218_water_quality/package.md) | Qualify consumers against the [native schema](../run-files/v1/water-quality.md) before release. |
 | Verified in Rust | [Channel routing minimum](20261218_channel_routing_minimum/package.md) · [Paired replay](20261218_channel_routing_minimum/methods.md) | Check measured depth and discharge on genuinely low grades. |
 | Historical comparison | [Channel geometry](20261218_channel_geometry/package.md) · [Manual replay](20261218_channel_geometry/methods.md) | Flag erased means upstream and seek junction and water-surface surveys before selecting replacement grades. |
 | Verified in Rust | [Production CLI and environment governance](20261218_production_cli/package.md) | Migrate external launchers before release, especially environment-only chemistry runs. |
