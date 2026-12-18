@@ -30,6 +30,13 @@ fn read(root: &Path, name: &str, n: usize) -> RecordBatch {
     let reader = ParquetRecordBatchReaderBuilder::try_new(File::open(path).unwrap()).unwrap();
     let schema = reader.schema().clone();
     assert_eq!(schema.metadata()["dataset_version"], "1.2");
+    assert_eq!(schema.metadata()["field_definitions_version"], "1");
+    for field in schema.fields() {
+        assert!(!field.metadata()["description"].is_empty());
+        if field.data_type() == &arrow_schema::DataType::Float64 && field.name() != "value" {
+            assert!(!field.metadata()["units"].is_empty());
+        }
+    }
     assert!(schema.fields.iter().all(|f| f.is_nullable()));
     let mut batches = reader.with_batch_size(n.max(1)).build().unwrap();
     let batch = batches
@@ -109,6 +116,11 @@ fn dry_hills_combine_by_id_without_padding_or_empty_schema_loss() {
     }
     assert!((values(&wat, "SoilWaterTotal")[0] - 71.02).abs() < 0.005);
     assert!((values(&wat, "Snow-Water")[0] - 4.30).abs() < 0.005);
+    run(dir, &["totalwatsed3", "output"]);
+    let total = read(dir, "totalwatsed3", 1095);
+    assert!(values(&total, "Runoff").iter().all(|v| *v == 0.));
+    assert!(values(&total, "sed_vol_conc").iter().all(|v| *v == 0.));
+    assert_eq!(col::<Float64Array>(&total, "QRain").null_count(), 1023);
     let empty = read(dir, "H.ebe", 0);
     assert_eq!(
         empty
@@ -418,7 +430,7 @@ source_sampling = "interval_average"
             .field_with_name(fraction)
             .unwrap()
             .metadata()["units"],
-        ""
+        "frac"
     );
     assert_eq!(
         values(&classes, fraction),
@@ -1255,7 +1267,7 @@ fn hard_link_collision_rolls_back_only_current_additions() {
     fs::remove_file(&collision).unwrap();
     batch_events(dir, &[&hill], "2", true);
     assert_eq!(fs::read_to_string(unrelated).unwrap(), "keep");
-    assert_eq!(fs::read_dir(&tables).unwrap().count(), 9);
+    assert_eq!(fs::read_dir(&tables).unwrap().count(), 11);
 }
 
 #[test]

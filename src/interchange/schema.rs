@@ -1,17 +1,17 @@
 // WEPPpy 32d8efa3, wepppy/wepp/interchange/*_interchange.py SCHEMA declarations.
-// Order, spelling and metadata (including legacy unit labels) are contractual.
+// Preserve field order and spelling. Field definition revision 1 corrects legacy units.
 use super::*;
 
-table! { Wat, "H.wat.parquet",
-    wepp_id: i32 => "wepp_id", "", "";
-    ofe_id: i16 => "ofe_id", "", "";
-    year: i16 => "year", "", "";
+table! { #[cfg_attr(test, derive(Default))] Wat, "H.wat.parquet",
+    wepp_id: i32 => "wepp_id", "", "Native WEPP hillslope identifier";
+    ofe_id: i16 => "ofe_id", "", "One-based overland flow element in flow order";
+    year: i16 => "year", "", "Gregorian calendar year";
     sim_day_index: i32 => "sim_day_index", "", "1-indexed simulation day";
-    julian: i16 => "julian", "", "";
-    month: i8 => "month", "", "";
-    day_of_month: i8 => "day_of_month", "", "";
-    water_year: i16 => "water_year", "", "";
-    ofe: i16 => "OFE", "", "";
+    julian: i16 => "julian", "", "One-based day of year";
+    month: i8 => "month", "", "Calendar month";
+    day_of_month: i8 => "day_of_month", "", "Calendar day of month";
+    water_year: i16 => "water_year", "", "Year ending September 30";
+    ofe: i16 => "OFE", "", "Alias of ofe_id";
     p: f64 => "P", "mm", "Precipitation";
     rm: f64 => "RM", "mm", "Rainfall+Irrigation+Snowmelt";
     q: f64 => "Q", "mm", "Producer-normalized cumulative runoff; terminal Q is physical whole-hillslope depth for supported hillslope writers; do not area-scale terminal Q again";
@@ -38,70 +38,70 @@ table! { Wat, "H.wat.parquet",
 }
 
 table! { Soil, "H.soil.parquet",
-    wepp_id: i32 => "wepp_id", "", "";
-    ofe_id: i16 => "ofe_id", "", "";
-    year: i16 => "year", "", "";
+    wepp_id: i32 => "wepp_id", "", "Native WEPP hillslope identifier";
+    ofe_id: i16 => "ofe_id", "", "One-based overland flow element in flow order";
+    year: i16 => "year", "", "Gregorian calendar year";
     sim_day_index: i32 => "sim_day_index", "", "1-indexed simulation day";
-    julian: i16 => "julian", "", "";
-    month: i8 => "month", "", "";
-    day_of_month: i8 => "day_of_month", "", "";
-    water_year: i16 => "water_year", "", "";
-    ofe: i16 => "OFE", "", "";
+    julian: i16 => "julian", "", "One-based day of year";
+    month: i8 => "month", "", "Calendar month";
+    day_of_month: i8 => "day_of_month", "", "Calendar day of month";
+    water_year: i16 => "water_year", "", "Year ending September 30";
+    ofe: i16 => "OFE", "", "Alias of ofe_id";
     poros: f64 => "Poros", "%", "Soil porosity";
     keff: f64 => "Keff", "mm/hr", "Effective hydraulic conductivity";
     suct: f64 => "Suct", "mm", "Suction across wetting front";
     fc: f64 => "FC", "mm/mm", "Field capacity";
     wp: f64 => "WP", "mm/mm", "Wilting point";
     rough: f64 => "Rough", "mm", "Surface roughness";
-    ki: f64 => "Ki", "adjsmt", "Interrill erodibility adjustment factor";
-    kr: f64 => "Kr", "adjsmt", "Rill erodibility adjustment factor";
-    tauc: f64 => "Tauc", "adjsmt", "Critical shear stress adjustment factor";
-    saturation: f64 => "Saturation", "frac", "Saturation as fraction (10mm profile)";
-    tsw: f64 => "TSW", "mm", "Total soil water";
+    ki: f64 => "Ki", "frac", "Interrill erodibility adjustment factor";
+    kr: f64 => "Kr", "frac", "Rill erodibility adjustment factor";
+    tauc: f64 => "Tauc", "frac", "Critical shear stress adjustment factor";
+    saturation: f64 => "Saturation", "frac", "Saturation of the upper 100 mm";
+    tsw: f64 => "TSW", "mm", "Water in the upper 100 mm";
     tsmf: f64 => "TSMF", "frac", "True soil moisture fraction (full profile)";
 }
 
 table! { Element, "H.element.parquet",
-    wepp_id: i32 => "wepp_id", "", "";
-    ofe_id: i16 => "ofe_id", "", "";
-    year: i16 => "year", "", "";
-    julian: i16 => "julian", "", "";
-    month: i8 => "month", "", "";
-    day_of_month: i8 => "day_of_month", "", "";
-    water_year: i16 => "water_year", "", "";
-    ofe: i16 => "OFE", "", "";
-    precip: f64 => "Precip", "mm", "";
-    runoff: f64 => "Runoff", "mm", "";
+    wepp_id: i32 => "wepp_id", "", "Native WEPP hillslope identifier";
+    ofe_id: i16 => "ofe_id", "", "One-based overland flow element in flow order";
+    year: i16 => "year", "", "Gregorian calendar year";
+    julian: i16 => "julian", "", "One-based day of year";
+    month: i8 => "month", "", "Calendar month";
+    day_of_month: i8 => "day_of_month", "", "Calendar day of month";
+    water_year: i16 => "water_year", "", "Year ending September 30";
+    ofe: i16 => "OFE", "", "Alias of ofe_id";
+    precip: f64 => "Precip", "mm", "Event precipitation depth";
+    runoff: f64 => "Runoff", "mm", "Cumulative runoff depth at this OFE";
     effint: f64 => "EffInt", "mm/h", "Effective rainfall intensity";
     peakro: f64 => "PeakRO", "mm/h", "Peak runoff rate";
-    effdur: f64 => "EffDur", "h", "";
-    enrich: f64 => "Enrich", "", "Sediment enrichment ratio";
+    effdur: f64 => "EffDur", "h", "Effective runoff duration";
+    enrich: f64 => "Enrich", "unitless", "Sediment enrichment ratio";
     keff: f64 => "Keff", "mm/h", "Effective hydraulic conductivity";
-    sm: f64 => "Sm", "mm", "";
-    leafarea: f64 => "LeafArea", "", "Leaf area index";
+    sm: f64 => "Sm", "mm", "Unfrozen soil profile water depth";
+    leafarea: f64 => "LeafArea", "m^2/m^2", "Leaf area index";
     canhgt: f64 => "CanHgt", "m", "Canopy height";
     cancov: f64 => "Cancov", "%", "Canopy cover";
     intcov: f64 => "IntCov", "%", "Interrill cover";
     rilcov: f64 => "RilCov", "%", "Rill cover";
-    livbio: f64 => "LivBio", "kg/m^2", "";
-    deadbio: f64 => "DeadBio", "kg/m^2", "";
-    ki: f64 => "Ki", "kg s/m^4", "Interrill erodibility";
-    kr: f64 => "Kr", "s/m", "Rill erodibility";
-    tcrit: f64 => "Tcrit", "", "";
-    rilwid: f64 => "RilWid", "m", "";
-    sedleave: f64 => "SedLeave", "kg/m", "";
-    qrain: f64 => "QRain", "mm", "";
-    qsnow: f64 => "QSnow", "mm", "";
+    livbio: f64 => "LivBio", "kg/m^2", "Live biomass per ground area";
+    deadbio: f64 => "DeadBio", "kg/m^2", "Dead biomass per ground area";
+    ki: f64 => "Ki", "10^6 kg s/m^4", "Interrill erodibility";
+    kr: f64 => "Kr", "10^-3 s/m", "Rill erodibility";
+    tcrit: f64 => "Tcrit", "Pa", "Adjusted critical shear stress";
+    rilwid: f64 => "RilWid", "m", "Rill width";
+    sedleave: f64 => "SedLeave", "kg/m", "Sediment leaving the OFE per unit width";
+    qrain: f64 => "QRain", "mm", "Rain component of OFE runoff";
+    qsnow: f64 => "QSnow", "mm", "Melt component of OFE runoff";
 }
 
 table! { Event, "H.ebe.parquet",
-    wepp_id: i32 => "wepp_id", "", "";
-    year: i16 => "year", "", "";
+    wepp_id: i32 => "wepp_id", "", "Native WEPP hillslope identifier";
+    year: i16 => "year", "", "Gregorian calendar year";
     sim_day_index: i32 => "sim_day_index", "", "1-indexed simulation day";
-    month: i8 => "month", "", "";
-    day_of_month: i8 => "day_of_month", "", "";
-    julian: i16 => "julian", "", "";
-    water_year: i16 => "water_year", "", "";
+    month: i8 => "month", "", "Calendar month";
+    day_of_month: i8 => "day_of_month", "", "Calendar day of month";
+    julian: i16 => "julian", "", "One-based day of year";
+    water_year: i16 => "water_year", "", "Year ending September 30";
     precip: f64 => "Precip", "mm", "Storm precipitation depth";
     runoff: f64 => "Runoff", "mm", "Runoff depth scaled by effective flow length";
     ir_det: f64 => "IR-det", "kg/m^2", "Weighted interrill detachment over the hillslope";
@@ -112,58 +112,58 @@ table! { Event, "H.ebe.parquet",
     max_dep: f64 => "Max-dep", "kg/m^2", "Maximum sediment deposition across deposition regions";
     dep_point: f64 => "Dep-point", "m", "Location of maximum sediment deposition along hillslope";
     sed_del: f64 => "Sed.Del", "kg/m", "Storm sediment load per unit width at hillslope outlet";
-    er: f64 => "ER", "", "Specific surface enrichment ratio for event sediment";
+    er: f64 => "ER", "unitless", "Specific surface enrichment ratio for event sediment";
     det_len: Option<f64> => "Det-Len", "m", "Effective detachment flow length";
     dep_len: Option<f64> => "Dep-Len", "m", "Effective deposition flow length";
 }
 
 table! { Pass, "H.pass.parquet",
-    wepp_id: i32 => "wepp_id", "", "";
+    wepp_id: i32 => "wepp_id", "", "Native WEPP hillslope identifier";
     event: &'static str => "event", "", "Record type: EVENT, SUBEVENT, NO EVENT";
-    year: i16 => "year", "", "";
+    year: i16 => "year", "", "Gregorian calendar year";
     sim_day_index: i32 => "sim_day_index", "", "1-indexed simulation day since start year";
-    julian: i16 => "julian", "", "";
-    month: i8 => "month", "", "";
-    day_of_month: i8 => "day_of_month", "", "";
-    water_year: i16 => "water_year", "", "";
+    julian: i16 => "julian", "", "One-based day of year";
+    month: i8 => "month", "", "Calendar month";
+    day_of_month: i8 => "day_of_month", "", "Calendar day of month";
+    water_year: i16 => "water_year", "", "Year ending September 30";
     dur: f64 => "dur", "s", "Storm duration";
     tcs: f64 => "tcs", "h", "Overland flow time of concentration";
     oalpha: f64 => "oalpha", "unitless", "Overland flow alpha parameter";
-    runoff: f64 => "runoff", "m", "EVENT internal terminal runoff depth on producer effective-flow basis; use runvol for area aggregation";
-    runvol: f64 => "runvol", "m^3", "Threshold-filtered PASS surface runoff volume; not all physical WAT runoff";
-    sbrunf: f64 => "sbrunf", "m", "Terminal local subsurface depth when emitted by PASS event filtering";
-    sbrunv: f64 => "sbrunv", "m^3", "Exported terminal subsurface volume after PASS event filtering";
+    runoff: f64 => "runoff", "m", "EVENT terminal depth on the producer flow basis. Use runvol for area aggregation";
+    runvol: f64 => "runvol", "m^3", "Exported PASS surface volume including admitted submillimetre flow";
+    sbrunf: f64 => "sbrunf", "m", "Exported subsurface volume divided by total pass area";
+    sbrunv: f64 => "sbrunv", "m^3", "Exported terminal subsurface volume";
     drainq: f64 => "drainq", "m/day", "Drainage flux";
     drrunv: f64 => "drrunv", "m^3", "Tile Drainage volume";
     peakro: f64 => "peakro", "m^3/s", "Peak runoff rate";
     tdet: f64 => "tdet", "kg", "Total detachment";
-    tdep: f64 => "tdep", "kg", "Total deposition";
+    tdep: f64 => "tdep", "kg", "Total deposition, negative for Forest source passes";
     sedcon_1: f64 => "sedcon_1", "kg/m^3", "Sediment concentration 1";
     sedcon_2: f64 => "sedcon_2", "kg/m^3", "Sediment concentration 2";
     sedcon_3: f64 => "sedcon_3", "kg/m^3", "Sediment concentration 3";
     sedcon_4: f64 => "sedcon_4", "kg/m^3", "Sediment concentration 4";
     sedcon_5: f64 => "sedcon_5", "kg/m^3", "Sediment concentration 5";
-    clot: f64 => "clot", "m^3/s", "Clay sediment fraction (dimensionless); legacy m^3/s unit label is incorrect";
-    slot: f64 => "slot", "%", "Silt sediment fraction (dimensionless); legacy percent unit label is incorrect";
-    saot: f64 => "saot", "%", "Small aggregate sediment fraction (dimensionless); legacy percent unit label is incorrect";
-    laot: f64 => "laot", "%", "Large aggregate sediment fraction (dimensionless); legacy percent unit label is incorrect";
-    sdot: f64 => "sdot", "%", "Sand sediment fraction (dimensionless); legacy percent unit label is incorrect";
-    gwbfv: f64 => "gwbfv", "", "Daily groundwater baseflow volume in m^3; legacy machine-unit metadata absent";
-    gwdsv: f64 => "gwdsv", "", "Daily groundwater deep-seepage volume in m^3; legacy machine-unit metadata absent";
+    clot: f64 => "clot", "frac", "Clay sediment fraction";
+    slot: f64 => "slot", "frac", "Silt sediment fraction";
+    saot: f64 => "saot", "frac", "Small aggregate sediment fraction";
+    laot: f64 => "laot", "frac", "Large aggregate sediment fraction";
+    sdot: f64 => "sdot", "frac", "Sand sediment fraction";
+    gwbfv: f64 => "gwbfv", "m^3", "Daily groundwater baseflow volume";
+    gwdsv: f64 => "gwdsv", "m^3", "Daily groundwater deep-seepage volume";
 }
 
 table! { Loss, "H.loss.parquet",
-    wepp_id: i32 => "wepp_id", "", "";
-    class_id: i8 => "class_id", "", "";
+    wepp_id: i32 => "wepp_id", "", "Native WEPP hillslope identifier";
+    class_id: i8 => "class_id", "", "One-based particle class identifier";
     class: i8 => "Class", "", "Sediment particle size class";
-    diameter: f64 => "Diameter", "mm", "";
-    specific_gravity: f64 => "Specific Gravity", "", "";
-    sand: f64 => "% Sand", "%", "";
-    silt: f64 => "% Silt", "%", "";
-    clay: f64 => "% Clay", "%", "";
-    o_m: f64 => "% O.M.", "%", "";
-    sediment_fraction: f64 => "Sediment Fraction", "", "";
-    in_flow_exiting: f64 => "In Flow Exiting", "", "";
+    diameter: f64 => "Diameter", "mm", "Representative particle diameter";
+    specific_gravity: f64 => "Specific Gravity", "unitless", "Particle density relative to water";
+    sand: f64 => "% Sand", "%", "Sand content by mass";
+    silt: f64 => "% Silt", "%", "Silt content by mass";
+    clay: f64 => "% Clay", "%", "Clay content by mass";
+    o_m: f64 => "% O.M.", "%", "Organic matter content by mass";
+    sediment_fraction: f64 => "Sediment Fraction", "frac", "Class fraction of source sediment";
+    in_flow_exiting: f64 => "In Flow Exiting", "frac", "Class fraction of sediment exported over the simulation";
 }
 
 table! { WatershedEvent, "ebe_pw0.parquet",
@@ -246,26 +246,26 @@ table! { ChannelWater, "chnwb.parquet",
 }
 
 table! { ChannelSoil, "soil_pw0.parquet",
-    wepp_id: i32 => "wepp_id", "", "";
-    ofe_id: i16 => "ofe_id", "", "";
-    year: i16 => "year", "", "";
-    day: i16 => "day", "", "";
-    julian: i16 => "julian", "", "";
-    month: i8 => "month", "", "";
-    day_of_month: i8 => "day_of_month", "", "";
-    water_year: i16 => "water_year", "", "";
-    ofe: i16 => "OFE", "", "";
+    wepp_id: i32 => "wepp_id", "", "WEPP channel identifier";
+    ofe_id: i16 => "ofe_id", "", "Channel plane identifier";
+    year: i16 => "year", "", "Gregorian calendar year";
+    day: i16 => "day", "", "One-based day of year";
+    julian: i16 => "julian", "", "One-based day of year";
+    month: i8 => "month", "", "Calendar month";
+    day_of_month: i8 => "day_of_month", "", "Calendar day of month";
+    water_year: i16 => "water_year", "", "Year ending September 30";
+    ofe: i16 => "OFE", "", "Alias of ofe_id";
     poros: f64 => "Poros", "%", "Soil porosity";
     keff: f64 => "Keff", "mm/hr", "Effective hydraulic conductivity";
     suct: f64 => "Suct", "mm", "Suction across wetting front";
     fc: f64 => "FC", "mm/mm", "Field capacity";
     wp: f64 => "WP", "mm/mm", "Wilting point";
     rough: f64 => "Rough", "mm", "Surface roughness";
-    ki: Option<f64> => "Ki", "adjsmt", "Interrill erodibility adjustment factor";
-    kr: Option<f64> => "Kr", "adjsmt", "Rill erodibility adjustment factor";
-    tauc: Option<f64> => "Tauc", "adjsmt", "Critical shear stress adjustment factor";
+    ki: Option<f64> => "Ki", "frac", "Interrill erodibility adjustment factor";
+    kr: Option<f64> => "Kr", "frac", "Rill erodibility adjustment factor";
+    tauc: Option<f64> => "Tauc", "frac", "Critical shear stress adjustment factor";
     saturation: f64 => "Saturation", "frac", "Saturation as fraction";
-    tsw: f64 => "TSW", "mm", "Total soil water";
+    tsw: f64 => "TSW", "mm", "Water in the upper 100 mm";
     tsmf: f64 => "TSMF", "frac", "True soil moisture fraction (full profile)";
 }
 
@@ -281,10 +281,10 @@ table! { OutletTiming, "tc_out.parquet",
 
 // Forest Rust extension. Keep all WEPPpy 1.2 interchange schemas unchanged.
 table! { Peak, "H.peak.parquet",
-    wepp_id: i32 => "wepp_id", "", "";
-    year: i16 => "year", "", "";
+    wepp_id: i32 => "wepp_id", "", "Native WEPP hillslope identifier";
+    year: i16 => "year", "", "Gregorian calendar year";
     sim_day_index: i32 => "sim_day_index", "", "1-indexed simulation day";
-    julian: i16 => "julian", "", "";
+    julian: i16 => "julian", "", "One-based day of year";
     peak_5min_mm_h: Option<f64> => "peak_5min_mm_h", "mm/h", "P6b maximum rolling 300 s mean direct runoff rate excluding soil return";
     peak_5min_m3_s: Option<f64> => "peak_5min_m3_s", "m^3/s", "P6b peak rate times hillslope area";
     start_s: Option<f64> => "peak_5min_start_s", "s", "Start of the earliest maximum window in seconds from midnight, null without a positive estimate";

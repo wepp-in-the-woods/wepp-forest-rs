@@ -36,11 +36,7 @@ pub fn run(output: &str, args: &[String]) -> Result<(), Box<dyn Error>> {
     if files.is_empty() || files.iter().any(|f| f.parse::<i32>().is_ok()) {
         return Err("hillslopes expects run-file paths only. Set hillslope_id, outputs.pass and outputs.pass_layout in TOML".into());
     }
-    let cancel = Arc::new(AtomicBool::new(false));
-    #[cfg(unix)]
-    for signal in [signal_hook::consts::SIGINT, signal_hook::consts::SIGTERM] {
-        signal_hook::flag::register(signal, cancel.clone())?;
-    }
+    let cancel = cancellation()?;
     let mut stream = Progress(&cancel);
     wepp_forest_rs::continuous::run_hillslopes_with(
         Path::new(output),
@@ -79,4 +75,43 @@ impl Write for Progress<'_> {
     fn flush(&mut self) -> io::Result<()> {
         io::stdout().flush()
     }
+}
+
+fn cancellation() -> io::Result<Arc<AtomicBool>> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    #[cfg(unix)]
+    for signal in [signal_hook::consts::SIGINT, signal_hook::consts::SIGTERM] {
+        signal_hook::flag::register(signal, cancel.clone())?;
+    }
+    Ok(cancel)
+}
+
+pub fn summarize(output: &str, args: &[String]) -> Result<(), Box<dyn Error>> {
+    let progress = args.last().is_some_and(|s| s == "--progress-json");
+    let subset = match &args[..args.len() - usize::from(progress)] {
+        [] => None,
+        [selection, dest] if !selection.starts_with('-') && !dest.starts_with('-') => {
+            Some((Path::new(selection), Path::new(dest)))
+        }
+        _ => return Err(super::USAGE.into()),
+    };
+    let cancel = cancellation()?;
+    let mut stream = Progress(&cancel);
+    wepp_forest_rs::interchange::reporting::standalone(
+        Path::new(output),
+        subset,
+        &mut |mut event| {
+            if progress {
+                event["v"] = 1.into();
+                let mut line = serde_json::to_vec(&event)?;
+                line.push(b'\n');
+                stream.write_all(&line)?;
+                stream.flush()?;
+            }
+            if cancel.load(std::sync::atomic::Ordering::Acquire) {
+                return Err("aggregation cancelled".into());
+            }
+            Ok(())
+        },
+    )
 }

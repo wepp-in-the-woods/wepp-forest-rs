@@ -381,7 +381,11 @@ fn batch_flags_are_bounded_and_advertised() {
     assert_eq!(caps["hillslopes_threads_max"], 16);
     assert_eq!(caps["hillslopes_attempt_all"], true);
     assert_eq!(caps["hillslopes_progress"], "jsonl-v1");
+    assert_eq!(caps["totalwatsed3_inline"], true);
+    assert_eq!(caps["totalwatsed3_standalone"], true);
+    assert_eq!(caps["hillslope_watbal_aggregation"], "mofe-water-v2");
     for flags in [
+        "--totalwatsed3",
         "--threads",
         "--threads -1",
         "--threads 0",

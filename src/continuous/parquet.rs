@@ -2,7 +2,8 @@
 //! SLOSS and SEDOUT. PASS shares its event decisions with the HBP encoder.
 use super::{Daily, Output, erosion, hbp, irrigation};
 use crate::interchange::{
-    Dataset, Date, Element, Event, Loss, Pass, Peak, Row, Soil, Table, Wat, Wq,
+    Annual, AnnualBalance, Dataset, Date, Element, Event, Loss, Pass, Peak, Row, Soil, Table, Wat,
+    Wq, reporting,
 };
 use crate::runfile::Hillslope;
 use openwepp_input_contract::parsers::{slope::SlopeOfe, soil::SoilOfe};
@@ -64,10 +65,12 @@ macro_rules! reports {
         }
     };
 }
-reports!(wat: Wat, soil: Soil, element: Element, events: Event, pass: Pass, peak: Peak, loss: Loss);
+reports!(wat: Wat, soil: Soil, element: Element, events: Event, pass: Pass, peak: Peak, loss: Loss, annual: Annual);
 
 pub(super) struct Hill<'a> {
     id: i32,
+    annual: Option<AnnualBalance>,
+    source: Option<reporting::HillSource>,
     rows: Buffer<'a>,
     quality: Option<super::wq::report::Report<'a>>,
     progress: &'a mut dyn FnMut(usize, bool) -> Result<()>,
@@ -79,7 +82,35 @@ pub(super) fn mm(m: f32) -> f64 {
 }
 
 impl Hill<'_> {
+    pub(super) fn configure(
+        &mut self,
+        planes: &[SlopeOfe],
+        days: usize,
+        config: &openwepp_input_contract::parsers::gwcoeff::GwcoeffFile,
+    ) -> Result<()> {
+        self.annual = Some(AnnualBalance::new(
+            self.id,
+            planes.iter().map(|p| p.fwidth * p.slplen).collect(),
+        )?);
+        self.source = Some(reporting::HillSource::new(
+            self.id,
+            planes.len(),
+            days,
+            config,
+        )?);
+        Ok(())
+    }
+
     pub(super) fn completed(&mut self, days: usize, last: bool) -> Result<()> {
+        if days > 0
+            && let Some(row) = self
+                .annual
+                .as_mut()
+                .ok_or("missing WAT geometry")?
+                .close(days, last)?
+        {
+            self.rows.push(row)?;
+        }
         (self.progress)(days, last)
     }
 
@@ -173,7 +204,7 @@ impl Hill<'_> {
         // EVAPPM includes intercepted residue water in Es. Daily ET
         // reports it separately. The existing daily CSV combines both.
         let er = mm(d.residue_evap);
-        self.rows.push(Wat {
+        let wat = Wat {
             wepp_id,
             ofe_id: ofe,
             year,
@@ -206,7 +237,12 @@ impl Hill<'_> {
             profilefcstore: fc,
             profilewpstore: wp,
             interceptionstorage: mm(d.interception_storage),
-        })?;
+        };
+        self.annual
+            .as_mut()
+            .ok_or("missing WAT geometry")?
+            .observe(&wat)?;
+        self.rows.push(wat)?;
         let top = &d.top;
         let adj = erosion::factors(d, soil)?;
         let keff = f64::from(d.ks) * 3.6e6;

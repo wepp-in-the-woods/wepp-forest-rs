@@ -105,7 +105,8 @@ def exercise(folder, stem, ext, evidence):
     subprocess.run([hill, "hillslopes", output, deck / "p1.run.toml"], check=True)
     subprocess.run([watershed, "watershed", deck / "pw0.run.toml", output], check=True)
     tables = list((output / "interchange").glob("*.parquet"))
-    if (len(tables) != 20 or not (output / "interchange" / "H.peak.parquet").is_file()
+    required = ["H.peak.parquet", "H.wat.annual.parquet", "H.reporting.json"]
+    if (len(tables) != 21 or not all((output / "interchange" / name).is_file() for name in required)
             or not (output / "H1.hbp").stat().st_size):
         raise ValueError("incomplete watershed output")
     for name, count in (("bed_storage.csv", 3650), ("sediment_steps.csv", 52560)):

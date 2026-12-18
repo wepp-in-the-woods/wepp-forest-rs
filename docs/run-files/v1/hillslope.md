@@ -28,6 +28,7 @@ pass = "H12.hbp"
 | `hillslope_id` | Required positive integer. IDs must be unique in a batch. Use the same ID in the receiving watershed. |
 | `water_balance` | Required `"hourly"` or `"daily"`. Hourly uses hourly runoff and event sediment on single and multiple OFEs. Daily uses daily water balance. |
 | `outputs.format` | Optional. `"parquet"` is the supported batch format and default. |
+| `outputs.totalwatsed3` | Optional boolean, default `false`. Set to `true` on every hill for [inline TotalWatSed3](reporting.md). |
 | `outputs.pass` | Optional. Use exactly `H<ID>.hbp` to create a routing pass in the output directory. Omit for tables alone. With the standard layout, hourly passes use HBP 2.2 and daily passes use HBP 2.0. |
 | `outputs.pass_layout` | Optional. Choose `"standard"` (default) or `"forest_sources"` for the SRC3 comparison layout (2.1). Applies to batch and streamed passes. |
 | `outputs.csv_view` | Optional. Choose `"daily"` (default), `"element"`, `"outlet"`, `"boundary"` or `"harvest"` for `run`. |
@@ -188,7 +189,7 @@ wepp-forest-rs hillslopes output runs/p12.run.toml runs/p13.run.toml
 wepp-forest-rs run runs/p12.run.toml > daily.csv
 ```
 
-`hillslopes` combines seven standard tables in ID order in `output/interchange`. Each requested pass is produced in the same simulation. Check dates, areas and runoff volume in `H.wat` and `H.pass`. The `H.pass.parquet` table is a report. Routing consumes the binary HBP. See [batch execution](batch.md) for worker counts, live progress, failures and retry.
+`hillslopes` combines eight standard tables in ID order in `output/interchange`. Each requested pass is produced in the same simulation. Check dates, areas and runoff volume in `H.wat` and `H.pass`. The `H.pass.parquet` table is a report. Routing consumes the binary HBP. See [batch execution](batch.md) for worker counts, live progress, failures and retry.
 
 HBP, `H.pass` and the `boundary` CSV include positive outlet volumes
 below the former 1 mm runoff and 0.01 m³ lateral reporting thresholds.

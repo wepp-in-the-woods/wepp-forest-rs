@@ -112,6 +112,8 @@ checks both routers and the hillslope exports.
 | Coverage | WEPPpy interchange 1.2 files |
 | --- | --- |
 | Hillslopes | `H.wat.parquet`, `H.soil.parquet`, `H.element.parquet`, `H.ebe.parquet`, `H.pass.parquet`, `H.loss.parquet`, `H.peak.parquet` |
+| Annual physical water | [`H.wat.annual.parquet` and `H.reporting.json`](run-files/v1/reporting.md) |
+| Optional daily aggregation | [`totalwatsed3.parquet` and standalone subsets](run-files/v1/reporting.md) |
 | Hillslopes with chemistry | [`H.wq.daily.parquet`](run-files/v1/water-quality.md) |
 | All channel planes | `chnwb.parquet`, `soil_pw0.parquet` |
 | Channels selected in `chan.inp` | `chanwb.parquet`, `chan.out.parquet`, `ebe_pw0.parquet` |
@@ -124,7 +126,7 @@ conversion step is required. [Watershed LOSS](work-packages/20261214_watershed_l
 covers every hill and channel, including reaches omitted from `chan.inp`.
 The average reports carry the number of simulated years. Pollutant values
 are null. Routing uses HBP. Legacy watershed PASS, ponds, watershed WQ
-and derived products such as TotalWatSed3 remain outside this set.
+and ash recalculation remain outside this set. For physical runoff use terminal WAT Q. For delivered surface volume use PASS runvol.
 
 For [outlet timing](work-packages/20261214_watershed_tc/package.md),
 set `outlet_timing = true` in `[outputs]`. The report is omitted when no outlet day
