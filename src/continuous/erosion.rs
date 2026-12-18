@@ -442,16 +442,22 @@ fn accumulate_cells(cells: &mut Vec<[f64; 2]>, loads: &[f64], scale: f64) {
     }
 }
 impl HourlyChain {
-    pub fn arrivals(&self, water: &[f64; 24], width: f64) -> Box<crate::pass_day::Arrivals> {
-        // This solver resolves one uniform export per hour. Keep that
-        // hour's own mixture even when adjacent hours carry other classes.
+    pub fn arrivals(
+        &self,
+        days: &[super::Daily],
+        planes: &[SlopeOfe],
+        width: f64,
+    ) -> Box<crate::pass_day::Arrivals> {
+        // Hourly erosion has no within-hour sorting. Keep concentration
+        // by class constant in each hour of the reconstructed water export.
+        let shares = super::hourly::outlet_shares(days, planes);
         Box::new(std::array::from_fn(|i| {
-            let slot = &self.hours[i / 6];
+            let slot = &self.hours[i / super::hourly::PER_HOUR];
             let mut r = [0.; 6];
-            r[0] = water[i / 6] / 6.;
+            r[0] = shares[i]; // scaled to the pass volume by the common writer
             if let Some(b) = &slot.boundary {
                 for (m, f) in r[1..].iter_mut().zip(b.fractions) {
-                    *m = slot.load * width * f / 6.;
+                    *m = slot.load * width * f * shares[i];
                 }
             }
             r

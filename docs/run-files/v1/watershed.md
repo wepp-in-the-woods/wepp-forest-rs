@@ -56,10 +56,28 @@ The four shared paths describe channel management, profiles, weather and soils. 
 
 | Pass | Timing available to the reach |
 | --- | --- |
-| Rust 2.2 | Water and five class amounts for each 600 s interval. Timed departures use actual overlap. Timed saturation return enters at hour close. Where the hillslope solved only hourly totals, each of the six steps gets one sixth of that hour's water and each class. |
+| Rust 2.2 | Water and five class amounts for each 600 s interval. Timed departures use actual overlap. Timed saturation return enters at hour close. Ordinary CLIGEN uses the reconstructed timing below. |
 | Paired 2.1 | Water and total sediment by hour. Each step gets one sixth of that hour and the daily class mixture. This can move a late pulse earlier within its hour. Regenerate from the original forcing for subhourly timing. |
 | Forest SRC3 2.1 | Return water follows the 24 dated weights. Storm water uses its daily duration and peak from day start. Only daily sediment is available. |
 | Daily 2.0 | Storm duration and peak describe a day-start reconstruction. Only daily sediment is available. |
+
+For ordinary hourly CLIGEN, each event starts at midnight. The writer
+places direct runoff within each hour in proportion to modeled excess
+after interception, infiltration and depression storage. It preserves
+the hourly recession adjustment, the timing of surviving direct runon
+and the hour's concentration of each class. On connected OFEs, the
+amount assigned to the local excess pattern cannot exceed the modeled
+excess for that hour. Any additional runoff drawn from the hour's
+remaining supply gets six equal shares, as do untimed soil return and
+melt. These shares can include intervals before the first modeled excess.
+This reconstruction supplies no extra travel time or overnight storage.
+Scheduled and breakpoint rain use the accepted wave, including recession.
+
+Regenerate passes from the start of the simulation to obtain the revised
+timing. Earlier 2.2 files remain readable and retain their original
+intervals. A reader cannot recover two departures inside one interval.
+Use the [routing checks](../../work-packages/20261218_hydrograph_routing/package.md)
+when interpreting short storms or comparing versions.
 
 The default reader recognizes the producer tag. Select `--forest-sources`
 on both commands for SRC3 comparisons. Slow water has only a daily volume

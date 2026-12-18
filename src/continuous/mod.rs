@@ -2559,9 +2559,11 @@ fn simulate(
                                         .take()
                                         .ok_or("missing timed departures")?
                                 } else {
-                                    chain.arrivals(water, sediment_width)
+                                    chain.arrivals(&days, &slope.ofes, sediment_width)
                                 };
-                                for (bins, &volume) in rows.chunks_exact_mut(6).zip(water) {
+                                for (bins, &volume) in
+                                    rows.chunks_exact_mut(hourly::PER_HOUR).zip(water)
+                                {
                                     let sum = bins.iter().map(|r| r[0]).sum::<f64>();
                                     if sum > 0. {
                                         for bin in bins {
