@@ -1,0 +1,23 @@
+5.30
+1 1 0
+Midnight rollover, split daily observations
+Latitude Longitude Elevation (m) Obs. Years Beginning Year Years Simulated
+45.0 -120.0 1000.0 30 1 1
+Observed monthly ave max temperature (C)
+11 11 11 11 11 11 11 11 11 11 11 11
+Observed monthly ave min temperature (C)
+1 1 1 1 1 1 1 1 1 1 1 1
+Observed monthly ave solar radiation (Langleys/day)
+180 180 180 180 180 180 180 180 180 180 180 180
+Observed monthly ave precipitation (mm)
+10 10 10 10 10 10 10 10 10 10 10 10
+day mon year nbrkpt tmax tmin rad vwind wind tdpt
+                    (C)  (C) (l/d) (m/s) (deg) (C)
+1 1 1 2 11 1 180 2 170 -2
+23.5 0
+24 3.6
+2 1 1 4 11 1 180 2 170 -2
+0 0
+0.5 3.6
+0.75 3.6
+1 5.6

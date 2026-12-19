@@ -83,6 +83,7 @@ pub struct Hillslope {
     pub inputs: HillInputs,
     #[serde(skip)]
     pub panel: Vec<Constituent>,
+    pub water_quality: Option<WaterQuality>,
     #[serde(default)]
     pub outputs: HillOutputs,
 }
@@ -90,10 +91,55 @@ pub struct Hillslope {
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct HillOutputs {
+    #[serde(default)]
+    pub totalwatsed3: bool,
     pub pass: Option<String>,
     #[serde(default)]
     pub format: HillFormat,
+    #[serde(default)]
+    pub csv_view: CsvView,
+    #[serde(default)]
+    pub pass_layout: PassLayout,
 }
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CsvView {
+    #[default]
+    Daily,
+    Element,
+    Boundary,
+    Outlet,
+    Harvest,
+}
+
+#[derive(Clone, Copy, Default, Deserialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum PassLayout {
+    #[default]
+    Standard,
+    ForestSources,
+}
+
+impl PassLayout {
+    pub fn event_layout(self) -> openwepp_input_contract::parsers::hbp::EventLayout {
+        use openwepp_input_contract::parsers::hbp::EventLayout;
+        match self {
+            Self::Standard => EventLayout::HourlySurfaces,
+            Self::ForestSources => EventLayout::ForestSources,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WaterQuality {
+    pub config: String,
+    pub budget: Option<String>,
+    pub layers: Option<String>,
+    pub carbon: Option<String>,
+    pub surface: Option<String>,
+}
+
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum HillFormat {
@@ -108,6 +154,8 @@ pub struct HillInputs {
     pub management: String,
     pub slope: String,
     pub climate: String,
+    #[serde(default)]
+    pub rain_events: Vec<RainEvent>,
     pub soil: String,
     pub pmetpara: Option<String>,
     pub gwcoeff: Option<String>,
@@ -115,6 +163,15 @@ pub struct HillInputs {
     pub snow: Option<Snow>,
     pub irrigation: Option<Irrigation>,
     pub rap: Option<Rap>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RainEvent {
+    pub start_day: usize,
+    pub start_s: f64,
+    pub duration_s: f64,
+    pub depth_mm: f64,
 }
 
 #[derive(Deserialize)]
@@ -129,9 +186,17 @@ pub struct Rap {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Irrigation {
+    pub furrow_transport: Option<FurrowTransport>,
     pub system: System,
     pub fixed: Option<String>,
     pub depletion: Option<String>,
+}
+
+#[derive(Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum FurrowTransport {
+    Mixed,
+    Spatial,
 }
 
 #[derive(Deserialize, PartialEq)]
@@ -154,6 +219,9 @@ impl Hillslope {
         let i = &run.inputs;
         paths(&[&i.management, &i.slope, &i.climate, &i.soil])?;
         if let Some(ir) = &i.irrigation {
+            if ir.system != System::Furrow && ir.furrow_transport.is_some() {
+                return Err("furrow_transport requires furrow irrigation".into());
+            }
             if ir.fixed.is_none() && ir.depletion.is_none() {
                 return Err("inputs.irrigation requires fixed or depletion".into());
             }
@@ -165,6 +233,22 @@ impl Hillslope {
             paths(&[&rap.cover])?;
             if let Some(date) = &rap.firedate {
                 paths(&[date])?;
+            }
+        }
+        if let Some(wq) = &run.water_quality {
+            paths(&[&wq.config])?;
+            let mut outputs = std::collections::HashSet::new();
+            if wq.budget.is_none() {
+                outputs.insert(Path::new(&wq.config).with_extension("wq.csv"));
+            }
+            for name in [&wq.budget, &wq.layers, &wq.carbon, &wq.surface]
+                .into_iter()
+                .flatten()
+            {
+                paths(&[name])?;
+                if !outputs.insert(std::path::PathBuf::from(name)) {
+                    return Err("water_quality outputs must have distinct paths".into());
+                }
             }
         }
         if run.hillslope_id <= 0 {
@@ -191,12 +275,49 @@ pub struct Watershed {
     pub years: i32,
     pub inputs: WatershedInputs,
     #[serde(default)]
+    pub routing: Routing,
+    #[serde(default)]
     pub outputs: WatershedOutputs,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SedimentMode {
+    #[default]
+    Auto,
+    Daily,
+    Runoff,
+    Hourly,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceSampling {
+    #[default]
+    Point,
+    IntervalAverage,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct Routing {
+    pub source_sampling: SourceSampling,
+    pub sediment_mode: SedimentMode,
+}
+
+#[derive(Deserialize, Default, Clone, Copy)]
+#[serde(default, deny_unknown_fields)]
+pub struct ChannelTrace {
+    pub mc4: bool,
+    pub sediment: bool,
+    pub frost: bool,
+    pub recession: bool,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WatershedInputs {
+    pub pass_layout: Option<PassLayout>,
     pub structure: String,
     pub channel: String,
     pub chaninp: String,
@@ -209,6 +330,7 @@ pub struct WatershedInputs {
     pub frost: Option<String>,
     pub snow: Option<Snow>,
     pub channel_sediment: Option<ExchangeParameters>,
+    pub r3_response: Option<R3Response>,
     pub hillslopes_block: Vec<Pass>,
 }
 
@@ -224,6 +346,8 @@ pub struct Pass {
 pub struct WatershedOutputs {
     #[serde(default)]
     pub format: Format,
+    #[serde(default)]
+    pub trace: ChannelTrace,
     #[serde(default)]
     pub outlet_timing: bool,
     #[serde(default)]
@@ -296,6 +420,72 @@ impl ExchangeParameters {
     }
 }
 
+/// Optional modifiers of R3 pickup and settling. All parameters are dimensionless.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct R3Response {
+    pub loose_critical_ratio: f64,
+    pub onset_ratio: f64,
+    pub pickup_limit_ratio: f64,
+    pub settling_exponent: f64,
+}
+
+impl Default for R3Response {
+    fn default() -> Self {
+        Self {
+            loose_critical_ratio: 1.,
+            onset_ratio: 1.,
+            pickup_limit_ratio: 1.,
+            settling_exponent: 0.,
+        }
+    }
+}
+
+impl R3Response {
+    fn validate(self) -> Result<()> {
+        if !(0.0..=1.).contains(&self.loose_critical_ratio) {
+            return Err("inputs.r3_response.loose_critical_ratio must be between 0 and 1".into());
+        }
+        if !self.onset_ratio.is_finite() || self.onset_ratio <= 0. {
+            return Err("inputs.r3_response.onset_ratio must be finite and positive".into());
+        }
+        if !self.pickup_limit_ratio.is_finite() || self.pickup_limit_ratio < 0. {
+            return Err(
+                "inputs.r3_response.pickup_limit_ratio must be finite and nonnegative".into(),
+            );
+        }
+        if !self.settling_exponent.is_finite() || self.settling_exponent < 0. {
+            return Err(
+                "inputs.r3_response.settling_exponent must be finite and nonnegative".into(),
+            );
+        }
+        Ok(())
+    }
+
+    pub fn active(self) -> bool {
+        self.loose_critical_ratio != 1.
+            || self.pickup_limit_ratio != 1.
+            || self.settling_exponent != 0.
+    }
+
+    /// Multipliers for loose pickup demand and effective settling area.
+    /// Use the same stress units for both inputs. This changes neither
+    /// substrate critical stress nor the threshold for loose entrainment.
+    pub fn factors(self, shear: f64, critical: f64) -> (f64, f64) {
+        let onset = critical * self.onset_ratio;
+        if !self.active() || shear <= onset {
+            return (1., 1.);
+        }
+        let ratio = onset / shear;
+        let pickup = if self.pickup_limit_ratio == 1. {
+            1.
+        } else {
+            ratio + (1. - ratio) * self.pickup_limit_ratio
+        };
+        (pickup, ratio.powf(self.settling_exponent))
+    }
+}
+
 impl Watershed {
     pub fn read(file: &Path) -> Result<Self> {
         let mut run: Self = read(file, WATERSHED)?;
@@ -318,6 +508,18 @@ impl Watershed {
         ])?;
         if let Some(p) = i.channel_sediment {
             p.validate()?;
+        }
+        if let Some(response) = i.r3_response {
+            response.validate()?;
+        }
+        if i.pass_layout == Some(PassLayout::ForestSources) {
+            if !matches!(
+                run.routing.sediment_mode,
+                SedimentMode::Auto | SedimentMode::Daily
+            ) {
+                return Err("forest_sources passes require daily sediment".into());
+            }
+            run.routing.sediment_mode = SedimentMode::Daily;
         }
         run.outputs.channel_sediment.validate()?;
         i.hillslopes_block.sort_unstable_by_key(|h| h.hillslope_id);
@@ -397,4 +599,67 @@ pub(crate) fn frost(dir: &Path, name: Option<&str>) -> Result<frost::FrostParseO
         Some(text) => frost::parse_frost_from_str(&text, mode)?,
         None => frost::FrostParseOutput::defaults_for_missing_file(mode),
     })
+}
+
+/// A standalone export selects contributors by native identity only.
+pub(crate) fn report_selection(path: &Path) -> Result<std::collections::BTreeSet<i32>> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Selection {
+        schema: String,
+        wepp_ids: Vec<i32>,
+    }
+    const SCHEMA: &str = "wepp-forest-totalwatsed3-subset-v1";
+    let selection: Selection = read(path, SCHEMA)?;
+    if selection.schema != SCHEMA
+        || selection.wepp_ids.is_empty()
+        || selection.wepp_ids.iter().any(|id| *id <= 0)
+    {
+        return Err("expected a nonempty WEPP hillslope selection".into());
+    }
+    Ok(selection.wepp_ids.into_iter().collect())
+}
+
+#[cfg(test)]
+mod response_checks {
+    use super::R3Response;
+
+    #[test]
+    fn pickup_and_settling_change_continuously_above_onset() {
+        let response = R3Response {
+            pickup_limit_ratio: 2.,
+            settling_exponent: 2.,
+            onset_ratio: 0.5,
+            ..Default::default()
+        };
+        assert_eq!(response.factors(1.0_f64.next_down(), 2.), (1., 1.));
+        assert_eq!(response.factors(1., 2.), (1., 1.));
+        let (pickup, settling) = response.factors(1.0_f64.next_up(), 2.);
+        assert!(pickup > 1. && settling < 1.);
+        assert_eq!(response.factors(2., 2.), (1.5, 0.25));
+    }
+
+    #[test]
+    fn runfile_defaults_and_validation() {
+        let parse = |text: &str| toml::from_str::<R3Response>(text);
+        assert_eq!(parse("").unwrap(), R3Response::default());
+        let partial = parse("settling_exponent = 2.0").unwrap();
+        assert_eq!(partial.factors(2., 1.), (1., 0.25));
+        assert!(parse("settling_exp = 2.0").is_err());
+        for text in [
+            "loose_critical_ratio=-1",
+            "loose_critical_ratio=1.1",
+            "loose_critical_ratio=nan",
+            "onset_ratio=0",
+            "onset_ratio=nan",
+            "onset_ratio=-1",
+            "pickup_limit_ratio=inf",
+            "pickup_limit_ratio=-1",
+            "settling_exponent=-1",
+            "settling_exponent=nan",
+        ] {
+            assert!(parse(text).unwrap().validate().is_err(), "{text}");
+        }
+        assert!(parse("pickup_limit_ratio=0.0").unwrap().validate().is_ok());
+    }
 }

@@ -75,6 +75,7 @@ impl Transfer {
         melt: Option<&[f32; 24]>,
         rain: Rain,
         sprinkler: Option<(f32, f32)>,
+        timed: Option<&super::precipitation::TimedRain>,
     ) -> Result<Storm, Box<dyn Error>> {
         if self.surface_volume == 0. {
             self.melt_length = 0.;
@@ -104,11 +105,34 @@ impl Transfer {
             timep,
             ip,
         } = rain;
-        if let Some((applied, rate)) = sprinkler {
+        if let Some(timed) = timed {
             return Ok(Storm {
-                shape: forest_sprinkler_shape(depth, duration, timep, ip, applied, rate)?,
+                shape: timed.shape.clone(),
+                depth,
+                duration: timed.shape.last().unwrap().0,
+            });
+        }
+        if let Some((applied, rate)) = sprinkler {
+            let mut shape = forest_sprinkler_shape(depth, duration, timep, ip, applied, rate)?;
+            // A scheduled full day ends at midnight. Dividing the rounded
+            // REAL capacity back by the rate can gain or lose one time ULP.
+            let seconds = if applied == 86400. * rate {
+                86400.
+            } else {
+                applied / rate
+            };
+            let duration = seconds.max(if depth > 0. { duration } else { 0. });
+            // DISAG sums relative endpoints in REAL. Preserve its
+            // within-day arithmetic unless either clock reaches midnight.
+            if let Some(last) = shape.last_mut()
+                && (duration == 86400. || last.0 >= 86400.)
+            {
+                last.0 = duration;
+            }
+            return Ok(Storm {
+                shape,
                 depth: depth + applied,
-                duration: (applied / rate).max(if depth > 0. { duration } else { 0. }),
+                duration,
             });
         }
         Ok(Storm {
@@ -122,6 +146,37 @@ impl Transfer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn irrigation_round_trip_does_not_extend_the_day() {
+        let rate = 1.26e-8_f32;
+        let capacity = 86400. * rate;
+        assert_eq!(capacity / rate, 86400_f32.next_up());
+        for depth in [0., 0.003] {
+            let rain = Rain {
+                depth,
+                duration: 3600.,
+                timep: 0.5,
+                ip: 1.,
+            };
+            for amount in [capacity.next_down(), capacity] {
+                let s = Transfer::default()
+                    .disaggregate(1., None, rain, Some((amount, rate)), None)
+                    .unwrap();
+                assert_eq!(s.shape.last().unwrap().0, s.duration);
+                assert!(s.duration <= 86400.);
+                let mut start = 0.;
+                let mut total = 0.;
+                for &(end, rate) in &s.shape {
+                    total += (end - start) * rate;
+                    start = end;
+                }
+                assert!(
+                    (total - s.depth).abs() <= (s.shape.len() + 4) as f32 * f32::EPSILON * s.depth
+                );
+            }
+        }
+    }
 
     #[test]
     fn p43_downstream_melt_activates_upstream_interception() {
@@ -279,7 +334,9 @@ mod tests {
         };
         let length = 68.03;
         let mut transfer = Transfer::default();
-        let reference = transfer.disaggregate(length, None, rain, None).unwrap();
+        let reference = transfer
+            .disaggregate(length, None, rain, None, None)
+            .unwrap();
         // Forest 2022 day 5, OFE 1. Captured at entry to DISAG.
         let mut hourly = [0.; 24];
         hourly[..13].copy_from_slice(&[
@@ -298,13 +355,15 @@ mod tests {
             3.6300105e-4,
         ]);
         let melt = transfer
-            .disaggregate(length, Some(&hourly), rain, None)
+            .disaggregate(length, Some(&hourly), rain, None, None)
             .unwrap();
         assert_eq!(melt.duration, 46800.);
         assert!((melt.depth - 0.05426834).abs() < 1e-8);
         transfer.surface_volume = 0.018251638 * length;
         for _ in 2..=3 {
-            let storm = transfer.disaggregate(length, None, rain, None).unwrap();
+            let storm = transfer
+                .disaggregate(length, None, rain, None, None)
+                .unwrap();
             assert_eq!(storm.shape, reference.shape);
             assert_eq!(storm.duration, 26640.);
             assert_eq!(storm.shape.last().unwrap().0, storm.duration);
@@ -322,18 +381,18 @@ mod tests {
             ip: 2.,
         };
         let mut transfer = Transfer::default();
-        transfer.disaggregate(10., None, rain, None).unwrap();
+        transfer.disaggregate(10., None, rain, None, None).unwrap();
         transfer.surface_volume = 0.01;
         let mut hourly = [0.; 24];
         hourly[5] = 0.006;
         let receiver = transfer
-            .disaggregate(20., Some(&hourly), rain, None)
+            .disaggregate(20., Some(&hourly), rain, None, None)
             .unwrap();
         assert!((receiver.depth - 0.004).abs() < 1e-9);
         assert_eq!(receiver.duration, 3600.);
         transfer.surface_volume = 0.;
         let separate = transfer
-            .disaggregate(20., Some(&hourly), rain, None)
+            .disaggregate(20., Some(&hourly), rain, None, None)
             .unwrap();
         assert_eq!(separate.depth, 0.006);
     }

@@ -4,12 +4,14 @@ use super::solar::*;
 use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Day;
 use openwepp_input_contract::parsers::snow::SnowParseOutput;
 
+// Forest STMTIM, strict lower bound on source water depth in metres.
 pub(super) const TRACE_LIMIT: f32 = 0.0001;
 const MAX_SNOW_DENSITY: f32 = 522.;
 const CLIGEN_WIND_HEIGHT_M: f32 = 10.;
 
 pub(super) struct WinterRelease {
     pub hourly: [f32; 24],
+    pub released_rain: bool,
     /// CONTIN and WSHDRV may restore the original rainfall hyetograph.
     pub bare_rain: bool,
 }
@@ -20,8 +22,117 @@ pub struct Snow {
     pub density: f32,
     age: u32,
     active: bool,
+    pending: Option<Tail>,
+    pub(super) previous_temp: f32,
 }
+
+/// A generated interval starts in a one-based slot and lasts at most
+/// 24 hours. The only unfinished part can therefore start at 00:00.
+#[derive(Clone, Copy, Debug)]
+struct Tail {
+    year: i32,
+    julian: i32,
+    start_slot: usize,
+    duration: usize,
+    depth_mm: f32,
+    remaining_hours: usize,
+    accepted: bool,
+}
+
+impl Tail {
+    fn fraction(self, hours: usize) -> f32 {
+        self.depth_mm * (hours as f32 / self.duration as f32)
+    }
+
+    fn add(self, input: &mut Input, start: usize, hours: usize) {
+        let mm = self.fraction(hours);
+        input.precip_mm += mm;
+        if self.accepted {
+            let rate = self.depth_mm * 0.001 / self.duration as f32;
+            for arrival in &mut input.hourly[start..start + hours] {
+                *arrival += rate;
+            }
+        } else {
+            input.omitted_m += mm * 0.001;
+        }
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Input {
+    pub precip_mm: f32,
+    pub omitted_m: f32,
+    hourly: [f32; 24],
+    restore: bool,
+}
+
 impl Snow {
+    pub fn pending(&self) -> bool {
+        self.pending.is_some()
+    }
+
+    pub fn report(&self, receiver: &str) {
+        if let Some(tail) = self.pending {
+            eprintln!(
+                "{receiver} pending_winter_m={} source_year={} source_julian={} start_slot={} duration_h={} remaining_h={} accepted={}",
+                tail.fraction(tail.remaining_hours) * 0.001,
+                tail.year,
+                tail.julian,
+                tail.start_slot,
+                tail.duration,
+                tail.remaining_hours,
+                tail.accepted
+            );
+        }
+    }
+
+    /// STMTIM uses REAL hours, nearest integer with a one-hour minimum.
+    /// Only a full day has a prescribed start. Never back up a late start.
+    pub fn receive(
+        &mut self,
+        day: &Day,
+        j: i32,
+        timed: Option<&super::precipitation::TimedRain>,
+    ) -> Input {
+        let mut input = Input::default();
+        let opening = self.pending.take();
+        if let Some(tail) = opening {
+            tail.add(&mut input, 0, tail.remaining_hours);
+        }
+        if let Some(rain) = timed {
+            input.precip_mm += (day.prcp * 1000.) as f32;
+            input.omitted_m += rain.omitted_m as f32;
+            for (slot, depth) in input.hourly.iter_mut().zip(rain.hourly_m) {
+                *slot += depth as f32;
+            }
+        } else if day.prcp > 0. {
+            let duration = (day.stmdur as f32 * 0.00027778).round().clamp(1., 24.) as usize;
+            let start_slot = if duration == 24 {
+                1
+            } else {
+                winter_random_start_hour(j) as usize
+            };
+            let start = start_slot - 1;
+            let hours = duration.min(24 - start);
+            let source = Tail {
+                year: day.year,
+                julian: j,
+                start_slot,
+                duration,
+                depth_mm: (day.prcp * 1000.) as f32,
+                remaining_hours: duration - hours,
+                accepted: day.prcp as f32 > TRACE_LIMIT,
+            };
+            source.add(&mut input, start, hours);
+            if source.remaining_hours > 0 {
+                self.pending = Some(source);
+            } else {
+                input.restore = opening.is_none() && source.accepted;
+            }
+        }
+        input
+    }
+
     pub fn swe(&self) -> f32 {
         self.depth * self.density / 1000.
     }
@@ -33,24 +144,28 @@ impl Snow {
         latitude: f32,
         cover: f32,
         params: &SnowParseOutput,
-        previous_temp: &mut f32,
+        input: Input,
+        trace: bool,
         first_day: bool,
         mut frost_hour: impl FnMut(f32, f32, f32, f32, f32),
     ) -> WinterRelease {
         let fresh_density = params.newsnw.min(f64::from(MAX_SNOW_DENSITY)) as f32;
         let wind_adjustment = 1.57 * CLIGEN_WIND_HEIGHT_M.powf(-1. / 6.);
-        let mut bare_rain = self.depth <= 0. && day.tmin >= 0. && day.prcp > 0.;
+        let mut bare_rain = self.depth <= 0. && day.tmin >= 0. && input.restore;
+        let mut released_rain = false;
         let mut out = [0.; 24];
-        let dur = (day.stmdur as f32 * 0.00027778).round().clamp(1., 24.);
-        let start = if dur == 24. {
-            1.
-        } else {
-            winter_random_start_hour(j).min(24. - dur)
-        };
+        if trace {
+            eprintln!(
+                "winter_arrivals_m={:?} winter_omitted_m={} opening_swe_m={}",
+                input.hourly,
+                input.omitted_m,
+                self.swe()
+            );
+        }
         self.age += 1;
         let (lo, hi) = (day.tmin as f32, day.tmax as f32);
         if !self.active {
-            *previous_temp = lo;
+            self.previous_temp = lo;
         }
         self.active = true;
         let avg = (lo + hi) / 2.;
@@ -67,7 +182,7 @@ impl Snow {
                 sky.estrad_mj_m2 * radcur(j as f32, h, latitude, sky.dsunmp) / sky.rpoth_mj_m2
             };
             if hi - lo > 1. && !first_day {
-                let prev = *previous_temp;
+                let prev = self.previous_temp;
                 if hour == 1 {
                     smooth = (temp - prev).abs() >= 4.;
                 }
@@ -75,14 +190,17 @@ impl Snow {
                     temp = (temp + prev) / 2.;
                 }
             }
-            *previous_temp = temp;
+            self.previous_temp = temp;
             frost_hour(temp, surface_air, radiation, self.depth, self.density);
-            let precip_m = (day.prcp * 1000.) as f32 * 0.001;
-            let water = if precip_m > TRACE_LIMIT && h >= start && h < start + dur {
-                precip_m / dur
-            } else {
-                0.
-            };
+            let water = input.hourly[index];
+            if trace {
+                eprintln!(
+                    "winter_hour={hour} air_c={temp} raw_c={surface_air} radiation_mj_m2={radiation} wind_m_s={} arrival_m={water} snow={} swe_m={}",
+                    day.vwind,
+                    temp <= params.rst as f32,
+                    self.swe()
+                );
+            }
             let snow = if temp <= params.rst as f32 {
                 water * (1000. / fresh_density)
             } else {
@@ -140,6 +258,11 @@ impl Snow {
                     } else {
                         energy.max(0.)
                     };
+                    if trace {
+                        eprintln!(
+                            "melt_hour={hour} radiation_in={a} air_in={b} wind_in={c} rain_heat_in={d} melt_m={melt}"
+                        );
+                    }
                     let remaining = self.depth - melt * 1000. / self.density;
                     // SNOWD r06owned: no snowfall or drift changed the source pack.
                     if (full && snow == 0.) || remaining <= 0. {
@@ -166,10 +289,12 @@ impl Snow {
             // SNOWD (src/snowd.for) bounds the closing pack after mixing and melt.
             // Even two components at the limit can round above it when combined.
             self.density = self.density.min(MAX_SNOW_DENSITY);
+            released_rain |= rain > 0.;
             *release += rain;
         }
         WinterRelease {
             hourly: out,
+            released_rain,
             bare_rain,
         }
     }
@@ -208,6 +333,209 @@ mod tests {
     }
 
     #[test]
+    fn winter_source_limit_and_generated_clock() {
+        for depth in [TRACE_LIMIT.next_down(), TRACE_LIMIT, TRACE_LIMIT.next_up()] {
+            let mut pack = Snow::default();
+            let mut day = Day {
+                prcp: depth.into(),
+                stmdur: 4. * 3600.,
+                ..snowfall_day()
+            };
+            for j in [24, 25] {
+                let input = pack.receive(&day, j, None);
+                assert_eq!(pack.pending(), j == 24);
+                assert_eq!(input.omitted_m > 0., depth <= TRACE_LIMIT);
+                let delivered: f32 = input.hourly.iter().sum();
+                assert_eq!(delivered > 0., depth > TRACE_LIMIT);
+                assert!(
+                    (delivered + input.omitted_m - depth / 2.).abs() <= 3. * f32::EPSILON * depth
+                );
+                day.prcp = 0.;
+            }
+        }
+        for hours in [1, 2, 3, 24] {
+            let mut pack = Snow::default();
+            let day = Day {
+                prcp: hours as f64 / 1000.,
+                stmdur: hours as f64 * 3600.,
+                ..snowfall_day()
+            };
+            let input = pack.receive(&day, 24, None);
+            let start = if hours == 24 { 0 } else { 22 };
+            for (i, r) in input.hourly.into_iter().enumerate() {
+                assert_eq!(r > 0., (start..start + hours).contains(&i));
+            }
+            assert_eq!(pack.pending(), hours == 3);
+            assert_eq!(input.restore, hours != 3);
+        }
+    }
+
+    #[test]
+    fn two_receivers_match_continuous_hourly_mass_and_heat() {
+        // An independent absolute clock. A four-hour storm starts at
+        // t=22, a second at t=24. No daily reset in this integral.
+        let geo = geometry(39.17, 0., 0.);
+        let simulate = |reverse: bool, report: bool| {
+            let mut packs = [
+                Snow::default(),
+                Snow {
+                    depth: 0.5,
+                    density: 400.,
+                    ..Default::default()
+                },
+            ];
+            let mut stocks = [0., 0.2_f64];
+            let mut last = [-12_f32; 2];
+            let mut history = [Vec::new(), Vec::new()];
+            for offset in 0..3 {
+                let j = 24 + offset;
+                let day = match offset {
+                    0 => Day {
+                        tmin: -12.,
+                        tmax: -12.,
+                        prcp: 0.004,
+                        stmdur: 14400.,
+                        ..snowfall_day()
+                    },
+                    1 => Day {
+                        tmin: 4.,
+                        tmax: 12.,
+                        rad: 280.,
+                        tdpt: 2.,
+                        vwind: 3.,
+                        prcp: 0.002,
+                        stmdur: 7200.,
+                        ..snowfall_day()
+                    },
+                    _ => Day {
+                        tmin: -2.,
+                        tmax: -2.,
+                        prcp: 0.,
+                        ..snowfall_day()
+                    },
+                };
+                let sky = sunmap(day.rad as f32, j, geo);
+                for i in if reverse { [1, 0] } else { [0, 1] } {
+                    let rst = if i == 0 { 0. } else { -10. };
+                    let params =
+                        parse_snow_from_str(&format!("{rst}\n400\n250\n"), Default::default())
+                            .unwrap();
+                    let pack = &mut packs[i];
+                    let input = pack.receive(&day, j, None);
+                    let arrivals = input.hourly;
+                    let mut calls = vec![];
+                    let out = pack.step(
+                        &day,
+                        j,
+                        sky,
+                        geo.radlat,
+                        0.,
+                        &params,
+                        input,
+                        report,
+                        offset == 0,
+                        |air, raw, rad, s, rho| calls.push((air, raw, rad, s * rho / 1000.)),
+                    );
+                    if report {
+                        pack.report("test");
+                    }
+                    assert_eq!(calls.len(), 24);
+                    for (h, (air, raw, rad, opening)) in calls.into_iter().enumerate() {
+                        let t = offset as usize * 24 + h;
+                        let arrival = 0.001
+                            * (usize::from((22..26).contains(&t))
+                                + usize::from((24..26).contains(&t)))
+                                as f64;
+                        assert!(
+                            (arrival - f64::from(arrivals[h])).abs()
+                                <= arrival * f64::from(f32::EPSILON)
+                        );
+                        // Frost receives the opening stock before snowfall.
+                        let scale = if i == 1 { 0.206 } else { 0.006 };
+                        let bound = scale * 8. * (t + 1) as f64 * f64::from(f32::EPSILON);
+                        assert!((f64::from(opening) - stocks[i]).abs() <= bound);
+                        let temp = if (24..28).contains(&t) && (raw - last[i]).abs() >= 4. {
+                            (raw + last[i]) / 2.
+                        } else {
+                            raw
+                        };
+                        assert_eq!(air, temp);
+                        last[i] = air;
+                        let rain = if air > rst { arrival } else { 0. };
+                        if t == 24 {
+                            assert!(air < 0. && raw > 0.);
+                            assert_eq!(rain > 0., i == 1);
+                        }
+                        if i == 1 && offset == 1 {
+                            // Saturated, deep pack: no retention or exhaustion.
+                            // Sum MELT in binary64 with separate rain heat.
+                            let tf = f64::from(air) * 1.8;
+                            let solar = 0.0607 * f64::from(rad);
+                            let air_term =
+                                (0.025 * tf - 0.84 * (1. - f64::from(sky.cloud_fraction))) / 24.;
+                            let wind = 0.0084 / 24. * day.vwind * 3600. / 1609.
+                                * (0.22 * tf + 0.78 * 3.6)
+                                * 1.57
+                                / 10_f64.powf(1. / 6.);
+                            let heat = 0.007 * 39.37 * rain * 3.6;
+                            let predicted =
+                                rain + 0.0254 * (solar + air_term + wind + heat).max(0.);
+                            let tolerance = 32.
+                                * f64::from(f32::EPSILON)
+                                * (rain
+                                    + 0.0254 * (solar.abs() + air_term.abs() + wind.abs() + heat));
+                            assert!((f64::from(out.hourly[h]) - predicted).abs() <= tolerance);
+                        }
+                        stocks[i] += arrival - f64::from(out.hourly[h]);
+                        history[i].push((air, rad, opening, out.hourly[h]));
+                    }
+                    assert!(
+                        (f64::from(pack.swe()) - stocks[i]).abs()
+                            <= 8.
+                                * 72.
+                                * f64::from(f32::EPSILON)
+                                * if i == 1 { 0.206 } else { 0.006 }
+                    );
+                }
+            }
+            history
+        };
+        assert_eq!(simulate(false, false), simulate(true, true));
+    }
+
+    #[test]
+    fn winter_tail_arrives_in_first_receiving_hour() {
+        let geo = geometry(39.17, 0., 0.);
+        let params = parse_snow_from_str("-1\n100\n250\n", Default::default()).unwrap();
+        let mut pack = Snow::default();
+        for j in [24, 25] {
+            let temp = if j == 24 { -2. } else { -0.5 };
+            let day = Day {
+                tmin: temp,
+                tmax: temp,
+                prcp: if j == 24 { 0.003 } else { 0. },
+                ..snowfall_day()
+            };
+            let input = pack.receive(&day, j, None);
+            let out = pack.step(
+                &day,
+                j,
+                sunmap(0., j, geo),
+                geo.radlat,
+                0.,
+                &params,
+                input,
+                false,
+                j == 24,
+                |_, _, _, _, _| {},
+            );
+            assert!((pack.swe() - 0.002).abs() < 96. * f32::EPSILON * 0.003);
+            assert_eq!(out.hourly[0], if j == 25 { 0.001 } else { 0. });
+            assert_eq!(&out.hourly[1..], &[0.; 23]);
+        }
+    }
+
+    #[test]
     fn bare_rain_requires_every_wet_hour_to_be_above_rst() {
         let geo = geometry(39.17, 0., 0.);
         let sky = sunmap(0., 1, geo);
@@ -221,6 +549,7 @@ mod tests {
         for rst in [0.5_f32.next_down(), 0.5, 0.5_f32.next_up()] {
             params.rst = rst.into();
             let mut pack = Snow::default();
+            let input = pack.receive(&day, 1, None);
             let release = pack.step(
                 &day,
                 1,
@@ -228,7 +557,8 @@ mod tests {
                 geo.radlat,
                 0.,
                 &params,
-                &mut 0.,
+                input,
+                false,
                 true,
                 |_, _, _, _, _| {},
             );
@@ -254,6 +584,7 @@ mod tests {
             ..snowfall_day()
         };
         let mut pack = Snow::default();
+        let input = pack.receive(&day, 1, None);
         let release = pack.step(
             &day,
             1,
@@ -261,7 +592,8 @@ mod tests {
             geo.radlat,
             0.,
             &params,
-            &mut 0.,
+            input,
+            false,
             true,
             |_, _, _, _, _| {},
         );
@@ -292,7 +624,8 @@ mod tests {
                 density: 400.,
                 ..Default::default()
             };
-            let mut previous = 5.;
+
+            let input = pack.receive(&day, 1, None);
             let releases = pack.step(
                 &day,
                 1,
@@ -300,7 +633,8 @@ mod tests {
                 geo.radlat,
                 0.,
                 &params,
-                &mut previous,
+                input,
+                false,
                 true,
                 |_, _, _, _, _| {},
             );
@@ -337,8 +671,9 @@ mod tests {
             density: MAX_SNOW_DENSITY,
             ..Default::default()
         };
-        let mut previous = -6.47312164;
+        pack.previous_temp = -6.47312164;
         let mut states = Vec::new();
+        let input = pack.receive(&day, 4, None);
         let release = pack.step(
             &day,
             4,
@@ -346,7 +681,8 @@ mod tests {
             geo.radlat,
             0.399999976,
             &params,
-            &mut previous,
+            input,
+            false,
             false,
             |_, _, _, depth, density| states.push((depth, density)),
         );
@@ -365,9 +701,10 @@ mod tests {
             let params =
                 parse_snow_from_str(&format!("0\n{density}\n15610\n"), Default::default()).unwrap();
             let mut pack = Snow::default();
-            let mut previous = -5.;
+
             let mut first_layer = None;
             for j in 1..=2 {
+                let input = pack.receive(&day, j, None);
                 let release = pack.step(
                     &day,
                     j,
@@ -375,7 +712,8 @@ mod tests {
                     geo.radlat,
                     0.,
                     &params,
-                    &mut previous,
+                    input,
+                    false,
                     j == 1,
                     |_, _, _, depth, rho| {
                         if depth > 0. && first_layer.is_none() {

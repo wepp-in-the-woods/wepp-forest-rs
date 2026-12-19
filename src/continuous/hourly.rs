@@ -1,12 +1,15 @@
 //! Hourly water supplied to erosion. WB16 from openWEPP ce22bcd,
 //! crates/openwepp-hillslope-orchestrator/src/direct_runtime/runoff.rs.
 //! Forest GRNA/DEPSTO/QINF own the daily partition. All depths are metres.
-use crate::event::Row;
+use super::wave::{Arrival, CELLS, Step, Wave};
+use crate::event::{Row, ponding::Plane};
+use openwepp_input_contract::parsers::slope::SlopeOfe;
 
 pub(super) const HOUR: f64 = 3600.;
 const N: usize = 24;
 type Bins = [f64; N];
 
+#[derive(Default)]
 pub(super) struct Partition {
     pub soil: [f32; N],
     pub direct: Bins,
@@ -15,17 +18,238 @@ pub(super) struct Partition {
     excess: Bins,
 }
 
-fn deposit(bins: &mut Bins, start: f32, end: f32, depth: f64) {
-    let (a, b) = (f64::from(start), f64::from(end));
-    if depth <= 0. || b <= a {
-        return;
-    }
-    for (i, x) in bins.iter_mut().enumerate().skip((a / HOUR) as usize) {
-        let left = i as f64 * HOUR;
-        if left >= b {
-            break;
+// The accepted contour or field trial owns both the closing surface and
+// the time-resolved hydrograph until the next OFE takes it.
+#[derive(Default)]
+pub(super) struct History {
+    pub steps: Vec<Step>,
+    pub area_m2: f64,
+    pub furrow: Vec<super::furrow::Interval>,
+    pub spatial_furrow: bool,
+    pub returns_m3: [f64; N],
+    pub intake: Vec<Arrival>,
+}
+
+pub(super) struct Timed {
+    pub history: History,
+    pub closing: Wave,
+    pub partition: Partition,
+    pub departures: Vec<Arrival>,
+    pub accepted_m3: f64,
+    pub transit: Arrival,
+    pub reinfiltration: f64,
+    pub capture: f64,
+}
+
+impl Timed {
+    #[allow(clippy::too_many_arguments)]
+    pub fn solve(
+        mut surface: Wave,
+        plane: Plane,
+        storage: f32,
+        start: f32,
+        shape: &[(f32, f32)],
+        throughfall: f32,
+        area: f64,
+        opening: Arrival,
+        arrivals: &[Arrival],
+    ) -> (Self, Vec<Row>, f32, f32) {
+        // Same source grid before and after a report. Face crossings can
+        // further subdivide a minute, but never change its IDAT allocation.
+        const MINUTE: f64 = 60.;
+        const DAY: f64 = HOUR * N as f64;
+        let origin = f64::from(start);
+        let endpoint = |s| (origin + f64::from(s)).min(DAY);
+        let mut last = origin;
+        let mut gross = 0.;
+        let mut last_wet = 0.;
+        for &(end, rate) in shape {
+            let stop = endpoint(end);
+            gross += (stop - last) * f64::from(rate);
+            if rate > 0. {
+                last_wet = stop;
+            }
+            last = stop;
         }
-        *x += depth * ((left + HOUR).min(b) - a.max(left)) / (b - a);
+        let mut net = f64::from(throughfall.max(0.));
+        let mut loss = (gross - net).max(0.);
+        let mut room = [f64::from(storage); CELLS];
+        let mut rows = vec![Row::default()];
+        let mut t = 0.;
+        let mut partition = Partition::default();
+        let mut soil = [0.; N];
+        let (mut rain, mut entry, mut excess, mut runoff) = (0., 0., 0., 0.);
+        let mut periods = usize::from(surface.mean().ponded);
+        let mut accepted_m3 = opening.volume();
+        surface.accept(accepted_m3, area);
+        let mut incoming = arrivals.iter().peekable();
+        let mut departures = Vec::new();
+        let mut history = History {
+            area_m2: area,
+            ..Default::default()
+        };
+        if opening.volume() > 0. {
+            history.intake.push(opening);
+        }
+        let mut reinfiltration = 0.;
+        let mut capture = 0.;
+        let forcing = shape.iter().map(|&(s, r)| (endpoint(s), f64::from(r)));
+        for (stop, rate) in std::iter::once((origin, 0.))
+            .chain(forcing)
+            .chain([(DAY, 0.)])
+        {
+            while t < stop {
+                let h = (t / HOUR) as usize;
+                let end = stop.min(((t / MINUTE).floor() + 1.) * MINUTE);
+                let dt = end - t;
+                let raw = rate * dt;
+                let take = raw.min(loss);
+                loss -= take;
+                let water = if end == last_wet {
+                    net
+                } else {
+                    (raw - take).min(net)
+                };
+                net -= water;
+                let ponded = surface.mean().ponded;
+                let active =
+                    surface.active() || rate > 0. || incoming.peek().is_some_and(|x| x.at_s < end);
+                let mut now = t;
+                while now < end {
+                    while let Some(a) = incoming.next_if(|a| a.at_s <= now) {
+                        surface.accept(a.volume(), area);
+                        accepted_m3 += a.volume();
+                        history.intake.push(*a);
+                    }
+                    let next = incoming.peek().map_or(end, |a| end.min(a.at_s));
+                    let seconds = next - now;
+                    if surface.active() || rate > 0. {
+                        let flux = surface.advance_observed(
+                            plane,
+                            seconds,
+                            water * (seconds / dt),
+                            rate == 0.,
+                            &mut room,
+                            |offset, s, step, strips, mixing, depth| {
+                                let at_s = if s == seconds { next } else { now + s };
+                                history.steps.push(Step {
+                                    start: now + offset,
+                                    end: at_s,
+                                    dt: step,
+                                    rain_rate: water / dt,
+                                    strips: strips.try_into().unwrap(),
+                                    mixing,
+                                });
+                                if depth == 0. {
+                                    return;
+                                }
+                                departures.push(Arrival {
+                                    at_s,
+                                    direct_m3: depth * area,
+                                    return_m3: 0.,
+                                });
+                            },
+                        );
+                        soil[h] += flux.entry;
+                        partition.direct[h] += flux.runoff;
+                        partition.excess[h] += flux.excess;
+                        entry += flux.entry;
+                        excess += flux.excess;
+                        runoff += flux.runoff;
+                        reinfiltration += flux.reinfiltration;
+                        capture += flux.capture;
+                    } else {
+                        for r in &mut room {
+                            if *r < f64::from(storage) {
+                                *r = (*r + plane.percolation * seconds).min(f64::from(storage));
+                            }
+                        }
+                    }
+                    now = next;
+                }
+                partition.rain[h] += water;
+                rain += water;
+                if active {
+                    periods += usize::from(!ponded && surface.mean().ponded);
+                    if rows.last().unwrap().time < t as f32 {
+                        rows.push(Row {
+                            time: t as f32,
+                            ..*rows.last().unwrap()
+                        });
+                    }
+                    rows.last_mut().unwrap().rainfall_rate = (water / dt) as f32;
+                    rows.push(Row {
+                        time: end as f32,
+                        liquid: rain as f32,
+                        infiltration: entry as f32,
+                        excess: excess as f32,
+                        ponding_periods: periods,
+                        ..Default::default()
+                    });
+                }
+                t = end;
+            }
+        }
+        // Endpoints at 24:00 belong to the next receiving interval.
+        let mut transit = Arrival::default();
+        for a in incoming {
+            debug_assert_eq!(a.at_s, DAY);
+            transit.direct_m3 += a.direct_m3;
+            transit.return_m3 += a.return_m3;
+        }
+        // Canopy carry on a rainless date has no storm clock.
+        for (h, supply) in soil.iter().enumerate() {
+            partition.rain[h] += net / N as f64;
+            partition.soil[h] = (*supply + net / N as f64) as f32;
+        }
+        (
+            Self {
+                history,
+                closing: surface,
+                partition,
+                departures,
+                accepted_m3,
+                transit,
+                reinfiltration,
+                capture,
+            },
+            rows,
+            excess as f32,
+            runoff as f32,
+        )
+    }
+}
+
+// Rain uses seconds from storm start, melt uses the compressed DISAG
+// clock and is mapped back to the wet hours after partitioning.
+#[derive(Clone, Copy)]
+pub(super) enum Clock<'a> {
+    Elapsed(f32),
+    Melt(&'a [f32; N]),
+}
+
+impl Clock<'_> {
+    fn offset(self) -> f32 {
+        match self {
+            Self::Elapsed(start) => start,
+            Self::Melt(_) => 0.,
+        }
+    }
+
+    fn deposit<const M: usize>(self, bins: &mut [f64; M], start: f32, end: f32, depth: f64) {
+        let offset = f64::from(self.offset());
+        let (a, b) = (offset + f64::from(start), offset + f64::from(end));
+        if depth <= 0. || b <= a {
+            return;
+        }
+        let step = HOUR * N as f64 / M as f64;
+        for (i, x) in bins.iter_mut().enumerate().skip((a / step) as usize) {
+            let left = i as f64 * step;
+            if left >= b {
+                break;
+            }
+            *x += depth * ((left + step).min(b) - a.max(left)) / (b - a);
+        }
     }
 }
 
@@ -51,12 +275,12 @@ impl Partition {
         interception: f32,
         fin: f32,
         runoff: f32,
-        melt: Option<&[f32; N]>,
+        clock: Clock,
     ) -> Result<Self, &'static str> {
         let mut liquid = [0.; N];
         let mut excess = [0.; N];
         let end = duration;
-        if end as f64 > N as f64 * HOUR {
+        if (clock.offset() + end) as f64 > N as f64 * HOUR {
             return Err("storm extends beyond day");
         }
         // A dry-day release of canopy carry has no storm clock.
@@ -76,13 +300,13 @@ impl Partition {
             // column is cumulative after depression storage.
             for pair in rows.windows(2) {
                 let (a, b) = (pair[0], pair[1]);
-                deposit(
+                clock.deposit(
                     &mut liquid,
                     a.time,
                     b.time.min(end),
                     f64::from(b.liquid - a.liquid),
                 );
-                deposit(
+                clock.deposit(
                     &mut excess,
                     a.time,
                     b.time.min(end),
@@ -99,7 +323,7 @@ impl Partition {
                 let take = loss.min(rain);
                 loss -= take;
                 if rain > take {
-                    deposit(
+                    clock.deposit(
                         &mut liquid,
                         t + (take / f64::from(rate)) as f32,
                         stop.min(end),
@@ -116,7 +340,8 @@ impl Partition {
         if fin > 0. && runoff == 0. && liquid.iter().all(|&x| x == 0.) {
             let steps = (shape.len() + rows.len()) as f32;
             if fin <= steps * f32::EPSILON * interception && end > 0. {
-                liquid[(f64::from(end) / HOUR).ceil() as usize - 1] = f64::from(fin);
+                liquid[(f64::from(clock.offset() + end) / HOUR).ceil() as usize - 1] =
+                    f64::from(fin);
             }
         }
         // The daily QINF solution lacks a recession clock. Allocate its
@@ -142,7 +367,11 @@ impl Partition {
             excess: [0.; N],
         };
         // DISAG fits only wet hours. Restore their actual slots, retaining
-        // the fitted amounts. Rain lacks clock times; start at midnight.
+        // the fitted amounts. Rain is already in the receiving hours.
+        let melt = match clock {
+            Clock::Melt(hours) => Some(hours),
+            Clock::Elapsed(_) => None,
+        };
         let mut wet = (0..N).filter(|&h| melt.is_some_and(|m| m[h] > 0.));
         for i in 0..N {
             let h = if melt.is_some() { wet.next() } else { Some(i) };
@@ -178,6 +407,7 @@ fn check_total(depths: Bins, total: f32) -> Result<(), &'static str> {
 /// All water here is depth over this OFE, including runon from above.
 /// Multiplication by the local length gives m² per metre of field width.
 pub(super) struct Flow {
+    direct: Bins,
     pub water: Bins,
     pub rain: Bins,
     pub excess: Bins,
@@ -200,24 +430,28 @@ impl Partition {
 
     pub fn furrow(
         start: f32,
-        applied: f32,
-        duration: f32,
-        arrival: f32,
+        seconds: f32,
         fin: f32,
-        runoff: f32,
+        steps: &[super::furrow::Interval],
     ) -> Result<Self, &'static str> {
-        // FURADV and FURRUN give the arrival and effective tail duration.
-        // Retain the daily budget for a recession extending past midnight.
+        let mut weights = [0.; N];
+        Clock::Elapsed(0.).deposit(&mut weights, start, start + seconds, 1.);
         let mut soil = [0.; N];
         let mut direct = [0.; N];
-        deposit(&mut soil, start, start + applied, 1.);
-        deposit(&mut direct, arrival, arrival + duration, 1.);
-        let direct = rescale(direct, runoff.into())?;
+        for step in steps {
+            let h = (step.end / HOUR).ceil() as usize - 1;
+            soil[h] += step.entry;
+            direct[h] += step.outlet;
+        }
+        // Fully infiltrating applications have no mobile history. Include
+        // any small natural throughfall separately from the tail budget.
+        if soil.iter().sum::<f64>() == 0. {
+            soil = weights;
+        }
         Ok(Self {
             soil: rescale(soil, fin.into())?.map(|x| x as f32),
             direct,
-            rain: [0.; N],
-            excess: direct,
+            ..Default::default()
         })
     }
 
@@ -230,24 +464,25 @@ impl Partition {
         self,
         rows: &[Row],
         duration: f32,
-        melt: Option<&[f32; N]>,
+        clock: Clock,
         entering: Bins,
         funded: Bins,
         funded_depth: f64,
         fin: f32,
         runoff: f32,
     ) -> Result<Self, &'static str> {
-        let supply: Bins = std::array::from_fn(|i| self.rain[i] + entering[i]);
+        let local = self.rain;
+        let supply: Bins = std::array::from_fn(|i| local[i] + entering[i]);
         let mut excess = [0.; N];
         for pair in rows.windows(2) {
-            deposit(
+            clock.deposit(
                 &mut excess,
                 pair[0].time,
                 pair[1].time.min(duration),
                 f64::from(pair[1].excess - pair[0].excess),
             );
         }
-        if let Some(clock) = melt {
+        if let Clock::Melt(clock) = clock {
             let mut wet = excess.into_iter();
             excess = clock.map(|x| if x > 0. { wet.next().unwrap() } else { 0. });
         }
@@ -256,7 +491,7 @@ impl Partition {
         // Prefer the surviving runon and local excess. Any additional
         // equivalent-plane excess draws from remaining wet-hour supply.
         let desired = f64::from(runoff) - funded_depth;
-        let preferred: Bins = std::array::from_fn(|i| entering[i] + excess[i].min(self.rain[i]));
+        let preferred: Bins = std::array::from_fn(|i| entering[i] + excess[i].min(local[i]));
         let first = preferred.iter().sum::<f64>();
         if first > 0. {
             direct = rescale(preferred, desired.max(0.).min(first))?;
@@ -300,11 +535,110 @@ impl Partition {
         let water = std::array::from_fn(|i| self.direct[i] + f64::from(returns[i]));
         check_total(water, depth)?;
         Ok(Flow {
+            direct: self.direct,
             water,
             rain: self.rain,
             excess: self.excess,
         })
     }
+}
+
+// HBP 2.2 intervals per clock hour. Only the untimed solver needs this
+// reconstruction. Timed and furrow solves already own a departure history.
+pub(super) use crate::pass_day::PER_HOUR;
+type Delivery = [f64; N * PER_HOUR];
+
+/// Reconstruct direct export in m² per metre of field width. Partition::connected
+/// counts surviving runon first, then net local excess. Keep the incoming
+/// shape through partial absorption. QINF supplies a reduction, no travel clock.
+fn direct_delivery(
+    incoming: &mut Delivery,
+    flow: &Flow,
+    length: f64,
+    rows: &[Row],
+    duration: f32,
+    connected: bool,
+) {
+    let mut weights = [0.; N * PER_HOUR];
+    for pair in rows.windows(2) {
+        Clock::Elapsed(0.).deposit(
+            &mut weights,
+            pair[0].time,
+            pair[1].time.min(duration),
+            f64::from(pair[1].excess - pair[0].excess),
+        );
+    }
+    for (h, bins) in incoming.chunks_exact_mut(PER_HOUR).enumerate() {
+        let local = &weights[h * PER_HOUR..(h + 1) * PER_HOUR];
+        let generated = local.iter().sum::<f64>();
+        let entering = bins.iter().sum::<f64>();
+        let total = flow.direct[h] * length;
+        // Partition::connected may draw extra water from the rest of
+        // the wet hour. Only the preferred local contribution has the
+        // GRNA clock. An isolated plane already scaled its excess by QINF.
+        let resolved = if connected {
+            flow.excess[h].min(generated)
+        } else if generated > 0. {
+            flow.excess[h]
+        } else {
+            0.
+        } * length;
+        let resolved = resolved.min(total);
+        let surviving = entering.min(total - resolved);
+        // Melt, soil debits and equivalent-plane surplus without GRNA
+        // support are known only by hour. Do not borrow the rain clock.
+        let uniform = (total - resolved - surviving) / PER_HOUR as f64;
+        for (v, &source) in bins.iter_mut().zip(local) {
+            let runon = if entering > 0. {
+                *v / entering * surviving
+            } else {
+                0.
+            };
+            let excess = if generated > 0. {
+                source / generated * resolved
+            } else {
+                0.
+            };
+            *v = runon + excess + uniform;
+        }
+    }
+}
+
+/// Each wet hour sums to one. Upstream saturation return was already
+/// accepted by the receiver's soil balance. Only add terminal toe return.
+pub(super) fn outlet_shares(days: &[super::Daily], planes: &[SlopeOfe]) -> Delivery {
+    let mut values = [0.; N * PER_HOUR];
+    for (day, plane) in days.iter().zip(planes) {
+        // DISAG compresses melt hours. Its fitted times are not local times.
+        let rows = if day.melt || day.irrigation > 0. {
+            &[][..]
+        } else {
+            &day.rows
+        };
+        direct_delivery(
+            &mut values,
+            day.flow.as_ref().unwrap(),
+            f64::from(plane.slplen as f32),
+            rows,
+            day.storm_duration,
+            day.upstream > 0.,
+        );
+    }
+    let flow = days.last().unwrap().flow.as_ref().unwrap();
+    let length = f64::from(planes.last().unwrap().slplen as f32);
+    terminal_shares(values, flow, length)
+}
+
+fn terminal_shares(mut values: Delivery, flow: &Flow, length: f64) -> Delivery {
+    for (h, bins) in values.chunks_exact_mut(PER_HOUR).enumerate() {
+        if flow.water[h] > 0. {
+            let returned = (flow.water[h] - flow.direct[h]) / PER_HOUR as f64;
+            for v in bins {
+                *v = (*v / length + returned) / flow.water[h];
+            }
+        }
+    }
+    values
 }
 
 impl Flow {
@@ -316,9 +650,422 @@ impl Flow {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn disjoint_bursts_survive_partial_runon_and_mix_with_hourly_return_once() {
+        // Constant 120 s excess straddling a bin, then a separate 60 s
+        // excess in the last bin. QINF leaves half the generated depth.
+        let rows =
+            [(540., 0.), (660., 0.002), (3480., 0.002), (3540., 0.004)].map(|(time, excess)| Row {
+                time,
+                excess,
+                ..Row::default()
+            });
+        let mut donor = Partition::default();
+        donor.direct[0] = 0.002;
+        donor.excess = donor.direct;
+        let mut bins = [0.; N * PER_HOUR];
+        direct_delivery(
+            &mut bins,
+            &donor.finish([0.; N], 0.002).unwrap(),
+            20.,
+            &rows,
+            3540.,
+            false,
+        );
+        // A 10 m dry receiver absorbs half the 0.04 m² per metre.
+        let mut receiver = Partition::default();
+        receiver.direct[0] = 0.002;
+        let mut returns = [0.; N];
+        returns[..2].fill(0.001);
+        let flow = receiver.finish(returns, 0.004).unwrap();
+        direct_delivery(&mut bins, &flow, 10., &[], 0., true);
+        let shares = terminal_shares(bins, &flow, 10.);
+        for (i, direct) in [0.005, 0.005, 0., 0., 0., 0.010].into_iter().enumerate() {
+            assert!((bins[i] - direct).abs() <= f64::EPSILON);
+            let expected = (direct + 0.010 / 6.) / 0.030;
+            assert!((shares[i] - expected).abs() <= f64::from(f32::EPSILON));
+            assert_eq!(shares[6 + i], 1. / 6.);
+        }
+        assert!(shares[12..].iter().all(|&v| v == 0.));
+    }
+
+    #[test]
+    fn connected_export_with_subhourly_timing_is_bounded_by_excess() {
+        // A 1 m receiver gets 1/256 m of runon in the last bin and 1/64 m
+        // of net local water. The connected solve exports 3/256 m and
+        // retains 1/128 m. Only the resolved part of the 1/128 m local export
+        // has subhourly timing. Keep the rest on hourly support.
+        let runon = 1. / 256.;
+        let local = 1. / 128.;
+        let mut incoming = [0.; N];
+        incoming[0] = runon;
+        let bound = local as f32;
+        for observed in [0., f32::EPSILON, bound.next_down(), bound, bound.next_up()] {
+            let mut receiver = Partition::default();
+            receiver.rain[0] = 2. * local;
+            let rows = [
+                Row::default(),
+                Row {
+                    time: 600.,
+                    excess: observed,
+                    ..Row::default()
+                },
+                Row {
+                    time: 3600.,
+                    excess: observed,
+                    ..Row::default()
+                },
+            ];
+            let flow = receiver
+                .connected(
+                    &rows,
+                    3600.,
+                    Clock::Elapsed(0.),
+                    incoming,
+                    [0.; N],
+                    0.,
+                    bound,
+                    (local + runon) as f32,
+                )
+                .unwrap()
+                .finish([0.; N], (local + runon) as f32)
+                .unwrap();
+            let mut bins = [0.; N * PER_HOUR];
+            bins[5] = runon;
+            direct_delivery(&mut bins, &flow, 1., &rows, 3600., true);
+            // Subtract the uniform background to isolate each timed source.
+            let error = PER_HOUR as f64 * f64::EPSILON * (local + runon);
+            assert!((bins[0] - bins[1] - f64::from(observed).min(local)).abs() <= error);
+            assert!((bins[5] - bins[1] - runon).abs() <= error);
+            assert!((bins.iter().sum::<f64>() - local - runon).abs() <= error);
+        }
+    }
+
+    #[test]
+    fn delivery_at_a_clock_edge_never_repeats_the_previous_interval() {
+        for edge in [600_f32, 3600.] {
+            for end in [edge.next_down(), edge, edge.next_up()] {
+                let mut bins = [0.; N * PER_HOUR];
+                let start = edge - 60.;
+                Clock::Elapsed(0.).deposit(&mut bins, start, end, f64::from(end - start));
+                let after = (edge / 600.) as usize;
+                assert_eq!(bins[after], f64::from((end - edge).max(0.)));
+                assert_eq!(bins.iter().sum::<f64>(), f64::from(end - start));
+            }
+        }
+    }
+
+    #[test]
+    fn timed_daily_buffers_can_be_dropped_during_ponding() {
+        // Same minute endpoints, including 30 dry minutes. Compare to one
+        // solve without a day boundary, with fixed soil and no interception.
+        for (suction, depression) in [(0.01, 0.), (0., 0.), (0., 0.001), (0.01, 0.001)] {
+            let p = Plane {
+                percolation: 0.,
+                ks: 1e-6,
+                suction,
+                depression,
+                length: 1.,
+                alpha: 1.,
+            };
+            let solve = |state, start, n| {
+                let shape: Vec<_> = (1..=n).map(|i| (i as f32 * 60., 0.08 / 3600.)).collect();
+                Timed::solve(
+                    state,
+                    p,
+                    2.,
+                    start,
+                    &shape,
+                    0.08 * (n as f32 / 60.),
+                    1.,
+                    Arrival::default(),
+                    &[],
+                )
+            };
+            let (whole, rows, storm, q) = solve(Wave::default(), 0., 60);
+            let (first, left, a, qa) = solve(Wave::default(), 84600., 30);
+            let (second, right, b, qb) = solve(first.closing, 0., 30);
+            assert_eq!(second.closing, whole.closing);
+            assert_eq!(whole.closing, Wave::default());
+            // Allow four REAL roundings for each cumulative comparison.
+            let check =
+                |x: f32, y: f32| assert!((x - y).abs() <= 4. * f32::EPSILON * 0.08, "{x} vs {y}");
+            check(a + b, storm);
+            check(qa + qb, q);
+            let midnight = left.last().unwrap();
+            assert_eq!(midnight.time, 86400.);
+            assert_eq!(right[1].time, 60.);
+            assert_eq!(rows.len(), 30 + right.len());
+            for (full, split) in rows[30..].iter().zip(right.iter()) {
+                assert_eq!(full.time, 1800. + split.time);
+                check(full.excess, midnight.excess + split.excess);
+                check(
+                    full.infiltration,
+                    midnight.infiltration + split.infiltration,
+                );
+                check(full.liquid, midnight.liquid + split.liquid);
+            }
+            check(
+                whole.partition.soil.iter().sum(),
+                first.partition.soil[23] + second.partition.soil[0],
+            );
+        }
+    }
+
+    fn impermeable() -> Plane {
+        Plane {
+            ks: 0.,
+            percolation: 0.,
+            suction: 0.,
+            depression: 0.,
+            length: 20.,
+            alpha: 1.,
+        }
+    }
+
+    #[test]
+    fn mr08_impermeable_plane() {
+        let depth = 0.080_f32 / 60.;
+        let wet = Timed::solve(
+            Wave::default(),
+            impermeable(),
+            0.,
+            86340.,
+            &[(60., depth / 60.)],
+            depth,
+            1.,
+            Arrival::default(),
+            &[],
+        )
+        .0;
+        let h = f64::from(depth);
+        let dry_minute = h.powf(1.5) * 60. / 20.;
+        let tol = 24. * CELLS as f64 * f64::EPSILON * h;
+        assert!((wet.partition.direct[23] - dry_minute / 2.5).abs() < tol);
+        assert!((wet.closing.mean().mobile_m - h + dry_minute / 2.5).abs() < tol);
+        let dry = Timed::solve(
+            wet.closing,
+            impermeable(),
+            0.,
+            0.,
+            &[],
+            0.,
+            1.,
+            Arrival::default(),
+            &[],
+        )
+        .0;
+        let first: f64 = dry
+            .departures
+            .iter()
+            .take_while(|x| x.at_s <= 60.)
+            .map(|x| x.direct_m3)
+            .sum();
+        assert!((first - dry_minute).abs() < tol);
+        assert!(dry.partition.direct[0] > first);
+        assert!(dry.closing.mean().mobile_m > 0.); // asymptotic impermeable tail
+    }
+
+    #[test]
+    fn mr08_releases_across_reports_and_overlapping_recession() {
+        // Use binary-exact source depths so both schedules get identical
+        // inputs. Start 60 s before the report and add a second burst 60 s after.
+        let rate = 2_f32.powi(-15);
+        for end in [59_f32, 60., 61.] {
+            let solve = |opening, start, shape: &[(f32, f32)], wet| {
+                Timed::solve(
+                    opening,
+                    impermeable(),
+                    0.,
+                    start,
+                    shape,
+                    wet * rate,
+                    1.,
+                    Arrival::default(),
+                    &[],
+                )
+                .0
+            };
+            let full = solve(
+                Wave::default(),
+                0.,
+                &[(end, rate), (120., 0.), (180., rate)],
+                end + 60.,
+            );
+            let left = solve(
+                Wave::default(),
+                86340.,
+                &[(end.min(60.), rate)],
+                end.min(60.),
+            );
+            let mut after = vec![];
+            if end > 60. {
+                after.push((end - 60., rate));
+            }
+            after.extend([(60., 0.), (120., rate)]);
+            let right = solve(left.closing, 0., &after, end.max(60.));
+            // Compare to the same elapsed time in the full run (one
+            // extra minute at the end of the split calendar).
+            let mut first = full.departures.iter();
+            for a in &left.departures {
+                let b = first.next().unwrap();
+                assert_eq!(a.direct_m3, b.direct_m3);
+                assert_eq!(a.at_s, 86340. + b.at_s);
+            }
+            for a in right.departures.iter().take_while(|a| a.at_s <= 86340.) {
+                let b = first.next().unwrap();
+                assert_eq!(a.direct_m3, b.direct_m3);
+                assert!((a.at_s + 60. - b.at_s).abs() <= 2. * f64::EPSILON * b.at_s);
+            }
+            assert!(first.next().is_none());
+        }
+    }
+
+    #[test]
+    fn mr08_receiver_matches_uninterrupted_drainage() {
+        use super::super::precipitation::EventState;
+        // Direct runon arrives one second before, at and after the
+        // report. Saturation return crosses the same face at midnight.
+        let area = 40.;
+        let plane = Plane {
+            length: 10.,
+            ks: 1e-6,
+            depression: 0.001,
+            ..impermeable()
+        };
+        let solve = |state: EventState, arrivals: &[Arrival]| {
+            Timed::solve(
+                state.surface,
+                plane,
+                2.,
+                0.,
+                &[],
+                0.,
+                area,
+                state.transit,
+                arrivals,
+            )
+            .0
+        };
+        let arrivals = [59., 60., 61.].map(|at_s| Arrival {
+            at_s,
+            direct_m3: 0.1,
+            return_m3: if at_s == 60. { 0.1 } else { 0. },
+        });
+        let whole = solve(EventState::new(2), &arrivals);
+        let mut state = EventState::new(2);
+        let shifted = arrivals.map(|a| Arrival {
+            at_s: a.at_s + 86340.,
+            ..a
+        });
+        let left = solve(state.clone(), &shifted[..2]);
+        state.surface = left.closing;
+        state.transit = left.transit;
+        assert_eq!(state.transit.volume(), 0.2);
+        assert!(state.surface.mean().mobile_m > 0.);
+        let snapshot = state.clone();
+        state.report(1, &mut std::io::sink()).unwrap();
+        assert_eq!(snapshot, state);
+        let right = solve(
+            state,
+            &[Arrival {
+                at_s: 1.,
+                ..arrivals[2]
+            }],
+        );
+        assert_eq!(whole.accepted_m3, left.accepted_m3 + right.accepted_m3);
+        assert_eq!(whole.closing, right.closing);
+        assert!(!right.closing.active() && right.transit.volume() == 0.);
+        assert!(left.departures.is_empty());
+        assert!(!right.departures.is_empty());
+        assert_eq!(whole.departures.len(), right.departures.len());
+        for (a, b) in whole.departures.iter().zip(&right.departures) {
+            assert_eq!(a.direct_m3, b.direct_m3);
+            assert!((a.at_s - (60. + b.at_s)).abs() <= 2. * f64::EPSILON * a.at_s);
+        }
+        // All soil entry and discharge occur in the first hour of this
+        // control. Each daily soil bin is independently rounded to REAL.
+        let soil = |day: &Timed| {
+            day.partition
+                .soil
+                .iter()
+                .copied()
+                .map(f64::from)
+                .sum::<f64>()
+        };
+        let split = f64::from(left.partition.soil[23]) + soil(&right);
+        assert!((split - soil(&whole)).abs() <= 2. * f64::from(f32::EPSILON) * split);
+        let q = right.partition.direct.iter().sum::<f64>();
+        assert!(
+            ((split + q) * area - whole.accepted_m3).abs()
+                <= 2. * f64::from(f32::EPSILON) * whole.accepted_m3
+        );
+    }
+
+    #[test]
+    fn mr08_runon_shares_capacity_only_after_arrival() {
+        // A 2 mm departure over 20 x 10 m enters a dry 10 x 4 m plane.
+        // Both components cross at 24:00. No hydraulic length between
+        // adjacent faces, and neither may enter the last hour backwards.
+        let volume = 0.002 * 20. * 10.;
+        let area = 10. * 4.;
+        let arrival = Arrival {
+            at_s: 86400.,
+            direct_m3: volume * 0.75,
+            return_m3: volume * 0.25,
+        };
+        for ks in [0., 1e-6, 1.] {
+            let p = Plane {
+                length: 10.,
+                ks,
+                ..impermeable()
+            };
+            let solve = |transit, arrivals: &[Arrival]| {
+                Timed::solve(Wave::default(), p, 2., 0., &[], 0., area, transit, arrivals).0
+            };
+            let wet = solve(Arrival::default(), &[arrival]);
+            assert_eq!(wet.accepted_m3, 0.);
+            assert_eq!(wet.transit.volume(), volume);
+            assert_eq!(wet.partition.direct, [0.; 24]);
+            let dry = solve(wet.transit, &[]);
+            assert_eq!(dry.accepted_m3, volume);
+            assert_eq!(dry.transit.volume(), 0.);
+            assert_eq!(dry.partition.rain, [0.; 24]);
+            let entry = dry
+                .partition
+                .soil
+                .iter()
+                .copied()
+                .map(f64::from)
+                .sum::<f64>();
+            let export = dry.partition.direct.iter().sum::<f64>();
+            let after = dry.closing.mean().mobile_m;
+            assert!(
+                ((entry + export + after) * area - volume).abs()
+                    <= 24. * f64::from(f32::EPSILON) * volume
+            );
+            if ks == 0. {
+                assert_eq!(entry, 0.);
+                assert!(export > 0.);
+            } else if ks == 1. {
+                assert_eq!(export + after, 0.);
+            } else {
+                assert!(entry > 0. && export > 0.);
+            }
+            let late = solve(
+                Arrival::default(),
+                &[Arrival {
+                    at_s: 23. * HOUR,
+                    ..arrival
+                }],
+            );
+            assert_eq!(late.partition.direct[..23], [0.; 23]);
+            assert_eq!(late.partition.soil[..23], [0.; 23]);
+        }
+    }
 
     fn dry() -> Partition {
-        Partition::new(&[], &[], 0., 0., 0., 0., None).unwrap()
+        Partition::new(&[], &[], 0., 0., 0., 0., Clock::Elapsed(0.)).unwrap()
     }
 
     #[test]
@@ -331,7 +1078,7 @@ mod tests {
                 .connected(
                     &[],
                     0.,
-                    None,
+                    Clock::Elapsed(0.),
                     incoming,
                     [0.; N],
                     0.,
@@ -355,7 +1102,16 @@ mod tests {
         let mut returns = [0.; N];
         returns[20] = 0.03125;
         let p = dry()
-            .connected(&[], 0., None, [0.; N], returns, 0.03125, -0.03125, 0.03125)
+            .connected(
+                &[],
+                0.,
+                Clock::Elapsed(0.),
+                [0.; N],
+                returns,
+                0.03125,
+                -0.03125,
+                0.03125,
+            )
             .unwrap();
         assert_eq!(p.soil, [0.; N]);
         let flow = p.finish([0.; N], 0.03125).unwrap();
@@ -401,11 +1157,24 @@ mod tests {
         let h = 3600_f32;
         for t in [h.next_down(), h, h.next_up()] {
             let mut bins = [0.; N];
-            deposit(&mut bins, 0., t, t.into());
+            Clock::Elapsed(0.).deposit(&mut bins, 0., t, t.into());
             assert_eq!(bins[0], f64::from(t.min(h)));
             assert_eq!(bins[1], f64::from((t - h).max(0.)));
         }
     }
+    #[test]
+    fn timed_storm_straddles_an_hour_and_leaves_a_dry_gap() {
+        // 3,600 s at 2 mm/h from 19:30, then a dry hour and 1 mm by 22:00.
+        let rate = 0.002 / HOUR as f32;
+        let shape = [(3600., rate), (7200., 0.), (9000., rate)];
+        let rain =
+            Partition::new(&[], &shape, 9000., 0., 0.003, 0., Clock::Elapsed(70200.)).unwrap();
+        for (hour, depth) in rain.soil.into_iter().enumerate() {
+            let expected = if (19..=21).contains(&hour) { 0.001 } else { 0. };
+            assert!((depth - expected).abs() <= f32::EPSILON * expected);
+        }
+    }
+
     #[test]
     fn grna_recession_credits_soil_and_retains_both_sources() {
         let rows = [
@@ -423,7 +1192,7 @@ mod tests {
                 ..Row::default()
             },
         ];
-        let p = Partition::new(&rows, &[], 5400., 0., 0.02, 0.01, None).unwrap();
+        let p = Partition::new(&rows, &[], 5400., 0., 0.02, 0.01, Clock::Elapsed(0.)).unwrap();
         assert_eq!(p.direct[1], 0.01_f32 as f64);
         assert_eq!(p.direct[0], 0.);
         for i in 0..2 {
@@ -438,7 +1207,7 @@ mod tests {
         melt[17] = 0.006;
         melt[19] = 0.006;
         let shape = [(7200_f32.next_up(), 0.012 / 7200.)];
-        let p = Partition::new(&[], &shape, 7200., 0.002, 0.01, 0., Some(&melt)).unwrap();
+        let p = Partition::new(&[], &shape, 7200., 0.002, 0.01, 0., Clock::Melt(&melt)).unwrap();
         assert_eq!(p.soil[18], 0.);
         assert!((p.soil[17] - 0.004).abs() < 0.01 * f32::EPSILON);
         assert!((p.soil[19] - 0.006).abs() < 0.01 * f32::EPSILON);
@@ -447,8 +1216,41 @@ mod tests {
     #[test]
     fn carry_without_a_storm_keeps_its_existing_schedule() {
         let depth = 8.731149e-10;
-        let p = Partition::new(&[], &[], 0., -depth, depth, 0., None).unwrap();
+        let p = Partition::new(&[], &[], 0., -depth, depth, 0., Clock::Elapsed(0.)).unwrap();
         assert_eq!(p.soil, [depth / 24.; N]);
-        assert!(Partition::new(&[], &[], 0., 0., depth, 0., None).is_err());
+        assert!(Partition::new(&[], &[], 0., 0., depth, 0., Clock::Elapsed(0.)).is_err());
+    }
+}
+
+#[test]
+fn furrow_overlaps_midnight() {
+    use super::furrow::{Event, Recession};
+    for arrival in [82799., 82800., 82801., 84600., 86400., 86401.] {
+        let event = Event {
+            applied: 0.010,
+            arrival,
+            supply_seconds: 7200.,
+            runoff: 0.006,
+            duration: 3600.,
+            ..Default::default()
+        };
+        let mut state = Recession::default();
+        let today = state.advance(1, 79200., event).unwrap();
+        let p = Partition::furrow(79200., 7200., 0.004, &today).unwrap();
+        let expected =
+            f64::from(event.runoff) * f64::from((86400. - arrival).clamp(0., 3600.)) / 3600.;
+        let tol = (today.len() + 8) as f64 * f64::EPSILON * f64::from(event.applied);
+        assert!((p.direct.iter().sum::<f64>() - expected).abs() <= tol);
+        assert!((state.depth() + expected - f64::from(event.runoff)).abs() <= tol);
+        let tomorrow = state.advance(2, 0., Event::default()).unwrap();
+        let q = Partition::furrow(0., 0., 0., &tomorrow).unwrap();
+        assert_eq!(q.soil, [0.; 24]);
+        assert!((q.direct.iter().sum::<f64>() + expected - f64::from(event.runoff)).abs() <= tol);
+        if arrival == 84600. {
+            assert_eq!(tomorrow[0].outlet, f64::from(event.runoff) / 60.);
+            assert_eq!(tomorrow.last().unwrap().end, 1800.);
+        }
+        assert_eq!(state.depth(), 0.);
+        assert!(state.advance(3, 0., Event::default()).unwrap().is_empty());
     }
 }

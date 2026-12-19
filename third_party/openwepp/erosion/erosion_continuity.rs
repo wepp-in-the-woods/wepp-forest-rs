@@ -50,8 +50,6 @@ const WAVE1_DEPEQS_X_SHIFT: f64 = 0.000_001;
 const WAVE1_DEPEND_MAX_ITERS: usize = 10;
 /// `depend.for:197` residual acceptance (`abs(f) <= 0.001`).
 const WAVE1_DEPEND_RESIDUAL_TOL: f64 = 0.001;
-/// `depend.for:96` increasing-flow initial trial step.
-const WAVE1_DEPEND_STEP_POSITIVE: f64 = 0.01;
 /// `depend.for:114` decreasing-flow initial trial step.
 const WAVE1_DEPEND_STEP_NEGATIVE: f64 = 0.0001;
 /// `depend.for:108` flow-end proximity guard on `xu + qostar`.
@@ -949,8 +947,9 @@ pub fn wave1_depeqs(
 }
 
 /// Forest DEPEND / DEPBIS. On increasing flow the inlet and end
-/// bracket a rate zero when the end rate is nonnegative. Keep Newton
-/// inside that bracket and bisect if it cannot resolve the crossing.
+/// bracket a rate zero when the end rate is nonnegative. Resolve that
+/// bracket to adjacent coordinates. Decreasing flow retains the Forest
+/// wet-end checks and Newton iteration.
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn wave1_depend(
@@ -1001,10 +1000,11 @@ pub fn wave1_depend(
             }
             return xl;
         }
-        xdend = xu + WAVE1_DEPEND_STEP_POSITIVE;
-        if xdend > xl {
-            xdend = f64::midpoint(xu, xl);
-        }
+        // A small positive residual can extend deposition past the
+        // crossing and create load beyond supply (Cedar 298, 1993).
+        // A negative one leaves load above capacity at the handoff.
+        // Use the existing wet bracket on either side of the zero.
+        return first_crossing(xl);
     } else {
         if (xu + qostar).abs() <= WAVE1_DEPEND_XU_QOSTAR_NEAR_ZERO {
             return -qostar;
@@ -1043,13 +1043,6 @@ pub fn wave1_depend(
             }
         }
 
-        // A negative residual leaves load above capacity at the handoff
-        // (L-C = -rate*(x+qostar)/phi). On increasing flow this can restart
-        // deposition past the true exit and create sediment. Keep the
-        // bracket and finish on its nonnegative side, even for a small rate.
-        if qostar >= 0. && f < 0. && f.abs() <= WAVE1_DEPEND_RESIDUAL_TOL {
-            return first_crossing(xl);
-        }
         if f.abs() <= WAVE1_DEPEND_RESIDUAL_TOL {
             converged = true;
             break;
@@ -1058,24 +1051,16 @@ pub fn wave1_depend(
         if denominator_nonzero {
             let df = r2 - (1.0 + phi) * cdep * ratio_pow / denominator;
             if df.abs() > 0.0 {
-                let trial = xdend - f / df;
-                if qostar >= 0.0 && !(trial > xu && trial < xl) {
-                    return first_crossing(xl);
+                xdend -= f / df;
+                if xdend < xu {
+                    xdend = xu + WAVE1_DEPEND_STEP_NEGATIVE;
                 }
-                xdend = trial;
-                if qostar < 0.0 {
-                    if xdend < xu {
-                        xdend = xu + WAVE1_DEPEND_STEP_NEGATIVE;
-                    }
-                    if xdend > -qostar {
-                        xdend = -qostar - WAVE1_DEPEND_STEP_NEGATIVE;
-                    }
-                    if xdend > xl {
-                        xdend = xl;
-                    }
+                if xdend > -qostar {
+                    xdend = -qostar - WAVE1_DEPEND_STEP_NEGATIVE;
                 }
-            } else if qostar >= 0.0 {
-                return first_crossing(xl);
+                if xdend > xl {
+                    xdend = xl;
+                }
             } else {
                 xdend = xu + WAVE1_DEPEND_STEP_NEGATIVE;
             }
@@ -1086,9 +1071,6 @@ pub fn wave1_depend(
     }
 
     if !converged {
-        if qostar >= 0.0 {
-            return first_crossing(xl);
-        }
         if positive_count == 0 {
             // Forest DEPEND. A stalled Newton search can miss a wet
             // crossing. Never evaluate this rate at or past flow end.
@@ -1968,7 +1950,14 @@ fn validate_wave1_sediment_scalars(
         inputs.tcend_kg_s_m,
         WAVE1_TCEND_FLOOR,
     )?;
-    wave1_validate_min("erosion.wave1.ktrato", inputs.ktrato, WB11_ZERO_THRESHOLD)?;
+    // PARAM normalizes two positive TRCOEF values (kt2 / kt). As the
+    // end reach approaches incipient motion, kt2 can be arbitrarily
+    // small. Keep the actual ratio in the capacity and class equations.
+    if !inputs.ktrato.is_finite() || inputs.ktrato <= 0.0 {
+        return Err(DirectRuntimeError::DirectDomainViolation {
+            field: "erosion.wave1.ktrato",
+        });
+    }
     wave1_validate_min("erosion.wave1.veleff_m_s", inputs.veleff_m_s, 0.0)?;
     wave1_validate_min("erosion.wave1.beta", inputs.beta, 0.0)?;
     wave1_validate_min("erosion.wave1.strldn", inputs.strldn, 0.0)?;
@@ -2778,6 +2767,28 @@ mod flux_tests {
         // Allow one rounding per output station and the final partial step.
         assert!((load - expected).abs() <= (grid.ilast + 1) as f64 * f64::EPSILON * expected);
         assert!(load <= theta * xl && load < capacity(xl));
+    }
+
+    #[test]
+    fn cedar_298_deposition_ends_at_the_rate_zero_even_for_small_positive_trials() {
+        // 1993/341 hour 19, second segment. No rill source. The old
+        // trial at 0.2099 has positive rate but passes the 0.001 test.
+        let (xu, xl) = (0.1999, 0.3001);
+        let (a, b, k) = (
+            5.4129414383785175,
+            -0.28680543359105826,
+            0.0032008892103700276,
+        );
+        let (phi, theta) = (1448.219770225785, 0.005472332358138918);
+        let load = 0.0005092451968985029;
+        let capacity = |x| k * x * (a * x + b);
+        let du = phi * (capacity(xu) - load) / xu;
+        let cdep = wave1_depc(xu, a, b, phi, theta, du, k, 0.);
+        let x = wave1_depend(xu, xl, a, b, cdep, phi, theta, k, 0.);
+        let rate = |v| wave1_depeqs(xu, cdep, a, b, phi, theta, v, k, 0.);
+        assert!(rate(x.next_down()) < 0. && rate(x) >= 0.);
+        assert!(capacity(x) < load + theta * (x - xu));
+        assert!(k * (2. * a * x + b) > theta);
     }
 
     #[test]

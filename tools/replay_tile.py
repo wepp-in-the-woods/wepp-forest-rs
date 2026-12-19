@@ -15,18 +15,16 @@ ENV = {k: v for k, v in os.environ.items() if not k.startswith("WEPP_WQ_")}
 
 def run(folder, stem="p2", quality=False, passes=False):
     runs = folder / "runs"
-    env = ENV.copy()
-    if quality:
-        env.update(WEPP_WQ_CONFIG=str(runs / (stem + ".wq")))
-    control = stage_control(runs / (stem + ".run"))
-    for output, args in [("daily.csv", ["run", control]),
-                         ("port.hbp", ["write-pass", control, stem[1:]]),
-                         ("boundary.csv", ["run", control, "--output", "boundary"])]:
+    for output, command, view in [("daily.csv", "run", "daily"),
+                                  ("port.hbp", "write-pass", None),
+                                  ("boundary.csv", "run", "boundary")]:
+        wq = None
         if quality:
             ledger = "ledger.csv" if output == "daily.csv" else output + ".ledger"
-            env.update(WEPP_WQ_BUDGET_FILE=str(folder / ledger))
+            wq = dict(config=stem + ".wq", budget=folder / ledger)
+        control = stage_control(runs / (stem + ".run"), csv_view=view, water_quality=wq)
         with (folder / output).open("xb") as stream:
-            subprocess.run([BINARY, *args], cwd=runs, env=env, stdout=stream, check=True)
+            subprocess.run([BINARY, command, control], cwd=runs, stdout=stream, check=True)
         if quality and output != "daily.csv":
             assert (folder / ledger).read_bytes() == (folder / "ledger.csv").read_bytes()
         if not passes:

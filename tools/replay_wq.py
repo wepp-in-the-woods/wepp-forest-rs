@@ -193,7 +193,9 @@ def stage(work, forest):
 def read_rows(path):
     with path.open() as stream:
         for row in csv.DictReader(stream):
-            values = {k: float(v) for k, v in row.items()}
+            # A rolling peak can be unavailable on a wet day.
+            values = {k: float(v) for k, v in row.items()
+                      if not (k == "peak_5min_mm_h" and v == "")}
             assert all(map(math.isfinite, values.values())), row
             yield values
 
@@ -214,6 +216,7 @@ def audit(folder, first, years, planes, species):
         data[idx] = r
     assert len(data) == expected * species
     prior = {}
+    pending = {}
     snow_n = {}
     for i, host in enumerate(daily):
         dt = date(first, 1, 1)+timedelta(days=i//planes)
@@ -238,6 +241,7 @@ def audit(folder, first, years, planes, species):
             assert r["opening"] == prior.get((plane, s), r["opening"])
             prior[plane, s] = r["closing"]
             pools = "plant surface snow mobile ammonium fresh active_organic stable_organic sorbed fixed".split()
+            pools.extend(k for k in ("suspended", "routed_dissolved") if k in r)
             assert all(r[k] >= 0 for k in pools)
             assert math.isclose(math.fsum(r[k] for k in pools), r["closing"], rel_tol=1e-12, abs_tol=1e-13)
             sources = "applied wet dry fixation residue_added surface_in sediment_in lateral_in".split()
@@ -255,8 +259,15 @@ def audit(folder, first, years, planes, species):
                 assert host[carrier] > 0 or r[mass] == 0, (dt, mass, r[mass])
             if plane > 1:
                 up = data[plane-1, dt.year, j, s]
-                for src, dst in [("runoff", "surface_in"), ("sediment", "sediment_in"), ("lateral_out", "lateral_in")]:
-                    assert math.isclose(up[src]*up["area_ha"], r[dst]*r["area_ha"], rel_tol=1e-12, abs_tol=1e-15)
+                for src, dst, stock in [("runoff", "surface_in", "pending_dissolved_kg"),
+                                        ("sediment", "sediment_in", "pending_attached_kg"),
+                                        ("lateral_out", "lateral_in", None)]:
+                    opening = pending.get((plane, s, src), 0.)
+                    closing = r.get(stock, 0.)
+                    assert closing >= 0
+                    assert math.isclose(up[src]*up["area_ha"] + opening, r[dst]*r["area_ha"] + closing,
+                                        rel_tol=1e-12, abs_tol=1e-15)
+                    pending[plane, s, src] = closing
     print(folder.name, len(data), "max residual kg/ha, scaled",
           *(max(abs(r[k]) for r in data.values()) for k in ("residual", "scaled_residual")))
     return data
@@ -357,16 +368,20 @@ def main():
                 (copy/"native.log").write_bytes(log)
                 assert b"WEPP COMPLETED HILLSLOPE SIMULATION SUCCESSFULLY" in log
             if args.baseline and case in ("indian", "control", "multi", "annual", "silage"):
-                for flags in ([], ["--output", "harvest"]):
+                for view in ("daily", "harvest"):
+                    # Only the historical executable takes the legacy view flag.
+                    flags = [] if view == "daily" else ["--output", view]
                     old = subprocess.check_output([args.baseline.resolve(), *cmd[1:], *flags], env=env, cwd=runs)
-                    assert old == subprocess.check_output(cmd+flags, env=env, cwd=runs)
-            enabled = dict(env, WEPP_WQ_CONFIG=manifest, WEPP_WQ_BUDGET_FILE=str(folder/"ledger.csv"))
+                    current = stage_control(runs/deck, csv_view=view)
+                    assert old == subprocess.check_output([binary, "run", current], cwd=runs)
+            wq = dict(config=manifest, budget=folder/"ledger.csv")
             if case in ("indian", "control", "multi", "zero_organic_n"):
-                enabled["WEPP_WQ_LAYER_FILE"] = str(folder/"layers.csv")
+                wq["layers"] = folder/"layers.csv"
+            current = stage_control(runs/deck, water_quality=wq)
             with (folder/"daily.csv").open("wb") as out:
-                subprocess.run(cmd, env=enabled, cwd=runs, stdout=out, check=True)
+                subprocess.run([binary, "run", current], cwd=runs, stdout=out, check=True)
             data = audit(folder, first, years, planes, species)
-            if "WEPP_WQ_LAYER_FILE" in enabled:
+            if "layers" in wq:
                 layers = {"indian": 10, "control": 3, "multi": 5, "zero_organic_n": 3}[case]
                 pools = "mobile ammonium fresh active_organic stable_organic sorbed fixed".split()
                 rows = read_rows(folder/"layers.csv")
@@ -505,8 +520,8 @@ def main():
         text = path.read_text()
         assert old in text
         path.write_text(text.replace(old, new, 1))
-        invalid = dict(env, WEPP_WQ_CONFIG="p1.wq", WEPP_WQ_BUDGET_FILE=str(work/(name+new.replace("/", "_")+".bad")))
-        result = subprocess.run([binary, "run", stage_control(runs/"p1.run")], cwd=runs, env=invalid, capture_output=True)
+        invalid = dict(config="p1.wq", budget=work/(name+new.replace("/", "_")+".bad"))
+        result = subprocess.run([binary, "run", stage_control(runs/"p1.run", water_quality=invalid)], cwd=runs, capture_output=True)
         path.write_text(text)
         assert result.returncode and b"panic" not in result.stderr and not result.stdout, (name, result.stderr)
     print("WQ histories and invalid inputs verified")

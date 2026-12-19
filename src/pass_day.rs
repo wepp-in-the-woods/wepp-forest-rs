@@ -1,8 +1,20 @@
 //! Per-hillslope fluxes and surface event timing consumed at the channel inlet.
 use openwepp_input_contract::parsers::hbp::HbpLatestEventState as Event;
 use std::error::Error;
+
+/// HBP 2.2 fixes the common hillslope export, channel exchange and MC4 clock.
+/// A diagnostic with a different step needs its own matching pass reader.
+pub const STEP_SECONDS: usize = 600;
+pub const PER_HOUR: usize = 3600 / STEP_SECONDS;
+pub const INTERVALS: usize = 24 * PER_HOUR;
+const _: () = assert!(3600 % STEP_SECONDS == 0);
+
+/// Interval totals. Column zero is water in m³, then five classes in kg.
+pub type Arrivals = [[f64; 6]; INTERVALS];
+
 #[derive(Default)]
 pub struct HillDay {
+    pub intervals: Option<Box<Arrivals>>,
     pub hourly: Option<Box<[f32; 24]>>,
     pub sources: Option<Box<ForestSources>>,
     pub surface: f32,
@@ -29,6 +41,7 @@ impl HillDay {
                 (
                     (e.calendar_year, e.julian_day),
                     Self {
+                        intervals: e.intervals.clone(),
                         hourly: if e.hourly_runoff_volume_m3.is_empty() {
                             None
                         } else {
@@ -50,7 +63,11 @@ impl HillDay {
                         base: e.baseflow_volume_m3 as f32,
                         duration: e.duration_seconds as f32,
                         peak: e.peak_runoff_m3_s as f32,
-                        classes: concentrations.map(|v| v * e.runoff_volume_m3),
+                        classes: if let Some(rows) = &e.intervals {
+                            std::array::from_fn(|k| rows.iter().map(|r| r[1 + k]).sum())
+                        } else {
+                            concentrations.map(|v| v * e.runoff_volume_m3)
+                        },
                     },
                 )
             }

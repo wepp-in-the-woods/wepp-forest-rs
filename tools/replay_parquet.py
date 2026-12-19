@@ -1,6 +1,7 @@
 """Exercise direct writers on Forest M4 and P11 using WEPPpy as the consumer."""
 
 from convert_run import stage_control
+from native_fields import check_schema
 import argparse
 import csv
 import shutil
@@ -43,7 +44,7 @@ def check_tables(output, watershed):
     for name, key in reports.items():
         schema = import_module(f"wepppy.wepp.interchange.{key}_interchange").SCHEMA
         table = pq.read_table(folder / f"{name}.parquet")
-        assert table.schema.equals(schema, check_metadata=True), name
+        check_schema(name, table.schema, schema)
         for field, col in zip(schema, table.columns):
             if pa.types.is_floating(field.type):
                 assert np.isfinite(col.drop_null().to_numpy()).all(), (name, field.name)
@@ -75,7 +76,7 @@ def compare_pass(output, direct, module):
         compression="snappy",
     )
     reference = pq.read_table(path)
-    assert reference.schema.equals(direct.schema, check_metadata=True)
+    check_schema("H.pass", direct.schema, reference.schema)
     assert len(reference) == len(direct), (
         "use WEPPpyo3 with wepp-gregorian-v1 padding support"
     )
@@ -123,7 +124,7 @@ def check_timing(reference, tables, module):
     )
     timing = tables["tc_out"]
     native = pq.read_table(path)
-    assert timing.schema.equals(native.schema, check_metadata=True)
+    check_schema("tc_out", timing.schema, native.schema)
     events = tables["ebe_pw0"].to_pandas()
     direct = timing.to_pandas()
     selected = events.runoff_volume > np.float32(0.005)
@@ -200,7 +201,7 @@ def check_loss(forest, runs, tables, module):
             name = f"loss_pw0.{key}.parquet"
             ref = pq.read_table(reference / name)
             direct = pq.read_table(output / "interchange" / name)
-            assert direct.schema.equals(ref.schema, check_metadata=True), name
+            check_schema(name.removesuffix(".parquet"), direct.schema, ref.schema)
             assert direct.num_rows == ref.num_rows, name
             for col in ("year", "key", "units", "Type", "wepp_id", "chn_enum", "Class"):
                 if col in ref.column_names:
@@ -362,18 +363,13 @@ def main():
             binary,
             "hillslopes",
             output,
-            "--write-pass",
-            "3",
-            stage_control(runs / "p3.run"),
-            "1",
-            stage_control(runs / "p1.run"),
-            "2",
-            stage_control(runs / "p2.run"),
+            *(stage_control(runs / f"p{id}.run", write_pass=True) for id in (3, 1, 2)),
+            "--threads", "3",
         ],
         check=True,
     )
     subprocess.run(
-        [binary, "watershed", stage_control(runs / "pw0.run"), output, "--parquet"], check=True
+        [binary, "watershed", stage_control(runs / "pw0.run", text_output=False), output], check=True
     )
     tables = check_tables(output, True)
     compare_pass(output, tables["H.pass"], args.native)
@@ -438,8 +434,8 @@ def main():
                 ["git", "-C", args.forest, "show", f"{PIN}:{source}/{name}"]
             )
         )
-    deck = stage_control(multi / "p11.run")
-    subprocess.run([binary, "run", deck, "--parquet", multi, "11"], check=True)
+    deck = stage_control(multi / "p11.run", write_pass=False)
+    subprocess.run([binary, "hillslopes", multi, deck], check=True)
     check_tables(multi, False)
     raw = load_hill_wat_dataframe(multi, 11, collapse=None)
     daily = load_hill_wat_dataframe(multi, 11)

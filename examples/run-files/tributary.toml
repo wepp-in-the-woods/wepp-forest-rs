@@ -1,0 +1,3 @@
+# Standalone TotalWatSed3 contributors, in native WEPP IDs.
+schema = "wepp-forest-totalwatsed3-subset-v1"
+wepp_ids = [1]

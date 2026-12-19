@@ -39,7 +39,7 @@ def build_passes(folder, source, binary, native, jobs):
             else:
                 shard = folder / "output" / f"H{i}.hbp"
                 with shard.open("xb") as stream:
-                    result = subprocess.run([binary, "write-pass", stage_control(deck), str(i)], cwd=work,
+                    result = subprocess.run([binary, "write-pass", stage_control(deck)], cwd=work,
                                             stdout=stream, stderr=subprocess.PIPE, text=True)
                 if result.returncode:
                     shard.unlink()

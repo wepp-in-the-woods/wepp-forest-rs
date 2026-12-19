@@ -127,6 +127,8 @@ pub struct HbpLatestEventPayload {
     /// SC-INFILE-HBP-001 §3a (payload minor >= 1): hour-integrated exported
     /// sediment mass (kg) on the same time base; empty on minor-0 payloads.
     pub hourly_sediment_mass_kg: Vec<f64>,
+    /// Rust 2.2. Interval-integrated water (m³) and five sediment classes (kg).
+    pub intervals: Option<Box<[[f64; 6]; 144]>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -158,6 +160,8 @@ pub enum HbpLatestEventState {
 #[derive(Debug, Clone, PartialEq)]
 pub struct HbpParseResult {
     pub pollutants: Vec<Constituent>,
+    /// The source profile persists through days without an EVENT payload.
+    pub hourly_surfaces: bool,
     pub area_m2: f64,
     pub resolved_path: PathBuf,
     pub path_resolution: HbpPathResolution,

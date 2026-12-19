@@ -3,12 +3,13 @@ use std::{error::Error, fs, io::Write, path::Path};
 
 pub struct Shard {
     pub panel: Vec<hbp::Constituent>,
+    pub hourly_surfaces: bool,
     pub area_m2: f32,
     pub minor: u16,
     pub days: Vec<hbp::HbpLatestEventState>,
 }
 pub struct Network {
-    event_layout: hbp::EventLayout,
+    expected: Option<wepp_forest_rs::runfile::PassLayout>,
     pub topology: structure::WatershedStructureFile,
     passes: Vec<std::path::PathBuf>,
 }
@@ -17,7 +18,6 @@ impl Network {
     pub fn open(
         deck: &Path,
         inputs: &wepp_forest_rs::runfile::WatershedInputs,
-        event_layout: hbp::EventLayout,
     ) -> Result<Self, Box<dyn Error>> {
         let dir = deck.parent().unwrap_or(Path::new("."));
         let nhill = inputs.hillslopes_block.len();
@@ -41,7 +41,7 @@ impl Network {
         Ok(Self {
             topology,
             passes,
-            event_layout,
+            expected: inputs.pass_layout,
         })
     }
 
@@ -54,9 +54,29 @@ impl Network {
             hbp::HbpParseOptions {
                 expected_hillslope_id: Some(id as u32),
             },
-            self.event_layout,
+            self.expected.unwrap_or_default().event_layout(),
             |day| days.push(day),
         )?;
+        if meta.schema_minor == hbp::POLLUTANT_MINOR
+            && path.file_name() != Some(format!("H{id}.hbp").as_ref())
+        {
+            return Err(format!("expected H{id}.hbp for configured hill {id}").into());
+        }
+        // Tagged files can override the parser fallback. Check an explicit
+        // request against the decoded event family before accepting a shard.
+        if let Some(expected) = self.expected {
+            let forest = expected == wepp_forest_rs::runfile::PassLayout::ForestSources;
+            let has_event = days
+                .iter()
+                .any(|day| matches!(day, hbp::HbpLatestEventState::EventPayload(_)));
+            if (forest && meta.schema_minor != 1)
+                || (meta.schema_minor == 1
+                    && (has_event || meta.hourly_surfaces)
+                    && forest == meta.hourly_surfaces)
+            {
+                return Err(format!("{} disagrees with inputs.pass_layout", path.display()).into());
+            }
+        }
         days.retain(|r| {
             let (year, day) = match r {
                 hbp::HbpLatestEventState::EventPayload(e) => (e.calendar_year, e.julian_day),
@@ -66,6 +86,7 @@ impl Network {
         });
         Ok(Shard {
             panel: meta.pollutants,
+            hourly_surfaces: meta.hourly_surfaces,
             area_m2: meta.area_m2 as f32,
             minor: meta.schema_minor,
             days,
@@ -73,13 +94,9 @@ impl Network {
     }
 }
 
-pub fn read(
-    deck: &Path,
-    out: &mut impl Write,
-    layout: hbp::EventLayout,
-) -> Result<(), Box<dyn Error>> {
+pub fn read(deck: &Path, out: &mut impl Write) -> Result<(), Box<dyn Error>> {
     let run = wepp_forest_rs::runfile::Watershed::read(deck)?;
-    let network = Network::open(deck, &run.inputs, layout)?;
+    let network = Network::open(deck, &run.inputs)?;
     writeln!(
         out,
         "year,day,element,hill,surface_m3,lateral_m3,baseflow_m3,sediment_kg"

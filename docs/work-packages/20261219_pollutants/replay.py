@@ -1,5 +1,6 @@
 """Package the local release build in scratch space and replay Grand Lake on Linux."""
 import argparse
+import csv
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -96,6 +97,8 @@ def prepare(folder, count, repeat):
             for line in lines[15:]:
                 fields = line.split()
                 fields[2] = str(year)
+                # Keep the New Year storm liquid and supply all rain explicitly.
+                fields[3:] = "0 0 0 0 11 1 180 2 170 -2".split()
                 header.append(" ".join(fields))
                 if year == 2000 and fields[:2] == ["28", "2"]:
                     fields[0] = "29"
@@ -104,6 +107,9 @@ def prepare(folder, count, repeat):
         for name in ("p1.run.toml", "pw0.run.toml"):
             path = deck / name
             path.write_text(path.read_text().replace("years = 1", "years = 2"))
+        with (deck / "p1.run.toml").open("a") as stream:
+            stream.write("\n[[inputs.rain_events]]\nstart_day = 366\nstart_s = 84600\n"
+                         "duration_s = 3600\ndepth_mm = 80\n")
     return deck
 
 
@@ -193,6 +199,27 @@ def verify(deck, count, repeat):
             assert math.isclose(value, kg * 1000 / q) if q else value is None and kg == 0
     # Allow one rounding per addend for sums and five classes x 144 exchanges per day.
     eps = sys.float_info.epsilon
+    suspended = {}
+    with (directory.parent / "bed_storage.csv").open() as stream:
+        network = [r for r in csv.DictReader(stream) if r["element"] == "0"]
+    for year, length in years.items():
+        period = [r for r in network if int(r["year"]) == year]
+        assert len(period) == length * 5
+        for k in range(1, 6):
+            rows = [r for r in period if int(r["class"]) == k]
+            assert len(rows) == length
+            stock = 0.
+            for r in rows:
+                opening = float(r["opening_hill_kg"]) + float(r["opening_suspended_hill_kg"])
+                if int(r["day"]) > 1:
+                    assert opening == stock
+                stock = float(r["closing_hill_kg"]) + float(r["closing_suspended_hill_kg"])
+                supply = opening + float(r["local_hill_kg"])
+                assert math.isclose(supply, stock + float(r["out_hill_kg"]), rel_tol=eps * 144 * 2)
+        suspended[year] = math.fsum(float(r["closing_suspended_hill_kg"]) for r in period[-5:])
+    print("year-end suspended hill kg", suspended)
+    if repeat:
+        assert suspended[2000] > 0.
     for i, row in enumerate(channels):
         series = [d for d in days[i % count::count] if d["year"] == row["year"]]
         for field in ("discharge_m3", "dissolved_kg", "particulate_kg", "total_kg"):
@@ -205,8 +232,9 @@ def verify(deck, count, repeat):
         if row["constituent_id"] == "NO3_N":
             assert row["particulate_kg"] == 0.
         else:
-            supply = hills[i]["particulate_kg"] + opening / 1000
-            residual = supply - row["particulate_kg"] - end / 1000
+            before = suspended.get(row["year"] - 1, 0.)
+            supply = hills[i]["particulate_kg"] + (opening + before) / 1000
+            residual = supply - row["particulate_kg"] - (end + suspended[row["year"]]) / 1000
             assert abs(residual) <= eps * len(series) * 5 * 144 * supply
             if row["constituent_id"] == "TP":
                 print("TP", row, "particulate residual", residual)
@@ -215,7 +243,7 @@ def verify(deck, count, repeat):
         # Cold start. Reconstruct TP from independent run and water reports.
         water = pq.read_table(directory / "chanwb.parquet").to_pylist()
         flows = pq.read_table(directory / "H.pass.parquet").to_pylist()
-        stored = lost = worst = 0.
+        stored = lost = worst = uncertainty = 0.
         for daily, w, h in zip(days[ids.index("TP")::count], water, flows, strict=True):
             def volume(key):
                 return math.floor(h[key] / 1e-9 + .5) * 1e-9
@@ -229,7 +257,11 @@ def verify(deck, count, repeat):
             lost += removed
             diff = mass - stored - removed - daily["dissolved_kg"]
             worst = max(worst, abs(diff))
-            assert abs(diff) <= mass * eps * len(water), (daily, diff)
+            # CHANWB stores closing m³ at REAL precision. MC4 and the
+            # tracer keep binary64. Propagate the stock rounding bound.
+            rounding = concentration * stock * 2**-24
+            assert abs(diff) <= uncertainty + rounding + mass * eps * len(water), (daily, diff)
+            uncertainty = (uncertainty * stock / destinations if destinations else 0.) + rounding
         residual = math.fsum(h["dissolved_kg"] for h in hills if h["constituent_id"] == "TP") - (
             math.fsum(d["dissolved_kg"] for d in days if d["constituent_id"] == "TP") + stored + lost)
         print("water", water[0], "max daily residual", worst, "lost", lost, "stored", stored,

@@ -30,6 +30,13 @@ fn read(root: &Path, name: &str, n: usize) -> RecordBatch {
     let reader = ParquetRecordBatchReaderBuilder::try_new(File::open(path).unwrap()).unwrap();
     let schema = reader.schema().clone();
     assert_eq!(schema.metadata()["dataset_version"], "1.2");
+    assert_eq!(schema.metadata()["field_definitions_version"], "1");
+    for field in schema.fields() {
+        assert!(!field.metadata()["description"].is_empty());
+        if field.data_type() == &arrow_schema::DataType::Float64 && field.name() != "value" {
+            assert!(!field.metadata()["units"].is_empty());
+        }
+    }
     assert!(schema.fields.iter().all(|f| f.is_nullable()));
     let mut batches = reader.with_batch_size(n.max(1)).build().unwrap();
     let batch = batches
@@ -60,11 +67,37 @@ const P1: &str = concat!(
     "/examples/delicate-game/p1.run.toml"
 );
 
+fn stage_hill(dir: &Path, id: i32, pass: bool) -> String {
+    let src = Path::new(P1).parent().unwrap();
+    for name in ["p1.man", "p1.sol", "p1.slp", "p1.cli", "pmetpara.txt"] {
+        fs::copy(src.join(name), dir.join(name)).unwrap();
+    }
+    let mut text = fs::read_to_string(P1)
+        .unwrap()
+        .replace("hillslope_id = 1", &format!("hillslope_id = {id}"));
+    if pass {
+        text = text.replace("H1.hbp", &format!("H{id}.hbp"));
+    } else {
+        text = text.replace("pass = \"H1.hbp\"", "");
+    }
+    let file = format!("hill{id}.toml");
+    fs::write(dir.join(&file), text).unwrap();
+    file
+}
+
 #[test]
 fn dry_hills_combine_by_id_without_padding_or_empty_schema_loss() {
     let root = tempfile::tempdir().unwrap();
     let dir = root.path();
-    run(dir, &["hillslopes", "output", "19", P1, "2", P1]);
+    run(
+        dir,
+        &[
+            "hillslopes",
+            "output",
+            &stage_hill(dir, 19, false),
+            &stage_hill(dir, 2, false),
+        ],
+    );
     let wat = read(dir, "H.wat", 2190);
     let ids = col::<Int32Array>(&wat, "wepp_id");
     let days = col::<Int32Array>(&wat, "sim_day_index");
@@ -83,6 +116,11 @@ fn dry_hills_combine_by_id_without_padding_or_empty_schema_loss() {
     }
     assert!((values(&wat, "SoilWaterTotal")[0] - 71.02).abs() < 0.005);
     assert!((values(&wat, "Snow-Water")[0] - 4.30).abs() < 0.005);
+    run(dir, &["totalwatsed3", "output"]);
+    let total = read(dir, "totalwatsed3", 1095);
+    assert!(values(&total, "Runoff").iter().all(|v| *v == 0.));
+    assert!(values(&total, "sed_vol_conc").iter().all(|v| *v == 0.));
+    assert_eq!(col::<Float64Array>(&total, "QRain").null_count(), 1023);
     let empty = read(dir, "H.ebe", 0);
     assert_eq!(
         empty
@@ -93,6 +131,13 @@ fn dry_hills_combine_by_id_without_padding_or_empty_schema_loss() {
         "kg/m"
     );
     read(dir, "H.pass", 2190);
+    let peak = read(dir, "H.peak", 2190);
+    assert_eq!(col::<Float64Array>(&peak, "peak_5min_mm_h").null_count(), 0);
+    assert!(values(&peak, "peak_5min_mm_h").iter().all(|v| *v == 0.));
+    assert_eq!(
+        col::<Float64Array>(&peak, "peak_5min_start_s").null_count(),
+        2190
+    );
     read(dir, "H.loss", 10);
     read(dir, "H.soil", 2190);
     let element = read(dir, "H.element", 144);
@@ -108,16 +153,10 @@ fn failed_batch_and_existing_files_are_safe() {
     let root = tempfile::tempdir().unwrap();
     let dir = root.path();
     for args in [
-        vec![
-            "hillslopes",
-            "output",
-            "--write-pass",
-            "1",
-            P1,
-            "2",
-            "missing.run.toml",
-        ],
-        vec!["hillslopes", "output", "1", P1, "1", P1],
+        vec!["hillslopes", "output", P1, "missing.run.toml"],
+        vec!["hillslopes", "output", P1, P1],
+        vec!["hillslopes", "output", "1", P1],
+        vec!["hillslopes", "output", "--write-pass", P1],
         vec!["run", P1, "--parquet", "output", "0"],
     ] {
         let status = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
@@ -131,12 +170,12 @@ fn failed_batch_and_existing_files_are_safe() {
                 || fs::read_dir(dir.join("output")).unwrap().next().is_none()
         );
     }
-    run(dir, &["run", P1, "--parquet", "output", "4"]);
+    run(dir, &["hillslopes", "output", &stage_hill(dir, 4, false)]);
     let path = dir.join("output/interchange/H.wat.parquet");
     let first = fs::read(&path).unwrap();
     let result = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .current_dir(dir)
-        .args(["hillslopes", "output", "--write-pass", "3", P1])
+        .args(["hillslopes", "output", &stage_hill(dir, 3, true)])
         .output()
         .unwrap();
     assert!(!result.status.success());
@@ -197,13 +236,65 @@ fn leap_year_storm_routes_into_the_same_interchange() {
         }
     }
     fs::write(dir.join("p1.cli"), lines.join("\n")).unwrap();
-    run(
-        dir,
-        &["hillslopes", "output", "--write-pass", "1", "p1.run.toml"],
-    );
+    run(dir, &["hillslopes", "output", "p1.run.toml"]);
     assert!(check_hourly_pass(dir) > 0);
     let wat = read(dir, "H.wat", 366);
     let pass = read(dir, "H.pass", 366);
+    let peaks = read(dir, "H.peak", 366);
+    assert_eq!(
+        col::<Int32Array>(&peaks, "sim_day_index"),
+        col::<Int32Array>(&wat, "sim_day_index")
+    );
+    assert_eq!(
+        col::<Int16Array>(&peaks, "julian"),
+        col::<Int16Array>(&wat, "julian")
+    );
+    let rate = values(&peaks, "peak_5min_mm_h")[0];
+    let q = values(&peaks, "peak_5min_m3_s")[0];
+    let start = col::<Float64Array>(&peaks, "peak_5min_start_s");
+    assert!(!start.is_null(0) && (0. ..=86100.).contains(&start.value(0)));
+    assert!(q > values(&pass, "peakro")[0]);
+    // WAT area uses single precision. Check an independent unit conversion.
+    assert!((rate * values(&wat, "Area")[0] / 3.6e6 - q).abs() < 4. * f64::from(f32::EPSILON) * q);
+    for (view, expected) in [
+        ("daily", rate),
+        ("element", rate),
+        ("outlet", rate),
+        ("boundary", q),
+    ] {
+        let base = fs::read_to_string(dir.join("p1.run.toml")).unwrap();
+        fs::write(dir.join("view.toml"), format!("{base}\ncsv_view='{view}'")).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+            .current_dir(dir)
+            .args(["run", "view.toml"])
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        let csv = String::from_utf8(out.stdout).unwrap();
+        let name = if view == "boundary" {
+            "peak_5min_m3_s"
+        } else {
+            "peak_5min_mm_h"
+        };
+        let column = csv
+            .lines()
+            .next()
+            .unwrap()
+            .split(',')
+            .position(|k| k == name)
+            .unwrap();
+        assert_eq!(
+            csv.lines()
+                .nth(1)
+                .unwrap()
+                .split(',')
+                .nth(column)
+                .unwrap()
+                .parse::<f64>()
+                .unwrap(),
+            expected
+        );
+    }
     assert_eq!(col::<Int8Array>(&wat, "day_of_month").value(59), 29);
     assert_eq!(col::<Int8Array>(&wat, "month").value(59), 2);
     assert_eq!(
@@ -234,8 +325,10 @@ pmetpara = "pmetpara.txt"
 hillslope_id = 1
 pass_file = "output/H1.hbp"
 [outputs]
-format = "text"
+format = "parquet"
 outlet_timing = true
+[routing]
+source_sampling = "interval_average"
 "#,
         ),
         ("w.str", "99.1\n2 0 0 1 0 0 0 0 0 0\n"),
@@ -252,16 +345,7 @@ outlet_timing = true
     ] {
         fs::write(dir.join(name), content).unwrap();
     }
-    run(
-        dir,
-        &[
-            "watershed",
-            "pw0.run.toml",
-            "output",
-            "--parquet",
-            "--interval-average",
-        ],
-    );
+    run(dir, &["watershed", "pw0.run.toml", "output"]);
     let ebe = read(dir, "ebe_pw0", 366);
     let balance = read(dir, "chanwb", 366);
     let peaks = read(dir, "chan.out", 366);
@@ -346,7 +430,7 @@ outlet_timing = true
             .field_with_name(fraction)
             .unwrap()
             .metadata()["units"],
-        ""
+        "frac"
     );
     assert_eq!(
         values(&classes, fraction),
@@ -360,18 +444,13 @@ outlet_timing = true
         let dest = dir.join(mode);
         fs::create_dir(&dest).unwrap();
         let output = format!("{mode}/output");
-        run(
-            dir,
-            &[
-                "watershed",
-                "pw0.run.toml",
-                &output,
-                "--parquet",
-                "--interval-average",
-                "--sediment",
-                mode,
-            ],
-        );
+        let ws = fs::read_to_string(dir.join("pw0.run.toml")).unwrap();
+        fs::write(
+            dir.join("trial.toml"),
+            format!("{ws}\nsediment_mode='{mode}'"),
+        )
+        .unwrap();
+        run(dir, &["watershed", "trial.toml", &output]);
         let trial = read(&dest, "ebe_pw0", 366);
         assert_eq!(
             values(&trial, "runoff_volume"),
@@ -426,18 +505,23 @@ fn headwaters() -> tempfile::TempDir {
         1,
     );
     fs::write(dir.join("p1.cli"), climate).unwrap();
+    let hill = fs::read_to_string(dir.join("p1.run.toml")).unwrap();
+    for id in [2, 3] {
+        fs::write(
+            dir.join(format!("p{id}.run.toml")),
+            hill.replace("hillslope_id = 1", &format!("hillslope_id = {id}"))
+                .replace("H1.hbp", &format!("H{id}.hbp")),
+        )
+        .unwrap();
+    }
     run(
         dir,
         &[
             "hillslopes",
             "passes",
-            "--write-pass",
-            "1",
             "p1.run.toml",
-            "2",
-            "p1.run.toml",
-            "3",
-            "p1.run.toml",
+            "p2.run.toml",
+            "p3.run.toml",
         ],
     );
     let fixture = Path::new("tests/fixtures/channel-runon");
@@ -509,6 +593,12 @@ storage="bed_storage.csv"
     ] {
         fs::write(dir.join(name), content).unwrap();
     }
+    let ws = fs::read_to_string(dir.join("pw0.run.toml")).unwrap();
+    fs::write(
+        dir.join("parquet.toml"),
+        ws.replace("format = \"text\"", "format = \"parquet\""),
+    )
+    .unwrap();
     root
 }
 
@@ -516,17 +606,11 @@ storage="bed_storage.csv"
 fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count() {
     let root = headwaters();
     let dir = root.path();
+    let ws = fs::read_to_string(dir.join("pw0.run.toml")).unwrap();
     for (out, threads) in [("output", "1"), ("parallel", "8")] {
         run(
             dir,
-            &[
-                "watershed",
-                "pw0.run.toml",
-                out,
-                "--threads",
-                threads,
-                "--parquet",
-            ],
+            &["watershed", "parquet.toml", out, "--threads", threads],
         );
     }
     let balance = read(dir, "chanwb", 365 * 3);
@@ -549,16 +633,12 @@ fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count
             &["watershed", "pw0.run.toml", out, "--threads", threads],
         );
     }
-    run(
-        dir,
-        &[
-            "watershed",
-            "pw0.run.toml",
-            "explicit",
-            "--sediment",
-            "hourly",
-        ],
-    );
+    fs::write(
+        dir.join("hourly.toml"),
+        format!("{ws}\n[routing]\nsediment_mode='hourly'"),
+    )
+    .unwrap();
+    run(dir, &["watershed", "hourly.toml", "explicit"]);
     for name in [
         "chanwb.out",
         "chan.out",
@@ -628,22 +708,15 @@ fn forest_pass_preserves_hourly_return_and_separate_storm_peak() {
         lines[14 + day] = format!("{day} 1 1 80.0 {hours} 0.1 3.1 15.0 8.0 120 2.3 182 5.0");
     }
     fs::write(path, lines.join("\n") + "\n").unwrap();
-    run(
-        dir,
-        &[
-            "hillslopes",
-            "output",
-            "--write-pass",
-            "--forest-sources",
-            "1",
-            "p1.run.toml",
-        ],
-    );
+    let deck = dir.join("p1.run.toml");
+    let base = fs::read_to_string(&deck).unwrap();
+    fs::write(deck, format!("{base}\npass_layout='forest_sources'")).unwrap();
+    run(dir, &["hillslopes", "output", "p1.run.toml"]);
     let path = dir.join("output/H1.hbp");
     let bytes = fs::read(&path).unwrap();
     let direct = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .current_dir(dir)
-        .args(["write-pass", "p1.run.toml", "1", "--forest-sources"])
+        .args(["write-pass", "p1.run.toml"])
         .output()
         .unwrap();
     assert!(direct.status.success());
@@ -739,8 +812,8 @@ fn hourly_road_receiver_deposits_and_spatial_totals_recover_delivery() {
         env!("CARGO_MANIFEST_DIR"),
         "/tests/fixtures/run-files/road.run.toml"
     );
-    run(dir, &["hillslopes", "output", "--write-pass", "1", road]);
-    let events = read(dir, "H.ebe", 475);
+    run(dir, &["hillslopes", "output", road]);
+    let events = read(dir, "H.ebe", 469);
     let det = |i: usize| values(&events, "Av-det")[i] * values(&events, "Det-Len")[i];
     let dep = |i: usize| values(&events, "Av-dep")[i] * values(&events, "Dep-Len")[i];
     // 2000 day 9. OFE 2 exports sediment into a fully absorbing OFE 3.
@@ -755,7 +828,502 @@ fn hourly_road_receiver_deposits_and_spatial_totals_recover_delivery() {
             "{i} {error}"
         );
     }
-    assert_eq!(check_hourly_pass(dir), 255);
+    // Seven small discharges were previously suppressed at the pass.
+    assert_eq!(check_hourly_pass(dir), 262);
+    let pass = read(dir, "H.pass", 5844);
+    let mut small = 0;
+    for i in 0..pass.num_rows() {
+        let volume = values(&pass, "runvol")[i];
+        let kind = if volume > 0. {
+            if values(&pass, "runoff")[i] < f64::from(0.001_f32) {
+                small += 1;
+            }
+            assert!(values(&pass, "peakro")[i] > 0. && values(&pass, "dur")[i] > 0.);
+            assert!(values(&pass, "tcs")[i].is_finite() && values(&pass, "oalpha")[i].is_finite());
+            "EVENT"
+        } else if values(&pass, "sbrunv")[i] > 0. {
+            "SUBEVENT"
+        } else {
+            "NO EVENT"
+        };
+        assert_eq!(col::<StringArray>(&pass, "event").value(i), kind);
+    }
+    assert_eq!(small, 7);
+}
+
+#[test]
+fn ordinary_pass_preserves_the_grand_lake_excess_clock() {
+    use openwepp_input_contract::parsers::hbp::{self, EventLayout, HbpLatestEventState as Event};
+    let root = tempfile::tempdir().unwrap();
+    let deck = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/examples/run-files/p1.run.toml"
+    );
+    run(root.path(), &["hillslopes", "output", deck]);
+    let path = root.path().join("output/H1.hbp");
+    let mut events = 0;
+    hbp::visit_hbp_days_with_event_layout(
+        &fs::read(&path).unwrap(),
+        &path,
+        hbp::HbpParseOptions {
+            expected_hillslope_id: Some(1),
+        },
+        EventLayout::HourlySurfaces,
+        |record| {
+            let Event::EventPayload(e) = record else {
+                return;
+            };
+            events += 1;
+            assert_eq!((e.calendar_year, e.julian_day), (1, 1));
+            let rows = e.intervals.as_ref().unwrap();
+            // Parent --trace 1 1, cumulative post-depression metres at
+            // 540, 627.51447 and 3600 s. Interpolate at the first edge.
+            let first = 0.0049176016 + (0.0063173217 - 0.0049176016) * 60. / (627.51447 - 540.);
+            let share = first / 0.04119482;
+            for k in 0..6 {
+                let hour: f64 = rows[..6].iter().map(|r| r[k]).sum();
+                assert!(hour > 0.);
+                // Three printed REAL depths and one REAL time.
+                assert!((rows[0][k] / hour - share).abs() <= 4. * f64::from(f32::EPSILON));
+                // The last contributing row closes at 4680 s.
+                assert!(rows[8..].iter().all(|r| r[k] == 0.));
+            }
+        },
+    )
+    .unwrap();
+    assert_eq!(events, 1);
+}
+
+fn chemistry_deck(root: &Path, id: i32, selection: Option<&str>) -> String {
+    let dir = root.join(format!("p{id}"));
+    fs::create_dir(&dir).unwrap();
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("diagnostics/hillslopes/wq/indian_spray");
+    for file in fs::read_dir(fixture).unwrap() {
+        let file = file.unwrap();
+        fs::copy(file.path(), dir.join(file.file_name())).unwrap();
+    }
+    let mut control = format!(
+        r#"
+schema = "wepp-forest-hillslope-runfile-v1"
+run_name = "Indian Head"
+unit_system = "metric"
+hillslope_id = {id}
+water_balance = "hourly"
+years = 1
+[inputs]
+management = "p2.man"
+slope = "p2.slp"
+climate = "p2.cli"
+soil = "p2.sol"
+pmetpara = "pmetpara.txt"
+gwcoeff = "gwcoeff.txt"
+[outputs]
+pass = "H{id}.hbp"
+"#
+    );
+    if let Some(extra) = selection {
+        control.push_str("[water_quality]\nconfig='p2.wq'\n");
+        let file = dir.join("p2.wq");
+        let original = fs::read_to_string(&file).unwrap();
+        fs::write(file, format!("{original}\n{extra}")).unwrap();
+    } else {
+        fs::write(dir.join("p2.wq"), "invalid stale chemistry").unwrap();
+    }
+    fs::write(dir.join("run.toml"), control).unwrap();
+    format!("p{id}/run.toml")
+}
+
+#[test]
+fn chemistry_union_keeps_levels_nulls_and_true_zeros() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let off = chemistry_deck(dir, 1, None);
+    let default = chemistry_deck(dir, 2, Some(""));
+    let layer = chemistry_deck(
+        dir,
+        3,
+        Some(
+            "[outputs]\nsoil_layers=true\nmeasures=['vertical_n','runoff_pesticide_1','mobile_n']",
+        ),
+    );
+    let ofe = chemistry_deck(
+        dir,
+        4,
+        Some("[outputs]\nofes=true\nmeasures=['runoff_n','stress_n']"),
+    );
+    run(dir, &["hillslopes", "output", &ofe, &layer, &off, &default]);
+    let path = dir.join("output/interchange/H.wq.daily.parquet");
+    let reader = ParquetRecordBatchReaderBuilder::try_new(File::open(path).unwrap()).unwrap();
+    assert_eq!(
+        reader.schema().metadata()["wq_schema"],
+        "wepp-forest-wq-daily-v2"
+    );
+    assert!(
+        reader
+            .schema()
+            .fields
+            .iter()
+            .all(|f| f.metadata().contains_key("description"))
+    );
+    let mut batches = reader.with_batch_size(6000).build().unwrap();
+    let b = batches.next().unwrap().unwrap();
+    assert_eq!(b.num_rows(), 365 * (1 + 11 + 2));
+    assert!(batches.next().is_none());
+    assert!(!dir.join("p1/p2.wq.csv").exists());
+    for id in [3, 4] {
+        assert_eq!(
+            fs::read(dir.join("p2/p2.wq.csv")).unwrap(),
+            fs::read(dir.join(format!("p{id}/p2.wq.csv"))).unwrap()
+        );
+    }
+    let ids = col::<Int32Array>(&b, "wepp_id");
+    let levels = col::<StringArray>(&b, "level");
+    let ofes = col::<Int16Array>(&b, "ofe_id");
+    let layers = col::<Int16Array>(&b, "soil_layer");
+    for i in 0..b.num_rows() {
+        let id = ids.value(i);
+        let level = levels.value(i);
+        assert!(matches!(id, 2..=4));
+        assert_eq!(ofes.is_null(i), level == "hillslope");
+        assert_eq!(layers.is_valid(i), level == "soil_layer");
+        assert_eq!(col::<Float64Array>(&b, "sediment_p").is_valid(i), id == 2);
+        assert_eq!(
+            col::<Float64Array>(&b, "stress_n").is_valid(i),
+            level == "ofe"
+        );
+        let pesticide = col::<Float64Array>(&b, "runoff_pesticide_1");
+        assert_eq!(
+            pesticide.is_valid(i),
+            id == 3 && (layers.is_null(i) || layers.value(i) == 1)
+        );
+        if i == 365 {
+            assert_eq!(pesticide.value(i), 0.);
+        }
+        assert_eq!(
+            col::<Float64Array>(&b, "vertical_n").is_valid(i),
+            id == 2 || (id == 3 && (layers.is_null(i) || layers.value(i) == 10))
+        );
+    }
+}
+
+#[test]
+fn invalid_chemistry_and_late_failure_do_not_publish() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let a = chemistry_deck(dir, 1, Some(include_str!("../examples/wq/outputs.toml")));
+    let b = chemistry_deck(dir, 2, Some(""));
+    let manifest = dir.join("p2/p2.wq");
+    let original = fs::read_to_string(&manifest).unwrap();
+    let fail = |command: &[&str], expected: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+            .current_dir(dir)
+            .args(command)
+            .output()
+            .unwrap();
+        let message = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            !output.status.success() && message.contains(expected),
+            "{message}"
+        );
+        assert!(!dir.join("output/interchange").exists());
+        assert!(!dir.join("output/H1.hbp").exists());
+    };
+    for invalid in ["[]", "[['runoff_p'],true,true]", "false"] {
+        fs::write(&manifest, format!("outputs={invalid}\n{original}")).unwrap();
+        fail(&["run", &b], "p2.wq");
+    }
+    for invalid in [
+        "measures=[]",
+        "measures=['runoff_n','runoff_n']",
+        "measures=['imaginary']",
+        "ofes=1",
+        "soil_layers='true'",
+        "ofes=true\nofes=false",
+        "ofe=true",
+        "measures='runoff_p'",
+        "measures=['tile_p']",
+        "measures=['runoff_pesticide_2']",
+        "measures=['runoff_n','down_n']",
+        "measures=['stress_n','uptake_n']",
+        "measures=['uptake_n']\nsoil_layers=true",
+    ] {
+        fs::write(&manifest, format!("{original}\n[outputs]\n{invalid}")).unwrap();
+        fail(&["run", &b], "p2.wq");
+        assert!(!dir.join("p2/p2.wq.csv").exists());
+    }
+    fs::write(&manifest, &original).unwrap();
+    let control = fs::read_to_string(dir.join(&b)).unwrap();
+    fs::write(dir.join(&b), format!("{control}budget='../p1/p2.wq.csv'\n")).unwrap();
+    fail(&["hillslopes", "output", &a, &b], "duplicate");
+    assert!(!dir.join("p1/p2.wq.csv").exists());
+    fs::write(dir.join(&b), control).unwrap();
+    fs::write(&manifest, original.replace("p2.chm\"", "absent.chm\"")).unwrap();
+    fail(&["hillslopes", "output", &b, &a], "absent.chm");
+    fs::write(&manifest, original).unwrap();
+    // CSV diagnostics are independent create-new outputs.
+    fs::remove_file(dir.join("p1/p2.wq.csv")).unwrap();
+    run(dir, &["hillslopes", "output", &b, &a]);
+    assert!(dir.join("output/interchange/H.wq.daily.parquet").is_file());
+}
+
+#[test]
+fn profile_loss_uses_one_bottom_per_ofe_and_modeled_area() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("diagnostics/hillslopes/wq/multi");
+    for entry in fs::read_dir(fixture).unwrap() {
+        let file = entry.unwrap();
+        fs::copy(file.path(), dir.join(file.file_name())).unwrap();
+    }
+    fs::write(
+        dir.join("hill.toml"),
+        r#"
+schema = "wepp-forest-hillslope-runfile-v1"
+run_name = "P11 leap year"
+unit_system = "metric"
+hillslope_id = 11
+water_balance = "hourly"
+years = 1
+[inputs]
+management = "p11.man"
+slope = "p11.slp"
+climate = "p11.cli"
+soil = "p11.sol"
+pmetpara = "pmetpara.txt"
+gwcoeff = "gwcoeff.txt"
+[inputs.snow]
+rst = -2.0
+newsnw = 100.0
+ssd = 250.0
+[water_quality]
+config = "p11.wq"
+"#,
+    )
+    .unwrap();
+    let manifest = dir.join("p11.wq");
+    let text = fs::read_to_string(&manifest).unwrap();
+    fs::write(
+        manifest,
+        format!("{text}\n[outputs]\nmeasures=['vertical_n','down_n','up_n']\nsoil_layers=true"),
+    )
+    .unwrap();
+    run(dir, &["hillslopes", "output", "hill.toml"]);
+    let file = File::open(dir.join("output/interchange/H.wq.daily.parquet")).unwrap();
+    let batch = ParquetRecordBatchReaderBuilder::try_new(file)
+        .unwrap()
+        .build()
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap();
+    assert_eq!(batch.num_columns(), 8 + 3);
+    let loss = col::<Float64Array>(&batch, "vertical_n");
+    let ledger = fs::read_to_string(dir.join("p11.wq.csv")).unwrap();
+    let mut lines = ledger.lines();
+    let header: Vec<_> = lines.next().unwrap().split(',').collect();
+    let column = |key| header.iter().position(|&h| h == key).unwrap();
+    let mut kg = 0.;
+    // 3 January 2000. P11 areas are proportional to the 7.2, 3.6 and 3.6 m lengths.
+    let summary = 2 * (1 + 3 * 5);
+    for (i, line) in lines.skip(2 * 9).step_by(3).take(3).enumerate() {
+        let row: Vec<_> = line.split(',').collect();
+        let amount = |key| row[column(key)].parse::<f64>().unwrap();
+        let start = summary + 1 + i * 5;
+        let bottom = amount("bottom");
+        assert_eq!(loss.value(start + 4), bottom);
+        assert!(loss.is_valid(start + 4));
+        assert!((start..start + 4).all(|j| loss.is_null(j)));
+        let internal = ["up_n", "down_n"]
+            .iter()
+            .map(|name| {
+                let transfer = col::<Float64Array>(&batch, name);
+                (start..start + 5)
+                    .filter(|&j| transfer.is_valid(j))
+                    .map(|j| transfer.value(j))
+                    .sum::<f64>()
+            })
+            .sum::<f64>();
+        assert!((internal - amount("vertical")).abs() <= 1e-12 * internal.max(1.));
+        kg += bottom * [0.024336, 0.012168, 0.012168][i];
+    }
+    assert!(kg > 0.);
+    assert!((loss.value(summary) - kg / 0.048672).abs() <= f64::EPSILON);
+}
+
+fn batch_events(dir: &Path, files: &[&str], n: &str, success: bool) -> Vec<serde_json::Value> {
+    let result = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+        .current_dir(dir)
+        .env("RAYON_NUM_THREADS", "64")
+        .env("WEPP_WQ_CONFIG", "obsolete")
+        .args(["hillslopes", "output"])
+        .args(files)
+        .args(["--progress-json", "--threads", n])
+        .output()
+        .unwrap();
+    assert_eq!(
+        result.status.success(),
+        success,
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let events: Vec<serde_json::Value> = std::str::from_utf8(&result.stdout)
+        .unwrap()
+        .lines()
+        .map(|s| serde_json::from_str(s).unwrap())
+        .collect();
+    assert!(events.iter().all(|e| e["v"] == 1));
+    assert_eq!(
+        events.iter().filter(|e| e["event"] == "terminal").count(),
+        files.len()
+    );
+    let summary = events.last().unwrap();
+    assert_eq!(summary["event"], "summary");
+    assert_eq!(summary["published"], success);
+    assert_eq!(summary["attempted"], files.len());
+    events
+}
+
+#[test]
+fn collect_control_input_and_wq_failures_without_losing_valid_peers() {
+    for n in ["1", "4"] {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path();
+        let mut files = Vec::new();
+        for id in 1..=4 {
+            let name = stage_hill(dir, id, true);
+            let path = dir.join(&name);
+            if id % 2 == 1 {
+                fs::write(
+                    &path,
+                    fs::read_to_string(&path)
+                        .unwrap()
+                        .replace("p1.cli", &format!("missing{id}")),
+                )
+                .unwrap();
+            }
+            files.push(name);
+        }
+        let wq = chemistry_deck(dir, 5, Some("[outputs]\nmeasures=['bad']"));
+        let valid = chemistry_deck(dir, 6, Some(""));
+        fs::write(dir.join("malformed"), "x=[").unwrap();
+        let events = batch_events(
+            dir,
+            &[
+                "missing",
+                &files[2],
+                &files[1],
+                &wq,
+                "malformed",
+                &files[3],
+                &valid,
+                &files[0],
+            ],
+            n,
+            false,
+        );
+        let failures: Vec<_> = events
+            .iter()
+            .filter(|e| e["event"] == "failure")
+            .map(|e| (e["id"].as_i64(), e["index"].as_u64().unwrap()))
+            .collect();
+        assert_eq!(
+            failures,
+            [
+                (Some(1), 7),
+                (Some(3), 1),
+                (Some(5), 3),
+                (None, 0),
+                (None, 4)
+            ]
+        );
+        assert_eq!(events.last().unwrap()["succeeded"], 3);
+        for id in [2, 4, 6] {
+            assert!(events.iter().any(|e| e["id"] == id
+                && e["event"] == "pass"
+                && e["bytes"].as_u64().unwrap() > 0));
+        }
+        assert!(dir.join("p6/p2.wq.csv").is_file());
+        assert_eq!(fs::read_dir(dir.join("output")).unwrap().count(), 0);
+    }
+}
+
+#[test]
+fn hard_link_collision_rolls_back_only_current_additions() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    let hill = stage_hill(dir, 1, true);
+    let tables = dir.join("output/interchange");
+    fs::create_dir_all(&tables).unwrap();
+    let manifest = tables.join("interchange_version.json");
+    fs::write(
+        &manifest,
+        "{\n  \"major\": 1,\n  \"minor\": 2,\n  \"version\": \"1.2\"\n}",
+    )
+    .unwrap();
+    let unrelated = tables.join("downstream");
+    fs::write(&unrelated, "keep").unwrap();
+    let collision = tables.join("H.wat.parquet");
+    fs::write(&collision, "original").unwrap();
+    let events = batch_events(dir, &[&hill], "1", false);
+    assert!(events.iter().filter(|e| e["event"] == "publish").count() >= 2);
+    assert_eq!(events.last().unwrap()["succeeded"], 1);
+    assert_eq!(fs::read_to_string(&collision).unwrap(), "original");
+    assert!(!dir.join("output/H1.hbp").exists());
+    assert_eq!(fs::read_dir(&tables).unwrap().count(), 3);
+    fs::remove_file(&collision).unwrap();
+    batch_events(dir, &[&hill], "2", true);
+    assert_eq!(fs::read_to_string(unrelated).unwrap(), "keep");
+    assert_eq!(fs::read_dir(&tables).unwrap().count(), 11);
+}
+
+#[test]
+fn supervisor_disconnect_after_rename_rolls_back_fresh_directory() {
+    use std::io::{self, Write};
+    struct Disconnect;
+    impl Write for Disconnect {
+        fn write(&mut self, line: &[u8]) -> io::Result<usize> {
+            let event: serde_json::Value = serde_json::from_slice(line).unwrap();
+            if event["event"] == "summary" {
+                return Err(io::ErrorKind::BrokenPipe.into());
+            }
+            Ok(line.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    let hill = dir.join(stage_hill(dir, 1, true));
+    let output = dir.join("output");
+    let result = wepp_forest_rs::continuous::run_hillslopes_with(
+        &output,
+        &[hill.display().to_string()],
+        1,
+        &false.into(),
+        Some(&mut Disconnect),
+    );
+    assert!(result.unwrap_err().to_string().contains("progress stream"));
+    assert_eq!(fs::read_dir(output).unwrap().count(), 0);
+}
+
+#[test]
+fn omitted_pass_and_disabled_chemistry_cannot_inherit_old_results() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let file = stage_hill(dir, 7, false);
+    let output = dir.join("output");
+    fs::create_dir_all(output.join("interchange")).unwrap();
+    for name in ["H7.hbp", "H23.hbp", "interchange/H.wq.daily.parquet"] {
+        let stale = output.join(name);
+        fs::write(&stale, "old").unwrap();
+        let events = batch_events(dir, &[&file], "1", false);
+        assert_eq!(events.last().unwrap()["succeeded"], 1);
+        assert_eq!(fs::read_to_string(&stale).unwrap(), "old");
+        assert!(!output.join("interchange/H.loss.parquet").exists());
+        fs::remove_file(stale).unwrap();
+    }
 }
 
 #[test]
@@ -765,7 +1333,7 @@ fn pollutant_confluence_preserves_sources_and_carriers() {
     let dir = root.path();
     let control = fs::read_to_string(dir.join("p1.run.toml")).unwrap();
     let previous = fs::read(dir.join("passes/H1.hbp")).unwrap();
-    run(dir, &["watershed", "pw0.run.toml", "baseline", "--parquet"]);
+    run(dir, &["watershed", "parquet.toml", "baseline"]);
     // Each tracer follows just one tributary. Their sum must follow all
     // hillslope sediment through repeated bed visits at the confluence.
     for i in 1..=3 {
@@ -799,7 +1367,9 @@ fn pollutant_confluence_preserves_sources_and_carriers() {
     for (mode, control) in [
         (
             "src3",
-            control.replace("[inputs]", "[inputs]\npollutants='p1.toml'"),
+            control
+                .replace("[outputs]", "[outputs]\npass_layout='forest_sources'")
+                .replace("[inputs]", "[inputs]\npollutants='p1.toml'"),
         ),
         (
             "daily",
@@ -811,9 +1381,6 @@ fn pollutant_confluence_preserves_sources_and_carriers() {
         fs::write(dir.join("unsupported.run.toml"), control).unwrap();
         let mut command = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"));
         command.current_dir(dir).args(["hillslopes", mode]);
-        if mode == "src3" {
-            command.arg("--forest-sources");
-        }
         let error = command.arg("unsupported.run.toml").output().unwrap();
         assert!(!error.status.success());
         assert!(String::from_utf8_lossy(&error.stderr).contains("paired hourly"));
@@ -826,7 +1393,7 @@ fn pollutant_confluence_preserves_sources_and_carriers() {
     let plain = parse(&previous).unwrap();
     let tagged = parse(&bytes).unwrap();
     assert!(plain.pollutants.is_empty());
-    assert_eq!((plain.schema_minor, tagged.schema_minor), (1, 3));
+    assert_eq!((plain.schema_minor, tagged.schema_minor), (2, 3));
     assert_eq!(tagged.pollutants[0].id, "H1");
     assert_eq!(tagged.pollutants[0].sediment_mg_kg, 1000.);
     assert_eq!(tagged.directory_entries, plain.directory_entries);
@@ -842,23 +1409,29 @@ fn pollutant_confluence_preserves_sources_and_carriers() {
     let mut broken = bytes.clone();
     broken[id - 14..id - 10].copy_from_slice(&u32::MAX.to_le_bytes());
     assert!(parse(&broken).is_err());
-    let original = fs::read_to_string(dir.join("pw0.run.toml")).unwrap();
+    let original = fs::read_to_string(dir.join("parquet.toml")).unwrap();
     fs::write(
-        dir.join("pw0.run.toml"),
+        dir.join("parquet.toml"),
         original.replace("passes/", "input/"),
     )
     .unwrap();
     run(
         dir,
-        &[
-            "watershed",
-            "pw0.run.toml",
-            "output",
-            "--parquet",
-            "--threads",
-            "3",
-        ],
+        &["watershed", "parquet.toml", "output", "--threads", "3"],
     );
+    for mode in ["daily", "runoff"] {
+        let bad = original.replace("passes/", "input/")
+            + &format!("\n[routing]\nsediment_mode='{mode}'\n");
+        fs::write(dir.join("invalid.toml"), bad).unwrap();
+        let error = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+            .current_dir(dir)
+            .args(["watershed", "invalid.toml", "rejected"])
+            .output()
+            .unwrap();
+        assert!(!error.status.success());
+        assert!(String::from_utf8_lossy(&error.stderr).contains("pollutant"));
+        assert!(!dir.join("rejected/interchange").exists());
+    }
     for name in [
         "sediment_budget.csv",
         "bed_storage.csv",
@@ -907,14 +1480,19 @@ fn pollutant_confluence_preserves_sources_and_carriers() {
             routed[index] += row[hill].parse::<f64>().unwrap();
         }
     }
+    // Storage is a succession of subtractions. Its rounding error is
+    // absolute on the scale of the mass handled, even when only a trace
+    // remains. Compare every date against the year’s transported mass.
+    let scale = routed.iter().sum::<f64>() / 1000.;
     for (d, kg) in routed.into_iter().enumerate() {
         let expected = kg / 1000.;
         let actual = values(&days, "particulate_kg")[3 * d..3 * d + 3]
             .iter()
             .sum::<f64>();
-        // Three sources, five classes, 144 steps through two reaches.
+        // Three sources, five classes, 144 steps through two reaches, two updates.
+        let updates = 3. * 5. * 144. * 2. * 2.;
         assert!(
-            (actual - expected).abs() <= expected * (3. * 5. * 144. * 2.) * f64::EPSILON,
+            (actual - expected).abs() <= scale * updates * f64::EPSILON,
             "day {} {actual} vs {expected}",
             d + 1
         );
@@ -933,7 +1511,7 @@ fn pollutant_confluence_preserves_sources_and_carriers() {
     fs::write(path, previous).unwrap();
     let result = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .current_dir(dir)
-        .args(["watershed", "pw0.run.toml", "mix", "--parquet"])
+        .args(["watershed", "parquet.toml", "mix"])
         .output()
         .unwrap();
     assert!(!result.status.success());

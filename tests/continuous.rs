@@ -25,12 +25,12 @@ fn carries_snow_and_soil_across_years_from_run_control() {
         assert_eq!(r[4], 0.);
         let stocks = match i {
             0 => Some((4.30, 71.02)),
-            // Timing infiltration within the storm moves year-end soil from 16.69 to 16.70.
-            364 => Some((4.46, 16.70)),
-            365 => Some((7.46, 16.40)),
-            729 => Some((2.30, 17.06)),
+            // Stocks after placing winter precipitation in the receiving hours.
+            364 => Some((6.87, 15.80)),
+            365 => Some((9.87, 15.59)),
+            729 => Some((2.30, 17.05)),
             730 => Some((2.30, 16.46)),
-            1094 => Some((0., 17.87)),
+            1094 => Some((0., 20.26)),
             _ => None,
         };
         if let Some((snow, soil)) = stocks {
@@ -46,12 +46,17 @@ fn carries_snow_and_soil_across_years_from_run_control() {
 
 #[test]
 fn scheduled_element_precipitation_matches_forest_rain_partition() {
-    let deck = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/examples/delicate-game/p1.run.toml"
-    );
+    let dir = tempfile::tempdir().unwrap();
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/delicate-game");
+    for name in ["p1.man", "p1.sol", "p1.slp", "p1.cli", "pmetpara.txt"] {
+        std::fs::copy(src.join(name), dir.path().join(name)).unwrap();
+    }
+    let deck = dir.path().join("element.toml");
+    let base = std::fs::read_to_string(src.join("p1.run.toml")).unwrap();
+    std::fs::write(&deck, format!("{base}\ncsv_view = 'element'")).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
-        .args(["run", deck, "--output", "element"])
+        .arg("run")
+        .arg(deck)
         .output()
         .unwrap();
     assert!(output.status.success());
@@ -140,6 +145,11 @@ fn established_perennial_consolidates_before_the_first_storm() {
     assert!((runoff - 31.425).abs() < 0.0005, "runoff {runoff} mm");
     // The 1.30 hour storm spans two bins, with most excess in the first.
     assert!((runoff / 2. ..=runoff).contains(&peak));
+    assert!(csv.lines().next().unwrap().ends_with(",peak_5min_mm_h"));
+    assert!(!control.lines().next().unwrap().contains("peak_5min_mm_h"));
+    let revised: f64 = row.last().unwrap().parse().unwrap();
+    // A 300 s mean of direct water cannot exceed delivery of the entire event.
+    assert!(revised > f64::from(peak) && revised <= f64::from(runoff) * 12.);
     assert!((peak - 31.406).abs() < 0.0005, "peak {peak} mm/h");
 }
 
@@ -210,18 +220,27 @@ fn mccall_bare_ground_snow_releases_the_storm_only_once() {
     let csv = String::from_utf8(output.stdout).unwrap();
     let mut opening = 0.;
     let mut days = 0;
+    let mut delivered = 0.;
     for line in csv.lines().skip(1) {
-        let r: Vec<f64> = line.split(',').map(|v| v.parse().unwrap()).collect();
+        let (water, peak) = line.rsplit_once(',').unwrap();
+        let r: Vec<f64> = water.split(',').map(|v| v.parse().unwrap()).collect();
+        if r[1] == 1. && r[2] == 104. {
+            // Snowmelt has no reconstructed rainfall crest.
+            assert!(r[18] > 0.);
+            assert_eq!(peak, "");
+        }
         if r[1] == 4. && (r[2] == 143. || r[2] == 144.) {
             let (p, closing, liquid) = (r[3], r[5], r[8]);
-            // Native WAT reports RM and Snow-Water to 0.01 mm.
+            // Eight of nine wet slots precede midnight. Retain the
+            // single-release check at WAT precision (0.01 mm).
             let (expected_p, expected_liquid, expected_swe) = if days == 0 {
                 assert_eq!(opening, 0.);
-                (28.70, 7.07, 21.63)
+                (28.70 * 8. / 9., 3.27, 22.24)
             } else {
-                (0., 21.63, 0.)
+                (28.70 / 9., 25.43, 0.)
             };
-            assert_eq!(p, expected_p);
+            assert!((p - expected_p).abs() <= 3. * f64::from(f32::EPSILON) * p);
+            delivered += liquid;
             assert!((liquid - expected_liquid).abs() <= 0.005, "{line}");
             assert!((closing - expected_swe).abs() <= 0.005, "{line}");
             let roundoff = 24. * f64::from(f32::EPSILON) * (p + opening);
@@ -231,4 +250,5 @@ fn mccall_bare_ground_snow_releases_the_storm_only_once() {
         opening = r[5];
     }
     assert_eq!(days, 2);
+    assert!((delivered - 28.70).abs() <= 0.005);
 }

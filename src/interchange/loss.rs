@@ -18,19 +18,19 @@ trait Summary: Row {
 // the shared measurements in one declaration for both projections.
 macro_rules! summary {
     ($avg:ident, $annual:ident, $name:literal, $version:literal,
-        $($id:ident: $ty:ty => $label:literal, $unit:tt;)+
-        $(@average $area:ident: $aty:ty => $alabel:literal, $aunit:tt;
-            $($tail:ident: $tty:ty => $tlabel:literal, $tunit:tt;)+)?
+        $($id:ident: $ty:ty => $label:literal, $unit:tt, $desc:literal;)+
+        $(@average $area:ident: $aty:ty => $alabel:literal, $aunit:tt, $adesc:literal;
+            $($tail:ident: $tty:ty => $tlabel:literal, $tunit:tt, $tdesc:literal;)+)?
     ) => {
         table! { $avg, concat!("loss_pw0.", $name, ".parquet"),
-            $($id: $ty => $label, $unit, "";)+
-            $($area: $aty => $alabel, $aunit, "";
-              $($tail: $tty => $tlabel, $tunit, "";)+)?
+            $($id: $ty => $label, $unit, $desc;)+
+            $($area: $aty => $alabel, $aunit, $adesc;
+              $($tail: $tty => $tlabel, $tunit, $tdesc;)+)?
         }
         table! { $annual, concat!("loss_pw0.all_years.", $name, ".parquet"),
-            year: i16 => "year", "", "";
-            $($id: $ty => $label, $unit, "";)+
-            $($($tail: $tty => $tlabel, $tunit, "";)+)?
+            year: i16 => "year", "", "Calendar year of the annual total";
+            $($id: $ty => $label, $unit, $desc;)+
+            $($($tail: $tty => $tlabel, $tunit, $tdesc;)+)?
         }
         impl Summary for $avg {
             type Annual = $annual;
@@ -43,47 +43,47 @@ macro_rules! summary {
 }
 
 summary! { Hill, AnnualHill, "hill", "2",
-    kind: &'static str => "Type", "";
-    id: i32 => "wepp_id", "";
-    runoff: f64 => "Runoff Volume", "m^3";
-    lateral: f64 => "Subrunoff Volume", "m^3";
-    base: f64 => "Baseflow Volume", "m^3";
-    detached: f64 => "Soil Loss", "kg";
-    deposited: f64 => "Sediment Deposition", "kg";
-    sediment: f64 => "Sediment Yield", "kg";
-    area: f64 => "Hillslope Area", "ha";
-    soluble: Option<f64> => "Solub. React. Pollutant", "kg";
-    particulate: Option<f64> => "Particulate Pollutant", "kg";
-    total: Option<f64> => "Total Pollutant", "kg";
+    kind: &'static str => "Type", "", "WEPP element type";
+    id: i32 => "wepp_id", "", "WEPP network element identifier";
+    runoff: f64 => "Runoff Volume", "m^3", "Surface runoff volume delivered by PASS";
+    lateral: f64 => "Subrunoff Volume", "m^3", "Subsurface flow volume including tile drainage";
+    base: f64 => "Baseflow Volume", "m^3", "Groundwater baseflow volume";
+    detached: f64 => "Soil Loss", "kg", "Total soil detachment";
+    deposited: f64 => "Sediment Deposition", "kg", "Sediment deposited on the hillslope";
+    sediment: f64 => "Sediment Yield", "kg", "Sediment mass leaving the element";
+    area: f64 => "Hillslope Area", "ha", "Modeled hillslope area";
+    soluble: Option<f64> => "Solub. React. Pollutant", "kg", "Soluble reactive pollutant mass, unavailable without pollutant routing";
+    particulate: Option<f64> => "Particulate Pollutant", "kg", "Particulate pollutant mass, unavailable without pollutant routing";
+    total: Option<f64> => "Total Pollutant", "kg", "Total pollutant mass, unavailable without pollutant routing";
 }
 summary! { Channel, AnnualChannel, "chn", "1",
-    kind: &'static str => "Type", "";
-    number: i32 => "chn_enum", "";
-    discharge: f64 => "Discharge Volume", "m^3";
-    sediment: f64 => "Sediment Yield", "tonne";
-    detached: f64 => "Soil Loss", "kg";
-    inlet: f64 => "Upland Charge", "m^3";
-    lateral: f64 => "Subsuface Flow Volume", "m^3";
-    @average area: f64 => "Contributing Area", "ha";
-    soluble: Option<f64> => "Solub. React. Pollutant", "kg";
-    particulate: Option<f64> => "Particulate Pollutant", "kg";
-    total: Option<f64> => "Total Pollutant", "kg";
-    id: i32 => "wepp_id", "";
+    kind: &'static str => "Type", "", "WEPP element type";
+    number: i32 => "chn_enum", "", "One-based channel number";
+    discharge: f64 => "Discharge Volume", "m^3", "Volume discharged from channel";
+    sediment: f64 => "Sediment Yield", "tonne", "Sediment mass leaving the element";
+    detached: f64 => "Soil Loss", "kg", "Total soil detachment";
+    inlet: f64 => "Upland Charge", "m^3", "Water entering the channel from upstream";
+    lateral: f64 => "Subsuface Flow Volume", "m^3", "Subsurface flow volume credited to the channel";
+    @average area: f64 => "Contributing Area", "ha", "Area contributing to the channel";
+    soluble: Option<f64> => "Solub. React. Pollutant", "kg", "Soluble reactive pollutant mass, unavailable without pollutant routing";
+    particulate: Option<f64> => "Particulate Pollutant", "kg", "Particulate pollutant mass, unavailable without pollutant routing";
+    total: Option<f64> => "Total Pollutant", "kg", "Total pollutant mass, unavailable without pollutant routing";
+    id: i32 => "wepp_id", "", "WEPP network element identifier";
 }
 summary! { Particle, AnnualParticle, "class_data", "1",
-    class: i8 => "Class", "";
-    diameter: f64 => "Diameter", "mm";
-    gravity: f64 => "Specific Gravity", "";
-    sand: f64 => "Pct Sand", "%";
-    silt: f64 => "Pct Silt", "%";
-    clay: f64 => "Pct Clay", "%";
-    organic: f64 => "Pct OM", "%";
-    fraction: f64 => "Fraction In Flow Exiting", [""];
+    class: i8 => "Class", "", "One-based particle class identifier";
+    diameter: f64 => "Diameter", "mm", "Representative particle diameter";
+    gravity: f64 => "Specific Gravity", "unitless", "Particle density relative to water";
+    sand: f64 => "Pct Sand", "%", "Sand content by mass";
+    silt: f64 => "Pct Silt", "%", "Silt content by mass";
+    clay: f64 => "Pct Clay", "%", "Clay content by mass";
+    organic: f64 => "Pct OM", "%", "Organic matter content by mass";
+    fraction: f64 => "Fraction In Flow Exiting", "frac", "Fraction of outlet sediment mass in this class";
 }
 summary! { Outlet, AnnualOutlet, "out", "1",
-    key: &'static str => "key", "";
-    value: Option<f64> => "value", "";
-    units: &'static str => "units", "";
+    key: &'static str => "key", "", "Watershed outlet statistic";
+    value: Option<f64> => "value", "", "Statistic in the units specified by this row, null when unavailable";
+    units: &'static str => "units", "", "Unit of the outlet statistic";
 }
 
 struct Reports<T: Summary> {

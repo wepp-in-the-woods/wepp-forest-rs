@@ -10,6 +10,7 @@ mod enrichment;
 mod erosion_continuity;
 #[path = "../../third_party/openwepp/erosion/erosion_operands.rs"]
 mod operands;
+pub(super) mod timed;
 use super::hourly::{Flow, HOUR};
 use adjustments::*;
 pub(super) use adjustments::{ErosionFrostRegime, ErosionIfrostCarry};
@@ -177,7 +178,6 @@ pub fn route(
             width: day.surface.rill_width_m,
             rows: &day.rows,
             length: day.effective,
-            furrow: day.furrow_inflow,
         },
     )
 }
@@ -189,7 +189,6 @@ struct Quantum<'a> {
     width: f32,
     rows: &'a [crate::event::Row],
     length: f32,
-    furrow: f32,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -224,8 +223,7 @@ fn solve(
         width
     };
     let gradient = surface.slope as f64;
-    // XINFLO and PARAM route a uniform furrow. Replicate its kg/m export
-    // across the field by contributing area before publishing toe loads.
+    // Scale the route to contributing area before publishing toe loads.
     let route_length = day
         .contour
         .map_or(plane.slplen, |row| f64::from(row.length));
@@ -246,17 +244,9 @@ fn solve(
             plane.points[0].slpinp
         },
     };
-    let dry_furrow = step.furrow > 0. && day.water[0] == 0.;
     let cover = ErosionRillCoverInputs {
         rilcov: surface.rill_cover.into(),
-        // On a dry furrow day CONTIN skips IRS. PARAM therefore precedes
-        // the WATBAL growth step, using the same height as FURROW.
-        canhgt_m: if dry_furrow {
-            surface.canopy_height_m
-        } else {
-            day.post_growth_canopy_height_m
-        }
-        .into(),
+        canhgt_m: day.post_growth_canopy_height_m.into(),
         hmax_m: surface.max_height_m.into(),
         flivmx: surface.max_live_friction.into(),
     };
@@ -354,8 +344,7 @@ fn solve(
             inter_ofe,
             peakro_m_s: peak.into(),
             runoff_depth_m: runoff.into(),
-            // XINFLO takes irrigation supply per row width at the inlet.
-            qin_m2_s: inflow + f64::from(step.furrow),
+            qin_m2_s: inflow,
             efflen_m: hydraulic_length.into(),
             slplen_m: route_length,
             cntlen_m: route_length,
@@ -377,10 +366,10 @@ fn solve(
             tcend_kg_s_m: transport.tcend_kg_s_m,
             ktrato: transport.ktrato,
             veleff_m_s: erosion_falvel(gravity, diameter),
-            beta: if melt || dry_furrow { 1. } else { 0.5 },
+            beta: if melt { 1. } else { 0.5 },
             strldn: incoming_load * spacing / (duration * width * transport.tcend_kg_s_m),
             surface_frozen: day.surface_frozen,
-            theta_suppressed: melt || step.furrow > 0.,
+            theta_suppressed: melt,
             ..DirectWave1ContinuityInputs::zero()
         },
         true,
@@ -453,6 +442,27 @@ fn accumulate_cells(cells: &mut Vec<[f64; 2]>, loads: &[f64], scale: f64) {
     }
 }
 impl HourlyChain {
+    pub fn arrivals(
+        &self,
+        days: &[super::Daily],
+        planes: &[SlopeOfe],
+        width: f64,
+    ) -> Box<crate::pass_day::Arrivals> {
+        // Hourly erosion has no within-hour sorting. Keep concentration
+        // by class constant in each hour of the reconstructed water export.
+        let shares = super::hourly::outlet_shares(days, planes);
+        Box::new(std::array::from_fn(|i| {
+            let slot = &self.hours[i / super::hourly::PER_HOUR];
+            let mut r = [0.; 6];
+            r[0] = shares[i]; // scaled to the pass volume by the common writer
+            if let Some(b) = &slot.boundary {
+                for (m, f) in r[1..].iter_mut().zip(b.fractions) {
+                    *m = slot.load * width * f * shares[i];
+                }
+            }
+            r
+        }))
+    }
     pub fn exports(&self) -> [f64; 24] {
         std::array::from_fn(|i| self.hours[i].load)
     }
@@ -516,7 +526,6 @@ impl HourlyChain {
                 rows: &rows,
                 width,
                 length: hydraulic_length,
-                furrow: if direct > 0. { day.furrow_inflow } else { 0. },
             };
             let incoming = slot.load;
             let (next, export) = solve(
@@ -612,5 +621,194 @@ mod hourly_tests {
         accumulate_cells(&mut cells, &[0., 2., 1.], 2.);
         accumulate_cells(&mut cells, &[1., 0., 1.], 3.);
         assert_eq!(cells, [[4., -3.], [3., -2.]]);
+    }
+
+    // Cedar H298, OFE 3, 1990 day 330 hour 17, Kcb 1.0. The lower
+    // slope is just above the Shields threshold for primary clay.
+    fn cedar_298_hour() -> DirectWave1ContinuityInputs {
+        let sand = f64::from(0.427_f32);
+        let clay = f64::from(0.14_f32);
+        let silt = 1. - sand - clay;
+        // Soil initialization caps the deck's 12.5% organic matter at 10%.
+        let orgmat = f64::from(0.10_f32);
+        let classes = erosion_particle_composition(&ErosionTextureInputs {
+            sand,
+            clay,
+            silt,
+            orgmat,
+        })
+        .unwrap();
+        let shrsol_pa = 0.03160940993650973;
+        let shrend_pa = 0.0036239983057073785;
+        let transport =
+            erosion_transport_coefficients(shrsol_pa, shrend_pa, &classes, sand).unwrap();
+        let (capacity, tcf1) =
+            erosion_yalin_with_class_shares((shrsol_pa + shrend_pa) / 2., &classes, sand).unwrap();
+        assert!(capacity > 0. && transport.ktrato < WB11_ZERO_THRESHOLD);
+        assert_eq!(tcf1, [1., 0., 0., 0., 0.]);
+        let profile = [
+            (0., 0.0217),
+            (0.1999, 0.0217),
+            (0.3001, 0.0365),
+            (0.9001, 0.0258),
+            (1., 0.0011),
+        ];
+        let length = 50.77;
+        // Use the stored mean slope from the replay, including its f32 rounding.
+        let slope = 0.027287306264042854;
+        DirectWave1ContinuityInputs {
+            enabled: true,
+            enrichment: Some(Box::new(Wave1EnrichmentInputs {
+                classes,
+                tcf1,
+                fidel: classes.map(|p| p.frac),
+                ssasol: erosion_surface_soil_ssa(sand, silt, clay, orgmat).unwrap(),
+                inflow_fractions: None,
+            })),
+            segments: derive_wave1_slope_segments(&profile, length, slope).unwrap(),
+            peakro_m_s: 6.894787674127656e-8,
+            runoff_depth_m: 0.00024821236729621887,
+            efflen_m: f64::from(50.77_f32),
+            slplen_m: length,
+            cntlen_m: length,
+            rspace_m: 1.,
+            width_m: 0.15089266002178192,
+            field_width_m: 133.3,
+            effdrn_s: 3600.,
+            effdrr_s: 3600.,
+            kr_s_m: 6e-5,
+            kradjf: 0.5910348142543065,
+            shcrit_pa: 3.5,
+            tcadjf: 0.8750189546421249,
+            shrsol_pa,
+            tcend_kg_s_m: transport.tcend_kg_s_m,
+            ktrato: transport.ktrato,
+            veleff_m_s: 0.00023337740497063743,
+            beta: 1.,
+            surface_frozen: true,
+            theta_suppressed: true,
+            ..DirectWave1ContinuityInputs::zero()
+        }
+    }
+
+    #[test]
+    fn cedar_298_1993_deposition_cannot_create_sediment() {
+        // Rust 122577e, Cedar 1/8 conductivity, Kcb 1.00, OFE 3,
+        // 1993 day 341 hour 19. Same profile as the 1990 test.
+        let mut hour = DirectWave1ContinuityInputs {
+            peakro_m_s: 8.057389067062104e-8,
+            runoff_depth_m: 0.0002900660037994385,
+            width_m: 0.1695585548877716,
+            kradjf: 0.03,
+            tcadjf: 1.0000000004172325,
+            detinr_kg_s_m2: 1.4417345091885403e-10,
+            shrsol_pa: 0.032486159631799856,
+            tcend_kg_s_m: 1.3375806921273268e-6,
+            ktrato: 0.0032008892103700276,
+            beta: 0.5,
+            surface_frozen: false,
+            theta_suppressed: false,
+            ..cedar_298_hour()
+        };
+        // Restore the exact interrill class shares recorded for this hour.
+        hour.enrichment.as_mut().unwrap().fidel = [
+            0.03640000015497208,
+            0.18099998235702514,
+            0.2520000010728836,
+            0.3297276730813972,
+            0.200872343333722,
+        ];
+        let result = compute_direct_wave1_continuity_quantum(&hour, true).unwrap();
+        // No upstream supply or above-critical shear. All exported mass
+        // must have entered as interrill input over this hour.
+        let supply = hour.detinr_kg_s_m2 * hour.effdrr_s * hour.slplen_m;
+        assert!(result.exported_sediment_kg_m > 0.);
+        let fractions = result.exit_class_fractions.unwrap();
+        for (input, output) in hour.enrichment.unwrap().fidel.into_iter().zip(fractions) {
+            assert!((0.0..=supply * input).contains(&(result.exported_sediment_kg_m * output)));
+        }
+        assert!((fractions.iter().sum::<f64>() - 1.).abs() <= 5. * f64::EPSILON);
+    }
+
+    #[test]
+    fn cedar_298_keeps_positive_transport_and_source_free_balance() {
+        let mut hour = cedar_298_hour();
+        let old = WB11_ZERO_THRESHOLD;
+        for ratio in [hour.ktrato, old.next_down(), old, old.next_up()] {
+            hour.ktrato = ratio;
+            let result = compute_direct_wave1_continuity_quantum(&hour, true).unwrap();
+            assert!(result.active && result.qout_m2_s > 0.);
+            // With no runon, the first segment's capacity is linear in x.
+            let expected = hour.segments[0].b * 0.1 * ratio;
+            assert_eq!(result.tcap[10], expected);
+            assert_eq!(result.total_detachment_kg, 0.);
+            assert_eq!(result.total_deposition_kg, 0.);
+            assert_eq!(result.exported_sediment_kg_m, 0.);
+            assert_eq!(
+                result.exit_class_fractions.unwrap(),
+                hour.enrichment.as_ref().unwrap().fidel
+            );
+        }
+    }
+
+    #[test]
+    fn cedar_298_rejects_invalid_transport_ratios() {
+        let mut hour = cedar_298_hour();
+        for ratio in [
+            0.,
+            -f64::EPSILON,
+            f64::NAN,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+        ] {
+            hour.ktrato = ratio;
+            assert!(matches!(
+                compute_direct_wave1_continuity_quantum(&hour, true),
+                Err(DirectRuntimeError::DirectDomainViolation {
+                    field: "erosion.wave1.ktrato"
+                })
+            ));
+        }
+    }
+
+    #[test]
+    fn cedar_298_tiny_capacity_deposits_only_available_classes() {
+        // Give the frozen receiver a uniform slope and upstream sediment.
+        // qin = qout / 2 and phi = 1 give capacity C = k (1+x)/2.
+        // During deposition d((1+x)L)/dx = C, so L(1) = (L(0) + 3k/4)/2.
+        let mut hour = cedar_298_hour();
+        hour.segments = vec![DirectWave1SlopeSegment {
+            xu: 0.,
+            xl: 1.,
+            a: 0.,
+            b: 1.,
+        }];
+        hour.qin_m2_s = hour.peakro_m_s * hour.efflen_m / 2.;
+        hour.veleff_m_s = hour.qin_m2_s / hour.cntlen_m;
+        let mix = hour.enrichment.as_mut().unwrap();
+        let incoming = mix.fidel;
+        mix.inflow_fractions = Some(incoming);
+        let old = WB11_ZERO_THRESHOLD;
+        for k in [hour.ktrato, old.next_down(), old, old.next_up()] {
+            hour.ktrato = k;
+            hour.strldn = 2. * k;
+            let result = compute_direct_wave1_continuity_quantum(&hour, true).unwrap();
+            let expected = (hour.strldn + 0.75 * k) / 2.;
+            let toe = *result.load.last().unwrap();
+            assert!(
+                (toe - expected).abs() <= 4. * f64::EPSILON * expected,
+                "{toe} {expected}"
+            );
+            assert_eq!(result.total_detachment_kg, 0.);
+            let exiting = result.exit_class_fractions.unwrap();
+            let mut deposited = 0.;
+            for (supply, fraction) in incoming.into_iter().zip(exiting) {
+                let out = toe * fraction;
+                let available = hour.strldn * supply;
+                assert!((0.0..=available).contains(&out), "{out} {available}");
+                deposited += available - out;
+            }
+            assert!((deposited + toe - hour.strldn).abs() <= 5. * f64::EPSILON * hour.strldn);
+        }
     }
 }

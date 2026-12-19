@@ -13,22 +13,23 @@ mod hourly;
 mod interception;
 mod irrigation;
 mod parquet;
-pub use parquet::{run_hillslopes, run_parquet, run_parquet_with_sources};
+mod peakflow;
+pub use parquet::{run_hillslopes, run_hillslopes_with, run_parquet, run_parquet_with_sources};
 mod perennial;
 mod plant;
 mod portable;
+mod precipitation;
 pub(crate) use portable::pow as real_pow;
 mod rap;
 mod soil;
 mod solar;
 pub mod tile;
 mod tillage;
+mod wave;
 mod winter;
 mod wq;
 use crate::event;
-use openwepp_climate_runtime_adapter::{
-    SharedClimateDailyForcing, build_forest_climate_runtime_request,
-};
+use openwepp_climate_runtime_adapter::build_forest_climate_runtime_request;
 use openwepp_input_contract::parsers::{climate, management::*, pmetpara, slope, soil as input};
 use std::{error::Error, fs, io::Write, path::Path};
 
@@ -94,6 +95,8 @@ impl<'a> CropPhase<'a> {
 
 #[derive(Clone, Default)]
 struct Transfer {
+    routed: bool,
+    arrivals: Vec<wave::Arrival>,
     direct_m2: [f64; 24],
     hourly_volume: [f32; 24],
     hourly_return_volume: [f32; 24],
@@ -118,8 +121,30 @@ struct Transfer {
     melt_volume: [f32; 24],
 }
 
-// Stocks shared by the pre-event and routing passes on each OFE.
+// Both closures borrow the same OFE in different passes. Keep their inputs
+// immutable so persistent updates are visible through the state argument.
+struct Plane<'a, Prepare, Route> {
+    initial: &'a InitialCroplandData,
+    state: PlaneState,
+    prepare: Prepare,
+    route: Route,
+}
+
+impl Transfer {
+    // The native outlet retains small flows below the old WSHPAS cutoffs
+    // (Forest b96bfced, lines 170 and 260–264).
+    // Surface water and sediment leave per metre of outlet
+    // width, whereas lateral and accumulated tile are already in m³.
+    fn outlet(&self, width: f64, sediment: f64) -> (f32, f32, f64) {
+        let volume = self.surface_volume * width as f32;
+        let mass = if volume > 0. { sediment * width } else { 0. };
+        (volume, self.lateral_volume, mass)
+    }
+}
+
+// Per-OFE history survives reporting, including the last day of the year.
 struct PlaneState {
+    event: precipitation::EventState,
     column: soil::Column,
     plant: plant::Plant,
     cover_state: plant::ResidueCover,
@@ -129,6 +154,14 @@ struct PlaneState {
     frost: Option<frost::Frost>,
     routing_spacing: f32,
     kinetic_energy: f32,
+    soil_management: tillage::SoilState,
+    temperatures: perennial::TemperatureHistory,
+    prior_irrigation_m: f32,
+    ifrost: erosion::ErosionIfrostCarry,
+    daily_et: daily_et::DailyEt,
+    stored_m: f64,
+    rill_width_m: f32,
+    top_width_m: f64,
 }
 
 // CONTIN finishes WINTER and IRRIG before IRS starts at the divide.
@@ -151,15 +184,17 @@ struct PreparedDay<'a> {
     min_perc: f32,
     storm_duration: f32,
     hourly: [f32; 24],
-    rain_m: f32,
+    precip_mm: f32,
+    winter_trace: f32,
+    released_rain: bool,
     natural: f32,
     application: irrigation::Application,
     furrow: furrow::Event,
-    furrow_inflow: f32,
     weather: forcing::Weather,
 }
 
 struct Daily {
+    history: Option<hourly::History>,
     flow: Option<Box<hourly::Flow>>,
     ks: f32,
     suction: f32,
@@ -172,7 +207,7 @@ struct Daily {
     dead_biomass: f32,
     irrigation: f32,
     tailwater: f32,
-    furrow_inflow: f32,
+    furrow_return: f32,
     nozzle_energy: f32,
     chemistry: Option<wq::Host>,
     contour: Option<contour::Contour>,
@@ -208,6 +243,25 @@ struct Daily {
     water: [f32; 13],
 }
 
+/// Forest INFILE checks HMAX before computing the cutting height fraction.
+/// Check the value in the precision consumed by growth and harvest, including
+/// crops used only as initial residue or in later rotations.
+pub fn read_management(path: &Path) -> Result<ManagementParseOutput, Box<dyn Error>> {
+    let management = parse_management_from_path(path, ParseMode::Compatibility)?;
+    for (index, scenario) in management.registries.plants.iter().enumerate() {
+        if let PlantScenarioData::Cropland(crop) = &scenario.data {
+            let height = crop.growth_line[7] as f32;
+            if !height.is_finite() || height <= 0. {
+                return Err(format!(
+                    "{}: crop {} ({}) maximum height HMAX must be finite and positive in metres, got {}",
+                    path.display(), index + 1, scenario.meta.name, crop.growth_line[7],
+                ).into());
+            }
+        }
+    }
+    Ok(management)
+}
+
 /// Read the positional input-file block after the output prompts. Output names
 /// and extensions are arbitrary in a WEPP deck.
 pub fn run(
@@ -215,7 +269,29 @@ pub fn run(
     trace: Option<(usize, i32)>,
     out: &mut impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    run_output(path, trace, Output::Daily, out)
+    use crate::runfile::{CsvView, Hillslope};
+    let run = Hillslope::read(path)?;
+    let mode = match run.outputs.csv_view {
+        CsvView::Daily => Output::Daily,
+        CsvView::Element => Output::Element,
+        CsvView::Outlet => Output::Outlet,
+        CsvView::Boundary => Output::Boundary,
+        CsvView::Harvest => Output::Harvest,
+    };
+    run_loaded(path, &run, trace, mode, out)
+}
+
+pub fn write_pass(path: &Path, out: &mut impl Write) -> Result<(), Box<dyn Error>> {
+    let run = crate::runfile::Hillslope::read(path)?;
+    run_loaded(path, &run, None, pass_mode(&run), out)
+}
+
+fn pass_mode(run: &crate::runfile::Hillslope) -> Output {
+    let id = run.hillslope_id as u32;
+    match run.outputs.pass_layout {
+        crate::runfile::PassLayout::Standard => Output::Pass(id),
+        crate::runfile::PassLayout::ForestSources => Output::ForestPass(id),
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -235,14 +311,27 @@ pub fn run_output(
     mode: Output,
     out: &mut impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    simulate(
-        path,
-        &crate::runfile::Hillslope::read(path)?,
-        trace,
-        mode,
-        out,
-        None,
-    )
+    let run = crate::runfile::Hillslope::read(path)?;
+    run_loaded(path, &run, trace, mode, out)
+}
+
+fn run_loaded(
+    path: &Path,
+    run: &crate::runfile::Hillslope,
+    trace: Option<(usize, i32)>,
+    mode: Output,
+    out: &mut impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if run.inputs.irrigation.is_some() {
+        // Depletion and incompatible weather are known only while
+        // simulating. Publish a complete irrigation history or an error.
+        let mut rows = Vec::new();
+        simulate(path, run, trace, mode, &mut rows, None)?;
+        out.write_all(&rows)?;
+        Ok(())
+    } else {
+        simulate(path, run, trace, mode, out, None)
+    }
 }
 
 fn simulate(
@@ -258,6 +347,15 @@ fn simulate(
     let years = run.years as usize;
     let hourly_balance = run.water_balance == Balance::Hourly;
     let i = &run.inputs;
+    let spatial_furrow = i
+        .irrigation
+        .as_ref()
+        .is_some_and(|ir| ir.furrow_transport == Some(runfile::FurrowTransport::Spatial));
+    if spatial_furrow {
+        eprintln!(
+            "Experimental spatial furrow transport. Absolute sediment yields are unvalidated."
+        );
+    }
     let cli = &i.climate;
     let irrigated = i.irrigation.is_some();
     let (fixed, depletion, furrows) = i.irrigation.as_ref().map_or((None, None, false), |s| {
@@ -271,8 +369,8 @@ fn simulate(
         dir.join(cli),
         climate::ParserMode::Compatibility(Default::default()),
     )?;
-    // CLIGEN files can extend beyond the management run. Validate forcing
-    // only for the requested prefix. The calendar loop checks every date.
+    // The parser checks the complete file. CLIGEN records can extend
+    // beyond the run, so only build forcing for the requested years.
     let last_year = climate
         .metadata
         .ibyear
@@ -285,6 +383,43 @@ fn simulate(
         climate.daily_records.truncate(end);
     }
     let forcing = build_forest_climate_runtime_request(&climate)?;
+    // A day index is an elapsed calendar day only after checking for gaps.
+    let mut expected = (climate.metadata.ibyear, 1, 1);
+    for record in &climate.daily_records {
+        let date = match record {
+            climate::ClimateDailyRecord::NoBreakpoint(d) => (d.year, d.mon, d.day),
+            climate::ClimateDailyRecord::Breakpoint(d) => (d.year, d.mon, d.day),
+        };
+        if date != expected {
+            return Err(format!("climate sequence expected {expected:?}, read {date:?}").into());
+        }
+        let (y, m, day) = date;
+        let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+        let days = [
+            31,
+            28 + i32::from(leap),
+            31,
+            30,
+            31,
+            30,
+            31,
+            31,
+            30,
+            31,
+            30,
+            31,
+        ];
+        if day < days[(m - 1) as usize] {
+            expected.2 += 1;
+        } else if m < 12 {
+            expected = (y, m + 1, 1);
+        } else {
+            expected = (y + 1, 1, 1);
+        }
+    }
+    if expected.0 <= last_year {
+        return Err("climate ended before requested years".into());
+    }
     let slope = slope::parse_slope_file(
         &dir.join(&i.slope),
         slope::SlopeParserOptions::compatibility(),
@@ -297,7 +432,7 @@ fn simulate(
             ..Default::default()
         },
     )?;
-    let mg = parse_management_from_path(dir.join(&i.management), ParseMode::Compatibility)?;
+    let mg = read_management(&dir.join(&i.management))?;
     if mg.topology_count != slope.ofes.len() || profile.ofes.len() != slope.ofes.len() || years == 0
     {
         return Err("management rotation does not cover this hillslope run".into());
@@ -311,10 +446,15 @@ fn simulate(
         mg.registries.plants.len(),
     )?;
     let schedule = irrigation::Schedule::read(dir, fixed, depletion, slope.ofes.len(), furrows)?;
+    schedule.check_dates(climate.metadata.ibyear, years)?;
+    let series = precipitation::Series::new(&climate, &i.rain_events, &schedule)?;
     let mut pm = runfile::pm(dir, i.pmetpara.as_deref())?;
     let snow_params = runfile::snow(i.snow.as_ref())?;
     let frost_params = runfile::frost(dir, i.frost.as_deref())?;
     let config = runfile::groundwater(dir, i.gwcoeff.as_deref())?;
+    if let Some(hill) = reports.as_deref_mut() {
+        hill.configure(&slope.ofes, climate.daily_records.len(), &config)?;
+    }
     let pass_id = match mode {
         Output::Pass(id) | Output::ForestPass(id) => Some(id),
         _ => None,
@@ -325,7 +465,7 @@ fn simulate(
         if !pass_records {
             return Err("pollutants require Parquet reports or write-pass".into());
         }
-        if pass_id.is_some() && (!hourly_balance || forest_sources) {
+        if !hourly_balance || forest_sources {
             return Err("pollutant passes require paired hourly water and sediment".into());
         }
     }
@@ -347,7 +487,11 @@ fn simulate(
         matches!(&mg.registries.yearlies[i - 1].data, YearlyScenarioData::Cropland(y) if y.drset != 0)
     });
     let mut quality = wq::Simulation::open(
+        dir,
+        run.water_quality.as_ref(),
         tiles,
+        furrows
+            || (hourly_balance && (climate.mode.breakpoint_enabled || !i.rain_events.is_empty())),
         climate.metadata.ibyear,
         years,
         slope.ofes.len(),
@@ -362,16 +506,15 @@ fn simulate(
     )?;
     let with_quality = quality.is_some();
     let calibrated = heat_units::calibrated(&mg, years, &climate.monthly)?;
-    let mut steps = Vec::new();
-    let mut initials = Vec::new();
-    let mut widths = Vec::new();
-    let mut top_widths = Vec::new();
+    let mut planes = Vec::with_capacity(slope.ofes.len());
     let elevation = climate.metadata.elev as f32;
     let mut total_length = 0.;
+    let mut total_area = 0.;
     let multiple_ofes = slope.ofes.len() > 1;
     for (index, plane) in slope.ofes.iter().enumerate() {
         let length = plane.slplen as f32;
         total_length += length;
+        total_area += length * plane.fwidth as f32;
         // PROFIL integrates elevation from the outlet back to the divide.
         let distance = plane.points.last().unwrap().xinput as f32;
         let rise: f32 = plane
@@ -392,8 +535,7 @@ fn simulate(
         let InitialScenarioData::Cropland(ini) = initial else {
             return Err("expected cropland initial conditions".into());
         };
-        let mut daily_et =
-            daily_et::DailyEt::new(&column.layers[0], profile.ofes[index].salb as f32);
+        let daily_et = daily_et::DailyEt::new(&column.layers[0], profile.ofes[index].salb as f32);
         let mut pack = winter::Snow::default();
         pack.depth = ini.thaw_line[0] as f32;
         pack.density = 100.; // INIDAT initializes the existing pack separately from fresh snow.
@@ -579,10 +721,9 @@ fn simulate(
                     .map(|p| plants[p.crop_type - 1].meta.name.as_str()),
             )?;
         }
-        let mut soil_management = tillage::SoilState::new(&mut column.layers, ini);
+        let soil_management = tillage::SoilState::new(&mut column.layers, ini);
         let dynamic_perennials =
             rap.is_some() || crops.iter().flatten().any(CropPhase::needs_daily_updates);
-        let mut temperatures = perennial::TemperatureHistory::default();
         let perennial = None;
         let mut annual_state = annual::Annual::default();
         if first_perennial.is_some() && dynamic_perennials {
@@ -600,18 +741,17 @@ fn simulate(
                 );
             }
         }
-        widths.push(width.min(spacing));
-        top_widths.push(f64::from(width.min(spacing)));
-        initials.push(ini);
+        let rill_width_m = width.min(spacing);
         let snow_params = &snow_params;
         let schedule = &schedule;
-        let mut prior_irrigation = 0.;
         let routing_spacing = spacing;
         // Carry closing stocks across calendar years, including water held
         // outside the profile by interception and the winter routine.
-        let mut stored = f64::from(column.total()) + f64::from(pack.swe());
-        let mut ifrost = erosion::ErosionIfrostCarry::unfrozen();
+        let stored_m = f64::from(column.total()) + f64::from(pack.swe());
+        let mut event = precipitation::EventState::new(index + 1);
+        event.surface.track_runon = with_quality && index > 0;
         let state = PlaneState {
+            event,
             column,
             plant,
             cover_state,
@@ -621,14 +761,21 @@ fn simulate(
             frost,
             routing_spacing,
             kinetic_energy,
+            soil_management,
+            temperatures: perennial::TemperatureHistory::default(),
+            prior_irrigation_m: 0.,
+            ifrost: erosion::ErosionIfrostCarry::unfrozen(),
+            daily_et,
+            stored_m,
+            rill_width_m,
+            top_width_m: f64::from(rill_width_m),
         };
         let prepare = move |state: &mut PlaneState,
                             d: &openwepp_climate_runtime_adapter::SharedNoBreakpointForcing,
                             year: usize,
                             julian: i32,
-                            width: f32,
-                            depletion_applied: &mut bool,
-                            previous_temp: &mut f32|
+                            timed: Option<&precipitation::TimedRain>,
+                            depletion_applied: &mut bool|
               -> Result<PreparedDay, Box<dyn Error>> {
             let PlaneState {
                 column,
@@ -640,7 +787,14 @@ fn simulate(
                 frost,
                 routing_spacing,
                 kinetic_energy,
+                soil_management,
+                temperatures,
+                prior_irrigation_m,
+                ifrost,
+                rill_width_m,
+                ..
             } = state;
+            let width = *rill_width_m;
             let w = (spacing - width) / spacing;
             let phase = *crops[year - 1]
                 .iter()
@@ -679,7 +833,18 @@ fn simulate(
                 annual_state.resume(prior);
             }
             let active_growth = annual.is_some() || perennial.is_some();
-            let rain_m = (d.prcp * 1000.) as f32 * 0.001;
+            let winter = d.tmin <= 0.
+                || pack.depth > 0.
+                || pack.pending()
+                || frost.as_ref().is_some_and(|f| f.frozen())
+                || timed.is_some_and(|rain| rain.winter);
+            let input = winter.then(|| pack.receive(d, julian, timed));
+            let precip_mm = input
+                .as_ref()
+                .map_or((d.prcp * 1000.) as f32, |i| i.precip_mm);
+            let rain_m = precip_mm * 0.001;
+            let winter_trace = input.as_ref().map_or(0., |i| i.omitted_m);
+            let mut released_rain = false;
             let mean = (d.tmax as f32 + d.tmin as f32) / 2.;
             let todays_operations = tillage
                 .into_iter()
@@ -840,9 +1005,8 @@ fn simulate(
             let ridge_height = f64::from(soil_management.ridge_height);
             let age = soil_management.disturbance_days;
             // SOIL precedes IRRIG, so RFCUM still sees yesterday's sprinkler.
-            soil_management.end_day(rain_m, mean, prior_irrigation);
-            let erosion_frost =
-                erosion::daily_frost(frost.as_mut(), &column.layers[0], &mut ifrost)?;
+            soil_management.end_day(rain_m, mean, *prior_irrigation_m);
+            let erosion_frost = erosion::daily_frost(frost.as_mut(), &column.layers[0], ifrost)?;
             let frozen_surface = frost
                 .as_ref()
                 .is_some_and(|f| f.top_layer_frozen_depths_m()[0] > 0.);
@@ -853,7 +1017,7 @@ fn simulate(
                 .filter(|_| rap.is_none() && !column.cover_adjusted())
             {
                 let warm = d.tmax + d.tmin > 0.;
-                let rain = d.prcp as f32;
+                let rain = if winter { rain_m } else { d.prcp as f32 };
                 let effective_cover = if warm && rain > 0.001 {
                     let canopy = plant.cover * (-0.3358 * plant.height / 2.).exp();
                     canopy + cover - canopy * cover
@@ -877,12 +1041,10 @@ fn simulate(
             }
             let min_perc =
                 column.storm_percolation(frost.as_ref().is_some_and(|f| f.has_frost_front()));
-            let winter =
-                d.tmin <= 0. || pack.depth > 0. || frost.as_ref().is_some_and(|f| f.frozen());
             let mut hourly = [0.; 24];
             let mut winter_input = false;
             let storm_duration = (d.stmdur / 3600.) as f32 * 3600.;
-            if winter {
+            if let Some(input) = input {
                 if let Some(f) = frost.as_mut() {
                     f.ingress(column);
                 }
@@ -894,7 +1056,8 @@ fn simulate(
                     geo.radlat,
                     plant.cover,
                     snow_params,
-                    previous_temp,
+                    input,
+                    trace == Some((year, julian)),
                     year == 1 && julian == 1,
                     |air, raw_air, radiation, snow, density| {
                         if let Some(f) = frost.as_mut() {
@@ -916,6 +1079,7 @@ fn simulate(
                     },
                 );
                 hourly = release.hourly;
+                released_rain = release.released_rain;
                 winter_input = !release.bare_rain;
                 if let Some(f) = frost.as_mut() {
                     f.finish(column);
@@ -929,17 +1093,32 @@ fn simulate(
                 rain_m
             };
             let application = if irrigated {
-                schedule.application(
-                    (year, julian),
+                let date = (year, julian);
+                let request = schedule.application(
+                    date,
                     index + 1,
                     &column.layers,
                     plant.root,
                     natural,
                     depletion_applied,
-                )?
+                )?;
+                state.event.sprinklers.deliver(
+                    date,
+                    schedule.fixed_on(date),
+                    request,
+                    index + 1,
+                    trace == Some(date),
+                )
             } else {
                 irrigation::Application::default()
             };
+            if timed.is_some() && (application.depth > 0. || application.furrow.is_some()) {
+                return Err(format!(
+                    "simultaneous timed rain and irrigation on OFE {}, year {year}, day {julian}",
+                    index + 1
+                )
+                .into());
+            }
             let surface = event::Surface {
                 canopy_height_m: plant.height,
                 initial_roughness_m: initial_rough,
@@ -954,7 +1133,6 @@ fn simulate(
                 slope: gradient,
             };
             let mut furrow = furrow::Event::default();
-            let mut furrow_inflow = 0.;
             if let Some(supply) = application.furrow {
                 if contour.is_some() {
                     return Err("contour furrow irrigation is unsupported".into());
@@ -964,11 +1142,12 @@ fn simulate(
                 } else {
                     0.
                 };
+                let row = annual.map_or(0., |dates| annual::row_width(dates, crop));
+                let row_width = if row >= 0.2 { row } else { spacing.max(0.2) };
                 if natural <= 0.001 && peak <= ks {
-                    let row = annual.map_or(0., |dates| annual::row_width(dates, crop));
                     let field = furrow::Field {
                         length,
-                        width: if row >= 0.2 { row } else { spacing.max(0.2) },
+                        width: row_width,
                         ridge: ridge_height as f32,
                         slope: gradient.max(0.001),
                         ks,
@@ -979,12 +1158,23 @@ fn simulate(
                     furrow = field
                         .irrigate(supply)
                         .map_err(|e| format!("year {year} day {julian}: {e}"))?;
-                    if furrow.runoff > 0. {
-                        furrow_inflow = supply.flow / field.width;
-                    }
                     if trace == Some((year, julian)) {
                         eprintln!("{field:?} {supply:?} {furrow:?}");
                     }
+                }
+                if furrow.applied == 0. {
+                    let skipped = supply
+                        .deficit
+                        .unwrap_or(supply.flow * supply.duration / length / row_width);
+                    let reason = if natural > 0.001 || peak > ks {
+                        "rain"
+                    } else {
+                        "insufficient advance"
+                    };
+                    eprintln!(
+                        "year {year} day {julian} OFE {} skipped furrow target_m={skipped} ({reason})",
+                        index + 1
+                    );
                 }
             }
             let irrigation = application.depth + furrow.applied;
@@ -998,7 +1188,7 @@ fn simulate(
             if application.depth > 0. && natural + irrigation > 0.5 {
                 return Err("combined rain and sprinkler supply exceeds 500 mm".into());
             }
-            prior_irrigation = application.depth;
+            *prior_irrigation_m = application.depth;
 
             let weather = forcing::Weather {
                 overhead: natural + application.depth,
@@ -1023,16 +1213,18 @@ fn simulate(
                 min_perc,
                 storm_duration,
                 hourly,
-                rain_m,
+                precip_mm,
+                winter_trace,
+                released_rain,
                 natural,
                 application,
                 furrow,
-                furrow_inflow,
                 weather,
             })
         };
         let route = move |state: &mut PlaneState,
                           prepared: PreparedDay,
+                          timed: Option<&precipitation::TimedRain>,
                           irs_active: bool,
                           d: &openwepp_climate_runtime_adapter::SharedNoBreakpointForcing,
                           year: usize,
@@ -1051,6 +1243,9 @@ fn simulate(
                 frost,
                 routing_spacing,
                 kinetic_energy,
+                daily_et,
+                stored_m,
+                ..
             } = state;
             let PreparedDay {
                 phase,
@@ -1071,11 +1266,12 @@ fn simulate(
                 min_perc,
                 storm_duration,
                 hourly,
-                rain_m,
+                precip_mm,
+                winter_trace,
+                released_rain: _,
                 natural,
                 application,
                 furrow,
-                furrow_inflow,
                 weather,
             } = prepared;
             let (annual, perennial_dates) = phase.dates();
@@ -1106,13 +1302,14 @@ fn simulate(
                     depth: if application.depth > 0. {
                         natural
                     } else {
-                        rain_m
+                        precip_mm * 0.001
                     },
                     duration: storm_duration,
                     timep: d.timep as f32,
                     ip: d.ip as f32,
                 },
                 (application.depth > 0.).then_some((irrigation, application.rate)),
+                timed,
             )?;
             if frost.is_some() && !melt_event && overhead > 0. {
                 soil::accumulate_rain_energy(kinetic_energy, &shape);
@@ -1198,8 +1395,53 @@ fn simulate(
             } else {
                 d.stmget_peak_m_s
             };
-            let solve = |flow_length, flow_alpha| {
-                if maximum_intensity > transfer.conductivity / effective {
+            let opening = state.event.surface.mean();
+            let area = plane.fwidth as f32 * length;
+            let start = application.furrow.map_or(0., |a| a.start);
+            let today = state.event.today();
+            let tail = state.event.furrow.advance(today, start, furrow)?;
+            let tailwater = tail.iter().fold(0., |q, s| q + s.outlet) as f32;
+            let furrow_day = furrow.applied > 0. || !tail.is_empty();
+            let mut timed_day = None;
+            // Only commit the accepted contour or field solve. An overtopped
+            // contour retries with different hydraulics from the same state.
+            let mut solve = |flow_length, flow_alpha| {
+                if transfer.routed {
+                    // Follow each reach once. Connected runon encounters
+                    // the receiver's own capacity and local travel length.
+                    // DISAG compresses wet hours for the daily event solve.
+                    // The persistent wave needs this receiver's local clock,
+                    // including dry gaps and any release from its snowpack.
+                    let slots;
+                    let (origin, forcing) = if melt_event {
+                        slots = std::array::from_fn::<_, 24, _>(|i| {
+                            ((i + 1) as f32 * 3600., hourly[i] / 3600.)
+                        });
+                        (0., slots.as_slice())
+                    } else {
+                        (timed.map_or(0., |rain| rain.start_s), shape.as_slice())
+                    };
+                    let (day, rows, storm, q) = hourly::Timed::solve(
+                        state.event.surface.clone(),
+                        event::ponding::Plane {
+                            ks: f64::from(ks),
+                            percolation: f64::from(min_perc),
+                            suction: f64::from(suction.max(0.)),
+                            depression: f64::from(depression),
+                            length: flow_length,
+                            alpha: flow_alpha,
+                        },
+                        capacity,
+                        origin,
+                        forcing,
+                        throughfall,
+                        f64::from(area),
+                        state.event.transit,
+                        &transfer.arrivals,
+                    );
+                    timed_day = Some(day);
+                    Ok((rows, storm, q))
+                } else if maximum_intensity > transfer.conductivity / effective {
                     event::solve_plane(
                         &shape,
                         duration,
@@ -1217,12 +1459,12 @@ fn simulate(
                 }
             };
             let routed_row = if let Some(row) = contour {
-                row.route(&surface, *inverse_origin, melt_event, solve)?
+                row.route(&surface, *inverse_origin, melt_event, &mut solve)?
             } else {
                 None
             };
-            let (rows, storm, mut q) = if furrow.applied > 0. {
-                (vec![event::Row::default()], furrow.runoff, furrow.runoff)
+            let (rows, mut storm, mut q) = if furrow_day && !transfer.routed {
+                (vec![event::Row::default()], tailwater, tailwater)
             } else if let Some(row) = routed_row {
                 *routing_spacing = row.next_spacing;
                 surface = row.surface;
@@ -1232,14 +1474,52 @@ fn simulate(
             } else {
                 contour = None;
                 *routing_spacing = spacing;
-                solve(effective, equivalent_alpha)?
+                if transfer.routed {
+                    solve(length, alpha)?
+                } else {
+                    solve(effective, equivalent_alpha)?
+                }
+            };
+            let mut history = None;
+            let surface_runon = if let Some(day) = &mut timed_day {
+                // The already-solved toe discharge bypasses the rain wave.
+                storm += tailwater;
+                q += tailwater;
+                for step in &tail {
+                    day.partition.direct[(step.end / hourly::HOUR).ceil() as usize - 1] +=
+                        step.outlet;
+                }
+                if trace == Some((year, julian)) {
+                    eprintln!(
+                        "ofe={} accepted_m3={} transit_m3={} reinfiltration_m={} capture_m={} direct_m={:?} first_departure={:?}",
+                        index + 1,
+                        day.accepted_m3,
+                        day.transit.volume(),
+                        day.reinfiltration,
+                        day.capture,
+                        day.partition.direct,
+                        day.departures.first()
+                    );
+                }
+                std::mem::swap(&mut state.event.surface, &mut day.closing);
+                history = Some(std::mem::take(&mut day.history));
+                state.event.transit = day.transit;
+                transfer.arrivals = std::mem::take(&mut day.departures);
+                (day.accepted_m3 / f64::from(area)) as f32
+            } else {
+                transfer.surface_volume / length
             };
             // IRS clears P and interval rainfall on a locally dry plane,
             // leaving the preceding IDAT duration available to ROCHEK.
             if event_liquid > 0. {
                 transfer.storm_duration = duration;
             }
-            if storm == 0. && prior_length > 0. && transfer.storm_duration > 0. && suction > 0. {
+            if !transfer.routed
+                && storm == 0.
+                && prior_length > 0.
+                && transfer.storm_duration > 0.
+                && suction > 0.
+            {
                 let time = transfer.storm_duration * ks / suction;
                 let potential = (suction
                     * (time + (2. * time).sqrt() - 0.02987 * time.powf(0.7913))
@@ -1260,20 +1540,27 @@ fn simulate(
                     eprintln!("{},{},{},{}", r.time, r.liquid, r.infiltration, r.excess);
                 }
             }
-            let storm_volume = q * effective;
-            let fin = throughfall + (transfer.storm_volume - storm_volume) / length;
+            let storm_volume = q * if transfer.routed { length } else { effective };
+            let fin = if let Some(day) = &timed_day {
+                // Avoid cancellation when nearly all net rain is retained.
+                day.partition.soil.iter().sum()
+            } else if furrow_day {
+                // FURRUN already assigned the entire applied volume between
+                // entry and tail. Later toe discharge costs no new FIN.
+                throughfall - furrow.runoff
+            } else {
+                throughfall + (transfer.storm_volume - storm_volume) / length
+            };
             let mut tile = 0.;
             let mut lateral = 0.;
             let mut deep = 0.;
             let mut ep = 0.;
             let mut es = 0.;
             let mut er = 0.;
-            let surface_runon = transfer.surface_volume / length;
-            let area = plane.fwidth as f32 * length;
             let subsurface_runon = transfer.lateral_volume / area;
             let mut returnflow = 0.;
             let mut return_depths = [0.; 24];
-            let mut daily_fin = if hourly_balance {
+            let mut daily_fin = if hourly_balance || furrow_day {
                 fin
             } else {
                 throughfall + subsurface_runon + (transfer.surface_volume - storm_volume) / length
@@ -1296,17 +1583,32 @@ fn simulate(
             } else {
                 0.
             };
-            let partition = if hourly_balance {
+            let partition = if hourly_balance || furrow_day {
+                let clock = if melt_event {
+                    hourly::Clock::Melt(&hourly)
+                } else {
+                    // Untimed CLIGEN rain retains the midnight assumption.
+                    hourly::Clock::Elapsed(timed.map_or(0., |rain| rain.start_s))
+                };
                 let direct = storm_volume / length;
-                let split = if furrow.applied > 0. {
-                    hourly::Partition::furrow(
-                        application.furrow.unwrap().start,
-                        furrow.supply_seconds,
-                        furrow.duration,
-                        furrow.arrival,
+                let connect = |local: hourly::Partition, duration, clock| {
+                    local.connected(
+                        &rows,
+                        duration,
+                        clock,
+                        transfer.direct_m2.map(|x| x / f64::from(length)),
+                        transfer
+                            .hourly_return_volume
+                            .map(|v| return_fraction * f64::from(v) / f64::from(area)),
+                        funded,
                         fin,
                         direct,
                     )
+                };
+                let split = if let Some(day) = timed_day {
+                    Ok(day.partition)
+                } else if furrow_day {
+                    hourly::Partition::furrow(start, furrow.supply_seconds, fin, &tail)
                 } else if prior_length > 0. {
                     // DISAG fits the connected melt profile. Local infiltration
                     // and rain energy must use this OFE's own liquid supply.
@@ -1320,22 +1622,16 @@ fn simulate(
                             interception,
                             throughfall.max(0.),
                             0.,
-                            None,
+                            clock,
                         )
                     };
                     local.and_then(|local| {
-                        local.connected(
-                            &rows,
-                            duration,
-                            melt_event.then_some(&transfer.melt_volume),
-                            transfer.direct_m2.map(|x| x / f64::from(length)),
-                            transfer
-                                .hourly_return_volume
-                                .map(|v| return_fraction * f64::from(v) / f64::from(area)),
-                            funded,
-                            fin,
-                            direct,
-                        )
+                        let connected_clock = if melt_event {
+                            hourly::Clock::Melt(&transfer.melt_volume)
+                        } else {
+                            clock
+                        };
+                        connect(local, duration, connected_clock)
                     })
                 } else {
                     hourly::Partition::new(
@@ -1345,7 +1641,7 @@ fn simulate(
                         interception,
                         fin.max(0.),
                         direct,
-                        melt_event.then_some(&hourly),
+                        clock,
                     )
                 };
                 Some(split.map_err(|e| {
@@ -1358,6 +1654,23 @@ fn simulate(
             } else {
                 None
             };
+            if furrow_day {
+                let h = history.get_or_insert_with(Default::default);
+                h.area_m2 = f64::from(area);
+                h.spatial_furrow = spatial_furrow;
+                h.furrow = tail;
+            }
+            if (transfer.routed || furrow_day || application.depth > 0.)
+                && trace == Some((year, julian))
+                && let Some(p) = &partition
+            {
+                eprintln!("ofe={} hourly_net_rain_m={:?}", index + 1, p.rain);
+                eprintln!(
+                    "ofe={} opening_surface={opening:?} hourly_soil_m={:?}",
+                    index + 1,
+                    p.soil
+                );
+            }
             let substeps = if hourly_balance { 24 } else { 1 };
             for hour in 0..substeps {
                 if hourly_balance {
@@ -1371,7 +1684,14 @@ fn simulate(
                     } else {
                         partition.as_ref().unwrap().soil[hour] + transfer.hourly_volume[hour] / area
                     };
-                    deep += column.percolate(hour_input);
+                    deep += column.percolate(hour_input).map_err(|e| {
+                        format!(
+                            "{} day {julian} OFE {} hour {}: {e}",
+                            d.year,
+                            index + 1,
+                            hour + 1
+                        )
+                    })?;
                 } else {
                     deep = column.percolate_daily(daily_fin);
                 }
@@ -1412,14 +1732,46 @@ fn simulate(
                 returnflow += overflow;
                 if hourly_balance {
                     return_depths[hour] = overflow;
-                    transfer.hourly_volume[hour] = (lat + overflow) * area;
+                    // Forest WATBAL_HOURLY adds SURDRA to the *outlet*
+                    // after this hour's soil update. It cannot also enter
+                    // the downstream soil as lateral inflow.
+                    transfer.hourly_volume[hour] = if transfer.routed {
+                        if overflow > 0. {
+                            history.as_mut().unwrap().returns_m3[hour] =
+                                f64::from(overflow) * f64::from(area);
+                            transfer.arrivals.push(wave::Arrival {
+                                at_s: (hour + 1) as f64 * hourly::HOUR,
+                                direct_m3: 0.,
+                                return_m3: f64::from(overflow) * f64::from(area),
+                            });
+                        }
+                        lat * area
+                    } else {
+                        (lat + overflow) * area
+                    };
                     transfer.hourly_return_volume[hour] = overflow * area;
                 }
             }
+            if furrow_day
+                && !transfer.routed
+                && let Some(hist) = &mut history
+            {
+                // Daily WATBAL computes return only at the close of the day.
+                if !hourly_balance {
+                    return_depths[23] = returnflow;
+                }
+                hist.returns_m3 = return_depths.map(|v| f64::from(v) * f64::from(area));
+            }
+            if transfer.routed && returnflow > 0. {
+                transfer.arrivals.sort_by(|a, b| a.at_s.total_cmp(&b.at_s));
+            }
             let surface_volume = storm_volume + returnflow * length;
-            q = if furrow.applied > 0. {
-                // One OFE. Keep the FURRUN depth without an area round trip.
-                furrow.runoff + returnflow
+            q = if furrow_day {
+                storm + returnflow
+            } else if transfer.routed {
+                // A per-width depth from the last plane represents its
+                // own width, even when the profile narrows downstream.
+                surface_volume * plane.fwidth as f32 / total_area
             } else {
                 surface_volume / total_length
             };
@@ -1611,21 +1963,20 @@ fn simulate(
                     rain_duration: surplus_duration,
                 };
                 let ponds = event::multiple_ponds(&rows) || (contour.is_some() && melt_event);
-                let (rain_peak, excess_profile) = if furrow.applied > 0. {
-                    (furrow.peak, Default::default())
-                } else if storm == 0. && prior_length > 0. && storm_volume > 0. && !augmented {
-                    transfer.excess.runon(
-                        upstream_volume / prior_length,
-                        storm_volume / effective,
-                        effective,
-                        alpha,
-                    )
-                } else {
-                    // IRS clears DURRE when GRNA produces no local runoff.
-                    // ROCHEK runon can still supply volume for the peak solve.
-                    let peak_rows = if storm > 0. { rows.as_slice() } else { &[] };
-                    forcing.solve_irs(peak_rows, ponds, &mut candidate)
-                };
+                let (rain_peak, excess_profile) =
+                    if storm == 0. && prior_length > 0. && storm_volume > 0. && !augmented {
+                        transfer.excess.runon(
+                            upstream_volume / prior_length,
+                            storm_volume / effective,
+                            effective,
+                            alpha,
+                        )
+                    } else {
+                        // IRS clears DURRE when GRNA produces no local runoff.
+                        // ROCHEK runon can still supply volume for the peak solve.
+                        let peak_rows = if storm > 0. { rows.as_slice() } else { &[] };
+                        forcing.solve_irs(peak_rows, ponds, &mut candidate)
+                    };
                 // On total reinfiltration ROCHEK backs KPLANE up one OFE. If
                 // GRNA ran on the receiver, TP(2) is now the receiver's flag.
                 let terminating_ponds =
@@ -1636,9 +1987,7 @@ fn simulate(
                     transfer.group_origin = Some(candidate);
                 }
                 transfer.excess = excess_profile;
-                let event_duration = if furrow.runoff > 0. && returnflow == 0. {
-                    furrow.duration
-                } else if rain_peak > 0. {
+                let event_duration = if rain_peak > 0. {
                     (peak_volume / effective / rain_peak).clamp(1., 86400.)
                 } else if duration > 0. {
                     duration
@@ -1681,13 +2030,18 @@ fn simulate(
             annual_state.carry = water.carry;
             annual_state.water_stress = water.stress;
             ep = water.et;
+            let surface_stock = state.event.surface.mean();
             let closing = f64::from(column.total())
+                + surface_stock.retained_m
+                + surface_stock.mobile_m
+                + state.event.furrow.depth()
                 + f64::from(pack.swe())
                 + f64::from(annual_state.carry)
                 + f64::from(frost.as_ref().map_or(0., frost::Frost::thaw_storage));
-            let storage_change = closing - stored;
-            stored = closing;
+            let storage_change = closing - *stored_m;
+            *stored_m = closing;
             Ok(Daily {
+                history,
                 flow,
                 ks,
                 suction,
@@ -1699,18 +2053,14 @@ fn simulate(
                 live_biomass: plant.mass,
                 dead_biomass: plant.standing + plant.residue,
                 irrigation,
-                tailwater: furrow.runoff,
-                furrow_inflow,
+                tailwater,
+                furrow_return: if furrow_day { returnflow } else { 0. },
                 nozzle_energy: if furrow.applied > 0. {
                     0.
                 } else {
                     application.energy(natural)
                 },
-                winter_trace: if melt_event && rain_m <= winter::TRACE_LIMIT {
-                    rain_m
-                } else {
-                    0.
-                },
+                winter_trace,
                 storage_change,
                 tile,
                 contour,
@@ -1730,7 +2080,9 @@ fn simulate(
                 },
                 snow_depth: pack.depth,
                 snow_density: pack.density,
-                storm_duration: if transfer.sources.is_some() && !irs_active {
+                storm_duration: if furrow_day && natural == 0. {
+                    event_duration
+                } else if transfer.sources.is_some() && !irs_active {
                     0.
                 } else {
                     duration
@@ -1758,7 +2110,7 @@ fn simulate(
                 q,
                 upstream: upstream_volume,
                 water: [
-                    (d.prcp * 1000.) as f32,
+                    precip_mm,
                     q * 1000.,
                     pack.swe() * 1000.,
                     lateral * 1000.,
@@ -1774,17 +2126,28 @@ fn simulate(
                 ],
             })
         };
-        steps.push((state, prepare, route));
+        planes.push(Plane {
+            initial: ini,
+            state,
+            prepare,
+            route,
+        });
     }
     let mut year = 0;
     let mut julian = 0;
     let mut trace_written = false;
     let mut inverse_origin = 0.;
-    let mut expected = (climate.metadata.ibyear, 1, 1);
     let mut groundwater = 0.;
     let mut previous_base = 0.;
     let mut previous_seepage = 0.;
     let mut groundwater_rates = None;
+    // Only report the single-plane configuration of the P6b experiment. Never
+    // substitute the estimate into erosion, inter-OFE transfer or HBP.
+    let report_peak = hourly_balance
+        && !multiple_ofes
+        && !irrigated
+        && (reports.is_some() || (!pass_records && mode != Output::Harvest));
+    let peak_header = if report_peak { ",peak_5min_mm_h" } else { "" };
     if pass_records || mode == Output::Boundary {
         if let (Some(depth), Some(base), Some(seepage)) =
             (config.igwstrd, config.bfcoeff, config.dscoeff)
@@ -1795,8 +2158,9 @@ fn simulate(
         if !pass_records {
             writeln!(
                 out,
-                "year,day,surface_m3,lateral_m3,baseflow_m3,sediment_kg{}",
-                if tiles { ",tile_m3" } else { "" }
+                "year,day,surface_m3,lateral_m3,baseflow_m3,sediment_kg{}{}",
+                if tiles { ",tile_m3" } else { "" },
+                if report_peak { ",peak_5min_m3_s" } else { "" }
             )?;
         }
     } else if mode == Output::Harvest {
@@ -1807,19 +2171,19 @@ fn simulate(
     } else if mode == Output::Outlet {
         writeln!(
             out,
-            "simulation_year,julian_day,runoff_mm,sed_delivery_kg_m"
+            "simulation_year,julian_day,runoff_mm,sed_delivery_kg_m{peak_header}"
         )?;
     } else {
         writeln!(
             out,
-            "ofe,simulation_year,julian_day,precipitation_mm,runoff_mm,snow_water_mm,lateral_flow_mm,soil_water_total_mm,liquid_input_mm,storm_runoff_mm,transpiration_mm,evaporation_mm,deep_percolation_mm,surface_runon_mm,subsurface_runon_mm,qofe_mm,rill_width_m,sed_leave_kg_m,peak_mm_h{}{}",
+            "ofe,simulation_year,julian_day,precipitation_mm,runoff_mm,snow_water_mm,lateral_flow_mm,soil_water_total_mm,liquid_input_mm,storm_runoff_mm,transpiration_mm,evaporation_mm,deep_percolation_mm,surface_runon_mm,subsurface_runon_mm,qofe_mm,rill_width_m,sed_leave_kg_m,peak_mm_h{}{}{peak_header}",
             if tiles || furrows {
                 ",storage_change_mm,winter_trace_mm,tile_mm"
             } else {
                 ""
             },
             if furrows {
-                ",irrigation_mm,rain_runoff_mm,snow_runoff_mm,irrigation_runoff_mm"
+                ",irrigation_mm,rain_runoff_mm,snow_runoff_mm,irrigation_runoff_mm,furrow_return_mm"
             } else if irrigated {
                 ",irrigation_mm"
             } else {
@@ -1828,74 +2192,120 @@ fn simulate(
         )?;
     }
 
-    let mut prepared = Vec::with_capacity(steps.len());
-    let mut previous_temp = 0.;
-    for (day_index, forcing_day) in forcing.daily_forcing.iter().enumerate() {
-        let SharedClimateDailyForcing::NoBreakpoint(d) = forcing_day else {
-            return Err("expected CLIGEN no-breakpoint forcing".into());
+    let mut prepared = Vec::with_capacity(planes.len());
+
+    if let Some(hill) = reports.as_deref_mut() {
+        hill.completed(0, false)?;
+    }
+    for (day_index, forcing_day) in forcing.daily_forcing.into_iter().enumerate() {
+        let final_day = day_index + 1 == climate.daily_records.len();
+        // All OFEs receive the same weather. Each owns its own position in
+        // that series, independently of surface and subsurface runon.
+        let cold = match &climate.daily_records[day_index] {
+            climate::ClimateDailyRecord::NoBreakpoint(d) => d.tmin <= 0.,
+            climate::ClimateDailyRecord::Breakpoint(d) => d.tmin <= 0.,
         };
-        if expected.0 > last_year {
-            break;
+        // A supplied clock is common to connected OFEs. If any needs
+        // hourly phase, integrate its exact overlaps for all of them.
+        let winter = cold
+            || planes.iter().any(|p| {
+                p.state.pack.pending()
+                    || p.state.pack.depth > 0.
+                    || p.state.frost.as_ref().is_some_and(|f| f.frozen())
+            });
+        let mut timed = None;
+        for (index, plane) in planes.iter_mut().enumerate() {
+            let rain = plane.state.event.receive(&series, day_index, winter)?;
+            if index == 0 {
+                timed = rain;
+            } else if rain != timed {
+                return Err(format!(
+                    "inconsistent rainfall on OFE {}, simulation day {}",
+                    index + 1,
+                    day_index + 1
+                )
+                .into());
+            }
         }
-        if (d.year, d.mon, d.day) != expected {
-            return Err(format!(
-                "climate sequence expected {expected:?}, read {:?}",
-                (d.year, d.mon, d.day)
-            )
-            .into());
-        }
+        let d = &precipitation::weather(forcing_day, timed.as_ref());
         if (d.mon, d.day) == (1, 1) {
             year += 1;
             julian = 0;
         }
-        let leap = d.year % 4 == 0 && (d.year % 100 != 0 || d.year % 400 == 0);
-        let days = [
-            31,
-            28 + i32::from(leap),
-            31,
-            30,
-            31,
-            30,
-            31,
-            31,
-            30,
-            31,
-            30,
-            31,
-        ];
-        if d.day < days[(d.mon - 1) as usize] {
-            expected.2 += 1;
-        } else if d.mon < 12 {
-            expected = (d.year, d.mon + 1, 1);
-        } else {
-            expected = (d.year + 1, 1, 1);
-        }
         julian += 1;
 
         trace_written |= trace == Some((year, julian));
-        let mut depletion_applied = false;
-        for ((state, prepare, _), width) in steps.iter_mut().zip(&widths) {
+        if trace == Some((year, julian))
+            && let Some(rain) = &timed
+        {
+            eprintln!(
+                "rain_start_s={} rain_shape_s_m_s={:?}",
+                rain.start_s, rain.shape
+            );
+        }
+        // An unfinished dose occupies the depletion scheduler through
+        // its final receiving day. Fixed applications still take priority.
+        let mut depletion_applied = planes
+            .iter()
+            .any(|p| p.state.event.sprinklers.pending() > 0.);
+        for plane in &mut planes {
+            let prepare = &plane.prepare;
             prepared.push(prepare(
-                state,
+                &mut plane.state,
                 d,
                 year,
                 julian,
-                *width,
+                timed.as_ref(),
                 &mut depletion_applied,
-                &mut previous_temp,
             )?);
         }
         // A downstream melt can activate IRS even at the first OFE.
         // Furrow runoff follows its separate event path without overhead water.
-        let irs_active = prepared
-            .iter()
-            .any(|day| day.weather.starts_irs() || day.furrow.applied > 0.);
-        let mut transfer = Transfer::default();
-        let mut days: Vec<Daily> = Vec::with_capacity(steps.len());
-        for ((state, _, route), input) in steps.iter_mut().zip(prepared.drain(..)) {
+        let receding = planes.iter().any(|p| p.state.event.furrow.depth() > 0.);
+        let wet_recession = receding
+            && prepared
+                .iter()
+                .any(|p| p.natural > 0. && p.furrow.applied == 0.);
+        if wet_recession
+            && (!hourly_balance
+                || prepared
+                    .iter()
+                    .any(|p| p.weather.melt || p.contour.is_some()))
+        {
+            return Err(
+                "rain during furrow recession requires hourly, non-contour, snow-free routing"
+                    .into(),
+            );
+        }
+        if prepared.iter().any(|p| p.furrow.applied > 0.)
+            && planes.iter().any(|p| p.state.event.surface.active())
+        {
+            return Err("furrow supply during active timed rain routing is unsupported".into());
+        }
+        let irs_active = receding
+            || prepared.iter().any(|day| {
+                day.released_rain || day.weather.starts_irs() || day.furrow.applied > 0.
+            });
+        // All connected OFEs use the same transfer protocol, including
+        // a dry receiver or an upstream OFE that has already drained.
+        let routed = hourly_balance
+            && (wet_recession
+                || timed.is_some()
+                || planes.iter().any(|p| {
+                    p.state.event.surface.active() || p.state.event.transit.volume() > 0.
+                }))
+            && prepared.iter().all(|p| p.furrow.applied == 0.);
+        let mut transfer = Transfer {
+            routed,
+            ..Default::default()
+        };
+        let mut days: Vec<Daily> = Vec::with_capacity(planes.len());
+        for (plane, input) in planes.iter_mut().zip(prepared.drain(..)) {
+            let route = &plane.route;
             let day = route(
-                state,
+                &mut plane.state,
                 input,
+                timed.as_ref(),
                 irs_active,
                 d,
                 year,
@@ -1932,7 +2342,9 @@ fn simulate(
             }
         }
         let mut chain = erosion::HourlyChain::default();
+        let mut timed_chain = erosion::timed::Chain::default();
         let mut profile_length = 0.;
+        let mut profile_area = 0.;
         let mut boundary = None;
         let (mut radius, mut friction, mut gradient, mut det, mut dep) = (0., 0., 0., 0., 0.);
         let mut sediment = 0.;
@@ -1940,46 +2352,97 @@ fn simulate(
         let event_day = days.iter().any(|day| day.q > 0.);
         let mut event = parquet::EventProfile::default();
         let element_day = event_day || d.day == 1 || d.day == 15;
-        for (index, day) in days.iter().enumerate() {
+        for (index, (day, plane)) in days.iter().zip(&mut planes).enumerate() {
+            let state = &mut plane.state;
             // SOIL may reset the rill at tillage even on a dry day without IRS.
             if day.surface.rill_width_m == 0. {
-                top_widths[index] = 0.;
+                state.top_width_m = 0.;
             }
-            widths[index] = day.surface.rill_width_m;
+            state.rill_width_m = day.surface.rill_width_m;
             profile_length += slope.ofes[index].slplen as f32;
+            let local_area = slope.ofes[index].slplen as f32 * slope.ofes[index].fwidth as f32;
+            profile_area += local_area;
             let peak = if let Some(flow) = &day.flow {
-                if irs_active {
-                    (widths[index], sediment, boundary) = chain
+                if let Some(history) = &day.history {
+                    (state.rill_width_m, sediment, boundary) = timed_chain
+                        .route(
+                            (index + 1, day_index + 1),
+                            &mut state.event.sediment,
+                            &slope.ofes[index],
+                            &profile.ofes[index],
+                            plane.initial,
+                            day,
+                            flow,
+                            history,
+                            &mut state.top_width_m,
+                            trace == Some((year, julian)),
+                        )
+                        .map_err(|e| {
+                            format!("{e} on OFE {}, {} day {julian}", index + 1, d.year)
+                        })?;
+                } else if irs_active {
+                    (state.rill_width_m, sediment, boundary) = chain
                         .route(
                             &slope.ofes[index],
                             &profile.ofes[index],
-                            initials[index],
+                            plane.initial,
                             day,
                             flow,
-                            &mut top_widths[index],
+                            &mut state.top_width_m,
                             trace == Some((year, julian)),
                         )
                         .map_err(|e| {
                             format!("{e} on OFE {}, {} day {julian}", index + 1, d.year)
                         })?;
                 }
-                flow.peak() * (slope.ofes[index].slplen as f32 / profile_length)
+                if transfer.routed {
+                    flow.peak() * (local_area / profile_area)
+                } else {
+                    flow.peak() * (slope.ofes[index].slplen as f32 / profile_length)
+                }
             } else if irs_active {
-                (widths[index], sediment) = erosion::route(
+                (state.rill_width_m, sediment) = erosion::route(
                     &slope.ofes[index],
                     &profile.ofes[index],
-                    initials[index],
+                    plane.initial,
                     day,
                     inflow,
                     sediment,
-                    &mut top_widths[index],
+                    &mut state.top_width_m,
                     &mut boundary,
                 )?;
                 day.q / day.duration
             } else {
                 0.
             };
+            if final_day && reports.is_none() && mode != Output::Daily && state.pack.swe() > 0. {
+                eprintln!(
+                    "hill={} ofe={} snow_water_m={}",
+                    run.hillslope_id,
+                    index + 1,
+                    state.pack.swe()
+                );
+            }
+            if (trace == Some((year, julian)) || final_day) && state.pack.pending() {
+                state
+                    .pack
+                    .report(&format!("hill={} ofe={}", run.hillslope_id, index + 1));
+            }
+            if trace == Some((year, julian)) || (final_day && state.event.unfinished()) {
+                state
+                    .event
+                    .report(run.hillslope_id, &mut std::io::stderr().lock())?;
+            } else if final_day {
+                // Completed soil additions remain reportable after the wave drains.
+                let bed = state.event.sediment.deposits();
+                if bed != [0.; 5] {
+                    eprintln!("hill={} ofe={} bed_kg={bed:?}", run.hillslope_id, index + 1);
+                }
+            }
             if let Some(sim) = &mut quality {
+                timed_chain.exchange.closing_water_m3 = (state.event.surface.mean().mobile_m
+                    + state.event.furrow.depth())
+                    * f64::from(local_area);
                 sim.advance(
                     index,
                     year,
@@ -1987,8 +2450,18 @@ fn simulate(
                     d,
                     day,
                     sediment * slope.ofes[index].fwidth,
+                    day.history
+                        .as_ref()
+                        .map(|_| ((index + 1, day_index + 1), &timed_chain.exchange)),
                 )?;
             }
+            let geometry = &slope.ofes[index];
+            let estimate = if report_peak {
+                peakflow::estimate(day, geometry.slplen, &profile.ofes[index], irs_active)
+            } else {
+                None
+            };
+            let area_m2 = geometry.slplen * geometry.fwidth;
             if let Some(hill) = reports.as_deref_mut() {
                 let date = crate::interchange::Date::new(d, julian, day_index)?;
                 hill.plane(
@@ -1997,7 +2470,7 @@ fn simulate(
                     day,
                     &slope.ofes[index],
                     &profile.ofes[index],
-                    widths[index],
+                    state.rill_width_m,
                     peak,
                     sediment,
                     boundary.as_ref(),
@@ -2006,8 +2479,12 @@ fn simulate(
                     &mut event,
                 )?;
                 if index + 1 == days.len() {
+                    if let Some(sim) = &quality {
+                        hill.chemistry(date, sim, &days, climate.daily_records.len())?;
+                    }
+                    hill.peak(date, estimate, area_m2)?;
                     hill.outlet(date, day, sediment, boundary.as_ref(), event_day, &event)?;
-                    if expected.0 > last_year {
+                    if final_day {
                         hill.loss(day)?;
                     }
                 }
@@ -2041,67 +2518,72 @@ fn simulate(
                     } else {
                         day.equivalent_runoff
                     };
-                    let event = hbp::surface_event(runoff);
-                    let volume = if event {
-                        transfer.surface_volume * width
-                    } else {
-                        0.
-                    };
                     // SLOSS uses the input field width in double precision.
                     let sediment_width = if hourly_balance {
                         slope.ofes[index].fwidth
                     } else {
                         f64::from(width)
                     };
-                    let mass = if event { sediment * sediment_width } else { 0. };
-                    let lateral =
-                        if event || transfer.tile_volume > 0. || transfer.lateral_volume > 0.01 {
-                            transfer.lateral_volume
-                        } else {
-                            0.
-                        };
+                    let (volume, lateral, mass) = transfer.outlet(sediment_width, sediment);
+                    let event = volume > 0.;
                     if pass_records {
                         let length = slope.ofes.iter().map(|p| p.slplen as f32).sum::<f32>();
                         let mann =
                             (friction / length * (radius / length).cbrt() / (8. * 9.807)).sqrt();
-                        let tcs = if event {
+                        // An admitted return or dry-day recession can have
+                        // no rain duration. Use the outlet rectangle in that
+                        // case. SRC3 retains zero storm time for pure return.
+                        let support = if day.storm_duration > 0. {
+                            day.storm_duration
+                        } else {
+                            day.duration
+                        };
+                        let return_only = transfer.sources.is_some() && transfer.storm_volume == 0.;
+                        let tcs = if event && runoff > 0. && support > 0. && gradient > 0. {
                             0.0216
                                 * (day.contour.map_or(length, |row| row.length) * mann).powf(0.75)
-                                / ((runoff / day.storm_duration.max(1e-12) * 3.6e6).powf(0.25)
+                                / ((runoff / support * 3.6e6).powf(0.25)
                                     * (gradient / length).powf(0.375))
                         } else {
                             0.
                         };
                         let fractions = boundary.as_ref().map_or([0.; 5], |b| b.fractions);
-                        let r = hbp::Record {
-                            hourly: day.flow.as_ref().filter(|_| event && !forest_sources).map(
-                                |flow| {
+                        let mut r = hbp::Record {
+                            hourly: day
+                                .flow
+                                .as_ref()
+                                .filter(|_| hourly_balance && event && !forest_sources)
+                                .map(|flow| {
                                     let total: f64 = flow.water.iter().sum();
                                     let volumes = flow.water.map(|q| q / total * f64::from(volume));
-                                    let masses = chain.exports().map(|x| x * sediment_width);
+                                    let masses = if day.history.is_some() {
+                                        timed_chain.hourly_kg
+                                    } else {
+                                        chain.exports().map(|x| x * sediment_width)
+                                    };
                                     (volumes, masses)
-                                },
-                            ),
+                                }),
                             runoff_m: if event { runoff } else { 0. },
                             tile_volume: transfer.tile_volume,
                             year: d.year,
                             day: julian as u16,
                             flux: crate::pass_day::HillDay {
+                                intervals: None,
                                 hourly: None,
                                 sources: transfer.sources.take(),
                                 surface: volume,
                                 lateral,
                                 base: previous_base,
-                                duration: if hourly_balance
-                                    && event
-                                    && day.storm_duration == 0.
-                                    && transfer.storm_volume > 0.
-                                {
-                                    day.duration
-                                } else {
+                                duration: if return_only {
                                     day.storm_duration
+                                } else {
+                                    support
                                 },
-                                peak: peak * area,
+                                peak: if event && peak == 0. && support > 0. {
+                                    volume / support
+                                } else {
+                                    peak * area
+                                },
                                 classes: fractions.map(|f| f * mass),
                             },
                             seep: previous_seepage,
@@ -2113,14 +2595,47 @@ fn simulate(
                             // contract reports its magnitude (SC-INFILE-HBP-001).
                             dep: if forest_sources { -dep } else { dep },
                         };
+                        if pass_id.is_some() || !run.panel.is_empty() {
+                            if let Some((water, _)) = &r.hourly {
+                                let mut rows = if day.history.is_some() {
+                                    timed_chain
+                                        .arrivals
+                                        .take()
+                                        .ok_or("missing timed departures")?
+                                } else {
+                                    chain.arrivals(&days, &slope.ofes, sediment_width)
+                                };
+                                for (bins, &volume) in
+                                    rows.chunks_exact_mut(hourly::PER_HOUR).zip(water)
+                                {
+                                    let sum = bins.iter().map(|r| r[0]).sum::<f64>();
+                                    if sum > 0. {
+                                        for bin in bins {
+                                            bin[0] *= volume / sum;
+                                        }
+                                    } else if volume > 0. {
+                                        return Err("missing interval discharge".into());
+                                    }
+                                }
+                                r.flux.intervals = Some(rows);
+                            }
+                        }
                         if let Some(hill) = reports.as_deref_mut() {
-                            hill.pass(crate::interchange::Date::new(d, julian, day_index)?, &r)?;
+                            hill.pass(
+                                crate::interchange::Date::new(d, julian, day_index)?,
+                                &r,
+                                day.history.is_some(),
+                            )?;
                         }
                         if pass_id.is_some() {
+                            if day.history.is_some() && !forest_sources {
+                                r.det = timed_chain.completed(det, dep)?;
+                            }
                             diam = erosion::particles(&day.top)?.map(|p| p.dia_m as f32 as f64);
                             let state = hbp::states(&days, groundwater);
                             writer.append(&r, &state, climate.metadata.ibyear, r.day)?;
-                            if !leap && julian == 365 {
+                            // Pad only a common year, after its last real date.
+                            if julian == 365 && (d.mon, d.day) == (12, 31) {
                                 writer.append(&r, &state, climate.metadata.ibyear, 366)?;
                             }
                         }
@@ -2132,6 +2647,9 @@ fn simulate(
                         )?;
                         if tiles {
                             write!(out, ",{}", transfer.tile_volume)?;
+                        }
+                        if report_peak {
+                            peakflow::write_cell(out, estimate.map(|p| p.discharge(area_m2)))?;
                         }
                         writeln!(out)?;
                     }
@@ -2150,7 +2668,11 @@ fn simulate(
             }
             if mode == Output::Outlet {
                 if event_day && index + 1 == days.len() {
-                    writeln!(out, "{year},{julian},{},{}", day.water[1], sediment)?;
+                    write!(out, "{year},{julian},{},{}", day.water[1], sediment)?;
+                    if report_peak {
+                        peakflow::write_cell(out, estimate.map(peakflow::Peak::mm_h))?;
+                    }
+                    writeln!(out)?;
                 }
                 continue;
             }
@@ -2167,7 +2689,7 @@ fn simulate(
             for value in water {
                 write!(out, ",{}", value)?;
             }
-            write!(out, ",{},{},{}", widths[index], sediment, peak * 3.6e6)?;
+            write!(out, ",{},{},{}", state.rill_width_m, sediment, peak * 3.6e6)?;
             if tiles || furrows {
                 write!(
                     out,
@@ -2180,19 +2702,33 @@ fn simulate(
             if irrigated {
                 write!(out, ",{}", day.irrigation * 1000.)?;
                 if furrows {
-                    let [rain, snow, irr] =
-                        irrigation::partition(day.q, day.tailwater, day.melt && day.water[5] > 0.);
-                    write!(out, ",{},{},{}", rain * 1000., snow * 1000., irr * 1000.)?;
+                    let [rain, snow, irr] = irrigation::partition(
+                        day.q,
+                        day.tailwater,
+                        day.furrow_return,
+                        day.melt && day.water[5] > 0.,
+                    );
+                    write!(
+                        out,
+                        ",{},{},{},{}",
+                        rain * 1000.,
+                        snow * 1000.,
+                        irr * 1000.,
+                        day.furrow_return * 1000.
+                    )?;
                 }
             }
+            if report_peak {
+                peakflow::write_cell(out, estimate.map(peakflow::Peak::mm_h))?;
+            }
             writeln!(out)?;
+        }
+        if let Some(hill) = reports.as_deref_mut() {
+            hill.completed(day_index + 1, final_day)?;
         }
     }
     if let Some(sim) = quality {
         sim.finish()?;
-    }
-    if expected.0 <= last_year {
-        return Err("climate ended before requested years".into());
     }
     if let Some(id) = pass_id {
         writer.finish(

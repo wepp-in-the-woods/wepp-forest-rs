@@ -1,4 +1,4 @@
-//! Parabolic fixed-parameter Muskingum–Cunge, Forest wshchr, chrqin, mann and chrstate.
+//! Parabolic causal Muskingum–Cunge, Forest wshchr, chrqin, mann and chrstate.
 use openwepp_climate_runtime_adapter::{
     SharedClimateDailyForcing, SharedNoBreakpointForcing as Day,
     build_forest_climate_runtime_request,
@@ -15,22 +15,17 @@ use std::{
 use wepp_forest_rs::continuous::channel_water::{
     ChannelForcing, RoutingWeather, WaterFlux, WeatherMemory,
 };
-const N: usize = 144;
-const DT: f32 = 600.;
-const EPS: f32 = 1e-8;
+use wepp_forest_rs::pass_day::{INTERVALS as N, STEP_SECONDS};
+const DT: f32 = STEP_SECONDS as f32;
+// Forest's rounded conversion for chntcr from Pa to lbf/ft².
+const CHANNEL_PSF_PER_PA: f64 = 0.021;
+
 #[path = "channel_interval.rs"]
 mod interval;
-pub use interval::SedimentMode;
+pub use wepp_forest_rs::runfile::{SedimentMode, SourceSampling};
 type Rates = [f32; N + 1];
 use wepp_forest_rs::interchange::{ChannelDay, Date, Watershed};
 use wepp_forest_rs::{KG_PER_LB, pass_day::HillDay as Hill};
-#[derive(Clone, Copy, Default, PartialEq)]
-pub enum SourceSampling {
-    #[default]
-    Point,
-    IntervalAverage,
-}
-
 trait Inflow {
     fn distribute(
         &self,
@@ -48,6 +43,16 @@ impl Inflow for Hill {
         q: &mut Rates,
         sampling: SourceSampling,
     ) -> Result<(), Box<dyn Error>> {
+        if let Some(rows) = &self.intervals {
+            let total = rows.iter().map(|r| r[0]).sum::<f64>();
+            if !total.is_finite() || total <= 0. {
+                return Err("invalid interval volume".into());
+            }
+            for (rate, row) in q[1..].iter_mut().zip(rows.iter()) {
+                *rate += (f64::from(volume) * row[0] / total / f64::from(DT)) as f32;
+            }
+            return Ok(());
+        }
         if let Some(hours) = &self.hourly {
             // ADR-0036 water volumes in m³. Preserve each clock hour when
             // spreading the admitted volume over the six MC4 intervals.
@@ -77,22 +82,15 @@ impl Inflow for Hill {
                     return Err("invalid return storm duration".into());
                 }
                 let total = sources.weights.iter().map(|v| f64::from(*v)).sum::<f64>();
-                let highest = sources.weights.iter().copied().fold(0.0_f32, f32::max);
-                if highest <= 0. {
+                // Forest mixpass.for MIXWRITELATE writes MIXHOURS. MIXRETURN
+                // uses only their sum and maximum, losing the clock hour.
+                if !(total > 0. && total.is_finite()) {
                     return Err("empty return-flow weights".into());
                 }
-                let support = f64::from(self.duration).max(3600. * total / f64::from(highest));
-                if !support.is_finite() || support <= 0. || support > 86400. {
-                    return Err("invalid return support".into());
-                }
-                let rate = f64::from(returned) / support;
-                if start == 0 {
-                    q[0] = (f64::from(q[0]) + rate) as f32;
-                }
-                for (index, value) in q.iter_mut().enumerate().skip(start.max(1)) {
-                    let hi = index as f64 * f64::from(DT);
-                    let overlap = (hi.min(support) - (hi - f64::from(DT))).max(0.);
-                    *value = (f64::from(*value) + rate * overlap / f64::from(DT)) as f32;
+                for (i, v) in q.iter_mut().enumerate().skip(start) {
+                    let h = i.saturating_sub(1) / (N / 24);
+                    *v += (f64::from(returned) * f64::from(sources.weights[h]) / total / 3600.)
+                        as f32;
                 }
             }
             return Ok(());
@@ -108,13 +106,13 @@ fn distribute_storm(
     q: &mut Rates,
     sampling: SourceSampling,
 ) -> Result<(), Box<dyn Error>> {
-    if volume <= 1e-6 {
+    if volume == 0. {
         return Ok(());
     }
     if !(td > 0. && td <= 86400.) {
-        return Err("invalid runoff duration. For hourly return flow, regenerate the passes and route with --forest-sources".into());
+        return Err("invalid runoff duration. For hourly return flow, regenerate passes with outputs.pass_layout = 'forest_sources'".into());
     }
-    if volume >= peak * td - 1e-6 {
+    if volume >= peak * td {
         let rate = f64::from(volume) / f64::from(td);
         if start == 0 {
             q[0] += rate as f32;
@@ -271,17 +269,184 @@ impl Manning {
         0.5 * (self.area(g, up) + self.area(g, down)) * g.length
     }
 }
+// CHRQIN supplies amounts over each interval. A tributary supplies
+// endpoint discharges instead. Only the latter share a midnight ordinate.
+struct Sources {
+    upstream: Rates,
+    head: Rates,
+    side: Rates,
+    amounts: [f64; N],
+}
+impl Sources {
+    fn new(
+        h: &[Hill; 3],
+        upstream: &[&Rates],
+        sampling: SourceSampling,
+    ) -> Result<Self, Box<dyn Error>> {
+        let mut grid = Self {
+            upstream: [0.; N + 1],
+            head: [0.; N + 1],
+            side: [0.; N + 1],
+            amounts: [0.; N],
+        };
+        for flow in upstream {
+            for (x, v) in grid.upstream.iter_mut().zip(flow.iter()) {
+                *x += *v;
+            }
+        }
+        for (slot, hill) in h.iter().enumerate() {
+            let rates = if slot == 2 {
+                &mut grid.head
+            } else {
+                &mut grid.side
+            };
+            hill.distribute(hill.surface, 1, rates, sampling)?;
+            for rate in &mut rates[1..] {
+                *rate += hill.slow() / 86400.;
+            }
+        }
+        for t in 1..=N {
+            let inherited = 0.5 * (f64::from(grid.upstream[t - 1]) + f64::from(grid.upstream[t]));
+            grid.amounts[t - 1] =
+                (inherited + f64::from(grid.head[t]) + f64::from(grid.side[t])) * f64::from(DT);
+        }
+        Ok(grid)
+    }
+}
+
+// Retain the one-day MC4 peak scale without inspecting a future boundary.
+// Monotone queue of (expiry step, inlet proxy in m³/s). Time advances
+// during recession as well as during supply, across report boundaries.
+#[derive(Default)]
+struct Reference {
+    step: u64,
+    peaks: std::collections::VecDeque<(u64, f32)>,
+}
+impl Reference {
+    fn next(&mut self, inlet: f32, prior: f32, empty: bool) -> f32 {
+        self.step += 1;
+        if empty {
+            self.peaks.clear();
+        }
+        while self.peaks.front().is_some_and(|p| p.0 <= self.step) {
+            self.peaks.pop_front();
+        }
+        if inlet == 0. {
+            // Keep the grid on which a free recession began.
+            return if empty { 0. } else { prior };
+        }
+        while self.peaks.back().is_some_and(|p| p.1 <= inlet) {
+            self.peaks.pop_back();
+        }
+        self.peaks.push_back((self.step + N as u64, inlet));
+        0.5 * self.peaks[0].1
+    }
+}
+
+struct McGrid {
+    n: usize,
+    dx: f32,
+    tk: f32,
+    cx: f32,
+    c0: f32,
+    c1: f32,
+    c2: f32,
+    c3: f32,
+}
+impl McGrid {
+    fn new(g: &Geometry, qref: f32, manning: &mut Manning, trace: bool) -> Self {
+        let y = manning.depth(g, qref);
+        let ck = g.celerity(qref, y);
+        // WSHCHR has room for 101 cells. At slower wave speeds the
+        // cap can force a spacing much longer than one step of travel.
+        const MAX_CELLS: usize = 101;
+        let ideal = g.length / if ck > 0. { DT * ck } else { 1. };
+        let n = ideal.clamp(1., MAX_CELLS as f32) as usize;
+        let dx = g.length / n as f32;
+        let (tk, cx) = if qref > 0. && ck > 0. {
+            let denominator = g.top_width(y) * ck * g.slope * dx;
+            let weight = if denominator.abs() > 1e-12 {
+                (0.5 * (1. - qref / denominator)).max(-10.)
+            } else {
+                0.
+            };
+            let k = dx / ck;
+            // When the cap prevents resolving the wave, enforce the
+            // Muskingum positivity condition 2KX <= dt. Otherwise an
+            // alternating front can cross all 101 cells in a single step.
+            let x = if ideal > MAX_CELLS as f32 {
+                weight.min(DT / (2. * k))
+            } else {
+                weight
+            };
+            (k, x)
+        } else {
+            (0., 0.)
+        };
+        let c0 = 1. / (2. * tk * (1. - cx) + DT);
+        let c1 = (DT - 2. * tk * cx) * c0;
+        let c2 = (DT + 2. * tk * cx) * c0;
+        let c3 = 1. - c1 - c2;
+        if trace {
+            eprintln!(
+                "MC qref={qref} depth={y} focal={} width={} ck={ck} n={n} dx={dx} cx={cx} c0={c0} c1={c1} c2={c2} c3={c3}",
+                g.focal,
+                g.top_width(y)
+            );
+        }
+
+        Self {
+            n,
+            dx,
+            tk,
+            cx,
+            c0,
+            c1,
+            c2,
+            c3,
+        }
+    }
+
+    fn project(&self, nodes: &mut Vec<f32>, stock: f64) -> f32 {
+        // Preserve the boundary ordinates during interpolation. The signed
+        // difference from physical inventory is a uniform volume per length
+        // in this step only, as in the former day-boundary projection.
+        let n = self.n;
+        if nodes.len() != n + 1 {
+            let last = nodes.len() - 1;
+            *nodes = (0..=n)
+                .map(|j| {
+                    let x = j as f64 * last as f64 / n as f64;
+                    let i = x as usize;
+                    let w = x.fract();
+                    ((1. - w) * f64::from(nodes[i]) + w * f64::from(nodes[(i + 1).min(last)]))
+                        as f32
+                })
+                .collect();
+        }
+        let numerical = f64::from(self.tk)
+            * (f64::from(self.cx) * f64::from(nodes[0])
+                + nodes[1..n].iter().map(|&v| f64::from(v)).sum::<f64>()
+                + (1. - f64::from(self.cx)) * f64::from(nodes[n]));
+        (2. * f64::from(self.c0) * (stock - numerical) / n as f64) as f32
+    }
+}
+
 #[derive(Default)]
 struct Reach {
+    trace_mc4: bool,
     interval: Option<Box<interval::WaterGrid>>,
     sampling: SourceSampling,
     nodes: Vec<f32>,
     prev_side: f32,
     prev_top: f32,
-    prev_peak: f32,
+    reference: Reference,
     prev_outlet: f32,
     prev_ref: f32,
-    storage: f32,
+    storage: f64,
+    // Signed MC4 undershoot still to be recovered on the current grid (m³/s).
+    undershoot: f64,
+    capped: bool,
 }
 impl Reach {
     #[cfg(test)]
@@ -295,6 +460,7 @@ impl Reach {
         self.route_network(g, h, local, loss, &[], &mut Manning::default())
     }
 
+    #[cfg(test)]
     fn route_network(
         &mut self,
         g: &Geometry,
@@ -304,46 +470,59 @@ impl Reach {
         upstream: &[&Rates],
         manning: &mut Manning,
     ) -> Result<(Rates, f32, f32), Box<dyn Error>> {
+        let sources = Sources::new(h, upstream, self.sampling)?;
+        let exchange = std::array::from_fn(|i| {
+            let add = f64::from(local) / N as f64;
+            add - (add + sources.amounts[i]).min(f64::from(loss) / N as f64)
+        });
+        self.solve(g, sources, &exchange, manning)
+    }
+
+    fn solve(
+        &mut self,
+        g: &Geometry,
+        sources: Sources,
+        exchange: &[f64; N],
+        manning: &mut Manning,
+    ) -> Result<(Rates, f32, f32), Box<dyn Error>> {
         let start = usize::from(!self.nodes.is_empty());
-        let mut top = [0.; N + 1];
-        let mut side = [0.; N + 1];
-        top[0] = self.prev_top;
-        side[0] = self.prev_side;
-        let side_lateral = h[0].lateral + h[1].lateral;
-        let side_base = h[0].base + h[1].base;
-        let slow = side_lateral + side_base;
-        let surf = h[0].surface + h[1].surface;
-        // WSHCQI adds each subsurface volume to the surface total before
-        // admitting baseflow, while WSHCHR adds the two daily rates separately.
-        let vol = surf + h[0].lateral + h[1].lateral + side_base + local - loss;
-        if vol <= slow || surf <= 0. {
-            side[start..].fill(vol / 86400.);
-        } else {
-            for hill in &h[..2] {
-                hill.distribute(
-                    hill.surface * ((vol - slow) / surf),
-                    start,
-                    &mut side,
-                    self.sampling,
-                )?;
+        let Sources {
+            upstream,
+            head,
+            mut side,
+            amounts,
+        } = sources;
+        let mut top = upstream;
+        let mut head_mean = [0.; N + 1];
+        for t in 1..=N {
+            // A withdrawal uses the available fluxes in proportion to their
+            // contributions, before routing. This cannot create a negative
+            // lateral source in an empty channel.
+            let net = amounts[t - 1] + exchange[t - 1];
+            if !net.is_finite() || net < 0. {
+                return Err(format!(
+                    "invalid water supply at {t}: {} + {}",
+                    amounts[t - 1],
+                    exchange[t - 1]
+                )
+                .into());
             }
-            for v in &mut side[start..] {
-                *v += side_lateral / 86400.;
-                *v += side_base / 86400.;
-            }
+            let fraction = if amounts[t - 1] > 0. {
+                (net / amounts[t - 1]).clamp(0., 1.)
+            } else {
+                1.
+            };
+            side[t] =
+                (f64::from(side[t]) * fraction + exchange[t - 1].max(0.) / f64::from(DT)) as f32;
+            let up = 0.5 * (f64::from(upstream[t - 1]) + f64::from(upstream[t]));
+            head_mean[t] = ((up + f64::from(head[t])) * fraction) as f32;
+            top[t] = ((f64::from(upstream[t]) + f64::from(head[t])) * fraction) as f32;
         }
-        h[2].distribute(h[2].surface, start, &mut top, self.sampling)?;
-        for v in &mut top[start..] {
-            *v += h[2].lateral / 86400.;
-            *v += h[2].base / 86400.;
-        }
-        // WSHCHR admits each upstream channel at the head, including
-        // tributaries listed in the left and right channel slots. After
-        // the first day the carried midnight endpoint is already complete.
-        for flow in upstream {
-            for i in start..=N {
-                top[i] += flow[i];
-            }
+        // A cold start has no hill-derived opening stock. Preserve an
+        // externally supplied upstream endpoint on the initial grid.
+        if start != 0 {
+            top[0] = self.prev_top;
+            side[0] = self.prev_side;
         }
         let q0 = if start == 0 {
             top[0] + side[0]
@@ -351,107 +530,120 @@ impl Reach {
             self.prev_outlet
         };
         let initial = if start == 0 {
-            manning.storage(g, top[0], q0)
+            f64::from(manning.storage(g, top[0], q0))
         } else {
             self.storage
         };
-        let mut qref = self.prev_peak.max(q0);
-        for i in 0..=N {
-            qref = qref.max(top[i]).max(top[i] + 0.5 * side[i]);
+
+        let mut out = [0.; N + 1];
+        let mut raw = [0.; N + 1];
+        out[0] = q0.max(0.);
+        let mut stock = initial;
+        let mut nodes = std::mem::take(&mut self.nodes);
+        if nodes.is_empty() {
+            nodes = vec![top[0], q0];
         }
-        qref *= 0.5;
-        if qref <= EPS && self.prev_ref > qref && self.nodes.iter().skip(1).any(|q| *q != 0.) {
-            qref = self.prev_ref;
-        }
-        if qref > 0. {
-            self.prev_ref = qref;
-        }
-        let y = manning.depth(g, qref);
-        let ck = g.celerity(qref, y);
-        let n = (g.length / if ck > 0. { DT * ck } else { 1. }).clamp(1., 101.) as usize;
-        let dx = g.length / n as f32;
-        let (tk, cx) = if qref > 0. && ck > 0. {
-            let denominator = g.top_width(y) * ck * g.slope * dx;
-            let weight = if denominator.abs() > 1e-12 {
-                (0.5 * (1. - qref / denominator)).max(-10.)
+        let dt = f64::from(DT);
+        let mut grid = McGrid::new(g, self.prev_ref, manning, self.trace_mc4);
+        let mut min_c = 1_f32;
+        for t in 1..=N {
+            let empty = stock == 0. && out[t - 1] == 0.;
+            if empty {
+                nodes.fill(0.);
+                self.undershoot = 0.;
+            }
+            let inlet = (top[t] + 0.5 * side[t]).max(if start == 0 && t == 1 { q0 } else { 0. });
+            let qref = self.reference.next(inlet, self.prev_ref, empty);
+            let changed = qref != self.prev_ref;
+            if changed {
+                grid = McGrid::new(g, qref, manning, self.trace_mc4);
+                self.prev_ref = qref;
+            }
+            let McGrid {
+                n,
+                dx,
+                c0,
+                c1,
+                c2,
+                c3,
+                ..
+            } = grid;
+            let unresolved = stock > 0. && nodes.iter().all(|&q| q == 0.);
+            // A positive crest above the water budget was never delivered.
+            // Reusing it in the raw profile can create a false undershoot
+            // that withholds an entire day of subsequent inflow. Project
+            // the physical stock from the accepted boundary at the next step.
+            let capped = std::mem::take(&mut self.capped);
+            if capped {
+                *nodes.last_mut().unwrap() = out[t - 1];
+            }
+            let remap = if capped || changed || nodes.len() != n + 1 || unresolved {
+                self.undershoot = 0.;
+                grid.project(&mut nodes, stock)
             } else {
                 0.
             };
-            (dx / ck, weight)
-        } else {
-            (0., 0.)
-        };
-        let c0 = 1. / (2. * tk * (1. - cx) + DT);
-        let c1 = (DT - 2. * tk * cx) * c0;
-        let c2 = (DT + 2. * tk * cx) * c0;
-        let c3 = 1. - c1 - c2;
-        if std::env::var_os("WEPP_MC_TRACE").is_some() {
-            eprintln!(
-                "MC qref={qref} depth={y} focal={} width={} ck={ck} n={n} dx={dx} cx={cx} c0={c0} c1={c1} c2={c2} c3={c3}",
-                g.focal,
-                g.top_width(y)
-            );
-        }
-        let mut nodes = vec![0.; n + 1];
-        for (j, v) in nodes.iter_mut().enumerate() {
-            *v = if start == 0 {
-                top[0] + (q0 - top[0]) * j as f32 / n as f32
-            } else {
-                let x = j as f64 * (self.nodes.len() - 1) as f64 / n as f64;
-                let i = x as usize;
-                let w = x.fract();
-                ((1. - w) * f64::from(self.nodes[i])
-                    + w * f64::from(self.nodes[(i + 1).min(self.nodes.len() - 1)]))
-                    as f32
-            };
-        }
-        nodes[0] = top[0];
-        let opening_nodes = nodes.clone();
-        let mut out = [0.; N + 1];
-        out[0] = q0.max(0.);
-        for t in 1..=N {
-            let lateral = match self.sampling {
-                SourceSampling::Point => 0.5 * (side[t - 1] / g.length + side[t] / g.length),
-                SourceSampling::IntervalAverage => side[t] / g.length,
-            };
-            let old_inlet = nodes[0];
-            nodes[0] = top[t];
-            // WSHCHR only advances an empty MC4 interior when there is
-            // incoming water. Withdrawing lateral flow from dry nodes
-            // would create an artificial negative profile before the storm.
-            if top[t - 1].max(top[t]).max(out[t - 1]) <= 0.
-                && lateral <= 0.
-                && nodes[1..].iter().all(|&q| q == 0.)
-            {
-                continue;
+            if qref > 0. {
+                min_c = min_c.min(c1).min(c2).min(c3);
             }
-            let c4 = 2. * lateral * dx * DT * c0;
-            let mut old = old_inlet;
+            let lateral = side[t] / g.length;
+            let mut old = nodes[0];
+            nodes[0] = top[t];
+            let c4 = 2. * lateral * dx * DT * c0 + remap;
             for j in 1..=n {
-                let v = c1 * nodes[j - 1] + c2 * old + c3 * nodes[j] + c4;
+                // Keep the KX boundary-storage difference but use the
+                // supplied interval integral in the first cell.
+                let correction = if j == 1 {
+                    2. * DT * c0 * (head_mean[t] - 0.5 * (old + nodes[0]))
+                } else {
+                    0.
+                };
+                let v = c1 * nodes[j - 1] + c2 * old + c3 * nodes[j] + c4 + correction;
                 old = nodes[j];
                 nodes[j] = v;
             }
-            out[t] = nodes[n];
-        }
-        // Forest WSHCHR: fixed K and X apply to opening and closing nodes
-        // on the same daily grid, including the upstream boundary.
-        let mut change = 0.;
-        let mut upstream_change = f64::from(nodes[0]) - f64::from(opening_nodes[0]);
-        for j in 1..=n {
-            let downstream_change = f64::from(nodes[j]) - f64::from(opening_nodes[j]);
-            change += f64::from(tk)
-                * (f64::from(cx) * upstream_change + (1. - f64::from(cx)) * downstream_change);
-            upstream_change = downstream_change;
-        }
-        let raw_store = f64::from(initial) + change;
-        if !raw_store.is_finite() || out.iter().any(|q| !q.is_finite()) {
-            return Err("nonfinite raw MC4 storage or outlet discharge".into());
+            if nodes.iter().any(|q| !q.is_finite()) {
+                return Err("nonfinite raw MC4 profile".into());
+            }
+            raw[t] = nodes[n];
+            let signed = f64::from(raw[t]) + self.undershoot;
+            self.undershoot = signed.min(0.);
+            out[t] = signed.max(0.) as f32;
+            // Reserve the shared endpoint's second half before advancing
+            // the grid, so a change in reference uses only accepted stock.
+            let supplied = amounts[t - 1] + exchange[t - 1];
+            let available = stock + supplied - 0.5 * dt * f64::from(out[t - 1]);
+            let max_rate = (available / dt).max(0.);
+            // If every per-cell projection underflows, the combined
+            // volume can still fund a whole shared endpoint. Retain any
+            // fraction too small for that endpoint in the f64 ledger.
+            if unresolved && remap == 0. && supplied == 0. && available > 0. {
+                out[t] = max_rate as f32;
+            }
+            if f64::from(out[t]) > max_rate {
+                out[t] = max_rate as f32;
+                self.capped = true;
+                if f64::from(out[t]) > max_rate {
+                    out[t] = out[t].next_down();
+                }
+            }
+            stock = (available - 0.5 * dt * f64::from(out[t])).max(0.);
+            if let Some(grid) = &mut self.interval {
+                grid.opening = initial;
+                grid.supplied[t - 1] = supplied;
+                grid.storage[t - 1] = stock;
+            }
         }
         if let Some(grid) = &mut self.interval {
-            grid.record(top, side, &out, c1.min(c2).min(c3), self.sampling);
+            grid.record(
+                head_mean,
+                side,
+                &raw,
+                min_c,
+                SourceSampling::IntervalAverage,
+            );
         }
-        self.storage = accept_mc4_outlet(opening_nodes[n], &mut out, raw_store);
+        self.storage = stock;
         let volume = (f64::from(DT)
             * (out[1..].iter().map(|&v| f64::from(v)).sum::<f64>()
                 + 0.5 * (f64::from(out[0]) - f64::from(out[N])))) as f32;
@@ -460,12 +652,13 @@ impl Reach {
         self.prev_top = top[N];
         self.prev_side = side[N];
         self.prev_outlet = out[N];
-        self.prev_peak = out[1..].iter().copied().fold(0., f32::max);
-        Ok((out, volume, self.storage - initial))
+
+        Ok((out, volume, (self.storage - initial) as f32))
     }
 }
 // Forest src/wshchr.for, MC4OUT. The opening outlet was passed to the
 // receiving reach yesterday. Only today's positive-time samples are mutable.
+#[cfg(test)]
 fn accept_mc4_outlet(raw_opening: f32, out: &mut Rates, raw_store: f64) -> f32 {
     let weight = |i| {
         if i == N {
@@ -515,6 +708,25 @@ fn peak_time(out: &Rates, peak: f32) -> usize {
         .skip(1)
         .position(|q| *q == peak)
         .map_or(0, |index| (index + 1) * DT as usize)
+}
+
+fn write_samples(
+    out: &Rates,
+    peak: f32,
+    volume: f32,
+    peak_only: bool,
+    mut sample: impl FnMut(usize, f32) -> Result<(), Box<dyn Error>>,
+) -> Result<(), Box<dyn Error>> {
+    if peak_only {
+        sample(peak_time(out, peak), peak)?;
+    } else if peak == 0. {
+        sample(86400, volume / 86400.)?;
+    } else {
+        for (i, q) in out.iter().enumerate().skip(1) {
+            sample(i * DT as usize, *q)?;
+        }
+    }
+    Ok(())
 }
 
 struct ChannelState {
@@ -613,7 +825,11 @@ impl Job<'_> {
             .clone()
             .map(|v| v.flux.effective_length_m)
             .fold(0., f32::max);
-        let flux = state.water.step_planned(
+        let upstream_rates = upstream.clone().map(|v| &v.out).collect::<Vec<_>>();
+        let sources = Sources::new(&h, &upstream_rates, state.reach.sampling)?;
+        let subsurface =
+            std::array::from_fn(|hour| upstream.clone().map(|v| v.flux.drainage_m3[hour]).sum());
+        let flux = state.water.step_on_grid(
             d,
             j,
             forcing,
@@ -622,22 +838,19 @@ impl Job<'_> {
             duration,
             subrunon_m3,
             upstream_length,
+            &sources.amounts,
+            &subsurface,
         )?;
         let (local, loss) = (flux.local_m3, flux.loss_m3);
-        let upstream_rates = upstream.clone().map(|v| &v.out).collect::<Vec<_>>();
         let mut manning = Manning::default();
         manning.select(channel_id);
-        let (out, volume, delta) = state.reach.route_network(
-            &state.geometry,
-            &h,
-            local,
-            loss,
-            &upstream_rates,
-            &mut manning,
-        )?;
+        let (out, volume, delta) =
+            state
+                .reach
+                .solve(&state.geometry, sources, &flux.exchange_m3, &mut manning)?;
         let peak = out.iter().copied().fold(0., f32::max);
         if !out.iter().all(|v| v.is_finite())
-            || ![volume, state.reach.storage, loss]
+            || ![volume, state.reach.storage as f32, loss]
                 .iter()
                 .all(|v| v.is_finite())
         {
@@ -672,7 +885,7 @@ impl Job<'_> {
                 weights,
                 &parents,
                 &state.geometry,
-                section.chntcr * 0.021,
+                section.chntcr * CHANNEL_PSF_PER_PA,
                 section.chnnbr,
                 &state.particles,
                 &mut state.bed,
@@ -689,7 +902,7 @@ impl Job<'_> {
                     incoming_classes,
                     volume,
                     peak,
-                    section.chntcr * 0.021,
+                    section.chntcr * CHANNEL_PSF_PER_PA,
                     section.chnnbr,
                     &state.particles,
                     &mut state.bed,
@@ -734,7 +947,7 @@ fn route_day(
     weather.start_day();
     let plans = channels
         .iter()
-        .map(|state| state.water.plan(d, j, weather))
+        .map(|state| state.water.plan(d, j))
         .collect::<Vec<_>>();
     let forcing = channels
         .par_iter_mut()
@@ -807,8 +1020,13 @@ fn route_day(
     Ok(())
 }
 
-// Forest input.for uses CHNSLP for routing and profil.for uses AVGSLP
-// for the channel soil profile. Only nonpositive means get substitutes.
+// Slopes in m/m. Forest input.for uses this CHNSLP value at nonpositive
+// means. Extend it to a minimum so a small positive grade cannot route
+// more gently than a flat input. See 20261218_channel_routing_minimum.
+const MIN_ROUTING_SLOPE: f32 = 1e-4;
+// Forest profil.for substitutes AVGSLP only for nonpositive soil profiles.
+const FLAT_PROFILE_SLOPE: f32 = 1e-6;
+
 fn channel_slopes(plane: &slope::SlopeOfe) -> (f32, f32) {
     let gradient = plane
         .points
@@ -820,28 +1038,29 @@ fn channel_slopes(plane: &slope::SlopeOfe) -> (f32, f32) {
         })
         .sum::<f32>()
         / plane.points.last().unwrap().xinput as f32;
-    if gradient <= 0. {
-        (0.0001, 0.000001)
+    let routing = if gradient < MIN_ROUTING_SLOPE {
+        MIN_ROUTING_SLOPE
     } else {
-        (gradient, gradient)
-    }
+        gradient
+    };
+    let profile = if gradient <= 0. {
+        FLAT_PROFILE_SLOPE
+    } else {
+        gradient
+    };
+    (routing, profile)
 }
-pub fn run(
-    deck: &Path,
-    output: &Path,
-    layout: openwepp_input_contract::parsers::hbp::EventLayout,
-    sampling: SourceSampling,
-    mode: SedimentMode,
-    parquet: bool,
-    threads: usize,
-) -> Result<(), Box<dyn Error>> {
+
+pub fn run(deck: &Path, output: &Path, threads: usize) -> Result<(), Box<dyn Error>> {
     use wepp_forest_rs::runfile;
     let run = runfile::Watershed::read(deck)?;
     let i = &run.inputs;
-    let parquet = parquet || run.outputs.format == runfile::Format::Parquet;
+    let mode = run.routing.sediment_mode;
+    let sampling = run.routing.source_sampling;
+    let parquet = run.outputs.format == runfile::Format::Parquet;
     let reports = &run.outputs.channel_sediment;
     let dir = deck.parent().unwrap_or(Path::new("."));
-    let network = super::pass_boundary::Network::open(deck, i, layout)?;
+    let network = super::pass_boundary::Network::open(deck, i)?;
     let topology = &network.topology;
     if topology.summary.impoundment_count > 0 {
         return Err("watershed impoundment routing is unsupported".into());
@@ -931,10 +1150,8 @@ pub fn run(
     let (mut passes, mode) =
         crate::pass_store::PassStore::open(&network, &calendar, &pool, output, mode)?;
     let panel_size = passes.panels[0].len();
-    if panel_size != 0 && (!parquet || !mode.stores_bed()) {
-        return Err(
-            "pollutants require paired hourly passes, interval sediment and Parquet".into(),
-        );
+    if panel_size != 0 && !parquet {
+        return Err("pollutants require Parquet reports".into());
     }
     let mut inputs = wepp_forest_rs::continuous::channel_water::Inputs::read(
         dir,
@@ -944,15 +1161,28 @@ pub fn run(
         i.snow.as_ref(),
         i.frost.as_deref(),
     )?;
-    if !mode.stores_bed() && (reports.requested() || i.channel_sediment.is_some()) {
+    if !interval::stores_bed(mode)
+        && (reports.requested() || i.channel_sediment.is_some() || i.r3_response.is_some())
+    {
         return Err(
-            "channel_sediment parameters and reports require interval sediment with hourly passes"
+            "channel_sediment reports and inputs, including r3_response, require interval sediment with hourly passes"
                 .into(),
         );
     }
-    let exchange = mode
-        .stores_bed()
-        .then(|| i.channel_sediment.unwrap_or_default());
+    let response = i.r3_response.unwrap_or_default();
+    if response.active() {
+        for (index, section) in params.channels.iter().enumerate() {
+            let onset = section.chntcr * CHANNEL_PSF_PER_PA * response.onset_ratio;
+            if !onset.is_finite() || onset <= 0. {
+                return Err(format!(
+                    "inputs.r3_response requires a positive finite onset in channel {}",
+                    index + 1
+                )
+                .into());
+            }
+        }
+    }
+    let exchange = interval::stores_bed(mode).then(|| i.channel_sediment.unwrap_or_default());
     let mut channels: Vec<ChannelState> = Vec::new();
     for (index, row) in topology.rows.iter().enumerate() {
         let plane = &slopes.ofes[index];
@@ -966,7 +1196,7 @@ pub fn run(
             focal: plane.fwidth as f32 * section.chnz as f32 / 8.,
             critical_outlet: section.icntrl == 1 && section.ienslp == 1,
         };
-        let water = wepp_forest_rs::continuous::channel_water::Water::from_inputs(
+        let mut water = wepp_forest_rs::continuous::channel_water::Water::from_inputs(
             &mut inputs,
             index,
             g.length,
@@ -977,13 +1207,15 @@ pub fn run(
             cli.metadata.elev as f32,
             &cli.monthly,
         )?;
+        water.trace = run.outputs.trace;
         let particles = water.particles()?;
-        let bed = Bed::new(
+        let mut bed = Bed::new(
             section.chnedm,
             section.chneds,
             section.chnk,
             f64::from(g.width) * 3.281,
         );
+        bed.trace = run.outputs.trace.sediment;
         let hills = [row.nhleft, row.nhrght, row.nhtop];
         let parents = [row.nctop, row.ncleft, row.ncrght]
             .into_iter()
@@ -1015,11 +1247,12 @@ pub fn run(
             particles,
             bed,
             loose: exchange.map(|params| {
-                let mut inventory = interval::Inventory::new(params);
+                let mut inventory = interval::Inventory::new(params, response);
                 inventory.trace_pollutants = panel_size != 0;
                 inventory
             }),
             reach: Reach {
+                trace_mc4: run.outputs.trace.mc4,
                 interval: (mode != SedimentMode::Daily).then(Box::default),
                 sampling,
                 ..Reach::default()
@@ -1082,7 +1315,6 @@ pub fn run(
     let mut results = (0..channels.len())
         .map(|_| OnceLock::new())
         .collect::<Vec<_>>();
-    // WINTER saves its last hourly temperature across channel calls.
     let mut weather = wepp_forest_rs::continuous::channel_water::WeatherMemory::default();
     for (day_index, &(_, julian)) in calendar.iter().enumerate() {
         let SharedClimateDailyForcing::NoBreakpoint(d) = &forcing.daily_forcing[day_index] else {
@@ -1115,6 +1347,9 @@ pub fn run(
                 .route(&channels, &passes, day_index, &results)
                 .map_err(|e| format!("pollutants {}/{julian}: {e}", d.year))?;
         }
+        // LOSS has one catchment precipitation series. Use the outlet
+        // climate clock, including arrivals from the preceding year.
+        let mut precipitation_m = d.prcp;
         paths.clear();
         // Publish in original deck order, including TC path tie-breaking.
         for (index, state) in channels.iter().enumerate() {
@@ -1131,16 +1366,31 @@ pub fn run(
                 flux,
                 hill_hours,
             } = results[index].take().expect("routed channel");
+            precipitation_m = flux.precip_mm / 1000.;
             let (local, loss) = (flux.local_m3, flux.loss_m3);
             let element = topology.rows[index].element_id;
             let channel_id = index + 1;
+            if day_index + 1 == calendar.len() {
+                state.water.report_terminal(element, parquet);
+                let selected_reach = selected.contains(&element);
+                // Text chanwb rounds storage to hundredths of a cubic metre.
+                if (!selected_reach || !parquet) && state.reach.storage > 0. {
+                    eprintln!(
+                        "channel_element={element} storage_m3={}",
+                        state.reach.storage
+                    );
+                }
+                if (!selected_reach || reports.storage.is_none())
+                    && let Some(stock) = &state.loose
+                {
+                    stock.report_terminal(element, &mut std::io::stderr().lock())?;
+                }
+            }
             let year = d.year;
-            if let (Some(log), Some(steps), Some(grid)) = (
-                &mut diagnostics,
-                intervals.as_deref(),
-                &state.reach.interval,
-            ) {
-                log.add(grid, steps, &sediment, balance);
+            if let (Some(log), Some(steps), Some(grid)) =
+                (&mut diagnostics, intervals, &state.reach.interval)
+            {
+                log.add(grid, &steps, &sediment, balance, flux.unmet_m3);
                 if let Some(report) = &mut log.storage {
                     report.record(
                         year,
@@ -1152,7 +1402,7 @@ pub fn run(
                     )?;
                 }
                 if channel_id == channels.len() {
-                    log.finish_day(year, j, element, &out, steps, &sediment)?;
+                    log.finish_day(year, j, element, &out, &steps, &sediment, grid)?;
                 }
             }
             let report = if let Some(tables) = &mut tables {
@@ -1161,10 +1411,10 @@ pub fn run(
                     simulation_year: (year - cli.metadata.ibyear + 1).try_into()?,
                     element,
                     channel: channel_id.try_into()?,
-                    precip_mm: d.prcp * 1000.,
+                    precip_mm: flux.precip_mm,
                     inflow_m3: inlet + local,
                     volume_m3: volume,
-                    storage_m3: state.reach.storage,
+                    storage_m3: state.reach.storage as f32,
                     baseflow_m3: admitted_base,
                     loss_m3: loss,
                     balance_m3: balance,
@@ -1251,19 +1501,13 @@ pub fn run(
                     }
                     Ok(())
                 };
-                if routing.ichout == 1 {
-                    sample(peak_time(&out, peak), peak)?;
-                } else if peak == 0. {
-                    sample(86400, volume / 86400.)?;
-                } else {
-                    for (i, q) in out.iter().enumerate().skip(1) {
-                        sample(i * DT as usize, *q)?;
-                    }
-                }
+                write_samples(&out, peak, volume, routing.ichout == 1, &mut sample)?;
             }
         }
         if let Some(tables) = &mut tables {
-            tables.loss.end_day(Date::new(d, j, day_index)?, d.prcp)?;
+            tables
+                .loss
+                .end_day(Date::new(d, j, day_index)?, precipitation_m)?;
         }
     }
     if let Some(log) = diagnostics {
@@ -1306,9 +1550,91 @@ mod tests {
         assert!((depth - 0.16136785).abs() < 1e-7);
         assert!((reach.top_width(depth) - 3.5920708).abs() < 1e-6);
 
-        // A small positive gradient must not be raised to either fallback.
+        // Only routing uses the minimum. Soil and WSHTC retain the small positive mean.
         plane.points[1].slpinp = 1e-6;
-        assert_eq!(channel_slopes(plane), (5e-7, 5e-7));
+        assert_eq!(channel_slopes(plane), (1e-4, 5e-7));
+    }
+
+    #[test]
+    fn channel_routing_minimum_applies_after_profile_integration() {
+        let limit = 1e-4_f32;
+        for (mean, routing) in [
+            (limit.next_down(), limit),
+            (limit, limit),
+            (limit.next_up(), limit.next_up()),
+            (0.0011, 0.0011),
+        ] {
+            // A flat first ordinate makes clamping before integration observable.
+            let profile = slope::parse_slope_str(
+                &format!("99.1\n1\n90 5\n2 30\n0 0 1 {}\n", 2. * mean),
+                slope::SlopeParserOptions::compatibility(),
+            )
+            .unwrap();
+            assert_eq!(channel_slopes(&profile.ofes[0]), (routing, mean));
+        }
+    }
+
+    #[test]
+    fn channel_profile_drop_and_hydraulic_response() {
+        let read = |points: &str| {
+            let count = points.split_whitespace().count() / 2;
+            slope::parse_slope_str(
+                &format!("99.1\n1\n90 5\n{count} 32\n{points}\n"),
+                slope::SlopeParserOptions::compatibility(),
+            )
+        };
+        let slopes = |points: &str| channel_slopes(&read(points).unwrap().ofes[0]);
+        // First 8 m fall 1 m, last 24 m fall 3 m. Also check a mixed profile with an adverse tail.
+        assert_eq!(slopes("0 0 0.25 0.25 1 0"), (0.125, 0.125));
+        assert_eq!(slopes("0 0.375 32 -0.125"), (0.125, 0.125));
+        for points in ["0 0 1 0", "0 -0.25 1 0.25", "0 -0.25 1 0.24999999"] {
+            assert_eq!(slopes(points), (1e-4, 1e-6));
+        }
+        let next = 0.25_f32.next_up();
+        let mean = (next - 0.25) / 2.;
+        assert_eq!(slopes(&format!("0 -0.25 1 {next}")), (1e-4, mean));
+        let small = 1e-5_f32;
+        assert_eq!(slopes(&format!("0 {small} 1 {small}")), (1e-4, small));
+        assert_eq!(slopes(&format!("0 {small:.4} 1 {small:.4}")), (1e-4, 1e-6));
+        for bad in ["0 0 1 NaN", "0 0 0.75 0 0.5 0 1 0", "0 0 1", "0.1 0 1 0"] {
+            assert!(read(bad).is_err());
+        }
+
+        let flow = 1_f32;
+        let mut previous = (f32::INFINITY, 0.);
+        for input in [0., mean, 5e-7, small, 1e-4, 0.01, 0.25] {
+            let (grade, _) = slopes(&format!("0 {input} 1 {input}"));
+            let g = Geometry {
+                width: 5.,
+                length: 32.,
+                slope: grade,
+                rough: 0.04,
+                focal: 5. * 19.99 / 8.,
+                critical_outlet: false,
+            };
+            let depth = g.normal_depth(flow);
+            // Parabola area = 2/3 top width x depth. Re-rate the rounded depth.
+            let area = (2. / 3.) * f64::from(g.top_width(depth)) * f64::from(depth);
+            let q =
+                area * (area / g.perimeter(depth.into())).powf(2. / 3.) * f64::from(grade).sqrt()
+                    / f64::from(g.rough);
+            assert!((q - f64::from(flow)).abs() < 8. * f64::from(f32::EPSILON * flow));
+            let (_, tau) = sediment_section(
+                f64::from(flow * CHANNEL_FT3_PER_M3),
+                f64::from(grade).atan().sin(),
+                19. * CHANNEL_PSF_PER_PA,
+                0.03,
+                g.rough.into(),
+                f64::from(g.width) * 3.281,
+                false,
+            );
+            if input > 0. && input <= 1e-4 {
+                assert_eq!((depth, tau), previous);
+            } else {
+                assert!(depth < previous.0 && tau > previous.1);
+            }
+            previous = (depth, tau);
+        }
     }
 
     #[test]
@@ -1320,6 +1646,25 @@ mod tests {
         flow[2] = 0.2;
         flow[3] = 0.2;
         assert_eq!(peak_time(&flow, 0.2), 1200);
+    }
+
+    #[test]
+    fn mr14_writer_keeps_the_first_positive_tie_across_midnight() {
+        let mut closing = [0.; N + 1];
+        closing[N - 1] = 0.5;
+        closing[N] = 1.;
+        let mut opening = [0.; N + 1];
+        opening[..3].fill(1.);
+        let mut rows = Vec::new();
+        for out in [closing, opening] {
+            let peak = out.into_iter().fold(0., f32::max);
+            write_samples(&out, peak, 0., true, |seconds, q| {
+                writeln!(rows, "{seconds} {q:.2e}")?;
+                Ok(())
+            })
+            .unwrap();
+        }
+        assert_eq!(rows, b"86400 1.00e0\n600 1.00e0\n");
     }
 
     pub(super) fn matched_water_fixture() -> (Geometry, [(f64, f64, f64, f64); 5]) {
@@ -2013,7 +2358,7 @@ mod tests {
                     (100.862366, 741.61365),
                 ],
                 10.86,
-                1764.82,
+                1733.5981,
             ),
             (
                 [
@@ -2022,7 +2367,9 @@ mod tests {
                     (131.70357, 712.0399),
                 ],
                 2.48,
-                1794.46,
+                // The inlet peak now excludes yesterday's downstream
+                // peak. The former 1797.2936 m³ drew down the profile.
+                1794.6033,
             ),
         ] {
             let hills = inflows.map(|(lateral, base)| Hill {
@@ -2030,20 +2377,26 @@ mod tests {
                 base,
                 ..Default::default()
             });
-            let entering = r.prev_top + r.prev_side;
+            let entering = r.prev_outlet;
             let (out, v, delta) = r.route(&g, &hills, 0., loss).unwrap();
             assert!((v - volume).abs() < 0.015, "{v} != {volume}");
             let today = inflows.iter().map(|(lat, base)| lat + base).sum::<f32>() - loss;
-            let end_rate = today / 86400.;
-            let start_rate = if loss == 2.48 { entering } else { end_rate };
-            let supplied = today + 0.5 * DT * (start_rate - end_rate);
-            assert!((v + delta - supplied).abs() < 0.01);
+            assert_eq!(out[0], entering);
+            assert!((v + delta - today).abs() < 0.01);
             if loss == 10.86 {
-                assert!((r.storage - 35.96).abs() < 0.01);
+                assert!((r.storage - 31.22767).abs() < 0.01);
             }
             if loss == 2.48 {
                 let first = out.iter().position(|&q| q >= 0.02075).unwrap();
-                assert_eq!(first * 600, 2400);
+                assert_eq!(first * 600, 1800);
+                // The reference for a uniform day is half the admitted
+                // head plus one quarter of lateral discharge. Check
+                // equilibrium against the independent net daily flux.
+                let up = hills[2].slow();
+                let gross = today + loss;
+                let reference = 0.25 * (gross + up) * (today / gross) / 86400.;
+                assert!((r.prev_ref - reference).abs() <= 4. * f32::EPSILON * reference);
+                assert!((out[N] * 86400. - today).abs() < N as f32 * f32::EPSILON * today);
             }
         }
     }
@@ -2070,6 +2423,70 @@ mod tests {
     }
 
     #[test]
+    fn dated_return_and_trace_storm_keep_their_support() {
+        for sampling in [SourceSampling::Point, SourceSampling::IntervalAverage] {
+            for h in [0, 23] {
+                let mut weights = [0.; 24];
+                weights[h] = 1.;
+                let hill = Hill {
+                    sources: Some(Box::new(wepp_forest_rs::pass_day::ForestSources {
+                        weights,
+                        return_volume: 36.,
+                        ..Default::default()
+                    })),
+                    ..Default::default()
+                };
+                let mut rates = [0.; N + 1];
+                hill.distribute(36., 1, &mut rates, sampling).unwrap();
+                for i in 1..=N {
+                    assert_eq!(rates[i], if (i - 1) / 6 == h { 0.01 } else { 0. });
+                }
+            }
+            let edge = 1e-6_f32;
+            for v in [0., edge.next_down(), edge, edge.next_up()] {
+                let mut q = [0.; N + 1];
+                distribute_storm(v, DT, v / DT, 1, &mut q, sampling).unwrap();
+                assert!((q[1] * DT - v).abs() <= f32::EPSILON * v);
+            }
+        }
+    }
+
+    #[test]
+    fn first_and_last_hour_volumes_close_at_both_inlets() {
+        let g = Geometry {
+            width: 1.,
+            length: 100.,
+            slope: 0.01,
+            rough: 0.04,
+            focal: 0.5,
+            critical_outlet: false,
+        };
+        for source in 0..3 {
+            for sampling in [SourceSampling::Point, SourceSampling::IntervalAverage] {
+                let mut reach = Reach {
+                    sampling,
+                    ..Default::default()
+                };
+                for h in [0, 23, 0, 23] {
+                    let mut hills: [Hill; 3] = Default::default();
+                    let mut bins = [0.; 24];
+                    bins[h] = 36.;
+                    hills[source] = Hill {
+                        surface: 36.,
+                        hourly: Some(Box::new(bins)),
+                        ..Default::default()
+                    };
+                    let (_, v, ds) = reach.route(&g, &hills, 0., 0.).unwrap();
+                    assert!(
+                        (v + ds - 36.).abs() <= 32. * f32::EPSILON * 36.,
+                        "{source} {h} {v} {ds}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn native_sources_route_storm_and_return_volumes_separately() {
         let mut weights = [0.; 24];
         weights[22] = 1.;
@@ -2089,10 +2506,17 @@ mod tests {
                 let mut rates = [0.; N + 1];
                 hill.distribute(storm + 45., start, &mut rates, SourceSampling::Point)
                     .unwrap();
-                assert!((rates.iter().skip(1).sum::<f32>() * DT - storm - 45.).abs() < 1e-5);
-                assert!((rates[1] - (storm / 1200. + 0.01)).abs() < 1e-8);
-                assert_eq!(rates[8], 0.005);
-                assert_eq!(rates[9], 0.);
+                let total = rates[1..]
+                    .iter()
+                    .map(|v| f64::from(*v) * f64::from(DT))
+                    .sum::<f64>();
+                assert!(
+                    (total - f64::from(storm + 45.)).abs() <= 2. * f64::from(f32::EPSILON) * total
+                );
+                assert_eq!(rates[1], storm / 1200.);
+                assert_eq!(&rates[3..133], &[0.; 130]);
+                assert_eq!(&rates[133..139], &[0.01; 6]);
+                assert_eq!(&rates[139..], &[0.0025; 6]);
                 assert_eq!(rates[0], if start == 0 { rates[1] } else { 0. });
             }
         }
@@ -2143,10 +2567,10 @@ mod tests {
             .unwrap();
         assert_eq!(q[0], 0.25);
         for (i, expected) in [41.206214, 44.353766, 14.440022].into_iter().enumerate() {
-            assert!(((q[i + 1] - 0.01) * DT - expected).abs() < 0.00003);
+            assert!((q[i + 1] * DT - expected).abs() < 0.00003);
         }
-        assert_eq!(q[4..7], [0.01; 3]);
-        assert_eq!(q[7..], [0.; N - 6]);
+        assert_eq!(&q[4..139], &[0.; 135]);
+        assert_eq!(&q[139..], &[0.01; 6]);
         for sampling in [SourceSampling::Point, SourceSampling::IntervalAverage] {
             let mut short = [0.; N + 1];
             distribute_storm(100., 300., 1., 0, &mut short, sampling).unwrap();
@@ -2264,11 +2688,11 @@ mod tests {
             .enumerate()
             .max_by(|a, b| a.1.total_cmp(b.1))
             .unwrap();
-        assert_eq!(peak.0, 5);
+        assert_eq!(peak.0, 4);
         assert_eq!(r.nodes.len(), 4);
         let depth = g.normal_depth(r.prev_ref);
         assert!((g.top_width(depth) - 1.08744).abs() < 1e-5);
-        assert!((*peak.1 - 0.020026214).abs() < 1e-5, "{peak:?} {vol}");
+        assert!((*peak.1 - 0.019266803).abs() < 1e-5, "{peak:?} {vol}");
         assert!((vol - 30.).abs() < 0.002, "{vol} {peak:?}");
     }
 }
@@ -2298,7 +2722,7 @@ impl Bed {
             erodibility,
             #[cfg(test)]
             enddet_trials: Vec::new(),
-            trace: std::env::var_os("WEPP_CHANNEL_SEDIMENT_TRACE").is_some(),
+            trace: false,
         }
     }
 

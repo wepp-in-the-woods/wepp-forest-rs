@@ -38,6 +38,22 @@ impl<'a> Dataset<'a> {
         Ok(Self { output, stage })
     }
 
+    pub(crate) fn output(&self) -> &Path {
+        self.output
+    }
+
+    pub(crate) fn staged(&self) -> std::path::PathBuf {
+        self.stage.path().join("interchange")
+    }
+
+    // Publication only considers regular files at the stage root and
+    // entries inside interchange. Scratch must never enter either set.
+    pub(crate) fn spill_file(&self) -> Result<tempfile::NamedTempFile> {
+        let dir = self.stage.path().join("spill");
+        fs::create_dir_all(&dir)?;
+        Ok(tempfile::NamedTempFile::new_in(dir)?)
+    }
+
     pub(crate) fn pass_file(&self, id: i32) -> Result<File> {
         Ok(File::create_new(
             self.stage.path().join(format!("H{id}.hbp")),
@@ -45,6 +61,15 @@ impl<'a> Dataset<'a> {
     }
 
     pub(crate) fn publish(self) -> Result<()> {
+        self.publish_with(|_| Ok(()))
+    }
+
+    /// None is the commit checkpoint. A failed checkpoint (including a
+    /// disconnected supervisor) rolls back only entries added here.
+    pub(crate) fn publish_with(
+        self,
+        mut checkpoint: impl FnMut(Option<&Path>) -> Result<()>,
+    ) -> Result<()> {
         let target = self.output.join("interchange");
         let staged = self.stage.path().join("interchange");
         let extend = target.try_exists()? && fs::read_dir(&target)?.next().is_some();
@@ -56,6 +81,9 @@ impl<'a> Dataset<'a> {
             fs::write(staged.join(MANIFEST), VERSION)?;
         }
         let mut published = Vec::new();
+        let mut new_files = Vec::new();
+        let mut renamed = false;
+        let existed = target.try_exists()?;
         let result = (|| -> Result<()> {
             // HBP files sit alongside interchange. Use hard links for
             // no-clobber publication when adding files to an existing directory.
@@ -64,11 +92,17 @@ impl<'a> Dataset<'a> {
                 (&staged, target.as_path()),
             ] {
                 if source == staged && !extend {
+                    for entry in fs::read_dir(&staged)? {
+                        new_files.push(target.join(entry?.file_name()));
+                    }
                     fs::rename(&staged, &target)?;
+                    renamed = true;
+                    checkpoint(Some(&target))?;
                     break;
                 }
-                for entry in fs::read_dir(source)? {
-                    let entry = entry?;
+                let mut entries = fs::read_dir(source)?.collect::<std::io::Result<Vec<_>>>()?;
+                entries.sort_by_key(|e| e.file_name());
+                for entry in entries {
                     if !entry.file_type()?.is_file() {
                         continue;
                     }
@@ -76,13 +110,34 @@ impl<'a> Dataset<'a> {
                     fs::hard_link(entry.path(), &path)
                         .map_err(|e| format!("cannot publish {}: {e}", path.display()))?;
                     published.push(path);
+                    checkpoint(published.last().map(|p| p.as_path()))?;
                 }
             }
-            Ok(())
+            checkpoint(None)
         })();
         if let Err(error) = result {
+            let mut failures = Vec::new();
+            if renamed {
+                // Never move a directory back into TempDir for recursive
+                // deletion. Another stage may have added its own files.
+                // The names recorded before rename are the only ones we own.
+                published.extend(new_files);
+            }
             for file in published {
-                let _ = fs::remove_file(file);
+                if let Err(e) = fs::remove_file(&file) {
+                    failures.push(format!("{}: {e}", file.display()));
+                }
+            }
+            if renamed
+                && !existed
+                && let Err(e) = fs::remove_dir(&target)
+            {
+                failures.push(format!("{}: {e}", target.display()));
+            }
+            if !failures.is_empty() {
+                return Err(
+                    format!("{error}, rollback incomplete: {}", failures.join(", ")).into(),
+                );
             }
             return Err(error);
         }
@@ -107,6 +162,7 @@ macro_rules! column {
 }
 column!(i8, Int8, Int8Array);
 column!(i16, Int16, Int16Array);
+column!(Option<i16>, Int16, Int16Array);
 column!(i32, Int32, Int32Array);
 column!(f64, Float64, Float64Array);
 impl Column for Option<f64> {
@@ -135,6 +191,8 @@ fn field(name: &str, kind: DataType, units: Option<&str>, description: &str) -> 
 
 pub(crate) trait Row: Sized {
     const FILE: &'static str;
+    const METADATA: &'static [(&'static str, &'static str)] = &[];
+    const REQUIRE_FINITE: bool = false;
     fn fields() -> Vec<Field>;
     fn columns(rows: &[Self]) -> Vec<ArrayRef>;
 }
@@ -155,18 +213,26 @@ macro_rules! units {
 // Generate the typed row and the projection together so reordering fields
 // cannot silently swap two measurements of the same Arrow type.
 macro_rules! table {
-    ($row:ident, $file:expr, $($id:ident: $ty:ty => $name:literal, $units:tt, $desc:literal;)+) => {
-        table!(@fields $row, $file, $($id: $ty => $name, $units, $desc, true;)+);
-    };
-    // New schemas declare nullability in the Rust type. Preserve the
-    // nullable columns of the existing WEPPpy tables above.
     (typed $row:ident, $file:expr, $($id:ident: $ty:ty => $units:tt, $desc:literal;)+) => {
-        table!(@fields $row, $file, $($id: $ty => stringify!($id), $units, $desc, <$ty>::NULLABLE;)+);
+        table!(@fields #[derive(serde::Serialize, serde::Deserialize)] $row, $file, @finite true;
+            $($id: $ty => stringify!($id), $units, $desc, <$ty>::NULLABLE;)+);
     };
-    (@fields $row:ident, $file:expr, $($id:ident: $ty:ty => $name:expr, $units:tt, $desc:literal, $nullable:expr;)+) => {
-        pub(crate) struct $row { $(pub $id: $ty,)+ }
+    ($(#[$attr:meta])* $row:ident, $file:expr,
+        $(@metadata $meta:expr;)?
+        $(@finite $finite:literal;)?
+        $($id:ident: $ty:ty => $name:literal, $units:tt, $desc:literal;)+) => {
+        table!(@fields $(#[$attr])* $row, $file, $(@metadata $meta;)? $(@finite $finite;)?
+            $($id: $ty => $name, $units, $desc, true;)+);
+    };
+    (@fields $(#[$attr:meta])* $row:ident, $file:expr,
+        $(@metadata $meta:expr;)?
+        $(@finite $finite:literal;)?
+        $($id:ident: $ty:ty => $name:expr, $units:tt, $desc:literal, $nullable:expr;)+) => {
+        $(#[$attr])* pub(crate) struct $row { $(pub $id: $ty,)+ }
         impl Row for $row {
             const FILE: &'static str = $file;
+            $(const METADATA: &'static [(&'static str,&'static str)]=$meta;)?
+            $(const REQUIRE_FINITE: bool=$finite;)?
             fn fields() -> Vec<Field> {
                 vec![$(field($name, <$ty>::TYPE, units!($units), $desc).with_nullable($nullable)),+]
             }
@@ -179,6 +245,10 @@ macro_rules! table {
 mod pollutants;
 pub use pollutants::Export;
 pub(crate) use pollutants::HillPollutant;
+mod annual;
+pub(crate) use annual::Annual;
+pub(crate) use annual::Balance as AnnualBalance;
+pub mod reporting;
 mod schema;
 pub(crate) use schema::*;
 mod loss;
@@ -186,9 +256,9 @@ pub use loss::HillTotals;
 mod watershed;
 pub use watershed::{ChannelDay, Watershed};
 
-// One batch holds at most about 1 MiB of unencoded measurements even
-// for the widest (32 column) reports.
-const BATCH_ROWS: usize = 4096;
+// Bound rows in memory independently of simulation length. The WQ row
+// width depends on the requested union of species and measures.
+pub(crate) const BATCH_ROWS: usize = 4096;
 pub(crate) struct Table<R> {
     writer: ArrowWriter<File>,
     schema: SchemaRef,
@@ -197,21 +267,26 @@ pub(crate) struct Table<R> {
 
 impl<R: Row> Table<R> {
     pub(crate) fn new(dataset: &Dataset) -> Result<Self> {
-        Self::with_metadata(dataset, &[])
+        Self::with_metadata(dataset, R::METADATA)
     }
 
     fn with_metadata(dataset: &Dataset, extra: &[(&str, &str)]) -> Result<Self> {
+        Self::with_fields(dataset, R::fields(), extra)
+    }
+
+    fn with_fields(dataset: &Dataset, fields: Vec<Field>, extra: &[(&str, &str)]) -> Result<Self> {
         let metadata: std::collections::HashMap<_, _> = [
             ("dataset_version", "1.2"),
             ("dataset_version_major", "1"),
             ("dataset_version_minor", "2"),
             ("schema_version", "1"),
+            ("field_definitions_version", "1"),
         ]
         .into_iter()
         .chain(extra.iter().copied())
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
         .collect();
-        let schema = Arc::new(Schema::new_with_metadata(R::fields(), metadata));
+        let schema = Arc::new(Schema::new_with_metadata(fields, metadata));
         let properties = WriterProperties::builder()
             .set_compression(Compression::SNAPPY)
             .set_max_row_group_row_count(Some(4 * BATCH_ROWS))
@@ -237,6 +312,15 @@ impl<R: Row> Table<R> {
     fn flush(&mut self) -> Result<()> {
         if !self.rows.is_empty() {
             let batch = RecordBatch::try_new(self.schema.clone(), R::columns(&self.rows))?;
+            if R::REQUIRE_FINITE {
+                for (field, column) in batch.schema().fields().iter().zip(batch.columns()) {
+                    if let Some(values) = column.as_any().downcast_ref::<Float64Array>()
+                        && values.iter().flatten().any(|value| !value.is_finite())
+                    {
+                        return Err(format!("{} overflow in {}", R::FILE, field.name()).into());
+                    }
+                }
+            }
             self.writer.write(&batch)?;
             self.rows.clear();
         }
@@ -249,7 +333,7 @@ impl<R: Row> Table<R> {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Date {
     pub(crate) year: i16,
     pub(crate) month: i8,

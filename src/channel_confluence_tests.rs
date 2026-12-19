@@ -1,4 +1,5 @@
 use super::*;
+const EPS: f32 = 1e-8; // Historical WSHCHR trace cutoff in m³/s.
 
 // Boundary hydrographs from b96bfced, 1986 days 1 and 2, replayed with
 // corrected parabolic WSHCHR celerity. Element 43 receives
@@ -30,7 +31,7 @@ fn subtle_shipowner_first_confluence() {
     let mut manning = Manning::default();
     let left = continued(&[0.000429929525, 0.000429929525, 0.000429929583]);
     let right = continued(&[0.000344809116, 0.000344809087]);
-    let (_, volume, _) = reach
+    let (first, volume, change) = reach
         .route_network(
             &geometry,
             &hills((5.91537905, 0.273134679), (4.21871042, 0.141037285)),
@@ -40,7 +41,20 @@ fn subtle_shipowner_first_confluence() {
             &mut manning,
         )
         .unwrap();
-    assert!((volume - 76.5061).abs() < 0.0002);
+    // The two external hydrographs supply the opening rate. The dated
+    // slow sources supply their full daily amounts, with no opening stock.
+    let integral = |q: &Rates| {
+        q.windows(2)
+            .map(|w| 300. * (f64::from(w[0]) + f64::from(w[1])))
+            .sum::<f64>()
+    };
+    check_supply(
+        &first,
+        change,
+        integral(&left) + integral(&right) + 5.91537905 + 0.273134679 + 4.21871042 + 0.141037285
+            - 0.97959137,
+    );
+    assert!((volume - 76.58532).abs() < 0.0002);
     let left = continued(&[
         0.000429929583,
         0.000495929387,
@@ -65,7 +79,7 @@ fn subtle_shipowner_first_confluence() {
         0.000882508582,
         0.000882510561,
     ]);
-    let side0 = reach.prev_side;
+
     let (flow, volume, delta) = reach
         .route_network(
             &geometry,
@@ -76,22 +90,19 @@ fn subtle_shipowner_first_confluence() {
             &mut manning,
         )
         .unwrap();
-    for (index, expected) in [(0, 0.000885487185), (4, 0.00165648735), (12, 0.00225049676)] {
+    assert_eq!(first[N], flow[0]);
+    // The fourth step now sees the rising inflows through step 4.
+    // Using the eventual peak here gave 0.0016564139 m³/s.
+    for (index, expected) in [(0, 0.000885487185), (4, 0.001712677), (12, 0.00225049676)] {
         assert!(
             (flow[index] - expected).abs() < 1e-8,
             "{index}: {}",
             flow[index]
         );
     }
-    assert!((volume - 191.51698).abs() < 0.001);
-    let inlet_volume = left
-        .windows(2)
-        .chain(right.windows(2))
-        .map(|w| 0.5 * f64::from(DT) * (f64::from(w[0]) + f64::from(w[1])))
-        .sum::<f64>();
+    assert!((volume - 191.73523).abs() < 0.001);
     let lateral = 13.8719206 + 0.535343945 + 9.89386272 + 0.27643308 - 0.698669434;
-    let side_volume = lateral + 0.5 * f64::from(DT) * (f64::from(side0) - lateral / 86400.);
-    assert!((inlet_volume + side_volume - f64::from(volume + delta)).abs() < 0.001);
+    check_supply(&flow, delta, integral(&left) + integral(&right) + lateral);
 }
 
 #[test]
@@ -300,6 +311,7 @@ fn midnight_only_mc4_export_counts_half_an_interval() {
         nodes: vec![0.; 102],
         prev_ref: 0.5,
         prev_outlet: 1.1e-8,
+        storage: 300. * f64::from(1.1e-8_f32),
         ..Reach::default()
     };
     *reach.nodes.last_mut().unwrap() = reach.prev_outlet;
@@ -338,8 +350,12 @@ fn trace_pulse_crosses_old_threshold_without_instant_outflow() {
             .unwrap();
         assert!(out.iter().all(|&q| (0. ..1e-8).contains(&q)));
         assert!(exported < 0.002 * volume);
-        assert!((exported + reach.storage - volume).abs() < 2e-10);
-        assert!((reach.storage - store).abs() < 2e-10);
+        assert!((f64::from(exported) + reach.storage - f64::from(volume)).abs() < 2e-10);
+        // Native MC4OUT reports "store" after an oscillatory trace.
+        // At 0.00259 m/s, six steps travel only 9.3 m in this 5 km reach.
+        assert!(reach.storage >= store);
+        assert_eq!(exported, 0.);
+        assert_eq!(reach.storage, 6. * f64::from(DT) * f64::from(inlet[138]));
         assert_eq!(reach.prev_ref, inlet[138] * 0.5);
         let interior = reach.nodes.clone();
         reach.route(&geometry, &hills, 0., 0.).unwrap();
@@ -373,11 +389,11 @@ fn short_reach_delivers_trace_pulse_after_transit() {
         )
         .unwrap();
     assert!((volume - 3.17711165e-5).abs() < 2e-10);
-    assert!((volume + reach.storage - 7.19999e-5).abs() < 2e-10);
+    assert!((f64::from(volume) + reach.storage - 7.19999e-5).abs() < 2e-10);
     let (recession, drained, _) = reach.route(&geometry, &hills, 0., 0.).unwrap();
     assert_eq!(recession[0], out[N]);
     assert!(recession.iter().any(|&q| q > 0. && q < EPS));
-    assert!((volume + drained + reach.storage - 7.19999e-5).abs() < 2e-10);
+    assert!((f64::from(volume + drained) + reach.storage - 7.19999e-5).abs() < 2e-10);
     let first = out.iter().position(|&rate| rate > 0.).unwrap();
     assert_eq!(first, 139);
 }
@@ -404,7 +420,7 @@ fn midnight_trace_undershoot_leaves_only_supplied_water_for_recession() {
         .route_network(&g, &hills, 0., 0., &[&inlet], &mut manning)
         .unwrap();
     assert_eq!(volume, 0.);
-    assert!((reach.storage - 0.5 * DT * rate).abs() < 1e-11);
+    assert!((reach.storage - 300. * f64::from(rate)).abs() < 1e-11);
     inlet.fill(0.);
     inlet[..6].fill(rate);
     let (second, volume, _) = reach
@@ -456,4 +472,222 @@ fn baseflow_is_reported_once_at_the_admitting_channel() {
     let mut disabled = hills(100.);
     assert_eq!(channel_baseflow(&mut disabled, 0., 50000., None), (0., 0.));
     assert_eq!(disabled[0].base, 0.);
+}
+
+// Grand Lake, element 2. Distinguish hourly volume inputs from accepted
+// upstream endpoint samples, including on the dry date after a late pulse.
+pub(super) fn grand_lake() -> Geometry {
+    Geometry {
+        width: 0.7,
+        length: 894.,
+        slope: 0.03,
+        rough: 0.04,
+        focal: 0.7 * 19.99 / 8.,
+        critical_outlet: true,
+    }
+}
+
+pub(super) fn check_supply(out: &Rates, delta: f32, supply: f64) {
+    let export = out
+        .windows(2)
+        .map(|pair| 0.5 * f64::from(DT) * (f64::from(pair[0]) + f64::from(pair[1])))
+        .sum::<f64>();
+    // Allow one REAL rounding per time step at the transported volume scale.
+    let bound =
+        N as f64 * f64::from(f32::EPSILON) * (export + f64::from(delta).abs() + supply.abs());
+    assert!(
+        (export + f64::from(delta) - supply).abs() <= bound,
+        "export {export}, storage change {delta}, supplied {supply}"
+    );
+}
+
+#[test]
+fn grand_lake_hourly_head_budget() {
+    let mut hills = std::array::from_fn(|_| Hill::default());
+    let mut hours = [0.; 24];
+    hours[..2].copy_from_slice(&[3352.212, 46.415894]);
+    hills[2] = Hill {
+        hourly: Some(Box::new(hours)),
+        surface: 3398.6277,
+        lateral: 154.24696,
+        ..Default::default()
+    };
+    let mut reach = Reach::default();
+    let local = 46.852024;
+    let loss = 2.4282227;
+    let (out, _, delta) = reach.route(&grand_lake(), &hills, local, loss).unwrap();
+    check_supply(
+        &out,
+        delta,
+        f64::from(hills[2].surface) + f64::from(hills[2].lateral) + f64::from(local)
+            - f64::from(loss),
+    );
+}
+
+#[test]
+fn grand_lake_hourly_pulse_and_tributary() {
+    for slot in 0..3 {
+        for sampling in [SourceSampling::Point, SourceSampling::IntervalAverage] {
+            let mut reach = Reach {
+                sampling,
+                ..Default::default()
+            };
+            let mut prior = 0.;
+            for day in 0..3 {
+                let mut hills = std::array::from_fn(|_| Hill::default());
+                let mut hours = [0.; 24];
+                let mut parent = [0.; N + 1];
+                if day == 1 {
+                    hours[23] = 360.;
+                    parent[N] = 0.01;
+                } else if day == 2 {
+                    parent[0] = 0.01;
+                }
+                hills[slot].surface = hours[23];
+                hills[slot].hourly = Some(Box::new(hours));
+                let (out, _, delta) = reach
+                    .route_network(
+                        &grand_lake(),
+                        &hills,
+                        0.,
+                        0.,
+                        &[&parent],
+                        &mut Manning::default(),
+                    )
+                    .unwrap();
+                assert_eq!(out[0], prior);
+                prior = out[N];
+                let tributary = if day == 0 { 0. } else { 3. };
+                check_supply(&out, delta, f64::from(hours[23]) + tributary);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_future_pulse_cannot_change_the_accepted_prefix() {
+    for length in [894., 5000.] {
+        let g = Geometry {
+            length,
+            ..grand_lake()
+        };
+        for slot in [0, 2] {
+            let run = |last: f64| {
+                let mut hills: [Hill; 3] = Default::default();
+                let mut amounts = Box::new([[0.; 6]; N]);
+                amounts[0][0] = 600.;
+                amounts[N - 1][0] = last;
+                hills[slot].surface = (600. + last) as f32;
+                hills[slot].intervals = Some(amounts);
+                let mut r = Reach {
+                    interval: Some(Box::default()),
+                    ..Default::default()
+                };
+                let (q, vol, _) = r.route(&g, &hills, 0., 0.).unwrap();
+                let grid = r.interval.unwrap();
+                let total = 600. + last;
+                assert!(
+                    (f64::from(vol) + r.storage - total).abs() <= f64::from(f32::EPSILON) * total
+                );
+                (q, grid.storage)
+            };
+            let (q0, s0) = run(0.);
+            let (q1, s1) = run(1200.);
+            for i in 1..N {
+                assert_eq!(q0[i], q1[i], "step {i}, length {length}, slot {slot}");
+                assert_eq!(s0[i - 1], s1[i - 1]);
+            }
+        }
+    }
+}
+
+#[test]
+fn reference_expires_by_elapsed_steps_even_across_a_report() {
+    let mut history = Reference::default();
+    let mut q = history.next(2., 0., true);
+    assert_eq!(q, 1.);
+    for _ in 1..N {
+        q = history.next(0.25, q, false);
+        assert_eq!(q, 1.);
+    }
+    q = history.next(0.25, q, false);
+    assert_eq!(q, 0.125);
+    assert_eq!(history.next(0.25, q, false), 0.125);
+    for _ in 0..=N {
+        assert_eq!(history.next(0., q, false), q);
+    }
+    assert_eq!(history.next(0., q, true), 0.);
+    assert_eq!(history.next(0.125, 0., true), 0.0625);
+}
+
+#[test]
+fn a_representable_tail_survives_projection_onto_many_cells() {
+    // Grand Lake day 79. The uniform projection rounds to zero in each
+    // of 18 cells. Two complete endpoint volumes can still be reported.
+    let quantum = f64::from(f32::from_bits(1)) * f64::from(DT);
+    let mut r = Reach {
+        prev_ref: 0.00002439165,
+        nodes: vec![0.; 19],
+        storage: 2.5 * quantum,
+        ..Default::default()
+    };
+    let (q, _, _) = r.route(&grand_lake(), &Default::default(), 0., 0.).unwrap();
+    let export = q
+        .windows(2)
+        .map(|pair| 300. * (f64::from(pair[0]) + f64::from(pair[1])))
+        .sum::<f64>();
+    assert_eq!(export, 2. * quantum);
+    assert_eq!(r.storage, 0.5 * quantum);
+}
+
+#[test]
+fn capped_crest_uses_accepted_stock_on_the_falling_limb() {
+    // Simplify the 1990 day 50 outlet pulse at element 1909 to a single
+    // upstream endpoint. Each adjacent interval supplies Q dt/2. On a
+    // fast one-cell reach K(1-X) < dt/2, both computed outlets exceed
+    // the shared-endpoint budget. Each can deliver exactly Q/2. After
+    // those two ordinates only the closing half step remains in storage.
+    let g = Geometry {
+        length: 434.6,
+        width: 0.6,
+        slope: 0.01,
+        rough: 0.04,
+        focal: 0.6 * 19.99 / 8.,
+        critical_outlet: true,
+    };
+    for peak in [677.7547_f32, 29.192394] {
+        let grid = McGrid::new(&g, peak / 2., &mut Manning::default(), false);
+        assert_eq!(grid.n, 1);
+        assert!(grid.c1 > 0.5 && grid.tk * (1. - grid.cx) < DT / 2.);
+        for start in [1, N] {
+            let mut reach = Reach::default();
+            let mut inlet = [0.; N + 1];
+            inlet[start] = peak;
+            let mut route = |rates: &Rates| {
+                reach
+                    .route_network(
+                        &g,
+                        &Default::default(),
+                        0.,
+                        0.,
+                        &[rates],
+                        &mut Manning::default(),
+                    )
+                    .unwrap()
+                    .0
+            };
+            let first = route(&inlet);
+            let mut next = [0.; N + 1];
+            next[0] = inlet[N];
+            let second = route(&next);
+            let tail = first[start..]
+                .iter()
+                .chain(&second[1..])
+                .copied()
+                .collect::<Vec<_>>();
+            assert_eq!(&tail[..2], &[peak / 2.; 2]);
+            assert!(tail[2..].iter().all(|q| *q == 0.));
+            assert_eq!(reach.storage, 0.);
+        }
+    }
 }

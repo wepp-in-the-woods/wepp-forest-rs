@@ -186,7 +186,7 @@ def replay(case, work, forest, rust, extract):
             continue
         path = work/f"{mode}.csv"
         with path.open("w") as stream:
-            proc = subprocess.run([rust, "run", stage_control(rust_runs/deck), "--output", mode], cwd=rust_runs,
+            proc = subprocess.run([rust, "run", stage_control(rust_runs/deck, csv_view=mode)], cwd=rust_runs,
                                   stdout=stream, stderr=subprocess.PIPE, text=True)
         if proc.returncode:
             result["rust_signature"] = proc.stderr.strip()

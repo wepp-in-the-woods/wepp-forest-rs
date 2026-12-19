@@ -20,6 +20,8 @@ def validate_pollutants(features):
             or features["pollutants_version"] != 1
             or features.get("pollutants_hbp_schema") != "2.3"
             or features.get("hbp_supported") is not True
+            or any(type(features.get(key)) is not int or features[key] != 2
+                   for key in ("hbp_schema_major", "hbp_schema_minor"))
             or features.get("phosphorus_txt_supported") is not False):
         raise ValueError("missing or inconsistent pollutants v1 capabilities")
 

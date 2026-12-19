@@ -337,11 +337,11 @@ def run(m4, dest, candidate, shallow=False, deposition=False, limited=False, pro
                     compare_mass_history(lane / "raw-mass.csv", control_dir / name / "raw-mass.csv",
                                          f"{name} versus water control")
             continue
-        command = [rust, "watershed", stage_control(runs / "pw0.run"), lane / "routed"]
+        traces = ("sediment",) if shallow or deposition else ()
+        command = [rust, "watershed", stage_control(runs / "pw0.run", traces=traces), lane / "routed"]
         if shallow or deposition:
             with (lane / "sediment.trace").open("w") as trace:
-                subprocess.run(command, check=True, stderr=trace,
-                               env={**os.environ, "WEPP_CHANNEL_SEDIMENT_TRACE": "1"})
+                subprocess.run(command, check=True, stderr=trace)
         else:
             subprocess.run(command, check=True)
         control = m4 / ("sediment-rust-rust" if name == "rust-pass" else "sediment-forest-rust")

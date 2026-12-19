@@ -20,5 +20,6 @@ newsnw = 100.0  # Fresh snow density (kg/m3)
 ssd = 250.0     # Settling density (kg/m3)
 
 [outputs]
-format = "parquet"  # Six combined hillslope tables in OUTPUT_DIR/interchange
+format = "parquet"  # Combined tables in OUTPUT_DIR/interchange
 pass = "H1.hbp"     # Binary watershed input under OUTPUT_DIR
+# totalwatsed3 = true  # Uncomment on every hill to include the daily summary.

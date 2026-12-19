@@ -9,6 +9,8 @@ mod carbon;
 mod coupled;
 mod input;
 mod reaction;
+pub(super) mod report;
+mod runon;
 mod surface;
 mod transport;
 use super::{
@@ -18,10 +20,9 @@ use super::{
 use input::{Config, Event, Params, Site};
 use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Weather;
 use std::{
-    env,
     fs::File,
     io::{BufWriter, Write},
-    path::PathBuf,
+    path::Path,
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -77,6 +78,7 @@ impl Pool {
 }
 #[derive(Default)]
 struct Flux {
+    layers: Vec<report::Crossings>,
     applied: f64,
     wet: f64,
     dry: f64,
@@ -86,6 +88,10 @@ struct Flux {
     burial: f64,
     surface_in: f64,
     sediment_in: f64,
+    suspended: f64,
+    routed: f64,
+    pending_dissolved_kg: f64,
+    pending_attached_kg: f64,
     lateral_in: f64,
     runoff: f64,
     sediment: f64,
@@ -125,9 +131,9 @@ impl Species {
             + self.snow.iter().sum::<f64>()
             + self.soil.iter().map(|s| s.total()).sum::<f64>()
     }
-    fn write(&self, out: &mut impl Write, key: &str, tiles: bool) -> Result<()> {
+    fn balance(&self) -> (f64, f64, f64) {
         let f = &self.flux;
-        let closing = self.total();
+        let closing = self.total() + f.suspended + f.routed;
         let source = f.applied
             + f.wet
             + f.dry
@@ -149,6 +155,11 @@ impl Species {
             + f.grazed;
         let residual = self.opening + source - sink - closing;
         let scale = (self.opening + source).max(1.);
+        (closing, residual, scale)
+    }
+    fn write(&self, out: &mut impl Write, key: &str, tiles: bool, timed: bool) -> Result<()> {
+        let f = &self.flux;
+        let (closing, residual, scale) = self.balance();
         let mut stock = [0.; 7];
         for p in &self.soil {
             for (sum, x) in stock.iter_mut().zip(p.values()) {
@@ -220,11 +231,25 @@ impl Species {
         if tiles {
             write!(out, ",{:.16e}", f.tile)?;
         }
+        if timed {
+            for x in [
+                f.suspended,
+                f.routed,
+                f.pending_dissolved_kg,
+                f.pending_attached_kg,
+            ] {
+                if !x.is_finite() || x < 0. {
+                    return Err(format!("{key} invalid routed mass {x}").into());
+                }
+                write!(out, ",{x:.16e}")?;
+            }
+        }
         writeln!(out)?;
         Ok(())
     }
 }
 struct State {
+    runon: Vec<runon::Runon>,
     species: Vec<Species>,
     area: f64,
     albedo: f64,
@@ -238,6 +263,7 @@ struct State {
 }
 pub(super) struct Simulation {
     tiles: bool,
+    timed: bool,
     config: Config,
     sites: Vec<State>,
     annual: f64,
@@ -250,34 +276,39 @@ pub(super) struct Simulation {
 }
 impl Simulation {
     pub fn open(
+        dir: &Path,
+        options: Option<&crate::runfile::WaterQuality>,
         tiles: bool,
+        timed: bool,
         first: i32,
         years: usize,
         count: usize,
         annual: f64,
         january: f64,
     ) -> Result<Option<Self>> {
-        let surface_file = env::var_os("WEPP_WQ_SURFACE_FILE");
-        let carbon_file = env::var_os("WEPP_WQ_CARBON_FILE");
-        let profiles = env::var_os("WEPP_WQ_LAYER_FILE");
-        let budget = env::var_os("WEPP_WQ_BUDGET_FILE");
-        let Some(path) = env::var_os("WEPP_WQ_CONFIG") else {
-            if budget.is_some()
-                || profiles.is_some()
-                || carbon_file.is_some()
-                || surface_file.is_some()
-            {
-                return Err("WEPP-WQ output requires WEPP_WQ_CONFIG".into());
-            }
+        let Some(options) = options else {
             return Ok(None);
         };
-        let path = PathBuf::from(path);
-        let config = Config::load(&path, first, years, count)?;
-        let surface_out = if let Some(name) = surface_file {
-            if config.reaction.surface.is_none() {
-                return Err("WEPP_WQ_SURFACE_FILE requires [denitrification.surface]".into());
-            }
-            let file = PathBuf::from(name);
+        let path = dir.join(&options.config);
+        let config = Config::load(&path, first, years, count)
+            .and_then(|config| {
+                config.outputs.validate(&config, timed, tiles)?;
+                Ok(config)
+            })
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        if options.surface.is_some() && config.reaction.surface.is_none() {
+            return Err("water_quality.surface requires [denitrification.surface]".into());
+        }
+        if options.carbon.is_some() && config.reaction.model != "coupled" {
+            return Err("water_quality.carbon requires the coupled model".into());
+        }
+        let file = options
+            .budget
+            .as_ref()
+            .map(|name| dir.join(name))
+            .unwrap_or_else(|| path.with_extension("wq.csv"));
+        let surface_out = if let Some(name) = &options.surface {
+            let file = dir.join(name);
             let mut writer = BufWriter::new(
                 File::create_new(&file)
                     .map_err(|e| format!("create WQ surface {}: {e}", file.display()))?,
@@ -287,11 +318,8 @@ impl Simulation {
         } else {
             None
         };
-        let carbon_out = if let Some(name) = carbon_file {
-            if config.reaction.model != "coupled" {
-                return Err("WEPP_WQ_CARBON_FILE requires the coupled model".into());
-            }
-            let file = PathBuf::from(name);
+        let carbon_out = if let Some(name) = &options.carbon {
+            let file = dir.join(name);
             let mut writer = BufWriter::new(
                 File::create_new(&file)
                     .map_err(|e| format!("create WQ carbon {}: {e}", file.display()))?,
@@ -301,11 +329,8 @@ impl Simulation {
         } else {
             None
         };
-        let file = budget
-            .map(PathBuf::from)
-            .unwrap_or_else(|| path.with_extension("wq.csv"));
-        let profiles = if let Some(name) = profiles {
-            let file = PathBuf::from(name);
+        let profiles = if let Some(name) = &options.layers {
+            let file = dir.join(name);
             let mut writer = BufWriter::new(
                 File::create_new(&file)
                     .map_err(|e| format!("create WQ layers {}: {e}", file.display()))?,
@@ -334,11 +359,17 @@ impl Simulation {
         );
         writeln!(
             out,
-            "year,month,day,julian_day,ofe,area_ha,outlet,top_temp_c,biomass_kg_ha,root_mm,species,operations,opening,closing,applied,wet,dry,fixation,residue_added,residue_removed,burial,surface_in,sediment_in,lateral_in,runoff,sediment,lateral_out,bottom,gas,denitrification,volatilization,decay,harvest,grazed,returned,uptake,mineralized,immobilized,nitrified,sorption,washoff,demand,vertical,plant,surface,snow,stress,residual,scaled_residual,mobile,ammonium,fresh,active_organic,stable_organic,sorbed,fixed{}",
-            if tiles { ",tile" } else { "" }
+            "year,month,day,julian_day,ofe,area_ha,outlet,top_temp_c,biomass_kg_ha,root_mm,species,operations,opening,closing,applied,wet,dry,fixation,residue_added,residue_removed,burial,surface_in,sediment_in,lateral_in,runoff,sediment,lateral_out,bottom,gas,denitrification,volatilization,decay,harvest,grazed,returned,uptake,mineralized,immobilized,nitrified,sorption,washoff,demand,vertical,plant,surface,snow,stress,residual,scaled_residual,mobile,ammonium,fresh,active_organic,stable_organic,sorbed,fixed{}{}",
+            if tiles { ",tile" } else { "" },
+            if timed {
+                ",suspended,routed_dissolved,pending_dissolved_kg,pending_attached_kg"
+            } else {
+                ""
+            }
         )?;
         Ok(Some(Self {
             tiles,
+            timed,
             config,
             sites: vec![],
             annual,
@@ -379,7 +410,7 @@ impl Simulation {
     ) -> Result<()> {
         let i = self.sites.len();
         let site = &self.config.sites[i];
-        if layers.len() != site.fractions.len() || area <= 0. {
+        if layers.len() != site.fractions.len() || !area.is_finite() || area <= 0. {
             return Err(format!(
                 "OFE {} requires {} chemistry layers and positive area",
                 i + 1,
@@ -470,6 +501,7 @@ impl Simulation {
             litter
         });
         self.sites.push(State {
+            runon: vec![runon::Runon::default(); species.len()],
             litter,
             species,
             area,
@@ -504,6 +536,7 @@ impl Simulation {
         d: &Weather,
         day: &Daily,
         sediment: f64,
+        timed: Option<transport::Timed<'_>>,
     ) -> Result<()> {
         let outlet = i + 1 == self.sites.len();
         let state = &mut self.sites[i];
@@ -515,7 +548,15 @@ impl Simulation {
             });
         for s in &mut state.species {
             s.opening = s.total();
-            s.flux = Flux::default();
+            let mut layers = std::mem::take(&mut s.flux.layers);
+            if self.config.outputs.soil_layers {
+                layers.clear();
+                layers.resize(s.soil.len(), report::Crossings::default());
+            }
+            s.flux = Flux {
+                layers,
+                ..Flux::default()
+            };
             s.stress = 1.;
         }
         state.temperature(&day.layers, host, d, self.annual);
@@ -570,7 +611,7 @@ impl Simulation {
             }
         }
         self.routing
-            .route(state, site, &self.config, day, sediment, outlet);
+            .route(state, site, &self.config, day, sediment, outlet, timed)?;
         let key = format!(
             "{},{},{},{julian},{},{},{},{},{},{}",
             d.year,
@@ -584,7 +625,7 @@ impl Simulation {
             host.root_mm
         );
         for s in &state.species {
-            s.write(&mut self.out, &key, self.tiles)?;
+            s.write(&mut self.out, &key, self.tiles, self.timed)?;
             if let Some(w) = self.profiles.as_mut() {
                 let mut bottom = 0.;
                 for (j, pool) in s.soil.iter().enumerate() {

@@ -2,6 +2,7 @@
 //! available daily. Sediment exchange and parent exports use MC4 intervals.
 use super::*;
 use crate::pass_store::PassStore;
+use interval::storage::{Split, UPDATES};
 use wepp_forest_rs::{interchange::Export, runfile::Constituent};
 
 type Mass = [f64; 5];
@@ -10,6 +11,8 @@ type Mass = [f64; 5];
 struct Stock {
     dissolved: f64,
     bed: Mass,
+    head: Mass,
+    side: Mass,
     today: Export,
     year: Export,
 }
@@ -44,13 +47,34 @@ fn mix(mass: f64, out: f64, stored: f64, loss: f64) -> Result<(f64, f64), Box<dy
     Ok((mass * (out / volume), mass * (stored / volume)))
 }
 
-fn exchange(bed: &mut Mass, incoming: Mass, release: f64, pass: Mass) -> Mass {
+// Reuse accepted hydraulic and sediment fractions. Fresh channel erosion
+// contributes to capacity and bed mass, but supplies no chemical.
+fn exchange(stock: &mut Stock, head: Mass, side: Mass, split: &Split) -> Mass {
     std::array::from_fn(|k| {
-        let released = bed[k] * release;
-        let moving = incoming[k] + released;
-        let exported = moving * pass[k];
-        bed[k] = (bed[k] - released) + (moving - exported);
-        exported
+        let pass = split.classes[k];
+        let moving = |held: &mut f64, incoming: f64| {
+            *held += incoming;
+            let through = *held * split.through;
+            *held -= through;
+            through
+        };
+        let mut h = moving(&mut stock.head[k], head[k]);
+        let mut s = moving(&mut stock.side[k], side[k]);
+        let mut sent = 0.;
+        for (i, (pickup, capacity)) in pass.updates.into_iter().enumerate() {
+            let share = 1. / (UPDATES - i) as f64;
+            let (a, b) = (h * share, s * share);
+            h -= a;
+            s -= b;
+            let direct = a * pass.head + b * pass.side;
+            let pool = stock.bed[k] + ((a - a * pass.head) + b * (1. - pass.side));
+            let carried = pool * pickup;
+            let mobile = direct + carried;
+            let accepted = mobile * capacity;
+            stock.bed[k] = (pool - carried) + (mobile - accepted);
+            sent += accepted;
+        }
+        sent
     })
 }
 
@@ -92,8 +116,11 @@ impl Router {
                     water += parent.stocks[p].today.dissolved;
                     base += parent.bypass;
                 }
-                let mut local = [[0.; 5]; 24];
-                for id in state.hills.into_iter().filter(|&id| id > 0) {
+                let mut sources = [None; 3];
+                for (slot, id) in state.hills.into_iter().enumerate() {
+                    if id <= 0 {
+                        continue;
+                    }
                     let hill = id as usize - 1;
                     let source = &passes.panels[hill][p];
                     let flux = passes.get(hill, day);
@@ -101,17 +128,10 @@ impl Router {
                     let [surface, lateral, groundwater] = source.loads(v.runoff, v.lateral, v.base);
                     water += surface + lateral;
                     base += groundwater;
-                    if source.sediment_mg_kg > 0. && !history.splits.is_empty() {
-                        let weights = passes.weights(hill, day).unwrap();
-                        for (hour, &weight) in local.iter_mut().zip(weights) {
-                            if weight == 0. {
-                                continue;
-                            }
-                            let fraction = weight / interval::PER_HOUR as f64;
-                            for (x, kg) in hour.iter_mut().zip(flux.classes) {
-                                *x += kg * fraction * source.sediment_fraction();
-                            }
-                        }
+                    if source.sediment_mg_kg > 0. {
+                        sources[slot] = passes
+                            .arrivals(hill)
+                            .map(|rows| (rows, source.sediment_fraction()));
                     }
                 }
                 // The water driver admits all contributing baseflow at once.
@@ -125,7 +145,7 @@ impl Router {
                 let (dissolved, retained) = mix(
                     water,
                     result.volume.into(),
-                    state.reach.storage.into(),
+                    state.reach.storage,
                     result.flux.loss_m3.into(),
                 )
                 .map_err(|e| format!("reach {} {}: {e}", i + 1, chemical.id))?;
@@ -138,13 +158,22 @@ impl Router {
                 }
                 for split in &history.splits {
                     let t = split.step;
-                    let mut incoming = local[t / interval::PER_HOUR];
+                    let mut head = [0.; 5];
+                    let mut side = [0.; 5];
+                    for (slot, source) in sources.iter().enumerate() {
+                        if let Some((rows, factor)) = source {
+                            let load = if slot == 2 { &mut head } else { &mut side };
+                            for (mass, kg) in load.iter_mut().zip(&rows[t][1..]) {
+                                *mass += kg * factor;
+                            }
+                        }
+                    }
                     for parent in parents.clone() {
-                        for (mass, kg) in incoming.iter_mut().zip(parent.moving[t]) {
+                        for (mass, kg) in head.iter_mut().zip(parent.moving[t]) {
                             *mass += kg;
                         }
                     }
-                    let moved = exchange(&mut stock.bed, incoming, split.release, split.pass);
+                    let moved = exchange(stock, head, side, split);
                     reach.moving[t] = moved;
                     particulate += moved.iter().sum::<f64>();
                 }
@@ -216,17 +245,36 @@ mod tests {
     }
 
     #[test]
-    fn deposited_mass_survives_bed_visits_without_new_load() {
-        let mut bed = [0.; 5];
+    fn side_and_head_keep_distinct_concentrations_through_suspension_and_both_updates() {
+        use interval::storage::Transfer;
+        let mut stock = Stock::default();
+        // Equal sediment from two positions with different concentrations.
+        let mut step = Split {
+            step: 0,
+            through: 0.,
+            classes: [Transfer {
+                head: 0.25,
+                side: 0.75,
+                updates: [(0., 0.5), (0.5, 1.)],
+            }; 5],
+        };
+        let head = [2., 6., 0., 0., 0.];
+        let side = [6., 2., 0., 0., 0.];
         let none = [0.; 5];
-        let pulse = [2., 4., 8., 0., 0.];
-        let dry = exchange(&mut bed, pulse, 0., none);
-        assert_eq!((dry, bed), (none, pulse));
-        let moved = exchange(&mut bed, none, 0.5, [1., 0.5, 0., 1., 1.]);
-        assert_eq!(moved, [1., 1., 0., 0., 0.]);
-        assert_eq!(bed, [1., 3., 8., 0., 0.]);
-        assert_eq!(exchange(&mut bed, none, 1., [1.; 5]), [1., 3., 8., 0., 0.]);
-        assert_eq!(exchange(&mut bed, none, 1., [1.; 5]), none);
-        assert_eq!(bed, none);
+        assert_eq!(exchange(&mut stock, head, side, &step), none);
+        assert_eq!((stock.head, stock.side), (head, side));
+        step.through = 1.;
+        // Direct mass per half is 2.5 and 1.5. The first update rejects
+        // half. The second also exports half the bed, including that reject.
+        let out = exchange(&mut stock, none, none, &step);
+        assert_eq!(out, [5.875, 5.125, 0., 0., 0.]);
+        assert_eq!(stock.bed, [2.125, 2.875, 0., 0., 0.]);
+        step.classes = [Transfer {
+            updates: [(1., 1.); UPDATES],
+            ..Default::default()
+        }; 5];
+        let bed = stock.bed;
+        assert_eq!(exchange(&mut stock, none, none, &step), bed);
+        assert_eq!(stock.bed, none);
     }
 }

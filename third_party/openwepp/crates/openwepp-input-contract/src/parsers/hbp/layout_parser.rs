@@ -105,14 +105,26 @@ fn parse_header(data: &[u8], cursor: &mut Cursor<'_>) -> Result<ParsedHeader, Hb
         ));
     }
     let tag = read_string(cursor, "header")?;
+    if tag == "wepp-forest-rs/pollutants-v1" {
+        return Err(format_violation(
+            HbpFormatErrorCode::HbpE006,
+            "obsolete pollutant prototype, regenerate the pass from its hillslope deck",
+        ));
+    }
     if (schema_minor == POLLUTANT_MINOR) != (tag == POLLUTANT_PRODUCER) {
         return Err(format_violation(
-            HbpFormatErrorCode::HbpE004,
-            "pollutant metadata and producer disagree",
+            HbpFormatErrorCode::HbpE006,
+            "pollutant producer and minor disagree",
+        ));
+    }
+    if (schema_minor == 2) != (tag == "wepp-forest-rs/interval-v1") {
+        return Err(format_violation(
+            HbpFormatErrorCode::HbpE006,
+            "interval producer and minor disagree",
         ));
     }
     let producer = match tag.as_str() {
-        POLLUTANT_PRODUCER => Producer::Hourly,
+        POLLUTANT_PRODUCER | "wepp-forest-rs/interval-v1" => Producer::Hourly,
         "wepp-forest-rs" => Producer::HistoricalRust,
         "openwepp-hillslope-cli" | "wepp-forest/hourly-v1" | "wepp-forest-rs/hourly-v1" => {
             Producer::Hourly
@@ -202,7 +214,13 @@ fn parse_metadata(
     let npart = read_u16(cursor, "dimension")?;
     let nofe = read_u16(cursor, "dimension")?;
     let max_layers = read_u16(cursor, "dimension")?;
-    read_string(cursor, "dimension")?;
+    let calendar = read_string(cursor, "dimension")?;
+    if header.schema_minor == POLLUTANT_MINOR && (npart != 5 || calendar != "wepp-gregorian-v1") {
+        return Err(format_violation(
+            HbpFormatErrorCode::HbpE006,
+            "expected five classes and wepp-gregorian-v1",
+        ));
+    }
     read_u16(cursor, "dimension")?;
     let simulation_mode = read_u8(cursor, "dimension")?;
 

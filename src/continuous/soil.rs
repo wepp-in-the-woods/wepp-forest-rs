@@ -566,8 +566,52 @@ impl Column {
     pub fn total(&self) -> f32 {
         self.layers.iter().map(|l| l.st + l.ice + l.wp * l.dz).sum()
     }
-    pub fn percolate(&mut self, input: f32) -> f32 {
-        self.percolate_step(input, true)
+    // Forest db053dbdf watbal_hourly.for:529-567. Allocate in double
+    // precision and round once when posting to the REAL layer stocks.
+    // Only the first two cells form the tilled layer in this soil grid.
+    fn withdraw_hourly(&mut self, demand: f64) -> Result<(), String> {
+        let mut stock: Vec<_> = self.layers.iter().map(|l| f64::from(l.st)).collect();
+        let available = stock.iter().map(|v| v.max(0.)).sum::<f64>();
+        if demand > available {
+            return Err(format!(
+                "hourly water demand {demand} m exceeds available liquid {available} m"
+            ));
+        }
+        if demand == available {
+            stock.fill(0.);
+        } else {
+            let mut remaining = demand;
+            let tilled = self.layers[0].dz + self.layers[1].dz;
+            let top = demand * f64::from(self.layers[0].dz) / f64::from(tilled);
+            // First give the surface cell its weighted share. Deeper
+            // layers fund the remainder, then revisit unused surface water.
+            let first = top.min(stock[0].max(0.));
+            stock[0] -= first;
+            remaining -= first;
+            let (surface, below) = stock.split_at_mut(1);
+            for donor in below.iter_mut().chain(surface) {
+                let taken = remaining.min(donor.max(0.));
+                *donor -= taken;
+                remaining -= taken;
+                if remaining == 0. {
+                    break;
+                }
+            }
+        }
+        for (layer, value) in self.layers.iter_mut().zip(stock) {
+            layer.st = value as f32;
+        }
+        Ok(())
+    }
+
+    pub fn percolate(&mut self, input: f32) -> Result<f32, String> {
+        if !input.is_finite() {
+            return Err(format!("nonfinite hourly water input {input} m"));
+        }
+        if input < 0. {
+            self.withdraw_hourly(-f64::from(input))?;
+        }
+        Ok(self.percolate_step(input.max(0.), true))
     }
     pub fn percolate_daily(&mut self, input: f32) -> f32 {
         self.percolate_step(input.max(0.), false)
@@ -575,11 +619,7 @@ impl Column {
     fn percolate_step(&mut self, input: f32, hourly: bool) -> f32 {
         // WATBAL and WATBAL_HOURLY allocate positive XFIN over the
         // two surface layers. Preserve the REAL product before division.
-        let top = if input > 0. {
-            input * self.layers[0].dz / (self.layers[0].dz + self.layers[1].dz)
-        } else {
-            input / 2.
-        };
+        let top = input * self.layers[0].dz / (self.layers[0].dz + self.layers[1].dz);
         self.layers[0].st += top;
         self.layers[1].st += input - top;
         let mut deep = 0.;
@@ -921,6 +961,89 @@ probe
     }
 
     #[test]
+    fn hourly_withdrawal_uses_only_available_liquid() {
+        let mut c = frost_column();
+        for l in &mut c.layers {
+            l.st = 0.;
+            l.ice = 0.;
+        }
+        c.layers[0].st = 0.0001;
+        c.layers[1].st = 0.001;
+        c.layers[0].ice = 0.001;
+        assert_eq!(c.percolate(-0.0004).unwrap(), 0.);
+        assert_eq!(c.layers[0].st, 0.);
+        assert_eq!(c.layers[0].ice, 0.001);
+        assert!((c.layers[1].st - 0.0007).abs() <= f32::EPSILON * 0.0007);
+    }
+
+    #[test]
+    fn hourly_withdrawal_matches_forest_at_surface_exhaustion() {
+        // Forest db053dbdf WATBAL_HOURLY with the H062 V7778 stocks.
+        // Inputs divide the REAL demand in mm by 1000 before allocation.
+        for (mm, expected_mm) in [
+            (0.1_f32, [0.049999993, 0.95]),
+            (0.2, [0., 0.90000004]),
+            (0.4, [0., 0.70000005]),
+            (1.1, [0., 5.0931703e-8]),
+        ] {
+            let mut c = frost_column();
+            for l in &mut c.layers {
+                l.st = 0.;
+                l.ice = 0.;
+            }
+            c.layers[0].st = 0.0001;
+            c.layers[1].st = 0.001;
+            let stock = |c: &Column| c.layers.iter().map(|l| f64::from(l.st)).sum::<f64>();
+            let opening = stock(&c);
+            let demand = mm / 1000.;
+            assert_eq!(c.percolate(-demand).unwrap(), 0.);
+            let residual = opening - stock(&c) - f64::from(demand);
+            assert!(residual.abs() <= f64::from(f32::EPSILON) * opening);
+            assert_eq!(
+                [c.layers[0].st * 1000., c.layers[1].st * 1000.],
+                expected_mm
+            );
+            let left = stock(&c);
+            for invalid in [-0.0012, f32::NAN, f32::INFINITY] {
+                assert!(c.percolate(invalid).is_err());
+                assert_eq!(stock(&c), left);
+            }
+        }
+    }
+
+    #[test]
+    fn hourly_withdrawal_revisits_top_and_rejects_unfunded_without_mutation() {
+        let mut c = frost_column();
+        for l in &mut c.layers {
+            l.st = 0.;
+            l.ice = 0.;
+        }
+        c.layers[0].st = 0.001;
+        assert_eq!(c.percolate(-0.0004).unwrap(), 0.);
+        assert_eq!(c.layers[0].st, 0.001_f32 - 0.0004);
+        c.layers[0].st = 0.0001;
+        c.layers[1].st = 0.0001;
+        c.layers[2].st = 0.001;
+        assert_eq!(c.percolate(-0.0004).unwrap(), 0.);
+        assert_eq!(c.layers[0].st, 0.);
+        assert_eq!(c.layers[1].st, 0.);
+        let available = c.layers[2].st;
+        assert!((available - 0.0008).abs() <= f32::EPSILON * 0.0008);
+        for demand in [available.next_up(), available.next_down(), available] {
+            let mut probe = frost_column();
+            probe.layers.clone_from(&c.layers);
+            let result = probe.percolate(-demand);
+            if demand > available {
+                assert!(result.unwrap_err().contains("exceeds available liquid"));
+                assert_eq!(probe.layers[2].st, available);
+            } else {
+                assert_eq!(result.unwrap(), 0.);
+                assert_eq!(probe.layers[2].st, available - demand);
+            }
+        }
+    }
+
+    #[test]
     fn subsurface_return_uses_daily_fin_after_percolation() {
         // Full-depth initial frost, P2 day 13 hour 1 immediately after PURK.
         let mut c = frost_column();
@@ -978,7 +1101,7 @@ probe
         bottom.ice = 0.026852634;
         bottom.frost_mean_k = 9.0008115e-7;
         // V7778 with a 10 m bed. Hour 1 of day 14 at full initial frost.
-        let daily = (0..24).map(|_| c.percolate(0.)).sum::<f32>() * 1000.;
+        let daily = (0..24).map(|_| c.percolate(0.).unwrap()).sum::<f32>() * 1000.;
         assert!((daily - 0.2447848).abs() < 5e-8, "{daily}");
         c.bottom = BottomBoundary::WithThickness {
             depth: 0.01,
@@ -988,7 +1111,7 @@ probe
         bottom.st = 2.5576222e-11;
         bottom.ice = bottom.fc;
         assert!((c.bottom.conductivity(bottom, true) - bottom.frost_mean_k).abs() < 1e-12);
-        let seepage = c.percolate(0.);
+        let seepage = c.percolate(0.).unwrap();
         assert_eq!(seepage, 2.5576222e-11 / 24.);
         assert_eq!(c.layers.last().unwrap().st, 0.);
     }
@@ -1011,7 +1134,7 @@ probe
         }
         c.layers[0].st = 0.009124963;
         c.layers[1].st = 0.014446926;
-        assert_eq!(c.percolate(0.0016024736), 0.);
+        assert_eq!(c.percolate(0.0016024736).unwrap(), 0.);
         assert_eq!(c.layers[0].st, 0.0099262);
         assert_eq!(c.layers[1].st, 0.015248163);
     }
@@ -1228,7 +1351,7 @@ probe
         for (actual, printed) in stores.into_iter().zip([320.02, 138.90, 33.08]) {
             assert!((actual - printed).abs() <= 0.00501, "{actual} vs {printed}");
         }
-        assert!((column.percolate(0.) * 24000. - 0.01727943).abs() < 1e-8);
+        assert!((column.percolate(0.).unwrap() * 24000. - 0.01727943).abs() < 1e-8);
     }
 
     #[test]
@@ -1256,7 +1379,7 @@ probe
                     2. / (1. / k + 3.6e6 / bed)
                 };
                 let expected = (expected * 86400.).min(f64::from(bottom.ul - bottom.fc)) / 24.;
-                assert!((f64::from(column.percolate(0.)) - expected).abs() < 1e-9);
+                assert!((f64::from(column.percolate(0.).unwrap()) - expected).abs() < 1e-9);
             }
         }
     }
@@ -1278,7 +1401,7 @@ probe
         let mut column = Column::new(&profile, 0, true).unwrap();
         let slope = 0.456735522_f32.tan();
         // 2020/001. Only the bottom layer can drain.
-        column.percolate(8.35179875e-4);
+        column.percolate(8.35179875e-4).unwrap();
         let (lat, returned, _) = column.drain_hourly(1.99388489e-2, slope, 65.56, None);
         assert_eq!(lat, 4.73422870e-6);
         assert_eq!(returned, 0.);
@@ -1301,7 +1424,7 @@ probe
         for (layer, stock) in column.layers.iter_mut().zip(stocks) {
             layer.st = stock;
         }
-        column.percolate(7.15823495e-4);
+        column.percolate(7.15823495e-4).unwrap();
         let (lat, returned, _) = column.drain_hourly(6.13884768e-3, slope, 65.56, None);
         assert_eq!(lat, 1.33868004e-3);
         assert_eq!(returned, 0.);
