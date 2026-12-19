@@ -46,6 +46,14 @@ impl<'a> Dataset<'a> {
         self.stage.path().join("interchange")
     }
 
+    // Publication only considers regular files at the stage root and
+    // entries inside interchange. Scratch must never enter either set.
+    pub(crate) fn spill_file(&self) -> Result<tempfile::NamedTempFile> {
+        let dir = self.stage.path().join("spill");
+        fs::create_dir_all(&dir)?;
+        Ok(tempfile::NamedTempFile::new_in(dir)?)
+    }
+
     pub(crate) fn pass_file(&self, id: i32) -> Result<File> {
         Ok(File::create_new(
             self.stage.path().join(format!("H{id}.hbp")),

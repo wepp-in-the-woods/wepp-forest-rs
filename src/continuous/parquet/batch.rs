@@ -16,6 +16,10 @@ use std::{
     time::Duration,
 };
 mod paths;
+mod spill;
+#[cfg(test)]
+mod tests;
+use spill::Spill;
 
 pub fn run_parquet(output: &Path, decks: Vec<(i32, &Path)>, write_pass: bool) -> Result<()> {
     run_parquet_with_sources(output, decks, write_pass, false)
@@ -229,6 +233,7 @@ fn batch(
         let dataset = Dataset::new(output)?;
         let tables = Tables::new(&dataset, &mut plan)?;
         let writer = Ordered {
+            dataset: &dataset,
             state: Mutex::new((0, tables)),
             turn: Condvar::new(),
             monitor,
@@ -247,7 +252,7 @@ fn batch(
                             break;
                         };
                         if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            simulate_job(job, ticket, &dataset, &plan, &writer, layout)
+                            simulate_job(job, ticket, &plan, &writer, layout)
                         }))
                         .is_err()
                         {
@@ -367,10 +372,52 @@ fn summary(jobs: &[Job], monitor: &Monitor, error: Option<&str>) {
     );
 }
 
-// Tickets are handed out in order. Only their holder can feed the tables.
-// A blocked producer owns at most WINDOW observations. Poll cancellation
-// while waiting in case the current producer was interrupted.
+// Tickets are dispatched in order, so the current owner is always runnable.
+// Only the owner writes the shared tables. Later workers can run ahead by
+// spooling full windows, then wait at completion or the scratch limit.
+#[derive(Default)]
+struct Pending {
+    spill: Option<Spill>,
+    total: usize,
+}
+
+impl Pending {
+    fn append(&mut self, dataset: &Dataset, rows: &mut Vec<Observation>) -> Result<()> {
+        let spill = match &mut self.spill {
+            Some(spill) => spill,
+            slot => slot.insert(Spill::new(dataset)?),
+        };
+        spill.append(rows)
+    }
+
+    fn drain(
+        &mut self,
+        tables: &mut Tables,
+        rows: &mut Vec<Observation>,
+        id: i32,
+        monitor: &Monitor,
+    ) -> Result<()> {
+        let mut advanced = |count| {
+            self.total += count;
+            monitor.emit(json!({"event":"consolidate","id":id,"rows":self.total}));
+            monitor.check()
+        };
+        if let Some(spill) = self.spill.take() {
+            spill.replay(tables, || advanced(WINDOW))?;
+        }
+        if !rows.is_empty() {
+            let count = rows.len();
+            for row in rows.drain(..) {
+                tables.push(row)?;
+            }
+            advanced(count)?;
+        }
+        Ok(())
+    }
+}
+
 struct Ordered<'a, 'b> {
+    dataset: &'a Dataset<'a>,
     state: Mutex<(usize, Tables)>,
     turn: Condvar,
     monitor: &'a Monitor<'b>,
@@ -405,24 +452,31 @@ impl Ordered<'_, '_> {
         ticket: usize,
         id: i32,
         rows: &mut Vec<Observation>,
-        total: &mut usize,
+        pending: &mut Pending,
     ) -> Result<()> {
-        if rows.is_empty() {
-            return self.monitor.check();
+        self.monitor.check()?;
+        // A short (possibly empty) final window must drain the prefix
+        // before terminal success. Drop any non-owner guard before I/O.
+        let mut owner = if rows.len() == WINDOW
+            && pending
+                .spill
+                .as_ref()
+                .is_none_or(|s| s.windows < spill::MAX_WINDOWS)
+        {
+            self.state.try_lock().ok().filter(|state| state.0 == ticket)
+        } else {
+            Some(self.acquire(ticket, Some(id))?)
+        };
+        match &mut owner {
+            Some(state) => pending.drain(&mut state.1, rows, id, self.monitor),
+            None => pending.append(self.dataset, rows),
         }
-        let mut state = self.acquire(ticket, Some(id))?;
-        let count = rows.len();
-        for row in rows.drain(..) {
-            if let Err(e) = state.1.push(row) {
+        .inspect_err(|e| {
+            if !self.monitor.cancel.load(Ordering::Acquire) {
                 self.monitor
                     .abort(format!("consolidation at hillslope {id}: {e}"));
-                return Err(e);
             }
-        }
-        *total += count;
-        self.monitor
-            .emit(json!({"event":"consolidate","id":id,"rows":*total}));
-        self.monitor.check()
+        })
     }
 
     fn retire(&self, ticket: usize) -> Result<()> {
@@ -432,19 +486,12 @@ impl Ordered<'_, '_> {
     }
 }
 
-fn simulate_job(
-    job: &mut Job,
-    ticket: usize,
-    dataset: &Dataset,
-    plan: &Plan,
-    writer: &Ordered,
-    layout: Option<bool>,
-) {
+fn simulate_job(job: &mut Job, ticket: usize, plan: &Plan, writer: &Ordered, layout: Option<bool>) {
     let monitor = writer.monitor;
     let run = job.run.as_ref().unwrap();
     let id = job.id.unwrap();
     let stage = std::cell::Cell::new("inputs");
-    let mut total = 0;
+    let mut pending = Pending::default();
     monitor.emit(json!({"event":"start","id":id,"index":job.index}));
     let result = (|| -> Result<()> {
         monitor.check()?;
@@ -459,7 +506,7 @@ fn simulate_job(
         let mut out: &mut dyn Write = if job.pass {
             stage.set("pass");
             file = PassOutput {
-                file: dataset.pass_file(id)?,
+                file: writer.dataset.pass_file(id)?,
                 monitor,
                 stage: &stage,
                 id,
@@ -479,7 +526,7 @@ fn simulate_job(
         };
         let mut write = |rows: &mut Vec<Observation>| {
             let previous = stage.replace("consolidate");
-            writer.write(ticket, id, rows, &mut total)?;
+            writer.write(ticket, id, rows, &mut pending)?;
             stage.set(previous);
             Ok(())
         };

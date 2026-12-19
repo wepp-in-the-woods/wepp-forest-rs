@@ -2,7 +2,24 @@
 // Preserve field order and spelling. Field definition revision 1 corrects legacy units.
 use super::*;
 
-table! { #[cfg_attr(test, derive(Default))] Wat, "H.wat.parquet",
+// Keep the closed sets of labels compact in the batch spill stream. Only
+// the Arrow projection needs the corresponding interchange strings.
+macro_rules! labels {
+    ($name:ident, $($variant:ident => $text:literal),+) => {
+        #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+        pub(crate) enum $name { $($variant),+ }
+        impl Column for $name {
+            const TYPE: DataType = DataType::Utf8;
+            fn array(values: impl Iterator<Item = Self>) -> ArrayRef {
+                <&str>::array(values.map(|v| match v { $(Self::$variant => $text),+ }))
+            }
+        }
+    };
+}
+labels!(PassEvent, Event => "EVENT", Subevent => "SUBEVENT", None => "NO EVENT");
+labels!(WqLevel, Hill => "hillslope", Ofe => "ofe", Layer => "soil_layer");
+
+table! { #[cfg_attr(test, derive(Default))] #[derive(serde::Serialize, serde::Deserialize)] Wat, "H.wat.parquet",
     wepp_id: i32 => "wepp_id", "", "Native WEPP hillslope identifier";
     ofe_id: i16 => "ofe_id", "", "One-based overland flow element in flow order";
     year: i16 => "year", "", "Gregorian calendar year";
@@ -37,7 +54,7 @@ table! { #[cfg_attr(test, derive(Default))] Wat, "H.wat.parquet",
     interceptionstorage: f64 => "InterceptionStorage", "mm", "Plant/residue interception carryover storage (pintlv + resint), optional producer-authoritative term";
 }
 
-table! { Soil, "H.soil.parquet",
+table! { #[derive(serde::Serialize, serde::Deserialize)] Soil, "H.soil.parquet",
     wepp_id: i32 => "wepp_id", "", "Native WEPP hillslope identifier";
     ofe_id: i16 => "ofe_id", "", "One-based overland flow element in flow order";
     year: i16 => "year", "", "Gregorian calendar year";
@@ -61,7 +78,7 @@ table! { Soil, "H.soil.parquet",
     tsmf: f64 => "TSMF", "frac", "True soil moisture fraction (full profile)";
 }
 
-table! { Element, "H.element.parquet",
+table! { #[derive(serde::Serialize, serde::Deserialize)] Element, "H.element.parquet",
     wepp_id: i32 => "wepp_id", "", "Native WEPP hillslope identifier";
     ofe_id: i16 => "ofe_id", "", "One-based overland flow element in flow order";
     year: i16 => "year", "", "Gregorian calendar year";
@@ -94,7 +111,7 @@ table! { Element, "H.element.parquet",
     qsnow: f64 => "QSnow", "mm", "Melt component of OFE runoff";
 }
 
-table! { Event, "H.ebe.parquet",
+table! { #[derive(serde::Serialize, serde::Deserialize)] Event, "H.ebe.parquet",
     wepp_id: i32 => "wepp_id", "", "Native WEPP hillslope identifier";
     year: i16 => "year", "", "Gregorian calendar year";
     sim_day_index: i32 => "sim_day_index", "", "1-indexed simulation day";
@@ -117,9 +134,9 @@ table! { Event, "H.ebe.parquet",
     dep_len: Option<f64> => "Dep-Len", "m", "Effective deposition flow length";
 }
 
-table! { Pass, "H.pass.parquet",
+table! { #[derive(serde::Serialize, serde::Deserialize)] Pass, "H.pass.parquet",
     wepp_id: i32 => "wepp_id", "", "Native WEPP hillslope identifier";
-    event: &'static str => "event", "", "Record type: EVENT, SUBEVENT, NO EVENT";
+    event: PassEvent => "event", "", "Record type: EVENT, SUBEVENT, NO EVENT";
     year: i16 => "year", "", "Gregorian calendar year";
     sim_day_index: i32 => "sim_day_index", "", "1-indexed simulation day since start year";
     julian: i16 => "julian", "", "One-based day of year";
@@ -152,7 +169,7 @@ table! { Pass, "H.pass.parquet",
     gwdsv: f64 => "gwdsv", "m^3", "Daily groundwater deep-seepage volume";
 }
 
-table! { Loss, "H.loss.parquet",
+table! { #[derive(serde::Serialize, serde::Deserialize)] Loss, "H.loss.parquet",
     wepp_id: i32 => "wepp_id", "", "Native WEPP hillslope identifier";
     class_id: i8 => "class_id", "", "One-based particle class identifier";
     class: i8 => "Class", "", "Sediment particle size class";
@@ -280,7 +297,7 @@ table! { OutletTiming, "tc_out.parquet",
 }
 
 // Forest Rust extension. Keep all WEPPpy 1.2 interchange schemas unchanged.
-table! { Peak, "H.peak.parquet",
+table! { #[derive(serde::Serialize, serde::Deserialize)] Peak, "H.peak.parquet",
     wepp_id: i32 => "wepp_id", "", "Native WEPP hillslope identifier";
     year: i16 => "year", "", "Gregorian calendar year";
     sim_day_index: i32 => "sim_day_index", "", "1-indexed simulation day";
@@ -292,10 +309,11 @@ table! { Peak, "H.peak.parquet",
 
 // WQ has a fixed key followed by a generation-specific projection. Keep
 // the enclosing interchange at 1.2 while versioning this layout separately.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Wq {
     pub id: i32,
     pub date: chrono::NaiveDate,
-    pub level: &'static str,
+    pub level: WqLevel,
     pub area: f64,
     pub ofe: Option<i16>,
     pub local: Option<f64>,
@@ -368,7 +386,7 @@ impl Row for Wq {
             Arc::new(Date32Array::from_iter_values(
                 rows.iter().map(|r| Date32Type::from_naive_date(r.date)),
             )),
-            <&str>::array(rows.iter().map(|r| r.level)),
+            WqLevel::array(rows.iter().map(|r| r.level)),
             f64::array(rows.iter().map(|r| r.area)),
             Option::<i16>::array(rows.iter().map(|r| r.ofe)),
             Option::<f64>::array(rows.iter().map(|r| r.local)),

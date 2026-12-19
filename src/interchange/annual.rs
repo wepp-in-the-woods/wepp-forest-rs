@@ -3,7 +3,7 @@
 use super::*;
 use chrono::{Datelike, NaiveDate};
 
-table! { Annual, "H.wat.annual.parquet",
+table! { #[derive(serde::Serialize, serde::Deserialize)] Annual, "H.wat.annual.parquet",
     @metadata &[("hillslope_watbal_aggregation", "mofe-water-v2")];
     id: i32 => "wepp_id", "", "Native WEPP hillslope identifier";
     year: i16 => "water_year", "", "Year ending September 30, including partial years";

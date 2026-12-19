@@ -2,8 +2,8 @@
 //! SLOSS and SEDOUT. PASS shares its event decisions with the HBP encoder.
 use super::{Daily, Output, erosion, hbp, irrigation};
 use crate::interchange::{
-    Annual, AnnualBalance, Dataset, Date, Element, Event, Loss, Pass, Peak, Row, Soil, Table, Wat,
-    Wq, reporting,
+    Annual, AnnualBalance, Dataset, Date, Element, Event, Loss, Pass, PassEvent, Peak, Row, Soil,
+    Table, Wat, Wq, reporting,
 };
 use crate::runfile::Hillslope;
 use openwepp_input_contract::parsers::{slope::SlopeOfe, soil::SoilOfe};
@@ -40,6 +40,7 @@ macro_rules! reports {
             $($name: Table<$row>,)+
             quality: Option<Table<Wq>>,
         }
+        #[derive(serde::Serialize, serde::Deserialize)]
         enum Observation { $($row($row),)+ Wq(Wq) }
         $(impl From<$row> for Observation {
             fn from(row: $row) -> Self { Self::$row(row) }
@@ -403,9 +404,9 @@ impl Hill<'_> {
         } = date;
         let f = &record.flux;
         let event = match record.kind() {
-            2 => "EVENT",
-            1 => "SUBEVENT",
-            _ => "NO EVENT",
+            2 => PassEvent::Event,
+            1 => PassEvent::Subevent,
+            _ => PassEvent::None,
         };
         let surface = f.surface > 0.;
         let [sedcon_1, sedcon_2, sedcon_3, sedcon_4, sedcon_5] = if surface {
