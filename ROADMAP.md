@@ -1,18 +1,5 @@
 # Campaign roadmap
 
-## Long hillslope batches
-
-**Branch** `perf/hillslope-batch` · [Work package](docs/work-packages/20261218_hillslope_batch_performance/package.md)
-
-**Goal** — Sustain parallel simulation and preserve ordered output through 1,000 years.
-
-| When | Next action | Ready to move on when |
-| --- | --- | --- |
-| Now | Review the [resource bounds](docs/work-packages/20261218_hillslope_batch_performance/package.md#resource-bounds) against the target worker's memory and NFS allocation. | The operator can budget simultaneous jobs and their staged files. |
-| Before merge | Move any follow-up into the package and remove this board. | Only the rules and template remain on main. |
-
-**Stop here** — Local verification only.
-
 ## Board rules
 
 - On `main`, keep the template and rules only. On a campaign branch, insert one live board above these rules. Small changes can use a work package alone.
