@@ -96,13 +96,14 @@ no channel concentration fields or watershed pollutant file in v1.
 The [Rust writer](../../src/continuous/hbp.rs) and
 [reader](../../third_party/openwepp/crates/openwepp-input-contract/src/parsers/hbp/layout_parser.rs)
 use **Forest Rust HBP 2.3** for configured passes. The producer marker is
-`wepp-forest-rs/pollutants-v1`. The day payload retains the paired hourly
-2.1 layout. Use the matching binaries from this branch. This is the prototype.
-The [HBP reconciliation package](../work-packages/20261219_hbp23/package.md)
-proposes a distinct producer marker and 2.2 interval payloads. Regenerate
-prototype passes once that format is implemented.
+`wepp-forest-rs/interval-pollutants-v1`. Every day carries payload minor 2.
+The [HBP contract](../work-packages/20261219_hbp23/package.md#file-format)
+preserves the 2.2 directory, daily bytes and compressed blocks. EVENT
+records retain 24 hourly volumes, 24 hourly sediment masses and 144 rows
+of water and five class masses. Regenerate the older
+`wepp-forest-rs/pollutants-v1` prototype from its original deck.
 
-Unconfigured daily 2.0 and hourly 2.1 files keep the four legacy doubles
+Daily 2.0, historical 2.1 and ordinary hourly 2.2 keep the four legacy doubles
 after particle diameters. Only 2.3 replaces those slots with this table.
 Numbers use little-endian encoding. Strings start with a u32 byte count
 followed by UTF-8 bytes.
@@ -145,7 +146,10 @@ total       = dissolved + particulate
 ```
 
 One m³ contains 1,000 L and one kg contains 1,000,000 mg. The water factor
-is their ratio. Apply the sediment coefficient to delivered sediment once.
+is their ratio. Apply the sediment coefficient once to the delivered interval kg.
+Rounding water to the nearest 10⁻⁹ m³ leaves those kg unchanged. A surface
+delivery rounded to zero omits its associated mass. Round lateral, tile
+and groundwater volumes separately on their actual dates.
 Use [Forest hillslope accounting](https://github.com/wepp-in-the-woods/wepp-forest/blob/21b838a04/src/endchn.for#L129-L145)
 as a check for matching inputs. Hillslope detachment alone cannot establish delivery.
 
@@ -173,8 +177,10 @@ as a check for matching inputs. Hillslope detachment alone cannot establish deli
    within-day dissolved peaks.
 
 3. **Particulate.** Follow the [existing sediment exchange](../../src/channel_storage.rs)
-   every 600 seconds by particle class. Fresh channel sediment enters the sediment calculation
-   with zero pollutant mass. When a fraction of the hillslope sediment in a
+   every 600 seconds by particle class. Keep head and side arrivals separate
+   in suspension. Both [R3 updates](../../src/channel_r3.rs) apply their
+   accepted passage, bed pickup and capacity fractions to the tracer.
+   Capacity rejects return to the bed. Fresh erosion supplies zero chemical. When a fraction of the hillslope sediment in a
    class settles or moves off the bed, the same fraction of its pollutant
    moves with it. Preserve that association through repeated deposition and
    release. Never apply a hillslope concentration to total channel sediment.
@@ -228,7 +234,8 @@ that previously settled upstream. Exclude sediment eroded from channels.
 Sum the [stored hillslope mass](../../src/channel_storage.rs) across particle
 classes after the final routing step. Use the actual opening stock for the
 first year and the preceding year-end stock thereafter. The current clean
-start has zero stored sediment.
+start has zero stored sediment. Exclude suspended material from these bed
+columns. For a mass balance include the change in both bed and suspension.
 
 Sediment stocks, their changes and discharge repeat across constituents.
 WEPPpy should use one value per reach and year for maps and totals. Do not
@@ -286,7 +293,7 @@ HBP version numbers.
 The [CLI](../../src/main.rs) owns these declarations. The
 [release generator](../../tools/release_sidecars.py) copies its
 `capabilities --json` result to both role sidecars after checking the
-pair. The default HBP fields describe ordinary hourly 2.1 output.
+pair. The default HBP fields describe ordinary hourly 2.2 output.
 `pollutants_hbp_schema` describes configured passes. Issued releases
 remain unchanged.
 

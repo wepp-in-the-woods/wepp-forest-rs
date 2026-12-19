@@ -1,10 +1,11 @@
 # HBP 2.3 interval passes in WEPP-Forest, wepppyo3 and WEPPpy
 
-**Reviewed · Ready for HBP-01 · 19 December 2026**
+**HBP-01 through HBP-05 qualified locally · 19 December 2026**
 
-**Next action** — Start HBP-01 in the existing `feature/pollutants-v1`
-worktree. Freeze a paired 2.2 and 2.3 fixture from the same interval history
-before changing either reader. Keep the current prototype as a rejection case.
+**Next action** — Keep the installed pair unchanged. When release work
+is authorized, land the native reader, rebuild the Linux package and
+verify its final digest against the image pins. Start a separate package
+for WEPPpy pollutant selection and reporting. See [qualification](#qualification).
 
 ## Scope
 
@@ -23,8 +24,7 @@ Release publication and deployment are separate decisions.
 ## Review dispositions
 
 Three independent reviews covered Rust routing, the native Python reader
-and WEPPpy. The format proposal stands. Implementation and qualification
-remain open. These dispositions refer to the scaffold at `69bb536`.
+and WEPPpy. The findings below refer to the scaffold at `69bb536`.
 
 | Priority | Finding | Disposition |
 | --- | --- | --- |
@@ -35,22 +35,22 @@ remain open. These dispositions refer to the scaffold at `69bb536`.
 | Medium | The older fixture script and the live checkout use different interfaces. A digest alone does not identify the installed sources. | Pinned the baseline imports. HBP-01 uses the original fixture generator. HBP-04 checks image source references and the packaged extension together. |
 | Medium | Dry histories and routing overrides could bypass interval guarantees. | Require explicit dry-file validation in both readers and preserve measured class arrivals for 2.3. |
 
-## Proposed format
+## File format
 
 The [interval writer](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/src/continuous/hbp.rs#L294-L326)
-and this [branch writer](../../../src/continuous/hbp.rs) diverged. A file
-version alone cannot distinguish the proposed format from the prototype.
+and the [configured writer](../../../src/continuous/hbp.rs) share the same
+day encoding. Check the producer too because the prototype also used 2.3.
 
 | File | Day payload minor | Producer or profile | Disposition |
 | --- | ---: | --- | --- |
 | 2.0 | 0 | Daily | Preserve |
 | 2.1 | 1 | Paired hourly or Forest SRC3 | Preserve both profiles and their routing limits |
-| 2.2 | 2 | `wepp-forest-rs/interval-v1` | Default hourly output without a panel after reconciliation |
+| 2.2 | 2 | `wepp-forest-rs/interval-v1` | Default hourly output without a panel |
 | 2.3 prototype at `8c456a2` | 1 | `wepp-forest-rs/pollutants-v1` | Reject with instructions to regenerate from the original deck |
-| 2.3 proposed | 2 | `wepp-forest-rs/interval-pollutants-v1` | Interval output with a panel |
+| 2.3 interval | 2 | `wepp-forest-rs/interval-pollutants-v1` | Interval output with a panel |
 
 - Validate the file version and producer together, even without an EVENT.
-  Map each accepted profile to its required day minor. Only the proposed
+  Map each accepted profile to its required day minor. Only the interval
   2.3 may differ from its day minor. Reject the prototype, misplaced tags
   and unknown layouts. Retain historical profile detection for older files.
 - Require five classes and `wepp-gregorian-v1` on 2.3. Validate the entire
@@ -76,6 +76,8 @@ version alone cannot distinguish the proposed format from the prototype.
   from the configured pass version. Leave issued sidecars untouched.
 
 ## Assignments
+
+All five assignments passed the local checks below. These instructions preserve the acceptance criteria.
 
 | ID | Dependency | Deliverable |
 | --- | --- | --- |
@@ -114,7 +116,7 @@ and [pollutant router](../../../src/channel_pollutants.rs) together.
    threaded batch and progress behavior, annual and peak products, and
    `H.reporting.json`. Compare ordinary output with a release build of
    `09e1354` before comparing panels on and off in the same solver.
-2. **Preserve delivered kg.** The [prototype](../../../src/continuous/parquet.rs#L408-L419)
+2. **Preserve delivered kg.** The [prototype](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/8c456a2/src/continuous/parquet.rs#L408-L419)
    multiplies sediment kg by stored/raw runoff. Applying this to a retained
    0.6 × 10⁻⁹ m³ event rounded to 10⁻⁹ m³ would inflate kg by about 67%.
    The [interval writer](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/src/continuous/hbp.rs#L217-L318)
@@ -133,7 +135,7 @@ and [pollutant router](../../../src/channel_pollutants.rs) together.
    both exchange updates and capacity rejection. Test simultaneous equal masses
    with different tracer concentrations at the head and side, held material
    released without new supply, and nonzero suspension at year-end.
-   Keep local channel chemical inputs zero. Extend the [prototype replay](../20261219_pollutants/replay.py#L201-L210)
+   Keep local channel chemical inputs zero. Extend the [replay](../20261219_pollutants/replay.py)
    to close incoming minus exported particulate kg against the combined
    changes in bed and suspension by class and tracer. Public annual bed
    change still excludes suspension. Replay all preceding days.
@@ -240,7 +242,7 @@ export PYTHONPATH="$stage:$consumer"
 "$py" -B "$probe" "$stage" "$consumer" "$prototype" --case prototype
 ```
 
-## Acceptance evidence to add
+## Acceptance checks
 
 - Run `cargo test --workspace --locked` and a rebuilt Rust release replay.
   Reuse the [ten-file 2.2 comparison](https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_wepppyo3_hbp22)
@@ -258,3 +260,139 @@ export PYTHONPATH="$stage:$consumer"
   `tests/docker/unit/test_wepppyo3_interchange_startup_contract.py`.
   Record source and packaged results separately. No staged result by
   itself qualifies a deployment.
+
+## Qualification
+
+**19 December 2026 · Linux x86-64 · CPython 3.12.3**. The installed
+WEPPpy runner and the staged reader were checked separately. No binary,
+sidecar, image pin or deployment changed in either consumer repository.
+
+| Component | Revision | Evidence |
+| --- | --- | --- |
+| Forest interval reference | `09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc` | Release executable SHA-256 `3d2238f34500c2daf67aa745074dc90247cdf7c786f727643dccea2d076d49b2` |
+| Forest candidate | `1ac3aaf7e2f9f71df5957719c9a7305fd8e56be2` | Release executable and both scratch roles `d29747b32bc19ed2cdc93190f622dc9ec4a2be0ee41f305576a2b81b497aa870` |
+| wepppyo3 reader | `316487c1fb0971e1bd8649450cd581a84c3c188c` on `3a8cd83` | Source in `/workdir/wepppyo3-hbp23`. The staged `wepppyo3/wepp_interchange/wepp_interchange_rust.so` had SHA-256 `e0f31c94583ab0cbae81f3c3f13e004b8834843716c92310f8fd4a93afc18cc0`. |
+| WEPPpy | `ce8d3cc3d80f6d75fcb1b9a5c68ef2ad34ece978` | `/workdir/wepppy/wepp_runner/wepp_rs_runner.py` and `wepppy/wepp/interchange/hill_pass_interchange.py`. Converter SHA-256 `92f9a271c1965122d4e13899aeac52fa6f512ef468257664d822c16c62b4c30a`. |
+
+### Results
+
+- **HBP-01.** All ten historical digests reproduced at `e8d59ca6`.
+  [Independent framing](fixtures.py) froze the [paired digests](paired.sha256)
+  at `3b208ff` before the reader changes. Fresh groundwater output matched
+  the entire file for one, two and 100 IDs and a coefficient-only change.
+  The two-ID shard was 38,575 bytes. Matching compressed blocks also
+  establish identical uncompressed day bytes.
+- **HBP-02.** The existing worktree received the interval solver, CLI,
+  reporting and associated tests and tools from the reference. 593 Rust
+  tests passed. Four agricultural and tile tests require external histories
+  and remained ignored. All five run-file and packaging tests passed.
+  The ordinary Grand Lake outputs matched the reference byte for byte.
+  All non-HBP carrier files also matched with panels enabled. The HBP was
+  34,820 bytes without a panel and 34,866, 34,923, 38,051 and 41,301 bytes
+  for 1, 2, 50 and 100 IDs. The two role sidecars advertised ordinary 2.2
+  and configured 2.3 separately.
+- **R3 balance.** The [replay](../20261219_pollutants/replay.py) checked
+  each class on every date. The storm starting at 23:30 on day 366 of
+  2000 left 84.462665405 kg of hillslope sediment in the bed and
+  302.435960542 kg suspended. The annual bed column includes only the
+  first quantity. Including both stocks closed the particulate P balance
+  to 0 kg in 2000 and 1.78 × 10⁻¹⁵ kg in 2001. The ordinary one-year
+  balance differed by 8.88 × 10⁻¹⁵ kg. The independent water check allows
+  for the REAL storage field in CHANWB. Its largest daily residual was
+  7.03 × 10⁻¹² kg over the two-year case. The five-year tile check recovered
+  23,491.497051 m³. Groundwater-only export reached 0.091660454 kg at
+  the 1 ha threshold and zero at 100 ha.
+- **HBP-03.** The native crate passed 132 unit and 20 integration tests.
+  The staged Python package passed 200 tests. Both AgFields operations
+  refused wet and dry interval shards. The [negative replay](reject.py)
+  repaired checksums and verified rejection of wrong day minors, nonzero
+  padding groundwater, unsorted IDs, wrong calendars and producers in
+  both readers. The old prototype produced regeneration guidance.
+- **HBP-04.** The [handoff](handoff.py) matched H1 and H11 on 1,461 days.
+  It detected swapped names, corruption in a second shard, ambiguous
+  input families and changed coefficients with identical daily columns.
+  Failed conversions preserved prior output. The old reader refused 2.3.
+  Installed 2.0 and 2.2 generations passed receipt and identity checks.
+  Substituting 2.3 failed both identity verification and new publication.
+  Installed Omni contrast routed 2.2 and refused 2.3 before publication.
+  Candidate routing left both input digests unchanged.
+- **HBP-05.** The [Rust decoder](reference.rs), both native daily APIs
+  in both modes and WEPPpy conversion agreed on 10,590 historical rows,
+  365 additional dry-control rows and 8,034 configured rows across 22
+  files. No differing date, volume, class concentration, particle fraction
+  or daily field was found. The Rust check also compared each interval
+  class total with delivered mass. The ordinary schema and units survived.
+
+### Image and runner handoff
+
+The local default extension lacks four required APIs, including
+`ag_fields_hbp_header`. The default broad wctl preflight also reported
+Node, parser and comrak prerequisites. With `--profile python`, wctl
+passed 212 tests, skipped one and failed the three startup cases that
+load the stale extension. The host environment reproduced those failures.
+Selecting the pinned release directory explicitly passed 215 tests with
+one skip. The staged candidate passed 205 runner and interchange tests
+with one skip. The [isolated startup check](startup.sh) passed ten tests,
+including wrong-origin rejection, after first proving that the unchanged
+preflight refused the new hash.
+
+The two Dockerfiles and publication workflow agree on `3a8cd83`.
+The checked-in release and preflight agree on the parent SHA-256 in the
+baseline above. The candidate reader commit contains source and tests
+only. Its detached worktree has no upstream. A future image must pin a
+revision containing the rebuilt package and use its measured SHA-256 in
+both startup files. Keep the Forest executable pin independent. An image
+digest requires a separate build and publication decision.
+
+### Repeat the checks
+
+Use the prepared historical directory as `fixtures`. Set `base` to a
+scratch export of `09e1354` with a locked release build. Set `native` to
+the isolated wepppyo3 source directory and `prototype` to the baseline
+H1 file. The fixture paths in the original decks must still resolve.
+
+```bash
+pkg=docs/work-packages/20261219_hbp23
+old="$base/docs/work-packages/20261216_wepppyo3_hbp22"
+py=/workdir/wepppy/.venv/bin/python
+consumer=/workdir/wepppy
+mkdir -p "$fixtures/dry"
+(
+  cd "$base"
+  awk 'NR>15 {$4=$5=$6=$7=0}1' examples/run-files/p1.cli > examples/run-files/dry.cli
+  sed s/p1.cli/dry.cli/ examples/run-files/p1.run.toml > examples/run-files/dry.toml
+  target/release/wepp-forest-rs write-pass examples/run-files/dry.toml > "$fixtures/dry/H1.hbp"
+)
+"$py" -B "$pkg/fixtures.py" "$fixtures" "$old/fixtures.sha256" | diff "$pkg/paired.sha256" -
+cargo test --workspace --locked
+cargo build --release --locked
+cargo build --release --locked -p wepp-forest-input-contract
+"$py" -B -m pytest -q tools/test_run_files.py
+"$py" -B docs/work-packages/20261219_pollutants/replay.py \
+  --baseline "$base/target/release/wepp-forest-rs" --forest ../wepp-forest
+stage=$(mktemp -d)
+(
+  cd "$native"
+  export PYO3_PYTHON="$py"
+  test -e Cargo.lock || cp docs/work-packages/20261218-forest-native-compatibility-001/artifacts/build.lock Cargo.lock
+  cargo test --locked -p wepp_interchange_rust
+  cargo build --release --locked -p wepp_interchange_rust
+  cp -a release/linux/py312/wepppyo3 "$stage/"
+  cp target/release/libwepp_interchange_rust.so "$stage/wepppyo3/wepp_interchange/wepp_interchange_rust.so"
+  PYTHONPATH="$stage" "$py" -B -m pytest -q tests/wepp_interchange
+)
+export PYTHONPATH="$stage:$consumer"
+"$py" -B "$pkg/compare.py" "$fixtures" "$old"
+"$py" -B "$pkg/reject.py" "$fixtures" "$prototype"
+"$py" -B "$pkg/handoff.py" "$fixtures"
+parent="$native/release/linux/py312"
+PYTHONPATH="$parent:$consumer" "$py" -B "$pkg/handoff.py" "$fixtures" --old
+bash "$pkg/startup.sh" "$stage" "$consumer"
+(
+  cd "$consumer"
+  suites=(tests/wepp_runner/test_forest_runner.py tests/wepp_runner/test_pass_family_selection.py tests/wepp/interchange)
+  "$py" -B -m pytest -q "${suites[@]}"
+  WEPPPYO3_INTERCHANGE_RELEASE_ROOT="$parent" PYTHONPATH="$parent:$consumer" \
+    "$py" -B -m pytest -q "${suites[@]}" tests/docker/unit/test_wepppyo3_interchange_startup_contract.py
+)
+```

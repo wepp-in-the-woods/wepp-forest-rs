@@ -2,7 +2,7 @@
 
 **Rust implemented · WEPPpy pollutant integration on hold · 19 December 2026** · [Model specification](../../requirements/pollutants.md) · [Annual channel columns](../../requirements/pollutants.md#pollutantchannelparquet)
 
-**Next action** — Follow the [HBP 2.3 interval and reader package](../20261219_hbp23/package.md).
+**Next action** — [HBP 2.3 qualification](../20261219_hbp23/package.md#qualification) is complete in scratch.
 Hold WEPPpy pollutant selection, controls, reports and maps for a separate
 work package. Publication and deployment are outside this package.
 
@@ -71,11 +71,10 @@ No issued release, installed binary or published sidecar changed.
 
 ### Pass compatibility
 
-Use the [2.3 metadata extension](../../requirements/pollutants.md#pass-boundary)
-with paired hourly passes. The 2.2 layout in `origin/main` at `09e1354`
-already carries different interval data. This branch starts from the 1.0.0
-candidate, rejects 2.2 and retains 2.1 day payloads. Coordinate the extension
-with the current release line and other HBP readers before distribution.
+The [2.3 metadata extension](../../requirements/pollutants.md#pass-boundary)
+now carries the 2.2 interval history from `09e1354`. Regenerate prototype
+passes. The original measurements below describe the prototype. Use the
+[interval replay](../20261219_hbp23/package.md#qualification) for this worktree.
 
 ### Water accounting
 

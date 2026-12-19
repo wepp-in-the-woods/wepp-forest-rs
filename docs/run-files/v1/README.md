@@ -15,7 +15,9 @@ case=examples/run-files
 head -2 "$case/output/sediment_budget.csv"
 ```
 
-The example changes the first day of the bundled Grand Lake climate to an 80 mm storm and keeps one year. Expect 19 Parquet tables, the interchange 1.2 manifest, one pass and three CSVs. Day 1 exports about 6,443 kg. This is a software check with synthetic forcing. See the [comparison and limitations](../../work-packages/20261215_toml_run_files/package.md).
+The example changes the first day of the bundled Grand Lake climate to an 80 mm storm and keeps one year. Expect 21 Parquet tables including `H.peak.parquet` and `H.wat.annual.parquet`, the reporting receipt, the interchange 1.2 manifest, one pass and three CSVs. With [R3 channel exchange](../../usersum/channel-parameterization.md), day 1 exports about 4,816 kg. The archived 1.2.0 executable exports about 6,263 kg. This is a software check with synthetic forcing. See the [comparison and limitations](../../work-packages/20261215_toml_run_files/package.md).
+
+See [native reporting](reporting.md) for optional daily aggregation, separate execution and channel exports.
 
 ## Add a pollutant panel
 
@@ -58,7 +60,7 @@ Place the following paths under `[inputs]`. Resolve relative input paths against
 
 | Key | File and behavior |
 | --- | --- |
-| `management` | Required `.man`. Management must match the modeled planes. |
+| `management` | Required `.man`. Management must match the modeled planes. Every cropland scenario needs a finite, positive maximum plant height (HMAX, meters, eighth value of the growth record). The solver checks single precision before growth or harvest. |
 | `slope` | Required `.slp`. Geometry and slope profiles. |
 | `climate` | Required CLIGEN `.cli`. |
 | `soil` | Required `.sol`. Includes soil version and conductivity controls. |
@@ -88,7 +90,19 @@ python3 tools/convert_run.py --reports runs/pw0.run
 
 Check IDs, pass destinations, length, irrigation schedules and output choices before running. Use `--hill-id N` for a single nonstandard hillslope name. A legacy pass request becomes `H<ID>.hbp`. Standard `.pass.dat` references become `.hbp`. Regenerate the passes. The tool does not translate the binary or ASCII data, replay interactive output prompts, or add support for unsupported physical inputs. Older master pass prompts have no equivalent. `--reports` is for interval watersheds only.
 
-The converter reads `wepp_ui.txt` presence, `snow.txt` values, `tc.txt` presence, the two values in `channel_sediment.txt`, native parameter paths and RAP settings. The model subsequently uses the TOML settings. Old marker files can remain without affecting the run. WQ uses its existing separate environment and manifest.
+The converter reads `wepp_ui.txt` presence, `snow.txt` values, `tc.txt` presence, the two values in `channel_sediment.txt`, native parameter paths and RAP settings. The model subsequently uses the TOML settings. Old marker files can remain without affecting the run. For chemistry, add `[water_quality]` to each applicable hillslope and point `config` at its manifest. **Inherited WQ variables are ignored. Omitting this table disables chemistry.**
+
+Existing schema-1 chemistry manifests now produce a daily summary with
+`hillslopes`. See the [native WQ contract](water-quality.md) for optional
+detail, migration and capability checks.
+
+For continuous runs, pass all selected controls to one invocation. Existing commands work unchanged. Use [the batch runner guide](batch.md) to migrate supervisors to `--threads N` and `--progress-json`, verify fresh products and handle interrupted runs.
+
+## Production argument policy
+
+Each scientific setting and output selection belongs to one run-file key. The executable rejects retired flags even when they agree with the file. It reads no model settings from the environment. Use command arguments for commands, file paths and destinations. Prefix a path starting with a dash with `./`. The remaining flags provide help, version, capability discovery, a hillslope stderr trace, worker counts and live batch progress. Standalone diagnostics have their own interfaces.
+
+See the [migration table](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261218_production_cli/package.md#migration) before updating an existing launcher. The new keys extend v1. Older binaries can reject them.
 
 ## Release metadata and WEPPpy
 
@@ -105,4 +119,7 @@ The [packaging command](../../../release/README.md#sidecar-contents-and-ownershi
 }
 ```
 
-The planned WEPPpy adapter should validate both identities and hashes, then compare declarations. For a matching TOML pair require integer `1`, select the schema by `binary_role`, read soil capacity inputs from `inputs.soil`, and pass paths as arguments using the commands above. Preserve the existing launcher for old releases where both files lack run-file metadata. Fail clearly on partial declarations, role disagreements, unknown formats, new versions and mismatched schemas. Never infer format from a date or retry positional input after a TOML error. The current WEPPpy launcher still requires integration.
+WEPPpy verifies the identities and hashes of its installed pair. For a matching TOML pair require integer `1`, select the schema by `binary_role`, read soil capacity inputs from `inputs.soil`, and pass paths as arguments using the commands above. Preserve the existing launcher for old releases where both files lack run-file metadata. Fail clearly on partial declarations, role disagreements, unknown formats, new versions and mismatched schemas. Never infer format from a date or retry positional input after a TOML error. The installed launcher expects ordinary 2.0 and 2.2 passes. Configured runs
+advertise `pollutants_hbp_schema = "2.3"` separately. See the
+[capability checks](../../requirements/pollutants.md#release-sidecars-and-wepppy)
+before connecting a new launcher.

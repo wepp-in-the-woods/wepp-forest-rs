@@ -50,37 +50,103 @@ steps = "sediment_steps.csv"
 | `chaninp` | Routing and channel reporting file. Use parabolic MC4 channels, a 600 s step, zero constant channel base inflow and peak or timestep reporting. |
 | `hillslopes_block` | Repeat the double-bracket table once per pass. Supply `hillslope_id` as an integer and `pass_file` as a path. Include each ID from 1 through the hill count exactly once, in any order. |
 
-The four shared paths describe channel management, profiles, weather and soils. Use stable fallow management and a non-breakpoint climate. The router checks the HBP header ID and exact calendar. Keep all hillslope passes aligned. Mixed daily and hourly surface event histories fail. A fully dry network uses interval routing for all minor-version-1 passes unless the Forest sources layout is selected.
+The four shared paths describe channel management, profiles, weather and soils. Use stable fallow management and a non-breakpoint climate. The router checks the HBP header ID and exact calendar. Keep all hillslope passes aligned. Mixed daily and hourly surface event histories fail. A fully dry network uses interval routing for minor versions 1 and 2 unless the Forest sources layout is selected.
+
+For each channel in `inputs.slope`, MC4 and sediment transport use the
+integrated mean with a minimum of 0.0001 m/m. Soil and time of concentration
+retain positive means and use 0.000001 m/m for nonpositive means. When
+upgrading a deck with positive means below 0.0001, replay the watershed
+from day one. Keep the measured profiles in the file. See
+[channel parameterization](../../usersum/channel-parameterization.md#check-each-reach-first).
+
+## Source timing
+
+| Pass | Timing available to the reach |
+| --- | --- |
+| Rust 2.2 and 2.3 | Water and five class amounts for each 600 s interval. Timed departures use actual overlap. Timed saturation return enters at hour close. Ordinary CLIGEN uses the reconstructed timing below. |
+| Paired 2.1 | Water and total sediment by hour. Each step gets one sixth of that hour and the daily class mixture. This can move a late pulse earlier within its hour. Regenerate from the original forcing for subhourly timing. |
+| Forest SRC3 2.1 | Return water follows the 24 dated weights. Storm water uses its daily duration and peak from day start. Only daily sediment is available. |
+| Daily 2.0 | Storm duration and peak describe a day-start reconstruction. Only daily sediment is available. |
+
+For ordinary hourly CLIGEN, each event starts at midnight. The writer
+places direct runoff within each hour in proportion to modeled excess
+after interception, infiltration and depression storage. It preserves
+the hourly recession adjustment, the timing of surviving direct runon
+and the hour's concentration of each class. On connected OFEs, the
+amount assigned to the local excess pattern cannot exceed the modeled
+excess for that hour. Any additional runoff drawn from the hour's
+remaining supply gets six equal shares, as do untimed soil return and
+melt. These shares can include intervals before the first modeled excess.
+This reconstruction supplies no extra travel time or overnight storage.
+Scheduled and breakpoint rain use the accepted wave, including recession.
+
+Regenerate passes from the start of the simulation to obtain the revised
+timing. Earlier 2.2 files remain readable and retain their original
+intervals. A reader cannot recover two departures inside one interval.
+Use the [routing checks](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261218_hydrograph_routing/package.md)
+when comparing versions. To test finer routing, run the
+[short-storm comparison](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/short-storms.md) with the original hillslope inputs.
+
+The default reader recognizes the producer tag and falls back to the
+standard layout. For an explicit expectation, set `pass_layout` under
+`[inputs]` to `"standard"` or `"forest_sources"` (SRC3). This applies to
+both `watershed` and `pass-boundary`. Use the corresponding hillslope
+`outputs.pass_layout` when generating passes. SRC3 requires daily sediment.
+
+The following optional table shows the defaults.
+
+```toml
+[routing]
+source_sampling = "point"
+sediment_mode = "auto"
+```
+
+`auto` uses available pass timing. Choose `daily` for daily sediment,
+`runoff` to distribute sediment by runoff or `hourly` to use the paired
+sediment history. The latter two require compatible passes.
+Slow water has only a daily volume and is uniform over the date.
+For reconstructed storms `source_sampling = "interval_average"`
+integrates the fitted curve in each step. Both sampling choices preserve
+explicit interval amounts. The outlet hydrograph uses shared endpoint
+rates, so its first and last ordinates each contribute 300 s of discharge
+to the daily volume. A cold reach has no stored hillslope inflow.
+
+MC4 updates the routing coefficients using the previous 24 hours of
+admitted input through the current step. During free recession the last
+reference remains in effect. A fully drained reach starts fresh.
+See the [two-pulse test](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_science_110/package.md#mc4-discharge-before-a-later-pulse).
+A daily reconstruction cannot recover the original arrival times.
 
 ## Tune sediment exchange
 
-For [pollutant routing](../../requirements/pollutants.md#channel-routing),
-use paired hourly HBP 2.3 from every hill, interval sediment and Parquet.
-The watershed reads the panel from each pass. Use matching IDs and names.
-There is no channel chemical input. The annual channel report tracks
-year-end hillslope sediment and its change. The outlet report is daily.
+For [pollutant delivery](../../requirements/pollutants.md#channel-routing)
+use standard HBP 2.3 on every hill, Parquet output and `auto` or `hourly`
+sediment routing. Match constituent IDs and names across hills. The
+coefficients may differ. Channel sediment supplies no chemical. Annual
+channel rows report the hillslope sediment remaining in the bed and its
+change. Daily results cover the outlet.
 
-For paired hourly HBP 2.1 and 2.3 passes, deposition and remobilization are active at every 600 s routing step. Stored mass carries across days by reach, particle class and original source. The initial loose stock is zero. Fresh channel material can erode from the start.
+Paired HBP 2.1, 2.2 and 2.3 passes use R3 automatically. Each 600 s routing interval has two 300 s sediment updates at the same mean discharge. Deposits and suspension start empty and carry across days by reach, particle class and original source. Fresh material is available from the first day.
 
-Both coefficients are finite, dimensionless and apply to every reach. Omit `[inputs.channel_sediment]` for two unit defaults or supply both keys.
+See [channel parameterization](../../usersum/channel-parameterization.md) for the equations, ranges and worked examples. Both input tables are optional. Parameters apply to every reach.
 
-| Parameter | Range | Interpretation |
-| --- | --- | --- |
-| `settling_factor` | ≥ 0 | Multiplies effective settling area. Increasing exposure promotes settling. |
-| `remobilization_share` | 0 to 1 inclusive | Fraction of the shear-driven erosion allowance available first to stored sediment. Unused allowance remains available for fresh erosion. |
+| Table | Keys and defaults |
+| --- | --- |
+| `[inputs.channel_sediment]` | Supply both `settling_factor = 1.0` (effective settling area) and `remobilization_share = 1.0` (fraction of potential loose pickup). |
+| `[inputs.r3_response]` | Supply any subset of `loose_critical_ratio = 1.0`, `onset_ratio = 1.0`, `pickup_limit_ratio = 1.0` and `settling_exponent = 0.0`. These defaults retain the nonlinear pickup law. |
 
-Example calibration values are site specific. See the [Blackwood study](../../work-packages/20261215_channel_sediment_storage/calibration/README.md). Changing a report selection never changes either coefficient. For HBP 2.0, SRC3 or an explicit daily comparison, omit both channel sediment tables. Daily routing cannot provide these interval controls or reports.
+For HBP 2.0, SRC3 or an explicit daily comparison, omit both input tables and `[outputs.channel_sediment]`. Daily routing cannot provide these interval controls or reports.
 
 ## Choose outputs
 
-Run `wepp-forest-rs watershed runs/pw0.run.toml output --threads 8`. Workers are optional, from 1 to 16. `outputs.format` defaults to `"parquet"`. It appends channel and watershed tables to `output/interchange`. Set `outlet_timing = true` for optional Parquet timing when outlet volume exceeds 0.005 m³. The default is false. Use `format = "text"` with a new directory for `chanwb.out`, `chan.out` and `water_events.csv`. The command-line `--parquet` overrides text for comparisons.
+Run `wepp-forest-rs watershed runs/pw0.run.toml output --threads 8`. Workers are optional, from 1 to 16. `outputs.format` defaults to `"parquet"`. It appends channel and watershed tables to `output/interchange`. Set `outlet_timing = true` for optional Parquet timing when outlet volume exceeds 0.005 m³. The default is false. Use `format = "text"` with a new directory for `chanwb.out`, `chan.out` and `water_events.csv`. For extra stderr diagnostics, set any of `mc4`, `sediment`, `frost` and `recession` to `true` under `[outputs.trace]`. Each defaults to `false`.
 
 Each optional key under `[outputs.channel_sediment]` names one CSV directly under the command's output directory, in either format. Choose distinct filenames ending in `.csv` without directories. `water_events.csv` is reserved. Omit any key to save its I/O. Omitting the table produces no extra CSVs.
 
 | Key | Rows and interpretation |
 | --- | --- |
-| `budget` | One per day for the network. Check hillslope arrivals + fresh detachment + release − deposition − outlet export against `residual_kg`. The separate water residual is in m³. |
-| `storage` | Daily by selected element and class. Element 0 is the network total. Check opening + deposition − release = closing by original source, in dry kg. Do not sum network totals with reach rows. |
-| `steps` | Outlet mean discharge (m³/s) and mass per class (kg) for each 600 s interval. Sum the masses over a day to compare with outlet export. |
+| `budget` | One per day for the network. Check opening suspended + hillslope arrivals + fresh detachment + release − deposition − outlet export − closing suspended against `residual_kg`. Water residual and unmet infiltration demand are separate m³ fields. |
+| `storage` | Daily by selected element and class. Element 0 is the network total. Check bed opening + deposition − release = bed closing by original source, in dry kg. Separate columns give opening and closing suspension. Do not sum network totals with reach rows. |
+| `steps` | Outlet mean discharge (m³/s) and mass per class (kg) for each 600 s interval. Sum the masses over a day to compare with outlet export. Opening storage + net supply − 600 × mean rate gives closing storage in m³ for the outlet reach. |
 
 To inspect incoming fluxes without routing, run `wepp-forest-rs pass-boundary runs/pw0.run.toml > boundary.csv`. That diagnostic reads the structure and pass histories. Full climate and channel checks occur during routing.
