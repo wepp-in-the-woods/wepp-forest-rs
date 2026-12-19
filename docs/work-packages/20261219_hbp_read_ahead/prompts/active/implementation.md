@@ -19,12 +19,17 @@ the rebuilt production executable and generated-output evidence in stage 04.
 - [x] 2026-12-19 — 00. Document the contract and verify all 46 years of the manual inventory against the archive.
 - [x] 2026-12-19 — Review 00. Record decisions for [R1–R10](../../review.md) in the contract and qualification plan. Runtime evidence remains pending.
 - [x] 2026-12-19 — 01a. [Verify sparse record parity and capacity](../../feasibility.md) across the real 46-year history.
-- [ ] 01b. Measure bounded validation and transient memory, generate the independent decks and test admission.
+- [x] 2026-12-19 — 01b. [Measure one-block validation](../../annual-scan.md), verify the three-year decks and reject the extreme case on its storage lower bound.
+- [ ] 01c. Account for peak reservations and retained metadata, verify retry at the reported limit and cover the long nominal case. Measure the large local case when HBP 2.2 files exist.
 - [ ] 02. Build and test a bounded reader using the existing input contract.
 - [ ] 03. Connect the reader to watershed routing and expose the operational budget.
 - [ ] 04. Qualify generated products, memory use and storage performance.
 
 ## Surprises and discoveries
+
+The 24,218-hill local network has a 403-reach longest path. The balanced
+20,000-channel fixture spans only 15. Include both shapes. During the
+local audit the CLIGEN header overstated the length of the actual series.
 
 The 2.x annual compression boundary is per hillslope. A year of all hills
 can exceed available RAM even before decoding. The day directory itself
@@ -58,6 +63,10 @@ On 19 December 2026 the operator accepted the review recommendations.
 Use the sparse annual trial, full validation and verified rereads, a 512 MiB
 floor and a 1,024 MiB default. Defer the RQ ceiling until total container
 headroom is measured.
+
+The annual scan stages records privately. This preserves error precedence
+without retaining every raw block. Keep the original day visitor for
+callers that require all block CRCs to pass before any callback.
 
 ## Context and interfaces
 
@@ -239,9 +248,12 @@ contract fails. The saved control remains available for comparison.
 
 The first manual trial confirmed 64 bytes per date and 7,264 additional
 bytes per interval event. Repacking recovered the original bytes for
-29,235,480 hill-days. Eight current parser workers plus the comparison
-buffers exceeded 512 MiB even with no retained years. Measure bounded
-decoding separately before inferring admission or tuning concurrency.
+29,235,480 hill-days. Across eight workers, annual validation and packing
+reduced peak RSS from 582,984 to 45,860 KiB with no retained years.
+The largest adjacent pair peaked at 529,408 KiB. Treat overlap as
+optional. The 50,000-hill screen rejected 1,024 MiB. The 1,000-hill
+control and rebuilt CLI produced identical outputs through the current
+pass store.
 Deck-specific requirements, whole-process memory at scale and
 runtime benefits remain open. Keep this plan and the [tracker](../../tracker.md)
 current as measurements arrive.
@@ -261,3 +273,7 @@ reference build, and distinguish reader qualification from RQ integration.
 
 Revision, 19 December 2026. Record operator acceptance and the first
 storage trial. Separate layout parity from full reader qualification.
+
+Revision, 19 December 2026. Record annual parser parity, both scale
+fixtures and local network evidence. Track full admission separately
+from the initial storage screen.

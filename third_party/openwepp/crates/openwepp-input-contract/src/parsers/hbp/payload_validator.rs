@@ -61,7 +61,7 @@ pub(super) fn validate_payload(
     event_layout: EventLayout,
     profile: &mut Option<EventLayout>,
 ) -> Result<PayloadValidationResult, HbpParseError> {
-    let payload = extract_payload(data, layout, entry)?;
+    let payload = extract_payload(data, entry)?;
     let mut cursor = Cursor::new(payload, 0);
 
     let header = read_payload_header(&mut cursor)?;
@@ -128,11 +128,7 @@ pub(super) fn validate_payload(
     Ok(PayloadValidationResult { latest_event_state })
 }
 
-fn extract_payload<'a>(
-    data: &'a [u8],
-    layout: &'a Layout,
-    entry: &DirectoryEntry,
-) -> Result<&'a [u8], HbpParseError> {
+fn extract_payload<'a>(data: &'a [u8], entry: &DirectoryEntry) -> Result<&'a [u8], HbpParseError> {
     match entry.payload {
         EntryPayload::SchemaV1 {
             payload_offset,
@@ -140,14 +136,12 @@ fn extract_payload<'a>(
             payload_crc32c,
         } => extract_schema1_payload(data, payload_offset, payload_length, payload_crc32c),
         EntryPayload::SchemaV2 {
-            payload_block_id,
             raw_payload_offset,
             raw_payload_length,
             raw_payload_crc32c,
             ..
         } => extract_schema2_payload(
-            layout,
-            payload_block_id,
+            data,
             raw_payload_offset,
             raw_payload_length,
             raw_payload_crc32c,
@@ -181,33 +175,14 @@ fn extract_schema1_payload(
 }
 
 fn extract_schema2_payload(
-    layout: &Layout,
-    payload_block_id: usize,
+    raw_block: &[u8],
     raw_payload_offset: usize,
     raw_payload_length: usize,
     raw_payload_crc32c: u32,
 ) -> Result<&[u8], HbpParseError> {
-    if payload_block_id >= layout.raw_payload_blocks.len() {
-        return Err(format_violation(
-            HbpFormatErrorCode::HbpE011,
-            "schema 2.x directory block id is out of range",
-        ));
-    }
-    let raw_block = &layout.raw_payload_blocks[payload_block_id];
-    let payload_end = raw_payload_offset
-        .checked_add(raw_payload_length)
-        .ok_or_else(|| {
-            format_violation(
-                HbpFormatErrorCode::HbpE011,
-                "schema 2.x day slice exceeds raw block bounds",
-            )
-        })?;
-    if payload_end > raw_block.len() {
-        return Err(format_violation(
-            HbpFormatErrorCode::HbpE011,
-            "schema 2.x day slice exceeds raw block bounds",
-        ));
-    }
+    // The directory bounds are checked before visiting any day. The
+    // block decoder verifies the actual output has that declared length.
+    let payload_end = raw_payload_offset + raw_payload_length;
     let payload = &raw_block[raw_payload_offset..payload_end];
     if crc32c(payload) != raw_payload_crc32c {
         return Err(format_violation(
@@ -592,7 +567,6 @@ mod native_source_tests {
             years: vec![],
             entries: vec![],
             payload_blocks: vec![],
-            raw_payload_blocks: vec![],
         };
         let header = PayloadHeader {
             sim_year_index: 1,

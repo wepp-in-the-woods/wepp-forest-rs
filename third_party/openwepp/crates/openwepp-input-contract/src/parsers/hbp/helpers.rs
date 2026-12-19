@@ -75,12 +75,17 @@ pub(super) fn decode_zlib_block(
     source: &[u8],
     expected_raw_length: usize,
 ) -> Result<Vec<u8>, HbpParseError> {
-    let mut decoder = ZlibDecoder::new(source);
+    let decoder = ZlibDecoder::new(source);
     let mut raw = Vec::new();
     use std::io::Read;
-    decoder.read_to_end(&mut raw).map_err(|_| {
-        format_violation(HbpFormatErrorCode::HbpE011, "schema 2.x zlib decode failed")
-    })?;
+    // A single extra byte detects overrun without expanding the rest of
+    // a malformed stream. Never reserve an unverified raw length up front.
+    decoder
+        .take(expected_raw_length as u64 + 1)
+        .read_to_end(&mut raw)
+        .map_err(|_| {
+            format_violation(HbpFormatErrorCode::HbpE011, "schema 2.x zlib decode failed")
+        })?;
     if raw.len() != expected_raw_length {
         return Err(format_violation(
             HbpFormatErrorCode::HbpE011,
@@ -109,9 +114,12 @@ pub(super) fn scaled_i64_to_f64(value: i64) -> Result<f64, HbpParseError> {
 }
 
 pub(super) fn key_in_year_table(entry: &DirectoryEntry, years: &[YearEntry]) -> bool {
-    years.iter().any(|year| {
-        entry.sim_year_index == year.sim_year_index
-            && entry.calendar_year == year.calendar_year
+    // validate_year_table already established ordered, one-based indices.
+    let Some(index) = entry.sim_year_index.checked_sub(1) else {
+        return false;
+    };
+    years.get(index as usize).is_some_and(|year| {
+        entry.calendar_year == year.calendar_year
             && entry.julian_day >= year.first_julian_day
             && entry.julian_day <= year.last_julian_day
     })
@@ -183,8 +191,34 @@ pub(super) fn validate_year_table(
                 ));
             }
         }
-        expected_record_count += u32::from(year.days_in_year);
+        expected_record_count = expected_record_count
+            .checked_add(u32::from(year.days_in_year))
+            .ok_or_else(|| {
+                format_violation(HbpFormatErrorCode::HbpE008, "year table day count overflow")
+            })?;
     }
 
     Ok(expected_record_count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use flate2::{Compression, write::ZlibEncoder};
+    use std::io::Write;
+
+    #[test]
+    fn decoded_block_length_must_be_exact() {
+        let mut encoder = ZlibEncoder::new(Vec::new(), Compression::fast());
+        let bytes = vec![0; 65536];
+        encoder.write_all(&bytes).unwrap();
+        let compressed = encoder.finish().unwrap();
+        assert_eq!(decode_zlib_block(&compressed, bytes.len()).unwrap(), bytes);
+        for expected in [1, bytes.len() - 1, bytes.len() + 1, u32::MAX as usize] {
+            let error = decode_zlib_block(&compressed, expected).unwrap_err();
+            assert!(matches!(error, HbpParseError::FormatViolation {
+                code: HbpFormatErrorCode::HbpE011, detail
+            } if detail == "schema 2.x zlib decoded length mismatch"));
+        }
+    }
 }

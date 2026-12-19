@@ -4,14 +4,17 @@
 
 [Specification](../../requirements/hbp-read-ahead.md) · [Implementation plan](prompts/active/implementation.md) · [Tracker](tracker.md) · [Review dispositions](review.md) · [Annual measurements](annual.csv)
 
-The [sparse storage trial](feasibility.md) recovered every packed day,
-weight and interval array on the 46-year archive. The largest year's
-compressed and packed data fell from 477.26 to 271.40 MiB. The production
-reader is unchanged.
+The [sparse layout](feasibility.md) and [annual validation trial](annual-scan.md)
+reproduced the packed 46-year archive. The eight-worker probe peaked at
+44.8 MiB without retaining any years. The 50,000-hill storage screen
+rejected 1,024 MiB. Its third year alone needs at least 3,235 MiB.
+The watershed command still uses its original pass store.
 
-**Next action** — Measure the validation and transient workspace under
-bounded annual decoding, then verify [admission](../../requirements/hbp-read-ahead.md#admission-before-routing)
-on independent nominal and extreme decks. Check the reported retry amount.
+**Next action** — Account for retained validation evidence and peak
+workspace. Test [admission](../../requirements/hbp-read-ahead.md#admission-before-routing)
+and retry with the exact reported budget. Measure the
+[largest local network](annual-scan.md#largest-local-watershed) when
+the complete interval passes are available.
 
 ## Why this work
 
@@ -65,16 +68,17 @@ and 47,943,965,964 bytes respectively).
 
 From the Rust checkout, use a fresh target directory to select a single
 input-contract library. The original HBP files stay read-only. The probe
-is a manual inventory tool and uses the full current parser one hill at a time.
+uses the annual parser with eight workers. Omit the dimensions for the
+original control or supply hill count, first year and year count.
 
     pkg=docs/work-packages/20261219_hbp_read_ahead
     work=$(mktemp -d)
     cargo build --release --locked --target-dir "$work/target" --bin wepp-forest-rs
     deps="$work/target/release/deps"
-    set -- "$deps"/libwepp_forest_input_contract-*.rlib
-    test "$#" -eq 1 && test -f "$1" || exit 1
+    set -- "$deps"/libwepp_forest_input_contract-*.rlib "$deps"/librayon-*.rlib
+    test "$#" -eq 2 && test -f "$1" && test -f "$2" || exit 1
     rustc --edition 2024 -O "$pkg/annual.rs" -L "dependency=$deps" \
-        --extern "wepp_forest_input_contract=$1" -o "$work/annual"
+        --extern "wepp_forest_input_contract=$1" --extern "rayon=$2" -o "$work/annual"
     "$work/annual" /wc1/runs/ex/extensional-deepness/wepp/output > "$work/annual.csv"
     cmp "$pkg/annual.csv" "$work/annual.csv"
 
@@ -83,6 +87,7 @@ is a manual inventory tool and uses the full current parser one hill at a time.
 | Case | Exercise | Evidence needed |
 | --- | --- | --- |
 | Nominal, 1–1,000 hills | Short connected case, 1,000-hill 46-year case and independent catchments with contrasting event densities | Verify omission matches explicit 1,024 MiB. Compare startup, wall time and memory with 512 MiB locally and on NFS |
+| Large local, 24,218 hills and 10,255 channels | [Real 403-reach path](annual-scan.md#largest-local-watershed), 2001–2010 | Verify actual HBP generation and budget, then compare scheduling, routing and reports |
 | Medium, 1,740 hills and 723 channels | Original 46-year archive with 1 and multiple years resident, then all compressed blocks resident | Exact [archive hashes](../20261219_extensional_routing/full-archive.sha256), terminal stocks, read counts and peak bytes |
 | Extreme, 50,000 hills and 20,000 channels | Heterogeneous multi-year 2.2 inputs, synchronized wet dates, dry years and distinct reach depths | Early rejection at an insufficient budget, exact outputs at a sufficient budget and measured peak RSS |
 | Failure and recovery | Truncated or changed input, bad checksum, slow reader, cancellation, 511/512/513 MiB, a larger late year and retry | Deterministic errors, clean shutdown, preserved prior outputs and no pass scratch |

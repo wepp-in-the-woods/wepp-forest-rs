@@ -1,6 +1,8 @@
 # Sparse annual HBP storage trial
 
-**Stage 01 · 19 December 2026 · Rust control `267e1fd`**
+**Stage 01a · 19 December 2026 · Rust control `267e1fd`**
+
+The [follow-up trial](annual-scan.md) covers annual validation and independent decks.
 
 The [review](review.md#sizing-cross-check) proposed moving event-only
 fields out of daily rows. The [manual probe](sparse.rs) tested the layout

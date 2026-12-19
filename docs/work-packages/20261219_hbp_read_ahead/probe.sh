@@ -11,10 +11,13 @@ cat > "$work/main.rs" <<'RS'
 mod channel {pub use wepp_forest_rs::runfile::SedimentMode;}
 mod pass_boundary;
 mod pass_store;
+#[cfg(not(scale))]
 fn main() { pass_store::sparse::run(); }
+#[cfg(scale)]
+fn main() { pass_store::sparse::scale::run(); }
 RS
 args=()
-for name in wepp_forest_rs wepp_forest_input_contract zerocopy rayon tempfile; do
+for name in wepp_forest_rs wepp_forest_input_contract zerocopy rayon tempfile sha2; do
     files=("$deps"/lib"$name"-*.rlib)
     if [[ ${#files[@]} != 1 || ! -f ${files[0]} ]]; then
         echo "Expected one $name rlib in $deps. Use a fresh release target." >&2
@@ -22,5 +25,18 @@ for name in wepp_forest_rs wepp_forest_input_contract zerocopy rayon tempfile; d
     fi
     args+=(--extern "${name/wepp_forest_input_contract/openwepp_input_contract}=${files[0]}")
 done
+case ${3:-eager} in
+    scale)
+        cp "$pkg/scale.rs" "$work"
+        echo '#[path = "scale.rs"] pub mod scale;' >> "$work/sparse.rs"
+        args+=(--cfg scale)
+        lib=("$deps"/libcrc32c-*.rlib)
+        [[ ${#lib[@]} == 1 ]]
+        args+=(--extern "crc32c=${lib[0]}")
+        ;;
+    annual) args+=(--cfg annual) ;;
+    eager) ;;
+    *) exit 2 ;;
+esac
 rustc --edition 2024 -O -A dead_code "$work/main.rs" -L "dependency=$deps" "${args[@]}" -o "$work/sparse"
 cp "$work/sparse" "${2:?supply a probe output path}"

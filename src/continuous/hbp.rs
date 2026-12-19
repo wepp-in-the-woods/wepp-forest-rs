@@ -526,6 +526,35 @@ mod tests {
     ) -> Vec<openwepp_input_contract::parsers::hbp::HbpLatestEventState> {
         use openwepp_input_contract::parsers::hbp;
         let mut writer = Writer::new(forest, hourly);
+        append_year(&mut writer, 2000, pulses, hourly, forest, edit);
+        let buf = finish_fixture(writer);
+        let mut days = Vec::new();
+        let layout = if forest {
+            hbp::EventLayout::ForestSources
+        } else {
+            hbp::EventLayout::HourlySurfaces
+        };
+        hbp::visit_hbp_days_with_event_layout(
+            &buf,
+            std::path::Path::new("H1.hbp"),
+            hbp::HbpParseOptions {
+                expected_hillslope_id: Some(1),
+            },
+            layout,
+            |d| days.push(d),
+        )
+        .unwrap();
+        days
+    }
+
+    fn append_year(
+        writer: &mut Writer,
+        year: i32,
+        pulses: &[(f32, f32, f32, usize, usize)],
+        hourly: bool,
+        forest: bool,
+        edit: impl Fn(&mut Record),
+    ) {
         // One OFE, ten layer slots. The synthetic pass has no stock changes.
         let mut state = Vec::new();
         for &(id, repr, unit, rank, _) in REGISTRY {
@@ -574,7 +603,7 @@ mod tests {
                     duration: 3600. * count as f32,
                     ..Default::default()
                 },
-                year: 2000,
+                year,
                 day: day as u16,
                 runoff_m: depth,
                 tile_volume: tile,
@@ -590,6 +619,9 @@ mod tests {
             }
             writer.append(&record, &state, 2000, day as u16).unwrap();
         }
+    }
+
+    fn finish_fixture(writer: Writer) -> Vec<u8> {
         let mut buf = Vec::new();
         writer
             .finish(
@@ -604,23 +636,117 @@ mod tests {
                 &[],
             )
             .unwrap();
-        let mut days = Vec::new();
-        let layout = if forest {
-            hbp::EventLayout::ForestSources
-        } else {
-            hbp::EventLayout::HourlySurfaces
-        };
-        hbp::visit_hbp_days_with_event_layout(
-            &buf,
-            std::path::Path::new("H1.hbp"),
-            hbp::HbpParseOptions {
-                expected_hillslope_id: Some(1),
-            },
-            layout,
-            |d| days.push(d),
-        )
-        .unwrap();
-        days
+        buf
+    }
+
+    #[test]
+    fn staged_years_preserve_dry_to_wet_profile_and_padding() {
+        use openwepp_input_contract::parsers::hbp::*;
+        for (hourly, forest) in [(false, false), (true, false), (false, true)] {
+            let mut writer = Writer::new(forest, hourly);
+            append_year(&mut writer, 2000, &[], hourly, forest, |_| {});
+            append_year(
+                &mut writer,
+                2001,
+                &[(1., 0.01, 0., 23, 1)],
+                hourly,
+                forest,
+                |_| {},
+            );
+            let bytes = finish_fixture(writer);
+            let path = std::path::Path::new("H1.hbp");
+            let layout = if forest {
+                EventLayout::ForestSources
+            } else {
+                EventLayout::HourlySurfaces
+            };
+            let mut eager = Vec::new();
+            let expected = visit_hbp_days_with_event_layout(
+                &bytes,
+                path,
+                HbpParseOptions::strict(),
+                layout,
+                |d| eager.push(d),
+            )
+            .unwrap();
+            let mut staged = Vec::new();
+            let actual = scan_hbp_years(&bytes, path, HbpParseOptions::strict(), layout, |year| {
+                assert_eq!(year.area_m2, expected.area_m2);
+                assert_eq!(
+                    year.block,
+                    Some(&expected.payload_blocks[staged.len() / 366])
+                );
+                assert_eq!(year.days.len(), 366);
+                staged.extend(year.days);
+            })
+            .unwrap();
+            assert_eq!(actual, expected);
+            assert_eq!(staged, eager);
+        }
+    }
+
+    #[test]
+    fn invalid_year_ranges_never_reach_either_visitor() {
+        use openwepp_input_contract::parsers::hbp::*;
+        let path = std::path::Path::new("H1.hbp");
+        // The writer seals the modified directory with valid CRCs.
+        for (field, value, detail) in [
+            (11, 1, "block id is out of range"),
+            (17, 1, "without gaps"),
+            (29 + 17, 0, "overlap in raw block"),
+            (21, u32::MAX, "exceeds raw block bounds"),
+        ] {
+            let mut writer = Writer::new(false, true);
+            append_year(&mut writer, 2000, &[], true, false, |_| {});
+            writer.directory[field..field + 4].copy_from_slice(&value.to_le_bytes());
+            let bytes = finish_fixture(writer);
+            let options = HbpParseOptions::strict();
+            let error =
+                visit_hbp_days(&bytes, path, options, |_| panic!("invalid day")).unwrap_err();
+            let staged = scan_hbp_years(&bytes, path, options, EventLayout::HourlySurfaces, |_| {
+                panic!("invalid year")
+            })
+            .unwrap_err();
+            assert_eq!(error.to_string(), staged.to_string());
+            assert_eq!(error.contract_error_id(), "HBP-E-011");
+            assert!(error.to_string().contains(detail), "{error}");
+        }
+    }
+
+    #[test]
+    fn later_block_errors_precede_bad_days_and_wrong_id() {
+        use openwepp_input_contract::parsers::hbp::*;
+        let path = std::path::Path::new("H1.hbp");
+        for corrupt_first_day in [false, true] {
+            let mut writer = Writer::new(false, true);
+            for year in [2000, 2001] {
+                append_year(&mut writer, year, &[], true, false, |_| {});
+            }
+            if corrupt_first_day {
+                // Last four bytes of the first directory record are the day CRC.
+                writer.directory[28] ^= 1;
+            }
+            writer.blocks[1].2 ^= 1; // wrong raw CRC, valid table and file CRCs
+            let bytes = finish_fixture(writer);
+            for id in [1, 2] {
+                let options = HbpParseOptions {
+                    expected_hillslope_id: Some(id),
+                };
+                let eager =
+                    visit_hbp_days(&bytes, path, options, |_| panic!("premature day")).unwrap_err();
+                let mut staged = 0;
+                let error =
+                    scan_hbp_years(&bytes, path, options, EventLayout::HourlySurfaces, |_| {
+                        staged += 1
+                    })
+                    .unwrap_err();
+                assert_eq!(staged, usize::from(id == 1 && !corrupt_first_day));
+                assert_eq!(error.to_string(), eager.to_string());
+                assert!(matches!(error, HbpParseError::FormatViolation {
+                        code: HbpFormatErrorCode::HbpE012, detail
+                    } if detail == "schema 2.x raw block crc mismatch"));
+            }
+        }
     }
 
     #[test]

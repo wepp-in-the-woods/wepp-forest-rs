@@ -2,6 +2,7 @@
 // pass_store.rs to exercise the original private packer without changing it.
 use super::*;
 use openwepp_input_contract::parsers::hbp;
+use sha2::{Digest, Sha256};
 use std::{env, fs, path::PathBuf};
 
 struct Base {
@@ -61,6 +62,7 @@ const FIRST: i32 = 1980;
 #[derive(Default, Clone, Copy)]
 struct Count {
     compressed: usize,
+    raw: usize,
     dense: usize,
     sparse: usize,
     days: usize,
@@ -72,119 +74,166 @@ fn hill(
     id: u32,
     calendar: &[(i32, u16)],
     keep: std::ops::Range<i32>,
-) -> ([Count; YEARS], Vec<Year>) {
+) -> ([Count; YEARS], Vec<Year>, [u8; 32], usize) {
     let path = root.join(format!("H{id}.hbp"));
     let bytes = fs::read(&path).unwrap();
-    let mut days = Vec::new();
-    let meta = hbp::visit_hbp_days(
-        &bytes,
-        &path,
-        hbp::HbpParseOptions {
-            expected_hillslope_id: Some(id),
-        },
-        |r| days.push(r),
-    )
-    .unwrap();
+    let mut counts = [Count::default(); YEARS];
+    let mut retained = Vec::with_capacity(keep.len());
+    let mut digest = Sha256::new();
+    digest.update(id.to_le_bytes());
+    let options = hbp::HbpParseOptions {
+        expected_hillslope_id: Some(id),
+    };
+    let mut consumed = 0;
+    let mut check = |shard: Shard, dates: &[(i32, u16)], blocks: &[hbp::HbpPayloadBlock]| {
+        let (_, rows, weights, arrivals) = pack(shard, dates, SedimentMode::Hourly).unwrap();
+        let mut start = 0;
+        let mut wet = 0;
+        for block in blocks {
+            let j = consumed;
+            consumed += 1;
+            assert_eq!(block.sim_year_index as usize, j + 1);
+            let year = FIRST + j as i32;
+            let end = start + usize::from(length(year));
+            let count = arrivals[wet..].partition_point(|(i, _)| *i < end);
+            let offset = block.stored_block_offset_bytes as usize;
+            let len = block.stored_block_length_bytes as usize;
+            let mut y = Year {
+                daily: Vec::with_capacity(end - start),
+                wet: Vec::with_capacity(count),
+                compressed: bytes[offset..offset + len].to_vec(),
+            };
+            for i in start..end {
+                let d = rows[i];
+                digest.update(d.as_bytes());
+                digest.update(weights[i].as_bytes());
+                let event = if let Some((_, a)) = arrivals.get(wet).filter(|(k, _)| *k == i) {
+                    digest.update(((i - start) as u32).to_le_bytes());
+                    digest.update(a.as_bytes());
+                    wet += 1;
+                    y.wet.push(Event {
+                        classes: d.classes,
+                        duration: d.duration,
+                        peak: d.peak,
+                        hours: d.hours,
+                        timing: d.timing.values,
+                        weights: weights[i],
+                        arrivals: **a,
+                    });
+                    std::num::NonZeroUsize::new(y.wet.len())
+                } else {
+                    None
+                };
+                y.daily.push(Base {
+                    loss: d.loss,
+                    lateral: d.lateral,
+                    kind: d.timing.kind,
+                    event,
+                });
+            }
+            let mut k = wet - count;
+            for i in start..end {
+                let (d, w, a) = y.get(i - start);
+                assert_eq!(d.as_bytes(), rows[i].as_bytes(), "day hill={id} index={i}");
+                assert_eq!(
+                    w.as_bytes(),
+                    weights[i].as_bytes(),
+                    "weights hill={id} index={i}"
+                );
+                if let Some(a) = a {
+                    assert_eq!(arrivals[k].0, i);
+                    assert!(
+                        a.as_bytes() == arrivals[k].1.as_bytes(),
+                        "arrivals hill={id} index={i}"
+                    );
+                    k += 1;
+                }
+            }
+            assert_eq!(k, wet);
+            counts[j] = Count {
+                compressed: len,
+                raw: block.raw_block_length_bytes as usize,
+                days: end - start,
+                events: count,
+                sparse: y.bytes(),
+                dense: len
+                    + (end - start) * (size_of::<Day>() + size_of::<[f64; 24]>())
+                    + count * size_of::<Arrivals>(),
+            };
+            if keep.contains(&year) {
+                retained.push(y);
+            }
+            start = end;
+        }
+        assert_eq!((start, wet), (dates.len(), arrivals.len()));
+    };
+    #[cfg(annual)]
+    let meta = {
+        let mut offset = 0;
+        hbp::scan_hbp_years(
+            &bytes,
+            &path,
+            options,
+            hbp::EventLayout::HourlySurfaces,
+            |year| {
+                let mut days = year.days;
+                let block = year.block.unwrap();
+                let len = length(FIRST + block.sim_year_index as i32 - 1) as usize;
+                assert_eq!(days.len(), 366);
+                days.truncate(len);
+                // This fixture has only 2.2 hourly surfaces. Verify after the scan.
+                check(
+                    Shard {
+                        days,
+                        minor: 2,
+                        panel: vec![],
+                        area_m2: year.area_m2 as f32,
+                        hourly_surfaces: true,
+                    },
+                    &calendar[offset..offset + len],
+                    std::slice::from_ref(block),
+                );
+                offset += len;
+            },
+        )
+        .unwrap()
+    };
+    #[cfg(not(annual))]
+    let meta = {
+        let mut days = Vec::new();
+        let meta = hbp::visit_hbp_days(&bytes, &path, options, |day| days.push(day)).unwrap();
+        days.retain(|r| {
+            let (year, day) = match r {
+                HbpLatestEventState::EventPayload(e) => (e.calendar_year, e.julian_day),
+                HbpLatestEventState::NoEvent(e) => (e.calendar_year, e.julian_day),
+            };
+            day <= length(year)
+        });
+        check(
+            Shard {
+                days,
+                minor: meta.schema_minor,
+                panel: meta.pollutants.clone(),
+                area_m2: meta.area_m2 as f32,
+                hourly_surfaces: meta.hourly_surfaces,
+            },
+            calendar,
+            &meta.payload_blocks,
+        );
+        meta
+    };
     assert_eq!(
         (
             meta.schema_major,
             meta.schema_minor,
             meta.begin_year,
-            meta.payload_blocks.len()
+            consumed
         ),
         (2, 2, FIRST, YEARS)
     );
-    // The parser validated common-year padding. Drop it before pack().
-    days.retain(|r| {
-        let (year, day) = match r {
-            HbpLatestEventState::EventPayload(e) => (e.calendar_year, e.julian_day),
-            HbpLatestEventState::NoEvent(e) => (e.calendar_year, e.julian_day),
-        };
-        day <= length(year)
-    });
-    let shard = Shard {
-        days,
-        minor: meta.schema_minor,
-        panel: meta.pollutants,
-        area_m2: meta.area_m2 as f32,
-        hourly_surfaces: meta.hourly_surfaces,
-    };
-    let (_, rows, weights, arrivals) = pack(shard, calendar, SedimentMode::Hourly).unwrap();
-    let mut counts = [Count::default(); YEARS];
-    let mut retained = Vec::with_capacity(keep.len());
-    let mut start = 0;
-    let mut wet = 0;
-    for (j, block) in meta.payload_blocks.iter().enumerate() {
-        assert_eq!(block.sim_year_index as usize, j + 1);
-        let year = FIRST + j as i32;
-        let end = start + usize::from(length(year));
-        let count = arrivals[wet..].partition_point(|(i, _)| *i < end);
-        let offset = block.stored_block_offset_bytes as usize;
-        let len = block.stored_block_length_bytes as usize;
-        let mut y = Year {
-            daily: Vec::with_capacity(end - start),
-            wet: Vec::with_capacity(count),
-            compressed: bytes[offset..offset + len].to_vec(),
-        };
-        for i in start..end {
-            let d = rows[i];
-            let event = if let Some((_, a)) = arrivals.get(wet).filter(|(k, _)| *k == i) {
-                wet += 1;
-                y.wet.push(Event {
-                    classes: d.classes,
-                    duration: d.duration,
-                    peak: d.peak,
-                    hours: d.hours,
-                    timing: d.timing.values,
-                    weights: weights[i],
-                    arrivals: **a,
-                });
-                std::num::NonZeroUsize::new(y.wet.len())
-            } else {
-                None
-            };
-            y.daily.push(Base {
-                loss: d.loss,
-                lateral: d.lateral,
-                kind: d.timing.kind,
-                event,
-            });
-        }
-        let mut k = wet - count;
-        for i in start..end {
-            let (d, w, a) = y.get(i - start);
-            assert_eq!(d.as_bytes(), rows[i].as_bytes(), "day hill={id} index={i}");
-            assert_eq!(
-                w.as_bytes(),
-                weights[i].as_bytes(),
-                "weights hill={id} index={i}"
-            );
-            if let Some(a) = a {
-                assert_eq!(arrivals[k].0, i);
-                assert!(
-                    a.as_bytes() == arrivals[k].1.as_bytes(),
-                    "arrivals hill={id} index={i}"
-                );
-                k += 1;
-            }
-        }
-        assert_eq!(k, wet);
-        counts[j] = Count {
-            compressed: len,
-            days: end - start,
-            events: count,
-            sparse: y.bytes(),
-            dense: len
-                + (end - start) * (size_of::<Day>() + size_of::<[f64; 24]>())
-                + count * size_of::<Arrivals>(),
-        };
-        if keep.contains(&year) {
-            retained.push(y);
-        }
-        start = end;
-    }
-    assert_eq!((start, wet), (calendar.len(), arrivals.len()));
-    (counts, retained)
+    assert!(meta.hourly_surfaces && meta.pollutants.is_empty());
+    digest.update((meta.area_m2 as f32).to_le_bytes());
+    (counts, retained, digest.finalize().into(), bytes.capacity())
 }
 
 fn length(year: i32) -> u16 {
@@ -218,10 +267,21 @@ pub fn run() {
     let calendar: Vec<_> = (FIRST..FIRST + YEARS as i32)
         .flat_map(|year| (1..=length(year)).map(move |day| (year, day)))
         .collect();
+    if let Some(id) = args.next() {
+        // Isolate the highest-demand hill for a serial heap measurement.
+        let id = id.into_string().unwrap().parse().unwrap();
+        let (_, _, hash, _) = hill(&root, id, &calendar, keep);
+        eprintln!("hill={id} packed={hash:02x?}");
+        return;
+    }
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(workers as usize)
         .build()
         .unwrap();
+    let mut digest = Sha256::new();
+    let mut max_file = (0, 0);
+    let mut max_raw = (0, 0, 0);
+    let mut max_events = (0, 0, 0);
     let mut total = [Count::default(); YEARS];
     let mut resident = Vec::with_capacity(keep.len() * 1740);
     eprintln!(
@@ -238,7 +298,13 @@ pub fn run() {
                 .map(|id| hill(&root, id as u32, &calendar, keep.clone()))
                 .collect::<Vec<_>>()
         });
-        for (id, (counts, held)) in (start..).zip(batch) {
+        for (id, (counts, held, hash, input)) in (start..).zip(batch) {
+            max_file = max_file.max((input, id));
+            for (j, c) in counts.iter().enumerate() {
+                max_raw = max_raw.max((c.raw, id, FIRST + j as i32));
+                max_events = max_events.max((c.events, id, FIRST + j as i32));
+            }
+            digest.update(hash);
             for (dest, c) in total.iter_mut().zip(counts) {
                 dest.compressed += c.compressed;
                 dest.dense += c.dense;
@@ -273,4 +339,13 @@ pub fn run() {
             }
         }
     }
+    eprintln!("max_file={max_file:?} max_raw={max_raw:?} max_events={max_events:?}");
+    eprintln!(
+        "directory={} year={} block={} day={}",
+        size_of::<hbp::HbpDirectoryEntry>(),
+        size_of::<hbp::HbpYearEntry>(),
+        size_of::<hbp::HbpPayloadBlock>(),
+        size_of::<HbpLatestEventState>()
+    );
+    eprintln!("packed_sha256={:x}", digest.finalize());
 }
