@@ -36,7 +36,7 @@ For the network-shape comparison, stage each size (3, 31, 127 reaches) with `pyt
 
 - The selected scheduler runs one worker loop per available worker up to the number of headwaters. It continues one newly ready task inline and hands others to Rayon. The overlap prototypes finished the sediment totals in deck order. The final version computes each total when the reach's last sediment block completes.
 - For the headwater order trials, deck uses the structure sequence. Selected sorts by decreasing number of downstream links. Short reverses that preference. Strahler uses the sum of downstream stream orders. The two trials ran in opposite sequences.
-- For the block count trials, change the compile-time BLOCKS constant and rebuild separately. The recorded sequence was 4, 8, 12, 2, 2, 12, 8, 4. Each block still contains a whole number of 600-second intervals. The unmodified branch uses four blocks.
+- For the block count trials, change the compile-time BLOCKS constant and rebuild separately. The recorded sequence was 4, 8, 12, 2, 2, 12, 8, 4. Each block still contains a whole number of 600-second intervals. The control at `02dab79` uses four blocks.
 - For occupancy, record a monotonic start and end timestamp around each water job, hydraulic preparation and block, indexed by reach and stage. Sort the endpoints for each day, increment at starts and decrement at ends. Sum time at each active count over all 366 dates. Count the time between job admission and the first start and between the last completion and return from routing as zero. Each reach's finalization is included in the last block in the selected implementation. Instrumented runs are excluded from scheduler.csv.
 
 ### Reconstruct and check channel dependencies
@@ -55,3 +55,15 @@ To compare the scheduler's emitted plan with the reconstructed structure, use a 
     python3 "$trials/topology.py" pw0.run.toml "$work/verified.csv" --trace "$work/trace"
 
 The diagnostic compares the task set, individual incoming links, prerequisite counts and starting headwater order. For comparison with the reference diagnostics, remove lines beginning with `TASK ` or `HEADS ` from the trace. To cross-check the terrain model, translate WEPP element IDs with channels.parquet and hillslopes.parquet, compare all slots to structure.json, and compare each parent set to network.txt and the inflow IDs in dem/wbt/netw.tsv. The terrain files are used only in this independent audit.
+
+## Ten-minute target
+
+[Measurements in execution order](ten-minute.csv) use the staged 1980 pilot, Rust 1.92.0 release profile, 16 workers pinned to CPUs 0–15 on Forest. Use empty output directories and compare the whole interchange directory and stderr after each run. The host was shared and some builds ran on other cores. Read small wall-time differences together with user CPU and hardware counters.
+
+Use `02dab79` for base. For inline, add `#[inline(always)]` to Exchange::check in src/channel_interval.rs. For cached, apply cache8.patch to base. Combine them for both. For floor, also apply the change to Inventory::accept in src/channel_r3.rs from this revision. For split, change BLOCKS from 4 to 8 in src/channel_pipeline.rs on top of floor. Branch is the integrated release build. Rebuild and save each distinct executable. The first eight trials and the next four use reversed orders within each group.
+
+    perf stat -o COUNTERS -e cycles:u,instructions:u,fp_assist.any:u,fp_assist.simd_input:u,fp_assist.simd_output:u -- /usr/bin/time -f '%e %U %S %M' -o TIME taskset -c 0-15 BINARY watershed pw0.run.toml OUTPUT --threads 16
+
+The assist events are specific to this processor. For cycle sampling, use `perf record -F 131 -e cycles:u --call-graph dwarf,8192` on a separate pilot. For inclusive shares, sum sample periods once for each stack containing a given routine. For self shares, use `perf report --stdio --no-children -g none`.
+
+For the eight-block audit, apply task-trace.patch to this revision in a separate checkout. Follow the trace procedure above with `--blocks 8` on topology.py. The default of four keeps the earlier control reproducible. To bound the schedule at measured costs, collect the start and end of each task as in the occupancy trace. In topological order add each duration to the largest accumulated cost of its direct predecessors, using zero for a headwater. The largest result is that day's dependency span. Compare it with total task duration divided by 16, then sum the daily maxima.

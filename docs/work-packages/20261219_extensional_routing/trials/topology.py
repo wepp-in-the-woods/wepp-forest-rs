@@ -49,7 +49,7 @@ def reconstruct(deck):
     return hills, nodes
 
 
-def check_trace(trace, hills, nodes):
+def check_trace(trace, hills, nodes, blocks):
     tasks = {}
     starts = []
     for line in trace.read_text().splitlines():
@@ -59,7 +59,7 @@ def check_trace(trace, hills, nodes):
             _, task, index, name, block, count, successors = line.split(" ", 6)
             key = (hills + 1 + int(index), name, int(block))
             tasks[int(task)] = (key, int(count), json.loads(successors))
-    stages = [("water", 0), ("hydraulics", 0)] + [("sediment", b) for b in range(1, 5)]
+    stages = [("water", 0), ("hydraulics", 0)] + [("sediment", b) for b in range(1, blocks + 1)]
     expected = {(i, *stage) for i in nodes for stage in stages}
     if len(tasks) != len(expected) or {value[0] for value in tasks.values()} != expected:
         raise ValueError("Scheduler task set differs from the structure")
@@ -87,10 +87,12 @@ def main():
     parser.add_argument("deck", type=Path)
     parser.add_argument("output", type=Path, help="New CSV file")
     parser.add_argument("--trace", type=Path, help="stderr from the task trace patch")
+    parser.add_argument("--blocks", type=int, choices=(4, 8), default=4,
+                        help="Expected sediment blocks per reach in the trace (default 4)")
     args = parser.parse_args()
     hills, nodes = reconstruct(args.deck)
     if args.trace:
-        check_trace(args.trace, hills, nodes)
+        check_trace(args.trace, hills, nodes, args.blocks)
     longest = max(n["depth"] for n in nodes.values())
     with args.output.open("x", newline="") as stream:
         writer = csv.writer(stream)

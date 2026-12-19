@@ -14,9 +14,10 @@ exchanges over five particle classes.
 | Archived RQ watershed job, released 1.3.0 | 44m26.32s | unrecorded | unrecorded |
 | Native replay, whole-reach scheduling and shared inputs | 27m05.87s | 7.61 | 1,649 |
 | Native replay, six-hour blocks in waves | 16m56.50s | 9.95 | 1,616 |
-| Native replay, combined dependency graph | **13m01.99s** | **11.00** | **1,601** |
+| Native replay, combined dependency graph | 13m01.99s | 11.00 | 1,601 |
+| Native replay, exact flow reuse, balance checks and eight blocks | **9m39.54s** | **10.78** | **1,614** |
 
-All three native runs used the original 46-year inputs and private output on the same network filesystem. The block scheduler reduced native elapsed time by 37.5% against the whole-reach revision. The archived RQ time includes wrapper verification and publication. All 13 routed Parquet files from all three replays matched the original production generation by SHA-256. The manifest matched byte for byte. All three native runs emitted identical 716,694 bytes of terminal stock diagnostics (SHA-256 `33932fc41c09ef6284247dc33c8b8a8c27088a88c993bcb66f5cbb2d25938781`).
+All four native runs used the original 46-year inputs and private output on the same network filesystem. The six-hour wave scheduler reduced native elapsed time by 37.5% against the whole-reach revision. The eight-block build saved 25.9% against the four-block dependency graph. The archived RQ time includes wrapper verification and publication. All 13 routed Parquet files from all four replays matched the original production generation by SHA-256. The manifest matched byte for byte. All four native runs emitted identical 716,694 bytes of terminal stock diagnostics (SHA-256 `33932fc41c09ef6284247dc33c8b8a8c27088a88c993bcb66f5cbb2d25938781`).
 
 The first wave-scheduler binary and independent branch rebuild were identical (SHA-256 `fd2a6fcc1ae9e7674b9e0c1f115965be107eb91c83695e8da07535e32fee1978`). Workspace tests passed (595 Rust tests, four ignored, 44 Python tests). The pollutant confluence also produced identical particulate and outlet tables at one and three workers. The performance runs were on a shared dual-socket Intel Xeon E5-2697 v2 host. The branch is local to this investigation.
 
@@ -223,11 +224,11 @@ The audit reconstructed 723 reaches and 722 links. Every hill connects exactly o
 
 WEPP 1741 and 1742 share the maximum path length of 97 reaches. They enter 1743. The path first reaches order 3 at 1754, order 4 at 1788 and order 5 at 2278. The last 48 reaches on this path all have order 5. Ordering by Strahler value alone leaves their dependencies unresolved. Every headwater has order 1, and its distance to the outlet ranges from 1 to 96 links. In this deck the original headwater sequence already equals the entire longest-path-first sequence.
 
-A diagnostic build emitted the actual plan for comparison. Each reach has six tasks (water, hydraulic preparation and four blocks) and five local dependencies. Each channel link contributes one water dependency and four sediment dependencies. All 4,338 tasks, 7,225 edges, prerequisite counts and 364 starting jobs matched the independent reconstruction. The scheduler derives the graph once from the structure via the existing parser. It requires no terrain sidecars.
+A diagnostic build emitted the four-block plan for comparison. Each reach has six tasks (water, hydraulic preparation and four blocks) and five local dependencies. Each channel link contributes one water dependency and four sediment dependencies. All 4,338 tasks, 7,225 edges, prerequisite counts and 364 starting jobs matched the independent reconstruction. The scheduler derives the graph once from the structure via the existing parser. It requires no terrain sidecars.
 
 ### How the scheduler uses the network
 
-Workers claim headwaters in descending downstream distance. The last completed prerequisite releases each task exactly once. A worker continues directly to a ready downstream task and makes additional ready tasks available to other workers in the same Rayon pool. Each reach completes its daily sediment accounting after its fourth block. Completed water and sediment exports are immutable. Daily output and pollutant processing start after the pool joins.
+Workers claim headwaters in descending downstream distance. The last completed prerequisite releases each task exactly once. A worker continues directly to a ready downstream task and makes additional ready tasks available to other workers in the same Rayon pool. Each reach completes its daily sediment accounting after its last block. Completed water and sediment exports are immutable. Daily output and pollutant processing start after the pool joins.
 
 The first-year 16-worker control at `0e8eb5a` took 21.26 and 20.42 seconds. The selected build took 15.14 seconds (170.36 user and 1.57 system seconds). Its 359,576 KiB peak resident memory compares with 382,564 and 381,012 KiB in the controls. Isolating readiness within the sediment stage took 20.17 seconds. Overlapping stages gave the largest benefit.
 
@@ -242,3 +243,60 @@ The workspace passed 596 Rust tests (four ignored) and 44 Python tests. The adde
 [Reconstruction and benchmark instructions](trials/README.md#second-pass-on-the-scheduler) accompany the [raw timings](trials/scheduler.csv). The headwater order and block count trials ran concurrently with the full replay. Longest-path-first produced exactly the same 364 starting IDs in the same sequence as deck order, yet their wall times differed by up to two seconds in this series. The Strahler-weighted variant had 14 of the first 16 heads in common with the selected order and took 18.27 and 20.31 seconds. The ordering trials give no clear reason to add a stream-order cost model. A shared priority heap took 14.88 seconds in the first series with 176.55 seconds of CPU time, close to the selected implementation with 171.93 CPU seconds. The simpler work-stealing design avoids a global queue lock.
 
 Eight blocks used 12.12–12.36 average cores and took 15.83–17.38 seconds, compared with 11.10–11.30 cores and 17.12–18.09 seconds for four in the same series. Twelve blocks showed similar occupancy to eight. Two blocks took 20.71–22.45 seconds. This investigation retains four for the complete replay to isolate the impact of scheduling. More blocks remain a throughput option on long chains. They increase task count and add synchronization, with a small first-year wall-time gain here compared with the benefit of overlapping phases.
+
+## Third pass targeting ten minutes
+
+The target is 600 seconds for the 46-year native run with 16 workers, original pass files and output on the same network filesystem. Include input validation, scratch I/O, routing, report generation and exit. RQ verification and publication have separate costs. Require all 13 Parquet files, the manifest and terminal diagnostics to match the previous full replay byte for byte.
+
+### Progress
+
+- [x] Profile the combined four-block scheduler at `02dab79` and measure the critical path from its actual dependencies.
+- [x] Separate the effects of hydraulic reuse, balance checks and smaller blocks on the 1980 pilot.
+- [x] Check cache eviction, neighboring flows, both sides of the roundoff floor, ordinary relative roundoff and nonfinite inputs.
+- [x] Compare the eight-block task graph to the structure and verify the complete 46-year run.
+
+### Surprises and discoveries
+
+On the 1980 control, inclusive samples attributed 48.55% of user cycles to interval advancement, 32.25% to sediment-day preparation and 11.13% to water routing. R3 exchange accounted for 30.92% and normal depth for 15.77% across their callers. These nested costs overlap. The two balance routines alone took 7.25% and 6.73% of self cycles. The Xeon recorded 366 million floating-point assists in one year.
+
+A separate trace timed every task over the 366 dates. The four-block routing windows totaled 12.324 s. Their 162.825 task-seconds included 20.668 for water, 56.767 for hydraulic preparation and 85.389 for sediment and finalization. The longest dependency chains summed to 5.528 s. Summing the larger of each day's longest chain and its task time divided by 16 gives an optimistic 10.198 s. The difference of 2.126 s limits the benefit of scheduling alone at those observed task costs. Timings include preemption. The bound excludes serial work outside the scheduler and assumes free dispatch.
+
+A separate instrumented control opened all 46 years on the network filesystem. Of the 73.37 s in PassStore::open, parallel shard loading, validation and packing took 22.07 s and the serial storage loop took 50.97 s. The latter includes scratch writes and per-shard checks. Its 741-day windows and 297,671 surface events generated about 14.2 GB of temporary data. In the first 1,096 days, loading passes took 0.75 s, hill fluxes 0.19 s, the routing pool 42.40 s and downstream reporting 4.25 s. This probe stopped after three years, before normal finalization. These numbers describe the probe only.
+
+### Decision log
+
+- Inline the class balance check so the single-step caller can fold the subnormal floor at compile time. The daily count still depends on the number of parents. Keep its error handling and tolerance.
+- For the origin balance compare the absolute error against both the original relative term and the floor. For nonnegative binary64 values up to 32 spacings from zero, the bit pattern equals the number of spacings. Multiplication by 32 is monotone, so distributing it over the maximum preserves the test. Keep the original order of the epsilon multiplication, finite checks and commit after every class passes. This avoids a subnormal multiply when both masses are zero.
+- Cache the eight most recent mean discharges by exact f32 bits within one reach-day. Hydraulic inputs are fixed there. A miss appends a calculation and eviction only drops a lookup key. Each interval keeps its original slot, including errors. Each positive-flow interval still advances the state twice. No approximation, unsafe code or hardware-specific build is required.
+- Use eight chronological 18-interval blocks. The cache and balance changes recover more CPU time than the scheduling change. Shorter blocks improve overlap at a small CPU cost. Keep the same headwater priority and dependencies.
+
+### Outcomes and retrospective
+
+[Paired pilot measurements](trials/ten-minute.csv) used the same 1980 inputs and 16 physical cores. Every variant matched every interchange file and the terminal diagnostics. See [reproduction](trials/README.md#ten-minute-target).
+
+| Change from the four-block control | Elapsed s | User CPU s | Floating-point assists, millions |
+| --- | ---: | ---: | ---: |
+| Control | 14.79–16.16 | 168.33–173.52 | 366.1 |
+| Inline class check | 13.60–14.81 | 156.55–159.28 | 174.5 |
+| Cache eight flows | 13.92–14.54 | 152.56–154.20 | 366.1 |
+| Both | 13.21–13.42 | 141.53–144.00 | 174.5 |
+| Both and equivalent origin floor | 11.78–12.19 | 130.44–130.48 | 12.5 |
+| All three with eight blocks | 11.36–11.75 | 132.63–133.11 | 12.5 |
+
+The release build from this worktree repeated the pilot in 11.59 s with 133.02 user and 2.30 system seconds. The two added regressions passed in the workspace suite (598 passed, four ignored), including the existing pollutant and multithreaded confluence comparisons. All 44 Python tests passed.
+
+The task trace from `3b8b329` matched all 7,230 tasks, 13,005 dependencies and the headwater order reconstructed from the structure. Both the four- and eight-block audits produced the same channel CSV. Each of the 723 reaches now has nine local dependencies and each of the 722 links carries one water and eight sediment dependencies.
+
+The complete native execution took **579.54 s**, 20.46 s inside the target and 202.45 s (25.9%) faster than the previous full replay. CPU time fell 27.4% to 6,173.69 user and 72.64 system seconds. Peak RSS was 1,652,356 KiB. Across the whole process the mean was 10.78 cores, down from 11.00. Between loading windows 3 and 23 the process averaged 11.68 cores, including reporting. Reducing CPU work was the main gain. Each full replay was a single measurement on shared Forest. Tests and a rebuild on two cores overlapped parts of this one. Allow for run-to-run variation.
+
+The release binary under `pass3/branch` had SHA-256 `31dd1f40ee63aff24a4b8ec72b3c2f71f2effeff1f98a8d187f54881c404e3c7`. The rebuild after adding tests and correcting a comment had identical loaded bytes apart from the ELF section-table offset and build ID. Both .text sections hashed to `7745e6ba37d37c8aeab5e4b1b9161b9965e788ffceea71c5b66cd0a925f88b82`. The private `ten/interchange` directory contained exactly the 14 expected files with the archived hashes. All 716,694 bytes of stock diagnostics matched. This is a native replay on the investigation branch. RQ timing and deployment remain separate.
+
+### Remaining opportunities
+
+A fresh 1980 cycle profile of the timed executable (18,057 samples, none lost) places 40.74% of user cycles in interval advancement, including 31.96% in R3 exchange. Sediment preparation accounts for 27.46% and water routing 13.49%. Normal depth across callers accounts for 14.21%. The origin acceptance routine is down to 1.68%. The profile reproduced the pilot products and diagnostics.
+
+1. For further CPU work, measure the two exchange substeps separately, especially the five-class split, retention and release loops. The exchange routine alone has 21.73% self cycles. Preserve source attribution, chronological state and both substeps.
+2. For elapsed time, compare local and network scratch on the same full inputs before changing the temporary format. The earlier storage loop measurement includes validation. It is an upper bound on what eliminating those writes alone could recover in that probe.
+3. For hydraulic preparation, measure repeated exact discharges across day boundaries and check all changing inputs, including the bed, before considering longer-lived reuse. The previous vector math experiment does not guarantee identical results on other platforms.
+
+No further profiling is needed to choose between the tested changes for this deck. Check a different network shape and the real RQ workflow before making a general performance claim.
