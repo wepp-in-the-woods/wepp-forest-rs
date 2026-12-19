@@ -98,3 +98,14 @@ the public download under `/weppcloud/static/reports/`. Link the issued
 edition from all applicable summaries. Leave drafts, raw inputs, authoring
 sources, review records and build logs out of the static tree. PDF publication,
 binary vendoring, registry publication and deployment have separate decisions.
+
+## Abstract summaries
+
+When the report includes a LaTeX abstract, put it at the start of
+`sections.tex` and keep the canonical layout. Finish the report first.
+Use the product name and version as the dated Markdown title, followed by
+an Abstract heading, the same paragraphs and a single link to the report
+README. Keep the source commit, package version, target digest table,
+downstream effects and rollback in that README. The linter compares the
+paragraphs and checks this build record. For reports without an abstract
+and standalone releases, keep the full operator summary.

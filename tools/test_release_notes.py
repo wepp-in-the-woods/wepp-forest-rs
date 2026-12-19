@@ -95,6 +95,28 @@ class ReleaseNotes(unittest.TestCase):
 
     @unittest.skipUnless(all(shutil.which(tool) for tool in ("pandoc", "uk2us", "markdown-doc")),
                          "full release-note tools required")
+    def test_scientific_abstract(self):
+        sections = self.report / "sections.tex"
+        sections.write_text("\\begin{abstract}\nRunoff was 5 mm.\n\\end{abstract}\n" + sections.read_text())
+        record = self.report / "README.md"
+        record.write_text(self.summary)
+        path = self.root / "release" / (self.report.name + SUFFIX)
+        path.parent.mkdir()
+        (self.root / "change-log.md").write_text(f"[Abstract](release/{path.name})\n")
+        abstract = ("# WEPP-Forest 0.1.0\n\n## Abstract\n\nRunoff was 5 mm.\n\n"
+                    f"[Report](../docs/release-notes/{self.report.name}/README.md)\n")
+        path.write_text(abstract)
+        self.assertEqual(lint(self.root, [], canonical=True), [])
+        path.write_text(abstract.replace("5 mm", "6 mm"))
+        with self.assertRaisesRegex(ValueError, "differs from the report abstract"):
+            lint(self.root, [])
+        path.write_text(abstract)
+        record.write_text(self.summary.replace("b" * 64, "d" * 64))
+        with self.assertRaisesRegex(ValueError, "target digests"):
+            lint(self.root, [])
+
+    @unittest.skipUnless(all(shutil.which(tool) for tool in ("pandoc", "uk2us", "markdown-doc")),
+                         "full release-note tools required")
     def test_template_order(self):
         source = ROOT / "release"
         folder = self.root / "release"
