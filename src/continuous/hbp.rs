@@ -1,4 +1,5 @@
-//! Schema 2.0, openWEPP 2.1 hourly and Forest 2.1, Forest hillslope_binary_pass_writer and legacy adapter.
+//! Schema 2.0, openWEPP 2.1 hourly, Forest SRC3 and Forest Rust 2.3
+//! (pollutant header, 2.1 hourly day payload).
 use super::Daily;
 use flate2::{Compression, write::ZlibEncoder};
 use std::io::{self, Write};
@@ -59,6 +60,10 @@ fn crc(b: &[u8]) -> u32 {
     };
     !b.iter()
         .fold(!0u32, |c, &x| TABLE[((c as u8) ^ x) as usize] ^ (c >> 8))
+}
+// Reproduce the pass reader's 10^-9 SI resolution for independent hill reports.
+pub(super) fn pass_value(v: f32) -> f64 {
+    scaled(v.into()) as f64 * 1e-9
 }
 fn scaled(v: f64) -> i64 {
     assert!(v.is_finite() && v.abs() < 9.22e9);
@@ -313,17 +318,25 @@ impl Writer {
         nofe: u16,
         area: f32,
         diam: [f64; 5],
+        panel: &[crate::runfile::Constituent],
     ) -> io::Result<()> {
         let years = self.blocks.len() as u32;
         let mut b = b"WFPHBP01".to_vec();
-        put!(b, 2u16, self.minor, 1u8, 0u32);
+        use openwepp_input_contract::parsers::hbp::{POLLUTANT_MINOR, POLLUTANT_PRODUCER};
+        let minor = if panel.is_empty() {
+            self.minor
+        } else {
+            POLLUTANT_MINOR
+        };
+        put!(b, 2u16, minor, 1u8, 0u32);
         digest(
             &mut b,
             "f09eb5f380f007a03f7f04017b31ddfe2c3801866f85da7165f913ebb86a602a",
         );
         b.push(1);
         for s in [
-            match (self.minor, self.forest_sources) {
+            match (minor, self.forest_sources) {
+                (POLLUTANT_MINOR, _) => POLLUTANT_PRODUCER,
                 (1, true) => "wepp-forest-rs/sources-v1",
                 (1, false) => "wepp-forest-rs/hourly-v1",
                 _ => "wepp-forest-rs",
@@ -351,7 +364,22 @@ impl Writer {
         for x in diam {
             put!(b, x);
         }
-        b.extend([0; 32]);
+        if panel.is_empty() {
+            b.extend([0; 32]);
+        } else {
+            put!(b, panel.len() as u32);
+            for c in panel {
+                string(&mut b, &c.id);
+                string(&mut b, &c.name);
+                put!(
+                    b,
+                    c.surface_mg_l,
+                    c.lateral_mg_l,
+                    c.baseflow_mg_l,
+                    c.sediment_mg_kg
+                );
+            }
+        }
         put!(b, years);
         for y in 0..years {
             put!(b, y + 1, first + y as i32, 366u16, 1u16, 366u16, 0u8);

@@ -116,6 +116,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
     match args.as_slice() {
         [cmd, flag] if cmd == "capabilities" && flag == "--json" => {
+            use openwepp_input_contract::parsers::hbp::POLLUTANT_MINOR;
             use wepp_forest_rs::runfile::{HILLSLOPE, VERSION, WATERSHED};
             println!(
                 r#"{{
@@ -124,6 +125,10 @@ fn run() -> Result<(), Box<dyn Error>> {
   "run_file_schemas": {{"hillslope":"{HILLSLOPE}", "watershed":"{WATERSHED}"}},
   "mofe_supported": true,
   "single_user_defined_inputs_supported": false,
+  "pollutants_supported": true,
+  "pollutants_version": 1,
+  "pollutants_hbp_schema": "2.{POLLUTANT_MINOR}",
+  "phosphorus_txt_supported": false,
   "hbp_supported": true,
   "hbp_schema_major": 2,
   "hbp_schema_minor": 1,

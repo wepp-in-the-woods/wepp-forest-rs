@@ -48,6 +48,7 @@ pub(super) struct PayloadBlockEntry {
 }
 
 pub(super) struct Layout {
+    pub(super) pollutants: Vec<super::Constituent>,
     pub(super) producer: super::Producer,
     pub(super) schema_major: u16,
     pub(super) schema_minor: u16,

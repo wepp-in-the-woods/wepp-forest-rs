@@ -3,6 +3,7 @@ use super::*;
 pub struct Watershed<'a> {
     dataset: Dataset<'a>,
     pub loss: loss::WatershedLoss,
+    pollutants: Option<pollutants::Reports>,
     timing: Option<Table<OutletTiming>>,
     events: Table<WatershedEvent>,
     balance: Table<Balance>,
@@ -49,6 +50,7 @@ impl<'a> Watershed<'a> {
                 channel_m2,
                 outlet.loss_particles()?,
             )?,
+            pollutants: None,
             timing: None,
             events: Table::new(&dataset)?,
             balance: Table::new(&dataset)?,
@@ -99,7 +101,7 @@ impl<'a> Watershed<'a> {
             peak_runoff: day.peak_m3_s.into(),
             sediment_yield: day.sediment_kg,
             element_id: day.element,
-            // The channel driver does not route pollutants.
+            // Multi-constituent reports are separate from scalar legacy fields.
             soluble_pollutant: None,
             particulate_pollutant: None,
             total_pollutant: None,
@@ -152,7 +154,32 @@ impl<'a> Watershed<'a> {
         })
     }
 
+    pub fn enable_pollutants(&mut self) -> Result<()> {
+        self.pollutants = Some(pollutants::Reports::new(&self.dataset)?);
+        Ok(())
+    }
+    pub fn outlet_pollutant(&mut self, day: &ChannelDay, id: &str, flux: Export) -> Result<()> {
+        self.pollutants.as_mut().unwrap().outlet(day, id, flux)
+    }
+    pub fn channel_pollutant(
+        &mut self,
+        day: &ChannelDay,
+        id: &str,
+        flux: Export,
+        discharge: f64,
+        ending: f64,
+        change: f64,
+    ) -> Result<()> {
+        self.pollutants
+            .as_mut()
+            .unwrap()
+            .channel(day, id, flux, discharge, ending, change)
+    }
+
     pub fn finish(self) -> Result<()> {
+        if let Some(reports) = self.pollutants {
+            reports.finish()?;
+        }
         if let Some(table) = self.timing {
             table.finish()?;
         }

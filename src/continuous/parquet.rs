@@ -1,8 +1,9 @@
 //! Direct hillslope reports. Forest WATBAL, WATBAL_HOURLY, CONTIN,
 //! SLOSS and SEDOUT. PASS shares its event decisions with the HBP encoder.
 use super::{Daily, Output, erosion, hbp, irrigation};
+use crate::interchange::HillPollutant;
 use crate::interchange::{Dataset, Date, Element, Event, Loss, Pass, Soil, Table, Wat};
-use crate::runfile::Hillslope;
+use crate::runfile::{Constituent, Hillslope, same_panel};
 use openwepp_input_contract::parsers::{slope::SlopeOfe, soil::SoilOfe};
 use std::{error::Error, path::Path};
 
@@ -15,6 +16,7 @@ struct Tables {
     events: Table<Event>,
     pass: Table<Pass>,
     loss: Table<Loss>,
+    pollutants: Option<Table<HillPollutant>>,
 }
 
 /// Simulate each hillslope once and combine the six reports in numeric ID order.
@@ -58,6 +60,12 @@ fn batch(
     if decks.is_empty() || decks[0].0 <= 0 || decks.windows(2).any(|w| w[0].0 == w[1].0) {
         return Err("expected one or more distinct positive hillslope IDs".into());
     }
+    if decks
+        .iter()
+        .any(|job| !same_panel(&decks[0].2.panel, &job.2.panel))
+    {
+        return Err("hillslopes have different pollutant IDs or names".into());
+    }
     let dataset = Dataset::new(output)?;
     let mut tables = Tables {
         wat: Table::new(&dataset)?,
@@ -66,10 +74,15 @@ fn batch(
         events: Table::new(&dataset)?,
         pass: Table::new(&dataset)?,
         loss: Table::new(&dataset)?,
+        pollutants: (!decks[0].2.panel.is_empty())
+            .then(|| Table::new(&dataset))
+            .transpose()?,
     };
     for (id, deck, run, write_pass) in decks {
         let mut hill = Hill {
             id,
+            panel: &run.panel,
+            totals: Supply::default(),
             tables: &mut tables,
             exported: [0.; 5],
         };
@@ -99,6 +112,9 @@ fn batch(
         }
         .map_err(|e| format!("hillslope {id} ({}): {e}", deck.display()))?;
     }
+    if let Some(t) = tables.pollutants {
+        t.finish()?;
+    }
     tables.wat.finish()?;
     tables.soil.finish()?;
     tables.element.finish()?;
@@ -108,7 +124,17 @@ fn batch(
     dataset.publish()
 }
 
+#[derive(Default)]
+struct Supply {
+    surface: f64,
+    lateral: f64,
+    base: f64,
+    sediment: f64,
+}
+
 pub(super) struct Hill<'a> {
+    panel: &'a [Constituent],
+    totals: Supply,
     id: i32,
     tables: &'a mut Tables,
     exported: [f64; 5],
@@ -379,6 +405,47 @@ impl Hill<'_> {
             [0.; 5]
         };
         let [clot, slot, saot, laot, sdot] = if surface { record.fractions } else { [0.; 5] };
+        if let Some(table) = &mut self.tables.pollutants {
+            let t = &mut self.totals;
+            let runoff = hbp::pass_value(f.surface);
+            t.surface += runoff;
+            t.lateral += hbp::pass_value(f.lateral) + hbp::pass_value(record.tile_volume);
+            t.base += hbp::pass_value(f.base);
+            if surface {
+                t.sediment += f
+                    .classes
+                    .iter()
+                    .map(|x| x / f64::from(f.surface) * runoff)
+                    .sum::<f64>();
+            }
+            if (month, day_of_month) == (12, 31) {
+                let area_ha = f64::from(record.area) / 10_000.;
+                for c in self.panel {
+                    let [surface_kg, lateral_kg, baseflow_kg] =
+                        c.loads(t.surface, t.lateral, t.base);
+                    let dissolved_kg = surface_kg + lateral_kg + baseflow_kg;
+                    let particulate_kg = t.sediment * c.sediment_fraction();
+                    let total_kg = dissolved_kg + particulate_kg;
+                    if !total_kg.is_finite() {
+                        return Err(format!("{}: nonfinite hillslope load in {year}", c.id).into());
+                    }
+                    table.push(HillPollutant {
+                        year,
+                        wepp_id: self.id,
+                        constituent_id: c.id.clone(),
+                        area_ha,
+                        surface_kg,
+                        lateral_kg,
+                        baseflow_kg,
+                        dissolved_kg,
+                        particulate_kg,
+                        total_kg,
+                        yield_kg_ha: total_kg / area_ha,
+                    })?;
+                }
+                *t = Supply::default();
+            }
+        }
         self.tables.pass.push(Pass {
             wepp_id: self.id,
             event,

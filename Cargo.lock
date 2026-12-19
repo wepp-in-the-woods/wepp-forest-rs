@@ -917,6 +917,7 @@ version = "1.0.0"
 dependencies = [
  "crc32c",
  "flate2",
+ "serde",
  "wepp-forest-management-schema",
 ]
 

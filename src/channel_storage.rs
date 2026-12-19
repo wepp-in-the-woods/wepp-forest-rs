@@ -61,6 +61,8 @@ impl Load {
 
 #[derive(Default, Clone, Copy)]
 struct Ledger {
+    release_fraction: f64,
+    pass_fraction: f64,
     opening: Load,
     local: f64,
     incoming: Load,
@@ -75,16 +77,30 @@ pub(in crate::channel) struct Inventory<const C: usize = 5>
 where
     [Load; C]: Default,
 {
+    pub(in crate::channel) trace_pollutants: bool,
     loose: [Load; C],
     parameters: ExchangeParameters,
 }
+/// Record the physical split once, independent of the pollutant panel size.
+pub(in crate::channel) struct Split {
+    pub step: usize,
+    pub release: f64,
+    pub pass: Mass,
+}
+
 pub(in crate::channel) struct History {
+    pub(in crate::channel) splits: Vec<Split>,
     loads: Box<[[Load; 5]; N]>,
     day: [Ledger; 5],
 }
 impl History {
+    pub(in crate::channel) fn stored_hill(&self) -> f64 {
+        self.day.iter().map(|r| r.closing.stored_hill).sum()
+    }
+
     pub(super) fn new(stock: &Inventory) -> Box<Self> {
         Box::new(Self {
+            splits: Vec::new(),
             loads: Box::new([[Load::default(); 5]; N]),
             day: stock.loose.map(|opening| Ledger {
                 opening,
@@ -181,6 +197,8 @@ where
                 }
             }
             result[k] = Ledger {
+                pass_fraction: fraction,
+                release_fraction: release,
                 opening,
                 incoming: incoming[k],
                 fresh,
@@ -316,6 +334,17 @@ impl History {
             }
         }
         let rows = stock.step(bed, input, g, q, critical, bare, particles, f64::from(DT))?;
+        if stock.trace_pollutants
+            && rows.iter().any(|r| {
+                r.incoming.hill > 0. || r.incoming.stored_hill > 0. || r.released.stored_hill > 0.
+            })
+        {
+            self.splits.push(Split {
+                step: index,
+                release: rows[0].release_fraction,
+                pass: rows.map(|r| r.pass_fraction),
+            });
+        }
         let mut step = ReachSediment::default();
         for (k, r) in rows.iter().enumerate() {
             let d = &mut self.day[k];

@@ -23,7 +23,7 @@ impl SedimentMode {
 }
 
 type Mass<const C: usize = 5> = [f64; C];
-const PER_HOUR: usize = N / 24;
+pub(super) const PER_HOUR: usize = N / 24;
 
 pub(super) struct WaterGrid {
     head: Rates,

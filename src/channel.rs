@@ -495,6 +495,9 @@ fn accept_mc4_outlet(raw_opening: f32, out: &mut Rates, raw_store: f64) -> f32 {
     (raw_store + correction).max(0.) as f32
 }
 
+#[path = "channel_pollutants.rs"]
+mod pollutants;
+
 #[path = "channel_tc.rs"]
 mod tc;
 
@@ -927,6 +930,12 @@ pub fn run(
         .build()?;
     let (mut passes, mode) =
         crate::pass_store::PassStore::open(&network, &calendar, &pool, output, mode)?;
+    let panel_size = passes.panels[0].len();
+    if panel_size != 0 && (!parquet || !mode.stores_bed()) {
+        return Err(
+            "pollutants require paired hourly passes, interval sediment and Parquet".into(),
+        );
+    }
     let mut inputs = wepp_forest_rs::continuous::channel_water::Inputs::read(
         dir,
         &i.soil,
@@ -1005,7 +1014,11 @@ pub fn run(
             water,
             particles,
             bed,
-            loose: exchange.map(interval::Inventory::new),
+            loose: exchange.map(|params| {
+                let mut inventory = interval::Inventory::new(params);
+                inventory.trace_pollutants = panel_size != 0;
+                inventory
+            }),
             reach: Reach {
                 interval: (mode != SedimentMode::Daily).then(Box::default),
                 sampling,
@@ -1031,6 +1044,12 @@ pub fn run(
             channels.iter().map(|c| c.area).collect(),
             &channels.last().ok_or("missing outlet")?.water,
         )?)
+    } else {
+        None
+    };
+    let mut pollutants = if panel_size > 0 {
+        tables.as_mut().unwrap().enable_pollutants()?;
+        Some(pollutants::Router::new(channels.len(), panel_size))
     } else {
         None
     };
@@ -1091,6 +1110,11 @@ pub fn run(
                 &results,
             )
         })?;
+        if let Some(router) = &mut pollutants {
+            router
+                .route(&channels, &passes, day_index, &results)
+                .map_err(|e| format!("pollutants {}/{julian}: {e}", d.year))?;
+        }
         paths.clear();
         // Publish in original deck order, including TC path tie-breaking.
         for (index, state) in channels.iter().enumerate() {
@@ -1111,10 +1135,12 @@ pub fn run(
             let element = topology.rows[index].element_id;
             let channel_id = index + 1;
             let year = d.year;
-            if let (Some(log), Some(steps), Some(grid)) =
-                (&mut diagnostics, intervals, &state.reach.interval)
-            {
-                log.add(grid, &steps, &sediment, balance);
+            if let (Some(log), Some(steps), Some(grid)) = (
+                &mut diagnostics,
+                intervals.as_deref(),
+                &state.reach.interval,
+            ) {
+                log.add(grid, steps, &sediment, balance);
                 if let Some(report) = &mut log.storage {
                     report.record(
                         year,
@@ -1126,7 +1152,7 @@ pub fn run(
                     )?;
                 }
                 if channel_id == channels.len() {
-                    log.finish_day(year, j, element, &out, &steps, &sediment)?;
+                    log.finish_day(year, j, element, &out, steps, &sediment)?;
                 }
             }
             let report = if let Some(tables) = &mut tables {
@@ -1145,6 +1171,15 @@ pub fn run(
                     peak_m3_s: peak,
                     sediment_kg: sediment.export_kg,
                 };
+                if let Some(router) = &mut pollutants {
+                    router.report(
+                        index,
+                        &report,
+                        &passes.panels[0],
+                        tables,
+                        (d.mon, d.day) == (12, 31),
+                    )?;
+                }
                 if timing {
                     let row = &topology.rows[index];
                     let parents = [row.ncleft, row.nctop, row.ncrght]

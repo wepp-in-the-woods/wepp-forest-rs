@@ -10,7 +10,7 @@ import tomllib
 import unittest
 
 from convert_run import render, stage_control
-from release_sidecars import write_pair
+from release_sidecars import validate_pollutants, write_pair
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = Path(os.environ.get("WEPP_FOREST_TEST_BIN", ROOT / "target/release/wepp-forest-rs"))
@@ -58,6 +58,20 @@ class RunFiles(unittest.TestCase):
         with self.assertRaises(ValueError):
             render(source)
 
+    def test_pollutant_declaration_must_be_complete(self):
+        validate_pollutants({})
+        validate_pollutants({"pollutants_supported": False})
+        features = json.loads(subprocess.check_output([BINARY, "capabilities", "--json"]))
+        for key in ("pollutants_supported", "pollutants_version", "pollutants_hbp_schema",
+                    "phosphorus_txt_supported", "hbp_supported"):
+            with self.subTest(missing=key), self.assertRaisesRegex(ValueError, "pollutants"):
+                validate_pollutants({k: v for k, v in features.items() if k != key})
+        for patch in ({"pollutants_version": True}, {"pollutants_version": 2},
+                      {"phosphorus_txt_supported": True}, {"pollutants_hbp_schema": "2.1"},
+                      {"pollutants_supported": 1}):
+            with self.subTest(patch=patch), self.assertRaisesRegex(ValueError, "pollutants"):
+                validate_pollutants(features | patch)
+
     def test_release_pair_and_packaged_storm(self):
         name = "wepp_forest_rs_261215"
         (self.work / (name + "_release_notes.md")).write_text("Test fixture")
@@ -76,6 +90,12 @@ class RunFiles(unittest.TestCase):
             self.assertEqual(data["binary_role"], role)
             self.assertEqual(data["schema"], "wepp-binary-release-metadata-v1")
             features = data["features"]
+            self.assertEqual(features, json.loads(subprocess.check_output([artifact, "capabilities", "--json"])))
+            self.assertIs(features["pollutants_supported"], True)
+            self.assertIs(features["phosphorus_txt_supported"], False)
+            self.assertIs(type(features["pollutants_version"]), int)
+            self.assertEqual(features["pollutants_version"], 1)
+            self.assertEqual(features["pollutants_hbp_schema"], "2.3")
             self.assertIs(type(features["run_file_version"]), int)
             self.assertEqual(features["run_file_version"], 1)
             self.assertEqual(features["run_file_format"], "toml")

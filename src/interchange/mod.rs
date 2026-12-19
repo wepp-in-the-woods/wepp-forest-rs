@@ -90,7 +90,8 @@ impl<'a> Dataset<'a> {
     }
 }
 
-trait Column: Copy {
+trait Column: Clone {
+    const NULLABLE: bool = false;
     const TYPE: DataType;
     fn array(values: impl Iterator<Item = Self>) -> ArrayRef;
 }
@@ -108,7 +109,14 @@ column!(i8, Int8, Int8Array);
 column!(i16, Int16, Int16Array);
 column!(i32, Int32, Int32Array);
 column!(f64, Float64, Float64Array);
-column!(Option<f64>, Float64, Float64Array);
+impl Column for Option<f64> {
+    const NULLABLE: bool = true;
+    const TYPE: DataType = DataType::Float64;
+    fn array(values: impl Iterator<Item = Self>) -> ArrayRef {
+        Arc::new(Float64Array::from_iter(values))
+    }
+}
+column!(String, Utf8, StringArray);
 column!(&'static str, Utf8, StringArray);
 
 fn field(name: &str, kind: DataType, units: Option<&str>, description: &str) -> Field {
@@ -148,18 +156,29 @@ macro_rules! units {
 // cannot silently swap two measurements of the same Arrow type.
 macro_rules! table {
     ($row:ident, $file:expr, $($id:ident: $ty:ty => $name:literal, $units:tt, $desc:literal;)+) => {
+        table!(@fields $row, $file, $($id: $ty => $name, $units, $desc, true;)+);
+    };
+    // New schemas declare nullability in the Rust type. Preserve the
+    // nullable columns of the existing WEPPpy tables above.
+    (typed $row:ident, $file:expr, $($id:ident: $ty:ty => $units:tt, $desc:literal;)+) => {
+        table!(@fields $row, $file, $($id: $ty => stringify!($id), $units, $desc, <$ty>::NULLABLE;)+);
+    };
+    (@fields $row:ident, $file:expr, $($id:ident: $ty:ty => $name:expr, $units:tt, $desc:literal, $nullable:expr;)+) => {
         pub(crate) struct $row { $(pub $id: $ty,)+ }
         impl Row for $row {
             const FILE: &'static str = $file;
             fn fields() -> Vec<Field> {
-                vec![$(field($name, <$ty>::TYPE, units!($units), $desc)),+]
+                vec![$(field($name, <$ty>::TYPE, units!($units), $desc).with_nullable($nullable)),+]
             }
             fn columns(rows: &[Self]) -> Vec<ArrayRef> {
-                vec![$(<$ty>::array(rows.iter().map(|r| r.$id))),+]
+                vec![$(<$ty>::array(rows.iter().map(|r| &r.$id).cloned())),+]
             }
         }
     };
 }
+mod pollutants;
+pub use pollutants::Export;
+pub(crate) use pollutants::HillPollutant;
 mod schema;
 pub(crate) use schema::*;
 mod loss;

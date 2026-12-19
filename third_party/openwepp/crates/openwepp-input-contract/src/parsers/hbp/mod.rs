@@ -34,10 +34,12 @@ use helpers::{
     key_in_year_table, map_cursor_err, scaled_i64_to_f64, u64_to_usize, validate_year_table,
 };
 use internal_types::{DirectoryEntry, EntryPayload, Layout, PayloadBlockEntry, YearEntry};
+pub const POLLUTANT_MINOR: u16 = 3;
+pub const POLLUTANT_PRODUCER: &str = "wepp-forest-rs/pollutants-v1";
 pub use types::{
-    HbpDirectoryEntry, HbpLatestEventPayload, HbpLatestEventState, HbpNoEventKind,
+    Constituent, HbpDirectoryEntry, HbpLatestEventPayload, HbpLatestEventState, HbpNoEventKind,
     HbpNoEventPayload, HbpParseOptions, HbpParseResult, HbpPathResolution, HbpPayloadBlock,
-    HbpPayloadLocator, HbpSchemaProfile, HbpWarning, HbpWarningCode, HbpYearEntry,
+    HbpPayloadLocator, HbpSchemaProfile, HbpWarning, HbpWarningCode, HbpYearEntry, validate_panel,
 };
 
 pub(super) const MAGIC: &[u8; 8] = b"WFPHBP01";
@@ -201,6 +203,7 @@ pub fn visit_hbp_days_with_event_layout(
     };
 
     Ok(HbpParseResult {
+        pollutants: layout.pollutants,
         area_m2: layout.area_m2,
         resolved_path,
         path_resolution,

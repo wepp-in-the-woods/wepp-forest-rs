@@ -265,6 +265,7 @@ HBP version numbers.
 {
   "pollutants_supported": true,
   "pollutants_version": 1,
+  "pollutants_hbp_schema": "2.3",
   "phosphorus_txt_supported": false
 }
 ```

@@ -321,6 +321,14 @@ fn simulate(
     };
     let forest_sources = matches!(mode, Output::ForestPass(_));
     let pass_records = pass_id.is_some() || reports.is_some();
+    if !run.panel.is_empty() {
+        if !pass_records {
+            return Err("pollutants require Parquet reports or write-pass".into());
+        }
+        if pass_id.is_some() && (!hourly_balance || forest_sources) {
+            return Err("pollutant passes require paired hourly water and sediment".into());
+        }
+    }
     let mut writer = hbp::Writer::new(forest_sources, hourly_balance);
     let area = slope
         .ofes
@@ -2196,6 +2204,7 @@ fn simulate(
             slope.ofes.len() as u16,
             area,
             diam,
+            &run.panel,
         )?;
     }
     if trace.is_some() && !trace_written {

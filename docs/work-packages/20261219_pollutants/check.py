@@ -1,4 +1,4 @@
-"""Check draft examples only. No model execution or release publication."""
+"""Check the specification examples. No model execution or release publication."""
 import csv
 from decimal import Decimal
 import json
@@ -87,13 +87,13 @@ def check_reports():
 
 
 def check_sidecars(directory):
-    # A stub exercises the actual packaging path with the draft feature subset.
-    # The HBP revision remains open, so this cannot qualify an executable.
+    # Check the documented declarations separately from the CLI replay.
     features = json.loads(examples("json")[0])
     assert features["pollutants_supported"] is True
     assert features["phosphorus_txt_supported"] is False
     assert type(features["pollutants_version"]) is int and features["pollutants_version"] == 1
-    features.update(run_file_format="toml", run_file_version=1, run_file_schemas={
+    assert features["pollutants_hbp_schema"] == "2.3"
+    features.update(hbp_supported=True, run_file_format="toml", run_file_version=1, run_file_schemas={
         role: f"wepp-forest-{role}-runfile-v1" for role in ("watershed", "hillslope")
     })
     for suffix in ("", "_hill"):
@@ -111,4 +111,4 @@ if __name__ == "__main__":
     check_reports()
     with tempfile.TemporaryDirectory() as directory:
         check_sidecars(Path(directory))
-    print("Draft examples passed: annual sediment, daily outlet, mass balances and stub sidecars.")
+    print("Examples passed for annual sediment, daily outlet, mass balances and stub sidecars.")

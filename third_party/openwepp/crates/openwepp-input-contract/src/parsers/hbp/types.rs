@@ -157,6 +157,7 @@ pub enum HbpLatestEventState {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HbpParseResult {
+    pub pollutants: Vec<Constituent>,
     pub area_m2: f64,
     pub resolved_path: PathBuf,
     pub path_resolution: HbpPathResolution,
@@ -177,4 +178,62 @@ pub struct HbpParseResult {
     pub directory_entries: Vec<HbpDirectoryEntry>,
     pub payload_blocks: Vec<HbpPayloadBlock>,
     pub warnings: Vec<HbpWarning>,
+}
+
+/// Fixed concentrations per hillslope. Forest 2.3 adds a sorted panel once
+/// per pass and retains the hourly 2.1 day representation.
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Constituent {
+    pub id: String,
+    pub name: String,
+    pub surface_mg_l: f64,
+    pub lateral_mg_l: f64,
+    pub baseflow_mg_l: f64,
+    pub sediment_mg_kg: f64,
+}
+
+pub fn validate_panel(panel: &[Constituent]) -> Result<(), String> {
+    if panel.is_empty() {
+        return Err("empty pollutant panel".into());
+    }
+    let mut previous = None;
+    for c in panel {
+        if c.id.trim().is_empty() || c.name.trim().is_empty() {
+            return Err(format!(
+                "pollutant {:?} requires nonblank id and name",
+                c.id
+            ));
+        }
+        if previous.is_some_and(|id| id >= &c.id) {
+            return Err(format!("duplicate or unsorted pollutant id {}", c.id));
+        }
+        previous = Some(&c.id);
+        for (field, value) in [
+            ("surface_mg_l", c.surface_mg_l),
+            ("lateral_mg_l", c.lateral_mg_l),
+            ("baseflow_mg_l", c.baseflow_mg_l),
+            ("sediment_mg_kg", c.sediment_mg_kg),
+        ] {
+            if !value.is_finite() || value < 0. {
+                return Err(format!("{}: {field} must be finite and nonnegative", c.id));
+            }
+        }
+    }
+    Ok(())
+}
+
+impl Constituent {
+    /// kg per water pathway. One m³ contains 1000 L and one kg is 10^6 mg.
+    pub fn loads(&self, surface_m3: f64, lateral_m3: f64, base_m3: f64) -> [f64; 3] {
+        [
+            surface_m3 * (self.surface_mg_l / 1000.),
+            lateral_m3 * (self.lateral_mg_l / 1000.),
+            base_m3 * (self.baseflow_mg_l / 1000.),
+        ]
+    }
+    /// kg of pollutant per kg of dry sediment.
+    pub fn sediment_fraction(&self) -> f64 {
+        self.sediment_mg_kg / 1_000_000.
+    }
 }

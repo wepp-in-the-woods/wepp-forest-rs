@@ -2,6 +2,7 @@ use openwepp_input_contract::parsers::{hbp, watershed_structure as structure};
 use std::{error::Error, fs, io::Write, path::Path};
 
 pub struct Shard {
+    pub panel: Vec<hbp::Constituent>,
     pub area_m2: f32,
     pub minor: u16,
     pub days: Vec<hbp::HbpLatestEventState>,
@@ -64,6 +65,7 @@ impl Network {
             day != 366 || year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
         });
         Ok(Shard {
+            panel: meta.pollutants,
             area_m2: meta.area_m2 as f32,
             minor: meta.schema_minor,
             days,
