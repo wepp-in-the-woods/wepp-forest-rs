@@ -13,6 +13,8 @@ MC4 routes water every 600 seconds. R3 uses the mean of the two endpoint dischar
 3. Shear mobilizes loose deposits. At high stress, potential pickup increases faster than linearly. Supply and the time to mix sediment through the flow depth limit actual pickup. R3 solves pickup and settling together, allowing material to settle again within the update.
 4. Actual gross pickup reduces the linear erosion allowance for fresh substrate. Any remaining allowance is limited by the substrate still available. Transport capacity limits what each class can export. Excess material stays on the bed.
 
+For each particle class the bed tracks two masses, one from hillslopes and one from channels. A grain keeps its original source through repeated deposition and release. Lateral input is already part of the hillslope mass. Count it only once.
+
 A flood can carry a large load while the bed **gains** mass. Hillslope delivery and fresh channel erosion can exceed export, even during vigorous remobilization.
 
 ## Check each reach first

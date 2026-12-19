@@ -55,13 +55,18 @@ impl Load {
             },
         )
     }
-    fn stored(self) -> Self {
-        Self {
+    fn stored(self) -> Stored {
+        Stored {
             stored_hill: self.hill + self.stored_hill,
             stored_channel: self.channel + self.stored_channel,
-            ..Self::default()
         }
     }
+    // Ordered bounds reject nonfinite values and negatives, including
+    // subnormal negatives. Evaluate independent components together.
+    #[expect(
+        clippy::manual_range_contains,
+        reason = "Evaluate both bounds without short-circuiting"
+    )]
     fn valid(self) -> bool {
         [
             self.hill,
@@ -70,7 +75,54 @@ impl Load {
             self.stored_channel,
         ]
         .iter()
-        .all(|&x| x >= 0. && x.is_finite())
+        .fold(true, |ok, &x| ok & (x >= 0.) & (x <= f64::MAX))
+    }
+}
+
+// Once sediment joins the bed it has exactly two possible origins.
+// First-pass and lateral fractions exist only in moving loads.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub(in crate::channel) struct Stored {
+    stored_hill: f64,
+    stored_channel: f64,
+}
+
+impl Stored {
+    fn total(self) -> f64 {
+        self.stored_hill + self.stored_channel
+    }
+
+    fn add(&mut self, other: Self) {
+        self.stored_hill += other.stored_hill;
+        self.stored_channel += other.stored_channel;
+    }
+
+    fn scale(self, fraction: f64) -> Self {
+        Self {
+            stored_hill: self.stored_hill * fraction,
+            stored_channel: self.stored_channel * fraction,
+        }
+    }
+
+    fn split(self, fraction: f64) -> (Self, Self) {
+        let part = self.scale(fraction);
+        (
+            part,
+            Self {
+                stored_hill: self.stored_hill - part.stored_hill,
+                stored_channel: self.stored_channel - part.stored_channel,
+            },
+        )
+    }
+
+    #[expect(
+        clippy::manual_range_contains,
+        reason = "Evaluate both bounds without short-circuiting"
+    )]
+    fn valid(self) -> bool {
+        [self.stored_hill, self.stored_channel]
+            .iter()
+            .fold(true, |ok, &x| ok & (x >= 0.) & (x <= f64::MAX))
     }
 }
 
@@ -78,32 +130,33 @@ impl Load {
 struct ExchangeRow {
     transfer: Transfer,
     fresh: f64,
-    released: Load,
-    deposited: Load,
+    released: Stored,
+    deposited: Stored,
     outgoing: Load,
-    closing: Load,
+    closing: Stored,
 }
 
 #[derive(Default, Clone, Copy)]
 struct Ledger {
-    opening: Load,
+    opening: Stored,
     suspended_start: Load,
     suspended_end: Load,
     local: f64,
     incoming: Load,
     fresh: f64,
-    released: Load,
-    deposited: Load,
+    released: Stored,
+    deposited: Stored,
     outgoing: Load,
-    closing: Load,
+    closing: Stored,
 }
 #[derive(Clone, Default)]
 pub(in crate::channel) struct Inventory<const C: usize = 5>
 where
     [Load; C]: Default,
+    [Stored; C]: Default,
 {
     pub(in crate::channel) trace_pollutants: bool,
-    loose: [Load; C],
+    loose: [Stored; C],
     suspended: [Load; C],
     parameters: ExchangeParameters,
     response: R3Response,
@@ -150,6 +203,7 @@ impl History {
 impl<const C: usize> Inventory<C>
 where
     [Load; C]: Default,
+    [Stored; C]: Default,
 {
     pub(in crate::channel) fn new(parameters: ExchangeParameters, response: R3Response) -> Self {
         Self {
@@ -351,6 +405,61 @@ impl Report {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn moving_and_stored_mass_checks_accept_the_same_finite_range() {
+        for x in [
+            f64::NEG_INFINITY,
+            -1.,
+            -f64::from_bits(1),
+            -0.,
+            0.,
+            f64::from_bits(1),
+            1.,
+            f64::MAX,
+            f64::INFINITY,
+            f64::NAN,
+        ] {
+            let expected = x >= 0. && x.is_finite();
+            for load in [
+                Load {
+                    hill: x,
+                    ..Default::default()
+                },
+                Load {
+                    channel: x,
+                    ..Default::default()
+                },
+                Load {
+                    stored_hill: x,
+                    ..Default::default()
+                },
+                Load {
+                    stored_channel: x,
+                    ..Default::default()
+                },
+            ] {
+                assert_eq!(load.valid(), expected);
+                assert_eq!(load.stored().valid(), expected);
+            }
+        }
+    }
+
+    #[test]
+    fn deposition_counts_lateral_mass_once_and_preserves_both_origins() {
+        let load = Load {
+            side: 1.,
+            hill: 3.,
+            channel: 5.,
+            stored_hill: 7.,
+            stored_channel: 11.,
+        };
+        let bed = load.stored();
+        assert_eq!((bed.stored_hill, bed.stored_channel), (10., 16.));
+        let (released, retained) = bed.split(0.25);
+        assert_eq!((released.stored_hill, released.stored_channel), (2.5, 4.));
+        assert_eq!((retained.stored_hill, retained.stored_channel), (7.5, 12.));
+    }
 
     #[test]
     fn mr14_terminal_snapshot_preserves_origins_and_excludes_empty_classes() {
@@ -576,7 +685,7 @@ mod tests {
                 .is_err()
         );
         assert_eq!(bed.depth_ft, start);
-        assert_eq!(stock.loose, [Load::default(); 5]);
+        assert_eq!(stock.loose, [Stored::default(); 5]);
     }
     #[test]
     fn conservative_front_retains_classes_until_the_water_leaves() {

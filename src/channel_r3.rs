@@ -104,6 +104,7 @@ pub(in crate::channel::interval) struct WetStep<const C: usize> {
 impl<const C: usize> Inventory<C>
 where
     [Load; C]: Default,
+    [Stored; C]: Default,
 {
     pub(in crate::channel::interval) fn hydraulics(
         &self,
@@ -267,7 +268,7 @@ where
                 })
             };
             let mut direct = [Load::default(); C];
-            let mut held = [Load::default(); C];
+            let mut held = [Stored::default(); C];
             for k in 0..C {
                 let mut head = each[k];
                 let side = head.side;
@@ -301,7 +302,8 @@ where
                 let released = pool.scale(inv);
                 let pass = local[k] * inv;
                 let (carried, mut retained) = pool.split(pass.min(1.));
-                mobile.add(carried);
+                mobile.stored_hill += carried.stored_hill;
+                mobile.stored_channel += carried.stored_channel;
                 // Capacity rejects join closing storage after this substep.
                 let limit = cap[k] * scale;
                 let fraction = if mobile.total() > limit {
@@ -318,11 +320,15 @@ where
                 retained.add(rejected.stored());
                 dep.add(released.scale(1. - local[k]));
                 dep.add(rejected.stored());
-                if !(limit.is_finite()
-                    && limit >= 0.
-                    && retained.valid()
-                    && sent.valid()
-                    && released.valid())
+                #[expect(
+                    clippy::manual_range_contains,
+                    reason = "Evaluate both bounds without short-circuiting"
+                )]
+                if !((limit <= f64::MAX)
+                    & (limit >= 0.)
+                    & retained.valid()
+                    & sent.valid()
+                    & released.valid())
                 {
                     return Err(format!("invalid R3 exchange in class {}", k + 1).into());
                 }
