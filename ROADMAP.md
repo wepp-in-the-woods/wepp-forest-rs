@@ -1,5 +1,18 @@
 # Campaign roadmap
 
+## Watershed HBP read-ahead
+
+**Branch** `investigate/extensional-routing` · [Work package](docs/work-packages/20261219_hbp_read_ahead/package.md)
+
+**Goal** — Route original passes within an explicit memory budget without writing pass scratch.
+
+| When | Next action | Ready to move on when |
+| --- | --- | --- |
+| Now | Measure annual reads and synchronized storm memory on local disk and NFS. | The smallest viable buffer and cost of rereads are known for 1,000 and 50,000 hills. |
+| After sizing | Connect the bounded reader to the daily routing loop. | The rebuilt CLI passes the [qualification matrix](docs/work-packages/20261219_hbp_read_ahead/package.md#qualification-matrix). |
+
+**Stop here** — Record the measured default and supported workload limits. Leave release and deployment separate.
+
 ## Board rules
 
 - On `main`, keep the template and rules only. On a campaign branch, insert one live board above these rules. Small changes can use a work package alone.

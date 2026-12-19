@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Design and sizing | [Bounded HBP read-ahead](20261219_hbp_read_ahead/package.md) · [Specification](../requirements/hbp-read-ahead.md) | Measure the minimum memory for 1,000 and 50,000 hills, including a synchronized storm and a budget smaller than one compressed year. |
 | Verified on investigation branch | [Watershed routing on extensional-deepness](20261219_extensional_routing/package.md) | Compact R3 bed storage and independent mass checks. Full 46-year native replay in 8m42.35s. All 13 tables, manifest and terminal stock comparisons passed. |
 | Native builds verified | [1.3.0 reissue](20261219_release_130/package.md) · [Hill 77](20261213_hillslope_support/p77.md) | Install the matching 261219 pair and check worker behavior. |
 | Reader and writer verified | [HBP 2.3](20261219_hbp23/package.md) | Use 2.3 for configured hourly panels only. |

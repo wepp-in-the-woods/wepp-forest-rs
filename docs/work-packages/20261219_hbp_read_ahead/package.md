@@ -1,0 +1,97 @@
+# Bounded HBP read-ahead for watershed routing
+
+**Scaffold · 19 December 2026 · `investigate/extensional-routing`**
+
+[Specification](../../requirements/hbp-read-ahead.md) · [Implementation plan](prompts/active/implementation.md) · [Tracker](tracker.md) · [Annual measurements](annual.csv)
+
+**Next action** — Measure the minimum working set for a synchronized storm
+and compare annual read strategies on local disk and NFS. Start with
+1,000 hillslopes and check 50,000 before choosing the default. This package
+contains a sizing probe and requirements. The production reader is unchanged.
+
+## Why this work
+
+The [verified routing control](../20261219_extensional_routing/package.md#full-46-year-result)
+at `3f19217` includes the sediment exchange optimization. On Forest the native
+16-worker run finished in 522.35 s with peak RSS of 1,678,292 KiB. An earlier
+instrumented run spent 73.37 s opening the pass store, including 50.97 s
+in serial storage and checks. The runs differ. No saving is assumed.
+
+Today the runner validates whole hillslope histories, then rearranges them
+for chronological routing. Its 512 MiB window covers 741 days here. Across
+16,802 dates and 1,740 hillslopes, the 224-byte daily rows, 192-byte weights
+and 297,671 interval events of 6,912 bytes produce 14,219,461,632 bytes of
+temporary data. The runner writes and reads these bytes on the output
+filesystem. Actual NFS traffic depends on filesystem caching.
+
+## Annual sizing
+
+The [probe](annual.rs) reads the 1980–2025 `extensional-deepness` HBP 2.2
+files through the existing parser. Its [CSV](annual.csv) sums the stored
+and raw block lengths across hills by year and counts hillslope-days with
+an EVENT. Raw lengths include state snapshots. Neither column measures
+the memory required by a decoded routing view.
+
+| Quantity | Measured at 1,740 hills | Projected at 50,000 hills |
+| --- | ---: | ---: |
+| Smallest compressed year | 67.91 MiB | 1.91 GiB |
+| Mean compressed year | 73.36 MiB | 2.06 GiB |
+| Largest compressed year | 81.27 MiB | 2.28 GiB |
+| Mean raw year | 993.98 MiB | 27.89 GiB |
+
+The projection multiplies by 50,000 / 1,740. Different climates, soils,
+storm frequencies and OFE counts change these lengths. Across all 46 years
+the original files occupy 4,394,280,791 bytes. Compressed payloads account
+for 3,538,277,825 bytes. Budget metadata separately. Retaining every 29-byte
+daily directory entry at 50,000 hills for 46 years would itself take
+24.41 GB before any expansion into Rust structs.
+
+The busiest day had 1,446 hills with surface events against a mean of
+17.7. A synchronized storm on 50,000 hills needs 329.6 MiB for just one
+date of 144 × 6 binary64 arrivals. Two such dates exceed the proposed
+512 MiB allowance. Test a single ready date with prefetch suspended.
+
+On 19 December 2026 all 46 annual EVENT counts and daily maxima matched
+the archived `H.pass.parquet` grouped by year and Julian day. An independent
+block table scan agreed on the total stored and raw lengths (3,538,277,825
+and 47,943,965,964 bytes respectively).
+
+### Reproduce the measurements
+
+From the Rust checkout, use a fresh target directory to select a single
+input-contract library. The original HBP files stay read-only. The probe
+is a manual inventory tool and uses the full current parser one hill at a time.
+
+    pkg=docs/work-packages/20261219_hbp_read_ahead
+    work=$(mktemp -d)
+    cargo build --release --locked --target-dir "$work/target" --bin wepp-forest-rs
+    deps="$work/target/release/deps"
+    set -- "$deps"/libwepp_forest_input_contract-*.rlib
+    test "$#" -eq 1 && test -f "$1" || exit 1
+    rustc --edition 2024 -O "$pkg/annual.rs" -L "dependency=$deps" \
+        --extern "wepp_forest_input_contract=$1" -o "$work/annual"
+    "$work/annual" /wc1/runs/ex/extensional-deepness/wepp/output > "$work/annual.csv"
+    cmp "$pkg/annual.csv" "$work/annual.csv"
+
+## Qualification matrix
+
+| Case | Exercise | Evidence needed |
+| --- | --- | --- |
+| Nominal, 1–1,000 hills | Short connected case, 1,000-hill multi-year case and independent catchments with contrasting event densities | Startup, total wall time and memory against the same input on local and NFS storage |
+| Medium, 1,740 hills and 723 channels | Original 46-year archive with 1 and multiple years resident, then all compressed blocks resident | Exact [archive hashes](../20261219_extensional_routing/full-archive.sha256), terminal stocks, read counts and peak bytes |
+| Extreme, 50,000 hills and 20,000 channels | Heterogeneous multi-year 2.2 inputs, synchronized wet dates, dry years and distinct reach depths | Successful bounded run below one compressed year, minimum demonstrated budget and full-process memory |
+| Failure and recovery | Truncated or changed input, bad checksum, slow reader, cancellation, too little memory, retry | Deterministic errors, clean shutdown, preserved prior outputs and no pass scratch |
+
+Run manual storage trials with constrained RAM on local disk, ample RAM on
+slow storage, and NFS for both inputs and outputs. Include a representative
+openWEPP worker configuration. At `open-wepp-org` revision `5c5f963`,
+`docs/infrastructure-details.md` lists 16 GB and 1 GbE per compute node.
+`clusters/openwepp/apps/weppcloud/rq-worker.yaml` sets a 4 GiB request
+and 12 GiB limit for the batch worker container. Measure wrapper and channel
+memory alongside the reader before recommending a worker setting.
+
+The [historical stress case](../20261214_watershed_scale/package.md#connected-stress-case)
+used one year of replicated HBP 2.0 forcing and 25,000 channels. It provides
+a generator starting point. Keep its results separate from the new interval
+and multi-year tests. Release, deployment and worker configuration changes
+remain outside this package.
