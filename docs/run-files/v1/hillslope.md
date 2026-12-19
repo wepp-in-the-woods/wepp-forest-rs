@@ -29,7 +29,8 @@ pass = "H12.hbp"
 | `water_balance` | Required `"hourly"` or `"daily"`. Hourly uses hourly runoff and event sediment on single and multiple OFEs. Daily uses daily water balance. |
 | `outputs.format` | Optional. `"parquet"` is the supported batch format and default. |
 | `outputs.totalwatsed3` | Optional boolean, default `false`. Set to `true` on every hill for [inline TotalWatSed3](reporting.md). |
-| `outputs.pass` | Optional. Use exactly `H<ID>.hbp` to create a routing pass in the output directory. Omit for tables alone. With the standard layout, hourly passes use HBP 2.2 and daily passes use HBP 2.0. |
+| `outputs.pass` | Optional. Use exactly `H<ID>.hbp` to create a routing pass in the output directory. Omit for tables alone. Standard hourly passes use HBP 2.2 without a panel and 2.3 with one. Daily passes use HBP 2.0. |
+| `inputs.pollutants` | Optional path to a [pollutant panel](../../requirements/pollutants.md#inputs-and-ownership). Use hourly balance and standard passes. Adds annual `pollutant.hill.parquet`. |
 | `outputs.pass_layout` | Optional. Choose `"standard"` (default) or `"forest_sources"` for the SRC3 comparison layout (2.1). Applies to batch and streamed passes. |
 | `outputs.csv_view` | Optional. Choose `"daily"` (default), `"element"`, `"outlet"`, `"boundary"` or `"harvest"` for `run`. |
 
@@ -76,7 +77,7 @@ duration_s = 900
 depth_mm = 2
 ```
 
-Both paths support [winter precipitation](../../work-packages/20261216_mr02_winter/package.md#verified-winter-arrivals).
+Both paths support [winter precipitation](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_mr02_winter/package.md#verified-winter-arrivals).
 When any connected OFE needs winter processing, timed depths are integrated
 over each receiving hour before local phase and melt. The winter source
 must exceed 0.1 mm to reach the pack or ground. Each start-dated event is
@@ -92,13 +93,13 @@ liquid release use the receiving hour's temperature. Winter release is
 hourly, so subhourly phase changes are unresolved.
 
 Hourly balance carries
-the [wetting front and depression water](../../work-packages/20261216_mr07_ponding/package.md#verified-hourly-path)
+the [wetting front and depression water](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_mr07_ponding/package.md#verified-hourly-path)
 through midnight. Rain and standing water share infiltration capacity.
-[Mobile surface water](../../work-packages/20261216_mr08_recession/package.md#verified-hourly-routing)
+[Mobile surface water](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_mr08_recession/package.md#verified-hourly-routing)
 continues moving and infiltrating on dry dates. A dry strip with no
 incoming flow or surface water ends its wetting episode. A transfer at
 midnight enters the receiving OFE at the start of the next date. Daily
-balance retains a separate solve per date. Timed passes retain departures on the 600 s grid. [Five sediment classes](../../work-packages/20261216_mr09_sediment/package.md#verified-hourly-transport)
+balance retains a separate solve per date. Timed passes retain departures on the 600 s grid. [Five sediment classes](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_mr09_sediment/package.md#verified-hourly-transport)
 travel with the actual water arrivals. A dry receiving date can detach
 rill material or deposit an incoming load. The paired pass counts detachment when the
 material deposits or leaves the hillslope, which can shift it across a day
@@ -114,7 +115,7 @@ runs also report the mean front depth (`front_m`), ponding status,
 retained depth (`retained_m`) and moving depth (`mobile_m`). The latter
 two contribute to local storage. The receiver reports incoming water
 still in transit separately as `transit_direct_m3` and `transit_return_m3`.
-Trace depths are metres unless otherwise marked. Timed infiltration rows
+Trace depths are meters unless otherwise marked. Timed infiltration rows
 include entry from standing and moving water. The trace separates direct
 entry from moving water (`reinfiltration_m`) and moving water that first
 fills depressions (`capture_m`). The event report gives suspended
@@ -143,7 +144,7 @@ In 1.1.0, `furrow_transport` is optional and valid only with
 pool per active application. Use `"spatial"` for experimental transport
 through 32 strips with local discharge and grade. Both methods use the
 same water history and carry the suspended load across midnight.
-[The P2 comparison](../../work-packages/20261216_science_110/package.md)
+[The P2 comparison](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_science_110/package.md)
 shows how strongly estimates can differ. Older readers require omitting
 the key. No positional irrigation input or command-line option changes.
 
@@ -171,7 +172,7 @@ lists `furrow_mobile_m` separately from suspended kg and pending doses.
 Timed rain overlapping a new application and simultaneous irrigation
 and winter melt remain unsupported. Hourly snow-free, non-contour rain
 can arrive during an earlier furrow recession. See the [irrigation
-checks and limits](../../work-packages/20261216_mr03_mr04_irrigation/package.md#verified-irrigation).
+checks and limits](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_mr03_mr04_irrigation/package.md#verified-irrigation).
 
 For RAP cover, add this table. The `cover` path is required within the table. The optional Gregorian `firedate` and `simulated_fire` value preserve the corresponding native fire inputs. Defaults are no fire date and `false`. Omit the table for ordinary management.
 
@@ -197,16 +198,16 @@ Regenerate existing passes to include those deliveries. Surface water
 selects EVENT and carries five sediment concentrations in kg/m³. Lateral
 or tile water alone selects SUBEVENT. Baseflow can accompany any kind,
 including NO EVENT. Use `runvol` in m³ for routing. The reported runoff
-depth in metres can refer to a partial contributing length.
+depth in meters can refer to a partial contributing length.
 
 Binary volumes round to 10⁻⁹ m³ per date and component. Values rounding
 to zero stay in the unrounded reports. The writer lists omitted m³ and
 associated class kg on stderr. The default hourly writer keeps the two 24-value water
-and sediment arrays. HBP 2.2 adds a count of 864 little-endian binary64
+and sediment arrays. HBP 2.2 and 2.3 add a count of 864 little-endian binary64
 amounts before groundwater on every EVENT. Each successive 600 s row
 contains m³ then kg for classes 1–5. Producer `wepp-forest-rs/interval-v1`
 identifies this Rust extension. Readers limited to 2.1 reject it. See the
-[layout checks](../../work-packages/20261216_mr10_mr12_channel/package.md#source-clocks-and-compatibility).
+[layout checks](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_mr10_mr12_channel/package.md#source-clocks-and-compatibility).
 
 The separate `run` command streams the selected CSV to stdout. Use
 `run FILE --trace YEAR JULIAN_DAY` for additional stderr diagnostics.

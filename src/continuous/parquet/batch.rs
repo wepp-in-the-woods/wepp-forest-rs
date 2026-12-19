@@ -231,7 +231,18 @@ fn batch(
             }
         }
         let dataset = Dataset::new(output)?;
-        let tables = Tables::new(&dataset, &mut plan)?;
+        let mut panels = jobs
+            .iter()
+            .filter_map(|job| job.run.as_ref().map(|r| &r.panel));
+        let mut tables = Tables::new(&dataset, &mut plan)?;
+        if let Some(first) = panels.next() {
+            if panels.any(|p| !same_panel(first, p)) {
+                return Err("hillslopes have different pollutant IDs or names".into());
+            }
+            if !first.is_empty() {
+                tables.pollutants = Some(Table::new(&dataset)?);
+            }
+        }
         let writer = Ordered {
             dataset: &dataset,
             state: Mutex::new((0, tables)),
@@ -531,6 +542,8 @@ fn simulate_job(job: &mut Job, ticket: usize, plan: &Plan, writer: &Ordered, lay
             Ok(())
         };
         let mut hill = Hill {
+            panel: &run.panel,
+            totals: Supply::default(),
             id,
             quality: plan.report(id),
             annual: None,

@@ -37,6 +37,9 @@ hourly runs also report a [rolling five-minute peak](docs/user-guide.md#five-min
 in `peak_5min_mm_h`. To route hillslope runoff
 and sediment through a channel, try the [connected watershed example](docs/run-files/v1/README.md#run-the-included-storm).
 
+To estimate hillslope-derived loads, [add a pollutant panel](docs/run-files/v1/README.md#add-a-pollutant-panel).
+This development feature requires matching Rust binaries for connected runs.
+
 ## Documentation
 
 | Topic | Guides |

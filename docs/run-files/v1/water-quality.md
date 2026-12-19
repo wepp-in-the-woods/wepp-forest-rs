@@ -171,6 +171,6 @@ accepted input + closing pending. Dissolved mass may continue, enter soil
 or remain in routed storage. Attached mass may pass, settle into the
 receiving topsoil or remain suspended. Include suspended and routed
 mass once through closing, then add pending link kg once outside local
-inventories. See the [balanced timed example](../../work-packages/20261218_water_quality/package.md).
+inventories. See the [balanced timed example](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261218_water_quality/package.md).
 Watershed pollutant loads and annual outlet phosphorus remain unavailable.
 Simple phosphorus settings play no role in these calculations.

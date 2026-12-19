@@ -1,11 +1,12 @@
 //! Direct hillslope reports. Forest WATBAL, WATBAL_HOURLY, CONTIN,
 //! SLOSS and SEDOUT. PASS shares its event decisions with the HBP encoder.
 use super::{Daily, Output, erosion, hbp, irrigation};
+use crate::interchange::HillPollutant;
 use crate::interchange::{
     Annual, AnnualBalance, Dataset, Date, Element, Event, Loss, Pass, PassEvent, Peak, Row, Soil,
     Table, Wat, Wq, reporting,
 };
-use crate::runfile::Hillslope;
+use crate::runfile::{Constituent, Hillslope, same_panel};
 use openwepp_input_contract::parsers::{slope::SlopeOfe, soil::SoilOfe};
 use std::{error::Error, path::Path};
 
@@ -39,24 +40,30 @@ macro_rules! reports {
         struct Tables {
             $($name: Table<$row>,)+
             quality: Option<Table<Wq>>,
+            pollutants: Option<Table<HillPollutant>>,
         }
         #[derive(serde::Serialize, serde::Deserialize)]
-        enum Observation { $($row($row),)+ Wq(Wq) }
+        enum Observation { $($row($row),)+ Wq(Wq), Pollutant(HillPollutant) }
         $(impl From<$row> for Observation {
             fn from(row: $row) -> Self { Self::$row(row) }
         })+
         impl Tables {
             fn new(dataset: &Dataset, plan: &mut super::wq::report::Plan) -> Result<Self> {
-                Ok(Self { $($name: Table::new(dataset)?,)+ quality: plan.table(dataset)? })
+                Ok(Self { $($name: Table::new(dataset)?,)+ pollutants: None, quality: plan.table(dataset)? })
             }
             fn push(&mut self, row: Observation) -> Result<()> {
                 match row {
                     $(Observation::$row(r) => self.$name.push(r),)+
+                    Observation::Pollutant(r) => self.pollutants.as_mut().ok_or("missing pollutant table")?.push(r),
                     Observation::Wq(r) => self.quality.as_mut().ok_or("missing WQ table")?.push(r),
                 }
             }
             fn finish(self, mut done: impl FnMut(&str) -> Result<()>) -> Result<()> {
                 $(self.$name.finish()?; done($row::FILE)?;)+
+                if let Some(table) = self.pollutants {
+                    table.finish()?;
+                    done(HillPollutant::FILE)?;
+                }
                 if let Some(wq) = self.quality {
                     wq.finish()?;
                     done(Wq::FILE)?;
@@ -68,7 +75,17 @@ macro_rules! reports {
 }
 reports!(wat: Wat, soil: Soil, element: Element, events: Event, pass: Pass, peak: Peak, loss: Loss, annual: Annual);
 
+#[derive(Default)]
+struct Supply {
+    surface: f64,
+    lateral: f64,
+    base: f64,
+    sediment: f64,
+}
+
 pub(super) struct Hill<'a> {
+    panel: &'a [Constituent],
+    totals: Supply,
     id: i32,
     annual: Option<AnnualBalance>,
     source: Option<reporting::HillSource>,
@@ -415,6 +432,40 @@ impl Hill<'_> {
             [0.; 5]
         };
         let [clot, slot, saot, laot, sdot] = if surface { record.fractions } else { [0.; 5] };
+        if !self.panel.is_empty() {
+            let t = &mut self.totals;
+            t.surface += hbp::pass_value(f.surface);
+            t.lateral += hbp::pass_value(f.lateral) + hbp::pass_value(record.tile_volume);
+            t.base += hbp::pass_value(f.base);
+            t.sediment += record.delivered_sediment()?;
+            if (month, day_of_month) == (12, 31) {
+                let area_ha = f64::from(record.area) / 10_000.;
+                for c in self.panel {
+                    let [surface_kg, lateral_kg, baseflow_kg] =
+                        c.loads(t.surface, t.lateral, t.base);
+                    let dissolved_kg = surface_kg + lateral_kg + baseflow_kg;
+                    let particulate_kg = t.sediment * c.sediment_fraction();
+                    let total_kg = dissolved_kg + particulate_kg;
+                    if !total_kg.is_finite() {
+                        return Err(format!("{}: nonfinite hillslope load in {year}", c.id).into());
+                    }
+                    self.rows.push(Observation::Pollutant(HillPollutant {
+                        year,
+                        wepp_id: self.id,
+                        constituent_id: c.id.clone(),
+                        area_ha,
+                        surface_kg,
+                        lateral_kg,
+                        baseflow_kg,
+                        dissolved_kg,
+                        particulate_kg,
+                        total_kg,
+                        yield_kg_ha: total_kg / area_ha,
+                    }))?;
+                }
+                *t = Supply::default();
+            }
+        }
         self.rows.push(Pass {
             wepp_id: self.id,
             event,

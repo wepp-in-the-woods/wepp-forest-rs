@@ -145,7 +145,8 @@ impl<'a> Dataset<'a> {
     }
 }
 
-trait Column: Copy {
+trait Column: Clone {
+    const NULLABLE: bool = false;
     const TYPE: DataType;
     fn array(values: impl Iterator<Item = Self>) -> ArrayRef;
 }
@@ -164,7 +165,14 @@ column!(i16, Int16, Int16Array);
 column!(Option<i16>, Int16, Int16Array);
 column!(i32, Int32, Int32Array);
 column!(f64, Float64, Float64Array);
-column!(Option<f64>, Float64, Float64Array);
+impl Column for Option<f64> {
+    const NULLABLE: bool = true;
+    const TYPE: DataType = DataType::Float64;
+    fn array(values: impl Iterator<Item = Self>) -> ArrayRef {
+        Arc::new(Float64Array::from_iter(values))
+    }
+}
+column!(String, Utf8, StringArray);
 column!(&'static str, Utf8, StringArray);
 
 fn field(name: &str, kind: DataType, units: Option<&str>, description: &str) -> Field {
@@ -205,24 +213,38 @@ macro_rules! units {
 // Generate the typed row and the projection together so reordering fields
 // cannot silently swap two measurements of the same Arrow type.
 macro_rules! table {
+    (typed $row:ident, $file:expr, $($id:ident: $ty:ty => $units:tt, $desc:literal;)+) => {
+        table!(@fields #[derive(serde::Serialize, serde::Deserialize)] $row, $file, @finite true;
+            $($id: $ty => stringify!($id), $units, $desc, <$ty>::NULLABLE;)+);
+    };
     ($(#[$attr:meta])* $row:ident, $file:expr,
         $(@metadata $meta:expr;)?
         $(@finite $finite:literal;)?
         $($id:ident: $ty:ty => $name:literal, $units:tt, $desc:literal;)+) => {
+        table!(@fields $(#[$attr])* $row, $file, $(@metadata $meta;)? $(@finite $finite;)?
+            $($id: $ty => $name, $units, $desc, true;)+);
+    };
+    (@fields $(#[$attr:meta])* $row:ident, $file:expr,
+        $(@metadata $meta:expr;)?
+        $(@finite $finite:literal;)?
+        $($id:ident: $ty:ty => $name:expr, $units:tt, $desc:literal, $nullable:expr;)+) => {
         $(#[$attr])* pub(crate) struct $row { $(pub $id: $ty,)+ }
         impl Row for $row {
             const FILE: &'static str = $file;
             $(const METADATA: &'static [(&'static str,&'static str)]=$meta;)?
             $(const REQUIRE_FINITE: bool=$finite;)?
             fn fields() -> Vec<Field> {
-                vec![$(field($name, <$ty>::TYPE, units!($units), $desc)),+]
+                vec![$(field($name, <$ty>::TYPE, units!($units), $desc).with_nullable($nullable)),+]
             }
             fn columns(rows: &[Self]) -> Vec<ArrayRef> {
-                vec![$(<$ty>::array(rows.iter().map(|r| r.$id))),+]
+                vec![$(<$ty>::array(rows.iter().map(|r| &r.$id).cloned())),+]
             }
         }
     };
 }
+mod pollutants;
+pub use pollutants::Export;
+pub(crate) use pollutants::HillPollutant;
 mod annual;
 pub(crate) use annual::Annual;
 pub(crate) use annual::Balance as AnnualBalance;

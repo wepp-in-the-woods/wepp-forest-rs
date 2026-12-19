@@ -2,6 +2,7 @@ use openwepp_input_contract::parsers::{hbp, watershed_structure as structure};
 use std::{error::Error, fs, io::Write, path::Path};
 
 pub struct Shard {
+    pub panel: Vec<hbp::Constituent>,
     pub hourly_surfaces: bool,
     pub area_m2: f32,
     pub minor: u16,
@@ -56,6 +57,11 @@ impl Network {
             self.expected.unwrap_or_default().event_layout(),
             |day| days.push(day),
         )?;
+        if meta.schema_minor == hbp::POLLUTANT_MINOR
+            && path.file_name() != Some(format!("H{id}.hbp").as_ref())
+        {
+            return Err(format!("expected H{id}.hbp for configured hill {id}").into());
+        }
         // Tagged files can override the parser fallback. Check an explicit
         // request against the decoded event family before accepting a shard.
         if let Some(expected) = self.expected {
@@ -79,6 +85,7 @@ impl Network {
             day != 366 || year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
         });
         Ok(Shard {
+            panel: meta.pollutants,
             hourly_surfaces: meta.hourly_surfaces,
             area_m2: meta.area_m2 as f32,
             minor: meta.schema_minor,

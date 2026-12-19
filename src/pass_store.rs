@@ -96,6 +96,7 @@ impl<T: Default + Copy + FromBytes + IntoBytes + Immutable> Window<T> {
 }
 
 pub struct PassStore {
+    pub panels: Vec<Vec<wepp_forest_rs::runfile::Constituent>>,
     pub areas: Vec<f32>,
     days: usize,
     records: Window<Day>,
@@ -137,7 +138,7 @@ impl PassStore {
         if days == 0 {
             return Err("empty watershed climate".into());
         }
-        // Both minor-1 layouts carry a timing vector. Reuse the same
+        // Paired hourly and SRC3 layouts carry a timing vector. Reuse the same
         // bounded window and distinguish them by the per-day tag.
         let interval = mode != SedimentMode::Daily;
         let bytes = size_of::<Day>() + if interval { size_of::<[f64; 24]>() } else { 0 };
@@ -153,6 +154,7 @@ impl PassStore {
             .then(|| Window::new(hills, days, span, scratch))
             .transpose()?;
         let mut areas = Vec::with_capacity(hills);
+        let mut panels: Vec<Vec<_>> = Vec::with_capacity(hills);
         let mut profile = None;
         let mut all_paired = true;
         let mut events = None;
@@ -168,7 +170,15 @@ impl PassStore {
                         let id = (i + 1) as i32;
                         network
                             .shard(id)
-                            .and_then(|shard| {
+                            .and_then(|mut shard| {
+                                let panel = std::mem::take(&mut shard.panel);
+                                if !panel.is_empty()
+                                    && !matches!(mode, SedimentMode::Auto | SedimentMode::Hourly)
+                                {
+                                    return Err(
+                                        "pollutants require auto or hourly sediment routing".into(),
+                                    );
+                                }
                                 let minor = shard.minor;
                                 let timing = if mode == SedimentMode::Auto {
                                     event_profile(&shard.days)
@@ -178,14 +188,24 @@ impl PassStore {
                                 // A dry shard has no event profile and contributes zero weights.
                                 let packed =
                                     pack(shard, calendar, timing.unwrap_or(SedimentMode::Hourly))?;
-                                Ok((packed, timing, minor))
+                                Ok((packed, timing, minor, panel))
                             })
                             .map_err(|e| format!("HBP hill {id}: {e}"))
                     })
                     .collect::<Vec<_>>()
             });
             for shard in shards {
-                let ((area, mut data, timing, arrivals), detected, minor) = shard?;
+                let ((area, mut data, timing, arrivals), detected, minor, panel) = shard?;
+                if let Some(first) = panels.first()
+                    && !wepp_forest_rs::runfile::same_panel(first, &panel)
+                {
+                    return Err(format!(
+                        "pollutant IDs or names differ between hills 1 and {}",
+                        panels.len() + 1
+                    )
+                    .into());
+                }
+                panels.push(panel);
                 all_paired &= minor >= 1;
                 persist(&mut events, &mut event_index, scratch, &mut data, arrivals)?;
                 if let Some(next) = detected
@@ -216,6 +236,7 @@ impl PassStore {
         }
         Ok((
             Self {
+                panels,
                 areas,
                 events,
                 arrivals: vec![None; hills],
@@ -251,6 +272,10 @@ impl PassStore {
 
     pub fn get(&self, hill: usize, day: usize) -> &Day {
         self.records.get(hill, day)
+    }
+
+    pub fn arrivals(&self, hill: usize) -> Option<&Arrivals> {
+        self.arrivals[hill].as_deref()
     }
 
     pub fn weights(&self, hill: usize, day: usize) -> Option<&[f64; 24]> {
@@ -305,7 +330,7 @@ fn source_weights(
     let q = &e.hourly_runoff_volume_m3;
     let m = &e.hourly_sediment_mass_kg;
     if (q.len(), m.len()) != (24, 24) {
-        return Err("interval sediment requires paired hourly HBP 2.1 or 2.2 events".into());
+        return Err("interval sediment requires paired hourly HBP events".into());
     }
     let v = q.iter().sum::<f64>();
     let kg = m.iter().sum::<f64>();
@@ -566,6 +591,7 @@ mod tests {
             Some(SedimentMode::Daily)
         );
         let shard = || Shard {
+            panel: vec![],
             hourly_surfaces: false,
             minor: 0,
             area_m2: 500.,
@@ -577,6 +603,7 @@ mod tests {
         let mut records = Window::new(1, 2, 1, &dir).unwrap();
         records.put(0, &[Day::default(), data[0]]).unwrap();
         let mut store = PassStore {
+            panels: vec![vec![]],
             events: None,
             arrivals: vec![None],
             areas: vec![area],
@@ -629,6 +656,7 @@ mod tests {
     fn moving_the_date_cut_preserves_both_inlet_hours() {
         let pulses = [(22, 2), (23, 1), (0, 1)];
         let mut shard = Shard {
+            panel: vec![],
             hourly_surfaces: true,
             minor: 1,
             area_m2: 1000.,
@@ -656,6 +684,7 @@ mod tests {
         let mut weights = Window::new(1, 3, 1, dir.path()).unwrap();
         weights.put(0, &timing).unwrap();
         let mut store = PassStore {
+            panels: vec![vec![]],
             events: None,
             arrivals: vec![None],
             areas: vec![area],
@@ -763,6 +792,7 @@ mod tests {
     #[test]
     fn interval_events_survive_single_day_spill_windows() {
         let mut shard = Shard {
+            panel: vec![],
             hourly_surfaces: true,
             minor: 2,
             area_m2: 1000.,
@@ -793,6 +823,7 @@ mod tests {
         let mut records = Window::new(1, 3, 1, dir.path()).unwrap();
         records.put(0, &data).unwrap();
         let mut store = PassStore {
+            panels: vec![vec![]],
             events,
             arrivals: vec![None],
             areas: vec![area],

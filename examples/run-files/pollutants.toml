@@ -1,0 +1,17 @@
+schema = "wepp-forest-pollutants-v1"
+
+[[constituent]]
+id = "TP"
+name = "Total phosphorus as P"
+surface_mg_l = 0.003
+lateral_mg_l = 0.004
+baseflow_mg_l = 0.005
+sediment_mg_kg = 1000.0
+
+[[constituent]]
+id = "NO3_N"
+name = "Nitrate as N"
+surface_mg_l = 0.5
+lateral_mg_l = 1.2
+baseflow_mg_l = 0.8
+sediment_mg_kg = 0.0

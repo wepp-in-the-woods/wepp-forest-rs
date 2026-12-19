@@ -470,8 +470,7 @@ source_sampling = "interval_average"
     }
 }
 
-#[test]
-fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count() {
+fn headwaters() -> tempfile::TempDir {
     let root = tempfile::tempdir().unwrap();
     let dir = root.path();
     let p = Path::new(P1).parent().unwrap();
@@ -600,6 +599,14 @@ storage="bed_storage.csv"
         ws.replace("format = \"text\"", "format = \"parquet\""),
     )
     .unwrap();
+    root
+}
+
+#[test]
+fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count() {
+    let root = headwaters();
+    let dir = root.path();
+    let ws = fs::read_to_string(dir.join("pw0.run.toml")).unwrap();
     for (out, threads) in [("output", "1"), ("parallel", "8")] {
         run(
             dir,
@@ -1317,4 +1324,197 @@ fn omitted_pass_and_disabled_chemistry_cannot_inherit_old_results() {
         assert!(!output.join("interchange/H.loss.parquet").exists());
         fs::remove_file(stale).unwrap();
     }
+}
+
+#[test]
+fn pollutant_confluence_preserves_sources_and_carriers() {
+    use openwepp_input_contract::parsers::hbp;
+    let root = headwaters();
+    let dir = root.path();
+    let control = fs::read_to_string(dir.join("p1.run.toml")).unwrap();
+    let previous = fs::read(dir.join("passes/H1.hbp")).unwrap();
+    run(dir, &["watershed", "parquet.toml", "baseline"]);
+    // Each tracer follows just one tributary. Their sum must follow all
+    // hillslope sediment through repeated bed visits at the confluence.
+    for i in 1..=3 {
+        let mut panel = "schema='wepp-forest-pollutants-v1'\n".to_owned();
+        for k in [3, 1, 2] {
+            let c = if i == k { 1000. } else { 0. };
+            panel += &format!(
+                "[[constituent]]\nid='H{k}'\nname='Hill {k}'\nsurface_mg_l={c}\nlateral_mg_l=0.0\nbaseflow_mg_l=0.0\nsediment_mg_kg={c}\n"
+            );
+        }
+        fs::write(dir.join(format!("p{i}.toml")), panel).unwrap();
+        fs::write(
+            dir.join(format!("p{i}.run.toml")),
+            control
+                .replace("[inputs]", &format!("[inputs]\npollutants='p{i}.toml'"))
+                .replace("hillslope_id = 1", &format!("hillslope_id = {i}"))
+                .replace("H1.hbp", &format!("H{i}.hbp")),
+        )
+        .unwrap();
+    }
+    run(
+        dir,
+        &[
+            "hillslopes",
+            "input",
+            "p2.run.toml",
+            "p1.run.toml",
+            "p3.run.toml",
+        ],
+    );
+    for (mode, control) in [
+        (
+            "src3",
+            control
+                .replace("[outputs]", "[outputs]\npass_layout='forest_sources'")
+                .replace("[inputs]", "[inputs]\npollutants='p1.toml'"),
+        ),
+        (
+            "daily",
+            control
+                .replace("[inputs]", "[inputs]\npollutants='p1.toml'")
+                .replace("hourly", "daily"),
+        ),
+    ] {
+        fs::write(dir.join("unsupported.run.toml"), control).unwrap();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"));
+        command.current_dir(dir).args(["hillslopes", mode]);
+        let error = command.arg("unsupported.run.toml").output().unwrap();
+        assert!(!error.status.success());
+        assert!(String::from_utf8_lossy(&error.stderr).contains("paired hourly"));
+        assert!(!dir.join(mode).join("H1.hbp").exists());
+    }
+    let path = dir.join("input/H1.hbp");
+    let bytes = fs::read(&path).unwrap();
+    let parse =
+        |data: &[u8]| hbp::parse_hbp_from_bytes(data, &path, hbp::HbpParseOptions::strict());
+    let plain = parse(&previous).unwrap();
+    let tagged = parse(&bytes).unwrap();
+    assert!(plain.pollutants.is_empty());
+    assert_eq!((plain.schema_minor, tagged.schema_minor), (2, 3));
+    assert_eq!(tagged.pollutants[0].id, "H1");
+    assert_eq!(tagged.pollutants[0].sediment_mg_kg, 1000.);
+    assert_eq!(tagged.directory_entries, plain.directory_entries);
+    assert_eq!(
+        tagged.payload_blocks[0].stored_block_crc32c,
+        plain.payload_blocks[0].stored_block_crc32c
+    );
+    let id = bytes.windows(6).position(|v| v == b"Hill 1").unwrap();
+    let mut broken = bytes.clone();
+    broken[id] ^= 1;
+    assert!(parse(&broken).is_err());
+    // Two length prefixes and the first two-byte ID precede this name.
+    let mut broken = bytes.clone();
+    broken[id - 14..id - 10].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert!(parse(&broken).is_err());
+    let original = fs::read_to_string(dir.join("parquet.toml")).unwrap();
+    fs::write(
+        dir.join("parquet.toml"),
+        original.replace("passes/", "input/"),
+    )
+    .unwrap();
+    run(
+        dir,
+        &["watershed", "parquet.toml", "output", "--threads", "3"],
+    );
+    for mode in ["daily", "runoff"] {
+        let bad = original.replace("passes/", "input/")
+            + &format!("\n[routing]\nsediment_mode='{mode}'\n");
+        fs::write(dir.join("invalid.toml"), bad).unwrap();
+        let error = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+            .current_dir(dir)
+            .args(["watershed", "invalid.toml", "rejected"])
+            .output()
+            .unwrap();
+        assert!(!error.status.success());
+        assert!(String::from_utf8_lossy(&error.stderr).contains("pollutant"));
+        assert!(!dir.join("rejected/interchange").exists());
+    }
+    for name in [
+        "sediment_budget.csv",
+        "bed_storage.csv",
+        "interchange/chanwb.parquet",
+        "interchange/ebe_pw0.parquet",
+    ] {
+        assert!(
+            fs::read(dir.join("baseline").join(name)).unwrap()
+                == fs::read(dir.join("output").join(name)).unwrap(),
+            "{name}"
+        );
+    }
+    let report = |name: &str| {
+        let path = dir.join(format!("output/interchange/pollutant.{name}.parquet"));
+        let mut reader = ParquetRecordBatchReaderBuilder::try_new(File::open(path).unwrap())
+            .unwrap()
+            .with_batch_size(365 * 3)
+            .build()
+            .unwrap();
+        let first = reader.next().unwrap().unwrap();
+        assert!(reader.next().is_none());
+        first
+    };
+    let annual = report("channel");
+    let days = report("outlet");
+    assert_eq!(annual.num_rows(), 9);
+    assert_eq!(days.num_rows(), 365 * 3);
+    let exported = values(&annual, "particulate_kg");
+    assert!(exported[0] > 0. && exported[4] > 0.);
+    assert_eq!(exported[1..4], [0.; 3]);
+    assert_eq!(exported[5], 0.);
+    let mut routed = [0.; 365];
+    let csv = fs::read_to_string(dir.join("output/bed_storage.csv")).unwrap();
+    let mut lines = csv.lines();
+    // out_hill_kg already includes the previously stored subset.
+    let hill = lines
+        .next()
+        .unwrap()
+        .split(',')
+        .position(|name| name == "out_hill_kg")
+        .unwrap();
+    for line in lines {
+        let row: Vec<_> = line.split(',').collect();
+        if row[2] == "6" {
+            let index = row[1].parse::<usize>().unwrap() - 1;
+            routed[index] += row[hill].parse::<f64>().unwrap();
+        }
+    }
+    // Storage is a succession of subtractions. Its rounding error is
+    // absolute on the scale of the mass handled, even when only a trace
+    // remains. Compare every date against the year’s transported mass.
+    let scale = routed.iter().sum::<f64>() / 1000.;
+    for (d, kg) in routed.into_iter().enumerate() {
+        let expected = kg / 1000.;
+        let actual = values(&days, "particulate_kg")[3 * d..3 * d + 3]
+            .iter()
+            .sum::<f64>();
+        // Three sources, five classes, 144 steps through two reaches, two updates.
+        let updates = 3. * 5. * 144. * 2. * 2.;
+        assert!(
+            (actual - expected).abs() <= scale * updates * f64::EPSILON,
+            "day {} {actual} vs {expected}",
+            d + 1
+        );
+    }
+    for field in ["dissolved_kg", "particulate_kg", "total_kg", "discharge_m3"] {
+        for k in 0..3 {
+            let sum = values(&days, field).iter().skip(k).step_by(3).sum::<f64>();
+            let annual_sum = values(&annual, field)[6 + k];
+            assert!(
+                (annual_sum - sum).abs() <= 365. * f64::EPSILON * sum,
+                "{field}"
+            );
+        }
+    }
+    // A legacy pass must never be interpreted as a zero-load hill.
+    fs::write(path, previous).unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+        .current_dir(dir)
+        .args(["watershed", "parquet.toml", "mix"])
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("pollutant IDs"));
+    assert!(!dir.join("mix/interchange").exists());
 }

@@ -67,7 +67,13 @@ pub(super) fn validate_payload(
     let header = read_payload_header(&mut cursor)?;
     validate_payload_key(&header, entry)?;
     validate_payload_minor(layout.schema_major, header.payload_schema_minor)?;
-    if header.payload_schema_minor != layout.schema_minor {
+    // Forest 2.3 extends only file metadata.
+    let expected = if layout.schema_minor == POLLUTANT_MINOR {
+        2
+    } else {
+        layout.schema_minor
+    };
+    if header.payload_schema_minor != expected {
         return Err(format_violation(
             HbpFormatErrorCode::HbpE013,
             "native Forest payload minor differs from header",
@@ -570,6 +576,7 @@ mod native_source_tests {
     #[test]
     fn minor_one_profiles_read_their_own_event_tail() {
         let layout = Layout {
+            pollutants: vec![],
             producer: Producer::Other,
             schema_major: 2,
             schema_minor: 1,

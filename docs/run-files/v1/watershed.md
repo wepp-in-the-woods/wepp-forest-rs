@@ -63,7 +63,7 @@ from day one. Keep the measured profiles in the file. See
 
 | Pass | Timing available to the reach |
 | --- | --- |
-| Rust 2.2 | Water and five class amounts for each 600 s interval. Timed departures use actual overlap. Timed saturation return enters at hour close. Ordinary CLIGEN uses the reconstructed timing below. |
+| Rust 2.2 and 2.3 | Water and five class amounts for each 600 s interval. Timed departures use actual overlap. Timed saturation return enters at hour close. Ordinary CLIGEN uses the reconstructed timing below. |
 | Paired 2.1 | Water and total sediment by hour. Each step gets one sixth of that hour and the daily class mixture. This can move a late pulse earlier within its hour. Regenerate from the original forcing for subhourly timing. |
 | Forest SRC3 2.1 | Return water follows the 24 dated weights. Storm water uses its daily duration and peak from day start. Only daily sediment is available. |
 | Daily 2.0 | Storm duration and peak describe a day-start reconstruction. Only daily sediment is available. |
@@ -83,9 +83,9 @@ Scheduled and breakpoint rain use the accepted wave, including recession.
 Regenerate passes from the start of the simulation to obtain the revised
 timing. Earlier 2.2 files remain readable and retain their original
 intervals. A reader cannot recover two departures inside one interval.
-Use the [routing checks](../../work-packages/20261218_hydrograph_routing/package.md)
+Use the [routing checks](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261218_hydrograph_routing/package.md)
 when comparing versions. To test finer routing, run the
-[short-storm comparison](../../short-storms.md) with the original hillslope inputs.
+[short-storm comparison](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/short-storms.md) with the original hillslope inputs.
 
 The default reader recognizes the producer tag and falls back to the
 standard layout. For an explicit expectation, set `pass_layout` under
@@ -114,12 +114,19 @@ to the daily volume. A cold reach has no stored hillslope inflow.
 MC4 updates the routing coefficients using the previous 24 hours of
 admitted input through the current step. During free recession the last
 reference remains in effect. A fully drained reach starts fresh.
-See the [two-pulse test](../../work-packages/20261216_science_110/package.md#mc4-discharge-before-a-later-pulse).
+See the [two-pulse test](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_science_110/package.md#mc4-discharge-before-a-later-pulse).
 A daily reconstruction cannot recover the original arrival times.
 
 ## Tune sediment exchange
 
-Paired HBP 2.1 and 2.2 passes use R3 automatically. Each 600 s routing interval has two 300 s sediment updates at the same mean discharge. Deposits and suspension start empty and carry across days by reach, particle class and original source. Fresh material is available from the first day.
+For [pollutant delivery](../../requirements/pollutants.md#channel-routing)
+use standard HBP 2.3 on every hill, Parquet output and `auto` or `hourly`
+sediment routing. Match constituent IDs and names across hills. The
+coefficients may differ. Channel sediment supplies no chemical. Annual
+channel rows report the hillslope sediment remaining in the bed and its
+change. Daily results cover the outlet.
+
+Paired HBP 2.1, 2.2 and 2.3 passes use R3 automatically. Each 600 s routing interval has two 300 s sediment updates at the same mean discharge. Deposits and suspension start empty and carry across days by reach, particle class and original source. Fresh material is available from the first day.
 
 See [channel parameterization](../../usersum/channel-parameterization.md) for the equations, ranges and worked examples. Both input tables are optional. Parameters apply to every reach.
 

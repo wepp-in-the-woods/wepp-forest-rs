@@ -34,10 +34,12 @@ use helpers::{
     key_in_year_table, map_cursor_err, scaled_i64_to_f64, u64_to_usize, validate_year_table,
 };
 use internal_types::{DirectoryEntry, EntryPayload, Layout, PayloadBlockEntry, YearEntry};
+pub const POLLUTANT_MINOR: u16 = 3;
+pub const POLLUTANT_PRODUCER: &str = "wepp-forest-rs/interval-pollutants-v1";
 pub use types::{
-    HbpDirectoryEntry, HbpLatestEventPayload, HbpLatestEventState, HbpNoEventKind,
+    Constituent, HbpDirectoryEntry, HbpLatestEventPayload, HbpLatestEventState, HbpNoEventKind,
     HbpNoEventPayload, HbpParseOptions, HbpParseResult, HbpPathResolution, HbpPayloadBlock,
-    HbpPayloadLocator, HbpSchemaProfile, HbpWarning, HbpWarningCode, HbpYearEntry,
+    HbpPayloadLocator, HbpSchemaProfile, HbpWarning, HbpWarningCode, HbpYearEntry, validate_panel,
 };
 
 pub(super) const MAGIC: &[u8; 8] = b"WFPHBP01";
@@ -122,6 +124,20 @@ pub fn visit_hbp_days_with_event_layout(
     for entry in &layout.entries {
         let payload_validation =
             validate_payload(bytes, &layout, entry, event_layout, &mut profile)?;
+        let year = entry.calendar_year;
+        if layout.schema_major == 2
+            && layout.schema_minor >= 2
+            && entry.julian_day == 366
+            && (year % 4 != 0 || year % 100 == 0 && year % 400 != 0)
+            && !matches!(&payload_validation.latest_event_state, HbpLatestEventState::NoEvent(e)
+                if e.source_event_kind == HbpNoEventKind::NoEvent
+                    && e.baseflow_volume_m3 == 0. && e.deep_seepage_volume_m3 == 0.)
+        {
+            return Err(format_violation(
+                HbpFormatErrorCode::HbpE006,
+                "invalid common-year padding",
+            ));
+        }
         visit(payload_validation.latest_event_state);
     }
 
@@ -201,6 +217,7 @@ pub fn visit_hbp_days_with_event_layout(
     };
 
     Ok(HbpParseResult {
+        pollutants: layout.pollutants,
         hourly_surfaces: layout.schema_minor >= 1
             && (profile == Some(EventLayout::HourlySurfaces)
                 || matches!(layout.producer, Producer::Hourly)),

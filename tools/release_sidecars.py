@@ -8,6 +8,24 @@ import re
 import subprocess
 
 
+def validate_pollutants(features):
+    """Keep ordinary builds without the extension eligible for packaging."""
+    keys = ("pollutants_supported", "pollutants_version", "pollutants_hbp_schema")
+    if not any(key in features for key in keys):
+        return
+    if features.get("pollutants_supported") is False and not any(key in features for key in keys[1:]):
+        return
+    if (features.get("pollutants_supported") is not True
+            or type(features.get("pollutants_version")) is not int
+            or features["pollutants_version"] != 1
+            or features.get("pollutants_hbp_schema") != "2.3"
+            or features.get("hbp_supported") is not True
+            or any(type(features.get(key)) is not int or features[key] != 2
+                   for key in ("hbp_schema_major", "hbp_schema_minor"))
+            or features.get("phosphorus_txt_supported") is not False):
+        raise ValueError("missing or inconsistent pollutants v1 capabilities")
+
+
 def write_pair(directory, tag, commit, branch, built_utc, *, windows=False, candidate=False,
                target=None, package_version=None, rustc=None):
     if not re.fullmatch(r"[0-9]{6}", tag):
@@ -34,6 +52,7 @@ def write_pair(directory, tag, commit, branch, built_utc, *, windows=False, cand
         if identity is not None and identity != (digest, features):
             raise ValueError("expected two copies of the same target build")
         identity = (digest, features)
+        validate_pollutants(features)
         version = features.get("run_file_version")
         schemas = features.get("run_file_schemas")
         if (features.get("run_file_format") != "toml" or type(version) is not int

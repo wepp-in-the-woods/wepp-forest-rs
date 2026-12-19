@@ -688,6 +688,9 @@ fn accept_mc4_outlet(raw_opening: f32, out: &mut Rates, raw_store: f64) -> f32 {
     (raw_store + correction).max(0.) as f32
 }
 
+#[path = "channel_pollutants.rs"]
+mod pollutants;
+
 #[path = "channel_tc.rs"]
 mod tc;
 
@@ -1146,6 +1149,10 @@ pub fn run(deck: &Path, output: &Path, threads: usize) -> Result<(), Box<dyn Err
         .build()?;
     let (mut passes, mode) =
         crate::pass_store::PassStore::open(&network, &calendar, &pool, output, mode)?;
+    let panel_size = passes.panels[0].len();
+    if panel_size != 0 && !parquet {
+        return Err("pollutants require Parquet reports".into());
+    }
     let mut inputs = wepp_forest_rs::continuous::channel_water::Inputs::read(
         dir,
         &i.soil,
@@ -1239,7 +1246,11 @@ pub fn run(deck: &Path, output: &Path, threads: usize) -> Result<(), Box<dyn Err
             water,
             particles,
             bed,
-            loose: exchange.map(|p| interval::Inventory::new(p, response)),
+            loose: exchange.map(|params| {
+                let mut inventory = interval::Inventory::new(params, response);
+                inventory.trace_pollutants = panel_size != 0;
+                inventory
+            }),
             reach: Reach {
                 trace_mc4: run.outputs.trace.mc4,
                 interval: (mode != SedimentMode::Daily).then(Box::default),
@@ -1266,6 +1277,12 @@ pub fn run(deck: &Path, output: &Path, threads: usize) -> Result<(), Box<dyn Err
             channels.iter().map(|c| c.area).collect(),
             &channels.last().ok_or("missing outlet")?.water,
         )?)
+    } else {
+        None
+    };
+    let mut pollutants = if panel_size > 0 {
+        tables.as_mut().unwrap().enable_pollutants()?;
+        Some(pollutants::Router::new(channels.len(), panel_size))
     } else {
         None
     };
@@ -1325,6 +1342,11 @@ pub fn run(deck: &Path, output: &Path, threads: usize) -> Result<(), Box<dyn Err
                 &results,
             )
         })?;
+        if let Some(router) = &mut pollutants {
+            router
+                .route(&channels, &passes, day_index, &results)
+                .map_err(|e| format!("pollutants {}/{julian}: {e}", d.year))?;
+        }
         // LOSS has one catchment precipitation series. Use the outlet
         // climate clock, including arrivals from the preceding year.
         let mut precipitation_m = d.prcp;
@@ -1399,6 +1421,15 @@ pub fn run(deck: &Path, output: &Path, threads: usize) -> Result<(), Box<dyn Err
                     peak_m3_s: peak,
                     sediment_kg: sediment.export_kg,
                 };
+                if let Some(router) = &mut pollutants {
+                    router.report(
+                        index,
+                        &report,
+                        &passes.panels[0],
+                        tables,
+                        (d.mon, d.day) == (12, 31),
+                    )?;
+                }
                 if timing {
                     let row = &topology.rows[index];
                     let parents = [row.ncleft, row.nctop, row.ncrght]

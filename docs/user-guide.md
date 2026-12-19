@@ -8,8 +8,8 @@ to inspect individual inputs and calculations.
 - [TOML run files](#toml-run-files)
 - [Hillslope passes, watershed routing and Parquet outputs](#direct-wepppy-parquet)
 - [Five-minute hillslope peaks](#five-minute-hillslope-peaks)
-- [Subhourly hillslope diagnostics for peak flow and erosion](subhourly.md)
-- [Short-storm outlet peak comparisons](short-storms.md)
+- [Subhourly hillslope diagnostics for peak flow and erosion](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/subhourly.md)
+- [Short-storm outlet peak comparisons](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/short-storms.md)
 - [Large watersheds](#large-watersheds)
 - [Hillslope water quality](#water-quality-on-continuous-hillslopes)
 - [Agricultural management and irrigation](#agricultural-management)
@@ -54,8 +54,8 @@ ls "$case/output/interchange"
 ```
 
 Use this example to check file exchange and hourly channel routing.
-The [corrected Grand Lake replay](work-packages/20261216_grand_lake_balance/package.md#coordinated-correction)
-had a first-day water residual of +0.000458 m³. With [reconstructed delivery](work-packages/20261218_hydrograph_routing/package.md) it is +0.000187 m³. Candidate 261215 reports
+The [corrected Grand Lake replay](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_grand_lake_balance/package.md#coordinated-correction)
+had a first-day water residual of +0.000458 m³. With [reconstructed delivery](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261218_hydrograph_routing/package.md) it is +0.000187 m³. Candidate 261215 reports
 −279.35 m³ for that day and predates the correction.
 
 For a larger network, submit the run files together with
@@ -72,6 +72,10 @@ on single and multiple OFEs. The default hourly writer now produces **HBP
 and five sediment classes. Upgrade the watershed reader before generating
 new passes. Readers limited to 2.1 reject them. Daily balance writes HBP
 2.0. See the [format and timing limits](run-files/v1/watershed.md#source-timing).
+
+Adding a [pollutant panel](run-files/v1/README.md#add-a-pollutant-panel)
+selects HBP 2.3. It preserves the interval amounts and adds the fixed
+coefficients once. Use Parquet and automatic or hourly routing.
 
 Watersheds with paired HBP 2.1 or 2.2 events use **R3 channel sediment
 exchange** by default for text and Parquet. Each 600-second water interval
@@ -124,8 +128,9 @@ checks both routers and the hillslope exports.
 Rust writes model values directly before text rounding. No Python or
 conversion step is required. [Watershed LOSS](work-packages/20261214_watershed_loss/package.md)
 covers every hill and channel, including reaches omitted from `chan.inp`.
-The average reports carry the number of simulated years. Pollutant values
-are null. Routing uses HBP. Legacy watershed PASS, ponds, watershed WQ
+The average reports carry the number of simulated years. Legacy pollutant
+columns stay null. The [pollutant reports](requirements/pollutants.md#interchange-reports)
+cover hillslopes and channels annually and the outlet daily. Routing uses HBP. Legacy watershed PASS, ponds, watershed WQ
 and ash recalculation remain outside this set. For physical runoff use terminal WAT Q. For delivered surface volume use PASS runvol.
 
 For [outlet timing](work-packages/20261214_watershed_tc/package.md),
@@ -170,7 +175,7 @@ and no start time. Unavailable estimates are empty CSV cells or Parquet
 nulls. Examples include a melt-only runoff day, an active contour or
 a recession from yesterday without new spill.
 
-The [P6b comparison](work-packages/20261217_peakflow_suite/integration.md)
+The [P6b comparison](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261217_peakflow_suite/integration.md)
 checks numerical agreement. Field accuracy remains open. The estimate
 does not change water balance, erosion, pass duration, `peak_mm_h`,
 `H.element.PeakRO`, `H.pass.peakro` or watershed routing.
@@ -205,12 +210,14 @@ describe internal settlement. Use `H.pass` for the physical dates and
 the five concentrations times `runvol` for exported kg.
 
 To read an HBP 2.2 file in Python, use a build containing
-[wepppyo3 `4a38afa`](work-packages/20261216_wepppyo3_hbp22/package.md#verified-reader).
+[wepppyo3 `4a38afa`](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_wepppyo3_hbp22/package.md#verified-reader).
 The older packaged extension rejects this layout.
 `hillslope_pass_to_columns` and `hillslope_pass_files_to_parquet`
 validate the 600 s data and return daily pass fields. Select `auto`
 or `hbp` for `H{id}.hbp`. AgFields weighted routing cannot preserve
-these intervals and rejects 2.2 inputs.
+these intervals and rejects both 2.2 and 2.3. For 2.3 use the
+[qualified source reader](work-packages/20261219_hbp23/package.md#qualification).
+Production selection remains on hold.
 
 For untimed CLIGEN rain the runoff calculation assumes a midnight
 start. Winter phase calculations can use later generated hours on
@@ -218,7 +225,7 @@ the same date. Use [timed rain](run-files/v1/hillslope.md#timed-rain)
 when interpreting arrival times.
 
 Save stderr along with the reports. A simulation can end mid-storm.
-The [year-end example](work-packages/20261216_mr14_reporting/package.md#verified-reports)
+The [year-end example](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_mr14_reporting/package.md#verified-reports)
 shows how to reconcile the last record without extending the storm.
 
 | Owner | Where to find closing amounts |
@@ -344,11 +351,11 @@ included in `closing`. The receiver's `pending_dissolved_kg` and
 local stocks until arrival. Add them once to the whole hillslope
 inventory. Each link's opening pending mass plus today's upstream export
 equals today's accepted load plus closing pending mass. See the
-[MR-13 controls and timing limits](work-packages/20261216_mr13_operations/package.md#verified-arrivals).
+[MR-13 controls and timing limits](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_mr13_operations/package.md#verified-arrivals).
 
 For a daily watershed input check, run `python3 tools/wq_inlet.py 2 p2.wq.csv p2.loads.csv`. The first argument is the hillslope ID. This exports terminal runoff, sediment and lateral loads in kg. It excludes tile and bottom losses.
 
-Continuous cropland runs select each OFE’s drain by crop phase. A zero `drset` switches drainage off. A positive index selects depth, daily capacity, diameter and spacing in m, m/day, m and m. Set `water_balance = "hourly"` in the hillslope TOML control to enable hourly stepping. The historical peak runoff field is the largest hourly mean. Erosion uses each active hour, retaining its water and sediment transfer to the next OFE. See the [verification and current limits](work-packages/20261214_hourly_event/package.md) before interpreting sediment increases. Schedules using drains append `tile_mm`, total `storage_change_mm` and excluded `winter_trace_mm` to daily output, `tile_m3` to the hillslope boundary and `tile` in kg/ha to the WQ ledger. Sum tile loads times local hectares over **all** OFEs. HBP carries the corresponding water separately from lateral flow. Watershed chemistry remains unsupported.
+Continuous cropland runs select each OFE’s drain by crop phase. A zero `drset` switches drainage off. A positive index selects depth, daily capacity, diameter and spacing in m, m/day, m and m. Set `water_balance = "hourly"` in the hillslope TOML control to enable hourly stepping. The historical peak runoff field is the largest hourly mean. Erosion uses each active hour, retaining its water and sediment transfer to the next OFE. See the [verification and current limits](work-packages/20261214_hourly_event/package.md) before interpreting sediment increases. Schedules using drains append `tile_mm`, total `storage_change_mm` and excluded `winter_trace_mm` to daily output, `tile_m3` to the hillslope boundary and `tile` in kg/ha to the WQ ledger. Sum tile loads times local hectares over **all** OFEs. HBP carries the corresponding water separately from lateral flow. Watershed routing of the WEPP-WQ ledger remains unsupported.
 
 After a release build, run `python3 tools/replay_tile.py "$FOREST" "$NATIVE" "$TMP/tile"` with a fresh destination. The [tile package](work-packages/20261212_tile_inlet/package.md) gives the native reference, spray treatments, field comparison and water budget. The five-year B2 passes agree with Forest, but both balance modes underpredict measured tile volume.
 
@@ -371,7 +378,7 @@ flux for the water balance. **Furrow sediment yields remain unvalidated.**
 In the hillslope `.run.toml` file, under `[inputs.irrigation]`, leave
 `furrow_transport` out or set it to `"mixed"` for a single sediment
 pool per supply. Set it to `"spatial"` for experimental transport
-across 32 strips. The [P2 comparison](work-packages/20261216_science_110/package.md)
+across 32 strips. The [P2 comparison](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_science_110/package.md)
 gives 3.67 and 5.46 US short tons per acre respectively for the same
 irrigation. The field comparison does not validate either absolute
 yield. See the [P2 comparisons](work-packages/20261213_hillslope_support/package.md#furrow-root-zone-precision).
