@@ -77,6 +77,9 @@ impl<const C: usize> Exchange<C> {
         self.det[k] += change.max(0.);
         self.dep[k] += (-change).max(0.);
     }
+    // Fold the subnormal tolerance floor for the hot single-step caller.
+    // The daily check still scales with the number of parents.
+    #[inline(always)]
     fn check(
         &self,
         k: usize,
@@ -157,8 +160,8 @@ struct SedimentDay {
     day: ReachSediment,
     steps: Box<Transport>,
     incoming: Mass,
-    hydraulics: Vec<(usize, Result<Option<storage::WetStep<5>>, &'static str>)>,
-    hydraulic_index: usize,
+    hydraulics: Vec<Result<Option<storage::WetStep<5>>, &'static str>>,
+    lookup: [u8; N],
 }
 
 impl SedimentDay {
@@ -185,25 +188,38 @@ impl SedimentDay {
             residual: 0.,
             local: hills.iter().flat_map(|h| h.classes).sum(),
         });
-        // Prepare only changes of discharge. Adjacent intervals with the exact
-        // same flow have identical hydraulic coefficients in this reach.
+        // All hydraulic inputs except flow are fixed for this reach-day.
+        // Reuse exact repeats, including short oscillations. Keep coefficients
+        // in first-use order so eviction only causes a fresh calculation.
         let mut hydraulics = Vec::new();
+        let mut lookup = [0u8; N];
         if let Some(stock) = inventory {
-            let mut last = None;
-            let mut changes = Vec::new();
+            const _: () = assert!(N <= u8::MAX as usize);
+            let mut recent = [(0u32, 0u8); 8];
+            let mut count = 0;
+            let mut flows = Vec::new();
             for (i, pair) in out.windows(2).enumerate() {
                 let flow = mean(pair[0], pair[1]);
-                if last != Some(flow) {
-                    changes.push((i, flow));
-                    last = Some(flow);
-                }
+                let key = flow.to_bits();
+                let found = recent[..count].iter().position(|&(q, _)| q == key);
+                let (slot, pos) = match found {
+                    Some(pos) => (recent[pos].1, pos),
+                    None => {
+                        let slot = flows.len() as u8;
+                        flows.push(flow);
+                        count = (count + 1).min(recent.len());
+                        (slot, count - 1)
+                    }
+                };
+                recent[..=pos].rotate_right(1);
+                recent[0] = (key, slot);
+                lookup[i] = slot;
             }
-            let prepare =
-                |(i, flow)| (i, stock.hydraulics(bed, g, flow, critical, bare, particles));
+            let prepare = |flow| stock.hydraulics(bed, g, flow, critical, bare, particles);
             hydraulics = if parallel_coefficients {
-                changes.into_par_iter().map(prepare).collect()
+                flows.into_par_iter().map(prepare).collect()
             } else {
-                changes.into_iter().map(prepare).collect()
+                flows.into_iter().map(prepare).collect()
             };
         }
 
@@ -212,7 +228,7 @@ impl SedimentDay {
             steps,
             incoming: [0.; 5],
             hydraulics,
-            hydraulic_index: 0,
+            lookup,
         }
     }
     fn advance<P: Tributary>(
@@ -240,7 +256,7 @@ impl SedimentDay {
             steps,
             incoming,
             hydraulics,
-            hydraulic_index,
+            lookup,
         } = self;
         for i in range {
             let hour = i / PER_HOUR;
@@ -274,14 +290,7 @@ impl SedimentDay {
             // contributions elongate the discharge profile.
             let lateral = profile_lateral(top, side);
             let step = if let Some(stock) = inventory.as_deref_mut() {
-                if hydraulics
-                    .get(*hydraulic_index + 1)
-                    .is_some_and(|(start, _)| *start == i)
-                {
-                    *hydraulic_index += 1;
-                }
-                let prepared = hydraulics[*hydraulic_index]
-                    .1
+                let prepared = hydraulics[usize::from(lookup[i])]
                     .as_ref()
                     .map_err(|e| format!("step {}: {e}", i + 1))?;
                 let history = steps.history.as_mut().unwrap();
@@ -621,6 +630,41 @@ mod tests {
             grid, out, hills, weights, parents, &g, 0.0105, 0.03, &particles, &mut bed, None,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn hydraulic_slots_keep_exact_flows_across_reuse_and_eviction() {
+        let (g, particles) = super::super::tests::matched_water_fixture();
+        let mut out = [0.; N + 1];
+        // Return to 1 after 2, then distinguish its next representable neighbor.
+        out[..7].copy_from_slice(&[0., 2., 2., 0., 0., 2_f32.next_up(), 0.]);
+        for i in 0..10 {
+            out[7 + 2 * i] = (i + 3) as f32 * 2.;
+        }
+        out[27] = 2.;
+        let inputs = IntervalInputs {
+            grid: &WaterGrid::default(),
+            out: &out,
+            hills: Default::default(),
+            weights: [None; 3],
+            geometry: &g,
+            critical: 0.0105,
+            bare: 0.03,
+            particles: &particles,
+        };
+        let bed = Bed::new(900., 0.0001, 1e-6, 2.3);
+        for parallel in [false, true] {
+            let day = SedimentDay::new(&inputs, &bed, Some(&Inventory::default()), parallel);
+            assert_eq!(&day.lookup[..6], &[0, 1, 0, 2, 3, 3]);
+            assert_ne!(day.lookup[26], day.lookup[0]);
+            let mut seen = vec![None; day.hydraulics.len()];
+            for (pair, slot) in out.windows(2).zip(day.lookup) {
+                let flow = mean(pair[0], pair[1]);
+                let i = usize::from(slot);
+                assert_eq!(*seen[i].get_or_insert(flow.to_bits()), flow.to_bits());
+                assert_eq!(day.hydraulics[i].as_ref().unwrap().is_some(), flow > 0.);
+            }
+        }
     }
 
     #[test]

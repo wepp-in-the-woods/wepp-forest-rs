@@ -2,7 +2,7 @@
 //! as each reach has the required upstream results. All tasks join daily.
 use super::*;
 
-const BLOCKS: usize = 4;
+const BLOCKS: usize = 8;
 const WIDTH: usize = N / BLOCKS;
 const _: () = assert!(N.is_multiple_of(BLOCKS));
 

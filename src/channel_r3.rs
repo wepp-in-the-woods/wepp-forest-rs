@@ -358,9 +358,17 @@ where
                 ),
             ] {
                 // Split, scale, mix and sum both pathways per origin.
-                let roundoff =
-                    (16 * UPDATES) as f64 * (f64::EPSILON * a.max(b)).max(f64::from_bits(1));
-                if !a.is_finite() || !b.is_finite() || (a - b).abs() > roundoff {
+                const SPACINGS: u64 = (16 * UPDATES) as u64;
+                let relative = SPACINGS as f64 * (f64::EPSILON * a.max(b));
+                let delta = (a - b).abs();
+                // Preserve the absolute floor of SPACINGS times the smallest
+                // subnormal. For nonnegative binary64, the first bit patterns
+                // count spacings from zero. This avoids subnormal multiplication
+                // on every balanced zero without flushing tiny loads to zero.
+                if !a.is_finite()
+                    || !b.is_finite()
+                    || (delta > relative && delta.to_bits() > SPACINGS)
+                {
                     return Err(format!("class {} R3 imbalance {a} vs {b} kg", k + 1).into());
                 }
             }
@@ -374,6 +382,30 @@ where
 #[cfg(test)]
 mod tests {
     use super::{allocate, drive, passage};
+
+    #[test]
+    fn origin_balance_preserves_absolute_and_relative_roundoff_limits() {
+        use super::{ExchangeRow, Inventory, Load, UPDATES};
+        let bound = (16 * UPDATES) as u64;
+        let accepts = |input, output| {
+            let mut stock = Inventory::<1>::default();
+            let mut row = ExchangeRow::default();
+            row.outgoing.hill = output;
+            let incoming = Load {
+                hill: input,
+                ..Default::default()
+            };
+            stock.accept(&[incoming], &[row], 0.).is_ok()
+        };
+        for n in [0, bound - 1, bound, bound + 1] {
+            let tiny = f64::from_bits(n);
+            assert_eq!(accepts(tiny, 0.), n <= bound);
+            assert_eq!(accepts(0., tiny), n <= bound);
+            assert_eq!(accepts(1., f64::from_bits(1_f64.to_bits() + n)), n <= bound);
+        }
+        assert!(!accepts(f64::INFINITY, f64::INFINITY));
+        assert!(!accepts(f64::NAN, 0.));
+    }
 
     #[test]
     fn mixing_limits_turnover_and_returns_are_counted_once() {

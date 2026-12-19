@@ -246,6 +246,12 @@ The same workers validate HBP files, advance channel snow and soil, and
 route independent reaches. Days and report rows stay in deck order.
 Set the hillslope worker count separately with the same limits and default.
 
+With multiple workers and reaches, R3 can pass sediment downstream in
+three-hour blocks as soon as the contributing reaches finish each block.
+Within each reach, the model still advances in order with two sediment
+updates per flowing ten-minute interval. The shape of the channel network
+limits how many workers can run at once.
+
 For large runs, place the output directory on fast local disk. The runner
 uses that filesystem for scratch files. If the decoded history exceeds 512 MiB,
 the runner uses temporary files and reads a window of days at a time.
