@@ -1,0 +1,16 @@
+[project]
+name = "wepp-forest-rs-tools"
+version = "0.0.0"
+requires-python = "==3.12.*"
+dependencies = []
+
+[tool.uv]
+package = false
+default-groups = []
+
+[dependency-groups]
+# DuckDB 2.0.1 fails on import with SIGILL on the Forest analysis host.
+analysis = ["numpy", "pandas", "pyarrow", "duckdb>=1,<2"]
+plots = ["matplotlib"]
+geo = ["rasterio"]
+release = ["cffconvert"]

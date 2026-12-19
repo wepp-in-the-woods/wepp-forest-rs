@@ -31,6 +31,10 @@ Do not attach confidential material to the first message.
    starting state and replay through the affected date.
 3. With Rust and Cargo installed, run the following from the repository root.
    Use Python 3.11 or later for the example conversion and replay tools.
+   The [optional uv environment](docs/python.md) uses Python 3.12 like CI.
+   Follow [release test governance](docs/release-test-governance.md) when
+   deciding which checks belong in routine discovery and which studies
+   to run separately.
 
    ```sh
    cargo test --workspace --locked

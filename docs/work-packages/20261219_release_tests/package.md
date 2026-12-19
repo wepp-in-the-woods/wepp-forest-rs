@@ -42,3 +42,33 @@ seconds respectively. The five replays and the full seven checks also
 passed with cached builds. The workspace passed 588 tests including all
 four Rust clock tests. Four external histories remained ignored. Timings
 describe these runs only. No test asserts elapsed time.
+
+## Hosted results
+
+At `99811ee`, [PR CI](https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/50460034953)
+finished in 88 seconds and [native qualification](https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/50460032748)
+in 318 seconds. Both Linux Python steps took three seconds and discovered
+42 tests with one documentation tooling skip. Windows finished last.
+[Main CI](https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/50460565624)
+passed in 79 seconds at `58d1369`. See [release test governance](../../release-test-governance.md)
+for how to use these timings when reviewing future additions.
+
+## Local Python environment
+
+The [uv setup](../../python.md) uses Python 3.12 and a dependency-free
+default. With uv 0.9.5 and CPython 3.12.3 on Linux x86-64,
+`uv lock --check` passed and `uv sync --locked` installed no third-party
+packages. Routine discovery passed all 42 checks with both debug and
+release binaries. The hosted workflows still use the standard library
+directly.
+
+Each optional group was synced individually and exercised. The connected
+storm audit checked 365 days and 79 fields. The 261219 figure script
+rendered five PDFs from the tracked CSVs in scratch. Rasterio round-tripped
+a small in-memory GeoTIFF and cffconvert validated `CITATION.cff`.
+`uv sync --locked --all-groups` followed by `uv pip check` passed.
+
+On Forest, importing DuckDB 2.0.1 raised SIGILL. DuckDB 1.5.6 passed the
+same import, a query and the report audit. Repeat these checks on Forest
+before widening the dependency range. Keep pinned downstream extensions
+and historical study environments separate.
