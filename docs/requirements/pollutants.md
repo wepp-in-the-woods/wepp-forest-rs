@@ -6,8 +6,9 @@ The primary goal is to estimate **how much hillslope-derived pollutant
 reaches the watershed outlet**. Map annual hillslope export, see where
 hillslope sediment accumulates and follow daily delivery at the outlet.
 Reporting frequency leaves the water and sediment routing clock unchanged.
-This specification describes a future feature. Rust at `8f6832b` has no
-pollutant routing or corresponding release capability.
+This branch implements v1 in the Rust CLI. Try the
+[connected example](../run-files/v1/README.md#add-a-pollutant-panel).
+The installed WEPPpy release does not select it yet.
 
 ## Scope and assumptions
 
@@ -33,8 +34,8 @@ calibrated equilibrium constant. WEPP-WQ has a separate input and mass budget.
 Never combine its loads with these estimates implicitly.
 
 - Support multiple named constituents, including phosphorus. Size arrays from
-  the input. Use 1, 50 and 100 constituents as test cases. No model ceiling
-  is proposed.
+  the input. Use 1, 50 and 100 constituents as test cases. There is no
+  fixed model limit.
 - Use explicit TOML paths. Ignore `phosphorus.txt` in Rust. No automatic
   migration, filename probing or special treatment of a phosphorus ID.
 - Keep coefficients in hillslope binary pass (HBP) metadata once per hill.
@@ -42,10 +43,10 @@ Never combine its loads with these estimates implicitly.
 - Report hillslopes and channels annually and the outlet daily. Existing
   water, sediment, EBE, LOSS and WEPP-WQ reports retain their meanings.
 
-**Decisions to review.** The draft combines tile drainage with lateral flow
-and requires the same constituent IDs on all participating hillslopes.
-The pass revision, dissolved mixing rule and routing modes need verification
-before release. See [open decisions](../work-packages/20261219_pollutants/package.md#open-decisions).
+Use the same IDs and names on all hillslopes. Allow concentrations to vary
+by hill. Tile drainage uses the lateral concentration because the four
+coefficients distinguish three water pathways and one sediment pathway.
+Keep tile volume separate in the underlying water reports.
 
 ## Inputs and ownership
 
@@ -92,14 +93,17 @@ no channel concentration fields or watershed pollutant file in v1.
 
 ### Pass boundary
 
-The [Rust HBP writer](../../src/continuous/hbp.rs) currently writes 32 zero
-bytes after particle diameters. The [pinned reader](../../third_party/openwepp/crates/openwepp-input-contract/src/parsers/hbp/layout_parser.rs)
-consumes four doubles there without returning them. They cannot identify a
-single constituent or describe a panel. Keep existing 2.x layouts unchanged.
+The [Rust writer](../../src/continuous/hbp.rs) and
+[reader](../../third_party/openwepp/crates/openwepp-input-contract/src/parsers/hbp/layout_parser.rs)
+use **Forest Rust HBP 2.3** for configured passes. The producer marker is
+`wepp-forest-rs/pollutants-v1`. The day payload retains the paired hourly
+2.1 layout. Use the matching binaries from this branch. The extension
+has yet to be coordinated with other HBP readers.
 
-Proposed new header layout for pollutant passes, replacing the old four
-slots **only under a distinct, coordinated HBP revision**. Use existing
-little-endian encodings and length-prefixed UTF-8 strings.
+Unconfigured daily 2.0 and hourly 2.1 files keep the four legacy doubles
+after particle diameters. Only 2.3 replaces those slots with this table.
+Numbers use little-endian encoding. Strings start with a u32 byte count
+followed by UTF-8 bytes.
 
 ```text
 count: u32
@@ -109,7 +113,7 @@ repeat count times, in ascending ID byte order
     surface_mg_l, lateral_mg_l, baseflow_mg_l, sediment_mg_kg: f64 each
 ```
 
-Include the table in integrity checks. Check lengths against available
+The whole-file CRC covers this table. Check lengths against available
 bytes before allocation. Reject unknown layouts. Keep event timing, calendar,
 water, sediment and state payloads intact. Each panel adds 32 bytes of
 coefficients per constituent per hill plus identifiers, names and framing.
@@ -145,21 +149,29 @@ as a check for matching inputs. Hillslope detachment alone cannot establish deli
 
 ### Channel routing
 
-1. Transfer each constituent with its carrier at the hydrologic or sediment
-   routing step. Sum upstream masses at confluences. Preserve the original
-   hill's baseflow load through [baseflow admission](../../src/channel.rs).
-   Count it as a hillslope arrival at the first admitting reach. Any mass
-   leaving the network without admission must be accounted for separately
-   when reconciling hillslope production with outlet delivery.
-2. **Dissolved.** Mix opening dissolved stock with admitted hillslope and
-   upstream loads. Include locally generated runoff in the available water
-   volume only. Under the proposed complete mixing rule, divide the mass by
-   available water volume to obtain kg/m³. Multiply by outflow and transmission
-   loss volumes separately. Carry the remaining mass with stored water.
-   A dry reach with no dissolved stock exports zero. Resolve inconsistent
-   water budgets explicitly before enabling this rule.
+1. Sum upstream exports and local hillslope inputs at each confluence.
+   Baseflow carries the original hill's load to the [first admitting
+   reach](../../src/channel.rs). If no reach admits the water, the load
+   appears only in hillslope production. This includes runs with groundwater
+   enabled on the hills but disabled in the watershed. Exclude that bypass
+   when reconciling network inputs against export, loss and storage.
+2. **Dissolved.** [Mix once per reach per day](../../src/channel_pollutants.rs).
+   Add admitted inputs to the opening stock. Divide that mass among
+   discharge, closing water storage and positive net transmission loss in
+   proportion to their volumes. These destinations are available on the
+   daily water balance. A negative net loss supplies clean water. Carry
+   the stored share to tomorrow. If all volumes are zero, the mass must
+   also be zero.
+
+   With a closed water balance the sum of destination volumes equals the
+   available water. The existing MC4 solver can leave a [water residual](../work-packages/20261219_pollutants/package.md#water-accounting).
+   Using the destination sum keeps that discrepancy from creating or
+   destroying chemical mass. It leaves the underlying water discrepancy
+   visible and can affect predicted concentrations. V1 does not resolve
+   within-day dissolved peaks.
+
 3. **Particulate.** Follow the [existing sediment exchange](../../src/channel_storage.rs)
-   by particle class. Fresh channel sediment enters the sediment calculation
+   every 600 seconds by particle class. Fresh channel sediment enters the sediment calculation
    with zero pollutant mass. When a fraction of the hillslope sediment in a
    class settles or moves off the bed, the same fraction of its pollutant
    moves with it. Preserve that association through repeated deposition and
@@ -256,8 +268,7 @@ match the outlet reach's annual row for that constituent.
 
 ## Release sidecars and WEPPpy
 
-The following is a **proposed subset** of `features` on each supporting
-role. Version 1 binds the hillslope-only source rule, TOML schema and the
+Both role sidecars carry this subset of `features`. Version 1 binds the hillslope-only source rule, TOML schema and the
 three report schemas and frequencies above. It is independent of run-file and
 HBP version numbers.
 
@@ -273,9 +284,13 @@ HBP version numbers.
 The [CLI](../../src/main.rs) owns these declarations. The
 [release generator](../../tools/release_sidecars.py) copies its
 `capabilities --json` result to both role sidecars after checking the
-pair. Advertise support only after a packaged run exercises the input,
-negotiated HBP layout and all three reports. Publish the actual HBP
-revision alongside these fields. Never edit an issued sidecar.
+pair. The default HBP fields describe ordinary hourly 2.1 output.
+`pollutants_hbp_schema` describes configured passes. Issued releases
+remain unchanged.
+
+**WEPPpy integration is pending.** The pinned checkout reads the new
+tables through its generic preview and rejects the unpinned build.
+The following rules describe the required selection behavior.
 
 WEPPpy must verify both executable identities, roles and hashes using its
 existing release checks. Compare declarations on **both** roles. Require a

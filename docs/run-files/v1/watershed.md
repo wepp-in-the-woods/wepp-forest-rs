@@ -54,7 +54,13 @@ The four shared paths describe channel management, profiles, weather and soils. 
 
 ## Tune sediment exchange
 
-For paired hourly HBP 2.1 passes, deposition and remobilization are active at every 600 s routing step. Stored mass carries across days by reach, particle class and original source. The initial loose stock is zero. Fresh channel material can erode from the start.
+For [pollutant routing](../../requirements/pollutants.md#channel-routing),
+use paired hourly HBP 2.3 from every hill, interval sediment and Parquet.
+The watershed reads the panel from each pass. Use matching IDs and names.
+There is no channel chemical input. The annual channel report tracks
+year-end hillslope sediment and its change. The outlet report is daily.
+
+For paired hourly HBP 2.1 and 2.3 passes, deposition and remobilization are active at every 600 s routing step. Stored mass carries across days by reach, particle class and original source. The initial loose stock is zero. Fresh channel material can erode from the start.
 
 Both coefficients are finite, dimensionless and apply to every reach. Omit `[inputs.channel_sediment]` for two unit defaults or supply both keys.
 

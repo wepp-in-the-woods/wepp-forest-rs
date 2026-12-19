@@ -28,7 +28,8 @@ pass = "H12.hbp"
 | `hillslope_id` | Required positive integer. IDs must be unique in a batch. Use the same ID in the receiving watershed. |
 | `water_balance` | Required `"hourly"` or `"daily"`. Hourly uses hourly runoff and event sediment on single and multiple OFEs. Daily uses daily water balance. |
 | `outputs.format` | Optional. `"parquet"` is the supported batch format and default. |
-| `outputs.pass` | Optional. Use exactly `H<ID>.hbp` to create a routing pass in the output directory. Omit for tables alone. Hourly passes use paired HBP 2.1. Daily passes use HBP 2.0. |
+| `outputs.pass` | Optional. Use exactly `H<ID>.hbp` to create a routing pass in the output directory. Omit for tables alone. Unconfigured hourly passes use paired HBP 2.1. Daily passes use HBP 2.0. |
+| `inputs.pollutants` | Optional path to a [pollutant panel](../../requirements/pollutants.md#inputs-and-ownership). Adds annual `pollutant.hill.parquet`. When writing a pass, use hourly balance and the default paired layout. This writes HBP 2.3. |
 
 ## Additional inputs
 

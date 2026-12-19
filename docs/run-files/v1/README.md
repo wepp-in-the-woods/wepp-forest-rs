@@ -17,6 +17,32 @@ head -2 "$case/output/sediment_budget.csv"
 
 The example changes the first day of the bundled Grand Lake climate to an 80 mm storm and keeps one year. Expect 19 Parquet tables, the interchange 1.2 manifest, one pass and three CSVs. Day 1 exports about 6,443 kg. This is a software check with synthetic forcing. See the [comparison and limitations](../../work-packages/20261215_toml_run_files/package.md).
 
+## Add a pollutant panel
+
+The [example panel](../../../examples/run-files/pollutants.toml) estimates
+total phosphorus as P and nitrate as N. These are illustrative coefficients.
+After the build above, run this separate case from the repository root.
+The temporary controls stay beside the inputs so their relative paths work.
+
+```sh
+bin=target/release/wepp-forest-rs
+case=examples/run-files
+out=$(mktemp -d)
+hill=$(mktemp "$case/hill.XXXXXX")
+ws=$(mktemp "$case/ws.XXXXXX")
+sed '/^\[inputs\]/a pollutants = "pollutants.toml"' "$case/p1.run.toml" > "$hill"
+sed "s|output/H1.hbp|$out/H1.hbp|" "$case/pw0.run.toml" > "$ws"
+"$bin" hillslopes "$out" "$hill"
+"$bin" watershed "$ws" "$out"
+rm "$hill" "$ws"
+ls "$out"/interchange/pollutant.*.parquet
+```
+
+Expect annual hillslope and channel reports and a daily outlet report.
+Only hillslopes contribute pollutant mass. See the [model and column
+definitions](../../requirements/pollutants.md). The executable advertises
+this feature separately from legacy `phosphorus.txt` support.
+
 ## Rules shared by both files
 
 Use UTF-8 TOML. Put the four required top-level keys before any tables. The extension `.run.toml` is a convention. The reader checks the schema and the command's role. Unknown keys, duplicate definitions, unsupported versions, empty paths and wrong types are errors. There is no positional fallback.

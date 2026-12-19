@@ -122,8 +122,10 @@ checks both routers and the hillslope exports.
 Rust writes model values directly before text rounding. No Python or
 conversion step is required. [Watershed LOSS](work-packages/20261214_watershed_loss/package.md)
 covers every hill and channel, including reaches omitted from `chan.inp`.
-The average reports carry the number of simulated years. Pollutant values
-are null. Routing uses HBP. Legacy watershed PASS, ponds, watershed WQ
+The average reports carry the number of simulated years. Legacy pollutant
+columns stay null. The optional [pollutant panel](requirements/pollutants.md)
+adds `pollutant.hill.parquet` and `pollutant.channel.parquet` annually and
+`pollutant.outlet.parquet` daily. Routing uses HBP. Legacy watershed PASS, ponds, watershed WQ
 and derived products such as TotalWatSed3 remain outside this set.
 
 For [outlet timing](work-packages/20261214_watershed_tc/package.md),
@@ -220,7 +222,7 @@ Manifest paths resolve from its directory, including `cropReferenceNumbers.dat`.
 
 For a daily watershed input check, run `python3 tools/wq_inlet.py 2 p2.wq.csv p2.loads.csv`. The first argument is the hillslope ID. This exports terminal runoff, sediment and lateral loads in kg. It excludes tile and bottom losses.
 
-Continuous cropland runs select each OFE’s drain by crop phase. A zero `drset` switches drainage off. A positive index selects depth, daily capacity, diameter and spacing in m, m/day, m and m. Set `water_balance = "hourly"` in the hillslope TOML control to enable hourly stepping. Peak runoff is the largest hourly mean. Erosion uses each active hour, retaining its water and sediment transfer to the next OFE. See the [verification and current limits](work-packages/20261214_hourly_event/package.md) before interpreting sediment increases. Schedules using drains append `tile_mm`, total `storage_change_mm` and excluded `winter_trace_mm` to daily output, `tile_m3` to the hillslope boundary and `tile` in kg/ha to the WQ ledger. Sum tile loads times local hectares over **all** OFEs. HBP carries the corresponding water separately from lateral flow. Watershed chemistry remains unsupported.
+Continuous cropland runs select each OFE’s drain by crop phase. A zero `drset` switches drainage off. A positive index selects depth, daily capacity, diameter and spacing in m, m/day, m and m. Set `water_balance = "hourly"` in the hillslope TOML control to enable hourly stepping. Peak runoff is the largest hourly mean. Erosion uses each active hour, retaining its water and sediment transfer to the next OFE. See the [verification and current limits](work-packages/20261214_hourly_event/package.md) before interpreting sediment increases. Schedules using drains append `tile_mm`, total `storage_change_mm` and excluded `winter_trace_mm` to daily output, `tile_m3` to the hillslope boundary and `tile` in kg/ha to the WQ ledger. Sum tile loads times local hectares over **all** OFEs. HBP carries the corresponding water separately from lateral flow. Watershed routing of the WEPP-WQ ledger remains unsupported.
 
 After a release build, run `python3 tools/replay_tile.py "$FOREST" "$NATIVE" "$TMP/tile"` with a fresh destination. The [tile package](work-packages/20261212_tile_inlet/package.md) gives the native reference, spray treatments, field comparison and water budget. The five-year B2 passes agree with Forest, but both balance modes underpredict measured tile volume.
 

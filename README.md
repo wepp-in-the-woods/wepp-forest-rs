@@ -27,6 +27,9 @@ Expect 1,095 daily records plus a header. The CSV includes precipitation,
 runoff, lateral flow and soil water in millimeters. To route hillslope runoff
 and sediment through a channel, try the [connected watershed example](docs/run-files/v1/README.md#run-the-included-storm).
 
+To estimate hillslope-derived loads, [add a pollutant panel](docs/run-files/v1/README.md#add-a-pollutant-panel).
+This development feature requires matching Rust binaries for connected runs.
+
 ## Documentation
 
 | Topic | Guides |
