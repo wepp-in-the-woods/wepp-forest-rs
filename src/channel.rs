@@ -791,7 +791,7 @@ struct Job<'a> {
     hill_hours: [f32; 3],
 }
 
-impl Job<'_> {
+impl<'a> Job<'a> {
     fn route(
         self,
         d: &Day,
@@ -799,9 +799,8 @@ impl Job<'_> {
         element: i32,
         section: &channel::ChannelDefinition,
         results: &[OnceLock<RoutedDay>],
-        weights: [Option<&[f64; 24]>; 3],
-        defer_sediment: bool,
-    ) -> Result<RoutedDay, Box<dyn Error>> {
+        immediate_sediment: Option<[Option<&[f64; 24]>; 3]>,
+    ) -> Result<(RoutedDay, &'a mut ChannelState), Box<dyn Error>> {
         let Job {
             index,
             state,
@@ -871,10 +870,7 @@ impl Job<'_> {
             );
         }
         let balance = inlet + local - volume - delta - loss;
-        let (sediment, intervals, inlet_sediment) = if defer_sediment {
-            // The block pipeline fills all three fields before publication.
-            (ReachSediment::default(), None, 0.)
-        } else {
+        let (sediment, intervals, inlet_sediment) = if let Some(weights) = immediate_sediment {
             let incoming_classes = std::array::from_fn(|k| {
                 upstream
                     .clone()
@@ -922,20 +918,27 @@ impl Job<'_> {
             let inlet_sediment = incoming_classes.iter().sum::<f64>()
                 + h.iter().flat_map(|v| v.classes).sum::<f64>();
             (sediment, intervals, inlet_sediment)
+        } else {
+            // Downstream water uses only the hydraulic result. The pipeline
+            // installs these three fields before reporting or pollutant routing.
+            (ReachSediment::default(), None, 0.)
         };
-        Ok(RoutedDay {
-            out,
-            volume,
-            inlet,
-            peak,
-            balance,
-            admitted_base,
-            inlet_sediment,
-            sediment,
-            intervals,
-            flux,
-            hill_hours,
-        })
+        Ok((
+            RoutedDay {
+                out,
+                volume,
+                inlet,
+                peak,
+                balance,
+                admitted_base,
+                inlet_sediment,
+                sediment,
+                intervals,
+                flux,
+                hill_hours,
+            },
+            state,
+        ))
     }
 }
 
@@ -960,7 +963,7 @@ impl RoutingOrder {
             }
         }
         let sediment = (threads > 1 && channels.len() > 1 && channels[0].loose.is_some())
-            .then(|| interval::pipeline::Plan::new(channels));
+            .then(|| interval::pipeline::Plan::new(channels, &downstream, &headwaters));
         Self {
             sediment,
             headwaters,
@@ -1029,6 +1032,9 @@ fn route_day(
             hill_hours,
         });
     }
+    if let Some(plan) = &order.sediment {
+        return plan.route(jobs, sections, passes, day_index, results, d, j);
+    }
     let route = |job: Job| {
         let i = job.index;
         let element = (passes.areas.len() + i + 1) as i32;
@@ -1037,16 +1043,8 @@ fn route_day(
                 .then(|| passes.weights(id as usize - 1, day_index))
                 .flatten()
         });
-        let result = job
-            .route(
-                d,
-                j,
-                element,
-                &sections[i],
-                results,
-                weights,
-                order.sediment.is_some(),
-            )
+        let (result, _) = job
+            .route(d, j, element, &sections[i], results, Some(weights))
             .map_err(|e| e.to_string())?;
         assert!(results[i].set(result).is_ok());
         Ok::<_, String>(())
@@ -1072,12 +1070,7 @@ fn route_day(
             }
         }
         Ok::<(), String>(())
-    })?;
-    drop(jobs);
-    if let Some(plan) = &order.sediment {
-        plan.route(channels, sections, passes, day_index, results, d.year, j)?;
-    }
-    Ok(())
+    })
 }
 
 // Slopes in m/m. Forest input.for uses this CHNSLP value at nonpositive

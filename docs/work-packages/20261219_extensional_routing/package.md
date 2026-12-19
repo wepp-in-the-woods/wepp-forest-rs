@@ -185,3 +185,49 @@ The integrated executable ran the 1980 deck five times on CPUs 16–31. All work
 | 4 | 59.60 | 2.84× | 3.38 | 363.6 |
 | 8 | 32.25 | 5.25× | 6.16 | 371.6 |
 | 16 | 23.35 | 7.25× | 9.67 | 381.1 |
+
+## Second pass on worker utilization
+
+The first scheduler completed a native 46-year replay in 1,016.50 seconds at 9.95 average cores. Use that binary as the control. Keep the same four chronological blocks, water and sediment calculations, input deck, thread cap and output order. Compare elapsed and CPU time, exact product hashes and terminal stocks.
+
+### Progress
+
+- [x] Time the first-year stages and count underfilled scheduling rounds.
+- [x] Measure per-block dispatch and overlap across water, hydraulic and sediment tasks.
+- [x] Verify the selected scheduler at 1, 2, 4, 8 and 16 workers and on balanced and chain networks.
+- [x] Reconstruct the production graph from the structure and compare every dependency with the scheduler. Cross-check the WEPP to TOPAZ mapping, network and stream orders.
+- [ ] Compare the complete 46-year replay and retained terminal diagnostics.
+
+### Surprises and discoveries
+
+The first 100-wave plan ran 81 waves with fewer than 16 jobs. Of 20.54 seconds in an instrumented first-year replay, the first 19 wide waves took 5.38 seconds and the 81 narrow waves took 3.34 seconds. Water routing took 4.47 seconds, coefficient preparation 3.70 seconds, and deck-ordered sediment finalization 0.61 seconds. Daily boundaries kept these phases from overlapping even when a reach already had all required inputs.
+
+### Decision log
+
+Test a single dependency graph per day. A reach can release water to its children immediately. Its own hydraulic preparation can overlap with downstream water. Each sediment block needs its own preceding stage and the corresponding block from each tributary. Keep immutable blocks for readers and one owner per reach's mutable state.
+
+### Outcomes and retrospective
+
+The first combined scheduler prototype matched the 1980 products and terminal diagnostics in 15.35 seconds versus 21.26 seconds for the original four-block implementation.
+
+### Topology reconstructed from the production structure
+
+The watershed control points to `pw0.str` and supplies 1,740 hill passes. Each channel's WEPP element ID is the pass count plus the one-based structure record number. The first column holds the element type. Columns 2–4 identify local hillslopes, 5–7 identify channel inputs (left, right, top), and 8–10 are unused impoundment references here. The solver preserves its existing top, left, right summation order.
+
+The audit reconstructed 723 reaches and 722 links. Every hill connects exactly once. The network has 364 headwaters, 355 two-parent junctions, four three-parent junctions, and a single outlet, WEPP 2463 (TOPAZ 24). All mapped slots matched Peridot structure.json. All channel connections matched network.txt and the Whitebox netw.tsv inflow links. All 723 computed Strahler orders agreed with channels.parquet. Orders 1–5 contain 364, 156, 101, 54 and 48 reaches respectively.
+
+WEPP 1741 and 1742 share the maximum path length of 97 reaches. They enter 1743. The path first reaches order 3 at 1754, order 4 at 1788 and order 5 at 2278. The last 48 reaches on this path all have order 5. Ordering by Strahler value alone leaves their dependencies unresolved. Every headwater has order 1, and its distance to the outlet ranges from 1 to 96 links. In this deck the original headwater sequence already equals the entire longest-path-first sequence.
+
+A diagnostic build emitted the actual plan for comparison. Each reach has six tasks (water, hydraulic preparation and four blocks) and five local dependencies. Each channel link contributes one water dependency and four sediment dependencies. All 4,338 tasks, 7,225 edges, prerequisite counts and 364 starting jobs matched the independent reconstruction. The scheduler derives the graph once from the structure via the existing parser. It requires no terrain sidecars.
+
+### How the scheduler uses the network
+
+Workers claim headwaters in descending downstream distance. The last completed prerequisite releases each task exactly once. A worker continues directly to a ready downstream task and makes additional ready tasks available to other workers in the same Rayon pool. Each reach completes its daily sediment accounting after its fourth block. Completed water and sediment exports are immutable. Daily output and pollutant processing start after the pool joins.
+
+The first-year 16-worker control at `0e8eb5a` took 21.26 and 20.42 seconds. The selected build took 15.14 seconds (170.36 user and 1.57 system seconds). Its 359,576 KiB peak resident memory compares with 382,564 and 381,012 KiB in the controls. Isolating readiness within the sediment stage took 20.17 seconds. Overlapping stages gave the largest benefit.
+
+With one timestamp pair per water task, coefficient preparation and sediment block, the average number of in-progress tasks rose from 8.88 to 13.12. All 16 workers had tasks in progress for 27.3% of the old routing window and 69.6% of the new one. Four or fewer tasks were active for 44.4% and 19.2% respectively. These windows start after weather and baseflow admission and end before reporting. They include scheduling waits and day finalization. A preempted task still counts as in progress. CPU use is measured separately.
+
+For the 127-reach controlled networks, the balanced tree took 1.90 seconds with phase barriers and 1.54 seconds with the combined scheduler. The chain fell from 7.11 to 3.78 seconds. Each comparison used 16 workers. Both binaries matched their respective one-worker release outputs and terminal stocks on every 3-, 31- and 127-reach fixture.
+
+The workspace passed 596 Rust tests (four ignored) and 44 Python tests. The added regression checks that a failed parent keeps its confluence from running and a later execution receives fresh prerequisite counts. It ran in the normal unit suite with no additional model replay.
