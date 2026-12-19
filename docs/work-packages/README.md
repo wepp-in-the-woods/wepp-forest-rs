@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Verified locally | [Routine test scope](20261219_release_tests/package.md) | Review sustained increases in CI time and run diagnostic replays for relevant changes. |
 | Native builds verified | [1.2.2 reissue](20261218_release_122/package.md) | Check space, worker count and recovery before deployment. |
 | Verified on Forest | [Long hillslope batches](20261218_hillslope_batch_performance/package.md) | Review per-worker memory and scratch demand before integration. |
 | Native candidate verified, report approved | [1.2.1 qualification](20261218_release_121/package.md) | Keep the [approved report](../release-notes/wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r1.0.pdf) with the tested pair. Assess launcher readiness separately. |
