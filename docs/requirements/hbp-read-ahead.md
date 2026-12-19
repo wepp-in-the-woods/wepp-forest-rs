@@ -48,7 +48,12 @@ Keep all years when they fit. Otherwise release consumed blocks and refill
 ahead of demand. A year defines the read unit, independent of the number of
 days kept decoded. Never recompress, spill, or build a persistent index.
 
-**B. Decoded views.** Overlap decompression and extraction with routing.
+**B. Decoded views.** The first design to measure packs one year of
+routing fields. Inflate one hill-year at a time per active decoder, extract
+its fields and release the raw snapshots. Charge the complete packed year
+even when the consumer borrows only today's records. This avoids retaining
+a decoder per hill or restarting an annual stream at each date.
+Overlap extraction of the next year only when both years' allocations fit.
 Publish a date only when every required hill contribution is ready and
 validated. The routing pool borrows immutable views. Reuse storage after
 the last water, sediment, pollutant and reporting consumer releases it.
@@ -57,12 +62,22 @@ Allocate the 144 water and five-class samples only for events that carry
 them. Preserve the original order of conversions and sums, including the
 different precision used for routing and LOSS reporting.
 
-A slow reader may stall routing. A slow consumer must stop speculative
-work before the budget is exhausted. Give the next required date priority
-over later reads. Bound outstanding work, open files and CPU concurrency
-independently of hill count. Respect the configured worker allocation for
-CPU work and support progress with one worker. On failure or cancellation,
-wake blocked producers and consumers, join workers and release reservations.
+### Progress and failure
+
+Use the same extraction path synchronously with one worker or when only
+one year fits. At a year boundary finish the last consumer and release
+the old year before waiting for new space. With overlap, bound task and
+handle counts independently of hill count. Give each active reader its own
+cursor or positional reads. Stay within the configured CPU allocation.
+Never block a routing worker waiting for work or queue capacity that only
+its own pool can provide.
+
+On a cooperative failure or cancellation, stop issuing reads, wake blocked
+tasks, join producers and release handles and reservations. Require successful
+completion of all producers before committing Parquet output. Keep existing
+text-mode behavior. A late I/O failure can leave new partial text reports
+in the fresh destination. Treat the run as failed and retry in a fresh
+directory. Admission failures must precede all report creation.
 
 ## Memory contract
 
@@ -84,28 +99,42 @@ Charge live allocation capacities to one per-process pass budget. Include
 retained metadata and indices, queued and in-flight reads, compressed bytes,
 decoder state and temporary payloads, decoded records and borrowed storage
 awaiting reuse. Reserve before allocating and release only when reclaimable.
-A logical year may span many allocations. Never rely on mean compression
-or event frequency to bound them. Track whole-process peak RSS separately
+Charge the entire backing allocation of a coalesced read until the last
+slice is released. Include any overlap during growth or handoff. Keep
+compact annual descriptors and validation evidence. Load day directories
+only as needed within the budget. Never rely on mean compression or event
+frequency to bound allocation sizes. Track whole-process peak RSS separately
 because channel state, climate, report writers, stacks and allocator overhead
 also consume memory.
 
 ### Admission before routing
 
-For HBP 2.x, require room for **one complete compressed watershed year**
-plus the working space needed to decode and route its dates. Check every
-year during input validation, including a largest year late in the run.
-Use validated block sizes and the required concurrent allocations for
-each year. Account for peak validation memory separately. Use the greater
-of the validation peak and the largest annual requirement, rounded up to
-whole MiB with a floor of 512 MiB. Apply the same budget floor to legacy
-inputs using their own record layout.
+For HBP 2.x, require **one complete compressed watershed year** plus
+all pass memory required to process it without prefetch. Evaluate every
+year using validated sizes and checked arithmetic. For legacy direct
+payloads charge the corresponding original records. Calculate the minimum
+for a serial reader, independently of requested parallelism.
+
+    V    = peak pass bytes during bounded validation, including retained metadata
+    R[y] = live metadata + original year bytes + packed routing year
+           + mandatory I/O, decoder and temporary workspace for year y
+    required MiB = max(512, ceil(max(V, max_y R[y]) / 1,048,576))
+
+Count shared allocations once. If validation retains optional compressed
+years, charge them separately against remaining capacity. Reserve enough
+to finish every mandatory phase before admitting optional reads, decoder
+lanes or future views. Check the peak across the lifetime of those buffers,
+including late storms and year transitions. Reduce concurrency or drain
+speculation first. Optional overlap must never raise the minimum.
 
 If the budget fits, use spare capacity for extra years and decoded dates.
 If it falls short, stop before routing or creating reports. Identify the
 configured and required pass MiB, the limiting year or validation stage,
-and the flag to use on a machine with sufficient memory. Label a conservative
-estimate as such. Allow a retry with a larger budget. Never silently
-raise the limit or spill to disk.
+and the flag to use on a machine with sufficient memory. Label conservative
+estimates. If even preflight cannot complete, report the known lower bound
+and failing stage. Reserve a definitive retry amount for completed sizing.
+Distinguish a budget rejection from malformed input or an OS allocation
+failure. Never silently raise the limit or spill to disk.
 
 A 50,000-hillslope run can legitimately require several GiB. Use the
 input sizes to decide admission. Avoid a separate low-memory algorithm
@@ -120,10 +149,23 @@ as the authority for validation. Preserve complete pre-routing acceptance,
 including file, directory, table, stored block, raw block and day checksums
 where applicable, payload bounds, identities, calendar, common-year padding,
 event profiles, class totals and panel consistency. Preserve deterministic
-error selection in hill and date order. A small budget may require an
-initial validation pass and later reads. Measure both. Bind later reads to
-the validated bytes and reject replacement, mutation or truncation before
-consuming changed data. Do not assume input immutability across opens.
+error selection by hill ID and retain the parser's within-file validation
+order. Resolve source layout, panel consistency and routing mode over
+complete histories, including hills whose first event occurs in a later year.
+
+Apply the budget from the first read. Validate counts and offsets against
+available bytes before allocating. Bound expansion by the validated raw
+length and check for short or excess output. Use fallible reservations.
+Perform these checks at the parser boundary, outside routing loops.
+
+Keep validated metadata in memory or bind each refetched range to its
+preflight identity. Compare the exact bytes buffered for use against
+retained evidence for that hill, year and range, including directory slices
+and legacy records. Never rely solely on checksums supplied by a reopened
+file. Reject a changed range, truncation or detected replacement before
+exposing its data. Preserve the launcher's separate generation checks.
+Measure validation and routing reads separately, including repeated
+decompression.
 
 For identical inputs on the same build platform, memory budget, storage,
 read-ahead depth and worker count must leave routed values, files, manifest

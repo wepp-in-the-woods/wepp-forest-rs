@@ -1,8 +1,8 @@
 # Bounded HBP read-ahead for watershed routing
 
-**Scaffold · 19 December 2026 · `investigate/extensional-routing`**
+**Design reviewed · 19 December 2026 · `investigate/extensional-routing`**
 
-[Specification](../../requirements/hbp-read-ahead.md) · [Implementation plan](prompts/active/implementation.md) · [Tracker](tracker.md) · [Annual measurements](annual.csv)
+[Specification](../../requirements/hbp-read-ahead.md) · [Implementation plan](prompts/active/implementation.md) · [Tracker](tracker.md) · [Review dispositions](review.md) · [Annual measurements](annual.csv)
 
 **Next action** — Verify [admission before routing](../../requirements/hbp-read-ahead.md#admission-before-routing)
 at the 1,024 MiB default and 512 MiB floor on nominal inputs. Measure the
@@ -78,7 +78,7 @@ is a manual inventory tool and uses the full current parser one hill at a time.
 
 | Case | Exercise | Evidence needed |
 | --- | --- | --- |
-| Nominal, 1–1,000 hills | Short connected case, 1,000-hill multi-year case and independent catchments with contrasting event densities | Verify omission matches explicit 1,024 MiB. Compare startup, wall time and memory with 512 MiB locally and on NFS |
+| Nominal, 1–1,000 hills | Short connected case, 1,000-hill 46-year case and independent catchments with contrasting event densities | Verify omission matches explicit 1,024 MiB. Compare startup, wall time and memory with 512 MiB locally and on NFS |
 | Medium, 1,740 hills and 723 channels | Original 46-year archive with 1 and multiple years resident, then all compressed blocks resident | Exact [archive hashes](../20261219_extensional_routing/full-archive.sha256), terminal stocks, read counts and peak bytes |
 | Extreme, 50,000 hills and 20,000 channels | Heterogeneous multi-year 2.2 inputs, synchronized wet dates, dry years and distinct reach depths | Early rejection at an insufficient budget, exact outputs at a sufficient budget and measured peak RSS |
 | Failure and recovery | Truncated or changed input, bad checksum, slow reader, cancellation, 511/512/513 MiB, a larger late year and retry | Deterministic errors, clean shutdown, preserved prior outputs and no pass scratch |
@@ -102,3 +102,19 @@ used one year of replicated HBP 2.0 forcing and 25,000 channels. It provides
 a generator starting point. Keep its results separate from the new interval
 and multi-year tests. Release, deployment and worker configuration changes
 remain outside this package.
+
+## Launcher handoff
+
+The proposed larger-budget retry applies to the Rust CLI. At WEPPpy
+`9651eb9a6`, `wepp_runner/wepp_rs_runner.py` exposes only the thread count
+for both `ForestRunner.watershed` and `ForestRunner.contrast`. Before
+offering larger runs through RQ, qualify a single operator-selected allowance
+on both paths. Omit the argument by default and never increase it on retry
+without an explicit selection. Exercise the existing hillslope generation
+and a fresh Omni workspace. Verify generation checks, preserved products
+and an actionable error in the last 64 KiB of stderr. Choose worker limits
+from measured total process and container memory.
+
+See [remaining qualification decisions](review.md#decisions-for-qualification)
+for the proposed performance rule and worker policy. The default and floor
+are settled. The Rust package does not change the launchers.

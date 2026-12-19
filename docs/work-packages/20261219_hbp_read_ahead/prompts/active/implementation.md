@@ -17,6 +17,7 @@ the rebuilt production executable and generated-output evidence in stage 04.
 ## Progress
 
 - [x] 2026-12-19 — 00. Document the contract and verify all 46 years of the manual inventory against the archive.
+- [x] 2026-12-19 — Review 00. Record decisions for [R1–R10](../../review.md) in the contract and qualification plan. Runtime evidence remains pending.
 - [ ] 01. Size one full compressed year plus working space and test admission.
 - [ ] 02. Build and test a bounded reader using the existing input contract.
 - [ ] 03. Connect the reader to watershed routing and expose the operational budget.
@@ -45,6 +46,13 @@ The operator subsequently chose 1,024 MiB as the default to allow more
 read-ahead on desktop systems, including a future Windows bundle. Measure
 the performance impact separately from verifying the default.
 
+Review of `ade1153` identified the cost of keeping one live inflater per
+hill and the risk of optional work starving the next mandatory read.
+Measure a compact routing year first. Preserve the one-year admission rule
+and use spare capacity for overlap. Keep text output semantics unchanged.
+The native CLI can offer an explicit larger retry once integrated.
+Operator selection in WEPPpy is a separate integration decision.
+
 ## Context and interfaces
 
 Start at repository root. Check `git status -sb` and read `AGENTS.md`.
@@ -72,6 +80,12 @@ a connected 50,000-hill, 20,000-channel deck. Vary storm timing, lateral
 flow, particle loads and channel depths. Include two consecutive dates
 when all hills supply runoff. Verify the generator's calendar, receiving
 slots and daily class totals independently before timing the reader.
+The existing generator forces one daily year and two hills per reach.
+Use the production 2.2 writer with varied multi-year forcing. For a balanced
+20,000-reach binary tree, place left and right hills on every reach and
+a top hill on each of the 10,000 headwaters. Check exactly 50,000 distinct
+hill assignments, 19,999 channel links and one outlet. Include a 46-year
+1,000-hill case to expose retained metadata costs.
 
 Compute the maximum simultaneous demand across validation and routing
 using the [admission rule](../../../../requirements/hbp-read-ahead.md#admission-before-routing).
@@ -79,27 +93,48 @@ Test a deck where the largest year comes last. For a requirement above
 512 MiB, verify rejection one MiB below it before any date or report,
 then success at the stated requirement. Run the 50,000-hill case on a
 suitably provisioned host. Record the required pass allowance and actual
-peak RSS. Compare one year resident, several years and the whole history
-where practical. Count opens, bytes read, decompression time, NFS waits
-and time to first usable day.
+peak RSS. Use [the sizing cross-check](../../review.md#sizing-cross-check)
+to compare current row sizes and a sparse annual representation with
+measured allocations. Store only annual descriptors across the history.
+Measure one year resident, several years and the whole history where
+practical. Count opens, bytes read, decompressed blocks, NFS waits and
+time to first usable day. Split validation from routing and count rereads.
 
 ### 02. Implement the reader in isolation
 
-Extend the shared parser to validate bounded ranges with checked offsets
-and lengths. Retain one authority for version, producer, checksum, calendar
-and payload validation. Compare accepted records and rejected inputs with
-the existing parser, including the same first failure when multiple hills
-are damaged. Keep enough evidence from validation to detect changed bytes
-on reread. Include legacy direct records and the two distinct 2.1 profiles.
+Extend the shared parser to process bounded ranges. Check offsets, counts,
+remaining bytes and reservations before allocating. Cap inflation at the
+declared raw length and detect overrun without retaining excess bytes.
+Exercise impossible counts, short output, excess output and truncation.
+Keep the existing version, producer, checksum, calendar and payload rules.
+Test a bad early day paired with a bad later block in one hill, and two
+bad hills at 1 and 16 workers. Preserve the existing first error.
 
-Give the pass store one byte allowance and a bounded set of input handles.
-Reserve space for the next complete date, then schedule consecutive original
-blocks as space permits. A pending read or decode owns its reservation until
-its allocation is released. Transfer ready dates in calendar order and lend
-their data until the report loop finishes. Use the existing Rust libraries
-and worker allocation. Prove progress with one worker, out-of-order task
-completion, slow storage and a full queue during cancellation. Instrument
-peak reservations, read ranges and outstanding views in the manual probe.
+Retain validated offsets, lengths and evidence for bytes needed again.
+Trial a digest using the existing `sha2` dependency over each hill-year's
+directory and payload with unambiguous boundaries. Include any refetched
+metadata and legacy records. Verify the buffer that will actually be used.
+Swap in another valid pass between reads and test a changed directory,
+truncation and a same-size replacement. Confirm rejection before use.
+
+Compare legacy, paired hourly and Forest SRC3 profiles, first event in year
+two, dry baseflow, mixed modes, common-year slot 366, leap years, pollutant
+panels and the retired 2.3 prototype against the current reader. Compare
+the actual inlet bits. Preserve separate f32 conversions before lateral and
+tile addition, f64 LOSS addition, class sums from intervals, concentration
+times runoff for LOSS and explicit runoff redistribution. Preserve hourly
+source checks even when interval data takes precedence.
+
+Reserve completion space for the full active year before issuing prefetch.
+Extract each hill-year once per routing pass, release raw snapshots and
+lend immutable dates through reporting. Count the backing buffer until
+all slices are released. Batch adjacent years per hill within the remaining
+budget. Use an exclusive cursor per active reader or positional reads.
+When overlap cannot fit, drain the current year before refilling. Test a
+serial worker, a delayed earliest result, a full queue before a wet rollover
+at exact fit, cancellation and clean handle release on retry. Require all
+producers to finish before Parquet publication. Inject a late read error in
+text mode and retry in a new destination. Include a Windows handle check.
 
 ### 03. Wire the production watershed command
 
@@ -110,7 +145,11 @@ budget into the reader at `PassStore::open`. Keep the day boundary and
 the channel scheduler unchanged. Remove production pass scratch once the
 new path is exercised. Update CLI help, current callers, migration notes
 and `docs/user-guide.md` together. Check existing invocations without
-the new flag. Keep optional timing output separate from stock diagnostics.
+the new flag and with both flag orders. Keep optional timing output separate
+from stock diagnostics. Put the rejection and budget guidance at the end
+of stderr. Exercise fresh destinations and a destination with existing hill
+products. Preserve all previously published files on failed admission.
+Follow the [launcher handoff](../../package.md#launcher-handoff) separately.
 
 ### 04. Validate and decide
 
@@ -126,34 +165,45 @@ logical read volumes from NFS counters. Keep long runs out of routine CI.
 
 ## Concrete steps and acceptance
 
-From the repository root, build and retain a control executable before
-editing the reader. Use the control revision for this first build. Choose
-a fresh writable output parent on the filesystem under test.
+From the repository root, build the control from a pinned source archive.
+Keep the optimization branch checked out. Run these commands in Bash on
+Forest and retain the same shell for the candidate.
 
-    cargo build --release --locked --bin wepp-forest-rs
+    set -euo pipefail
     work=$(mktemp -d)
-    cp target/release/wepp-forest-rs "$work/control"
+    ref=3f1921734ce6b0729f9390a59ecd76edda76bd28
+    mkdir "$work/source"
+    git archive "$ref" | tar -x -C "$work/source"
+    cargo build --manifest-path "$work/source/Cargo.toml" --target-dir "$work/base" --release --locked --bin wepp-forest-rs
+    control="$work/base/release/wepp-forest-rs"
 
-After integration run the following from the same checkout.
+After integration build the candidate from a clean checkout. Record both
+revisions and executable hashes. Keep build and replay logs outside the
+source tree.
 
     cargo fmt --all -- --check
     cargo test --workspace --locked
     WEPP_FOREST_TEST_BIN="$PWD/target/debug/wepp-forest-rs" uv run --locked python -B -m unittest discover -s tools
     cargo build --release --locked --bin wepp-forest-rs
     candidate="$PWD/target/release/wepp-forest-rs"
+    git rev-parse "$ref" HEAD > "$work/revisions"
+    sha256sum "$control" "$candidate" > "$work/binaries.sha256"
     hashes="$PWD/docs/work-packages/20261219_extensional_routing/full-archive.sha256"
 
 For the Forest replay, use the original read-only inputs and new private
 destinations. After stage 03 omit the flag for the default run. If preflight reports a
 larger requirement, retain the rejection and repeat in a fresh destination
-with the indicated pass budget for the output comparison.
+with the indicated pass budget for the output comparison. Run the replay
+in a subshell so an expected admission failure leaves the parent shell intact.
 
     out=$(mktemp -d /wc1/benchmarks/hbp-read-ahead.XXXXXXXX)
     cd /wc1/runs/ex/extensional-deepness/wepp/runs
-    /usr/bin/time -v -o "$out/control.time" "$work/control" watershed pw0.run.toml "$out/control" --threads 16 2>"$out/control.err"
+    /usr/bin/time -v -o "$out/control.time" "$control" watershed pw0.run.toml "$out/control" --threads 16 2>"$out/control.err"
     /usr/bin/time -v -o "$out/test.time" "$candidate" watershed pw0.run.toml "$out/test" --threads 16 2>"$out/test.err"
     diff -qr "$out/control/interchange" "$out/test/interchange"
     cmp "$out/control.err" "$out/test.err"
+    test "$(wc -c < "$out/test.err")" -eq 716694
+    echo "33932fc41c09ef6284247dc33c8b8a8c27088a88c993bcb66f5cbb2d25938781  $out/test.err" | sha256sum -c -
     (cd "$out/test/interchange" && sha256sum -c "$hashes")
 
 Both admitted runs must exit successfully, both comparisons must be silent,
@@ -192,3 +242,6 @@ streaming experiments with early rejection and larger-budget retry tests.
 
 Revision, 19 December 2026. Set the default to 1,024 MiB and add a native
 Windows comparison for the planned bootstrap integration.
+
+Revision, 19 December 2026. Incorporate the four design reviews, pin the
+reference build, and distinguish reader qualification from RQ integration.
