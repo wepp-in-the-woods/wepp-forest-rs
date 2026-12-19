@@ -1,5 +1,7 @@
 # Hillslope support and parity
 
+**[Palouse P77 sediment recovery](p77.md).** The Rust solver completed all 179 hillslopes. Review the native comparison before release.
+
 **[Hillslope performance measured](performance.md).** Ten paired decks and a separate Tahoe stress case cover daily output and binary passes. Profile climate storage next if daily memory becomes a constraint.
 
 **[RAP root stock corrected and V9005 replayed](rap_parity.md).** MIPA and six controls complete. Rust completes 1,672 archive runs. The [two malformed inputs](#expected-input-failures) must fail in both models.
