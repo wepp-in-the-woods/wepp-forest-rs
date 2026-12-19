@@ -29,3 +29,29 @@ For the standalone depth test, retain lines starting with `DEPTH` from the sampl
 The unsafe variants are isolated source experiments. Omitting bounds checks requires an in-bounds index even when the result goes unused. Extending vector length requires initialized elements. An unsafe iterator length guarantee cannot describe the filtered discharge count in advance. See [slice indexing](https://doc.rust-lang.org/std/primitive.slice.html#method.get_unchecked), [Vec::set_len](https://doc.rust-lang.org/std/vec/struct.Vec.html#method.set_len), and [TrustedLen](https://doc.rust-lang.org/std/iter/trait.TrustedLen.html).
 
 For the network-shape comparison, stage each size (3, 31, 127 reaches) with `python3 shapes.py NEW_DIRECTORY N /absolute/path/to/binary`. From its runs directory invoke each binary with `watershed balanced.toml OUTPUT --threads NWORKERS`, then repeat with `chain.toml`. Use 1 and 16 workers, pin to CPUs 0–15 and use a fresh output each time. Compare complete interchange directories and stderr within each topology. These runs used the included Grand Lake 80 mm climate with the pass and channel fixtures in this repository.
+
+## Second pass on the scheduler
+
+[Scheduler trials](scheduler.csv) use the release profile. The 1980 series compares the original four-block waves at `0e8eb5a` with the combined graph at `df6f0e7`. The order, block-count and scaling series ran while the full archive was replaying. Treat the measurements as within-series observations on a shared host. The 16-worker first-year, ordering, block-size and shape tests ran on CPUs 0–15. The separate scaling sweep used CPUs 16–31. Every reported row passed a full product file and terminal-stock comparison against its own reference.
+
+- The selected scheduler runs one worker loop per available worker up to the number of headwaters. It continues one newly ready task inline and hands others to Rayon. The overlap prototypes finished the sediment totals in deck order. The final version computes each total when the reach's last sediment block completes.
+- For the headwater order trials, deck uses the structure sequence. Selected sorts by decreasing number of downstream links. Short reverses that preference. Strahler uses the sum of downstream stream orders. The two trials ran in opposite sequences.
+- For the block count trials, change the compile-time BLOCKS constant and rebuild separately. The recorded sequence was 4, 8, 12, 2, 2, 12, 8, 4. Each block still contains a whole number of 600-second intervals. The unmodified branch uses four blocks.
+- For occupancy, record a monotonic start and end timestamp around each water job, hydraulic preparation and block, indexed by reach and stage. Sort the endpoints for each day, increment at starts and decrement at ends. Sum time at each active count over all 366 dates. Count the time between job admission and the first start and between the last completion and return from routing as zero. Each reach's finalization is included in the last block in the selected implementation. Instrumented runs are excluded from scheduler.csv.
+
+### Reconstruct and check channel dependencies
+
+[The offline tree audit](topology.py) reads the watershed TOML, derives the element offset from the hill pass list, and follows the three channel contributor slots of the referenced 99.1 structure. It targets single-outlet channel trees with exactly one assignment per hillslope. The CSV preserves the left, right and top slots for channels and hills. Depth includes the selected reach, distance counts links, and the longest-path marker includes ties.
+
+    python3 "$trials/topology.py" "$pilot/runs/pw0.run.toml" "$work/network.csv"
+
+To compare the scheduler's emitted plan with the reconstructed structure, use a separate checkout at `df6f0e7`. Apply [the trace patch](task-trace.patch) and build the release binary there. Run the multithreaded R3 pilot and capture stderr:
+
+    git apply "$trials/task-trace.patch"
+    cargo build --release --locked
+    binary="$PWD/target/release/wepp-forest-rs"
+    cd "$pilot/runs"
+    "$binary" watershed pw0.run.toml "$work/output" --threads 4 2>"$work/trace"
+    python3 "$trials/topology.py" pw0.run.toml "$work/verified.csv" --trace "$work/trace"
+
+The diagnostic compares the task set, individual incoming links, prerequisite counts and starting headwater order. For comparison with the reference diagnostics, remove lines beginning with `TASK ` or `HEADS ` from the trace. To cross-check the terrain model, translate WEPP element IDs with channels.parquet and hillslopes.parquet, compare all slots to structure.json, and compare each parent set to network.txt and the inflow IDs in dem/wbt/netw.tsv. The terrain files are used only in this independent audit.
