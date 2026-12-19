@@ -15,7 +15,7 @@ Regenerate hourly passes for 600 s timing. Furrow transport defaults to mixed.
 
 ## Run it
 
-**Upgrading to this development build?** Review the [CLI migration table](docs/work-packages/20261218_production_cli/package.md#migration).
+**Evaluating 1.2.1?** Read the [scientific draft](docs/release-notes/wepp_forest_rs_261219/README.md) and [candidate notes](release/wepp_forest_rs_261219_release_notes.md). Regenerate passes before comparing watershed peaks or sediment yields. Review the [CLI migration table](docs/work-packages/20261218_production_cli/package.md#migration).
 Model settings and report selections now live in the run files. Legacy
 environment variables are ignored. Add `[water_quality]` to each hillslope
 that needs chemistry. Its manifest selects [daily Parquet measures and detail](docs/run-files/v1/water-quality.md).

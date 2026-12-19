@@ -4,7 +4,8 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Verified locally, full catalog blocked | [Native reporting](20261218_native_reporting/package.md) | Repair the shared Parquet reader and requalify full scan against directory refresh before release. |
+| Native candidate verified, draft open | [1.2.1 qualification](20261218_release_121/package.md) | Review the [scientific draft](../release-notes/wepp_forest_rs_261219/README.md) and assess launcher readiness separately. |
+| Reader rechecked | [Native reporting](20261218_native_reporting/package.md) | Keep the [verified reader pair](20261218_release_121/package.md) together and test the intended worker. |
 | Verified locally | [Native hillslope execution](20261218_native_execution/package.md) | Qualify the [supervisor contract](../run-files/v1/batch.md) inside the intended worker environment. |
 | Verified in Rust | [Daily hillslope WQ](20261218_water_quality/package.md) | Qualify consumers against the [native schema](../run-files/v1/water-quality.md) before release. |
 | Verified in Rust | [Channel routing minimum](20261218_channel_routing_minimum/package.md) · [Paired replay](20261218_channel_routing_minimum/methods.md) | Check measured depth and discharge on genuinely low grades. |

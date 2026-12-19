@@ -1,5 +1,7 @@
 # Native reporting · revision 5
 
+**December 19 UTC update.** The [1.2.1 qualification](../20261218_release_121/package.md) clears the original catalog hold for the verified reader pair. Worker qualification remains open. The findings below describe the original reader.
+
 **Verified locally on 2026-12-18. Hold release for the shared catalog reader.**
 The native implementation is ready for review. The pinned full catalog returned
 paths without field definitions for every original file. Directory refresh

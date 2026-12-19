@@ -1,0 +1,412 @@
+\section{Release in Brief}
+
+\textbf{Recheck flood peaks and sediment yield before carrying a watershed study forward.}
+A hillside can deliver the same amount of storm runoff in an hour and send much more of it to the stream in the first twenty minutes. A channel can also release sediment left by earlier storms. Version 1.2.1 changes how WEPP-Forest represents both processes. The size and even the direction of the change in sediment yield depend on the watershed.
+
+\subsection*{What can change in an existing project?}
+
+The Grand Lake example connects one hillslope to one channel. In a simulated 80 mm storm, the hillslope supplied 3,399 m$^3$ of surface runoff in both versions. The largest ten-minute mean discharge at the watershed outlet more than doubled, from 0.97 to 2.00 m$^3$/s. Over the whole year, outlet volumes agreed to within a liter. A check of annual water yield alone would miss the change.
+
+The same storm carried \emph{less} sediment out of the channel, from 6.26 to 4.82 dry metric tons. With the revised treatment of deposits, more sediment stayed behind. Concentrating the runoff earlier in the hour offset part of that reduction. Figure~\ref{fig:storm} and the sediment budget separate those two effects.
+
+At Blackwood Creek in California, a seven-year simulation of 325 connected reaches gave a different result. Over 1980--1986 the simulated outlet load rose from 531 to 605 dry metric tons. The amount stored on the bed also increased, even though the hillslopes delivered the same total mass. Fresh erosion supplied enough material for both. These comparisons describe simulations. Measurements of bed storage and sediment sources would help establish how well the model represents a particular stream.
+
+\subsection*{Before comparing treatments or sizing a structure}
+
+\begin{enumerate}
+\item \textbf{Rerun both the reference and treatment histories from the first day.} Regenerate the hillslope files that feed the channels. Older files can still be read and retain the earlier storm timing. Keep the old run intact for comparison.
+\item \textbf{Match the place and duration of the measurement.} Compare a ten-minute gauge average with a ten-minute outlet average. The five-minute hillslope estimate answers a different question. A storm shorter than ten minutes can still be badly smoothed.
+\item \textbf{Inspect very gentle reaches.} Below 1 cm of fall in 100 m, routing now uses that minimum gradient. Check survey elevations and possible backwater before interpreting a change in erosion.
+\item \textbf{Check the run files.} If a study includes nutrients, select chemistry explicitly in each applicable hillslope file. An old environment setting alone now leaves chemistry off.
+\end{enumerate}
+
+\clearpage
+\section{Scope and Change Coverage}
+
+The comparison starts with the published 1.2.0 executables. The last issued scientific report covers 1.1.1. In between, 1.2.0 added a rolling five-minute estimate of direct hillslope runoff. We explain it here because it is easy to mistake it for a peak supplied to the channel. Its calculation remains separate in 1.2.1. The earlier report and the evaluation of the five-minute estimate are available together in the references~\cite{previous}.
+
+\begin{table}[H]
+\caption{Guide to the changes since 1.2.0. The evidence labels also identify the source groups in the accompanying change register.}
+\small
+\begin{tabularx}{\linewidth}{@{}l X l@{}}
+\toprule
+Group & Question for the reader & Evidence \\
+\midrule
+RN-01 & Which peak describes flow leaving a hillslope? & Peak comparison \\
+RN-02 & When does runoff enter a channel? & Grand Lake \\
+RN-03 & How much sediment can a flood remobilize? & Blackwood \\
+RN-04 & Which slope does a near-flat reach use? & Reach 910 \\
+RN-05 & Can a short pulse be resolved? & Wave and plots \\
+RN-06 & What prevents invalid growth, water or sediment states? & Routine tests \\
+RN-07 & Where are model choices and nutrient outputs set? & Run files and budgets \\
+RN-08 & Which hillslopes finished and when is a batch usable? & Failure tests \\
+RN-09 & Which water and sediment totals should be compared? & Paired reports \\
+RN-10 & Which executables and readers were tested? & Native builds \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Scientific and Numerical Context}
+
+\subsection*{Follow a storm from soil to stream}
+
+A hillslope contains one or more overland flow elements (OFEs), successive areas with their own soil and management. Rain retained on plants, water entering soil and water filling depressions reduce the amount available for overland flow. Water can infiltrate again as flow recedes. Water arriving from an upslope element is runon. Water returning from the soil to the surface can also reach the toe of the slope. Adding all element outflows counts some water twice.
+
+A binary hillslope pass (HBP) supplies the watershed with water and sediment. In hourly simulations, HBP 2.2 carries 144 ten-minute amounts per physical day. The channel calculation combines them with slower inflows, channel contributions and upstream discharge. Changes in channel storage and loss through the bed affect the outlet. Divide a volume in m$^3$ by the interval in seconds to get its mean discharge in m$^3$/s. The highest value at a time step boundary can exceed the largest interval mean.
+
+\clearpage
+\section{Detailed Change Account}
+\label{sec:change}
+\subsection*{RN-01 and RN-02 \quad How much of an hour's runoff arrives early?}
+
+For ordinary storms from the CLIGEN weather generator, the calculation assumes a midnight start. Earlier versions split an hour's runoff into six equal parts. In the first hour at Grand Lake, each part held 558.7 m$^3$. The rainfall and infiltration calculations had already placed much of the excess near the beginning of the hour. Flattening the delivery removed that information.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{storm.pdf}
+\caption{Grand Lake, model year 1, day 1. The first two hours of the 80 mm simulated storm in the Linux release pair. Left, surface volumes in each pass divided by 600 s. Right, mean discharge at the end of the 894 m channel for each of the same intervals, including other water sources. Each step spans its averaging interval. The series exclude the later recession.}
+\label{fig:storm}
+\end{figure}
+
+Let $D$ be the accepted direct runoff depth for an hour after recession infiltration. For each positive increment $\Delta E_j$ of cumulative excess over $t_j$ seconds, let $a_{ij}$ be its overlap in seconds with interval $i$ of that hour. The share assigned to interval $i$ is
+\[
+ w_i=\sum_j \Delta E_j\,a_{ij}/t_j,\qquad
+ D_i=D\,w_i\big/\sum_{k=1}^{6}w_k\quad\text{when the sum is positive}.
+\]
+This assumes uniform generation within each increment. In the second ten minutes the new volume is 1,409.3 m$^3$. The six amounts still sum to the accepted hourly volume. The weights estimate departure timing from runoff generation. They add no hillslope travel delay.
+
+For connected elements, the calculation keeps the pattern of surviving runon under proportional absorption. Per unit width, the local amount given that timing cannot exceed either net local export or resolved excess. The remainder without timing information stays evenly spread within the hour. This prevents a trace of local excess from concentrating a large transfer into one interval. Multiply by terminal width once, including return at the toe. Each of five sediment classes retains its hourly concentration.
+
+\clearpage
+\subsection*{Which clock should be compared with a gauge?}
+
+In a connected-element test, just 0.000119 mm of local excess had a known time. An early trial assigned all 7.8125 mm of local export to the first ten minutes. Limiting the timed fraction gave 1.30218 mm in that interval, close to the 1.30208 mm uniform share. This check prevents a trace of excess from moving a whole hour of runoff forward.\par
+
+The reconstruction operates as the hillslope writes the pass. Irrigation, compressed melt and return that lack finer timing keep hourly support. For flows with resolved departure times, including scheduled and breakpoint rainfall, the pass keeps actual overlapping durations and loads. It preserves water still moving at midnight. The reconstruction leaves the earlier hourly erosion and nutrient calculations alone. Downstream, the channel solver uses the changed sequence of inputs to calculate flow, storage and sediment transport.
+
+\begin{table}[H]
+\caption{Peak discharge measures in m$^3$/s for the Grand Lake storm in Figure~\ref{fig:storm}. Times are seconds after midnight in 1.2.1. The earlier pass has six equal first-hour maxima.}
+\centering
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+Quantity & 1.2.0 & 1.2.1 & Timing in 1.2.1 \\
+\midrule
+Hillslope hourly mean maximum & 0.931 & 0.931 & Hour 1 \\
+Five-minute direct estimate & 1.805 & 1.805 & Starts at 1,460 \\
+Hillslope ten-minute mean maximum & 0.931 & 2.349 & Ends at 1,200 \\
+Outlet ten-minute mean maximum & 0.965 & 1.997 & Ends at 1,800 \\
+Outlet maximum at a step boundary & 0.985 & 2.360 & At 1,200 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Why does the five-minute value fall below the ten-minute value? They come from different calculations. The direct estimate introduced in 1.2.0 routes excess across 32 strips and finds the largest mean over a complete 300 s window within the day. It begins with empty routing storage, excludes soil return and omits a second calculation of capture and infiltration. Its water has a travel time. The pass reconstructs timing within an accepted hour. Only the pass feeds the watershed.
+
+A dry or return-only day can have a zero direct estimate and no start time. An ineligible run, such as a hillslope with multiple elements, has a missing estimate. Keep missing values distinct from measured or simulated zeros. For an eligible hill of area $A$ in m$^2$, convert the estimate from mm/h to m$^3$/s by multiplying by $A/3{,}600{,}000$.
+
+\subsection*{Duration and volume}
+
+The pass retains the maximum hourly mean. Dividing the runoff volume by this rate gives an equivalent duration, 3,649.85 s here. This is the time needed to pass the same volume at that constant rate. The storm lasts 4,680 s. The channel uses incoming duration information in its loss calculation. Summing daily volume from a peak multiplied by storm duration would overstate runoff.
+
+For the outlet, use the reported volume or sum the interval means multiplied by 600 s. A sum of endpoint samples alone omits the averaging convention and may misrepresent storage changes at the boundaries.
+
+\clearpage
+\subsection*{RN-03 \quad A flood can move the same grains more than once}
+
+Earlier interval routing shared a linear erosion allowance between loose deposits and fresh material. The new default, called R3, lets a concentrated flood mobilize a greater fraction of deposits than a sustained smaller flow with the same cumulative excess shear. The threshold for fresh channel erosion still comes from the channel input.
+
+For bed shear stress $\tau$ and positive critical stress $C$ in the same units, set $e=\max(\tau-C,0)$. With default parameters the stress terms are
+\[
+  \text{fresh erosion}\ \ e,\qquad
+  \text{loose pickup}\ \ e\sqrt{e/C}.
+\]
+Below $C$ both terms vanish. At $2C$ both equal $C$. At $5C$ the loose term reaches $8C$ while the fresh term reaches $4C$. With $C=0$ the model uses the linear term for both because the stress ratio has no scale.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.96\linewidth]{stress.pdf}
+\caption{Default 1.2.1 channel equations for positive critical stress. Both axes are dimensionless. Curves show potential demand before limits on available sediment, mixing and transport. They describe a model assumption, independent of the measurements at any one site.}
+\end{figure}
+
+The four-coefficient Muskingum--Cunge water solver (MC4) advances 600 s at a time. R3 uses the mean of the endpoint discharges for two successive 300 s sediment updates. Erodibility, wetted width, reach length and update duration scale the stress terms to mass. Mixing time and available deposits limit pickup. The solver treats pickup and settling together, so a grain can settle again. Upstream material travels the full reach. Distributed inputs and local pickup have shorter average exposure to settling. The second update inherits the first one's bed.
+
+Gross loose pickup reduces the fresh allowance, with a lower bound of zero. Only fresh erosion consumes the finite substrate reserve, initialized from mapped bottom area, erodible depth and a density of about 1,538 kg/m$^3$. Transport capacity limits export. Excess and material left on a dry bed settle. Loose deposits, suspension and remaining reserve persist across years. The channel geometry stays fixed. The daily sediment method remains separate.
+
+\clearpage
+\subsection*{RN-04 \quad A very small positive grade used to slow flow abruptly}
+
+A flat reach previously received a hydraulic slope of 0.0001 m/m. A reach falling only 1 mm in 100 m received its entered grade of 0.00001 m/m. Giving a flat reach a small downhill slope could therefore reduce the slope used to drive the water by a factor of ten. Rounding the same profile to four decimals could reverse the result.
+
+The model integrates slope ordinates by trapezoids over distance, accumulating in reverse order in single precision, and divides by the last station to obtain the reach mean $S$. The revised hydraulic slope is
+\[
+ S_{\mathrm{route}}=\max(S,0.0001)\quad\text{in m/m}.
+\]
+This is the only nondecreasing rule preserving the flat value and all slopes at or above 0.0001. The magnitude comes from the earlier flat-channel convention. Its original physical basis is unknown. The minimum applies once to the mean. The input profile remains intact.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{slope.pdf}
+\caption{Left, both rules assign 1 cm per 100 m at zero. The open circle marks the former limit from above. Right, simulated Blackwood Creek export, 1980--1986, with a small positive grade restored on reach 910 in both runs. Only the routing rule changes (3d6396b to e320ab3). Dry metric tons include all five classes. The archived zero-grade case lies outside this pair.}
+\end{figure}
+
+The hydraulic slope drives flow depth, routing, bed shear and both interval and spatial sediment calculations. Channel soil and time-of-concentration calculations still use a positive profile mean as entered and 0.000001 m/m otherwise. Check what generated the elevation difference. A small imposed fall used to drain a flat elevation raster can look like a surveyed gradient.
+
+\textbf{Implication for low-gradient channels.} A minimum can overstate shear and reduce attenuation where the bed really is nearly level. Inspect junction elevations, surveyed fall, flow depth and downstream controls. A large simulated response to a small grade change is a reason to investigate the reach before adjusting erodibility.
+
+\clearpage
+\subsection*{RN-05 \quad What ten minutes can hide}
+
+Consider a two-minute pulse entering a dry channel at 1 m$^3$/s. It delivers 120 m$^3$. Averaging it over ten minutes gives 0.2 m$^3$/s. Once the water is described by that one number, a routing model cannot infer whether it arrived in a single pulse or several smaller ones.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{resolution.pdf}
+\caption{Numerical experiment with a loss-free parabolic channel. A 1 m$^3$/s head inflow lasts from 600 to 720 s. Symbols show solved outlet maxima from the short-storm study \cite{grid}. The dashed line is the constant-coefficient analytical solution \cite{hec}. All grids return 120 m$^3$ to reporting precision. No observed flow is plotted.}
+\end{figure}
+
+For this test the slope is 0.03 m/m, Manning roughness is 0.04 and width parameter is 0.7 m. No other water enters. The reference calculation linearizes the relation between flow and cross section, giving wave speed 1.782 m/s and diffusivity 3.247 m$^2$/s. Subtracting two step responses 120 s apart gives a crest of 0.940 m$^3$/s at 1,162 s to the nearest second. The ten-minute calculation gives 0.123 m$^3$/s at 1,800 s. With ten-second intervals it gives 0.937 m$^3$/s at 1,160 s.
+
+\textbf{What changes in a connected simulation?} In a second experiment, 20 mm fell on the Grand Lake hillslope from 540 to 660 s. The same 519.77 m$^3$ of surface water entered the channel in both runs. Refining the interval from 600 to 10 s raised the computed outlet peak from 0.399 to 0.739 m$^3$/s and moved it from 1,800 to 1,250 s. Over 365 days the outlet delivered 3,307.30 and 3,308.11 m$^3$. Net channel loss fell from 88.72 to 87.90 m$^3$.
+
+The separate short-storm tool regenerates hillslope and channel histories at matched resolution. Its ten-second comparison also allows a check on spatial resolution by doubling the maximum number of routing cells from 101 to 202. In a two-pulse test at five seconds, that change alone raised the crest by 3.2\%. A finer time step can expose sensitivity to cell spacing. Production stays at 600 s.
+
+\clearpage
+\subsection*{RN-06 \quad Three checks on physically possible results}
+
+\textbf{Crop height.} A zero maximum height in the Palouse barley control eliminated runoff. A height of $-1$ m allowed 346 days of output before the simulation failed. The positional management reader now checks every cropland scenario, including later rotations, before simulation. Height must remain finite and positive after conversion to single precision. The valid 1 m crop retained all 365 daily records and 3.194 mm annual runoff. Correct invalid heights using crop information before rerunning.
+
+\textbf{Water available for withdrawal.} Suppose the first two soil layers contain 0.1 and 1.0 mm of liquid water. A 0.4 mm demand formerly left $-0.1$ and 0.8 mm. The total was right even though the first layer had negative water. The hourly calculation now checks the whole liquid supply before changing any layer. It limits the surface share, draws from deeper layers in order and revisits any remaining surface water. Ice is unavailable. The same demand leaves 0 and 0.7 mm. A 1.2 mm demand fails with both stocks intact. Across 438,992 hourly element-days the instrumented caller never requested a negative input. The demonstrated effect is at the routine level.
+
+\textbf{Where deposition ends.} During increasing flow on a hillslope the sediment load can switch from deposition to detachment. Accepting a small positive rate as zero let deposition continue past that transition. In a Cedar hillslope calculation, the resulting load exceeded the available material. The class accounting check correctly stopped the run.
+
+\begin{table}[H]
+\caption{Cedar hillslope 298, element 3, 1993 day 341, hour 19. The same segment inputs are applied to both Rust methods. Position, load and supply are dimensionless. Supply varies with the exit position.}
+\centering
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Exit rule & Position & Implied load & Available load \\
+\midrule
+Earlier tolerance & 0.209900 & 0.000570537 & 0.000563969 \\
+Bracketed zero & 0.200156 & 0.000510382 & 0.000510647 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The segment began at 0.1999. The trial rate of $+0.00087756$ fell within the old tolerance of 0.001. Rust now bisects the wet interval to adjacent representable positions bracketing zero. Decreasing flow keeps its previous method. A separate native Forest test reproduced the supply violation in DEPEND. The native helper DEPBIS found the earlier exit. This release changes Rust only \cite{repairs}.
+
+In 187 complete paired hillslope histories, just nine of 485,379 element-days differed, all in sediment leaving three road histories. The largest change was $2.44\times10^{-7}$ kg/m on element 2 of the road-cap case, simulation year 16, day 356. The current Cedar history has different forcing at the target hour. It takes the matched segment test to demonstrate the repair.
+
+\clearpage
+\subsection*{RN-07 to RN-09 \quad Reports for water and nutrient studies}
+
+\textbf{Which runoff depth?} Annual physical water, written for every successful continuous batch, uses surface runoff at the last element expressed over the whole hillslope. It includes small flows. Annual totals end September 30 and can include partial years at either end. The optional daily TotalWatSed3 summary uses the volume recorded in the pass divided by the selected area. It describes delivery before channel routing.
+
+The Grand Lake calendar spans parts of two water years. Adding the two physical runoff depths gives 36.666466 mm. The 365 daily pass-based depths sum to 36.666463 mm. The small difference here reflects their separate numerical paths. The daily summary's streamflow, 92.554 mm, also includes lateral flow. For comparison with a downstream gauge, use the routed discharge, including channel effects.
+
+\textbf{Which nutrient loss?} When chemistry is selected, daily reports can show nitrogen and phosphorus carried in surface runoff, attached to sediment or lost below the profile. The last quantity counts material crossing the soil bottom. Summing transfers between layers would inflate that loss. Sediment phosphorus includes organic and mineral forms once.
+
+A hillslope row gives an area-weighted process mean. An upslope loss may reach another element within the hillslope. Multiplying the mean by hectares gives mass represented by that process, which can include internal transfers. Estimating load at a stream gauge requires additional routing. Keep the simpler legacy phosphorus calculation separate.
+
+Filter the daily table to one spatial level before summing. Select a complete physical calendar and check for missing observations on each date. Sum daily fluxes. Use a dated observation for a pool such as closing soil phosphorus. For example, adding 365 daily observations of the same 10 kg/ha stock would count the same mass 365 times.
+
+In the Indian Head 2017 control the new table contains 365 hillslope rows. The daily, species and layer files match the earlier calculation. Across 22 histories all 48 existing comparison files agreed byte for byte. Six rotation controls also passed independent budget checks \cite{interfaces}. Selecting additional output observes the existing states. Enabling nutrient feedback itself can change crop growth.
+
+\textbf{Which hillslopes contributed?} A continuous batch now attempts eligible hills even after an individual failure. In a four-hill test, two completed and two reported missing climates. The combined result was withheld. A supervisor must confirm success for the whole batch before reading any summary. Aggregating a partial watershed would change both the contributing area and the apparent treatment response.
+
+\clearpage
+\section{Evaluation Methods}
+
+\subsection*{Paired simulations}
+
+We ran the released 1.2.0 Linux executable (f672459) and the 1.2.1 candidate (5caef8c) from the first day of each history. Both used the same weather, soil, slope, management and channel inputs within a case. Each built its own passes. The tests start with empty loose bed and suspension and retain all intervening wet and dry days. None of these comparisons fits parameters to the resulting outlet series.
+
+\textbf{Grand Lake.} The bundled example uses soil format 9003 and has a 92,690 m$^2$ hillslope and one 894 m channel at 3\% slope. On the first of 365 days, the 80 mm storm lasts 1.30 h. Peak intensity is 3.10 times the mean at one tenth of the duration. The surface starts empty and unfrozen. Interception is 2.00 mm and hydraulic conductivity is 20 mm/h. We decoded all wet pass intervals, checked the 52,560 outlet steps and compared daily volumes and the five sediment classes. A prior controlled run used the older pass with the revised channel method to isolate bed exchange \cite{routing}.
+
+\textbf{Blackwood Creek.} The watershed has 625 hillslopes and 325 reaches in this delineation. It differs from the 586-hillslope calibration study in the 1.1.1 report \cite{previous}. Of the hillslope soil files, 624 use format 9002 and one uses 7778. Both versions used corrected mapped widths, the archived slopes, Armored Bare management on hillslopes 381 and 591, hourly soil water, groundwater input and default channel parameters. The period spans January 1, 1980 through December 31, 1986, including both leap days. Retaining antecedent years lets a later flood tap stored sediment.
+
+\subsection*{Separating causes and checking balances}
+
+Compare records by element, calendar year and day of year. Use the first day of a tied largest absolute difference and report its signed change, later minus earlier. Include zeros, retain missing estimates as missing and use the maximum for peak rates. Sum daily volumes and dry mass in double precision. For bed stock sum the changes or inspect the final value. Retain full decimal mass records. Text water balances rounded to 0.01 m$^3$ constrain interpretation of small residuals.
+
+For the network, let $H$ denote hillslope arrivals, $F$ fresh erosion, $Y$ outlet export, $B$ loose bed mass and $M$ suspended mass. All are kg over the stated period or at its boundaries. Check
+\[
+ H+F-Y=\Delta B+\Delta M,\qquad
+ \Delta B=\text{gross deposition}-\text{gross pickup}.
+\]
+These checks identify double counting, including repeated motion of the same grains. Successful balances establish internal consistency. The next comparison asks how well the model represents observed runoff.
+
+\clearpage
+\subsection*{Wet plots in the southwestern United States}
+
+Rainfall simulator experiments using the Walnut Gulch apparatus measured runoff at the foot of 2 m by 6.1 m plots \cite{usda}. We used the earlier experiment analysis \cite{grid} to ask whether a finer export interval represents the last increase in rainfall better. The plots have flumes and tracer velocities. They have no downstream channel gauge.
+
+Of 272 wet records, 118 from 18 sites had a usable rise, recession and antecedent measurements. The exclusions were 82 without previous velocity, 55 with nonzero or unknown runon, nine with inadequate rise or recession, four with forcing or clock problems and four with invalid previous flow. Some plots were measured repeatedly. The final rain segments lasted 6 to 20 minutes.
+
+\textbf{What was fitted?} The preceding rain plateau supplied a steady intake estimate equal to rainfall minus measured runoff. The mean tracer velocity over the last 3.2 m determined the coefficient $\alpha$ in $q=\alpha h^{3/2}$, with flow per unit width $q$ in m$^2$/s and depth $h$ in m. The calculation matched travel time with uniform excess along the plot. It assumed filled depressions and zero suction. The final rain increase and recession were held out of that fit.
+
+\textbf{How was performance scored?} The same computed wave was aggregated at 600 and 10 s, beginning at the final increase and clipping the last interval. Both were averaged again over the actual gaps between flume readings. Observed interval means use trapezoids. The first tied maximum takes the right edge of its interval. Profile error weights absolute rate differences by elapsed time. Each record contributes once to each median.
+
+\section{Results and Practical Interpretation}
+\subsection*{A sharper runoff estimate can peak too late}
+
+\begin{table}[H]
+\caption{Median absolute errors for the 118 held-out plot responses. Timing refers to the first maximum interval. Profile error covers the rise and recession.}
+\centering
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Error measure & 600 s & 10 s \\
+\midrule
+Peak rate (mm/h) & 7.03 & 6.21 \\
+Runoff profile (mm/h) & 18.60 & 7.67 \\
+Time of first peak (s) & 180 & 420 \\
+Total depth (mm) & 1.417 & 1.417 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Peak magnitude improved in 76 records. In 88, several observed intervals shared the maximum. Only two records had even one post-rise sampling gap of ten seconds or less. The finer estimate placed the peak at shutoff in 117 records. Only ten observed first peaks occurred then. Treat its timing with caution.
+
+\clearpage
+The largest remaining peak error was on natural plot 5 at site YG2 on June 20, 2011. Runoff rose from 84 to 109 mm/h before the final rain increase. Holding intake constant missed that evolution. The observed peak reached 166 mm/h. The two estimates reached only 93.25 and 96.36 mm/h. Improving the timing of export cannot correct an inaccurate starting condition.
+
+\subsection*{Grand Lake \quad Why a higher peak carried less sediment}
+
+In the storm shown in Figure~\ref{fig:storm}, the same 16,324.69 kg of dry sediment left the hillslope. At the channel outlet the two changes pulled in opposite directions. First, routing the earlier pass with R3 increased deposition. Then concentrating the arrivals early in the hour allowed more material through.
+
+\begin{table}[H]
+\caption{Grand Lake day 1. Simulated dry mass in kg. The middle column uses a controlled intermediate build with R3 and the original pass \cite{routing}. The outside columns use the two release executables with their own passes.}
+\centering
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Quantity & 1.2.0 & R3 on earlier pass & 1.2.1 \\
+\midrule
+Hillslope input & 16,324.686 & 16,324.686 & 16,324.686 \\
+Fresh erosion & 0.918 & 0.021 & 0.096 \\
+Gross deposition & 10,079.019 & 12,097.206 & 11,537.001 \\
+Gross pickup & 16.658 & 26.896 & 28.706 \\
+Outlet export & 6,263.243 & 4,254.397 & 4,816.487 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+With the earlier pass, R3 reduced export by 2,008.85 kg. With R3 held fixed, changing the within-hour timing raised export by 562.09 kg. The net reduction was 1,446.76 kg. At the displayed precision the first day also accounts for the year's entire sediment export.
+
+\textbf{Where did the extra discharge go?} Hillslope surface runoff was 3,398.628 m$^3$. Lateral inflow supplied 154.247 m$^3$ and the channel area supplied another 46.852 m$^3$. Channel loss was 2.428 m$^3$. Water remaining at midnight fell from 0.911 to 0.693 m$^3$, while day-one discharge rose from 3,596.387 to 3,596.605 m$^3$. Day two had the largest absolute volume difference, a decrease of 0.220 m$^3$.
+
+Over the full year, outlet volume went from 8,570.038516 to 8,570.038367 m$^3$. The extra digits show the small accumulated numerical difference. They convey no corresponding precision in the underlying rainfall or soil properties.
+
+\clearpage
+\subsection*{Blackwood Creek \quad More sediment left and more stayed}
+
+Across 1,598,125 hillslope-days, the seven existing hillslope tables retained the same values. The timing changed in 580 of 625 pass files. Total hillslope delivery stayed at 1,385.42 dry metric tons. Yet the outlet carried more sediment in every year of the candidate run.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{blackwood.pdf}
+\caption{Simulated calendar-year outlet loads summed from daily dry mass, all particle classes, at Blackwood Creek. Both Linux versions regenerated the complete 1980--1986 history with the archived slopes. Bars show the combined effect of the release changes. No parameters were adjusted between runs.}
+\end{figure}
+
+\begin{table}[H]
+\caption{Seven-year sediment accounting, dry metric tons. Gross pickup includes repeated movement. Final suspension was below 1 kg in each simulation.}
+\centering
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Quantity & 1.2.0 & 1.2.1 & Change \\
+\midrule
+Hillslope delivery & 1,385.42 & 1,385.42 & 0.00 \\
+Fresh channel erosion & 841.66 & 1,063.95 & +222.29 \\
+Gross loose pickup & 9,306.60 & 13,013.20 & +3,706.60 \\
+Outlet export & 531.13 & 605.44 & +74.30 \\
+Closing loose bed & 1,695.94 & 1,843.93 & +147.99 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+About one third of the additional 222.29 metric tons of fresh supply is accounted for by the increase in export. Almost all the rest appears as additional bed storage. This is a difference between whole-watershed budgets. It does not identify the fate of individual grains. Differences use unrounded masses.
+
+October 25, 1982 had the largest daily change in export, from 5,780.16 to 6,324.44 kg. The mass attributed to channel sources increased by 558.12 kg that day. The hillslope contribution at the outlet fell slightly. A management interpretation based only on outlet yield could wrongly attribute the increase to hillslope erosion.
+
+\clearpage
+\subsection*{Which change accounts for the Blackwood difference?}
+
+In the controlled exchange test, holding all 625 earlier passes fixed while switching to R3 increased seven-year export from 531.13 to 605.63 metric tons. Reported daily water volume and peak discharge agreed throughout. In a separate timing test with R3 in both runs, the revised timing reduced export from 605.63 to 605.44 metric tons. The largest absolute timing-only change was a 25.61 kg decrease on day 175 of 1986. The minimum gradient changed none of the archived reach slopes \cite{routing,grade}.
+
+\textbf{Daily water changes can cancel.} Over the seven years, the release pair differed by 0.261 m$^3$ in roughly 195 million m$^3$ of outlet water. The largest daily volume change was a decrease of 40.84 m$^3$ on day 269 of 1982. The largest daily peak change occurred on day 300 of 1981, from 2.429 to 2.594 m$^3$/s. The time of the daily peak changed on 95 dates. The maximum over all seven years stayed on October 25, 1982 and rose from 36.295 to 36.301 m$^3$/s.
+
+\textbf{A separate sensitivity test.} Reach 910 is 30 m long and 5 m wide. Restoring a small positive source grade of 0.0000101352 m/m at both stations replaced an archived zero. With that same restored input in both runs, imposing the hydraulic minimum increased seven-year export from 311.19 to 605.44 metric tons (Figure 3). Closing loose deposits fell from 2,191.56 to 1,843.93 metric tons. The largest daily export change occurred on June 18, 1982, from 2,000 to 7,335 kg. Total water changed by only 12.5 m$^3$. This experiment shows sensitivity to the representation of one reach. It provides no survey evidence for either grade.
+
+\section{Compatibility and Operational Guidance}
+
+\textbf{Keep a complete baseline.} Save the executable pair and metadata, original commands and settings, run files, referenced inputs, passes and reports. Use separate directories for each version and treatment. Start before any storms or snow accumulation that can influence the analysis. Preserve the same initial conditions and warm-up period.
+
+Install the two same-target executables and their JSON sidecars together. The hillslope role ends in \texttt{\_hill}. On Windows both names end in \texttt{.exe}. Verify the candidate hashes in the operator summary and check \texttt{capabilities --json}. The same HBP 2.2 format can encode either delivery rule. Regenerate every contributing pass, then rerun the receiving watershed and any summaries. An older project with interval sediment enabled selects R3 automatically.
+
+\clearpage
+\subsection*{Moving a run to 1.2.1}
+
+\begin{enumerate}
+\item \textbf{Move choices into version 1 TOML controls.} Put the numeric ID in \texttt{hillslope\_id} and the requested binary filename in \texttt{outputs.pass}. For watershed overrides use \path{routing.sediment_mode} and \path{routing.source_sampling}. Put report format in \texttt{outputs.format}. Obsolete scientific command options fail. The default interval exchange requires no new setting.
+\item \textbf{Confirm chemistry explicitly.} In each participating hillslope add a \texttt{[water\_quality]} table with \texttt{config = "p1.wq"} or the intended manifest path. The former \texttt{WEPP\_WQ\_CONFIG} variable has no effect. Set measures and optional detail levels in the manifest's \texttt{[outputs]}. Compare expected hills, dates and species before relying on a total.
+\item \textbf{Run one batch per output directory.} List the controls after the destination, then optional \texttt{--threads} (1 to 16) and \texttt{--progress-json}. Drain both output streams. Require exit zero and, when requested, a successful final summary with \texttt{published} true and all selected hills successful. A successful individual hill is insufficient. Keep any diagnostic files on failure and use fresh destinations for a retry.
+\item \textbf{Select the summary.} Annual physical water accompanies the hillslope tables. To include daily TotalWatSed3 in the batch, set \texttt{outputs.totalwatsed3} true on every hill. Alternatively run the standalone command after the batch. Retain the original source tables and their receipt together. A subset changes the area and requires the matching list of hills.
+\item \textbf{Compare before adopting.} Check a small event, a large storm, a dry period and the full record. Inspect both outlet export and final bed storage. For rollback, restore the complete 1.2.0 pair, original launcher settings and matching data, or regenerate from the original inputs with that pair.
+\end{enumerate}
+
+\section{Limitations and Decisions}
+
+The release owner decides whether these changes are suitable for the intended applications. No universal numerical tolerance was imposed on the difference between model versions. Agreement among platforms, balanced sediment accounts and controlled process tests support repeatability. Accurate design floods require synchronized rain and discharge records at the intended spatial and temporal scales. Bed surveys and sediment source measurements would help evaluate R3. The model does not evolve channel geometry or resolve backwater from a downstream hydraulic control.
+
+The native Forest deposition issue remains separate. External launchers and worker recovery still need testing in the intended environment. This draft records no scientific signoff, binary publication decision or authorization to deploy.
+
+\clearpage
+\appendix
+\section{Symbols, Units and Interface Contracts}
+
+\begin{table}[H]
+\caption{Spatial and temporal support of the main quantities. Times in seconds start at local model midnight. A final interval ending at 86,400 s belongs to that day.}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.27\linewidth}X@{}}
+\toprule
+Quantity & Interpretation \\
+\midrule
+Depth and volume & A depth of 1 mm over 1 ha gives 10 m$^3$. Multiply depth in mm by area in m$^2$ and divide by 1,000. Use the full modeled footprint for terminal runoff. \\
+Hillslope pass & HBP 2.2 carries water in m$^3$ and five dry class masses in kg per ten minutes. Calendar dates follow the physical year including leap days. HBP 2.1 remains readable for interval routing. \\
+Direct peak & \texttt{H.peak.parquet} supplements the hourly statistic. Match on hill ID and elapsed day or calendar year and day of year. The start time refers to a complete 300 s window. \\
+Channel discharge & \texttt{sediment\_steps.csv} stores interval means in m$^3$/s. Compare solved endpoint maxima separately. A negative net loss denotes return. \\
+Sediment & One dry metric ton equals 1,000 kg. In \texttt{bed\_storage.csv} use element zero for the network. Sum five classes and both origins once. Separate sediment still in water from loose bed mass. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Annual water.} Read \texttt{H.wat.annual.parquet} by \texttt{wepp\_id} and September-ending \texttt{water\_year}. Area is m$^2$. Precipitation, deep percolation, runoff, lateral flow and evapotranspiration are mm. Terminal lateral depth requires the terminal area fraction. Terminal surface runoff already covers the full hill.
+
+\textbf{Daily delivery.} TotalWatSed3 v1 has six date fields and 73 measures. Use named \texttt{Runoff} for pass-based mm. Raw \texttt{Q} and \texttt{QOFE} are diagnostic volumes. Streamflow includes lateral flow and the reporting reservoir's baseflow. That reservoir starts with specified storage and zero first-day baseflow. The simulation applies recharge on day one. Adding groundwater from the pass again would double count it. The interception compatibility field is zero because the source supplies storage only.
+
+\textbf{Chemistry.} Interchange 1.2 includes optional \texttt{H.wq.daily.parquet} with daily schema v2, physical Date32, area in ha and level \texttt{hillslope}, \texttt{ofe} or \texttt{soil\_layer}. The six default fluxes are daily kg/ha. Read measures by name and check field units. Mixed batches use a union of selections. A null denotes missing applicability or selection. An all-off batch omits the file.
+
+
+\clearpage
+\section{Implementation Traceability and Reproduction}
+
+\textbf{RN-10.} Rust 1.92.0 built the candidate for Linux x86-64, Windows x86-64 and Apple Silicon. The dated identifier is \ReleaseTag. The model source is \path{5caef8c1a6fa13eed8de04fd29de578a890eb79a}. The 1.2.0 baseline is \path{f6724597f9b819397e547bc5b5dbc696094f56ca}. The accompanying operator summary and manifest identify the executable hashes.
+
+After extraction each platform ran both roles. The 1,095 hillslope records and 365 daily watershed records agreed on all compared values. Each target passed 587 Rust tests. Four tests per target require separate agricultural and drainage archives. The workflow also checked packaging without publishing \cite{build}.
+
+\subsection*{Reproduce the public storm}
+
+In a fresh source checkout, build with \texttt{cargo build --release --locked}. From the repository root, use the following commands. The example watershed reads the pass from the exact output path shown. For a release comparison substitute the corresponding native executables and use independent copies of the example.
+\begin{lstlisting}
+bin=target/release/wepp-forest-rs
+case=examples/run-files
+"$bin" hillslopes "$case/output" "$case/p1.run.toml"
+"$bin" watershed "$case/pw0.run.toml" "$case/output"
+"$bin" totalwatsed3 "$case/output"
+\end{lstlisting}
+
+For RN-01 to RN-04, the report directory includes interval means, annual results and daily extremes with period totals. The pass decoder reads the six values per interval. The comparison script checks the daily step sums against reported discharge and sediment. The original Blackwood archive is needed only to repeat that site study. The grade sensitivity pair used 3d6396b and e320ab3. The timing study compared 24007a7 with fac09db and checked the connected-element limit in b931c43. The exchange study used 159d2f2.
+
+For RN-05 and RN-06 see the wave and matched segment experiments \cite{grid,repairs}. For RN-07 to RN-09, the reporting receipt binds water, pass, soil, element and annual files. The tested WEPPpy reader recognized all 22 example tables in both catalog paths \cite{reader}. Full application execution remains a separate check.
+
+\section{Document Provenance}
+
+Revision 0.1 is the first draft for 1.2.1. OpenAI Codex prepared the text, calculations and original figures from project records and the stated comparisons for review by Roger Lew. Scientific, numerical and disclosure reviews and the publication decision remain open. This draft conveys no institutional endorsement and makes no correction to an issued report.
