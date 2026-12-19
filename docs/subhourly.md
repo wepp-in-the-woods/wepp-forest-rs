@@ -167,6 +167,13 @@ cached sources have changed, move the indicated digest directory aside and
 rerun. The digest identifies the sources only. It does not identify the
 compiler, binary or deck.
 
+Routine Python discovery checks cache integrity, invalid time steps and
+existing output directories without building the diagnostic. Run the
+following checks after changes to the clock, harness, breakpoint handling
+or subhourly erosion timing. The direct Python command runs the two
+routine checks and all five [diagnostic replays](../tools/subhourly_replays.py).
+To run just the five replays, use `python3 -B tools/subhourly_replays.py -v`.
+
 ```sh
 cargo test --locked --test subhourly_clock
 python3 -B tools/test_subhourly.py -v

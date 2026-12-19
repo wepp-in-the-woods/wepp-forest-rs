@@ -4,6 +4,8 @@
    dated role names, Cargo version and toolchain. Review the
    [distribution checklist](software-management.md) and scope of approval.
 2. Run the [native release workflow](../release/README.md#native-build-and-comparison).
+   Follow the [routine test scope](dev-infrastructure.md#routine-test-scope).
+   Select any additional studies based on the changes and claims in this release.
    Inspect the extracted pairs, sidecars, checksums, run-file contract and
    comparison evidence. Record skipped checks and unresolved differences.
    Run the [Cargo dry run](../release/README.md#cargo-package-checks).

@@ -21,6 +21,40 @@ runs the locked workspace tests and a release build for one target. It is
 disabled by default. It publishes no artifacts and cannot replace the
 [release checks](release-checklist.md).
 
+## Routine test scope
+
+Routine CI and native release builds on Linux run
+`python3 -m unittest discover -s tools` with
+`WEPP_FOREST_TEST_BIN` set to the CLI they just built. Routine discovery
+covers migration, sidecars, the connected storm and tool contracts.
+Keep the locked Rust workspace suite, including the clock, timed rain,
+batch ordering, failure recovery and reporting tests.
+
+For each new blocking test, identify the failure it catches and use the
+smallest deterministic case that reproduces it. For example, the
+[ordered writer regression](../src/continuous/parquet/batch/tests.rs)
+fills six buffers behind a delayed hill and compares the published bytes
+with direct output. It checks ordering directly without a long simulation or a timing assertion.
+
+| Check | Target elapsed time |
+| --- | ---: |
+| Routine Linux CI | 2 minutes |
+| Native qualification across the three parallel builds | 5 minutes |
+| Final archive verification | 1 minute |
+
+Aim for less than ten minutes of automated release checks overall. Use
+workflow step timings to investigate repeated overruns. Separate queue
+delays and cold compilation from test execution before changing coverage.
+These targets guide review and leave runner timeouts unchanged.
+
+Keep tests that build a second model or replay long histories outside
+routine discovery. Run the [subhourly checks](subhourly.md#maintain-and-verify-the-harness)
+for relevant changes. Keep full watershed studies, long batch benchmarks
+and external agricultural and tile histories in their work packages.
+Record the source revisions, inputs and results there and cite applicable
+evidence in release notes. Repeat a study when a change affects its
+conclusions or the release makes a new claim that needs it.
+
 ## Machines and build requirements
 
 | Platform | Rust target and runner label | Required tools |

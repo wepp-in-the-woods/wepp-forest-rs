@@ -46,6 +46,9 @@ export RUSTUP_TOOLCHAIN=1.92.0
 TARGET=$(rustc -vV | tr -d '\r' | sed -n 's/^host: //p')
 cargo test --workspace --locked --no-fail-fast --target "$TARGET"
 cargo build --release --locked --target "$TARGET"
+if [ "$TARGET" = x86_64-unknown-linux-gnu ]; then
+    WEPP_FOREST_TEST_BIN="$PWD/target/$TARGET/release/wepp-forest-rs" python -m unittest discover -s tools
+fi
 python tools/release_candidate.py "$TARGET" --output "target/candidate-$TARGET"
 ```
 
