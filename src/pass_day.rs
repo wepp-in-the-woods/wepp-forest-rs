@@ -12,11 +12,15 @@ const _: () = assert!(3600 % STEP_SECONDS == 0);
 /// Interval totals. Column zero is water in m³, then five classes in kg.
 pub type Arrivals = [[f64; 6]; INTERVALS];
 
-#[derive(Default)]
-pub struct HillDay {
-    pub intervals: Option<Box<Arrivals>>,
-    pub hourly: Option<Box<[f32; 24]>>,
-    pub sources: Option<Box<ForestSources>>,
+pub type HillDay = HillInflow<Box<Arrivals>, Box<[f32; 24]>, Box<ForestSources>>;
+/// Day-scoped view into the pass window. Only scalar baseflow is adjusted
+/// during admission. All three timing payloads can be shared by reference.
+pub type HillView<'a> = HillInflow<&'a Arrivals, &'a [f32; 24], &'a ForestSources>;
+
+pub struct HillInflow<I, H, S> {
+    pub intervals: Option<I>,
+    pub hourly: Option<H>,
+    pub sources: Option<S>,
     pub surface: f32,
     pub lateral: f32,
     pub base: f32,
@@ -82,6 +86,25 @@ impl HillDay {
             ),
         })
     }
+}
+
+impl<I, H, S> Default for HillInflow<I, H, S> {
+    fn default() -> Self {
+        Self {
+            intervals: None,
+            hourly: None,
+            sources: None,
+            surface: 0.,
+            lateral: 0.,
+            base: 0.,
+            duration: 0.,
+            peak: 0.,
+            classes: [0.; 5],
+        }
+    }
+}
+
+impl<I, H, S> HillInflow<I, H, S> {
     pub fn slow(&self) -> f32 {
         self.lateral + self.base
     }

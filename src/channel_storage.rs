@@ -6,6 +6,7 @@ use wepp_forest_rs::runfile::{ExchangeParameters, R3Response};
 
 #[path = "channel_r3.rs"]
 mod r3;
+pub(super) use r3::WetStep;
 // Two sediment exchanges per accepted 600 s MC4 water interval.
 pub(in crate::channel) const UPDATES: usize = 2;
 
@@ -74,8 +75,17 @@ impl Load {
 }
 
 #[derive(Default, Clone, Copy)]
-struct Ledger {
+struct ExchangeRow {
     transfer: Transfer,
+    fresh: f64,
+    released: Load,
+    deposited: Load,
+    outgoing: Load,
+    closing: Load,
+}
+
+#[derive(Default, Clone, Copy)]
+struct Ledger {
     opening: Load,
     suspended_start: Load,
     suspended_end: Load,
@@ -178,17 +188,13 @@ impl History {
     pub(super) fn route(
         &mut self,
         stock: &mut Inventory,
-        bed: &Bed,
         index: usize,
         local: Mass,
         sides: Mass,
         water_store: f64,
         parents: &[&Transport],
-        g: &Geometry,
         q: f32,
-        critical: f64,
-        bare: f64,
-        particles: &[(f64, f64, f64, f64); 5],
+        hydraulics: Option<&WetStep<5>>,
     ) -> Result<ReachSediment, Box<dyn Error>> {
         let mut input: [Load; 5] = std::array::from_fn(|k| Load {
             hill: local[k],
@@ -219,7 +225,8 @@ impl History {
             closing[k] = held;
             moving
         });
-        let rows = stock.step(bed, through, g, q, critical, bare, particles)?;
+        let mut rows = [ExchangeRow::default(); 5];
+        stock.exchange(&through, hydraulics, &mut rows)?;
         if stock.trace_pollutants
             && (0..5).any(|k| {
                 input[k].hill + input[k].stored_hill > 0.
@@ -230,7 +237,7 @@ impl History {
             self.splits.push(Split {
                 step: index,
                 through: fraction,
-                classes: rows.map(|r| r.transfer),
+                classes: rows.each_ref().map(|r| r.transfer),
             });
         }
         stock.suspended = closing;
@@ -593,20 +600,19 @@ mod tests {
                 day = History::new(&stock);
             }
             let local = if i == N - 1 { pulse } else { [0.; 5] };
+            let hydraulics = stock
+                .hydraulics(&bed, &g, q, 0.0105, 0.03, &particles)
+                .unwrap();
             let step = day
                 .route(
                     &mut stock,
-                    &bed,
                     i,
                     local,
                     [0.; 5],
                     water,
                     &[],
-                    &g,
                     q,
-                    0.0105,
-                    0.03,
-                    &particles,
+                    hydraulics.as_ref(),
                 )
                 .unwrap();
             for (k, kg) in pulse.into_iter().enumerate() {

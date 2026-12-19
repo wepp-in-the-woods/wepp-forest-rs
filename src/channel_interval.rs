@@ -146,6 +146,25 @@ pub(super) fn route(
         residual: 0.,
         local: hills.iter().flat_map(|h| h.classes).sum(),
     });
+    // Prepare only changes of discharge. Adjacent intervals with the exact
+    // same flow have identical hydraulic coefficients in this reach.
+    let mut hydraulics = Vec::new();
+    if let Some(stock) = inventory.as_deref() {
+        let mut last = None;
+        let mut changes = Vec::new();
+        for (i, pair) in out.windows(2).enumerate() {
+            let flow = mean(pair[0], pair[1]);
+            if last != Some(flow) {
+                changes.push((i, flow));
+                last = Some(flow);
+            }
+        }
+        hydraulics = changes
+            .into_par_iter()
+            .map(|(i, flow)| (i, stock.hydraulics(bed, g, flow, critical, bare, particles)))
+            .collect();
+    }
+    let mut hydraulic_index = 0;
     let mut incoming = [0.; 5];
     for hour in 0..24 {
         for i in hour * PER_HOUR..(hour + 1) * PER_HOUR {
@@ -179,22 +198,28 @@ pub(super) fn route(
             // contributions elongate the discharge profile.
             let lateral = profile_lateral(top, side);
             let step = if let Some(stock) = inventory.as_deref_mut() {
+                if hydraulics
+                    .get(hydraulic_index + 1)
+                    .is_some_and(|(start, _)| *start == i)
+                {
+                    hydraulic_index += 1;
+                }
+                let prepared = hydraulics[hydraulic_index]
+                    .1
+                    .as_ref()
+                    .map_err(|e| format!("step {}: {e}", i + 1))?;
                 let history = steps.history.as_mut().unwrap();
                 let local = std::array::from_fn(|k| local[2][k] + sides[k]);
                 history
                     .route(
                         stock,
-                        bed,
                         i,
                         local,
                         sides,
                         grid.storage[i],
                         parents,
-                        g,
                         q,
-                        critical,
-                        bare,
-                        particles,
+                        prepared.as_ref(),
                     )
                     .map_err(|e| format!("step {}: {e}", i + 1))?
             } else if q > 0. {
@@ -598,6 +623,7 @@ mod tests {
                 let mut series = Vec::new();
                 for d in 0..=1 {
                     let mut hills: [Hill; 3] = Default::default();
+                    let mut arrivals = [None, None, None];
                     for (i, k, kg, slot) in [
                         (start, a, 1., 2),
                         (start + 2, b, 2., 0),
@@ -606,10 +632,13 @@ mod tests {
                         if i / N == d {
                             let h = &mut hills[slot];
                             h.classes[k] = kg;
-                            let r = h.intervals.get_or_insert_with(|| Box::new([[0.; 6]; N]));
+                            let r = arrivals[slot].get_or_insert_with(|| Box::new([[0.; 6]; N]));
                             r[i % N][0] = 1.;
                             r[i % N][1 + k] = kg;
                         }
+                    }
+                    for (hill, rows) in hills.iter_mut().zip(&arrivals) {
+                        hill.intervals = rows.as_deref();
                     }
                     let (_, steps) = run(&grid, &out, &hills, [None; 3], &[]);
                     series.extend(steps.load);
@@ -668,7 +697,7 @@ mod tests {
                 let volume = rows.iter().map(|r| r[0]).sum::<f64>();
                 if volume > 0. {
                     hills[2].classes = std::array::from_fn(|k| rows.iter().map(|r| r[1 + k]).sum());
-                    hills[2].intervals = Some(rows);
+                    hills[2].intervals = Some(&rows);
                     hills[2].surface = volume as f32;
                 }
                 let (out, _, delta) = reach.route(g, &hills, 0., 0.).unwrap();

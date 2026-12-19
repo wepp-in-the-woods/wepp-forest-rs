@@ -12,7 +12,7 @@ use std::{
 };
 use wepp_forest_rs::{
     interchange::HillTotals,
-    pass_day::{Arrivals, ForestSources, HillDay, INTERVALS},
+    pass_day::{Arrivals, ForestSources, HillDay, HillView, INTERVALS},
 };
 use zerocopy::{FromBytes, Immutable, IntoBytes};
 
@@ -282,12 +282,12 @@ impl PassStore {
         self.weights.as_ref().map(|w| w.get(hill, day))
     }
 
-    pub fn inflow(&self, hill: usize, day: usize) -> HillDay {
+    pub fn inflow(&self, hill: usize, day: usize) -> HillView<'_> {
         let r = self.get(hill, day);
-        let sources = (r.timing.kind == FOREST_SOURCES).then(|| Box::new(r.timing.values));
-        let hourly = (r.timing.kind == HOURLY_VOLUMES).then(|| Box::new(r.timing.values.weights));
-        HillDay {
-            intervals: self.arrivals[hill].clone(),
+        let sources = (r.timing.kind == FOREST_SOURCES).then_some(&r.timing.values);
+        let hourly = (r.timing.kind == HOURLY_VOLUMES).then_some(&r.timing.values.weights);
+        HillView {
+            intervals: self.arrivals(hill),
             surface: r.loss.runoff as f32,
             base: r.loss.base as f32,
             lateral: r.lateral,
@@ -836,6 +836,7 @@ mod tests {
             let h = store.inflow(0, d);
             assert_eq!(h.classes[k], kg);
             let r = h.intervals.unwrap();
+            assert!(std::ptr::eq(r, store.arrivals(0).unwrap()));
             assert_eq!((r[i][0], r[i][k + 1]), (4., kg));
             assert_eq!(r.iter().flatten().sum::<f64>(), 4. + kg);
         }

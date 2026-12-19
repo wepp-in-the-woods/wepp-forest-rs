@@ -5,7 +5,10 @@ use openwepp_climate_runtime_adapter::{
 };
 use openwepp_input_contract::parsers::{chaninp, climate, slope, watershed_channel as channel};
 use rayon::prelude::*;
-use std::sync::OnceLock;
+use std::sync::{
+    Mutex, OnceLock,
+    atomic::{AtomicUsize, Ordering},
+};
 use std::{
     error::Error,
     fs,
@@ -25,7 +28,7 @@ mod interval;
 pub use wepp_forest_rs::runfile::{SedimentMode, SourceSampling};
 type Rates = [f32; N + 1];
 use wepp_forest_rs::interchange::{ChannelDay, Date, Watershed};
-use wepp_forest_rs::{KG_PER_LB, pass_day::HillDay as Hill};
+use wepp_forest_rs::{KG_PER_LB, pass_day::HillView as Hill};
 trait Inflow {
     fn distribute(
         &self,
@@ -35,7 +38,7 @@ trait Inflow {
         sampling: SourceSampling,
     ) -> Result<(), Box<dyn Error>>;
 }
-impl Inflow for Hill {
+impl Inflow for Hill<'_> {
     fn distribute(
         &self,
         volume: f32,
@@ -739,7 +742,6 @@ struct ChannelState {
     reach: Reach,
     hills: [i32; 3],
     parents: Vec<usize>,
-    level: usize,
     area: f32,
 }
 
@@ -785,7 +787,7 @@ struct Job<'a> {
     forcing: ChannelForcing,
     weather: RoutingWeather,
     admitted_base: f32,
-    hills: [Hill; 3],
+    hills: [Hill<'a>; 3],
     hill_hours: [f32; 3],
 }
 
@@ -812,7 +814,7 @@ impl Job<'_> {
         let upstream = state
             .parents
             .iter()
-            .map(|&i| results[i].get().expect("earlier routing level"));
+            .map(|&i| results[i].get().expect("upstream result published"));
         let upstream_volume = upstream.clone().map(|v| v.volume).sum::<f32>();
         let inlet = h.iter().map(|v| v.surface + v.slow()).sum::<f32>() + upstream_volume;
         let duration = h
@@ -930,10 +932,35 @@ impl Job<'_> {
     }
 }
 
-// A level contains only reaches whose parents have already published today's
-// results. No worker waits for another job in the same pool. The serial scans
-// preserve Forest's cross-channel weather state and baseflow summation order.
+// Each reach can start when its own tributaries finish. An unrelated slow
+// branch does not hold up the rest of the network at a depth barrier.
+struct RoutingOrder {
+    headwaters: Vec<usize>,
+    downstream: Vec<Vec<usize>>,
+}
+
+impl RoutingOrder {
+    fn new(channels: &[ChannelState]) -> Self {
+        let mut headwaters = Vec::new();
+        let mut downstream = vec![Vec::new(); channels.len()];
+        for (index, state) in channels.iter().enumerate() {
+            if state.parents.is_empty() {
+                headwaters.push(index);
+            }
+            for &parent in &state.parents {
+                downstream[parent].push(index);
+            }
+        }
+        Self {
+            headwaters,
+            downstream,
+        }
+    }
+}
+
+// Preserve Forest's shared weather, baseflow and tributary summation order.
 fn route_day(
+    order: &RoutingOrder,
     channels: &mut [ChannelState],
     sections: &[channel::ChannelDefinition],
     passes: &crate::pass_store::PassStore,
@@ -963,7 +990,7 @@ fn route_day(
         weather.include(item);
     }
 
-    let mut levels: Vec<Vec<Job>> = Vec::new();
+    let mut jobs = Vec::with_capacity(channels.len());
     let mut held = Vec::with_capacity(channels.len());
     for (index, (state, forcing)) in channels.iter_mut().zip(forcing).enumerate() {
         let mut h = std::array::from_fn(|_| Hill::default());
@@ -981,10 +1008,7 @@ fn route_day(
             channel_baseflow(&mut h, upstream_base, state.area, threshold_ha);
 
         held.push(held_base);
-        if state.level == levels.len() {
-            levels.push(Vec::new());
-        }
-        levels[state.level].push(Job {
+        jobs.push(Job {
             index,
             state,
             weather: weather.routing(&forcing, admitted_base),
@@ -994,30 +1018,42 @@ fn route_day(
             hill_hours,
         });
     }
-    for level in levels {
-        let route = |job: Job| {
-            let i = job.index;
-            let element = (passes.areas.len() + i + 1) as i32;
-            let weights = job.state.hills.map(|id| {
-                if id > 0 {
-                    passes.weights(id as usize - 1, day_index)
-                } else {
-                    None
-                }
-            });
-            let result = job
-                .route(d, j, element, &sections[i], results, weights)
-                .map_err(|e| e.to_string())?;
-            assert!(results[i].set(result).is_ok());
-            Ok::<_, String>(())
-        };
-        if level.len() == 1 {
-            level.into_iter().try_for_each(route)?;
-        } else {
-            level.into_par_iter().try_for_each(route)?;
-        }
+    let route = |job: Job| {
+        let i = job.index;
+        let element = (passes.areas.len() + i + 1) as i32;
+        let weights = job.state.hills.map(|id| {
+            (id > 0)
+                .then(|| passes.weights(id as usize - 1, day_index))
+                .flatten()
+        });
+        let result = job
+            .route(d, j, element, &sections[i], results, weights)
+            .map_err(|e| e.to_string())?;
+        assert!(results[i].set(result).is_ok());
+        Ok::<_, String>(())
+    };
+    if rayon::current_num_threads() == 1 {
+        return jobs.into_iter().try_for_each(route);
     }
-    Ok(())
+    let waiting: Vec<_> = jobs
+        .iter()
+        .map(|j| AtomicUsize::new(j.state.parents.len()))
+        .collect();
+    let jobs: Vec<_> = jobs.into_iter().map(|job| Mutex::new(Some(job))).collect();
+    order.headwaters.par_iter().try_for_each(|&first| {
+        let mut ready = vec![first];
+        while let Some(i) = ready.pop() {
+            // Only the last upstream completion claims the mutable state.
+            let job = jobs[i].lock().unwrap().take().unwrap();
+            route(job)?;
+            for &next in &order.downstream[i] {
+                if waiting[next].fetch_sub(1, Ordering::Relaxed) == 1 {
+                    ready.push(next);
+                }
+            }
+        }
+        Ok(())
+    })
 }
 
 // Slopes in m/m. Forest input.for uses this CHNSLP value at nonpositive
@@ -1258,16 +1294,12 @@ pub fn run(deck: &Path, output: &Path, threads: usize) -> Result<(), Box<dyn Err
                 ..Reach::default()
             },
             hills,
-            level: parents
-                .iter()
-                .map(|&i| channels[i].level + 1)
-                .max()
-                .unwrap_or(0),
             parents,
             area,
         });
     }
     drop(inputs);
+    let order = RoutingOrder::new(&channels);
     let selected: std::collections::HashSet<_> = routing.ichnum_norm.iter().copied().collect();
     let mut tables = if parquet {
         Some(Watershed::new(
@@ -1331,6 +1363,7 @@ pub fn run(deck: &Path, output: &Path, threads: usize) -> Result<(), Box<dyn Err
         }
         pool.install(|| {
             route_day(
+                &order,
                 &mut channels,
                 &params.channels,
                 &passes,
@@ -2406,7 +2439,7 @@ mod tests {
         hours[7] = 36.;
         hours[23] = 72.;
         let hill = Hill {
-            hourly: Some(Box::new(hours)),
+            hourly: Some(&hours),
             ..Default::default()
         };
         for start in [0, 1] {
@@ -2429,11 +2462,11 @@ mod tests {
                 let mut weights = [0.; 24];
                 weights[h] = 1.;
                 let hill = Hill {
-                    sources: Some(Box::new(wepp_forest_rs::pass_day::ForestSources {
+                    sources: Some(&wepp_forest_rs::pass_day::ForestSources {
                         weights,
                         return_volume: 36.,
                         ..Default::default()
-                    })),
+                    }),
                     ..Default::default()
                 };
                 let mut rates = [0.; N + 1];
@@ -2473,7 +2506,7 @@ mod tests {
                     bins[h] = 36.;
                     hills[source] = Hill {
                         surface: 36.,
-                        hourly: Some(Box::new(bins)),
+                        hourly: Some(&bins),
                         ..Default::default()
                     };
                     let (_, v, ds) = reach.route(&g, &hills, 0., 0.).unwrap();
@@ -2494,12 +2527,12 @@ mod tests {
         for storm in [0., 30.] {
             let hill = Hill {
                 duration: if storm == 0. { 0. } else { 1200. },
-                sources: Some(Box::new(wepp_forest_rs::pass_day::ForestSources {
+                sources: Some(&wepp_forest_rs::pass_day::ForestSources {
                     storm_volume: storm,
                     storm_peak: storm / 1200.,
                     return_volume: 45.,
                     weights,
-                })),
+                }),
                 ..Default::default()
             };
             for start in [0, 1] {
@@ -2553,12 +2586,12 @@ mod tests {
         weights[23] = 1.;
         let hill = Hill {
             duration: 1500.,
-            sources: Some(Box::new(wepp_forest_rs::pass_day::ForestSources {
+            sources: Some(&wepp_forest_rs::pass_day::ForestSources {
                 storm_volume: 100.,
                 storm_peak: 0.1,
                 return_volume: 36.,
                 weights,
-            })),
+            }),
             ..Default::default()
         };
         let mut q = [0.; N + 1];
