@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Verified on Forest | [Long hillslope batches](20261218_hillslope_batch_performance/package.md) | Review per-worker memory and scratch demand before integration. |
 | Native candidate verified, report approved | [1.2.1 qualification](20261218_release_121/package.md) | Keep the [approved report](../release-notes/wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r1.0.pdf) with the tested pair. Assess launcher readiness separately. |
 | Reader rechecked | [Native reporting](20261218_native_reporting/package.md) | Keep the [verified reader pair](20261218_release_121/package.md) together and test the intended worker. |
 | Verified locally | [Native hillslope execution](20261218_native_execution/package.md) | Qualify the [supervisor contract](../run-files/v1/batch.md) inside the intended worker environment. |

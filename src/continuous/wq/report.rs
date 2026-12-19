@@ -1,7 +1,7 @@
 //! Reporting only. See docs/run-files/v1/water-quality.md for the physical
 //! boundaries and aggregation rules. A process mean is not outlet delivery.
 use super::*;
-use crate::interchange::{Dataset, Date, Table, Wq};
+use crate::interchange::{Dataset, Date, Table, Wq, WqLevel};
 
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -390,7 +390,7 @@ impl Report<'_> {
         emit(Wq {
             id,
             date,
-            level: "hillslope",
+            level: WqLevel::Hill,
             area,
             ofe: None,
             local: None,
@@ -425,7 +425,11 @@ impl Report<'_> {
                 emit(Wq {
                     id,
                     date,
-                    level: if layer.is_some() { "soil_layer" } else { "ofe" },
+                    level: if layer.is_some() {
+                        WqLevel::Layer
+                    } else {
+                        WqLevel::Ofe
+                    },
                     area,
                     ofe: Some((i + 1).try_into()?),
                     local: Some(site.area),
