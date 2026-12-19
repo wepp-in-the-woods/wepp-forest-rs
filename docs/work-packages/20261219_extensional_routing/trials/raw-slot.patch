@@ -1,0 +1,34 @@
+--- a/src/channel.rs
++++ b/src/channel.rs
+@@ -934,6 +934,16 @@
+
+ // Each reach can start when its own tributaries finish. An unrelated slow
+ // branch does not hold up the rest of the network at a depth barrier.
++struct JobSlot<T>(std::cell::UnsafeCell<Option<T>>);
++// Experiment only. Each headwater is enumerated once. Each other node is
++// claimed by the unique fetch_sub transition 1 -> 0, after producers set their
++// OnceLocks. Scope joins every reader before dropping the slots on return/error.
++unsafe impl<T: Send> Sync for JobSlot<T> {}
++impl<T> JobSlot<T> {
++    unsafe fn take_once(&self) -> T {
++        unsafe { (&mut *self.0.get()).take().unwrap() }
++    }
++}
+ struct RoutingOrder {
+     headwaters: Vec<usize>,
+     downstream: Vec<Vec<usize>>,
+@@ -1039,12 +1049,12 @@
+         .iter()
+         .map(|j| AtomicUsize::new(j.state.parents.len()))
+         .collect();
+-    let jobs: Vec<_> = jobs.into_iter().map(|job| Mutex::new(Some(job))).collect();
++    let jobs: Vec<_> = jobs.into_iter().map(|job| JobSlot(std::cell::UnsafeCell::new(Some(job)))).collect();
+     order.headwaters.par_iter().try_for_each(|&first| {
+         let mut ready = vec![first];
+         while let Some(i) = ready.pop() {
+             // Only the last upstream completion claims the mutable state.
+-            let job = jobs[i].lock().unwrap().take().unwrap();
++            let job = unsafe { jobs[i].take_once() };
+             route(job)?;
+             for &next in &order.downstream[i] {
+                 if waiting[next].fetch_sub(1, Ordering::Relaxed) == 1 {

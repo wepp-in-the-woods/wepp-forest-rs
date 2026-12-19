@@ -1,0 +1,48 @@
+--- a/src/channel_r3.rs
++++ b/src/channel_r3.rs
+@@ -90,7 +90,7 @@
+ // arrives. The moving load and available bed are still updated in step order.
+ pub(in crate::channel::interval) struct WetStep<const C: usize> {
+     base: f64,
+-    demand: f64,
++    pub(in crate::channel::interval) demand: f64,
+     minimum: f64,
+     initial: f64,
+     coeff: [(f64, f64); C],
+--- a/src/channel.rs
++++ b/src/channel.rs
+@@ -892,6 +892,7 @@
+                 &state.particles,
+                 &mut state.bed,
+                 state.loose.as_mut(),
++                [1,92,183,274].contains(&j),
+             )
+             .map_err(|e| format!("sediment {year}/{j} element {element}: {e}"))?;
+             (daily, Some(steps))
+--- a/src/channel_interval.rs
++++ b/src/channel_interval.rs
+@@ -137,6 +137,7 @@
+     particles: &[(f64, f64, f64, f64); 5],
+     bed: &mut Bed,
+     mut inventory: Option<&mut Inventory>,
++    sample_depth: bool,
+ ) -> Result<(ReachSediment, Box<Transport>), Box<dyn Error>> {
+     let mut day = ReachSediment::default();
+     let mut steps = Box::new(Transport {
+@@ -163,6 +164,16 @@
+             .into_par_iter()
+             .map(|(i, flow)| (i, stock.hydraulics(bed, g, flow, critical, bare, particles)))
+             .collect();
++    }
++    if sample_depth {
++      let mut values=Vec::new();
++      for (i,res) in &hydraulics {
++        if let Ok(Some(step))=res && step.demand>0. {
++          let q=mean(out[*i],out[*i+1]);
++          values.push((q.to_bits(),g.normal_depth(q).to_bits()));
++        }
++      }
++      if !values.is_empty(){eprintln!("DEPTH {} {} {} {values:?}",g.focal.to_bits(),g.slope.to_bits(),g.rough.to_bits());}
+     }
+     let mut hydraulic_index = 0;
+     let mut incoming = [0.; 5];

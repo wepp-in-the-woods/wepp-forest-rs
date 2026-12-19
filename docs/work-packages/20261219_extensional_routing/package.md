@@ -2,7 +2,7 @@
 
 The Forest dashboard attempt `509606a7-2cbd-49bd-98d1-c79cdf94a415`
 ran watershed job `18401238-2ca2-4638-8c79-ab3578eea664` in 2,666.319 s.
-It used 16 workers. The archive contains 1,740 hillslopes, 723 channels,
+The saved generation records `hillslope_threads = 16`. WEPPpy reuses that allocation for the watershed command and passes `--threads 16` to the binary. The archive contains 1,740 hillslopes, 723 channels,
 46 years and HBP 2.2. The 12,147,846 channel-days represent 1,749,289,824
 600-second intervals. Positive-flow intervals perform two stateful sediment
 exchanges over five particle classes.
@@ -12,7 +12,10 @@ exchanges over five particle classes.
 - [x] Create a worktree at main f5817d8. Profile the released 1.3.0 executable on the production input and output filesystem.
 - [x] Reproduce the first year with the original inputs and the released hillslope binary. Compare terminal stocks and every routed product at each optimization.
 - [x] Implement dependency-based reach scheduling, parallel calculation of hydraulic coefficients, borrowed timing data and caller-owned exchange rows.
-- [ ] Check the 46-year output against the original generation. Evaluate the shorter-block pipeline, native SIMD, unsafe memory techniques and model alternatives.
+- [x] Verify all 13 archived tables and the manifest on the 46-year replay of the first revision.
+- [x] Measure shorter-block schedules, native SIMD, unsafe memory techniques and sediment model alternatives.
+- [x] Implement four chronological blocks per reach-day and compare first-year Parquet, terminal stocks and a connected pollutant case across worker counts.
+- [ ] Verify the final block scheduler against the full archived generation.
 
 ## Reproduction
 
@@ -34,7 +37,7 @@ saved `routed` entries in the original generation and compare the manifest.
 The run directory already has production results. Supply a private output
 path. Local trial binaries, perf samples and time logs are under
 `/workdir/extensional-routing-profile.jquSJU`; the full replay is under
-`/wc1/benchmarks/extensional-routing.uFjCNZ/candidate`.
+`/wc1/benchmarks/extensional-routing.uFjCNZ/`. The expected [SHA-256 list](full-archive.sha256) includes the 13 tables from the saved wepp/forest-generation.json and the original manifest. From a replay interchange directory use `sha256sum -c /absolute/path/full-archive.sha256` and verify the file set has exactly those 14 names.
 
 ## Surprises and discoveries
 
@@ -49,7 +52,7 @@ and soil tables matched. The change of sediment model dominates comparisons
 to the old speed result.
 
 The 723 reaches have 97 upstream depths, including 74 singleton depths.
-The December 14 real network had 61 depths, including 25 singletons.
+The December 14 real network had 61 depths, including 25 singletons. Its 1,349 hillslopes and 560 channels covered 21 years in 121.11 s at 16 workers (HBP 1.0, daily sediment). The [159-hillslope opaque-fleet test](../20261218_hillslope_batch_performance/package.md) measured hillslope batching.
 A 90-day instrumented release replay measured 81.48 s summed across reach
 jobs and 10.13 s summed over each day's longest dependent path. The
 resulting work/span ratio of about eight is an estimate for whole-reach
@@ -61,14 +64,14 @@ A 12 s user-cycle sample of the full released run placed 15.1% in
 in the parabolic normal-depth solve. A separate stack sample placed
 10.2 percentage points of 11.0% in memmove underneath interval sediment
 history. The candidate sample placed 3.3% in memmove overall and 1.5
-points under history. Samples describe CPU cycles, not shares of wall time.
+points under history. These percentages are shares of sampled CPU cycles.
 The first 90 days contained 3,403,350 adjacent equal discharge pairs
 among 9,305,010 comparisons. Exact reuse is possible without rounding
 or interpolation.
 
 ## Decision log
 
-Schedule a reach when its last tributary completes. A OnceLock publishes
+In the first revision, schedule a reach when its last tributary completes. A OnceLock publishes
 the complete result to downstream readers. Forest weather, baseflow and
 report scans retain their deck order. The calculations for fixed discharge
 depend on reach geometry, particles and parameters. Compute those across
@@ -102,4 +105,71 @@ released run averaged 5.78 cores; the candidate averaged 7.67.
 The combined candidate matched every first-year table, the manifest and
 577,883 bytes of terminal diagnostics. Borrowing removes payload allocations
 by construction. Its incremental wall-time benefit was below run-to-run
-variation. The full replay and option comparisons are in progress.
+variation. At one worker the release took 290.41 s and the first revision took 191.61 s. The first revision completed the entire 46-year native replay in 27m05.87s and matched the original generation.
+
+### What consumes the time
+
+Each wet ten-minute interval advances the inventory twice. The five grain classes share a finite substrate reserve and a pickup allowance. Shear, transport capacity, normal depth and settling determine the available transport. The exchange solves for turnover, advances suspended and bed stocks, tracks their origins and checks the class balances. The second exchange starts from the stocks left by the first. A day with no new hillslope load can still move stored sediment. In 1980 only 0.315% of reach-days had zero QOFE.
+
+On a 25-day single-worker trace, water took 1.41 s, hydraulic preparation 4.20 s, stateful exchange 6.51 s and finalization 0.064 s. A 16-worker scheduling simulation using those measured costs and zero dispatch overhead predicted 2.118 s for whole reaches, 0.963 s with separate water and coefficient stages, 0.769 s for four sediment blocks and 0.765 s for eight. These are scheduling estimates. The next table uses complete native executions.
+
+### Scheduling and numerical trials
+
+| Option | First-year seconds | Decision |
+| --- | ---: | --- |
+| Four six-hour blocks, 16 workers | 23.47, 28.43 prototype, 21.78 integrated | Adopt. Water runs by tributary readiness. Prepare immutable coefficients across reaches, then publish six hours of exports per reach. The next reach can start while its parents continue. |
+| Eight or twelve smaller blocks, 16 workers | 25.20, 23.52 | Retain four. Extra jobs and boundaries bought little on this network. |
+| One, four or twelve blocks, 8 workers | 46.58, 37.35–37.83, 36.00 | Four captured most of the measured benefit at this worker count. |
+| Per-block readiness counters vs precomputed waves, 8 workers | 35.59 vs 36.13–36.66 (four), 34.64 vs 34.67 (eight) | Keep waves. A counter and dispatch per completion produced similar wall times. |
+| Generic scalar, Ivy Bridge target, hand-written four-lane provenance arithmetic | 34.78–36.32, 34.77–37.00, 36.49–36.54 | All outputs matched. Keep portable Rust. The provenance additions are a small part of the exchange. |
+| Four-lane settling exp/expm1 using glibc libmvec | 35.76 vs 34.98 scalar | Seven tables changed. Annual totals hid differences on 299 outlet days (maximum 7.28e-12 kg). |
+| Single 600-second exchange | 31.37 | Changes the model. The outlet lost 1.315 kg over 1980, with a maximum daily difference of 0.07158 kg. A separate Grand Lake 80 mm storm also changed (4,816.486706 to 4,816.484327 kg). |
+| Daily sediment | 9.30 | Changes the outlet prediction by more than a factor of ten here. |
+
+### Memory and unsafe Rust
+
+| Option in the actual routing loop | First-year seconds | Finding |
+| --- | ---: | --- |
+| Borrow immutable timing and share completed upstream blocks | 33.58 before timing borrow, 34.01 after | Removes per-hill payload allocations. Filling the large ledger by reference cut the sampled memmove share from 11.1% to 3.3%. Peak RSS grew from 335,552 KiB in the release to 389,036 KiB with four blocks while more reaches had work in flight. |
+| Unchecked indexing of prepared interval coefficients | 36.23–38.17 vs 37.50–37.71 | Bounds are established by the sorted change list. The wall-time ranges overlap. |
+| Share mutable job slots through UnsafeCell with a manual Sync implementation | 35.98–38.51 vs 37.50–37.71 | Each job is claimed once. Removing its uncontended mutex gave no repeatable gain. Immutable inputs already cross threads through ordinary references. |
+| Safe push, spare-capacity write per row, bulk set_len | 37.84–39.22, 37.56–39.56, 37.06–41.35 | No repeatable gain from introducing unsafe initialization. The shipped block buffers reserve 36 rows and push initialized values. |
+| Safe upper-bound reservation for change records | 35.48–36.82 vs 37.50–37.71 | Modest on this pair. The filtered length depends on discharge. An exact-length promise would be invalid. Indexed collections already know their output count. |
+| Reinterpret pass bytes with transmute | Source inspection | The spill window already reads into typed storage through zerocopy. Compressed HBP requires decoding and validation. There is no redundant type-conversion copy on this path. |
+
+The branch implements its routing changes in safe Rust. The experimental patches, timing data and platform requirements are in the [trial notes](trials/README.md).
+
+### Vectorized normal depth
+
+A four-lane normal-depth solve took 0.415–0.425 s vs 0.804–0.813 s scalar over five passes through 115,450 sampled flows from days 1, 92, 183 and 274. All f32 depth bits matched the Rust reference on that sample. In a separate full-year trial, batching four positive-demand flows within a reach took 24.65 and 23.81 s vs 26.93 and 24.40 s for scalar (execution order scalar, SIMD, SIMD, scalar). User CPU fell from 218.65–222.38 s to 205.79–210.30 s. All 13 first-year tables, manifest and final stocks matched. CPU savings were consistent, wall times overlapped. This remains a prototype. It links x86 AVX glibc vector math, and multi-platform floating-point equivalence and full-generation validation are open.
+
+### Exact flow caching
+
+Adjacent equal discharges already reuse coefficients in the branch. Among the 115,450 sampled positive-demand values **after** adjacent deduplication, 28,337 repeated an earlier value in the same reach-day. An eight-entry recent-value list caught 27,810 of those repeats. The safe cache prototype references the prepared coefficients by index and preserves the bits of the discharge. It took 22.07 and 23.42 s vs 23.86 and 23.68 s in the paired integrated controls. User CPU fell from 214.64–216.91 s to 193.73–196.92 s. First-year outputs and terminal stocks matched. This is a portable follow-up with better measured CPU savings than the architecture-specific depth prototype. Watersheds with mostly unique discharges would pay for the lookup with fewer hits.
+
+### Size and topology with fixed local forcing
+
+Each synthetic reach received two separately generated HBP passes with identical forcing. Within each size, the balanced tree and straight chain use the same hillslopes, channel parameters, one year of climate and 80 mm storm. Only the tributary connections differ. Compare outputs between implementations within each topology. Changing the connections changes the hydrology. Every release/branch comparison matched all product files and terminal stocks. Each cell below is one complete executable run on shared Forest, in seconds.
+
+| Reaches | Shape | Release, 1 worker | Release, 16 | Block scheduler, 1 | Block scheduler, 16 |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 3 | balanced | 0.39 | 0.32 | 0.33 | 0.27 |
+| 3 | chain | 0.41 | 0.37 | 0.33 | 0.28 |
+| 31 | balanced | 3.94 | 1.06 | 3.27 | 0.76 |
+| 31 | chain | 4.04 | 3.53 | 3.58 | 1.83 |
+| 127 | balanced | 16.42 | 2.39 | 13.34 | 2.13 |
+| 127 | chain | 17.16 | 14.82 | 15.23 | 7.24 |
+
+The balanced 127-reach deck gave the original scheduler a 6.9-fold speedup at 16 workers. The same number of reaches in a chain gave it only 1.16-fold. Producing partial upstream exports helped the chain most. Additional threads still consume more total CPU on a thin network. See the [raw CPU and memory measurements](trials/shapes.csv).
+
+### Worker scaling on the archived first year
+
+The integrated executable ran the 1980 deck five times on CPUs 16–31. All worker counts produced the same files and terminal stocks. Times include pass loading and output writing.
+
+| Workers | Wall s | Speedup over one worker | Average CPU cores | Peak RSS MiB |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 169.28 | 1.00× | 1.00 | 319.6 |
+| 2 | 100.13 | 1.69× | 1.86 | 364.8 |
+| 4 | 59.60 | 2.84× | 3.38 | 363.6 |
+| 8 | 32.25 | 5.25× | 6.16 | 371.6 |
+| 16 | 23.35 | 7.25× | 9.67 | 381.1 |

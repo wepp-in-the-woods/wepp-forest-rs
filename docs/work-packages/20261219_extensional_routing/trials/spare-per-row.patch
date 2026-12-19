@@ -1,0 +1,26 @@
+--- a/src/channel_interval.rs
++++ b/src/channel_interval.rs
+@@ -251,7 +251,9 @@
+             if inventory.is_some() && q <= 0. {
+                 steps.dry += step.exchange.dep.iter().sum::<f64>();
+             }
+-            steps.load.push(step.export_by_class_kg);
++            // The previously spare slot is initialized before extending the valid prefix.
++        steps.load.spare_capacity_mut()[0].write(step.export_by_class_kg);
++            unsafe {steps.load.set_len(steps.load.len()+1)};
+             if i == 0 {
+                 day.exchange.opening = step.exchange.opening;
+             }
+--- a/src/channel_storage.rs
++++ b/src/channel_storage.rs
+@@ -263,7 +263,9 @@
+             step.exchange.release[k] = r.released.total();
+             step.exchange.dep[k] = r.deposited.total();
+         }
+-        self.loads.push(rows.each_ref().map(|r| r.outgoing));
++        // The previously spare slot is initialized before extending the valid prefix.
++        self.loads.spare_capacity_mut()[0].write(rows.each_ref().map(|r| r.outgoing));
++        unsafe {self.loads.set_len(self.loads.len()+1)};
+         Ok(step)
+     }
+ }

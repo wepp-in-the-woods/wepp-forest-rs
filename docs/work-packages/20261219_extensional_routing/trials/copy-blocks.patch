@@ -1,0 +1,104 @@
+--- a/src/channel_interval.rs
++++ b/src/channel_interval.rs
+@@ -210,7 +210,7 @@
+                     .map_err(|e| format!("step {}: {e}", i + 1))?;
+                 let history = steps.history.as_mut().unwrap();
+                 let local = std::array::from_fn(|k| local[2][k] + sides[k]);
+-                let (step, loads) = history
++                history
+                     .route(
+                         stock,
+                         i,
+@@ -221,9 +221,7 @@
+                         q,
+                         prepared.as_ref(),
+                     )
+-                    .map_err(|e| format!("step {}: {e}", i + 1))?;
+-                history.loads.push(loads);
+-                step
++                    .map_err(|e| format!("step {}: {e}", i + 1))?
+             } else if q > 0. {
+                 sediment_step(
+                     g,
+--- a/src/channel_storage.rs
++++ b/src/channel_storage.rs
+@@ -127,7 +127,7 @@
+
+ pub(in crate::channel) struct History {
+     pub(in crate::channel) splits: Vec<Split>,
+-    pub(super) loads: Vec<[Load; 5]>,
++    pub(super) loads: Box<[[Load; 5]; N]>,
+     day: [Ledger; 5],
+ }
+ impl History {
+@@ -138,7 +138,7 @@
+     pub(super) fn new(stock: &Inventory) -> Box<Self> {
+         Box::new(Self {
+             splits: Vec::new(),
+-            loads: Vec::new(),
++            loads: Box::new([[Load::default(); 5]; N]),
+             day: stock.loose.map(|opening| Ledger {
+                 opening,
+                 ..Ledger::default()
+@@ -195,7 +195,7 @@
+         parents: impl Iterator<Item=&'p [Load; 5]>,
+         q: f32,
+         hydraulics: Option<&WetStep<5>>,
+-    ) -> Result<(ReachSediment, [Load;5]), Box<dyn Error>> {
++    ) -> Result<ReachSediment, Box<dyn Error>> {
+         let mut input: [Load; 5] = std::array::from_fn(|k| Load {
+             hill: local[k],
+             side: sides[k],
+@@ -256,13 +256,13 @@
+             d.deposited.add(r.deposited);
+             d.outgoing.add(r.outgoing);
+             d.closing = r.closing;
+-
++            self.loads[index][k] = r.outgoing;
+             step.export_by_class_kg[k] = r.outgoing.total();
+             step.exchange.det[k] = r.fresh;
+             step.exchange.release[k] = r.released.total();
+             step.exchange.dep[k] = r.deposited.total();
+         }
+-        Ok((step,rows.each_ref().map(|r|r.outgoing)))
++        Ok(step)
+     }
+ }
+
+--- a/src/channel_pipeline.rs
++++ b/src/channel_pipeline.rs
+@@ -17,7 +17,6 @@
+ impl Work<'_> {
+ fn advance(&mut self, parents: &[&Block], lo: usize, hi: usize) -> Result<Block,Box<dyn Error>> {
+     let Self { stock, grid, out, hills, weights, day, steps, hydraulics, hydraulic_index, incoming, .. } = self;
+-    let mut complete = Vec::with_capacity(hi-lo);
+     for i in lo..hi {
+         let hour=i/PER_HOUR;
+             let local: [Mass; 3] = std::array::from_fn(|slot| {
+@@ -37,7 +36,7 @@
+             }
+             let q = mean(out[i], out[i + 1]);
+             let input: Mass = std::array::from_fn(|k| head[k] + sides[k]);
+-            let (step, loads) = {
++            let step = {
+                 if hydraulics
+                     .get(*hydraulic_index + 1)
+                     .is_some_and(|(start, _)| *start == i)
+@@ -67,7 +66,6 @@
+                 steps.dry += step.exchange.dep.iter().sum::<f64>();
+             }
+             steps.load[i] = step.export_by_class_kg;
+-            complete.push((step.export_by_class_kg, loads));
+             if i == 0 {
+                 day.exchange.opening = step.exchange.opening;
+             }
+@@ -86,7 +84,8 @@
+             }
+
+     }
+-    Ok(complete.into_boxed_slice())
++    let hist=steps.history.as_ref().unwrap();
++    Ok((lo..hi).map(|i|(steps.load[i],hist.loads[i])).collect())
+ }
+ fn finish(self, parents:&[&Transport])->Result<(ReachSediment,Box<Transport>),Box<dyn Error>> {
+     let Self { mut day, mut steps, hills, incoming, .. } = self;

@@ -1,0 +1,11 @@
+--- a/src/channel_interval.rs
++++ b/src/channel_interval.rs
+@@ -151,7 +151,7 @@
+     let mut hydraulics = Vec::new();
+     if let Some(stock) = inventory.as_deref() {
+         let mut last = None;
+-        let mut changes = Vec::new();
++        let mut changes = Vec::with_capacity(N);
+         for (i, pair) in out.windows(2).enumerate() {
+             let flow = mean(pair[0], pair[1]);
+             if last != Some(flow) {

@@ -1,0 +1,69 @@
+--- a/src/channel_storage.rs
++++ b/src/channel_storage.rs
+@@ -12,6 +12,7 @@
+
+ // Provenance slots distinguish first passage from any number of bed visits.
+ // The 99.1 cold start has no pre-existing material.
++#[repr(C)]
+ #[derive(Clone, Copy, Default, Debug, PartialEq)]
+ pub(in crate::channel) struct Load {
+     // Subset of first-pass hillslope mass entering along the reach.
+@@ -26,34 +27,35 @@
+     fn total(self) -> f64 {
+         self.hill + self.channel + self.stored_hill + self.stored_channel
+     }
++    // Experimental binary is built only for Ivy Bridge and newer with AVX.
++    // The pointer originates at the whole struct. Four contiguous f64 mass
++    // fields follow side under repr(C). loadu/storeu impose no alignment beyond f64.
++    #[inline]
++    fn lanes(&self) -> std::arch::x86_64::__m256d {
++        const { assert!(size_of::<Load>() == 5*size_of::<f64>()); }
++        unsafe { std::arch::x86_64::_mm256_loadu_pd(std::ptr::from_ref(self).cast::<f64>().add(1)) }
++    }
++    #[inline]
++    fn set_lanes(&mut self, v: std::arch::x86_64::__m256d) {
++        unsafe { std::arch::x86_64::_mm256_storeu_pd(std::ptr::from_mut(self).cast::<f64>().add(1), v); }
++    }
++    #[inline]
+     fn add(&mut self, b: Self) {
+         self.side += b.side;
+-        self.hill += b.hill;
+-        self.channel += b.channel;
+-        self.stored_hill += b.stored_hill;
+-        self.stored_channel += b.stored_channel;
+-    }
++        self.set_lanes(unsafe { std::arch::x86_64::_mm256_add_pd(self.lanes(), b.lanes()) });
++    }
++    #[inline]
+     fn scale(self, fraction: f64) -> Self {
+-        Self {
+-            side: self.side * fraction,
+-            hill: self.hill * fraction,
+-            channel: self.channel * fraction,
+-            stored_hill: self.stored_hill * fraction,
+-            stored_channel: self.stored_channel * fraction,
+-        }
+-    }
++        let mut out = Self {side:self.side*fraction,..Default::default()};
++        out.set_lanes(unsafe { std::arch::x86_64::_mm256_mul_pd(self.lanes(), std::arch::x86_64::_mm256_set1_pd(fraction)) });
++        out
++    }
++    #[inline]
+     fn split(self, fraction: f64) -> (Self, Self) {
+         let part = self.scale(fraction);
+-        (
+-            part,
+-            Self {
+-                side: self.side - part.side,
+-                hill: self.hill - part.hill,
+-                channel: self.channel - part.channel,
+-                stored_hill: self.stored_hill - part.stored_hill,
+-                stored_channel: self.stored_channel - part.stored_channel,
+-            },
+-        )
++        let mut rest = Self {side:self.side-part.side,..Default::default()};
++        rest.set_lanes(unsafe {std::arch::x86_64::_mm256_sub_pd(self.lanes(),part.lanes())});
++        (part,rest)
+     }
+     fn stored(self) -> Self {
+         Self {

@@ -1,0 +1,69 @@
+--- a/src/channel_r3.rs
++++ b/src/channel_r3.rs
+@@ -90,8 +90,9 @@
+ // arrives. The moving load and available bed are still updated in step order.
+ pub(in crate::channel::interval) struct WetStep<const C: usize> {
+     base: f64,
+-    demand: f64,
+-    minimum: f64,
++    pub(in crate::channel::interval) demand: f64,
++    pub(in crate::channel::interval) minimum: f64,
++    pub(in crate::channel::interval) tau: f64,
+     initial: f64,
+     coeff: [(f64, f64); C],
+     local: [f64; C],
+@@ -149,11 +150,7 @@
+         {
+             return Err("invalid R3 shear, area or pickup demand");
+         }
+-        let minimum = if demand > 0. {
+-            mixing_time_s(g, flow, tau) / dt
+-        } else {
+-            1.
+-        };
++        let minimum = 1.0_f64;
+         // Same dry bulk density as Forest DCAP. A fixed bottom footprint
+         // gives a finite substrate supply independent of wetted width.
+         const BULK_DENSITY_LB_FT3: f64 = 96.;
+@@ -185,6 +182,7 @@
+         let capacity =
+             crate::channel_capacity::TransportCapacity::new(tau, &p.map(|x| x.0), &p.map(|x| x.1));
+         Ok(Some(WetStep {
++            tau,
+             base,
+             demand,
+             minimum,
+@@ -248,7 +246,7 @@
+             mix,
+             returns,
+             scale,
+-            ref capacity,
++            ref capacity, ..
+         } = hydraulics;
+         if !(initial >= cut) {
+             return Err("invalid R3 erodible reserve or mixing time".into());
+--- a/src/channel_interval.rs
++++ b/src/channel_interval.rs
+@@ -205,6 +205,22 @@
+             } else {
+                 changes.into_iter().map(prepare).collect()
+             };
++            unsafe extern "C" { fn trial_depth4(f: f32, s: f32, r: f32, q: *const f32, y: *mut f32) -> i32; }
++            let mut batch = Vec::with_capacity(4);
++            for j in 0..=hydraulics.len() {
++                if j < hydraulics.len() && matches!(&hydraulics[j].1, Ok(Some(w)) if w.demand > 0.) { batch.push(j); }
++                if batch.len() == 4 || (j == hydraulics.len() && !batch.is_empty()) {
++                    let mut q = [0.; 4]; let mut y = [0.; 4];
++                    for (lane, &k) in batch.iter().enumerate() {let i = hydraulics[k].0; q[lane]=mean(out[i],out[i+1]);}
++                    let ok = batch.len()==4 && unsafe { trial_depth4(g.focal,g.slope,g.rough,q.as_ptr(),y.as_mut_ptr()) } == 1;
++                    for (lane, k) in batch.drain(..).enumerate() {
++                        let w = hydraulics[k].1.as_mut().unwrap().as_mut().unwrap();
++                        let depth = if ok {y[lane]} else {g.normal_depth(q[lane])};
++                        w.minimum = f64::from(depth)*3.281/(w.tau/crate::channel_capacity::WS18_MSDH2O).sqrt()/(f64::from(DT)/2.);
++                        if !(w.minimum.is_finite() && w.minimum > 0.) {hydraulics[k].1 = Err("invalid R3 erodible reserve or mixing time");}
++                    }
++                }
++            }
+         }
+
+         Self {

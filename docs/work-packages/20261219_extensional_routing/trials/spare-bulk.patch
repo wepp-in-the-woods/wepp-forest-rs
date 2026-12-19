@@ -1,0 +1,56 @@
+--- a/src/channel_interval.rs
++++ b/src/channel_interval.rs
+@@ -251,7 +251,8 @@
+             if inventory.is_some() && q <= 0. {
+                 steps.dry += step.exchange.dep.iter().sum::<f64>();
+             }
+-            steps.load.push(step.export_by_class_kg);
++            // The previously spare slot is initialized before extending the valid prefix.
++        steps.load.spare_capacity_mut()[i].write(step.export_by_class_kg);
+             if i == 0 {
+                 day.exchange.opening = step.exchange.opening;
+             }
+@@ -259,17 +260,21 @@
+             for k in 0..5 {
+                 let err = step
+                     .exchange
+-                    .check(k, input[k], steps.load[i][k], 1)
++                    .check(k, input[k], step.export_by_class_kg[k], 1)
+                     .map_err(|e| format!("step {}: {e}", i + 1))?;
+                 steps.residual = steps.residual.max(err);
+                 incoming[k] += input[k];
+-                day.export_by_class_kg[k] += steps.load[i][k];
++                day.export_by_class_kg[k] += step.export_by_class_kg[k];
+                 day.exchange.det[k] += step.exchange.det[k];
+                 day.exchange.release[k] += step.exchange.release[k];
+                 day.exchange.dep[k] += step.exchange.dep[k];
+             }
+         }
+     }
++    // Every one of the N slots was written above. Errors leave the two
++    // vectors at length zero. Both row types are Copy and have no destructor.
++    unsafe { steps.load.set_len(N); }
++    if let Some(h)=&mut steps.history { h.finish_rows(); }
+     for k in 0..5 {
+         let local = hills.iter().map(|h| h.classes[k]).sum::<f64>();
+         let expected = local
+--- a/src/channel_storage.rs
++++ b/src/channel_storage.rs
+@@ -185,6 +185,7 @@
+ }
+
+ impl History {
++    pub(super) fn finish_rows(&mut self) { unsafe {self.loads.set_len(N);} }
+     pub(super) fn route(
+         &mut self,
+         stock: &mut Inventory,
+@@ -263,7 +264,8 @@
+             step.exchange.release[k] = r.released.total();
+             step.exchange.dep[k] = r.deposited.total();
+         }
+-        self.loads.push(rows.each_ref().map(|r| r.outgoing));
++        // The previously spare slot is initialized before extending the valid prefix.
++        self.loads.spare_capacity_mut()[index].write(rows.each_ref().map(|r| r.outgoing));
+         Ok(step)
+     }
+ }
