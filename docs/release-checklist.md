@@ -4,14 +4,17 @@
    dated role names, Cargo version and toolchain. Review the
    [distribution checklist](software-management.md) and scope of approval.
 2. Run the [native release workflow](../release/README.md#native-build-and-comparison).
-   Follow the [routine test scope](dev-infrastructure.md#routine-test-scope).
-   Select any additional studies based on the changes and claims in this release.
+   Use [release test governance](release-test-governance.md) to select
+   additional evidence for the changes and claims in this release.
+   Link the relevant work packages and explain any evidence reused.
    Inspect the extracted pairs, sidecars, checksums, run-file contract and
    comparison evidence. Record skipped checks and unresolved differences.
    Run the [Cargo dry run](../release/README.md#cargo-package-checks).
 3. Update the [change log](../change-log.md) and copy the
    [summary template](../release/_release_notes_template.md) for the dated pair.
    Link the summary from the ledger. Include downstream effects and rollback.
+   For citation metadata, use the [optional release group](python.md#select-the-groups-a-task-needs)
+   to run `uv run --locked --group release cffconvert --validate`.
 4. For notable releases follow the [report workflow](release-notes/README.md).
    Reconcile shipped changes and complete scientific, software and disclosure
    reviews. Run the checks below. Compare the rendered title, contents and

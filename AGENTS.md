@@ -80,6 +80,15 @@ a build host, registering a runner or changing CI. Keep pull requests on
 GitHub-hosted runners. Self-hosted checks require a fresh repository-admin
 dispatch from protected `main` and an isolated runner.
 
+## Python and release tests
+
+Use the [project Python environment](docs/python.md) for analysis and
+plotting. Keep routine Python discovery standard-library only and reuse the
+built CLI. Follow [release test governance](docs/release-test-governance.md)
+when adding a blocking check. Identify the failure it catches and its measured
+cost. Keep patched builds and long replays opt-in and record their evidence
+in the relevant work package.
+
 ## Release notes
 
 Follow the [release checklist](docs/release-checklist.md). Update the
