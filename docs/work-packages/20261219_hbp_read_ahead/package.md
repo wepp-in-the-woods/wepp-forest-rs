@@ -5,8 +5,8 @@
 [Specification](../../requirements/hbp-read-ahead.md) · [Implementation plan](prompts/active/implementation.md) · [Tracker](tracker.md) · [Annual measurements](annual.csv)
 
 **Next action** — Verify [admission before routing](../../requirements/hbp-read-ahead.md#admission-before-routing)
-at the 512 MiB floor on nominal inputs. For the large case measure the
-required budget and test rejection followed by a successful larger retry.
+at the 1,024 MiB default and 512 MiB floor on nominal inputs. Measure the
+large case separately and retry an insufficient budget with the reported amount.
 The production reader is unchanged.
 
 ## Why this work
@@ -78,10 +78,16 @@ is a manual inventory tool and uses the full current parser one hill at a time.
 
 | Case | Exercise | Evidence needed |
 | --- | --- | --- |
-| Nominal, 1–1,000 hills | Short connected case, 1,000-hill multi-year case and independent catchments with contrasting event densities | Test 512 MiB on representative decks. Compare startup, wall time and memory on local storage and NFS |
+| Nominal, 1–1,000 hills | Short connected case, 1,000-hill multi-year case and independent catchments with contrasting event densities | Verify omission matches explicit 1,024 MiB. Compare startup, wall time and memory with 512 MiB locally and on NFS |
 | Medium, 1,740 hills and 723 channels | Original 46-year archive with 1 and multiple years resident, then all compressed blocks resident | Exact [archive hashes](../20261219_extensional_routing/full-archive.sha256), terminal stocks, read counts and peak bytes |
 | Extreme, 50,000 hills and 20,000 channels | Heterogeneous multi-year 2.2 inputs, synchronized wet dates, dry years and distinct reach depths | Early rejection at an insufficient budget, exact outputs at a sufficient budget and measured peak RSS |
 | Failure and recovery | Truncated or changed input, bad checksum, slow reader, cancellation, 511/512/513 MiB, a larger late year and retry | Deterministic errors, clean shutdown, preserved prior outputs and no pass scratch |
+
+Include a native Windows local-disk comparison on a multi-year nominal
+deck. At `wepppy-win-bootstrap` revision `7922280`, the Windows release
+uses Fortran binaries. When the Rust runner is bundled, verify that the
+launcher inherits its 1,024 MiB default. Record resident years and peak
+working set alongside elapsed time before claiming a Windows speedup.
 
 Run manual storage trials with constrained RAM on local disk, ample RAM on
 slow storage, and NFS for both inputs and outputs. Include a representative

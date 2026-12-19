@@ -66,12 +66,17 @@ wake blocked producers and consumers, join workers and release reservations.
 
 ## Memory contract
 
-**512 MiB is the minimum accepted pass budget.** The proposed watershed
-option `--pass-memory-mib N` accepts one integer of at least 512. Reject
-smaller values, duplicates, invalid syntax and byte conversion overflow
-before opening passes. One MiB is 1,048,576 bytes. Start default trials
-at 512 MiB and select the default from the
+**Default 1,024 MiB (1 GiB) · Minimum 512 MiB.** Omitting the proposed
+watershed option `--pass-memory-mib N` must behave exactly like passing
+`--pass-memory-mib 1024` on every platform. Accept one integer of at least
+512. Reject smaller values, duplicates, invalid syntax and byte conversion
+overflow before opening passes. One MiB is 1,048,576 bytes.
+
+Allocate on demand up to the limit. The larger default gives local runs,
+including a future Windows bundle, room to read more years together.
+Measure the effect on startup, elapsed time and memory in the
 [qualification matrix](../work-packages/20261219_hbp_read_ahead/package.md#qualification-matrix).
+Launchers should omit the flag unless the operator requests an override.
 Keep scientific TOML and the environment free of alternative settings.
 Record effective budget and peak use in opt-in diagnostics.
 

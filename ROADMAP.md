@@ -8,10 +8,10 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Measure annual reads and synchronized storm memory on local disk and NFS. | Verify the 512 MiB floor and early rejection for runs requiring more memory. |
+| Now | Measure annual reads and synchronized storm memory on local disk and NFS. | Verify the 1,024 MiB default, 512 MiB floor and early rejection for larger runs. |
 | After sizing | Connect the bounded reader to the daily routing loop. | The rebuilt CLI passes the [qualification matrix](docs/work-packages/20261219_hbp_read_ahead/package.md#qualification-matrix). |
 
-**Stop here** — Record the measured default and supported workload limits. Leave release and deployment separate.
+**Stop here** — Record performance at both budgets and supported workload limits. Leave release and deployment separate.
 
 ## Board rules
 

@@ -41,7 +41,9 @@ arithmetic.
 On 19 December 2026 the operator set 512 MiB as the minimum pass budget.
 Reject workloads that cannot fit one complete compressed year and working
 space. This avoids a separate sub-year reader for undersized machines.
-The default remains subject to qualification at or above the floor.
+The operator subsequently chose 1,024 MiB as the default to allow more
+read-ahead on desktop systems, including a future Windows bundle. Measure
+the performance impact separately from verifying the default.
 
 ## Context and interfaces
 
@@ -102,8 +104,8 @@ peak reservations, read ranges and outstanding views in the manual probe.
 ### 03. Wire the production watershed command
 
 Parse the operational budget beside `--threads` in `src/main.rs`. Test
-omission, 511/512/513 MiB, malformed and duplicate values, overflow,
-irrelevant inherited environment and unsupported commands. Pass the
+omission versus explicit 1,024 MiB, 511/512/513 MiB, invalid or duplicate
+values, overflow, inherited environment and unsupported commands. Pass the
 budget into the reader at `PassStore::open`. Keep the day boundary and
 the channel scheduler unchanged. Remove production pass scratch once the
 new path is exercised. Update CLI help, current callers, migration notes
@@ -142,14 +144,14 @@ After integration run the following from the same checkout.
     hashes="$PWD/docs/work-packages/20261219_extensional_routing/full-archive.sha256"
 
 For the Forest replay, use the original read-only inputs and new private
-destinations. After stage 03 start with the floor. If preflight reports a
+destinations. After stage 03 omit the flag for the default run. If preflight reports a
 larger requirement, retain the rejection and repeat in a fresh destination
 with the indicated pass budget for the output comparison.
 
     out=$(mktemp -d /wc1/benchmarks/hbp-read-ahead.XXXXXXXX)
     cd /wc1/runs/ex/extensional-deepness/wepp/runs
     /usr/bin/time -v -o "$out/control.time" "$work/control" watershed pw0.run.toml "$out/control" --threads 16 2>"$out/control.err"
-    /usr/bin/time -v -o "$out/test.time" "$candidate" watershed pw0.run.toml "$out/test" --threads 16 --pass-memory-mib 512 2>"$out/test.err"
+    /usr/bin/time -v -o "$out/test.time" "$candidate" watershed pw0.run.toml "$out/test" --threads 16 2>"$out/test.err"
     diff -qr "$out/control/interchange" "$out/test/interchange"
     cmp "$out/control.err" "$out/test.err"
     (cd "$out/test/interchange" && sha256sum -c "$hashes")
@@ -161,7 +163,9 @@ storm carryover on focused cases. Repeat with one and multiple workers
 and with budgets spanning each read strategy. Check for unchanged text
 reports and pollutant outputs on applicable decks. Require no pass scratch,
 no exceeded budget, and explicit failure before publication for invalid
-input. Compare repeated timing results before selecting the default.
+input. Repeat with explicit `--pass-memory-mib 1024` and compare with
+omission. Benchmark against `--pass-memory-mib 512` on admitted decks,
+including native Windows on local storage.
 Record any regression or unsupported configuration in the tracker.
 
 ## Idempotence and recovery
@@ -175,7 +179,7 @@ contract fails. The saved control remains available for comparison.
 ## Outcomes and retrospective
 
 The sizing study establishes the block granularity and storm risk.
-The default, deck-specific requirements, whole-process memory at scale and
+Deck-specific requirements, whole-process memory at scale and
 runtime benefits remain open. Keep this plan and the [tracker](../../tracker.md)
 current as measurements arrive.
 
@@ -185,3 +189,6 @@ qualification.
 
 Revision, 19 December 2026. Set the 512 MiB floor and replace sub-year
 streaming experiments with early rejection and larger-budget retry tests.
+
+Revision, 19 December 2026. Set the default to 1,024 MiB and add a native
+Windows comparison for the planned bootstrap integration.
