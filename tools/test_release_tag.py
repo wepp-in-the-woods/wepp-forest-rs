@@ -21,5 +21,5 @@ class ReleaseTag(unittest.TestCase):
             (directory / "wepp_forest_rs_261219_release_notes.md").touch()
             day = date(2026, 12, 19)
             self.assertEqual(available_tag(day, directory, "1.2.2"), "261219")
-            self.assertEqual(available_tag(day, directory, "1.2.3"), "261219")
-            self.assertEqual(available_tag(day, directory, "1.2.4"), "261220")
+            self.assertEqual(available_tag(day, directory, "1.3.0"), "261219")
+            self.assertEqual(available_tag(day, directory, "1.3.1"), "261220")
