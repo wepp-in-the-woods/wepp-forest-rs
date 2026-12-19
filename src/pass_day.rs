@@ -17,6 +17,7 @@ pub type HillDay = HillInflow<Box<Arrivals>, Box<[f32; 24]>, Box<ForestSources>>
 /// during admission. All three timing payloads can be shared by reference.
 pub type HillView<'a> = HillInflow<&'a Arrivals, &'a [f32; 24], &'a ForestSources>;
 
+#[derive(Clone, Copy)]
 pub struct HillInflow<I, H, S> {
     pub intervals: Option<I>,
     pub hourly: Option<H>,

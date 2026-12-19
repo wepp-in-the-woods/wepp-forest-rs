@@ -127,7 +127,7 @@ pub(in crate::channel) struct Split {
 
 pub(in crate::channel) struct History {
     pub(in crate::channel) splits: Vec<Split>,
-    loads: Box<[[Load; 5]; N]>,
+    pub(super) loads: Vec<[Load; 5]>,
     day: [Ledger; 5],
 }
 impl History {
@@ -138,7 +138,7 @@ impl History {
     pub(super) fn new(stock: &Inventory) -> Box<Self> {
         Box::new(Self {
             splits: Vec::new(),
-            loads: Box::new([[Load::default(); 5]; N]),
+            loads: Vec::new(),
             day: stock.loose.map(|opening| Ledger {
                 opening,
                 ..Ledger::default()
@@ -185,24 +185,23 @@ where
 }
 
 impl History {
-    pub(super) fn route(
+    pub(super) fn route<'p>(
         &mut self,
         stock: &mut Inventory,
         index: usize,
         local: Mass,
         sides: Mass,
         water_store: f64,
-        parents: &[&Transport],
+        parents: impl Iterator<Item = &'p [Load; 5]>,
         q: f32,
         hydraulics: Option<&WetStep<5>>,
-    ) -> Result<ReachSediment, Box<dyn Error>> {
+    ) -> Result<(ReachSediment, [Load; 5]), Box<dyn Error>> {
         let mut input: [Load; 5] = std::array::from_fn(|k| Load {
             hill: local[k],
             side: sides[k],
             ..Load::default()
         });
-        for parent in parents {
-            let src = &parent.history.as_ref().expect("storage parent").loads[index];
+        for src in parents {
             for (x, y) in input.iter_mut().zip(src) {
                 x.add(*y);
             }
@@ -257,13 +256,13 @@ impl History {
             d.deposited.add(r.deposited);
             d.outgoing.add(r.outgoing);
             d.closing = r.closing;
-            self.loads[index][k] = r.outgoing;
+
             step.export_by_class_kg[k] = r.outgoing.total();
             step.exchange.det[k] = r.fresh;
             step.exchange.release[k] = r.released.total();
             step.exchange.dep[k] = r.deposited.total();
         }
-        Ok(step)
+        Ok((step, rows.each_ref().map(|r| r.outgoing)))
     }
 }
 
@@ -499,6 +498,7 @@ mod tests {
         let source = |k, load: Load| {
             let mut h = History::new(&Inventory::default());
             let mut masses = [[0.; 5]; N];
+            h.loads.resize(N, [Load::default(); 5]);
             h.loads[N - 1][k] = load;
             masses[N - 1][k] = load.total();
             Transport {
@@ -603,14 +603,14 @@ mod tests {
             let hydraulics = stock
                 .hydraulics(&bed, &g, q, 0.0105, 0.03, &particles)
                 .unwrap();
-            let step = day
+            let (step, _) = day
                 .route(
                     &mut stock,
                     i,
                     local,
                     [0.; 5],
                     water,
-                    &[],
+                    std::iter::empty(),
                     q,
                     hydraulics.as_ref(),
                 )

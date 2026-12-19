@@ -1419,6 +1419,18 @@ fn pollutant_confluence_preserves_sources_and_carriers() {
         dir,
         &["watershed", "parquet.toml", "output", "--threads", "3"],
     );
+    run(
+        dir,
+        &["watershed", "parquet.toml", "serial", "--threads", "1"],
+    );
+    for name in ["pollutant.channel.parquet", "pollutant.outlet.parquet"] {
+        let path = Path::new("interchange").join(name);
+        assert!(
+            fs::read(dir.join("output").join(&path)).unwrap()
+                == fs::read(dir.join("serial").join(&path)).unwrap(),
+            "{name}"
+        );
+    }
     for mode in ["daily", "runoff"] {
         let bad = original.replace("passes/", "input/")
             + &format!("\n[routing]\nsediment_mode='{mode}'\n");

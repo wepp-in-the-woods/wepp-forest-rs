@@ -800,6 +800,7 @@ impl Job<'_> {
         section: &channel::ChannelDefinition,
         results: &[OnceLock<RoutedDay>],
         weights: [Option<&[f64; 24]>; 3],
+        defer_sediment: bool,
     ) -> Result<RoutedDay, Box<dyn Error>> {
         let Job {
             index,
@@ -869,53 +870,59 @@ impl Job<'_> {
                 state.bed.depth_ft, state.bed.erodible_width, state.bed.bottom
             );
         }
-        let incoming_classes = std::array::from_fn(|k| {
-            upstream
-                .clone()
-                .map(|v| v.sediment.downstream_mass_kg[k])
-                .sum::<f64>()
-        });
-        let (sediment, intervals) = if let Some(grid) = &state.reach.interval {
-            let parents = upstream
-                .clone()
-                .map(|p| p.intervals.as_deref().expect("interval parent"))
-                .collect::<Vec<_>>();
-            let (daily, steps) = interval::route(
-                grid,
-                &out,
-                &h,
-                weights,
-                &parents,
-                &state.geometry,
-                section.chntcr * CHANNEL_PSF_PER_PA,
-                section.chnnbr,
-                &state.particles,
-                &mut state.bed,
-                state.loose.as_mut(),
-            )
-            .map_err(|e| format!("sediment {year}/{j} element {element}: {e}"))?;
-            (daily, Some(steps))
+        let balance = inlet + local - volume - delta - loss;
+        let (sediment, intervals, inlet_sediment) = if defer_sediment {
+            // The block pipeline fills all three fields before publication.
+            (ReachSediment::default(), None, 0.)
         } else {
-            (
-                sediment_reach(
-                    &state.geometry,
+            let incoming_classes = std::array::from_fn(|k| {
+                upstream
+                    .clone()
+                    .map(|v| v.sediment.downstream_mass_kg[k])
+                    .sum::<f64>()
+            });
+            let (sediment, intervals) = if let Some(grid) = &state.reach.interval {
+                let parents = upstream
+                    .clone()
+                    .map(|p| p.intervals.as_deref().expect("interval parent"))
+                    .collect::<Vec<_>>();
+                let (daily, steps) = interval::route(
+                    grid,
+                    &out,
                     &h,
-                    upstream_volume,
-                    incoming_classes,
-                    volume,
-                    peak,
+                    weights,
+                    &parents,
+                    &state.geometry,
                     section.chntcr * CHANNEL_PSF_PER_PA,
                     section.chnnbr,
                     &state.particles,
                     &mut state.bed,
-                )?,
-                None,
-            )
-        };
-        let balance = inlet + local - volume - delta - loss;
+                    state.loose.as_mut(),
+                )
+                .map_err(|e| format!("sediment {year}/{j} element {element}: {e}"))?;
+                (daily, Some(steps))
+            } else {
+                (
+                    sediment_reach(
+                        &state.geometry,
+                        &h,
+                        upstream_volume,
+                        incoming_classes,
+                        volume,
+                        peak,
+                        section.chntcr * CHANNEL_PSF_PER_PA,
+                        section.chnnbr,
+                        &state.particles,
+                        &mut state.bed,
+                    )?,
+                    None,
+                )
+            };
 
-        let inlet_sediment =
-            incoming_classes.iter().sum::<f64>() + h.iter().flat_map(|v| v.classes).sum::<f64>();
+            let inlet_sediment = incoming_classes.iter().sum::<f64>()
+                + h.iter().flat_map(|v| v.classes).sum::<f64>();
+            (sediment, intervals, inlet_sediment)
+        };
         Ok(RoutedDay {
             out,
             volume,
@@ -935,12 +942,13 @@ impl Job<'_> {
 // Each reach can start when its own tributaries finish. An unrelated slow
 // branch does not hold up the rest of the network at a depth barrier.
 struct RoutingOrder {
+    sediment: Option<interval::pipeline::Plan>,
     headwaters: Vec<usize>,
     downstream: Vec<Vec<usize>>,
 }
 
 impl RoutingOrder {
-    fn new(channels: &[ChannelState]) -> Self {
+    fn new(channels: &[ChannelState], threads: usize) -> Self {
         let mut headwaters = Vec::new();
         let mut downstream = vec![Vec::new(); channels.len()];
         for (index, state) in channels.iter().enumerate() {
@@ -951,7 +959,10 @@ impl RoutingOrder {
                 downstream[parent].push(index);
             }
         }
+        let sediment = (threads > 1 && channels.len() > 1 && channels[0].loose.is_some())
+            .then(|| interval::pipeline::Plan::new(channels));
         Self {
+            sediment,
             headwaters,
             downstream,
         }
@@ -969,7 +980,7 @@ fn route_day(
     day_index: usize,
     threshold_ha: Option<f32>,
     weather: &mut WeatherMemory,
-    results: &[OnceLock<RoutedDay>],
+    results: &mut [OnceLock<RoutedDay>],
 ) -> Result<(), String> {
     weather.start_day();
     let plans = channels
@@ -1027,7 +1038,15 @@ fn route_day(
                 .flatten()
         });
         let result = job
-            .route(d, j, element, &sections[i], results, weights)
+            .route(
+                d,
+                j,
+                element,
+                &sections[i],
+                results,
+                weights,
+                order.sediment.is_some(),
+            )
             .map_err(|e| e.to_string())?;
         assert!(results[i].set(result).is_ok());
         Ok::<_, String>(())
@@ -1052,8 +1071,13 @@ fn route_day(
                 }
             }
         }
-        Ok(())
-    })
+        Ok::<(), String>(())
+    })?;
+    drop(jobs);
+    if let Some(plan) = &order.sediment {
+        plan.route(channels, sections, passes, day_index, results, d.year, j)?;
+    }
+    Ok(())
 }
 
 // Slopes in m/m. Forest input.for uses this CHNSLP value at nonpositive
@@ -1299,7 +1323,7 @@ pub fn run(deck: &Path, output: &Path, threads: usize) -> Result<(), Box<dyn Err
         });
     }
     drop(inputs);
-    let order = RoutingOrder::new(&channels);
+    let order = RoutingOrder::new(&channels, threads);
     let selected: std::collections::HashSet<_> = routing.ichnum_norm.iter().copied().collect();
     let mut tables = if parquet {
         Some(Watershed::new(
@@ -1372,7 +1396,7 @@ pub fn run(deck: &Path, output: &Path, threads: usize) -> Result<(), Box<dyn Err
                 day_index,
                 groundwater.bftharea.map(|v| v as f32),
                 &mut weather,
-                &results,
+                &mut results,
             )
         })?;
         if let Some(router) = &mut pollutants {

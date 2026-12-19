@@ -250,7 +250,7 @@ where
             scale,
             ref capacity,
         } = hydraulics;
-        if initial < cut {
+        if !(initial >= cut) {
             return Err("invalid R3 erodible reserve or mixing time".into());
         }
         let mut remaining = *incoming;

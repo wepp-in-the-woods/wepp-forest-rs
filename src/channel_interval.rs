@@ -125,49 +125,125 @@ fn mean(a: f32, b: f32) -> f32 {
     0.5 * (a + b)
 }
 
-pub(super) fn route(
-    grid: &WaterGrid,
-    out: &Rates,
-    hills: &[Hill; 3],
-    weights: [Option<&[f64; 24]>; 3],
-    parents: &[&Transport],
-    g: &Geometry,
+#[path = "channel_pipeline.rs"]
+pub(super) mod pipeline;
+
+trait Tributary {
+    fn mass(&self, interval: usize) -> &Mass;
+    fn origins(&self, interval: usize) -> &[storage::Load; 5];
+}
+
+impl Tributary for Transport {
+    fn mass(&self, interval: usize) -> &Mass {
+        &self.load[interval]
+    }
+    fn origins(&self, interval: usize) -> &[storage::Load; 5] {
+        &self.history.as_ref().expect("storage parent").loads[interval]
+    }
+}
+
+struct IntervalInputs<'a> {
+    grid: &'a WaterGrid,
+    out: &'a Rates,
+    hills: [Hill<'a>; 3],
+    weights: [Option<&'a [f64; 24]>; 3],
+    geometry: &'a Geometry,
     critical: f64,
     bare: f64,
-    particles: &[(f64, f64, f64, f64); 5],
-    bed: &mut Bed,
-    mut inventory: Option<&mut Inventory>,
-) -> Result<(ReachSediment, Box<Transport>), Box<dyn Error>> {
-    let mut day = ReachSediment::default();
-    let mut steps = Box::new(Transport {
-        load: [[0.; 5]; N],
-        history: inventory.as_deref().map(storage::History::new),
-        dry: 0.,
-        residual: 0.,
-        local: hills.iter().flat_map(|h| h.classes).sum(),
-    });
-    // Prepare only changes of discharge. Adjacent intervals with the exact
-    // same flow have identical hydraulic coefficients in this reach.
-    let mut hydraulics = Vec::new();
-    if let Some(stock) = inventory.as_deref() {
-        let mut last = None;
-        let mut changes = Vec::new();
-        for (i, pair) in out.windows(2).enumerate() {
-            let flow = mean(pair[0], pair[1]);
-            if last != Some(flow) {
-                changes.push((i, flow));
-                last = Some(flow);
+    particles: &'a [(f64, f64, f64, f64); 5],
+}
+
+struct SedimentDay {
+    day: ReachSediment,
+    steps: Box<Transport>,
+    incoming: Mass,
+    hydraulics: Vec<(usize, Result<Option<storage::WetStep<5>>, &'static str>)>,
+    hydraulic_index: usize,
+}
+
+impl SedimentDay {
+    fn new(
+        inputs: &IntervalInputs,
+        bed: &Bed,
+        inventory: Option<&Inventory>,
+        parallel_coefficients: bool,
+    ) -> Self {
+        let IntervalInputs {
+            out,
+            hills,
+            geometry: g,
+            critical,
+            bare,
+            particles,
+            ..
+        } = inputs;
+        let (critical, bare) = (*critical, *bare);
+        let steps = Box::new(Transport {
+            load: [[0.; 5]; N],
+            history: inventory.map(storage::History::new),
+            dry: 0.,
+            residual: 0.,
+            local: hills.iter().flat_map(|h| h.classes).sum(),
+        });
+        // Prepare only changes of discharge. Adjacent intervals with the exact
+        // same flow have identical hydraulic coefficients in this reach.
+        let mut hydraulics = Vec::new();
+        if let Some(stock) = inventory {
+            let mut last = None;
+            let mut changes = Vec::new();
+            for (i, pair) in out.windows(2).enumerate() {
+                let flow = mean(pair[0], pair[1]);
+                if last != Some(flow) {
+                    changes.push((i, flow));
+                    last = Some(flow);
+                }
             }
+            let prepare =
+                |(i, flow)| (i, stock.hydraulics(bed, g, flow, critical, bare, particles));
+            hydraulics = if parallel_coefficients {
+                changes.into_par_iter().map(prepare).collect()
+            } else {
+                changes.into_iter().map(prepare).collect()
+            };
         }
-        hydraulics = changes
-            .into_par_iter()
-            .map(|(i, flow)| (i, stock.hydraulics(bed, g, flow, critical, bare, particles)))
-            .collect();
+
+        Self {
+            day: ReachSediment::default(),
+            steps,
+            incoming: [0.; 5],
+            hydraulics,
+            hydraulic_index: 0,
+        }
     }
-    let mut hydraulic_index = 0;
-    let mut incoming = [0.; 5];
-    for hour in 0..24 {
-        for i in hour * PER_HOUR..(hour + 1) * PER_HOUR {
+    fn advance<P: Tributary>(
+        &mut self,
+        range: std::ops::Range<usize>,
+        inputs: &IntervalInputs,
+        parents: &[&P],
+        bed: &mut Bed,
+        mut inventory: Option<&mut Inventory>,
+        mut publish: impl FnMut(Mass, [storage::Load; 5]),
+    ) -> Result<(), Box<dyn Error>> {
+        let IntervalInputs {
+            grid,
+            out,
+            hills,
+            weights,
+            geometry: g,
+            critical,
+            bare,
+            particles,
+        } = inputs;
+        let (critical, bare) = (*critical, *bare);
+        let Self {
+            day,
+            steps,
+            incoming,
+            hydraulics,
+            hydraulic_index,
+        } = self;
+        for i in range {
+            let hour = i / PER_HOUR;
             let local: [Mass; 3] = std::array::from_fn(|slot| {
                 if let Some(rows) = &hills[slot].intervals {
                     return std::array::from_fn(|k| rows[i][1 + k]);
@@ -179,7 +255,7 @@ pub(super) fn route(
             let sides = std::array::from_fn(|k| local[0][k] + local[1][k]);
             let mut head = local[2];
             for parent in parents {
-                for (v, x) in head.iter_mut().zip(parent.load[i]) {
+                for (v, x) in head.iter_mut().zip(*parent.mass(i)) {
                     *v += x;
                 }
             }
@@ -199,29 +275,31 @@ pub(super) fn route(
             let lateral = profile_lateral(top, side);
             let step = if let Some(stock) = inventory.as_deref_mut() {
                 if hydraulics
-                    .get(hydraulic_index + 1)
+                    .get(*hydraulic_index + 1)
                     .is_some_and(|(start, _)| *start == i)
                 {
-                    hydraulic_index += 1;
+                    *hydraulic_index += 1;
                 }
-                let prepared = hydraulics[hydraulic_index]
+                let prepared = hydraulics[*hydraulic_index]
                     .1
                     .as_ref()
                     .map_err(|e| format!("step {}: {e}", i + 1))?;
                 let history = steps.history.as_mut().unwrap();
                 let local = std::array::from_fn(|k| local[2][k] + sides[k]);
-                history
+                let (step, origins) = history
                     .route(
                         stock,
                         i,
                         local,
                         sides,
                         grid.storage[i],
-                        parents,
+                        parents.iter().map(|p| p.origins(i)),
                         q,
                         prepared.as_ref(),
                     )
-                    .map_err(|e| format!("step {}: {e}", i + 1))?
+                    .map_err(|e| format!("step {}: {e}", i + 1))?;
+                publish(step.export_by_class_kg, origins);
+                step
             } else if q > 0. {
                 sediment_step(
                     g,
@@ -269,31 +347,82 @@ pub(super) fn route(
                 day.exchange.dep[k] += step.exchange.dep[k];
             }
         }
+        Ok(())
     }
-    for k in 0..5 {
-        let local = hills.iter().map(|h| h.classes[k]).sum::<f64>();
-        let expected = local
-            + parents
-                .iter()
-                .flat_map(|p| p.load.iter())
-                .map(|v| v[k])
-                .sum::<f64>();
-        let error = day.exchange.check(
-            k,
-            expected,
-            day.export_by_class_kg[k],
-            N * (1 + parents.len()),
-        )?;
-        steps.residual = steps
-            .residual
-            .max(error)
-            .max((expected - incoming[k]).abs());
+    fn finish(
+        self,
+        hills: &[Hill; 3],
+        parents: &[&Transport],
+    ) -> Result<(ReachSediment, Box<Transport>), Box<dyn Error>> {
+        let Self {
+            mut day,
+            mut steps,
+            incoming,
+            ..
+        } = self;
+        for k in 0..5 {
+            let local = hills.iter().map(|h| h.classes[k]).sum::<f64>();
+            let expected = local
+                + parents
+                    .iter()
+                    .flat_map(|p| p.load.iter())
+                    .map(|v| v[k])
+                    .sum::<f64>();
+            let error = day.exchange.check(
+                k,
+                expected,
+                day.export_by_class_kg[k],
+                N * (1 + parents.len()),
+            )?;
+            steps.residual = steps
+                .residual
+                .max(error)
+                .max((expected - incoming[k]).abs());
+        }
+        day.downstream_mass_kg = day.export_by_class_kg;
+        day.export_kg = day.export_by_class_kg.iter().sum();
+        day.detached_kg = day.exchange.det.iter().sum();
+        day.deposited_kg = day.exchange.dep.iter().sum();
+        Ok((day, steps))
     }
-    day.downstream_mass_kg = day.export_by_class_kg;
-    day.export_kg = day.export_by_class_kg.iter().sum();
-    day.detached_kg = day.exchange.det.iter().sum();
-    day.deposited_kg = day.exchange.dep.iter().sum();
-    Ok((day, steps))
+}
+
+pub(super) fn route(
+    grid: &WaterGrid,
+    out: &Rates,
+    hills: &[Hill; 3],
+    weights: [Option<&[f64; 24]>; 3],
+    parents: &[&Transport],
+    g: &Geometry,
+    critical: f64,
+    bare: f64,
+    particles: &[(f64, f64, f64, f64); 5],
+    bed: &mut Bed,
+    inventory: Option<&mut Inventory>,
+) -> Result<(ReachSediment, Box<Transport>), Box<dyn Error>> {
+    let inputs = IntervalInputs {
+        grid,
+        out,
+        hills: *hills,
+        weights,
+        geometry: g,
+        critical,
+        bare,
+        particles,
+    };
+    let mut state = SedimentDay::new(&inputs, bed, inventory.as_deref(), true);
+    let mut origins = if inventory.is_some() {
+        Vec::with_capacity(N)
+    } else {
+        Vec::new()
+    };
+    state.advance(0..N, &inputs, parents, bed, inventory, |_, row| {
+        origins.push(row)
+    })?;
+    if let Some(history) = &mut state.steps.history {
+        history.loads = origins;
+    }
+    state.finish(hills, parents)
 }
 
 #[derive(Default)]
