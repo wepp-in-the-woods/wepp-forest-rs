@@ -1,10 +1,10 @@
 # Multi-constituent pollutant export
 
-**Rust implemented · WEPPpy integration open · 19 December 2026** · [Model specification](../../requirements/pollutants.md) · [Annual channel columns](../../requirements/pollutants.md#pollutantchannelparquet)
+**Rust implemented · WEPPpy pollutant integration on hold · 19 December 2026** · [Model specification](../../requirements/pollutants.md) · [Annual channel columns](../../requirements/pollutants.md#pollutantchannelparquet)
 
-**Next action** — Reconcile the [HBP extension](#pass-compatibility)
-with the current release line, then verify positive [WEPPpy selection](#wepppy-handoff)
-with a qualified binary pair. Publication and deployment are outside this package.
+**Next action** — Follow the [HBP 2.3 interval and reader package](../20261219_hbp23/package.md).
+Hold WEPPpy pollutant selection, controls, reports and maps for a separate
+work package. Publication and deployment are outside this package.
 
 ## Outcome
 
@@ -66,7 +66,7 @@ No issued release, installed binary or published sidecar changed.
 | P-03 | Passed | Annual hill loads agree with the independent P calculation below. A five-year tile run and a groundwater-only tracer check the subsurface pathways. |
 | P-04 | Passed on test decks | [Routing tests](../../../src/channel_pollutants.rs) cover storage, clean water, losses and repeated release. Three tributary tracers recover the outlet's daily hillslope sediment from the independent bed inventory. |
 | P-05 | Passed | [Replay](replay.py) checks schema version, nullability, calendar keys, concentration units, annual sums, bed carryover, expected files and unchanged carrier reports. |
-| P-06 | Partial | Both CLI declarations and packaged roles passed. WEPPpy read all three previews and rejected the unpinned build. Positive launcher selection and map consumption remain open. |
+| P-06 | Partial · On hold | Both CLI declarations and packaged roles passed. WEPPpy read all three previews and rejected the unpinned build. Positive launcher selection and map consumption remain open. |
 | P-07 | Local checks passed | 460 Rust tests passed, three existing external-fixture tests were ignored. All 20 Python tests in the clean tree passed. See the measured panel sizes below. |
 
 ### Pass compatibility
@@ -157,6 +157,7 @@ candidate sidecars and rejected unverified, swapped-role and wrong-hash
 candidates. The generic interchange preview loaded the fields and both IDs
 from each table. This does not enable v1 selection in WEPPpy.
 
+Defer the following work to a separate WEPPpy pollutants package.
 On a qualified pair, implement [version dispatch](../../requirements/pollutants.md#release-sidecars-and-wepppy)
 and test the launcher from control writing through report selection.
 Verify maps use one sediment stock and discharge per reach and year even

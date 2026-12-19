@@ -97,8 +97,10 @@ The [Rust writer](../../src/continuous/hbp.rs) and
 [reader](../../third_party/openwepp/crates/openwepp-input-contract/src/parsers/hbp/layout_parser.rs)
 use **Forest Rust HBP 2.3** for configured passes. The producer marker is
 `wepp-forest-rs/pollutants-v1`. The day payload retains the paired hourly
-2.1 layout. Use the matching binaries from this branch. The extension
-has yet to be coordinated with other HBP readers.
+2.1 layout. Use the matching binaries from this branch. This is the prototype.
+The [HBP reconciliation package](../work-packages/20261219_hbp23/package.md)
+proposes a distinct producer marker and 2.2 interval payloads. Regenerate
+prototype passes once that format is implemented.
 
 Unconfigured daily 2.0 and hourly 2.1 files keep the four legacy doubles
 after particle diameters. Only 2.3 replaces those slots with this table.
@@ -288,8 +290,8 @@ pair. The default HBP fields describe ordinary hourly 2.1 output.
 `pollutants_hbp_schema` describes configured passes. Issued releases
 remain unchanged.
 
-**WEPPpy integration is pending.** The pinned checkout reads the new
-tables through its generic preview and rejects the unpinned build.
+**WEPPpy pollutant integration is on hold for a separate work package.**
+The pinned checkout reads the new tables through its generic preview and rejects the unpinned build.
 The following rules describe the required selection behavior.
 
 WEPPpy must verify both executable identities, roles and hashes using its
