@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Requirements drafted | [Multi-constituent pollutant export](20261219_pollutants/package.md) | Test the [hillslope-only TOML panel](../requirements/pollutants.md#inputs-and-ownership) and agree the HBP layout for a round trip. |
 | Requirements drafted | [Midnight rollover](20261216_midnight_rollover/package.md) | Start [MR-01 and MR-05](../requirements/midnight-rollover.md#first-corrections) with a timed two-day storm and a pass readback across the 1 mm cutoff. |
 | Verified | [1.0.0 candidate builds](20261215_release_builds/package.md) | Review the [candidate notes](../../release/wepp_forest_rs_261215_release_notes.md) and the Grand Lake water residual before publication. |
 | Implemented and verified | [Versioned TOML run files](20261215_toml_run_files/package.md) | Integrate [release-based run-file selection](../run-files/v1/README.md#release-metadata-and-wepppy) in WEPPpy. |
