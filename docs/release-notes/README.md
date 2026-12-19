@@ -1,6 +1,8 @@
 # Scientific and engineering release notes
 
-[WEPP-Forest 1.2.2, approved revision 1.1](wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r1.1.pdf) covers long hillslope batches, identical outputs and storage requirements. See the [1.2.2 operator notes](../../release/wepp_forest_rs_261219_release_notes.md) for migration and rollback.
+[WEPP-Forest 1.3.0, revision 1.2](wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r1.2.pdf) covers the sediment correction and optional hillslope pollutant delivery. See the [operator notes](../../release/wepp_forest_rs_261219_release_notes.md) for compatibility and rollback.
+
+[WEPP-Forest 1.2.2, approved revision 1.1](wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r1.1.pdf) covers long hillslope batches, identical outputs and storage requirements. See the [1.2.2 operator notes](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/e04d156c2353b7eb943e2d730803d5da6f7d95e7/release/wepp_forest_rs_261219_release_notes.md) for migration and rollback.
 
 [WEPP-Forest 1.2.1, approved revision 1.0](wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r1.0.pdf) explains changes in flood peaks, channel deposits and sediment delivery. See the [1.2.1 operator notes](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/ed4c4779eb63c1e8ded61b7debd0d4f094f7741d/release/wepp_forest_rs_261219_release_notes.md) for migration and rollback.
 
@@ -29,7 +31,7 @@ Keep any confidential review details outside Git.
 | Record | Responsibility |
 | --- | --- |
 | [Change log](../../change-log.md) | Add builds, rebuilds and version changes at the top. Link the dated summary and state compatibility consequences. |
-| [Dated Markdown summary](../../release/_release_notes_template.md) | After building, write one summary for both roles and all targets. Use the six required sections in order. Record test results, caveats, pairing, migration, rollback, source and hashes. |
+| [Dated Markdown summary](../../release/_release_notes_template.md) | After building, write one summary for both roles and all targets. Use the template sections in order or follow [abstract summaries](#abstract-summaries). Record test results, caveats, pairing, migration, rollback, source and hashes. |
 | [Build evidence](../../release/README.md) | Preserve the archive checksums, executable sidecars and native qualification results for that exact source. |
 | [Scientific report](AUTHORING.md) | For a notable release, explain changes, methods, evidence and consequences for readers who have no checkout. Carry changes from interim builds into the next report. |
 | [Work packages](../work-packages/README.md) | Preserve detailed investigations, experiments and failed attempts at their actual source revisions. |

@@ -4,6 +4,9 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Native builds verified | [1.3.0 reissue](20261219_release_130/package.md) · [Hill 77](20261213_hillslope_support/p77.md) | Install the matching 261219 pair and check worker behavior. |
+| Reader and writer verified | [HBP 2.3](20261219_hbp23/package.md) | Use 2.3 for configured hourly panels only. |
+| Implemented in Rust | [Hillslope pollutant delivery](20261219_pollutants/package.md) | Keep WEPPpy input selection and reports in a separate package. |
 | Verified | [Routine test scope and Python tools](20261219_release_tests/package.md) | Use [release test governance](../release-test-governance.md) to select studies and review sustained increases in CI time. |
 | Native builds verified | [1.2.2 reissue](20261218_release_122/package.md) | Check space, worker count and recovery before deployment. |
 | Verified on Forest | [Long hillslope batches](20261218_hillslope_batch_performance/package.md) | Review per-worker memory and scratch demand before integration. |

@@ -3,12 +3,11 @@
 **HBP-01 through HBP-05 complete · Reader deployed on Forest · 19 December 2026**
 
 The [Forest deployment](#forest-reader-deployment) accepts 2.3 for daily
-reporting. The installed Rust solver still writes 2.0 for daily hillslopes
-and 2.2 for hourly hillslopes. Only the pollutant-capable candidate writes
+reporting. At reader deployment the installed Rust solver wrote 2.0 for daily hillslopes
+and 2.2 for hourly hillslopes. The [1.3.0 writer](../20261219_release_130/package.md) writes
 2.3, and only for hourly hillslopes with a configured panel.
 
-**Next action** — Qualify a compatible Rust solver separately before
-enabling panel routing in WEPPpy. Keep pollutant selection and reporting
+**Next action** — Keep pollutant selection and reporting
 in their own work package.
 
 ## Scope

@@ -2,7 +2,7 @@
 
 **Rust implemented · WEPPpy pollutant integration on hold · 19 December 2026** · [Model specification](../../requirements/pollutants.md) · [Annual channel columns](../../requirements/pollutants.md#pollutantchannelparquet)
 
-**Next action** — [HBP 2.3 qualification](../20261219_hbp23/package.md#qualification) is complete in scratch.
+**Next action** — [HBP 2.3 qualification](../20261219_hbp23/package.md#qualification) and [1.3.0 native builds](../20261219_release_130/package.md) are complete.
 Hold WEPPpy pollutant selection, controls, reports and maps for a separate
 work package. Publication and deployment are outside this package.
 

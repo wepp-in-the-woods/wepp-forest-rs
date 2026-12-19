@@ -1,11 +1,11 @@
 \section{Release in Brief}
 
-\textbf{Long hillslope batches can finish sooner with the same model results.}
-Version 1.2.2 lets workers keep simulating later hills while the writer finishes earlier ones. On a 159-hill, 100-year test with 16 workers, elapsed time fell from 886 to 100 seconds. All 169 output files matched byte for byte. Reserve temporary disk space alongside the results. Check the installed version because both 1.2.1 and 1.2.2 use the same filenames.
+\textbf{A hillslope can stop depositing sediment before the next break in slope.}
+Version 1.3.0 finds that point and prevents the calculation from exporting more sediment than was available in the affected segment. It also lets you estimate how much of a pollutant reaches the outlet from hillslopes. Regenerate the passes for both treatments. Check the package version because three releases share the same filenames.
 
 \subsection*{Moving from 1.2.0 or earlier}
 
-The changes in runoff timing and channel sediment described below arrived in 1.2.1. Version 1.2.2 keeps those equations. A hillside can send more of the same hourly runoff in the first twenty minutes, and a channel can release sediment left by earlier storms.
+The changes in runoff timing and channel sediment described below arrived in 1.2.1. A hillside can send more of the same hourly runoff in the first twenty minutes, and a channel can release sediment left by earlier storms.
 
 The Grand Lake example connects one hillslope to one channel. In a simulated 80 mm storm, the hillslope supplied 3,399 m$^3$ of surface runoff in both versions. The largest ten-minute mean discharge at the watershed outlet more than doubled, from 0.97 to 2.00 m$^3$/s. Over the whole year, outlet volumes agreed to within a liter. A check of annual water yield alone would miss the change.
 
@@ -25,7 +25,7 @@ At Blackwood Creek in California, a seven-year simulation of 325 connected reach
 \clearpage
 \section{Scope and Change Coverage}
 
-Revision 1.1 adds the batch comparison in RN-11. The process studies in RN-01 through RN-09 retain their original versions and inputs from revision 1.0. They compare 1.2.0 with 1.2.1. The rolling five-minute estimate introduced in 1.2.0 remains separate from channel inflow~\cite{previous}.
+Revision 1.2 adds the sediment correction and optional pollutant panel. RN-01 through RN-09 compare 1.2.0 with 1.2.1. RN-11 covers the 1.2.2 batch change. The five-minute peak remains separate from channel inflow~\cite{previous}.
 
 \begin{table}[H]
 \caption{Guide to the changes since 1.2.0. The evidence labels also identify the source groups in the accompanying change register.}
@@ -45,6 +45,8 @@ RN-08 & Which hillslopes finished and when is a batch usable? & Failure tests \\
 RN-09 & Which water and sediment totals should be compared? & Paired reports \\
 RN-10 & Which executables and readers were tested? & Native builds \\
 RN-11 & Can later hills keep running without changing results? & File comparisons \\
+RN-12 & When should deposition end within a segment? & Hill 77 \\
+RN-13 & How much hillslope pollution reaches the outlet? & Grand Lake \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -359,11 +361,71 @@ The timing study compared development builds ed4c477 and 8ca81f8~\cite{batch}. W
 
 Dividing the earlier times by the revised times gives speedups of 8.83 and 5.78, respectively. The longer histories increased peak resident memory from 2,248 to 2,510 MiB. Results depend on processor availability, the number of elements and storage speed. The observed disk use can be exceeded.
 
+\clearpage
+\subsection*{RN-12 \quad When transport capacity recovers}
+
+On January 12, 1995, during hour 6 of the Palouse simulation, the first element of hill 77 sent more sediment to the end of a segment than could have entered or detached there. The check that divides the load among five particle classes stopped the run. Relaxing that check would hide an error in the amount of sediment available to move.
+
+\textbf{An independent upper bound.} Distance along the element runs from zero to one. Between 0.4444 and 0.8888, flow was too weak to detach soil in rills. Rain and shallow flow between rills supplied sediment at a rate of 1.580813 per unit distance. Even if none settled out, the dimensionless load could reach only
+\[
+  L_{\max}=0.474860+1.580813\,(0.8888-0.4444)\simeq 1.177373.
+\]
+The numbers in the equation are rounded. The checks used the original inputs~\cite{segment}.
+
+\begin{table}[H]
+\caption{End of the second segment on hill 77. Positive differences exceed supply. For the earlier Rust solver the value is the rejected load before allocation.}
+\centering
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Calculation & Normalized load & Load minus supply \\
+\midrule
+Rust 1.2.2 & 1.225355 & $+0.047981$ \\
+Native Forest routine & 1.225355 & $+0.047981$ \\
+Capacity at exit plus remaining input & 1.167967 & $-0.009406$ \\
+Rust 1.3.0 & 1.167967 & $-0.009406$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Why the sign reversed.} Deposition began at 0.477037. As transport capacity recovered, it caught up with the moving load at 0.595704. Extending the deposition equation past that second crossing created an apparent sediment source. The excess reached 4.075\% of the available mass. The revised calculation ends deposition at the crossing, updates the particle fractions and uses the existing shear rule for the rest of the segment. The allocation check still applies.
+
+The simulated deposit was 0.009406 in normalized units. The corrected end load agreed with the separate capacity calculation to within $10^{-14}$. The native routine also recovered the expected result when given the exit explicitly. Native Forest retains its original automatic decision.
+
+\textbf{Whole history.} Starting in 1980 preserved the state entering the storm. The Linux release completed all 179 hillslopes through 2020 with hourly water balance and WEPP-WQ. Hill 77 contributed 14,976 daily records. The earlier run stopped in 1995, so a paired full-period difference cannot be calculated. The balance check establishes the available supply for this event. Field measurements would be needed to assess sediment yield.
+
+\clearpage
+\subsection*{RN-13 \quad Tracing hillslope contributions to the outlet}
+
+\textbf{Which sources are included?} The panel follows dissolved material in water and particulate material on sediment delivered by hillslopes. A channel can contribute runoff and erode its own bed. Those additions affect dilution and transport capacity but supply no pollutant. Settled hillslope sediment retains its associated mass when later flows move it again. An outlet sample can include sources outside this accounting boundary.
+
+Give each hillslope the same constituent IDs and names. Its concentrations may differ. For each water pathway multiply delivered volume in m$^3$ by concentration in mg/L and divide by 1,000 to obtain kg. Use separate concentrations for surface water, lateral flow including tile drainage, and baseflow. Multiply exported dry sediment in kg by its concentration in mg/kg and divide by one million. For example, 250 kg of sediment at 1,000 mg/kg carries 0.25 kg.
+
+\begin{table}[H]
+\caption{One simulated year at Grand Lake with the example phosphorus coefficients. The reach began with an empty bed. Dry sediment and phosphorus have different mass bases.}
+\centering
+\begin{tabular}{@{}lr@{}}
+\toprule
+Quantity & Simulated amount \\
+\midrule
+Water leaving the reach & 8,570.04 m$^3$ \\
+Hillslope sediment left on the bed & 11,508.23 kg \\
+Dissolved phosphorus at the outlet & 0.03058 kg \\
+Particulate phosphorus at the outlet & 4.81646 kg \\
+Total phosphorus at the outlet & 4.84703 kg \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Read the reports together.} Annual hill rows give source export. Annual channel rows give downstream export, discharge and year-end hillslope sediment on the bed. A positive stock change means net accumulation. Count stock and discharge once per reach even when they repeat for several constituents. Suspended material is separate. Use daily outlet rows for delivery. A dry day has no defined concentration. The example uses fixed coefficients, with no depletion, chemical reactions or exchange between phases. Avoid adding WEPP-WQ estimates for the same material.
+
+\textbf{What changes in a pass?} Set \path{inputs.pollutants} to the panel file on each participating hill~\cite{panel}. Hourly passes then use HBP 2.3. The header stores the coefficients once. The ten-minute data retain the 2.2 layout. In the public example the pass grew from 34,820 bytes without a panel to 34,923 with two constituents and 41,301 with 100. These sizes depend on the names and history. Daily passes remain at 2.0 and ordinary hourly passes at 2.2. The Rust program ignores \path{phosphorus.txt}.
+
+\clearpage
 \section{Compatibility and Operational Guidance}
 
 \textbf{Keep a complete baseline.} Save the executable pair and metadata, original commands and settings, run files, referenced inputs, passes and reports. Use separate directories for each version and treatment. Start before any storms or snow accumulation that can influence the analysis. Preserve the same initial conditions and warm-up period.
 
-Install the two same-target executables and their JSON sidecars together. The hillslope role ends in \texttt{\_hill}. On Windows both names end in \texttt{.exe}. Check \texttt{-{}-version} for 1.2.2. Verify the executable hashes in the operator summary and check \texttt{capabilities -{}-json}. The same HBP 2.2 format can encode either delivery rule. Regenerate every contributing pass, then rerun the receiving watershed and any summaries. An older project with interval sediment enabled selects R3 automatically.
+Install the two same-target executables and their JSON sidecars together. The hillslope role ends in \texttt{\_hill}. On Windows both names end in \texttt{.exe}. Check \texttt{-{}-version} for 1.3.0. Verify the executable hashes in the operator summary and check \texttt{capabilities -{}-json}. The same HBP 2.2 format can encode either delivery rule. Regenerate every contributing pass, then rerun the receiving watershed and any summaries. An older project with interval sediment enabled selects R3 automatically.
 
 \subsection*{How much working space does a batch need?}
 
@@ -382,7 +444,7 @@ Simulation can advance while the count of rows accepted by the writer stays fixe
 A worker can finish its calculation before the combined results are available. After interruption, preserve the logs and inspect the temporary directory. Files from an incomplete publication can have the expected names. Confirm the process has stopped before cleaning up files that belong to that run. Repeat the complete selection in a fresh directory.
 
 \clearpage
-\subsection*{Moving a run to 1.2.2}
+\subsection*{Moving a run to 1.3.0}
 
 \begin{enumerate}
 \item \textbf{Move choices into version 1 TOML controls.} Put the numeric ID in \texttt{hillslope\_id} and the requested binary filename in \texttt{outputs.pass}. For watershed overrides use \path{routing.sediment_mode} and \path{routing.source_sampling}. Put report format in \texttt{outputs.format}. Obsolete scientific command options fail. The default interval exchange requires no new setting.
@@ -390,7 +452,7 @@ A worker can finish its calculation before the combined results are available. A
 \item \textbf{Allow space for temporary files.} Each worker can save up to 135 buffers of 16,384 observations in the staging directory. The byte count depends on row content and compression. At the limit a worker waits. Reduce the worker count when storage or memory is tight.
 \item \textbf{Run one batch per output directory.} List the controls after the destination, then optional \texttt{-{}-threads} (1 to 16) and \texttt{-{}-progress-json}. Drain both output streams. Require exit zero and, when requested, a successful final summary with \texttt{published} true and all selected hills successful. A successful individual hill is insufficient. Keep any diagnostic files on failure and use fresh destinations for a retry.
 \item \textbf{Select the summary.} Annual physical water accompanies the hillslope tables. To include daily TotalWatSed3 in the batch, set \texttt{outputs.totalwatsed3} true on every hill. Alternatively run the standalone command after the batch. Retain the original source tables and their receipt together. A subset changes the area and requires the matching list of hills.
-\item \textbf{Compare before adopting.} Check a small event, a large storm, a dry period and the full record. Inspect both outlet export and final bed storage. For rollback, restore both 1.2.1 roles with their sidecars and matching data. To recover the earlier storm behavior, use the complete 1.2.0 setup.
+\item \textbf{Compare before adopting.} Check a small event, a large storm, a dry period and the full record. Inspect both outlet export and final bed storage. For rollback, restore both 1.2.2 roles with their sidecars and matching data. To recover the earlier storm behavior, use the complete 1.2.0 setup.
 \end{enumerate}
 
 \section{Limitations and Decisions}
@@ -429,9 +491,9 @@ Sediment & One dry metric ton equals 1,000 kg. In \texttt{bed\_storage.csv} use 
 \clearpage
 \section{Implementation Traceability and Reproduction}
 
-\textbf{RN-10.} Rust 1.92.0 built 1.2.2 for Linux x86-64, Windows x86-64 and Apple Silicon. The dated identifier is \ReleaseTag. The Git tag is \path{wepp_forest_rs_261219-1.2.2}. The model source is \path{a6e5f514ef63502ba711d154a00c0fca5aede3aa}. The 1.2.1 baseline is \path{5caef8c1a6fa13eed8de04fd29de578a890eb79a}. The 1.2.0 baseline is \path{f6724597f9b819397e547bc5b5dbc696094f56ca}. The accompanying operator summary and manifest identify the executable hashes.
+\textbf{RN-10.} Rust 1.92.0 built 1.3.0 for Linux x86-64, Windows x86-64 and Apple Silicon. The dated identifier is \ReleaseTag. The Git tag is \path{wepp_forest_rs_261219-1.3.0}. The model source is \path{e4f806c7d790bd99fc71e43e85ade665824242ae}. The 1.2.2 baseline is a6e5f51. The 1.2.1 baseline is \path{5caef8c1a6fa13eed8de04fd29de578a890eb79a}. The 1.2.0 baseline is \path{f6724597f9b819397e547bc5b5dbc696094f56ca}. The accompanying operator summary and manifest identify the executable hashes.
 
-After extraction each platform ran both roles. The 1,095 hillslope records and 365 daily watershed records agreed on all compared values. Each target passed 588 Rust tests. Four tests per target require separate agricultural and drainage archives. The workflow also checked packaging without publishing \cite{build}.
+After extraction each platform ran both roles. The 1,095 hillslope records and 365 daily watershed records agreed on all compared values. Each target passed 595 Rust tests. Four tests per target require separate agricultural and drainage archives. The workflow also checked packaging without publishing \cite{build}.
 
 \subsection*{Reproduce the public storm}
 
@@ -450,4 +512,4 @@ For RN-05 and RN-06 see the wave and matched segment experiments \cite{grid,repa
 
 \section{Document Provenance}
 
-Revision 1.1 documents the 1.2.2 performance change and retains the process studies and figures from revision 1.0. OpenAI Codex prepared the comparisons, text and figures and checked this edition. The owner delegated release note approval to Codex. The review record identifies the decision and the exact files. No independent human review or institutional endorsement is implied.
+Revision 1.2 adds the deposition and pollutant studies. Earlier studies retain their original inputs and versions. OpenAI Codex prepared the comparisons, text and figures and checked this edition. The owner delegated release note approval to Codex. The review record identifies the decision and the exact files. No independent human review or institutional endorsement is implied.

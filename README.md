@@ -15,7 +15,7 @@ Regenerate hourly passes for 600 s timing. Furrow transport defaults to mixed.
 
 ## Run it
 
-**[WEPP-Forest 1.2.2](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261219-1.2.2)** speeds up long hillslope batches. Both 1.2.1 and 1.2.2 use 261219 filenames. Check `--version` and allow space for temporary files. Read the [approved scientific report](docs/release-notes/wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r1.1.pdf) and [operator notes](release/wepp_forest_rs_261219_release_notes.md). When upgrading from 1.2.0 or earlier, regenerate passes before comparing watershed peaks or sediment yields. Review the [CLI migration table](docs/work-packages/20261218_production_cli/package.md#migration).
+**[WEPP-Forest 1.3.0](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261219-1.3.0)** corrects sediment supply on hillslopes and adds optional pollutant panels. Three versions share 261219 filenames. Check `--version` and allow space for temporary files. Read the [approved scientific report](docs/release-notes/wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r1.2.pdf) and [operator notes](release/wepp_forest_rs_261219_release_notes.md). When upgrading from 1.2.0 or earlier, regenerate passes before comparing watershed peaks or sediment yields. Review the [CLI migration table](docs/work-packages/20261218_production_cli/package.md#migration).
 Model settings and report selections now live in the run files. Legacy
 environment variables are ignored. Add `[water_quality]` to each hillslope
 that needs chemistry. Its manifest selects [daily Parquet measures and detail](docs/run-files/v1/water-quality.md).
@@ -38,7 +38,7 @@ in `peak_5min_mm_h`. To route hillslope runoff
 and sediment through a channel, try the [connected watershed example](docs/run-files/v1/README.md#run-the-included-storm).
 
 To estimate hillslope-derived loads, [add a pollutant panel](docs/run-files/v1/README.md#add-a-pollutant-panel).
-This development feature requires matching Rust binaries for connected runs.
+Connected routing requires matching Rust binaries.
 
 ## Documentation
 
