@@ -7,6 +7,18 @@ The saved generation records `hillslope_threads = 16`. WEPPpy reuses that alloca
 600-second intervals. Positive-flow intervals perform two stateful sediment
 exchanges over five particle classes.
 
+## Full 46-year result
+
+| Execution, 16 workers | Elapsed | Mean CPU cores | Peak RSS MiB |
+| --- | ---: | ---: | ---: |
+| Archived RQ watershed job, released 1.3.0 | 44m26.32s | unrecorded | unrecorded |
+| Native replay, whole-reach scheduling and shared inputs | 27m05.87s | 7.61 | 1,649 |
+| Native replay, integrated six-hour block scheduler | **16m56.50s** | **9.95** | **1,616** |
+
+Both native runs used the original 46-year inputs and private output on the same network filesystem. The block scheduler reduced native elapsed time by 37.5% against the whole-reach revision. The archived RQ time includes wrapper verification and publication. All 13 routed Parquet files from both replays matched the original production generation by SHA-256. The manifest matched byte for byte. Both native runs emitted identical 716,694 bytes of terminal stock diagnostics (SHA-256 `33932fc41c09ef6284247dc33c8b8a8c27088a88c993bcb66f5cbb2d25938781`).
+
+The replayed block-scheduler binary and independent branch rebuild were identical (SHA-256 `fd2a6fcc1ae9e7674b9e0c1f115965be107eb91c83695e8da07535e32fee1978`). Workspace tests passed (595 Rust tests, four ignored, 44 Python tests). The pollutant confluence also produced identical particulate and outlet tables at one and three workers. The performance runs were on a shared dual-socket Intel Xeon E5-2697 v2 host. The branch is local to this investigation.
+
 ## Progress
 
 - [x] Create a worktree at main f5817d8. Profile the released 1.3.0 executable on the production input and output filesystem.
@@ -15,7 +27,7 @@ exchanges over five particle classes.
 - [x] Verify all 13 archived tables and the manifest on the 46-year replay of the first revision.
 - [x] Measure shorter-block schedules, native SIMD, unsafe memory techniques and sediment model alternatives.
 - [x] Implement four chronological blocks per reach-day and compare first-year Parquet, terminal stocks and a connected pollutant case across worker counts.
-- [ ] Verify the final block scheduler against the full archived generation.
+- [x] Verify the final block scheduler against the full archived generation.
 
 ## Reproduction
 
