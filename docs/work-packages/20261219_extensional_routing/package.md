@@ -13,11 +13,12 @@ exchanges over five particle classes.
 | --- | ---: | ---: | ---: |
 | Archived RQ watershed job, released 1.3.0 | 44m26.32s | unrecorded | unrecorded |
 | Native replay, whole-reach scheduling and shared inputs | 27m05.87s | 7.61 | 1,649 |
-| Native replay, integrated six-hour block scheduler | **16m56.50s** | **9.95** | **1,616** |
+| Native replay, six-hour blocks in waves | 16m56.50s | 9.95 | 1,616 |
+| Native replay, combined dependency graph | **13m01.99s** | **11.00** | **1,601** |
 
-Both native runs used the original 46-year inputs and private output on the same network filesystem. The block scheduler reduced native elapsed time by 37.5% against the whole-reach revision. The archived RQ time includes wrapper verification and publication. All 13 routed Parquet files from both replays matched the original production generation by SHA-256. The manifest matched byte for byte. Both native runs emitted identical 716,694 bytes of terminal stock diagnostics (SHA-256 `33932fc41c09ef6284247dc33c8b8a8c27088a88c993bcb66f5cbb2d25938781`).
+All three native runs used the original 46-year inputs and private output on the same network filesystem. The block scheduler reduced native elapsed time by 37.5% against the whole-reach revision. The archived RQ time includes wrapper verification and publication. All 13 routed Parquet files from all three replays matched the original production generation by SHA-256. The manifest matched byte for byte. All three native runs emitted identical 716,694 bytes of terminal stock diagnostics (SHA-256 `33932fc41c09ef6284247dc33c8b8a8c27088a88c993bcb66f5cbb2d25938781`).
 
-The replayed block-scheduler binary and independent branch rebuild were identical (SHA-256 `fd2a6fcc1ae9e7674b9e0c1f115965be107eb91c83695e8da07535e32fee1978`). Workspace tests passed (595 Rust tests, four ignored, 44 Python tests). The pollutant confluence also produced identical particulate and outlet tables at one and three workers. The performance runs were on a shared dual-socket Intel Xeon E5-2697 v2 host. The branch is local to this investigation.
+The first wave-scheduler binary and independent branch rebuild were identical (SHA-256 `fd2a6fcc1ae9e7674b9e0c1f115965be107eb91c83695e8da07535e32fee1978`). Workspace tests passed (595 Rust tests, four ignored, 44 Python tests). The pollutant confluence also produced identical particulate and outlet tables at one and three workers. The performance runs were on a shared dual-socket Intel Xeon E5-2697 v2 host. The branch is local to this investigation.
 
 ## Progress
 
@@ -196,7 +197,7 @@ The first scheduler completed a native 46-year replay in 1,016.50 seconds at 9.9
 - [x] Measure per-block dispatch and overlap across water, hydraulic and sediment tasks.
 - [x] Verify the selected scheduler at 1, 2, 4, 8 and 16 workers and on balanced and chain networks.
 - [x] Reconstruct the production graph from the structure and compare every dependency with the scheduler. Cross-check the WEPP to TOPAZ mapping, network and stream orders.
-- [ ] Compare the complete 46-year replay and retained terminal diagnostics.
+- [x] Compare the complete 46-year replay and retained terminal diagnostics.
 
 ### Surprises and discoveries
 
@@ -207,6 +208,10 @@ The first 100-wave plan ran 81 waves with fewer than 16 jobs. Of 20.54 seconds i
 Test a single dependency graph per day. A reach can release water to its children immediately. Its own hydraulic preparation can overlap with downstream water. Each sediment block needs its own preceding stage and the corresponding block from each tributary. Keep immutable blocks for readers and one owner per reach's mutable state.
 
 ### Outcomes and retrospective
+
+The selected combined scheduler completed the 46-year, 16-worker replay in 781.99 seconds. This saved 234.51 seconds (23.1%) against the wave scheduler on the same native command and network filesystem. Mean CPU use rose from 9.95 to 11.00 cores while user plus system CPU fell from 10,110.01 to 8,601.41 seconds (14.9%). Peak RSS was 1,639,124 KiB. Other local trials overlapped part of this run. These were single full executions on a shared host.
+
+Every archived routed table and the manifest matched. The terminal diagnostics matched both earlier native replays byte for byte. The replayed binary SHA-256 was `e0e6ecab93e16942a3ca029a26909985b7c4336aa996a169345d3ca5c11e383c`. The rebuild after adding the test had identical executable code (SHA-256 of .text `5169694f502f8dc243919f101bafcf9cc38e1620ccb6c379e1ce9e8a0d774985`). Its ELF build ID and section table offset differed. The replay and timings are in the private scheduler subdirectories of the scratch paths above.
 
 The first combined scheduler prototype matched the 1980 products and terminal diagnostics in 15.35 seconds versus 21.26 seconds for the original four-block implementation.
 
