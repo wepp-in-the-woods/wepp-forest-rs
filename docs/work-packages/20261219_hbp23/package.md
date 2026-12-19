@@ -1,11 +1,15 @@
 # HBP 2.3 interval passes in WEPP-Forest, wepppyo3 and WEPPpy
 
-**HBP-01 through HBP-05 qualified locally · 19 December 2026**
+**HBP-01 through HBP-05 complete · Reader deployed on Forest · 19 December 2026**
 
-**Next action** — Keep the installed pair unchanged. When release work
-is authorized, land the native reader, rebuild the Linux package and
-verify its final digest against the image pins. Start a separate package
-for WEPPpy pollutant selection and reporting. See [qualification](#qualification).
+The [Forest deployment](#forest-reader-deployment) accepts 2.3 for daily
+reporting. The installed Rust solver still writes 2.0 for daily hillslopes
+and 2.2 for hourly hillslopes. Only the pollutant-capable candidate writes
+2.3, and only for hourly hillslopes with a configured panel.
+
+**Next action** — Qualify a compatible Rust solver separately before
+enabling panel routing in WEPPpy. Keep pollutant selection and reporting
+in their own work package.
 
 ## Scope
 
@@ -261,6 +265,49 @@ export PYTHONPATH="$stage:$consumer"
   Record source and packaged results separately. No staged result by
   itself qualifies a deployment.
 
+## Forest reader deployment
+
+On 19 December 2026 [wepppyo3 #8](https://github.com/wepp-in-the-woods/wepppyo3/pull/8)
+merged as `66df10ff2c2b59e293d6425c740d87fc44e34a2a`. The packaged Linux
+CPython 3.12 interchange library matched the staged SHA-256 below. A clean
+rebuild matched byte for byte. All 152 Rust and 200 Python tests passed,
+and the packaged readers matched WEPPpy on 18,989 daily rows.
+
+[WEPPpy #858](https://github.com/rogerlew/wepppy/pull/858) merged as
+`667202f19474cf26c2a404bd8d8e8e6b5cd6a512` after both required governance
+checks passed. At 16:27 UTC the remote master tree matched the accepted
+commit `36a8b48365fd1283e5d71ae6449b59db7764a224`. Four optional checks
+were queued at merge. The publication workflow and both Dockerfiles use
+the merged reader revision. Startup verifies its measured digest.
+
+Forest development received just the pin update on its existing branch at
+`6d0fd8a48ce671b6db40b1abd729bf60c05bbec4`. The previous live bind carried
+the 2.2 reader. The stale package in the earlier qualification affected
+the host environment and isolated test containers. Refreshing the local
+py312 package resolved all three startup failures. The runner, PASS family,
+interchange and startup suites passed on the staged and deployed packages
+(215 passed, one skipped each).
+
+- All 15 services mounted the new digest. Seven service preflights and
+  six HTTP probes passed. All 11 queue workers returned idle.
+- The live web and worker containers ran [probe.py](probe.py) against
+  the packaged interval and panel fixtures. Each produced identical 365-row
+  daily tables through both APIs and WEPPpy. Both refused weighted interval
+  routing and required regeneration of the prototype.
+- The installed `wepp_forest_rs_261219` worker ran Grand Lake daily and
+  hourly from hillslope through watershed. Each produced 365 PASS rows and
+  365 channel water-balance rows. Daily controls omitted the interval-only
+  channel sediment inputs and reports. The hourly run retained them.
+  The worker also prepared conventional and mulch tillage soils and
+  combined daily and source-component controls over 6,210 days each.
+
+Forest retains commands, inputs, logs and the remote integration receipt
+under `/workdir/forest-deploy-hbp23-20261219`. For rollback restore the
+revision in `previous-head` together with the bind target in
+`previous-release`, then restart the listed consumers and recheck startup.
+This deployment used the development bind. No solver, production service
+or WEPPpy pollutant behavior changed.
+
 ## Qualification
 
 **19 December 2026 · Linux x86-64 · CPython 3.12.3**. The installed
@@ -325,7 +372,7 @@ sidecar, image pin or deployment changed in either consumer repository.
 
 ### Image and runner handoff
 
-The local default extension lacks four required APIs, including
+Before the reader deployment the local default extension lacked four required APIs, including
 `ag_fields_hbp_header`. The default broad wctl preflight also reported
 Node, parser and comrak prerequisites. With `--profile python`, wctl
 passed 212 tests, skipped one and failed the three startup cases that
@@ -336,13 +383,11 @@ with one skip. The [isolated startup check](startup.sh) passed ten tests,
 including wrong-origin rejection, after first proving that the unchanged
 preflight refused the new hash.
 
-The two Dockerfiles and publication workflow agree on `3a8cd83`.
-The checked-in release and preflight agree on the parent SHA-256 in the
-baseline above. The candidate reader commit contains source and tests
-only. Its detached worktree has no upstream. A future image must pin a
-revision containing the rebuilt package and use its measured SHA-256 in
-both startup files. Keep the Forest executable pin independent. An image
-digest requires a separate build and publication decision.
+At the time of the local checks both Dockerfiles and the publication workflow used `3a8cd83`.
+The release and preflight matched the parent SHA-256. The reader commit
+contained source and tests only. Use the historical WEPPpy checkout for
+[startup.sh](startup.sh), which deliberately tests that earlier pin.
+The [deployment](#forest-reader-deployment) records the final package.
 
 ### Repeat the checks
 

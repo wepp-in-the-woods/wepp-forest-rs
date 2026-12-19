@@ -4,7 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Qualified locally | [HBP 2.3 interval passes and Python readers](20261219_hbp23/package.md) | Preserve the [paired release checks](20261219_hbp23/package.md#qualification). Publication and deployment remain separate. |
+| Reader deployed on Forest | [HBP 2.3 interval passes and Python readers](20261219_hbp23/package.md) | Keep [solver qualification](20261219_hbp23/package.md#forest-reader-deployment) separate from WEPPpy pollutant integration. |
 | Rust implemented | [Multi-constituent pollutant export](20261219_pollutants/package.md) | Hold WEPPpy pollutant integration for a separate package. |
 | Requirements drafted | [Midnight rollover](20261216_midnight_rollover/package.md) | Start [MR-01 and MR-05](../requirements/midnight-rollover.md#first-corrections) with a timed two-day storm and a pass readback across the 1 mm cutoff. |
 | Verified | [1.0.0 candidate builds](20261215_release_builds/package.md) | Review the [candidate notes](../../release/wepp_forest_rs_261215_release_notes.md) and the Grand Lake water residual before publication. |
