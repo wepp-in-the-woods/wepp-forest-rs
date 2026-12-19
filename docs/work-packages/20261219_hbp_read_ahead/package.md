@@ -1,13 +1,17 @@
 # Bounded HBP read-ahead for watershed routing
 
-**Design reviewed · 19 December 2026 · `investigate/extensional-routing`**
+**Feasibility study · 19 December 2026 · `investigate/extensional-routing`**
 
 [Specification](../../requirements/hbp-read-ahead.md) · [Implementation plan](prompts/active/implementation.md) · [Tracker](tracker.md) · [Review dispositions](review.md) · [Annual measurements](annual.csv)
 
-**Next action** — Verify [admission before routing](../../requirements/hbp-read-ahead.md#admission-before-routing)
-at the 1,024 MiB default and 512 MiB floor on nominal inputs. Measure the
-large case separately and retry an insufficient budget with the reported amount.
-The production reader is unchanged.
+The [sparse storage trial](feasibility.md) recovered every packed day,
+weight and interval array on the 46-year archive. The largest year's
+compressed and packed data fell from 477.26 to 271.40 MiB. The production
+reader is unchanged.
+
+**Next action** — Measure the validation and transient workspace under
+bounded annual decoding, then verify [admission](../../requirements/hbp-read-ahead.md#admission-before-routing)
+on independent nominal and extreme decks. Check the reported retry amount.
 
 ## Why this work
 
@@ -115,6 +119,6 @@ and a fresh Omni workspace. Verify generation checks, preserved products
 and an actionable error in the last 64 KiB of stderr. Choose worker limits
 from measured total process and container memory.
 
-See [remaining qualification decisions](review.md#decisions-for-qualification)
-for the proposed performance rule and worker policy. The default and floor
+See [accepted qualification decisions](review.md#decisions-for-qualification)
+for the performance rule and worker policy. The default and floor
 are settled. The Rust package does not change the launchers.

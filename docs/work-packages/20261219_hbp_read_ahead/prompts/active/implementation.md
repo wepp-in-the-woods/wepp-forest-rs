@@ -18,7 +18,8 @@ the rebuilt production executable and generated-output evidence in stage 04.
 
 - [x] 2026-12-19 — 00. Document the contract and verify all 46 years of the manual inventory against the archive.
 - [x] 2026-12-19 — Review 00. Record decisions for [R1–R10](../../review.md) in the contract and qualification plan. Runtime evidence remains pending.
-- [ ] 01. Size one full compressed year plus working space and test admission.
+- [x] 2026-12-19 — 01a. [Verify sparse record parity and capacity](../../feasibility.md) across the real 46-year history.
+- [ ] 01b. Measure bounded validation and transient memory, generate the independent decks and test admission.
 - [ ] 02. Build and test a bounded reader using the existing input contract.
 - [ ] 03. Connect the reader to watershed routing and expose the operational budget.
 - [ ] 04. Qualify generated products, memory use and storage performance.
@@ -52,6 +53,11 @@ Measure a compact routing year first. Preserve the one-year admission rule
 and use spare capacity for overlap. Keep text output semantics unchanged.
 The native CLI can offer an explicit larger retry once integrated.
 Operator selection in WEPPpy is a separate integration decision.
+
+On 19 December 2026 the operator accepted the review recommendations.
+Use the sparse annual trial, full validation and verified rereads, a 512 MiB
+floor and a 1,024 MiB default. Defer the RQ ceiling until total container
+headroom is measured.
 
 ## Context and interfaces
 
@@ -156,8 +162,11 @@ Follow the [launcher handoff](../../package.md#launcher-handoff) separately.
 Run the [matrix](../../package.md#qualification-matrix) manually. Use a
 fresh release build for each revision. Keep deck, output filesystem,
 worker count and report options matched within a pair. Alternate control
-and candidate order for repeated nominal runs. Include at least one
-independent real watershed. Record cache conditions, median and range.
+and candidate order for at least three pairs of nominal runs on each
+target storage class. Include validation and publication. Compare paired
+differences, medians and ranges. Repeat noisy trials. Hold rollout for
+review if nominal runs repeatedly slow down beyond control variation.
+Include an independent real watershed and record cache conditions.
 Measure cold startup, steady routing, time blocked on data, total CPU,
 peak pass allocation, peak RSS and available container headroom. Inspect
 file activity for temporary writes, including anonymous files. Separate
@@ -228,7 +237,11 @@ contract fails. The saved control remains available for comparison.
 
 ## Outcomes and retrospective
 
-The sizing study establishes the block granularity and storm risk.
+The first manual trial confirmed 64 bytes per date and 7,264 additional
+bytes per interval event. Repacking recovered the original bytes for
+29,235,480 hill-days. Eight current parser workers plus the comparison
+buffers exceeded 512 MiB even with no retained years. Measure bounded
+decoding separately before inferring admission or tuning concurrency.
 Deck-specific requirements, whole-process memory at scale and
 runtime benefits remain open. Keep this plan and the [tracker](../../tracker.md)
 current as measurements arrive.
@@ -245,3 +258,6 @@ Windows comparison for the planned bootstrap integration.
 
 Revision, 19 December 2026. Incorporate the four design reviews, pin the
 reference build, and distinguish reader qualification from RQ integration.
+
+Revision, 19 December 2026. Record operator acceptance and the first
+storage trial. Separate layout parity from full reader qualification.

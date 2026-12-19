@@ -52,10 +52,15 @@ These are historical control checks. No candidate reader has run.
 
 ## Decisions for qualification
 
+**Accepted by the operator on 19 December 2026.** Use the sparse prototype,
+paired timing rule and worker policy below. Retain complete validation
+before routing and bind any reread to the original validated content.
+Measure the cost before considering any change to that guarantee.
+
 1. **Decoded layout.** Prototype the sparse annual representation first.
    Keep it if operand parity holds and its measured footprint leaves useful
    read-ahead room. Revisit the layout if nominal decks exceed the default.
-2. **Performance acceptance.** Recommend at least three alternating pairs
+2. **Performance acceptance.** Run at least three alternating pairs
    on each target storage class. Include validation and publication. Compare
    median, range and paired differences. Hold rollout on a repeatable nominal
    slowdown outside control variation pending explicit disposition. Repeat
