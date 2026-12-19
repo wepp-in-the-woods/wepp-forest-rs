@@ -2,7 +2,7 @@
 
 ## Owner decision
 
-The release owner delegated the release note decision to OpenAI Codex on December 19, 2026 UTC. The [review draft](wepp_forest_rs_261219_release-notes-r1.1-draft.pdf) has SHA-256 `44af907be44d0099d67da65cf559de92f0ea8d31b25645f931b61e3bc0c7ae38`. Approval awaits the complete release replay and document checks.
+The release owner delegated the release note decision to OpenAI Codex on December 19, 2026 UTC. The [review draft](wepp_forest_rs_261219_release-notes-r1.1-draft.pdf) has SHA-256 `44af907be44d0099d67da65cf559de92f0ea8d31b25645f931b61e3bc0c7ae38`. After reviewing the complete replay and document checks, OpenAI Codex approved this draft for issue as [revision 1.1](wepp_forest_rs_261219_release-notes-r1.1.pdf) under that delegation. The [draft sources](https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/407880f88ba06e85c7211a02a05ae076e9237fe6/docs/release-notes/wepp_forest_rs_261219) retain the reviewed inputs. The owner separately requested the GitHub reissue. This approval applies to the report and operator notes only.
 
 ## Identity and coverage
 
@@ -23,3 +23,15 @@ Gitleaks 8.30.1 reported no matches for the 598 commits reachable from the sourc
 ## Document and artifact checks
 
 The draft uses the unchanged canonical layout. Compared the title, contents and body with 1.1.1 revision 1.1. Inspected the pages, equations, units, table headings, extracted commands, links and bookmarks. Verified the package version and the source, behavior and previous report baselines. The [input list](inputs.sha256) covers the TeX, figures, scripts, change register and numerical summaries. The [PDF list](SHA256SUMS) includes the earlier editions.
+
+The final report has SHA-256 `63f86c340988f4feb377ef627500a9526e7ffb74d645434205c91aeb5d04eefb`. Both draft and issued PDFs have 20 US Letter pages, the same eleven bookmarks, the same external links and no attachments. The extracted text differs only in status and revision. Two clean builds reproduced the issued bytes. All source inputs passed the Git clean-filter byte check. Release-note lint passed for the full collection and the canonical 261219 report.
+
+## Signoff
+
+| Role | Reviewer | Date (UTC) | Scope and disposition |
+| --- | --- | --- | --- |
+| Scientific review | OpenAI Codex | 2026-12-19 | Author checks of baseline separation, simulation claims, units and interpretation |
+| Numerical and software review | OpenAI Codex | 2026-12-19 | Verified the implementation, comparison inventories, platform evidence and storage arithmetic |
+| Disclosure review | OpenAI Codex | 2026-12-19 | Checked the change register, sources, assets, metadata and public links |
+| Release note approval | OpenAI Codex under owner delegation | 2026-12-19 | Approved draft 1.1-draft for issue as revision 1.1 |
+| Independent human review | Open | — | No independent signoff recorded |
