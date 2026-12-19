@@ -1,30 +1,30 @@
 {
   "schema": "wepp-release-notes-v1",
   "release_tag": "wepp_forest_rs_261219",
-  "package_version": "1.2.1",
-  "document_revision": "1.0",
+  "package_version": "1.2.2",
+  "document_revision": "1.1",
   "publication_status": "approved",
   "approved_on": "2026-12-19",
   "approval_record": "publication-review.md#owner-decision",
-  "reviewed_draft_revision": "0.1-draft",
-  "pdf_filename": "wepp_forest_rs_261219_release-notes-r1.0.pdf",
-  "pdf_sha256": "a57068bb3eb02a3cf0b5eeec5c698e5aee765316311c59f661cf7d9829f639f8",
-  "model_source_identity": "5caef8c1a6fa13eed8de04fd29de578a890eb79a",
+  "reviewed_draft_revision": "1.1-draft",
+  "pdf_filename": "wepp_forest_rs_261219_release-notes-r1.1.pdf",
+  "pdf_sha256": "63f86c340988f4feb377ef627500a9526e7ffb74d645434205c91aeb5d04eefb",
+  "model_source_identity": "a6e5f514ef63502ba711d154a00c0fca5aede3aa",
   "binary_sha256": {
-    "aarch64-apple-darwin/wepp_forest_rs_261219": "a9adda90398f98f40f744b7f554005be3041f756a4b0624b839c05cd413a469d",
-    "aarch64-apple-darwin/wepp_forest_rs_261219_hill": "a9adda90398f98f40f744b7f554005be3041f756a4b0624b839c05cd413a469d",
-    "x86_64-pc-windows-msvc/wepp_forest_rs_261219.exe": "d83b3ec64af0a3013007a6ff0d0dc574e236b68167689ba7851324f5b9425279",
-    "x86_64-pc-windows-msvc/wepp_forest_rs_261219_hill.exe": "d83b3ec64af0a3013007a6ff0d0dc574e236b68167689ba7851324f5b9425279",
-    "x86_64-unknown-linux-gnu/wepp_forest_rs_261219": "fc8bf9b4b3bdd4b60fe52c89c1eeb4f74aae9a545658a862bb60aac8a6908406",
-    "x86_64-unknown-linux-gnu/wepp_forest_rs_261219_hill": "fc8bf9b4b3bdd4b60fe52c89c1eeb4f74aae9a545658a862bb60aac8a6908406"
+    "aarch64-apple-darwin/wepp_forest_rs_261219": "10786d208cc18563e505961fdc28811f30a1da2622ab871e683eb770d23e288b",
+    "aarch64-apple-darwin/wepp_forest_rs_261219_hill": "10786d208cc18563e505961fdc28811f30a1da2622ab871e683eb770d23e288b",
+    "x86_64-pc-windows-msvc/wepp_forest_rs_261219.exe": "81212679bb5b5a4344c3cc42df4d7069e31bc1d544f23aae556327e3f3dc6c91",
+    "x86_64-pc-windows-msvc/wepp_forest_rs_261219_hill.exe": "81212679bb5b5a4344c3cc42df4d7069e31bc1d544f23aae556327e3f3dc6c91",
+    "x86_64-unknown-linux-gnu/wepp_forest_rs_261219": "94bda2f8acebe08452c606b0f852c963150622285c75762b3980a4b85704bcf1",
+    "x86_64-unknown-linux-gnu/wepp_forest_rs_261219_hill": "94bda2f8acebe08452c606b0f852c963150622285c75762b3980a4b85704bcf1"
   },
-  "previous_document_revision": null,
+  "previous_document_revision": "1.0",
   "public_evidence_references": [
-    "https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/50424352046",
-    "https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/5caef8c1a6fa13eed8de04fd29de578a890eb79a/docs/work-packages",
-    "https://github.com/rogerlew/wepppy/pull/854"
+    "https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/50457721015",
+    "https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/a6e5f514ef63502ba711d154a00c0fca5aede3aa/docs/work-packages/20261218_hillslope_batch_performance",
+    "https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/ed4c4779eb63c1e8ded61b7debd0d4f094f7741d/docs/release-notes/wepp_forest_rs_261219"
   ],
-  "scope_note": "The release owner approved the 1.2.1 release notes for candidate 261219. Binary publication, external distribution and deployment remain separate decisions.",
+  "scope_note": "Performance reissue for 261219. Git tag wepp_forest_rs_261219-1.2.2 distinguishes the binaries from 1.2.1. Deployment remains separate.",
   "targets": [
     "aarch64-apple-darwin",
     "x86_64-pc-windows-msvc",

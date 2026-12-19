@@ -136,8 +136,12 @@ def exercise(folder, stem, ext, evidence):
                 max_abs_sediment_residual_kg=max(abs(d["residual_kg"]) for d in days))
 
 
-def available_tag(source_day, directory):
+def available_tag(source_day, directory, version=None):
     """Reserve prior builds' identifiers even when two commits share a date."""
+    # The 1.2.2 performance reissue keeps the installed 261219 role names.
+    # Its GitHub release has a distinct, versioned Git tag.
+    if version == "1.2.2":
+        return "261219"
     day = source_day
     while (directory / f"wepp_forest_rs_{day:%y%m%d}_release_notes.md").exists():
         day += timedelta(days=1)
@@ -149,7 +153,7 @@ def build(target, dest):
     commit = command("git", "rev-parse", "HEAD")
     branch = os.getenv("GITHUB_REF_NAME") or command("git", "rev-parse", "--abbrev-ref", "HEAD")
     source_day = date.fromisoformat(command("git", "show", "-s", "--format=%cs", "HEAD"))
-    tag = available_tag(source_day, ROOT / "release")
+    tag = available_tag(source_day, ROOT / "release", version)
     stem = f"wepp_forest_rs_{tag}"
     ext = ".exe" if "windows" in target else ""
     binary = ROOT / "target" / target / "release" / ("wepp-forest-rs" + ext)

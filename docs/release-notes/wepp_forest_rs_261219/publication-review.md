@@ -1,77 +1,37 @@
-# Publication review for WEPP-Forest 1.2.1
+# Publication review for WEPP-Forest 1.2.2
 
 ## Owner decision
 
-On December 19, 2026 UTC, the release owner approved the release notes for candidate 261219. The reviewed [draft 0.1](wepp_forest_rs_261219_release-notes-r0.1-draft.pdf) is preserved at commit `3dbfdaec1c8829f76b7d2931aa33df96569d725b`. [Revision 1.0](wepp_forest_rs_261219_release-notes-r1.0.pdf) is the first approved edition. The operator summary now links to that edition.
+The release owner delegated the release note decision to OpenAI Codex on December 19, 2026 UTC. The [review draft](wepp_forest_rs_261219_release-notes-r1.1-draft.pdf) has SHA-256 `44af907be44d0099d67da65cf559de92f0ea8d31b25645f931b61e3bc0c7ae38`. After reviewing the complete replay and document checks, OpenAI Codex approved this draft for issue as [revision 1.1](wepp_forest_rs_261219_release-notes-r1.1.pdf) under that delegation. The [draft sources](https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/407880f88ba06e85c7211a02a05ae076e9237fe6/docs/release-notes/wepp_forest_rs_261219) retain the reviewed inputs. The owner separately requested the GitHub reissue. This approval applies to the report and operator notes only.
 
-Approval covers the release notes. Binary publication, tagging, transfer to WEPPpy and deployment remain separate decisions. Independent human reviews are recorded separately from the owner's decision. This record stays outside the reader-facing report and any downstream handoff.
+## Identity and coverage
 
-## Identity and Coverage
+This edition adds the batch performance change to the 261219 report. The [1.2.1 source, manifest and decision](https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/ed4c4779eb63c1e8ded61b7debd0d4f094f7741d/docs/release-notes/wepp_forest_rs_261219) and [revision 1.0 PDF](wepp_forest_rs_261219_release-notes-r1.0.pdf) remain available. The [register](change-register.csv) covers all 47 commits in `f672459..a6e5f51`, including the eight after the 1.2.1 build. All six 1.2.2 role hashes in the [manifest](publication-manifest.json) came from the extracted native builds.
 
-- Candidate 261219, WEPP-Forest 1.2.1 at `5caef8c1a6fa13eed8de04fd29de578a890eb79a`.
-- All 39 commits from `f672459..5caef8c` are grouped in the [register](change-register.csv), including the nine merges.
-- Published 1.2.0 and candidate Linux pairs. Both ran Grand Lake and Blackwood with regenerated passes. Section 6 identifies the separate process controls.
-- Issued 1.1.1 revision 1.1 precedes the 1.2.0 five-minute estimate explained on pages 3–5.
-- Reviewed draft 0.1. PDF SHA-256 is `1d3844bd2d5318d71b1025eb1d5408c7653d0d68138627e8bfc5525c6d4ab94a`.
-- [x] Compared the title page, contents and body with WEPP-Forest 1.1.1 report revision 1.1. Confirmed the version and all three baselines.
-- [x] Register reconciled with shipped changes. Every change accounted for.
-- [x] Experimental/superseded code clearly distinguished from shipped code.
+## Science and implementation
 
-## Science and Implementation
+- The plots, period totals, physical assumptions and original field comparison retain the [1.2.1 review](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/ed4c4779eb63c1e8ded61b7debd0d4f094f7741d/docs/release-notes/wepp_forest_rs_261219/publication-review.md). The report separates those comparisons from the 1.2.2 file checks. Output identity tests reproducibility. Independent field evaluation remains open.
+- RN-11 describes the full-buffer path, numeric order, final flush and temporary storage. The buffer count rounds up the single-element observation budget. The observed disk peaks are samples. The [measurements](../../work-packages/20261218_hillslope_batch_performance/measurements.csv) support the two speedup ratios and account for higher memory use on the longer history.
+- The [qualification record](../../work-packages/20261218_release_122/package.md) identifies versions, commands, external test skips and the exact comparison criteria. Each benchmark inventory must match the original paths and hashes. Version and executable checks distinguish the reissue from 1.2.1 despite the shared filenames.
 
-Codex checked the separate effects of delivery timing and R3, the reach 910 sensitivity, the held-out plot selection and the distinction between physical water and pass reporting. The checks below describe author verification. The [qualification package](../../work-packages/20261218_release_121/package.md) records measured residuals, downstream scope and skips. The release pair is compared against 1.2.0. The native Forest comparison is limited to the stated routine tests.
+## Disclosure review
 
-- [x] Legacy and revised science/algorithms described in adequate detail.
-- [x] Units, area bases, time origins, assumptions and limits are explicit.
-- [x] Numerical and shared-state behavior checked against the implementation.
-- [x] Cross-domain consumers and untested consequences identified.
-- [x] Targeted and ordinary-event results, failures and limitations retained.
-- [x] Acceptance standard and decision owner are stated without invented gates.
+The new numerical table uses aggregate elapsed times, disk samples and file counts from the public performance study. The storage equation derives from the shipped buffer bound. No new field records, private decks, raw logs, external graphics or legacy code excerpts accompany this revision. The five figures and source tables are unchanged. The existing disclosure record applies to those assets. The manifest uses public links and executable hashes.
 
-## Disclosure Review
+Gitleaks 8.30.1 reported no matches for the 598 commits reachable from the source, the clean export or the downloaded native artifacts with archive depth three. The distribution review covered the new dependency notices and the changed files. These checks do not determine rights or institutional approval. WEPPpy handoff, deployment and any DOI registration remain separate.
 
-The report uses original explanations, diagrams and aggregate results. The [USDA record metadata](https://api.figshare.com/v2/articles/24852309) identifies the simulator data as U.S. Public Domain. The report cites the dataset and the hydraulic reference. It includes no third-party figures or raw field records.
+## Document and artifact checks
 
-- [x] Listings have origin, authorship and shipped/illustrative status.
-- [x] Our original code is distinguished from modified legacy expressions.
-- [x] No unauthorized raw legacy code, mixed-origin diffs or source attachments.
-- [x] All third-party figures/text/data have an identified publication basis.
-- [x] PDF metadata, images, links and attachments contain no unapproved material.
-- [x] No unsupported claim of NSERL permission, authorship or endorsement.
+The draft uses the unchanged canonical layout. Compared the title, contents and body with 1.1.1 revision 1.1. Inspected the pages, equations, units, table headings, extracted commands, links and bookmarks. Verified the package version and the source, behavior and previous report baselines. The [input list](inputs.sha256) covers the TeX, figures, scripts, change register and numerical summaries. The [PDF list](SHA256SUMS) includes the earlier editions.
 
-| Item or listing | Origin/author | Production relationship | Publication basis | Reviewer/date | Decision |
-| --- | --- | --- | --- | --- | --- |
-| Figures 1 and 5 | Codex drawings using Linux release replays | Computed storm means and annual outlet loads | Original summaries, no raw input decks | Codex, 2026-12-19 | Included in approved report |
-| Figures 2–4 | Codex drawings using the documented stress law, grade study and analytical pulse | One model equation and two sensitivity tests | Original diagrams and aggregate results | Codex, 2026-12-19 | Included in approved report |
-| Plot error table | Derived from the USDA simulator records through the documented wet-plot analysis | Diagnostic only | [USDA simulator observations](https://doi.org/10.15482/USDA.ADC/1358583), U.S. Public Domain | Codex, 2026-12-19 | Included in approved report |
-| Shell commands in Appendix B | Codex example using the shipped CLI | Demonstrates invocation only | Original commands, no legacy source | Codex, 2026-12-19 | Included in approved report |
-
-## Document and Artifact Checks
-
-- [x] All prompts, placeholders and unsupported references resolved.
-- [x] Clean two-pass build, no missing references or unresolved overflow.
-- [x] Rendered pages, extracted text, figures, equations and navigation checked.
-- [x] Approved TeX/assets frozen. Hashes and document revision recorded.
-- [x] Public manifest reviewed separately from this internal record.
-- [ ] WEPPpy handoff and public download checks remain outside this approval.
-
-## Frozen Authoring Inputs
-
-The [input inventory](inputs.sha256) covers the approved TeX files, five figures, numerical summaries and supporting scripts. The draft sources and their original inventory remain in `3dbfdae`. The [PDF digests](SHA256SUMS) identify both documents. The [public manifest](publication-manifest.json) identifies the approved edition and preserves the six tested executable digests.
-
-A clean build reproduced the approved PDF byte for byte. Both editions have 19 pages, identical bookmarks and identical external links. The extracted text differs only in revision and approval wording. Above the status footer, rendered changes occur only on pages 1, 16 and 18. No files are embedded.
-
-| Document | SHA-256 | Disposition |
-| --- | --- | --- |
-| [Draft 0.1](wepp_forest_rs_261219_release-notes-r0.1-draft.pdf) | `1d3844bd2d5318d71b1025eb1d5408c7653d0d68138627e8bfc5525c6d4ab94a` | Reviewed and preserved |
-| [Revision 1.0](wepp_forest_rs_261219_release-notes-r1.0.pdf) | `a57068bb3eb02a3cf0b5eeec5c698e5aee765316311c59f661cf7d9829f639f8` | Approved release notes |
+The final report has SHA-256 `63f86c340988f4feb377ef627500a9526e7ffb74d645434205c91aeb5d04eefb`. Both draft and issued PDFs have 20 US Letter pages, the same eleven bookmarks, the same external links and no attachments. The extracted text differs only in status and revision. Two clean builds reproduced the issued bytes. All source inputs passed the Git clean-filter byte check. Release-note lint passed for the full collection and the canonical 261219 report.
 
 ## Signoff
 
 | Role | Reviewer | Date (UTC) | Scope and disposition |
 | --- | --- | --- | --- |
-| Scientific checks | OpenAI Codex | 2026-12-19 | Author checks of the process comparisons, field limitations and interpretation |
-| Numerical and software checks | OpenAI Codex | 2026-12-19 | Release replays, mass balances, platform and reader checks |
-| Source and asset checks | OpenAI Codex | 2026-12-19 | Text, citations, figures, metadata, manifest and attachments |
-| Release owner | Roger Lew | 2026-12-19 | Approved draft 0.1 for issue as revision 1.0 |
-| Independent human reviews | Open | — | No separate scientific, software or disclosure signoff recorded |
+| Scientific review | OpenAI Codex | 2026-12-19 | Author checks of baseline separation, simulation claims, units and interpretation |
+| Numerical and software review | OpenAI Codex | 2026-12-19 | Verified the implementation, comparison inventories, platform evidence and storage arithmetic |
+| Disclosure review | OpenAI Codex | 2026-12-19 | Checked the change register, sources, assets, metadata and public links |
+| Release note approval | OpenAI Codex under owner delegation | 2026-12-19 | Approved draft 1.1-draft for issue as revision 1.1 |
+| Independent human review | Open | — | No independent signoff recorded |

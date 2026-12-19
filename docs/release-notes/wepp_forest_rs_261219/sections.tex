@@ -1,9 +1,11 @@
 \section{Release in Brief}
 
-\textbf{Recheck flood peaks and sediment yield before carrying a watershed study forward.}
-A hillside can deliver the same amount of storm runoff in an hour and send much more of it to the stream in the first twenty minutes. A channel can also release sediment left by earlier storms. Version 1.2.1 changes how WEPP-Forest represents both processes. The size and even the direction of the change in sediment yield depend on the watershed.
+\textbf{Long hillslope batches can finish sooner with the same model results.}
+Version 1.2.2 lets workers keep simulating later hills while the writer finishes earlier ones. On a 159-hill, 100-year test with 16 workers, elapsed time fell from 886 to 100 seconds. All 169 output files matched byte for byte. Reserve temporary disk space alongside the results. Check the installed version because both 1.2.1 and 1.2.2 use the same filenames.
 
-\subsection*{What can change in an existing project?}
+\subsection*{Moving from 1.2.0 or earlier}
+
+The changes in runoff timing and channel sediment described below arrived in 1.2.1. Version 1.2.2 keeps those equations. A hillside can send more of the same hourly runoff in the first twenty minutes, and a channel can release sediment left by earlier storms.
 
 The Grand Lake example connects one hillslope to one channel. In a simulated 80 mm storm, the hillslope supplied 3,399 m$^3$ of surface runoff in both versions. The largest ten-minute mean discharge at the watershed outlet more than doubled, from 0.97 to 2.00 m$^3$/s. Over the whole year, outlet volumes agreed to within a liter. A check of annual water yield alone would miss the change.
 
@@ -23,7 +25,7 @@ At Blackwood Creek in California, a seven-year simulation of 325 connected reach
 \clearpage
 \section{Scope and Change Coverage}
 
-The comparison starts with the published 1.2.0 executables. The last issued scientific report covers 1.1.1. In between, 1.2.0 added a rolling five-minute estimate of direct hillslope runoff. We explain it here because it is easy to mistake it for a peak supplied to the channel. Its calculation remains separate in 1.2.1. The earlier report and the evaluation of the five-minute estimate are available together in the references~\cite{previous}.
+Revision 1.1 adds the batch comparison in RN-11. The process studies in RN-01 through RN-09 retain their original versions and inputs from revision 1.0. They compare 1.2.0 with 1.2.1. The rolling five-minute estimate introduced in 1.2.0 remains separate from channel inflow~\cite{previous}.
 
 \begin{table}[H]
 \caption{Guide to the changes since 1.2.0. The evidence labels also identify the source groups in the accompanying change register.}
@@ -42,6 +44,7 @@ RN-07 & Where are model choices and nutrient outputs set? & Run files and budget
 RN-08 & Which hillslopes finished and when is a batch usable? & Failure tests \\
 RN-09 & Which water and sediment totals should be compared? & Paired reports \\
 RN-10 & Which executables and readers were tested? & Native builds \\
+RN-11 & Can later hills keep running without changing results? & File comparisons \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -335,28 +338,66 @@ In the controlled exchange test, holding all 625 earlier passes fixed while swit
 
 \textbf{A separate sensitivity test.} Reach 910 is 30 m long and 5 m wide. Restoring a small positive source grade of 0.0000101352 m/m at both stations replaced an archived zero. With that same restored input in both runs, imposing the hydraulic minimum increased seven-year export from 311.19 to 605.44 metric tons (Figure 3). Closing loose deposits fell from 2,191.56 to 1,843.93 metric tons. The largest daily export change occurred on June 18, 1982, from 2,000 to 7,335 kg. Total water changed by only 12.5 m$^3$. This experiment shows sensitivity to the representation of one reach. It provides no survey evidence for either grade.
 
+\subsection*{Long hillslope batches in 1.2.2}
+
+\textbf{RN-11.} A century of daily results can fill a worker's buffer long before the first hill finishes. In 1.2.1, a later hill then waited for its turn to write, leaving processors idle. In 1.2.2 the worker can save a full buffer in a private compressed file and continue simulating. The writer reads those observations back in numeric hillslope order. No days are skipped or simulated twice. The transfer changes where pending rows wait and leaves the hydrology and sediment equations intact.
+
+\begin{table}[H]
+\caption{Time from launch through publication on Forest with 16 workers. The same input histories ran on each build. Extra disk use is the largest sampled total of temporary data on the revised build, in decimal MB.}
+\centering
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Hills $\times$ years & Earlier (s) & Revised (s) & Extra disk (MB) & Files matched \\
+\midrule
+159 $\times$ 100 & 885.86 & 100.36 & 87.10 & 169 of 169 \\
+17 $\times$ 1,000 & 1,183.77 & 204.72 & 923.99 & 27 of 27 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The timing study compared development builds ed4c477 and 8ca81f8~\cite{batch}. We compared every relative path and SHA-256 digest, including the passes and consolidated tables. A separate run of the 1.2.2 Linux executable reproduced both inventories. These checks test preservation of the computed histories. They give no new evidence about agreement with field measurements.
+
+Dividing the earlier times by the revised times gives speedups of 8.83 and 5.78, respectively. The longer histories increased peak resident memory from 2,248 to 2,510 MiB. Results depend on processor availability, the number of elements and storage speed. The observed disk use can be exceeded.
+
 \section{Compatibility and Operational Guidance}
 
 \textbf{Keep a complete baseline.} Save the executable pair and metadata, original commands and settings, run files, referenced inputs, passes and reports. Use separate directories for each version and treatment. Start before any storms or snow accumulation that can influence the analysis. Preserve the same initial conditions and warm-up period.
 
-Install the two same-target executables and their JSON sidecars together. The hillslope role ends in \texttt{\_hill}. On Windows both names end in \texttt{.exe}. Verify the candidate hashes in the operator summary and check \texttt{capabilities --json}. The same HBP 2.2 format can encode either delivery rule. Regenerate every contributing pass, then rerun the receiving watershed and any summaries. An older project with interval sediment enabled selects R3 automatically.
+Install the two same-target executables and their JSON sidecars together. The hillslope role ends in \texttt{\_hill}. On Windows both names end in \texttt{.exe}. Check \texttt{-{}-version} for 1.2.2. Verify the executable hashes in the operator summary and check \texttt{capabilities -{}-json}. The same HBP 2.2 format can encode either delivery rule. Regenerate every contributing pass, then rerun the receiving watershed and any summaries. An older project with interval sediment enabled selects R3 automatically.
+
+\subsection*{How much working space does a batch need?}
+
+Plan for the final passes and tables, plus temporary data from workers that finish buffers ahead of the writer. In the 1,000-year test, the products occupied 2.08 GB. Adding the sampled 0.92 GB of temporary files gives about 3 GB as a starting estimate for that case. The two quantities can peak at different times. Keep additional space available for diagnostics, filesystem overhead and variation between runs.
+
+The limit applies to observations per worker. For one element without chemistry, allow up to six daily rows per day, 1,001 water years and five particle classes. Rounding up to whole buffers gives
+\[
+ \left\lceil \frac{1{,}000\times366\times6+1{,}001+5}{16{,}384} \right\rceil=135.
+\]
+This is a storage allowance. The simulated calendar still uses actual year lengths. More elements or optional chemistry can fill the allowance sooner.
+
+\subsection*{How can a supervisor recognize progress?}
+
+Simulation can advance while the count of rows accepted by the writer stays fixed. Compare day counts for each hill separately. Check the earliest unfinished hill when later workers wait. Their progress alone cannot establish that the earlier hill is advancing.
+
+A worker can finish its calculation before the combined results are available. After interruption, preserve the logs and inspect the temporary directory. Files from an incomplete publication can have the expected names. Confirm the process has stopped before cleaning up files that belong to that run. Repeat the complete selection in a fresh directory.
 
 \clearpage
-\subsection*{Moving a run to 1.2.1}
+\subsection*{Moving a run to 1.2.2}
 
 \begin{enumerate}
 \item \textbf{Move choices into version 1 TOML controls.} Put the numeric ID in \texttt{hillslope\_id} and the requested binary filename in \texttt{outputs.pass}. For watershed overrides use \path{routing.sediment_mode} and \path{routing.source_sampling}. Put report format in \texttt{outputs.format}. Obsolete scientific command options fail. The default interval exchange requires no new setting.
 \item \textbf{Confirm chemistry explicitly.} In each participating hillslope add a \texttt{[water\_quality]} table with \texttt{config = "p1.wq"} or the intended manifest path. The former \texttt{WEPP\_WQ\_CONFIG} variable has no effect. Set measures and optional detail levels in the manifest's \texttt{[outputs]}. Compare expected hills, dates and species before relying on a total.
-\item \textbf{Run one batch per output directory.} List the controls after the destination, then optional \texttt{--threads} (1 to 16) and \texttt{--progress-json}. Drain both output streams. Require exit zero and, when requested, a successful final summary with \texttt{published} true and all selected hills successful. A successful individual hill is insufficient. Keep any diagnostic files on failure and use fresh destinations for a retry.
+\item \textbf{Allow space for temporary files.} Each worker can save up to 135 buffers of 16,384 observations in the staging directory. The byte count depends on row content and compression. At the limit a worker waits. Reduce the worker count when storage or memory is tight.
+\item \textbf{Run one batch per output directory.} List the controls after the destination, then optional \texttt{-{}-threads} (1 to 16) and \texttt{-{}-progress-json}. Drain both output streams. Require exit zero and, when requested, a successful final summary with \texttt{published} true and all selected hills successful. A successful individual hill is insufficient. Keep any diagnostic files on failure and use fresh destinations for a retry.
 \item \textbf{Select the summary.} Annual physical water accompanies the hillslope tables. To include daily TotalWatSed3 in the batch, set \texttt{outputs.totalwatsed3} true on every hill. Alternatively run the standalone command after the batch. Retain the original source tables and their receipt together. A subset changes the area and requires the matching list of hills.
-\item \textbf{Compare before adopting.} Check a small event, a large storm, a dry period and the full record. Inspect both outlet export and final bed storage. For rollback, restore the complete 1.2.0 pair, original launcher settings and matching data, or regenerate from the original inputs with that pair.
+\item \textbf{Compare before adopting.} Check a small event, a large storm, a dry period and the full record. Inspect both outlet export and final bed storage. For rollback, restore both 1.2.1 roles with their sidecars and matching data. To recover the earlier storm behavior, use the complete 1.2.0 setup.
 \end{enumerate}
 
 \section{Limitations and Decisions}
 
 The release owner decides whether these changes are suitable for the intended applications. No universal numerical tolerance was imposed on the difference between model versions. Agreement among platforms, balanced sediment accounts and controlled process tests support repeatability. Accurate design floods require synchronized rain and discharge records at the intended spatial and temporal scales. Bed surveys and sediment source measurements would help evaluate R3. The model does not evolve channel geometry or resolve backwater from a downstream hydraulic control.
 
-The native Forest deposition issue remains separate. External launchers and worker recovery still need testing in the intended environment. The owner approved these release notes. Binary publication and deployment remain separate decisions.
+The native Forest deposition issue remains separate. External launchers and worker recovery still need testing in the intended environment. Report approval, binary publication and deployment are separate decisions.
 
 \clearpage
 \appendix
@@ -388,9 +429,9 @@ Sediment & One dry metric ton equals 1,000 kg. In \texttt{bed\_storage.csv} use 
 \clearpage
 \section{Implementation Traceability and Reproduction}
 
-\textbf{RN-10.} Rust 1.92.0 built the candidate for Linux x86-64, Windows x86-64 and Apple Silicon. The dated identifier is \ReleaseTag. The model source is \path{5caef8c1a6fa13eed8de04fd29de578a890eb79a}. The 1.2.0 baseline is \path{f6724597f9b819397e547bc5b5dbc696094f56ca}. The accompanying operator summary and manifest identify the executable hashes.
+\textbf{RN-10.} Rust 1.92.0 built 1.2.2 for Linux x86-64, Windows x86-64 and Apple Silicon. The dated identifier is \ReleaseTag. The Git tag is \path{wepp_forest_rs_261219-1.2.2}. The model source is \path{a6e5f514ef63502ba711d154a00c0fca5aede3aa}. The 1.2.1 baseline is \path{5caef8c1a6fa13eed8de04fd29de578a890eb79a}. The 1.2.0 baseline is \path{f6724597f9b819397e547bc5b5dbc696094f56ca}. The accompanying operator summary and manifest identify the executable hashes.
 
-After extraction each platform ran both roles. The 1,095 hillslope records and 365 daily watershed records agreed on all compared values. Each target passed 587 Rust tests. Four tests per target require separate agricultural and drainage archives. The workflow also checked packaging without publishing \cite{build}.
+After extraction each platform ran both roles. The 1,095 hillslope records and 365 daily watershed records agreed on all compared values. Each target passed 588 Rust tests. Four tests per target require separate agricultural and drainage archives. The workflow also checked packaging without publishing \cite{build}.
 
 \subsection*{Reproduce the public storm}
 
@@ -409,4 +450,4 @@ For RN-05 and RN-06 see the wave and matched segment experiments \cite{grid,repa
 
 \section{Document Provenance}
 
-Revision 1.0 is the first approved report for 1.2.1. OpenAI Codex prepared the text, calculations and original figures from project records and the stated comparisons for review by Roger Lew. On December 19, 2026 UTC, the release owner approved draft 0.1. Independent reviews remain open. This report conveys no institutional endorsement and makes no correction to an issued report.
+Revision 1.1 documents the 1.2.2 performance change and retains the process studies and figures from revision 1.0. OpenAI Codex prepared the comparisons, text and figures and checked this edition. The owner delegated release note approval to Codex. The review record identifies the decision and the exact files. No independent human review or institutional endorsement is implied.
