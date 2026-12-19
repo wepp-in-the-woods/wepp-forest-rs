@@ -5,7 +5,7 @@
 | Stage | Status | Exit evidence |
 | --- | --- | --- |
 | 00 — Design | Scaffolded | [Contract](../../requirements/hbp-read-ahead.md), [sizing probe](annual.rs) and [annual data](annual.csv) |
-| 01 — Feasibility | Next | Minimum bytes, repeated reads, decompression cost and successful sub-year budget on storm inputs |
+| 01 — Feasibility | Next | 512 MiB floor, annual sizing, early rejection and successful retry with the reported budget |
 | 02 — Reader | Pending 01 | Bounded validation and read-ahead, immutable views, cancellation and one-worker progress |
 | 03 — Integration | Pending 02 | Production watershed command, budget parsing, caller and guide updates, zero pass scratch |
 | 04 — Qualification | Pending 03 | [Workload matrix](package.md#qualification-matrix), measured default, exact outputs and operator guidance |

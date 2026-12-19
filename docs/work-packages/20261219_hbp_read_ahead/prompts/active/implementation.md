@@ -5,8 +5,8 @@
 Run watersheds from the original hillslope binary pass (HBP) files on
 local disk or NFS, with no temporary pass files. A larger allowance should
 let the reader retain several years of original compressed data and overlap
-future reads with today's routing. The operator should be able to reduce
-that allowance without changing scientific output. Remain on
+future reads with today's routing. All admitted budgets must
+produce identical scientific output. Remain on
 `investigate/extensional-routing` in the Rust repository.
 
 This is the active execution plan for the [work package](../../package.md).
@@ -17,7 +17,7 @@ the rebuilt production executable and generated-output evidence in stage 04.
 ## Progress
 
 - [x] 2026-12-19 — 00. Document the contract and verify all 46 years of the manual inventory against the archive.
-- [ ] 01. Establish the minimum working set and select a strategy for budgets below one year.
+- [ ] 01. Size one full compressed year plus working space and test admission.
 - [ ] 02. Build and test a bounded reader using the existing input contract.
 - [ ] 03. Connect the reader to watershed routing and expose the operational budget.
 - [ ] 04. Qualify generated products, memory use and storage performance.
@@ -36,8 +36,12 @@ On 19 December 2026 the operator selected original compressed annual blocks
 with variable look-ahead and a second buffer for asynchronous extraction.
 Local cache management and temporary NFS traffic ruled out a second disk
 representation. Keep the original reader's acceptance criteria and routing
-arithmetic. The proposed flag and 512 MiB trial value require measurements
-before becoming a supported default.
+arithmetic.
+
+On 19 December 2026 the operator set 512 MiB as the minimum pass budget.
+Reject workloads that cannot fit one complete compressed year and working
+space. This avoids a separate sub-year reader for undersized machines.
+The default remains subject to qualification at or above the floor.
 
 ## Context and interfaces
 
@@ -56,7 +60,7 @@ the lifetime of `HillView` in `src/pass_day.rs` through the last daily reader.
 
 ## Plan of work
 
-### 01. Prove the constrained case first
+### 01. Size the reader and check admission
 
 Reproduce the [annual inventory](../../package.md#reproduce-the-measurements).
 Measure peak decoded bytes per day, metadata, retained decoder state and
@@ -67,16 +71,15 @@ flow, particle loads and channel depths. Include two consecutive dates
 when all hills supply runoff. Verify the generator's calendar, receiving
 slots and daily class totals independently before timing the reader.
 
-Model complete annual reads with several years resident. Force one year,
-less than one year, and the smallest viable date by reducing the allowance.
-For the constrained case compare a bounded number of decoders and repeated
-prefix inflation with retaining enough decoder state to continue across
-windows. Group hills to reconstruct complete dates. Record peak bytes,
-file opens, compressed bytes read, repeated inflation, NFS waits and time
-to first usable day. Show how validation can finish before routing without
-retaining all directories. Record the smallest successful allowance and
-the cost of a full validation scan. Treat a failure to complete the large
-case as an open design issue. Never substitute a disk spill.
+Compute the maximum simultaneous demand across validation and routing
+using the [admission rule](../../../../requirements/hbp-read-ahead.md#admission-before-routing).
+Test a deck where the largest year comes last. For a requirement above
+512 MiB, verify rejection one MiB below it before any date or report,
+then success at the stated requirement. Run the 50,000-hill case on a
+suitably provisioned host. Record the required pass allowance and actual
+peak RSS. Compare one year resident, several years and the whole history
+where practical. Count opens, bytes read, decompression time, NFS waits
+and time to first usable day.
 
 ### 02. Implement the reader in isolation
 
@@ -99,7 +102,7 @@ peak reservations, read ranges and outstanding views in the manual probe.
 ### 03. Wire the production watershed command
 
 Parse the operational budget beside `--threads` in `src/main.rs`. Test
-omission, malformed and duplicate values, unit conversion overflow,
+omission, 511/512/513 MiB, malformed and duplicate values, overflow,
 irrelevant inherited environment and unsupported commands. Pass the
 budget into the reader at `PassStore::open`. Keep the day boundary and
 the channel scheduler unchanged. Remove production pass scratch once the
@@ -139,7 +142,9 @@ After integration run the following from the same checkout.
     hashes="$PWD/docs/work-packages/20261219_extensional_routing/full-archive.sha256"
 
 For the Forest replay, use the original read-only inputs and new private
-destinations. The candidate command below applies after stage 03.
+destinations. After stage 03 start with the floor. If preflight reports a
+larger requirement, retain the rejection and repeat in a fresh destination
+with the indicated pass budget for the output comparison.
 
     out=$(mktemp -d /wc1/benchmarks/hbp-read-ahead.XXXXXXXX)
     cd /wc1/runs/ex/extensional-deepness/wepp/runs
@@ -149,7 +154,7 @@ destinations. The candidate command below applies after stage 03.
     cmp "$out/control.err" "$out/test.err"
     (cd "$out/test/interchange" && sha256sum -c "$hashes")
 
-Both commands must exit successfully, both comparisons must be silent,
+Both admitted runs must exit successfully, both comparisons must be silent,
 and all 13 Parquet files and the manifest must pass. Compare inlet operands
 bitwise and inspect source and class balances, remaining substrate and
 storm carryover on focused cases. Repeat with one and multiple workers
@@ -170,10 +175,13 @@ contract fails. The saved control remains available for comparison.
 ## Outcomes and retrospective
 
 The sizing study establishes the block granularity and storm risk.
-The default, minimum viable budget, whole-process memory at scale and
+The default, deck-specific requirements, whole-process memory at scale and
 runtime benefits remain open. Keep this plan and the [tracker](../../tracker.md)
 current as measurements arrive.
 
 Initial plan, 19 December 2026. Created to distinguish a measured design
 from an integrated reader and to carry the constrained-memory case through
 qualification.
+
+Revision, 19 December 2026. Set the 512 MiB floor and replace sub-year
+streaming experiments with early rejection and larger-budget retry tests.

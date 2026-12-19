@@ -4,10 +4,10 @@
 
 [Specification](../../requirements/hbp-read-ahead.md) · [Implementation plan](prompts/active/implementation.md) · [Tracker](tracker.md) · [Annual measurements](annual.csv)
 
-**Next action** — Measure the minimum working set for a synchronized storm
-and compare annual read strategies on local disk and NFS. Start with
-1,000 hillslopes and check 50,000 before choosing the default. This package
-contains a sizing probe and requirements. The production reader is unchanged.
+**Next action** — Verify [admission before routing](../../requirements/hbp-read-ahead.md#admission-before-routing)
+at the 512 MiB floor on nominal inputs. For the large case measure the
+required budget and test rejection followed by a successful larger retry.
+The production reader is unchanged.
 
 ## Why this work
 
@@ -49,7 +49,8 @@ daily directory entry at 50,000 hills for 46 years would itself take
 The busiest day had 1,446 hills with surface events against a mean of
 17.7. A synchronized storm on 50,000 hills needs 329.6 MiB for just one
 date of 144 × 6 binary64 arrivals. Two such dates exceed the proposed
-512 MiB allowance. Test a single ready date with prefetch suspended.
+512 MiB minimum. Even the projected compressed year alone exceeds it.
+Measure the actual requirement on the generated deck before routing.
 
 On 19 December 2026 all 46 annual EVENT counts and daily maxima matched
 the archived `H.pass.parquet` grouped by year and Julian day. An independent
@@ -77,10 +78,10 @@ is a manual inventory tool and uses the full current parser one hill at a time.
 
 | Case | Exercise | Evidence needed |
 | --- | --- | --- |
-| Nominal, 1–1,000 hills | Short connected case, 1,000-hill multi-year case and independent catchments with contrasting event densities | Startup, total wall time and memory against the same input on local and NFS storage |
+| Nominal, 1–1,000 hills | Short connected case, 1,000-hill multi-year case and independent catchments with contrasting event densities | Test 512 MiB on representative decks. Compare startup, wall time and memory on local storage and NFS |
 | Medium, 1,740 hills and 723 channels | Original 46-year archive with 1 and multiple years resident, then all compressed blocks resident | Exact [archive hashes](../20261219_extensional_routing/full-archive.sha256), terminal stocks, read counts and peak bytes |
-| Extreme, 50,000 hills and 20,000 channels | Heterogeneous multi-year 2.2 inputs, synchronized wet dates, dry years and distinct reach depths | Successful bounded run below one compressed year, minimum demonstrated budget and full-process memory |
-| Failure and recovery | Truncated or changed input, bad checksum, slow reader, cancellation, too little memory, retry | Deterministic errors, clean shutdown, preserved prior outputs and no pass scratch |
+| Extreme, 50,000 hills and 20,000 channels | Heterogeneous multi-year 2.2 inputs, synchronized wet dates, dry years and distinct reach depths | Early rejection at an insufficient budget, exact outputs at a sufficient budget and measured peak RSS |
+| Failure and recovery | Truncated or changed input, bad checksum, slow reader, cancellation, 511/512/513 MiB, a larger late year and retry | Deterministic errors, clean shutdown, preserved prior outputs and no pass scratch |
 
 Run manual storage trials with constrained RAM on local disk, ample RAM on
 slow storage, and NFS for both inputs and outputs. Include a representative

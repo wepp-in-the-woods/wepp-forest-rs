@@ -66,13 +66,14 @@ wake blocked producers and consumers, join workers and release reservations.
 
 ## Memory contract
 
-Proposed operational argument for `watershed` only, `--pass-memory-mib N`,
-where one MiB is 1,048,576 bytes. **512 MiB is a trial default** pending the
+**512 MiB is the minimum accepted pass budget.** The proposed watershed
+option `--pass-memory-mib N` accepts one integer of at least 512. Reject
+smaller values, duplicates, invalid syntax and byte conversion overflow
+before opening passes. One MiB is 1,048,576 bytes. Start default trials
+at 512 MiB and select the default from the
 [qualification matrix](../work-packages/20261219_hbp_read_ahead/package.md#qualification-matrix).
-Accept one positive integer with checked byte conversion. Reject duplicates,
-zero, malformed values and overflow. Keep scientific TOML and the environment
-free of alternative settings. Record the effective budget and peak use in
-opt-in diagnostics without changing ordinary output.
+Keep scientific TOML and the environment free of alternative settings.
+Record effective budget and peak use in opt-in diagnostics.
 
 Charge live allocation capacities to one per-process pass budget. Include
 retained metadata and indices, queued and in-flight reads, compressed bytes,
@@ -83,23 +84,29 @@ or event frequency to bound them. Track whole-process peak RSS separately
 because channel state, climate, report writers, stacks and allocator overhead
 also consume memory.
 
-### When a year exceeds the budget
+### Admission before routing
 
-Reduce look-ahead first. If a single watershed year still cannot fit, use
-bounded groups of hillslopes from the original files to assemble the same
-chronological views. Preserve the full set of hills needed for a routing
-date. A zlib stream cannot restart at an arbitrary day offset. Measure
-retaining decoder state versus rereading and inflating a prefix. Include
-per-hill decoder memory, directory reads and any repeated work in the
-comparison. A full year of decoded payloads must never be a prerequisite.
+For HBP 2.x, require room for **one complete compressed watershed year**
+plus the working space needed to decode and route its dates. Check every
+year during input validation, including a largest year late in the run.
+Use validated block sizes and the required concurrent allocations for
+each year. Account for peak validation memory separately. Use the greater
+of the validation peak and the largest annual requirement, rounded up to
+whole MiB with a floor of 512 MiB. Apply the same budget floor to legacy
+inputs using their own record layout.
 
-Reserve room for forward progress before scheduling speculative work.
-Shrink decoded windows down to a single date as necessary. If even the
-minimum working set cannot fit, fail with the requested budget, required
-bytes or a defensible lower bound, and the limiting item. Do not silently
-increase memory, write scratch or wait indefinitely. A controlled rejection
-of an undersized budget does not qualify the extreme workload. Demonstrate
-a successful run and report its measured budget.
+If the budget fits, use spare capacity for extra years and decoded dates.
+If it falls short, stop before routing or creating reports. Identify the
+configured and required pass MiB, the limiting year or validation stage,
+and the flag to use on a machine with sufficient memory. Label a conservative
+estimate as such. Allow a retry with a larger budget. Never silently
+raise the limit or spill to disk.
+
+A 50,000-hillslope run can legitimately require several GiB. Use the
+input sizes to decide admission. Avoid a separate low-memory algorithm
+that repeatedly inflates annual prefixes or stitches a year together from
+subsets of hillslopes. Those paths add I/O and validation complexity to
+support a machine that cannot hold the chosen read unit.
 
 ## Integrity and reproducibility
 
