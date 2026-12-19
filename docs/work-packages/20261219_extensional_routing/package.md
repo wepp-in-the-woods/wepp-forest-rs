@@ -15,9 +15,10 @@ exchanges over five particle classes.
 | Native replay, whole-reach scheduling and shared inputs | 27m05.87s | 7.61 | 1,649 |
 | Native replay, six-hour blocks in waves | 16m56.50s | 9.95 | 1,616 |
 | Native replay, combined dependency graph | 13m01.99s | 11.00 | 1,601 |
-| Native replay, exact flow reuse, balance checks and eight blocks | **9m39.54s** | **10.78** | **1,614** |
+| Native replay, exact flow reuse, balance checks and eight blocks | 9m39.54s | 10.78 | 1,614 |
+| Native replay, compact bed sediment and independent mass checks | **8m42.35s** | **10.51** | **1,639** |
 
-All four native runs used the original 46-year inputs and private output on the same network filesystem. The six-hour wave scheduler reduced native elapsed time by 37.5% against the whole-reach revision. The eight-block build saved 25.9% against the four-block dependency graph. The archived RQ time includes wrapper verification and publication. All 13 routed Parquet files from all four replays matched the original production generation by SHA-256. The manifest matched byte for byte. All four native runs emitted identical 716,694 bytes of terminal stock diagnostics (SHA-256 `33932fc41c09ef6284247dc33c8b8a8c27088a88c993bcb66f5cbb2d25938781`).
+All five native runs used the original 46-year inputs and private output on the same network filesystem. The six-hour wave scheduler reduced native elapsed time by 37.5% against the whole-reach revision. The eight-block build saved 25.9% against the four-block dependency graph. The archived RQ time includes wrapper verification and publication. All 13 routed Parquet files from all five replays matched the original production generation by SHA-256. The manifest matched byte for byte. All five native runs emitted identical 716,694 bytes of terminal stock diagnostics (SHA-256 `33932fc41c09ef6284247dc33c8b8a8c27088a88c993bcb66f5cbb2d25938781`).
 
 The first wave-scheduler binary and independent branch rebuild were identical (SHA-256 `fd2a6fcc1ae9e7674b9e0c1f115965be107eb91c83695e8da07535e32fee1978`). Workspace tests passed (595 Rust tests, four ignored, 44 Python tests). The pollutant confluence also produced identical particulate and outlet tables at one and three workers. The performance runs were on a shared dual-socket Intel Xeon E5-2697 v2 host. The branch is local to this investigation.
 
@@ -300,3 +301,46 @@ A fresh 1980 cycle profile of the timed executable (18,057 samples, none lost) p
 3. For hydraulic preparation, measure repeated exact discharges across day boundaries and check all changing inputs, including the bed, before considering longer-lived reuse. The previous vector math experiment does not guarantee identical results on other platforms.
 
 No further profiling is needed to choose between the tested changes for this deck. Check a different network shape and the real RQ workflow before making a general performance claim.
+
+## Fourth pass on R3 sediment exchange
+
+### Progress
+
+- [x] Measure both updates of the 600-second interval on the 1980 control at `757a962`.
+- [x] Separate bed representation from mass validation and test capacity and allocation alternatives.
+- [x] Compare the new binary with the control with all optional sediment reports enabled.
+- [x] Verify the full native 46-year replay and profile the selected implementation.
+
+### Surprises and discoveries
+
+A [separate sampling probe](trials/README.md#r3-exchange) recorded 250,000 wet intervals at the last paired snapshot. The first update splits incoming mass, and the second consumes its exact remainder. Both spent the most time in the class loop after capacity calculation. These are approximate mean nanoseconds per sample, including timing overhead.
+
+| Work on the five classes | First update | Second update |
+| --- | ---: | ---: |
+| Split and prepare direct and held masses | 78 | 62 |
+| Allocate pickup and fresh erosion | 171 | 141 |
+| Flux calculation | 63 | 59 |
+| Transport capacity | 90 | 83 |
+| Release, capacity split, checks and ledger | 341 | 307 |
+
+Only 50 of 2.5 million sampled class updates had an outgoing fraction below one. Bypassing the unrestricted split did little for user time and increased branch misses. Reusing inverse denominators and forcing inlining added solver complexity with overlapping elapsed ranges. Keep the original capacity path and allocation arithmetic.
+
+### Decision log
+
+1. The bed has only two nonzero components, stored hillslope and stored channel mass. Use a two-double Stored record for opening and closing bed, deposits and releases. This reduces each from 40 to 16 bytes. Keep all five fields in moving and suspended loads. The lateral field is a subset of first-pass hillslope mass. Only the stored components increase when a bed release joins the moving load.
+2. Evaluate independent component checks with Boolean AND and ordered bounds. For binary64, zero through the largest finite value includes signed zero and excludes negatives, NaN and infinities. LLVM emitted 28 packed double comparisons (`cmplepd`) in Inventory::exchange versus zero in the control with the same release options. The function's machine code shrank from 8,247 to 6,232 bytes. These counts are from the Forest x86-64 build. No unsafe Rust, CPU-specific build flags or new runtime settings were needed.
+3. Preserve the two chronological updates, pickup limits, finite reserve, class and origin balances, and commit only after all checks pass. No changes to hydrology, hydraulic caching, the scheduler, scratch storage or report formats.
+
+### Outcomes and retrospective
+
+The [main eight trials](trials/exchange.csv) used the staged 1980 deck and 16 workers. Compact storage alone reduced user time from 131.48–133.35 to 124.43–124.87 seconds. Independent checks brought it to 114.29–115.27 seconds. Wall time fell from 11.36–11.81 to 10.32–10.37 seconds. Instructions fell from about 609 to 491 billion. The integrated build repeated in 10.90 seconds, with 116.76 user seconds.
+
+The workspace suite passed 600 Rust tests with four ignored. All 44 Python tests passed. New cases cover both source masses, lateral input, split conservation, signed zero, subnormal values, the largest finite mass, infinities and NaN. The separate 1980 comparison reproduced all 366 daily budget rows, 3,660 class storage rows and 52,704 outlet intervals byte for byte. All selected outlet closing masses in the storage report matched the default terminal diagnostics.
+
+All six Grand Lake storm fixtures (balanced and chain, 3, 31 and 127 reaches) reproduced every interchange file and terminal diagnostic of the earlier combined scheduler at both one and 16 workers.
+
+The complete 16-worker native replay took **522.35 seconds**, saving 57.19 seconds (9.9%) against the 579.54-second control. User plus system CPU fell 12.1% to 5,490.23 seconds (5,414.28 user, 75.95 system). Whole-process mean CPU use was 10.51 cores. Peak RSS rose from 1,652,356 to 1,678,292 KiB despite the smaller records. Timings are single executions on shared Forest with other builds and tests overlapping part of this run. The output directory `exchange/interchange` on the same network volume contained exactly the archived 13 Parquet tables and manifest. All hashes and the 716,694 terminal diagnostic bytes matched. This measurement covers the native executable only.
+
+The replay binary in `exchange/candidate` had SHA-256 `cefd6e7edd2d8a7bec3e045d413c7c179294293bfa4a346c836cd0d54402fe55`. The final build at `b350bf2` includes scoped Clippy expectations for explicit non-short-circuit bounds. The range helper also emitted packed comparisons but changed instruction selection. Both the timed and final binaries have identical loaded content outside the build ID and section-table offset. Their .text SHA-256 is `518bbae3372f68263ba6a59981855372c861087ad645991c5e4d1c8515e1f04d`.
+
+A fresh 1980 profile recorded R3 exchange on stacks representing 23.68% of sampled user cycles, down from 31.96%. Hydraulic preparation now accounts for 31.67%, and normal depth across callers accounts for 17.34%. These inclusive shares overlap. For a subsequent CPU experiment, measure repeat discharges and changing hydraulic inputs across days before extending reuse. Keep the network scratch comparison separate from CPU changes.

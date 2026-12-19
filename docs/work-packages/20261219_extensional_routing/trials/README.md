@@ -67,3 +67,19 @@ Use `02dab79` for base. For inline, add `#[inline(always)]` to Exchange::check i
 The assist events are specific to this processor. For cycle sampling, use `perf record -F 131 -e cycles:u --call-graph dwarf,8192` on a separate pilot. For inclusive shares, sum sample periods once for each stack containing a given routine. For self shares, use `perf report --stdio --no-children -g none`.
 
 For the eight-block audit, apply task-trace.patch to this revision in a separate checkout. Follow the trace procedure above with `--blocks 8` on topology.py. The default of four keeps the earlier control reproducible. To bound the schedule at measured costs, collect the start and end of each task as in the occupancy trace. In topological order add each duration to the largest accumulated cost of its direct predecessors, using zero for a headwater. The largest result is that day's dependency span. Compare it with total task duration divided by 16, then sum the daily maxima.
+
+## R3 exchange
+
+[Exchange trials](exchange.csv) use the 1980 pilot from the ten-minute study and the same CPU affinity. Use `cycles:u,instructions:u,branch-misses:u,fp_assist.any:u` in the perf stat recipe. Rows 1–8 form the main comparison in opposite orders. Rows 9–20 explore additional changes and rows 21–25 are spot checks. Some builds and tests ran on other cores. Treat the small differences within each group as indicative. The uninstrumented variants all reproduced the reference interchange directory and stderr.
+
+- **base** uses the timed ten-minute study executable, equivalent to `757a962`.
+- **compact** uses the two-origin storage changes in this revision while retaining the original short-circuit validation of each existing mass component.
+- **valid** adds the new validation expressions. **candidate** is the integrated build with tests and comments.
+- **bypass** adds a branch to valid for unrestricted transport, replacing a split by 1 with a direct transfer and zero rejects. **cold** also moves the zero additions into the capacity-limited arm.
+- **reuse** additionally returns the accepted iteration's inverse denominators from allocate for the subsequent pool split. **inline** also forces allocation inlining.
+- **simple** uses valid with a predicate applied explicitly to each field. **turn** adds inverse reuse to simple. **finalrow** uses simple and assigns closing stocks once after both updates.
+- **shared** uses valid with a common array validation helper. **shareturn** adds inverse reuse. **together** adds both inverse reuse and allocation inlining to shared.
+
+For a separate timing probe at the control, count calls per worker reaching the wet loop. Sample every 127th call, starting a clock at the beginning of each substep. Read elapsed time before and after allocate, before and after for_load and after the class loop. Count classes passing a fraction below 1. Sum the measurements outside the timed region. Record aggregate snapshots every 50,000 samples per substep. This measures the instrumented code including timer reads, counters in the class loop and possible preemption. Use only the uninstrumented runs for elapsed comparisons.
+
+For the optional report comparison, copy the pilot TOML alongside the original, append the [three sediment report names](../../../usersum/channel-parameterization.md#measure-depletion-and-export-separately) and run both binaries into empty private output directories. Compare all three CSVs, the entire interchange directory and stderr with the same report selection. With storage enabled the five final outlet stocks move from stderr into the last day's class rows. Verify the four closing masses per class against the default run.
