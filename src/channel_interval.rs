@@ -2,7 +2,7 @@
 //! Consume accepted MC4 water once. Mixed suspended load follows accepted water.
 use super::*;
 #[path = "channel_storage.rs"]
-mod storage;
+pub(super) mod storage;
 pub(super) use storage::Inventory;
 
 // Keep persistent deposits on the interval path in both output formats.

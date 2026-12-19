@@ -138,9 +138,9 @@ def exercise(folder, stem, ext, evidence):
 
 def available_tag(source_day, directory, version=None):
     """Reserve prior builds' identifiers even when two commits share a date."""
-    # The 1.2.2 performance reissue keeps the installed 261219 role names.
-    # Its GitHub release has a distinct, versioned Git tag.
-    if version == "1.2.2":
+    # The performance and pollutant reissues retain the 261219 role names.
+    # Each has a distinct, versioned Git tag.
+    if version in ("1.2.2", "1.3.0"):
         return "261219"
     day = source_day
     while (directory / f"wepp_forest_rs_{day:%y%m%d}_release_notes.md").exists():

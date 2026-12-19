@@ -33,7 +33,7 @@ or 0.000001 m/m for a nonpositive mean. The input profile stays intact.
 
 The routing minimum extends the flat-channel convention to small positive
 grades. It can increase shear and speed runoff through a genuinely flat
-valley. In a [one-channel sensitivity test](../work-packages/20261218_channel_routing_minimum/package.md)
+valley. In a [one-channel sensitivity test](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261218_channel_routing_minimum/package.md)
 at 0.0000005 m/m, the highest 10-minute mean flow rose from 0.142 to
 1.413 m³/s. Check surveyed low grades and possible backwater before
 interpreting results. The minimum supplies no evidence about actual fall.
@@ -41,7 +41,7 @@ interpreting results. The minimum supplies no evidence about actual fall.
 If surveys support a revised profile, keep junction elevations consistent
 across all branches and check total fall between fixed endpoints. Supply the
 profile through the watershed run file's slope input and replay from day one.
-See the [Blackwood comparisons](../work-packages/20261218_channel_geometry/package.md)
+See the [Blackwood comparisons](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261218_channel_geometry/package.md)
 for the effects on flow and sediment storage.
 
 The channel file keeps the 99.1 format. These two consecutive records from [pw0.chn](../../examples/run-files/pw0.chn) illustrate the field order. Values are specific to the example.
@@ -133,4 +133,4 @@ For calibration, check flood volume, peak and timing first. Then compare annual 
 
 Paired hourly passes select R3 automatically. The `routing.sediment_mode = "hourly"` and `routing.sediment_mode = "runoff"` comparisons also use R3, with different timing of incoming loads. HBP 2.0, Forest SRC3 and `routing.sediment_mode = "daily"` use daily sediment routing. Omit all three tables shown above for daily routing.
 
-This change follows 1.2.0. For an exact comparison with that release's interval solver, use the archived 1.2.0 executable with the same passes and omit `[inputs.r3_response]`. Recheck earlier calibrations when switching versions. The [Blackwood replay](../work-packages/20261217_default_r3/package.md) tests the implementation and illustrates parameter sensitivity. Field measurements would be needed to establish site-specific parameter values.
+This change follows 1.2.0. For an exact comparison with that release's interval solver, use the archived 1.2.0 executable with the same passes and omit `[inputs.r3_response]`. Recheck earlier calibrations when switching versions. The [Blackwood replay](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261217_default_r3/package.md) tests the implementation and illustrates parameter sensitivity. Field measurements would be needed to establish site-specific parameter values.

@@ -1,4 +1,4 @@
-//! HBP 2.0, Forest SRC3 2.1 and the Rust 2.2 extension of openWEPP hourly events.
+//! Daily 2.0, Forest SRC3 2.1 and interval passes with (2.3) or without (2.2) a panel.
 use super::Daily;
 use flate2::{Compression, write::ZlibEncoder};
 use std::io::{self, Write};
@@ -59,6 +59,10 @@ fn crc(b: &[u8]) -> u32 {
     };
     !b.iter()
         .fold(!0u32, |c, &x| TABLE[((c as u8) ^ x) as usize] ^ (c >> 8))
+}
+// Reproduce the pass reader's 10^-9 SI resolution for independent hill reports.
+pub(super) fn pass_value(v: f32) -> f64 {
+    scaled(v.into()) as f64 * QUANTUM
 }
 // PS02 SI depth, volume and gross sediment fields use signed
 // integers with nine decimal places. Hourly arrays remain binary64.
@@ -174,6 +178,20 @@ fn event_kind(surface: bool, slow: bool) -> u8 {
 }
 
 impl Record {
+    // The interval writer rounds water but retains the delivered class kg.
+    // A suppressed surface EVENT carries neither across the pass boundary.
+    pub(super) fn delivered_sediment(&self) -> Result<f64, &'static str> {
+        if scaled(self.flux.surface.into()) == 0 {
+            return Ok(0.);
+        }
+        let rows = self
+            .flux
+            .intervals
+            .as_ref()
+            .ok_or("missing interval arrivals")?;
+        Ok(rows.iter().flat_map(|r| &r[1..]).sum())
+    }
+
     pub(super) fn kind(&self) -> u8 {
         event_kind(
             self.flux.surface > 0.,
@@ -371,6 +389,7 @@ impl Writer {
         nofe: u16,
         area: f32,
         diam: [f64; 5],
+        panel: &[crate::runfile::Constituent],
     ) -> io::Result<()> {
         let [surface, lateral, tile, base] = self.omitted_m3;
         if self.omitted_m3.iter().any(|&v| v > 0.) {
@@ -381,14 +400,21 @@ impl Writer {
         }
         let years = self.blocks.len() as u32;
         let mut b = b"WFPHBP01".to_vec();
-        put!(b, 2u16, self.minor, 1u8, 0u32);
+        use openwepp_input_contract::parsers::hbp::{POLLUTANT_MINOR, POLLUTANT_PRODUCER};
+        let minor = if panel.is_empty() {
+            self.minor
+        } else {
+            POLLUTANT_MINOR
+        };
+        put!(b, 2u16, minor, 1u8, 0u32);
         digest(
             &mut b,
             "f09eb5f380f007a03f7f04017b31ddfe2c3801866f85da7165f913ebb86a602a",
         );
         b.push(1);
         for s in [
-            match (self.minor, self.forest_sources) {
+            match (minor, self.forest_sources) {
+                (POLLUTANT_MINOR, _) => POLLUTANT_PRODUCER,
                 (1, true) => "wepp-forest-rs/sources-v1",
                 (2, false) => "wepp-forest-rs/interval-v1",
                 _ => "wepp-forest-rs",
@@ -416,7 +442,22 @@ impl Writer {
         for x in diam {
             put!(b, x);
         }
-        b.extend([0; 32]);
+        if panel.is_empty() {
+            b.extend([0; 32]);
+        } else {
+            put!(b, panel.len() as u32);
+            for c in panel {
+                string(&mut b, &c.id);
+                string(&mut b, &c.name);
+                put!(
+                    b,
+                    c.surface_mg_l,
+                    c.lateral_mg_l,
+                    c.baseflow_mg_l,
+                    c.sediment_mg_kg
+                );
+            }
+        }
         put!(b, years);
         for y in 0..years {
             put!(b, y + 1, first + y as i32, 366u16, 1u16, 366u16, 0u8);
@@ -560,6 +601,7 @@ mod tests {
                 1,
                 1000.,
                 [0.001; 5],
+                &[],
             )
             .unwrap();
         let mut days = Vec::new();
@@ -663,6 +705,23 @@ mod tests {
                     .slow(),
                 0.
             );
+        }
+    }
+
+    #[test]
+    fn pollutant_supply_uses_retained_kg_without_scaling_by_rounded_water() {
+        let below = (QUANTUM / 2.) as f32;
+        for (volume, retained) in [(below, false), (below.next_up(), true), (0.6e-9, true)] {
+            readback_with(&[(volume, 0., 0., 0, 1)], true, false, |r| {
+                let expected = if retained {
+                    r.flux.classes.iter().sum::<f64>()
+                } else {
+                    0.
+                };
+                // Five classes in each of six wet intervals.
+                let error = (r.delivered_sediment().unwrap() - expected).abs();
+                assert!(error <= 5. * 6. * f64::EPSILON * expected);
+            });
         }
     }
 

@@ -5,6 +5,35 @@ use serde::{Deserialize, de::DeserializeOwned};
 use std::{error::Error, fs, path::Path};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
+pub use openwepp_input_contract::parsers::hbp::Constituent;
+const POLLUTANTS: &str = "wepp-forest-pollutants-v1";
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Panel {
+    schema: String,
+    constituent: Vec<Constituent>,
+}
+
+fn panel(path: &Path) -> Result<Vec<Constituent>> {
+    let source = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut input: Panel = toml::from_str(&source)
+        .map_err(|e| format!("{}: expected TOML {POLLUTANTS}.\n{e}", path.display()))?;
+    if input.schema != POLLUTANTS {
+        return Err(format!("{}: expected {POLLUTANTS}", path.display()).into());
+    }
+    input.constituent.sort_unstable_by(|a, b| a.id.cmp(&b.id));
+    openwepp_input_contract::parsers::hbp::validate_panel(&input.constituent)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(input.constituent)
+}
+
+pub fn same_panel(a: &[Constituent], b: &[Constituent]) -> bool {
+    a.iter()
+        .map(|c| (&c.id, &c.name))
+        .eq(b.iter().map(|c| (&c.id, &c.name)))
+}
+
 pub const VERSION: u32 = 1;
 pub const HILLSLOPE: &str = "wepp-forest-hillslope-runfile-v1";
 pub const WATERSHED: &str = "wepp-forest-watershed-runfile-v1";
@@ -52,6 +81,8 @@ pub struct Hillslope {
     pub years: i32,
     pub water_balance: Balance,
     pub inputs: HillInputs,
+    #[serde(skip)]
+    pub panel: Vec<Constituent>,
     pub water_quality: Option<WaterQuality>,
     #[serde(default)]
     pub outputs: HillOutputs,
@@ -119,6 +150,7 @@ pub enum HillFormat {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HillInputs {
+    pub pollutants: Option<String>,
     pub management: String,
     pub slope: String,
     pub climate: String,
@@ -176,7 +208,7 @@ pub enum System {
 
 impl Hillslope {
     pub fn read(file: &Path) -> Result<Self> {
-        let run: Self = read(file, HILLSLOPE)?;
+        let mut run: Self = read(file, HILLSLOPE)?;
         check_header(
             &run.schema,
             HILLSLOPE,
@@ -225,6 +257,10 @@ impl Hillslope {
         let pass = format!("H{}.hbp", run.hillslope_id);
         if run.outputs.pass.as_ref().is_some_and(|p| p != &pass) {
             return Err(format!("outputs.pass must be {pass} for this hillslope_id").into());
+        }
+        if let Some(name) = &i.pollutants {
+            paths(&[name])?;
+            run.panel = panel(&file.parent().unwrap_or(Path::new(".")).join(name))?;
         }
         Ok(run)
     }

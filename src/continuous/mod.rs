@@ -461,6 +461,14 @@ fn simulate(
     };
     let forest_sources = matches!(mode, Output::ForestPass(_));
     let pass_records = pass_id.is_some() || reports.is_some();
+    if !run.panel.is_empty() {
+        if !pass_records {
+            return Err("pollutants require Parquet reports or write-pass".into());
+        }
+        if !hourly_balance || forest_sources {
+            return Err("pollutant passes require paired hourly water and sediment".into());
+        }
+    }
     let mut writer = hbp::Writer::new(forest_sources, hourly_balance);
     let area = slope
         .ofes
@@ -2587,14 +2595,7 @@ fn simulate(
                             // contract reports its magnitude (SC-INFILE-HBP-001).
                             dep: if forest_sources { -dep } else { dep },
                         };
-                        if let Some(hill) = reports.as_deref_mut() {
-                            hill.pass(
-                                crate::interchange::Date::new(d, julian, day_index)?,
-                                &r,
-                                day.history.is_some(),
-                            )?;
-                        }
-                        if pass_id.is_some() {
+                        if pass_id.is_some() || !run.panel.is_empty() {
                             if let Some((water, _)) = &r.hourly {
                                 let mut rows = if day.history.is_some() {
                                     timed_chain
@@ -2618,6 +2619,15 @@ fn simulate(
                                 }
                                 r.flux.intervals = Some(rows);
                             }
+                        }
+                        if let Some(hill) = reports.as_deref_mut() {
+                            hill.pass(
+                                crate::interchange::Date::new(d, julian, day_index)?,
+                                &r,
+                                day.history.is_some(),
+                            )?;
+                        }
+                        if pass_id.is_some() {
                             if day.history.is_some() && !forest_sources {
                                 r.det = timed_chain.completed(det, dep)?;
                             }
@@ -2730,6 +2740,7 @@ fn simulate(
             slope.ofes.len() as u16,
             area,
             diam,
+            &run.panel,
         )?;
     }
     if trace.is_some() && !trace_written {

@@ -327,6 +327,50 @@ fn connected_storm_reports_are_optional_and_do_not_change_routing() {
 }
 
 #[test]
+fn pollutant_panel_owns_concentrations_and_unique_ids() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("p1.run.toml");
+    let panel = tmp.path().join("p.toml");
+    let example = include_str!("../examples/run-files/pollutants.toml");
+    fs::write(
+        &path,
+        HILL.replace("[inputs]", "[inputs]\npollutants='p.toml'"),
+    )
+    .unwrap();
+    assert!(Hillslope::read(&path).is_err());
+    for invalid in [
+        example.replace("NO3_N", "TP"),
+        example.replace("NO3_N", " "),
+        example.replace("-v1", "-v2"),
+        example.replace("0.003", "-0.001"),
+        example.replace("0.004", "nan"),
+        example.replace("0.005", "inf"),
+        example.replace("sediment_mg_kg", "other"),
+        "schema='wepp-forest-pollutants-v1'\nconstituent=[]".to_owned(),
+    ] {
+        fs::write(&panel, invalid).unwrap();
+        assert!(Hillslope::read(&path).is_err());
+    }
+    fs::write(&panel, example).unwrap();
+    let parsed = Hillslope::read(&path).unwrap().panel;
+    assert_eq!(parsed[0].id, "NO3_N");
+    assert_eq!(parsed[0].sediment_fraction(), 0.);
+    assert_eq!(parsed[1].loads(1000., 500., 200.), [0.003, 0.002, 0.001]);
+    assert_eq!(parsed[1].sediment_fraction(), 0.001);
+    let mut other = parsed.clone();
+    other[0].surface_mg_l = 2.;
+    assert!(wepp_forest_rs::runfile::same_panel(&parsed, &other));
+    other[0].name = "different basis".into();
+    assert!(!wepp_forest_rs::runfile::same_panel(&parsed, &other));
+    fs::write(
+        &path,
+        WS.replace("[inputs]", "[inputs]\npollutants='p.toml'"),
+    )
+    .unwrap();
+    assert!(Watershed::read(&path).is_err());
+}
+
+#[test]
 fn cropland_height_is_checked_at_input_precision_before_simulation() {
     let tmp = tempfile::tempdir().unwrap();
     let file = tmp.path().join("crop.man");

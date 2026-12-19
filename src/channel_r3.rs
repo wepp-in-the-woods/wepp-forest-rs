@@ -246,6 +246,11 @@ where
                 } else {
                     1.
                 };
+                if self.trace_pollutants {
+                    r.transfer.head = coeff[k].0;
+                    r.transfer.side = local[k];
+                    r.transfer.updates[UPDATES - left] = (pass.min(1.), fraction);
+                }
                 let (sent, rejected) = mobile.split(fraction);
                 retained.add(rejected.stored());
                 dep.add(released.scale(1. - local[k]));

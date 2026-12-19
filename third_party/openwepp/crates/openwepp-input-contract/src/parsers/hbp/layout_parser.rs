@@ -12,6 +12,7 @@ struct ParsedHeader {
 }
 
 struct ParsedMetadata {
+    pollutants: Vec<Constituent>,
     hillslope_id: u32,
     nyear: u32,
     begin_year: i32,
@@ -50,7 +51,7 @@ pub(super) fn parse_layout(data: &[u8]) -> Result<Layout, HbpParseError> {
     let mut cursor = Cursor::new(data, 0);
 
     let header = parse_header(data, &mut cursor)?;
-    let metadata = parse_metadata(&mut cursor, header.schema_major)?;
+    let metadata = parse_metadata(&mut cursor, header)?;
     parse_state_registry(&mut cursor)?;
     let directory = parse_directory(
         &mut cursor,
@@ -104,6 +105,18 @@ fn parse_header(data: &[u8], cursor: &mut Cursor<'_>) -> Result<ParsedHeader, Hb
         ));
     }
     let tag = read_string(cursor, "header")?;
+    if tag == "wepp-forest-rs/pollutants-v1" {
+        return Err(format_violation(
+            HbpFormatErrorCode::HbpE006,
+            "obsolete pollutant prototype, regenerate the pass from its hillslope deck",
+        ));
+    }
+    if (schema_minor == POLLUTANT_MINOR) != (tag == POLLUTANT_PRODUCER) {
+        return Err(format_violation(
+            HbpFormatErrorCode::HbpE006,
+            "pollutant producer and minor disagree",
+        ));
+    }
     if (schema_minor == 2) != (tag == "wepp-forest-rs/interval-v1") {
         return Err(format_violation(
             HbpFormatErrorCode::HbpE006,
@@ -111,7 +124,7 @@ fn parse_header(data: &[u8], cursor: &mut Cursor<'_>) -> Result<ParsedHeader, Hb
         ));
     }
     let producer = match tag.as_str() {
-        "wepp-forest-rs/interval-v1" => Producer::Hourly,
+        POLLUTANT_PRODUCER | "wepp-forest-rs/interval-v1" => Producer::Hourly,
         "wepp-forest-rs" => Producer::HistoricalRust,
         "openwepp-hillslope-cli" | "wepp-forest/hourly-v1" | "wepp-forest-rs/hourly-v1" => {
             Producer::Hourly
@@ -148,7 +161,7 @@ fn validate_schema_version(schema_major: u16, schema_minor: u16) -> Result<(), H
             }
         }
         SUPPORTED_MAJOR_V2 => {
-            if schema_minor > SUPPORTED_MINOR_V2 {
+            if schema_minor > SUPPORTED_MINOR_V2 && schema_minor != POLLUTANT_MINOR {
                 return Err(format_violation(
                     HbpFormatErrorCode::HbpE004,
                     "unsupported schema minor",
@@ -192,30 +205,59 @@ fn validate_header_crc(
 
 fn parse_metadata(
     cursor: &mut Cursor<'_>,
-    schema_major: u16,
+    header: ParsedHeader,
 ) -> Result<ParsedMetadata, HbpParseError> {
+    let schema_major = header.schema_major;
     let hillslope_id = read_u32(cursor, "dimension")?;
     let nyear = read_u32(cursor, "dimension")?;
     let begin_year = read_i32(cursor, "dimension")?;
     let npart = read_u16(cursor, "dimension")?;
     let nofe = read_u16(cursor, "dimension")?;
     let max_layers = read_u16(cursor, "dimension")?;
-    read_string(cursor, "dimension")?;
+    let calendar = read_string(cursor, "dimension")?;
+    if header.schema_minor == POLLUTANT_MINOR && (npart != 5 || calendar != "wepp-gregorian-v1") {
+        return Err(format_violation(
+            HbpFormatErrorCode::HbpE006,
+            "expected five classes and wepp-gregorian-v1",
+        ));
+    }
     read_u16(cursor, "dimension")?;
     let simulation_mode = read_u8(cursor, "dimension")?;
 
     read_string(cursor, "metadata")?;
     let area_m2 = read_i64(cursor, "metadata")? as f64 * 1e-9;
     let particle_diameter_m = parse_particle_diameters(cursor, npart)?;
-    read_f64(cursor, "metadata")?;
-    read_f64(cursor, "metadata")?;
-    read_f64(cursor, "metadata")?;
-    read_f64(cursor, "metadata")?;
+    let mut pollutants = Vec::new();
+    if header.schema_minor == POLLUTANT_MINOR {
+        let count = read_u32(cursor, "pollutant count")? as usize;
+        // Minimum bytes per entry: two string lengths and four concentrations.
+        if count > (cursor.data.len() - cursor.pos) / (2 * 4 + 4 * 8) {
+            return Err(format_violation(
+                HbpFormatErrorCode::HbpE006,
+                "truncated pollutant panel",
+            ));
+        }
+        for _ in 0..count {
+            pollutants.push(Constituent {
+                id: read_string(cursor, "pollutant id")?,
+                name: read_string(cursor, "pollutant name")?,
+                surface_mg_l: read_f64(cursor, "surface_mg_l")?,
+                lateral_mg_l: read_f64(cursor, "lateral_mg_l")?,
+                baseflow_mg_l: read_f64(cursor, "baseflow_mg_l")?,
+                sediment_mg_kg: read_f64(cursor, "sediment_mg_kg")?,
+            });
+        }
+        validate_panel(&pollutants)
+            .map_err(|e| format_violation(HbpFormatErrorCode::HbpE006, e))?;
+    } else {
+        read_raw(cursor, 32, "legacy phosphorus")?;
+    }
 
     let years = parse_year_table(cursor)?;
     let expected_record_count = validate_year_table(&years, nyear, schema_major, simulation_mode)?;
 
     Ok(ParsedMetadata {
+        pollutants,
         hillslope_id,
         nyear,
         begin_year,
@@ -1038,6 +1080,7 @@ fn build_layout(
     raw_payload_blocks: Vec<Vec<u8>>,
 ) -> Layout {
     Layout {
+        pollutants: metadata.pollutants,
         producer: header.producer,
         schema_major: header.schema_major,
         schema_minor: header.schema_minor,

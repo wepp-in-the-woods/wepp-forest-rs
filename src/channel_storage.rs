@@ -7,7 +7,7 @@ use wepp_forest_rs::runfile::{ExchangeParameters, R3Response};
 #[path = "channel_r3.rs"]
 mod r3;
 // Two sediment exchanges per accepted 600 s MC4 water interval.
-pub(super) const UPDATES: usize = 2;
+pub(in crate::channel) const UPDATES: usize = 2;
 
 // Provenance slots distinguish first passage from any number of bed visits.
 // The 99.1 cold start has no pre-existing material.
@@ -75,6 +75,7 @@ impl Load {
 
 #[derive(Default, Clone, Copy)]
 struct Ledger {
+    transfer: Transfer,
     opening: Load,
     suspended_start: Load,
     suspended_end: Load,
@@ -91,6 +92,7 @@ pub(in crate::channel) struct Inventory<const C: usize = 5>
 where
     [Load; C]: Default,
 {
+    pub(in crate::channel) trace_pollutants: bool,
     loose: [Load; C],
     suspended: [Load; C],
     parameters: ExchangeParameters,
@@ -98,13 +100,34 @@ where
     // Cumulative fresh erosion in kg. Loose turnover never debits this reserve.
     cut_kg: f64,
 }
+/// Record the physical split once, independent of the pollutant panel size.
+#[derive(Default, Clone, Copy)]
+pub(in crate::channel) struct Transfer {
+    pub head: f64,
+    pub side: f64,
+    // Fraction of the mixed bed reaching the mobile pool, then the
+    // fraction of mobile load accepted by capacity, in R3 update order.
+    pub updates: [(f64, f64); UPDATES],
+}
+pub(in crate::channel) struct Split {
+    pub step: usize,
+    pub through: f64,
+    pub classes: [Transfer; 5],
+}
+
 pub(in crate::channel) struct History {
+    pub(in crate::channel) splits: Vec<Split>,
     loads: Box<[[Load; 5]; N]>,
     day: [Ledger; 5],
 }
 impl History {
+    pub(in crate::channel) fn stored_hill(&self) -> f64 {
+        self.day.iter().map(|r| r.closing.stored_hill).sum()
+    }
+
     pub(super) fn new(stock: &Inventory) -> Box<Self> {
         Box::new(Self {
+            splits: Vec::new(),
             loads: Box::new([[Load::default(); 5]; N]),
             day: stock.loose.map(|opening| Ledger {
                 opening,
@@ -184,18 +207,32 @@ impl History {
         let opening = stock.suspended;
         let out = f64::from(q) * f64::from(DT);
         let mut closing = [Load::default(); 5];
+        let fraction = if water_store > 0. {
+            out / (out + water_store)
+        } else {
+            1.
+        };
         let through = std::array::from_fn(|k| {
             let mut supply = opening[k];
             supply.add(input[k]);
-            let (moving, held) = supply.split(if water_store > 0. {
-                out / (out + water_store)
-            } else {
-                1.
-            });
+            let (moving, held) = supply.split(fraction);
             closing[k] = held;
             moving
         });
         let rows = stock.step(bed, through, g, q, critical, bare, particles)?;
+        if stock.trace_pollutants
+            && (0..5).any(|k| {
+                input[k].hill + input[k].stored_hill > 0.
+                    || opening[k].hill + opening[k].stored_hill > 0.
+                    || rows[k].released.stored_hill > 0.
+            })
+        {
+            self.splits.push(Split {
+                step: index,
+                through: fraction,
+                classes: rows.map(|r| r.transfer),
+            });
+        }
         stock.suspended = closing;
         let mut step = ReachSediment::default();
         for (k, r) in rows.iter().enumerate() {

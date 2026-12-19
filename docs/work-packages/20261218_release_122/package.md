@@ -1,6 +1,6 @@
 # WEPP-Forest 1.2.2 qualification
 
-**December 19, 2026 UTC.** Native qualification complete. See the [report review](../../release-notes/wepp_forest_rs_261219/publication-review.md), [operator notes](../../../release/wepp_forest_rs_261219_release_notes.md) and [release downloads](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261219-1.2.2). Check storage, worker count and recovery in the intended launcher before deployment.
+**December 19, 2026 UTC.** Native qualification complete. See the [report review](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/e04d156c2353b7eb943e2d730803d5da6f7d95e7/docs/release-notes/wepp_forest_rs_261219/publication-review.md), [operator notes](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/e04d156c2353b7eb943e2d730803d5da6f7d95e7/release/wepp_forest_rs_261219_release_notes.md) and [release downloads](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261219-1.2.2). Check storage, worker count and recovery in the intended launcher before deployment.
 
 ## Identity and native checks
 
@@ -18,7 +18,7 @@ gh run download 50457721015 --pattern 'candidate-*' --dir target/native
 python3 tools/compare_candidates.py target/native
 ```
 
-The [archive digests](../../release-notes/wepp_forest_rs_261219/archive-sha256.txt) cover the original candidates. Extraction verified all six [executable digests](../../release-notes/wepp_forest_rs_261219/binaries.sha256), role metadata, feature declarations, notices and license material including bincode and unty. All compared fields agreed across targets for 1,095 hillslope records and 365 daily watershed water, sediment budget and event records. The first-day water residual was +0.000187397 m³. The largest absolute daily sediment residual was below 10⁻¹¹ kg.
+The [archive digests](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/e04d156c2353b7eb943e2d730803d5da6f7d95e7/docs/release-notes/wepp_forest_rs_261219/archive-sha256.txt) cover the original candidates. Extraction verified all six [executable digests](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/e04d156c2353b7eb943e2d730803d5da6f7d95e7/docs/release-notes/wepp_forest_rs_261219/binaries.sha256), role metadata, feature declarations, notices and license material including bincode and unty. All compared fields agreed across targets for 1,095 hillslope records and 365 daily watershed water, sediment budget and event records. The first-day water residual was +0.000187397 m³. The largest absolute daily sediment residual was below 10⁻¹¹ kg.
 
 Local checks included `cargo test --workspace --locked`, `cargo build --release --locked` and `cffconvert --validate`. Run `WEPP_FOREST_TEST_BIN="$PWD/target/release/wepp-forest-rs" python3 -m unittest discover -s tools` at the Git checkout root. Five subhourly tests invoke `git archive` and failed when first run inside a nested source export without its own Git history. All 47 passed from the checkout.
 

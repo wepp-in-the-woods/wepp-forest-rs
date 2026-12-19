@@ -130,7 +130,7 @@ def markdown_lint(paths, root):
     return errors
 
 
-def check_report(report, summary):
+def check_report(report, record):
     """Cross-check report records. Actual approval stays with the release owner."""
     tag = report.name
     for filename in ("main.tex", "metadata.tex", "sections.tex", "references.tex",
@@ -147,9 +147,9 @@ def check_report(report, summary):
             or tag not in meta):
         raise ValueError(f"{tag}: inconsistent release or document identity")
     commit = data["model_source_identity"]
-    if (not re.fullmatch("[0-9a-f]{40}", commit) or commit not in summary
-            or not data["package_version"] or data["package_version"] not in summary):
-        raise ValueError(f"{tag}: source commit or package version differs from summary")
+    if (not re.fullmatch("[0-9a-f]{40}", commit) or commit not in record
+            or not data["package_version"] or data["package_version"] not in record):
+        raise ValueError(f"{tag}: source commit or package version differs from build record")
     binaries = data["binary_sha256"]
     targets = {key.split("/")[0] for key in binaries}
     if (targets != set(data["targets"]) or len(targets) != len(data["targets"])
@@ -167,7 +167,7 @@ def check_report(report, summary):
             raise ValueError(f"{tag}: check role hashes for {target}")
     if set(binaries) != expected:
         raise ValueError(f"{tag}: unexpected role name")
-    listed = dict(re.findall(r"^\|[^|]+\| `([^`]+)` \| `([0-9a-f]{64})` \|$", summary, re.M))
+    listed = dict(re.findall(r"^\|[^|]+\| `([^`]+)` \| `([0-9a-f]{64})` \|$", record, re.M))
     if listed != digests:
         raise ValueError(f"{tag}: target digests differ from Markdown table")
     status = data["publication_status"]
@@ -207,6 +207,22 @@ def check_report(report, summary):
             raise ValueError(f"{tag}: report changes missing from register")
 
 
+def check_abstract(report, document, abstract):
+    """The dated summary carries the report abstract and a link to the report."""
+    blocks = document["blocks"]
+    if (len(blocks) < 4 or [b["t"] for b in blocks[:2]] != ["Header", "Header"]
+            or blocks[0]["c"][0] != 1 or blocks[1]["c"][0] != 2
+            or list(strings(blocks[1])) != ["Abstract"]):
+        raise ValueError(f"{report.name}: expected a title and Abstract heading")
+    link = blocks[-1]
+    if (link["t"] != "Para" or len(link["c"]) != 1 or link["c"][0]["t"] != "Link"
+            or link["c"][0]["c"][2][0] != f"../docs/release-notes/{report.name}/README.md"):
+        raise ValueError(f"{report.name}: missing link to the scientific report")
+    paragraphs = [list(strings(block)) for block in blocks[2:-1]]
+    if not any(paragraphs) or paragraphs != [list(strings(block)) for block in abstract["c"]]:
+        raise ValueError(f"{report.name}: Markdown differs from the report abstract")
+
+
 def lint(root, tags, canonical=False):
     release = root / "release"
     reports = root / "docs/release-notes"
@@ -227,35 +243,45 @@ def lint(root, tags, canonical=False):
             raise ValueError(f"Missing release note: {path}")
         paths.append(path)
     errors = markdown_lint(paths, root)
-    required = re.findall(
-        r"^## (.+?) \(required\)\s*$",
-        (release / "_release_notes_template.md").read_text(),
-        re.MULTILINE,
-    )
-    if not required:
-        raise ValueError("No required sections in Markdown release template")
     ledger = (root / "change-log.md").read_text()
     locations = defaultdict(set)
     for path in paths:
         if f"](release/{path.name})" not in ledger:
             errors.append(f"{path.name}: missing change-log link")
-        headings = collect(parse(path), path.relative_to(root), locations)
-        titles = [h for level, h in headings if level == 2]
-        for title in required:
-            if title not in titles:
-                errors.append(f"{path.name}: missing required Markdown section '{title}'")
-        if [h for h in titles if h in required] != required:
-            errors.append(f"{path.name}: required sections must occur once in template order")
+        summary = parse(path)
+        headings = collect(summary, path.relative_to(root), locations)
         report = reports / path.name.removesuffix(SUFFIX)
-        if not canonical and not report.exists():
-            continue
-        check_report(report, path.read_text())
         main = report / "main.tex"
+        document = parse(main, strict=True) if main.is_file() else None
+        if document and "abstract" in document["meta"]:
+            check_abstract(report, summary, document["meta"]["abstract"])
+            record = (report / "README.md").read_text()
+            check_report(report, record)
+            version = json.loads((report / "publication-manifest.json").read_text())["package_version"]
+            if version not in list(strings(summary["blocks"][0])):
+                errors.append(f"{path.name}: abstract title must identify version {version}")
+        else:
+            required = re.findall(
+                r"^## (.+?) \(required\)\s*$",
+                (release / "_release_notes_template.md").read_text(),
+                re.MULTILINE,
+            )
+            if not required:
+                raise ValueError("No required sections in Markdown release template")
+            titles = [h for level, h in headings if level == 2]
+            for title in required:
+                if title not in titles:
+                    errors.append(f"{path.name}: missing required Markdown section '{title}'")
+            if [h for h in titles if h in required] != required:
+                errors.append(f"{path.name}: required sections must occur once in template order")
+            if not canonical and not report.exists():
+                continue
+            check_report(report, path.read_text())
         tex = re.sub(r"(?<!\\)%.*", "", main.read_text())
         for command in (r"\maketitle", r"\tableofcontents"):
             if not re.search(re.escape(command) + r"(?![A-Za-z])", tex):
                 errors.append(f"{main.relative_to(root)}: missing canonical {command}")
-        headings = collect(parse(main, strict=True), main.relative_to(root), locations)
+        headings = collect(document, main.relative_to(root), locations)
         if [h for level, h in headings if level == 1] != list(REPORT_SECTIONS):
             errors.append(f"{main.relative_to(root)}: expected canonical section order: "
                           + ", ".join(REPORT_SECTIONS))

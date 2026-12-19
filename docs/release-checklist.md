@@ -47,3 +47,7 @@ displayed package version. For approved reports it verifies the issued PDF hash.
 Compare the manifest against the downloaded builds separately. Code, math and reference titles keep their original spelling.
 Review findings manually. Passing lint cannot establish scientific validity,
 source clearance or permission to publish.
+
+For a scientific report with a LaTeX abstract in `sections.tex`, use the
+[abstract summary format](release-notes/README.md#abstract-summaries)
+in step 3. Keep the build record and operator guidance in the report README.

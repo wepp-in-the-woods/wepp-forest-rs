@@ -125,7 +125,7 @@ impl<T: Summary> Reports<T> {
 #[repr(C)]
 pub struct HillTotals {
     pub runoff: f64,
-    lateral: f64,
+    pub lateral: f64,
     pub base: f64,
     detached: f64,
     deposited: f64,

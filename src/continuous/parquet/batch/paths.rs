@@ -78,6 +78,7 @@ pub(super) fn prepare(
             .into_iter()
             .chain(i.pmetpara.iter())
             .chain(&i.gwcoeff)
+            .chain(&i.pollutants)
             .chain(&i.frost)
             .chain(
                 i.rap
@@ -149,7 +150,7 @@ pub(super) fn prepare(
 pub(super) fn fresh(output: &Path) -> Result<()> {
     // Omitted products are just as important as requested ones. A successful
     // all-off or no-pass batch must not appear to own a stale optional file.
-    for name in [Wq::FILE, reporting::TOTAL] {
+    for name in [Wq::FILE, reporting::TOTAL, HillPollutant::FILE] {
         let table = output.join("interchange").join(name);
         if table.try_exists()? || table.is_symlink() {
             return Err(format!("cannot publish over existing {}", table.display()).into());
