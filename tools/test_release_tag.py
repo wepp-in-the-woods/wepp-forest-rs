@@ -15,10 +15,11 @@ class ReleaseTag(unittest.TestCase):
                 self.assertEqual(available_tag(day, directory), code)
                 (directory / f"wepp_forest_rs_{code}_release_notes.md").touch()
 
-    def test_reissue_keeps_role_names_for_one_version(self):
+    def test_only_designated_reissues_keep_role_names(self):
         with TemporaryDirectory() as tmp:
             directory = Path(tmp)
             (directory / "wepp_forest_rs_261219_release_notes.md").touch()
             day = date(2026, 12, 19)
             self.assertEqual(available_tag(day, directory, "1.2.2"), "261219")
-            self.assertEqual(available_tag(day, directory, "1.2.3"), "261220")
+            self.assertEqual(available_tag(day, directory, "1.2.3"), "261219")
+            self.assertEqual(available_tag(day, directory, "1.2.4"), "261220")
