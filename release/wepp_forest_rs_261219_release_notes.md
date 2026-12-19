@@ -1,6 +1,6 @@
 # WEPP-Forest 1.2.1 release notes
 
-**December 19, 2026 UTC · Candidate 261219 for evaluation · Draft 0.1.** The executable pair and the scientific report await separate decisions. No tag, DOI, deployment or distribution is implied.
+**December 19, 2026 UTC · Candidate 261219 for evaluation · Approved release notes, revision 1.0.** The binaries remain unpublished. No tag or DOI has been issued.
 
 ## Executive summary
 
@@ -17,7 +17,7 @@ Recheck flood peaks, sediment yield and bed storage when updating a watershed st
 
 ## Scientific basis
 
-The [scientific draft](../docs/release-notes/wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r0.1-draft.pdf) separates the two release versions from experiments that change one process at a time. Runoff generation provides a timing estimate. R3 increases potential pickup more rapidly at high shear while limiting fresh erosion to the available substrate. The flat-channel convention supplies the slope minimum. Its physical basis is uncertain. Check actual gradients and backwater before interpreting sediment changes.
+The [approved scientific report](../docs/release-notes/wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r1.0.pdf) separates the two release versions from experiments that change one process at a time. Runoff generation provides a timing estimate. R3 increases potential pickup more rapidly at high shear while limiting fresh erosion to the available substrate. The flat-channel convention supplies the slope minimum. Its physical basis is uncertain. Check actual gradients and backwater before interpreting sediment changes.
 
 ## Defect repairs
 
@@ -62,7 +62,7 @@ Check `capabilities --json` and the [migration table](../docs/work-packages/2026
 
 ## Provenance and references
 
-Rust 1.92.0 built version 1.2.1 from `build/1.2.1` at [5caef8c1a6fa13eed8de04fd29de578a890eb79a](https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/5caef8c1a6fa13eed8de04fd29de578a890eb79a). Code 261218 was already assigned. The candidate uses 261219. See the [archive checksums](../docs/release-notes/wepp_forest_rs_261219/archive-sha256.txt), [candidate manifest](../docs/release-notes/wepp_forest_rs_261219/publication-manifest.json) and [comparison record](../docs/release-notes/wepp_forest_rs_261219/README.md). Both role names share the executable digest on a given target.
+Rust 1.92.0 built version 1.2.1 from `build/1.2.1` at [5caef8c1a6fa13eed8de04fd29de578a890eb79a](https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/5caef8c1a6fa13eed8de04fd29de578a890eb79a). Code 261218 was already assigned. The candidate uses 261219. See the [archive checksums](../docs/release-notes/wepp_forest_rs_261219/archive-sha256.txt), [report manifest](../docs/release-notes/wepp_forest_rs_261219/publication-manifest.json) and [comparison record](../docs/release-notes/wepp_forest_rs_261219/README.md). Both role names share the executable digest on a given target.
 
 | Platform | Target | SHA-256 |
 | --- | --- | --- |

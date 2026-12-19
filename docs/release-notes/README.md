@@ -1,6 +1,6 @@
 # Scientific and engineering release notes
 
-[Version 1.2.1 draft 0.1](wepp_forest_rs_261219/README.md) explains changes in flood peaks, channel deposits and sediment delivery. See the [operator notes](../../release/wepp_forest_rs_261219_release_notes.md) for migration and rollback.
+[WEPP-Forest 1.2.1, approved revision 1.0](wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r1.0.pdf) explains changes in flood peaks, channel deposits and sediment delivery. See the [operator notes](../../release/wepp_forest_rs_261219_release_notes.md) for migration and rollback.
 
 [Version 1.2.0 draft 0.1](wepp_forest_rs_261218/README.md) compares Fortran 260430 and Rust 1.0.0 with the five-minute estimates in 1.2.0. The [operator notes](../../release/wepp_forest_rs_261218_release_notes.md) describe the new output and limitations.
 

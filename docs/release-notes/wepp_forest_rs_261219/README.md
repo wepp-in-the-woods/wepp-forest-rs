@@ -1,6 +1,8 @@
 # WEPP-Forest 1.2.1 scientific report
 
-[Read draft 0.1 (PDF)](wepp_forest_rs_261219_release-notes-r0.1-draft.pdf) · [Operator notes](../../../release/wepp_forest_rs_261219_release_notes.md) · [Qualification](../../work-packages/20261218_release_121/package.md) · [Review](publication-review.md)
+[Read approved revision 1.0 (PDF)](wepp_forest_rs_261219_release-notes-r1.0.pdf) · [Operator notes](../../../release/wepp_forest_rs_261219_release_notes.md) · [Qualification](../../work-packages/20261218_release_121/package.md) · [Review](publication-review.md)
+
+The release owner approved [draft 0.1](wepp_forest_rs_261219_release-notes-r0.1-draft.pdf) on December 19, 2026 UTC. The [decision](publication-review.md#owner-decision) covers the release notes. Binaries remain unpublished.
 
 Start on page 2 for study implications. Pages 4–5 distinguish three ways of describing a peak. Pages 12–15 compare measured plot response and simulated watershed outcomes. For migration and rollback see pages 15–17.
 
@@ -14,7 +16,7 @@ The [change register](change-register.csv) covers all commits after 1.2.0 throug
 
 ## Repeat the public example
 
-Use a clean 1.2.1 source tree. Supply absolute paths to the four extracted Linux role files in the variables below. Check the [earlier](../wepp_forest_rs_261218/publication-manifest.json) and [current](publication-manifest.json) digests. Use Python with pandas, PyArrow, NumPy and Matplotlib. The script writes the comparison tables into this report directory. Work in a scratch copy to preserve the reviewed files.
+Use a clean 1.2.1 source tree. Supply absolute paths to the four extracted Linux role files in the variables below. Check the [earlier](../wepp_forest_rs_261218/publication-manifest.json) and [current](publication-manifest.json) digests. Use Python with pandas, PyArrow, NumPy and Matplotlib. The script writes the comparison tables into this report directory. Work in a scratch copy to preserve the approved files.
 
 ```bash
 set -eu
@@ -66,4 +68,4 @@ python3 "$report/compare.py" "$work" --blackwood
 
 ## Render
 
-The committed CSV files suffice to draw all figures. Run `python3 figure.py` here and follow the [report build instructions](../README.md#check-the-report). To check the reviewed files without regenerating them, run `sha256sum -c inputs.sha256` and `sha256sum -c SHA256SUMS` here. Approval and distribution remain separate.
+The committed CSV files suffice to draw all figures. Run `python3 figure.py` here and follow the [report build instructions](../README.md#check-the-report). To verify the frozen files without regenerating them, run `sha256sum -c inputs.sha256` and `sha256sum -c SHA256SUMS` here. Approval and distribution remain separate.
