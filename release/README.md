@@ -68,7 +68,9 @@ for the decks, water balance limitation and what the checks establish.
 
 ## Public distribution
 
-Before publishing a release, complete the
+See the [source and citation specification](../docs/requirements/release-framework.md)
+for planned distribution controls and the [release index](DOIS.md)
+for existing releases. Before publishing a release, complete the
 [software management and release checklist](../docs/software-management.md).
 Confirm the award and redistribution terms for the exact files, including
 Git history and example inputs. Recheck the [source credits](../docs/attribution.md)
@@ -183,10 +185,10 @@ filename. Append `.json` to the complete executable name. On Windows this
 gives `wepp_forest_rs_261215.exe.json` and
 `wepp_forest_rs_261215_hill.exe.json`. Keep the Markdown filename unchanged.
 
-**WEPPpy integration is still pending.** Its current launcher passes the
-run file on standard input. The Rust CLI expects a subcommand and paths.
-Verify the invocation adapter with a complete hillslope-to-watershed replay
-before advertising a drop-in replacement.
+The [planned final bundle](../docs/requirements/release-framework.md#binary-bundle-and-identity)
+also carries one shared `wepp_forest_rs_<YYMMDD>_SOURCE.txt` for both roles.
+For launcher compatibility see the [WEPPpy dispatch contract](../docs/run-files/v1/README.md#release-metadata-and-wepppy).
+Downstream deployment and citation integration are separate work.
 
 ## Sidecar contents and ownership
 
@@ -199,7 +201,7 @@ same SHA-256.
 | --- | --- |
 | `binary_name`, `binary_role`, `sha256` | Final staged executable and its role, either `watershed` or `hillslope` |
 | `release_tag`, `source_repo`, `source_branch`, `source_commit`, `built_utc` | Release inputs, exact Git revision and UTC build time |
-| `source_doi` (proposed extension) | [Zenodo version DOI](#future-source-archiving-with-zenodo) for the archived source, omitted until verified |
+| `source_tag`, `source_doi`, `source_url`, `source_sha256`, `license` (planned final bundles) | [Verified source and citation fields](../docs/requirements/release-framework.md#binary-bundle-and-identity) shared across roles and targets |
 | Implementation, package version, Rust toolchain and target triple | Cargo build and compiler metadata |
 | `features` | The built program's `capabilities --json` command and the [run-file specification](../docs/run-files/v1/README.md) |
 | `validation.release_notes` | Relative filename of the shared notes shipped in the bundle |
@@ -215,7 +217,7 @@ Both `features` objects declare `run_file_format = "toml"`,
 `run_file_version = 1` (JSON integer) and `run_file_schemas` keyed by
 `binary_role`. See the [dispatch rules](../docs/run-files/v1/README.md#release-metadata-and-wepppy).
 The builder records `rustc`, `target` and `package_version` alongside
-the binary identity. Omit the optional DOI until it is verified.
+the binary identity. Candidates omit unverified publication fields.
 
 The qualification reference in both sidecars should look like this fragment.
 
@@ -246,8 +248,9 @@ published results and distinguish later corrections.
 3. In fresh staging copies, add the reviewed notes and replace the
    candidate validation object in both JSON files with the notes reference
    above. Preserve the original binary identity, target, toolchain and
-   build time. Complete the [archive record](#future-source-archiving-with-zenodo)
-   when available.
+   build time. For the planned public workflow, complete the
+   [archive verification](#source-archiving-with-zenodo) before finalizing
+   the sidecars, source notice and shared notes.
 4. Repackage, recompute archive checksums and test each extracted pair on
    its native host. Verify hashes against the original qualification data,
    executable permissions, JSON role names and the shared notes link.
@@ -272,25 +275,18 @@ The dry run verifies the packages together and stops before upload.
 Review each archive in `target/package` before publication. Keep
 prebuilt sidecars with the exact binaries they describe.
 
-## Future source archiving with Zenodo
+## Source archiving with Zenodo
 
-Plan to [connect this GitHub repository to Zenodo](https://help.zenodo.org/docs/vcs/enable-repository/)
-so each new GitHub release archives the source code. Use the
-[version DOI](https://zenodo.org/help/versioning) for that exact release.
-The concept DOI resolves to the latest version and can change where it points.
+The maintainer reports that the [GitHub integration](https://help.zenodo.org/docs/vcs/archive-software/vcs-upload/)
+was enabled after 1.3.1. Start the [version index](DOIS.md) with 1.3.2
+once its DOI is verified. Earlier builds retain their commit references.
+See [First DOI release](../docs/requirements/release-framework.md#first-doi-release)
+for the WEPPpy development baseline and handoff.
 
-1. After rights review and testing the candidate bundles, publish the GitHub release for the
-   tested tag. Wait for the Zenodo record and verify its repository and
-   version against the tag. Check that the tag resolves to `source_commit`.
-2. Write the bare version DOI to the top-level `source_doi` field in both
-   sidecars for every target. Link to `https://doi.org/<source_doi>` in the
-   shared notes distributed with the bundles. If archiving is delayed, keep
-   the tested binaries and retry finalization when the record is available.
-3. Download the archived source, compare it with the tested revision,
-   rebuild and rerun the sample. Verify that the archived inputs needed by
-   the tests are present. Record the archive hash and the software catalog
-   and reporting status in the release record.
-4. Repackage the unchanged executables with the completed sidecars and notes.
-   Repeat the bundle checks and verify that each SHA-256 still matches the
-   tested executable. The DOI identifies the shared source archive, while
-   each hash identifies the exact executable.
+The [publication sequence](../docs/requirements/release-framework.md#publication-and-recovery)
+defines the planned handoff. Publish reviewed source first, verify the
+Zenodo version DOI against the tested tag, then finalize the unchanged
+native executables. Offer the vendored archive beside each download.
+Keep its checksum separate from the Zenodo snapshot checksum. See the
+[implementation tracker](../docs/work-packages/20261220_release_framework/tracker.md)
+for 1.3.2 readiness.

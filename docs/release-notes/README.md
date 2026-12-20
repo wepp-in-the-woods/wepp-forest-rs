@@ -8,7 +8,7 @@
 
 [Version 1.2.0 draft 0.1](wepp_forest_rs_261218/README.md) compares Fortran 260430 and Rust 1.0.0 with the five-minute estimates in 1.2.0. The [operator notes](../../release/wepp_forest_rs_261218_release_notes.md) describe the new output and limitations.
 
-[Approved revision 1.1](wepp_forest_rs_261217/wepp_forest_rs_261217_release-notes-r1.1.pdf) covers the 1.1.1 Cedar repair and the Blackwood and Cedar calibration study. The [operator summary](../../release/wepp_forest_rs_261217_release_notes.md) links the [1.1.1 downloads](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261217) and matching source.
+[Approved revision 1.1](wepp_forest_rs_261217/wepp_forest_rs_261217_release-notes-r1.1.pdf) covers the 1.1.1 Cedar repair and the Blackwood and Cedar calibration study. The [operator summary](../../release/wepp_forest_rs_261217_release_notes.md) links the [1.1.1 release record](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261217) and matching source.
 
 [WEPP-Forest 1.1.0, candidate 261216](wepp_forest_rs_261216/README.md)
 has an [approved report](wepp_forest_rs_261216/wepp_forest_rs_261216_release-notes-r1.0.pdf). The binaries remain unpublished. See the [operator summary](../../release/wepp_forest_rs_261216_release_notes.md)
@@ -32,6 +32,7 @@ Keep any confidential review details outside Git.
 | --- | --- |
 | [Change log](../../change-log.md) | Add builds, rebuilds and version changes at the top. Link the dated summary and state compatibility consequences. |
 | [Dated Markdown summary](../../release/_release_notes_template.md) | After building, write one summary for both roles and all targets. Use the template sections in order or follow [abstract summaries](#abstract-summaries). Record test results, caveats, pairing, migration, rollback, source and hashes. |
+| [Source and citation](../requirements/release-framework.md#binary-bundle-and-identity) | For new public bundles, carry the direct source download and verified version DOI in the operator notes or linked report README. Track verified DOIs starting with 1.3.2 in the [release index](../../release/DOIS.md). |
 | [Build evidence](../../release/README.md) | Preserve the archive checksums, executable sidecars and native qualification results for that exact source. |
 | [Scientific report](AUTHORING.md) | For a notable release, explain changes, methods, evidence and consequences for readers who have no checkout. Carry changes from interim builds into the next report. |
 | [Work packages](../work-packages/README.md) | Preserve detailed investigations, experiments and failed attempts at their actual source revisions. |
@@ -108,6 +109,8 @@ When the report includes a LaTeX abstract, put it at the start of
 Use the product name and version as the dated Markdown title, followed by
 an Abstract heading, the same paragraphs and a single link to the report
 README. Keep the source commit, package version, target digest table,
-downstream effects and rollback in that README. The linter compares the
+downstream effects and rollback in that README. Include the direct
+Corresponding Source link and verified version DOI there for public
+releases under the new framework. The linter compares the
 paragraphs and checks this build record. For reports without an abstract
 and standalone releases, keep the full operator summary.

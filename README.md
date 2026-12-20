@@ -7,15 +7,19 @@ hourly water and sediment routing, and optional hillslope nutrient and
 pesticide transport. Channels can store deposited sediment and remobilize
 it during later flows.
 
-**[WEPP-Forest 1.3.1 downloads](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261220) · [Release notes](release/wepp_forest_rs_261220_release_notes.md).**
+Precompiled binaries for versions 1.1.1 through 1.3.1 have been withdrawn
+from GitHub Releases. The [release records and source revisions](release/DOIS.md#builds-before-zenodo-enablement)
+remain available. [Build from source](#run-it) with Rust and Cargo.
+
+**[WEPP-Forest 1.3.1 release](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261220) · [Release notes](release/wepp_forest_rs_261220_release_notes.md).**
 Watershed routing reads compressed years from the original hillslope passes
-without creating temporary pass files. Use the matching 261220 pair.
+without creating temporary pass files.
 The [pass memory target](docs/run-files/v1/watershed.md#pass-memory)
 defaults to 1,024 MiB. Large runs may need a higher setting.
 
-**[1.2.0 downloads](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261218) · [Release notes](release/wepp_forest_rs_261218_release_notes.md) · [Five-minute peaks and erosion comparison](docs/release-notes/wepp_forest_rs_261218/README.md).** Eligible hillslopes now report a rolling five-minute direct peak alongside the existing hourly rate.
+**[1.2.0 release](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261218) · [Release notes](release/wepp_forest_rs_261218_release_notes.md) · [Five-minute peaks and erosion comparison](docs/release-notes/wepp_forest_rs_261218/README.md).** Eligible hillslopes now report a rolling five-minute direct peak alongside the existing hourly rate.
 
-**[1.1.1 downloads](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261217) · [Release notes](release/wepp_forest_rs_261217_release_notes.md).** The Cedar patch accepts physically valid small transport ratios. See the [midnight rollover comparisons](docs/work-packages/20261216_midnight_review/package.md)
+**[1.1.1 release](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261217) · [Release notes](release/wepp_forest_rs_261217_release_notes.md).** The Cedar patch accepts physically valid small transport ratios. See the [midnight rollover comparisons](docs/work-packages/20261216_midnight_review/package.md)
 and [channel and furrow evidence](docs/work-packages/20261216_science_110/package.md).
 Regenerate hourly passes for 600 s timing. Furrow transport defaults to mixed.
 
@@ -60,6 +64,7 @@ Connected routing requires matching Rust binaries.
 | Python tools | [Set up uv and select analysis, plotting, geospatial or release tools](docs/python.md) |
 | Testing | [Release test governance](docs/release-test-governance.md) · [Fortran comparisons](docs/replays/README.md) · [Archived hillslope inputs](diagnostics/hillslopes/README.md) |
 | Development | [Roadmap](ROADMAP.md) · [Development infrastructure](docs/dev-infrastructure.md) · [Work packages](docs/work-packages/README.md) · [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) |
+| Source and citation | [Versions and DOIs](release/DOIS.md) · [Corresponding Source and archival specification](docs/requirements/release-framework.md) |
 | Releases | [Build history](change-log.md) · [Scientific reports](docs/release-notes/README.md) · [Build and verification](release/README.md) · [Software management and public release plan](docs/software-management.md) |
 
 For a side-by-side precipitation check on Linux x86-64 with Python 3 and
@@ -80,9 +85,9 @@ WEPP-WQ Fortran, including contributions from Reza Savabi and routines
 adapted from SWAT 2012. The imported openWEPP components retain their
 [Apache-2.0 terms](third_party/openwepp/LICENSE).
 
-Use [CITATION.cff](CITATION.cff) to cite the software. Include the exact
-Git commit or archived release and cite the [relevant model sources](docs/attribution.md)
-for the processes used. No release DOI has been assigned.
+Use [CITATION.cff](CITATION.cff) to cite the software. Find the
+[version DOI or exact commit](release/DOIS.md) for the release you ran.
+Cite the [relevant model sources](docs/attribution.md) for the processes used.
 
 ### Funding acknowledgment for [I-CREWS](https://idahocrews.org/)
 

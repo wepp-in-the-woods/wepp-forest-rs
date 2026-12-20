@@ -2,7 +2,7 @@
 
 **[Approved revision 1.1 (PDF)](wepp_forest_rs_261217_release-notes-r1.1.pdf)** · 2026-12-17 UTC
 
-This report revises the [approved revision 1.0](../wepp_forest_rs_261216/README.md) without replacing it. The [operator summary](../../../release/wepp_forest_rs_261217_release_notes.md) links the [1.1.1 downloads](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261217) and matching source. The PDF and manifest preserve the status at report approval. The owner authorized binary distribution separately on 2026-12-17 UTC.
+This report revises the [approved revision 1.0](../wepp_forest_rs_261216/README.md) without replacing it. The [operator summary](../../../release/wepp_forest_rs_261217_release_notes.md) links the [1.1.1 release record](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261217) and matching source. The PDF and manifest preserve the status at report approval. The owner authorized binary distribution separately on 2026-12-17 UTC.
 
 - Page 12 explains the [Cedar hillslope 298 repair](../../work-packages/20261216_blackwood_cedar_110/cedar-298.md) and its independent sediment checks.
 - Pages 13–15 cover [calibration headroom](../../work-packages/20261216_blackwood_cedar_110/package.md) with paired scores and two new hydrograph figures. The sensitivity settings remain experimental.

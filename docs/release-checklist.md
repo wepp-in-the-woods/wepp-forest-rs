@@ -26,6 +26,24 @@
    the respective authorized actions. Report the exact tested commit,
    commands, results and remaining limitations.
 
+## Public binary distribution
+
+Apply the [release framework](requirements/release-framework.md#first-doi-release)
+starting with 1.3.2. Keep earlier versions outside the DOI workflow.
+Follow the [implementation tracker](work-packages/20261220_release_framework/tracker.md)
+for tooling readiness. Keep the existing build and report checks above.
+
+1. Review the [compliance matrix](requirements/release-framework.md#compliance-matrix).
+   Check the full tag and tested commit, vendor the locked dependencies,
+   review notices and rebuild from the finished source archive offline.
+2. For an authorized release, follow the [publication sequence](requirements/release-framework.md#publication-and-recovery).
+   Verify the source download and Zenodo version record before releasing
+   binaries. Preserve both source archive hashes.
+3. Check the final sidecars, shared source notice, citation, notes,
+   executable hashes and extracted native examples. Confirm anonymous
+   downloads and update the [version index](../release/DOIS.md).
+   Record remaining institutional obligations separately.
+
 ## Release-note lint
 
 Use Python 3.11 or later with `markdown-doc`, Pandoc and `uk2us` on PATH.
