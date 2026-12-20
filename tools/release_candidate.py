@@ -136,6 +136,20 @@ def exercise(folder, stem, ext, evidence, *, source=ROOT):
                 max_abs_sediment_residual_kg=max(abs(d["residual_kg"]) for d in days))
 
 
+def replay(source, folder, target, reference, work):
+    qualification = json.loads((reference / "qualification.json").read_bytes())
+    stem = "wepp_forest_rs_" + qualification["release_tag"]
+    extension = ".exe" if "windows" in target else ""
+    evidence = work / "evidence"
+    evidence.mkdir()
+    exercise(folder, stem, extension, evidence, source=source)
+    for report, count in (("daily", 1095), ("budget", 365), ("events", 365), ("water", 365)):
+        name = report + ".csv"
+        if records(evidence / name, count) != records(reference / name, count):
+            raise ValueError(f"qualification mismatch: {name}")
+    print(f"{target}: 1095 hillslope and 365 connected days match all four candidate datasets")
+
+
 def available_tag(source_day, directory, version=None):
     """Reserve prior builds' identifiers even when two commits share a date."""
     # The performance and pollutant reissues retain the 261219 role names.

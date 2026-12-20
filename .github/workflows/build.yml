@@ -7,6 +7,10 @@ on:
       source_tag:
         description: 'Optional full tag for a source-only offline rehearsal with a previous native run'
         type: string
+      check_pair:
+        description: 'Also rehearse final packaging when the reviewed notes are present'
+        type: boolean
+        default: false
       candidate_run:
         description: 'Successful native run ID required with source_tag'
         type: string
@@ -22,7 +26,7 @@ env:
 
 jobs:
   native:
-    if: ${{ !inputs.source_tag && !inputs.candidate_run }}
+    if: ${{ !inputs.source_tag && !inputs.candidate_run && !inputs.check_pair }}
     name: ${{ matrix.target }}
     strategy:
       fail-fast: false
@@ -79,7 +83,7 @@ jobs:
           if-no-files-found: error
 
   packages:
-    if: ${{ !inputs.source_tag && !inputs.candidate_run }}
+    if: ${{ !inputs.source_tag && !inputs.candidate_run && !inputs.check_pair }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -105,7 +109,7 @@ jobs:
       - run: python3 tools/compare_candidates.py target/results >> "$GITHUB_STEP_SUMMARY"
 
   source:
-    if: inputs.source_tag || inputs.candidate_run
+    if: inputs.source_tag || inputs.candidate_run || inputs.check_pair
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -176,4 +180,11 @@ jobs:
           path: reference
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
         shell: bash
-      - run: python tools/release_verify.py source reference
+      - name: Rebuild and replay the archived examples
+        shell: bash
+        env:
+          CHECK_PAIR: ${{ inputs.check_pair }}
+        run: |
+          flags=()
+          if [[ "$CHECK_PAIR" == true ]]; then flags+=(--check-pair); fi
+          python tools/release_verify.py source reference "${flags[@]}"

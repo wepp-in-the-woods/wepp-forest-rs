@@ -8,25 +8,12 @@ import subprocess
 import tarfile
 import tempfile
 
-from release_candidate import TARGETS, exercise, records
+from release_candidate import TARGETS, replay
+from release_bundle_check import rehearse
 from release_source import run, sha256
 
 
-def replay(source, folder, target, reference, work):
-    qualification = json.loads((reference / "qualification.json").read_bytes())
-    stem = "wepp_forest_rs_" + qualification["release_tag"]
-    extension = ".exe" if "windows" in target else ""
-    evidence = work / "evidence"
-    evidence.mkdir()
-    exercise(folder, stem, extension, evidence, source=source)
-    for report, count in (("daily", 1095), ("budget", 365), ("events", 365), ("water", 365)):
-        name = report + ".csv"
-        if records(evidence / name, count) != records(reference / name, count):
-            raise ValueError(f"qualification mismatch: {name}")
-    print(f"{target}: 1095 hillslope and 365 connected days match all four candidate datasets")
-
-
-def verify(source_dir, reference, work):
+def verify(source_dir, reference, work, *, check_pair=False):
     info = json.loads((source_dir / "source.json").read_bytes())
     candidate = json.loads((reference / "qualification.json").read_bytes())
     target = candidate["target"]
@@ -62,6 +49,10 @@ def verify(source_dir, reference, work):
     for role in ("", "_hill"):
         shutil.copy2(binary, folder / (stem + role + ext))
     replay(source, folder, target, reference, work)
+    if check_pair:
+        pair = work / "rehearsal"
+        pair.mkdir()
+        rehearse(source_dir, reference, source, pair)
     print(f"Verified {tag} source SHA-256 {info['source_sha256']}")
 
 
@@ -69,6 +60,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("candidate", type=Path)
+    parser.add_argument("--check-pair", action="store_true", help="Also repackage and exercise both original roles")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
-        verify(args.source.resolve(), args.candidate.resolve(), Path(temp).resolve())
+        verify(args.source.resolve(), args.candidate.resolve(), Path(temp).resolve(), check_pair=args.check_pair)
