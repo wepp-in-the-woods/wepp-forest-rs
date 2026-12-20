@@ -1,5 +1,7 @@
 # Scientific and engineering release notes
 
+[WEPP-Forest 1.3.2, approved operator notes revision 1.1](../../release/wepp_forest_rs_261221_release_notes.md) explains daily channel sediment, tracing hillslope sources and the measured cost of attribution.
+
 [WEPP-Forest 1.3.0, revision 1.2](wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r1.2.pdf) covers the sediment correction and optional hillslope pollutant delivery. See the [operator notes](../../release/wepp_forest_rs_261219_release_notes.md) for compatibility and rollback.
 
 [WEPP-Forest 1.2.2, approved revision 1.1](wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r1.1.pdf) covers long hillslope batches, identical outputs and storage requirements. See the [1.2.2 operator notes](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/e04d156c2353b7eb943e2d730803d5da6f7d95e7/release/wepp_forest_rs_261219_release_notes.md) for migration and rollback.
