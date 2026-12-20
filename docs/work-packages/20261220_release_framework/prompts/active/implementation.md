@@ -1,0 +1,231 @@
+# Deliver native WEPP-Forest releases with rebuildable source and verified citations
+
+This living plan belongs to the [release framework package](../../package.md).
+Keep [the tracker](../../tracker.md) and this plan current together.
+
+## Purpose and user outcome
+
+A user holding an extracted binary pair can identify the exact build,
+download its matching source, run both examples offline with a local
+toolchain and cite the correct archived version. The release maintainer
+can prove those properties from downloaded artifacts and safely resume
+an interrupted release. The [specification](../../../../requirements/release-framework.md)
+defines the acceptance contract.
+
+## Progress
+
+- [x] (2026-12-20 14:04Z) Reviewed release machinery and six public tags. Drafted the specification, compliance matrix, inventory and implementation package.
+- [x] (2026-12-20 14:06Z) Verified the six remote tag mappings, both release-note lint modes and 14 release-tool tests.
+- [ ] Build and test the vendored source archive using 1.3.1.
+- [ ] Verify the archive and rebuilt examples on the three native hosts.
+- [ ] Reconcile Zenodo records and generate final bundles from qualified candidates.
+- [ ] Rehearse publication, retries and recovery. Record the security review.
+- [ ] Verify an authorized live release, publish the index and reconcile historical gaps.
+
+## Surprises & Discoveries
+
+The 1.3.1 lockfile lists 118 registry packages. The release tree has no
+vendor directory. Existing target notice generation examines only a
+platform-filtered package list. Three releases share the same six-digit
+stem. The release-note linter also requires an abstract summary to link
+only to its report README. These facts determine how to inventory sources,
+key records and present citations.
+
+## Decision Log
+
+On December 20, 2026 the maintainer chose dependency vendoring and
+separate WEPPcloud follow-up. The design uses the enabled integration
+and publishes source before binaries so the final bundles can contain
+a verified version DOI without rebuilding or moving a tag. GitHub serves
+the complete source. Zenodo preserves the tested repository revision.
+The two archives require separate hashes.
+
+## Outcomes & Retrospective
+
+Planning only. Existing builds and public releases are unchanged. No
+new archive, DOI, offline qualification, live release or institutional
+approval is claimed. Record the measured cost and gaps after each milestone.
+
+## Context and orientation
+
+Work in a task checkout of `wepp-in-the-woods/wepp-forest-rs` based on
+the current remote default. Paths below are relative to its root.
+Read `AGENTS.md`, `docs/release-checklist.md`, `release/README.md`,
+`docs/release-test-governance.md` and `docs/software-management.md`.
+The read-only `.github/workflows/build.yml` builds one Rust program per
+platform, tests it and stages it twice with separate role names.
+`tools/release_candidate.py` writes candidate archives and comparison
+evidence. `tools/release_sidecars.py` writes JSON next to each program.
+A release tag names a specific Git revision. A DOI is the persistent
+identifier of an archived object. The concept DOI covers all versions
+and cannot identify an exact release.
+
+## Plan of work
+
+### 1. Package complete source without touching the checkout
+
+Implement `tools/release_source.py` and `tools/test_release_source.py`.
+Accept a full source tag, independently recorded commit and unused output
+directory. Start with a local dry run of the existing 1.3.1 tag. Check the
+peeled commit and Cargo version. Export tracked files to temporary storage,
+preserving executable modes. Reject unresolved external inputs or missing
+workspace, embedded or test files. Capture `cargo vendor --locked vendor`
+output and install relative Cargo source configuration safely. Inspect
+the locked dependency set across platforms, including build dependencies,
+against the actual vendor tree and manually resolve missing license texts.
+Retain the package inventory, instructions, prerequisites, source archive
+and checksum. Exclude the output directory from its own inputs.
+
+Run the rehearsal under Concrete steps. Test a wrong tag, lockfile drift,
+conflicting Cargo configuration, missing license and failure midway through
+vendoring. A failed run leaves no publishable archive or source changes.
+Record archive size, elapsed time and remaining native requirements.
+
+### 2. Prove offline reconstruction and native parity
+
+Add a release-only verification entry point to `tools/release_source.py`.
+Reuse the target matrix in `.github/workflows/build.yml` with read-only
+permissions. Provision Rust 1.92.0 for the rehearsal and use the release's
+recorded toolchain thereafter. On Linux x86-64 GNU, Windows x86-64 MSVC
+and Apple Silicon use the same checked archive in a clean extraction.
+Disable network access during reconstruction, isolate Cargo home, use
+an empty target directory and exclude parent configuration. Document
+the host isolation method and retain any platform limitation as open.
+Run the frozen commands below and exercise examples **from the extraction**.
+The existing `exercise` helper reads inputs through its module root.
+Ensure that no checkout fixture can conceal an omission from the archive.
+
+Compare the 1,095 hillslope records, 365 connected daily records, sediment
+and water evidence and 21 Parquet outputs with the qualified run. Reuse
+`tools/compare_candidates.py` for cross-target comparison. Removing a used
+crate or embedded input must cause an offline failure. Record timings
+separately from normal CI. Keep the long manual studies out of this job.
+
+### 3. Verify the DOI and finalize the pairs
+
+Implement `tools/release_distribution.py` with local rehearsal and
+read-only verification as the defaults. Use GitHub release metadata,
+the tested run and the Zenodo version record as independent inputs.
+Stage recorded fixture responses in tests. Reject a concept DOI, wrong
+project, tag, revision, license, authors, missing files, conflicting
+versions and download corruption. Match the normalized snapshot contents
+to the tagged tree and replay with vendored inputs. Keep both digests.
+A missing record must pause finalization with the tag and retry action.
+
+Extend `tools/release_sidecars.py` to share metadata validation across
+candidate and final packaging. Retain candidate bytes unchanged. From
+verified staging copies produce both final JSON files, one shared
+`_SOURCE.txt`, notes, citation, notices, per-platform archives and
+`SHA256SUMS`. Keep six-digit role names, including Windows `.exe.json`.
+Check both roles against the original executable digest and capabilities,
+compare the five added fields across all targets and exercise the extracted
+pair on its host. Check the abstract-summary exception and verify links
+from outside the checkout. Reject mixed runs, duplicate tags, stale
+hashes, missing notices and changed programs in focused tests.
+
+### 4. Rehearse and control publication
+
+Keep package preparation and verification unprivileged. Add an explicit
+operator procedure to `release/README.md` using the existing GitHub CLI
+and the enabled Zenodo integration. Separate read-only inspection from
+each approved public write. Check permission scope and current immutability
+settings before creating a release. Never run downloaded code in a process
+holding publication credentials. Cover archive path handling, artifact
+substitution, secret exposure and rollback in the [security review](../../security-review.md)
+before live use. Rehearse with local fixtures and no live writes.
+
+Exercise the sequence with an interrupted upload and delayed DOI. Publish
+the tested source tag and vendored archive first only when authorized.
+Verify the Zenodo record and source accessibility before exposing binaries.
+Only upload missing approved assets if existing bytes agree. Confirm
+the source link appears beside all three downloads. Record anonymous
+readback and recovery results. Do not alter immutable settings, publish
+to crates.io, submit agency reports or deploy services.
+
+### 5. Preserve and reconcile
+
+Write public records under `release/records/` keyed by full tag. Generate
+`release/DOIS.md` from records with a check for stale output. Confirm the
+three 261219 revisions remain distinct. Inspect existing Zenodo records
+before considering any historical deposit. Prioritize research citations
+and deployed builds. Record gaps by release, preserve issued bundles and
+obtain separate authority for historical publication. Provide the
+verified upstream record and compatibility examples for the future
+`/workdir/wepppy` work package. Leave WEPPcloud integration there.
+
+## Concrete steps
+
+From the Rust repository root, run the following after implementing the
+proposed packaging command. The historical tag is a read-only fixture.
+Use an unused scratch directory outside the checkout.
+
+    work=$(mktemp -d)
+    tag=wepp_forest_rs_261220
+    commit=47cd1fc784a06b3654b8e2696364c5c6b9d7cc2b
+    git rev-parse "$tag^{}"
+    python3 tools/release_source.py --tag "$tag" --commit "$commit" --output "$work/source"
+    (cd "$work/source" && sha256sum -c SHA256SUMS)
+    mkdir "$work/extracted"
+    tar -xzf "$work/source/${tag}_source.tar.gz" -C "$work/extracted" --strip-components=1
+
+In a network-disabled Bash session on the native host with the toolchain
+already installed, run from the extraction. Preserve the toolchain path
+before changing Cargo home. On Windows use native paths for Cargo.
+
+    cd "$work/extracted"
+    export RUSTUP_TOOLCHAIN=1.92.0
+    TARGET=$(rustc -vV | tr -d '\r' | sed -n 's/^host: //p')
+    export CARGO_HOME="$work/empty-home" CARGO_TARGET_DIR="$work/empty-target"
+    cargo build --release --frozen --target "$TARGET"
+    cargo test --workspace --frozen --no-fail-fast --target "$TARGET"
+    "$CARGO_TARGET_DIR/$TARGET/release/wepp-forest-rs" run examples/delicate-game/p1.run.toml > "$work/daily.csv"
+    wc -l "$work/daily.csv"
+
+Expect 1,096 lines including the header. Run the connected example as
+in milestone 2. In a fresh shell from the checkout, use the following
+for each applicable milestone. Add the final operator invocation and
+evidence paths here when the tooling exists.
+
+    python3 -m unittest discover -s tools -p 'test_release*.py'
+    python3 tools/lint_release_notes.py
+    python3 tools/lint_release_notes.py --canonical wepp_forest_rs_261215
+    uv run --locked --group release cffconvert --validate
+
+## Validation and acceptance
+
+Run the existing native workflow and Cargo package dry run. Download all
+three artifacts from one successful run and run
+`python3 tools/compare_candidates.py "target/results-$RUN_ID"` after
+`gh run download "$RUN_ID" --pattern 'candidate-*' --dir "target/results-$RUN_ID"`.
+Require zero differences. Validate downloaded release assets against the
+record, including source extraction and native example results. Simulated
+publication proves local behavior only. Keep the live milestone open until
+an authorized release passes its public readback.
+
+## Idempotence and recovery
+
+Use fresh staging directories. Resume by full tag and recorded hashes.
+Never move a tag, silently overwrite a published file or duplicate a
+deposit. Stop on conflicting state. Restore missing source access from a
+retained copy and suspend affected binary distribution until verified.
+Keep the prior verified release available and issue corrections under a
+new version. Record the affected URLs, checks and recovery time.
+
+## Artifacts and notes
+
+Keep a sanitized evidence summary and security review beside the tracker.
+Preserve hashes, build logs, inventory, archive contents comparison,
+native results, timings, public URLs and recovery evidence with the release.
+Keep credentials, private institutional records and bulk archives out of Git.
+
+## Interfaces and dependencies
+
+Use Cargo, the existing native hosts, Python standard library, Git, the
+existing GitHub CLI and the enabled Zenodo integration. Preserve
+`wepp-binary-release-metadata-v1`. Add `source_tag`, `source_doi`,
+`source_url`, `source_sha256` and `license` only to verified public pairs.
+The record links those fields to the full source commit, tested version,
+native run, target digests, Zenodo snapshot digest and verification dates.
+
+Created December 20, 2026 to turn the source distribution decision into
+independently verifiable milestones before any publication.

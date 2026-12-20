@@ -60,6 +60,7 @@ Connected routing requires matching Rust binaries.
 | Python tools | [Set up uv and select analysis, plotting, geospatial or release tools](docs/python.md) |
 | Testing | [Release test governance](docs/release-test-governance.md) · [Fortran comparisons](docs/replays/README.md) · [Archived hillslope inputs](diagnostics/hillslopes/README.md) |
 | Development | [Roadmap](ROADMAP.md) · [Development infrastructure](docs/dev-infrastructure.md) · [Work packages](docs/work-packages/README.md) · [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) |
+| Source and citation | [Versions and DOIs](release/DOIS.md) · [Corresponding Source and archival specification](docs/requirements/release-framework.md) |
 | Releases | [Build history](change-log.md) · [Scientific reports](docs/release-notes/README.md) · [Build and verification](release/README.md) · [Software management and public release plan](docs/software-management.md) |
 
 For a side-by-side precipitation check on Linux x86-64 with Python 3 and
@@ -80,9 +81,9 @@ WEPP-WQ Fortran, including contributions from Reza Savabi and routines
 adapted from SWAT 2012. The imported openWEPP components retain their
 [Apache-2.0 terms](third_party/openwepp/LICENSE).
 
-Use [CITATION.cff](CITATION.cff) to cite the software. Include the exact
-Git commit or archived release and cite the [relevant model sources](docs/attribution.md)
-for the processes used. No release DOI has been assigned.
+Use [CITATION.cff](CITATION.cff) to cite the software. Find the
+[version DOI or exact commit](release/DOIS.md) for the release you ran.
+Cite the [relevant model sources](docs/attribution.md) for the processes used.
 
 ### Funding acknowledgment for [I-CREWS](https://idahocrews.org/)
 

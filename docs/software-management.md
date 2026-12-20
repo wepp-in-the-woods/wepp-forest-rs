@@ -8,6 +8,11 @@ Fire-Susceptible Forested Watersheds* (July 1, 2026 through June 30, 2029).
 The original scope did not identify the Rust port. This proposed software
 plan does not amend the award or attribute the original port to NASA.
 
+For the proposed release controls, owners and evidence see the
+[compliance matrix](requirements/release-framework.md#compliance-matrix).
+The [release index](../release/DOIS.md) tracks version identifiers.
+Keep award decisions with this plan and the institution's records.
+
 ## Reconciling the project plan with a public release
 
 The Notice of Award incorporates the approved Open Science and Data
@@ -82,7 +87,7 @@ describes the proposed bundles.
 | Participation (§ III.D.iv) | [Code of conduct](../CODE_OF_CONDUCT.md) and [contribution guide](../CONTRIBUTING.md) included. Verify issue and contribution access from outside the organization after opening the project. |
 | Source access (§§ III.D.v, VII.C–D) | Verified anonymous GitHub access at `378acf8`. Record the tag, immutable commit, build environment, commands and test results. |
 | Reproducibility (OSDMP § 2) | Use Git, automated tests, documentation and semantic versions. Map each Cargo version to the dated artifact tag and source commit. The project commits to providing a containerized environment for reproducibility. Test the [optional reproducibility container](../release/README.md#optional-reproducibility-container) and preserve the environment and run instructions. |
-| Citation and preservation (§§ III.D.vii, III.I) | [Citation metadata](../CITATION.cff) included. Archive GitHub releases and processing scripts through Zenodo as planned. Verify the version DOI, contents, license and authors against the tested source. Retain the archive checksum and DOI in the release record. |
+| Citation and preservation (§§ III.D.vii, III.I) | [Citation metadata](../CITATION.cff) included. Archive GitHub releases and processing scripts through Zenodo as planned. Verify the version DOI, contents, license and authors against the tested source. Record the DOI and separate checksums for the Zenodo snapshot and the vendored Corresponding Source download. |
 | NASA reporting (§§ III.D.vi, III.E) | Pending award review. Arrange NASA software catalog reporting and any required new technology disclosures through the institution and [NASA's reporting system](https://invention.nasa.gov/). Record confirmations separately. Check investigator identifiers under § III.H. |
 | Supporting science (§§ III.C, III.F, VII.A–B) | The submitted plan calls for HydroShare and Zenodo for final datasets and outputs, and NASA Earthdata listings for data and tools. Identify the inputs, outputs, units, licenses, DOIs and matching code. Document CSV or NetCDF exports and ODM2 metadata for model time series. |
 
