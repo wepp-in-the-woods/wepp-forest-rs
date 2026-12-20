@@ -59,7 +59,7 @@ pub(super) struct Exchange<const C: usize = 5> {
     closing: Mass<C>,
     det: Mass<C>,
     dep: Mass<C>,
-    release: Mass<C>,
+    pub(super) release: Mass<C>,
 }
 impl<const C: usize> Default for Exchange<C> {
     fn default() -> Self {
