@@ -183,6 +183,16 @@ table! { #[derive(serde::Serialize, serde::Deserialize)] Loss, "H.loss.parquet",
     in_flow_exiting: f64 => "In Flow Exiting", "frac", "Class fraction of sediment exported over the simulation";
 }
 
+table! { ChannelSediment, "sediment.channel.daily.parquet",
+    year: i16 => "year", "", "Calendar year";
+    julian: i16 => "julian", "", "Day of year";
+    wepp_id: i32 => "wepp_id", "", "Channel network element ID";
+    export: f64 => "sediment_export_kg", "kg", "Sediment crossing the reach outlet";
+    deposited: f64 => "bed_deposition_kg", "kg", "Gross dry sediment deposited";
+    released: Option<f64> => "bed_remobilization_kg", "kg", "Gross pickup from loose deposits";
+    closing: Option<f64> => "bed_storage_end_kg", "kg", "Loose bed stock at day end";
+}
+
 table! { WatershedEvent, "ebe_pw0.parquet",
     year: i16 => "year", "", "Calendar year";
     sim_day_index: i32 => "sim_day_index", "", "1-indexed simulation day";

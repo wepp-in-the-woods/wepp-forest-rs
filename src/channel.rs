@@ -1329,6 +1329,7 @@ pub fn run(
             years,
             passes.areas.clone(),
             channels.iter().map(|c| c.area).collect(),
+            mode,
             &channels.last().ok_or("missing outlet")?.water,
         )?)
     } else {
@@ -1517,6 +1518,11 @@ pub fn run(
                         tables.timing(report.date, path.hours, duration_h, peak_h)?;
                     }
                 }
+                let bed = state
+                    .loose
+                    .as_ref()
+                    .map(|stock| (sediment.exchange.release.iter().sum(), stock.loose_mass()));
+                tables.channel_sediment(&report, sediment.deposited_kg, bed)?;
                 tables.loss.channel(
                     &report,
                     inlet,

@@ -213,6 +213,10 @@ where
         }
     }
 
+    pub(in crate::channel) fn loose_mass(&self) -> f64 {
+        self.loose.iter().map(|s| s.total()).sum()
+    }
+
     // Read the persistent inventory directly. History is optional and
     // contains transfers as well as stocks, including repeat bed visits.
     pub(in crate::channel) fn report_terminal(
