@@ -7,6 +7,13 @@ hourly water and sediment routing, and optional hillslope nutrient and
 pesticide transport. Channels can store deposited sediment and remobilize
 it during later flows.
 
+**WEPP-Forest 1.3.2** · [Native downloads and checksums](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261221) · [Corresponding Source](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/download/wepp_forest_rs_261221/wepp_forest_rs_261221_source.tar.gz) · [Release notes](release/wepp_forest_rs_261221_release_notes.md)
+
+Watershed Parquet runs include a daily record of channel sediment export
+and bed exchange. Enable [hillslope tracing](docs/requirements/watershed-sediment-outputs.md#annual-hillslope-delivery-at-the-outlet)
+to measure annual delivery at the outlet. Cite [version 1.3.2](https://doi.org/10.5281/zenodo.25455425)
+when using these builds.
+
 Precompiled binaries for versions 1.1.1 through 1.3.1 have been withdrawn
 from GitHub Releases. The [release records and source revisions](release/DOIS.md#builds-before-zenodo-enablement)
 remain available. [Build from source](#run-it) with Rust and Cargo.
@@ -85,7 +92,8 @@ WEPP-WQ Fortran, including contributions from Reza Savabi and routines
 adapted from SWAT 2012. The imported openWEPP components retain their
 [Apache-2.0 terms](third_party/openwepp/LICENSE).
 
-Use [CITATION.cff](CITATION.cff) to cite the software. Find the
+The [project DOI](https://doi.org/10.5281/zenodo.25455424) covers all archived
+versions. Use [CITATION.cff](CITATION.cff) for authorship and find the
 [version DOI or exact commit](release/DOIS.md) for the release you ran.
 Cite the [relevant model sources](docs/attribution.md) for the processes used.
 

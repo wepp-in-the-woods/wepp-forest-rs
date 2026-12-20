@@ -1,9 +1,9 @@
 # Publish WEPP-Forest with vendored source and a version DOI
 
-**Rehearsed · December 20, 2026** · [Specification and compliance matrix](../../requirements/release-framework.md) · [Tracker](tracker.md) · [Implementation plan](prompts/active/implementation.md)
+**1.3.2 released · December 20, 2026** · [Specification and compliance matrix](../../requirements/release-framework.md) · [Tracker](tracker.md) · [Implementation plan](prompts/active/implementation.md)
 
 See the [1.3.1 rehearsal](rehearsal.md) and [operator runbook](../../../release/source-distribution.md).
-The owner kept live 1.3.2 publication and downstream deployment separate.
+See [1.3.2 qualification](tracker.md#132-qualification) for the publication evidence.
 
 ## Outcome
 
@@ -25,7 +25,7 @@ Versions through 1.3.1 predate enablement and require no DOI backfill.
 The release owner authorizes public changes. The PI and university retain
 decisions about rights, funding scope, catalog reporting and disclosures.
 Record the status of each decision separately. Keep private evidence out
-of this public repository. The owner authorized withdrawal and offline rehearsal. Publishing 1.3.2 remains separate.
+of this public repository. The owner authorized 1.3.2 publication after PR 29. Downstream deployment remains separate.
 
 ## Pre-Zenodo withdrawal
 
@@ -57,8 +57,15 @@ of publishing 1.3.2 and replacing the WEPPpy development pair.
 The [WEPPpy repository](https://github.com/rogerlew/wepppy/tree/master/wepp_runner/bin)
 separately exposes the 261220 pair. Removing GitHub release attachments
 leaves those copies and their source access obligations in scope for
-WEPPpy review. After upstream verification, hand off the 1.3.2 record, assets,
-field definitions and checksums to a separate effort in `/workdir/wepppy`.
+WEPPpy review. For the separate effort in `/workdir/wepppy`, use the
+[1.3.2 record](../../../release/records/wepp_forest_rs_261221.json),
+[downloads and checksums](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261221)
+and [sidecar fields](../../requirements/release-framework.md#binary-bundle-and-identity).
+The x86-64 GNU Linux archive contains `wepp_forest_rs_261221` and
+`wepp_forest_rs_261221_hill`. Their SHA-256 must both match
+`a91be388edbbba1c7a13573a3975da9a6392a6e904f6d6b1e66bbe74e98a6149`.
+Check both JSON files for `10.5281/zenodo.25455425` and keep the shared
+`wepp_forest_rs_261221_SOURCE.txt`, notes, license and attribution files.
 Replace the sole development pair, `wepp_forest_rs_261220` and its
 `_hill` companion, together with their metadata. Verify that both new
 sidecars identify the same 1.3.2 version DOI and retain the previous revision for

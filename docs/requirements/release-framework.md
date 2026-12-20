@@ -1,6 +1,6 @@
 # WEPP-Forest binary distribution and source preservation
 
-**Rehearsed with 1.3.1 · December 20, 2026** · [Work package](../work-packages/20261220_release_framework/package.md) · [Current release guide](../../release/README.md) · [Release index](../../release/DOIS.md)
+**Verified with 1.3.2 · December 20, 2026** · [Work package](../work-packages/20261220_release_framework/package.md) · [Current release guide](../../release/README.md) · [Release index](../../release/DOIS.md)
 
 A recipient of either executable must be able to find the matching source,
 rebuild with the documented toolchain without fetching dependencies, and
@@ -12,7 +12,7 @@ what has actually been demonstrated.
 
 ## First DOI release
 
-**1.3.2 is the first planned Zenodo release.** Versions through 1.3.1
+**1.3.2 is the first Zenodo release.** Versions through 1.3.1
 predate enablement. We retained their release pages, tags, matching source,
 notes, scientific reports and historical checksums. We withdrew only the
 [18 precompiled platform archives](../work-packages/20261220_release_framework/withdrawal.md)

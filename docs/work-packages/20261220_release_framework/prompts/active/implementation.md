@@ -25,8 +25,10 @@ defines the acceptance contract.
 - [x] (2026-12-20 14:41Z) Recorded withdrawal and tooling security checks and documented the release procedure.
 - [x] (2026-12-20 14:42Z) Both repackaged roles passed on all three hosts.
 - [x] (2026-12-20 14:46Z) Verified interrupted vendoring, delayed DOI recovery and preview safeguards. All 57 tool tests passed.
-- [ ] Qualify a new archive and final pairs from the actual 1.3.2 revision. Verify the live Zenodo version record.
-- [ ] Verify 1.3.2 when authorized, publish the first DOI entry and prepare the WEPPpy handoff.
+- [x] (2026-12-20 15:06Z) Qualified the 1.3.2 source locally with networking disabled. The pinned container matched the three-year CSV.
+- [x] (2026-12-20 15:18Z) Qualified all three native targets and the vendored source. Published only the source asset.
+- [x] (2026-12-20 15:23Z) Verified the two DOIs, exact project rights and both archive digests. Compared the Zenodo snapshot with Git.
+- [x] (2026-12-20 15:31Z) Verified all six assets and native downloads, generated the first DOI entry, promoted 1.3.2 and prepared the WEPPpy handoff.
 
 ## Surprises & Discoveries
 
@@ -41,6 +43,10 @@ The original archive inherited the operator's UID and GID. Rootless
 extraction failed to apply them. Normalized metadata produced identical
 source digests in independent local and hosted builds. The rebuilt Linux
 program matched all four reference datasets despite a different digest.
+
+A failed webhook response coexisted with a successful archive. The DOI
+badge identified the record before search did. The legacy license
+label required direct confirmation in Zenodo's SPDX representation.
 
 ## Decision Log
 
@@ -65,6 +71,11 @@ and reserved 1.3.2 publication. Separate the network-bound artifact
 fetcher, local verifier, finalizer and readback tool so the build never
 needs publication credentials. Keep the hosted reconstruction opt-in.
 
+After the merge of PR 29 on December 20, the owner authorized the 1.3.2
+release. Use the next free identifier 261221 because the 1.3.1 roles already
+use 261220. Require the new daily report in the native check. Retain the
+21-table check when replaying 1.3.1.
+
 ## Outcomes & Retrospective
 
 Milestone 0 complete. The six published releases retain all source and
@@ -72,7 +83,7 @@ scientific links. After initial cache hits, all 18 original binary URLs
 returned HTTP 404. See the [withdrawal evidence](../../withdrawal.md#outcome).
 [Rehearsal results](../../rehearsal.md) cover the offline build,
 candidate retrieval, examples, local staging, failure checks and limits.
-Only the future release can demonstrate a live DOI and public readback.
+The [1.3.2 evidence](../../tracker.md#132-qualification) covers live DOI verification, native downloads and the separate WEPPpy handoff.
 
 ## Context and orientation
 

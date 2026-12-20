@@ -1,7 +1,7 @@
 # WEPP-Forest release guide
 
 The [native build workflow](../.github/workflows/build.yml) prepares
-[WEPP-Forest 1.3.1 builds](wepp_forest_rs_261220_release_notes.md) and tests the four source packages. Cargo
+[WEPP-Forest 1.3.2 builds](wepp_forest_rs_261221_release_notes.md) and tests the four source packages. Cargo
 builds one program for both roles. The workflow stages the same program
 under separate hillslope and watershed names and runs both after extraction.
 It has read-only repository permissions. Tags, GitHub Releases, crates.io
@@ -171,7 +171,7 @@ base image and provide all required notices and matching source.
 
 ## Bundle layout
 
-The candidate basename uses the commit date as YYMMDD, for example
+The candidate basename uses the next available YYMMDD code, for example
 `wepp_forest_rs_261215`. Add the target triple and `-candidate` to the
 archive basename. Keep the role names stable inside the archive. Candidate
 sidecars carry `validation.status = "candidate"`. Only finalized bundles
@@ -283,8 +283,7 @@ prebuilt sidecars with the exact binaries they describe.
 ## Source archiving with Zenodo
 
 The maintainer reports that the [GitHub integration](https://help.zenodo.org/docs/vcs/archive-software/vcs-upload/)
-was enabled after 1.3.1. Start the [version index](DOIS.md) with 1.3.2
-once its DOI is verified. Earlier builds retain their commit references.
+was enabled after 1.3.1. The [version index](DOIS.md) begins with 1.3.2. Earlier builds retain their commit references.
 See [First DOI release](../docs/requirements/release-framework.md#first-doi-release)
 for the WEPPpy development baseline and handoff.
 
@@ -294,4 +293,4 @@ Zenodo version DOI against the tested tag, then finalize the unchanged
 native executables. Offer the vendored archive beside each download.
 Keep its checksum separate from the Zenodo snapshot checksum. See the
 [implementation tracker](../docs/work-packages/20261220_release_framework/tracker.md)
-for 1.3.2 readiness.
+for the 1.3.2 qualification and download checks.
