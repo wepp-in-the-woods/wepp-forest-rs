@@ -7,6 +7,7 @@ exact version and commit used.
 <!-- verified versions -->
 | Release | Version DOI | Corresponding Source | Record |
 | --- | --- | --- | --- |
+| [1.3.3](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261222) | [10.5281/zenodo.25460665](https://doi.org/10.5281/zenodo.25460665) | [Source](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/download/wepp_forest_rs_261222/wepp_forest_rs_261222_source.tar.gz) | [Checksums and evidence](records/wepp_forest_rs_261222.json) |
 | [1.3.2](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261221) | [10.5281/zenodo.25455425](https://doi.org/10.5281/zenodo.25455425) | [Source](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/download/wepp_forest_rs_261221/wepp_forest_rs_261221_source.tar.gz) | [Checksums and evidence](records/wepp_forest_rs_261221.json) |
 <!-- end versions -->
 

@@ -4,7 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Native candidates verified | [1.3.3 sediment capability declarations](20261220_sediment_capabilities/package.md) | [Candidate evidence](20261220_sediment_capabilities/package.md#qualification-results) and [notes](../../release/wepp_forest_rs_261222_release_notes.md). Publication pending. |
+| Public downloads verified | [1.3.3 sediment capability declarations](20261220_sediment_capabilities/package.md) | [Qualification evidence](20261220_sediment_capabilities/package.md#qualification-results) and [notes](../../release/wepp_forest_rs_261222_release_notes.md). [Version DOI](https://doi.org/10.5281/zenodo.25460665). |
 | Native checks complete | [Optional hillslope tracing](20261220_optional_hillslope_tracing/tracker.md) | [Measured default costs and generated-file parity](20261220_optional_hillslope_tracing/results.md). |
 | Native trials complete | [Hillslope event tracking threshold](20261219_hillslope_event_threshold/package.md) | Evaluate 10 and 100 kg against exact tracking on the 46-year archive. |
 | Native implementation verified | [Default watershed sediment reports](20261219_watershed_sediment_outputs/package.md) | See [worker sizing and measured default costs](20261219_watershed_sediment_outputs/results.md). |
