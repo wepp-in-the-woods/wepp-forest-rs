@@ -144,6 +144,17 @@ Run `wepp-forest-rs watershed runs/pw0.run.toml output --threads 8`. Workers are
 For multithreaded R3 routing, workers start with the headwaters farthest from the outlet by reach count. When a reach finishes routing water, workers can prepare its hydraulic coefficients while the next reach routes water. Each reach publishes six hours of sediment exports at a time. A downstream reach can use those exports as soon as its own hydraulic coefficients and the matching six hours from all its tributaries are ready. Each reach still processes its 600-second intervals and both sediment exchanges in time order. The thread count is a ceiling. Compare runs with the same pass format, channel network and sediment mode when measuring scaling.
 
 
+Parquet watershed runs write the daily channel sediment report by default. Use `sediment.channel.daily.parquet` for gross deposition, gross loose-bed pickup, closing loose storage and total export on every channel-day. In daily sediment mode the two loose-bed fields are null. To produce `sediment_delivery.hill.parquet` with each hill’s annual mass delivered at the watershed outlet, enable tracing in the watershed TOML:
+
+```toml
+[routing]
+trace_hillslope_sediment = true
+```
+
+Omitting this key or setting it to `false` skips hillslope source routing and annual publication. Set it to `true` when migrating a run that needs the annual hillslope delivery report. When tracing is enabled, divide delivery by hillslope detachment for the full sediment delivery ratio, or by hillslope-foot export for the channel delivery ratio. Earlier deposits can reach the outlet in a later year. Combine years by summing the masses before dividing. See the [fields, units and null rules](../../requirements/watershed-sediment-outputs.md).
+
+Use `hillslope_event_threshold_kg` under `[routing]` to set the minimum daily export at one hillslope foot for source tracking. With tracing enabled, the default threshold of `0` tracks all sediment. Setting a threshold alone leaves tracing disabled. For example, `hillslope_event_threshold_kg = 10` tracks every hill-day exporting at least 10 kg, summed across particle classes. Smaller events still supply the physical channel model. Their delivery is excluded from the annual attributed mass and both delivery ratios. Deposits from a qualifying event keep their label when remobilized. The annual file records the effective threshold in its metadata.
+
 Each optional key under `[outputs.channel_sediment]` names one CSV directly under the command's output directory, in either format. Choose distinct filenames ending in `.csv` without directories. `water_events.csv` is reserved. Omit any key to save its I/O. Omitting the table produces no extra CSVs.
 
 | Key | Rows and interpretation |

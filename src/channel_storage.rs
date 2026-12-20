@@ -156,6 +156,7 @@ where
     [Stored; C]: Default,
 {
     pub(in crate::channel) trace_pollutants: bool,
+    pub(in crate::channel) sources: Option<attribution::Sources>,
     loose: [Stored; C],
     suspended: [Load; C],
     parameters: ExchangeParameters,
@@ -211,6 +212,22 @@ where
             response,
             ..Self::default()
         }
+    }
+
+    pub(in crate::channel) fn track_sources(
+        &mut self,
+        hills: [i32; 3],
+        outlet: bool,
+        threshold_kg: f64,
+    ) {
+        let mut sources = attribution::Sources::default();
+        sources.hills = hills;
+        sources.outlet = outlet;
+        sources.threshold_kg = threshold_kg;
+        self.sources = Some(sources);
+    }
+    pub(in crate::channel) fn loose_mass(&self) -> f64 {
+        self.loose.iter().map(|s| s.total()).sum()
     }
 
     // Read the persistent inventory directly. History is optional and
@@ -280,7 +297,7 @@ impl History {
         });
         let mut rows = [ExchangeRow::default(); 5];
         stock.exchange(&through, hydraulics, &mut rows)?;
-        if stock.trace_pollutants
+        if (stock.trace_pollutants || stock.sources.is_some())
             && (0..5).any(|k| {
                 input[k].hill + input[k].stored_hill > 0.
                     || opening[k].hill + opening[k].stored_hill > 0.
@@ -611,6 +628,7 @@ mod tests {
             h.loads[N - 1][k] = load;
             masses[N - 1][k] = load.total();
             Transport {
+                sources: Default::default(),
                 history: Some(h),
                 load: masses,
                 dry: 0.,

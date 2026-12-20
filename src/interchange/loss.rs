@@ -194,7 +194,18 @@ impl Period {
     }
 }
 
+table! { typed HillDelivery, "sediment_delivery.hill.parquet",
+    year: i16 => "", "Calendar year of outlet delivery";
+    wepp_id: i32 => "", "Source hillslope network ID";
+    gross_detachment_kg: f64 => "kg", "Hillslope gross detachment";
+    hillslope_export_kg: f64 => "kg", "Export at the hillslope foot";
+    outlet_delivery_kg: f64 => "kg", "Hillslope sediment delivered at the watershed outlet";
+    hillslope_to_outlet_sdr: Option<f64> => "1", "Outlet delivery divided by hillslope detachment";
+    channel_delivery_ratio: Option<f64> => "1", "Outlet delivery divided by hillslope foot export";
+}
+
 struct Tables {
+    delivery: Option<Table<HillDelivery>>,
     hills: Reports<Hill>,
     channels: Reports<Channel>,
     outlet: Reports<Outlet>,
@@ -220,6 +231,7 @@ impl WatershedLoss {
         hill_m2: Vec<f32>,
         channel_m2: Vec<f32>,
         composition: [ErosionParticleClass; 5],
+        threshold_kg: Option<f64>,
     ) -> Result<Self> {
         if years <= 0 || !channel_m2.last().is_some_and(|a| *a > 0.) {
             return Err("LOSS requires simulation years and a positive outlet area".into());
@@ -228,6 +240,14 @@ impl WatershedLoss {
             annual: Period::new(hill_m2.len(), channel_m2.len()),
             total: Period::new(hill_m2.len(), channel_m2.len()),
             tables: Tables {
+                delivery: threshold_kg
+                    .map(|kg| {
+                        Table::with_metadata(
+                            dataset,
+                            &[("hillslope_event_threshold_kg", &kg.to_string())],
+                        )
+                    })
+                    .transpose()?,
                 hills: Reports::new(dataset, years)?,
                 channels: Reports::new(dataset, years)?,
                 outlet: Reports::new(dataset, years)?,
@@ -250,6 +270,26 @@ impl WatershedLoss {
     pub fn hill_flux(&mut self, index: usize, record: &HillTotals) {
         self.annual.hills[index].accumulate(record);
         self.total.hills[index].accumulate(record);
+    }
+
+    pub fn hill_delivery(&mut self, year: i16, kg: &[f64]) -> Result<()> {
+        let table = self
+            .tables
+            .delivery
+            .as_mut()
+            .expect("requested hillslope trace");
+        for (i, (h, &delivered)) in self.annual.hills.iter().zip(kg).enumerate() {
+            table.push(HillDelivery {
+                year,
+                wepp_id: (i + 1).try_into()?,
+                gross_detachment_kg: h.detached,
+                hillslope_export_kg: h.sediment,
+                outlet_delivery_kg: delivered,
+                hillslope_to_outlet_sdr: (h.detached > 0.).then(|| delivered / h.detached),
+                channel_delivery_ratio: (h.sediment > 0.).then(|| delivered / h.sediment),
+            })?;
+        }
+        Ok(())
     }
 
     pub fn channel(
@@ -298,6 +338,9 @@ impl WatershedLoss {
         }
         self.tables
             .write(&self.total, None, f64::from(self.years))?;
+        if let Some(delivery) = self.tables.delivery {
+            delivery.finish()?;
+        }
         self.tables.hills.finish()?;
         self.tables.channels.finish()?;
         self.tables.outlet.finish()?;
@@ -492,7 +535,8 @@ mod tests {
             frsnd: 1.,
             frorg: 0.,
         };
-        let mut loss = WatershedLoss::new(&dataset, 3, vec![1000.], vec![1100.], [particle; 5])?;
+        let mut loss =
+            WatershedLoss::new(&dataset, 3, vec![1000.], vec![1100.], [particle; 5], None)?;
         let limit = CLASS_REPORT_LIMIT_KG;
         for (year, mass) in [(1, limit.next_down()), (2, limit), (3, limit.next_up())] {
             loss.annual.channels[0] = ChannelTotals {

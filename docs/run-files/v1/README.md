@@ -15,7 +15,7 @@ case=examples/run-files
 head -2 "$case/output/sediment_budget.csv"
 ```
 
-The example changes the first day of the bundled Grand Lake climate to an 80 mm storm and keeps one year. Expect 21 Parquet tables including `H.peak.parquet` and `H.wat.annual.parquet`, the reporting receipt, the interchange 1.2 manifest, one pass and three CSVs. With [R3 channel exchange](../../usersum/channel-parameterization.md), day 1 exports about 4,816 kg. The archived 1.2.0 executable exports about 6,263 kg. This is a software check with synthetic forcing. See the [comparison and limitations](../../work-packages/20261215_toml_run_files/package.md).
+The example changes the first day of the bundled Grand Lake climate to an 80 mm storm and keeps one year. Expect 22 Parquet tables including `sediment.channel.daily.parquet`, `H.peak.parquet` and `H.wat.annual.parquet`, the reporting receipt, the interchange 1.2 manifest, one pass and three CSVs. With [R3 channel exchange](../../usersum/channel-parameterization.md), day 1 exports about 4,816 kg. The archived 1.2.0 executable exports about 6,263 kg. This is a software check with synthetic forcing. See the [comparison and limitations](../../work-packages/20261215_toml_run_files/package.md).
 
 See [native reporting](reporting.md) for optional daily aggregation, separate execution and channel exports.
 

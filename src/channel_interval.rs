@@ -59,7 +59,7 @@ pub(super) struct Exchange<const C: usize = 5> {
     closing: Mass<C>,
     det: Mass<C>,
     dep: Mass<C>,
-    release: Mass<C>,
+    pub(super) release: Mass<C>,
 }
 impl<const C: usize> Default for Exchange<C> {
     fn default() -> Self {
@@ -117,6 +117,7 @@ impl<const C: usize> Exchange<C> {
 }
 
 pub(super) struct Transport {
+    sources: [Option<attribution::Published>; attribution::BLOCKS],
     load: [Mass; N],
     pub(super) history: Option<Box<storage::History>>,
     dry: f64,
@@ -157,6 +158,7 @@ struct IntervalInputs<'a> {
 }
 
 struct SedimentDay {
+    track_local: [bool; 3],
     day: ReachSediment,
     steps: Box<Transport>,
     incoming: Mass,
@@ -182,6 +184,7 @@ impl SedimentDay {
         } = inputs;
         let (critical, bare) = (*critical, *bare);
         let steps = Box::new(Transport {
+            sources: Default::default(),
             load: [[0.; 5]; N],
             history: inventory.map(storage::History::new),
             dry: 0.,
@@ -223,7 +226,13 @@ impl SedimentDay {
             };
         }
 
+        let track_local = inventory
+            .and_then(|s| s.sources.as_ref())
+            .map_or([false; 3], |s| {
+                hills.map(|h| attribution::track_event(&h.classes, s.threshold_kg))
+            });
         Self {
+            track_local,
             day: ReachSediment::default(),
             steps,
             incoming: [0.; 5],
@@ -238,6 +247,8 @@ impl SedimentDay {
         parents: &[&P],
         bed: &mut Bed,
         mut inventory: Option<&mut Inventory>,
+        source_parents: &[std::sync::Arc<attribution::Series>],
+        source_out: &mut attribution::Series,
         mut publish: impl FnMut(Mass, [storage::Load; 5]),
     ) -> Result<(), Box<dyn Error>> {
         let IntervalInputs {
@@ -252,12 +263,14 @@ impl SedimentDay {
         } = inputs;
         let (critical, bare) = (*critical, *bare);
         let Self {
+            track_local,
             day,
             steps,
             incoming,
             hydraulics,
             lookup,
         } = self;
+        let mut source_steps = Vec::new();
         for i in range {
             let hour = i / PER_HOUR;
             let local: [Mass; 3] = std::array::from_fn(|slot| {
@@ -294,12 +307,12 @@ impl SedimentDay {
                     .as_ref()
                     .map_err(|e| format!("step {}: {e}", i + 1))?;
                 let history = steps.history.as_mut().unwrap();
-                let local = std::array::from_fn(|k| local[2][k] + sides[k]);
+                let total_local = std::array::from_fn(|k| local[2][k] + sides[k]);
                 let (step, origins) = history
                     .route(
                         stock,
                         i,
-                        local,
+                        total_local,
                         sides,
                         grid.storage[i],
                         parents.iter().map(|p| p.origins(i)),
@@ -307,6 +320,21 @@ impl SedimentDay {
                         prepared.as_ref(),
                     )
                     .map_err(|e| format!("step {}: {e}", i + 1))?;
+                if stock.sources.is_some()
+                    && let Some(split) = history.splits.last().filter(|s| s.step == i)
+                {
+                    let tagged = std::array::from_fn(|slot| {
+                        if track_local[slot] {
+                            local[slot]
+                        } else {
+                            [0.; 5]
+                        }
+                    });
+                    source_steps.push(attribution::Step::new(split, tagged));
+                    if !stock.trace_pollutants {
+                        history.splits.pop();
+                    }
+                }
                 publish(step.export_by_class_kg, origins);
                 step
             } else if q > 0. {
@@ -355,6 +383,9 @@ impl SedimentDay {
                 day.exchange.release[k] += step.exchange.release[k];
                 day.exchange.dep[k] += step.exchange.dep[k];
             }
+        }
+        if let Some(sources) = inventory.and_then(|stock| stock.sources.as_mut()) {
+            *source_out = sources.block(&source_steps, source_parents);
         }
         Ok(())
     }
@@ -425,9 +456,47 @@ pub(super) fn route(
     } else {
         Vec::new()
     };
-    state.advance(0..N, &inputs, parents, bed, inventory, |_, row| {
-        origins.push(row)
-    })?;
+    let consumers = inventory
+        .as_ref()
+        .and_then(|s| s.sources.as_ref())
+        .map_or(0, |s| s.consumers);
+    if inventory.as_ref().is_none_or(|i| i.sources.is_none()) {
+        state.advance(
+            0..N,
+            &inputs,
+            parents,
+            bed,
+            inventory,
+            &[],
+            &mut attribution::Series::default(),
+            |_, row| origins.push(row),
+        )?;
+    } else {
+        let mut inventory = inventory;
+        for block in 0..attribution::BLOCKS {
+            let source_parents = parents
+                .iter()
+                .filter_map(|p| {
+                    p.sources[block]
+                        .as_ref()
+                        .map(attribution::Published::consume)
+                })
+                .collect::<Vec<_>>();
+            let mut source_out = attribution::Series::default();
+            let start = block * attribution::WIDTH;
+            state.advance(
+                start..start + attribution::WIDTH,
+                &inputs,
+                parents,
+                bed,
+                inventory.as_deref_mut(),
+                &source_parents,
+                &mut source_out,
+                |_, row| origins.push(row),
+            )?;
+            state.steps.sources[block] = source_out.publish(consumers);
+        }
+    }
     if let Some(history) = &mut state.steps.history {
         history.loads = origins;
     }

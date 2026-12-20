@@ -1,0 +1,87 @@
+--- a/src/channel_attribution.rs
++++ b/src/channel_attribution.rs
+@@ -92,6 +92,8 @@
+ pub(super) struct Sources {
+     pub(super) hills: [i32; 3],
+     stocks: BTreeMap<i32, Stock>,
++    peak: usize,
++    visits: u64,
+     // Only the terminal reach owns annual totals. The sparse map also
+     // preserves a year's total when a source's physical stocks drain.
+     pub(super) outlet: bool,
+@@ -128,6 +130,8 @@
+                 }
+             }
+         }
++        self.peak = self.peak.max(self.stocks.len());
++        self.visits += self.stocks.len() as u64;
+         let factors = split.classes.map(|p| {
+             [
+                 response(p, p.head, 0.),
+@@ -157,6 +161,8 @@
+         });
+     }
+
++    pub(super) fn profile(&self) -> (usize, usize, u64) { (self.stocks.len(), self.peak, self.visits) }
++
+     pub(super) fn finish_year(&mut self, delivery: &mut [f64]) {
+         for (id, kg) in std::mem::take(&mut self.annual) {
+             delivery[id as usize - 1] += kg;
+--- a/src/channel.rs
++++ b/src/channel.rs
+@@ -1440,6 +1440,11 @@
+             tables.loss.hill_delivery(d.year.try_into()?, &delivery)?;
+             delivery.fill(0.);
+         }
++        if (d.mon,d.day)==(12,31) {
++            let (occupied, peak, visits) = channels.iter().filter_map(|c| c.loose.as_ref()?.sources.as_ref())
++                .map(|s| s.profile()).fold((0usize,0usize,0u64), |(n,max,visits),(count,p,v)| (n+count,max.max(p),visits+v));
++            eprintln!("source_profile,{},{occupied},{peak},{visits}", d.year);
++        }
+         // LOSS has one catchment precipitation series. Use the outlet
+         // climate clock, including arrivals from the preceding year.
+         let mut precipitation_m = d.prcp;
+--- a/src/interchange/loss.rs
++++ b/src/interchange/loss.rs
+@@ -206,6 +206,7 @@
+
+ struct Tables {
+     delivery: Table<HillDelivery>,
++    delivery_time: std::time::Duration,
+     hills: Reports<Hill>,
+     channels: Reports<Channel>,
+     outlet: Reports<Outlet>,
+@@ -240,6 +241,7 @@
+             total: Period::new(hill_m2.len(), channel_m2.len()),
+             tables: Tables {
+                 delivery: Table::new(dataset)?,
++                delivery_time: std::time::Duration::ZERO,
+                 hills: Reports::new(dataset, years)?,
+                 channels: Reports::new(dataset, years)?,
+                 outlet: Reports::new(dataset, years)?,
+@@ -265,6 +267,7 @@
+     }
+
+     pub fn hill_delivery(&mut self, year: i16, kg: &[f64]) -> Result<()> {
++        let start = std::time::Instant::now();
+         for (i, (h, &delivered)) in self.annual.hills.iter().zip(kg).enumerate() {
+             self.tables.delivery.push(HillDelivery {
+                 year,
+@@ -276,6 +279,7 @@
+                 channel_delivery_ratio: (h.sediment > 0.).then(|| delivered / h.sediment),
+             })?;
+         }
++        self.tables.delivery_time += start.elapsed();
+         Ok(())
+     }
+
+@@ -325,7 +329,9 @@
+         }
+         self.tables
+             .write(&self.total, None, f64::from(self.years))?;
++        let start = std::time::Instant::now();
+         self.tables.delivery.finish()?;
++        eprintln!("annual_writer_seconds,{}", (self.tables.delivery_time + start.elapsed()).as_secs_f64());
+         self.tables.hills.finish()?;
+         self.tables.channels.finish()?;
+         self.tables.outlet.finish()?;

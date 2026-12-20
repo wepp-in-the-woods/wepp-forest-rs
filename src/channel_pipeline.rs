@@ -2,9 +2,7 @@
 //! as each reach has the required upstream results. All tasks join daily.
 use super::*;
 
-const BLOCKS: usize = 8;
-const WIDTH: usize = N / BLOCKS;
-const _: () = assert!(N.is_multiple_of(BLOCKS));
+use attribution::{BLOCKS, WIDTH};
 
 #[derive(Clone, Copy)]
 enum Stage {
@@ -135,6 +133,7 @@ impl<F: Fn(&Task) -> Result<(), String> + Sync> Dispatch<'_, F> {
 }
 
 struct Block {
+    sources: Option<attribution::Published>,
     start: usize,
     rows: Vec<(Mass, [storage::Load; 5])>,
 }
@@ -213,15 +212,30 @@ impl<'a> ReachDay<'a> {
             .collect();
         let start = block * WIDTH;
         let mut rows = Vec::with_capacity(WIDTH);
+        let sources = if self.stock.sources.is_some() {
+            upstream
+                .iter()
+                .filter_map(|p| p.sources.as_ref().map(attribution::Published::consume))
+                .collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
+        let mut source_out = attribution::Series::default();
         self.state.advance(
             start..start + WIDTH,
             &self.inputs,
             &upstream,
             self.bed,
             Some(self.stock),
+            &sources,
+            &mut source_out,
             |mass, origins| rows.push((mass, origins)),
         )?;
-        Ok(Block { start, rows })
+        Ok(Block {
+            start,
+            rows,
+            sources: source_out.publish(self.stock.sources.as_ref().map_or(0, |s| s.consumers)),
+        })
     }
 }
 

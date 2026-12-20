@@ -5,6 +5,7 @@ pub struct Watershed<'a> {
     pub loss: loss::WatershedLoss,
     pollutants: Option<pollutants::Reports>,
     timing: Option<Table<OutletTiming>>,
+    sediment: Table<ChannelSediment>,
     events: Table<WatershedEvent>,
     balance: Table<Balance>,
     discharge: Table<Discharge>,
@@ -39,6 +40,8 @@ impl<'a> Watershed<'a> {
         years: i32,
         hill_m2: Vec<f32>,
         channel_m2: Vec<f32>,
+        mode: crate::runfile::SedimentMode,
+        threshold_kg: Option<f64>,
         outlet: &crate::continuous::channel_water::Water,
     ) -> Result<Self> {
         let dataset = Dataset::new(output)?;
@@ -49,15 +52,47 @@ impl<'a> Watershed<'a> {
                 hill_m2,
                 channel_m2,
                 outlet.loss_particles()?,
+                threshold_kg,
             )?,
             pollutants: None,
             timing: None,
+            sediment: Table::with_metadata(
+                &dataset,
+                &[(
+                    "sediment_mode",
+                    match mode {
+                        crate::runfile::SedimentMode::Daily => "daily",
+                        crate::runfile::SedimentMode::Hourly => "hourly",
+                        crate::runfile::SedimentMode::Runoff => "runoff",
+                        crate::runfile::SedimentMode::Auto => {
+                            return Err("unresolved sediment mode".into());
+                        }
+                    },
+                )],
+            )?,
             events: Table::new(&dataset)?,
             balance: Table::new(&dataset)?,
             discharge: Table::new(&dataset)?,
             water: Table::new(&dataset)?,
             soil: Table::new(&dataset)?,
             dataset,
+        })
+    }
+
+    pub fn channel_sediment(
+        &mut self,
+        day: &ChannelDay,
+        deposited: f64,
+        bed: Option<(f64, f64)>,
+    ) -> Result<()> {
+        self.sediment.push(ChannelSediment {
+            year: day.date.year,
+            julian: day.date.julian,
+            wepp_id: day.element,
+            sediment_export_kg: day.sediment_kg,
+            bed_deposition_kg: deposited,
+            bed_remobilization_kg: bed.map(|b| b.0),
+            bed_storage_end_kg: bed.map(|b| b.1),
         })
     }
 
@@ -184,6 +219,7 @@ impl<'a> Watershed<'a> {
             table.finish()?;
         }
         self.loss.finish()?;
+        self.sediment.finish()?;
         self.events.finish()?;
         self.balance.finish()?;
         self.discharge.finish()?;
