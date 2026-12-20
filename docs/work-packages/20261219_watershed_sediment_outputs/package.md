@@ -1,6 +1,6 @@
 # Default watershed sediment reports
 
-**Status** — Implementation in progress on routing base `bdee4d2`. See the [execution tracker](tracker.md).
+**Status** — Implemented on routing base `bdee4d2`. See the [measured costs and validation](results.md) and [execution tracker](tracker.md).
 
 The [output contracts](../../requirements/watershed-sediment-outputs.md) define daily loose-bed exchange by channel and annual routed outlet delivery by source hillslope. Keeping them with watershed sediment lets ordinary runs answer both questions. The daily file serves channel maps and time series. The annual file connects outlet mass to the two hillslope LOSS denominators.
 
