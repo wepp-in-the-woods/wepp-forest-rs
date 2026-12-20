@@ -61,12 +61,29 @@ macro_rules! water_columns {
         }
     };
 }
-water_columns!(p:"P",rm:"RM",q:"Q",dp:"Dp",qofe:"QOFE",ep:"Ep",es:"Es",er:"Er",
-            upstrmq:"UpStrmQ",subrin:"SubRIn",total_soil_water:"Total-Soil Water",
-            frozwt:"frozwt",snow_water:"Snow-Water",tile:"Tile",irr:"Irr",
-            soilwatertotal:"SoilWaterTotal",profiledepth:"ProfileDepth",
-            profileporositycap:"ProfilePorosityCap",profilefcstore:"ProfileFCStore",
-            profilewpstore:"ProfileWPStore",interceptionstorage:"InterceptionStorage");
+water_columns!(
+    p: "P",
+    rm: "RM",
+    q: "Q",
+    dp: "Dp",
+    qofe: "QOFE",
+    ep: "Ep",
+    es: "Es",
+    er: "Er",
+    upstrmq: "UpStrmQ",
+    subrin: "SubRIn",
+    total_soil_water: "Total-Soil Water",
+    frozwt: "frozwt",
+    snow_water: "Snow-Water",
+    tile: "Tile",
+    irr: "Irr",
+    soilwatertotal: "SoilWaterTotal",
+    profiledepth: "ProfileDepth",
+    profileporositycap: "ProfilePorosityCap",
+    profilefcstore: "ProfileFCStore",
+    profilewpstore: "ProfileWPStore",
+    interceptionstorage: "InterceptionStorage"
+);
 
 impl Daily {
     pub(super) fn pass(

@@ -99,30 +99,37 @@ struct Source {
     file: File,
     #[cfg(unix)]
     initial: fs::Metadata,
+}
+struct Inputs {
+    sources: BTreeMap<&'static str, Source>,
     #[cfg(unix)]
     opened: i64,
 }
-type Inputs = BTreeMap<&'static str, Source>;
 
-fn open_sources(dir: &Path) -> Result<Inputs> {
-    SOURCES
-        .into_iter()
-        .map(|name| {
+impl Inputs {
+    fn open(dir: &Path) -> Result<Self> {
+        #[cfg(unix)]
+        let opened = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_secs() as i64;
+        let mut sources = BTreeMap::new();
+        for name in SOURCES {
             let file = regular(&dir.join(name)).map_err(|e| format!("{name}: {e}"))?;
-            Ok((
+            sources.insert(
                 name,
                 Source {
-                    #[cfg(unix)]
-                    opened: std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)?
-                        .as_secs() as i64,
                     #[cfg(unix)]
                     initial: file.metadata()?,
                     file,
                 },
-            ))
+            );
+        }
+        Ok(Self {
+            sources,
+            #[cfg(unix)]
+            opened,
         })
-        .collect()
+    }
 }
 
 fn hashes(
@@ -133,7 +140,7 @@ fn hashes(
     let mut hashes = BTreeMap::new();
     let mut buffer = vec![0u8; 1 << 20];
     for name in SOURCES {
-        let mut file = &inputs[name].file;
+        let mut file = &inputs.sources[name].file;
         let mut sha = Sha256::new();
         let mut bytes = 0u64;
         loop {
@@ -169,7 +176,7 @@ fn unchanged(before: &fs::Metadata, after: &fs::Metadata) -> bool {
 
 fn verify_sources(
     dir: &Path,
-    inputs: &Inputs,
+    #[cfg_attr(not(unix), allow(unused_variables))] inputs: &Inputs,
     generation: &Generation,
     progress: &mut Progress,
 ) -> Result<()> {
@@ -180,14 +187,18 @@ fn verify_sources(
     {
         use std::os::unix::fs::MetadataExt;
         if inputs
+            .sources
             .values()
-            .all(|s| s.initial.ctime_nsec() != 0 && s.initial.ctime() < s.opened)
+            .all(|s| s.initial.ctime_nsec() != 0 && s.initial.ctime() < inputs.opened)
         {
             for name in SOURCES {
                 progress(json!({"event":"verify","table":name,"bytes":0}))?;
             }
             for name in SOURCES {
-                if !unchanged(&inputs[name].initial, &dir.join(name).symlink_metadata()?) {
+                if !unchanged(
+                    &inputs.sources[name].initial,
+                    &dir.join(name).symlink_metadata()?,
+                ) {
                     return Err(
                         format!("reporting source changed during aggregation: {name}").into(),
                     );
@@ -196,7 +207,7 @@ fn verify_sources(
             return Ok(());
         }
     }
-    if generation.sha256 != hashes(&open_sources(dir)?, "verify", progress)? {
+    if generation.sha256 != hashes(&Inputs::open(dir)?, "verify", progress)? {
         return Err("stale or mixed hillslope source files".into());
     }
     Ok(())
@@ -209,7 +220,7 @@ pub(crate) fn bind(
     progress: &mut Progress,
 ) -> Result<()> {
     let dir = dataset.staged();
-    let inputs = open_sources(&dir)?;
+    let inputs = Inputs::open(&dir)?;
     let generation = Generation {
         version: 1,
         hills,
@@ -330,7 +341,7 @@ pub fn standalone(
     if receipt.generation.version != 1 || receipt.digest != digest(&receipt.generation)? {
         return Err("invalid reporting generation".into());
     }
-    let inputs = open_sources(&dir)?;
+    let inputs = Inputs::open(&dir)?;
     if receipt.generation.sha256 != hashes(&inputs, "fingerprint", progress)? {
         return Err("stale or mixed hillslope source files".into());
     }
