@@ -8,7 +8,8 @@
 | 01 — Feasibility | Nominal sizing adopted | [Scale decks](annual-scan.md), [historical estimates](admission.md) and [integrated estimates](nominal-target.md) |
 | 02 — Reader | Integrated | Verified annual ranges, synchronous batches, immutable views and one-worker progress. Overlap deferred |
 | 03 — Integration | Native CLI verified | [Option and migration](../../run-files/v1/watershed.md#pass-memory), traced writes and matched reports at 512 and 1,024 MiB |
-| 04 — Qualification | [In progress](nominal-target.md) | [Workload matrix](package.md#qualification-matrix), independent long nominal routing, paired trials, native Windows and large routed networks |
+| 04 — Qualification | [Forest connected trials](routed-trials.md) | 36 Mallorca invocations, 46-year nominal network, both large networks, late failure and recovery |
+| 04 — Additional platforms | Open | [Workload matrix](package.md#qualification-matrix), native Windows, cold NFS, constrained local storage and representative openWEPP worker headroom |
 
 The rollover test now fails both hills after a valid two-year batch,
 then restores one at a time. Both worker counts report hill one first
@@ -24,7 +25,7 @@ in 498.49 s at the default target. All 13 Parquet files, the manifest and
 stderr matched. Both large reader trials completed at the tested settings.
 
 The [first 4 GiB study](local-replay.md#four-gib-on-local-storage) saved
-20% of replay opens with batches. Keeping adjacent decoded years reached
-5.00 GiB RSS. The integrated reader uses one decoded year. Its 4 GiB
-replay covered the full private ten-year history. Full routing on that
-24,218-hill network remains open.
+20% of replay opens with batches. The [full routing comparison](routed-trials.md#full-process-memory-and-elapsed-time)
+verified both large decks at 4 GiB. Peak RSS reached 4.95 GiB on 24,218
+hills and 4.84 GiB on 50,000. Preserve the distinction between a pass
+target and host headroom.

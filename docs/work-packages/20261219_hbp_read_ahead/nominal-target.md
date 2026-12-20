@@ -66,8 +66,8 @@ Both measurements used local private inputs on a shared development host.
   zero events in years one and two and 150,000 in year three. The daily
   maximum was 50,000.
 
-These trials exercise the reader. Channel routing, full process memory
-and output comparisons on the two largest networks remain open.
+These trials exercise the reader. The later [connected trials](routed-trials.md)
+cover channel routing, process memory and output comparisons on both networks.
 
 ## Build and regression evidence
 

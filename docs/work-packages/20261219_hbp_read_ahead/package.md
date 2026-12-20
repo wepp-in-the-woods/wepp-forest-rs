@@ -18,8 +18,14 @@ and one decoded year. The [nominal target](../../requirements/hbp-read-ahead.md#
 supersedes the probe estimates above. Stored lengths and event counts set
 the target. Temporary workspace and process overhead need separate headroom.
 
-**Next action** — Compare end-to-end runs across hosts under matched load.
-Retain synchronous batches until a measured stall justifies overlap.
+The [connected trials](routed-trials.md) matched control reports and
+diagnostics for all five cases, including full routing on 24,218 and
+50,000 hills. At 4 GiB the highest observed process RSS was 4.95 GiB.
+The 30-year Mallorca deck matched in all 36 local and NFS runs.
+
+**Next action** — Retain synchronous batches and the 1,024 MiB default.
+Measure Windows, cold storage and target worker headroom before rollout.
+The larger cases used 4 GiB explicitly. Keep launcher policy separate.
 
 ## Why this work
 

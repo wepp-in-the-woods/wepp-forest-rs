@@ -29,9 +29,19 @@ the rebuilt production executable and generated-output evidence in stage 04.
 - [x] 2026-12-19 — 03. Replace scratch in the watershed CLI and document the pass option. Verify 512, default and explicit 1,024 MiB on the connected 1,000-hill deck.
 - [x] 2026-12-19 — 04a. Verify exact 46-year NFS archive and stderr hashes in 498.49 s. Replay all local years at 4 GiB and the 50,000-hill case at the suggested minimum.
 - [x] 2026-12-19 — 04b. Exercise an actual two-year batch followed by a failed refill. Restore the passes and verify retry at one and 16 workers.
-- [ ] 04. Extend the [first integrated checks](../../nominal-target.md) to independent long nominal routing, paired storage trials, native Windows and large routed networks.
+- [x] 2026-12-19 — 04c. [Compare complete reports](../../routed-trials.md) for the 46-year nominal network and both large decks. Check Parquet and text after late I/O failure.
+- [x] 2026-12-19 — 04d. Run the independent 30-year Mallorca deck in alternating order on local storage and NFS. Repeat with separate cores.
+- [ ] 04e. Qualify native Windows, cold storage, constrained local hosts and a representative openWEPP worker. Measure total process and container headroom before rollout.
 
 ## Surprises and discoveries
+
+Both large cases completed at 4 GiB, but process RSS exceeded that
+target. The ten-year case peaked at 4.95 GiB. In the 30-year Mallorca
+trials, shared cores made local control times vary by more than a factor
+of two. Separate cores narrowed the range to 17.27–18.47 seconds.
+The long 1,000-hill case took 695.03 s against 595.38 s for the control
+under varying CPU contention. A repeat on disjoint six-core sets took
+419.33 s against 456.72 s. Both comparisons matched every output.
 
 A failed refill at the third year advanced the batch range even though
 the date cursor stayed at year two. In a same-process retry, a hill could
@@ -67,6 +77,11 @@ arrays alone require about 659 MiB. Idle prefetch capacity must be available
 to the current date. The old 50,000-hill test used daily passes.
 
 ## Decision log
+
+Retain synchronous batches and one decoded year after the [connected
+trials](../../routed-trials.md). Exact outputs and the absence of a
+repeatable Mallorca regression support continuing platform qualification.
+Keep scheduling experiments and RQ policy outside this change.
 
 On 19 December 2026 defer updating the batch until the parallel load
 succeeds. Use the routing pool's ordered first error search to avoid
@@ -295,6 +310,12 @@ contract fails. The saved control remains available for comparison.
 
 ## Outcomes and retrospective
 
+The [connected trials](../../routed-trials.md) matched the control at
+each tested size, including 37,451,260 channel-days in the private
+ten-year case and 21,900,000 in the synthetic extreme case. Both kinds
+of late output failure identified the same hill and year. The original
+control used less RAM on the two largest cases and required disk scratch.
+
 The new rollover test reproduced the premature advance at `c2b01ad`.
 With the fix, it consumes year two from RAM despite a truncated file,
 reports both bad hills in order as each is repaired, then loads year three.
@@ -355,3 +376,7 @@ background pipeline from the implementation plan.
 
 Revision, 19 December 2026. Record the failed refill, the ordering fix and
 the connected routing checks for stage 04.
+
+Revision, 19 December 2026. Retain report hashes, paired measurements and
+late failure evidence. Separate completed Forest trials from outstanding
+platform and operator qualification.
