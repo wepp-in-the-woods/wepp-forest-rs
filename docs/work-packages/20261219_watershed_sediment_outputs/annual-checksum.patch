@@ -1,0 +1,52 @@
+diff --git a/src/interchange/loss.rs b/src/interchange/loss.rs
+index c9af955..8a93c87 100644
+--- a/src/interchange/loss.rs
++++ b/src/interchange/loss.rs
+@@ -205,7 +205,7 @@ table! { typed HillDelivery, "sediment_delivery.hill.parquet",
+ }
+ 
+ struct Tables {
+-    delivery: Table<HillDelivery>,
++    delivery_checksum: u64,
+     hills: Reports<Hill>,
+     channels: Reports<Channel>,
+     outlet: Reports<Outlet>,
+@@ -239,7 +239,7 @@ impl WatershedLoss {
+             annual: Period::new(hill_m2.len(), channel_m2.len()),
+             total: Period::new(hill_m2.len(), channel_m2.len()),
+             tables: Tables {
+-                delivery: Table::new(dataset)?,
++                delivery_checksum: 0,
+                 hills: Reports::new(dataset, years)?,
+                 channels: Reports::new(dataset, years)?,
+                 outlet: Reports::new(dataset, years)?,
+@@ -265,16 +265,10 @@ impl WatershedLoss {
+     }
+ 
+     pub fn hill_delivery(&mut self, year: i16, kg: &[f64]) -> Result<()> {
+-        for (i, (h, &delivered)) in self.annual.hills.iter().zip(kg).enumerate() {
+-            self.tables.delivery.push(HillDelivery {
+-                year,
+-                wepp_id: (i + 1).try_into()?,
+-                gross_detachment_kg: h.detached,
+-                hillslope_export_kg: h.sediment,
+-                outlet_delivery_kg: delivered,
+-                hillslope_to_outlet_sdr: (h.detached > 0.).then(|| delivered / h.detached),
+-                channel_delivery_ratio: (h.sediment > 0.).then(|| delivered / h.sediment),
+-            })?;
++        // Benchmark-only observation of every annual outlet result in ID order.
++        self.tables.delivery_checksum ^= year as u64;
++        for kg in kg {
++            self.tables.delivery_checksum = self.tables.delivery_checksum.rotate_left(7) ^ kg.to_bits();
+         }
+         Ok(())
+     }
+@@ -325,7 +319,7 @@ impl WatershedLoss {
+         }
+         self.tables
+             .write(&self.total, None, f64::from(self.years))?;
+-        self.tables.delivery.finish()?;
++        eprintln!("delivery checksum {:016x}", self.tables.delivery_checksum);
+         self.tables.hills.finish()?;
+         self.tables.channels.finish()?;
+         self.tables.outlet.finish()?;

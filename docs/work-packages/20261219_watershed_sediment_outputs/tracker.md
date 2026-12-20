@@ -1,0 +1,9 @@
+# Watershed sediment output tracker
+
+[Work package](package.md) · [Active plan](prompts/active/implementation.md)
+
+| Stage | Evidence |
+| --- | --- |
+| Daily reach writer | All reach-days match the bed balance and EBE export on the connected storm. Daily routing produces null loose-stock fields. |
+| Hillslope attribution | Individual annual contributions match three independent tracers. The [two-year fixture](rollover.py) exports 0.004511 kg from an earlier year with zero new supply. |
+| Cost and scale | [Methods and build variants](methods.md). Paired full-process comparisons in progress. |
