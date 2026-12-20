@@ -19,10 +19,13 @@ defines the acceptance contract.
 - [x] (2026-12-20 14:13Z) Confirmed the 261220 development pair and the owner's 1.3.2 DOI boundary.
 - [x] (2026-12-20 14:18Z) Verified the six pre-Zenodo release IDs and 18 platform asset IDs, names and published digests. No remote changes.
 - [x] (2026-12-20 14:24Z) Withdrew the 18 listed attachments. Verified public records, source links and hashes for 16 retained uploads.
-- [ ] Rehearse source packaging locally with 1.3.1, then build from the actual 1.3.2 commit.
-- [ ] Verify the archive and rebuilt examples on the three native hosts.
-- [ ] Reconcile Zenodo records and generate final bundles from qualified candidates.
-- [ ] Rehearse publication, retries and recovery. Record the security review.
+- [x] (2026-12-20 14:28Z) Packaged the 1.3.1 source with 118 vendored registry crates.
+- [x] (2026-12-20 14:36Z) Rebuilt and replayed the source archive on all three native hosts.
+- [x] (2026-12-20 14:39Z) Staged three rehearsal pairs. Tested the DOI verifier and retry logic with fixtures and rejected rehearsal indexing.
+- [x] (2026-12-20 14:41Z) Recorded withdrawal and tooling security checks and documented the release procedure.
+- [x] (2026-12-20 14:42Z) Both repackaged roles passed on all three hosts.
+- [x] (2026-12-20 14:46Z) Verified interrupted vendoring, delayed DOI recovery and preview safeguards. All 57 tool tests passed.
+- [ ] Qualify a new archive and final pairs from the actual 1.3.2 revision. Verify the live Zenodo version record.
 - [ ] Verify 1.3.2 when authorized, publish the first DOI entry and prepare the WEPPpy handoff.
 
 ## Surprises & Discoveries
@@ -33,6 +36,11 @@ platform-filtered package list. Three releases share the same six-digit
 stem. The release-note linter also requires an abstract summary to link
 only to its report README. These facts determine how to inventory sources,
 key records and present citations.
+
+The original archive inherited the operator's UID and GID. Rootless
+extraction failed to apply them. Normalized metadata produced identical
+source digests in independent local and hosted builds. The rebuilt Linux
+program matched all four reference datasets despite a different digest.
 
 ## Decision Log
 
@@ -52,12 +60,19 @@ On December 20 the maintainer selected attachment removal to retire
 development downloads without losing release pages, tags or scientific
 evidence. Keep the WEPPpy copies and the 1.3.2 publication separate.
 
+On December 20 the maintainer authorized tooling and offline rehearsal
+and reserved 1.3.2 publication. Separate the network-bound artifact
+fetcher, local verifier, finalizer and readback tool so the build never
+needs publication credentials. Keep the hosted reconstruction opt-in.
+
 ## Outcomes & Retrospective
 
 Milestone 0 complete. The six published releases retain all source and
 scientific links. After initial cache hits, all 18 original binary URLs
 returned HTTP 404. See the [withdrawal evidence](../../withdrawal.md#outcome).
-The owner authorized tooling and rehearsal. Publication remains separate.
+[Rehearsal results](../../rehearsal.md) cover the offline build,
+candidate retrieval, examples, local staging, failure checks and limits.
+Only the future release can demonstrate a live DOI and public readback.
 
 ## Context and orientation
 
@@ -91,7 +106,7 @@ independent of this operation.
 
 ### 1. Package complete source without touching the checkout
 
-Implement `tools/release_source.py` and `tools/test_release_source.py`.
+Use `tools/release_source.py` and `tools/test_release_framework.py`.
 Accept a full source tag, independently recorded commit and unused output
 directory. Start with a local dry run of the existing 1.3.1 tag. Check the
 peeled commit and Cargo version. Export tracked files to temporary storage,
@@ -110,7 +125,7 @@ Record archive size, elapsed time and remaining native requirements.
 
 ### 2. Prove offline reconstruction and native parity
 
-Add a release-only verification entry point to `tools/release_source.py`.
+Use the release-only verification entry point in `tools/release_verify.py`.
 Reuse the target matrix in `.github/workflows/build.yml` with read-only
 permissions. Provision Rust 1.92.0 for the rehearsal and use the release's
 recorded toolchain thereafter. On Linux x86-64 GNU, Windows x86-64 MSVC
@@ -119,7 +134,7 @@ Disable network access during reconstruction, isolate Cargo home, use
 an empty target directory and exclude parent configuration. Document
 the host isolation method and retain any platform limitation as open.
 Run the frozen commands below and exercise examples **from the extraction**.
-The existing `exercise` helper reads inputs through its module root.
+Pass the extracted root explicitly to the `exercise` helper.
 Ensure that no checkout fixture can conceal an omission from the archive.
 
 Compare the 1,095 hillslope records, 365 connected daily records, sediment
@@ -189,8 +204,7 @@ recorded revision. Leave WEPPcloud integration in that repository.
 
 ## Concrete steps
 
-From the Rust repository root, run the following after implementing the
-proposed packaging command. The historical tag is a read-only fixture.
+Run the following from the Rust repository root. The historical tag is a read-only fixture.
 Use an unused scratch directory outside the checkout.
 
     work=$(mktemp -d)
@@ -217,8 +231,9 @@ before changing Cargo home. On Windows use native paths for Cargo.
 
 Expect 1,096 lines including the header. Run the connected example as
 in milestone 2. In a fresh shell from the checkout, use the following
-for each applicable milestone. Add the final operator invocation and
-evidence paths here when the tooling exists.
+for each applicable milestone. The [operator commands](../../../../../release/source-distribution.md)
+cover candidate retrieval, native replay, staging, upload preview and
+anonymous readback. Retain checksums as in the [evidence](../../rehearsal.md).
 
     python3 -m unittest discover -s tools -p 'test_release*.py'
     python3 tools/lint_release_notes.py
@@ -269,3 +284,6 @@ date relative to 1.3.1 and the development-only WEPPpy history.
 
 Revised December 20, 2026 to scope the one-time GitHub withdrawal to the
 verified attachment IDs and preserve the six releases and source access.
+
+Revised December 20, 2026 to capture the implemented tools, offline and
+native evidence, and the boundary before authorized public release.

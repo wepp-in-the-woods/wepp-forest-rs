@@ -30,7 +30,8 @@
 
 Apply the [release framework](requirements/release-framework.md#first-doi-release)
 starting with 1.3.2. Keep earlier versions outside the DOI workflow.
-Follow the [implementation tracker](work-packages/20261220_release_framework/tracker.md)
+Use the [source distribution runbook](../release/source-distribution.md) and
+follow the [implementation tracker](work-packages/20261220_release_framework/tracker.md)
 for tooling readiness. Keep the existing build and report checks above.
 
 1. Review the [compliance matrix](requirements/release-framework.md#compliance-matrix).

@@ -1,6 +1,6 @@
 # WEPP-Forest binary distribution and source preservation
 
-**Design for implementation · December 20, 2026** · [Work package](../work-packages/20261220_release_framework/package.md) · [Current release guide](../../release/README.md) · [Release index](../../release/DOIS.md)
+**Rehearsed with 1.3.1 · December 20, 2026** · [Work package](../work-packages/20261220_release_framework/package.md) · [Current release guide](../../release/README.md) · [Release index](../../release/DOIS.md)
 
 A recipient of either executable must be able to find the matching source,
 rebuild with the documented toolchain without fetching dependencies, and
@@ -13,13 +13,12 @@ what has actually been demonstrated.
 ## First DOI release
 
 **1.3.2 is the first planned Zenodo release.** Versions through 1.3.1
-predate enablement. Retain their release pages, tags, matching source,
-notes, scientific reports and historical checksums. Withdraw only the
+predate enablement. We retained their release pages, tags, matching source,
+notes, scientific reports and historical checksums. We withdrew only the
 [18 precompiled platform archives](../work-packages/20261220_release_framework/withdrawal.md)
 from the six GitHub releases. This preserves the scientific record while
 retiring the development downloads. Exclude those versions from DOI
-generation and backfill. Use 1.3.1 only as
-a local packaging rehearsal. Qualify 1.3.2 independently from its own
+generation and backfill. Use 1.3.1 only for the packaging rehearsal. Qualify 1.3.2 independently from its own
 tested commit and full tag before assigning its version DOI to any bundle.
 
 The maintainer reports that WEPPpy use has been confined to the
@@ -29,9 +28,7 @@ WEPPpy follow-up will replace both together with verified 1.3.2 binaries,
 sidecars and notices. Keep the development pair intact until that handoff.
 
 GitHub download availability is independent of WEPPpy deployment.
-[Existing downloads](../work-packages/20261220_release_framework/tracker.md#baseline)
-need a separate review of access to matching source wherever binaries
-are offered. The DOI start date does not change that review.
+Review matching source access for [the remaining WEPPpy downloads](../work-packages/20261220_release_framework/tracker.md#pre-zenodo-withdrawal). The DOI start date does not change that review.
 
 ## Distribution decision
 
@@ -119,7 +116,7 @@ any existing project settings or stopping on conflict. Record the exact
 Rust and Cargo versions, target, native prerequisites, flags, install
 steps and commands for running both examples. The essential commands are
 
-    cargo vendor --locked vendor
+    cargo vendor --locked --versioned-dirs vendor
     cargo build --release --frozen --target "$TARGET"
     cargo test --workspace --frozen --no-fail-fast --target "$TARGET"
 

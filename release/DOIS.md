@@ -1,10 +1,12 @@
 # WEPP-Forest source releases and DOIs
 
-**1.3.2 is the first planned release with a Zenodo version DOI.** No
-version DOI has been verified yet. Add the 1.3.2 record here after
-[archive and download verification](../docs/requirements/release-framework.md#publication-and-recovery).
+Beginning with 1.3.2, each entry requires [archive and download verification](../docs/requirements/release-framework.md#publication-and-recovery).
 For citations, use [CITATION.cff](../CITATION.cff) and identify the
 exact version and commit used.
+
+<!-- verified versions -->
+No version DOI has been verified yet.
+<!-- end versions -->
 
 ## Builds before Zenodo enablement
 

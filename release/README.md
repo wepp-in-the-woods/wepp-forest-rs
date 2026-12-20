@@ -7,6 +7,11 @@ under separate hillslope and watershed names and runs both after extraction.
 It has read-only repository permissions. Tags, GitHub Releases, crates.io
 uploads and Zenodo archiving are separate release steps.
 
+Use the [source distribution runbook](source-distribution.md) to vendor
+the locked dependencies, reconstruct an archive offline, stage the
+qualified pairs and check public downloads. A source rehearsal and an
+ordinary candidate build are separate modes of the same workflow.
+
 Follow the [release checklist](../docs/release-checklist.md) for each build.
 The [release-note workflow](../docs/release-notes/README.md) covers the
 [ledger](../change-log.md), dated summaries and scientific reports.
@@ -21,7 +26,7 @@ Use the package version and SHA-256 to distinguish it from 1.2.1 and 1.2.2. Alwa
 ## Native build and comparison
 
 Push the candidate to a `build/**` branch or start **Native builds**
-manually on the candidate branch or tag. To qualify the current tip of
+manually on the candidate branch or tag with the source fields empty. To qualify the current tip of
 `main`, run `gh workflow run build.yml --ref main`. Verify the run's
 commit before using its artifacts.
 
@@ -69,7 +74,7 @@ for the decks, water balance limitation and what the checks establish.
 ## Public distribution
 
 See the [source and citation specification](../docs/requirements/release-framework.md)
-for planned distribution controls and the [release index](DOIS.md)
+for distribution controls and the [release index](DOIS.md)
 for existing releases. Before publishing a release, complete the
 [software management and release checklist](../docs/software-management.md).
 Confirm the award and redistribution terms for the exact files, including
@@ -185,7 +190,7 @@ filename. Append `.json` to the complete executable name. On Windows this
 gives `wepp_forest_rs_261215.exe.json` and
 `wepp_forest_rs_261215_hill.exe.json`. Keep the Markdown filename unchanged.
 
-The [planned final bundle](../docs/requirements/release-framework.md#binary-bundle-and-identity)
+The [final bundle](../docs/requirements/release-framework.md#binary-bundle-and-identity)
 also carries one shared `wepp_forest_rs_<YYMMDD>_SOURCE.txt` for both roles.
 For launcher compatibility see the [WEPPpy dispatch contract](../docs/run-files/v1/README.md#release-metadata-and-wepppy).
 Downstream deployment and citation integration are separate work.
@@ -201,7 +206,7 @@ same SHA-256.
 | --- | --- |
 | `binary_name`, `binary_role`, `sha256` | Final staged executable and its role, either `watershed` or `hillslope` |
 | `release_tag`, `source_repo`, `source_branch`, `source_commit`, `built_utc` | Release inputs, exact Git revision and UTC build time |
-| `source_tag`, `source_doi`, `source_url`, `source_sha256`, `license` (planned final bundles) | [Verified source and citation fields](../docs/requirements/release-framework.md#binary-bundle-and-identity) shared across roles and targets |
+| `source_tag`, `source_doi`, `source_url`, `source_sha256`, `license` (verified public bundles) | [Verified source and citation fields](../docs/requirements/release-framework.md#binary-bundle-and-identity) shared across roles and targets |
 | Implementation, package version, Rust toolchain and target triple | Cargo build and compiler metadata |
 | `features` | The built program's `capabilities --json` command and the [run-file specification](../docs/run-files/v1/README.md) |
 | `validation.release_notes` | Relative filename of the shared notes shipped in the bundle |
@@ -248,7 +253,7 @@ published results and distinguish later corrections.
 3. In fresh staging copies, add the reviewed notes and replace the
    candidate validation object in both JSON files with the notes reference
    above. Preserve the original binary identity, target, toolchain and
-   build time. For the planned public workflow, complete the
+   build time. For the public workflow, complete the
    [archive verification](#source-archiving-with-zenodo) before finalizing
    the sidecars, source notice and shared notes.
 4. Repackage, recompute archive checksums and test each extracted pair on
@@ -284,7 +289,7 @@ See [First DOI release](../docs/requirements/release-framework.md#first-doi-rele
 for the WEPPpy development baseline and handoff.
 
 The [publication sequence](../docs/requirements/release-framework.md#publication-and-recovery)
-defines the planned handoff. Publish reviewed source first, verify the
+defines the handoff. Publish reviewed source first, verify the
 Zenodo version DOI against the tested tag, then finalize the unchanged
 native executables. Offer the vendored archive beside each download.
 Keep its checksum separate from the Zenodo snapshot checksum. See the

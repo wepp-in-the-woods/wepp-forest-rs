@@ -1,6 +1,9 @@
 # Publish WEPP-Forest with vendored source and a version DOI
 
-**Planned · December 20, 2026** · [Specification and compliance matrix](../../requirements/release-framework.md) · [Tracker](tracker.md) · [Implementation plan](prompts/active/implementation.md)
+**Rehearsed · December 20, 2026** · [Specification and compliance matrix](../../requirements/release-framework.md) · [Tracker](tracker.md) · [Implementation plan](prompts/active/implementation.md)
+
+See the [1.3.1 rehearsal](rehearsal.md) and [operator runbook](../../../release/source-distribution.md).
+The owner kept live 1.3.2 publication and downstream deployment separate.
 
 ## Outcome
 
