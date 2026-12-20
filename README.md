@@ -7,6 +7,12 @@ hourly water and sediment routing, and optional hillslope nutrient and
 pesticide transport. Channels can store deposited sediment and remobilize
 it during later flows.
 
+**[WEPP-Forest 1.3.1 downloads](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261220) · [Release notes](release/wepp_forest_rs_261220_release_notes.md).**
+Watershed routing reads compressed years from the original hillslope passes
+without creating temporary pass files. Use the matching 261220 pair.
+The [pass memory target](docs/run-files/v1/watershed.md#pass-memory)
+defaults to 1,024 MiB. Large runs may need a higher setting.
+
 **[1.2.0 downloads](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261218) · [Release notes](release/wepp_forest_rs_261218_release_notes.md) · [Five-minute peaks and erosion comparison](docs/release-notes/wepp_forest_rs_261218/README.md).** Eligible hillslopes now report a rolling five-minute direct peak alongside the existing hourly rate.
 
 **[1.1.1 downloads](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261217) · [Release notes](release/wepp_forest_rs_261217_release_notes.md).** The Cedar patch accepts physically valid small transport ratios. See the [midnight rollover comparisons](docs/work-packages/20261216_midnight_review/package.md)
@@ -15,7 +21,7 @@ Regenerate hourly passes for 600 s timing. Furrow transport defaults to mixed.
 
 ## Run it
 
-**[WEPP-Forest 1.3.0](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261219-1.3.0)** corrects sediment supply on hillslopes and adds optional pollutant panels. Three versions share 261219 filenames. Check `--version` and allow space for temporary files. Read the [approved scientific report](docs/release-notes/wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r1.2.pdf) and [operator notes](release/wepp_forest_rs_261219_release_notes.md). When upgrading from 1.2.0 or earlier, regenerate passes before comparing watershed peaks or sediment yields. Review the [CLI migration table](docs/work-packages/20261218_production_cli/package.md#migration).
+**[WEPP-Forest 1.3.0](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261219-1.3.0)** corrects sediment supply on hillslopes and adds optional pollutant panels. Three versions share 261219 filenames. Check `--version` and allow space for temporary files with those builds. Read the [approved scientific report](docs/release-notes/wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r1.2.pdf) and [operator notes](release/wepp_forest_rs_261219_release_notes.md). When upgrading from 1.2.0 or earlier, regenerate passes before comparing watershed peaks or sediment yields. Review the [CLI migration table](docs/work-packages/20261218_production_cli/package.md#migration).
 Model settings and report selections now live in the run files. Legacy
 environment variables are ignored. Add `[water_quality]` to each hillslope
 that needs chemistry. Its manifest selects [daily Parquet measures and detail](docs/run-files/v1/water-quality.md).
