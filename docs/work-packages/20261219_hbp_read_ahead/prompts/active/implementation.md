@@ -28,9 +28,15 @@ the rebuilt production executable and generated-output evidence in stage 04.
 - [x] 2026-12-19 — 02. Read original batches through the verified replay index. Check single-worker progress and changed bytes.
 - [x] 2026-12-19 — 03. Replace scratch in the watershed CLI and document the pass option. Verify 512, default and explicit 1,024 MiB on the connected 1,000-hill deck.
 - [x] 2026-12-19 — 04a. Verify exact 46-year NFS archive and stderr hashes in 498.49 s. Replay all local years at 4 GiB and the 50,000-hill case at the suggested minimum.
+- [x] 2026-12-19 — 04b. Exercise an actual two-year batch followed by a failed refill. Restore the passes and verify retry at one and 16 workers.
 - [ ] 04. Extend the [first integrated checks](../../nominal-target.md) to independent long nominal routing, paired storage trials, native Windows and large routed networks.
 
 ## Surprises and discoveries
+
+A failed refill at the third year advanced the batch range even though
+the date cursor stayed at year two. In a same-process retry, a hill could
+then reserve additional capacity on an already filled buffer. The CLI
+exits on failure. The regression exercises the reader directly.
 
 With the integrated reader the 2002 peak on 24,218 hills still costs
 more than the synthetic peak on 50,000 hills. The two retry estimates
@@ -61,6 +67,11 @@ arrays alone require about 659 MiB. Idle prefetch capacity must be available
 to the current date. The old 50,000-hill test used daily passes.
 
 ## Decision log
+
+On 19 December 2026 defer updating the batch until the parallel load
+succeeds. Use the routing pool's ordered first error search to avoid
+allocating one result per hill at every rollover. A later failure must
+never hide a lower failing hill ID. Keep retries explicit at the CLI.
 
 On 19 December the operator simplified `--pass-memory-mib` to a nominal
 target. The revised [admission rule](../../../../requirements/hbp-read-ahead.md#admission-before-routing)
@@ -284,6 +295,12 @@ contract fails. The saved control remains available for comparison.
 
 ## Outcomes and retrospective
 
+The new rollover test reproduced the premature advance at `c2b01ad`.
+With the fix, it consumes year two from RAM despite a truncated file,
+reports both bad hills in order as each is repaired, then loads year three.
+The eight focused tests took 1.64 s together. Workspace tests passed 608
+with four ignored, Python passed 44, and Clippy added no warnings.
+
 The [integrated reader checks](../../nominal-target.md) cover actual
 watershed products, traced writes and the private ten-year 4 GiB replay.
 The 16-worker NFS replay met the ten-minute target at 498.49 s with
@@ -332,7 +349,9 @@ and estimated admission trial. Track hard allocation bounds separately.
 Revision, 19 December 2026. Record the 4 GiB local replay and a separate
 test of holding decoded records through the next annual read.
 
-
 Revision, 19 December 2026. Adopt a nominal target, integrate annual reads
 and record the first CLI checks. Retire the proposed allocation ledger and
 background pipeline from the implementation plan.
+
+Revision, 19 December 2026. Record the failed refill, the ordering fix and
+the connected routing checks for stage 04.

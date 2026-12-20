@@ -378,30 +378,35 @@ impl<'a> PassStore<'a> {
             return Ok(());
         }
         let j = self.next_year;
+        let refill = j == self.batch.end;
         // Drop all previous allocations before any worker starts a new batch.
         for hill in &mut self.hills {
             hill.days = Vec::new();
-            if j == self.batch.end {
+            if refill {
                 hill.stored = Vec::new();
             }
         }
-        if j == self.batch.end {
-            self.batch = j..batch_end(&self.years, j, self.limit);
-        }
+        let batch = if refill {
+            j..batch_end(&self.years, j, self.limit)
+        } else {
+            self.batch.clone()
+        };
         let year = &self.years[j];
-        let results = self.pool.install(|| {
+        let error = self.pool.install(|| {
             self.hills
                 .par_iter_mut()
                 .enumerate()
-                .map(|(i, h)| {
-                    h.load(self.batch.start, self.batch.end, j, self.mode)
-                        .map_err(|e| format!("HBP hill {} year {}: {e}", i + 1, year.calendar))
+                .find_map_first(|(i, hill)| {
+                    hill.load(batch.start, batch.end, j, self.mode)
+                        .err()
+                        .map(|e| format!("HBP hill {} year {}: {e}", i + 1, year.calendar))
                 })
-                .collect::<Vec<_>>()
         });
-        for result in results {
-            result?;
+        if let Some(error) = error {
+            return Err(error.into());
         }
+        // A failed refill must retry from disk with fresh buffers.
+        self.batch = batch;
         self.next_year += 1;
         self.dates = day..day + year.days;
         Ok(())
@@ -788,6 +793,83 @@ mod tests {
             }
             let event = HbpLatestEventState::EventPayload(bad);
             assert!(source_weights(&event, SedimentMode::Runoff).is_err());
+        }
+    }
+
+    #[test]
+    fn rollover_uses_buffered_bytes_then_reports_the_first_failed_hill() {
+        use std::fs;
+        use wepp_forest_rs::{
+            continuous::{Output, run_output},
+            runfile::{Pass, Watershed},
+        };
+
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
+        let mut inputs = Watershed::read(&examples.join("run-files/pw0.run.toml"))
+            .unwrap()
+            .inputs;
+        inputs.hillslopes_block.push(Pass {
+            hillslope_id: 2,
+            pass_file: "output/H2.hbp".into(),
+        });
+        fs::create_dir(dir.join("output")).unwrap();
+        fs::write(dir.join("pw0.str"), "99.1\n2 1 2 0 0 0 0 0 0 0\n").unwrap();
+        let network = Network::open(&dir.join("pw0.run.toml"), &inputs).unwrap();
+        let original = [1, 2].map(|id| {
+            let mut bytes = Vec::new();
+            run_output(
+                &examples.join("delicate-game/p1.run.toml"),
+                None,
+                Output::Pass(id),
+                &mut bytes,
+            )
+            .unwrap();
+            bytes
+        });
+        let calendar: Vec<_> = (1..=3)
+            .flat_map(|year| (1..=365).map(move |day| (year, day)))
+            .collect();
+        for workers in [1, 16] {
+            for (path, bytes) in network.passes.iter().zip(&original) {
+                fs::write(path, bytes).unwrap();
+            }
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(workers)
+                .build()
+                .unwrap();
+            let (mut store, _) =
+                PassStore::open(&network, &calendar, &pool, DEFAULT_MIB, SedimentMode::Auto)
+                    .unwrap();
+            // Force a real refill using the tiny fixture, without changing the CLI floor.
+            let [a, b, _] = store.years.as_slice() else {
+                panic!("expected three years")
+            };
+            store.limit = a.stored + b.stored + a.decoded.max(b.decoded);
+            store.start_day(0).unwrap();
+            assert_eq!(store.batch, 0..2);
+            let mut changed = original[0].clone();
+            changed[store.hills[0].index.years()[2].stored.start] ^= 1;
+            fs::write(&network.passes[0], changed).unwrap();
+            fs::write(&network.passes[1], []).unwrap();
+
+            // The second year is already buffered, even though H2 is now empty.
+            store.start_day(365).unwrap();
+            assert_eq!(store.dates, 365..730);
+            let error = store.start_day(730).unwrap_err().to_string();
+            assert!(
+                error.contains("HBP hill 1 year 3") && error.contains("changed"),
+                "{error}"
+            );
+            assert_eq!(store.batch, 0..2, "failed refill advanced the batch");
+            fs::write(&network.passes[0], &original[0]).unwrap();
+            let error = store.start_day(730).unwrap_err().to_string();
+            assert!(error.contains("HBP hill 2 year 3"), "{error}");
+            fs::write(&network.passes[1], &original[1]).unwrap();
+            store.start_day(730).unwrap();
+            assert_eq!(store.batch, 2..3);
+            assert_eq!(store.dates, 730..1095);
         }
     }
 

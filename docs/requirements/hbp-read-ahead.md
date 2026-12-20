@@ -66,7 +66,10 @@ different precision used for routing and LOSS reporting.
 Use synchronous parallel reads and decoding across hills at a year
 boundary, with one cursor per active reader. A single worker follows the
 same path. Finish the parallel phase before routing a date or returning an
-error. Preserve deterministic hill order for errors. The [4 GiB study](../work-packages/20261219_hbp_read_ahead/local-replay.md#four-gib-on-local-storage)
+error. Report the lowest failing hill ID. Advance the batch and calendar
+only after all required hills load successfully. A failed refill must leave
+the next attempt able to reread the same years from fresh buffers.
+The [4 GiB study](../work-packages/20261219_hbp_read_ahead/local-replay.md#four-gib-on-local-storage)
 found little time in warm reads and higher RSS when keeping two decoded
 years. Defer asynchronous overlap until routing measurements justify it.
 

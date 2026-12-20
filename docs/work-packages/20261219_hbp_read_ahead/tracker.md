@@ -10,6 +10,10 @@
 | 03 — Integration | Native CLI verified | [Option and migration](../../run-files/v1/watershed.md#pass-memory), traced writes and matched reports at 512 and 1,024 MiB |
 | 04 — Qualification | [In progress](nominal-target.md) | [Workload matrix](package.md#qualification-matrix), independent long nominal routing, paired trials, native Windows and large routed networks |
 
+The rollover test now fails both hills after a valid two-year batch,
+then restores one at a time. Both worker counts report hill one first
+and keep the next date available for retry.
+
 The [memory contract](../../requirements/hbp-read-ahead.md#admission-before-routing)
 supersedes the initial allocation and overlap requirements in R3–R5 and R8.
 Keep process RSS and pass estimates separate. The [RQ launcher handoff](package.md#launcher-handoff)
