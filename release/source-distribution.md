@@ -105,7 +105,15 @@ separate. Use a trusted release operator for public writes.
    contents, rebuild the snapshot with the verified vendor tree and replay
    the sample. The verifier currently expects Roger Lew as sole creator,
    AGPL-3.0-only, one software ZIP and the exact GitHub tree or release URL.
-   Review changed metadata explicitly before changing that expectation.
+   If the legacy API reports `apgl-v3`, the verifier requests the same
+   record in InvenioRDM format and requires its sole SPDX right to match
+   AGPL-3.0-only. Review any other metadata change explicitly.
+
+   If the publication webhook fails, check [Zenodo's GitHub integration](https://help.zenodo.org/docs/vcs/archive-software/vcs-upload/#debug-a-failed-release),
+   the [repository DOI badge](https://zenodo.org/badge/1489614119.svg)
+   and the public record. Search indexing can lag a successful deposit.
+   A duplicate receipt means stop sending events. Verify the returned
+   record against the exact tag and commit before using its DOI.
 3. Link the exact source URL and version DOI in the operator summary
    or the report README for abstract summaries. Preserve the approved
    report. Use a reviewed, committed notes revision available on GitHub.
