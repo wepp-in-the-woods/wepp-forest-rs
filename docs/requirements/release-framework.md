@@ -10,6 +10,25 @@ builds and internal candidates outside the DOI workflow. The
 [tracker](../work-packages/20261220_release_framework/tracker.md) records
 what has actually been demonstrated.
 
+## First DOI release
+
+**1.3.2 is the first planned Zenodo release.** Versions through 1.3.1
+predate enablement. Keep their existing commit references and issued
+files. Exclude them from DOI generation and backfill. Use 1.3.1 only as
+a local packaging rehearsal. Qualify 1.3.2 independently from its own
+tested commit and full tag before assigning its version DOI to any bundle.
+
+The maintainer reports that WEPPpy use has been confined to the
+development box. Its only vendored Rust pair is 1.3.1
+(`wepp_forest_rs_261220` and `wepp_forest_rs_261220_hill`). The separate
+WEPPpy follow-up will replace both together with verified 1.3.2 binaries,
+sidecars and notices. Keep the development pair intact until that handoff.
+
+GitHub download availability is independent of WEPPpy deployment.
+[Existing downloads](../work-packages/20261220_release_framework/tracker.md#baseline)
+need a separate review of access to matching source wherever binaries
+are offered. The DOI start date does not change that review.
+
 ## Distribution decision
 
 Use **one version DOI per public source release** across Linux, Windows
@@ -202,8 +221,8 @@ all placeholders before distribution.
    hash, source inventory reference, native run, target bundle and executable
    hashes, notes, checks and dates. Generate [DOIS.md](../../release/DOIS.md)
    from those records. Keep the concept DOI on the README once verified.
-   Record historical gaps explicitly and backfill without rewriting issued
-   bundles or approved reports. Retain source, checksums and validation
+   Start with 1.3.2. Preserve earlier build history and approved reports
+   separately. Retain source, checksums and validation
    evidence independently of temporary CI artifacts.
 
 Only the release operator publishes. Keep native jobs read-only and

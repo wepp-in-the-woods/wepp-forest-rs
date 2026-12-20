@@ -4,11 +4,19 @@
 
 ## Baseline
 
-The maintainer reports Zenodo enabled. The [six public releases](../../../release/DOIS.md)
-have distinct full tags and no DOI link in their release descriptions at
-inventory time. Their GitHub release records reported `immutable=false`.
-Recheck the current publication policy before a new release. No historical
-DOI or vendored source delivery has been verified by this work.
+The maintainer confirmed that [versions through 1.3.1](../../../release/DOIS.md#builds-before-zenodo-enablement)
+predate Zenodo enablement. No retrospective DOI work is planned.
+WEPPpy use was limited to the development box. On December 20, 2026
+the only Rust executables in `wepp_runner/bin/` were the 261220 pair.
+Both matched their sidecar SHA-256 values, version 1.3.1 and the commit
+below. A retained 261219 notes file is not an installed executable.
+
+The six GitHub release records each listed three platform archives and
+reported `immutable=false`. Anonymous byte-range requests for each 1.3.1
+archive returned HTTP 206 and the expected archive signature. This checks
+availability only. It establishes neither third-party use nor a WEPPcloud
+deployment. The release owner should review existing source access
+independently of the DOI workflow. Recheck publication settings for 1.3.2.
 
 From the repository root, inspect the rehearsal revision with
 
@@ -22,7 +30,7 @@ The expected results are `47cd1fc784a06b3654b8e2696364c5c6b9d7cc2b`, 118 registr
 entries, no top-level vendor tree and version 1.3.1. The count describes
 the lockfile. The set linked into an executable varies by target.
 The [release notes](../../../release/wepp_forest_rs_261220_release_notes.md)
-record the qualified hashes. Check each public release with
+record the qualified hashes. Inspect the GitHub release with
 `gh api "repos/wepp-in-the-woods/wepp-forest-rs/releases/tags/$tag"`.
 
 ## Work and evidence
@@ -30,11 +38,11 @@ record the qualified hashes. Check each public release with
 | Stage | Status | Exit evidence |
 | --- | --- | --- |
 | Specification and documentation | Drafted | [Controls and owners](../../requirements/release-framework.md#compliance-matrix), checklist, guide and version inventory |
-| Source preparation | Next | 1.3.1 inventory, archive checksum, size, timings, license review and offline failure cases |
-| Native verification | Open | Clean builds, tests and daily comparisons from the same archive on three targets |
+| Source preparation | Next | Local 1.3.1 rehearsal only, then a fresh 1.3.2 inventory, digest, timings, license review and offline failure cases |
+| Native verification | Open | Clean builds, tests and daily comparisons from the same 1.3.2 archive on three targets |
 | Zenodo and finalization | Open | Verified snapshot, separate hashes, six sidecars, three notices, checked citations and negative tests |
 | Distribution and recovery | Open | Read-only rehearsal, [security review](security-review.md), interrupted publication recovery and authorized public readback |
-| Preservation and historical coverage | Open | Release records, generated index, recovery copy, backfill disposition by full tag |
+| Preservation and handoff | Open | First verified 1.3.2 record, generated index, recovery copy and replacement instructions for the 261220 pair in WEPPpy |
 | Institutional decisions | External | PI and university record scope, rights, acknowledgment and reporting status separately |
 
 For each stage append the tested commit, command, date, result, limitations

@@ -14,13 +14,14 @@ defines the acceptance contract.
 
 ## Progress
 
-- [x] (2026-12-20 14:04Z) Reviewed release machinery and six public tags. Drafted the specification, compliance matrix, inventory and implementation package.
+- [x] (2026-12-20 14:04Z) Reviewed release machinery and six GitHub tags. Drafted the specification, compliance matrix, inventory and implementation package.
 - [x] (2026-12-20 14:06Z) Verified the six remote tag mappings, both release-note lint modes and 14 release-tool tests.
-- [ ] Build and test the vendored source archive using 1.3.1.
+- [x] (2026-12-20 14:13Z) Confirmed the 261220 development pair and the owner's 1.3.2 DOI boundary.
+- [ ] Rehearse source packaging locally with 1.3.1, then build from the actual 1.3.2 commit.
 - [ ] Verify the archive and rebuilt examples on the three native hosts.
 - [ ] Reconcile Zenodo records and generate final bundles from qualified candidates.
 - [ ] Rehearse publication, retries and recovery. Record the security review.
-- [ ] Verify an authorized live release, publish the index and reconcile historical gaps.
+- [ ] Verify 1.3.2 when authorized, publish the first DOI entry and prepare the WEPPpy handoff.
 
 ## Surprises & Discoveries
 
@@ -40,9 +41,14 @@ a verified version DOI without rebuilding or moving a tag. GitHub serves
 the complete source. Zenodo preserves the tested repository revision.
 The two archives require separate hashes.
 
+The maintainer confirmed on December 20 that Zenodo enablement followed
+1.3.1. Start DOI publication with 1.3.2 and omit retrospective deposits.
+WEPPpy use was confined to development. GitHub archive availability is
+a separate source access consideration. See the [baseline](../../tracker.md#baseline).
+
 ## Outcomes & Retrospective
 
-Planning only. Existing builds and public releases are unchanged. No
+Planning only. Existing builds and GitHub assets are unchanged. No
 new archive, DOI, offline qualification, live release or institutional
 approval is claimed. Record the measured cost and gaps after each milestone.
 
@@ -134,7 +140,10 @@ holding publication credentials. Cover archive path handling, artifact
 substitution, secret exposure and rollback in the [security review](../../security-review.md)
 before live use. Rehearse with local fixtures and no live writes.
 
-Exercise the sequence with an interrupted upload and delayed DOI. Publish
+Exercise the sequence with an interrupted upload and delayed DOI. For
+1.3.2 repeat the source build and native checks at the newly qualified
+commit. Derive the actual tag and filenames from the release inputs.
+Keep 261220 and its rehearsal artifacts out of the publication path. Publish
 the tested source tag and vendored archive first only when authorized.
 Verify the Zenodo record and source accessibility before exposing binaries.
 Only upload missing approved assets if existing bytes agree. Confirm
@@ -142,16 +151,20 @@ the source link appears beside all three downloads. Record anonymous
 readback and recovery results. Do not alter immutable settings, publish
 to crates.io, submit agency reports or deploy services.
 
-### 5. Preserve and reconcile
+### 5. Preserve 1.3.2 and prepare the WEPPpy handoff
 
-Write public records under `release/records/` keyed by full tag. Generate
-`release/DOIS.md` from records with a check for stale output. Confirm the
-three 261219 revisions remain distinct. Inspect existing Zenodo records
-before considering any historical deposit. Prioritize research citations
-and deployed builds. Record gaps by release, preserve issued bundles and
-obtain separate authority for historical publication. Provide the
-verified upstream record and compatibility examples for the future
-`/workdir/wepppy` work package. Leave WEPPcloud integration there.
+Start `release/records/` with the verified 1.3.2 record keyed by full tag.
+Generate the DOI entries in `release/DOIS.md` from verified records and
+check for stale output. Preserve the earlier commit reference table.
+Test that no version through 1.3.1 is queued for deposit or marked
+as missing a DOI. Keep the three 261219 tags distinct.
+
+Hand off the verified 1.3.2 release record and artifacts for the separate
+`/workdir/wepppy` package. Its first task is to replace the only vendored
+development pair, `wepp_forest_rs_261220` and its hillslope companion,
+together with their metadata. Supply examples for verifying the new
+pair's matching DOI and hashes and recovering the old pair from its
+recorded revision. Leave WEPPcloud integration in that repository.
 
 ## Concrete steps
 
@@ -229,3 +242,6 @@ native run, target digests, Zenodo snapshot digest and verification dates.
 
 Created December 20, 2026 to turn the source distribution decision into
 independently verifiable milestones before any publication.
+
+Revised December 20, 2026 after the maintainer confirmed the enablement
+date relative to 1.3.1 and the development-only WEPPpy history.

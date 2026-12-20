@@ -278,8 +278,10 @@ prebuilt sidecars with the exact binaries they describe.
 ## Source archiving with Zenodo
 
 The maintainer reports that the [GitHub integration](https://help.zenodo.org/docs/vcs/archive-software/vcs-upload/)
-is enabled. Check the [version index](DOIS.md) for verified identifiers.
-Enabling the integration does not establish archival coverage for any tag.
+was enabled after 1.3.1. Start the [version index](DOIS.md) with 1.3.2
+once its DOI is verified. Earlier builds retain their commit references.
+See [First DOI release](../docs/requirements/release-framework.md#first-doi-release)
+for the WEPPpy development baseline and handoff.
 
 The [publication sequence](../docs/requirements/release-framework.md#publication-and-recovery)
 defines the planned handoff. Publish reviewed source first, verify the
@@ -287,4 +289,4 @@ Zenodo version DOI against the tested tag, then finalize the unchanged
 native executables. Offer the vendored archive beside each download.
 Keep its checksum separate from the Zenodo snapshot checksum. See the
 [implementation tracker](../docs/work-packages/20261220_release_framework/tracker.md)
-for readiness and historical gaps.
+for 1.3.2 readiness.

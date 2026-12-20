@@ -32,7 +32,7 @@ Keep any confidential review details outside Git.
 | --- | --- |
 | [Change log](../../change-log.md) | Add builds, rebuilds and version changes at the top. Link the dated summary and state compatibility consequences. |
 | [Dated Markdown summary](../../release/_release_notes_template.md) | After building, write one summary for both roles and all targets. Use the template sections in order or follow [abstract summaries](#abstract-summaries). Record test results, caveats, pairing, migration, rollback, source and hashes. |
-| [Source and citation](../requirements/release-framework.md#binary-bundle-and-identity) | For new public bundles, carry the direct source download and verified version DOI in the operator notes or linked report README. Track historical status in the [release index](../../release/DOIS.md). |
+| [Source and citation](../requirements/release-framework.md#binary-bundle-and-identity) | For new public bundles, carry the direct source download and verified version DOI in the operator notes or linked report README. Track verified DOIs starting with 1.3.2 in the [release index](../../release/DOIS.md). |
 | [Build evidence](../../release/README.md) | Preserve the archive checksums, executable sidecars and native qualification results for that exact source. |
 | [Scientific report](AUTHORING.md) | For a notable release, explain changes, methods, evidence and consequences for readers who have no checkout. Carry changes from interim builds into the next report. |
 | [Work packages](../work-packages/README.md) | Preserve detailed investigations, experiments and failed attempts at their actual source revisions. |
