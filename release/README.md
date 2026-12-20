@@ -1,7 +1,7 @@
 # WEPP-Forest release guide
 
 The [native build workflow](../.github/workflows/build.yml) prepares
-[WEPP-Forest 1.3.2 builds](wepp_forest_rs_261221_release_notes.md) and tests the four source packages. Cargo
+[WEPP-Forest 1.3.3 builds](wepp_forest_rs_261222_release_notes.md) and tests the four source packages. Cargo
 builds one program for both roles. The workflow stages the same program
 under separate hillslope and watershed names and runs both after extraction.
 It has read-only repository permissions. Tags, GitHub Releases, crates.io
@@ -298,4 +298,6 @@ Zenodo version DOI against the tested tag, then finalize the unchanged
 native executables. Offer the vendored archive beside each download.
 Keep its checksum separate from the Zenodo snapshot checksum. See the
 [implementation tracker](../docs/work-packages/20261220_release_framework/tracker.md)
-for the 1.3.2 qualification and download checks.
+for the 1.3.2 qualification and download checks. The
+[1.3.3 qualification](../docs/work-packages/20261220_sediment_capabilities/package.md#qualification-results)
+covers the sidecar correction and the [verified release record](records/wepp_forest_rs_261222.json).

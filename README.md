@@ -7,12 +7,14 @@ hourly water and sediment routing, and optional hillslope nutrient and
 pesticide transport. Channels can store deposited sediment and remobilize
 it during later flows.
 
-**WEPP-Forest 1.3.2** · [Native downloads and checksums](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261221) · [Corresponding Source](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/download/wepp_forest_rs_261221/wepp_forest_rs_261221_source.tar.gz) · [Release notes](release/wepp_forest_rs_261221_release_notes.md)
+**WEPP-Forest 1.3.3** · [Native downloads and checksums](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261222) · [Corresponding Source](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/download/wepp_forest_rs_261222/wepp_forest_rs_261222_source.tar.gz) · [Release notes](release/wepp_forest_rs_261222_release_notes.md)
 
 Watershed Parquet runs include a daily record of channel sediment export
 and bed exchange. Enable [hillslope tracing](docs/requirements/watershed-sediment-outputs.md#annual-hillslope-delivery-at-the-outlet)
-to measure annual delivery at the outlet. Cite [version 1.3.2](https://doi.org/10.5281/zenodo.25455425)
-when using these builds.
+to measure annual delivery at the outlet. Cite [version 1.3.3](https://doi.org/10.5281/zenodo.25460665)
+when using these builds. Both JSON sidecars and `capabilities --json`
+advertise daily reporting, tracing version 1 and the event threshold.
+Tracing stays off by default.
 
 Precompiled binaries for versions 1.1.1 through 1.3.1 have been withdrawn
 from GitHub Releases. The [release records and source revisions](release/DOIS.md#builds-before-zenodo-enablement)

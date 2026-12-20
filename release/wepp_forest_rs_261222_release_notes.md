@@ -1,6 +1,8 @@
 # WEPP-Forest 1.3.3 release notes
 
-**December 20, 2026 UTC · Candidate 261222** · [Native qualification](https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/50665514350)
+**December 20, 2026 UTC · Release 261222 · Approved revision 1.0** · [Native qualification](https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/50665514350)
+
+[Downloads and checksums](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261222) · [Corresponding Source with locked dependencies](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/download/wepp_forest_rs_261222/wepp_forest_rs_261222_source.tar.gz) · [Cite version 1.3.3](https://doi.org/10.5281/zenodo.25460665)
 
 ## Executive summary
 
@@ -52,6 +54,8 @@ hillslope_event_threshold_kg = 0.0
 Tracing defaults to off. Zero includes all events. A positive threshold gives lower bounds on delivery because smaller new hill-day exports are excluded. Sediment can remain in storage for years before reaching the outlet. For large networks or long histories, review the [routing and memory measurements](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/a0bfd60047d01c1cbd59eea0e55fb3c4263be058/release/wepp_forest_rs_261221_release_notes.md#what-to-expect-from-routing-time-and-memory) before choosing worker counts.
 
 ## Provenance and references
+
+All three platforms [rebuilt the vendored source](https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/50666573689) and replayed the examples. The source archive includes 118 locked dependencies. Its SHA-256 is `d8a19b9433c3d0dd4ef136eee6440e0bbb3a7b83e385da20e8d47946c791a797`.
 
 Rust 1.92.0 built both roles from `build/release-1.3.3` at [65990305d76f8aa5065e3ba4a43a6e104ea957c2](https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/65990305d76f8aa5065e3ba4a43a6e104ea957c2). The next available identifier for December 20 was 261222. Each platform uses the same executable hash for its two roles.
 
