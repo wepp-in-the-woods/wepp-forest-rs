@@ -10,6 +10,7 @@
 | 03 — Integration | Native CLI verified | [Option and migration](../../run-files/v1/watershed.md#pass-memory), traced writes and matched reports at 512 and 1,024 MiB |
 | 04 — Qualification | [Forest connected trials](routed-trials.md) | 36 Mallorca invocations, 46-year nominal network, both large networks, late failure and recovery |
 | 04 — Windows CLI | [Nominal comparison](windows.md) | Native 1,000-hill output parity. The operator accepted 4.8% longer median time and 65% lower peak working set |
+| 04 — macOS CLI | [Apple Silicon comparison](macos.md) | Matched 208 hashes and verified refill recovery on 5,000 hills. The 1,000-hill default took 7.837 s with 212 MiB median peak RSS |
 | 04 — Additional platforms | Open | [Workload matrix](package.md#qualification-matrix), cold NFS, constrained local storage and representative openWEPP worker headroom |
 
 The [Windows refill trial](windows.md#refill-and-recovery) confirmed the

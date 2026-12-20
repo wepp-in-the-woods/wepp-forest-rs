@@ -114,6 +114,11 @@ revision `7922280`, the Windows release uses Fortran binaries. When
 the Rust runner is bundled, verify that the launcher inherits its
 1,024 MiB default.
 
+The [native macOS comparison](macos.md) used the same inputs, eight
+workers and Rust toolchain. At the default the 1,000-hill median was
+7.837 s on Apple M1 and 25.899 s on Windows. Compare output hashes to
+each host's own control.
+
 Run manual storage trials with constrained RAM on local disk, ample RAM on
 slow storage, and NFS for both inputs and outputs. Include a representative
 openWEPP worker configuration. At `open-wepp-org` revision `5c5f963`,

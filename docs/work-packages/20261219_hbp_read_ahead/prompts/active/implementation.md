@@ -32,9 +32,15 @@ the rebuilt production executable and generated-output evidence in stage 04.
 - [x] 2026-12-19 — 04c. [Compare complete reports](../../routed-trials.md) for the 46-year nominal network and both large decks. Check Parquet and text after late I/O failure.
 - [x] 2026-12-19 — 04d. Run the independent 30-year Mallorca deck in alternating order on local storage and NFS. Repeat with separate cores.
 - [x] 2026-12-19 — 04e. [Compare native Windows](../../windows.md) on local NTFS. Record nominal timings, process memory, report parity and the operator's timing decision.
-- [ ] 04f. Qualify cold storage, constrained local hosts and a representative openWEPP worker. Measure total process and container headroom before rollout.
+- [x] 2026-12-19 — 04f. [Compare native macOS](../../macos.md) with Windows on the same three-year inputs and verify the refill boundary.
+- [ ] 04g. Qualify cold storage, constrained local hosts and a representative openWEPP worker. Measure total process and container headroom before rollout.
 
 ## Surprises and discoveries
+
+On Apple Silicon the 1,000-hill default took 7.837 s against 25.899 s on
+Windows. The control showed a similar difference between hosts. The Mac
+and Windows controls already differ in low-order sediment values and one
+time of concentration.
 
 On Windows the default reached report staging about 0.9 s sooner and
 finished 1.175 s later by median on 1,000 hills. Both budgets retained
@@ -85,6 +91,12 @@ arrays alone require about 659 MiB. Idle prefetch capacity must be available
 to the current date. The old 50,000-hill test used daily passes.
 
 ## Decision log
+
+On 19 December compare macOS with the saved Windows timings using
+identical inputs and eight workers. Compare artifacts against each
+platform's native control. Temporarily rename one private pass on macOS
+to test a missing reread because a Windows exclusive lock has different
+semantics.
 
 On 19 December the operator accepted the 4.8% median Windows slowdown
 on the nominal fixture under the [timing rule](../../review.md#decisions-for-qualification).
@@ -323,6 +335,12 @@ contract fails. The saved control remains available for comparison.
 
 ## Outcomes and retrospective
 
+The [macOS trial](../../macos.md) passed all 208 artifact checks and
+the 5,000-hill failure and retry. The nominal reader used 212 MiB
+median peak RSS against 542 MiB for the Mac control and took 2.4%
+longer by median. Each successful wide trial took about 39 s. Leave
+the single wide series separate from nominal performance acceptance.
+
 The [Windows series](../../windows.md) matched the native control in all
 ten nominal runs. Median peak working set fell from 493.8 to 171.8 MiB.
 The 5,000-hill case separates the two budgets. A sharing violation after
@@ -404,3 +422,6 @@ platform and operator qualification.
 
 Revision, 19 December 2026. Record native Windows evidence and the
 operator's disposition. Keep cold storage and worker sizing open.
+
+Revision, 19 December 2026. Record Apple Silicon qualification and
+elapsed comparisons against the Windows trials.
