@@ -10,3 +10,9 @@ The [benchmark](compare.py) runs the three executables concurrently on disjoint 
     python3 compare.py DECK TRIAL_DIRECTORY MAIN_BINARY WRITER_BINARY CANDIDATE --rotation 1
     python3 compare.py DECK TRIAL_DIRECTORY MAIN_BINARY WRITER_BINARY CANDIDATE --rotation 2
     python3 readback.py TRIAL_DIRECTORY
+
+## Correctness and optimization checks
+
+On the three-year nominal watershed, enabling tracing at 10 kg reproduced the previous release candidate byte for byte for all 17 interchange artifacts, including the annual report, and terminal diagnostics. This held for both daily and hourly routing. The connected storm also exercised exact tracing, a cutoff above all events, disabled tracing with a pollutant panel and single-worker routing. All 612 Rust tests passed (four ignored), and all 44 Python tests passed, including the default packaged run with 22 Parquet tables.
+
+During the first archive comparisons, two trial builds tested possible residual costs on the one-year archived pilot. Selecting a transfer-recording specialization before the interval loop took 35.74 s median versus 35.17 s for the candidate, with CPU 122.92 versus 122.31 s. Moving empty transport slots out of the physical block took 33.75 versus 33.53 s, with CPU 121.16 versus 121.48 s. Each pilot used three CPU rotations and ran alongside the archive campaign. All pilot files and diagnostics matched. Neither trial improved median elapsed time, so the final release uses the original opt-in implementation. A fresh final build had the same SHA-256 as the timed candidate (`4ba79919a87bacedc1bd508fd3d1bb8b1f1d1a93f09b7a720be6adff4454d789`).
