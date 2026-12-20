@@ -303,6 +303,7 @@ pub enum SourceSampling {
 pub struct Routing {
     pub source_sampling: SourceSampling,
     pub sediment_mode: SedimentMode,
+    pub hillslope_event_threshold_kg: f64,
 }
 
 #[derive(Deserialize, Default, Clone, Copy)]
@@ -496,6 +497,12 @@ impl Watershed {
             &run.unit_system,
             run.years,
         )?;
+        let threshold = run.routing.hillslope_event_threshold_kg;
+        if !threshold.is_finite() || threshold < 0. {
+            return Err(
+                "routing.hillslope_event_threshold_kg must be finite and nonnegative".into(),
+            );
+        }
         let i = &mut run.inputs;
         paths(&[
             &i.structure,

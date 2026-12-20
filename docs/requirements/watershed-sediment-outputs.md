@@ -31,11 +31,17 @@ Compute net bed change as deposition minus remobilization. For a period, sum tra
 | --- | --- |
 | `gross_detachment_kg` | Annual detachment on this hill. Reuse annual hillslope LOSS `Soil Loss` in kg. |
 | `hillslope_export_kg` | Annual export at this hill's foot. Reuse annual hillslope LOSS `Sediment Yield` in kg. |
-| `outlet_delivery_kg` | Annual dry sediment exported at the watershed outlet that originated on this hill, including material stored in previous years. |
+| `outlet_delivery_kg` | Annual dry sediment exported at the watershed outlet from this hill’s tracked events, including material stored in previous years. |
 | `hillslope_to_outlet_sdr` | `outlet_delivery_kg / gross_detachment_kg`. Captures hillslope and channel delivery together. |
 | `channel_delivery_ratio` | `outlet_delivery_kg / hillslope_export_kg`. Captures delivery downstream of the hillslope foot. |
 
 Only ratios with a zero denominator are null. With a positive denominator and zero delivery the ratio is zero. Preserve ratios above one when earlier deposits contribute. To combine years, sum numerator and denominator before dividing. For example, a hill that detaches 100 kg, exports 60 kg and delivers 30 kg has ratios 0.30 and 0.50. If a further 10 kg arrives next year with zero new detachment or export, that row reports 10 kg and two null ratios. The two-year ratios are 0.40 and 40/60.
+
+### Event tracking threshold
+
+Set `[routing].hillslope_event_threshold_kg` in dry kg per hillslope per simulated day. Sum the five particle classes exported at the hill foot before routing. Tag new arrivals when that total is **at least** the threshold. A value of `0` selects exact source tracking. Require a finite, nonnegative value. Apply this test once to the source event, before its mass is distributed in time. Material already tagged can deposit, remobilize and contribute to delivery in any later year. Physical sediment and pollutant routing use the complete input.
+
+A positive threshold makes the reported annual delivery and both ratios lower-bound estimates for the hill. Both LOSS denominators cover all events. The annual Parquet schema records the resolved `hillslope_event_threshold_kg` in its file metadata. Native files predating this parameter used exact tracking.
 
 ### Attribution through routing
 

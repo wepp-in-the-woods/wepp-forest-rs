@@ -158,6 +158,7 @@ struct IntervalInputs<'a> {
 }
 
 struct SedimentDay {
+    track_local: [bool; 3],
     day: ReachSediment,
     steps: Box<Transport>,
     incoming: Mass,
@@ -225,7 +226,11 @@ impl SedimentDay {
             };
         }
 
+        let threshold_kg = inventory
+            .and_then(|s| s.sources.as_ref())
+            .map_or(0., |s| s.threshold_kg);
         Self {
+            track_local: hills.map(|h| attribution::track_event(&h.classes, threshold_kg)),
             day: ReachSediment::default(),
             steps,
             incoming: [0.; 5],
@@ -256,6 +261,7 @@ impl SedimentDay {
         } = inputs;
         let (critical, bare) = (*critical, *bare);
         let Self {
+            track_local,
             day,
             steps,
             incoming,
@@ -315,7 +321,14 @@ impl SedimentDay {
                 if stock.sources.is_some()
                     && let Some(split) = history.splits.last().filter(|s| s.step == i)
                 {
-                    source_steps.push(attribution::Step::new(split, local));
+                    let tagged = std::array::from_fn(|slot| {
+                        if track_local[slot] {
+                            local[slot]
+                        } else {
+                            [0.; 5]
+                        }
+                    });
+                    source_steps.push(attribution::Step::new(split, tagged));
                     if !stock.trace_pollutants {
                         history.splits.pop();
                     }

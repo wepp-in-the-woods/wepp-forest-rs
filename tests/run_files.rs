@@ -65,6 +65,9 @@ fn reject_legacy_wrong_role_typos_and_invalid_ids() {
         WS.replace("budget =", "enabled ="),
         format!("{WS}\n[routing]\nsource_sampling='mean'"),
         format!("{WS}\n[routing]\nsediment_mode='off'"),
+        format!("{WS}\n[routing]\nhillslope_event_threshold_kg=-1"),
+        format!("{WS}\n[routing]\nhillslope_event_threshold_kg=nan"),
+        format!("{WS}\n[routing]\nhillslope_event_threshold_kg=inf"),
         format!("{WS}\n[outputs.trace]\nmc4=1"),
         format!("{WS}\n[outputs.trace]\nunknown=true"),
         format!(

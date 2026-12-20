@@ -1593,9 +1593,9 @@ fn daily_and_runoff_sediment_reports_cover_unselected_reaches() {
         )
         .unwrap();
         run(dir, &["watershed", "mode.toml", mode, "--threads", "3"]);
-        let table = |name: &str| {
+        let table = |output: &str, name: &str| {
             let path = dir
-                .join(mode)
+                .join(output)
                 .join("interchange")
                 .join(format!("{name}.parquet"));
             let b = ParquetRecordBatchReaderBuilder::try_new(File::open(path).unwrap()).unwrap();
@@ -1605,7 +1605,7 @@ fn daily_and_runoff_sediment_reports_cover_unselected_reaches() {
             assert!(reader.next().is_none());
             rows
         };
-        let bed = table("sediment.channel.daily");
+        let bed = table(mode, "sediment.channel.daily");
         assert_eq!(bed.schema().metadata()["sediment_mode"], mode);
         assert_eq!(bed.num_rows(), 3 * 365);
         assert_eq!(
@@ -1618,7 +1618,7 @@ fn daily_and_runoff_sediment_reports_cover_unselected_reaches() {
                 if mode == "daily" { 3 * 365 } else { 0 }
             );
         }
-        let ebe = table("ebe_pw0");
+        let ebe = table(mode, "ebe_pw0");
         assert_eq!(ebe.num_rows(), 365);
         let outlet: f64 = values(&ebe, "sediment_yield").iter().sum();
         assert!(outlet > 0.);
@@ -1629,11 +1629,40 @@ fn daily_and_runoff_sediment_reports_cover_unselected_reaches() {
                 .step_by(3)
                 .eq(values(&ebe, "sediment_yield"))
         );
-        let hills = table("sediment_delivery.hill");
+        let hills = table(mode, "sediment_delivery.hill");
         let delivered: f64 = values(&hills, "outlet_delivery_kg").iter().sum();
         assert!(
             (delivered - outlet).abs() <= 2e-6 * outlet,
             "{mode} {delivered} vs {outlet}"
         );
+
+        let filtered = format!("{mode}-filtered");
+        fs::write(
+            dir.join("filtered.toml"),
+            format!(
+                "{base}\n[routing]\nsediment_mode='{mode}'\nhillslope_event_threshold_kg=1e20\n"
+            ),
+        )
+        .unwrap();
+        run(
+            dir,
+            &["watershed", "filtered.toml", &filtered, "--threads", "3"],
+        );
+        let omitted = table(&filtered, "sediment_delivery.hill");
+        assert_eq!(
+            omitted.schema().metadata()["hillslope_event_threshold_kg"]
+                .parse::<f64>()
+                .unwrap(),
+            1e20
+        );
+        assert!(
+            values(&omitted, "outlet_delivery_kg")
+                .iter()
+                .all(|v| *v == 0.)
+        );
+        for name in ["hillslope_export_kg", "gross_detachment_kg"] {
+            assert_eq!(values(&omitted, name), values(&hills, name));
+        }
+        assert_eq!(table(&filtered, "sediment.channel.daily"), bed);
     }
 }

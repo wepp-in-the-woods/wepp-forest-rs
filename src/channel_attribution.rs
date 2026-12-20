@@ -5,6 +5,11 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 type Mass = [f64; 5];
+
+/// Compare the whole five-class hillslope-day before interval routing.
+pub(super) fn track_event(classes: &Mass, threshold_kg: f64) -> bool {
+    classes.iter().sum::<f64>() >= threshold_kg
+}
 pub(super) const BLOCKS: usize = 8;
 pub(super) const WIDTH: usize = super::N / BLOCKS;
 const _: () = assert!(super::N.is_multiple_of(BLOCKS));
@@ -73,6 +78,7 @@ fn response(pass: Transfer, direct: f64, opening: f64) -> (f64, f64) {
 #[derive(Clone, Default)]
 pub(super) struct Sources {
     pub(super) hills: [i32; 3],
+    pub(super) threshold_kg: f64,
     stocks: BTreeMap<i32, Stock>,
     // Only the terminal reach owns annual totals. The sparse map also
     // preserves a year's total when a source's physical stocks drain.
@@ -239,6 +245,7 @@ pub(super) fn daily(
     results: &[std::sync::OnceLock<super::RoutedDay>],
     passes: &crate::pass_store::PassStore,
     day: usize,
+    threshold_kg: f64,
     weights: &mut [Mass],
     delivery: &mut [f64],
 ) {
@@ -258,6 +265,9 @@ pub(super) fn daily(
             if id > 0 {
                 let factor = if slot == 2 { head } else { side };
                 let classes = passes.inflow(id as usize - 1, day).classes;
+                if !track_event(&classes, threshold_kg) {
+                    continue;
+                }
                 delivery[id as usize - 1] +=
                     (0..5).map(|k| classes[k] * factor[k] * w[k]).sum::<f64>();
             }
@@ -288,6 +298,13 @@ pub(super) fn segment(factors: &mut [f64; 2], side_share: f64, supply: f64, acce
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn event_cutoff_includes_equality_and_combines_classes() {
+        let mass = [4., 0., 3., 0., 3.];
+        assert!(track_event(&mass, 0.));
+        assert!(track_event(&mass, 10.));
+        assert!(!track_event(&mass, 10.0001));
+    }
     #[test]
     fn fresh_detachment_and_two_deposition_phases_preserve_inlet_positions() {
         // 8 kg enter at the head, 4 kg along each half. First phase

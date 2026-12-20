@@ -214,10 +214,16 @@ where
         }
     }
 
-    pub(in crate::channel) fn track_sources(&mut self, hills: [i32; 3], outlet: bool) {
+    pub(in crate::channel) fn track_sources(
+        &mut self,
+        hills: [i32; 3],
+        outlet: bool,
+        threshold_kg: f64,
+    ) {
         let mut sources = attribution::Sources::default();
         sources.hills = hills;
         sources.outlet = outlet;
+        sources.threshold_kg = threshold_kg;
         self.sources = Some(sources);
     }
     pub(in crate::channel) fn loose_mass(&self) -> f64 {

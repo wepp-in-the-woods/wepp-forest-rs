@@ -1315,7 +1315,11 @@ pub fn run(
                 let mut inventory = interval::Inventory::new(params, response);
                 inventory.trace_pollutants = panel_size != 0;
                 if parquet {
-                    inventory.track_sources(hills, index + 1 == topology.rows.len());
+                    inventory.track_sources(
+                        hills,
+                        index + 1 == topology.rows.len(),
+                        run.routing.hillslope_event_threshold_kg,
+                    );
                 }
                 inventory
             }),
@@ -1340,6 +1344,7 @@ pub fn run(
             passes.areas.clone(),
             channels.iter().map(|c| c.area).collect(),
             mode,
+            run.routing.hillslope_event_threshold_kg,
             &channels.last().ok_or("missing outlet")?.water,
         )?)
     } else {
@@ -1425,6 +1430,7 @@ pub fn run(
                 &results,
                 &passes,
                 day_index,
+                run.routing.hillslope_event_threshold_kg,
                 &mut daily_weights,
                 &mut delivery,
             );

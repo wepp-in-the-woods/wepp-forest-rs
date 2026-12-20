@@ -231,6 +231,7 @@ impl WatershedLoss {
         hill_m2: Vec<f32>,
         channel_m2: Vec<f32>,
         composition: [ErosionParticleClass; 5],
+        threshold_kg: f64,
     ) -> Result<Self> {
         if years <= 0 || !channel_m2.last().is_some_and(|a| *a > 0.) {
             return Err("LOSS requires simulation years and a positive outlet area".into());
@@ -239,7 +240,10 @@ impl WatershedLoss {
             annual: Period::new(hill_m2.len(), channel_m2.len()),
             total: Period::new(hill_m2.len(), channel_m2.len()),
             tables: Tables {
-                delivery: Table::new(dataset)?,
+                delivery: Table::with_metadata(
+                    dataset,
+                    &[("hillslope_event_threshold_kg", &threshold_kg.to_string())],
+                )?,
                 hills: Reports::new(dataset, years)?,
                 channels: Reports::new(dataset, years)?,
                 outlet: Reports::new(dataset, years)?,
@@ -520,7 +524,8 @@ mod tests {
             frsnd: 1.,
             frorg: 0.,
         };
-        let mut loss = WatershedLoss::new(&dataset, 3, vec![1000.], vec![1100.], [particle; 5])?;
+        let mut loss =
+            WatershedLoss::new(&dataset, 3, vec![1000.], vec![1100.], [particle; 5], 0.)?;
         let limit = CLASS_REPORT_LIMIT_KG;
         for (year, mass) in [(1, limit.next_down()), (2, limit), (3, limit.next_up())] {
             loss.annual.channels[0] = ChannelTotals {
