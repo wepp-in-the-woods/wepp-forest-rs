@@ -65,8 +65,8 @@ enum Kind {
 }
 
 impl History<'_> {
-    fn scan<R: Row>(&mut self, dir: &Path, kind: Kind, progress: &mut Progress) -> Result<()> {
-        let builder = ParquetRecordBatchReaderBuilder::try_new(regular(&dir.join(R::FILE))?)?;
+    fn scan<R: Row>(&mut self, inputs: &Inputs, kind: Kind, progress: &mut Progress) -> Result<()> {
+        let builder = ParquetRecordBatchReaderBuilder::try_new(inputs[R::FILE].file.try_clone()?)?;
         let schema = builder.schema();
         if schema
             .fields()
@@ -219,7 +219,7 @@ impl History<'_> {
     }
 }
 pub(super) fn reduce(
-    dir: &Path,
+    inputs: &Inputs,
     hills: &BTreeMap<i32, &HillSource>,
     selected: &BTreeSet<i32>,
     progress: &mut Progress,
@@ -231,9 +231,9 @@ pub(super) fn reduce(
         days: Vec::new(),
         areas: BTreeMap::new(),
     };
-    history.scan::<Pass>(dir, Kind::Pass, progress)?;
-    history.scan::<Wat>(dir, Kind::Wat, progress)?;
-    history.scan::<Soil>(dir, Kind::Soil, progress)?;
-    history.scan::<Element>(dir, Kind::Element, progress)?;
+    history.scan::<Pass>(inputs, Kind::Pass, progress)?;
+    history.scan::<Wat>(inputs, Kind::Wat, progress)?;
+    history.scan::<Soil>(inputs, Kind::Soil, progress)?;
+    history.scan::<Element>(inputs, Kind::Element, progress)?;
     Ok(history.days)
 }
