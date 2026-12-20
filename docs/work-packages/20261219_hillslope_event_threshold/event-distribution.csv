@@ -1,0 +1,4 @@
+threshold_kg,positive_events,excluded_events,input_kg,excluded_input_kg,positive_source_hills,source_hills_fully_excluded
+0,75921,0,997483798.8410692,0,1318,0
+10,75921,12362,997483798.8410692,29426.04075007874,1318,46
+100,75921,25223,997483798.8410692,584641.3742803618,1318,189

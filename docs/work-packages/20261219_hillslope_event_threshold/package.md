@@ -1,6 +1,6 @@
 # Hillslope event tracking threshold
 
-Compare exact source routing with 10 kg and 100 kg on the 1980–2025 archive. An event is one hill's five-class dry mass entering the channel on one date. Include equality. Filter only new source labels at entry. Keep physical routing, annual denominators, pollutants and previously tagged suspended and deposited mass intact. Record the effective threshold in annual report metadata. Old readers can continue reading the same fields. Zero recovers the original exact results. Verify physical artifact parity, delivered mass and individual hill-year errors against exact routing before selecting an omitted-value default.
+Compare exact source routing with 10 kg and 100 kg on the 1980–2025 archive. An event is one hill's five-class dry mass entering the channel on one date. Include equality. Filter only new source labels at entry. Keep physical routing, annual denominators, pollutants and previously tagged suspended and deposited mass intact. Record the effective threshold in annual report metadata. Old readers can continue reading the same fields. Zero recovers the original exact results. Verify physical artifact parity, delivered mass and individual hill-year errors against exact routing before considering a change to the exact-tracking default.
 
 ## Reproduce
 

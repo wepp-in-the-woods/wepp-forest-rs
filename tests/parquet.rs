@@ -1422,7 +1422,7 @@ fn pollutant_confluence_preserves_sources_and_carriers() {
     let original = fs::read_to_string(dir.join("parquet.toml")).unwrap();
     fs::write(
         dir.join("parquet.toml"),
-        original.replace("passes/", "input/"),
+        original.replace("passes/", "input/") + "\n[routing]\nhillslope_event_threshold_kg=0\n",
     )
     .unwrap();
     run(
@@ -1446,6 +1446,41 @@ fn pollutant_confluence_preserves_sources_and_carriers() {
             "{name}"
         );
     }
+    // A reporting cutoff can suppress all hill tags without changing chemistry.
+    fs::write(
+        dir.join("cutoff.toml"),
+        original.replace("passes/", "input/") + "\n[routing]\nhillslope_event_threshold_kg=1e20\n",
+    )
+    .unwrap();
+    run(
+        dir,
+        &["watershed", "cutoff.toml", "filtered", "--threads", "1"],
+    );
+    for name in [
+        "pollutant.channel.parquet",
+        "pollutant.outlet.parquet",
+        "sediment.channel.daily.parquet",
+    ] {
+        let path = Path::new("interchange").join(name);
+        assert_eq!(
+            fs::read(dir.join("filtered").join(&path)).unwrap(),
+            fs::read(dir.join("output").join(path)).unwrap(),
+            "{name}"
+        );
+    }
+    let file = File::open(dir.join("filtered/interchange/sediment_delivery.hill.parquet")).unwrap();
+    let filtered = ParquetRecordBatchReaderBuilder::try_new(file)
+        .unwrap()
+        .build()
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap();
+    assert!(
+        values(&filtered, "outlet_delivery_kg")
+            .iter()
+            .all(|kg| *kg == 0.)
+    );
     for mode in ["daily", "runoff"] {
         let bad = original.replace("passes/", "input/")
             + &format!("\n[routing]\nsediment_mode='{mode}'\n");
@@ -1589,7 +1624,7 @@ fn daily_and_runoff_sediment_reports_cover_unselected_reaches() {
     for mode in ["daily", "runoff"] {
         fs::write(
             dir.join("mode.toml"),
-            format!("{base}\n[routing]\nsediment_mode='{mode}'\n"),
+            format!("{base}\n[routing]\nsediment_mode='{mode}'\nhillslope_event_threshold_kg=0\n"),
         )
         .unwrap();
         run(dir, &["watershed", "mode.toml", mode, "--threads", "3"]);

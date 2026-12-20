@@ -146,6 +146,8 @@ For multithreaded R3 routing, workers start with the headwaters farthest from th
 
 Parquet watershed runs write two sediment reports by default. Use `sediment.channel.daily.parquet` for gross deposition, gross loose-bed pickup, closing loose storage and total export on every channel-day. In daily sediment mode the two loose-bed fields are null. Use `sediment_delivery.hill.parquet` for each hill's annual mass delivered at the watershed outlet. Divide delivery by hillslope detachment for the full sediment delivery ratio, or by hillslope-foot export for the channel delivery ratio. Earlier deposits can reach the outlet in a later year. Combine years by summing the masses before dividing. See the [fields, units and null rules](../../requirements/watershed-sediment-outputs.md).
 
+Use `hillslope_event_threshold_kg` under `[routing]` to set the minimum daily export at one hillslope foot for source tracking. The default `0` tracks all sediment. For example, `hillslope_event_threshold_kg = 10` tracks every hill-day exporting at least 10 kg, summed across particle classes. Smaller events still supply the physical channel model. Their delivery is excluded from the annual attributed mass and both delivery ratios. Deposits from a qualifying event keep their label when remobilized. The annual file records the effective threshold in its metadata.
+
 Each optional key under `[outputs.channel_sediment]` names one CSV directly under the command's output directory, in either format. Choose distinct filenames ending in `.csv` without directories. `water_events.csv` is reserved. Omit any key to save its I/O. Omitting the table produces no extra CSVs.
 
 | Key | Rows and interpretation |

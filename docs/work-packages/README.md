@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Archive evaluation | [Hillslope event tracking threshold](20261219_hillslope_event_threshold/package.md) | Compare exact, 10 kg and 100 kg on the 46-year history. |
 | Native implementation verified | [Default watershed sediment reports](20261219_watershed_sediment_outputs/package.md) | See [worker sizing and measured default costs](20261219_watershed_sediment_outputs/results.md). |
 | [1.3.1 verified](20261219_hbp_read_ahead/tracker.md#release-131) | [HBP read-ahead](20261219_hbp_read_ahead/package.md) · [Specification](../requirements/hbp-read-ahead.md) | Check cold storage, constrained local runs and openWEPP worker headroom. |
 | [1.3.1 native checks](20261219_hbp_read_ahead/tracker.md#release-131) | [Watershed routing on extensional-deepness](20261219_extensional_routing/package.md) | Compact R3 bed storage and independent mass checks. Full 46-year native replay in 8m42.35s. All 13 tables, manifest and terminal stock comparisons passed. |

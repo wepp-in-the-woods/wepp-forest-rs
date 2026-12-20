@@ -61,7 +61,9 @@ for cutoff in [0, 10, 100]:
           "positive hill-years", len(error), "now zero", np.count_nonzero((kg == 0) & (exact_kg > 0)),
           "hill-year rel loss p50,p90,p95,p99,max", np.percentile(error,[50,90,95,99,100]),
           "whole-history hill rel loss p50,p90,p95,p99,max",np.percentile(hill_error,[50,90,95,99,100]),
-          "max hill-year kg lost", max(exact_kg-kg))
+          "max hill-year kg lost", max(exact_kg-kg),
+          "whole-history positive hills",len(hill_error),"hills losing all delivery",np.count_nonzero(hill_error == 100),
+          "hill-years losing >10 percent", np.count_nonzero(error > 10))
 with (args.root/"events.csv").open() as stream:
     rows = list(csv.DictReader(stream))
 assert len(rows) == 1740

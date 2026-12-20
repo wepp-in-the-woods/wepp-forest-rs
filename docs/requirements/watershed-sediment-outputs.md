@@ -39,7 +39,7 @@ Only ratios with a zero denominator are null. With a positive denominator and ze
 
 ### Event tracking threshold
 
-Set `[routing].hillslope_event_threshold_kg` in dry kg per hillslope per simulated day. Sum the five particle classes exported at the hill foot before routing. Tag new arrivals when that total is **at least** the threshold. A value of `0` selects exact source tracking. Require a finite, nonnegative value. Apply this test once to the source event, before its mass is distributed in time. Material already tagged can deposit, remobilize and contribute to delivery in any later year. Physical sediment and pollutant routing use the complete input.
+Set `[routing].hillslope_event_threshold_kg` in dry kg per hillslope per simulated day. Sum the five particle classes exported at the hill foot before routing. Tag new arrivals when that total is **at least** the threshold. The default `0` selects exact source tracking. Require a finite, nonnegative value. Apply this test once to the source event, before its mass is distributed in time. Material already tagged can deposit, remobilize and contribute to delivery in any later year. Physical sediment and pollutant routing use the complete input.
 
 A positive threshold makes the reported annual delivery and both ratios lower-bound estimates for the hill. Both LOSS denominators cover all events. The annual Parquet schema records the resolved `hillslope_event_threshold_kg` in its file metadata. Native files predating this parameter used exact tracking.
 
