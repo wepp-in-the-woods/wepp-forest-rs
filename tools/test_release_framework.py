@@ -194,6 +194,15 @@ class DistributionTests(DirectoryTest):
         first = self.path / (TAG + ".exe.json")
         self.assertEqual(json.loads(first.read_bytes())["validation"]["status"], "candidate")
         binary.write_bytes(b"candidate")
+        # The 1.3.2 archive predates the required sediment declarations.
+        for path in (first, sidecar):
+            save(path, json.loads(path.read_bytes()) | {"package_version": "1.3.3"})
+        with self.assertRaisesRegex(ValueError, "sediment"):
+            finalize_pair(self.path, q | {"package_version": "1.3.3"}, {}, rehearsal=False)
+        for path in (first, sidecar):
+            original = json.loads(path.read_bytes())
+            self.assertEqual(original["validation"], {"status": "candidate"})
+            save(path, original | {"package_version": "1.3.2"})
         finalize_pair(self.path, q, dict(source_doi=DOI), rehearsal=False)
         for path in (first, sidecar):
             data = json.loads(path.read_bytes())

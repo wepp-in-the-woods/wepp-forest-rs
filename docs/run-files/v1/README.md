@@ -115,6 +115,10 @@ The [packaging command](../../../release/README.md#sidecar-contents-and-ownershi
 
 ```json
 {
+  "channel_sediment_daily_supported": true,
+  "hillslope_sediment_tracing_supported": true,
+  "hillslope_sediment_tracing_version": 1,
+  "hillslope_sediment_event_threshold_supported": true,
   "run_file_format": "toml",
   "run_file_version": 1,
   "run_file_schemas": {
@@ -123,6 +127,16 @@ The [packaging command](../../../release/README.md#sidecar-contents-and-ownershi
   }
 }
 ```
+
+Starting with 1.3.3, both roles advertise the same watershed capabilities.
+The daily channel table is automatic for watershed Parquet runs. Tracing v1
+is optional and defaults to off. Set `routing.trace_hillslope_sediment` to
+`true` to enable annual outlet attribution by source hill. The optional
+`routing.hillslope_event_threshold_kg` defaults to zero for complete attribution.
+A positive threshold filters new events. It does not enable tracing.
+These flags describe support. Check the run configuration and files to determine
+which outputs were produced. Version 1.3.2 implements these outputs but lacks
+the declarations. Keep its original sidecars intact.
 
 WEPPpy verifies the identities and hashes of its installed pair. For a matching TOML pair require integer `1`, select the schema by `binary_role`, read soil capacity inputs from `inputs.soil`, and pass paths as arguments using the commands above. Preserve the existing launcher for old releases where both files lack run-file metadata. Fail clearly on partial declarations, role disagreements, unknown formats, new versions and mismatched schemas. Never infer format from a date or retry positional input after a TOML error. The installed launcher expects ordinary 2.0 and 2.2 passes. Configured runs
 advertise `pollutants_hbp_schema = "2.3"` separately. See the

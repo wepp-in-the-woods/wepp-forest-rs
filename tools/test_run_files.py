@@ -10,7 +10,7 @@ import tomllib
 import unittest
 
 from convert_run import render, stage_control
-from release_sidecars import validate_pollutants, write_pair
+from release_sidecars import validate_pollutants, validate_sediment, write_pair
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = Path(os.environ.get("WEPP_FOREST_TEST_BIN", ROOT / "target/release/wepp-forest-rs"))
@@ -98,6 +98,21 @@ class RunFiles(unittest.TestCase):
             with self.subTest(patch=patch), self.assertRaisesRegex(ValueError, "pollutants"):
                 validate_pollutants(features | patch)
 
+    def test_sediment_capabilities(self):
+        features = json.loads(subprocess.check_output([BINARY, "capabilities", "--json"]))
+        for old in ("1.3.1", "1.3.2"):
+            validate_sediment({}, old)
+        with self.assertRaisesRegex(ValueError, "sediment"):
+            validate_sediment({}, "1.3.3")
+        for key in ("channel_sediment_daily_supported", "hillslope_sediment_tracing_supported",
+                    "hillslope_sediment_event_threshold_supported", "hillslope_sediment_tracing_version"):
+            with self.subTest(missing=key), self.assertRaisesRegex(ValueError, "sediment"):
+                validate_sediment({k: v for k, v in features.items() if k != key}, "1.3.3")
+            invalid = (True, 1.0, 2) if key.endswith("_version") else (False, 1, "true")
+            for value in invalid:
+                with self.subTest(key=key, value=value), self.assertRaisesRegex(ValueError, "sediment"):
+                    validate_sediment(features | {key: value}, "1.3.3")
+
     def test_release_pair_and_packaged_storm(self):
         name = "wepp_forest_rs_261215"
         (self.work / (name + "_release_notes.md")).write_text("Test fixture")
@@ -117,6 +132,11 @@ class RunFiles(unittest.TestCase):
             self.assertEqual(data["schema"], "wepp-binary-release-metadata-v1")
             features = data["features"]
             self.assertEqual(features, json.loads(subprocess.check_output([artifact, "capabilities", "--json"])))
+            self.assertIs(features["channel_sediment_daily_supported"], True)
+            self.assertIs(features["hillslope_sediment_tracing_supported"], True)
+            self.assertIs(features["hillslope_sediment_event_threshold_supported"], True)
+            self.assertIs(type(features["hillslope_sediment_tracing_version"]), int)
+            self.assertEqual(features["hillslope_sediment_tracing_version"], 1)
             self.assertIs(features["pollutants_supported"], True)
             self.assertIs(features["phosphorus_txt_supported"], False)
             self.assertIs(type(features["pollutants_version"]), int)

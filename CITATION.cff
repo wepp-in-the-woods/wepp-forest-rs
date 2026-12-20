@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "Cite WEPP-Forest and identify the exact commit or archived release used. For water quality, also cite McGehee, Flanagan and Engel (2023)."
 type: software
-version: "1.3.2"
+version: "1.3.3"
 date-released: 2026-12-20
 title: "WEPP-Forest (wepp-forest-rs)"
 authors:
