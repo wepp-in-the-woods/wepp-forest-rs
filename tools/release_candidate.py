@@ -87,19 +87,19 @@ def check_sediment(days):
     return totals
 
 
-def exercise(folder, stem, ext, evidence):
+def exercise(folder, stem, ext, evidence, *, source=ROOT):
     hill = folder / (stem + "_hill" + ext)
     watershed = folder / (stem + ext)
     daily = evidence / "daily.csv"
     with daily.open("wb") as f:
-        subprocess.run([hill, "run", ROOT / "examples/delicate-game/p1.run.toml"], stdout=f, check=True)
+        subprocess.run([hill, "run", source / "examples/delicate-game/p1.run.toml"], stdout=f, check=True)
     rows = records(daily, 1095)
     for i, r in enumerate(rows):
         if (r["ofe"], r["simulation_year"], r["julian_day"]) != (1, i // 365 + 1, i % 365 + 1):
             raise ValueError(f"unexpected hillslope key at record {i+1}")
     work = folder.parent / "check"
     for name in ("examples/delicate-game", "examples/run-files", "tests/fixtures/channel-runon"):
-        shutil.copytree(ROOT / name, work / name, ignore=shutil.ignore_patterns("output"))
+        shutil.copytree(source / name, work / name, ignore=shutil.ignore_patterns("output"))
     deck = work / "examples/run-files"
     output = deck / "output"
     subprocess.run([hill, "hillslopes", output, deck / "p1.run.toml"], check=True)
