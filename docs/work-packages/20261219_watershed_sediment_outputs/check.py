@@ -92,6 +92,8 @@ def verify(parent, candidate, mode, checksum):
         else:
             close = col("bed_storage_end_kg").reshape(-1,channels)
             released = col("bed_remobilization_kg").reshape(-1,channels)
+            assert np.isfinite(close).all() and (close >= 0).all()
+            assert np.isfinite(released).all() and (released >= 0).all()
             prior = np.vstack([opening,close[:-1]])
             left = prior+dep.reshape(-1,channels)
             residual = abs(left-released-close)
