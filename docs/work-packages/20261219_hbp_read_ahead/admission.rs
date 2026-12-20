@@ -170,7 +170,13 @@ pub fn run() {
         _ => panic!("expected an inventoried fixture"),
     };
     let mib: usize = args.next().unwrap().parse().unwrap();
-    let depth = args.next().map_or(1, |s| s.parse::<usize>().unwrap());
+    // "rolling" models the lifetime of two decoded years with independent reads.
+    let mode = args.next();
+    let rolling = mode.as_deref() == Some("rolling");
+    let depth = match mode.as_deref() {
+        None | Some("rolling") => 1,
+        Some(value) => value.parse::<usize>().unwrap(),
+    };
     assert!(depth > 0);
     assert!(mib >= 512 && args.next().is_none());
     let limit = mib.checked_mul(MIB).unwrap();
@@ -226,6 +232,33 @@ pub fn run() {
         std::process::exit(2);
     }
 
+    let verify = |j: usize, resident: &[Year]| {
+        let year = first + j as i32;
+        pool.install(|| {
+            resident
+                .par_iter()
+                .zip(&index)
+                .enumerate()
+                .for_each(|(i, (y, hill))| {
+                    let mut hash = Sha256::new();
+                    for day in 0..y.daily.len() {
+                        let (d, w, a) = y.get(day);
+                        hash_day(&mut hash, &d, w, a);
+                    }
+                    assert_eq!(
+                        hash.finalize()[..],
+                        hill.reference[j],
+                        "hill={} year={year}",
+                        i + 1
+                    );
+                })
+        });
+    };
+    let bytes = |rows: &Vec<Year>| {
+        rows.capacity() * size_of::<Year>() + rows.iter().map(Year::bytes).sum::<usize>()
+    };
+    let mut held: Option<(usize, Vec<Year>)> = None;
+    let mut overlaps = 0;
     let mut start = 0;
     let mut opens = 0;
     let mut volume = 0;
@@ -251,6 +284,13 @@ pub fn run() {
             stored += extra;
             end += 1;
         }
+        // A speculative view must never increase the serial minimum.
+        let mut prior = held.as_ref().map_or(0, |(_, rows)| bytes(rows));
+        if prior > limit - (peak + stored + LANE) {
+            let (j, rows) = held.take().unwrap();
+            verify(j, &rows);
+            prior = 0;
+        }
         let mut resident = reserve(hills);
         let io_start = Instant::now();
         pool.install(|| {
@@ -269,7 +309,7 @@ pub fn run() {
         );
         for j in start..end {
             let year = first + j as i32;
-            let base = required(j).0 + stored;
+            let base = required(j).0 + stored + prior;
             let lanes = WORKERS.min((limit - base) / LANE);
             let fill = || {
                 resident
@@ -286,44 +326,45 @@ pub fn run() {
                     .unwrap()
                     .install(fill);
             }
-            let actual = index_bytes
-                + resident.capacity() * size_of::<Year>()
-                + resident.iter().map(Year::bytes).sum::<usize>();
+            let actual = index_bytes + prior + bytes(&resident);
             assert_eq!(base, actual);
             assert!(actual + lanes * LANE <= limit);
             if j == 0 {
                 eprintln!("first ready={:?}", timer.elapsed());
             }
-            // Consume only after the whole watershed year is resident.
-            pool.install(|| {
-                resident
-                    .par_iter()
-                    .zip(&index)
-                    .enumerate()
-                    .for_each(|(i, (y, hill))| {
-                        let mut hash = Sha256::new();
-                        for day in 0..y.daily.len() {
-                            let (d, w, a) = y.get(day);
-                            hash_day(&mut hash, &d, w, a);
-                        }
-                        assert_eq!(
-                            hash.finalize()[..],
-                            hill.reference[j],
-                            "hill={} year={year}",
-                            i + 1
-                        );
-                    })
-            });
+            if rolling {
+                // Exercise the old immutable view while the new one is fully
+                // resident. Only depth one can drop the whole backing buffer.
+                if let Some((prev, old)) = held.take() {
+                    verify(prev, &old);
+                    overlaps += 1;
+                }
+                for y in &mut resident {
+                    y.compressed = Vec::new();
+                }
+                assert_eq!(bytes(&resident), required(j).0 - index_bytes);
+            } else {
+                verify(j, &resident);
+            }
             eprintln!(
-                "verified year={year} resident={actual} lanes={lanes} charged={}",
+                "{} year={year} resident={actual} lanes={lanes} charged={}",
+                if rolling { "decoded" } else { "verified" },
                 actual + lanes * LANE
             );
+            if rolling {
+                held = Some((j, resident));
+                break;
+            }
             for y in &mut resident {
                 y.daily = Vec::new();
                 y.wet = Vec::new();
             }
         }
         start = end;
+    }
+    if let Some((j, rows)) = held {
+        verify(j, &rows);
+        eprintln!("verified years={years} overlapping_transitions={overlaps}");
     }
     eprintln!(
         "replay opens={opens} bytes={volume} blocks={} read_wait={io:?} total={:?}",

@@ -10,8 +10,9 @@ data in five batches. The synthetic 50,000-hill trial rejected 3,273 MiB
 and verified all three years at an estimated 3,274 MiB. The
 [24,218-hill study](local-replay.md) required a higher estimate of
 3,432 MiB because 2002 had more event records and larger compressed
-blocks than the synthetic peak. The production
-watershed command still uses the original pass store.
+blocks than the synthetic peak. The [4 GiB trial](local-replay.md#four-gib-on-local-storage)
+kept eight decoders in batch mode and verified every hill-day.
+The production watershed command still uses the original pass store.
 
 **Next action** — Replace the experimental worker allowance with bounded
 validation and decoder allocations. Keep the full [admission rule](../../requirements/hbp-read-ahead.md#admission-before-routing)

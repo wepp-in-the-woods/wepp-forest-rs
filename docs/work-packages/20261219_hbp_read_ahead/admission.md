@@ -27,12 +27,12 @@ denied. The stock watershed command still uses its scratch store.
 
 ## Memory and retry
 
-The [admission probe](admission.rs) keeps the entire compressed batch
-and one decoded watershed year. Each hill-year also costs 32 bytes for
-an independent reference hash in this experiment. After all hills are
-resident, the probe reconstructs daily rows, hourly weights, event
-presence and interval arrays and compares their hashes with those from
-validation. Every year must match its predicted allocation capacities.
+In batch mode the [admission probe](admission.rs) keeps the entire
+compressed batch and one decoded watershed year. Each hill-year also
+costs 32 bytes for an independent reference hash in this experiment.
+Once all hills are resident, the probe reconstructs daily rows, hourly
+weights, event presence and interval arrays and compares their hashes
+with those from validation. Every year must match its predicted allocation capacities.
 Drop the decoded rows before starting the next year. Retain the entire
 compressed allocation until the last year in the batch is consumed.
 
@@ -93,13 +93,38 @@ warm files, the much larger cost is validating and then decoding again.
 Keep the required validation. Measure retaining the first decoded year
 when space permits before adding more concurrency.
 
+## Keeping the current year available
+
+The optional `rolling` trial reads one year per hill. Once the decoded
+year is complete, release its compressed buffers. Keep the immutable
+decoded rows through the next read and decode when the budget permits.
+Compare their hashes only after the next year is resident, then release
+them. Always verify the final year. This exercises the lifetimes needed
+for asynchronous read-ahead with a synchronous driver.
+
+For each transition, count the index once, both decoded years including
+their headers, and the incoming compressed year. Use up to eight decoder
+allowances from the remaining space. If even one cannot fit, finish
+checking the previous year and free it before reading. A coalesced
+multi-year read cannot release its backing allocation this way while
+any of its slices are still in use.
+
+The 1,000-hill fixture verified both transitions at 512 MiB. The original
+three-year batch still matched its earlier capacity totals. At 4,096 MiB,
+the 50,000-hill fixture held years one and two together. Keeping year two
+through the wet final year would have needed 4,587,156,250 bytes even
+before decoder workspace. The probe released it first, verified all three
+years with eight decoders and peaked at 3,587,080 KiB RSS. See the
+[ten-year comparison](local-replay.md#verified-replay) for a real deck.
+
 ## Reproduce
 
 Use the fresh release dependencies from [the inventory build](package.md#reproduce-the-measurements)
 and [generate both synthetic decks](annual-scan.md#reproduce) first.
-The last probe argument caps the number of compressed years per hill
-read. It defaults to one. The named fixtures select the expected ID range,
-calendar and profile. All commands are manual.
+A numeric last argument caps the number of compressed years per hill
+read. It defaults to one. Use `rolling` instead to test two decoded years.
+The named fixtures select the expected ID range, calendar and profile.
+All commands are manual.
 
     bash "$pkg/probe.sh" "$deps" "$work/replay" replay
     bash "$pkg/probe.sh" "$deps" "$work/admit" admission
@@ -116,3 +141,5 @@ calendar and profile. All commands are manual.
     "$work/admit" "$work/large/output" 50000 3273 || status=$?
     test "$status" = 2
     /usr/bin/time -v "$work/admit" "$work/large/output" 50000 3274
+    "$work/admit" "$work/small/output" 1000 512 rolling
+    /usr/bin/time -v "$work/admit" "$work/large/output" 50000 4096 rolling

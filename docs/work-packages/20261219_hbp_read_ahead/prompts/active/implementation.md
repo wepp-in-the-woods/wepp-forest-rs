@@ -24,6 +24,7 @@ the rebuilt production executable and generated-output evidence in stage 04.
 - [x] 2026-12-19 — [Local sizing](../../local-replay.md). Generate a private ten-year 2.2 set, check the prepared structure and validate all 24,218 hills.
 - [ ] 01d. Bound validation and decoder workspace for general inputs and recheck admission. Qualify an independent connected long nominal case.
 - [x] 2026-12-19 — 02a. Verify reread ranges against the original scan and compare decoded records and the packed archive.
+- [x] 2026-12-19 — 02b. [Test 4 GiB batches](../../local-replay.md#four-gib-on-local-storage) and [decoded year lifetimes](../../admission.md#keeping-the-current-year-available) with a synchronous probe.
 - [ ] 02. Build and test a bounded reader using the existing input contract.
 - [ ] 03. Connect the reader to watershed routing and expose the operational budget.
 - [ ] 04. Qualify generated products, memory use and storage performance.
@@ -34,6 +35,11 @@ The warm archive required 80,040 replay opens at depth one and 8,700
 when reading up to ten years together at 1,024 MiB. Reading all 46 years
 at once reduced opens further, but the measured read phase took longer.
 Validation dominated startup.
+
+At 4 GiB the real deck allowed eight decoders each year in batch mode.
+Holding 2002 through the 2003 decode left room for only three decoders
+and process RSS exceeded the pass allowance. The 50,000-hill fixture
+needed to release its second year before decoding the third.
 
 The 24,218-hill local network has a 403-reach longest path. The balanced
 20,000-channel fixture spans only 15. Include both shapes. During the
@@ -62,6 +68,12 @@ space. This avoids a separate sub-year reader for undersized machines.
 The operator subsequently chose 1,024 MiB as the default to allow more
 read-ahead on desktop systems, including a future Windows bundle. Measure
 the performance impact separately from verifying the default.
+
+On 19 December 2026 the operator requested a 4 GiB trial on the
+24,218-hill deck. Keep the 1,024 MiB default. Compare coalesced reads
+with keeping the decoded current year available during the next decode.
+Measure the latter with separate annual reads so that consumed compressed
+bytes can be released independently.
 
 Review of `ade1153` identified the cost of keeping one live inflater per
 hill and the risk of optional work starving the next mandatory read.
@@ -274,10 +286,10 @@ At the estimated minimum the extreme trial reduced decoding to one lane
 in the final year. Its initial 3,478 MiB peak RSS exceeded the 3,274 MiB pass
 allowance even without routing. The repeat reached 3,536 MiB.
 The private 24,218-hill run rejected the default and matched all ten
-years at both the estimated 3,432 MiB and 8,192 MiB. General enforcement,
-whole-process
-memory during routing and runtime benefits remain open. Keep this plan and the [tracker](../../tracker.md)
-current as measurements arrive.
+years at 3,432, 4,096 and 8,192 MiB. The 4 GiB batch run saved 20% of
+replay opens. Keep overlap optional until tests measure routing stalls,
+total process memory and workspace bounds. Update this plan and the
+[tracker](../../tracker.md) together.
 
 Initial plan, 19 December 2026. Created to distinguish a measured design
 from an integrated reader and to carry the constrained-memory case through
@@ -301,3 +313,6 @@ from the initial storage screen.
 
 Revision, 19 December 2026. Record the replay index, synchronous batches
 and estimated admission trial. Track hard allocation bounds separately.
+
+Revision, 19 December 2026. Record the 4 GiB local replay and a separate
+test of holding decoded records through the next annual read.

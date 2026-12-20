@@ -16,8 +16,12 @@ and the plan together when evidence changes the next action.
 
 The [RQ launcher handoff](package.md#launcher-handoff) remains separate.
 The [local study](local-replay.md) verified the 24,218 hill references
-and 10,255 structure rows. All 88,444,136 hill-days matched at 3,432
-and 8,192 MiB. The 1,024 MiB trial rejected before replay.
+and 10,255 structure rows. All 88,444,136 hill-days matched at 3,432,
+4,096 and 8,192 MiB. The 1,024 MiB trial rejected before replay.
+At 4,096 MiB, [batch reads](local-replay.md#four-gib-on-local-storage)
+kept eight decoders and cut replay opens by 20% on the local deck.
+Holding adjacent decoded years passed all nine transitions but reached
+5.00 GiB RSS. Keep batch mode as the baseline during allocation work.
 The [replay study](admission.md#compressed-read-depth) measured warm
 NFS opens and read times. Worker allowances remain provisional. The
 46-year 1,000-hill subset covers reader memory, with independent routing
