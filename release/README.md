@@ -218,6 +218,11 @@ It includes the license, notices, citation, attribution and dependency
 license texts. Each Actions artifact also contains `SHA256SUMS`,
 `qualification.json` and the numerical comparison CSVs outside the archive.
 
+Starting with 1.3.3, verify the [four sediment fields](../docs/run-files/v1/README.md#release-metadata-and-wepppy)
+on both roles. Candidate and final packaging reject missing or mistyped declarations.
+Replay the connected example with tracing off and on. Require the annual table
+only with tracing enabled and compare the daily sediment budgets byte for byte.
+
 Both `features` objects declare `run_file_format = "toml"`,
 `run_file_version = 1` (JSON integer) and `run_file_schemas` keyed by
 `binary_role`. See the [dispatch rules](../docs/run-files/v1/README.md#release-metadata-and-wepppy).

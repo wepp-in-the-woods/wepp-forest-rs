@@ -26,6 +26,18 @@ def validate_pollutants(features):
         raise ValueError("missing or inconsistent pollutants v1 capabilities")
 
 
+def validate_sediment(features, package_version):
+    """Verify the complete watershed output contract without upgrading older metadata."""
+    flags = ("channel_sediment_daily_supported", "hillslope_sediment_tracing_supported",
+             "hillslope_sediment_event_threshold_supported")
+    version = "hillslope_sediment_tracing_version"
+    if package_version in ("1.3.1", "1.3.2") and not any(k in features for k in (*flags, version)):
+        return
+    if (any(features.get(key) is not True for key in flags)
+            or type(features.get(version)) is not int or features[version] != 1):
+        raise ValueError("missing or inconsistent sediment tracing v1 capabilities")
+
+
 def write_pair(directory, tag, commit, branch, built_utc, *, windows=False, candidate=False,
                target=None, package_version=None, rustc=None):
     if not re.fullmatch(r"[0-9]{6}", tag):
@@ -53,6 +65,7 @@ def write_pair(directory, tag, commit, branch, built_utc, *, windows=False, cand
             raise ValueError("expected two copies of the same target build")
         identity = (digest, features)
         validate_pollutants(features)
+        validate_sediment(features, package_version)
         version = features.get("run_file_version")
         schemas = features.get("run_file_schemas")
         if (features.get("run_file_format") != "toml" or type(version) is not int
@@ -103,6 +116,7 @@ def finalize_pair(directory, qualification, source, *, rehearsal):
             raise ValueError(f"candidate mismatch for {binary.name}")
         features = data["features"]
         validate_pollutants(features)
+        validate_sediment(features, qualification["package_version"])
         data.update(source)
         data["validation"] = {"release_notes": stem + "_release_notes.md"}
         if rehearsal:

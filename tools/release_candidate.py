@@ -120,6 +120,17 @@ def exercise(folder, stem, ext, evidence, *, source=ROOT):
             if sum(1 for _ in f) != count + 1:
                 raise ValueError(f"unexpected length for {name}")
     budget = shutil.copyfile(output / "sediment_budget.csv", evidence / "budget.csv")
+    if version not in ("1.3.1", "1.3.2"):
+        # Prove the advertised opt-in path using the same connected pass.
+        trace = deck / "trace.toml"
+        trace.write_text((deck / "pw0.run.toml").read_text() +
+                         "\n[routing]\ntrace_hillslope_sediment = true\nhillslope_event_threshold_kg = 1.0\n")
+        traced = work / "traced"
+        subprocess.run([watershed, "watershed", trace, traced], check=True)
+        if not (traced / "interchange/sediment_delivery.hill.parquet").stat().st_size:
+            raise ValueError("empty annual hillslope sediment output")
+        if digest(traced / "sediment_budget.csv") != digest(budget):
+            raise ValueError("tracing changed the sediment budget")
     # Repeat routing with the same pass to compare daily outlet discharge,
     # peak rate and printed channel storage as well as the sediment ledger.
     control = deck / "text.toml"

@@ -1,6 +1,6 @@
 [package]
 name = "wepp-forest-rs"
-version = "1.3.2"
+version = "1.3.3"
 edition = "2024"
 publish = ["crates-io"]
 include = [
