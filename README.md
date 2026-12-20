@@ -40,6 +40,13 @@ and sediment through a channel, try the [connected watershed example](docs/run-f
 To estimate hillslope-derived loads, [add a pollutant panel](docs/run-files/v1/README.md#add-a-pollutant-panel).
 Connected routing requires matching Rust binaries.
 
+**Watershed routing on Apple Silicon.** In a [three-year simulation with
+1,000 hillslopes](docs/work-packages/20261219_hbp_read_ahead/macos.md),
+the development build took a median of 7.84 seconds on an Apple M1 Mac
+and 25.90 seconds on a Windows PC with an Intel Core i7-1260P. Both systems
+used eight routing workers. The M1 also finished a single 5,000-hillslope
+run in 38.71 seconds.
+
 ## Documentation
 
 | Topic | Guides |
