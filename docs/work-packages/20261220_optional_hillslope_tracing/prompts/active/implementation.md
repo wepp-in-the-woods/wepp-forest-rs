@@ -2,9 +2,9 @@
 
 ## Progress
 
-- [ ] Gate source tracking, daily attribution and annual publication on a default-false watershed run-file key.
-- [ ] Check omitted, false and true with exact and thresholded outputs. Keep daily channel reporting and pollutants independent.
-- [ ] Benchmark default routing against optimized main and the daily-writer-only control, including the 46-year archive.
+- [x] Gate source tracking, daily attribution and annual publication on a default-false watershed run-file key.
+- [x] Check omitted, false and true with exact and thresholded outputs. Keep daily channel reporting and pollutants independent.
+- [x] Benchmark default routing against optimized main and the daily-writer-only control, including the 46-year archive.
 
 ## Decision log
 
@@ -12,8 +12,8 @@ A positive hillslope event cutoff saved only 2–8% on the archive and removed s
 
 ## Surprises and discoveries
 
-Pending native verification.
+With tracing disabled, annual accumulation and transfer capture are skipped. On the archive the candidate still measured 0.62% slower than the daily-writer-only control by median elapsed time. The optimization pilots did not show consistent further improvement.
 
 ## Outcomes and retrospective
 
-Pending verification.
+All three decks passed physical file and terminal parity in all CPU rotations. Explicit trace-on reproduced the original annual delivery report. See the [results](../../results.md) for elapsed, CPU and peak RSS.

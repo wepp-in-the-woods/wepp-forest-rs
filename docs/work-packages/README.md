@@ -4,7 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Native verification | [Optional hillslope tracing](20261220_optional_hillslope_tracing/tracker.md) | Compare the default path against optimized main and the daily-writer-only build. |
+| Native checks complete | [Optional hillslope tracing](20261220_optional_hillslope_tracing/tracker.md) | [Measured default costs and generated-file parity](20261220_optional_hillslope_tracing/results.md). |
 | Native trials complete | [Hillslope event tracking threshold](20261219_hillslope_event_threshold/package.md) | Evaluate 10 and 100 kg against exact tracking on the 46-year archive. |
 | Native implementation verified | [Default watershed sediment reports](20261219_watershed_sediment_outputs/package.md) | See [worker sizing and measured default costs](20261219_watershed_sediment_outputs/results.md). |
 | [1.3.1 verified](20261219_hbp_read_ahead/tracker.md#release-131) | [HBP read-ahead](20261219_hbp_read_ahead/package.md) · [Specification](../requirements/hbp-read-ahead.md) | Check cold storage, constrained local runs and openWEPP worker headroom. |
