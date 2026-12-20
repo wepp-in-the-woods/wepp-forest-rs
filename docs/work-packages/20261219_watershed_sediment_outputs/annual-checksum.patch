@@ -4,7 +4,7 @@ index c9af955..8a93c87 100644
 +++ b/src/interchange/loss.rs
 @@ -205,7 +205,7 @@ table! { typed HillDelivery, "sediment_delivery.hill.parquet",
  }
- 
+
  struct Tables {
 -    delivery: Table<HillDelivery>,
 +    delivery_checksum: u64,
@@ -22,7 +22,7 @@ index c9af955..8a93c87 100644
                  outlet: Reports::new(dataset, years)?,
 @@ -265,16 +265,10 @@ impl WatershedLoss {
      }
- 
+
      pub fn hill_delivery(&mut self, year: i16, kg: &[f64]) -> Result<()> {
 -        for (i, (h, &delivered)) in self.annual.hills.iter().zip(kg).enumerate() {
 -            self.tables.delivery.push(HillDelivery {
