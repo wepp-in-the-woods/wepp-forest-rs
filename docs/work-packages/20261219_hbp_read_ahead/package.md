@@ -1,6 +1,6 @@
-# Bounded HBP read-ahead for watershed routing
+# HBP read-ahead for watershed routing
 
-**Feasibility study · 19 December 2026 · `investigate/extensional-routing`**
+**Integrated reader under qualification · 19 December 2026 · `investigate/extensional-routing`**
 
 [Specification](../../requirements/hbp-read-ahead.md) · [Implementation plan](prompts/active/implementation.md) · [Tracker](tracker.md) · [Review dispositions](review.md) · [Annual measurements](annual.csv)
 
@@ -12,11 +12,14 @@ and verified all three years at an estimated 3,274 MiB. The
 3,432 MiB because 2002 had more event records and larger compressed
 blocks than the synthetic peak. The [4 GiB trial](local-replay.md#four-gib-on-local-storage)
 kept eight decoders in batch mode and verified every hill-day.
-The production watershed command still uses the original pass store.
 
-**Next action** — Replace the experimental worker allowance with bounded
-validation and decoder allocations. Keep the full [admission rule](../../requirements/hbp-read-ahead.md#admission-before-routing)
-and test one-worker progress before connecting asynchronous read-ahead.
+The [integrated reader](nominal-target.md) now uses the original passes
+and one decoded year. The [nominal target](../../requirements/hbp-read-ahead.md#admission-before-routing)
+supersedes the probe estimates above. Stored lengths and event counts set
+the target. Temporary workspace and process overhead need separate headroom.
+
+**Next action** — Compare end-to-end runs across hosts under matched load.
+Retain synchronous batches until a measured stall justifies overlap.
 
 ## Why this work
 
@@ -26,12 +29,14 @@ at `3f19217` includes the sediment exchange optimization. On Forest the native
 instrumented run spent 73.37 s opening the pass store, including 50.97 s
 in serial storage and checks. The runs differ. No saving is assumed.
 
-Today the runner validates whole hillslope histories, then rearranges them
+The control validates whole hillslope histories, then rearranges them
 for chronological routing. Its 512 MiB window covers 741 days here. Across
 16,802 dates and 1,740 hillslopes, the 224-byte daily rows, 192-byte weights
 and 297,671 interval events of 6,912 bytes produce 14,219,461,632 bytes of
-temporary data. The runner writes and reads these bytes on the output
-filesystem. Actual NFS traffic depends on filesystem caching.
+temporary data. The control writes and reads these bytes on the output
+filesystem. Actual NFS traffic depends on filesystem caching. The new
+[46-year replay](nominal-target.md#full-46-year-nfs-replay) matched the
+control hashes in 498.49 s without temporary pass files.
 
 ## Annual sizing
 
@@ -116,7 +121,7 @@ remain outside this package.
 
 ## Launcher handoff
 
-The proposed larger-budget retry applies to the Rust CLI. At WEPPpy
+The larger-budget retry applies to the Rust CLI. At WEPPpy
 `9651eb9a6`, `wepp_runner/wepp_rs_runner.py` exposes only the thread count
 for both `ForestRunner.watershed` and `ForestRunner.contrast`. Before
 offering larger runs through RQ, qualify a single operator-selected allowance

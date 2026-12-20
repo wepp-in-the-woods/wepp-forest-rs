@@ -1,17 +1,17 @@
-# Stream watershed passes within an explicit memory budget
+# Read watershed passes with a nominal memory target
 
 ## Purpose and scope
 
 Run watersheds from the original hillslope binary pass (HBP) files on
 local disk or NFS, with no temporary pass files. A larger allowance should
-let the reader retain several years of original compressed data and overlap
-future reads with today's routing. All admitted budgets must
+let the reader retain several years of original compressed data per read.
+Decode one year at a time on the routing pool. All admitted budgets must
 produce identical scientific output. Remain on
 `investigate/extensional-routing` in the Rust repository.
 
 This is the active execution plan for the [work package](../../package.md).
 The [reader specification](../../../../requirements/hbp-read-ahead.md)
-defines the contract. The scaffold ends at stage 00. Completion requires
+defines the contract. Completion requires
 the rebuilt production executable and generated-output evidence in stage 04.
 
 ## Progress
@@ -22,14 +22,20 @@ the rebuilt production executable and generated-output evidence in stage 04.
 - [x] 2026-12-19 — 01b. [Measure one-block validation](../../annual-scan.md), verify the three-year decks and reject the extreme case on its storage lower bound.
 - [x] 2026-12-19 — 01c. [Measure retained metadata, compressed batches and retry](../../admission.md) on inventoried fixtures including a 46-year 1,000-hill subset.
 - [x] 2026-12-19 — [Local sizing](../../local-replay.md). Generate a private ten-year 2.2 set, check the prepared structure and validate all 24,218 hills.
-- [ ] 01d. Bound validation and decoder workspace for general inputs and recheck admission. Qualify an independent connected long nominal case.
+- [x] 2026-12-19 — 01d. Use the nominal annual estimate. Verify pre-routing refusal on both large decks.
 - [x] 2026-12-19 — 02a. Verify reread ranges against the original scan and compare decoded records and the packed archive.
 - [x] 2026-12-19 — 02b. [Test 4 GiB batches](../../local-replay.md#four-gib-on-local-storage) and [decoded year lifetimes](../../admission.md#keeping-the-current-year-available) with a synchronous probe.
-- [ ] 02. Build and test a bounded reader using the existing input contract.
-- [ ] 03. Connect the reader to watershed routing and expose the operational budget.
-- [ ] 04. Qualify generated products, memory use and storage performance.
+- [x] 2026-12-19 — 02. Read original batches through the verified replay index. Check single-worker progress and changed bytes.
+- [x] 2026-12-19 — 03. Replace scratch in the watershed CLI and document the pass option. Verify 512, default and explicit 1,024 MiB on the connected 1,000-hill deck.
+- [x] 2026-12-19 — 04a. Verify exact 46-year NFS archive and stderr hashes in 498.49 s. Replay all local years at 4 GiB and the 50,000-hill case at the suggested minimum.
+- [ ] 04. Extend the [first integrated checks](../../nominal-target.md) to independent long nominal routing, paired storage trials, native Windows and large routed networks.
 
 ## Surprises and discoveries
+
+With the integrated reader the 2002 peak on 24,218 hills still costs
+more than the synthetic peak on 50,000 hills. The two retry estimates
+are now 3,394 and 3,238 MiB. Indexes and decoder workspace no longer
+enter the estimate. Measure their effect through process RSS.
 
 The warm archive required 80,040 replay opens at depth one and 8,700
 when reading up to ten years together at 1,024 MiB. Reading all 46 years
@@ -55,6 +61,13 @@ arrays alone require about 659 MiB. Idle prefetch capacity must be available
 to the current date. The old 50,000-hill test used daily passes.
 
 ## Decision log
+
+On 19 December the operator simplified `--pass-memory-mib` to a nominal
+target. The revised [admission rule](../../../../requirements/hbp-read-ahead.md#admission-before-routing)
+supersedes hard accounting and the experimental per-worker allowance.
+Use the existing pool and one decoded year. Defer overlap, queues and
+cancellation machinery until measured routing stalls justify them.
+Keep complete validation and the single-year rejection.
 
 On 19 December 2026 the operator selected original compressed annual blocks
 with variable look-ahead and a second buffer for asynchronous extraction.
@@ -104,10 +117,10 @@ identifies the original deck, native outputs and worker counts. Inspect
 the pinned openWEPP parser under
 `third_party/openwepp/crates/openwepp-input-contract/src/parsers/hbp/`
 before extending it. The 2.x writer in `src/continuous/hbp.rs` emits a
-directory, annual zlib blocks and checksums. The current `Network::shard`
-in `src/pass_boundary.rs` reads a complete file into memory. The parser
-materializes the raw blocks. `PassStore::open` in `src/pass_store.rs`
-packs validated days and spills records, hourly weights and event arrays.
+directory, annual zlib blocks and checksums. `Network::index` in
+`src/pass_boundary.rs` validates one full input per worker and returns an
+annual index. `PassStore::open` in `src/pass_store.rs` checks the calendar,
+resolves timing and estimates the largest year before report creation.
 `src/channel.rs` calls `start_day` before routing and reporting. Preserve
 the lifetime of `HillView` in `src/pass_day.rs` through the last daily reader.
 
@@ -130,7 +143,7 @@ a top hill on each of the 10,000 headwaters. Check exactly 50,000 distinct
 hill assignments, 19,999 channel links and one outlet. Include a 46-year
 1,000-hill case to expose retained metadata costs.
 
-Compute the maximum simultaneous demand across validation and routing
+Estimate the largest stored and decoded year
 using the [admission rule](../../../../requirements/hbp-read-ahead.md#admission-before-routing).
 Test a deck where the largest year comes last. For a requirement above
 512 MiB, verify rejection one MiB below it before any date or report,
@@ -168,16 +181,13 @@ tile addition, f64 LOSS addition, class sums from intervals, concentration
 times runoff for LOSS and explicit runoff redistribution. Preserve hourly
 source checks even when interval data takes precedence.
 
-Reserve completion space for the full active year before issuing prefetch.
-Extract each hill-year once per routing pass, release raw snapshots and
-lend immutable dates through reporting. Count the backing buffer until
-all slices are released. Batch adjacent years per hill within the remaining
-budget. Use an exclusive cursor per active reader or positional reads.
-When overlap cannot fit, drain the current year before refilling. Test a
-serial worker, a delayed earliest result, a full queue before a wet rollover
-at exact fit, cancellation and clean handle release on retry. Require all
-producers to finish before Parquet publication. Inject a late read error in
-text mode and retry in a new destination. Include a Windows handle check.
+Read adjacent years per hill within the nominal target. Use one file
+cursor per reader. Extract each hill-year once per routing pass, release
+raw snapshots and lend immutable dates through reporting. Release all
+decoded data before the next year. Test one worker, a wet rollover at
+exact fit and clean handle release on retry. Join workers before returning
+an error or publishing output. Inject a late read error in text mode and
+retry in a new destination. Include a Windows handle check.
 
 ### 03. Wire the production watershed command
 
@@ -258,7 +268,7 @@ bitwise and inspect source and class balances, remaining substrate and
 storm carryover on focused cases. Repeat with one and multiple workers
 and with budgets spanning each read strategy. Check for unchanged text
 reports and pollutant outputs on applicable decks. Require no pass scratch,
-no exceeded budget, and explicit failure before publication for invalid
+batches within the nominal target and explicit failure before publication for invalid
 input. Repeat with explicit `--pass-memory-mib 1024` and compare with
 omission. Benchmark against `--pass-memory-mib 512` on admitted decks,
 including native Windows on local storage.
@@ -274,21 +284,26 @@ contract fails. The saved control remains available for comparison.
 
 ## Outcomes and retrospective
 
+The [integrated reader checks](../../nominal-target.md) cover actual
+watershed products, traced writes and the private ten-year 4 GiB replay.
+The 16-worker NFS replay met the ten-minute target at 498.49 s with
+1,234,140 KiB peak RSS. Keep the earlier probe results below as historical
+measurements.
+
 The first manual trial confirmed 64 bytes per date and 7,264 additional
 bytes per interval event. Repacking recovered the original bytes for
 29,235,480 hill-days. Across eight workers, annual validation and packing
 reduced peak RSS from 582,984 to 45,860 KiB with no retained years.
 The largest adjacent pair peaked at 529,408 KiB. Treat overlap as
 optional. The 50,000-hill screen rejected 1,024 MiB. The 1,000-hill
-control and rebuilt CLI produced identical outputs through the current
+control and rebuilt CLI produced identical outputs through the original
 pass store.
 At the estimated minimum the extreme trial reduced decoding to one lane
 in the final year. Its initial 3,478 MiB peak RSS exceeded the 3,274 MiB pass
 allowance even without routing. The repeat reached 3,536 MiB.
 The private 24,218-hill run rejected the default and matched all ten
 years at 3,432, 4,096 and 8,192 MiB. The 4 GiB batch run saved 20% of
-replay opens. Keep overlap optional until tests measure routing stalls,
-total process memory and workspace bounds. Update this plan and the
+replay opens. Defer overlap until tests measure routing stalls and total process memory. Update this plan and the
 [tracker](../../tracker.md) together.
 
 Initial plan, 19 December 2026. Created to distinguish a measured design
@@ -316,3 +331,8 @@ and estimated admission trial. Track hard allocation bounds separately.
 
 Revision, 19 December 2026. Record the 4 GiB local replay and a separate
 test of holding decoded records through the next annual read.
+
+
+Revision, 19 December 2026. Adopt a nominal target, integrate annual reads
+and record the first CLI checks. Retire the proposed allocation ledger and
+background pipeline from the implementation plan.

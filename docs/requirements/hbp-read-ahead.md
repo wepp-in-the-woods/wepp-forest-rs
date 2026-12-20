@@ -1,12 +1,12 @@
 # Watershed HBP read-ahead without scratch files
 
-**Proposed · 19 December 2026** · [Work package and sizing data](../work-packages/20261219_hbp_read_ahead/package.md)
+**Optimization branch · 19 December 2026** · [Work package and sizing data](../work-packages/20261219_hbp_read_ahead/package.md)
 
 A watershed run should read the original hillslope binary pass (HBP) files,
 route the same water and sediment, and write the same reports without a
 second on-disk copy of the passes. A larger memory allowance should buy
-more consecutive years per read. The current [pass store](../../src/pass_store.rs)
-still writes temporary files. This document specifies its replacement.
+more consecutive years per read. The [pass store](../../src/pass_store.rs)
+uses the routing pool at year boundaries. No dedicated reader thread is required.
 
 ## Workloads and boundaries
 
@@ -42,18 +42,17 @@ still writes temporary files. This document specifies its replacement.
 **A. Compressed read-ahead.** The [writer](../../src/continuous/hbp.rs)
 stores one zlib block of 366 slots per simulation year per hillslope in
 HBP 2.x. Use validated offsets and actual stored lengths. Select the
-longest consecutive run of complete watershed years that fits after
-reserving working space. Coalesce adjacent byte ranges within each file.
-Keep all years when they fit. Otherwise release consumed blocks and refill
-ahead of demand. A year defines the read unit, independent of the number of
+longest consecutive run of adjacent complete years that fits with
+one decoded year. Coalesce adjacent byte ranges within each file.
+Keep all years when they fit. Otherwise release the previous batch and refill
+at the next boundary. A year defines the read unit, independent of the number of
 days kept decoded. Never recompress, spill, or build a persistent index.
 
-**B. Decoded views.** The first design to measure packs one year of
-routing fields. Inflate one hill-year at a time per active decoder, extract
-its fields and release the raw snapshots. Charge the complete packed year
+**B. Decoded views.** Keep one year of routing fields. Inflate one hill-year at a time per active decoder, extract
+its fields and release the raw snapshots. Count the complete decoded year
 even when the consumer borrows only today's records. This avoids retaining
 a decoder per hill or restarting an annual stream at each date.
-Overlap extraction of the next year only when both years' allocations fit.
+Release the current views before decoding the next year.
 Publish a date only when every required hill contribution is ready and
 validated. The routing pool borrows immutable views. Reuse storage after
 the last water, sediment, pollutant and reporting consumer releases it.
@@ -64,83 +63,50 @@ different precision used for routing and LOSS reporting.
 
 ### Progress and failure
 
-Use the same extraction path synchronously with one worker or when only
-one year fits. At a year boundary finish the last consumer and release
-the old year before waiting for new space. With overlap, bound task and
-handle counts independently of hill count. Give each active reader its own
-cursor or positional reads. Stay within the configured CPU allocation.
-Never block a routing worker waiting for work or queue capacity that only
-its own pool can provide.
+Use synchronous parallel reads and decoding across hills at a year
+boundary, with one cursor per active reader. A single worker follows the
+same path. Finish the parallel phase before routing a date or returning an
+error. Preserve deterministic hill order for errors. The [4 GiB study](../work-packages/20261219_hbp_read_ahead/local-replay.md#four-gib-on-local-storage)
+found little time in warm reads and higher RSS when keeping two decoded
+years. Defer asynchronous overlap until routing measurements justify it.
 
-On a cooperative failure or cancellation, stop issuing reads, wake blocked
-tasks, join producers and release handles and reservations. Require successful
-completion of all producers before committing Parquet output. Keep existing
-text-mode behavior. A late I/O failure can leave new partial text reports
+Keep existing text-mode behavior. A late I/O failure can leave new partial text reports
 in the fresh destination. Treat the run as failed and retry in a fresh
 directory. Admission failures must precede all report creation.
 
 ## Memory contract
 
-**Default 1,024 MiB (1 GiB) · Minimum 512 MiB.** Omitting the proposed
+**Default 1,024 MiB (1 GiB) · Minimum 512 MiB.** Omitting the
 watershed option `--pass-memory-mib N` must behave exactly like passing
 `--pass-memory-mib 1024` on every platform. Accept one integer of at least
 512. Reject smaller values, duplicates, invalid syntax and byte conversion
 overflow before opening passes. One MiB is 1,048,576 bytes.
 
-Allocate on demand up to the limit. The larger default gives local runs,
+Allocate batches on demand. The larger default gives local runs,
 including a future Windows bundle, room to read more years together.
 Measure the effect on startup, elapsed time and memory in the
 [qualification matrix](../work-packages/20261219_hbp_read_ahead/package.md#qualification-matrix).
 Launchers should omit the flag unless the operator requests an override.
 Keep scientific TOML and the environment free of alternative settings.
-Record effective budget and peak use in opt-in diagnostics.
-
-Charge live allocation capacities to one per-process pass budget. Include
-retained metadata and indices, queued and in-flight reads, compressed bytes,
-decoder state and temporary payloads, decoded records and borrowed storage
-awaiting reuse. Reserve before allocating and release only when reclaimable.
-Charge the entire backing allocation of a coalesced read until the last
-slice is released. Include any overlap during growth or handoff. Keep
-compact annual descriptors and validation evidence. Load day directories
-only as needed within the budget. Never rely on mean compression or event
-frequency to bound allocation sizes. Track whole-process peak RSS separately
-because channel state, climate, report writers, stacks and allocator overhead
-also consume memory.
 
 ### Admission before routing
 
-For HBP 2.x, require **one complete compressed watershed year** plus
-all pass memory required to process it without prefetch. Evaluate every
-year using validated sizes and checked arithmetic. For legacy direct
-payloads charge the corresponding original records. Calculate the minimum
-for a serial reader, independently of requested parallelism.
+The operator selected a **nominal target** for the large retained buffers.
+Use actual stored lengths and count daily rows and event payloads by year.
+For a batch, add all stored bytes to the largest decoded year in the batch.
+Count legacy direct payloads at their original length. Use checked arithmetic.
+The minimum is the largest single-year estimate rounded up to MiB, with a
+512 MiB floor. Reject smaller settings before creating reports. Name the
+limiting year, configured value and estimated retry flag. Never silently
+increase the target or spill pass data.
 
-    V    = peak pass bytes during bounded validation, including retained metadata
-    R[y] = live metadata + original year bytes + packed routing year
-           + mandatory I/O, decoder and temporary workspace for year y
-    required MiB = max(512, ceil(max(V, max_y R[y]) / 1,048,576))
-
-Count shared allocations once. If validation retains optional compressed
-years, charge them separately against remaining capacity. Reserve enough
-to finish every mandatory phase before admitting optional reads, decoder
-lanes or future views. Check the peak across the lifetime of those buffers,
-including late storms and year transitions. Reduce concurrency or drain
-speculation first. Optional overlap must never raise the minimum.
-
-If the budget fits, use spare capacity for extra years and decoded dates.
-If it falls short, stop before routing or creating reports. Identify the
-configured and required pass MiB, the limiting year or validation stage,
-and the flag to use on a machine with sufficient memory. Label conservative
-estimates. If even preflight cannot complete, report the known lower bound
-and failing stage. Reserve a definitive retry amount for completed sizing.
-Distinguish a budget rejection from malformed input or an OS allocation
-failure. Never silently raise the limit or spill to disk.
-
-A 50,000-hillslope run can legitimately require several GiB. Use the
-input sizes to decide admission. Avoid a separate low-memory algorithm
-that repeatedly inflates annual prefixes or stitches a year together from
-subsets of hillslopes. Those paths add I/O and validation complexity to
-support a machine that cannot hold the chosen read unit.
+Keep the estimate independent of worker count. Exclude indexes, file and
+decoder workspace, temporary parser records, allocator overhead and other
+model memory. Validation can hold one complete file and directory per
+worker. The target does not cap allocations or process RSS. Leave headroom
+and measure peak RSS independently. Avoid per-allocation tracking, memory
+tokens and separate decoder pools. The annual counts already provide a
+simple workload-specific way to control the largest persistent buffers.
 
 ## Integrity and reproducibility
 
@@ -153,9 +119,9 @@ error selection by hill ID and retain the parser's within-file validation
 order. Resolve source layout, panel consistency and routing mode over
 complete histories, including hills whose first event occurs in a later year.
 
-Apply the budget from the first read. Validate counts and offsets against
+Validate counts and offsets against
 available bytes before allocating. Bound expansion by the validated raw
-length and check for short or excess output. Use fallible reservations.
+length and check for short or excess output. Use fallible reservations for large batch buffers.
 Perform these checks at the parser boundary, outside routing loops.
 
 Keep validated metadata in memory or bind each refetched range to its

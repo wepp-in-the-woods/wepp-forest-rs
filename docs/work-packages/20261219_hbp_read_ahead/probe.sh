@@ -5,7 +5,11 @@ pkg=docs/work-packages/20261219_hbp_read_ahead
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 deps=${1:-target/release/deps}
-cp src/{pass_boundary,pass_store}.rs "$pkg/sparse.rs" "$work/"
+# The measurement programs use the private reference packer as their oracle.
+for module in pass_boundary pass_store; do
+    git show "1eb036e0b3c96660ce679a2ce55ee5a144285773:src/$module.rs" > "$work/$module.rs"
+done
+cp "$pkg/sparse.rs" "$work/"
 echo '#[path = "sparse.rs"] pub mod sparse;' >> "$work/pass_store.rs"
 cat > "$work/main.rs" <<'RS'
 mod channel {pub use wepp_forest_rs::runfile::SedimentMode;}

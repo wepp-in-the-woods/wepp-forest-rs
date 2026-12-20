@@ -129,8 +129,8 @@ impl Router {
                     water += surface + lateral;
                     base += groundwater;
                     if source.sediment_mg_kg > 0. {
-                        sources[slot] = passes
-                            .arrivals(hill)
+                        sources[slot] = flux
+                            .arrivals()
                             .map(|rows| (rows, source.sediment_fraction()));
                     }
                 }

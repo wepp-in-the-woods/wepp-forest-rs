@@ -163,6 +163,8 @@ fn connected_storm_reports_are_optional_and_do_not_change_routing() {
         vec!["hillslopes", out, "--write-pass", hill],
         vec!["hillslopes", "--forest-sources", hill],
         vec!["pass-boundary", ws, "--forest-sources"],
+        vec!["hillslopes", out, hill, "--pass-memory-mib", "1024"],
+        vec!["watershed", ws, out, "--pass-memory-mib", "511"],
     ] {
         assert!(!invoke(dir, &args).status.success(), "{args:?}");
     }
@@ -176,7 +178,15 @@ fn connected_storm_reports_are_optional_and_do_not_change_routing() {
     assert!(!dir.join("--parquet").exists());
     let poisoned = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .current_dir(dir)
-        .args(["watershed", ws, out, "--threads", "1"])
+        .args([
+            "watershed",
+            ws,
+            out,
+            "--pass-memory-mib",
+            "512",
+            "--threads",
+            "1",
+        ])
         .env("WEPP_MC_TRACE", "1")
         .env("WEPP_CHANNEL_SEDIMENT_TRACE", "1")
         .env("WEPP_CHANNEL_RECESSION_TRACE", "1")

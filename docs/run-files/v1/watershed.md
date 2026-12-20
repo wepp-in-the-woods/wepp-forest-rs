@@ -153,3 +153,12 @@ Each optional key under `[outputs.channel_sediment]` names one CSV directly unde
 | `steps` | Outlet mean discharge (m³/s) and mass per class (kg) for each 600 s interval. Sum the masses over a day to compare with outlet export. Opening storage + net supply − 600 × mean rate gives closing storage in m³ for the outlet reach. |
 
 To inspect incoming fluxes without routing, run `wepp-forest-rs pass-boundary runs/pw0.run.toml > boundary.csv`. That diagnostic reads the structure and pass histories. Full climate and channel checks occur during routing.
+
+### Pass memory
+
+To change the nominal target for stored HBP data and one decoded year,
+append `--pass-memory-mib N` once after the two paths. It can precede or
+follow `--threads N`. Use an integer of at least 512 MiB. Omitting the
+option selects 1,024 MiB. If a year needs more, the command stops before
+writing reports and suggests a larger value. Allow additional memory for
+the rest of the process. See [large watersheds](../../user-guide.md#large-watersheds).

@@ -39,6 +39,26 @@ pub struct ForestSources {
 }
 impl HillDay {
     pub fn decode(record: &Event) -> Result<((i32, u16), Self), Box<dyn Error>> {
+        let arrivals = match record {
+            Event::EventPayload(e) => e.intervals.clone(),
+            Event::NoEvent(_) => None,
+        };
+        Self::with_arrivals(record, arrivals)
+    }
+
+    /// Transfer the interval array into a routing year without copying it.
+    pub fn from_record(mut record: Event) -> Result<((i32, u16), Self), Box<dyn Error>> {
+        let arrivals = match &mut record {
+            Event::EventPayload(e) => e.intervals.take(),
+            Event::NoEvent(_) => None,
+        };
+        Self::with_arrivals(&record, arrivals)
+    }
+
+    fn with_arrivals(
+        record: &Event,
+        arrivals: Option<Box<Arrivals>>,
+    ) -> Result<((i32, u16), Self), Box<dyn Error>> {
         Ok(match record {
             Event::EventPayload(e) => {
                 let concentrations: [f64; 5] =
@@ -46,7 +66,6 @@ impl HillDay {
                 (
                     (e.calendar_year, e.julian_day),
                     Self {
-                        intervals: e.intervals.clone(),
                         hourly: if e.hourly_runoff_volume_m3.is_empty() {
                             None
                         } else {
@@ -68,11 +87,12 @@ impl HillDay {
                         base: e.baseflow_volume_m3 as f32,
                         duration: e.duration_seconds as f32,
                         peak: e.peak_runoff_m3_s as f32,
-                        classes: if let Some(rows) = &e.intervals {
+                        classes: if let Some(rows) = &arrivals {
                             std::array::from_fn(|k| rows.iter().map(|r| r[1 + k]).sum())
                         } else {
                             concentrations.map(|v| v * e.runoff_volume_m3)
                         },
+                        intervals: arrivals,
                     },
                 )
             }

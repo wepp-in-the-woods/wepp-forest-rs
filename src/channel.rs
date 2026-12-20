@@ -1104,7 +1104,12 @@ fn channel_slopes(plane: &slope::SlopeOfe) -> (f32, f32) {
     (routing, profile)
 }
 
-pub fn run(deck: &Path, output: &Path, threads: usize) -> Result<(), Box<dyn Error>> {
+pub fn run(
+    deck: &Path,
+    output: &Path,
+    threads: usize,
+    pass_mib: usize,
+) -> Result<(), Box<dyn Error>> {
     use wepp_forest_rs::runfile;
     let run = runfile::Watershed::read(deck)?;
     let i = &run.inputs;
@@ -1201,7 +1206,7 @@ pub fn run(deck: &Path, output: &Path, threads: usize) -> Result<(), Box<dyn Err
         .num_threads(threads)
         .build()?;
     let (mut passes, mode) =
-        crate::pass_store::PassStore::open(&network, &calendar, &pool, output, mode)?;
+        crate::pass_store::PassStore::open(&network, &calendar, &pool, pass_mib, mode)?;
     let panel_size = passes.panels[0].len();
     if panel_size != 0 && !parquet {
         return Err("pollutants require Parquet reports".into());
