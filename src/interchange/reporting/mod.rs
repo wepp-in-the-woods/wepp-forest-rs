@@ -93,11 +93,54 @@ fn digest(value: &impl Serialize) -> Result<String> {
     Ok(format!("{:x}", Sha256::digest(serde_json::to_vec(value)?)))
 }
 
-fn hashes(dir: &Path, event: &str, progress: &mut Progress) -> Result<BTreeMap<String, String>> {
+// A summary must read the same files whose bytes passed admission. Hold
+// their handles even for the annual table (bound but not used in the math).
+struct Source {
+    file: File,
+    #[cfg(unix)]
+    initial: fs::Metadata,
+}
+struct Inputs {
+    sources: BTreeMap<&'static str, Source>,
+    #[cfg(unix)]
+    opened: i64,
+}
+
+impl Inputs {
+    fn open(dir: &Path) -> Result<Self> {
+        #[cfg(unix)]
+        let opened = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_secs() as i64;
+        let mut sources = BTreeMap::new();
+        for name in SOURCES {
+            let file = regular(&dir.join(name)).map_err(|e| format!("{name}: {e}"))?;
+            sources.insert(
+                name,
+                Source {
+                    #[cfg(unix)]
+                    initial: file.metadata()?,
+                    file,
+                },
+            );
+        }
+        Ok(Self {
+            sources,
+            #[cfg(unix)]
+            opened,
+        })
+    }
+}
+
+fn hashes(
+    inputs: &Inputs,
+    event: &str,
+    progress: &mut Progress,
+) -> Result<BTreeMap<String, String>> {
     let mut hashes = BTreeMap::new();
     let mut buffer = vec![0u8; 1 << 20];
     for name in SOURCES {
-        let mut file = regular(&dir.join(name)).map_err(|e| format!("{name}: {e}"))?;
+        let mut file = &inputs.sources[name].file;
         let mut sha = Sha256::new();
         let mut bytes = 0u64;
         loop {
@@ -114,6 +157,62 @@ fn hashes(dir: &Path, event: &str, progress: &mut Progress) -> Result<BTreeMap<S
     Ok(hashes)
 }
 
+#[cfg(unix)]
+fn unchanged(before: &fs::Metadata, after: &fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let identity = |m: &fs::Metadata| {
+        (
+            m.dev(),
+            m.ino(),
+            m.len(),
+            m.mtime(),
+            m.mtime_nsec(),
+            m.ctime(),
+            m.ctime_nsec(),
+        )
+    };
+    after.is_file() && identity(before) == identity(after)
+}
+
+fn verify_sources(
+    dir: &Path,
+    #[cfg_attr(not(unix), allow(unused_variables))] inputs: &Inputs,
+    generation: &Generation,
+    progress: &mut Progress,
+) -> Result<()> {
+    // Unix change time also observes a same-size rewrite with restored mtime.
+    // A coarse clock or a write in the opening second can alias a new write.
+    // In that case, and on platforms without Unix identity, recheck the bytes.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if inputs
+            .sources
+            .values()
+            .all(|s| s.initial.ctime_nsec() != 0 && s.initial.ctime() < inputs.opened)
+        {
+            for name in SOURCES {
+                progress(json!({"event":"verify","table":name,"bytes":0}))?;
+            }
+            for name in SOURCES {
+                if !unchanged(
+                    &inputs.sources[name].initial,
+                    &dir.join(name).symlink_metadata()?,
+                ) {
+                    return Err(
+                        format!("reporting source changed during aggregation: {name}").into(),
+                    );
+                }
+            }
+            return Ok(());
+        }
+    }
+    if generation.sha256 != hashes(&Inputs::open(dir)?, "verify", progress)? {
+        return Err("stale or mixed hillslope source files".into());
+    }
+    Ok(())
+}
+
 pub(crate) fn bind(
     dataset: &Dataset,
     hills: Vec<HillSource>,
@@ -121,10 +220,11 @@ pub(crate) fn bind(
     progress: &mut Progress,
 ) -> Result<()> {
     let dir = dataset.staged();
+    let inputs = Inputs::open(&dir)?;
     let generation = Generation {
         version: 1,
         hills,
-        sha256: hashes(&dir, "fingerprint", progress)?,
+        sha256: hashes(&inputs, "fingerprint", progress)?,
     };
     let receipt = Receipt {
         digest: digest(&generation)?,
@@ -132,7 +232,7 @@ pub(crate) fn bind(
     };
     serde_json::to_writer(File::create_new(dir.join(RECEIPT))?, &receipt)?;
     if inline {
-        receipt.calculate(&dir, dataset, None, progress)?;
+        receipt.calculate(&inputs, dataset, None, progress)?;
     }
     Ok(())
 }
@@ -140,7 +240,7 @@ pub(crate) fn bind(
 impl Receipt {
     fn calculate(
         &self,
-        dir: &Path,
+        inputs: &Inputs,
         dataset: &Dataset,
         selection: Option<BTreeSet<i32>>,
         progress: &mut Progress,
@@ -174,7 +274,7 @@ impl Receipt {
         {
             return Err("unsupported groundwater storage or daily withdrawal fractions".into());
         }
-        let days = scan::reduce(dir, &hills, &selected, progress)?;
+        let days = scan::reduce(inputs, &hills, &selected, progress)?;
         let mut table = Table::<schema::Total>::with_metadata(
             dataset,
             &[
@@ -241,7 +341,8 @@ pub fn standalone(
     if receipt.generation.version != 1 || receipt.digest != digest(&receipt.generation)? {
         return Err("invalid reporting generation".into());
     }
-    if receipt.generation.sha256 != hashes(&dir, "fingerprint", progress)? {
+    let inputs = Inputs::open(&dir)?;
+    if receipt.generation.sha256 != hashes(&inputs, "fingerprint", progress)? {
         return Err("stale or mixed hillslope source files".into());
     }
     // Keep the staged inode on the destination filesystem. No rollback
@@ -252,10 +353,8 @@ pub fn standalone(
         output
     };
     let dataset = Dataset::new(stage_root)?;
-    receipt.calculate(&dir, &dataset, selection, progress)?;
-    if receipt.generation.sha256 != hashes(&dir, "verify", progress)? {
-        return Err("stale or mixed hillslope source files".into());
-    }
+    receipt.calculate(&inputs, &dataset, selection, progress)?;
+    verify_sources(&dir, &inputs, &receipt.generation, progress)?;
     check_layout(&dir)?;
     let current: Receipt =
         serde_json::from_reader(std::io::BufReader::new(regular(&dir.join(RECEIPT))?))?;

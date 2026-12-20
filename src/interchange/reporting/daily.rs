@@ -32,6 +32,59 @@ impl Weighted {
     }
 }
 
+// Bind the WAT projection once per batch. The test can supply scalar values
+// through the same field list without constructing an Arrow batch.
+macro_rules! water_columns {
+    ($($field:ident:$name:literal),+) => {
+        pub(super) struct Water<T> {
+            $($field: T,)+
+            latqcc: T,
+        }
+        impl<T> Water<T> {
+            pub(super) fn bind(mut column: impl FnMut(&'static str) -> T) -> Self {
+                Self { $($field: column($name),)+ latqcc: column("latqcc") }
+            }
+        }
+        impl Daily {
+            pub(super) fn water<T>(
+                &mut self, area: f64, terminal: bool, columns: &Water<T>,
+                mut get: impl FnMut(&T) -> Result<f64>,
+            ) -> Result<()> {
+                let r = &mut self.row;
+                r.area += area;
+                $(r.$field += get(&columns.$field)? * 0.001 * area;)+
+                if terminal {
+                    r.latqcc += get(&columns.latqcc)? * 0.001 * area;
+                }
+                Ok(())
+            }
+        }
+    };
+}
+water_columns!(
+    p: "P",
+    rm: "RM",
+    q: "Q",
+    dp: "Dp",
+    qofe: "QOFE",
+    ep: "Ep",
+    es: "Es",
+    er: "Er",
+    upstrmq: "UpStrmQ",
+    subrin: "SubRIn",
+    total_soil_water: "Total-Soil Water",
+    frozwt: "frozwt",
+    snow_water: "Snow-Water",
+    tile: "Tile",
+    irr: "Irr",
+    soilwatertotal: "SoilWaterTotal",
+    profiledepth: "ProfileDepth",
+    profileporositycap: "ProfilePorosityCap",
+    profilefcstore: "ProfileFCStore",
+    profilewpstore: "ProfileWPStore",
+    interceptionstorage: "InterceptionStorage"
+);
+
 impl Daily {
     pub(super) fn pass(
         &mut self,
@@ -65,30 +118,6 @@ impl Daily {
         {
             *mass += c * volume;
         }
-    }
-    pub(super) fn water(
-        &mut self,
-        area: f64,
-        terminal: bool,
-        mut get: impl FnMut(&str) -> Result<f64>,
-    ) -> Result<()> {
-        let r = &mut self.row;
-        r.area += area;
-        macro_rules! volumes {
-            ($($field:ident:$name:literal),+) => {
-                $(r.$field+=get($name)?*0.001*area;)+
-            }
-        }
-        volumes!(p:"P",rm:"RM",q:"Q",dp:"Dp",qofe:"QOFE",ep:"Ep",es:"Es",er:"Er",
-            upstrmq:"UpStrmQ",subrin:"SubRIn",total_soil_water:"Total-Soil Water",
-            frozwt:"frozwt",snow_water:"Snow-Water",tile:"Tile",irr:"Irr",
-            soilwatertotal:"SoilWaterTotal",profiledepth:"ProfileDepth",
-            profileporositycap:"ProfilePorosityCap",profilefcstore:"ProfileFCStore",
-            profilewpstore:"ProfileWPStore",interceptionstorage:"InterceptionStorage");
-        if terminal {
-            volumes!(latqcc:"latqcc");
-        }
-        Ok(())
     }
     pub(super) fn soil(&mut self, area: f64, tsmf: Option<f64>) {
         self.moisture.add(tsmf, area, 1.);
@@ -229,8 +258,8 @@ mod tests {
                 1.,
                 [0.05; 5],
             );
-            d.water(w.area, true, |key| {
-                Ok(match key {
+            d.water(w.area, true, &Water::bind(|name| name), |key| {
+                Ok(match *key {
                     "Q" => w.q,
                     "QOFE" => w.qofe,
                     _ => 0.,
