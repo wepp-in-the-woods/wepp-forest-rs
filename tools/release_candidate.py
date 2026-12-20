@@ -106,7 +106,13 @@ def exercise(folder, stem, ext, evidence, *, source=ROOT):
     subprocess.run([watershed, "watershed", deck / "pw0.run.toml", output], check=True)
     tables = list((output / "interchange").glob("*.parquet"))
     required = ["H.peak.parquet", "H.wat.annual.parquet", "H.reporting.json"]
-    if (len(tables) != 21 or not all((output / "interchange" / name).is_file() for name in required)
+    # Rehearsals can replay the pre-Zenodo 1.3.1 archive.
+    version = tomllib.loads((source / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+    expected = 21 if version == "1.3.1" else 22
+    if expected == 22:
+        required.append("sediment.channel.daily.parquet")
+    if (len(tables) != expected or not all((output / "interchange" / name).is_file() for name in required)
+            or (output / "interchange/sediment_delivery.hill.parquet").exists()
             or not (output / "H1.hbp").stat().st_size):
         raise ValueError("incomplete watershed output")
     for name, count in (("bed_storage.csv", 3650), ("sediment_steps.csv", 52560)):
