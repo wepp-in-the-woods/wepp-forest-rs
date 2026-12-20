@@ -1,0 +1,6 @@
+block-hourly-D2-1: 3000 hill-years, 438000 channel-days, hill supply 53126659.9 kg, delivered 50384830.6 kg, outlet 50389304.5 kg, max bed residual 8.73115e-11 kg, network hill residual -2.100132405757904e-07 kg
+block-hourly-D2-2: 3000 hill-years, 438000 channel-days, hill supply 53126659.9 kg, delivered 50384830.6 kg, outlet 50389304.5 kg, max bed residual 8.73115e-11 kg, network hill residual -2.100132405757904e-07 kg
+block-hourly-D2-3: 3000 hill-years, 438000 channel-days, hill supply 53126659.9 kg, delivered 50384830.6 kg, outlet 50389304.5 kg, max bed residual 8.73115e-11 kg, network hill residual -2.100132405757904e-07 kg
+block-daily-D2-1: 3000 hill-years, 438000 channel-days, hill supply 53126659.9 kg, delivered 53126648.1 kg, outlet 53155005.4 kg, max bed residual 0 kg, network hill residual None kg
+block-daily-D2-2: 3000 hill-years, 438000 channel-days, hill supply 53126659.9 kg, delivered 53126648.1 kg, outlet 53155005.4 kg, max bed residual 0 kg, network hill residual None kg
+block-daily-D2-3: 3000 hill-years, 438000 channel-days, hill supply 53126659.9 kg, delivered 53126648.1 kg, outlet 53155005.4 kg, max bed residual 0 kg, network hill residual None kg
