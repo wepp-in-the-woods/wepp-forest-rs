@@ -3,8 +3,8 @@
 ## Progress
 
 - [x] Route new hillslope source labels through a configurable daily mass cutoff. Preserve the physical sediment solution and existing source stocks.
-- [ ] Compare the full 46-year project at 0, 10 and 100 kg, read back the annual table, record event counts and physical parity.
-- [ ] Retain zero pending user evaluation, update user guidance and verify routing modes and invalid parameters.
+- [x] Compare the full 46-year project at 0, 10 and 100 kg, read back the annual table, record event counts and physical parity.
+- [x] Retain zero pending user evaluation, update user guidance and verify routing modes and invalid parameters.
 
 ## Decision log
 
@@ -18,4 +18,4 @@ Of 75,921 positive hill-days, 10 kg excludes 16.28% and 100 kg excludes 33.22%. 
 
 ## Outcomes and retrospective
 
-Pending qualification.
+All three 46-year trials and artifact comparisons passed. [Results](../../package.md#measured-outcome) quantify the runtime and local accuracy tradeoff. Keep the omitted value at zero pending user evaluation.
