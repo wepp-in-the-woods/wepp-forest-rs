@@ -118,7 +118,8 @@ pub(super) fn validate_payload(
             ));
         }
     }
-    let latest_event_state = parse_latest_event_state(&mut cursor, layout, &header, selected)?;
+    let latest_event_state =
+        parse_latest_event_state(&mut cursor, &layout.particle_diameter_m, &header, selected)?;
     let state_ids_seen =
         validate_state_snapshots(payload, &mut cursor, layout, header.state_snapshot_count)?;
 
@@ -272,16 +273,43 @@ fn validate_payload_minor(
     Ok(())
 }
 
+// Only the private, digest-checked replay path can use this traversal.
+// The original scan already checked each snapshot, directory entry and
+// boundary. Walk the stored envelope lengths without allocating state.
+pub(super) fn replay_days(
+    data: &[u8],
+    slots: u16,
+    diameters: &[f64],
+    profile: EventLayout,
+) -> Result<Vec<HbpLatestEventState>, HbpParseError> {
+    let mut cursor = Cursor::new(data, 0);
+    let mut days = Vec::with_capacity(usize::from(slots));
+    for _ in 0..slots {
+        let header = read_payload_header(&mut cursor)?;
+        days.push(parse_latest_event_state(
+            &mut cursor,
+            diameters,
+            &header,
+            profile,
+        )?);
+        for _ in 0..header.state_snapshot_count {
+            cursor.pos = read_state_envelope(data, &mut cursor)?.entry_end;
+        }
+    }
+    validate_payload_consumed(&cursor, data.len())?;
+    Ok(days)
+}
+
 fn parse_latest_event_state(
     cursor: &mut Cursor<'_>,
-    layout: &Layout,
+    diameters: &[f64],
     header: &PayloadHeader,
     event_layout: EventLayout,
 ) -> Result<HbpLatestEventState, HbpParseError> {
     match header.event_kind {
         0 => parse_no_event_payload(cursor, header),
         1 => parse_non_runoff_event_payload(cursor, header),
-        2 => parse_runoff_event_payload(cursor, layout, header, event_layout),
+        2 => parse_runoff_event_payload(cursor, diameters, header, event_layout),
         _ => Err(format_violation(
             HbpFormatErrorCode::HbpE010,
             "unsupported event kind",
@@ -343,7 +371,7 @@ fn parse_non_runoff_event_payload(
 
 fn parse_runoff_event_payload(
     cursor: &mut Cursor<'_>,
-    layout: &Layout,
+    diameters: &[f64],
     header: &PayloadHeader,
     event_layout: EventLayout,
 ) -> Result<HbpLatestEventState, HbpParseError> {
@@ -361,14 +389,11 @@ fn parse_runoff_event_payload(
     let total_detachment_scaled = read_payload_i64(cursor)?;
     let total_deposition_scaled = read_payload_i64(cursor)?;
 
-    let sediment_concentration_kg_m3 = read_counted_payload_f64_values(
-        cursor,
-        usize::from(layout.npart),
-        "event sediment count mismatch",
-    )?;
+    let sediment_concentration_kg_m3 =
+        read_counted_payload_f64_values(cursor, diameters.len(), "event sediment count mismatch")?;
     let particle_flow_fraction = read_counted_payload_f64_values(
         cursor,
-        usize::from(layout.npart),
+        diameters.len(),
         "event particle fraction count mismatch",
     )?;
 
@@ -442,7 +467,7 @@ fn parse_runoff_event_payload(
         total_deposition_kg: scaled_i64_to_f64(total_deposition_scaled)? * SCALE_I64,
         baseflow_volume_m3,
         deep_seepage_volume_m3,
-        particle_diameter_m: layout.particle_diameter_m.clone(),
+        particle_diameter_m: diameters.to_vec(),
         sediment_concentration_kg_m3,
         particle_flow_fraction,
         hourly_runoff_volume_m3,
@@ -550,24 +575,6 @@ mod native_source_tests {
 
     #[test]
     fn minor_one_profiles_read_their_own_event_tail() {
-        let layout = Layout {
-            pollutants: vec![],
-            producer: Producer::Other,
-            schema_major: 2,
-            schema_minor: 1,
-            hillslope_id: 1,
-            nyear: 1,
-            begin_year: 1986,
-            npart: 1,
-            area_m2: 1.,
-            particle_diameter_m: vec![0.001],
-            nofe: 1,
-            max_layers: 1,
-            simulation_mode: 1,
-            years: vec![],
-            entries: vec![],
-            payload_blocks: vec![],
-        };
         let header = PayloadHeader {
             sim_year_index: 1,
             calendar_year: 1986,
@@ -601,7 +608,7 @@ mod native_source_tests {
             }
             let mut cursor = Cursor::new(&bytes, 0);
             let HbpLatestEventState::EventPayload(event) =
-                parse_runoff_event_payload(&mut cursor, &layout, &header, profile).unwrap()
+                parse_runoff_event_payload(&mut cursor, &[0.001], &header, profile).unwrap()
             else {
                 panic!("expected surface event")
             };

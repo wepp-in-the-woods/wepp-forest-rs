@@ -21,6 +21,8 @@ mod internal_types;
 mod layout_parser;
 mod path;
 mod payload_validator;
+mod replay;
+pub use replay::{HbpReplay, HbpYearRange};
 mod types;
 
 use layout_parser::parse_layout;
