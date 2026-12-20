@@ -131,6 +131,26 @@ class DistributionTests(DirectoryTest):
         with self.assertRaisesRegex(ValueError, "1.3.2"):
             version_doi(valid, TAG, "1.3.1")
 
+    def test_legacy_zenodo_license_requires_exact_spdx_confirmation(self):
+        record = dict(id=123, doi=DOI, conceptdoi=CONCEPT, files=[dict(key="project.zip")],
+                      metadata=dict(version=TAG, resource_type=dict(type="software"),
+                                    license=dict(id="apgl-v3"), creators=[dict(name="Lew, Roger")],
+                                    related_identifiers=[dict(identifier=GITHUB + "/tree/" + TAG)]))
+        for doi, license_id in ((DOI, "agpl-3.0-only"), (CONCEPT, "agpl-3.0-only"),
+                                (DOI, "agpl-3.0-or-later")):
+            item = dict(id="123", pids=dict(doi=dict(identifier=doi)),
+                        metadata=dict(rights=[dict(id=license_id, props=dict(scheme="spdx"))]))
+            with patch("release_distribution.urllib.request.urlopen",
+                       return_value=io.BytesIO(json.dumps(item).encode())) as get:
+                if doi == DOI and license_id == "agpl-3.0-only":
+                    self.assertEqual(version_doi(record, TAG, "1.3.2"), DOI)
+                else:
+                    with self.assertRaisesRegex(ValueError, "Zenodo"):
+                        version_doi(record, TAG, "1.3.2")
+                request, = get.call_args.args
+                self.assertEqual(request.full_url, "https://zenodo.org/api/records/123")
+                self.assertEqual(request.get_header("Accept"), "application/vnd.inveniordm.v1+json")
+
     def test_delayed_record_resumes_without_publishing(self):
         data = b"sample archive"
         record = dict(id=123, doi=DOI, conceptdoi=CONCEPT,

@@ -59,6 +59,24 @@ def require_eligible(version):
         raise ValueError("DOI publication starts at 1.3.2")
 
 
+def verified_license(record):
+    """Resolve Zenodo's legacy apgl-v3 label against the same record's SPDX rights."""
+    value = record["metadata"]["license"]["id"]
+    if value != "apgl-v3":
+        return value
+    request = urllib.request.Request(
+        f"https://zenodo.org/api/records/{int(record['id'])}",
+        headers={"Accept": "application/vnd.inveniordm.v1+json"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        item = json.load(response)
+    rights = item["metadata"].get("rights", [])
+    if (str(item["id"]) != str(record["id"])
+            or item["pids"]["doi"]["identifier"] != record["doi"]
+            or len(rights) != 1 or rights[0]["props"]["scheme"] != "spdx"):
+        raise ValueError("inconsistent Zenodo SPDX record")
+    return rights[0]["id"]
+
+
 def version_doi(record, tag, version):
     """Accept the exact version of this project's software, never the concept DOI."""
     require_eligible(version)
@@ -68,7 +86,7 @@ def version_doi(record, tag, version):
     if (doi != f"10.5281/zenodo.{record['id']}" or doi == record["conceptdoi"]
             or meta["version"] not in (tag, version)
             or meta["resource_type"]["type"] != "software"
-            or meta["license"]["id"].lower() != LICENSE.lower()
+            or verified_license(record).lower() != LICENSE.lower()
             or [p["name"] for p in meta["creators"]] != ["Lew, Roger"]
             or not links.intersection({f"{GITHUB}/tree/{tag}", f"{GITHUB}/releases/tag/{tag}"})
             or len(record["files"]) != 1 or not record["files"][0]["key"].endswith(".zip")):
