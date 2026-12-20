@@ -22,7 +22,7 @@ Versions through 1.3.1 predate enablement and require no DOI backfill.
 The release owner authorizes public changes. The PI and university retain
 decisions about rights, funding scope, catalog reporting and disclosures.
 Record the status of each decision separately. Keep private evidence out
-of this public repository. This package authorizes planning only.
+of this public repository. The owner authorized withdrawal and offline rehearsal. Publishing 1.3.2 remains separate.
 
 ## Pre-Zenodo withdrawal
 

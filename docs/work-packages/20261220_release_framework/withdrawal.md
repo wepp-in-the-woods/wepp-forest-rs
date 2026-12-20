@@ -1,6 +1,6 @@
 # Withdraw pre-Zenodo binary attachments
 
-**Planned · No assets removed** · [Package](package.md) · [Tracker](tracker.md) · [Security review](security-review.md)
+**Completed · December 20, 2026** · [Package](package.md) · [Tracker](tracker.md) · [Security review](security-review.md)
 
 Retire the development binaries from GitHub Releases while keeping the
 six release pages available for citations and source access. This is a
@@ -11,7 +11,7 @@ change a tag, rewrite history or trigger a retrospective Zenodo deposit.
 ## Exact scope
 
 The December 20, 2026 inventory identifies the GitHub release ID and
-the three uploaded asset IDs eligible for removal on each release.
+the three uploaded asset IDs removed from each release.
 Use the full tag and ID together. The three 261219 builds share filenames.
 
 | Version | Full tag | Release ID | Linux | Windows | macOS |
@@ -75,3 +75,22 @@ available for existing recipients. The separate [WEPPpy handoff](package.md#foll
 covers the publicly accessible 261220 copies in that repository. This
 operation changes only GitHub Releases in the Rust repository and its
 current documentation.
+
+## Outcome
+
+On December 20, 2026 from 14:22:00 to 14:22:47 UTC, the release operator
+removed the 18 listed attachments and posted the notice on each release.
+The six release IDs, publication dates, tags and commits were unchanged.
+No release was created, deleted or unpublished.
+
+Anonymous checks initially returned cached bytes. A repeat check at
+14:24 UTC without query parameters verified the notice on all six
+canonical pages and HTTP 404 for all three original binary URLs per row.
+Each matching commit archive and both generated tag archives per release
+responded with HTTP 200. The 16 remaining uploads downloaded with the
+original SHA-256 values. No tag, report, checksum or WEPPpy file changed.
+
+The operator retained the original releases, all 34 uploads, before and
+after metadata, timestamped asset log and anonymous checks in the private
+recovery directory `pre-zenodo-20261220.tLAx7eN1` outside this repository.
+Use each retained release's SHA256SUMS to verify the archived bytes.

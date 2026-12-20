@@ -17,3 +17,23 @@ approval records outside this repository.
 
 **Disposition pending.** Link findings and retest results here before
 recording the release owner's separate publication decision.
+
+## Withdrawal review on December 20, 2026
+
+Codex reviewed the inventory at `a433563` before executing the owner's
+withdrawal decision. The six release IDs and tag commits, 18 attachment
+IDs, filenames and hashes matched. Downloaded all 34 uploads to a private
+directory outside Git and verified their SHA-256 digests. The 18 archive
+hashes also matched their respective published checksum files. The six
+release pages and all 18 source URLs responded anonymously.
+
+The read-only rehearsal checked the original bodies and asset sets,
+including the 16 uploads to keep. The operation targets only the recorded
+numeric asset IDs and edits only release bodies. It stops on unexpected
+state and logs completed IDs for recovery. All replacement bodies retain
+every link unrelated to the retired downloads. No tag or release deletion,
+publication, credential export or executable launch is needed.
+
+Withdrawal complete. The [final readback](withdrawal.md#outcome) checked
+all retained digests and original download URLs after caches cleared.
+No restoration was needed. This review covers withdrawal only.

@@ -18,7 +18,7 @@ defines the acceptance contract.
 - [x] (2026-12-20 14:06Z) Verified the six remote tag mappings, both release-note lint modes and 14 release-tool tests.
 - [x] (2026-12-20 14:13Z) Confirmed the 261220 development pair and the owner's 1.3.2 DOI boundary.
 - [x] (2026-12-20 14:18Z) Verified the six pre-Zenodo release IDs and 18 platform asset IDs, names and published digests. No remote changes.
-- [ ] Withdraw only the 18 listed attachments and verify retained records and links.
+- [x] (2026-12-20 14:24Z) Withdrew the 18 listed attachments. Verified public records, source links and hashes for 16 retained uploads.
 - [ ] Rehearse source packaging locally with 1.3.1, then build from the actual 1.3.2 commit.
 - [ ] Verify the archive and rebuilt examples on the three native hosts.
 - [ ] Reconcile Zenodo records and generate final bundles from qualified candidates.
@@ -54,9 +54,10 @@ evidence. Keep the WEPPpy copies and the 1.3.2 publication separate.
 
 ## Outcomes & Retrospective
 
-Planning only. Existing builds and GitHub assets are unchanged. No
-new archive, DOI, offline qualification, live release or institutional
-approval is claimed. Record the measured cost and gaps after each milestone.
+Milestone 0 complete. The six published releases retain all source and
+scientific links. After initial cache hits, all 18 original binary URLs
+returned HTTP 404. See the [withdrawal evidence](../../withdrawal.md#outcome).
+The owner authorized tooling and rehearsal. Publication remains separate.
 
 ## Context and orientation
 

@@ -8,8 +8,9 @@ exact version and commit used.
 
 ## Builds before Zenodo enablement
 
-Versions through 1.3.1 are outside the DOI workflow. Preserve these
-commit references for reproducibility. Three builds share the same
+Versions through 1.3.1 predate Zenodo enablement. On December 20, 2026,
+we withdrew the precompiled binaries from these GitHub releases.
+Source, notes and historical checksums remain available. Three builds share the same
 six-digit filename suffix, so use the full tag and package version.
 
 | Version | GitHub release tag | Source commit |

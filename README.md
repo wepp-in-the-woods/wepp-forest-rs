@@ -7,15 +7,19 @@ hourly water and sediment routing, and optional hillslope nutrient and
 pesticide transport. Channels can store deposited sediment and remobilize
 it during later flows.
 
-**[WEPP-Forest 1.3.1 downloads](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261220) · [Release notes](release/wepp_forest_rs_261220_release_notes.md).**
+Precompiled binaries for versions 1.1.1 through 1.3.1 have been withdrawn
+from GitHub Releases. The [release records and source revisions](release/DOIS.md#builds-before-zenodo-enablement)
+remain available. [Build from source](#run-it) with Rust and Cargo.
+
+**[WEPP-Forest 1.3.1 release](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261220) · [Release notes](release/wepp_forest_rs_261220_release_notes.md).**
 Watershed routing reads compressed years from the original hillslope passes
-without creating temporary pass files. Use the matching 261220 pair.
+without creating temporary pass files.
 The [pass memory target](docs/run-files/v1/watershed.md#pass-memory)
 defaults to 1,024 MiB. Large runs may need a higher setting.
 
-**[1.2.0 downloads](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261218) · [Release notes](release/wepp_forest_rs_261218_release_notes.md) · [Five-minute peaks and erosion comparison](docs/release-notes/wepp_forest_rs_261218/README.md).** Eligible hillslopes now report a rolling five-minute direct peak alongside the existing hourly rate.
+**[1.2.0 release](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261218) · [Release notes](release/wepp_forest_rs_261218_release_notes.md) · [Five-minute peaks and erosion comparison](docs/release-notes/wepp_forest_rs_261218/README.md).** Eligible hillslopes now report a rolling five-minute direct peak alongside the existing hourly rate.
 
-**[1.1.1 downloads](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261217) · [Release notes](release/wepp_forest_rs_261217_release_notes.md).** The Cedar patch accepts physically valid small transport ratios. See the [midnight rollover comparisons](docs/work-packages/20261216_midnight_review/package.md)
+**[1.1.1 release](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261217) · [Release notes](release/wepp_forest_rs_261217_release_notes.md).** The Cedar patch accepts physically valid small transport ratios. See the [midnight rollover comparisons](docs/work-packages/20261216_midnight_review/package.md)
 and [channel and furrow evidence](docs/work-packages/20261216_science_110/package.md).
 Regenerate hourly passes for 600 s timing. Furrow transport defaults to mixed.
 
