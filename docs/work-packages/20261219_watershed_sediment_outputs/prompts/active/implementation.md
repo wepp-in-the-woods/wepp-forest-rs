@@ -15,11 +15,11 @@ Run from the repository root. Use the [package](../../package.md) for the A–D 
 
 ## Surprises and discoveries
 
-The optimized scheduler publishes eight sediment blocks per reach-day. The single-worker route completes the whole day before downstream routing. Both paths can use the same accepted split and source transfer.
+The optimized scheduler publishes eight sediment blocks per reach-day. The single-worker route completes the whole day before downstream routing. Both paths can use the same accepted split and source transfer. On the archived watershed, the first implementation revisited stocks nearly five billion times in four simulated years. The [profile and paired first-year trial](../../optimization.md) document the move to block processing.
 
 ## Decision log
 
-Daily routing has no persistent mixed bed or suspension. Propagate per-class head and lateral passage factors backward from the terminal reach once per day. This computes the linear export contribution for all hills without maintaining a source vector in each daily reach. Account for the daily solver's separate FLOAT concentration and reported outlet mass conversions. R3 requires persistent source stocks through both updates.
+Daily routing has no persistent mixed bed or suspension. Propagate per-class head and lateral passage factors backward from the terminal reach once per day. This computes the linear export contribution for all hills without maintaining a source vector in each daily reach. Account for the daily solver's separate FLOAT concentration and reported outlet mass conversions. R3 requires persistent source stocks through both updates. Merge the sorted source hydrographs once per 18-interval scheduler block, preserve interval timing inside the block and release each buffer at its last downstream consumer. This reduces repeated source lookup without dropping small stocks.
 
 ## Outcomes and retrospective
 

@@ -1,6 +1,6 @@
 # Watershed sediment delivery and channel bed exchange
 
-Specification for implementation following 1.3.1. Watershed sediment routing owns both estimates. A hillslope ID identifies the source at the pass boundary. The outlet is the terminal channel of the connected watershed. Pollutant panels describe chemical concentrations and are optional for either report.
+Native watershed output contract following 1.3.1. Watershed sediment routing owns both estimates. A hillslope ID identifies the source at the pass boundary. The outlet is the terminal channel of the connected watershed. Pollutant panels describe chemical concentrations and are optional for either report.
 
 ## Publication
 
