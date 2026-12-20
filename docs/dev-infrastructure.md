@@ -16,6 +16,11 @@ to qualify a candidate across Linux, Windows and Apple Silicon. If a macOS
 job times out in the queue, check its annotations and retry on GitHub.
 Keep local hosts out of the pull request workflow.
 
+For [source reconstruction](../release/source-distribution.md#run-the-native-matrix),
+supply a full source tag and completed candidate run ID on manual dispatch.
+This read-only mode stages a one-day source artifact for the three native
+hosts. It skips candidate publication and does not create releases.
+
 The optional [Admin native check](../.github/workflows/trusted-native.yml)
 runs the locked workspace tests and a release build for one target. It is
 disabled by default. It publishes no artifacts and cannot replace the

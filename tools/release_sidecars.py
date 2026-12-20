@@ -82,6 +82,36 @@ def write_pair(directory, tag, commit, branch, built_utc, *, windows=False, cand
     return created
 
 
+def finalize_pair(directory, qualification, source, *, rehearsal):
+    """Extend trusted candidate sidecars without probing a foreign executable."""
+    stem = "wepp_forest_rs_" + qualification["release_tag"]
+    extension = ".exe" if "windows" in qualification["target"] else ""
+    features = None
+    updates = []
+    for role, suffix in (("watershed", ""), ("hillslope", "_hill")):
+        binary = directory / (stem + suffix + extension)
+        path = binary.with_name(binary.name + ".json")
+        data = json.loads(path.read_bytes())
+        expected = {k: qualification[k] for k in ("release_tag", "package_version", "rustc",
+                                                  "target", "source_commit")}
+        expected.update(binary_role=role, binary_name=binary.name, sha256=qualification["binary_sha256"],
+                        source_repo="wepp-in-the-woods/wepp-forest-rs",
+                        schema="wepp-binary-release-metadata-v1", validation={"status": "candidate"})
+        if (any(data.get(k) != v for k, v in expected.items())
+                or hashlib.sha256(binary.read_bytes()).hexdigest() != data["sha256"]
+                or (features is not None and data["features"] != features)):
+            raise ValueError(f"candidate mismatch for {binary.name}")
+        features = data["features"]
+        validate_pollutants(features)
+        data.update(source)
+        data["validation"] = {"release_notes": stem + "_release_notes.md"}
+        if rehearsal:
+            data["validation"]["status"] = "rehearsal"
+        updates.append((path, data))
+    for path, data in updates:
+        path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)

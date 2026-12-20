@@ -63,6 +63,10 @@ monitoring and steps for safe rollback.
 List source revision, compiler, target-specific executable SHA-256 values,
 sidecars, build and replay evidence, contracts, prior notes and any approved
 report. Identify the absence of an earlier release or DOI explicitly.
+For releases following the [public distribution checklist](../docs/release-checklist.md#public-binary-distribution),
+link the vendored Corresponding Source download and verified Zenodo
+version DOI near the top. Give the source archive SHA-256 separately
+from the executable hashes. Keep pending identifiers out of final bundles.
 
 Use one row per target with the target triple and hexadecimal digest in
 backticks. Both role names share that executable digest.
