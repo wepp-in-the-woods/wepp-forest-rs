@@ -198,7 +198,43 @@ fn hill(
         )
         .unwrap()
     };
-    #[cfg(not(annual))]
+    #[cfg(replay)]
+    let meta = {
+        use std::io::{Read, Seek, SeekFrom};
+        let (meta, index) = hbp::HbpReplay::index(
+            &bytes,
+            &path,
+            options,
+            hbp::EventLayout::HourlySurfaces,
+            |_| {},
+        )
+        .unwrap();
+        let mut file = File::open(&path).unwrap();
+        let mut offset = 0;
+        for (j, block) in index.years().iter().enumerate() {
+            file.seek(SeekFrom::Start(block.stored.start as u64))
+                .unwrap();
+            let mut stored = vec![0; block.stored.len()];
+            file.read_exact(&mut stored).unwrap();
+            let mut days = index.decode(j, &stored).unwrap();
+            let len = length(FIRST + j as i32) as usize;
+            days.truncate(len);
+            check(
+                Shard {
+                    days,
+                    minor: meta.schema_minor,
+                    panel: meta.pollutants.clone(),
+                    area_m2: meta.area_m2 as f32,
+                    hourly_surfaces: meta.hourly_surfaces,
+                },
+                &calendar[offset..offset + len],
+                &meta.payload_blocks[j..=j],
+            );
+            offset += len;
+        }
+        meta
+    };
+    #[cfg(not(any(annual, replay)))]
     let meta = {
         let mut days = Vec::new();
         let meta = hbp::visit_hbp_days(&bytes, &path, options, |day| days.push(day)).unwrap();

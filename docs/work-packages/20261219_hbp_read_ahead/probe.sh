@@ -11,7 +11,9 @@ cat > "$work/main.rs" <<'RS'
 mod channel {pub use wepp_forest_rs::runfile::SedimentMode;}
 mod pass_boundary;
 mod pass_store;
-#[cfg(not(scale))]
+#[cfg(admission)]
+fn main() { pass_store::sparse::admission::run(); }
+#[cfg(not(any(scale,admission)))]
 fn main() { pass_store::sparse::run(); }
 #[cfg(scale)]
 fn main() { pass_store::sparse::scale::run(); }
@@ -26,6 +28,11 @@ for name in wepp_forest_rs wepp_forest_input_contract zerocopy rayon tempfile sh
     args+=(--extern "${name/wepp_forest_input_contract/openwepp_input_contract}=${files[0]}")
 done
 case ${3:-eager} in
+    admission)
+        cp "$pkg/admission.rs" "$work"
+        echo '#[path = "admission.rs"] pub mod admission;' >> "$work/sparse.rs"
+        args+=(--cfg admission)
+        ;;
     scale)
         cp "$pkg/scale.rs" "$work"
         echo '#[path = "scale.rs"] pub mod scale;' >> "$work/sparse.rs"
@@ -34,6 +41,7 @@ case ${3:-eager} in
         [[ ${#lib[@]} == 1 ]]
         args+=(--extern "crc32c=${lib[0]}")
         ;;
+    replay) args+=(--cfg replay) ;;
     annual) args+=(--cfg annual) ;;
     eager) ;;
     *) exit 2 ;;

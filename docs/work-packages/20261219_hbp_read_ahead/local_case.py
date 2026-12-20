@@ -4,11 +4,30 @@ from collections import Counter
 from datetime import date, timedelta
 import json
 from pathlib import Path
+import tomllib
 
 import pyarrow.parquet as pq
 
 
-def inspect(run):
+def check_deck(deck, hills, channels, rows, years):
+    control = tomllib.loads((deck / "pw0.run.toml").read_text())
+    assert control["years"] == years
+    inputs = control["inputs"]
+    blocks = inputs["hillslopes_block"]
+    assert [(b["hillslope_id"], b["pass_file"]) for b in blocks] == [
+        (i, f"../output/H{i}.hbp") for i in range(1, len(hills) + 1)
+    ]
+    ids = {int(r["topaz_id"]): int(r["wepp_id"]) for r in hills + channels}
+    assert len(ids) == len(hills) + len(channels)
+    lines = (deck / inputs["structure"]).read_text().splitlines()
+    assert lines[0].strip() == "99.1"
+    for row, line in zip(rows, lines[1:], strict=True):
+        expected = [ids[x] if x else 0 for x in row[1:]]
+        assert list(map(int, line.split())) == [2, *expected], row[0]
+    print(f"verified deck years={years} pass_paths={len(blocks)} structure_rows={len(rows)}")
+
+
+def inspect(run, deck=None):
     root = run / "watershed"
     hills = pq.read_table(root / "hillslopes.parquet", columns=["topaz_id", "wepp_id"]).to_pylist()
     channels = pq.read_table(root / "channels.parquet",
@@ -55,6 +74,8 @@ def inspect(run):
     assert all(b - a == timedelta(days=1) for a, b in zip(dates, dates[1:]))
     assert dates[0].timetuple().tm_yday == 1 and (dates[-1].month, dates[-1].day) == (12, 31)
     print(f"first={dates[0]} last={dates[-1]} hill_days={len(hills) * len(dates)}")
+    if deck is not None:
+        check_deck(deck, hills, channels, rows, dates[-1].year - dates[0].year + 1)
     largest = max(Counter(d.year for d in dates).values())
     print(f"daily_rows_bytes={largest * len(hills) * 64} synchronized_event_bytes={len(hills) * 7264}")
 
@@ -62,4 +83,6 @@ def inspect(run):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
-    inspect(parser.parse_args().run)
+    parser.add_argument("--deck", type=Path, help="Prepared Forest wepp/runs directory")
+    args = parser.parse_args()
+    inspect(args.run, args.deck)

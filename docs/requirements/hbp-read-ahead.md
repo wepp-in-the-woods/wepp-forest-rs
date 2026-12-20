@@ -164,6 +164,10 @@ retained evidence for that hill, year and range, including directory slices
 and legacy records. Never rely solely on checksums supplied by a reopened
 file. Reject a changed range, truncation or detected replacement before
 exposing its data. Preserve the launcher's separate generation checks.
+For [indexed replay](../work-packages/20261219_hbp_read_ahead/admission.md),
+keep the validated profile and particle metadata and bind each original
+annual payload to its digest. Walk its contiguous records using embedded
+snapshot lengths. This avoids retaining or refetching a daily directory.
 Measure validation and routing reads separately, including repeated
 decompression.
 

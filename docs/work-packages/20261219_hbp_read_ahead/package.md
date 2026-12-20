@@ -4,17 +4,18 @@
 
 [Specification](../../requirements/hbp-read-ahead.md) · [Implementation plan](prompts/active/implementation.md) · [Tracker](tracker.md) · [Review dispositions](review.md) · [Annual measurements](annual.csv)
 
-The [sparse layout](feasibility.md) and [annual validation trial](annual-scan.md)
-reproduced the packed 46-year archive. The eight-worker probe peaked at
-44.8 MiB without retaining any years. The 50,000-hill storage screen
-rejected 1,024 MiB. Its third year alone needs at least 3,235 MiB.
-The watershed command still uses its original pass store.
+The [annual replay](admission.md) reproduced the [sparse layout](feasibility.md)
+for every date in the 46-year archive. At 1,024 MiB it read compressed
+data in five batches. The synthetic 50,000-hill trial rejected 3,273 MiB
+and verified all three years at an estimated 3,274 MiB. The
+[24,218-hill study](local-replay.md) required a higher estimate of
+3,432 MiB because 2002 had more event records and larger compressed
+blocks than the synthetic peak. The production
+watershed command still uses the original pass store.
 
-**Next action** — Account for retained validation evidence and peak
-workspace. Test [admission](../../requirements/hbp-read-ahead.md#admission-before-routing)
-and retry with the exact reported budget. Measure the
-[largest local network](annual-scan.md#largest-local-watershed) when
-the complete interval passes are available.
+**Next action** — Replace the experimental worker allowance with bounded
+validation and decoder allocations. Keep the full [admission rule](../../requirements/hbp-read-ahead.md#admission-before-routing)
+and test one-worker progress before connecting asynchronous read-ahead.
 
 ## Why this work
 
@@ -87,7 +88,7 @@ original control or supply hill count, first year and year count.
 | Case | Exercise | Evidence needed |
 | --- | --- | --- |
 | Nominal, 1–1,000 hills | Short connected case, 1,000-hill 46-year case and independent catchments with contrasting event densities | Verify omission matches explicit 1,024 MiB. Compare startup, wall time and memory with 512 MiB locally and on NFS |
-| Large local, 24,218 hills and 10,255 channels | [Real 403-reach path](annual-scan.md#largest-local-watershed), 2001–2010 | Verify actual HBP generation and budget, then compare scheduling, routing and reports |
+| Large local, 24,218 hills and 10,255 channels | [Real 403-reach path and interval inventory](local-replay.md), 2001–2010 | Verify actual HBP generation and budget, then compare scheduling, routing and reports |
 | Medium, 1,740 hills and 723 channels | Original 46-year archive with 1 and multiple years resident, then all compressed blocks resident | Exact [archive hashes](../20261219_extensional_routing/full-archive.sha256), terminal stocks, read counts and peak bytes |
 | Extreme, 50,000 hills and 20,000 channels | Heterogeneous multi-year 2.2 inputs, synchronized wet dates, dry years and distinct reach depths | Early rejection at an insufficient budget, exact outputs at a sufficient budget and measured peak RSS |
 | Failure and recovery | Truncated or changed input, bad checksum, slow reader, cancellation, 511/512/513 MiB, a larger late year and retry | Deterministic errors, clean shutdown, preserved prior outputs and no pass scratch |

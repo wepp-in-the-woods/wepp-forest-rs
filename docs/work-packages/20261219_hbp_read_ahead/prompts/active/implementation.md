@@ -20,16 +20,27 @@ the rebuilt production executable and generated-output evidence in stage 04.
 - [x] 2026-12-19 — Review 00. Record decisions for [R1–R10](../../review.md) in the contract and qualification plan. Runtime evidence remains pending.
 - [x] 2026-12-19 — 01a. [Verify sparse record parity and capacity](../../feasibility.md) across the real 46-year history.
 - [x] 2026-12-19 — 01b. [Measure one-block validation](../../annual-scan.md), verify the three-year decks and reject the extreme case on its storage lower bound.
-- [ ] 01c. Account for peak reservations and retained metadata, verify retry at the reported limit and cover the long nominal case. Measure the large local case when HBP 2.2 files exist.
+- [x] 2026-12-19 — 01c. [Measure retained metadata, compressed batches and retry](../../admission.md) on inventoried fixtures including a 46-year 1,000-hill subset.
+- [x] 2026-12-19 — [Local sizing](../../local-replay.md). Generate a private ten-year 2.2 set, check the prepared structure and validate all 24,218 hills.
+- [ ] 01d. Bound validation and decoder workspace for general inputs and recheck admission. Qualify an independent connected long nominal case.
+- [x] 2026-12-19 — 02a. Verify reread ranges against the original scan and compare decoded records and the packed archive.
 - [ ] 02. Build and test a bounded reader using the existing input contract.
 - [ ] 03. Connect the reader to watershed routing and expose the operational budget.
 - [ ] 04. Qualify generated products, memory use and storage performance.
 
 ## Surprises and discoveries
 
+The warm archive required 80,040 replay opens at depth one and 8,700
+when reading up to ten years together at 1,024 MiB. Reading all 46 years
+at once reduced opens further, but the measured read phase took longer.
+Validation dominated startup.
+
 The 24,218-hill local network has a 403-reach longest path. The balanced
 20,000-channel fixture spans only 15. Include both shapes. During the
 local audit the CLIGEN header overstated the length of the actual series.
+The prepared ten-year deck matched the observations. The 2002 peak required
+more pass memory than the larger synthetic network because of event count
+and compressed size. Use both cases for qualification.
 
 The 2.x annual compression boundary is per hillslope. A year of all hills
 can exceed available RAM even before decoding. The day directory itself
@@ -67,6 +78,11 @@ headroom is measured.
 The annual scan stages records privately. This preserves error precedence
 without retaining every raw block. Keep the original day visitor for
 callers that require all block CRCs to pass before any callback.
+
+Retain the validated event profile and particle diameters. Digest each
+original annual payload. Since validated day slices are contiguous and
+snapshot lengths are embedded, replay needs no directory reads. Keep the
+16 MiB worker estimate confined to the manual study.
 
 ## Context and interfaces
 
@@ -126,8 +142,8 @@ Test a bad early day paired with a bad later block in one hill, and two
 bad hills at 1 and 16 workers. Preserve the existing first error.
 
 Retain validated offsets, lengths and evidence for bytes needed again.
-Trial a digest using the existing `sha2` dependency over each hill-year's
-directory and payload with unambiguous boundaries. Include any refetched
+Use the existing `sha2` dependency over each original annual range.
+The replay index avoids refetching the day directory. Include any refetched
 metadata and legacy records. Verify the buffer that will actually be used.
 Swap in another valid pass between reads and test a changed directory,
 truncation and a same-size replacement. Confirm rejection before use.
@@ -254,8 +270,13 @@ The largest adjacent pair peaked at 529,408 KiB. Treat overlap as
 optional. The 50,000-hill screen rejected 1,024 MiB. The 1,000-hill
 control and rebuilt CLI produced identical outputs through the current
 pass store.
-Deck-specific requirements, whole-process memory at scale and
-runtime benefits remain open. Keep this plan and the [tracker](../../tracker.md)
+At the estimated minimum the extreme trial reduced decoding to one lane
+in the final year. Its initial 3,478 MiB peak RSS exceeded the 3,274 MiB pass
+allowance even without routing. The repeat reached 3,536 MiB.
+The private 24,218-hill run rejected the default and matched all ten
+years at both the estimated 3,432 MiB and 8,192 MiB. General enforcement,
+whole-process
+memory during routing and runtime benefits remain open. Keep this plan and the [tracker](../../tracker.md)
 current as measurements arrive.
 
 Initial plan, 19 December 2026. Created to distinguish a measured design
@@ -277,3 +298,6 @@ storage trial. Separate layout parity from full reader qualification.
 Revision, 19 December 2026. Record annual parser parity, both scale
 fixtures and local network evidence. Track full admission separately
 from the initial storage screen.
+
+Revision, 19 December 2026. Record the replay index, synchronous batches
+and estimated admission trial. Track hard allocation bounds separately.
