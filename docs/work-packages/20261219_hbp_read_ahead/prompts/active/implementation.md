@@ -33,8 +33,8 @@ the rebuilt production executable and generated-output evidence in stage 04.
 - [x] 2026-12-19 — 04d. Run the independent 30-year Mallorca deck in alternating order on local storage and NFS. Repeat with separate cores.
 - [x] 2026-12-19 — 04e. [Compare native Windows](../../windows.md) on local NTFS. Record nominal timings, process memory, report parity and the operator's timing decision.
 - [x] 2026-12-19 — 04f. [Compare native macOS](../../macos.md) with Windows on the same three-year inputs and verify the refill boundary.
-- [ ] 05. Qualify the 1.3.1 release on hosted runners, verify the final bundles and record publication.
 - [ ] 04g. Qualify cold storage, constrained local hosts and a representative openWEPP worker. Measure total process and container headroom before rollout.
+- [x] 2026-12-20 UTC — 05. [Qualify 1.3.1 on hosted runners](../../tracker.md#release-131), verify the final bundles and record the release artifacts.
 
 ## Surprises and discoveries
 
@@ -340,6 +340,11 @@ contract fails. The saved control remains available for comparison.
 
 ## Outcomes and retrospective
 
+The [261220 pair](../../tracker.md#release-131) passed native build and
+final archive checks. The Linux binary matched the published 1.3.0 pair
+on the three-year nominal watershed. Keep the dated performance studies
+tied to their actual revisions.
+
 The [macOS trial](../../macos.md) passed all 208 artifact checks and
 the 5,000-hill failure and retry. The nominal reader used 212 MiB
 median peak RSS against 542 MiB for the Mac control and took 2.4%
@@ -430,3 +435,6 @@ operator's disposition. Keep cold storage and worker sizing open.
 
 Revision, 19 December 2026. Record Apple Silicon qualification and
 elapsed comparisons against the Windows trials.
+
+Revision, 20 December 2026 UTC. Record the release gates and retain 04g
+as deployment follow-up.

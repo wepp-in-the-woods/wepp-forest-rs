@@ -1,6 +1,6 @@
 # HBP read-ahead for watershed routing
 
-**Integrated reader under qualification · 19 December 2026 · `investigate/extensional-routing`**
+**[1.3.1 native builds verified](tracker.md#release-131) · 20 December 2026 UTC**
 
 [Specification](../../requirements/hbp-read-ahead.md) · [Implementation plan](prompts/active/implementation.md) · [Tracker](tracker.md) · [Review dispositions](review.md) · [Annual measurements](annual.csv)
 
