@@ -33,6 +33,7 @@ the rebuilt production executable and generated-output evidence in stage 04.
 - [x] 2026-12-19 — 04d. Run the independent 30-year Mallorca deck in alternating order on local storage and NFS. Repeat with separate cores.
 - [x] 2026-12-19 — 04e. [Compare native Windows](../../windows.md) on local NTFS. Record nominal timings, process memory, report parity and the operator's timing decision.
 - [x] 2026-12-19 — 04f. [Compare native macOS](../../macos.md) with Windows on the same three-year inputs and verify the refill boundary.
+- [ ] 05. Qualify the 1.3.1 release on hosted runners, verify the final bundles and record publication.
 - [ ] 04g. Qualify cold storage, constrained local hosts and a representative openWEPP worker. Measure total process and container headroom before rollout.
 
 ## Surprises and discoveries
@@ -91,6 +92,10 @@ arrays alone require about 659 MiB. Idle prefetch capacity must be available
 to the current date. The old 50,000-hill test used daily passes.
 
 ## Decision log
+
+On 19 December use the Forest replays as the operator-approved production
+proxy for the GitHub release. Keep the platform-specific sizing work in
+04g separate from publication. Qualify the paired builds on hosted CI.
 
 On 19 December compare macOS with the saved Windows timings using
 identical inputs and eight workers. Compare artifacts against each

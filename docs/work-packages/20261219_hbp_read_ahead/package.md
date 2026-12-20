@@ -23,9 +23,11 @@ diagnostics for all five cases, including full routing on 24,218 and
 50,000 hills. At 4 GiB the highest observed process RSS was 4.95 GiB.
 The 30-year Mallorca deck matched in all 36 local and NFS runs.
 
-**Next action** — Retain synchronous batches and the 1,024 MiB default.
-Measure cold storage and target worker headroom before rollout.
-The larger cases used 4 GiB explicitly. Keep launcher policy separate.
+**Release decision** — On 19 December the operator accepted Forest as
+the production proxy for the standalone 1.3.1 release. Keep synchronous
+batches and the 1,024 MiB default. Both large cases used 4 GiB explicitly.
+Cold storage, constrained hosts and container headroom remain follow-up
+measurements for sizing deployments. Keep launcher policy separate.
 
 ## Why this work
 
