@@ -1,51 +1,52 @@
 //! One sequential pass per native input. PASS establishes the common physical
 //! calendar. WAT establishes stationary areas for the soil and sparse event
 //! joins. Only daily totals, hill geometry and one Arrow batch stay resident.
-use super::{daily::Daily, *};
-use arrow_array::{Array, cast::AsArray, types::*};
+use super::{
+    daily::{Daily, Water},
+    *,
+};
+use arrow_array::{Array, PrimitiveArray, cast::AsArray, types::*};
 use chrono::NaiveDate;
-use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
+use parquet::arrow::{ProjectionMask, arrow_reader::ParquetRecordBatchReaderBuilder};
 
-struct Input<'a> {
-    batch: &'a RecordBatch,
-    row: usize,
+// The full native schema is checked before projection. Bind typed columns
+// outside the row loop, retaining per-value checks only for selected rows.
+struct Column<'a, T: ArrowPrimitiveType> {
+    data: &'a PrimitiveArray<T>,
+    name: &'static str,
 }
-impl Input<'_> {
-    fn column(&self, name: &str) -> &ArrayRef {
-        // The full ordered native schema was checked before decoding.
-        self.batch.column_by_name(name).unwrap()
-    }
-    fn required<T: ArrowPrimitiveType>(&self, name: &str) -> Result<T::Native> {
-        let col = self.column(name).as_primitive::<T>();
-        if col.is_null(self.row) {
-            return Err(format!("missing {name}").into());
+impl<'a, T: ArrowPrimitiveType> Column<'a, T> {
+    fn bind(batch: &'a RecordBatch, name: &'static str) -> Self {
+        Self {
+            data: batch.column_by_name(name).unwrap().as_primitive::<T>(),
+            name,
         }
-        Ok(col.value(self.row))
     }
-    fn optional(&self, name: &str) -> Result<Option<f64>> {
-        if self.column(name).is_null(self.row) {
+    fn required(&self, row: usize) -> Result<T::Native> {
+        if self.data.is_null(row) {
+            return Err(format!("missing {}", self.name).into());
+        }
+        Ok(self.data.value(row))
+    }
+}
+impl Column<'_, Float64Type> {
+    fn optional(&self, row: usize) -> Result<Option<f64>> {
+        if self.data.is_null(row) {
             return Ok(None);
         }
-        self.value(name).map(Some)
+        self.value(row).map(Some)
     }
-    fn value(&self, name: &str) -> Result<f64> {
-        let v = self.required::<Float64Type>(name)?;
+    fn value(&self, row: usize) -> Result<f64> {
+        let v = self.required(row)?;
         if !v.is_finite() {
-            return Err(format!("nonfinite {name}").into());
+            return Err(format!("nonfinite {}", self.name).into());
         }
         Ok(v)
     }
-    fn date(&self, index: i32) -> Result<Date> {
-        Ok(Date {
-            year: self.required::<Int16Type>("year")?,
-            sim_day_index: index,
-            julian: self.required::<Int16Type>("julian")?,
-            month: self.required::<Int8Type>("month")?,
-            day_of_month: self.required::<Int8Type>("day_of_month")?,
-            water_year: self.required::<Int16Type>("water_year")?,
-        })
-    }
 }
+const PASS: [&str; 9] = [
+    "runvol", "sbrunv", "tdet", "tdep", "sedcon_1", "sedcon_2", "sedcon_3", "sedcon_4", "sedcon_5",
+];
 
 struct History<'a> {
     hills: &'a BTreeMap<i32, &'a HillSource>,
@@ -77,32 +78,69 @@ impl History<'_> {
         {
             return Err(format!("incompatible source {}", R::FILE).into());
         }
+        let needed = |name: &str| match name {
+            "wepp_id" | "year" | "julian" | "month" | "day_of_month" | "water_year"
+            | "sim_day_index" | "ofe_id" | "OFE" => true,
+            _ => match kind {
+                Kind::Pass => PASS.contains(&name),
+                Kind::Wat => true,
+                Kind::Soil => name == "TSMF",
+                Kind::Element => matches!(name, "QRain" | "QSnow"),
+            },
+        };
+        let indices = schema
+            .fields()
+            .iter()
+            .enumerate()
+            .filter_map(|(i, f)| needed(f.name()).then_some(i));
+        let mask = ProjectionMask::roots(builder.parquet_schema(), indices);
         let mut previous = None;
         let mut rows = 0;
         let mut observed = 0;
-        for batch in builder.with_batch_size(BATCH_ROWS).build()? {
+        for batch in builder
+            .with_projection(mask)
+            .with_batch_size(BATCH_ROWS)
+            .build()?
+        {
             let batch = batch?;
+            let ids = Column::<Int32Type>::bind(&batch, "wepp_id");
+            let i16s = |name| Column::<Int16Type>::bind(&batch, name);
+            let years = i16s("year");
+            let julian = i16s("julian");
+            let months = Column::<Int8Type>::bind(&batch, "month");
+            let days = Column::<Int8Type>::bind(&batch, "day_of_month");
+            let water_years = i16s("water_year");
+            let planes = (kind != Kind::Pass).then(|| (i16s("ofe_id"), i16s("OFE")));
+            let indices =
+                (kind != Kind::Element).then(|| Column::<Int32Type>::bind(&batch, "sim_day_index"));
+            let float = |name| Column::<Float64Type>::bind(&batch, name);
+            let pass = (kind == Kind::Pass).then(|| PASS.map(float));
+            let water = (kind == Kind::Wat).then(|| (float("Area"), Water::bind(float)));
+            let soil = (kind == Kind::Soil).then(|| float("TSMF"));
+            let element = (kind == Kind::Element).then(|| (float("QRain"), float("QSnow")));
             for row in 0..batch.num_rows() {
-                let input = Input { batch: &batch, row };
-                let id = input.required::<Int32Type>("wepp_id")?;
+                let id = ids.required(row)?;
                 if !self.selected.contains(&id) {
                     continue;
                 }
                 let h = self.hills[&id];
-                let ofe = if kind == Kind::Pass {
-                    1
-                } else {
-                    let o = input.required::<Int16Type>("ofe_id")?;
-                    if o <= 0 || o as usize > h.ofes || input.required::<Int16Type>("OFE")? != o {
+                let ofe = if let Some((ofes, aliases)) = &planes {
+                    let o = ofes.required(row)?;
+                    if o <= 0 || o as usize > h.ofes || aliases.required(row)? != o {
                         return Err("invalid source OFE".into());
                     }
                     o as usize
-                };
-                let mut date = input.date(if kind == Kind::Element {
-                    1
                 } else {
-                    input.required::<Int32Type>("sim_day_index")?
-                })?;
+                    1
+                };
+                let mut date = Date {
+                    year: years.required(row)?,
+                    sim_day_index: indices.as_ref().map_or(Ok(1), |i| i.required(row))?,
+                    julian: julian.required(row)?,
+                    month: months.required(row)?,
+                    day_of_month: days.required(row)?,
+                    water_year: water_years.required(row)?,
+                };
                 let physical = date.physical()?;
                 let origin = *self.origin.get_or_insert(physical);
                 let index = usize::try_from((physical - origin).num_days())?;
@@ -124,39 +162,39 @@ impl History<'_> {
                     self.days.push(Daily::default());
                 }
                 let day = self.days.get_mut(index).ok_or("missing daily history")?;
-                let get = |name: &str| input.value(name);
-                match kind {
-                    Kind::Pass => day.pass(
+                if let Some([volume, lateral, det, dep, c1, c2, c3, c4, c5]) = &pass {
+                    day.pass(
                         date,
-                        get("runvol")?,
-                        get("sbrunv")?,
-                        get("tdet")?,
-                        get("tdep")?,
+                        volume.value(row)?,
+                        lateral.value(row)?,
+                        det.value(row)?,
+                        dep.value(row)?,
                         [
-                            get("sedcon_1")?,
-                            get("sedcon_2")?,
-                            get("sedcon_3")?,
-                            get("sedcon_4")?,
-                            get("sedcon_5")?,
+                            c1.value(row)?,
+                            c2.value(row)?,
+                            c3.value(row)?,
+                            c4.value(row)?,
+                            c5.value(row)?,
                         ],
-                    ),
-                    Kind::Wat => {
-                        let area = get("Area")?;
-                        let areas = self.areas.entry(id).or_default();
-                        if index == 0 {
-                            areas.push(area);
-                        }
-                        if area <= 0. || areas.get(ofe - 1) != Some(&area) {
-                            return Err("invalid or changing WAT area".into());
-                        }
-                        day.water(area, ofe == h.ofes, get)?;
+                    );
+                } else if let Some((area, columns)) = &water {
+                    let area = area.value(row)?;
+                    let areas = self.areas.entry(id).or_default();
+                    if index == 0 {
+                        areas.push(area);
                     }
-                    Kind::Soil => day.soil(self.areas[&id][ofe - 1], input.optional("TSMF")?),
-                    Kind::Element => day.element(
+                    if area <= 0. || areas.get(ofe - 1) != Some(&area) {
+                        return Err("invalid or changing WAT area".into());
+                    }
+                    day.water(area, ofe == h.ofes, columns, |column| column.value(row))?;
+                } else if let Some(tsmf) = &soil {
+                    day.soil(self.areas[&id][ofe - 1], tsmf.optional(row)?);
+                } else if let Some((rain, snow)) = &element {
+                    day.element(
                         self.areas[&id][ofe - 1],
-                        input.optional("QRain")?,
-                        input.optional("QSnow")?,
-                    ),
+                        rain.optional(row)?,
+                        snow.optional(row)?,
+                    );
                 }
             }
             rows += batch.num_rows();
