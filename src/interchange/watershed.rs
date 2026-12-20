@@ -87,10 +87,10 @@ impl<'a> Watershed<'a> {
             year: day.date.year,
             julian: day.date.julian,
             wepp_id: day.element,
-            export: day.sediment_kg,
-            deposited,
-            released: bed.map(|b| b.0),
-            closing: bed.map(|b| b.1),
+            sediment_export_kg: day.sediment_kg,
+            bed_deposition_kg: deposited,
+            bed_remobilization_kg: bed.map(|b| b.0),
+            bed_storage_end_kg: bed.map(|b| b.1),
         })
     }
 

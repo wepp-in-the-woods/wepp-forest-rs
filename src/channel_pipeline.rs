@@ -21,6 +21,7 @@ struct Task {
 }
 
 pub(in crate::channel) struct Plan {
+    children: Vec<usize>,
     starts: Vec<usize>,
     tasks: Vec<Task>,
 }
@@ -70,7 +71,11 @@ impl Plan {
                 });
             }
         }
-        Self { starts, tasks }
+        Self {
+            children: downstream.iter().map(Vec::len).collect(),
+            starts,
+            tasks,
+        }
     }
 
     fn execute(&self, run: impl Fn(&Task) -> Result<(), String> + Sync) -> Result<(), String> {
@@ -135,6 +140,7 @@ impl<F: Fn(&Task) -> Result<(), String> + Sync> Dispatch<'_, F> {
 }
 
 struct Block {
+    sources: Option<Mutex<(usize, Option<std::sync::Arc<attribution::Series>>)>>,
     start: usize,
     rows: Vec<(Mass, [storage::Load; 5])>,
 }
@@ -201,6 +207,7 @@ impl<'a> ReachDay<'a> {
         &mut self,
         block: usize,
         published: &[OnceLock<Block>],
+        children: usize,
     ) -> Result<Block, Box<dyn Error>> {
         let upstream: Vec<_> = self
             .parents
@@ -213,15 +220,34 @@ impl<'a> ReachDay<'a> {
             .collect();
         let start = block * WIDTH;
         let mut rows = Vec::with_capacity(WIDTH);
+        let sources = upstream
+            .iter()
+            .filter_map(|p| {
+                let mut held = p.sources.as_ref()?.lock().unwrap();
+                held.0 -= 1;
+                if held.0 == 0 {
+                    held.1.take()
+                } else {
+                    held.1.clone()
+                }
+            })
+            .collect::<Vec<_>>();
+        let mut source_out = attribution::Series::default();
         self.state.advance(
             start..start + WIDTH,
             &self.inputs,
             &upstream,
             self.bed,
             Some(self.stock),
+            &sources,
+            &mut source_out,
             |mass, origins| rows.push((mass, origins)),
         )?;
-        Ok(Block { start, rows })
+        Ok(Block {
+            start,
+            rows,
+            sources: source_out.share().map(|s| Mutex::new((children, Some(s)))),
+        })
     }
 }
 
@@ -297,7 +323,7 @@ impl Plan {
                     let exports = reach
                         .as_mut()
                         .expect("prepared reach")
-                        .advance(block, &published)
+                        .advance(block, &published, self.children[i])
                         .map_err(failure)?;
                     assert!(published[i * BLOCKS + block].set(exports).is_ok());
                     if block + 1 == BLOCKS {
@@ -330,6 +356,7 @@ mod tests {
         // Both parent blocks are ready. The confluence requires both, even
         // if the successful parent finishes after its sibling fails.
         let plan = Plan {
+            children: vec![1, 1, 0],
             starts: vec![0, 1],
             tasks: (0..3)
                 .map(|reach| Task {

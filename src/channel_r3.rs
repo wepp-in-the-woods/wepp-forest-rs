@@ -311,7 +311,7 @@ where
                 } else {
                     1.
                 };
-                if self.trace_pollutants {
+                if self.trace_pollutants || self.sources.is_some() {
                     r.transfer.head = coeff[k].0;
                     r.transfer.side = local[k];
                     r.transfer.updates[UPDATES - left] = (pass.min(1.), fraction);
