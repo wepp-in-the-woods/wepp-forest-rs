@@ -17,6 +17,8 @@ defines the acceptance contract.
 - [x] (2026-12-20 14:04Z) Reviewed release machinery and six GitHub tags. Drafted the specification, compliance matrix, inventory and implementation package.
 - [x] (2026-12-20 14:06Z) Verified the six remote tag mappings, both release-note lint modes and 14 release-tool tests.
 - [x] (2026-12-20 14:13Z) Confirmed the 261220 development pair and the owner's 1.3.2 DOI boundary.
+- [x] (2026-12-20 14:18Z) Verified the six pre-Zenodo release IDs and 18 platform asset IDs, names and published digests. No remote changes.
+- [ ] Withdraw only the 18 listed attachments and verify retained records and links.
 - [ ] Rehearse source packaging locally with 1.3.1, then build from the actual 1.3.2 commit.
 - [ ] Verify the archive and rebuilt examples on the three native hosts.
 - [ ] Reconcile Zenodo records and generate final bundles from qualified candidates.
@@ -46,6 +48,10 @@ The maintainer confirmed on December 20 that Zenodo enablement followed
 WEPPpy use was confined to development. GitHub archive availability is
 a separate source access consideration. See the [baseline](../../tracker.md#baseline).
 
+On December 20 the maintainer selected attachment removal to retire
+development downloads without losing release pages, tags or scientific
+evidence. Keep the WEPPpy copies and the 1.3.2 publication separate.
+
 ## Outcomes & Retrospective
 
 Planning only. Existing builds and GitHub assets are unchanged. No
@@ -67,6 +73,20 @@ identifier of an archived object. The concept DOI covers all versions
 and cannot identify an exact release.
 
 ## Plan of work
+
+### 0. Withdraw the development binary attachments
+
+Follow the [withdrawal inventory and procedure](../../withdrawal.md)
+for the six named GitHub releases. Compare the current IDs, filenames
+and digests to the inventory, retain verified recovery copies by full
+tag and complete the withdrawal section of the security review. During
+authorized execution remove only those 18 assets. Preserve release pages,
+tags, source downloads and all other uploads. Replace stale download
+directions with the withdrawal notice and correct active documentation.
+Record per-release anonymous readback and any recovery actions in the
+tracker. Never restore intentionally withdrawn assets as a side effect
+of a later release retry. Local source rehearsals use Git tags and remain
+independent of this operation.
 
 ### 1. Package complete source without touching the checkout
 
@@ -221,7 +241,7 @@ Use fresh staging directories. Resume by full tag and recorded hashes.
 Never move a tag, silently overwrite a published file or duplicate a
 deposit. Stop on conflicting state. Restore missing source access from a
 retained copy and suspend affected binary distribution until verified.
-Keep the prior verified release available and issue corrections under a
+Keep prior verified DOI releases available and issue corrections under a
 new version. Record the affected URLs, checks and recovery time.
 
 ## Artifacts and notes
@@ -245,3 +265,6 @@ independently verifiable milestones before any publication.
 
 Revised December 20, 2026 after the maintainer confirmed the enablement
 date relative to 1.3.1 and the development-only WEPPpy history.
+
+Revised December 20, 2026 to scope the one-time GitHub withdrawal to the
+verified attachment IDs and preserve the six releases and source access.

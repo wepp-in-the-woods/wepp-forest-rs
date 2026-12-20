@@ -33,12 +33,23 @@ The [release notes](../../../release/wepp_forest_rs_261220_release_notes.md)
 record the qualified hashes. Inspect the GitHub release with
 `gh api "repos/wepp-in-the-woods/wepp-forest-rs/releases/tags/$tag"`.
 
+## Pre-Zenodo withdrawal
+
+**Planned · 0 of 18 removed by this work.** On December 20, 2026 the
+[withdrawal inventory](withdrawal.md#exact-scope) matched the six public
+release IDs and 18 platform asset IDs, names and GitHub digests. The six
+downloaded `SHA256SUMS` files agreed with those digests. The 16 other
+uploads are outside scope. Recovery copies and post-removal verification
+remain open. Both 261220 executables also returned HTTP 200 for anonymous
+HEAD requests against WEPPpy master. Track those copies separately.
+
 ## Work and evidence
 
 | Stage | Status | Exit evidence |
 | --- | --- | --- |
 | Specification and documentation | Drafted | [Controls and owners](../../requirements/release-framework.md#compliance-matrix), checklist, guide and version inventory |
-| Source preparation | Next | Local 1.3.1 rehearsal only, then a fresh 1.3.2 inventory, digest, timings, license review and offline failure cases |
+| [Withdraw development binaries](withdrawal.md) | Next | Verified recovery copies, 18 removals, six published pages with notices, retained files and source checks, corrected links |
+| Source preparation | Open | Local 1.3.1 rehearsal only, then a fresh 1.3.2 inventory, digest, timings, license review and offline failure cases |
 | Native verification | Open | Clean builds, tests and daily comparisons from the same 1.3.2 archive on three targets |
 | Zenodo and finalization | Open | Verified snapshot, separate hashes, six sidecars, three notices, checked citations and negative tests |
 | Distribution and recovery | Open | Read-only rehearsal, [security review](security-review.md), interrupted publication recovery and authorized public readback |
@@ -47,8 +58,8 @@ record the qualified hashes. Inspect the GitHub release with
 
 For each stage append the tested commit, command, date, result, limitations
 and durable evidence link here. Update the plan at the same time. Keep
-large artifacts outside Git. The first action is a local source packaging
-rehearsal with no publication credentials.
+large artifacts outside Git. Begin with the read-only withdrawal preflight.
+The local 1.3.1 source rehearsal can proceed independently.
 
 ## Documentation checks on December 20, 2026
 

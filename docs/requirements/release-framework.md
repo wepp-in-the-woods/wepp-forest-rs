@@ -13,8 +13,12 @@ what has actually been demonstrated.
 ## First DOI release
 
 **1.3.2 is the first planned Zenodo release.** Versions through 1.3.1
-predate enablement. Keep their existing commit references and issued
-files. Exclude them from DOI generation and backfill. Use 1.3.1 only as
+predate enablement. Retain their release pages, tags, matching source,
+notes, scientific reports and historical checksums. Withdraw only the
+[18 precompiled platform archives](../work-packages/20261220_release_framework/withdrawal.md)
+from the six GitHub releases. This preserves the scientific record while
+retiring the development downloads. Exclude those versions from DOI
+generation and backfill. Use 1.3.1 only as
 a local packaging rehearsal. Qualify 1.3.2 independently from its own
 tested commit and full tag before assigning its version DOI to any bundle.
 

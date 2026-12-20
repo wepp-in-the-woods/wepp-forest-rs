@@ -24,6 +24,13 @@ decisions about rights, funding scope, catalog reporting and disclosures.
 Record the status of each decision separately. Keep private evidence out
 of this public repository. This package authorizes planning only.
 
+## Pre-Zenodo withdrawal
+
+The maintainer chose to [withdraw the 18 binary attachments](withdrawal.md)
+from the six pre-Zenodo GitHub releases. Keep the releases public and
+preserve access to matching source. This one-time operation is independent
+of publishing 1.3.2 and replacing the WEPPpy development pair.
+
 ## Acceptance
 
 - Rehearse with 1.3.1 locally and retain the measured cost and negative
@@ -36,13 +43,18 @@ of this public repository. This package authorizes planning only.
   resolution, matching archive contents and successful native runs from
   downloaded artifacts. Exercise recovery. Keep live verification open
   until an actual release supplies that evidence.
-- Exclude pre-Zenodo builds from DOI generation. Preserve existing
-  artifacts and flag any source access concerns for the release owner.
+- Verify all 18 former binary URLs are unavailable and the six release
+  pages, tags, source downloads and 16 retained attachments are intact.
+  Record the withdrawal notices and corrected download links. Exclude
+  pre-Zenodo builds from DOI generation.
   Record the disposition of security, license or award issues separately.
 
 ## Follow-up in WEPPpy
 
-After upstream verification, hand off the 1.3.2 release record, assets,
+The [WEPPpy repository](https://github.com/rogerlew/wepppy/tree/master/wepp_runner/bin)
+separately exposes the 261220 pair. Removing GitHub release attachments
+leaves those copies and their source access obligations in scope for
+WEPPpy review. After upstream verification, hand off the 1.3.2 record, assets,
 field definitions and checksums to a separate effort in `/workdir/wepppy`.
 Replace the sole development pair, `wepp_forest_rs_261220` and its
 `_hill` companion, together with their metadata. Verify that both new
