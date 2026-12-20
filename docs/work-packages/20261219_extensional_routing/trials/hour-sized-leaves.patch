@@ -1,0 +1,11 @@
+--- a/src/channel_interval.rs
++++ b/src/channel_interval.rs
+@@ -160,7 +160,7 @@
+             }
+         }
+         hydraulics = changes
+-            .into_par_iter()
++            .into_par_iter().with_min_len(PER_HOUR)
+             .map(|(i, flow)| (i, stock.hydraulics(bed, g, flow, critical, bare, particles)))
+             .collect();
+     }

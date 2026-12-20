@@ -141,6 +141,9 @@ For HBP 2.0, SRC3 or an explicit daily comparison, omit both input tables and `[
 
 Run `wepp-forest-rs watershed runs/pw0.run.toml output --threads 8`. Workers are optional, from 1 to 16. `outputs.format` defaults to `"parquet"`. It appends channel and watershed tables to `output/interchange`. Set `outlet_timing = true` for optional Parquet timing when outlet volume exceeds 0.005 m³. The default is false. Use `format = "text"` with a new directory for `chanwb.out`, `chan.out` and `water_events.csv`. For extra stderr diagnostics, set any of `mc4`, `sediment`, `frost` and `recession` to `true` under `[outputs.trace]`. Each defaults to `false`.
 
+For multithreaded R3 routing, workers start with the headwaters farthest from the outlet by reach count. When a reach finishes routing water, workers can prepare its hydraulic coefficients while the next reach routes water. Each reach publishes six hours of sediment exports at a time. A downstream reach can use those exports as soon as its own hydraulic coefficients and the matching six hours from all its tributaries are ready. Each reach still processes its 600-second intervals and both sediment exchanges in time order. The thread count is a ceiling. Compare runs with the same pass format, channel network and sediment mode when measuring scaling.
+
+
 Each optional key under `[outputs.channel_sediment]` names one CSV directly under the command's output directory, in either format. Choose distinct filenames ending in `.csv` without directories. `water_events.csv` is reserved. Omit any key to save its I/O. Omitting the table produces no extra CSVs.
 
 | Key | Rows and interpretation |
@@ -150,3 +153,12 @@ Each optional key under `[outputs.channel_sediment]` names one CSV directly unde
 | `steps` | Outlet mean discharge (m³/s) and mass per class (kg) for each 600 s interval. Sum the masses over a day to compare with outlet export. Opening storage + net supply − 600 × mean rate gives closing storage in m³ for the outlet reach. |
 
 To inspect incoming fluxes without routing, run `wepp-forest-rs pass-boundary runs/pw0.run.toml > boundary.csv`. That diagnostic reads the structure and pass histories. Full climate and channel checks occur during routing.
+
+### Pass memory
+
+To change the nominal target for stored HBP data and one decoded year,
+append `--pass-memory-mib N` once after the two paths. It can precede or
+follow `--threads N`. Use an integer of at least 512 MiB. Omitting the
+option selects 1,024 MiB. If a year needs more, the command stops before
+writing reports and suggests a larger value. Allow additional memory for
+the rest of the process. See [large watersheds](../../user-guide.md#large-watersheds).

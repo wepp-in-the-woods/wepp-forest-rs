@@ -1,0 +1,18 @@
+--- a/src/channel_pipeline.rs
++++ b/src/channel_pipeline.rs
+@@ -70,5 +70,15 @@
+                 });
+             }
+         }
++        for (id, task) in tasks.iter().enumerate() {
++            let (name, block) = match task.stage {
++                Stage::Water => ("water", 0),
++                Stage::Hydraulics => ("hydraulics", 0),
++                Stage::Sediment(b) => ("sediment", b + 1),
++            };
++            eprintln!("TASK {id} {} {name} {block} {} {:?}",
++                task.reach, task.prerequisites, task.successors);
++        }
++        eprintln!("HEADS {starts:?}");
+         Self { starts, tasks }
+     }

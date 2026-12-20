@@ -1,17 +1,18 @@
 use openwepp_input_contract::parsers::{hbp, watershed_structure as structure};
 use std::{error::Error, fs, io::Write, path::Path};
 
-pub struct Shard {
-    pub panel: Vec<hbp::Constituent>,
-    pub hourly_surfaces: bool,
-    pub area_m2: f32,
-    pub minor: u16,
-    pub days: Vec<hbp::HbpLatestEventState>,
+pub fn routed(day: &hbp::HbpLatestEventState) -> bool {
+    let (year, slot) = match day {
+        hbp::HbpLatestEventState::EventPayload(e) => (e.calendar_year, e.julian_day),
+        hbp::HbpLatestEventState::NoEvent(e) => (e.calendar_year, e.julian_day),
+    };
+    slot != 366 || year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
 }
+
 pub struct Network {
     expected: Option<wepp_forest_rs::runfile::PassLayout>,
     pub topology: structure::WatershedStructureFile,
-    passes: Vec<std::path::PathBuf>,
+    pub passes: Vec<std::path::PathBuf>,
 }
 
 impl Network {
@@ -45,17 +46,20 @@ impl Network {
         })
     }
 
-    pub fn shard(&self, id: i32) -> Result<Shard, Box<dyn Error>> {
+    pub fn index(
+        &self,
+        id: i32,
+        stage: impl FnMut(hbp::HbpYear<'_>),
+    ) -> Result<(hbp::HbpParseResult, hbp::HbpReplay), Box<dyn Error>> {
         let path = &self.passes[id as usize - 1];
-        let mut days = Vec::new();
-        let meta = hbp::visit_hbp_days_with_event_layout(
+        let (meta, index) = hbp::HbpReplay::index(
             &fs::read(path)?,
             path,
             hbp::HbpParseOptions {
                 expected_hillslope_id: Some(id as u32),
             },
             self.expected.unwrap_or_default().event_layout(),
-            |day| days.push(day),
+            stage,
         )?;
         if meta.schema_minor == hbp::POLLUTANT_MINOR
             && path.file_name() != Some(format!("H{id}.hbp").as_ref())
@@ -66,9 +70,7 @@ impl Network {
         // request against the decoded event family before accepting a shard.
         if let Some(expected) = self.expected {
             let forest = expected == wepp_forest_rs::runfile::PassLayout::ForestSources;
-            let has_event = days
-                .iter()
-                .any(|day| matches!(day, hbp::HbpLatestEventState::EventPayload(_)));
+            let has_event = index.years().iter().any(|y| y.events > 0);
             if (forest && meta.schema_minor != 1)
                 || (meta.schema_minor == 1
                     && (has_event || meta.hourly_surfaces)
@@ -77,20 +79,13 @@ impl Network {
                 return Err(format!("{} disagrees with inputs.pass_layout", path.display()).into());
             }
         }
-        days.retain(|r| {
-            let (year, day) = match r {
-                hbp::HbpLatestEventState::EventPayload(e) => (e.calendar_year, e.julian_day),
-                hbp::HbpLatestEventState::NoEvent(e) => (e.calendar_year, e.julian_day),
-            };
-            day != 366 || year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
-        });
-        Ok(Shard {
-            panel: meta.pollutants,
-            hourly_surfaces: meta.hourly_surfaces,
-            area_m2: meta.area_m2 as f32,
-            minor: meta.schema_minor,
-            days,
-        })
+        Ok((meta, index))
+    }
+
+    pub fn shard(&self, id: i32) -> Result<Vec<hbp::HbpLatestEventState>, Box<dyn Error>> {
+        let mut days = Vec::new();
+        self.index(id, |year| days.extend(year.days.into_iter().filter(routed)))?;
+        Ok(days)
     }
 }
 
@@ -107,7 +102,7 @@ pub fn read(deck: &Path, out: &mut impl Write) -> Result<(), Box<dyn Error>> {
             .into_iter()
             .filter(|id| *id > 0)
         {
-            let days = network.shard(id)?.days;
+            let days = network.shard(id)?;
             for day in days {
                 let (year, day, surface, lateral, base, sediment) = match day {
                     hbp::HbpLatestEventState::EventPayload(event) => (

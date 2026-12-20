@@ -507,7 +507,7 @@ fn grand_lake_hourly_head_budget() {
     let mut hours = [0.; 24];
     hours[..2].copy_from_slice(&[3352.212, 46.415894]);
     hills[2] = Hill {
-        hourly: Some(Box::new(hours)),
+        hourly: Some(&hours),
         surface: 3398.6277,
         lateral: 154.24696,
         ..Default::default()
@@ -544,7 +544,7 @@ fn grand_lake_hourly_pulse_and_tributary() {
                     parent[0] = 0.01;
                 }
                 hills[slot].surface = hours[23];
-                hills[slot].hourly = Some(Box::new(hours));
+                hills[slot].hourly = Some(&hours);
                 let (out, _, delta) = reach
                     .route_network(
                         &grand_lake(),
@@ -578,7 +578,7 @@ fn a_future_pulse_cannot_change_the_accepted_prefix() {
                 amounts[0][0] = 600.;
                 amounts[N - 1][0] = last;
                 hills[slot].surface = (600. + last) as f32;
-                hills[slot].intervals = Some(amounts);
+                hills[slot].intervals = Some(&amounts);
                 let mut r = Reach {
                     interval: Some(Box::default()),
                     ..Default::default()

@@ -21,6 +21,8 @@ mod internal_types;
 mod layout_parser;
 mod path;
 mod payload_validator;
+mod replay;
+pub use replay::{HbpReplay, HbpYearRange};
 mod types;
 
 use layout_parser::parse_layout;
@@ -107,10 +109,77 @@ pub fn visit_hbp_days_with_event_layout(
     event_layout: EventLayout,
     mut visit: impl FnMut(HbpLatestEventState),
 ) -> Result<HbpParseResult, HbpParseError> {
-    let (resolved_path, path_resolution, warnings) = resolve_path(source_path)?;
+    read_hbp(
+        bytes,
+        source_path,
+        options,
+        event_layout,
+        Visitor::Day(&mut visit),
+    )
+}
 
-    let layout = parse_layout(bytes)?;
+/// A provisional year, including all directory slots (even common-year padding).
+/// Direct schema 1 payloads have no compressed block.
+pub struct HbpYear<'a> {
+    pub block: Option<&'a HbpPayloadBlock>,
+    pub area_m2: f64,
+    pub days: Vec<HbpLatestEventState>,
+}
 
+/// Validate a shard with one raw year live at a time. The input bytes and
+/// directory still span the file. Stage results privately until success:
+/// a later block can invalidate the entire shard, and the final EVENT
+/// profile may only be known after a dry first year.
+pub fn scan_hbp_years(
+    bytes: &[u8],
+    source_path: &Path,
+    options: HbpParseOptions,
+    event_layout: EventLayout,
+    mut stage: impl FnMut(HbpYear<'_>),
+) -> Result<HbpParseResult, HbpParseError> {
+    read_hbp(
+        bytes,
+        source_path,
+        options,
+        event_layout,
+        Visitor::Year(&mut stage),
+    )
+}
+
+enum Visitor<'a> {
+    Day(&'a mut dyn FnMut(HbpLatestEventState)),
+    Year(&'a mut dyn FnMut(HbpYear<'_>)),
+}
+
+fn checked_day(
+    data: &[u8],
+    layout: &Layout,
+    entry: &DirectoryEntry,
+    event_layout: EventLayout,
+    profile: &mut Option<EventLayout>,
+) -> Result<HbpLatestEventState, HbpParseError> {
+    let payload_validation = validate_payload(data, layout, entry, event_layout, profile)?;
+    let year = entry.calendar_year;
+    if layout.schema_major == 2
+        && layout.schema_minor >= 2
+        && entry.julian_day == 366
+        && (year % 4 != 0 || year % 100 == 0 && year % 400 != 0)
+        && !matches!(&payload_validation.latest_event_state, HbpLatestEventState::NoEvent(e)
+                if e.source_event_kind == HbpNoEventKind::NoEvent
+                    && e.baseflow_volume_m3 == 0. && e.deep_seepage_volume_m3 == 0.)
+    {
+        return Err(format_violation(
+            HbpFormatErrorCode::HbpE006,
+            "invalid common-year padding",
+        ));
+    }
+    Ok(payload_validation.latest_event_state)
+}
+
+fn check_directory_and_id(layout: &Layout, options: HbpParseOptions) -> Result<(), HbpParseError> {
+    if layout.schema_major == SUPPORTED_MAJOR_V2 {
+        layout_parser::validate_schema2_day_slices(&layout.entries, &layout.payload_blocks)?;
+    }
     if let Some(expected_id) = options.expected_hillslope_id
         && layout.hillslope_id != expected_id
     {
@@ -120,26 +189,119 @@ pub fn visit_hbp_days_with_event_layout(
         });
     }
 
+    Ok(())
+}
+
+fn validate_days(
+    bytes: &[u8],
+    layout: &Layout,
+    payload_blocks: &[HbpPayloadBlock],
+    options: HbpParseOptions,
+    event_layout: EventLayout,
+    visitor: Visitor<'_>,
+) -> Result<Option<EventLayout>, HbpParseError> {
     let mut profile = None;
-    for entry in &layout.entries {
-        let payload_validation =
-            validate_payload(bytes, &layout, entry, event_layout, &mut profile)?;
-        let year = entry.calendar_year;
-        if layout.schema_major == 2
-            && layout.schema_minor >= 2
-            && entry.julian_day == 366
-            && (year % 4 != 0 || year % 100 == 0 && year % 400 != 0)
-            && !matches!(&payload_validation.latest_event_state, HbpLatestEventState::NoEvent(e)
-                if e.source_event_kind == HbpNoEventKind::NoEvent
-                    && e.baseflow_volume_m3 == 0. && e.deep_seepage_volume_m3 == 0.)
-        {
-            return Err(format_violation(
-                HbpFormatErrorCode::HbpE006,
-                "invalid common-year padding",
-            ));
+    let mut entries = layout.entries.as_slice();
+    match visitor {
+        Visitor::Day(visit) => {
+            // Check every block before the first externally visible callback.
+            let raw = layout
+                .payload_blocks
+                .iter()
+                .map(|block| layout_parser::decode_block(bytes, block))
+                .collect::<Result<Vec<_>, _>>()?;
+            check_directory_and_id(layout, options)?;
+            for (index, year) in layout.years.iter().enumerate() {
+                let data = raw.get(index).map_or(bytes, Vec::as_slice);
+                let (days, rest) = entries.split_at(usize::from(year.days_in_year));
+                entries = rest;
+                for entry in days {
+                    visit(checked_day(
+                        data,
+                        layout,
+                        entry,
+                        event_layout,
+                        &mut profile,
+                    )?);
+                }
+            }
         }
-        visit(payload_validation.latest_event_state);
+        Visitor::Year(stage) => {
+            // A later bad block outranks directory, identity and day errors.
+            // On failure finish only the remaining block checks.
+            let mut pending = check_directory_and_id(layout, options);
+            for (index, year) in layout.years.iter().enumerate() {
+                let raw = layout
+                    .payload_blocks
+                    .get(index)
+                    .map(|block| layout_parser::decode_block(bytes, block))
+                    .transpose()?;
+                if pending.is_err() {
+                    continue;
+                }
+                let data = raw.as_deref().unwrap_or(bytes);
+                let (days, rest) = entries.split_at(usize::from(year.days_in_year));
+                entries = rest;
+                let mut records = Vec::with_capacity(days.len());
+                pending = days.iter().try_for_each(|entry| {
+                    records.push(checked_day(
+                        data,
+                        layout,
+                        entry,
+                        event_layout,
+                        &mut profile,
+                    )?);
+                    Ok(())
+                });
+                drop(raw);
+                if pending.is_ok() {
+                    stage(HbpYear {
+                        block: payload_blocks.get(index),
+                        area_m2: layout.area_m2,
+                        days: records,
+                    });
+                }
+            }
+            pending?;
+        }
     }
+    Ok(profile)
+}
+
+fn read_hbp(
+    bytes: &[u8],
+    source_path: &Path,
+    options: HbpParseOptions,
+    event_layout: EventLayout,
+    visitor: Visitor<'_>,
+) -> Result<HbpParseResult, HbpParseError> {
+    let (resolved_path, path_resolution, warnings) = resolve_path(source_path)?;
+    let layout = parse_layout(bytes)?;
+    let payload_blocks = layout
+        .payload_blocks
+        .iter()
+        .map(|entry| HbpPayloadBlock {
+            payload_block_id: entry.payload_block_id,
+            sim_year_index: entry.sim_year_index,
+            block_day_slot_count: entry.block_day_slot_count,
+            represented_day_count: entry.represented_day_count,
+            stored_block_offset_bytes: entry.stored_block_offset as u64,
+            stored_block_length_bytes: entry.stored_block_length as u32,
+            raw_block_length_bytes: entry.raw_block_length as u32,
+            payload_codec: entry.payload_codec,
+            stored_block_crc32c: entry.stored_block_crc32c,
+            raw_block_crc32c: entry.raw_block_crc32c,
+        })
+        .collect::<Vec<_>>();
+
+    let profile = validate_days(
+        bytes,
+        &layout,
+        &payload_blocks,
+        options,
+        event_layout,
+        visitor,
+    )?;
 
     let year_entries = layout
         .years
@@ -190,23 +352,6 @@ pub fn visit_hbp_days_with_event_layout(
                 event_kind: entry.event_kind,
                 payload,
             }
-        })
-        .collect::<Vec<_>>();
-
-    let payload_blocks = layout
-        .payload_blocks
-        .iter()
-        .map(|entry| HbpPayloadBlock {
-            payload_block_id: entry.payload_block_id,
-            sim_year_index: entry.sim_year_index,
-            block_day_slot_count: entry.block_day_slot_count,
-            represented_day_count: entry.represented_day_count,
-            stored_block_offset_bytes: entry.stored_block_offset as u64,
-            stored_block_length_bytes: entry.stored_block_length as u32,
-            raw_block_length_bytes: entry.raw_block_length as u32,
-            payload_codec: entry.payload_codec,
-            stored_block_crc32c: entry.stored_block_crc32c,
-            raw_block_crc32c: entry.raw_block_crc32c,
         })
         .collect::<Vec<_>>();
 

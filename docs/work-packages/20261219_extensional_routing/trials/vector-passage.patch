@@ -1,0 +1,27 @@
+--- a/src/channel_r3.rs
++++ b/src/channel_r3.rs
+@@ -3,6 +3,7 @@
+ //! within the accepted MC4 interval. Shear stresses are in lbf/ft².
+ use super::*;
+
++unsafe extern "C" { fn passage4(fall:*const f64,area:f64,q:f64,mix:f64,head:*mut f64,side:*mut f64); }
+ fn drive(shear: f64, threshold: f64, substrate_critical: f64) -> f64 {
+     let excess = (shear - threshold).max(0.);
+     // A bed with no critical stress supplies no reference velocity.
+@@ -166,8 +167,14 @@
+         if !(initial.is_finite() && minimum.is_finite() && minimum > 0.) {
+             return Err("invalid R3 erodible reserve or mixing time");
+         }
+-        let coeff =
+-            p.map(|grain| passage(grain.3, self.parameters.settling * settling * area, q, tau));
++        let settling_area=self.parameters.settling * settling * area;
++        let coeff = if C==5 {
++            let fall=p.map(|grain| grain.3);
++            let (mut head,mut side)=([0.;4],[0.;4]);
++            // Exactly four readable/writable lanes; no allocations or retained pointers.
++            unsafe {passage4(fall.as_ptr(),settling_area,q,0.4*(tau/crate::channel_capacity::WS18_MSDH2O).sqrt(),head.as_mut_ptr(),side.as_mut_ptr())};
++            std::array::from_fn(|i|if i<4 {(head[i],side[i])} else {passage(fall[i],settling_area,q,tau)})
++        } else {p.map(|grain| passage(grain.3,settling_area,q,tau))};
+         let local = coeff.map(|x| x.1);
+         let sum = p.iter().map(|x| x.2).sum::<f64>();
+         if !(sum.is_finite()

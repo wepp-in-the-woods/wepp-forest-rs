@@ -607,12 +607,22 @@ fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count
     let root = headwaters();
     let dir = root.path();
     let ws = fs::read_to_string(dir.join("pw0.run.toml")).unwrap();
-    for (out, threads) in [("output", "1"), ("parallel", "8")] {
-        run(
-            dir,
-            &["watershed", "parquet.toml", out, "--threads", threads],
-        );
-    }
+    run(
+        dir,
+        &["watershed", "parquet.toml", "output", "--threads", "1"],
+    );
+    run(
+        dir,
+        &[
+            "watershed",
+            "parquet.toml",
+            "parallel",
+            "--threads",
+            "8",
+            "--pass-memory-mib",
+            "1024",
+        ],
+    );
     let balance = read(dir, "chanwb", 365 * 3);
     assert_eq!(
         &col::<Int32Array>(&balance, "Elmt_ID").values()[..3],
@@ -1419,6 +1429,18 @@ fn pollutant_confluence_preserves_sources_and_carriers() {
         dir,
         &["watershed", "parquet.toml", "output", "--threads", "3"],
     );
+    run(
+        dir,
+        &["watershed", "parquet.toml", "serial", "--threads", "1"],
+    );
+    for name in ["pollutant.channel.parquet", "pollutant.outlet.parquet"] {
+        let path = Path::new("interchange").join(name);
+        assert!(
+            fs::read(dir.join("output").join(&path)).unwrap()
+                == fs::read(dir.join("serial").join(&path)).unwrap(),
+            "{name}"
+        );
+    }
     for mode in ["daily", "runoff"] {
         let bad = original.replace("passes/", "input/")
             + &format!("\n[routing]\nsediment_mode='{mode}'\n");

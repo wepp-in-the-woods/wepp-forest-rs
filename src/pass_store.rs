@@ -1,203 +1,325 @@
-//! Transpose validated hill histories into bounded time windows. The scratch
-//! format is native to this process and disappears when the file is dropped.
+//! Validate complete histories, then read adjacent annual payloads per hill.
+//! The routing pool owns the parallel phases. Only one decoded year is live.
 use crate::channel::SedimentMode;
-use crate::pass_boundary::{Network, Shard};
-use openwepp_input_contract::parsers::hbp::HbpLatestEventState;
+use crate::pass_boundary::{Network, routed};
+use openwepp_input_contract::parsers::hbp::{self, HbpLatestEventState, HbpReplay};
 use rayon::prelude::*;
 use std::{
     error::Error,
     fs::File,
-    io::{self, Read, Seek, SeekFrom, Write},
+    io::{Read, Seek, SeekFrom},
     path::Path,
 };
 use wepp_forest_rs::{
     interchange::HillTotals,
-    pass_day::{Arrivals, ForestSources, HillDay, INTERVALS},
+    pass_day::{Arrivals, ForestSources, HillDay, HillView},
+    runfile::Constituent,
 };
-use zerocopy::{FromBytes, Immutable, IntoBytes};
 
-// Reserve most of the 12 GB budget for channel state, concurrent HBP parsers,
-// and Parquet. This controls I/O granularity only, never model arithmetic.
-const WINDOW_BYTES: usize = 512 * 1024 * 1024;
+pub const MIB: usize = 1 << 20;
+pub const MIN_MIB: usize = 512;
+pub const DEFAULT_MIB: usize = 1024;
 
-#[repr(C)]
-#[derive(Clone, Copy, Default, FromBytes, IntoBytes, Immutable)]
+struct Surface {
+    flow: HillDay,
+    weights: [f64; 24],
+}
+
+#[derive(Default)]
 pub struct Day {
     pub loss: HillTotals,
-    event_index: u64,
-    classes: [f64; 5],
-    // Routing adds tile and lateral after separate REAL conversions. LOSS
-    // needs the double precision sum, so it cannot supply this field.
+    // Routing rounds lateral and tile separately, LOSS adds the doubles.
     lateral: f32,
-    duration: f32,
-    peak: f32,
     pub hours: f32,
-    timing: Components,
+    surface: Option<Box<Surface>>,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, Default, FromBytes, IntoBytes, Immutable)]
-struct Components {
-    kind: u32,
-    values: ForestSources,
-}
-
-const FOREST_SOURCES: u32 = 1;
-const HOURLY_VOLUMES: u32 = 2;
-
-struct Window<T> {
-    data: Vec<T>,
-    scratch: Option<File>,
-    span: usize,
-    hills: usize,
-}
-
-impl<T: Default + Copy + FromBytes + IntoBytes + Immutable> Window<T> {
-    fn new(hills: usize, days: usize, span: usize, scratch: &Path) -> io::Result<Self> {
-        Ok(Self {
-            data: vec![T::default(); hills * span],
-            scratch: (days > span)
-                .then(|| tempfile::tempfile_in(scratch))
-                .transpose()?,
-            span,
-            hills,
-        })
-    }
-
-    // Hill-major inside each window. The final window can be shorter.
-    fn put(&mut self, hill: usize, records: &[T]) -> io::Result<()> {
-        if let Some(file) = &mut self.scratch {
-            for (i, block) in records.chunks(self.span).enumerate() {
-                let offset = i * self.span * self.hills + hill * block.len();
-                file.seek(SeekFrom::Start((offset * size_of::<T>()) as u64))?;
-                file.write_all(block.as_bytes())?;
-            }
+impl Day {
+    fn decode(
+        record: HbpLatestEventState,
+        mode: SedimentMode,
+    ) -> Result<((i32, u16), Self), Box<dyn Error>> {
+        let loss = HillTotals::from(&record);
+        let hours = match &record {
+            HbpLatestEventState::EventPayload(e) => Some(e.time_of_concentration_hours as f32),
+            HbpLatestEventState::NoEvent(_) => None,
+        };
+        let weights = if mode == SedimentMode::Daily {
+            [0.; 24]
         } else {
-            let start = hill * self.span;
-            self.data[start..start + self.span].copy_from_slice(records);
-        }
-        Ok(())
-    }
-
-    fn load(&mut self, day: usize, remaining: usize) -> io::Result<()> {
-        if let Some(file) = &mut self.scratch {
-            if day == 0 {
-                file.rewind()?;
+            source_weights(&record, mode)?
+        };
+        let (date, mut flow) = HillDay::from_record(record)?;
+        // Explicit runoff routing redistributes each class with water shares.
+        if mode == SedimentMode::Runoff
+            && let Some(rows) = &mut flow.intervals
+        {
+            let volume = rows.iter().map(|r| r[0]).sum::<f64>();
+            for r in rows.iter_mut() {
+                let share = r[0] / volume;
+                r[1..].copy_from_slice(&flow.classes.map(|m| m * share));
             }
-            self.data.truncate(self.hills * self.span.min(remaining));
-            file.read_exact(self.data.as_mut_bytes())?;
         }
+        Ok((
+            date,
+            Self {
+                loss,
+                lateral: flow.lateral,
+                hours: hours.unwrap_or_default(),
+                surface: hours.map(|_| Box::new(Surface { flow, weights })),
+            },
+        ))
+    }
+
+    pub fn arrivals(&self) -> Option<&Arrivals> {
+        self.surface.as_ref()?.flow.intervals.as_deref()
+    }
+
+    fn weights(&self) -> &[f64; 24] {
+        self.surface.as_ref().map_or(&[0.; 24], |s| &s.weights)
+    }
+
+    fn inflow(&self, hourly: bool) -> HillView<'_> {
+        let mut view = HillView {
+            surface: self.loss.runoff as f32,
+            lateral: self.lateral,
+            base: self.loss.base as f32,
+            ..Default::default()
+        };
+        if let Some(event) = &self.surface {
+            let f = &event.flow;
+            view.duration = f.duration;
+            view.peak = f.peak;
+            view.classes = f.classes;
+            view.sources = f.sources.as_deref();
+            view.hourly = f.hourly.as_deref();
+            view.intervals = f.intervals.as_deref();
+        } else if hourly {
+            // Preserve hourly timing for slow flow on dry dates.
+            view.hourly = Some(&[0.; 24]);
+        }
+        view
+    }
+}
+
+struct Hill<'a> {
+    path: &'a Path,
+    index: HbpReplay,
+    hourly: bool,
+    stored: Vec<u8>,
+    days: Vec<Day>,
+}
+
+#[derive(Default)]
+struct Year {
+    calendar: i32,
+    days: usize,
+    stored: usize,
+    decoded: usize,
+    separate: bool,
+}
+
+impl Year {
+    fn add(&mut self, range: &hbp::HbpYearRange, minor: u16) -> Result<(), Box<dyn Error>> {
+        // Nominal payload sizes only. Parser workspace, indexes and allocator
+        // overhead belong to the worker's headroom, not the batch planner.
+        let event = size_of::<Surface>()
+            + match minor {
+                0 => 0,
+                1 => size_of::<ForestSources>(),
+                _ => size_of::<Arrivals>() + size_of::<[f32; 24]>(),
+            };
+        let rows = self.days * size_of::<Day>() + usize::from(range.events) * event;
+        self.stored = self
+            .stored
+            .checked_add(range.stored.len())
+            .ok_or("HBP stored size overflow")?;
+        self.decoded = self
+            .decoded
+            .checked_add(rows)
+            .ok_or("HBP decoded size overflow")?;
         Ok(())
     }
+}
 
-    fn get(&self, hill: usize, day: usize) -> &T {
-        &self.data[hill * (self.data.len() / self.hills) + day % self.span]
+fn admit(years: &[Year], mib: usize) -> Result<(), Box<dyn Error>> {
+    let mut peak = (0, 0);
+    for year in years {
+        let bytes = year
+            .stored
+            .checked_add(year.decoded)
+            .ok_or("HBP annual size overflow")?;
+        peak = peak.max((bytes, year.calendar));
     }
-}
-
-pub struct PassStore {
-    pub panels: Vec<Vec<wepp_forest_rs::runfile::Constituent>>,
-    pub areas: Vec<f32>,
-    days: usize,
-    records: Window<Day>,
-    // Only wet dates occupy scratch space. Keep one reporting day of
-    // interval arrays in memory, including when the Day window spills.
-    events: Option<File>,
-    arrivals: Vec<Option<Box<Arrivals>>>,
-    weights: Option<Window<[f64; 24]>>,
-}
-
-fn persist(
-    events: &mut Option<File>,
-    count: &mut u64,
-    scratch: &Path,
-    data: &mut [Day],
-    arrivals: Vec<(usize, Box<Arrivals>)>,
-) -> io::Result<()> {
-    for (i, rows) in arrivals {
-        if events.is_none() {
-            *events = Some(tempfile::tempfile_in(scratch)?);
-        }
-        events.as_mut().unwrap().write_all(rows.as_bytes())?;
-        *count += 1;
-        data[i].event_index = *count;
+    let required = peak.0.div_ceil(MIB);
+    if required > mib {
+        let year = peak.1;
+        return Err(format!(
+            "HBP year {year} exceeds configured {mib} MiB. Estimated minimum {required} MiB. \
+             Retry with --pass-memory-mib {required} on a worker with sufficient memory"
+        )
+        .into());
     }
     Ok(())
 }
 
-impl PassStore {
+// The compressed allocation lives until the last year in this batch.
+fn batch_end(years: &[Year], start: usize, limit: usize) -> usize {
+    let mut remaining = limit;
+    let mut decoded = 0;
+    for (j, y) in years.iter().enumerate().skip(start) {
+        decoded = decoded.max(y.decoded);
+        if (j > start && y.separate) || decoded > remaining || y.stored > remaining - decoded {
+            return j;
+        }
+        remaining -= y.stored;
+    }
+    years.len()
+}
+
+impl Hill<'_> {
+    fn load(
+        &mut self,
+        start: usize,
+        end: usize,
+        j: usize,
+        mode: SedimentMode,
+    ) -> Result<(), Box<dyn Error>> {
+        let ranges = self.index.years();
+        let first = ranges[start].stored.start;
+        if j == start {
+            let len = ranges[end - 1].stored.end - first;
+            let mut file = File::open(self.path)?;
+            file.seek(SeekFrom::Start(first as u64))?;
+            self.stored.try_reserve_exact(len)?;
+            self.stored.resize(len, 0);
+            file.read_exact(&mut self.stored)?;
+        }
+        let range = &ranges[j].stored;
+        let records = self
+            .index
+            .decode(j, &self.stored[range.start - first..range.end - first])?;
+        self.days.try_reserve_exact(records.len())?;
+        for record in records.into_iter().filter(routed) {
+            self.days.push(Day::decode(record, mode)?.1);
+        }
+        Ok(())
+    }
+}
+
+pub struct PassStore<'a> {
+    pub panels: Vec<Vec<Constituent>>,
+    pub areas: Vec<f32>,
+    hills: Vec<Hill<'a>>,
+    pool: &'a rayon::ThreadPool,
+    mode: SedimentMode,
+    years: Vec<Year>,
+    limit: usize,
+    batch: std::ops::Range<usize>,
+    next_year: usize,
+    dates: std::ops::Range<usize>,
+}
+
+fn inspect(
+    network: &Network,
+    id: i32,
+    calendar: &[(i32, u16)],
+    years: &[Year],
+    mode: SedimentMode,
+) -> Result<(hbp::HbpParseResult, HbpReplay, Option<SedimentMode>), Box<dyn Error>> {
+    let mut detected = (mode != SedimentMode::Auto).then_some(mode);
+    let mut dates = calendar.iter();
+    let mut error = None;
+    let mut blocks = years.iter();
+    // Stage science checks privately. The parser owns format error priority
+    // and can resolve the timing family after several dry years.
+    let (meta, index) = network.index(id, |mut year| {
+        if error.is_some() {
+            return;
+        }
+        year.days.retain(routed);
+        let Some(expected) = blocks.next() else {
+            error = Some("incomplete pass history".into());
+            return;
+        };
+        if year.days.len() != expected.days {
+            error = Some("HBP year length differs from climate".into());
+            return;
+        }
+        if detected.is_none() {
+            detected = event_profile(&year.days);
+        }
+        let timing = detected.unwrap_or(SedimentMode::Hourly);
+        for (record, &date) in year.days.into_iter().zip(dates.by_ref()) {
+            match Day::decode(record, timing) {
+                Ok((key, _)) => {
+                    if key != date {
+                        error = Some(
+                            format!("HBP calendar differs from climate: {key:?} vs {date:?}")
+                                .into(),
+                        );
+                        break;
+                    }
+                }
+                Err(e) => {
+                    error = Some(e);
+                    break;
+                }
+            }
+        }
+    })?;
+    if !meta.pollutants.is_empty() && !matches!(mode, SedimentMode::Auto | SedimentMode::Hourly) {
+        return Err("pollutants require auto or hourly sediment routing".into());
+    }
+    if let Some(e) = error {
+        return Err(e);
+    }
+    if dates.next().is_some() {
+        return Err("HBP ended before climate".into());
+    }
+    Ok((meta, index, detected))
+}
+
+impl<'a> PassStore<'a> {
     pub fn open(
-        network: &Network,
+        network: &'a Network,
         calendar: &[(i32, u16)],
-        pool: &rayon::ThreadPool,
-        output: &Path,
+        pool: &'a rayon::ThreadPool,
+        mib: usize,
         mode: SedimentMode,
     ) -> Result<(Self, SedimentMode), Box<dyn Error>> {
-        let hills = network.topology.nhill;
-        let days = calendar.len();
-        if days == 0 {
+        if calendar.is_empty() {
             return Err("empty watershed climate".into());
         }
-        // Paired hourly and SRC3 layouts carry a timing vector. Reuse the same
-        // bounded window and distinguish them by the per-day tag.
-        let interval = mode != SedimentMode::Daily;
-        let bytes = size_of::<Day>() + if interval { size_of::<[f64; 24]>() } else { 0 };
-        let span = (WINDOW_BYTES / hills / bytes).clamp(1, days);
-        // Keep the scratch windows on the output volume, including for a
-        // relative destination whose nearest existing ancestor is the cwd.
-        let scratch = output
-            .ancestors()
-            .find(|p| p.is_dir())
-            .unwrap_or(Path::new("."));
-        let mut records = Window::new(hills, days, span, scratch)?;
-        let mut weights = interval
-            .then(|| Window::new(hills, days, span, scratch))
-            .transpose()?;
-        let mut areas = Vec::with_capacity(hills);
-        let mut panels: Vec<Vec<_>> = Vec::with_capacity(hills);
+        let mut years: Vec<_> = calendar
+            .chunk_by(|a, b| a.0 == b.0)
+            .map(|dates| Year {
+                calendar: dates[0].0,
+                days: dates.len(),
+                ..Default::default()
+            })
+            .collect();
+        let mut hills = Vec::with_capacity(network.passes.len());
+        let mut panels: Vec<Vec<Constituent>> = Vec::with_capacity(network.passes.len());
+        let mut areas = Vec::with_capacity(network.passes.len());
         let mut profile = None;
         let mut all_paired = true;
-        let mut events = None;
-        let mut event_index = 0;
-        // Backpressure: at most one full shard per worker, even if an early
-        // hill is slow. Consume results in ID order for deterministic errors.
-        let batch = pool.current_num_threads();
-        for start in (0..hills).step_by(batch) {
-            let shards = pool.install(|| {
-                (start..hills.min(start + batch))
+        // Keep at most one full directory per worker. Consume in hill order.
+        for paths in network.passes.chunks(pool.current_num_threads()) {
+            let first = hills.len() + 1;
+            let indexed = pool.install(|| {
+                (first..first + paths.len())
                     .into_par_iter()
-                    .map(|i| {
-                        let id = (i + 1) as i32;
-                        network
-                            .shard(id)
-                            .and_then(|mut shard| {
-                                let panel = std::mem::take(&mut shard.panel);
-                                if !panel.is_empty()
-                                    && !matches!(mode, SedimentMode::Auto | SedimentMode::Hourly)
-                                {
-                                    return Err(
-                                        "pollutants require auto or hourly sediment routing".into(),
-                                    );
-                                }
-                                let minor = shard.minor;
-                                let timing = if mode == SedimentMode::Auto {
-                                    event_profile(&shard.days)
-                                } else {
-                                    Some(mode)
-                                };
-                                // A dry shard has no event profile and contributes zero weights.
-                                let packed =
-                                    pack(shard, calendar, timing.unwrap_or(SedimentMode::Hourly))?;
-                                Ok((packed, timing, minor, panel))
-                            })
+                    .map(|id| {
+                        inspect(network, id as i32, calendar, &years, mode)
                             .map_err(|e| format!("HBP hill {id}: {e}"))
                     })
                     .collect::<Vec<_>>()
             });
-            for shard in shards {
-                let ((area, mut data, timing, arrivals), detected, minor, panel) = shard?;
+            for (path, result) in paths.iter().zip(indexed) {
+                let (meta, index, detected) = result?;
                 if let Some(first) = panels.first()
-                    && !wepp_forest_rs::runfile::same_panel(first, &panel)
+                    && !wepp_forest_rs::runfile::same_panel(first, &meta.pollutants)
                 {
                     return Err(format!(
                         "pollutant IDs or names differ between hills 1 and {}",
@@ -205,101 +327,101 @@ impl PassStore {
                     )
                     .into());
                 }
-                panels.push(panel);
-                all_paired &= minor >= 1;
-                persist(&mut events, &mut event_index, scratch, &mut data, arrivals)?;
                 if let Some(next) = detected
-                    && profile
-                        .replace(next)
-                        .is_some_and(|previous| previous != next)
+                    && profile.replace(next).is_some_and(|p| p != next)
                 {
                     return Err("mixed daily and hourly HBP events in watershed".into());
                 }
-                if detected == Some(SedimentMode::Daily) {
-                    weights = None;
+                let mut previous = None;
+                for (y, r) in years.iter_mut().zip(index.years()) {
+                    y.add(r, meta.schema_minor)?;
+                    y.separate |= previous.is_some_and(|end| end != r.stored.start);
+                    previous = Some(r.stored.end);
                 }
-                if let Some(w) = &mut weights {
-                    w.put(areas.len(), &timing)?;
-                }
-                records.put(areas.len(), &data)?;
-                areas.push(area);
+                all_paired &= meta.schema_minor >= 1;
+                panels.push(meta.pollutants);
+                areas.push(meta.area_m2 as f32);
+                hills.push(Hill {
+                    path,
+                    index,
+                    hourly: meta.hourly_surfaces,
+                    stored: Vec::new(),
+                    days: Vec::new(),
+                });
             }
         }
-        // A whole network without surface events can still erode under baseflow.
-        let resolved = profile.unwrap_or(if all_paired {
+        admit(&years, mib)?;
+        let mode = profile.unwrap_or(if all_paired {
             SedimentMode::Hourly
         } else {
             SedimentMode::Daily
         });
-        if resolved == SedimentMode::Daily {
-            weights = None;
-        }
         Ok((
             Self {
                 panels,
                 areas,
-                events,
-                arrivals: vec![None; hills],
-                days,
-                records,
-                weights,
+                hills,
+                pool,
+                mode,
+                years,
+                limit: mib * MIB,
+                batch: 0..0,
+                next_year: 0,
+                dates: 0..0,
             },
-            resolved,
+            mode,
         ))
     }
 
-    pub fn start_day(&mut self, day: usize) -> io::Result<()> {
-        if day % self.records.span == 0 {
-            self.records.load(day, self.days - day)?;
-            if let Some(w) = &mut self.weights {
-                w.load(day, self.days - day)?;
+    pub fn start_day(&mut self, day: usize) -> Result<(), Box<dyn Error>> {
+        if day != self.dates.end {
+            return Ok(());
+        }
+        let j = self.next_year;
+        let refill = j == self.batch.end;
+        // Drop all previous allocations before any worker starts a new batch.
+        for hill in &mut self.hills {
+            hill.days = Vec::new();
+            if refill {
+                hill.stored = Vec::new();
             }
         }
-        if let Some(file) = &mut self.events {
-            for (hill, slot) in self.arrivals.iter_mut().enumerate() {
-                let id = self.records.get(hill, day).event_index;
-                if id == 0 {
-                    *slot = None;
-                    continue;
-                }
-                let rows = slot.get_or_insert_with(|| Box::new([[0.; 6]; INTERVALS]));
-                file.seek(SeekFrom::Start((id - 1) * size_of::<Arrivals>() as u64))?;
-                file.read_exact(rows.as_mut_bytes())?;
-            }
+        let batch = if refill {
+            j..batch_end(&self.years, j, self.limit)
+        } else {
+            self.batch.clone()
+        };
+        let year = &self.years[j];
+        let error = self.pool.install(|| {
+            self.hills
+                .par_iter_mut()
+                .enumerate()
+                .find_map_first(|(i, hill)| {
+                    hill.load(batch.start, batch.end, j, self.mode)
+                        .err()
+                        .map(|e| format!("HBP hill {} year {}: {e}", i + 1, year.calendar))
+                })
+        });
+        if let Some(error) = error {
+            return Err(error.into());
         }
+        // A failed refill must retry from disk with fresh buffers.
+        self.batch = batch;
+        self.next_year += 1;
+        self.dates = day..day + year.days;
         Ok(())
     }
 
     pub fn get(&self, hill: usize, day: usize) -> &Day {
-        self.records.get(hill, day)
+        &self.hills[hill].days[day - self.dates.start]
     }
-
-    pub fn arrivals(&self, hill: usize) -> Option<&Arrivals> {
-        self.arrivals[hill].as_deref()
-    }
-
     pub fn weights(&self, hill: usize, day: usize) -> Option<&[f64; 24]> {
-        self.weights.as_ref().map(|w| w.get(hill, day))
+        (self.mode != SedimentMode::Daily).then(|| self.get(hill, day).weights())
     }
-
-    pub fn inflow(&self, hill: usize, day: usize) -> HillDay {
-        let r = self.get(hill, day);
-        let sources = (r.timing.kind == FOREST_SOURCES).then(|| Box::new(r.timing.values));
-        let hourly = (r.timing.kind == HOURLY_VOLUMES).then(|| Box::new(r.timing.values.weights));
-        HillDay {
-            intervals: self.arrivals[hill].clone(),
-            surface: r.loss.runoff as f32,
-            base: r.loss.base as f32,
-            lateral: r.lateral,
-            duration: r.duration,
-            peak: r.peak,
-            classes: r.classes,
-            sources,
-            hourly,
-        }
+    pub fn inflow(&self, hill: usize, day: usize) -> HillView<'_> {
+        self.get(hill, day).inflow(self.hills[hill].hourly)
     }
 }
-
 // Inspect the validated payload rather than assuming minor 1 implies
 // hourly sediment. Forest SRC3 also uses HBP 2.1 and has no mass bins.
 fn event_profile(days: &[HbpLatestEventState]) -> Option<SedimentMode> {
@@ -314,9 +436,6 @@ fn event_profile(days: &[HbpLatestEventState]) -> Option<SedimentMode> {
         ),
     })
 }
-
-type Packed = (f32, Vec<Day>, Vec<[f64; 24]>, Vec<(usize, Box<Arrivals>)>);
-
 // Both trials keep Forest's five ordinal classes and daily concentration-derived
 // masses. The hourly profile changes only their time of arrival. Diameters vary
 // by soil, so transport uses the receiving channel's properties for each class.
@@ -373,84 +492,10 @@ fn source_weights(
     }))
 }
 
-fn pack(
-    shard: Shard,
-    calendar: &[(i32, u16)],
-    mode: SedimentMode,
-) -> Result<Packed, Box<dyn Error>> {
-    if shard.days.len() < calendar.len() {
-        return Err("HBP ended before climate".into());
-    }
-    if shard.days.len() != calendar.len() {
-        return Err("incomplete pass history".into());
-    }
-    let mut arrivals = Vec::new();
-    let mut data = Vec::with_capacity(calendar.len());
-    let mut weights = Vec::new();
-    for (record, &date) in shard.days.iter().zip(calendar) {
-        let (key, hill) = HillDay::decode(record)?;
-        if key != date {
-            return Err(format!("HBP calendar differs from climate: {key:?} vs {date:?}").into());
-        }
-        if let Some(mut rows) = hill.intervals {
-            // The explicit runoff trial deliberately uses common water
-            // shares. Auto/hourly transport preserves the measured classes.
-            if mode == SedimentMode::Runoff {
-                let volume = rows.iter().map(|r| r[0]).sum::<f64>();
-                for r in rows.iter_mut() {
-                    let share = r[0] / volume;
-                    r[1..].copy_from_slice(&hill.classes.map(|m| m * share));
-                }
-            }
-            arrivals.push((data.len(), rows));
-        }
-        if mode != SedimentMode::Daily {
-            weights.push(source_weights(record, mode)?);
-        }
-        data.push(Day {
-            loss: HillTotals::from(record),
-            event_index: 0,
-            classes: hill.classes,
-            lateral: hill.lateral,
-            duration: hill.duration,
-            peak: hill.peak,
-            hours: match record {
-                HbpLatestEventState::EventPayload(e) => e.time_of_concentration_hours as f32,
-                HbpLatestEventState::NoEvent(_) => 0.,
-            },
-            timing: if let Some(hourly) = hill.hourly {
-                Components {
-                    kind: HOURLY_VOLUMES,
-                    values: ForestSources {
-                        weights: *hourly,
-                        ..Default::default()
-                    },
-                }
-            } else if let Some(values) = hill.sources {
-                Components {
-                    kind: FOREST_SOURCES,
-                    values: *values,
-                }
-            } else {
-                // Keep interval semantics for slow flow and the transition
-                // from the last wet hour, even on a NO_EVENT date.
-                Components {
-                    kind: if shard.hourly_surfaces {
-                        HOURLY_VOLUMES
-                    } else {
-                        0
-                    },
-                    ..Components::default()
-                }
-            },
-        });
-    }
-    Ok((shard.area_m2, data, weights, arrivals))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use wepp_forest_rs::pass_day::INTERVALS;
 
     #[test]
     fn small_grand_lake_event_reaches_the_inlet() {
@@ -504,7 +549,28 @@ mod tests {
             inputs.pass_layout = Some(layout);
             let network = Network::open(&dir.join("pw0.run.toml"), &inputs).unwrap();
             let (mut store, profile) =
-                PassStore::open(&network, &calendar, &pool, dir, SedimentMode::Auto).unwrap();
+                PassStore::open(&network, &calendar, &pool, DEFAULT_MIB, SedimentMode::Auto)
+                    .unwrap();
+            if hourly && layout == PassLayout::Standard {
+                let path = dir.join("output/H1.hbp");
+                let mut bytes = std::fs::read(&path).unwrap();
+                let offset = store.hills[0].index.years()[0].stored.start;
+                bytes[offset] ^= 1;
+                std::fs::write(&path, &bytes).unwrap();
+                let err = store.start_day(0).unwrap_err().to_string();
+                assert!(
+                    err.contains("HBP hill 1 year 1") && err.contains("changed"),
+                    "{err}"
+                );
+                bytes[offset] ^= 1;
+                std::fs::write(path, bytes).unwrap();
+                let mut wrong = calendar.clone();
+                wrong[4].1 += 1;
+                let err = PassStore::open(&network, &wrong, &pool, DEFAULT_MIB, SedimentMode::Auto)
+                    .err()
+                    .unwrap();
+                assert!(err.to_string().contains("calendar differs"));
+            }
             let mut daily = Vec::new();
             run_output(&hill, None, Output::Daily, &mut daily).unwrap();
             let daily = String::from_utf8(daily).unwrap();
@@ -559,7 +625,7 @@ mod tests {
         }
     }
     #[test]
-    fn spilled_event_preserves_source_weights_timing_and_routing_precision() {
+    fn decoded_event_preserves_source_weights_timing_and_routing_precision() {
         use openwepp_input_contract::parsers::hbp::HbpLatestEventPayload;
         let sources = std::array::from_fn(|i| (i + 1) as f64);
         let event = HbpLatestEventState::EventPayload(HbpLatestEventPayload {
@@ -590,32 +656,10 @@ mod tests {
             event_profile(std::slice::from_ref(&event)),
             Some(SedimentMode::Daily)
         );
-        let shard = || Shard {
-            panel: vec![],
-            hourly_surfaces: false,
-            minor: 0,
-            area_m2: 500.,
-            days: vec![event.clone()],
-        };
-        assert!(pack(shard(), &[(2000, 2)], SedimentMode::Daily).is_err());
-        let (area, data, _, _) = pack(shard(), &[(2000, 1)], SedimentMode::Daily).unwrap();
-        let dir = std::env::temp_dir();
-        let mut records = Window::new(1, 2, 1, &dir).unwrap();
-        records.put(0, &[Day::default(), data[0]]).unwrap();
-        let mut store = PassStore {
-            panels: vec![vec![]],
-            events: None,
-            arrivals: vec![None],
-            areas: vec![area],
-            days: 2,
-            weights: None,
-            records,
-        };
-        store.start_day(0).unwrap();
-        assert!(store.inflow(0, 0).sources.is_none());
-        store.start_day(1).unwrap();
-        let hill = store.inflow(0, 1);
-        assert_eq!(store.get(0, 1).hours, 1.25);
+        let (date, day) = Day::decode(event, SedimentMode::Daily).unwrap();
+        assert_eq!(date, (2000, 1));
+        let hill = day.inflow(false);
+        assert_eq!(day.hours, 1.25);
         assert_eq!(hill.classes, [0.5; 5]);
         assert_eq!(hill.lateral, 1.);
         assert_ne!(hill.lateral, 1.0000001_f32);
@@ -655,13 +699,7 @@ mod tests {
     #[test]
     fn moving_the_date_cut_preserves_both_inlet_hours() {
         let pulses = [(22, 2), (23, 1), (0, 1)];
-        let mut shard = Shard {
-            panel: vec![],
-            hourly_surfaces: true,
-            minor: 1,
-            area_m2: 1000.,
-            days: Vec::new(),
-        };
+        let mut days = Vec::new();
         let calendar = [(2000, 1), (2000, 2), (2000, 3)];
         for ((start, count), (_, date)) in pulses.into_iter().zip(calendar) {
             let mut e = paired_event();
@@ -675,34 +713,22 @@ mod tests {
             e.sediment_concentration_kg_m3.fill(0.4);
             e.hourly_runoff_volume_m3[start..start + count].fill(0.75);
             e.hourly_sediment_mass_kg[start..start + count].fill(1.5);
-            shard.days.push(HbpLatestEventState::EventPayload(e));
+            days.push(
+                Day::decode(HbpLatestEventState::EventPayload(e), SedimentMode::Hourly)
+                    .unwrap()
+                    .1,
+            );
         }
-        let (area, data, timing, _) = pack(shard, &calendar, SedimentMode::Hourly).unwrap();
-        let dir = tempfile::tempdir().unwrap();
-        let mut records = Window::new(1, 3, 1, dir.path()).unwrap();
-        records.put(0, &data).unwrap();
-        let mut weights = Window::new(1, 3, 1, dir.path()).unwrap();
-        weights.put(0, &timing).unwrap();
-        let mut store = PassStore {
-            panels: vec![vec![]],
-            events: None,
-            arrivals: vec![None],
-            areas: vec![area],
-            days: 3,
-            records,
-            weights: Some(weights),
-        };
         for (i, (start, count)) in pulses.into_iter().enumerate() {
-            store.start_day(i).unwrap();
-            let hill = store.inflow(0, i);
+            let hill = days[i].inflow(true);
             assert_eq!(hill.surface, 0.75 * count as f32);
             assert_eq!(hill.slow(), 0.006 * count as f32);
             let water = hill.hourly.unwrap();
-            for h in 0..24 {
+            for (h, &volume) in water.iter().enumerate() {
                 let wet = (start..start + count).contains(&h);
-                assert_eq!(water[h], if wet { 0.75 } else { 0. });
+                assert_eq!(volume, if wet { 0.75 } else { 0. });
                 for mass in hill.classes {
-                    let arrival = mass * store.weights(0, i).unwrap()[h];
+                    let arrival = mass * days[i].weights()[h];
                     assert!((arrival - if wet { 0.3 } else { 0. }).abs() <= f64::EPSILON * mass);
                 }
             }
@@ -771,33 +797,121 @@ mod tests {
     }
 
     #[test]
-    fn windows_preserve_hill_and_day_order_through_short_tail() {
-        for span in [1, 3, 7] {
-            let mut window = Window::new(4, 7, span, &std::env::temp_dir()).unwrap();
-            for hill in 0..4 {
-                window
-                    .put(hill, &std::array::from_fn::<_, 7, _>(|day| hill * 7 + day))
+    fn rollover_uses_buffered_bytes_then_reports_the_first_failed_hill() {
+        use std::fs;
+        use wepp_forest_rs::{
+            continuous::{Output, run_output},
+            runfile::{Pass, Watershed},
+        };
+
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
+        let mut inputs = Watershed::read(&examples.join("run-files/pw0.run.toml"))
+            .unwrap()
+            .inputs;
+        inputs.hillslopes_block.push(Pass {
+            hillslope_id: 2,
+            pass_file: "output/H2.hbp".into(),
+        });
+        fs::create_dir(dir.join("output")).unwrap();
+        fs::write(dir.join("pw0.str"), "99.1\n2 1 2 0 0 0 0 0 0 0\n").unwrap();
+        let network = Network::open(&dir.join("pw0.run.toml"), &inputs).unwrap();
+        let original = [1, 2].map(|id| {
+            let mut bytes = Vec::new();
+            run_output(
+                &examples.join("delicate-game/p1.run.toml"),
+                None,
+                Output::Pass(id),
+                &mut bytes,
+            )
+            .unwrap();
+            bytes
+        });
+        let calendar: Vec<_> = (1..=3)
+            .flat_map(|year| (1..=365).map(move |day| (year, day)))
+            .collect();
+        for workers in [1, 16] {
+            for (path, bytes) in network.passes.iter().zip(&original) {
+                fs::write(path, bytes).unwrap();
+            }
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(workers)
+                .build()
+                .unwrap();
+            let (mut store, _) =
+                PassStore::open(&network, &calendar, &pool, DEFAULT_MIB, SedimentMode::Auto)
                     .unwrap();
-            }
-            for day in 0..7 {
-                if day % span == 0 {
-                    window.load(day, 7 - day).unwrap();
-                }
-                for hill in 0..4 {
-                    assert_eq!(*window.get(hill, day), hill * 7 + day);
-                }
-            }
+            // Force a real refill using the tiny fixture, without changing the CLI floor.
+            let [a, b, _] = store.years.as_slice() else {
+                panic!("expected three years")
+            };
+            store.limit = a.stored + b.stored + a.decoded.max(b.decoded);
+            store.start_day(0).unwrap();
+            assert_eq!(store.batch, 0..2);
+            let mut changed = original[0].clone();
+            changed[store.hills[0].index.years()[2].stored.start] ^= 1;
+            fs::write(&network.passes[0], changed).unwrap();
+            fs::write(&network.passes[1], []).unwrap();
+
+            // The second year is already buffered, even though H2 is now empty.
+            store.start_day(365).unwrap();
+            assert_eq!(store.dates, 365..730);
+            let error = store.start_day(730).unwrap_err().to_string();
+            assert!(
+                error.contains("HBP hill 1 year 3") && error.contains("changed"),
+                "{error}"
+            );
+            assert_eq!(store.batch, 0..2, "failed refill advanced the batch");
+            fs::write(&network.passes[0], &original[0]).unwrap();
+            let error = store.start_day(730).unwrap_err().to_string();
+            assert!(error.contains("HBP hill 2 year 3"), "{error}");
+            fs::write(&network.passes[1], &original[1]).unwrap();
+            store.start_day(730).unwrap();
+            assert_eq!(store.batch, 2..3);
+            assert_eq!(store.dates, 730..1095);
         }
     }
+
     #[test]
-    fn interval_events_survive_single_day_spill_windows() {
-        let mut shard = Shard {
-            panel: vec![],
-            hourly_surfaces: true,
-            minor: 2,
-            area_m2: 1000.,
-            days: Vec::new(),
-        };
+    fn batch_uses_largest_decoded_year_and_stops_at_a_gap() {
+        let mut years = [100, 180, 100, 100].map(|decoded| Year {
+            calendar: 2001,
+            days: 365,
+            stored: 10,
+            decoded,
+            separate: false,
+        });
+        assert_eq!(batch_end(&years, 0, 200), 2);
+        assert_eq!(batch_end(&years, 2, 200), 4);
+        assert_eq!(batch_end(&years, 0, 199), 1);
+        years[2].separate = true;
+        assert_eq!(batch_end(&years, 0, 1000), 2);
+        assert_eq!(batch_end(&years, 2, 1000), 4);
+    }
+
+    #[test]
+    fn nominal_target_rounds_up_for_late_peak_and_retries_at_exact_fit() {
+        let mut years = [
+            Year::default(),
+            Year {
+                calendar: 2002,
+                stored: 512 * MIB,
+                decoded: 1,
+                ..Default::default()
+            },
+        ];
+        let err = admit(&years, 512).unwrap_err().to_string();
+        for key in ["2002", "512 MiB", "--pass-memory-mib 513"] {
+            assert!(err.contains(key), "{err}");
+        }
+        admit(&years, 513).unwrap();
+        years[1].decoded = usize::MAX;
+        assert!(admit(&years, 513).is_err());
+    }
+
+    #[test]
+    fn interval_events_move_into_immutable_views() {
         for (date, k, i, kg) in [(1, 0, 143, 1.), (2, 4, 1, 3.)] {
             let mut e = paired_event();
             e.julian_day = date;
@@ -811,35 +925,21 @@ mod tests {
             let mut rows = Box::new([[0.; 6]; INTERVALS]);
             rows[i][0] = 4.;
             rows[i][k + 1] = kg;
+            let original = rows.as_ptr();
             e.intervals = Some(rows);
-            shard.days.push(HbpLatestEventState::EventPayload(e));
-        }
-        let (area, mut data, _, arrivals) =
-            pack(shard, &[(2000, 1), (2000, 2)], SedimentMode::Hourly).unwrap();
-        let dir = tempfile::tempdir().unwrap();
-        let mut events = None;
-        persist(&mut events, &mut 0, dir.path(), &mut data, arrivals).unwrap();
-        data.push(Day::default());
-        let mut records = Window::new(1, 3, 1, dir.path()).unwrap();
-        records.put(0, &data).unwrap();
-        let mut store = PassStore {
-            panels: vec![vec![]],
-            events,
-            arrivals: vec![None],
-            areas: vec![area],
-            days: 3,
-            weights: None,
-            records,
-        };
-        for (d, k, i, kg) in [(0, 0, 143, 1.), (1, 4, 1, 3.)] {
-            store.start_day(d).unwrap();
-            let h = store.inflow(0, d);
+            let (_, day) =
+                Day::decode(HbpLatestEventState::EventPayload(e), SedimentMode::Hourly).unwrap();
+            let h = day.inflow(true);
             assert_eq!(h.classes[k], kg);
             let r = h.intervals.unwrap();
+            assert_eq!(original, r.as_ptr());
+            assert!(std::ptr::eq(r, day.arrivals().unwrap()));
             assert_eq!((r[i][0], r[i][k + 1]), (4., kg));
             assert_eq!(r.iter().flatten().sum::<f64>(), 4. + kg);
         }
-        store.start_day(2).unwrap();
-        assert!(store.inflow(0, 2).intervals.is_none());
+        let dry = Day::default();
+        assert!(dry.inflow(true).intervals.is_none());
+        assert_eq!(dry.inflow(true).hourly, Some(&[0.; 24]));
+        assert!(dry.inflow(false).hourly.is_none());
     }
 }

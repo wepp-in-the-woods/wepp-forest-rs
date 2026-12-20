@@ -1,0 +1,90 @@
+--- a/src/channel.rs
++++ b/src/channel.rs
+@@ -801,6 +801,8 @@
+         results: &[OnceLock<RoutedDay>],
+         weights: [Option<&[f64; 24]>; 3],
+     ) -> Result<RoutedDay, Box<dyn Error>> {
++        let clock = std::time::Instant::now();
++        let mut trace = (j % 15 == 1).then(|| Vec::with_capacity(28));
+         let Job {
+             index,
+             state,
+@@ -880,6 +882,7 @@
+                 .clone()
+                 .map(|p| p.intervals.as_deref().expect("interval parent"))
+                 .collect::<Vec<_>>();
++            if let Some(t) = &mut trace {t.push(clock.elapsed().as_nanos());}
+             let (daily, steps) = interval::route(
+                 grid,
+                 &out,
+@@ -892,6 +895,7 @@
+                 &state.particles,
+                 &mut state.bed,
+                 state.loose.as_mut(),
++                &mut trace,
+             )
+             .map_err(|e| format!("sediment {year}/{j} element {element}: {e}"))?;
+             (daily, Some(steps))
+@@ -916,6 +920,10 @@
+
+         let inlet_sediment =
+             incoming_classes.iter().sum::<f64>() + h.iter().flat_map(|v| v.classes).sum::<f64>();
++        if let Some(mut t) = trace {
++            t.push(clock.elapsed().as_nanos() - t.iter().sum::<u128>());
++            eprintln!("REACH {j} {index} {t:?}");
++        }
+         Ok(RoutedDay {
+             out,
+             volume,
+@@ -1353,6 +1361,7 @@
+             unreachable!("calendar checked above");
+         };
+         let j = i32::from(julian);
++        let day_clock = std::time::Instant::now();
+         passes.start_day(day_index)?;
+         if let Some(tables) = &mut tables {
+             for index in 0..topology.nhill {
+@@ -1361,6 +1370,7 @@
+                     .hill_flux(index, &passes.get(index, day_index).loss);
+             }
+         }
++        let before = day_clock.elapsed();
+         pool.install(|| {
+             route_day(
+                 &order,
+@@ -1375,6 +1385,7 @@
+                 &results,
+             )
+         })?;
++        if j % 15 == 1 {eprintln!("ROUTING {j} {} {}",before.as_nanos(),(day_clock.elapsed()-before).as_nanos());}
+         if let Some(router) = &mut pollutants {
+             router
+                 .route(&channels, &passes, day_index, &results)
+--- a/src/channel_interval.rs
++++ b/src/channel_interval.rs
+@@ -137,7 +137,9 @@
+     particles: &[(f64, f64, f64, f64); 5],
+     bed: &mut Bed,
+     mut inventory: Option<&mut Inventory>,
++    trace: &mut Option<Vec<u128>>,
+ ) -> Result<(ReachSediment, Box<Transport>), Box<dyn Error>> {
++    let mut tick = std::time::Instant::now();
+     let mut day = ReachSediment::default();
+     let mut steps = Box::new(Transport {
+         load: [[0.; 5]; N],
+@@ -166,6 +168,7 @@
+     }
+     let mut hydraulic_index = 0;
+     let mut incoming = [0.; 5];
++    if let Some(t) = trace {t.push(tick.elapsed().as_nanos()); tick = std::time::Instant::now();}
+     for hour in 0..24 {
+         for i in hour * PER_HOUR..(hour + 1) * PER_HOUR {
+             let local: [Mass; 3] = std::array::from_fn(|slot| {
+@@ -269,6 +272,7 @@
+                 day.exchange.dep[k] += step.exchange.dep[k];
+             }
+         }
++        if let Some(t) = trace {t.push(tick.elapsed().as_nanos()); tick = std::time::Instant::now();}
+     }
+     for k in 0..5 {
+         let local = hills.iter().map(|h| h.classes[k]).sum::<f64>();

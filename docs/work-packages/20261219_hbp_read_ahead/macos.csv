@@ -1,0 +1,15 @@
+deck,round,mode,staged_s,wall_s,peak_rss_bytes,exit
+nominal,1,control,1.112,7.826,563118080,0
+nominal,1,floor,1.076,7.909,219267072,0
+nominal,1,default,1.088,7.837,222560256,0
+nominal,2,default,1.075,7.899,222248960,0
+nominal,2,floor,0.982,7.869,222625792,0
+nominal,2,control,1.100,7.652,568279040,0
+nominal,3,control,1.106,7.640,568803328,0
+nominal,3,floor,0.980,7.842,222642176,0
+nominal,3,default,0.971,7.810,219348992,0
+nominal,4,explicit,0.969,7.838,218939392,0
+wide,1,control,5.387,38.657,850984960,0
+wide,1,floor,4.987,27.022,661356544,1
+wide,2,floor,4.858,38.749,913932288,0
+wide,2,explicit,4.788,38.707,903774208,0

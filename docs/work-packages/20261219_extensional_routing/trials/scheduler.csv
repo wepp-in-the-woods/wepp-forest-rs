@@ -1,0 +1,43 @@
+case,implementation,threads,wall_s,user_s,system_s,mean_cores,peak_rss_KiB
+1980,waves,16,21.26,199.62,11.39,9.93,382564
+1980,waves,16,20.42,194.80,11.28,10.09,381012
+1980,sediment-only dispatch,16,20.17,181.22,3.25,9.15,388968
+1980,overlap,16,15.35,169.81,1.81,11.18,386864
+1980,overlap,16,15.34,168.99,1.87,11.14,386120
+1980,individual headwater jobs,16,17.01,173.66,3.72,10.43,390492
+1980,FIFO,16,15.38,170.36,1.75,11.19,385100
+1980,priority heap,16,14.88,174.36,2.19,11.86,387796
+1980,overlap + per-reach finish,16,15.14,170.36,1.57,11.36,359576
+scaling,selected,1,181.03,178.79,1.50,1.0,327724
+scaling,selected,2,110.31,212.31,1.89,1.94,339048
+scaling,selected,4,50.24,188.81,1.07,3.78,342972
+scaling,selected,8,32.16,216.05,1.96,6.78,350580
+scaling,selected,16,21.44,213.64,3.01,10.1,364248
+block count,2,16,22.45,207.00,1.91,9.31,368504
+block count,2,16,20.71,192.34,1.85,9.38,366216
+block count,4,16,18.09,198.29,2.56,11.1,361700
+block count,4,16,17.12,191.34,2.16,11.3,361860
+block count,8,16,17.38,208.15,2.47,12.12,360576
+block count,8,16,15.83,193.11,2.56,12.36,359644
+block count,12,16,18.00,215.30,2.87,12.12,362912
+block count,12,16,15.51,190.49,2.81,12.46,358964
+headwater order,deck,16,17.73,193.36,2.38,11.04,360024
+headwater order,deck,16,18.26,197.21,2.47,10.94,360452
+headwater order,selected,16,19.11,196.12,2.51,10.39,365544
+headwater order,selected,16,20.00,206.82,2.56,10.47,363472
+headwater order,strahler,16,18.27,196.91,2.53,10.92,359668
+headwater order,strahler,16,20.31,198.37,2.43,9.89,368812
+headwater order,short,16,19.93,202.22,2.76,10.28,363880
+headwater order,short,16,18.71,202.60,2.53,10.96,361284
+shape-3-balanced,base,16,0.23,0.91,0.35,5.48,15904
+shape-3-balanced,selected,16,0.20,0.64,0.22,4.3,15688
+shape-3-chain,base,16,0.32,0.68,0.27,2.97,15560
+shape-3-chain,selected,16,0.20,0.55,0.18,3.65,15592
+shape-31-balanced,base,16,0.69,5.62,1.00,9.59,48348
+shape-31-balanced,selected,16,0.59,4.40,0.50,8.31,50084
+shape-31-chain,base,16,1.78,8.48,3.20,6.56,51284
+shape-31-chain,selected,16,1.04,5.92,1.11,6.76,48692
+shape-127-balanced,base,16,1.90,18.11,1.71,10.43,84844
+shape-127-balanced,selected,16,1.54,15.81,0.72,10.73,82364
+shape-127-chain,base,16,7.11,32.19,12.31,6.26,85436
+shape-127-chain,selected,16,3.78,22.54,3.68,6.94,88656

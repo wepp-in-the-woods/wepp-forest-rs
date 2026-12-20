@@ -1,3 +1,4 @@
+// Modified by Roger Lew for WEPP-Forest, December 2026. Derived from openWEPP ce22bcd (Apache-2.0).
 pub(super) struct Cursor<'a> {
     pub(super) data: &'a [u8],
     pub(super) pos: usize,
@@ -9,7 +10,7 @@ impl<'a> Cursor<'a> {
     }
 
     pub(super) fn require(&self, count: usize) -> Result<(), &'static str> {
-        if self.pos + count > self.data.len() {
+        if count > self.data.len() - self.pos {
             return Err("truncated payload");
         }
         Ok(())

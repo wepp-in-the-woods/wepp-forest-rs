@@ -20,6 +20,33 @@ fn worker_count(args: &[String]) -> Result<usize, Box<dyn Error>> {
     }
 }
 
+fn watershed_options(args: &[String]) -> Result<(usize, usize), Box<dyn Error>> {
+    let mut threads = None;
+    let mut memory = None;
+    for pair in args.chunks(2) {
+        let [flag, value] = pair else {
+            return Err(USAGE.into());
+        };
+        match flag.as_str() {
+            "--threads" if threads.is_none() => {
+                threads = Some(worker_count(pair)?);
+            }
+            "--pass-memory-mib" if memory.is_none() => {
+                let allowed = pass_store::MIN_MIB..=usize::MAX / pass_store::MIB;
+                let mib = value.parse::<usize>().ok()
+                    .filter(|n| allowed.contains(n) && !value.starts_with('+'))
+                    .ok_or("--pass-memory-mib requires an integer of at least 512 MiB that fits in bytes")?;
+                memory = Some(mib);
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    Ok((
+        threads.unwrap_or(worker_count(&[])?),
+        memory.unwrap_or(pass_store::DEFAULT_MIB),
+    ))
+}
+
 const USAGE: &str = "wepp-forest-rs run DECK.run.toml [--trace YEAR JULIAN_DAY]
 wepp-forest-rs --help | --version
 wepp-forest-rs capabilities --json
@@ -29,7 +56,8 @@ wepp-forest-rs hillslopes OUTPUT_DIR DECK.run.toml ... [--threads N] [--progress
 wepp-forest-rs totalwatsed3 OUTPUT_DIR [SUBSET.toml DEST.parquet] [--progress-json]
   One CPU. Subsets require a fresh file outside interchange.
 wepp-forest-rs write-pass DECK.run.toml > HILL.hbp
-wepp-forest-rs watershed pw0.run.toml OUTPUT_DIR [--threads N]
+wepp-forest-rs watershed pw0.run.toml OUTPUT_DIR [--threads N] [--pass-memory-mib N]
+  Nominal pass buffer target in MiB, default 1024, minimum 512.
 wepp-forest-rs pass-boundary pw0.run.toml
 wepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man
 wepp-forest-rs forcing CLIMATE.cli
@@ -95,7 +123,8 @@ fn run() -> Result<(), Box<dyn Error>> {
             hillslopes::run(output, files)?;
         }
         [cmd, deck, out, rest @ ..] if cmd == "watershed" => {
-            channel::run(Path::new(deck), Path::new(out), worker_count(rest)?)?;
+            let (threads, memory) = watershed_options(rest)?;
+            channel::run(Path::new(deck), Path::new(out), threads, memory)?;
         }
         [cmd, deck] if cmd == "write-pass" => {
             wepp_forest_rs::continuous::write_pass(Path::new(deck), &mut std::io::stdout().lock())?;
@@ -201,15 +230,37 @@ mod tests {
     use super::*;
 
     #[test]
-    fn watershed_accepts_only_one_bounded_thread_count() {
-        assert!((1..=8).contains(&worker_count(&[]).unwrap()));
+    fn watershed_accepts_one_thread_count_and_one_pass_target_in_either_order() {
+        assert!((1..=8).contains(&watershed_options(&[]).unwrap().0));
         for n in [1, 8, 16] {
             assert_eq!(
-                worker_count(&["--threads".into(), n.to_string()]).unwrap(),
+                watershed_options(&["--threads".into(), n.to_string()])
+                    .unwrap()
+                    .0,
                 n
             );
         }
+        assert_eq!(watershed_options(&[]).unwrap().1, 1024);
+        for n in [512, 513, 1024, 4096] {
+            let mut args = [
+                "--threads".into(),
+                "3".into(),
+                "--pass-memory-mib".into(),
+                n.to_string(),
+            ];
+            for _ in 0..2 {
+                assert_eq!(watershed_options(&args).unwrap(), (3, n));
+                args.rotate_left(2);
+            }
+        }
         for flags in [
+            "--pass-memory-mib",
+            "--pass-memory-mib 511",
+            "--pass-memory-mib 512 --pass-memory-mib 512",
+            "--pass-memory-mib 18446744073709551615",
+            "--pass-memory-mib +512",
+            "--pass-memory-mib -1",
+            "--pass-memory-mib 1024.0",
             "--threads",
             "--threads 0",
             "--threads 17",
@@ -224,7 +275,7 @@ mod tests {
                 .split_whitespace()
                 .map(String::from)
                 .collect::<Vec<_>>();
-            assert!(worker_count(&args).is_err());
+            assert!(watershed_options(&args).is_err());
         }
     }
 }

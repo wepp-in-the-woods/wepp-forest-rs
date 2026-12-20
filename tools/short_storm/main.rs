@@ -54,7 +54,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     writeln!(bins, "hill,year,day,end_s,m3,k1_kg,k2_kg,k3_kg,k4_kg,k5_kg")?;
     for h in &watershed.inputs.hillslopes_block {
         let id = h.hillslope_id;
-        for day in network.shard(id)?.days {
+        for day in network.shard(id)? {
             if let HbpLatestEventState::EventPayload(event) = day {
                 let rows = event.intervals.ok_or("missing arrivals")?;
                 for (i, [v, a, b, c, d, e]) in rows.iter().enumerate() {
@@ -75,7 +75,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     println!(
         "year,day,peak_m3_s,peak_s,volume_m3,loss_m3,storage_m3,water_residual_m3,sediment_kg"
     );
-    channel::run(deck, Path::new("watershed"), 1)?;
+    channel::run(deck, Path::new("watershed"), 1, pass_store::DEFAULT_MIB)?;
     for hill in watershed.inputs.hillslopes_block {
         fs::remove_file(hills.join(format!("H{}.hbp", hill.hillslope_id)))?;
     }

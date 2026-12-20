@@ -64,5 +64,4 @@ pub(super) struct Layout {
     pub(super) years: Vec<YearEntry>,
     pub(super) entries: Vec<DirectoryEntry>,
     pub(super) payload_blocks: Vec<PayloadBlockEntry>,
-    pub(super) raw_payload_blocks: Vec<Vec<u8>>,
 }

@@ -86,42 +86,41 @@ fn allocate<const C: usize>(
     }
 }
 
+// The flow and reach properties fix these coefficients before any sediment
+// arrives. The moving load and available bed are still updated in step order.
+pub(in crate::channel::interval) struct WetStep<const C: usize> {
+    base: f64,
+    demand: f64,
+    minimum: f64,
+    initial: f64,
+    coeff: [(f64, f64); C],
+    local: [f64; C],
+    mix: [f64; C],
+    returns: [f64; C],
+    scale: f64,
+    capacity: crate::channel_capacity::TransportCapacity<C>,
+}
+
 impl<const C: usize> Inventory<C>
 where
     [Load; C]: Default,
+    [Stored; C]: Default,
 {
-    pub(super) fn step(
-        &mut self,
+    pub(in crate::channel::interval) fn hydraulics(
+        &self,
         bed: &Bed,
-        incoming: [Load; C],
         g: &Geometry,
         flow: f32,
         critical: f64,
         bare: f64,
         p: &[(f64, f64, f64, f64); C],
-    ) -> Result<[Ledger; C], Box<dyn Error>> {
-        if !flow.is_finite() || !incoming.iter().all(|m| m.valid()) {
-            return Err("invalid channel flow or sediment load".into());
+    ) -> Result<Option<WetStep<C>>, &'static str> {
+        if !flow.is_finite() {
+            return Err("invalid channel flow or sediment load");
         }
-        let mut loose = self.loose;
         if flow <= 0. {
-            // With no throughflow, any load left after water retention settles.
-            let rows = std::array::from_fn(|k| {
-                let opening = loose[k];
-                let deposited = incoming[k].stored();
-                let mut closing = opening;
-                closing.add(deposited);
-                Ledger {
-                    opening,
-                    incoming: incoming[k],
-                    deposited,
-                    closing,
-                    ..Default::default()
-                }
-            });
-            return self.accept(rows, self.cut_kg);
+            return Ok(None);
         }
-        let mut cut = self.cut_kg;
         let q = f64::from(flow * CHANNEL_FT3_PER_M3);
         let (width, tau) = sediment_section(
             q,
@@ -149,7 +148,7 @@ where
             && base.is_finite()
             && base >= 0.)
         {
-            return Err("invalid R3 shear, area or pickup demand".into());
+            return Err("invalid R3 shear, area or pickup demand");
         }
         let minimum = if demand > 0. {
             mixing_time_s(g, flow, tau) / dt
@@ -165,8 +164,8 @@ where
             * 3.281
             * BULK_DENSITY_LB_FT3
             * KG_PER_LB;
-        if !(initial.is_finite() && initial >= cut && minimum.is_finite() && minimum > 0.) {
-            return Err("invalid R3 erodible reserve or mixing time".into());
+        if !(initial.is_finite() && minimum.is_finite() && minimum > 0.) {
+            return Err("invalid R3 erodible reserve or mixing time");
         }
         let coeff =
             p.map(|grain| passage(grain.3, self.parameters.settling * settling * area, q, tau));
@@ -179,17 +178,83 @@ where
                 .iter()
                 .all(|&(a, b)| (0.0..=1.).contains(&a) && (0.0..=1.).contains(&b)))
         {
-            return Err("invalid R3 particle composition or settling".into());
+            return Err("invalid R3 particle composition or settling");
         }
         let mix = p.map(|x| x.2 / sum);
         let returns = std::array::from_fn(|k| mix[k] * (1. - local[k]));
         let scale = width * dt * KG_PER_LB;
-        let mut rows = std::array::from_fn(|k| Ledger {
-            opening: loose[k],
-            incoming: incoming[k],
-            ..Ledger::default()
-        });
-        let mut remaining = incoming;
+        let capacity =
+            crate::channel_capacity::TransportCapacity::new(tau, &p.map(|x| x.0), &p.map(|x| x.1));
+        Ok(Some(WetStep {
+            base,
+            demand,
+            minimum,
+            initial,
+            coeff,
+            local,
+            mix,
+            returns,
+            scale,
+            capacity,
+        }))
+    }
+
+    #[cfg(test)]
+    pub(super) fn step(
+        &mut self,
+        bed: &Bed,
+        incoming: [Load; C],
+        g: &Geometry,
+        flow: f32,
+        critical: f64,
+        bare: f64,
+        p: &[(f64, f64, f64, f64); C],
+    ) -> Result<[ExchangeRow; C], Box<dyn Error>> {
+        let hydraulics = self.hydraulics(bed, g, flow, critical, bare, p)?;
+        let mut rows = [ExchangeRow::default(); C];
+        self.exchange(&incoming, hydraulics.as_ref(), &mut rows)?;
+        Ok(rows)
+    }
+
+    pub(super) fn exchange(
+        &mut self,
+        incoming: &[Load; C],
+        hydraulics: Option<&WetStep<C>>,
+        rows: &mut [ExchangeRow; C],
+    ) -> Result<(), Box<dyn Error>> {
+        if !incoming.iter().all(|m| m.valid()) {
+            return Err("invalid channel flow or sediment load".into());
+        }
+        let mut loose = self.loose;
+        let Some(hydraulics) = hydraulics else {
+            // With no throughflow, any load left after water retention settles.
+            for (k, row) in rows.iter_mut().enumerate() {
+                let opening = loose[k];
+                let deposited = incoming[k].stored();
+                let mut closing = opening;
+                closing.add(deposited);
+                row.deposited = deposited;
+                row.closing = closing;
+            }
+            return self.accept(incoming, rows, self.cut_kg);
+        };
+        let mut cut = self.cut_kg;
+        let &WetStep {
+            base,
+            demand,
+            minimum,
+            initial,
+            coeff,
+            local,
+            mix,
+            returns,
+            scale,
+            ref capacity,
+        } = hydraulics;
+        if !(initial >= cut) {
+            return Err("invalid R3 erodible reserve or mixing time".into());
+        }
+        let mut remaining = *incoming;
         for left in (1..=UPDATES).rev() {
             // Divide what is left at each call so subnormal inputs are not
             // rounded to the same half twice.
@@ -203,7 +268,7 @@ where
                 })
             };
             let mut direct = [Load::default(); C];
-            let mut held = [Load::default(); C];
+            let mut held = [Stored::default(); C];
             for k in 0..C {
                 let mut head = each[k];
                 let side = head.side;
@@ -223,8 +288,7 @@ where
                 let released = (before[k] + fresh * returns[k]) / (s + local[k]);
                 (each[k].total() + released + fresh * mix[k]) / scale
             });
-            let cap =
-                crate::channel_capacity::ws18_trncap(tau, &flux, &p.map(|x| x.0), &p.map(|x| x.1));
+            let cap = capacity.for_load(&flux);
             for k in 0..C {
                 let r = &mut rows[k];
                 let new = fresh * mix[k];
@@ -238,7 +302,8 @@ where
                 let released = pool.scale(inv);
                 let pass = local[k] * inv;
                 let (carried, mut retained) = pool.split(pass.min(1.));
-                mobile.add(carried);
+                mobile.stored_hill += carried.stored_hill;
+                mobile.stored_channel += carried.stored_channel;
                 // Capacity rejects join closing storage after this substep.
                 let limit = cap[k] * scale;
                 let fraction = if mobile.total() > limit {
@@ -255,11 +320,15 @@ where
                 retained.add(rejected.stored());
                 dep.add(released.scale(1. - local[k]));
                 dep.add(rejected.stored());
-                if !(limit.is_finite()
-                    && limit >= 0.
-                    && retained.valid()
-                    && sent.valid()
-                    && released.valid())
+                #[expect(
+                    clippy::manual_range_contains,
+                    reason = "Evaluate both bounds without short-circuiting"
+                )]
+                if !((limit <= f64::MAX)
+                    & (limit >= 0.)
+                    & retained.valid()
+                    & sent.valid()
+                    & released.valid())
                 {
                     return Err(format!("invalid R3 exchange in class {}", k + 1).into());
                 }
@@ -271,41 +340,78 @@ where
                 r.deposited.add(dep);
             }
         }
-        self.accept(rows, cut)
+        self.accept(incoming, rows, cut)
     }
 
     // Commit only after both substeps balance by particle class and origin.
-    fn accept(&mut self, rows: [Ledger; C], cut: f64) -> Result<[Ledger; C], Box<dyn Error>> {
+    fn accept(
+        &mut self,
+        incoming: &[Load; C],
+        rows: &[ExchangeRow; C],
+        cut: f64,
+    ) -> Result<(), Box<dyn Error>> {
         for (k, r) in rows.iter().enumerate() {
-            let incoming = r.incoming.stored();
+            let incoming = incoming[k].stored();
             let out = r.outgoing.stored();
             for (a, b) in [
                 (
-                    r.opening.stored_hill + incoming.stored_hill,
+                    self.loose[k].stored_hill + incoming.stored_hill,
                     r.closing.stored_hill + out.stored_hill,
                 ),
                 (
-                    r.opening.stored_channel + incoming.stored_channel + r.fresh,
+                    self.loose[k].stored_channel + incoming.stored_channel + r.fresh,
                     r.closing.stored_channel + out.stored_channel,
                 ),
             ] {
                 // Split, scale, mix and sum both pathways per origin.
-                let roundoff =
-                    (16 * UPDATES) as f64 * (f64::EPSILON * a.max(b)).max(f64::from_bits(1));
-                if !a.is_finite() || !b.is_finite() || (a - b).abs() > roundoff {
+                const SPACINGS: u64 = (16 * UPDATES) as u64;
+                let relative = SPACINGS as f64 * (f64::EPSILON * a.max(b));
+                let delta = (a - b).abs();
+                // Preserve the absolute floor of SPACINGS times the smallest
+                // subnormal. For nonnegative binary64, the first bit patterns
+                // count spacings from zero. This avoids subnormal multiplication
+                // on every balanced zero without flushing tiny loads to zero.
+                if !a.is_finite()
+                    || !b.is_finite()
+                    || (delta > relative && delta.to_bits() > SPACINGS)
+                {
                     return Err(format!("class {} R3 imbalance {a} vs {b} kg", k + 1).into());
                 }
             }
         }
-        self.loose = rows.map(|r| r.closing);
+        self.loose = rows.each_ref().map(|r| r.closing);
         self.cut_kg = cut;
-        Ok(rows)
+        Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{allocate, drive, passage};
+
+    #[test]
+    fn origin_balance_preserves_absolute_and_relative_roundoff_limits() {
+        use super::{ExchangeRow, Inventory, Load, UPDATES};
+        let bound = (16 * UPDATES) as u64;
+        let accepts = |input, output| {
+            let mut stock = Inventory::<1>::default();
+            let mut row = ExchangeRow::default();
+            row.outgoing.hill = output;
+            let incoming = Load {
+                hill: input,
+                ..Default::default()
+            };
+            stock.accept(&[incoming], &[row], 0.).is_ok()
+        };
+        for n in [0, bound - 1, bound, bound + 1] {
+            let tiny = f64::from_bits(n);
+            assert_eq!(accepts(tiny, 0.), n <= bound);
+            assert_eq!(accepts(0., tiny), n <= bound);
+            assert_eq!(accepts(1., f64::from_bits(1_f64.to_bits() + n)), n <= bound);
+        }
+        assert!(!accepts(f64::INFINITY, f64::INFINITY));
+        assert!(!accepts(f64::NAN, 0.));
+    }
 
     #[test]
     fn mixing_limits_turnover_and_returns_are_counted_once() {

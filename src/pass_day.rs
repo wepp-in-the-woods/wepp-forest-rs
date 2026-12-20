@@ -12,11 +12,16 @@ const _: () = assert!(3600 % STEP_SECONDS == 0);
 /// Interval totals. Column zero is water in m³, then five classes in kg.
 pub type Arrivals = [[f64; 6]; INTERVALS];
 
-#[derive(Default)]
-pub struct HillDay {
-    pub intervals: Option<Box<Arrivals>>,
-    pub hourly: Option<Box<[f32; 24]>>,
-    pub sources: Option<Box<ForestSources>>,
+pub type HillDay = HillInflow<Box<Arrivals>, Box<[f32; 24]>, Box<ForestSources>>;
+/// Day-scoped view into the pass window. Only scalar baseflow is adjusted
+/// during admission. All three timing payloads can be shared by reference.
+pub type HillView<'a> = HillInflow<&'a Arrivals, &'a [f32; 24], &'a ForestSources>;
+
+#[derive(Clone, Copy)]
+pub struct HillInflow<I, H, S> {
+    pub intervals: Option<I>,
+    pub hourly: Option<H>,
+    pub sources: Option<S>,
     pub surface: f32,
     pub lateral: f32,
     pub base: f32,
@@ -34,6 +39,26 @@ pub struct ForestSources {
 }
 impl HillDay {
     pub fn decode(record: &Event) -> Result<((i32, u16), Self), Box<dyn Error>> {
+        let arrivals = match record {
+            Event::EventPayload(e) => e.intervals.clone(),
+            Event::NoEvent(_) => None,
+        };
+        Self::with_arrivals(record, arrivals)
+    }
+
+    /// Transfer the interval array into a routing year without copying it.
+    pub fn from_record(mut record: Event) -> Result<((i32, u16), Self), Box<dyn Error>> {
+        let arrivals = match &mut record {
+            Event::EventPayload(e) => e.intervals.take(),
+            Event::NoEvent(_) => None,
+        };
+        Self::with_arrivals(&record, arrivals)
+    }
+
+    fn with_arrivals(
+        record: &Event,
+        arrivals: Option<Box<Arrivals>>,
+    ) -> Result<((i32, u16), Self), Box<dyn Error>> {
         Ok(match record {
             Event::EventPayload(e) => {
                 let concentrations: [f64; 5] =
@@ -41,7 +66,6 @@ impl HillDay {
                 (
                     (e.calendar_year, e.julian_day),
                     Self {
-                        intervals: e.intervals.clone(),
                         hourly: if e.hourly_runoff_volume_m3.is_empty() {
                             None
                         } else {
@@ -63,11 +87,12 @@ impl HillDay {
                         base: e.baseflow_volume_m3 as f32,
                         duration: e.duration_seconds as f32,
                         peak: e.peak_runoff_m3_s as f32,
-                        classes: if let Some(rows) = &e.intervals {
+                        classes: if let Some(rows) = &arrivals {
                             std::array::from_fn(|k| rows.iter().map(|r| r[1 + k]).sum())
                         } else {
                             concentrations.map(|v| v * e.runoff_volume_m3)
                         },
+                        intervals: arrivals,
                     },
                 )
             }
@@ -82,6 +107,25 @@ impl HillDay {
             ),
         })
     }
+}
+
+impl<I, H, S> Default for HillInflow<I, H, S> {
+    fn default() -> Self {
+        Self {
+            intervals: None,
+            hourly: None,
+            sources: None,
+            surface: 0.,
+            lateral: 0.,
+            base: 0.,
+            duration: 0.,
+            peak: 0.,
+            classes: [0.; 5],
+        }
+    }
+}
+
+impl<I, H, S> HillInflow<I, H, S> {
     pub fn slow(&self) -> f32 {
         self.lateral + self.base
     }

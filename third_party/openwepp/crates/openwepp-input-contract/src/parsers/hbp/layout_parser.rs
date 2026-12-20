@@ -272,12 +272,18 @@ fn parse_metadata(
     })
 }
 
+// An untrusted count cannot justify reserving more rows than fit in the
+// remaining input. Still parse in order so an earlier bad field wins.
+fn row_capacity(cursor: &Cursor<'_>, count: usize, min_bytes: usize) -> usize {
+    count.min((cursor.data.len() - cursor.pos) / min_bytes)
+}
+
 fn parse_particle_diameters(
     cursor: &mut Cursor<'_>,
     npart: u16,
 ) -> Result<Vec<f64>, HbpParseError> {
     let particle_count = read_u32(cursor, "metadata")? as usize;
-    let mut particle_diameter_m = Vec::with_capacity(particle_count);
+    let mut particle_diameter_m = Vec::with_capacity(row_capacity(cursor, particle_count, 8));
     for _ in 0..particle_count {
         let diameter_m = read_f64(cursor, "metadata")?;
         if !diameter_m.is_finite() || diameter_m <= 0.0 {
@@ -299,7 +305,7 @@ fn parse_particle_diameters(
 
 fn parse_year_table(cursor: &mut Cursor<'_>) -> Result<Vec<YearEntry>, HbpParseError> {
     let year_count = read_u32(cursor, "year table")?;
-    let mut years = Vec::with_capacity(year_count as usize);
+    let mut years = Vec::with_capacity(row_capacity(cursor, year_count as usize, 15));
     for _ in 0..year_count {
         years.push(YearEntry {
             sim_year_index: read_u32(cursor, "year table")?,
@@ -315,7 +321,8 @@ fn parse_year_table(cursor: &mut Cursor<'_>) -> Result<Vec<YearEntry>, HbpParseE
 
 fn parse_state_registry(cursor: &mut Cursor<'_>) -> Result<(), HbpParseError> {
     let registry_count = read_u32(cursor, "state registry")?;
-    let mut registry_state_ids = Vec::with_capacity(registry_count as usize);
+    let mut registry_state_ids =
+        Vec::with_capacity(row_capacity(cursor, registry_count as usize, 12));
     let mut registry_seen: HashSet<u16> = HashSet::new();
 
     for _ in 0..registry_count {
@@ -393,7 +400,15 @@ fn parse_directory(
 ) -> Result<ParsedDirectory, HbpParseError> {
     let start = cursor.pos;
     let record_count = read_u32(cursor, "day directory")? as usize;
-    let mut entries = Vec::with_capacity(record_count);
+    let mut entries = Vec::with_capacity(row_capacity(
+        cursor,
+        record_count,
+        if schema_major == SUPPORTED_MAJOR_V1 {
+            27
+        } else {
+            29
+        },
+    ));
 
     for _ in 0..record_count {
         entries.push(parse_directory_entry(cursor, schema_major)?);
@@ -518,13 +533,7 @@ fn parse_schema1_layout(
         footer_start,
         metadata.expected_record_count,
     )?;
-    Ok(build_layout(
-        header,
-        metadata,
-        directory,
-        Vec::new(),
-        Vec::new(),
-    ))
+    Ok(build_layout(header, metadata, directory, Vec::new()))
 }
 
 fn validate_schema1_payload_offsets(
@@ -600,19 +609,11 @@ fn parse_schema2_layout(
         metadata.nyear,
         metadata.expected_record_count,
     )?;
-    let raw_payload_blocks = decode_raw_payload_blocks(data, &payload_block_table.blocks)?;
-    validate_schema2_day_slices(
-        &directory.entries,
-        &payload_block_table.blocks,
-        &raw_payload_blocks,
-    )?;
-
     Ok(build_layout(
         header,
         metadata,
         directory,
         payload_block_table.blocks,
-        raw_payload_blocks,
     ))
 }
 
@@ -629,7 +630,7 @@ fn parse_payload_block_table(
         ));
     }
 
-    let mut blocks = Vec::with_capacity(payload_block_count);
+    let mut blocks = Vec::with_capacity(row_capacity(cursor, payload_block_count, 37));
     for block_index in 0..payload_block_count {
         blocks.push(parse_payload_block_entry(cursor, block_index)?);
     }
@@ -852,29 +853,25 @@ fn validate_file_crc(data: &[u8], file_crc_pos: usize, file_crc: u32) -> Result<
     Ok(())
 }
 
-fn decode_raw_payload_blocks(
+pub(super) fn decode_block(
     data: &[u8],
-    payload_blocks: &[PayloadBlockEntry],
-) -> Result<Vec<Vec<u8>>, HbpParseError> {
-    let mut raw_payload_blocks = Vec::with_capacity(payload_blocks.len());
-    for block in payload_blocks {
-        let stored = stored_block_slice(data, block)?;
-        if crc32c(stored) != block.stored_block_crc32c {
-            return Err(format_violation(
-                HbpFormatErrorCode::HbpE012,
-                "schema 2.x stored block crc mismatch",
-            ));
-        }
-        let raw = decode_zlib_block(stored, block.raw_block_length)?;
-        if crc32c(&raw) != block.raw_block_crc32c {
-            return Err(format_violation(
-                HbpFormatErrorCode::HbpE012,
-                "schema 2.x raw block crc mismatch",
-            ));
-        }
-        raw_payload_blocks.push(raw);
+    block: &PayloadBlockEntry,
+) -> Result<Vec<u8>, HbpParseError> {
+    let stored = stored_block_slice(data, block)?;
+    if crc32c(stored) != block.stored_block_crc32c {
+        return Err(format_violation(
+            HbpFormatErrorCode::HbpE012,
+            "schema 2.x stored block crc mismatch",
+        ));
     }
-    Ok(raw_payload_blocks)
+    let raw = decode_zlib_block(stored, block.raw_block_length)?;
+    if crc32c(&raw) != block.raw_block_crc32c {
+        return Err(format_violation(
+            HbpFormatErrorCode::HbpE012,
+            "schema 2.x raw block crc mismatch",
+        ));
+    }
+    Ok(raw)
 }
 
 fn stored_block_slice<'a>(
@@ -894,14 +891,13 @@ fn stored_block_slice<'a>(
     Ok(&data[block.stored_block_offset..stored_end])
 }
 
-fn validate_schema2_day_slices(
+pub(super) fn validate_schema2_day_slices(
     entries: &[DirectoryEntry],
     payload_blocks: &[PayloadBlockEntry],
-    raw_payload_blocks: &[Vec<u8>],
 ) -> Result<(), HbpParseError> {
-    let mut per_block_ranges: Vec<Vec<(u16, usize, usize)>> =
-        vec![Vec::new(); payload_blocks.len()];
-
+    // Check all keys and bounds before coverage to keep diagnostic order.
+    // The directory is strictly ordered and spans every key in the year
+    // table. For 2.x that gives exactly 366 consecutive slots per block.
     for entry in entries {
         let (payload_block_id, day_in_block_index, raw_payload_offset, raw_payload_length) =
             schema2_entry_payload(entry)?;
@@ -911,17 +907,15 @@ fn validate_schema2_day_slices(
             payload_block_id,
             day_in_block_index,
         )?;
-        let raw_end = validate_schema2_raw_range(
-            raw_payload_blocks,
-            payload_block_id,
+        validate_schema2_raw_range(
+            payload_blocks[payload_block_id].raw_block_length,
             raw_payload_offset,
             raw_payload_length,
         )?;
-        per_block_ranges[payload_block_id].push((day_in_block_index, raw_payload_offset, raw_end));
     }
 
-    for (block_id, ranges) in per_block_ranges.iter_mut().enumerate() {
-        validate_schema2_block_ranges(block_id, ranges, payload_blocks, raw_payload_blocks)?;
+    for (block, days) in payload_blocks.iter().zip(entries.chunks(366)) {
+        validate_schema2_raw_coverage(days, block.raw_block_length)?;
     }
     Ok(())
 }
@@ -989,78 +983,42 @@ fn validate_schema2_entry_payload_key(
 }
 
 fn validate_schema2_raw_range(
-    raw_payload_blocks: &[Vec<u8>],
-    payload_block_id: usize,
+    raw_length: usize,
     raw_payload_offset: usize,
     raw_payload_length: usize,
-) -> Result<usize, HbpParseError> {
-    let raw_end = raw_payload_offset
+) -> Result<(), HbpParseError> {
+    if raw_payload_offset
         .checked_add(raw_payload_length)
-        .ok_or_else(|| {
-            format_violation(
-                HbpFormatErrorCode::HbpE011,
-                "schema 2.x day slice exceeds raw block bounds",
-            )
-        })?;
-    if raw_end > raw_payload_blocks[payload_block_id].len() {
+        .is_none_or(|end| end > raw_length)
+    {
         return Err(format_violation(
             HbpFormatErrorCode::HbpE011,
             "schema 2.x day slice exceeds raw block bounds",
         ));
     }
-    Ok(raw_end)
-}
-
-fn validate_schema2_block_ranges(
-    block_id: usize,
-    ranges: &mut [(u16, usize, usize)],
-    payload_blocks: &[PayloadBlockEntry],
-    raw_payload_blocks: &[Vec<u8>],
-) -> Result<(), HbpParseError> {
-    let block = payload_blocks[block_id];
-    if ranges.len() != usize::from(block.block_day_slot_count) {
-        return Err(format_violation(
-            HbpFormatErrorCode::HbpE011,
-            "schema 2.0 payload block must represent 366 day slots",
-        ));
-    }
-
-    ranges.sort_by_key(|row| row.0);
-    validate_schema2_day_slot_sequence(ranges)?;
-    validate_schema2_raw_coverage(ranges, raw_payload_blocks[block_id].len())
-}
-
-fn validate_schema2_day_slot_sequence(ranges: &[(u16, usize, usize)]) -> Result<(), HbpParseError> {
-    for (expected, (day_slot, _, _)) in ranges.iter().enumerate() {
-        if usize::from(*day_slot) != expected {
-            return Err(format_violation(
-                HbpFormatErrorCode::HbpE011,
-                "schema 2.x day slots must terminate at index 365",
-            ));
-        }
-    }
     Ok(())
 }
 
 fn validate_schema2_raw_coverage(
-    ranges: &[(u16, usize, usize)],
+    days: &[DirectoryEntry],
     raw_block_length: usize,
 ) -> Result<(), HbpParseError> {
     let mut previous_end = 0usize;
-    for (_, start, end) in ranges {
-        if *start < previous_end {
+    for entry in days {
+        let (_, _, start, length) = schema2_entry_payload(entry)?;
+        if start < previous_end {
             return Err(format_violation(
                 HbpFormatErrorCode::HbpE011,
                 "schema 2.x day slices overlap in raw block",
             ));
         }
-        if *start > previous_end {
+        if start > previous_end {
             return Err(format_violation(
                 HbpFormatErrorCode::HbpE011,
                 "schema 2.x day slices must cover raw block without gaps",
             ));
         }
-        previous_end = *end;
+        previous_end = start + length; // checked by validate_schema2_raw_range
     }
 
     if previous_end != raw_block_length {
@@ -1077,7 +1035,6 @@ fn build_layout(
     metadata: ParsedMetadata,
     directory: ParsedDirectory,
     payload_blocks: Vec<PayloadBlockEntry>,
-    raw_payload_blocks: Vec<Vec<u8>>,
 ) -> Layout {
     Layout {
         pollutants: metadata.pollutants,
@@ -1096,7 +1053,6 @@ fn build_layout(
         years: metadata.years,
         entries: directory.entries,
         payload_blocks,
-        raw_payload_blocks,
     }
 }
 

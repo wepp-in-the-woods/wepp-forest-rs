@@ -6,6 +6,7 @@ use wepp_forest_rs::runfile::{ExchangeParameters, R3Response};
 
 #[path = "channel_r3.rs"]
 mod r3;
+pub(super) use r3::WetStep;
 // Two sediment exchanges per accepted 600 s MC4 water interval.
 pub(in crate::channel) const UPDATES: usize = 2;
 
@@ -54,13 +55,18 @@ impl Load {
             },
         )
     }
-    fn stored(self) -> Self {
-        Self {
+    fn stored(self) -> Stored {
+        Stored {
             stored_hill: self.hill + self.stored_hill,
             stored_channel: self.channel + self.stored_channel,
-            ..Self::default()
         }
     }
+    // Ordered bounds reject nonfinite values and negatives, including
+    // subnormal negatives. Evaluate independent components together.
+    #[expect(
+        clippy::manual_range_contains,
+        reason = "Evaluate both bounds without short-circuiting"
+    )]
     fn valid(self) -> bool {
         [
             self.hill,
@@ -69,31 +75,88 @@ impl Load {
             self.stored_channel,
         ]
         .iter()
-        .all(|&x| x >= 0. && x.is_finite())
+        .fold(true, |ok, &x| ok & (x >= 0.) & (x <= f64::MAX))
+    }
+}
+
+// Once sediment joins the bed it has exactly two possible origins.
+// First-pass and lateral fractions exist only in moving loads.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub(in crate::channel) struct Stored {
+    stored_hill: f64,
+    stored_channel: f64,
+}
+
+impl Stored {
+    fn total(self) -> f64 {
+        self.stored_hill + self.stored_channel
+    }
+
+    fn add(&mut self, other: Self) {
+        self.stored_hill += other.stored_hill;
+        self.stored_channel += other.stored_channel;
+    }
+
+    fn scale(self, fraction: f64) -> Self {
+        Self {
+            stored_hill: self.stored_hill * fraction,
+            stored_channel: self.stored_channel * fraction,
+        }
+    }
+
+    fn split(self, fraction: f64) -> (Self, Self) {
+        let part = self.scale(fraction);
+        (
+            part,
+            Self {
+                stored_hill: self.stored_hill - part.stored_hill,
+                stored_channel: self.stored_channel - part.stored_channel,
+            },
+        )
+    }
+
+    #[expect(
+        clippy::manual_range_contains,
+        reason = "Evaluate both bounds without short-circuiting"
+    )]
+    fn valid(self) -> bool {
+        [self.stored_hill, self.stored_channel]
+            .iter()
+            .fold(true, |ok, &x| ok & (x >= 0.) & (x <= f64::MAX))
     }
 }
 
 #[derive(Default, Clone, Copy)]
-struct Ledger {
+struct ExchangeRow {
     transfer: Transfer,
-    opening: Load,
+    fresh: f64,
+    released: Stored,
+    deposited: Stored,
+    outgoing: Load,
+    closing: Stored,
+}
+
+#[derive(Default, Clone, Copy)]
+struct Ledger {
+    opening: Stored,
     suspended_start: Load,
     suspended_end: Load,
     local: f64,
     incoming: Load,
     fresh: f64,
-    released: Load,
-    deposited: Load,
+    released: Stored,
+    deposited: Stored,
     outgoing: Load,
-    closing: Load,
+    closing: Stored,
 }
 #[derive(Clone, Default)]
 pub(in crate::channel) struct Inventory<const C: usize = 5>
 where
     [Load; C]: Default,
+    [Stored; C]: Default,
 {
     pub(in crate::channel) trace_pollutants: bool,
-    loose: [Load; C],
+    loose: [Stored; C],
     suspended: [Load; C],
     parameters: ExchangeParameters,
     response: R3Response,
@@ -117,7 +180,7 @@ pub(in crate::channel) struct Split {
 
 pub(in crate::channel) struct History {
     pub(in crate::channel) splits: Vec<Split>,
-    loads: Box<[[Load; 5]; N]>,
+    pub(super) loads: Vec<[Load; 5]>,
     day: [Ledger; 5],
 }
 impl History {
@@ -128,7 +191,7 @@ impl History {
     pub(super) fn new(stock: &Inventory) -> Box<Self> {
         Box::new(Self {
             splits: Vec::new(),
-            loads: Box::new([[Load::default(); 5]; N]),
+            loads: Vec::new(),
             day: stock.loose.map(|opening| Ledger {
                 opening,
                 ..Ledger::default()
@@ -140,6 +203,7 @@ impl History {
 impl<const C: usize> Inventory<C>
 where
     [Load; C]: Default,
+    [Stored; C]: Default,
 {
     pub(in crate::channel) fn new(parameters: ExchangeParameters, response: R3Response) -> Self {
         Self {
@@ -175,28 +239,23 @@ where
 }
 
 impl History {
-    pub(super) fn route(
+    pub(super) fn route<'p>(
         &mut self,
         stock: &mut Inventory,
-        bed: &Bed,
         index: usize,
         local: Mass,
         sides: Mass,
         water_store: f64,
-        parents: &[&Transport],
-        g: &Geometry,
+        parents: impl Iterator<Item = &'p [Load; 5]>,
         q: f32,
-        critical: f64,
-        bare: f64,
-        particles: &[(f64, f64, f64, f64); 5],
-    ) -> Result<ReachSediment, Box<dyn Error>> {
+        hydraulics: Option<&WetStep<5>>,
+    ) -> Result<(ReachSediment, [Load; 5]), Box<dyn Error>> {
         let mut input: [Load; 5] = std::array::from_fn(|k| Load {
             hill: local[k],
             side: sides[k],
             ..Load::default()
         });
-        for parent in parents {
-            let src = &parent.history.as_ref().expect("storage parent").loads[index];
+        for src in parents {
             for (x, y) in input.iter_mut().zip(src) {
                 x.add(*y);
             }
@@ -219,7 +278,8 @@ impl History {
             closing[k] = held;
             moving
         });
-        let rows = stock.step(bed, through, g, q, critical, bare, particles)?;
+        let mut rows = [ExchangeRow::default(); 5];
+        stock.exchange(&through, hydraulics, &mut rows)?;
         if stock.trace_pollutants
             && (0..5).any(|k| {
                 input[k].hill + input[k].stored_hill > 0.
@@ -230,7 +290,7 @@ impl History {
             self.splits.push(Split {
                 step: index,
                 through: fraction,
-                classes: rows.map(|r| r.transfer),
+                classes: rows.each_ref().map(|r| r.transfer),
             });
         }
         stock.suspended = closing;
@@ -250,13 +310,13 @@ impl History {
             d.deposited.add(r.deposited);
             d.outgoing.add(r.outgoing);
             d.closing = r.closing;
-            self.loads[index][k] = r.outgoing;
+
             step.export_by_class_kg[k] = r.outgoing.total();
             step.exchange.det[k] = r.fresh;
             step.exchange.release[k] = r.released.total();
             step.exchange.dep[k] = r.deposited.total();
         }
-        Ok(step)
+        Ok((step, rows.each_ref().map(|r| r.outgoing)))
     }
 }
 
@@ -345,6 +405,61 @@ impl Report {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn moving_and_stored_mass_checks_accept_the_same_finite_range() {
+        for x in [
+            f64::NEG_INFINITY,
+            -1.,
+            -f64::from_bits(1),
+            -0.,
+            0.,
+            f64::from_bits(1),
+            1.,
+            f64::MAX,
+            f64::INFINITY,
+            f64::NAN,
+        ] {
+            let expected = x >= 0. && x.is_finite();
+            for load in [
+                Load {
+                    hill: x,
+                    ..Default::default()
+                },
+                Load {
+                    channel: x,
+                    ..Default::default()
+                },
+                Load {
+                    stored_hill: x,
+                    ..Default::default()
+                },
+                Load {
+                    stored_channel: x,
+                    ..Default::default()
+                },
+            ] {
+                assert_eq!(load.valid(), expected);
+                assert_eq!(load.stored().valid(), expected);
+            }
+        }
+    }
+
+    #[test]
+    fn deposition_counts_lateral_mass_once_and_preserves_both_origins() {
+        let load = Load {
+            side: 1.,
+            hill: 3.,
+            channel: 5.,
+            stored_hill: 7.,
+            stored_channel: 11.,
+        };
+        let bed = load.stored();
+        assert_eq!((bed.stored_hill, bed.stored_channel), (10., 16.));
+        let (released, retained) = bed.split(0.25);
+        assert_eq!((released.stored_hill, released.stored_channel), (2.5, 4.));
+        assert_eq!((retained.stored_hill, retained.stored_channel), (7.5, 12.));
+    }
 
     #[test]
     fn mr14_terminal_snapshot_preserves_origins_and_excludes_empty_classes() {
@@ -492,6 +607,7 @@ mod tests {
         let source = |k, load: Load| {
             let mut h = History::new(&Inventory::default());
             let mut masses = [[0.; 5]; N];
+            h.loads.resize(N, [Load::default(); 5]);
             h.loads[N - 1][k] = load;
             masses[N - 1][k] = load.total();
             Transport {
@@ -569,7 +685,7 @@ mod tests {
                 .is_err()
         );
         assert_eq!(bed.depth_ft, start);
-        assert_eq!(stock.loose, [Load::default(); 5]);
+        assert_eq!(stock.loose, [Stored::default(); 5]);
     }
     #[test]
     fn conservative_front_retains_classes_until_the_water_leaves() {
@@ -593,20 +709,19 @@ mod tests {
                 day = History::new(&stock);
             }
             let local = if i == N - 1 { pulse } else { [0.; 5] };
-            let step = day
+            let hydraulics = stock
+                .hydraulics(&bed, &g, q, 0.0105, 0.03, &particles)
+                .unwrap();
+            let (step, _) = day
                 .route(
                     &mut stock,
-                    &bed,
                     i,
                     local,
                     [0.; 5],
                     water,
-                    &[],
-                    &g,
+                    std::iter::empty(),
                     q,
-                    0.0105,
-                    0.03,
-                    &particles,
+                    hydraulics.as_ref(),
                 )
                 .unwrap();
             for (k, kg) in pulse.into_iter().enumerate() {

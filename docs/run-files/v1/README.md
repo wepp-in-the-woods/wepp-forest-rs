@@ -100,7 +100,12 @@ For continuous runs, pass all selected controls to one invocation. Existing comm
 
 ## Production argument policy
 
-Each scientific setting and output selection belongs to one run-file key. The executable rejects retired flags even when they agree with the file. It reads no model settings from the environment. Use command arguments for commands, file paths and destinations. Prefix a path starting with a dash with `./`. The remaining flags provide help, version, capability discovery, a hillslope stderr trace, worker counts and live batch progress. Standalone diagnostics have their own interfaces.
+Each scientific setting and output selection belongs to one run-file key. The executable rejects retired flags even when they agree with the file. It reads no model settings from the environment. Use command arguments for commands, file paths and destinations. Prefix a path starting with a dash with `./`. The remaining flags provide help, version, capability discovery, a hillslope stderr trace, worker counts, the watershed pass memory target and live batch progress. Standalone diagnostics have their own interfaces.
+
+Watershed launchers can omit the new [pass memory option](watershed.md#pass-memory)
+to use 1,024 MiB. Large jobs that previously used temporary pass files can
+now require a larger target. Surface the suggested retry value to the
+operator. Keep the setting out of TOML and the environment.
 
 See the [migration table](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261218_production_cli/package.md#migration) before updating an existing launcher. The new keys extend v1. Older binaries can reject them.
 

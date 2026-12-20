@@ -1,0 +1,11 @@
+--- a/src/channel_storage.rs
++++ b/src/channel_storage.rs
+@@ -8,7 +8,7 @@
+ mod r3;
+ pub(super) use r3::WetStep;
+ // Two sediment exchanges per accepted 600 s MC4 water interval.
+-pub(in crate::channel) const UPDATES: usize = 2;
++pub(in crate::channel) const UPDATES: usize = 1;
+
+ // Provenance slots distinguish first passage from any number of bed visits.
+ // The 99.1 cold start has no pre-existing material.

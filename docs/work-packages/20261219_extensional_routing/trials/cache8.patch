@@ -1,0 +1,93 @@
+--- a/src/channel_interval.rs
++++ b/src/channel_interval.rs
+@@ -157,8 +157,8 @@
+     day: ReachSediment,
+     steps: Box<Transport>,
+     incoming: Mass,
+-    hydraulics: Vec<(usize, Result<Option<storage::WetStep<5>>, &'static str>)>,
+-    hydraulic_index: usize,
++    hydraulics: Vec<Result<Option<storage::WetStep<5>>, &'static str>>,
++    lookup: [u8; N],
+ }
+
+ impl SedimentDay {
+@@ -188,22 +188,34 @@
+         // Prepare only changes of discharge. Adjacent intervals with the exact
+         // same flow have identical hydraulic coefficients in this reach.
+         let mut hydraulics = Vec::new();
++        let mut lookup = [0u8; N];
+         if let Some(stock) = inventory {
+-            let mut last = None;
+-            let mut changes = Vec::new();
++            const _: () = assert!(N <= u8::MAX as usize);
++            let mut recent = [(0u32, 0u8); 8];
++            let mut count = 0;
++            let mut flows = Vec::new();
+             for (i, pair) in out.windows(2).enumerate() {
+                 let flow = mean(pair[0], pair[1]);
+-                if last != Some(flow) {
+-                    changes.push((i, flow));
+-                    last = Some(flow);
+-                }
+-            }
+-            let prepare =
+-                |(i, flow)| (i, stock.hydraulics(bed, g, flow, critical, bare, particles));
++                let key = flow.to_bits();
++                let found = recent[..count].iter().position(|&(q, _)| q == key);
++                let (slot, pos) = match found {
++                    Some(pos) => (recent[pos].1, pos),
++                    None => {
++                        let slot = flows.len() as u8;
++                        flows.push(flow);
++                        count = (count + 1).min(recent.len());
++                        (slot, count - 1)
++                    }
++                };
++                recent[..=pos].rotate_right(1);
++                recent[0] = (key, slot);
++                lookup[i] = slot;
++            }
++            let prepare = |flow| stock.hydraulics(bed, g, flow, critical, bare, particles);
+             hydraulics = if parallel_coefficients {
+-                changes.into_par_iter().map(prepare).collect()
++                flows.into_par_iter().map(prepare).collect()
+             } else {
+-                changes.into_iter().map(prepare).collect()
++                flows.into_iter().map(prepare).collect()
+             };
+         }
+
+@@ -212,7 +224,7 @@
+             steps,
+             incoming: [0.; 5],
+             hydraulics,
+-            hydraulic_index: 0,
++            lookup,
+         }
+     }
+     fn advance<P: Tributary>(
+@@ -240,7 +252,7 @@
+             steps,
+             incoming,
+             hydraulics,
+-            hydraulic_index,
++            lookup,
+         } = self;
+         for i in range {
+             let hour = i / PER_HOUR;
+@@ -274,14 +286,7 @@
+             // contributions elongate the discharge profile.
+             let lateral = profile_lateral(top, side);
+             let step = if let Some(stock) = inventory.as_deref_mut() {
+-                if hydraulics
+-                    .get(*hydraulic_index + 1)
+-                    .is_some_and(|(start, _)| *start == i)
+-                {
+-                    *hydraulic_index += 1;
+-                }
+-                let prepared = hydraulics[*hydraulic_index]
+-                    .1
++                let prepared = hydraulics[usize::from(lookup[i])]
+                     .as_ref()
+                     .map_err(|e| format!("step {}: {e}", i + 1))?;
+                 let history = steps.history.as_mut().unwrap();

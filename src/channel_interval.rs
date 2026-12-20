@@ -77,6 +77,9 @@ impl<const C: usize> Exchange<C> {
         self.det[k] += change.max(0.);
         self.dep[k] += (-change).max(0.);
     }
+    // Fold the subnormal tolerance floor for the hot single-step caller.
+    // The daily check still scales with the number of parents.
+    #[inline(always)]
     fn check(
         &self,
         k: usize,
@@ -125,30 +128,138 @@ fn mean(a: f32, b: f32) -> f32 {
     0.5 * (a + b)
 }
 
-pub(super) fn route(
-    grid: &WaterGrid,
-    out: &Rates,
-    hills: &[Hill; 3],
-    weights: [Option<&[f64; 24]>; 3],
-    parents: &[&Transport],
-    g: &Geometry,
+#[path = "channel_pipeline.rs"]
+pub(super) mod pipeline;
+
+trait Tributary {
+    fn mass(&self, interval: usize) -> &Mass;
+    fn origins(&self, interval: usize) -> &[storage::Load; 5];
+}
+
+impl Tributary for Transport {
+    fn mass(&self, interval: usize) -> &Mass {
+        &self.load[interval]
+    }
+    fn origins(&self, interval: usize) -> &[storage::Load; 5] {
+        &self.history.as_ref().expect("storage parent").loads[interval]
+    }
+}
+
+struct IntervalInputs<'a> {
+    grid: &'a WaterGrid,
+    out: &'a Rates,
+    hills: [Hill<'a>; 3],
+    weights: [Option<&'a [f64; 24]>; 3],
+    geometry: &'a Geometry,
     critical: f64,
     bare: f64,
-    particles: &[(f64, f64, f64, f64); 5],
-    bed: &mut Bed,
-    mut inventory: Option<&mut Inventory>,
-) -> Result<(ReachSediment, Box<Transport>), Box<dyn Error>> {
-    let mut day = ReachSediment::default();
-    let mut steps = Box::new(Transport {
-        load: [[0.; 5]; N],
-        history: inventory.as_deref().map(storage::History::new),
-        dry: 0.,
-        residual: 0.,
-        local: hills.iter().flat_map(|h| h.classes).sum(),
-    });
-    let mut incoming = [0.; 5];
-    for hour in 0..24 {
-        for i in hour * PER_HOUR..(hour + 1) * PER_HOUR {
+    particles: &'a [(f64, f64, f64, f64); 5],
+}
+
+struct SedimentDay {
+    day: ReachSediment,
+    steps: Box<Transport>,
+    incoming: Mass,
+    hydraulics: Vec<Result<Option<storage::WetStep<5>>, &'static str>>,
+    lookup: [u8; N],
+}
+
+impl SedimentDay {
+    fn new(
+        inputs: &IntervalInputs,
+        bed: &Bed,
+        inventory: Option<&Inventory>,
+        parallel_coefficients: bool,
+    ) -> Self {
+        let IntervalInputs {
+            out,
+            hills,
+            geometry: g,
+            critical,
+            bare,
+            particles,
+            ..
+        } = inputs;
+        let (critical, bare) = (*critical, *bare);
+        let steps = Box::new(Transport {
+            load: [[0.; 5]; N],
+            history: inventory.map(storage::History::new),
+            dry: 0.,
+            residual: 0.,
+            local: hills.iter().flat_map(|h| h.classes).sum(),
+        });
+        // All hydraulic inputs except flow are fixed for this reach-day.
+        // Reuse exact repeats, including short oscillations. Keep coefficients
+        // in first-use order so eviction only causes a fresh calculation.
+        let mut hydraulics = Vec::new();
+        let mut lookup = [0u8; N];
+        if let Some(stock) = inventory {
+            const _: () = assert!(N <= u8::MAX as usize);
+            let mut recent = [(0u32, 0u8); 8];
+            let mut count = 0;
+            let mut flows = Vec::new();
+            for (i, pair) in out.windows(2).enumerate() {
+                let flow = mean(pair[0], pair[1]);
+                let key = flow.to_bits();
+                let found = recent[..count].iter().position(|&(q, _)| q == key);
+                let (slot, pos) = match found {
+                    Some(pos) => (recent[pos].1, pos),
+                    None => {
+                        let slot = flows.len() as u8;
+                        flows.push(flow);
+                        count = (count + 1).min(recent.len());
+                        (slot, count - 1)
+                    }
+                };
+                recent[..=pos].rotate_right(1);
+                recent[0] = (key, slot);
+                lookup[i] = slot;
+            }
+            let prepare = |flow| stock.hydraulics(bed, g, flow, critical, bare, particles);
+            hydraulics = if parallel_coefficients {
+                flows.into_par_iter().map(prepare).collect()
+            } else {
+                flows.into_iter().map(prepare).collect()
+            };
+        }
+
+        Self {
+            day: ReachSediment::default(),
+            steps,
+            incoming: [0.; 5],
+            hydraulics,
+            lookup,
+        }
+    }
+    fn advance<P: Tributary>(
+        &mut self,
+        range: std::ops::Range<usize>,
+        inputs: &IntervalInputs,
+        parents: &[&P],
+        bed: &mut Bed,
+        mut inventory: Option<&mut Inventory>,
+        mut publish: impl FnMut(Mass, [storage::Load; 5]),
+    ) -> Result<(), Box<dyn Error>> {
+        let IntervalInputs {
+            grid,
+            out,
+            hills,
+            weights,
+            geometry: g,
+            critical,
+            bare,
+            particles,
+        } = inputs;
+        let (critical, bare) = (*critical, *bare);
+        let Self {
+            day,
+            steps,
+            incoming,
+            hydraulics,
+            lookup,
+        } = self;
+        for i in range {
+            let hour = i / PER_HOUR;
             let local: [Mass; 3] = std::array::from_fn(|slot| {
                 if let Some(rows) = &hills[slot].intervals {
                     return std::array::from_fn(|k| rows[i][1 + k]);
@@ -160,7 +271,7 @@ pub(super) fn route(
             let sides = std::array::from_fn(|k| local[0][k] + local[1][k]);
             let mut head = local[2];
             for parent in parents {
-                for (v, x) in head.iter_mut().zip(parent.load[i]) {
+                for (v, x) in head.iter_mut().zip(*parent.mass(i)) {
                     *v += x;
                 }
             }
@@ -179,24 +290,25 @@ pub(super) fn route(
             // contributions elongate the discharge profile.
             let lateral = profile_lateral(top, side);
             let step = if let Some(stock) = inventory.as_deref_mut() {
+                let prepared = hydraulics[usize::from(lookup[i])]
+                    .as_ref()
+                    .map_err(|e| format!("step {}: {e}", i + 1))?;
                 let history = steps.history.as_mut().unwrap();
                 let local = std::array::from_fn(|k| local[2][k] + sides[k]);
-                history
+                let (step, origins) = history
                     .route(
                         stock,
-                        bed,
                         i,
                         local,
                         sides,
                         grid.storage[i],
-                        parents,
-                        g,
+                        parents.iter().map(|p| p.origins(i)),
                         q,
-                        critical,
-                        bare,
-                        particles,
+                        prepared.as_ref(),
                     )
-                    .map_err(|e| format!("step {}: {e}", i + 1))?
+                    .map_err(|e| format!("step {}: {e}", i + 1))?;
+                publish(step.export_by_class_kg, origins);
+                step
             } else if q > 0. {
                 sediment_step(
                     g,
@@ -244,31 +356,82 @@ pub(super) fn route(
                 day.exchange.dep[k] += step.exchange.dep[k];
             }
         }
+        Ok(())
     }
-    for k in 0..5 {
-        let local = hills.iter().map(|h| h.classes[k]).sum::<f64>();
-        let expected = local
-            + parents
-                .iter()
-                .flat_map(|p| p.load.iter())
-                .map(|v| v[k])
-                .sum::<f64>();
-        let error = day.exchange.check(
-            k,
-            expected,
-            day.export_by_class_kg[k],
-            N * (1 + parents.len()),
-        )?;
-        steps.residual = steps
-            .residual
-            .max(error)
-            .max((expected - incoming[k]).abs());
+    fn finish(
+        self,
+        hills: &[Hill; 3],
+        parents: &[&Transport],
+    ) -> Result<(ReachSediment, Box<Transport>), Box<dyn Error>> {
+        let Self {
+            mut day,
+            mut steps,
+            incoming,
+            ..
+        } = self;
+        for k in 0..5 {
+            let local = hills.iter().map(|h| h.classes[k]).sum::<f64>();
+            let expected = local
+                + parents
+                    .iter()
+                    .flat_map(|p| p.load.iter())
+                    .map(|v| v[k])
+                    .sum::<f64>();
+            let error = day.exchange.check(
+                k,
+                expected,
+                day.export_by_class_kg[k],
+                N * (1 + parents.len()),
+            )?;
+            steps.residual = steps
+                .residual
+                .max(error)
+                .max((expected - incoming[k]).abs());
+        }
+        day.downstream_mass_kg = day.export_by_class_kg;
+        day.export_kg = day.export_by_class_kg.iter().sum();
+        day.detached_kg = day.exchange.det.iter().sum();
+        day.deposited_kg = day.exchange.dep.iter().sum();
+        Ok((day, steps))
     }
-    day.downstream_mass_kg = day.export_by_class_kg;
-    day.export_kg = day.export_by_class_kg.iter().sum();
-    day.detached_kg = day.exchange.det.iter().sum();
-    day.deposited_kg = day.exchange.dep.iter().sum();
-    Ok((day, steps))
+}
+
+pub(super) fn route(
+    grid: &WaterGrid,
+    out: &Rates,
+    hills: &[Hill; 3],
+    weights: [Option<&[f64; 24]>; 3],
+    parents: &[&Transport],
+    g: &Geometry,
+    critical: f64,
+    bare: f64,
+    particles: &[(f64, f64, f64, f64); 5],
+    bed: &mut Bed,
+    inventory: Option<&mut Inventory>,
+) -> Result<(ReachSediment, Box<Transport>), Box<dyn Error>> {
+    let inputs = IntervalInputs {
+        grid,
+        out,
+        hills: *hills,
+        weights,
+        geometry: g,
+        critical,
+        bare,
+        particles,
+    };
+    let mut state = SedimentDay::new(&inputs, bed, inventory.as_deref(), true);
+    let mut origins = if inventory.is_some() {
+        Vec::with_capacity(N)
+    } else {
+        Vec::new()
+    };
+    state.advance(0..N, &inputs, parents, bed, inventory, |_, row| {
+        origins.push(row)
+    })?;
+    if let Some(history) = &mut state.steps.history {
+        history.loads = origins;
+    }
+    state.finish(hills, parents)
 }
 
 #[derive(Default)]
@@ -470,6 +633,41 @@ mod tests {
     }
 
     #[test]
+    fn hydraulic_slots_keep_exact_flows_across_reuse_and_eviction() {
+        let (g, particles) = super::super::tests::matched_water_fixture();
+        let mut out = [0.; N + 1];
+        // Return to 1 after 2, then distinguish its next representable neighbor.
+        out[..7].copy_from_slice(&[0., 2., 2., 0., 0., 2_f32.next_up(), 0.]);
+        for i in 0..10 {
+            out[7 + 2 * i] = (i + 3) as f32 * 2.;
+        }
+        out[27] = 2.;
+        let inputs = IntervalInputs {
+            grid: &WaterGrid::default(),
+            out: &out,
+            hills: Default::default(),
+            weights: [None; 3],
+            geometry: &g,
+            critical: 0.0105,
+            bare: 0.03,
+            particles: &particles,
+        };
+        let bed = Bed::new(900., 0.0001, 1e-6, 2.3);
+        for parallel in [false, true] {
+            let day = SedimentDay::new(&inputs, &bed, Some(&Inventory::default()), parallel);
+            assert_eq!(&day.lookup[..6], &[0, 1, 0, 2, 3, 3]);
+            assert_ne!(day.lookup[26], day.lookup[0]);
+            let mut seen = vec![None; day.hydraulics.len()];
+            for (pair, slot) in out.windows(2).zip(day.lookup) {
+                let flow = mean(pair[0], pair[1]);
+                let i = usize::from(slot);
+                assert_eq!(*seen[i].get_or_insert(flow.to_bits()), flow.to_bits());
+                assert_eq!(day.hydraulics[i].as_ref().unwrap().is_some(), flow > 0.);
+            }
+        }
+    }
+
+    #[test]
     fn near_uniform_flow_preserves_the_distributed_load() {
         // A binary fraction keeps each adjacent f32 ratio exact.
         let side = 1. / 131072.;
@@ -598,6 +796,7 @@ mod tests {
                 let mut series = Vec::new();
                 for d in 0..=1 {
                     let mut hills: [Hill; 3] = Default::default();
+                    let mut arrivals = [None, None, None];
                     for (i, k, kg, slot) in [
                         (start, a, 1., 2),
                         (start + 2, b, 2., 0),
@@ -606,10 +805,13 @@ mod tests {
                         if i / N == d {
                             let h = &mut hills[slot];
                             h.classes[k] = kg;
-                            let r = h.intervals.get_or_insert_with(|| Box::new([[0.; 6]; N]));
+                            let r = arrivals[slot].get_or_insert_with(|| Box::new([[0.; 6]; N]));
                             r[i % N][0] = 1.;
                             r[i % N][1 + k] = kg;
                         }
+                    }
+                    for (hill, rows) in hills.iter_mut().zip(&arrivals) {
+                        hill.intervals = rows.as_deref();
                     }
                     let (_, steps) = run(&grid, &out, &hills, [None; 3], &[]);
                     series.extend(steps.load);
@@ -668,7 +870,7 @@ mod tests {
                 let volume = rows.iter().map(|r| r[0]).sum::<f64>();
                 if volume > 0. {
                     hills[2].classes = std::array::from_fn(|k| rows.iter().map(|r| r[1 + k]).sum());
-                    hills[2].intervals = Some(rows);
+                    hills[2].intervals = Some(&rows);
                     hills[2].surface = volume as f32;
                 }
                 let (out, _, delta) = reach.route(g, &hills, 0., 0.).unwrap();
