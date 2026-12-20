@@ -31,9 +31,17 @@ the rebuilt production executable and generated-output evidence in stage 04.
 - [x] 2026-12-19 — 04b. Exercise an actual two-year batch followed by a failed refill. Restore the passes and verify retry at one and 16 workers.
 - [x] 2026-12-19 — 04c. [Compare complete reports](../../routed-trials.md) for the 46-year nominal network and both large decks. Check Parquet and text after late I/O failure.
 - [x] 2026-12-19 — 04d. Run the independent 30-year Mallorca deck in alternating order on local storage and NFS. Repeat with separate cores.
-- [ ] 04e. Qualify native Windows, cold storage, constrained local hosts and a representative openWEPP worker. Measure total process and container headroom before rollout.
+- [x] 2026-12-19 — 04e. [Compare native Windows](../../windows.md) on local NTFS. Record nominal timings, process memory, report parity and the operator's timing decision.
+- [ ] 04f. Qualify cold storage, constrained local hosts and a representative openWEPP worker. Measure total process and container headroom before rollout.
 
 ## Surprises and discoveries
+
+On Windows the default reached report staging about 0.9 s sooner and
+finished 1.175 s later by median on 1,000 hills. Both budgets retained
+all three compressed years. The old Windows control already differs from
+Linux in low-order sediment values. Compare each candidate to a native
+control. Use a shared read handle to inspect the staged file size because
+NTFS directory listings sometimes reported zero during writes.
 
 Both large cases completed at 4 GiB, but process RSS exceeded that
 target. The ten-year case peaked at 4.95 GiB. In the 30-year Mallorca
@@ -77,6 +85,11 @@ arrays alone require about 659 MiB. Idle prefetch capacity must be available
 to the current date. The old 50,000-hill test used daily passes.
 
 ## Decision log
+
+On 19 December the operator accepted the 4.8% median Windows slowdown
+on the nominal fixture under the [timing rule](../../review.md#decisions-for-qualification).
+Keep the default, record the memory reduction and defer additional
+profiling. The decision covers this comparison only.
 
 Retain synchronous batches and one decoded year after the [connected
 trials](../../routed-trials.md). Exact outputs and the absence of a
@@ -310,6 +323,14 @@ contract fails. The saved control remains available for comparison.
 
 ## Outcomes and retrospective
 
+The [Windows series](../../windows.md) matched the native control in all
+ten nominal runs. Median peak working set fell from 493.8 to 171.8 MiB.
+The 5,000-hill case separates the two budgets. A sharing violation after
+two years at 512 MiB identified hill 1 and year 3 without publishing any
+reports. The unlocked retry and locked 1,024 MiB run matched all control
+artifacts. Both took longer than the control in a single series. Larger
+Windows workloads need separate paired trials for performance claims.
+
 The [connected trials](../../routed-trials.md) matched the control at
 each tested size, including 37,451,260 channel-days in the private
 ten-year case and 21,900,000 in the synthetic extreme case. Both kinds
@@ -380,3 +401,6 @@ the connected routing checks for stage 04.
 Revision, 19 December 2026. Retain report hashes, paired measurements and
 late failure evidence. Separate completed Forest trials from outstanding
 platform and operator qualification.
+
+Revision, 19 December 2026. Record native Windows evidence and the
+operator's disposition. Keep cold storage and worker sizing open.

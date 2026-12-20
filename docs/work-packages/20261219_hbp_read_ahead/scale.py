@@ -62,7 +62,7 @@ def stage(project, hills, binary):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
-    parser.add_argument("hills", type=int, choices=(1000, 50000))
+    parser.add_argument("hills", type=int, choices=(1000, 5000, 50000))
     parser.add_argument("--binary", type=Path, default=ROOT / "target/release/wepp-forest-rs")
     args = parser.parse_args()
     stage(args.project.resolve(), args.hills, args.binary.resolve())

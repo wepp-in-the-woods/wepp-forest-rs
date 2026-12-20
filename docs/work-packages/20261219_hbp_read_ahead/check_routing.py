@@ -11,6 +11,7 @@ import pyarrow.parquet as pq
 # Hills, reaches, first calendar year, year count. Each deck selects its outlet.
 CASES = {
     "nominal": (1000, 400, 1, 3),
+    "wide": (5000, 2000, 1, 3),
     "long": (1000, 400, 1980, 46),
     "mallorca": (58, 23, 1, 30),
     "local": (24218, 10255, 2001, 10),

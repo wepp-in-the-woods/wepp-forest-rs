@@ -1,0 +1,15 @@
+deck,round,mode,staged_s,wall_s,peak_working_set_bytes,exit
+nominal,1,control,4.396,24.724,517730304,0
+nominal,1,floor,3.520,26.359,178298880,0
+nominal,1,default,3.496,25.899,180166656,0
+nominal,2,default,3.426,25.890,180408320,0
+nominal,2,floor,3.417,26.562,180932608,0
+nominal,2,control,4.570,24.818,518094848,0
+nominal,3,control,4.306,24.263,517820416,0
+nominal,3,floor,3.532,25.673,179834880,0
+nominal,3,default,3.509,25.946,178601984,0
+nominal,4,explicit,3.434,25.806,179912704,0
+wide,1,control,32.805,135.808,736280576,0
+wide,1,floor,14.886,157.845,530399232,1
+wide,2,floor,14.945,228.806,580079616,0
+wide,2,explicit,14.730,264.097,787222528,0

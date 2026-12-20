@@ -24,7 +24,7 @@ diagnostics for all five cases, including full routing on 24,218 and
 The 30-year Mallorca deck matched in all 36 local and NFS runs.
 
 **Next action** — Retain synchronous batches and the 1,024 MiB default.
-Measure Windows, cold storage and target worker headroom before rollout.
+Measure cold storage and target worker headroom before rollout.
 The larger cases used 4 GiB explicitly. Keep launcher policy separate.
 
 ## Why this work
@@ -105,11 +105,14 @@ original control or supply hill count, first year and year count.
 | Extreme, 50,000 hills and 20,000 channels | Heterogeneous multi-year 2.2 inputs, synchronized wet dates, dry years and distinct reach depths | Early rejection at an insufficient budget, exact outputs at a sufficient budget and measured peak RSS |
 | Failure and recovery | Truncated or changed input, bad checksum, slow reader, cancellation, 511/512/513 MiB, a larger late year and retry | Deterministic errors, clean shutdown, preserved prior outputs and no pass scratch |
 
-Include a native Windows local-disk comparison on a multi-year nominal
-deck. At `wepppy-win-bootstrap` revision `7922280`, the Windows release
-uses Fortran binaries. When the Rust runner is bundled, verify that the
-launcher inherits its 1,024 MiB default. Record resident years and peak
-working set alongside elapsed time before claiming a Windows speedup.
+The [native Windows study](windows.md) compared 512 MiB, omission and
+explicit 1,024 MiB on a three-year nominal deck and exercised a refill
+on 5,000 hills. The operator accepted a 4.8% median nominal slowdown
+with 65% lower peak working set. The [5,000-hill series](windows.md#refill-and-recovery)
+showed a larger timing gap in single runs. At `wepppy-win-bootstrap`
+revision `7922280`, the Windows release uses Fortran binaries. When
+the Rust runner is bundled, verify that the launcher inherits its
+1,024 MiB default.
 
 Run manual storage trials with constrained RAM on local disk, ample RAM on
 slow storage, and NFS for both inputs and outputs. Include a representative
