@@ -226,11 +226,13 @@ impl SedimentDay {
             };
         }
 
-        let threshold_kg = inventory
+        let track_local = inventory
             .and_then(|s| s.sources.as_ref())
-            .map_or(0., |s| s.threshold_kg);
+            .map_or([false; 3], |s| {
+                hills.map(|h| attribution::track_event(&h.classes, s.threshold_kg))
+            });
         Self {
-            track_local: hills.map(|h| attribution::track_event(&h.classes, threshold_kg)),
+            track_local,
             day: ReachSediment::default(),
             steps,
             incoming: [0.; 5],
@@ -458,29 +460,42 @@ pub(super) fn route(
         .as_ref()
         .and_then(|s| s.sources.as_ref())
         .map_or(0, |s| s.consumers);
-    let mut inventory = inventory;
-    for block in 0..attribution::BLOCKS {
-        let source_parents = parents
-            .iter()
-            .filter_map(|p| {
-                p.sources[block]
-                    .as_ref()
-                    .map(attribution::Published::consume)
-            })
-            .collect::<Vec<_>>();
-        let mut source_out = attribution::Series::default();
-        let start = block * attribution::WIDTH;
+    if inventory.as_ref().is_none_or(|i| i.sources.is_none()) {
         state.advance(
-            start..start + attribution::WIDTH,
+            0..N,
             &inputs,
             parents,
             bed,
-            inventory.as_deref_mut(),
-            &source_parents,
-            &mut source_out,
+            inventory,
+            &[],
+            &mut attribution::Series::default(),
             |_, row| origins.push(row),
         )?;
-        state.steps.sources[block] = source_out.publish(consumers);
+    } else {
+        let mut inventory = inventory;
+        for block in 0..attribution::BLOCKS {
+            let source_parents = parents
+                .iter()
+                .filter_map(|p| {
+                    p.sources[block]
+                        .as_ref()
+                        .map(attribution::Published::consume)
+                })
+                .collect::<Vec<_>>();
+            let mut source_out = attribution::Series::default();
+            let start = block * attribution::WIDTH;
+            state.advance(
+                start..start + attribution::WIDTH,
+                &inputs,
+                parents,
+                bed,
+                inventory.as_deref_mut(),
+                &source_parents,
+                &mut source_out,
+                |_, row| origins.push(row),
+            )?;
+            state.steps.sources[block] = source_out.publish(consumers);
+        }
     }
     if let Some(history) = &mut state.steps.history {
         history.loads = origins;

@@ -4,7 +4,7 @@ Native watershed output contract following 1.3.1. Watershed sediment routing own
 
 ## Publication
 
-A completed watershed Parquet run publishes two additional files under `output/interchange/` through the existing dataset writer and manifest. Produce them by default with ordinary passes and with pollutant-configured passes. Use the run's resolved sediment mode, pass layout and routing clock. Standalone hillslope runs lack the downstream network required for either report. Text output keeps its existing contract.
+A completed watershed Parquet run publishes the daily channel sediment file under `output/interchange/`. The annual hillslope source file requires the boolean `[routing].trace_hillslope_sediment = true`. With the default `false`, skip individual hillslope source stocks, transfer calculations, annual accumulation and the annual file. These rules apply to ordinary and pollutant-configured passes. Use the run's resolved sediment mode, pass layout and routing clock. Standalone hillslope runs lack the downstream network required for either report. Text output keeps its existing contract.
 
 Use Parquet `schema_version = "1"`, field units, calendar `year` and one-based `julian` as Int16, WEPP network element `wepp_id` as Int32, and Float64 measurements. Use dry kg for masses and dimensionless ratios. Include zero-activity rows. The two contracts below identify all nullable fields.
 
@@ -39,7 +39,7 @@ Only ratios with a zero denominator are null. With a positive denominator and ze
 
 ### Event tracking threshold
 
-Set `[routing].hillslope_event_threshold_kg` in dry kg per hillslope per simulated day. Sum the five particle classes exported at the hill foot before routing. Tag new arrivals when that total is **at least** the threshold. The default `0` selects exact source tracking. Require a finite, nonnegative value. Apply this test once to the source event, before its mass is distributed in time. Material already tagged can deposit, remobilize and contribute to delivery in any later year. Physical sediment and pollutant routing use the complete input.
+Set `[routing].hillslope_event_threshold_kg` in dry kg per hillslope per simulated day. Sum the five particle classes exported at the hill foot before routing. Tag new arrivals when that total is **at least** the threshold. The default threshold `0` selects exact tracking when source tracing is enabled. A threshold alone does not enable tracing. Require a finite, nonnegative value. Apply this test once to the source event, before its mass is distributed in time. Material already tagged can deposit, remobilize and contribute to delivery in any later year. Physical sediment and pollutant routing use the complete input.
 
 A positive threshold makes the reported annual delivery and both ratios lower-bound estimates for the hill. Both LOSS denominators cover all events. The annual Parquet schema records the resolved `hillslope_event_threshold_kg` in its file metadata. Native files predating this parameter used exact tracking.
 

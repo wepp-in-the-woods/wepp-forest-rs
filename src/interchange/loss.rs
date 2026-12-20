@@ -205,7 +205,7 @@ table! { typed HillDelivery, "sediment_delivery.hill.parquet",
 }
 
 struct Tables {
-    delivery: Table<HillDelivery>,
+    delivery: Option<Table<HillDelivery>>,
     hills: Reports<Hill>,
     channels: Reports<Channel>,
     outlet: Reports<Outlet>,
@@ -231,7 +231,7 @@ impl WatershedLoss {
         hill_m2: Vec<f32>,
         channel_m2: Vec<f32>,
         composition: [ErosionParticleClass; 5],
-        threshold_kg: f64,
+        threshold_kg: Option<f64>,
     ) -> Result<Self> {
         if years <= 0 || !channel_m2.last().is_some_and(|a| *a > 0.) {
             return Err("LOSS requires simulation years and a positive outlet area".into());
@@ -240,10 +240,14 @@ impl WatershedLoss {
             annual: Period::new(hill_m2.len(), channel_m2.len()),
             total: Period::new(hill_m2.len(), channel_m2.len()),
             tables: Tables {
-                delivery: Table::with_metadata(
-                    dataset,
-                    &[("hillslope_event_threshold_kg", &threshold_kg.to_string())],
-                )?,
+                delivery: threshold_kg
+                    .map(|kg| {
+                        Table::with_metadata(
+                            dataset,
+                            &[("hillslope_event_threshold_kg", &kg.to_string())],
+                        )
+                    })
+                    .transpose()?,
                 hills: Reports::new(dataset, years)?,
                 channels: Reports::new(dataset, years)?,
                 outlet: Reports::new(dataset, years)?,
@@ -269,8 +273,13 @@ impl WatershedLoss {
     }
 
     pub fn hill_delivery(&mut self, year: i16, kg: &[f64]) -> Result<()> {
+        let table = self
+            .tables
+            .delivery
+            .as_mut()
+            .expect("requested hillslope trace");
         for (i, (h, &delivered)) in self.annual.hills.iter().zip(kg).enumerate() {
-            self.tables.delivery.push(HillDelivery {
+            table.push(HillDelivery {
                 year,
                 wepp_id: (i + 1).try_into()?,
                 gross_detachment_kg: h.detached,
@@ -329,7 +338,9 @@ impl WatershedLoss {
         }
         self.tables
             .write(&self.total, None, f64::from(self.years))?;
-        self.tables.delivery.finish()?;
+        if let Some(delivery) = self.tables.delivery {
+            delivery.finish()?;
+        }
         self.tables.hills.finish()?;
         self.tables.channels.finish()?;
         self.tables.outlet.finish()?;
@@ -525,7 +536,7 @@ mod tests {
             frorg: 0.,
         };
         let mut loss =
-            WatershedLoss::new(&dataset, 3, vec![1000.], vec![1100.], [particle; 5], 0.)?;
+            WatershedLoss::new(&dataset, 3, vec![1000.], vec![1100.], [particle; 5], None)?;
         let limit = CLASS_REPORT_LIMIT_KG;
         for (year, mass) in [(1, limit.next_down()), (2, limit), (3, limit.next_up())] {
             loss.annual.channels[0] = ChannelTotals {

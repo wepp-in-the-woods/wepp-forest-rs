@@ -1344,6 +1344,9 @@ fn pollutant_confluence_preserves_sources_and_carriers() {
     let control = fs::read_to_string(dir.join("p1.run.toml")).unwrap();
     let previous = fs::read(dir.join("passes/H1.hbp")).unwrap();
     run(dir, &["watershed", "parquet.toml", "baseline"]);
+    let reports = dir.join("baseline/interchange");
+    assert!(reports.join("sediment.channel.daily.parquet").is_file());
+    assert!(!reports.join("sediment_delivery.hill.parquet").exists());
     // Each tracer follows just one tributary. Their sum must follow all
     // hillslope sediment through repeated bed visits at the confluence.
     for i in 1..=3 {
@@ -1422,7 +1425,8 @@ fn pollutant_confluence_preserves_sources_and_carriers() {
     let original = fs::read_to_string(dir.join("parquet.toml")).unwrap();
     fs::write(
         dir.join("parquet.toml"),
-        original.replace("passes/", "input/") + "\n[routing]\nhillslope_event_threshold_kg=0\n",
+        original.replace("passes/", "input/")
+            + "\n[routing]\ntrace_hillslope_sediment=true\nhillslope_event_threshold_kg=0\n",
     )
     .unwrap();
     run(
@@ -1446,10 +1450,25 @@ fn pollutant_confluence_preserves_sources_and_carriers() {
             "{name}"
         );
     }
+    fs::write(
+        dir.join("trace-off.toml"),
+        original.replace("passes/", "input/")
+            + "\n[routing]\ntrace_hillslope_sediment=false\nhillslope_event_threshold_kg=10\n",
+    )
+    .unwrap();
+    run(
+        dir,
+        &["watershed", "trace-off.toml", "trace-off", "--threads", "1"],
+    );
+    assert!(
+        !dir.join("trace-off/interchange/sediment_delivery.hill.parquet")
+            .exists()
+    );
     // A reporting cutoff can suppress all hill tags without changing chemistry.
     fs::write(
         dir.join("cutoff.toml"),
-        original.replace("passes/", "input/") + "\n[routing]\nhillslope_event_threshold_kg=1e20\n",
+        original.replace("passes/", "input/")
+            + "\n[routing]\ntrace_hillslope_sediment=true\nhillslope_event_threshold_kg=1e20\n",
     )
     .unwrap();
     run(
@@ -1462,6 +1481,11 @@ fn pollutant_confluence_preserves_sources_and_carriers() {
         "sediment.channel.daily.parquet",
     ] {
         let path = Path::new("interchange").join(name);
+        assert!(
+            fs::read(dir.join("trace-off").join(&path)).unwrap()
+                == fs::read(dir.join("output").join(&path)).unwrap(),
+            "{name}"
+        );
         assert_eq!(
             fs::read(dir.join("filtered").join(&path)).unwrap(),
             fs::read(dir.join("output").join(path)).unwrap(),
@@ -1624,7 +1648,7 @@ fn daily_and_runoff_sediment_reports_cover_unselected_reaches() {
     for mode in ["daily", "runoff"] {
         fs::write(
             dir.join("mode.toml"),
-            format!("{base}\n[routing]\nsediment_mode='{mode}'\nhillslope_event_threshold_kg=0\n"),
+            format!("{base}\n[routing]\nsediment_mode='{mode}'\ntrace_hillslope_sediment=true\nhillslope_event_threshold_kg=0\n"),
         )
         .unwrap();
         run(dir, &["watershed", "mode.toml", mode, "--threads", "3"]);
@@ -1675,7 +1699,7 @@ fn daily_and_runoff_sediment_reports_cover_unselected_reaches() {
         fs::write(
             dir.join("filtered.toml"),
             format!(
-                "{base}\n[routing]\nsediment_mode='{mode}'\nhillslope_event_threshold_kg=1e20\n"
+                "{base}\n[routing]\nsediment_mode='{mode}'\ntrace_hillslope_sediment=true\nhillslope_event_threshold_kg=1e20\n"
             ),
         )
         .unwrap();

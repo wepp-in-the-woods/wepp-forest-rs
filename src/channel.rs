@@ -1123,6 +1123,7 @@ pub fn run(
     let mode = run.routing.sediment_mode;
     let sampling = run.routing.source_sampling;
     let parquet = run.outputs.format == runfile::Format::Parquet;
+    let trace_hills = parquet && run.routing.trace_hillslope_sediment;
     let reports = &run.outputs.channel_sediment;
     let dir = deck.parent().unwrap_or(Path::new("."));
     let network = super::pass_boundary::Network::open(deck, i)?;
@@ -1281,6 +1282,7 @@ pub fn run(
             f64::from(g.width) * 3.281,
         );
         bed.trace = run.outputs.trace.sediment;
+        bed.trace_daily_sources = trace_hills && mode == SedimentMode::Daily;
         let hills = [row.nhleft, row.nhrght, row.nhtop];
         let parents = [row.nctop, row.ncleft, row.ncrght]
             .into_iter()
@@ -1314,7 +1316,7 @@ pub fn run(
             loose: exchange.map(|params| {
                 let mut inventory = interval::Inventory::new(params, response);
                 inventory.trace_pollutants = panel_size != 0;
-                if parquet {
+                if trace_hills {
                     inventory.track_sources(
                         hills,
                         index + 1 == topology.rows.len(),
@@ -1344,7 +1346,7 @@ pub fn run(
             passes.areas.clone(),
             channels.iter().map(|c| c.area).collect(),
             mode,
-            run.routing.hillslope_event_threshold_kg,
+            trace_hills.then_some(run.routing.hillslope_event_threshold_kg),
             &channels.last().ok_or("missing outlet")?.water,
         )?)
     } else {
@@ -1386,8 +1388,12 @@ pub fn run(
         .map(|_| OnceLock::new())
         .collect::<Vec<_>>();
     let mut weather = wepp_forest_rs::continuous::channel_water::WeatherMemory::default();
-    let mut delivery = vec![0.; topology.nhill];
-    let mut daily_weights = if parquet && mode == SedimentMode::Daily {
+    let mut delivery = if trace_hills {
+        vec![0.; topology.nhill]
+    } else {
+        Vec::new()
+    };
+    let mut daily_weights = if trace_hills && mode == SedimentMode::Daily {
         vec![[0.; 5]; channels.len()]
     } else {
         Vec::new()
@@ -1435,7 +1441,8 @@ pub fn run(
                 &mut delivery,
             );
         }
-        if (d.mon, d.day) == (12, 31)
+        if trace_hills
+            && (d.mon, d.day) == (12, 31)
             && let Some(tables) = &mut tables
         {
             if let Some(stock) = &mut channels.last_mut().unwrap().loose
@@ -2812,6 +2819,7 @@ struct Bed {
     side_ft: f64,
     erodibility: f64,
     trace: bool,
+    trace_daily_sources: bool,
     #[cfg(test)]
     enddet_trials: Vec<(usize, f64, f64, f64)>,
 }
@@ -2827,6 +2835,7 @@ impl Bed {
             #[cfg(test)]
             enddet_trials: Vec::new(),
             trace: false,
+            trace_daily_sources: false,
         }
     }
 
@@ -3350,6 +3359,7 @@ where
         Clock::Daily(d) | Clock::Interval(d) => d,
     };
     let daily = matches!(clock, Clock::Daily(_));
+    let track_sources = daily && bed.trace_daily_sources;
     let mut delivery = [[1., 0.]; C];
     let mut exchange_kg = interval::Exchange::default();
     let qe = peak * CHANNEL_FT3_PER_M3;
@@ -3545,7 +3555,7 @@ where
             remaining = lower_x - end;
             for k in 0..C {
                 start_flux[k] += side[k] * (end - transitions[k]);
-                if daily {
+                if track_sources {
                     let distance = end - upper_x;
                     attribution::segment(
                         &mut delivery[k],
@@ -3732,7 +3742,7 @@ where
         flux = accepted_flux.unwrap_or(start_flux);
         for k in 0..C {
             let supplied = start_flux[k] + side[k] * remaining;
-            if daily {
+            if track_sources {
                 attribution::segment(&mut delivery[k], remaining / span, supplied, flux[k]);
             }
             let exchange = (flux[k] - supplied) * duration * KG_PER_LB;
@@ -3770,9 +3780,14 @@ where
         let concentration = (rate / f64::from(qe)) as f32 * (CHANNEL_FT3_PER_M3 * KG_PER_LB as f32);
         f64::from(volume * concentration)
     });
-    let scale = report_mass(CHANNEL_LB_PER_KG / duration);
+    let delivery_factors = if track_sources {
+        let scale = report_mass(CHANNEL_LB_PER_KG / duration);
+        std::array::from_fn(|slot| delivery.map(|d| d[slot] * scale))
+    } else {
+        [[0.; C]; 2]
+    };
     Ok(ReachSediment {
-        delivery_factors: std::array::from_fn(|slot| delivery.map(|d| d[slot] * scale)),
+        delivery_factors,
         exchange: exchange_kg,
         export_kg: report_mass(flux.iter().sum()),
         export_by_class_kg: flux.map(report_mass),

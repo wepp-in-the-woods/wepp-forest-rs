@@ -41,7 +41,7 @@ impl<'a> Watershed<'a> {
         hill_m2: Vec<f32>,
         channel_m2: Vec<f32>,
         mode: crate::runfile::SedimentMode,
-        threshold_kg: f64,
+        threshold_kg: Option<f64>,
         outlet: &crate::continuous::channel_water::Water,
     ) -> Result<Self> {
         let dataset = Dataset::new(output)?;

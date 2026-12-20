@@ -212,10 +212,14 @@ impl<'a> ReachDay<'a> {
             .collect();
         let start = block * WIDTH;
         let mut rows = Vec::with_capacity(WIDTH);
-        let sources = upstream
-            .iter()
-            .filter_map(|p| p.sources.as_ref().map(attribution::Published::consume))
-            .collect::<Vec<_>>();
+        let sources = if self.stock.sources.is_some() {
+            upstream
+                .iter()
+                .filter_map(|p| p.sources.as_ref().map(attribution::Published::consume))
+                .collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
         let mut source_out = attribution::Series::default();
         self.state.advance(
             start..start + WIDTH,

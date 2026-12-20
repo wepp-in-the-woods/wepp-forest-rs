@@ -303,6 +303,7 @@ pub enum SourceSampling {
 pub struct Routing {
     pub source_sampling: SourceSampling,
     pub sediment_mode: SedimentMode,
+    pub trace_hillslope_sediment: bool,
     pub hillslope_event_threshold_kg: f64,
 }
 
