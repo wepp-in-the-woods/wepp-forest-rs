@@ -280,3 +280,70 @@ pub(super) fn reduce(
     history.scan::<Element>(inputs, Kind::Element, progress)?;
     Ok(history.days)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dense_and_sparse_observations_must_match_pass_dates() {
+        let mut calendar = Calendar::default();
+        let mut leap = Date {
+            year: 2000,
+            month: 2,
+            day_of_month: 29,
+            julian: 60,
+            water_year: 2000,
+            sim_day_index: 1,
+        };
+        let mut march = Date {
+            month: 3,
+            day_of_month: 1,
+            julian: 61,
+            sim_day_index: 2,
+            ..leap
+        };
+        assert_eq!(calendar.index(Kind::Pass, &mut leap).unwrap(), 0);
+        assert_eq!(calendar.index(Kind::Pass, &mut march).unwrap(), 1);
+        let mut event = Date {
+            sim_day_index: 1,
+            ..march
+        };
+        assert_eq!(calendar.index(Kind::Element, &mut event).unwrap(), 1);
+        assert!(
+            calendar
+                .index(
+                    Kind::Wat,
+                    &mut Date {
+                        sim_day_index: 1,
+                        ..march
+                    }
+                )
+                .is_err()
+        );
+        assert!(
+            calendar
+                .index(
+                    Kind::Soil,
+                    &mut Date {
+                        water_year: 2001,
+                        ..march
+                    }
+                )
+                .is_err()
+        );
+        assert!(
+            calendar
+                .index(
+                    Kind::Pass,
+                    &mut Date {
+                        julian: 63,
+                        day_of_month: 3,
+                        sim_day_index: 3,
+                        ..march
+                    }
+                )
+                .is_err()
+        );
+    }
+}

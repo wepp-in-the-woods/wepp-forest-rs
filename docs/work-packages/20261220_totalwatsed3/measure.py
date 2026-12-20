@@ -19,8 +19,9 @@ def main():
     parser.add_argument("scratch", type=Path)
     parser.add_argument("label")
     parser.add_argument("--reference", type=Path)
-    parser.add_argument("--threads", type=int)
     args = parser.parse_args()
+    if Path(args.label).name != args.label or not args.label:
+        parser.error("label must be a single filename component")
     tables = args.scratch / "interchange"
     receipt = json.loads((tables / "H.reporting.json").read_text())
     generation = receipt["generation"]
@@ -29,8 +30,6 @@ def main():
     if saved.exists() or output.exists():
         parser.error("use a fresh label and a private copy without a summary")
     argv = [args.binary.resolve(), "totalwatsed3", args.scratch]
-    if args.threads is not None:
-        argv += ["--threads", str(args.threads)]
     phases = {}
     start = last = time.monotonic()
     with subprocess.Popen([*argv, "--progress-json"], stdout=subprocess.PIPE) as child:
@@ -52,7 +51,7 @@ def main():
         label=args.label, run=args.scratch.name, generation=receipt["digest"],
         hills=len(generation["hills"]), days=sum(h["days"] for h in generation["hills"]),
         source_bytes=sum((tables / n).stat().st_size for n in generation["sha256"]),
-        binary=digest(args.binary), sha256=sha, threads=args.threads,
+        binary=digest(args.binary), sha256=sha,
         seconds=round(elapsed, 4), cpu=round(usage.ru_utime + usage.ru_stime, 4),
         peak_kib=usage.ru_maxrss, phases={k: round(t, 4) for k, t in phases.items()},
     )))

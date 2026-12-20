@@ -280,3 +280,43 @@ fn mixed_controls_or_settings_and_stale_generations_cannot_publish() {
         assert!(col(&t, key).values().iter().all(|v| *v == 0.));
     }
 }
+
+#[test]
+fn changed_bound_source_between_scan_and_publication_withholds_summary() {
+    let tmp = setup();
+    let dir = tmp.path();
+    control(dir, 1, false, false);
+    invoke(dir, &["hillslopes", "output", "p1.toml"], true);
+    let output = dir.join("output");
+    // This file participates in the receipt but is never decoded by the reducer.
+    let annual = output.join("interchange/H.wat.annual.parquet");
+    let mut bytes = fs::read(&annual).unwrap();
+    let modified = annual.metadata().unwrap().modified().unwrap();
+    let mut changed = false;
+    let result = wepp_forest_rs::interchange::reporting::standalone(&output, None, &mut |event| {
+        if event["event"] == "finalize" {
+            bytes[0] ^= 1;
+            fs::write(&annual, &bytes)?;
+            File::options()
+                .write(true)
+                .open(&annual)?
+                .set_modified(modified)?;
+            changed = true;
+        }
+        Ok(())
+    });
+    assert!(changed && result.is_err());
+    assert!(!dir.join(TOTAL).exists());
+    assert!(!fs::read_dir(&output).unwrap().any(|entry| {
+        entry
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with(".interchange-")
+    }));
+    // A stale file with matching length and mtime still fails admission.
+    invoke(dir, &["totalwatsed3", "output"], false);
+    bytes[0] ^= 1;
+    fs::write(annual, bytes).unwrap();
+    invoke(dir, &["totalwatsed3", "output"], true);
+}
