@@ -622,7 +622,7 @@ mod tests {
             h.loads[N - 1][k] = load;
             masses[N - 1][k] = load.total();
             Transport {
-                sources: None,
+                sources: Default::default(),
                 history: Some(h),
                 load: masses,
                 dry: 0.,

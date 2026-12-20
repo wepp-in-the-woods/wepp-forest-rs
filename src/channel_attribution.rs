@@ -5,38 +5,20 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 type Mass = [f64; 5];
+pub(super) const BLOCKS: usize = 8;
+pub(super) const WIDTH: usize = super::N / BLOCKS;
+const _: () = assert!(super::N.is_multiple_of(BLOCKS));
+type Pulse = [Mass; WIDTH];
 
-/// Class masses crossing a block boundary, indexed by time within the day.
-/// Dry blocks allocate nothing. Offsets for trailing empty intervals are implicit.
+/// One hydrograph per contributing source, sorted by hill ID. A downstream
+/// reach looks up each source just once per scheduler block.
 #[derive(Default)]
 pub(super) struct Series {
-    start: usize,
-    ends: Vec<usize>,
-    loads: Vec<(i32, Mass)>,
+    ids: Vec<i32>,
+    loads: Vec<Pulse>,
 }
 
 impl Series {
-    pub(super) fn get(&self, step: usize) -> &[(i32, Mass)] {
-        let Some(i) = step.checked_sub(self.start) else {
-            return &[];
-        };
-        let Some(&end) = self.ends.get(i) else {
-            return &[];
-        };
-        let start = if i == 0 { 0 } else { self.ends[i - 1] };
-        &self.loads[start..end]
-    }
-
-    fn push(&mut self, step: usize, id: i32, mass: Mass) {
-        if self.ends.is_empty() {
-            self.start = step;
-        }
-        let i = step - self.start;
-        self.ends.resize(i + 1, self.loads.len());
-        self.loads.push((id, mass));
-        self.ends[i] = self.loads.len();
-    }
-
     pub(super) fn publish(self, consumers: usize) -> Option<Published> {
         (!self.loads.is_empty() && consumers > 0).then(|| Published {
             waiting: Mutex::new((consumers, Some(Arc::new(self)))),
@@ -99,62 +81,147 @@ pub(super) struct Sources {
     annual: BTreeMap<i32, f64>,
 }
 
-impl Sources {
-    pub(super) fn advance(
+pub(super) struct Step {
+    offset: usize,
+    through: f64,
+    head: [(f64, f64); 5],
+    side: [(f64, f64); 5],
+    bed: [(f64, f64); 5],
+    local: [Mass; 3],
+}
+
+impl Step {
+    pub(super) fn new(split: &Split, local: [Mass; 3]) -> Self {
+        Self {
+            offset: split.step % WIDTH,
+            through: split.through,
+            head: split.classes.map(|p| response(p, p.head, 0.)),
+            side: split.classes.map(|p| response(p, p.side, 0.)),
+            bed: split.classes.map(|p| response(p, 0., 1.)),
+            local,
+        }
+    }
+}
+
+impl Stock {
+    // Only the two local side sources need the separate lateral suspension.
+    // Specialize once per source to keep that path out of the upstream loop.
+    fn route<const SIDE: bool>(
         &mut self,
-        split: &Split,
-        local: &[Mass; 3],
-        parents: &[Arc<Series>],
-        out: &mut Series,
-    ) {
-        for (slot, (&id, mass)) in self.hills.iter().zip(local).enumerate() {
-            if id > 0 && *mass != [0.; 5] {
-                let stock = self.stocks.entry(id).or_default();
-                let into = if slot == 2 {
-                    &mut stock.head
+        steps: &[Step],
+        local: [bool; 3],
+        parents: &[&Pulse],
+        pulse: &mut Pulse,
+    ) -> bool {
+        let mut exported = false;
+        for step in steps {
+            let t = step.offset;
+            if local[2] {
+                for (h, kg) in self.head.iter_mut().zip(step.local[2]) {
+                    *h += kg;
+                }
+            }
+            for parent in parents {
+                for (h, kg) in self.head.iter_mut().zip(parent[t]) {
+                    *h += kg;
+                }
+            }
+            let mut moving_side = [0.; 5];
+            if SIDE {
+                for (slot, present) in local[..2].iter().enumerate() {
+                    if *present {
+                        for (s, kg) in self.side.iter_mut().zip(step.local[slot]) {
+                            *s += kg;
+                        }
+                    }
+                }
+                for k in 0..5 {
+                    moving_side[k] = self.side[k] * step.through;
+                    self.side[k] -= moving_side[k];
+                }
+            }
+            let row: Mass = std::array::from_fn(|k| {
+                let h = self.head[k] * step.through;
+                self.head[k] -= h;
+                let opening = self.bed[k];
+                let retained = h * step.head[k].1;
+                let sent = h * step.head[k].0;
+                let (retained, sent) = if SIDE {
+                    (
+                        retained + moving_side[k] * step.side[k].1,
+                        sent + moving_side[k] * step.side[k].0,
+                    )
                 } else {
-                    &mut stock.side
+                    (retained, sent)
                 };
-                for (v, m) in into.iter_mut().zip(mass) {
-                    *v += m;
-                }
-            }
-        }
-        for parent in parents {
-            for &(id, mass) in parent.get(split.step) {
-                let head = &mut self.stocks.entry(id).or_default().head;
-                for (v, m) in head.iter_mut().zip(mass) {
-                    *v += m;
-                }
-            }
-        }
-        let factors = split.classes.map(|p| {
-            [
-                response(p, p.head, 0.),
-                response(p, p.side, 0.),
-                response(p, 0., 1.),
-            ]
-        });
-        self.stocks.retain(|&id, stock| {
-            let export: Mass = std::array::from_fn(|k| {
-                let h = stock.head[k] * split.through;
-                let s = stock.side[k] * split.through;
-                stock.head[k] -= h;
-                stock.side[k] -= s;
-                let [head, side, bed] = factors[k];
-                let opening = stock.bed[k];
-                stock.bed[k] = h * head.1 + s * side.1 + opening * bed.1;
-                h * head.0 + s * side.0 + opening * bed.0
+                self.bed[k] = retained + opening * step.bed[k].1;
+                sent + opening * step.bed[k].0
             });
-            if export != [0.; 5] {
+            exported |= row != [0.; 5];
+            pulse[t] = row;
+        }
+        exported
+    }
+}
+
+impl Sources {
+    pub(super) fn block(&mut self, steps: &[Step], parents: &[Arc<Series>]) -> Series {
+        let mut out = Series::default();
+        if steps.is_empty() {
+            return out;
+        }
+        let active = self.hills.map(|id| id > 0);
+        for (slot, &id) in self.hills.iter().enumerate() {
+            if active[slot] && steps.iter().any(|s| s.local[slot] != [0.; 5]) {
+                self.stocks.entry(id).or_default();
+            }
+        }
+        for p in parents {
+            for &id in &p.ids {
+                self.stocks.entry(id).or_default();
+            }
+        }
+        let mobile: [bool; 5] = std::array::from_fn(|k| steps.iter().any(|s| s.bed[k].0 > 0.));
+        let mut cursors = [0usize; 3]; // top, left and right parents
+        let mut inputs = Vec::with_capacity(parents.len());
+        self.stocks.retain(|&id, stock| {
+            inputs.clear();
+            for (cursor, p) in cursors.iter_mut().zip(parents) {
+                if p.ids.get(*cursor) == Some(&id) {
+                    inputs.push(&p.loads[*cursor]);
+                    *cursor += 1;
+                }
+            }
+            let local = self.hills.map(|hill| hill == id);
+            if !local.contains(&true)
+                && inputs.is_empty()
+                && stock.head == [0.; 5]
+                && stock.side == [0.; 5]
+                && !(0..5).any(|k| mobile[k] && stock.bed[k] != 0.)
+            {
+                // Immobile opening bed survives the entire block unchanged.
+                return true;
+            }
+            let mut pulse = [[0.; 5]; WIDTH];
+            let sent = if local[0] || local[1] {
+                stock.route::<true>(steps, local, &inputs, &mut pulse)
+            } else {
+                stock.route::<false>(steps, local, &inputs, &mut pulse)
+            };
+            if sent {
                 if self.outlet {
-                    *self.annual.entry(id).or_default() += export.iter().sum::<f64>();
+                    let total = self.annual.entry(id).or_default();
+                    for row in &pulse {
+                        *total += row.iter().sum::<f64>();
+                    }
                 } else {
-                    out.push(split.step, id, export);
+                    out.ids.push(id);
+                    out.loads.push(pulse);
                 }
             }
             stock.bed != [0.; 5] || stock.head != [0.; 5] || stock.side != [0.; 5]
         });
+        out
     }
 
     pub(super) fn finish_year(&mut self, delivery: &mut [f64]) {
@@ -242,13 +309,12 @@ mod tests {
         };
         let a = [2., 0., 0., 0., 0.];
         let empty = [[0.; 5]; 3];
-        let mut out = Series::default();
         let mut step = Split {
             step: 0,
             through: 0.5,
             classes: [Transfer::default(); 5],
         };
-        src.advance(&step, &[a, [0.; 5], a], &[], &mut out);
+        src.block(&[Step::new(&step, [a, [0.; 5], a])], &[]);
         let mut delivered = [0.; 2];
         src.finish_year(&mut delivered);
         assert_eq!(delivered, [0.; 2]);
@@ -258,7 +324,7 @@ mod tests {
             side: 1.,
             updates: [(0., 1.); 2],
         });
-        src.advance(&step, &empty, &[], &mut out);
+        src.block(&[Step::new(&step, empty)], &[]);
         src.finish_year(&mut delivered);
         assert_eq!(delivered, [1., 0.]);
         step.classes.fill(Transfer {
@@ -266,7 +332,7 @@ mod tests {
             side: 1.,
             updates: [(1., 1.); 2],
         });
-        src.advance(&step, &empty, &[], &mut out);
+        src.block(&[Step::new(&step, empty)], &[]);
         let mut next = [0.; 2];
         src.finish_year(&mut next);
         assert_eq!(next, [1., 2.]);

@@ -117,7 +117,7 @@ impl<const C: usize> Exchange<C> {
 }
 
 pub(super) struct Transport {
-    sources: Option<attribution::Published>,
+    sources: [Option<attribution::Published>; attribution::BLOCKS],
     load: [Mass; N],
     pub(super) history: Option<Box<storage::History>>,
     dry: f64,
@@ -183,7 +183,7 @@ impl SedimentDay {
         } = inputs;
         let (critical, bare) = (*critical, *bare);
         let steps = Box::new(Transport {
-            sources: None,
+            sources: Default::default(),
             load: [[0.; 5]; N],
             history: inventory.map(storage::History::new),
             dry: 0.,
@@ -262,6 +262,7 @@ impl SedimentDay {
             hydraulics,
             lookup,
         } = self;
+        let mut source_steps = Vec::new();
         for i in range {
             let hour = i / PER_HOUR;
             let local: [Mass; 3] = std::array::from_fn(|slot| {
@@ -311,10 +312,10 @@ impl SedimentDay {
                         prepared.as_ref(),
                     )
                     .map_err(|e| format!("step {}: {e}", i + 1))?;
-                if let Some(sources) = &mut stock.sources
+                if stock.sources.is_some()
                     && let Some(split) = history.splits.last().filter(|s| s.step == i)
                 {
-                    sources.advance(split, &local, source_parents, source_out);
+                    source_steps.push(attribution::Step::new(split, local));
                     if !stock.trace_pollutants {
                         history.splits.pop();
                     }
@@ -367,6 +368,9 @@ impl SedimentDay {
                 day.exchange.release[k] += step.exchange.release[k];
                 day.exchange.dep[k] += step.exchange.dep[k];
             }
+        }
+        if let Some(sources) = inventory.and_then(|stock| stock.sources.as_mut()) {
+            *source_out = sources.block(&source_steps, source_parents);
         }
         Ok(())
     }
@@ -441,22 +445,30 @@ pub(super) fn route(
         .as_ref()
         .and_then(|s| s.sources.as_ref())
         .map_or(0, |s| s.consumers);
-    let source_parents = parents
-        .iter()
-        .filter_map(|p| p.sources.as_ref().map(attribution::Published::consume))
-        .collect::<Vec<_>>();
-    let mut source_out = attribution::Series::default();
-    state.advance(
-        0..N,
-        &inputs,
-        parents,
-        bed,
-        inventory,
-        &source_parents,
-        &mut source_out,
-        |_, row| origins.push(row),
-    )?;
-    state.steps.sources = source_out.publish(consumers);
+    let mut inventory = inventory;
+    for block in 0..attribution::BLOCKS {
+        let source_parents = parents
+            .iter()
+            .filter_map(|p| {
+                p.sources[block]
+                    .as_ref()
+                    .map(attribution::Published::consume)
+            })
+            .collect::<Vec<_>>();
+        let mut source_out = attribution::Series::default();
+        let start = block * attribution::WIDTH;
+        state.advance(
+            start..start + attribution::WIDTH,
+            &inputs,
+            parents,
+            bed,
+            inventory.as_deref_mut(),
+            &source_parents,
+            &mut source_out,
+            |_, row| origins.push(row),
+        )?;
+        state.steps.sources[block] = source_out.publish(consumers);
+    }
     if let Some(history) = &mut state.steps.history {
         history.loads = origins;
     }
