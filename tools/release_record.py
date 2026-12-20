@@ -46,21 +46,29 @@ def inspect(staged, preview):
     with urllib.request.urlopen(f"https://api.github.com/repos/{REPO}/releases/tags/{tag}",
                                 timeout=30) as response:
         release = json.load(response)
-    if (release["tag_name"] != tag or release["draft"] or record["source_url"] not in release["body"]):
-        raise ValueError("check release identity and prominent source link")
+    body = release["body"] or ""
+    if (release["tag_name"] != tag or release["draft"] or record["source_url"] not in body
+            or "https://doi.org/" + record["source_doi"] not in body):
+        raise ValueError("check release identity, source and DOI links")
     assets = {item["name"]: item for item in release["assets"]}
     missing = outstanding(record, staged, assets)
-    if preview:
-        print("Missing assets:", *missing)
-        return
-    if missing or "https://doi.org/" + record["source_doi"] not in release["body"]:
-        raise ValueError(f"incomplete public release, check DOI and assets: {missing}")
+    if tag + "_source.tar.gz" in missing:
+        raise ValueError("restore public source before uploading binaries")
+    if missing and not preview:
+        raise ValueError(f"incomplete public release, missing assets: {missing}")
+    with urllib.request.urlopen(f"https://api.github.com/repos/{REPO}/commits/refs/tags/{tag}",
+                                timeout=30) as response:
+        if json.load(response)["sha"] != record["source_commit"]:
+            raise ValueError("public tag differs from tested commit")
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         verified = record.copy()
         snapshot = verify_public(int(record["zenodo_record"].split("/")[-1]), verified, tmp)
         if verified != record or sha256(snapshot) != record["snapshot_sha256"]:
             raise ValueError("public snapshot differs from verified staging record")
+        if preview:
+            print("Missing assets:", *missing)
+            return
         for name in (record["notes"], "SHA256SUMS", *(a["archive"] for a in record["targets"].values())):
             dest = tmp / name
             download(f"{GITHUB}/releases/download/{tag}/{name}", dest)

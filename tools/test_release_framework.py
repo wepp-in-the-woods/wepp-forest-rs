@@ -14,7 +14,7 @@ import zipfile
 from release_candidate import TARGETS, save
 from release_distribution import GITHUB, LICENSE, REPO, unpack, verify_public, verify_snapshot, version_doi
 from release_fetch import check_receipt
-from release_record import index, outstanding, require_release
+from release_record import index, inspect, outstanding, require_release
 from release_sidecars import finalize_pair
 from release_source import check_revision, inventory, sha256, vendor
 
@@ -175,6 +175,45 @@ class DistributionTests(DirectoryTest):
         assets[names[1]] = {"digest": "sha256:conflict"}
         with self.assertRaisesRegex(ValueError, "public asset mismatch"):
             outstanding(record, self.path, assets)
+
+    def test_preview_requires_public_source_doi_and_checked_tag(self):
+        record = dict(source_tag=TAG, source_commit="a" * 40, package_version="1.3.2",
+                      rehearsal=False, source_doi=DOI, concept_doi=CONCEPT,
+                      source_url=GITHUB + "/source", zenodo_record="https://zenodo.org/api/records/123",
+                      targets={}, notes="notes.md", snapshot_sha256=sha256(Path(__file__)))
+        for target in TARGETS:
+            (self.path / target).write_text(target)
+            record["targets"][target] = dict(archive=target, sha256=sha256(self.path / target))
+        source = TAG + "_source.tar.gz"
+        for name, key in ((source, "source_sha256"), ("notes.md", "notes_sha256"),
+                          ("SHA256SUMS", "checksums_sha256")):
+            (self.path / name).write_text(name)
+            record[key] = sha256(self.path / name)
+        save(self.path / "record.json", record)
+        release = dict(tag_name=TAG, draft=False, body=record["source_url"], assets=[])
+
+        def response(data):
+            return io.BytesIO(json.dumps(data).encode())
+
+        with patch("release_record.check_revision"), patch("release_record.urllib.request.urlopen") as get, \
+                patch("release_record.verify_public", return_value=Path(__file__)) as public:
+            get.side_effect = [response(release)]
+            with self.assertRaisesRegex(ValueError, "DOI links"):
+                inspect(self.path, True)
+            release["body"] += " https://doi.org/" + DOI
+            get.side_effect = [response(release)]
+            with self.assertRaisesRegex(ValueError, "restore public source"):
+                inspect(self.path, True)
+            release["assets"].append(dict(name=source, digest="sha256:" + record["source_sha256"]))
+            get.side_effect = [response(release), response(dict(sha="b" * 40))]
+            with self.assertRaisesRegex(ValueError, "public tag"):
+                inspect(self.path, True)
+            public.assert_not_called()
+            get.side_effect = [response(release), response(dict(sha=record["source_commit"]))]
+            with patch("builtins.print") as output:
+                inspect(self.path, True)
+                output.assert_called_once_with("Missing assets:", *sorted(TARGETS), "notes.md", "SHA256SUMS")
+            public.assert_called_once()
 
     def test_only_verified_new_releases_in_index(self):
         record = dict(source_tag=TAG, package_version="1.3.2", rehearsal=False, verified_utc="test",
