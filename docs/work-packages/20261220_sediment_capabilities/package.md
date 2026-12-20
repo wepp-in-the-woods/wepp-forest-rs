@@ -1,6 +1,6 @@
 # Advertise watershed sediment capabilities in 1.3.3
 
-**Native qualification pending · December 20, 2026**
+**Native candidates verified · December 20, 2026**
 
 The [1.3.2 release](../../../release/wepp_forest_rs_261221_release_notes.md)
 implements automatic daily channel sediment, opt-in annual attribution
@@ -9,7 +9,7 @@ the executable, but its capability response omitted all three features.
 Keep those issued files unchanged. A consumer should be able to discover
 support without inferring it from a release date.
 
-## Verification
+## Acceptance checks
 
 Both executable names share one program. Check the [four declarations](../../run-files/v1/README.md#release-metadata-and-wepppy)
 against each executable and reject missing fields, false flags, numeric
@@ -28,3 +28,25 @@ remain the relevant performance evidence because the routing code and
 defaults did not change. Retain the verified 1.3.2 pair for rollback.
 Follow the [source release procedure](../../../release/source-distribution.md)
 for publication. Downstream selection and deployment are separate.
+
+## Qualification results
+
+[Native run 50665514350](https://github.com/wepp-in-the-woods/wepp-forest-rs/actions/runs/50665514350)
+qualified commit `65990305d76f8aa5065e3ba4a43a6e104ea957c2` on Linux,
+Windows and Apple Silicon. The [candidate notes](../../../release/wepp_forest_rs_261222_release_notes.md)
+record the target hashes and model checks. Compared with 1.3.2, all six
+sidecars added exactly the four fields, and all twelve example CSVs
+matched byte for byte. The accepted numerical baseline is unchanged.
+
+The local source package SHA-256 was
+`d8a19b9433c3d0dd4ef136eee6440e0bbb3a7b83e385da20e8d47946c791a797`.
+Its 118 locked dependencies and license inventory matched 1.3.2.
+The extracted Linux source built and passed 612 tests with empty caches,
+frozen Cargo and networking disabled. Four external-history tests were ignored.
+The GitHub commit ZIP matched the tracked tree. A local rehearsal checked
+the three bundle digests and replayed both extracted Linux roles.
+Keep the rehearsal archives separate from public releases.
+
+Continue with [source distribution](../../../release/source-distribution.md)
+at the tested commit after publication approval. Keep the 1.3.2 downloads
+and version DOI intact.
