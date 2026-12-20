@@ -1,0 +1,3 @@
+case,model,repeat,threads,cpus,pass_mib,binary_sha256,wall_s,user_s,system_s,peak_kib,channel_bytes,hill_bytes
+profile-block-long,P2,1,8,16-23,1024,b8b279d18ffc1666a8c3966c22190f423da8d4484253b3f8b31ffec0692c12fe,1502.62,10287.60,107.83,1249804,429993303,1590218
+profile-block-extreme,P2,1,8,16-23,4096,b8b279d18ffc1666a8c3966c22190f423da8d4484253b3f8b31ffec0692c12fe,890.80,5392.40,166.34,5923156,128666944,2339406

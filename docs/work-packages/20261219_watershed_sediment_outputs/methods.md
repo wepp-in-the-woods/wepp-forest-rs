@@ -32,3 +32,5 @@ Use the [artifact check](check.py) with the two run directories and the resolved
     python "$pkg/layouts.py" "$bin/D2" "$historical_hbp_fixture_directory"
 
 The rollover fixture uses a separate January storm on the channel footprint and a zero loose-bed pickup threshold. These controlled inputs allow material to remobilize after a year boundary with zero contemporary hillslope export. The layouts script uses the hourly and SRC3 shards from the [HBP fixture manifest](../20261216_wepppyo3_hbp22/fixtures.sha256). Both scripts stage private copies. Run the Rust workspace and Python tool tests with the current debug CLI.
+
+For the occupancy replay run each large deck using the same pass-memory target, `--models P2 --repeat 1 --threads 8 --cpu-list 16-23`. Retain the year-end `source_profile` rows and the `annual_writer_seconds` total on stderr. Compare all interchange files and the remaining physical diagnostics byte for byte with D2. [Observed source occupancy](source-occupancy.csv).

@@ -6,3 +6,5 @@ block-daily-D2-2: 3000 hill-years, 438000 channel-days, hill supply 53126659.9 k
 block-daily-D2-3: 3000 hill-years, 438000 channel-days, hill supply 53126659.9 kg, delivered 53126648.1 kg, outlet 53155005.4 kg, max bed residual 0 kg, network hill residual None kg
 extreme-block-D2-1: 150000 hill-years, 21900000 channel-days, hill supply 2.656333e+09 kg, delivered 2.51901265e+09 kg, outlet 2.51947067e+09 kg, max bed residual 8.73115e-11 kg, network hill residual -1.004338264465332e-05 kg
 long-block-D2-1: 80040 hill-years, 12147846 channel-days, hill supply 997483799 kg, delivered 446541206 kg, outlet 449507553 kg, max bed residual 9.31323e-07 kg, network hill residual 5.5789947509765625e-05 kg
+long 8 and 16 workers produced identical files and physical diagnostics. Annual Parquet writer seconds 0.030688481
+extreme 8 and 16 workers produced identical files and physical diagnostics. Annual Parquet writer seconds 0.02850717
