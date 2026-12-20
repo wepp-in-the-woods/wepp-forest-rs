@@ -53,10 +53,14 @@ def verify_snapshot(path, commit):
         raise ValueError(f"incomplete snapshot: {next(iter(expected))}")
 
 
-def version_doi(record, tag, version):
-    """Accept the exact version of this project's software, never the concept DOI."""
+def require_eligible(version):
     if not re.fullmatch(r"\d+\.\d+\.\d+", version) or tuple(map(int, version.split("."))) < (1, 3, 2):
         raise ValueError("DOI publication starts at 1.3.2")
+
+
+def version_doi(record, tag, version):
+    """Accept the exact version of this project's software, never the concept DOI."""
+    require_eligible(version)
     meta = record["metadata"]
     doi = record["doi"]
     links = {v["identifier"] for v in meta["related_identifiers"]}
@@ -78,6 +82,7 @@ def download(url, path):
 
 def verify_public(record_id, source, tmp):
     tag = source["source_tag"]
+    require_eligible(source["package_version"])
     url = f"https://zenodo.org/api/records/{record_id}"
     with urllib.request.urlopen(url, timeout=30) as response:
         record = json.load(response)
@@ -216,6 +221,8 @@ def stage(args):
                   native_run=args.run, rehearsal=bool(args.rehearsal_zip))
     check_receipt(args.candidates, source)
     compare(args.candidates)
+    if args.notes.name != tag.split("-")[0] + "_release_notes.md":
+        raise ValueError("expected shared notes for this release")
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
         tmp = Path(tmp)
         snapshot = args.rehearsal_zip or verify_public(args.zenodo_id, source, tmp)
@@ -227,10 +234,17 @@ def stage(args):
                                                args.notes, source, source["rehearsal"])
                              for target in TARGETS}
         shutil.copyfile(args.source / name, dest / name)
-        shutil.copyfile(args.notes, dest / args.notes.name)
+        # Use the same portable report link as the copy inside each bundle.
+        with tarfile.open(dest / source["targets"][TARGETS[0]]["archive"]) as bundle:
+            member = tag.split("-")[0] + "/" + args.notes.name
+            with bundle.extractfile(member) as summary:
+                (dest / args.notes.name).write_bytes(summary.read())
         source["notes"] = args.notes.name
         lines = [f"{sha256(p)}  {p.name}" for p in sorted(dest.iterdir())]
         (dest / "SHA256SUMS").write_text("\n".join(lines)+"\n", encoding="ascii")
+        source["notes_sha256"] = sha256(dest / args.notes.name)
+        source["checksums_sha256"] = sha256(dest / "SHA256SUMS")
+        source["inventory"] = "offline-build/dependencies.json"
         save(dest / "record.json", source)
         dest.rename(args.output)
 
