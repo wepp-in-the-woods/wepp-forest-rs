@@ -1,6 +1,6 @@
 # Release publication security review
 
-**Pending implementation** · [Package](package.md) · [Evidence tracker](tracker.md)
+**Rehearsal reviewed · Live release pending** · [Package](package.md) · [Evidence tracker](tracker.md)
 
 Record the reviewed commit, reviewer, date, findings, remediation and
 residual risk before authorizing a live run. Keep credentials and private
@@ -15,7 +15,7 @@ approval records outside this repository.
 | Publish credentials | A build script or executable gains access to publishing authority. | Inspect job permissions and logs. Exercise downloads and native programs outside the privileged upload step. |
 | DOI and asset recovery | A retry duplicates a deposit, overwrites a release or exposes a binary without its source. | Rehearse delayed records, partial uploads and unavailable source. Verify retained downloads and recovery without republishing withdrawn archives. |
 
-**Disposition pending.** Link findings and retest results here before
+**Live review pending.** Link findings and retest results here before
 recording the release owner's separate publication decision.
 
 ## Withdrawal review on December 20, 2026
@@ -37,3 +37,27 @@ publication, credential export or executable launch is needed.
 Withdrawal complete. The [final readback](withdrawal.md#outcome) checked
 all retained digests and original download URLs after caches cleared.
 No restoration was needed. This review covers withdrawal only.
+
+## Tooling review on December 20, 2026
+
+Codex reviewed `5332264`, `f1e14aa` through `1a7cce1`. The hosted workflow
+uses read-only permissions. Only the metadata step receives an explicit
+read token. The source job uploads a one-day source artifact, which must
+contain only material cleared for sharing. The reconstruction jobs never
+upload the rebuilt or repackaged binaries. The release tools use GitHub
+read calls for candidate retrieval and anonymous requests for release
+verification. Publication remains a separate operator action.
+
+The [rehearsal](rehearsal.md) stopped on missing dependencies and
+embedded data. Automated tests reject escaping paths, links, substituted
+role bytes, wrong candidate runs, wrong DOIs and conflicting published
+checksums. Interrupted upload behavior was tested with local fixtures.
+A preview now stops on a missing source asset, absent DOI link or
+changed public tag. It rechecks both public downloads before listing
+missing uploads. The recovery path preserves matching files. Keep
+the receipt and candidate directory under trusted operator control.
+An attacker able to rewrite both can substitute the local evidence.
+
+**Disposition for rehearsal** — completed. Inspect the actual source
+inventory, archive contents, secrets scan, approvals and access settings
+again before any live 1.3.2 publication. No production approval is implied.

@@ -1,6 +1,6 @@
 # Release framework tracker
 
-**In progress · December 20, 2026** · [Package](package.md) · [Plan](prompts/active/implementation.md) · [Specification](../../requirements/release-framework.md)
+**Rehearsed · December 20, 2026** · [Package](package.md) · [Plan](prompts/active/implementation.md) · [Specification](../../requirements/release-framework.md)
 
 ## Baseline
 
@@ -47,18 +47,20 @@ HEAD requests against WEPPpy master. Track those copies separately.
 
 | Stage | Status | Exit evidence |
 | --- | --- | --- |
-| Specification and documentation | Drafted | [Controls and owners](../../requirements/release-framework.md#compliance-matrix), checklist, guide and version inventory |
+| Specification and documentation | Implemented | [Controls and owners](../../requirements/release-framework.md#compliance-matrix), checklist, guide and version inventory |
 | [Withdraw development binaries](withdrawal.md) | Verified | Verified recovery copies, 18 removals, six published pages with notices, retained files and source checks, corrected links |
-| Source preparation | In progress | Local 1.3.1 rehearsal only, then a fresh 1.3.2 inventory, digest, timings, license review and offline failure cases |
-| Native verification | Open | Clean builds, tests and daily comparisons from the same 1.3.2 archive on three targets |
-| Zenodo and finalization | Open | Verified snapshot, separate hashes, six sidecars, three notices, checked citations and negative tests |
-| Distribution and recovery | Open | Read-only rehearsal, [security review](security-review.md), interrupted publication recovery and authorized public readback |
+| Source preparation | 1.3.1 rehearsed | 118 crates, matching local and hosted digest, isolated Linux build, missing crate and embedded input checks |
+| Native verification | 1.3.1 rebuilt on three hosts | Rebuilt and repackaged roles matched the four datasets on Linux, Windows and macOS. Repeat for 1.3.2. |
+| Zenodo and finalization | Fixtures only for Zenodo | GitHub snapshot proxy, separate hashes, six sidecars, three notices and negative tests |
+| Distribution and recovery | Rehearsed locally | Read-only rehearsal, [security review](security-review.md), interrupted publication fixtures. Live readback pending. |
 | Preservation and handoff | Open | First verified 1.3.2 record, generated index, recovery copy and replacement instructions for the 261220 pair in WEPPpy |
 | Institutional decisions | External | PI and university record scope, rights, acknowledgment and reporting status separately |
 
 For each stage append the tested commit, command, date, result, limitations
 and durable evidence link here. Update the plan at the same time. Keep
-large artifacts outside Git. Continue with the local 1.3.1 rehearsal.
+large artifacts outside Git. See [rehearsal evidence](rehearsal.md) and the
+[operator runbook](../../../release/source-distribution.md). The next
+release needs its own authorized 1.3.2 qualification and publication.
 
 ## Documentation checks on December 20, 2026
 
