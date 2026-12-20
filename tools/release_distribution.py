@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
@@ -84,8 +85,14 @@ def verify_public(record_id, source, tmp):
     tag = source["source_tag"]
     require_eligible(source["package_version"])
     url = f"https://zenodo.org/api/records/{record_id}"
-    with urllib.request.urlopen(url, timeout=30) as response:
-        record = json.load(response)
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            record = json.load(response)
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            raise ValueError(f"Zenodo record {record_id} unavailable for {tag}. "
+                             "Check the ID and retry the same release after archiving.") from error
+        raise
     if record["id"] != record_id:
         raise ValueError("unexpected Zenodo record ID")
     doi = version_doi(record, tag, source["package_version"])

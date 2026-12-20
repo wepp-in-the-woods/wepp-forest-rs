@@ -5,6 +5,7 @@ import io
 from urllib.error import HTTPError
 import json
 from pathlib import Path
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -16,7 +17,7 @@ from release_distribution import GITHUB, LICENSE, REPO, unpack, verify_public, v
 from release_fetch import check_receipt
 from release_record import index, inspect, outstanding, require_release
 from release_sidecars import finalize_pair
-from release_source import check_revision, inventory, sha256, vendor
+from release_source import check_revision, inventory, package, sha256, vendor
 
 
 class DirectoryTest(unittest.TestCase):
@@ -58,6 +59,22 @@ class SourceTests(DirectoryTest):
             inventory(self.path)
         (crate / "LICENSE").write_text("test license")
         self.assertEqual(inventory(self.path)[0]["license_files"], ["vendor/local-1/LICENSE"])
+
+    def test_interrupted_vendor_leaves_no_package(self):
+        def export_fixture(commit, folder):
+            folder.mkdir()
+            (folder / "Cargo.toml").write_text('[package]\nversion="1.3.1"\n')
+
+        def interrupted(folder, *args):
+            self.assertEqual(args[:3], ("cargo", "vendor", "--locked"))
+            (folder / "vendor").mkdir()
+            raise subprocess.CalledProcessError(1, args)
+
+        with patch("release_source.check_revision"), patch("release_source.export", export_fixture), \
+                patch("release_source.run", interrupted):
+            with self.assertRaises(subprocess.CalledProcessError):
+                package(TAG, "a" * 40, self.path / "source")
+        self.assertEqual(list(self.path.iterdir()), [])
 
     def test_snapshot_checks_files_below_prefix(self):
         blob = hashlib.sha1(b"blob 1\0x", usedforsecurity=False).hexdigest()
@@ -128,7 +145,7 @@ class DistributionTests(DirectoryTest):
         responses = [HTTPError("test", 404, "pending", {}, None),
                      io.BytesIO(json.dumps(record).encode()), landing, io.BytesIO(data), io.BytesIO(b"source")]
         with patch("release_distribution.urllib.request.urlopen", side_effect=responses) as opener:
-            with self.assertRaises(HTTPError):
+            with self.assertRaisesRegex(ValueError, TAG + r'.*retry the same release'):
                 verify_public(123, source, self.path)
             self.assertNotIn("source_doi", source)
             self.assertEqual(verify_public(123, source, self.path).read_bytes(), data)
