@@ -953,7 +953,7 @@ struct RoutingOrder {
 }
 
 impl RoutingOrder {
-    fn new(channels: &[ChannelState], threads: usize) -> Self {
+    fn new(channels: &mut [ChannelState], threads: usize) -> Self {
         let mut headwaters = Vec::new();
         let mut downstream = vec![Vec::new(); channels.len()];
         for (index, state) in channels.iter().enumerate() {
@@ -962,6 +962,11 @@ impl RoutingOrder {
             }
             for &parent in &state.parents {
                 downstream[parent].push(index);
+            }
+        }
+        for (state, children) in channels.iter_mut().zip(&downstream) {
+            if let Some(sources) = state.loose.as_mut().and_then(|s| s.sources.as_mut()) {
+                sources.consumers = children.len();
             }
         }
         let sediment = (threads > 1 && channels.len() > 1 && channels[0].loose.is_some())
@@ -1326,7 +1331,7 @@ pub fn run(
         });
     }
     drop(inputs);
-    let order = RoutingOrder::new(&channels, threads);
+    let order = RoutingOrder::new(&mut channels, threads);
     let selected: std::collections::HashSet<_> = routing.ichnum_norm.iter().copied().collect();
     let mut tables = if parquet {
         Some(Watershed::new(

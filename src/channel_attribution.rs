@@ -2,7 +2,7 @@
 //! transfers. Fresh channel erosion can affect those transfers but has no hill ID.
 use super::interval::storage::{Split, Transfer};
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 type Mass = [f64; 5];
 
@@ -37,8 +37,28 @@ impl Series {
         self.ends[i] = self.loads.len();
     }
 
-    pub(super) fn share(self) -> Option<Arc<Self>> {
-        (!self.loads.is_empty()).then(|| Arc::new(self))
+    pub(super) fn publish(self, consumers: usize) -> Option<Published> {
+        (!self.loads.is_empty() && consumers > 0).then(|| Published {
+            waiting: Mutex::new((consumers, Some(Arc::new(self)))),
+        })
+    }
+}
+
+/// Only active downstream readers retain a published source block after the
+/// last consumer starts. The same lifetime applies to full-day serial blocks.
+pub(super) struct Published {
+    waiting: Mutex<(usize, Option<Arc<Series>>)>,
+}
+
+impl Published {
+    pub(super) fn consume(&self) -> Arc<Series> {
+        let mut waiting = self.waiting.lock().unwrap();
+        waiting.0 -= 1;
+        if waiting.0 == 0 {
+            waiting.1.take().expect("last source reader")
+        } else {
+            waiting.1.as_ref().expect("source block").clone()
+        }
     }
 }
 
@@ -75,6 +95,7 @@ pub(super) struct Sources {
     // Only the terminal reach owns annual totals. The sparse map also
     // preserves a year's total when a source's physical stocks drain.
     pub(super) outlet: bool,
+    pub(super) consumers: usize,
     annual: BTreeMap<i32, f64>,
 }
 

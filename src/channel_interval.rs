@@ -117,7 +117,7 @@ impl<const C: usize> Exchange<C> {
 }
 
 pub(super) struct Transport {
-    sources: Option<std::sync::Arc<attribution::Series>>,
+    sources: Option<attribution::Published>,
     load: [Mass; N],
     pub(super) history: Option<Box<storage::History>>,
     dry: f64,
@@ -437,9 +437,13 @@ pub(super) fn route(
     } else {
         Vec::new()
     };
+    let consumers = inventory
+        .as_ref()
+        .and_then(|s| s.sources.as_ref())
+        .map_or(0, |s| s.consumers);
     let source_parents = parents
         .iter()
-        .filter_map(|p| p.sources.clone())
+        .filter_map(|p| p.sources.as_ref().map(attribution::Published::consume))
         .collect::<Vec<_>>();
     let mut source_out = attribution::Series::default();
     state.advance(
@@ -452,7 +456,7 @@ pub(super) fn route(
         &mut source_out,
         |_, row| origins.push(row),
     )?;
-    state.steps.sources = source_out.share();
+    state.steps.sources = source_out.publish(consumers);
     if let Some(history) = &mut state.steps.history {
         history.loads = origins;
     }
