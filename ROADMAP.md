@@ -8,10 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | DH-01 and DH-02 — Connect an ordinary two-OFE CLIGEN storm to the timed wave. | A dry receiver accounts for actual arrivals and the control remains reproducible. |
-| In parallel | DH-03 and DH-05 — Check face transfers, independent stocks and numerical bounds. | Unequal widths, complete infiltration and midnight carry close. |
-| After local checks | DH-04 — Couple hourly soil return and replay H2637 and P11. | Every surface and lateral transfer enters once. |
-| After water closes | DH-06 — Verify erosion, constituent transport, passes and the broader [acceptance matrix](docs/work-packages/20261221_distributed_hydrology/package.md#acceptance-matrix). | The package records results, coverage and the Stage 2 decision. |
+| Now | Complete the [qualification histories](docs/work-packages/20261221_distributed_hydrology/qualification.md). | Every date, failed check, unsupported control and endpoint inventory is accounted for. |
+| After verification | Record the Stage 2 readiness decision. | The measured reference and limits are reproducible. |
 
 **Stop here** — Leave solver benchmarking and default adoption for separate decisions. The [candidate review](docs/work-packages/20261215_release_builds/package.md) remains separate.
 
