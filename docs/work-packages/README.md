@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Ready for implementation | [Stage 1 distributed hillslope hydrology](20261221_distributed_hydrology/package.md) | Start DH-01 with the two-OFE CLIGEN control. See the [investigation](20261221_distributed_hydrology/investigation.md) and [specification](../requirements/distributed-hydrology.md). |
 | Verified locally | [Snow albedo](20261221_snow_albedo/package.md) | Optional fixed fraction in both TOML controls. |
 | Verified locally | [TotalWatSed3 performance](20261220_totalwatsed3/package.md) | [Replay results](20261220_totalwatsed3/package.md#scale-and-artifacts) for 36, 1,740 and 24,218 hillslopes. |
 | Public downloads verified | [1.3.3 sediment capability declarations](20261220_sediment_capabilities/package.md) | [Qualification evidence](20261220_sediment_capabilities/package.md#qualification-results) and [notes](../../release/wepp_forest_rs_261222_release_notes.md). [Version DOI](https://doi.org/10.5281/zenodo.25460665). |

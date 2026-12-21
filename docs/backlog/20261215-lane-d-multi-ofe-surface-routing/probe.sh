@@ -21,7 +21,7 @@ printf 'pub mod %s;\n' friction profile kinematic_wave cascade > src/ofe_routing
 cargo test --offline --release --lib
 cp full.rs src/ofe_routing.rs
 cargo test --offline --release --lib
-printf '\n[dependencies]\nopenwepp-input-contract = { path = "%s" }\n' \
+printf '\n[dependencies]\nopenwepp-input-contract = { package = "wepp-forest-input-contract", path = "%s" }\n' \
     "$port/third_party/openwepp/crates/openwepp-input-contract" >> Cargo.toml
 cp "$here/probe.rs" src/main.rs
 cargo run --offline
