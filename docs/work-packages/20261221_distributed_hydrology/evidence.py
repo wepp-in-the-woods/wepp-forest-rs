@@ -4,7 +4,7 @@ import math
 import re
 import sys
 from pathlib import Path
-from replay import cases, dates
+from replay import cases, dates, inventory
 
 work = Path(sys.argv[1])
 
@@ -15,38 +15,66 @@ def balances():
         out.writerow(["id","balance","days","drift_m3","max_signed_m3","bound_at_max_m3","year","j","ofe"])
         for idx in ["H", "P", 1, *cases]:
             log = (work/str(idx)/"trial.log").read_text()
-            checks = re.findall(r"balance=(\w+) days=(\d+) drift_m3=(\S+) max_signed_m3=(\S+) bound_m3=(\S+) at=\((\d+), (\d+), (\d+)\)",log)
-            assert len(checks) == 5, idx
+            assert "distributed=upwind strips=32" in log
+            checks = re.findall(r"balance=(\w+) days=(\d+) drift_m3=(\S+) max_signed_m3=(\S+) bound_m3=(\S+) at=\((\d+), (\d+), (\d+)\)", log)
+            assert [x[0] for x in checks] == ["surface", "soil", "link", "lateral", "hill"], idx
+            n = {"H": 19, "P": 3}.get(idx) or int(inventory[idx-1]["ofes"])
             for check in checks:
+                assert int(check[1])*n == counts[str(idx)], idx
+                assert math.isfinite(float(check[2])) and abs(float(check[3])) <= float(check[4])
                 out.writerow([idx, *check])
 
 
-def native(idx, year, years, n):
+# Compare the selected dates and the previous day's entering stocks.
+# The native water balance has no sediment or peak column.
+events = {
+    "H": [(19,1987,44), (19,1995,48), (19,1996,37)],
+    "P": [(2,2014,290), (3,2012,75)],
+    1637: [(12,86,44)],
+    1143: [(5,2025,352)],
+}
+
+
+def native(idx, year, years, n, out):
     folder = work/str(idx)
-    with next((folder/"output").glob("*.wat.dat")).open() as stream, (folder/"trial.csv").open() as trial:
+    with (next((folder/"output").glob("*.wat.dat")).open() as stream,
+          (folder/"control.csv").open() as base,
+          (folder/"trial.csv").open() as trial):
         header = next(line.split() for line in stream if line.lstrip().startswith("OFE "))
         wat = (dict(zip(header, f, strict=True)) for f in map(str.split,stream) if f and f[0].isdigit())
-        total = [0.,0.]
+        total = [0.,0.,0.]
         worst = None
-        for date, a, b in zip(dates(year, years, n), wat, csv.DictReader(trial), strict=True):
+        series = zip(dates(year, years, n), wat, csv.DictReader(base), csv.DictReader(trial), strict=True)
+        for date, a, b, c in series:
             assert date == tuple(int(a[k]) for k in ("OFE","Y","J"))
-            assert date == (int(b["ofe"]), year+int(b["simulation_year"])-1, int(b["julian_day"]))
+            for r in (b,c):
+                assert date == (int(r["ofe"]), year+int(r["simulation_year"])-1, int(r["julian_day"]))
+            if date in events[idx] or (*date[:2],date[2]+1) in events[idx]:
+                out.writerow([idx,*date,"Forest",*(a[k] for k in (
+                    "P","RM","Snow-Water","SoilWaterTotal","UpStrmQ","SubRIn","QOFE","Q")),"",""])
+                for label,r in [("control",b),("trial",c)]:
+                    out.writerow([idx,*date,label,*(r[k] for k in (
+                        "precipitation_mm","liquid_input_mm","snow_water_mm","soil_water_total_mm",
+                        "surface_runon_mm","subsurface_runon_mm","qofe_mm","runoff_mm",
+                        "peak_mm_h","sed_leave_kg_m"))])
             if date[0] == n:
-                x, y = float(a["Q"]), float(b["runoff_mm"])
-                total[0] += x
-                total[1] += y
-                if not worst or abs(x-y)>worst[0]:
-                    worst = abs(x-y),date,x,y
-        print(idx, "Forest/trial terminal Q mm", worst, total)
+                flows = float(a["Q"]), float(b["runoff_mm"]), float(c["runoff_mm"])
+                for i,x in enumerate(flows):
+                    total[i] += x
+                gap = abs(flows[0]-flows[2])
+                if not worst or gap > worst[0]:
+                    worst = gap,date,*flows
+        print(idx, "Forest/control/trial terminal Q mm", worst, total)
 
 
-def chemistry(idx):
+def chemistry(idx, out):
     folder = work/str(idx)
     for mode in ["control","trial"]:
         preceding = {}
         pending = {}
         exported = {}
-        max_mass_error = max_link = 0.
+        opening, closing, external = {}, {}, {}
+        max_mass_error, max_link = {}, {}
         with (folder/(mode+".wq.csv")).open() as stream:
             for r in csv.DictReader(stream):
                 i, k = int(r["ofe"]), int(r["species"])
@@ -57,25 +85,52 @@ def chemistry(idx):
                 sources = "opening applied wet dry fixation residue_added surface_in sediment_in lateral_in"
                 sinks = "closing residue_removed runoff sediment lateral_out tile bottom denitrification volatilization decay harvest grazed"
                 residual = math.fsum([mass(s) for s in sources.split()]+[-mass(s) for s in sinks.split()])
-                max_mass_error = max(max_mass_error,abs(residual))
+                assert math.isfinite(residual)
+                max_mass_error[k] = max(max_mass_error.get(k,0.),abs(residual))
+                opening.setdefault((i,k), mass("opening"))
+                closing[i,k] = mass("closing")
+                inflow = "applied wet dry fixation residue_added"
+                loss = "residue_removed tile bottom denitrification volatilization decay harvest grazed"
+                external.setdefault(k,[]).extend(mass(t) for t in inflow.split())
+                external[k].extend(-mass(t) for t in loss.split())
                 if i>1:
                     for enter,leave,carry in [("surface_in","runoff","pending_dissolved_kg"),("sediment_in","sediment","pending_attached_kg"),("lateral_in","lateral_out","")]:
                         key = i,k,enter
-                        closing = float(r.get(carry,0))
-                        gap = preceding[k,leave]+pending.get(key,0.)-mass(enter)-closing
-                        pending[key] = closing
-                        max_link = max(max_link,abs(gap))
+                        queued = float(r.get(carry,0))
+                        gap = preceding[k,leave]+pending.get(key,0.)-mass(enter)-queued
+                        pending[key] = queued
+                        assert math.isfinite(gap)
+                        max_link[k] = max(max_link.get(k,0.),abs(gap))
                 for term in ["runoff","sediment","lateral_out"]:
                     preceding[k,term] = mass(term)
                     if int(r["outlet"]):
-                        exported[k,term] = exported.get((k,term),0.)+mass(term)
-        print(idx, mode, "max residual/link kg", max_mass_error, max_link, "terminal kg", exported)
+                        exported.setdefault((k,term),[]).append(mass(term))
+        for k in sorted(external):
+            start = math.fsum(v for (_,s),v in opening.items() if s == k)
+            end = math.fsum(v for (_,s),v in closing.items() if s == k)
+            transit = math.fsum(v for (_,s,_),v in pending.items() if s == k)
+            exits = [math.fsum(exported[k,t]) for t in ("runoff","sediment","lateral_out")]
+            residual = math.fsum([start, *external[k], -end, -transit, *(-x for x in exits)])
+            out.writerow([idx,mode,k,start,math.fsum(external[k]),*exits,end,transit,
+                          residual,max_mass_error[k],max_link[k]])
 
 
 if __name__ == "__main__":
-    for idx in [1617,1660]:
-        chemistry(idx)
+    with (work/"chemistry.csv").open("w") as stream:
+        out = csv.writer(stream, lineterminator="\n")
+        out.writerow(["id","model","species","opening_kg","net_external_supply_kg",
+                      "dissolved_kg","attached_kg","lateral_kg","closing_kg","pending_kg",
+                      "residual_kg","max_abs_local_kg","max_abs_link_kg"])
+        for idx in [1617,1660]:
+            chemistry(idx, out)
     if len(sys.argv) == 2:
+        with (work/"pairs.csv").open() as pairs:
+            counts = {r["id"]:int(r["rows"]) for r in csv.DictReader(pairs)}
         balances()
-        for row in [("H",1987,34,19),("P",2000,16,3),(1637,1,100,12),(1143,2020,6,5)]:
-            native(*row)
+        with (work/"events.csv").open("w") as stream:
+            out = csv.writer(stream, lineterminator="\n")
+            out.writerow(["id","ofe","year","j","model","precipitation_mm","liquid_input_mm",
+                          "snow_water_mm","soil_water_total_mm","surface_runon_mm","subsurface_runon_mm",
+                          "qofe_mm","runoff_mm","peak_mm_h","sed_leave_kg_m"])
+            for row in [("H",1987,34,19),("P",2000,16,3),(1637,1,100,12),(1143,2020,6,5)]:
+                native(*row, out)

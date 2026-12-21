@@ -68,7 +68,11 @@ def history(idx, folder, args):
         if not path.exists():
             stage(row, folder)
         year, years, n = (int(row[k]) for k in ("first_year", "years", "ofes"))
-    for name, binary in [("control", args.control), ("trial", args.trial)]:
+    selected = idx not in daily+excluded
+    modes = [("control", args.control), ("trial", args.trial)]
+    if selected:
+        modes.append(("unselected", args.trial))
+    for name, binary in modes:
         done = folder / (name+".seconds")
         if done.exists():
             continue
@@ -79,7 +83,7 @@ def history(idx, folder, args):
             deck = stage_control(path, water_quality=wq)
         env = os.environ.copy()
         env.pop("WEPP_DISTRIBUTED", None)
-        if name == "trial" and idx not in daily+excluded:
+        if name == "trial" and selected:
             env["WEPP_DISTRIBUTED"] = "1"
         cmd = [binary.resolve(), "run", deck]
         if idx == "H":
@@ -89,12 +93,15 @@ def history(idx, folder, args):
             subprocess.run(cmd, stdout=out, stderr=log, env=env, cwd=deck.parent, check=True)
             elapsed = time.monotonic()-start
         done.write_text(f"{elapsed:.3f}")
-    if idx in daily+excluded:
-        assert (folder/"control.csv").read_bytes() == (folder/"trial.csv").read_bytes()
-        if idx in excluded:
-            check = subprocess.run([args.trial.resolve(), "run", deck], capture_output=True,
-                                   env=dict(os.environ, WEPP_DISTRIBUTED="1"))
-            assert check.returncode and not check.stdout and b"distributed trial" in check.stderr
+    plain = "unselected" if selected else "trial"
+    for suffix in ("csv", "wq.csv"):
+        base = folder/f"control.{suffix}"
+        if base.exists():
+            assert base.read_bytes() == (folder/f"{plain}.{suffix}").read_bytes(), (idx, suffix)
+    if not selected:
+        check = subprocess.run([args.trial.resolve(), "run", stage_control(path)], capture_output=True,
+                               env=dict(os.environ, WEPP_DISTRIBUTED="1"))
+        assert check.returncode and not check.stdout and b"distributed trial" in check.stderr
     data = compare(folder, year, years, n)
     seconds = [(folder/(mode+".seconds")).read_text() for mode in ("control", "trial")]
     return [idx, *seconds, *data]

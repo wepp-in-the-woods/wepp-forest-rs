@@ -10,7 +10,7 @@ pass versions. No deployment or production default changed.
 ## Method
 
 The comparison starts at Rust `173f487f5c79a608865d7c9fc9c0956d915071c7`.
-The trial is `733110891e61dba3fd4bee30e492020a444318a9`. Build both with
+The trial is `beda897596924df721f208acbde3e44b3494c27a`. Build both with
 the lockfile. The [driver](qualify.sh) stages native Forest
 `b96bfced25b7388e930100693f5549df93375a99` and the input pins listed
 in [the package](package.md). From the repository root run
@@ -19,7 +19,8 @@ in [the package](package.md). From the repository root run
 pkg=docs/work-packages/20261221_distributed_hydrology
 cargo test --workspace --locked
 cargo build --release --locked
-cargo test --locked --lib -- equal_mesh nineteen_width --nocapture
+cargo test --locked --lib -- equal_mesh nineteen_width return_pulse --nocapture
+WEPP_DISTRIBUTED=1 cargo test --locked --test parquet -- pollutant_confluence two_headwaters
 bash "$pkg/qualify.sh" "$(mktemp -d)" ../wepp-forest
 ```
 
@@ -29,7 +30,8 @@ soil version, KSFlag, management and input checksums. The converter
 retains parameter, groundwater, frost, snow and management sidecars.
 No hydraulic or erosion parameter overrides. The synthetic CLIGEN test
 changes initial saturation and conductivity only in its temporary deck.
-H and P identify the pinned H2637 and P11 controls. ID 1637 is watchlist
+H and P identify the pinned H2637 and P11 controls. Both pinned decks have soil 9002, KSFlag 0 and management 98.4.
+ID 1637 is watchlist
 P45 and 1143 is mdobre-foursquare-fovea P395.
 
 Forest reconstructs the untimed hyetograph with midnight origin.
@@ -128,3 +130,51 @@ including simultaneous direct and return arrivals at midnight.
   Separate control and trial ledgers now preserve both histories.
   Trial CLIGEN runs expose the existing timed columns for dissolved,
   attached and pending mass.
+- A separate run of the confluence tests with the selector inherited
+  also selected an intentionally invalid daily deck. The trial rejected
+  it before the test reached its expected panel error. That negative
+  check now unsets the selector explicitly. Both confluence tests pass
+  with selected hourly inputs. The replay checks the trial rejection
+  separately for each daily, irrigation and contour control.
+
+## Sediment and constituents
+
+A clear 0.4 m³ return pulse at 3,600 s supplied no minerals or local rain
+to the [dry receiver](../../../src/continuous/erosion/timed/tests.rs).
+With complete infiltration it detached nothing. The impermeable case
+reached 70.084 Pa and detached 53.879566 kg. Export was 53.833991 kg,
+deposition 0.045575 kg and closing mobile mass zero. Without the pulse
+all three were zero. In the separate MR09 mineral test a fully absorbed
+0.4 m³ packet carrying 0.4 kg deposited all five classes locally.
+These constructed responses test the location and timing of shear.
+Their magnitudes have no field calibration.
+
+On Hangman hybrid P181, long wet spells left many sediment sources on
+the mesh. Rebuilding an inventory by source for every wave step made
+balance checks expensive. The trial now checks the five class stocks
+directly at step boundaries and retains every OFE and day tag for
+chemistry. Daily exchange, settling and transport still use the
+source-resolved loads. An experiment in scratch merged source days
+without chemistry. On P395 it changed the printed sediment result
+even at fixed water, so it was excluded from the reference.
+
+[Constituent budgets](chemistry.csv) use both three-year, three-OFE
+histories, IDs 1617 and 1660. Each model emitted 9,864 species rows
+per deck. The script converts local kg/ha to kg, checks the donor and
+receiver separately including pending kg and sums only external terms
+over the hill. Net external supply includes inputs less removal, tile,
+bottom, gas, decay, harvest and grazing. Terminal dissolved, attached
+and lateral exports are separate. Closing stock includes suspended and
+routed mass. Trial maximum absolute residuals were 5.59 × 10⁻¹⁵ kg
+locally, 5.43 × 10⁻²⁰ kg on links and 7.70 × 10⁻¹⁵ kg for the full
+hill and history, rounded up. For species 2 on 1617, surface dissolved
+export fell from 1.394 to 0.975 g while attached export rose from zero
+to 0.561 g. No mass remained in transit at either endpoint.
+
+The additional selected [Parquet tests](../../../tests/parquet.rs)
+write plain and tagged passes, route three tributaries through a
+confluence and read back channel and outlet records. They compare
+each day's tagged sediment with the hillslope contribution in the
+channel bed budget, check unchanged carrier files and exercise
+different worker counts. The full Cargo gate passed 604 tests with
+four external-fixture tests ignored. The locked release build passed.
