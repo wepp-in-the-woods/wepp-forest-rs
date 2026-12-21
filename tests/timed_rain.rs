@@ -1036,3 +1036,69 @@ fn mr14_internal_detachment_and_dry_deposition_survive_zero_outlet() {
         );
     }
 }
+
+#[test]
+fn distributed_cligen_hands_off_actual_arrivals() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let runfile = deck(dir, true, false)
+        .split(STORM)
+        .next()
+        .unwrap()
+        .to_owned();
+    let path = dir.join("p1.cli");
+    let text =
+        fs::read_to_string(&path)
+            .unwrap()
+            .replacen("2020 0 0 0 0 11", "2020 12 0.5 0.5 1 11", 1);
+    fs::write(path, text).unwrap();
+    let soil = dir.join("p1.sol");
+    let text = fs::read_to_string(&soil).unwrap();
+    let (first, last) = text.rsplit_once("1.29 29.3 ").unwrap();
+    fs::write(
+        soil,
+        format!("{first}1.29 293 {last}")
+            .replacen("0.23 0.42", "0.23 1.0", 1)
+            .replacen("1.29 29.3 ", "1.29 0.1 ", 1),
+    )
+    .unwrap();
+    let (control, log) = run(dir, &runfile, &["--trace", "1", "1"]);
+    assert!(!log.contains("first_arrival="));
+    let trial = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+        .current_dir(dir)
+        .env("WEPP_DISTRIBUTED", "1")
+        .args(["run", "hill.run.toml", "--trace", "1", "1"])
+        .output()
+        .unwrap();
+    let trace = String::from_utf8(trial.stderr).unwrap();
+
+    assert!(trial.status.success(), "{trace}");
+    let csv = String::from_utf8(trial.stdout).unwrap();
+    assert_ne!(row(&csv, "1,1,1,")[15], row(&control, "1,1,1,")[15]);
+    let donor = row(&csv, "1,1,1,");
+    let receiver = row(&csv, "2,1,1,");
+    let start = value(&trace, "first_departure=Some(Arrival { at_s: ");
+    assert!(start > 0.);
+    assert_eq!(start, value(&trace, "first_arrival=Some(Arrival { at_s: "));
+    assert!(donor[15] > 0. && receiver[13] > 0.);
+    assert!((donor[15] * 2. - receiver[13]).abs() < 8. * f64::from(f32::EPSILON) * receiver[13]);
+    assert_eq!(receiver[15], 0.);
+    let downstream = trace.split_once("ofe=2 net_m=").unwrap().1;
+    assert!(value(downstream, "reinfiltration_m=") > 0.);
+    let closing = downstream.split_once("closing=").unwrap().1;
+    assert_eq!(value(closing, "mobile_m: "), 0.);
+    assert_eq!(value(closing, "retained_m: "), 0.);
+    let posted: f64 = downstream
+        .split_once("hourly_soil_m=[")
+        .unwrap()
+        .1
+        .split_once(']')
+        .unwrap()
+        .0
+        .split(", ")
+        .map(|x| x.parse::<f64>().unwrap())
+        .sum();
+    let supplied = value(&trace, "ofe=2 net_m=") + receiver[13] / 1000.;
+    assert!((posted - supplied).abs() <= 8. * f64::from(f32::EPSILON) * supplied);
+    assert!(trace.contains("balance=hill days=731"));
+}

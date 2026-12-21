@@ -164,6 +164,7 @@ impl Wave {
             } else {
                 left
             };
+            assert!(elapsed + step > elapsed, "non-advancing wave step");
             let mut incoming = 0.;
             let mut mixing = self
                 .track_runon

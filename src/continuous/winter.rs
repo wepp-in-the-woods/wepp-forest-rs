@@ -67,6 +67,11 @@ pub(super) struct Input {
 }
 
 impl Snow {
+    pub fn pending_m(&self) -> f64 {
+        self.pending
+            .map_or(0., |x| f64::from(x.fraction(x.remaining_hours)) * 0.001)
+    }
+
     pub fn pending(&self) -> bool {
         self.pending.is_some()
     }

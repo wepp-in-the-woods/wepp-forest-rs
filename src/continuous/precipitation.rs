@@ -67,6 +67,10 @@ pub(super) struct TimedRain {
 }
 
 impl EventState {
+    pub fn pending_m(&self) -> f64 {
+        self.pending.iter().map(|x| x.remaining_m).sum()
+    }
+
     pub fn new(receiver: usize) -> Self {
         Self {
             receiver,
@@ -263,6 +267,15 @@ impl EventState {
 }
 
 impl Series {
+    pub fn supplied(&self, day: usize) -> f64 {
+        let i = self.0.partition_point(|x| x.source_day < day);
+        self.0[i..]
+            .iter()
+            .take_while(|x| x.source_day == day)
+            .map(|x| x.depth_m)
+            .sum()
+    }
+
     pub fn new(
         climate: &ClimateFile,
         events: &[RainEvent],

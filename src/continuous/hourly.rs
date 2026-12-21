@@ -42,9 +42,10 @@ pub(super) struct Timed {
 }
 
 impl Timed {
+    #[cfg(test)]
     #[allow(clippy::too_many_arguments)]
     pub fn solve(
-        mut surface: Wave,
+        surface: Wave,
         plane: Plane,
         storage: f32,
         start: f32,
@@ -54,6 +55,34 @@ impl Timed {
         opening: Arrival,
         arrivals: &[Arrival],
     ) -> (Self, Vec<Row>, f32, f32) {
+        Self::coupled(
+            surface,
+            plane,
+            storage,
+            start,
+            shape,
+            throughfall,
+            area,
+            opening,
+            arrivals,
+            None,
+        )
+        .unwrap()
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn coupled(
+        mut surface: Wave,
+        plane: Plane,
+        storage: f32,
+        start: f32,
+        shape: &[(f32, f32)],
+        throughfall: f32,
+        area: f64,
+        opening: Arrival,
+        arrivals: &[Arrival],
+        mut update: Option<&mut dyn FnMut(usize, f32) -> Result<f64, String>>,
+    ) -> Result<(Self, Vec<Row>, f32, f32), String> {
         // Same source grid before and after a report. Face crossings can
         // further subdivide a minute, but never change its IDAT allocation.
         const MINUTE: f64 = 60.;
@@ -73,6 +102,8 @@ impl Timed {
         }
         let mut net = f64::from(throughfall.max(0.));
         let mut loss = (gross - net).max(0.);
+        // Unclocked canopy release bypasses the storm, as in the control.
+        let bypass = if gross == 0. { net / N as f64 } else { 0. };
         let mut room = [f64::from(storage); CELLS];
         let mut rows = vec![Row::default()];
         let mut t = 0.;
@@ -100,7 +131,21 @@ impl Timed {
         {
             while t < stop {
                 let h = (t / HOUR) as usize;
-                let end = stop.min(((t / MINUTE).floor() + 1.) * MINUTE);
+                let boundary = (h + 1) as f64 * HOUR;
+                let end = if update.is_some() && rate == 0. && !surface.active() {
+                    stop.min(
+                        incoming
+                            .peek()
+                            .map_or(boundary, |a| boundary.min(a.at_s.max(t))),
+                    )
+                } else {
+                    t
+                };
+                let end = if end > t {
+                    end
+                } else {
+                    stop.min(((t / MINUTE).floor() + 1.) * MINUTE)
+                };
                 let dt = end - t;
                 let raw = rate * dt;
                 let take = raw.min(loss);
@@ -187,6 +232,13 @@ impl Timed {
                         ..Default::default()
                     });
                 }
+                if end == boundary
+                    && let Some(post) = update.as_mut()
+                {
+                    // One shared soil column per OFE. Re-equilibrate room
+                    // only after the actual layer update and drainage.
+                    room.fill(post(h, (soil[h] + bypass) as f32)?);
+                }
                 t = end;
             }
         }
@@ -202,7 +254,7 @@ impl Timed {
             partition.rain[h] += net / N as f64;
             partition.soil[h] = (*supply + net / N as f64) as f32;
         }
-        (
+        Ok((
             Self {
                 history,
                 closing: surface,
@@ -216,7 +268,7 @@ impl Timed {
             rows,
             excess as f32,
             runoff as f32,
-        )
+        ))
     }
 }
 

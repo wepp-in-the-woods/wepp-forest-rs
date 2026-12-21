@@ -57,7 +57,7 @@ impl Ponding {
             (fp - self.front_m).clamp(0., rain)
         };
         let onset = if before > 0. { before / rate } else { 0. };
-        let capacity = if before == supply || p.ks == 0. {
+        let capacity = if room == 0. || before == supply || p.ks == 0. {
             before
         } else {
             let start = self.front_m + before;
