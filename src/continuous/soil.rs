@@ -986,7 +986,7 @@ probe
         // Vary N about a prescribed outgoing depth, as in N+U-Q.
         // The signed diagnostic never funds entry on the distributed path.
         let q = 0.001_f32;
-        for rain in [q.next_down(), q, q.next_up()] {
+        for rain in [0., q.next_down(), q, q.next_up()] {
             for ks in [0., 1.] {
                 let mut c = frost_column();
                 for l in &mut c.layers {

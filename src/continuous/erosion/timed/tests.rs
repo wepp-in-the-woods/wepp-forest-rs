@@ -464,3 +464,113 @@ fn furrow_load_must_cross_the_downstream_grade() {
     let steep_toe = export(true);
     assert!(flat_toe < steep_toe, "flat {flat_toe}, steep {steep_toe}");
 }
+
+#[test]
+fn overlapping_sources_preserve_order_and_mass_by_class() {
+    let a = (1, 365);
+    let b = (1, 366);
+    let c = (2, 366);
+    let d = (3, 366);
+    let mut x = Load(vec![(a, [1.; 5]), (b, [2.; 5]), (c, [3.; 5])]);
+    x.mix(&Load(vec![
+        (a, [1.; 5]),
+        (c, [4.; 5]),
+        (d, [5.; 5]),
+        (b, [6.; 5]),
+    ]));
+    let expected = vec![(a, [2.; 5]), (b, [8.; 5]), (c, [7.; 5]), (d, [5.; 5])];
+    assert_eq!(x.0, expected);
+    let mut out = x.withdraw([0., 1., 0.25, 0.5, 0.75]);
+    assert_eq!(out.0[2], (c, [0., 7., 1.75, 3.5, 5.25]));
+    out.mix(&x.withdraw([1.; 5]));
+    assert_eq!(out.0, expected);
+    assert!(x.0.is_empty());
+}
+
+#[test]
+fn return_pulse_erodes_only_after_receiver_contact() {
+    let mut p = receiver();
+    p.kr = 0.02;
+    // Same clear water and dry receiver as MR09. No local rain or
+    // direct runoff. The return at hour close carries no sediment.
+    for (ks, volume) in [(0., 0.), (1., 0.4), (0., 0.4)] {
+        let packet = Arrival {
+            at_s: HOUR,
+            direct_m3: 0.,
+            return_m3: volume,
+        };
+        let day = Timed::solve(
+            Wave::default(),
+            Plane {
+                ks,
+                percolation: 0.,
+                suction: 0.,
+                depression: 0.,
+                length: 10.,
+                alpha: 1.,
+            },
+            2.,
+            0.,
+            &[],
+            0.,
+            p.area,
+            Arrival::default(),
+            if volume > 0. {
+                std::slice::from_ref(&packet)
+            } else {
+                &[]
+            },
+        )
+        .0;
+        let mut state = State::default();
+        let mut exchange = Exchange::default();
+        let mut gross = [[0.; 2]; CELLS];
+        let mut budget = Budget::default();
+        let mut crossing = crossing(HOUR, [0.; 5]);
+        crossing.duration = HOUR;
+        crossing.load = Load::default();
+        for step in &day.history.steps {
+            assert!(step.start >= HOUR);
+            let due = if step.start == HOUR {
+                std::slice::from_ref(&crossing)
+            } else {
+                &[]
+            };
+            let (b, _) = state
+                .advance(
+                    &p,
+                    step,
+                    (2, 60),
+                    (0.15, 0.15),
+                    due,
+                    &mut exchange,
+                    &mut gross,
+                )
+                .unwrap();
+            budget.accumulate(&b);
+        }
+        assert_eq!(budget.interrill, [0.; 5]);
+        assert_eq!(budget.accepted, [0.; 5]);
+        let active = volume > 0. && ks == 0.;
+        assert_eq!(budget.shear > p.critical, active);
+        assert_eq!(total(budget.rill) > 0., active);
+        let (mobile, _, bed) = state.stocks();
+        for k in 0..5 {
+            let recovered = mobile[k] + bed[k] + exchange.exported.classes()[k];
+            assert!(
+                (budget.rill[k] - recovered).abs()
+                    <= (day.history.steps.len() * CELLS * 16) as f64
+                        * f64::EPSILON
+                        * budget.rill[k]
+            );
+        }
+        eprintln!(
+            "return_m3={volume} ks={ks} shear_pa={} rill_kg={} export_kg={} bed_kg={} mobile_kg={}",
+            budget.shear,
+            total(budget.rill),
+            total(budget.exported),
+            total(bed),
+            total(mobile)
+        );
+    }
+}

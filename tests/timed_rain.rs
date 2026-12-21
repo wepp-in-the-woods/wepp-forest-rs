@@ -88,8 +88,18 @@ climate = "p1.cli"
 }
 
 fn run(dir: &Path, deck: &str, args: &[&str]) -> (String, String) {
+    run_mode(dir, deck, args, false)
+}
+
+fn run_mode(dir: &Path, deck: &str, args: &[&str], distributed: bool) -> (String, String) {
     fs::write(dir.join("hill.run.toml"), deck).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"));
+    if distributed {
+        command.env("WEPP_DISTRIBUTED", "1");
+    } else {
+        command.env_remove("WEPP_DISTRIBUTED");
+    }
+    let output = command
         .current_dir(dir)
         .args(["run", "hill.run.toml"])
         .args(args)
@@ -140,6 +150,7 @@ fn mr01_daily_and_hourly_match_dated_observations_without_counting_them_twice() 
     let dir = tmp.path();
     let events = deck(dir, false, false);
     let (csv, first) = run(dir, &events, &["--trace", "1", "1"]);
+    let (trial, _) = run_mode(dir, &events, &[], true);
     let (plain, _) = run(dir, &events, &[]);
     assert_eq!(plain, csv);
     assert!(first.contains("event_clock_s=86400 next_input=1 pending_rain_m=0.0036"));
@@ -151,7 +162,8 @@ fn mr01_daily_and_hourly_match_dated_observations_without_counting_them_twice() 
     assert!(second.contains("(2700.0, 0.0)"));
     assert_eq!(csv, reference);
     assert_eq!(daily, run(dir, &observed.replace("hourly", "daily"), &[]).0);
-    for history in [csv, daily] {
+    assert_eq!(trial, run_mode(dir, &observed, &[], true).0);
+    for history in [csv, daily, trial] {
         assert_eq!(history.lines().count(), 366);
         assert_eq!(row(&history, "1,1,1,")[3], 3.6);
         assert_eq!(row(&history, "1,1,2,")[3], 5.6);
@@ -908,23 +920,25 @@ fn winter_generated_arrivals_drive_daily_water() {
 fn winter_breakpoints_use_the_same_hourly_overlap_as_start_dated_events() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
-    let mut results = vec![];
-    for observed in [false, true] {
-        let input = deck(dir, false, observed);
-        let path = dir.join("p1.cli");
-        let cli = fs::read_to_string(&path)
-            .unwrap()
-            .replacen("11 1 180 2 170 -2", "-2 -2 0 0 0 -2", 1)
-            .replacen("11 1 180 2 170 -2", "-0.5 -0.5 0 0 0 -0.5", 1);
-        fs::write(path, cli).unwrap();
-        let input = input + "\n[inputs.snow]\nrst=-1\nnewsnw=100\nssd=250\n";
-        let (csv, trace) = run(dir, &input, &["--trace", "1", "2"]);
-        assert!((row(&csv, "1,1,1,")[5] - 3.6).abs() < 24. * f64::from(f32::EPSILON) * 3.6);
-        assert_eq!(row(&csv, "1,1,2,")[3], 5.6);
-        assert_eq!(only_hour(&trace, "hourly_liquid_m=[", 0), 0.0056);
-        results.push(csv);
+    for distributed in [false, true] {
+        let mut results = vec![];
+        for observed in [false, true] {
+            let input = deck(dir, false, observed);
+            let path = dir.join("p1.cli");
+            let cli = fs::read_to_string(&path)
+                .unwrap()
+                .replacen("11 1 180 2 170 -2", "-2 -2 0 0 0 -2", 1)
+                .replacen("11 1 180 2 170 -2", "-0.5 -0.5 0 0 0 -0.5", 1);
+            fs::write(path, cli).unwrap();
+            let input = input + "\n[inputs.snow]\nrst=-1\nnewsnw=100\nssd=250\n";
+            let (csv, trace) = run_mode(dir, &input, &["--trace", "1", "2"], distributed);
+            assert!((row(&csv, "1,1,1,")[5] - 3.6).abs() < 24. * f64::from(f32::EPSILON) * 3.6);
+            assert_eq!(row(&csv, "1,1,2,")[3], 5.6);
+            assert_eq!(only_hour(&trace, "hourly_liquid_m=[", 0), 0.0056);
+            results.push(csv);
+        }
+        assert_eq!(results[0], results[1]);
     }
-    assert_eq!(results[0], results[1]);
 }
 
 #[test]
@@ -946,6 +960,9 @@ fn winter_calendar_leap_year_and_terminal_remainder() {
     }
     let (csv, report) = run(dir, &input, &[]);
     assert_eq!(report.matches("pending_rain_m=0.003").count(), 2);
+    let (trial, log) = run_mode(dir, &input, &[], true);
+    assert_eq!(log.matches("pending_rain_m=0.003").count(), 2);
+    assert_eq!(csv, trial);
     let (_, outlet) = run(dir, &format!("{input}\n[outputs]\ncsv_view='outlet'"), &[]);
     for ofe in [1, 2] {
         let mm = row(&csv, &format!("{ofe},2,365,"))[5];
