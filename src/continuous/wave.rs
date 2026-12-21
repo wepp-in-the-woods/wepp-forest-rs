@@ -252,6 +252,112 @@ mod tests {
         }
     }
 
+    // Adapted from openWEPP ce22bcd ofe_routing/d10b_reconciliation_tests.rs.
+    // Same dx and step across every seam. Boundary water is accepted at
+    // the start of the next step just as for an interior upwind face.
+    fn uniform(parts: usize, cells: usize) -> (f64, f64) {
+        let length = 10.;
+        let width = 4.;
+        let rate = 1e-4;
+        let steady_h: f64 = 0.01; // alpha=1, h^(3/2) = rate * length
+        let tc = steady_h / rate;
+        let dx = length / cells as f64;
+        let area = width * length / parts as f64;
+        let n = cells / parts;
+        let mut waves = vec![Wave::new(n); parts];
+        let mut pending = vec![0.; parts];
+        let mut room = vec![0.; n];
+        let p = plane((length / parts as f64) as f32, 0.);
+        let mut outlet = 0.;
+        let mut supplied = 0.;
+        let mut errors = [0.; 2];
+        let mut steps = 0;
+        // After cutoff x=h^(3/2)/R + 1.5 sqrt(h) t. At t=7Tc/6
+        // the toe depth is h_eq/4. Integrate h dx along this profile.
+        for (stage, (duration, r, h)) in
+            [(2. * tc, rate, steady_h), (7. * tc / 6., 0., steady_h / 4.)]
+                .into_iter()
+                .enumerate()
+        {
+            let mut left = duration;
+            while left > 0. {
+                // No strip can exceed total rain at any time.
+                let dt = left.min(dx / (1.5 * (rate * 2. * tc).sqrt()));
+                left -= dt;
+                steps += 1;
+                supplied += r * dt * width * length;
+                let mut arriving = 0.;
+                for (i, w) in waves.iter_mut().enumerate() {
+                    let before = w.mean().mobile_m * area;
+                    w.accept(pending[i], area);
+                    let mut calls = 0;
+                    let b = w.advance_observed(
+                        p,
+                        dt,
+                        r * dt,
+                        r == 0.,
+                        &mut room,
+                        |start, end, s, strips, _, _| {
+                            calls += 1;
+                            assert!(end > start);
+                            for strip in strips {
+                                assert!(strip.mobile >= strip.out && strip.out >= 0.);
+                                assert!(
+                                    1.5 * strip.mobile.sqrt() * s / dx <= 1. + 4. * f64::EPSILON
+                                );
+                            }
+                        },
+                    );
+                    assert_eq!(calls, 1);
+                    assert!(
+                        w.cells
+                            .iter()
+                            .all(|c| c.mobile_m >= 0. && c.retained_m == 0.)
+                    );
+                    let actual = w.mean().mobile_m * area;
+                    let out = b.runoff * area;
+                    let input = before + pending[i] + r * dt * area;
+                    assert!(
+                        (input - out - actual).abs() <= (2 * n + 16) as f64 * f64::EPSILON * input
+                    );
+                    pending[i] = arriving;
+                    arriving = out;
+                }
+                outlet += arriving;
+            }
+            let stock = waves.iter().map(|w| w.mean().mobile_m * area).sum::<f64>()
+                + pending.iter().sum::<f64>();
+            assert!(
+                (supplied - stock - outlet).abs()
+                    <= ((steps + cells) * 32) as f64 * f64::EPSILON * supplied
+            );
+            let exact = width
+                * (0.6 * h.powf(2.5) / rate
+                    + if stage == 1 {
+                        0.5 * duration * h.powf(1.5)
+                    } else {
+                        0.
+                    });
+            errors[stage] = (stock - exact).abs();
+        }
+        eprintln!("parts={parts} cells={cells} out_m3={outlet} errors_m3={errors:?}");
+        (outlet, errors.iter().sum())
+    }
+
+    #[test]
+    fn equal_mesh_subdivision_and_recession() {
+        let (reference, _) = uniform(1, 320);
+        for parts in [2, 5, 10, 20, 40] {
+            let (out, _) = uniform(parts, 320);
+            assert!((reference - out).abs() <= 320. * 32. * f64::EPSILON * reference);
+        }
+        let mut last = f64::INFINITY;
+        for cells in [40, 80, 160, 320] {
+            let (_, error) = uniform(1, cells);
+            assert!(error < last);
+            last = error;
+        }
+    }
     #[test]
     fn mr08_last_wet_and_first_dry_minute() {
         let h = f64::from(0.080_f32 / 60.);

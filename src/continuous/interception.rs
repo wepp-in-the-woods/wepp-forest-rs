@@ -61,6 +61,17 @@ pub(super) fn allocate(supply: f32, carry: f32, plant: f32, residue: f32) -> (f3
 mod tests {
     use super::*;
     #[test]
+    fn canopy_restoration_never_overdraws_the_residue_supply() {
+        let rain = 0.0008_f32;
+        let carry = 0.000012439676;
+        for requested in [rain.next_down(), rain, rain.next_up(), rain + carry] {
+            let (canopy, residue, net) = allocate(rain, carry, carry, requested);
+            assert_eq!(canopy, carry);
+            assert_eq!(residue, requested.min(rain));
+            assert_eq!(net, rain - residue);
+        }
+    }
+    #[test]
     fn p45_connected_melt_preserves_runon_when_local_melt_is_intercepted() {
         // Forest ROCHEK, OFE 12, year 100 day 96. The connected
         // profile contains 0.46182988 mm, the receiver 0.77718124 mm.

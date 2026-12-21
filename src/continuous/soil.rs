@@ -961,6 +961,82 @@ probe
     }
 
     #[test]
+    fn dry_saturated_return_meets_local_supply_across_signed_balance() {
+        use super::super::{
+            hourly::Timed,
+            wave::{Arrival, Wave},
+        };
+        use crate::event::ponding::Plane;
+        let mut donor = frost_column();
+        for l in &mut donor.layers {
+            l.st = l.ul;
+        }
+        donor.layers[0].st += 0.001;
+        let before = super::super::audit::soil(&donor);
+        let (lat, overflow, tile) = donor.drain_hourly(0., 0., 10., None);
+        assert_eq!((lat, tile), (0., 0.));
+        let lost = before - super::super::audit::soil(&donor);
+        assert!(overflow > 0.);
+        assert!((lost - f64::from(overflow)).abs() <= f64::from(f32::EPSILON) * before);
+        let packet = Arrival {
+            at_s: 3600.,
+            direct_m3: 0.,
+            return_m3: lost * 10.,
+        };
+        // Vary N about a prescribed outgoing depth, as in N+U-Q.
+        // The signed diagnostic never funds entry on the distributed path.
+        let q = 0.001_f32;
+        for rain in [q.next_down(), q, q.next_up()] {
+            for ks in [0., 1.] {
+                let mut c = frost_column();
+                for l in &mut c.layers {
+                    l.st = 0.;
+                }
+                c.layers[0].ice = 0.001;
+                let initial = super::super::audit::soil(&c);
+                let p = Plane {
+                    ks,
+                    suction: 0.,
+                    length: 10.,
+                    alpha: 1.,
+                    percolation: 0.,
+                    depression: 0.,
+                };
+                let mut post = |_: usize, entry: f32| {
+                    assert_eq!(c.percolate(entry)?, 0.);
+                    Ok(1.)
+                };
+                let (day, _, _, _) = Timed::coupled(
+                    Wave::default(),
+                    p,
+                    1.,
+                    3600.,
+                    &[(60., rain / 60.)],
+                    rain,
+                    10.,
+                    Arrival::default(),
+                    &[packet],
+                    Some(&mut post),
+                )
+                .unwrap();
+                assert_eq!(day.partition.soil[0], 0.);
+                assert_eq!(day.partition.direct[0], 0.);
+                let change = super::super::audit::soil(&c) - initial;
+                let input = f64::from(rain) + lost;
+                let discharged = day.partition.direct.iter().sum::<f64>();
+                assert!(
+                    (input - change - discharged - day.closing.mean().mobile_m).abs()
+                        <= 4. * f64::from(f32::EPSILON) * input
+                );
+                if ks > 0. {
+                    assert_eq!(discharged, 0.);
+                } else {
+                    assert_eq!(change, 0.);
+                }
+            }
+        }
+    }
+    #[test]
     fn hourly_withdrawal_uses_only_available_liquid() {
         let mut c = frost_column();
         for l in &mut c.layers {

@@ -482,17 +482,19 @@ fn small_recession_arrives_in_the_first_dry_hour() {
 // Compare the emitted pass to independent terminal OFE depths and loads,
 // including any dry-day tail, the leap day slot and the final common year.
 fn check_terminal_pass(dir: &Path, csv: &str, width: f64) {
-    use openwepp_input_contract::parsers::hbp::{self, EventLayout};
-    use wepp_forest_rs::{
-        continuous::{Output, run_output},
-        pass_day::HillDay,
-    };
+    use wepp_forest_rs::continuous::{Output, run_output};
     let mut buf = Vec::new();
     run_output(&dir.join("hill.run.toml"), None, Output::Pass(1), &mut buf).unwrap();
+    read_terminal_pass(dir, csv, width, &buf);
+}
+
+fn read_terminal_pass(dir: &Path, csv: &str, width: f64, buf: &[u8]) {
+    use openwepp_input_contract::parsers::hbp::{self, EventLayout};
+    use wepp_forest_rs::pass_day::HillDay;
     let mut rows = csv.lines().filter(|line| line.starts_with("2,"));
     let mut count = 0;
     hbp::visit_hbp_days_with_event_layout(
-        &buf,
+        buf,
         &dir.join("H1.hbp"),
         hbp::HbpParseOptions {
             expected_hillslope_id: Some(1),
@@ -1101,4 +1103,46 @@ fn distributed_cligen_hands_off_actual_arrivals() {
     let supplied = value(&trace, "ofe=2 net_m=") + receiver[13] / 1000.;
     assert!((posted - supplied).abs() <= 8. * f64::from(f32::EPSILON) * supplied);
     assert!(trace.contains("balance=hill days=731"));
+}
+
+#[test]
+fn distributed_year_end_and_panel_readback() {
+    use openwepp_input_contract::parsers::hbp;
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let mut events = deck(dir, true, false);
+    for d in [366, 731] {
+        writeln!(events,"\n[[inputs.rain_events]]\nstart_day = {d}\nstart_s = 84600\nduration_s = 1800\ndepth_mm = 80").unwrap();
+    }
+    let invoke = |cmd: &str, deck: &str| {
+        fs::write(dir.join("hill.run.toml"), deck).unwrap();
+        let result = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+            .env("WEPP_DISTRIBUTED", "1")
+            .current_dir(dir)
+            .args([cmd, "hill.run.toml"])
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        result
+    };
+    let run = invoke("run", &events);
+    assert!(transit(&String::from_utf8(run.stderr).unwrap()) > 0.);
+    let csv = String::from_utf8(run.stdout).unwrap();
+    fs::write(
+        dir.join("panel.toml"),
+        include_str!("../examples/run-files/pollutants.toml"),
+    )
+    .unwrap();
+    let tagged = events.replace("[inputs]", "[inputs]\npollutants='panel.toml'");
+    let bytes = invoke("write-pass", &tagged).stdout;
+    let pass =
+        hbp::parse_hbp_from_bytes(&bytes, &dir.join("H1.hbp"), hbp::HbpParseOptions::strict())
+            .unwrap();
+    assert_eq!(pass.schema_minor, 3);
+    assert_eq!(pass.pollutants.len(), 2);
+    read_terminal_pass(dir, &csv, 10., &bytes);
 }

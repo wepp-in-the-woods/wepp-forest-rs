@@ -511,7 +511,8 @@ fn simulate(
         dir,
         run.water_quality.as_ref(),
         tiles,
-        furrows
+        distributed
+            || furrows
             || (hourly_balance && (climate.mode.breakpoint_enabled || !i.rain_events.is_empty())),
         climate.metadata.ibyear,
         years,
@@ -1378,6 +1379,13 @@ fn simulate(
                 } else {
                     residue_int += carry;
                 }
+            }
+            // Restoring carry can reserve water already allocated to
+            // residue (McMinnville road P1, 2001/122). Keep the canopy
+            // priority, then limit residue to the remaining supply.
+            if distributed && interception::remaining(liquid, carry, plant_int, residue_int) < 0. {
+                (plant_int, residue_int, _) =
+                    interception::allocate(liquid, carry, plant_int, residue_int);
             }
             let interception = -interception::remaining(0., carry, plant_int, residue_int) as f32;
             let throughfall = interception::remaining(liquid, carry, plant_int, residue_int) as f32;

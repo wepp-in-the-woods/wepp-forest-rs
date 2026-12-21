@@ -446,7 +446,11 @@ impl Partition {
 // and the final division. Bound roundoff by their operation count.
 fn check_total(depths: Bins, total: f32) -> Result<(), &'static str> {
     let sum: f64 = depths.iter().sum();
-    let tolerance = (N + 3) as f64 * f64::from(f32::EPSILON) * sum;
+    // A dry-front flux can be subnormal in the REAL report (P225
+    // 2020/014). Rounding to nearest then costs half a fixed spacing,
+    // even for zero. Keep the full f64 volume in the carrier history.
+    let tolerance =
+        (N + 3) as f64 * f64::from(f32::EPSILON) * sum + f64::from(f32::from_bits(1)) / 2.;
     if !total.is_finite()
         || depths.iter().any(|x| !x.is_finite() || *x < 0.)
         || (sum - f64::from(total)).abs() > tolerance
@@ -702,6 +706,66 @@ impl Flow {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn subnormal_front_survives_real_output_rounding() {
+        let half = f64::from(f32::from_bits(1)) / 2.;
+        for x in [
+            half.next_down(),
+            half,
+            half.next_up(),
+            7.492380378515803e-46,
+        ] {
+            let mut p = Partition::default();
+            p.direct[0] = x;
+            let flow = p.finish([0.; 24], x as f32).unwrap();
+            assert_eq!(flow.water[0], x);
+        }
+        assert!(check_total([0.; 24], f32::from_bits(1)).is_err());
+    }
+
+    // openWEPP ce22bcd cascade.rs and D10B partial-bin, dry-front and
+    // nineteen-OFE fixtures. Shift the pulse to start 30 s into a
+    // reporting minute. Include toe return independently of direct input.
+    #[test]
+    fn nineteen_width_changes_and_partial_minute() {
+        let mut arrivals = vec![Arrival {
+            at_s: 85770.,
+            direct_m3: 0.75,
+            return_m3: 0.25,
+        }];
+        let mut stored = 0.;
+        let mut steps = 0;
+        for i in 0..19 {
+            let area = if i % 2 == 0 { 10. } else { 4. };
+            let before = arrivals.iter().map(|x| x.volume()).sum::<f64>();
+            let (day, _, _, _) = Timed::solve(
+                Wave::default(),
+                Plane {
+                    length: 1.,
+                    alpha: 1.,
+                    ..impermeable()
+                },
+                0.,
+                0.,
+                &[],
+                0.,
+                area,
+                Arrival::default(),
+                &arrivals,
+            );
+            steps += day.history.steps.len();
+            assert!(day.history.steps.iter().all(|s| s.start >= 85770.));
+            assert_eq!(day.accepted_m3 + day.transit.volume(), before);
+            stored += day.closing.mean().mobile_m * area + day.transit.volume();
+            arrivals = day.departures;
+            let leaving = arrivals.iter().map(|x| x.volume()).sum::<f64>();
+            assert!(
+                (1. - stored - leaving).abs() <= ((1 + steps) * CELLS * 16) as f64 * f64::EPSILON
+            );
+        }
+        assert!(!arrivals.is_empty());
+    }
     #[test]
     fn disjoint_bursts_survive_partial_runon_and_mix_with_hourly_return_once() {
         // Constant 120 s excess straddling a bin, then a separate 60 s
