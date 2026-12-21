@@ -38,8 +38,16 @@ impl Load {
         }
     }
     fn mix(&mut self, other: &Self) {
-        for &(key, x) in &other.0 {
-            self.insert(key, x);
+        // Adjacent strips often carry the same sources in the same
+        // order. Keep first-seen order even when withdrawals differ.
+        for (i, &(key, x)) in other.0.iter().enumerate() {
+            if let Some((current, mass)) = self.0.get_mut(i)
+                && *current == key
+            {
+                add(mass, x);
+            } else {
+                self.insert(key, x);
+            }
         }
     }
     pub fn classes(&self) -> Classes {
@@ -57,7 +65,10 @@ impl Load {
             for (m, x) in mass.iter_mut().zip(taken) {
                 *m -= x;
             }
-            out.insert(*key, taken);
+            // Each input key occurs once. The output is its subsequence.
+            if taken != [0.; 5] {
+                out.0.push((*key, taken));
+            }
         }
         self.0.retain(|(_, m)| *m != [0.; 5]);
         out
@@ -101,6 +112,20 @@ pub(crate) struct State {
 }
 
 impl State {
+    // A per-step mineral check needs class totals only. Grouping
+    // across all strips by chemistry origin at each endpoint is
+    // quadratic on long recessions (Hangman P181). Keep that work
+    // at the daily exchange where the source keys are actually read.
+    fn class_stock(&self) -> (Classes, usize) {
+        let mut mass = [0.; 5];
+        let mut terms = 0;
+        for load in &self.mobile {
+            add(&mut mass, load.classes());
+            terms += load.0.len();
+        }
+        (mass, terms)
+    }
+
     fn inventory(&self) -> Load {
         let mut sum = Load::default();
         for x in self
@@ -393,7 +418,7 @@ impl State {
         exchange: &mut Exchange,
         gross: &mut [[f64; 2]],
     ) -> Result<(Budget, Load), String> {
-        let opening = self.inventory();
+        let (opening, before) = self.class_stock();
         let mut budget = Budget::default();
         for a in arrivals {
             self.mobile[0].mix(&a.load);
@@ -430,9 +455,9 @@ impl State {
         }
         budget.exported = moving.classes();
         exchange.exported.mix(&moving);
-        let closing = self.inventory();
-        let terms = CELLS * (1 + opening.0.len() + closing.0.len() + arrivals.len());
-        budget.check(opening.classes(), closing.classes(), terms)?;
+        let (closing, after) = self.class_stock();
+        let terms = CELLS + before + after + arrivals.iter().map(|a| a.load.0.len()).sum::<usize>();
+        budget.check(opening, closing, terms)?;
         add(&mut self.bed, budget.deposited);
         Ok((budget, moving))
     }
