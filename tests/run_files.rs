@@ -26,6 +26,36 @@ fn success(dir: &Path, args: &[&str]) {
 }
 
 #[test]
+fn both_roles_accept_only_unit_interval_snow_albedo() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("control");
+    for (value, valid) in [
+        ("0", true),
+        ("0.50", true),
+        ("1.0", true),
+        ("-0.00001", false),
+        ("1.00001", false),
+        ("nan", false),
+        ("inf", false),
+        ("true", false),
+        ("'0.6'", false),
+    ] {
+        fs::write(
+            &path,
+            HILL.replace("rst =", &format!("albedo = {value}\nrst =")),
+        )
+        .unwrap();
+        assert_eq!(Hillslope::read(&path).is_ok(), valid, "{value}");
+        fs::write(
+            &path,
+            format!("{WS}\n[inputs.snow]\nrst=0.0\nnewsnw=100.0\nssd=250.0\nalbedo={value}\n"),
+        )
+        .unwrap();
+        assert_eq!(Watershed::read(&path).is_ok(), valid, "{value}");
+    }
+}
+
+#[test]
 fn reject_legacy_wrong_role_typos_and_invalid_ids() {
     let tmp = tempfile::tempdir().unwrap();
     let path = tmp.path().join("control");

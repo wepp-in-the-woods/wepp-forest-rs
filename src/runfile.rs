@@ -544,20 +544,54 @@ impl Watershed {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Snow {
-    rst: f64,
-    newsnw: f64,
-    ssd: f64,
+// Forest melt.for includes this reflected fraction in its 0.0607 coefficient.
+const fn forest_snow_albedo() -> f64 {
+    0.50
 }
 
-pub(crate) fn snow(s: Option<&Snow>) -> Result<snow::SnowParseOutput> {
+fn read_albedo<'de, D: serde::Deserializer<'de>>(input: D) -> std::result::Result<f64, D::Error> {
+    let value = f64::deserialize(input)?;
+    if !(0.0..=1.0).contains(&value) {
+        return Err(serde::de::Error::custom(
+            "inputs.snow.albedo must be a finite fraction from 0 to 1",
+        ));
+    }
+    Ok(value)
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Snow {
+    pub(crate) rst: f64,
+    pub(crate) newsnw: f64,
+    pub(crate) ssd: f64,
+    #[serde(default = "forest_snow_albedo", deserialize_with = "read_albedo")]
+    albedo: f64,
+}
+
+impl Snow {
+    pub(crate) fn solar_ratio(&self) -> f32 {
+        ((1. - self.albedo) / (1. - forest_snow_albedo())) as f32
+    }
+}
+
+impl From<snow::SnowParseOutput> for Snow {
+    fn from(parsed: snow::SnowParseOutput) -> Self {
+        Self {
+            rst: parsed.rst,
+            newsnw: parsed.newsnw,
+            ssd: parsed.ssd,
+            albedo: forest_snow_albedo(),
+        }
+    }
+}
+
+pub(crate) fn snow(s: Option<&Snow>) -> Result<Snow> {
     let options = snow::SnowParseOptions {
         mode: snow::ParseMode::Compatibility,
     };
     let Some(s) = s else {
-        return Ok(snow::parse_snow_file("", options)?);
+        return Ok(snow::parse_snow_file("", options)?.into());
     };
     if !s.rst.is_finite()
         || !s.newsnw.is_finite()
@@ -567,10 +601,12 @@ pub(crate) fn snow(s: Option<&Snow>) -> Result<snow::SnowParseOutput> {
     {
         return Err("inputs.snow requires finite rst and positive finite newsnw and ssd".into());
     }
-    Ok(snow::parse_snow_from_str(
-        &format!("{}\n{}\n{}", s.rst, s.newsnw, s.ssd),
-        options,
-    )?)
+    let parsed =
+        snow::parse_snow_from_str(&format!("{}\n{}\n{}", s.rst, s.newsnw, s.ssd), options)?;
+    Ok(Snow {
+        albedo: s.albedo,
+        ..parsed.into()
+    })
 }
 
 // The pinned parsers expose the Forest defaults through their missing-file
