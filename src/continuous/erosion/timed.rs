@@ -223,6 +223,7 @@ struct Contact {
     q: f64,
     dt: f64,
     rain_rate: f64,
+    interrill_runoff_m: f64,
     water: Strip,
     volume: f64,
 }
@@ -341,6 +342,7 @@ impl Physics {
             q,
             dt,
             rain_rate,
+            interrill_runoff_m,
             water,
             volume,
         } = contact;
@@ -370,14 +372,12 @@ impl Physics {
             shares = mix;
             budget.shear = budget.shear.max(tau);
             budget.capacity = budget.capacity.max(rate);
-            // PARAM's qi is the *local* rain excess feeding this strip,
-            // excluding accepted runon and old mobile water.
-            if rain_rate > 0. && water.spill > 0. {
+            if rain_rate > 0. && interrill_runoff_m > 0. {
                 inter = erosion_detinr(
                     self.ki,
                     1.,
                     rain_rate,
-                    water.spill,
+                    interrill_runoff_m,
                     dt,
                     self.delivery.ratio,
                     self.spacing,
@@ -429,7 +429,7 @@ impl Physics {
 impl State {
     // A neighbor's discharge enters *after* this strip advances. The
     // receiving OFE, by contrast, accepts a shared-face crossing at start.
-    fn advance(
+    fn advance<const DISTRIBUTED: bool>(
         &mut self,
         physics: &Physics,
         step: &Step,
@@ -448,6 +448,10 @@ impl State {
             exchange.accepted.mix(&a.load);
             add(&mut budget.accepted, a.load.classes());
         }
+        // Forest PARAM (param.for:469-489) uses runoff / excess duration.
+        // Spill can reinfiltrate. Use direct OFE runoff over this step,
+        // bounded by the local rain excess so runon cannot create splash.
+        let runoff = step.outlet_depth();
         let mut moving = Load::default();
         for (i, (cell, water)) in self
             .mobile
@@ -463,6 +467,11 @@ impl State {
                         q: water.out * (physics.area / cells as f64) / step.dt,
                         dt: step.dt,
                         rain_rate: step.rain_rate,
+                        interrill_runoff_m: if DISTRIBUTED {
+                            runoff.min(water.spill)
+                        } else {
+                            water.spill
+                        },
                         water,
                         volume: (physics.area / cells as f64) * water.mobile,
                     },
@@ -512,6 +521,7 @@ impl State {
             q: 0.5 * (s.head + s.outlet) * p.area / s.dt,
             dt: s.dt,
             rain_rate: 0.,
+            interrill_runoff_m: 0.,
             water: Strip {
                 spill: 0.,
                 mobile,
@@ -584,6 +594,7 @@ impl State {
                 q: 0.5 * (face + leaving) * p.area / s.dt,
                 dt: s.dt,
                 rain_rate: 0.,
+                interrill_runoff_m: 0.,
                 water: Strip {
                     spill: 0.,
                     mobile,
@@ -679,7 +690,7 @@ impl Chain {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn route(
+    pub fn route<const DISTRIBUTED: bool>(
         &mut self,
         source: Source,
         state: &mut State,
@@ -767,7 +778,7 @@ impl Chain {
             let mut accepted = 0.;
             let mut volume = 0.;
             let prior = (width, *top_width);
-            while let Some(step) = steps.next_if(|s| s.end <= end) {
+            while let Some(mut step) = steps.next_if(|s| s.end <= end) {
                 count += 1;
                 let begin = next;
                 while let Some(a) = due.get(next).filter(|a| a.at_s <= step.start) {
@@ -781,7 +792,12 @@ impl Chain {
                     p.accept(a, top_width)?;
                     next += 1;
                 }
-                let (balance, load) = state.advance(
+                // Melt supplies water but contributes no rain intensity
+                // (REID), as in the standard hourly erosion solve.
+                if DISTRIBUTED && day.melt {
+                    step.rain_rate = 0.;
+                }
+                let (balance, load) = state.advance::<DISTRIBUTED>(
                     &p,
                     &step,
                     source,

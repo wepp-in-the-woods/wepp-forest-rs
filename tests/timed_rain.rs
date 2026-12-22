@@ -1169,3 +1169,38 @@ fn distributed_year_end_and_panel_readback() {
     assert_eq!(pass.pollutants.len(), 2);
     read_terminal_pass(dir, &csv, 10., &bytes);
 }
+
+#[test]
+fn distributed_melt_runoff_does_not_generate_rain_splash() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let input = deck(dir, true, false).replace(STORM, "")
+        + "\n[inputs.snow]\nrst=-1\nnewsnw=350\nssd=250\n";
+    let path = dir.join("p1.cli");
+    let cli = fs::read_to_string(&path)
+        .unwrap()
+        .replace(
+            "\n1 1 2020 0 0 0 0 11 1 180 2 170 -2",
+            "\n1 1 2020 100 6 0.5 1 -5 -5 0 0 0 -5",
+        )
+        .replace(
+            "\n2 1 2020 0 0 0 0 11 1 180 2 170 -2",
+            "\n2 1 2020 0 0 0 0 15 10 300 10 170 8",
+        );
+    fs::write(path, cli).unwrap();
+    // Restrict infiltration so the snow-only storm produces flowing meltwater.
+    let soil = dir.join("p1.sol");
+    let text = fs::read_to_string(&soil)
+        .unwrap()
+        .replace("0.23 0.42", "0.23 1.0")
+        .replace("1.29 29.3 ", "1.29 0.1 ");
+    fs::write(soil, text).unwrap();
+    let (_, trace) = distributed_run(dir, &input, &["--trace", "1", "2"]);
+    assert!(trace.contains("melt_hour="));
+    let mut runoff = 0.;
+    for line in trace.lines().filter(|s| s.starts_with("sediment ofe=")) {
+        runoff += value(line, "outlet_m3=");
+        assert_eq!(classes(line, "interrill_kg"), [0.; 5]);
+    }
+    assert!(runoff > 0.);
+}

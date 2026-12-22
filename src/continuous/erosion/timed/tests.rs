@@ -176,7 +176,7 @@ fn mr09_arrival_bookkeeping_and_deposition() {
         for (i, step) in steps.iter().enumerate() {
             let arrivals = if i == 0 { due.as_slice() } else { &[] };
             let (b, _) = state
-                .advance(
+                .advance::<false>(
                     &p,
                     &step,
                     (2, 60),
@@ -256,7 +256,7 @@ fn mr09_reports_leave_two_mixtures_and_shower_unchanged() {
             }
             let (b, out) = event
                 .sediment
-                .advance(
+                .advance::<false>(
                     &p,
                     &step,
                     (2, 60),
@@ -537,7 +537,7 @@ fn return_pulse_erodes_only_after_receiver_contact() {
                 &[]
             };
             let (b, _) = state
-                .advance(
+                .advance::<false>(
                     &p,
                     &step,
                     (2, 60),
@@ -589,4 +589,52 @@ fn slope_samples_preserve_breaks_on_short_and_refined_planes() {
         assert_eq!(strip_slope(&points, 0, 4), 0.1875);
         assert_eq!(strip_slope(&points, 3, 4), 0.0625);
     }
+}
+
+#[test]
+fn distributed_interrill_uses_runoff_over_the_whole_ofe() {
+    // Two equal strips, 20 m² each. Only the last face leaves the OFE.
+    // With 0.2 mm leaving that strip, PARAM gets 0.1 mm over 40 m².
+    let mut p = receiver();
+    p.slopes.truncate(2);
+    let run = |spill: f64, toe: f64, rain_rate: f64| {
+        let mut strips = [Strip {
+            spill,
+            mobile: 0.002,
+            out: 0.0005,
+        }; 2];
+        strips[1].out = toe;
+        let step = Step {
+            start: 0.,
+            end: 60.,
+            dt: 60.,
+            rain_rate,
+            strips: &strips,
+            mixing: None,
+        };
+        let (budget, _) = State::new(2)
+            .advance::<true>(
+                &p,
+                &step,
+                (1, 1),
+                (0.15, 0.),
+                &[],
+                &mut Exchange::default(),
+                &mut [[0.; 2]; 2],
+            )
+            .unwrap();
+        total(budget.interrill)
+    };
+    let rain = 0.001 / 60.;
+    let runoff: f64 = 0.0001;
+    for spill in [0.001, runoff.next_down(), runoff, runoff.next_up(), 0.] {
+        let expected = p.ki * rain * spill.min(runoff) * p.area;
+        let actual = run(spill, 0.0002, rain);
+        assert!(
+            (actual - expected).abs() <= 8. * f64::EPSILON * expected,
+            "{actual} vs {expected}"
+        );
+    }
+    assert_eq!(run(0.001, 0., rain), 0.);
+    assert_eq!(run(0.001, 0.0002, 0.), 0.);
 }

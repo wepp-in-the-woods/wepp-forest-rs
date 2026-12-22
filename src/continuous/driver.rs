@@ -2306,7 +2306,7 @@ pub(in crate::continuous) fn simulate(
             let peak = if let Some(flow) = &day.flow {
                 if let Some(history) = &day.history {
                     (state.rill_width_m, sediment, boundary) = timed_chain
-                        .route(
+                        .route::<DISTRIBUTED>(
                             (index + 1, day_index + 1),
                             &mut state.event.sediment,
                             &slope.ofes[index],
