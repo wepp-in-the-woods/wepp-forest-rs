@@ -72,6 +72,10 @@ impl EventState {
     }
 
     pub fn new(receiver: usize) -> Self {
+        Self::with_cells(receiver, super::wave::CELLS)
+    }
+
+    pub fn with_cells(receiver: usize, cells: usize) -> Self {
         Self {
             receiver,
             clock_s: 0.,
@@ -79,9 +83,9 @@ impl EventState {
             pending: Vec::new(),
             sprinklers: Default::default(),
             furrow: Default::default(),
-            surface: Default::default(),
+            surface: super::wave::Wave::new(cells),
             transit: Default::default(),
-            sediment: Default::default(),
+            sediment: super::erosion::timed::State::new(cells),
         }
     }
 

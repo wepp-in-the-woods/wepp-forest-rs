@@ -45,7 +45,7 @@ def probe(src):
           h.steps.iter().map(|s|s.dt).sum::<f64>(),flow.water.map(|v|v*a),
           h.returns_m3.iter().sum::<f64>(),h.steps.iter().map(|s|
             std::mem::size_of_val(s) + s.mixing.as_ref().map_or(0,|m|std::mem::size_of_val(&**m))
-            + if std::mem::size_of_val(s)<std::mem::size_of_val(&s.strips[..]) {std::mem::size_of_val(&s.strips[..])} else {0}
+            + if std::mem::size_of_val(&s.strips)==std::mem::size_of::<Box<[wave::Strip]>>() {std::mem::size_of_val(&s.strips[..])} else {0}
           ).sum::<usize>());
         transfer.audit.plane(""")
     change(mod, "ledger.external(", """

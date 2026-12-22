@@ -96,11 +96,12 @@ impl Ledger {
         initial: f64,
         final_stock: f64,
         steps: usize,
+        cells: usize,
     ) -> Result<(), String> {
-        // Per step the longest f64 path includes 32 strip additions,
+        // Per step the longest f64 path includes the strip sum,
         // source splitting, withdrawal, face update and area conversions.
         // Nonlinear capacities only partition a conserved supply.
-        let round = gamma((steps + 24) * 64, f64::EPSILON);
+        let round = gamma((steps + 24) * (cells + 32), f64::EPSILON);
         let real = |n| gamma(n, f32::EPSILON.into());
         let surface = (net - entry + opening - closing) * area + received + returned - outlet;
         let volume = (net + entry + opening + closing) * area + received + returned + outlet;

@@ -99,9 +99,9 @@ impl FurrowProfile {
     }
 }
 
-#[derive(Default, Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct State {
-    mobile: [Load; CELLS],
+    mobile: Vec<Load>,
     // Distinct hydraulic advances can overlap. Never flush material from
     // a later application before that advance reaches the toe.
     furrows: std::collections::BTreeMap<usize, FurrowProfile>,
@@ -112,6 +112,15 @@ pub(crate) struct State {
 }
 
 impl State {
+    pub fn new(cells: usize) -> Self {
+        Self {
+            mobile: vec![Load::default(); cells],
+            furrows: Default::default(),
+            bed: [0.; 5],
+            transit: Vec::new(),
+        }
+    }
+
     // A per-step mineral check needs class totals only. Grouping
     // across all strips by chemistry origin at each endpoint is
     // quadratic on long recessions (Hangman P181). Keep that work
@@ -222,7 +231,7 @@ struct Physics {
     particles: [ErosionParticleClass; 5],
     cover: ErosionRillCoverInputs,
     delivery: InterrillDelivery,
-    slopes: [f64; CELLS],
+    slopes: Vec<f64>,
     sand: f64,
     spacing: f64,
     width: f64,
@@ -239,22 +248,25 @@ impl Physics {
         soil: &SoilOfe,
         ini: &InitialCroplandData,
         day: &Daily,
+        cells: usize,
     ) -> Result<Self, DirectRuntimeError> {
         let s = &day.surface;
         let particles = particles(&day.top)?;
         let adj = factors(day, soil)?;
-        let slopes = std::array::from_fn(|i| {
-            if day.contour.is_some() {
-                return f64::from(s.slope);
-            }
-            let points = &plane.points;
-            let x = (i as f64 + 0.5) / CELLS as f64 * points.last().unwrap().xinput;
-            let j = points
-                .partition_point(|p| p.xinput < x)
-                .clamp(1, points.len() - 1);
-            let (a, b) = (&points[j - 1], &points[j]);
-            a.slpinp + (b.slpinp - a.slpinp) * (x - a.xinput) / (b.xinput - a.xinput)
-        });
+        let slopes = (0..cells)
+            .map(|i| {
+                if day.contour.is_some() {
+                    return f64::from(s.slope);
+                }
+                let points = &plane.points;
+                let x = (i as f64 + 0.5) / cells as f64 * points.last().unwrap().xinput;
+                let j = points
+                    .partition_point(|p| p.xinput < x)
+                    .clamp(1, points.len() - 1);
+                let (a, b) = (&points[j - 1], &points[j]);
+                a.slpinp + (b.slpinp - a.slpinp) * (x - a.xinput) / (b.xinput - a.xinput)
+            })
+            .collect();
         Ok(Self {
             particles,
             cover: ErosionRillCoverInputs {
@@ -418,6 +430,8 @@ impl State {
         exchange: &mut Exchange,
         gross: &mut [[f64; 2]],
     ) -> Result<(Budget, Load), String> {
+        let cells = self.mobile.len();
+        debug_assert_eq!(cells, step.strips.len());
         let (opening, before) = self.class_stock();
         let mut budget = Budget::default();
         for a in arrivals {
@@ -426,17 +440,22 @@ impl State {
             add(&mut budget.accepted, a.load.classes());
         }
         let mut moving = Load::default();
-        for (i, (cell, water)) in self.mobile.iter_mut().zip(step.strips).enumerate() {
+        for (i, (cell, water)) in self
+            .mobile
+            .iter_mut()
+            .zip(step.strips.iter().copied())
+            .enumerate()
+        {
             let out = physics
                 .cell(
                     Contact {
-                        area: physics.area / CELLS as f64,
+                        area: physics.area / cells as f64,
                         slope: physics.slopes[i],
-                        q: water.out * (physics.area / CELLS as f64) / step.dt,
+                        q: water.out * (physics.area / cells as f64) / step.dt,
                         dt: step.dt,
                         rain_rate: step.rain_rate,
                         water,
-                        volume: (physics.area / CELLS as f64) * water.mobile,
+                        volume: (physics.area / cells as f64) * water.mobile,
                     },
                     if i == 0 && source.0 > 1 && widths.1 > 0. {
                         widths.1
@@ -456,7 +475,7 @@ impl State {
         budget.exported = moving.classes();
         exchange.exported.mix(&moving);
         let (closing, after) = self.class_stock();
-        let terms = CELLS + before + after + arrivals.iter().map(|a| a.load.0.len()).sum::<usize>();
+        let terms = cells + before + after + arrivals.iter().map(|a| a.load.0.len()).sum::<usize>();
         budget.check(opening, closing, terms)?;
         add(&mut self.bed, budget.deposited);
         Ok((budget, moving))
@@ -664,14 +683,15 @@ impl Chain {
         top_width: &mut f64,
         trace: bool,
     ) -> Result<(f32, f64, Option<Boundary>), String> {
-        let mut p = Physics::new(plane, soil, ini, day).map_err(|e| e.to_string())?;
+        let cells = state.mobile.len();
+        let mut p = Physics::new(plane, soil, ini, day, cells).map_err(|e| e.to_string())?;
         if !history.furrow.is_empty() && day.water[0] == 0. {
             // CONTIN evaluates dry irrigation before WATBAL growth.
             p.cover.canhgt_m = day.surface.canopy_height_m.into();
         }
         let (mobile, pending, _) = state.stocks();
         self.opening_kg += total(mobile) + total(pending);
-        self.updates += CELLS * (1 + history.steps.len())
+        self.updates += cells * (1 + history.steps.len())
             + history.furrow.len() * if history.spatial_furrow { CELLS } else { 1 };
         let due = state.receive(std::mem::take(&mut self.departing));
         // The water solver combines simultaneous midnight direct and
@@ -709,7 +729,7 @@ impl Chain {
             opening: state.inventory(),
             ..Default::default()
         };
-        let mut gross = vec![[0.; 2]; CELLS];
+        let mut gross = vec![[0.; 2]; cells];
         let mut width = day.surface.rill_width_m;
         let mut next = 0;
         let mut steps = history.steps.iter().peekable();
@@ -762,7 +782,7 @@ impl Chain {
                     &mut gross,
                 )?;
                 hour.accumulate(&balance);
-                let direct = step.strips[CELLS - 1].out / CELLS as f64 * p.area;
+                let direct = step.outlet_depth() * p.area;
                 if direct > 0. {
                     record_departure(arrivals, step.end, step.dt, direct, balance.exported);
                     volume += direct;
@@ -850,7 +870,7 @@ impl Chain {
                 });
             }
             if (volume - flow.water[h] * p.area).abs()
-                > (self.departing.len() + CELLS + 2 * count) as f64 * f64::EPSILON * volume
+                > (self.departing.len() + cells + 2 * count) as f64 * f64::EPSILON * volume
             {
                 return Err(format!(
                     "hour {} sediment carrier differs from water",

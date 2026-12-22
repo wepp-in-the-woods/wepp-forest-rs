@@ -399,6 +399,7 @@ impl Simulation {
             .map(|s| s.stress as f32)
             .fold(1., f32::min)
     }
+    #[allow(clippy::too_many_arguments)]
     pub fn add<'a>(
         &mut self,
         layers: &[Layer],
@@ -406,6 +407,7 @@ impl Simulation {
         surface: f32,
         area: f64,
         albedo: f64,
+        cells: usize,
         crops: impl Iterator<Item = &'a str>,
     ) -> Result<()> {
         let i = self.sites.len();
@@ -501,7 +503,7 @@ impl Simulation {
             litter
         });
         self.sites.push(State {
-            runon: vec![runon::Runon::default(); species.len()],
+            runon: vec![runon::Runon::new(cells); species.len()],
             litter,
             species,
             area,

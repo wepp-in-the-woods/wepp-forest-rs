@@ -1,7 +1,9 @@
 //! Hourly water supplied to erosion. WB16 from openWEPP ce22bcd,
 //! crates/openwepp-hillslope-orchestrator/src/direct_runtime/runoff.rs.
 //! Forest GRNA/DEPSTO/QINF own the daily partition. All depths are metres.
-use super::wave::{Arrival, CELLS, Step, Wave};
+#[cfg(test)]
+use super::wave::CELLS;
+use super::wave::{Arrival, Step, Wave};
 use crate::event::{Row, ponding::Plane};
 use openwepp_input_contract::parsers::slope::SlopeOfe;
 
@@ -104,7 +106,7 @@ impl Timed {
         let mut loss = (gross - net).max(0.);
         // Unclocked canopy release bypasses the storm, as in the control.
         let bypass = if gross == 0. { net / N as f64 } else { 0. };
-        let mut room = [f64::from(storage); CELLS];
+        let mut room = vec![f64::from(storage); surface.len()];
         let mut rows = vec![Row::default()];
         let mut t = 0.;
         let mut partition = Partition::default();
@@ -182,7 +184,7 @@ impl Timed {
                                     end: at_s,
                                     dt: step,
                                     rain_rate: water / dt,
-                                    strips: strips.try_into().unwrap(),
+                                    strips: strips.into(),
                                     mixing,
                                 });
                                 if depth == 0. {
@@ -729,6 +731,12 @@ mod tests {
     // reporting minute. Include toe return independently of direct input.
     #[test]
     fn nineteen_width_changes_and_partial_minute() {
+        for cells in [1, CELLS] {
+            unequal_widths(cells);
+        }
+    }
+
+    fn unequal_widths(cells: usize) {
         let mut arrivals = vec![Arrival {
             at_s: 85770.,
             direct_m3: 0.75,
@@ -740,7 +748,7 @@ mod tests {
             let area = if i % 2 == 0 { 10. } else { 4. };
             let before = arrivals.iter().map(|x| x.volume()).sum::<f64>();
             let (day, _, _, _) = Timed::solve(
-                Wave::default(),
+                Wave::new(cells),
                 Plane {
                     length: 1.,
                     alpha: 1.,
@@ -761,7 +769,7 @@ mod tests {
             arrivals = day.departures;
             let leaving = arrivals.iter().map(|x| x.volume()).sum::<f64>();
             assert!(
-                (1. - stored - leaving).abs() <= ((1 + steps) * CELLS * 16) as f64 * f64::EPSILON
+                (1. - stored - leaving).abs() <= ((1 + steps) * cells * 16) as f64 * f64::EPSILON
             );
         }
         assert!(!arrivals.is_empty());

@@ -35,7 +35,7 @@ fn receiver() -> Physics {
             ratio: 1.,
             fractions: MASS.map(|m| m / 0.4),
         },
-        slopes: [0.1; CELLS],
+        slopes: vec![0.1; CELLS],
         sand: 0.4,
         spacing: 1.,
         width: 4.,
@@ -121,7 +121,7 @@ fn mr09_arrival_bookkeeping_and_deposition() {
     assert_eq!(total(MASS) / 10., 0.04);
     assert_eq!(total(MASS) / p.width, 0.10);
     let day = 24. * HOUR;
-    let mut link = State::default();
+    let mut link = State::new(CELLS);
     let due = link.receive(vec![crossing(day - 1., MASS), crossing(day, MASS)]);
     assert_eq!(due.len(), 1);
     assert_eq!(due[0].at_s, day - 1.);
@@ -307,7 +307,7 @@ fn check_furrow_midnight(spatial: bool) {
         let uninterrupted = Recession::default()
             .advance_to(366, 79200., event, day * 2.)
             .unwrap();
-        let mut reference = State::default();
+        let mut reference = State::new(CELLS);
         let mut split = EventState::new(1);
         let mut reference_exchange = Exchange::default();
         let mut prior = 0.;
@@ -449,7 +449,7 @@ fn furrow_load_must_cross_the_downstream_grade() {
             duration: 60.,
             ..Default::default()
         };
-        let mut state = State::default();
+        let mut state = State::new(CELLS);
         let steps = Recession::default().advance(1, 0., event).unwrap();
         let mut x = Exchange::default();
         for s in steps {
@@ -522,7 +522,7 @@ fn return_pulse_erodes_only_after_receiver_contact() {
             },
         )
         .0;
-        let mut state = State::default();
+        let mut state = State::new(CELLS);
         let mut exchange = Exchange::default();
         let mut gross = [[0.; 2]; CELLS];
         let mut budget = Budget::default();

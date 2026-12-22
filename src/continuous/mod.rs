@@ -365,6 +365,8 @@ fn simulate(
         Some(v) if v == "1" => true,
         _ => return Err("set WEPP_DISTRIBUTED=1 or unset it".into()),
     };
+    // Physical spacing remains a scratch experiment. No run-file change.
+    let target_m = None;
     if distributed {
         if !hourly_balance || irrigated {
             return Err(format!(
@@ -375,7 +377,11 @@ fn simulate(
         }
         eprintln!(
             "distributed=upwind strips={} untimed_origin_s=0 deck={}",
-            wave::CELLS,
+            if target_m.is_none() {
+                wave::CELLS.to_string()
+            } else {
+                "physical".into()
+            },
             path.display()
         );
     }
@@ -734,6 +740,7 @@ fn simulate(
         if rap.is_some() && first_perennial.is_some_and(|d| d.jdharv != 0) {
             plant.lai = first.crop.terminal_line[1] as f32 * plant.cover;
         }
+        let cells = wave::cell_count(plane.slplen, target_m);
         let operations = &mg.registries.operations;
         let plants = &mg.registries.plants;
         if let Some(sim) = &mut quality {
@@ -744,6 +751,7 @@ fn simulate(
                 residue + cover_state.standing,
                 plane.slplen * plane.fwidth / 10000.,
                 profile.ofes[index].salb,
+                cells,
                 crops
                     .iter()
                     .flatten()
@@ -777,7 +785,7 @@ fn simulate(
         // Carry closing stocks across calendar years, including water held
         // outside the profile by interception and the winter routine.
         let stored_m = f64::from(column.total()) + f64::from(pack.swe());
-        let mut event = precipitation::EventState::new(index + 1);
+        let mut event = precipitation::EventState::with_cells(index + 1, cells);
         event.surface.track_runon = with_quality && index > 0;
         let state = PlaneState {
             event,
@@ -2166,6 +2174,7 @@ fn simulate(
                     initial_soil,
                     audit::soil(column),
                     h.steps.len(),
+                    state.event.surface.len(),
                 )?;
             }
             Ok(Daily {

@@ -4,9 +4,15 @@
 //! the runon boundary, can reinfiltrate under the same Green-Ampt law.
 use crate::event::ponding::{Plane, Ponding};
 
-/// Equal strips along the flow path. Resolution checked by halving dx in
-/// the uniform-wave controls. No dry-depth or elapsed-time cutoff.
+/// Fixed reference, also used by the independent peak and furrow grids.
 pub(super) const CELLS: usize = 32;
+
+/// Keep soil and management boundaries. The last strip has the same
+/// area as its neighbors, even if the OFE is shorter than the target.
+/// The diagnostic driver supplies a positive spacing in metres.
+pub(super) fn cell_count(length_m: f64, target_m: Option<f64>) -> usize {
+    target_m.map_or(CELLS, |dx| ((length_m / dx).ceil() as usize).max(1))
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Wave {
@@ -55,12 +61,12 @@ pub(super) struct Mixing {
 }
 
 pub(super) struct Step {
-    pub mixing: Option<Box<[Mixing; CELLS]>>,
+    pub mixing: Option<Box<[Mixing]>>,
     pub start: f64,
     pub end: f64,
     pub dt: f64,
     pub rain_rate: f64,
-    pub strips: [Strip; CELLS],
+    pub strips: Box<[Strip]>,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -70,6 +76,12 @@ pub(super) struct Balance {
     pub reinfiltration: f64,
     pub capture: f64,
     pub runoff: f64,
+}
+
+impl Step {
+    pub fn outlet_depth(&self) -> f64 {
+        self.strips.last().unwrap().out / self.strips.len() as f64
+    }
 }
 
 // Integrate h^(3/2) for a linear source update from a to b. Cancel
@@ -88,6 +100,10 @@ impl Wave {
             cells: vec![Ponding::default(); n],
             track_runon: false,
         }
+    }
+
+    pub fn len(&self) -> usize {
+        self.cells.len()
     }
 
     pub fn active(&self) -> bool {
@@ -140,7 +156,7 @@ impl Wave {
         rain: f64,
         dry: bool,
         room: &mut [f64],
-        mut emit: impl FnMut(f64, f64, f64, &[Strip], Option<Box<[Mixing; CELLS]>>, f64),
+        mut emit: impl FnMut(f64, f64, f64, &[Strip], Option<Box<[Mixing]>>, f64),
     ) -> Balance {
         let n = self.cells.len() as f64;
         assert_eq!(room.len(), self.cells.len());
@@ -168,7 +184,7 @@ impl Wave {
             let mut incoming = 0.;
             let mut mixing = self
                 .track_runon
-                .then(|| Box::new([Mixing::default(); CELLS]));
+                .then(|| vec![Mixing::default(); self.len()].into_boxed_slice());
             for (i, ((cell, space), strip)) in self
                 .cells
                 .iter_mut()
@@ -241,6 +257,26 @@ impl Wave {
 mod tests {
     use super::*;
 
+    #[test]
+    fn physical_mesh_preserves_short_elements_and_spacing_multiples() {
+        for dx in [1_f64, 2., 5., 10., 20.] {
+            assert_eq!(cell_count(dx / 2., Some(dx)), 1);
+            for n in [1, 2, 7, 32] {
+                let length = dx * n as f64;
+                for (l, count) in [
+                    (length.next_down(), n),
+                    (length, n),
+                    (length.next_up(), n + 1),
+                ] {
+                    let cells = cell_count(l, Some(dx));
+                    assert_eq!(cells, count);
+                    assert!(l / cells as f64 <= dx);
+                }
+            }
+        }
+        assert_eq!(cell_count(1., None), CELLS);
+    }
+
     fn plane(length: f32, ks: f64) -> Plane {
         Plane {
             length,
@@ -263,7 +299,8 @@ mod tests {
         let tc = steady_h / rate;
         let dx = length / cells as f64;
         let area = width * length / parts as f64;
-        let n = cells / parts;
+        let n = cell_count(length / parts as f64, Some(dx));
+        assert_eq!(n * parts, cells);
         let mut waves = vec![Wave::new(n); parts];
         let mut pending = vec![0.; parts];
         let mut room = vec![0.; n];
