@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Active | [Hillslope study](20261221_hillslope_study/package.md) | Separate wave errors, field support, consumer response and cost. |
 | Selection held | [Smooth-wave propagation](20261221_wave_propagation/package.md) | [Isolate the leading shock and trailing fan.](20261221_wave_propagation/decision.md#next-decision) |
 | Selection held | [Rectangular admission and propagation](20261221_boundary_admission/package.md) | [Follow the wet and dry comparison](20261221_wave_propagation/decision.md) and seek independent return timing. |
 | Selection held | [Analytical front and return timing](20261221_front_exposure/package.md) | [Separate intake from propagation and obtain independent toe timing.](20261221_front_exposure/decision.md#next-action) |
