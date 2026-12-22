@@ -70,7 +70,7 @@ impl History {
 /// The storm uses elapsed seconds. Melt keeps the original hourly gaps.
 pub(super) enum Forcing<'a> {
     Rain(f32, &'a [(f32, f32)]),
-    Melt(&'a [f32; N]),
+    MeltRates(&'a [f64; N]),
 }
 
 pub(super) struct Timed {
@@ -130,24 +130,23 @@ impl Timed {
         // further subdivide a minute, but never change its IDAT allocation.
         const MINUTE: f64 = 60.;
         const DAY: f64 = HOUR * N as f64;
-        let slots;
-        let (start, shape) = match forcing {
-            Forcing::Rain(start, shape) => (start, shape),
-            Forcing::Melt(hourly) => {
-                slots = std::array::from_fn::<_, N, _>(|i| {
-                    ((i + 1) as f32 * HOUR as f32, hourly[i] / HOUR as f32)
-                });
-                (0., slots.as_slice())
-            }
+        let origin = match forcing {
+            Forcing::Rain(start, _) => f64::from(start),
+            Forcing::MeltRates(_) => 0.,
         };
-        let origin = f64::from(start);
-        let endpoint = |s| (origin + f64::from(s)).min(DAY);
+        let count = match forcing {
+            Forcing::Rain(_, s) => s.len(),
+            Forcing::MeltRates(_) => N,
+        };
+        let intervals = (0..count).map(|i| match forcing {
+            Forcing::Rain(_, s) => ((origin + f64::from(s[i].0)).min(DAY), f64::from(s[i].1)),
+            Forcing::MeltRates(slots) => ((i + 1) as f64 * HOUR, slots[i]),
+        });
         let mut last = origin;
         let mut gross = 0.;
         let mut last_wet = 0.;
-        for &(end, rate) in shape {
-            let stop = endpoint(end);
-            gross += (stop - last) * f64::from(rate);
+        for (stop, rate) in intervals.clone() {
+            gross += (stop - last) * rate;
             if rate > 0. {
                 last_wet = stop;
             }
@@ -178,9 +177,9 @@ impl Timed {
         let mut settling = true;
         let mut reinfiltration = 0.;
         let mut capture = 0.;
-        let forcing = shape.iter().map(|&(s, r)| (endpoint(s), f64::from(r)));
+
         for (stop, rate) in std::iter::once((origin, 0.))
-            .chain(forcing)
+            .chain(intervals)
             .chain([(DAY, 0.)])
         {
             while t < stop {

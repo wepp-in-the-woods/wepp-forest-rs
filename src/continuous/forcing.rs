@@ -28,21 +28,6 @@ impl Weather {
             self.overhead > 0.
         }
     }
-
-    pub fn intercept(
-        self,
-        irs_active: bool,
-        carry: f32,
-        capacities: impl FnOnce() -> (f32, f32),
-    ) -> (f32, f32, f32) {
-        if irs_active && self.overhead > 0. {
-            let (plant, residue) = capacities();
-            super::interception::allocate(self.overhead, carry, plant, residue)
-        } else {
-            // No IDAT stores. ROCHEK still sees local water and carry.
-            (0., 0., self.overhead + carry)
-        }
-    }
 }
 
 pub(super) struct Storm {
@@ -193,7 +178,10 @@ mod tests {
         assert!(!upstream.starts_irs());
         assert!(active);
         assert_eq!(
-            upstream.intercept(active, 0., || (8.37212778e-4, 0.)),
+            super::super::interception::intercept(upstream.overhead, active, 0., || (
+                8.37212778e-4,
+                0.
+            )),
             (upstream.overhead, 0., 0.)
         );
         // On day 338 OFE 9 also intercepts the entire local supply.
@@ -202,7 +190,7 @@ mod tests {
             melt: true,
         };
         assert_eq!(
-            nine.intercept(true, 0., || (8.37212778e-4, 0.)),
+            super::super::interception::intercept(nine.overhead, true, 0., || (8.37212778e-4, 0.)),
             (nine.overhead, 0., 0.)
         );
     }
@@ -220,7 +208,7 @@ mod tests {
         let active = [trace, dry].into_iter().any(Weather::starts_irs);
         assert!(!active);
         assert_eq!(
-            trace.intercept(active, 0., || unreachable!()),
+            super::super::interception::intercept(trace.overhead, active, 0., || unreachable!()),
             (0., 0., trace.overhead)
         );
         assert!(
@@ -231,7 +219,12 @@ mod tests {
             .starts_irs()
         );
         assert_eq!(
-            dry.intercept(true, trace.overhead, || unreachable!()),
+            super::super::interception::intercept(
+                dry.overhead,
+                true,
+                trace.overhead,
+                || unreachable!()
+            ),
             (0., 0., trace.overhead)
         );
     }

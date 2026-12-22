@@ -5,6 +5,7 @@ type Depth = f32;
 use portable as math;
 use std::f32::consts::TAU;
 const DISTRIBUTED: bool = false;
+macro_rules! control_only { ($($item:item)*) => { $($item)* }; }
 macro_rules! control_tests { ($($item:item)*) => { $(#[cfg(test)] $item)* }; }
 
 #[path = ""]
@@ -27,12 +28,16 @@ mod distributed {
         }
     }
     const DISTRIBUTED: bool = true;
+    macro_rules! control_only {
+        ($($item:item)*) => {};
+    }
     macro_rules! control_tests {
         ($($item:item)*) => {};
     }
     mod daily_et;
     pub(super) mod driver;
     mod frost;
+    mod interception;
     mod soil;
     mod tile;
     mod tillage;
@@ -150,8 +155,8 @@ struct Transfer {
     surface_volume: f32,
     storm_volume: f32,
     lateral_volume: f32,
-    tile_volume: f32,
-    recharge_volume: f32,
+    tile_volume: f64,
+    recharge_volume: f64,
 
     length: f32,
     conductivity: f32,
@@ -256,6 +261,7 @@ struct Daily {
     q: f32,
     upstream: f32,
     winter_trace: f32,
+    external_loss_m: f64,
     storage_change: f64,
     tile: f32,
     water: [f32; 13],

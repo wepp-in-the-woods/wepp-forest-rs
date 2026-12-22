@@ -1,5 +1,5 @@
 //! Adapted from openWEPP ce22bcd, hydrology/support_helpers_mod/coupling/frost.rs.
-//! Forest stores FROSTN, FRWATC and WATDST state and intermediates in default REAL.
+//! Keep FROSTN, FRWATC and WATDST at the column precision through publication.
 use super::math::{exp, log, pow};
 use super::soil::Column;
 use openwepp_input_contract::parsers::frost::FrostParseOutput;
@@ -355,11 +355,20 @@ impl Frost {
 
     fn refresh_fine_frost_flag(fine: &mut FrostFineLayerState) {
         fine.slfsd_m = fine.slfsd_m.clamp(0.0, fine.fine_layer_thickness_m);
-        if fine.slfsd_m <= WB11_ZERO_THRESHOLD {
+        // openWEPP WB11 normalizes the front near either endpoint.
+        // Snapping a partial cell would erase its ice or its open liquid.
+        let snap = if super::DISTRIBUTED {
+            0.
+        } else {
+            WB11_ZERO_THRESHOLD
+        };
+        if fine.slfsd_m <= snap {
             fine.slfsd_m = 0.0;
-            fine.slsic_m = 0.0;
+            if !super::DISTRIBUTED {
+                fine.slsic_m = 0.0;
+            }
             fine.fgfrst = 0.0;
-        } else if fine.slfsd_m >= fine.fine_layer_thickness_m - WB11_ZERO_THRESHOLD {
+        } else if fine.slfsd_m >= fine.fine_layer_thickness_m - snap {
             fine.slfsd_m = fine.fine_layer_thickness_m;
             fine.fgfrst = 1.0;
         } else if (fine.fgfrst.round() - 3.0).abs() <= WB11_ZERO_THRESHOLD {
@@ -1738,12 +1747,14 @@ impl Frost {
     pub(super) fn top_layer_frozen_depths_m(&self) -> [Depth; 2] {
         [self.layers[0].frozen_depth_m, self.layers[1].frozen_depth_m]
     }
+    control_only! {
     pub(super) fn observation(&self) -> (Depth, Depth, Depth) {
         (
             self.layers[0].frozen_depth_m,
             self.layers[0].frzw_m,
             self.fine.iter().map(|f| f.slsic_m).sum(),
         )
+    }
     }
     // SOIL reads yesterday's cycle count; CONTIN resets it before today's WINTER.
     pub(super) fn entering_soil_frost(&mut self) -> (Depth, Depth, Depth, u32) {
@@ -1847,8 +1858,8 @@ impl Frost {
         rough: f32,
         canopy_height: f32,
         residue_depth: f32,
-        snow: f32,
-        density: f32,
+        snow: Depth,
+        density: Depth,
     ) {
         let depth = self.front_depths();
         if depth.frdp < 0.001 && self.fine[0].slsic_m < ACTIVE_SURFACE_ICE_M {

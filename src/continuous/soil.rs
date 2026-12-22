@@ -184,8 +184,10 @@ impl Column {
     pub fn new(profile: &SoilProfile, index: usize, hourly: bool) -> Result<Self, Box<dyn Error>> {
         Self::build(profile, index, false, hourly)
     }
+    control_only! {
     pub(super) fn channel(profile: &SoilProfile, index: usize) -> Result<Self, Box<dyn Error>> {
         Self::build(profile, index, true, true)
+    }
     }
     fn build(
         profile: &SoilProfile,
@@ -498,12 +500,16 @@ impl Column {
             floor,
         })
     }
+    control_only! {
     pub fn hydraulic(&self) -> (f32, f32) {
         let (ks, sm, _) = self.infiltration_parameters();
         (ks, sm)
     }
+    }
+    control_only! {
     pub fn infiltration_parameters(&self) -> (f32, f32, f32) {
         self.parameters(None, false, false)
+    }
     }
 
     pub(super) fn cover_adjusted(&self) -> bool {

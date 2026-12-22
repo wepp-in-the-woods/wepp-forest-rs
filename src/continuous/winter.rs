@@ -1,16 +1,16 @@
 //! Forest b96bfced WINTER, HR_TMP, STMTIM, SNOWD and MELT. The decks
 //! with ksflag=1 advance the channel frost column before SNOWD each hour.
-use super::solar::*;
+use super::{Depth, solar::*};
 use crate::runfile::Snow as SnowParams;
 use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Day;
 
 // Forest STMTIM, strict lower bound on source water depth in metres.
 pub(super) const TRACE_LIMIT: f32 = 0.0001;
-const MAX_SNOW_DENSITY: f32 = 522.;
+const MAX_SNOW_DENSITY: Depth = 522.;
 const CLIGEN_WIND_HEIGHT_M: f32 = 10.;
 
 pub(super) struct WinterRelease {
-    pub hourly: [f32; 24],
+    pub hourly: [Depth; 24],
     pub released_rain: bool,
     /// CONTIN and WSHDRV may restore the original rainfall hyetograph.
     pub bare_rain: bool,
@@ -18,8 +18,8 @@ pub(super) struct WinterRelease {
 
 #[derive(Default)]
 pub struct Snow {
-    pub depth: f32,
-    pub density: f32,
+    pub depth: Depth,
+    pub density: Depth,
     age: u32,
     active: bool,
     pending: Option<Tail>,
@@ -34,21 +34,21 @@ struct Tail {
     julian: i32,
     start_slot: usize,
     duration: usize,
-    depth_mm: f32,
+    depth_mm: Depth,
     remaining_hours: usize,
     accepted: bool,
 }
 
 impl Tail {
-    fn fraction(self, hours: usize) -> f32 {
-        self.depth_mm * (hours as f32 / self.duration as f32)
+    fn fraction(self, hours: usize) -> Depth {
+        self.depth_mm * (hours as Depth / self.duration as Depth)
     }
 
     fn add(self, input: &mut Input, start: usize, hours: usize) {
         let mm = self.fraction(hours);
         input.precip_mm += mm;
         if self.accepted {
-            let rate = self.depth_mm * 0.001 / self.duration as f32;
+            let rate = self.depth_mm * 0.001 / self.duration as Depth;
             for arrival in &mut input.hourly[start..start + hours] {
                 *arrival += rate;
             }
@@ -60,9 +60,9 @@ impl Tail {
 
 #[derive(Default)]
 pub(super) struct Input {
-    pub precip_mm: f32,
-    pub omitted_m: f32,
-    hourly: [f32; 24],
+    pub precip_mm: Depth,
+    pub omitted_m: Depth,
+    hourly: [Depth; 24],
     restore: bool,
 }
 
@@ -105,10 +105,10 @@ impl Snow {
             tail.add(&mut input, 0, tail.remaining_hours);
         }
         if let Some(rain) = timed {
-            input.precip_mm += (day.prcp * 1000.) as f32;
-            input.omitted_m += rain.omitted_m as f32;
+            input.precip_mm += (day.prcp * 1000.) as Depth;
+            input.omitted_m += rain.omitted_m as Depth;
             for (slot, depth) in input.hourly.iter_mut().zip(rain.hourly_m) {
-                *slot += depth as f32;
+                *slot += depth as Depth;
             }
         } else if day.prcp > 0. {
             let duration = (day.stmdur as f32 * 0.00027778).round().clamp(1., 24.) as usize;
@@ -124,7 +124,7 @@ impl Snow {
                 julian: j,
                 start_slot,
                 duration,
-                depth_mm: (day.prcp * 1000.) as f32,
+                depth_mm: (day.prcp * 1000.) as Depth,
                 remaining_hours: duration - hours,
                 accepted: day.prcp as f32 > TRACE_LIMIT,
             };
@@ -138,7 +138,7 @@ impl Snow {
         input
     }
 
-    pub fn swe(&self) -> f32 {
+    pub fn swe(&self) -> Depth {
         self.depth * self.density / 1000.
     }
     pub(super) fn step(
@@ -152,9 +152,9 @@ impl Snow {
         input: Input,
         trace: bool,
         first_day: bool,
-        mut frost_hour: impl FnMut(f32, f32, f32, f32, f32),
+        mut frost_hour: impl FnMut(f32, f32, f32, Depth, Depth),
     ) -> WinterRelease {
-        let fresh_density = params.newsnw.min(f64::from(MAX_SNOW_DENSITY)) as f32;
+        let fresh_density = params.newsnw.min(f64::from(MAX_SNOW_DENSITY)) as Depth;
         let wind_adjustment = 1.57 * CLIGEN_WIND_HEIGHT_M.powf(-1. / 6.);
         let mut bare_rain = self.depth <= 0. && day.tmin >= 0. && input.restore;
         let mut released_rain = false;
@@ -225,12 +225,12 @@ impl Snow {
                 let old_depth = self.depth;
                 let old_density = self.density;
                 if avg < 0. {
-                    let settle = if old_density > params.ssd as f32 {
+                    let settle = if old_density > params.ssd as Depth {
                         1.
                     } else {
                         1. + (-2. * self.age as f32).exp() * 0.0416667
                     };
-                    self.density = (old_density * settle).min(MAX_SNOW_DENSITY);
+                    self.density = (old_density * settle as Depth).min(MAX_SNOW_DENSITY);
                     self.depth = self.depth * old_density / self.density;
                 }
                 if avg >= 0. || snow > 0. {
@@ -255,8 +255,8 @@ impl Snow {
                     } else {
                         0.045 / 24. * tf
                     };
-                    let d = 0.007 * (rain * 39.37) * if dew > 0. { dew } else { tf };
-                    let energy = 0.0254 * (a + b + c + d);
+                    let d = 0.007 * (rain * 39.37) * (if dew > 0. { dew } else { tf }) as Depth;
+                    let energy = 0.0254 * ((a + b + c) as Depth + d);
                     let full = energy * 1000. / old_density >= old_depth;
                     let melt = if full {
                         old_depth * (old_density / 1000.)

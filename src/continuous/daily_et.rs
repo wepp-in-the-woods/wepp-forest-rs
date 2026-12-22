@@ -11,10 +11,10 @@ use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Day;
 
 pub(super) struct DailyEt {
     albedo: f32,
-    limit: f32,
-    stage_one: f32,
-    stage_two: f32,
-    drying_time: f32,
+    limit: Depth,
+    stage_one: Depth,
+    stage_two: Depth,
+    drying_time: Depth,
 }
 
 impl DailyEt {
@@ -23,14 +23,14 @@ impl DailyEt {
             4.165 + 2.456 * surface.sand - 1.703 * surface.clay - 4. * surface.sand.powi(2);
         Self {
             albedo,
-            limit: 0.009 * (transfer.max(3.) - 3.).powf(0.42),
+            limit: 0.009 * (transfer.max(3.) - 3.).powf(0.42) as Depth,
             stage_one: 0.,
             stage_two: 0.,
             drying_time: 0.,
         }
     }
 
-    fn soil_demand(&mut self, fin: &mut f32, demand: f32) -> f32 {
+    fn soil_demand(&mut self, fin: &mut Depth, demand: Depth) -> Depth {
         let infiltration = *fin;
         let recharge = if self.stage_one < self.limit {
             self.stage_two = 0.;
@@ -78,7 +78,7 @@ impl DailyEt {
         day: &Day,
         elevation: f32,
         sky: &SunmapResult,
-        infiltration: &mut f32,
+        infiltration: &mut Depth,
         intercepted: Depth,
         layers: &mut [Layer],
         wind_supplied: bool,
@@ -106,7 +106,7 @@ impl DailyEt {
             let delta = (21.255 - 5304. / tk).exp() * 5304. / tk.powi(2);
             0.00128 * (day.rad as f32 * (1. - albedo) / 58.3) * (delta / (delta + 0.68))
         };
-        let soil = self.soil_demand(infiltration, (eo * bare - intercepted as f32).max(0.));
+        let soil = self.soil_demand(infiltration, ((eo * bare) as Depth - intercepted).max(0.));
         let ep = if plant.lai > 3. {
             eo
         } else {

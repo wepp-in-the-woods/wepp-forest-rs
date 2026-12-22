@@ -576,7 +576,7 @@ mod tests {
             let transfer = super::super::Transfer {
                 surface_volume: volume / 10.,
                 lateral_volume: lateral,
-                tile_volume: tile,
+                tile_volume: tile.into(),
                 ..Default::default()
             };
             let depth = volume / 1000.;

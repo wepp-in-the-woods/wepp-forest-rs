@@ -64,3 +64,13 @@ withdrawal. Remove stock clearing and flooring only on the trial.
 All 402 existing library tests passed, then both new donor and trace
 tests passed in under 0.01 s. Next replace the rounded rain, interception
 and report boundaries and recheck the actual integrated state.
+
+### W03 integrated model
+
+The trial carries precipitation, interception, pending melt, ice, ET,
+groundwater and surface transfers in metres through the ledger boundary.
+The hill reads the six physical loss terms before millimetre projection.
+Recompute rounding bounds with binary64 unit roundoff. Preliminary fixed
+runs completed on all eight histories. Library tests passed (404) and the
+clock patch applies. Next test process edges and independently reconstruct
+the clean candidate's histories using a scratch observer.

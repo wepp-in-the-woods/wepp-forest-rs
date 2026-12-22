@@ -34,8 +34,8 @@ impl Check {
     }
 }
 
-fn gamma(n: usize, eps: f64) -> f64 {
-    let nu = n as f64 * eps / 2.;
+fn gamma(n: usize) -> f64 {
+    let nu = n as f64 * f64::EPSILON / 2.;
     nu / (1. - nu)
 }
 
@@ -51,6 +51,7 @@ pub(super) struct Ledger {
     delta: f64,
     external: f64,
     scale: f64,
+    transport_bound: f64,
     pub days: usize,
 }
 impl Ledger {
@@ -81,12 +82,12 @@ impl Ledger {
         // Per step the longest f64 path includes the strip sum,
         // source splitting, withdrawal, face update and area conversions.
         // Nonlinear capacities only partition a conserved supply.
-        let round = gamma((steps + 24) * (cells + 32), f64::EPSILON);
-        let real = |n| gamma(n, f32::EPSILON.into());
+        let round = gamma((steps + 24) * (cells + 32));
         let surface = (net - entry + opening - closing) * area + received + returned - outlet;
         let volume = (net + entry + opening + closing) * area + received + returned + outlet;
-        self.surface
-            .record("surface", date, surface, (round + real(2)) * volume)?;
+        let wave_bound = round * volume;
+        self.transport_bound += wave_bound;
+        self.surface.record("surface", date, surface, wave_bound)?;
         self.link.record(
             "surface link",
             date,
@@ -97,7 +98,7 @@ impl Ledger {
             "lateral link",
             date,
             self.subsurface - lat_in,
-            real(24 + 3) * (lat_in + self.subsurface),
+            gamma(24 + 3) * (lat_in + self.subsurface),
         )?;
         let soil = (entry - soil_et - deep - tile + initial - final_stock) * area + lat_in
             - lat_out
@@ -109,7 +110,7 @@ impl Ledger {
             + lat_out
             + returned;
         self.soil
-            .record("soil", date, soil, real(24 * 8 + 8) * scale)?;
+            .record("soil", date, soil, gamma(24 * 8 + 8) * scale)?;
         self.outlet = outlet;
         self.subsurface = lat_out;
         Ok(())
@@ -127,12 +128,13 @@ impl Ledger {
             "hillslope",
             date,
             residual,
-            gamma(24 * (8 + 12) + 12, f32::EPSILON.into()) * self.scale,
+            self.transport_bound + gamma(24 * (8 + 12) + 12 + date.2) * self.scale,
         )?;
         self.days += 1;
         self.delta = 0.;
         self.external = 0.;
         self.scale = 0.;
+        self.transport_bound = 0.;
         self.outlet = 0.;
         self.subsurface = 0.;
         Ok(())
