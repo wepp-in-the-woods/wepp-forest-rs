@@ -226,7 +226,7 @@ impl SoilState {
     }
 }
 
-#[cfg(test)]
+control_tests! {
 mod tests {
     use super::*;
 
@@ -480,4 +480,5 @@ P962 surface
             assert!((flat + sub + stand - (ridge + buried + standing)).abs() < 1e-6);
         }
     }
+}
 }

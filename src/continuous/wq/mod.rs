@@ -13,10 +13,7 @@ pub(super) mod report;
 mod runon;
 mod surface;
 mod transport;
-use super::{
-    Daily,
-    soil::{Flow, Layer},
-};
+use super::{Daily, Flow, soil::Layer};
 use input::{Config, Event, Params, Site};
 use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Weather;
 use std::{

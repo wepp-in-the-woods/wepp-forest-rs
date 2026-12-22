@@ -1,6 +1,7 @@
 //! Forest b96bfced SCON and EVAP.
 //! The stage-one deficit, stage-two deficit and drying time persist across days.
 use super::{
+    DISTRIBUTED, Depth,
     plant::Plant,
     portable::{exp, log},
     soil::Layer,
@@ -78,10 +79,10 @@ impl DailyEt {
         elevation: f32,
         sky: &SunmapResult,
         infiltration: &mut f32,
-        intercepted: f32,
+        intercepted: Depth,
         layers: &mut [Layer],
         wind_supplied: bool,
-    ) -> (f32, f32, f32) {
+    ) -> (Depth, Depth, Depth) {
         let bare = exp(-0.5 * (plant.standing + plant.residue + 0.1));
         let albedo = if plant.lai > 0. {
             0.23 * (1. - bare) + self.albedo * bare
@@ -105,13 +106,15 @@ impl DailyEt {
             let delta = (21.255 - 5304. / tk).exp() * 5304. / tk.powi(2);
             0.00128 * (day.rad as f32 * (1. - albedo) / 58.3) * (delta / (delta + 0.68))
         };
-        let soil = self.soil_demand(infiltration, (eo * bare - intercepted).max(0.));
+        let soil = self.soil_demand(infiltration, (eo * bare - intercepted as f32).max(0.));
         let ep = if plant.lai > 3. {
             eo
         } else {
             plant.lai * eo / 3.
         };
-        let mut es = (soil + intercepted).max(0.);
+        let ep = ep as Depth;
+        let eo = eo as Depth;
+        let mut es = (soil as Depth + intercepted).max(0.);
         if eo < es + ep {
             es = eo - ep;
         }
@@ -123,7 +126,7 @@ impl DailyEt {
         es = remaining;
         let mut top = 0.;
         for layer in layers {
-            let bottom = top + layer.dz;
+            let bottom = top + layer.dz as Depth;
             let available = if bottom > 0.10 {
                 layer.st * (0.10 - top) / (bottom - top)
             } else {
@@ -131,7 +134,7 @@ impl DailyEt {
             };
             let draw = available.max(0.).min(remaining);
             layer.st -= draw;
-            if layer.st < 1e-10 {
+            if !DISTRIBUTED && layer.st < super::TRACE_STOCK_M as Depth {
                 layer.st = 0.;
             }
             remaining -= draw;
@@ -171,7 +174,7 @@ fn penman(
         / (slope + gamma)
 }
 
-#[cfg(test)]
+control_tests! {
 mod tests {
     use super::*;
 
@@ -292,4 +295,5 @@ mod tests {
         assert_eq!(state.stage_two, 0.);
         assert!((wetting - 0.005).abs() < 1e-8);
     }
+}
 }

@@ -16,8 +16,8 @@ pub struct Layer {
     pub cpm: f32,
     pub ul: f32,
     pub fc: f32,
-    pub st: f32,
-    pub ice: f32,
+    pub st: Depth,
+    pub ice: Depth,
     pub sand: f32,
     pub organic: f32,
     pub rock: f32,
@@ -27,13 +27,41 @@ pub struct Layer {
     pub ks: f32,
     pub frost_k: f32,
     pub frost_mean_k: f32,
-    lateral_k: f32,
-    coca: f32,
-    threshold: f32,
-    hk: f32,
+    pub(super) lateral_k: f32,
+    pub(super) coca: f32,
+    pub(super) threshold: f32,
+    pub(super) hk: f32,
 }
 
 impl Layer {
+    // Only for non-water consumers of the published layer.
+    pub(super) fn report(&self) -> crate::continuous::soil::Layer {
+        crate::continuous::soil::Layer {
+            dz: self.dz,
+            wp: self.wp,
+            theta_fc: self.theta_fc,
+            por: self.por,
+            cpm: self.cpm,
+            ul: self.ul,
+            fc: self.fc,
+            st: self.st as f32,
+            ice: self.ice as f32,
+            sand: self.sand,
+            organic: self.organic,
+            rock: self.rock,
+            density: self.density,
+            dry_density: self.dry_density,
+            clay: self.clay,
+            ks: self.ks,
+            frost_k: self.frost_k,
+            frost_mean_k: self.frost_mean_k,
+            lateral_k: self.lateral_k,
+            coca: self.coca,
+            threshold: self.threshold,
+            hk: self.hk,
+        }
+    }
+
     // INFPAR computes the depth fractions before weighting each porosity.
     pub(super) fn tillage_porosity(a: &Self, b: &Self) -> f32 {
         let depth = a.dz + b.dz;
@@ -47,14 +75,7 @@ impl Layer {
     }
 }
 
-/// Recorded in actual withdrawal order, including hourly redistribution.
-#[derive(Clone, Copy)]
-pub(super) enum Flow {
-    Down(usize, f32),
-    Up(usize, f32),
-    Lateral(usize, f32),
-    Tile(usize, f32),
-}
+use super::{DISTRIBUTED, Depth, Flow};
 pub struct Column {
     pub(super) flows: Option<Vec<Flow>>,
     pub layers: Vec<Layer>,
@@ -390,7 +411,13 @@ impl Column {
                 cpm,
                 ul,
                 fc,
-                st: if available < 1e-10 { 0. } else { available },
+                st: if DISTRIBUTED {
+                    available.max(0.) as Depth
+                } else if available < super::TRACE_STOCK_M {
+                    0.
+                } else {
+                    available as Depth
+                },
                 ice: 0.,
                 sand,
                 clay,
@@ -527,7 +554,7 @@ impl Column {
         };
         let wp = average(a.wp, b.wp);
         let limit = por * average(a.cpm, b.cpm);
-        let mut sat = (a.st + b.st) / (a.dz + b.dz) + wp;
+        let mut sat = (a.st + b.st) as f32 / (a.dz + b.dz) + wp;
         if sat > por {
             sat = por * 0.98;
         }
@@ -549,7 +576,7 @@ impl Column {
             }
         } else {
             for l in &self.layers {
-                if l.st < 0.95 * (l.ul - l.ice) {
+                if l.st < 0.95 * (l.ul as Depth - l.ice) {
                     break;
                 }
                 ks = ks.min(l.ks);
@@ -563,8 +590,11 @@ impl Column {
     }
     // FRZW (ice) is relative to the dry point of frozen soil. Adding
     // the full layer dry-point stock restores that offset at any depth.
-    pub fn total(&self) -> f32 {
-        self.layers.iter().map(|l| l.st + l.ice + l.wp * l.dz).sum()
+    pub fn total(&self) -> Depth {
+        self.layers
+            .iter()
+            .map(|l| l.st + l.ice + l.wp as Depth * l.dz as Depth)
+            .sum()
     }
     // Forest db053dbdf watbal_hourly.for:529-567. Allocate in double
     // precision and round once when posting to the REAL layer stocks.
@@ -599,12 +629,12 @@ impl Column {
             }
         }
         for (layer, value) in self.layers.iter_mut().zip(stock) {
-            layer.st = value as f32;
+            layer.st = value as Depth;
         }
         Ok(())
     }
 
-    pub fn percolate(&mut self, input: f32) -> Result<f32, String> {
+    pub fn percolate(&mut self, input: Depth) -> Result<Depth, String> {
         if !input.is_finite() {
             return Err(format!("nonfinite hourly water input {input} m"));
         }
@@ -613,47 +643,48 @@ impl Column {
         }
         Ok(self.percolate_step(input.max(0.), true))
     }
-    pub fn percolate_daily(&mut self, input: f32) -> f32 {
+    pub fn percolate_daily(&mut self, input: Depth) -> Depth {
         self.percolate_step(input.max(0.), false)
     }
-    fn percolate_step(&mut self, input: f32, hourly: bool) -> f32 {
+    fn percolate_step(&mut self, input: Depth, hourly: bool) -> Depth {
         // WATBAL and WATBAL_HOURLY allocate positive XFIN over the
         // two surface layers. Preserve the REAL product before division.
-        let top = input * self.layers[0].dz / (self.layers[0].dz + self.layers[1].dz);
+        let top = input * self.layers[0].dz as Depth
+            / (self.layers[0].dz as Depth + self.layers[1].dz as Depth);
         self.layers[0].st += top;
         self.layers[1].st += input - top;
         let mut deep = 0.;
         for i in (0..self.layers.len()).rev() {
             let l = &self.layers[i];
-            let vv = l.st - (l.fc - l.ice).max(0.);
+            let vv = l.st - (l.fc as Depth - l.ice).max(0.);
             if vv <= 0. {
                 continue;
             }
             let bottom = i + 1 == self.layers.len();
-            let sat = (l.st + l.ice) / l.ul;
+            let sat = (l.st + l.ice) / l.ul as Depth;
             let fx = if sat >= 0.95
                 || (hourly
                     && (bottom
                         || self.layers[i + 1].st + self.layers[i + 1].ice
-                            >= 0.95 * self.layers[i + 1].ul))
+                            >= 0.95 * self.layers[i + 1].ul as Depth))
             {
                 1.
             } else {
-                pow(sat, l.hk).max(0.002)
+                (f64::from(sat).powf(f64::from(l.hk)) as Depth).max(0.002)
             };
             let k = if bottom {
-                self.bottom.conductivity(l, hourly)
+                self.bottom.conductivity(l, hourly) as Depth
             } else {
-                l.frost_k
+                l.frost_k as Depth
             };
             let sep = (86400. * fx * k).min(vv) / if hourly { 24. } else { 1. };
             if let Some(log) = &mut self.flows
                 && sep > 0.
             {
-                log.push(Flow::Down(i, sep));
+                log.push(Flow::Down(i, f64::from(sep)));
             }
             self.layers[i].st -= sep;
-            if self.layers[i].st < 1e-10 {
+            if !DISTRIBUTED && self.layers[i].st < super::TRACE_STOCK_M as Depth {
                 self.layers[i].st = 0.;
             }
             if bottom {
@@ -665,22 +696,22 @@ impl Column {
         deep
     }
     // Forest 86924d1f WATBAL and WATBAL_HOURLY call DRAIN after redistribution.
-    fn withdraw_tile(&mut self, pipe: Option<&super::tile::Pipe>, hours: f32) -> f32 {
+    fn withdraw_tile(&mut self, pipe: Option<&super::tile::Pipe>, hours: Depth) -> Depth {
         let Some(pipe) = pipe else { return 0. };
         let mut bottom = 0.;
         let mut profile: Vec<_> = self
             .layers
             .iter()
             .map(|l| {
-                bottom += l.dz;
+                bottom += l.dz as Depth;
                 super::tile::Layer {
                     bottom,
-                    thickness: l.dz,
+                    thickness: l.dz as Depth,
                     storage: l.st,
                     ice: l.ice,
-                    field_capacity: l.fc,
-                    coca: l.coca,
-                    conductivity: l.frost_mean_k,
+                    field_capacity: l.fc as Depth,
+                    coca: l.coca as Depth,
+                    conductivity: l.frost_mean_k as Depth,
                 }
             })
             .collect();
@@ -688,7 +719,7 @@ impl Column {
         for (i, depth) in result.donors {
             self.layers[i].st = profile[i].storage;
             if let Some(log) = &mut self.flows {
-                log.push(Flow::Tile(i, depth));
+                log.push(Flow::Tile(i, f64::from(depth)));
             }
         }
         result.depth
@@ -697,21 +728,25 @@ impl Column {
     // layers for >=7777. The conductivity mean includes every wet layer.
     pub fn drain_daily(
         &mut self,
-        input: f32,
+        input: Depth,
         slope: f32,
         length: f32,
         pipe: Option<&super::tile::Pipe>,
-    ) -> (f32, f32, f32) {
+    ) -> (Depth, Depth, Depth) {
         self.redistribute_excess(input);
         let tile = self.withdraw_tile(pipe, 24.);
-        let wet = |l: &Layer| l.st >= (l.threshold - l.ice).max(0.);
-        let depth: f32 = if self.count_disconnected_wet_layers {
-            self.layers.iter().filter(|l| wet(l)).map(|l| l.dz).sum()
+        let wet = |l: &Layer| l.st >= (l.threshold as Depth - l.ice).max(0.);
+        let depth: Depth = if self.count_disconnected_wet_layers {
+            self.layers
+                .iter()
+                .filter(|l| wet(l))
+                .map(|l| l.dz as Depth)
+                .sum()
         } else {
             self.layers
                 .iter()
                 .take_while(|l| wet(l))
-                .map(|l| l.dz)
+                .map(|l| l.dz as Depth)
                 .sum()
         };
         let mut lateral = 0.;
@@ -719,37 +754,37 @@ impl Column {
             let mut thickness = 0.;
             let mut transmissivity = 0.;
             for l in self.layers.iter().filter(|l| wet(l)) {
-                thickness += l.dz;
-                let sat = if l.ul > l.ice {
-                    l.st / (l.ul - l.ice)
+                thickness += l.dz as Depth;
+                let sat = if l.ul as Depth > l.ice {
+                    l.st / (l.ul as Depth - l.ice)
                 } else {
                     1.
                 };
                 let fx = if sat < 0.95 {
-                    pow(sat, l.hk).max(0.002)
+                    (f64::from(sat).powf(f64::from(l.hk)) as Depth).max(0.002)
                 } else {
                     1.
                 };
                 let k = if self.daily_anisotropy.is_some() {
-                    l.frost_mean_k
+                    l.frost_mean_k as Depth
                 } else {
-                    l.ks
+                    l.ks as Depth
                 };
-                transmissivity += k * fx * l.dz;
+                transmissivity += k * fx * l.dz as Depth;
             }
             let requested = depth
-                * self.daily_anisotropy.unwrap_or(1.)
+                * self.daily_anisotropy.unwrap_or(1.) as Depth
                 * (86400. * (transmissivity / thickness))
-                * sin(atan(slope))
-                / length;
+                * sin(atan(slope)) as Depth
+                / length as Depth;
             let mut remaining = requested;
             for (i, l) in self.layers.iter_mut().enumerate() {
-                let available = (l.st - (l.threshold - l.ice).max(0.)).max(0.);
+                let available = (l.st - (l.threshold as Depth - l.ice).max(0.)).max(0.);
                 let draw = available.min(remaining);
                 if let Some(log) = &mut self.flows
                     && draw > 0.
                 {
-                    log.push(Flow::Lateral(i, draw));
+                    log.push(Flow::Lateral(i, f64::from(draw)));
                 }
                 l.st -= draw;
                 remaining -= draw;
@@ -757,26 +792,26 @@ impl Column {
             lateral = requested - remaining;
         }
         let l = &mut self.layers[0];
-        let excess = (l.st - (l.ul - l.ice).max(0.)).max(0.);
+        let excess = (l.st - (l.ul as Depth - l.ice).max(0.)).max(0.);
         l.st -= excess;
         (lateral, excess, tile)
     }
     fn has_lateral_drainage_support(&self, i: usize) -> bool {
         self.layers
             .get(i + 1)
-            .is_none_or(|below| below.st / below.ul >= 1.)
+            .is_none_or(|below| below.st / below.ul as Depth >= 1.)
     }
 
     // WATBAL and WATBAL_HOURLY test the daily FIN, even for an
     // hourly step. Without external water, melting ice alone does
     // not force liquid up from the subsurface layers.
-    fn redistribute_excess(&mut self, input: f32) {
+    fn redistribute_excess(&mut self, input: Depth) {
         for i in (1..self.layers.len()).rev() {
             let layer = &mut self.layers[i];
             let limit = if input > 1e-6 {
-                (layer.ul - layer.ice).max(0.)
+                (layer.ul as Depth - layer.ice).max(0.)
             } else {
-                layer.ul
+                layer.ul as Depth
             };
             if layer.st <= limit {
                 continue;
@@ -784,7 +819,7 @@ impl Column {
             let excess = layer.st - limit;
             layer.st = limit;
             if let Some(log) = &mut self.flows {
-                log.push(Flow::Up(i, excess));
+                log.push(Flow::Up(i, f64::from(excess)));
             }
             self.layers[i - 1].st += excess;
         }
@@ -792,11 +827,11 @@ impl Column {
 
     pub fn drain_hourly(
         &mut self,
-        daily_fin: f32,
+        daily_fin: Depth,
         slope: f32,
         length: f32,
         pipe: Option<&super::tile::Pipe>,
-    ) -> (f32, f32, f32) {
+    ) -> (Depth, Depth, Depth) {
         self.redistribute_excess(daily_fin);
         let mut transmissivity = 0.;
         let tile = self.withdraw_tile(pipe, 1.);
@@ -807,19 +842,22 @@ impl Column {
             if !self.has_lateral_drainage_support(i) {
                 continue;
             }
-            let threshold = (l.threshold - l.ice).max(0.);
+            let threshold = (l.threshold as Depth - l.ice).max(0.);
             if l.st >= threshold {
-                wet_depth += l.dz;
+                wet_depth += l.dz as Depth;
                 drainable += l.st - threshold;
             }
-            if l.st >= l.threshold {
-                conducting_depth += l.dz;
-                transmissivity +=
-                    l.lateral_k * ((l.st - l.threshold) / (l.ul - l.threshold)).min(1.) * l.dz;
+            if l.st >= l.threshold as Depth {
+                conducting_depth += l.dz as Depth;
+                transmissivity += l.lateral_k as Depth
+                    * ((l.st - l.threshold as Depth) / (l.ul as Depth - l.threshold as Depth))
+                        .min(1.)
+                    * l.dz as Depth;
             }
         }
         let lateral = if conducting_depth > 0. {
-            (wet_depth * (3600. * (transmissivity / conducting_depth)) * sin(atan(slope)) / length)
+            (wet_depth * (3600. * (transmissivity / conducting_depth)) * sin(atan(slope)) as Depth
+                / length as Depth)
                 .min(drainable)
         } else {
             0.
@@ -832,18 +870,20 @@ impl Column {
                 continue;
             }
             let l = &mut self.layers[i];
-            let draw = (l.st - (l.threshold - l.ice).max(0.)).max(0.).min(left);
+            let draw = (l.st - (l.threshold as Depth - l.ice).max(0.))
+                .max(0.)
+                .min(left);
             if let Some(log) = &mut self.flows
                 && draw > 0.
             {
-                log.push(Flow::Lateral(i, draw));
+                log.push(Flow::Lateral(i, f64::from(draw)));
             }
             l.st -= draw;
             left -= draw;
         }
         let l = &mut self.layers[0];
         // Surface return always uses the ice-adjusted limit.
-        let limit = (l.ul - l.ice).max(0.);
+        let limit = (l.ul as Depth - l.ice).max(0.);
         let surface = if l.st - limit > 1e-6 {
             let excess = l.st - limit;
             l.st = limit;
@@ -880,7 +920,7 @@ pub(super) fn accumulate_rain_energy(total: &mut f32, shape: &[(f32, f32)]) {
     *total += storm;
 }
 
-#[cfg(test)]
+control_tests! {
 mod tests {
     use super::*;
     use openwepp_input_contract::parsers::soil as input;
@@ -1022,8 +1062,8 @@ probe
                     percolation: 0.,
                     depression: 0.,
                 };
-                let mut post = |_: usize, entry: f32| {
-                    assert_eq!(c.percolate(entry)?, 0.);
+                let mut post = |_: usize, entry: f64| {
+                    assert_eq!(c.percolate(entry as f32)?, 0.);
                     Ok(1.)
                 };
                 let (day, _, _, _) = Timed::coupled(
@@ -1031,7 +1071,7 @@ probe
                     p,
                     1.,
                     super::super::hourly::Forcing::Rain(3600., &[(60., rain / 60.)]),
-                    rain,
+                    rain.into(),
                     10.,
                     Arrival::default(),
                     &[packet],
@@ -1164,7 +1204,7 @@ probe
                 let room = c.layers[1].ul - c.layers[1].ice;
                 assert_eq!(c.layers[1].st, room);
                 assert!(
-                    matches!(log.as_slice(), [Flow::Up(1, amount)] if *amount == 0.02214604 - room)
+                    matches!(log.as_slice(), [Flow::Up(1, amount)] if *amount == f64::from(0.02214604 - room))
                 );
                 assert!(c.layers[0].st > before);
             } else {
@@ -1680,4 +1720,12 @@ probe
         assert!((seepage - 1.67115741e-6).abs() < 1e-11);
         assert!((column.total() + seepage - initial).abs() < 1e-7);
     }
+}
+}
+
+pub(super) fn stock(c: &Column) -> f64 {
+    c.layers
+        .iter()
+        .map(|l| f64::from(l.st) + f64::from(l.ice) + f64::from(l.dz) * f64::from(l.wp))
+        .sum()
 }

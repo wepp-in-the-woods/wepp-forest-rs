@@ -1,4 +1,46 @@
 //! Continuous Forest hillslope.
+// The trial and the unselected runner use the same water equations.
+// Specialize at the existing selection boundary, never inside a layer loop.
+type Depth = f32;
+use portable as math;
+use std::f32::consts::TAU;
+const DISTRIBUTED: bool = false;
+macro_rules! control_tests { ($($item:item)*) => { $(#[cfg(test)] $item)* }; }
+
+#[path = ""]
+mod distributed {
+    use super::*;
+    type Depth = f64;
+    use std::f64::consts::TAU;
+    mod math {
+        pub(super) fn exp(x: f64) -> f64 {
+            x.exp()
+        }
+        pub(super) fn log(x: f64) -> f64 {
+            x.ln()
+        }
+        pub(super) fn pow(x: f64, y: f64) -> f64 {
+            x.powf(y)
+        }
+        pub(super) fn sin(x: f64) -> f64 {
+            x.sin()
+        }
+    }
+    const DISTRIBUTED: bool = true;
+    macro_rules! control_tests {
+        ($($item:item)*) => {};
+    }
+    mod daily_et;
+    pub(super) mod driver;
+    mod frost;
+    mod soil;
+    mod tile;
+    mod tillage;
+    mod uptake;
+    #[cfg(test)]
+    mod water_tests;
+    mod winter;
+}
 mod annual;
 mod audit;
 pub mod channel_water;
@@ -16,6 +58,7 @@ mod interception;
 mod irrigation;
 mod parquet;
 mod peakflow;
+mod uptake;
 pub use parquet::{run_hillslopes, run_hillslopes_with, run_parquet, run_parquet_with_sources};
 mod perennial;
 mod plant;
@@ -101,7 +144,7 @@ struct Transfer {
     routed: bool,
     arrivals: Vec<wave::Arrival>,
     direct_m2: [f64; 24],
-    hourly_volume: [f32; 24],
+    hourly_volume: [f64; 24],
     hourly_return_volume: [f32; 24],
     sources: Option<Box<crate::pass_day::ForestSources>>,
     surface_volume: f32,
@@ -131,12 +174,12 @@ impl Transfer {
     fn post_hourly(
         &mut self,
         area: f32,
-        lateral: [f32; 24],
-        returns: [f32; 24],
+        lateral: [f64; 24],
+        returns: [f64; 24],
         history: Option<&mut hourly::History>,
     ) {
         self.hourly_volume = lateral;
-        self.hourly_return_volume = returns.map(|depth| depth * area);
+        self.hourly_return_volume = returns.map(|depth| depth as f32 * area);
         if let Some(history) = history {
             history.returns_m3 = returns.map(|v| f64::from(v) * f64::from(area));
             if self.routed {
@@ -189,7 +232,7 @@ struct Daily {
     harvest: Option<(usize, &'static str, f32)>,
     erosion_frost: erosion::ErosionFrostRegime,
     surface_frozen: bool,
-    frost: Option<frost::PassFrost>,
+    frost: Option<PassFrost>,
     layers: Vec<soil::Layer>,
     snow_depth: f32,
     snow_density: f32,
@@ -322,5 +365,73 @@ fn simulate(
         Some(v) if v == "1" => true,
         _ => return Err("set WEPP_DISTRIBUTED=1 or unset it".into()),
     };
-    driver::simulate(path, run, trace, mode, out, reports, distributed)
+    if distributed {
+        distributed::driver::simulate(path, run, trace, mode, out, reports)
+    } else {
+        driver::simulate(path, run, trace, mode, out, reports)
+    }
 }
+
+/// Recorded in actual withdrawal order, including hourly redistribution.
+#[derive(Clone, Copy)]
+enum Flow {
+    Down(usize, f64),
+    Up(usize, f64),
+    Lateral(usize, f64),
+    Tile(usize, f64),
+}
+#[derive(Clone, Copy)]
+pub struct Pipe {
+    pub depth: f32,
+    pub spacing: f32,
+    pub diameter: f32,
+    pub capacity_per_day: f32,
+}
+
+fn select_pipe(
+    drains: &[openwepp_input_contract::parsers::management::DrainScenario],
+    id: usize,
+    profile_depth: f32,
+) -> Result<Option<Pipe>, Box<dyn std::error::Error>> {
+    // Forest INFILE reads metres and metres/day directly. TILAGE
+    // selects a one-based scenario for each OFE and crop phase.
+    if id == 0 {
+        return Ok(None);
+    }
+    let d = drains.get(id - 1).ok_or("missing drain scenario")?;
+    let pipe = Pipe {
+        depth: d.ddrain as f32,
+        capacity_per_day: d.drainc as f32,
+        diameter: d.drdiam as f32,
+        spacing: d.sdrain as f32,
+    };
+    let equivalent = tile::equivalent_depth(profile_depth, &pipe);
+    if ![pipe.depth, pipe.spacing, pipe.diameter, equivalent]
+        .iter()
+        .all(|x| x.is_finite() && *x > 0.)
+        || !pipe.capacity_per_day.is_finite()
+        || pipe.capacity_per_day < 0.
+        || pipe.depth > profile_depth
+        || pipe.spacing <= pipe.diameter
+    {
+        return Err(format!("invalid drainage geometry or capacity for scenario {}", id).into());
+    }
+    Ok(Some(pipe))
+}
+
+/// End-of-day winter state for the schema 2 hillslope binary pass.
+struct PassFrost {
+    pub depth: f32,
+    pub thaw: f32,
+    pub top_frost: f32,
+    pub top_thaw: f32,
+    pub total_thickness: f32,
+    pub ponded: f32,
+    pub bottom_water: f32,
+    pub layers: Vec<(f32, f32)>, // frozen thickness and newly infiltrated water (m)
+}
+
+// Forest b96bfced SCON:516, PURK:187, EVAP:639 and SWU:177
+// delete smaller stocks, DRAIN:248 raises them to the same depth.
+// No known physical basis. Never alter a balance without a transfer.
+const TRACE_STOCK_M: f32 = 1e-10;

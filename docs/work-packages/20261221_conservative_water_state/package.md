@@ -51,3 +51,16 @@ W02 preparation moved the shared simulation and stock reader to
 `src/continuous/driver.rs` so the water calculation can be specialized
 once at dispatch. No arithmetic changes. All 402 library tests passed
 and the relocated subhourly patch applies.
+
+### W02 column
+
+The existing trial selector now dispatches once to the same driver and
+water modules compiled with a different depth type. This keeps the
+unselected and channel calculations at their existing precision without
+duplicating equations or maintaining parallel stocks. The inventory
+includes the fine frost mesh during winter exchange. Ordered WQ transfers
+carry the actual debits. Retain the SWU small-request test before
+withdrawal. Remove stock clearing and flooring only on the trial.
+All 402 existing library tests passed, then both new donor and trace
+tests passed in under 0.01 s. Next replace the rounded rain, interception
+and report boundaries and recheck the actual integrated state.

@@ -101,9 +101,9 @@ impl Timed {
         Self::coupled(
             surface,
             plane,
-            storage,
+            storage.into(),
             Forcing::Rain(start, shape),
-            throughfall,
+            throughfall.into(),
             area,
             opening,
             arrivals,
@@ -117,14 +117,14 @@ impl Timed {
     pub fn coupled(
         mut surface: Wave,
         plane: Plane,
-        storage: f32,
+        storage: f64,
         forcing: Forcing<'_>,
-        throughfall: f32,
+        throughfall: f64,
         area: f64,
         opening: Arrival,
         arrivals: &[Arrival],
         recording: Recording,
-        mut update: Option<&mut dyn FnMut(usize, f32) -> Result<f64, String>>,
+        mut update: Option<&mut dyn FnMut(usize, f64) -> Result<f64, String>>,
     ) -> Result<(Self, Vec<Row>, f32, f32), String> {
         // Same source grid before and after a report. Face crossings can
         // further subdivide a minute, but never change its IDAT allocation.
@@ -309,7 +309,7 @@ impl Timed {
                 {
                     // One shared soil column per OFE. Re-equilibrate room
                     // only after the actual layer update and drainage.
-                    work.room.fill(post(h, (soil[h] + bypass) as f32)?);
+                    work.room.fill(post(h, soil[h] + bypass)?);
                 }
                 t = end;
             }
@@ -659,8 +659,12 @@ impl Partition {
         })
     }
 
-    pub fn finish(self, returns: [f32; N], depth: f32) -> Result<Flow, &'static str> {
-        let water = std::array::from_fn(|i| self.direct[i] + f64::from(returns[i]));
+    pub fn finish(
+        self,
+        returns: [impl Into<f64> + Copy; N],
+        depth: f32,
+    ) -> Result<Flow, &'static str> {
+        let water = std::array::from_fn(|i| self.direct[i] + returns[i].into());
         check_total(water, depth)?;
         Ok(Flow {
             direct: self.direct,

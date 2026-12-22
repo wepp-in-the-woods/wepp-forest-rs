@@ -84,14 +84,14 @@ fn validate_nonnegative_direct_m(
     }
 }
 pub(super) fn daily_frost(
-    frost: Option<&mut super::frost::Frost>,
+    frost: Option<(f32, f32, f32, u32)>,
     top: &super::soil::Layer,
     carry: &mut ErosionIfrostCarry,
 ) -> Result<ErosionFrostRegime, DirectRuntimeError> {
     let Some(frost) = frost else {
         return Ok(ErosionFrostRegime::Unfrozen);
     };
-    let (depth, thaw, frozen_thickness, cycles) = frost.entering_soil_frost();
+    let (depth, thaw, frozen_thickness, cycles) = frost;
     let unfrozen = (top.dz - frozen_thickness) / top.dz;
     let available = if unfrozen > 0.01 {
         top.st / unfrozen

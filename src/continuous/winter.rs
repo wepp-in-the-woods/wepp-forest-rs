@@ -308,7 +308,7 @@ impl Snow {
     }
 }
 
-#[cfg(test)]
+control_tests! {
 mod tests {
     use super::*;
     use openwepp_input_contract::parsers::snow::parse_snow_from_str;
@@ -787,4 +787,5 @@ mod tests {
             assert!((depth - 1. / rho).abs() < 1e-8);
         }
     }
+}
 }

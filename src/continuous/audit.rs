@@ -1,15 +1,9 @@
 //! Independent trial ledger. Fluxes and stocks cross this boundary in m³.
 //! Compare actual intakes with donor releases as in openWEPP ce22bcd
 //! direct_runtime/laned_active.rs, including midnight transit and soil.
-use super::soil::Column;
 
-pub(super) fn soil(c: &Column) -> f64 {
-    c.layers
-        .iter()
-        .map(|l| f64::from(l.st) + f64::from(l.ice) + f64::from(l.dz) * f64::from(l.wp))
-        .sum()
-}
-
+#[cfg(test)]
+pub(super) use super::soil::stock as soil;
 #[derive(Default, Clone, Copy)]
 struct Check {
     drift: f64,
