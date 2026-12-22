@@ -207,7 +207,10 @@ inside a hill on a day with no surface export. In paired HBP events and
 watershed hill LOSS, detachment is recognized when material settles or
 leaves. A slot without a surface event has no mineral payload. It cannot
 describe internal settlement. Use `H.pass` for the physical dates and
-the five concentrations times `runvol` for exported kg.
+the five concentrations times `runvol` for exported kg. The opt-in
+[distributed model](run-files/v1/hillslope.md#distributed-hourly-model)
+reports positive and negative changes between WEPP stations. These can
+omit simultaneous detachment and deposition within a station interval.
 
 To read an HBP 2.2 file in Python, use a build containing
 [wepppyo3 `4a38afa`](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_wepppyo3_hbp22/package.md#verified-reader).

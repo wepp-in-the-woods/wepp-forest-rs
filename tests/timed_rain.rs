@@ -1105,6 +1105,15 @@ fn distributed_cligen_hands_off_actual_arrivals() {
     assert!(donor[15] > 0. && receiver[13] > 0.);
     assert!((donor[15] * 2. - receiver[13]).abs() < 8. * f64::from(f32::EPSILON) * receiver[13]);
     assert_eq!(receiver[15], 0.);
+    // The second OFE absorbs its runon. Neither local spill nor
+    // incoming discharge can substitute for direct runoff in DETINR.
+    let mut absorbed = 0.;
+    for line in trace.lines().filter(|s| s.starts_with("sediment ofe=2 ")) {
+        absorbed += value(line, "accepted_m3=");
+        assert_eq!(classes(line, "interrill_kg"), [0.; 5]);
+        assert_eq!(classes(line, "exported_kg"), [0.; 5]);
+    }
+    assert!(absorbed > 0.);
     let downstream = trace.split_once("ofe=2 net_m=").unwrap().1;
     assert!(value(downstream, "reinfiltration_m=") > 0.);
     let closing = downstream.split_once("closing=").unwrap().1;

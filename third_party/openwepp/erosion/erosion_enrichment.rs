@@ -47,9 +47,21 @@ pub struct Wave1EnrichmentInputs {
     pub inflow_fractions: Option<[f64; CLASS_COUNT]>,
 }
 
+/// Nondimensional WEPP loads and composition at a deposition reach.
+/// Used to partition the sink among the contributing OFEs and days.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DepositRegion {
+    pub top: f64,
+    pub bottom: f64,
+    pub inlet: f64,
+    pub outlet: f64,
+    pub fractions: [f64; CLASS_COUNT],
+}
+
 /// Mutable per-quantum enrichment state threaded through the route.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Wave1EnrichmentState {
+    pub regions: Option<Vec<DepositRegion>>,
     /// Flow composition `frcflw` (unit-sum while flow exists).
     pub frcflw: [f64; CLASS_COUNT],
     /// Load at the end of the previous deposition region / top of the
@@ -142,6 +154,7 @@ impl Wave1EnrichmentState {
             core::array::from_fn(|index| inputs.classes[index].frac)
         };
         Self {
+            regions: None,
             frcflw,
             lddend: strldn,
             xdetst: 0.0,
@@ -153,7 +166,10 @@ impl Wave1EnrichmentState {
     /// call point from the inflow-surviving, rill-detached, and
     /// interrill-detached contributions.
     fn blend(&mut self, inputs: &Wave1EnrichmentInputs, xtop: f64, ldtop: f64, theta: f64) {
-        if ldtop <= ENRICH_BLEND_LDTOP_MIN {
+        // The distributed source ledger needs the actual mixture even
+        // below the legacy cutoff (1143, 2020/356, OFE 5). Otherwise
+        // outgoing classes can exceed the material supplied.
+        if ldtop <= 0. || (self.regions.is_none() && ldtop <= ENRICH_BLEND_LDTOP_MIN) {
             return;
         }
         let intlod = theta * (xtop - self.xdetst);
@@ -233,6 +249,15 @@ impl Wave1EnrichmentState {
         }
 
         self.frcflw = allocate_classes(ldbot, gend, supply)?;
+        if let Some(regions) = &mut self.regions {
+            regions.push(DepositRegion {
+                top: xtop,
+                bottom: xbot,
+                inlet: ldtop,
+                outlet: ldbot,
+                fractions: self.frcflw,
+            });
+        }
         Ok(())
     }
 
@@ -339,6 +364,47 @@ pub fn erosion_surface_soil_ssa(
 #[cfg(test)]
 mod class_supply_tests {
     use super::*;
+
+    #[test]
+    fn distributed_blend_keeps_positive_supply_below_the_forest_cutoff() {
+        let mut classes =
+            super::super::erosion_particle_composition(&super::super::ErosionTextureInputs {
+                sand: 0.4,
+                silt: 0.4,
+                clay: 0.2,
+                orgmat: 0.01,
+            })
+            .unwrap();
+        for (i, c) in classes.iter_mut().enumerate() {
+            c.frac = if i == 1 { 1. } else { 0. };
+        }
+        let incoming = [1., 0., 0., 0., 0.];
+        let inputs = Wave1EnrichmentInputs {
+            classes,
+            fidel: [0.; 5],
+            tcf1: [0.; 5],
+            ssasol: 1.,
+            inflow_fractions: Some(incoming),
+        };
+        let x = ENRICH_BLEND_LDTOP_MIN;
+        for load in [0., x.next_down(), x, x.next_up()] {
+            for distributed in [false, true] {
+                let mut state = Wave1EnrichmentState::initialize(&inputs, true, true, load / 2.);
+                if distributed {
+                    state.regions = Some(Vec::new());
+                }
+                state.blend(&inputs, 1., load, 0.);
+                if load == 0. || (!distributed && load <= x) {
+                    assert_eq!(state.frcflw, incoming);
+                } else {
+                    assert_eq!(
+                        state.frcflw.map(|x| x * load),
+                        [load / 2., load / 2., 0., 0., 0.]
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn hangman_trace_load_keeps_the_analytic_composition() {

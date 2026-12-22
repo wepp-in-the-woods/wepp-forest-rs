@@ -60,18 +60,26 @@ Use the usual `run`, `hillslopes` and `write-pass` commands. Look for
 passes before routing the watershed. Pass formats stay the same.
 Omit the key or set it to `false` for the existing calculation.
 
-Distributed interrill erosion uses the direct runoff leaving each OFE
-during the current step, expressed as a depth over the OFE and limited
-to the strip's local rainfall excess. Melt supplies flow without rain
-impact. Regenerate distributed passes made before the
-[interrill correction](../../work-packages/20261222_interrill/package.md).
+With distributed hydrology, all OFEs use the same erosion interval
+during each hour. The [Wave-1 solver](../../work-packages/20261222_s7_wave1/package.md)
+uses one minute for short runoff pulses and five minutes for rain,
+local excess, changing flow or direct flow at the hill outlet. Other
+hours use one hour. Water still advances on its own adaptive clock,
+with a maximum step of 60 seconds and hourly soil updates.
 
-For sediment leaving the hill, compare sediment yield. In the daily
-Parquet reports, distributed detachment and deposition include sediment
-that settles in the same strip where it detached. Standard hourly reports
-count increases and decreases in load between stations. These totals can
-differ substantially even when little sediment leaves the hill. See the
-[Kamloops hill 45 comparison](../../work-packages/20261222_interrill/package.md).
+Interrill erosion uses direct runoff leaving the OFE over the interval.
+Rain intensity contributes only during local excess. Melt supplies
+water without rain impact. Clean saturation return enters at the toe.
+The five sediment classes travel with direct water. Material crossing
+an OFE boundary at midnight enters the next OFE on the following date.
+
+Daily detachment and deposition in `H.pass` sum increases and decreases
+in load between WEPP stations. Opposing changes within a station interval
+can cancel. For delivery, use the reported sediment yield or multiply
+each outlet concentration by runoff volume. Regenerate older distributed
+passes before comparing watershed results. The optional time of
+concentration report retains its [known sensitivity](../../work-packages/20261222_s6_station/package.md#watershed-timing)
+on planes with zero reported shear.
 
 ## Timed rain
 
@@ -138,7 +146,8 @@ balance retains a separate solve per date. Timed passes retain departures on the
 travel with the actual water arrivals. A dry receiving date can detach
 rill material or deposit an incoming load. The paired pass counts detachment when the
 material deposits or leaves the hillslope, which can shift it across a day
-or year boundary. Use Parquet for physical daily gross detachment.
+or year boundary. Use Parquet for daily totals. The distributed model
+reports station changes as described above.
 The watershed climate remains non-breakpoint.
 
 Use `run FILE --trace 1 1` to inspect the first day's storm shape and
@@ -160,7 +169,11 @@ the wave drains, stderr retains the nonzero deposit totals. See the
 [report inventory](../../user-guide.md#reading-a-storm-across-midnight)
 for snow, link and channel stocks and zero-export deposition. Traced
 `sediment` rows show hourly arrivals, gross detachment by mechanism,
-deposition and export in kg with opening and closing mobile stocks.
+deposition and export in kg with opening and closing mobile stocks
+for standard timed runs. With distributed hydrology, these rows give
+the erosion interval in minutes, accepted and outlet water in m³,
+interrill supply and export by class in kg. The distributed solver
+carries mineral between intervals only during transit between OFEs.
 
 ## Additional inputs
 

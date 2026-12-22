@@ -1,6 +1,7 @@
-//! Five-class transport on the same strips and clock as the timed water wave.
-//! Forest PARAM, SHEARS, YALIN and ENRICH (b96bfced). The transient balance
-//! replaces ROUTE's steady spatial load when surface storage changes.
+//! Timed water crossings shared by the standard strip transport and
+//! the distributed Wave-1 solver. Forest PARAM, SHEARS, YALIN and ENRICH
+//! (b96bfced). Only the strip solver keeps mobile mineral in each cell.
+mod distributed;
 use super::*;
 use crate::continuous::{
     Daily,
@@ -8,6 +9,7 @@ use crate::continuous::{
     hourly::History,
     wave::{CELLS, Step, Strip},
 };
+use distributed::{Ledger, Link, Stations};
 
 pub(crate) type Classes = [f64; 5]; // kg, in PRTCMP order
 pub(crate) type Source = (usize, usize); // generating OFE and simulation day
@@ -109,6 +111,7 @@ pub(crate) struct State {
     // no separate erodible channel bed or remobilization debit here.
     bed: Classes,
     transit: Vec<Crossing>,
+    pending: Option<Link>,
 }
 
 impl State {
@@ -118,6 +121,7 @@ impl State {
             furrows: Default::default(),
             bed: [0.; 5],
             transit: Vec::new(),
+            pending: None,
         }
     }
 
@@ -158,6 +162,9 @@ impl State {
         let mut pending = [0.; 5];
         for x in &self.transit {
             add(&mut pending, x.load.classes());
+        }
+        if let Some(link) = &self.pending {
+            add(&mut pending, link.kg);
         }
         (self.inventory().classes(), pending, self.bed)
     }
@@ -429,7 +436,7 @@ impl Physics {
 impl State {
     // A neighbor's discharge enters *after* this strip advances. The
     // receiving OFE, by contrast, accepts a shared-face crossing at start.
-    fn advance<const DISTRIBUTED: bool>(
+    fn advance(
         &mut self,
         physics: &Physics,
         step: &Step,
@@ -448,10 +455,6 @@ impl State {
             exchange.accepted.mix(&a.load);
             add(&mut budget.accepted, a.load.classes());
         }
-        // Forest PARAM (param.for:469-489) uses runoff / excess duration.
-        // Spill can reinfiltrate. Use direct OFE runoff over this step,
-        // bounded by the local rain excess so runon cannot create splash.
-        let runoff = step.outlet_depth();
         let mut moving = Load::default();
         for (i, (cell, water)) in self
             .mobile
@@ -467,11 +470,7 @@ impl State {
                         q: water.out * (physics.area / cells as f64) / step.dt,
                         dt: step.dt,
                         rain_rate: step.rain_rate,
-                        interrill_runoff_m: if DISTRIBUTED {
-                            runoff.min(water.spill)
-                        } else {
-                            water.spill
-                        },
+                        interrill_runoff_m: water.spill,
                         water,
                         volume: (physics.area / cells as f64) * water.mobile,
                     },
@@ -641,6 +640,8 @@ impl State {
 
 #[derive(Default)]
 pub(crate) struct Chain {
+    durations: [usize; 24],
+    bins: Ledger,
     departing: Vec<Crossing>,
     pub exchange: Exchange,
     pub arrivals: Option<Box<crate::pass_day::Arrivals>>,
@@ -687,7 +688,7 @@ fn record_departure(
 impl Chain {
     // Paired HBP requires det - dep = export and has no mobile-stock
     // field. Recognize detachment there when material finishes its trip
-    // (deposits or exits). The physical daily gross stays in Parquet.
+    // (deposits or exits). Parquet retains the daily station totals.
     pub fn completed(&self, det: f64, dep: f64) -> Result<f64, String> {
         let recognized = det + self.opening_kg - self.closing_kg;
         let completed = dep + self.hourly_kg.iter().sum::<f64>();
@@ -763,7 +764,17 @@ impl Chain {
             opening: state.inventory(),
             ..Default::default()
         };
-        let mut gross = vec![[0.; 2]; cells];
+        let mut gross = if DISTRIBUTED {
+            Vec::new()
+        } else {
+            vec![[0.; 2]; cells]
+        };
+        let mut bins = std::mem::take(&mut self.bins);
+        if DISTRIBUTED {
+            distributed::begin_day(&mut bins, &mut state.pending);
+        }
+        let mut stations = Stations::default();
+        let mut interrill_kg = 0.;
         let mut width = day.surface.rill_width_m;
         let mut next = 0;
         let mut steps = history.steps.iter().peekable();
@@ -785,14 +796,19 @@ impl Chain {
         };
         for h in 0..24 {
             let end = (h + 1) as f64 * HOUR;
-            let opening = state.inventory().classes();
+            let begin_hour = self.departing.len();
+            let opening = if trace && !DISTRIBUTED {
+                state.inventory().classes()
+            } else {
+                [0.; 5]
+            };
             let first = next;
             let mut hour = Budget::default();
             let mut count = 0;
             let mut accepted = 0.;
             let mut volume = 0.;
             let prior = (width, *top_width);
-            while let Some(mut step) = steps.next_if(|s| s.end <= end) {
+            while let Some(step) = steps.next_if(|s| s.end <= end) {
                 count += 1;
                 let begin = next;
                 while let Some(a) = due.get(next).filter(|a| a.at_s <= step.start) {
@@ -803,34 +819,34 @@ impl Chain {
                         ));
                     }
                     accepted += a.volume;
-                    p.accept(a, top_width)?;
+                    if DISTRIBUTED {
+                        // Incoming shear is evaluated by PARAM at the interval rate.
+                        // Only Gilley width carries forward from each water packet.
+                        let q = a.volume / a.duration / p.width * p.spacing;
+                        *top_width = gilley_width(q.abs(), *top_width, p.spacing, p.temporary);
+                    } else {
+                        p.accept(a, top_width)?;
+                    }
                     next += 1;
                 }
-                // Melt supplies water but contributes no rain intensity
-                // (REID), as in the standard hourly erosion solve.
-                if DISTRIBUTED && day.melt {
-                    step.rain_rate = 0.;
-                }
-                let (balance, load) = state.advance::<DISTRIBUTED>(
-                    &p,
-                    &step,
-                    source,
-                    (width.into(), *top_width),
-                    &due[begin..next],
-                    &mut self.exchange,
-                    &mut gross,
-                )?;
-                hour.accumulate(&balance);
+                let (exported, load) = if DISTRIBUTED {
+                    ([0.; 5], Load::default())
+                } else {
+                    let (balance, load) = state.advance(
+                        &p,
+                        &step,
+                        source,
+                        (width.into(), *top_width),
+                        &due[begin..next],
+                        &mut self.exchange,
+                        &mut gross,
+                    )?;
+                    hour.accumulate(&balance);
+                    (balance.exported, load)
+                };
                 let direct = step.outlet_depth() * p.area;
                 if direct > 0. {
-                    record_departure(
-                        arrivals,
-                        step.start,
-                        step.end,
-                        step.dt,
-                        direct,
-                        balance.exported,
-                    );
+                    record_departure(arrivals, step.start, step.end, step.dt, direct, exported);
                     volume += direct;
                     self.departing.push(Crossing {
                         at_s: step.end,
@@ -904,6 +920,49 @@ impl Chain {
             // traversed no erodible strip on this OFE. Its first erosive
             // contact is the next OFE after the hour closes.
             let returned = history.returns_m3[h];
+            if DISTRIBUTED {
+                stations.interrill = 0.;
+                distributed::Hour {
+                    source,
+                    h,
+                    plane,
+                    soil,
+                    ini,
+                    day,
+                    width: prior.0,
+                    top: *top_width,
+                    dt: self.durations[h],
+                }
+                .sweep(
+                    &mut self.exchange,
+                    &mut hour.exported,
+                    &mut gross,
+                    &mut stations,
+                    arrivals,
+                    &mut state.bed,
+                    &history.minute[h * 60..(h + 1) * 60],
+                    &mut bins,
+                    &due[first..next],
+                    &self.departing[begin_hour..],
+                    returned,
+                    &mut self.bins,
+                )?;
+                // Match SLOSS's hourly accumulation for interrill delivery.
+                interrill_kg += stations.interrill;
+                if trace && (first < next || volume + returned > 0.) {
+                    eprintln!(
+                        "sediment ofe={} hour={} minutes={} accepted_m3={accepted} outlet_m3={} interrill_kg={:?} exported_kg={:?}",
+                        source.0,
+                        h + 1,
+                        self.durations[h],
+                        volume + returned,
+                        p.delivery
+                            .fractions
+                            .map(|fraction| fraction * stations.interrill),
+                        hour.exported
+                    );
+                }
+            }
             if returned > 0. {
                 // The toe returns at hour close, in the last receiving bin.
                 arrivals[(h + 1) * (arrivals.len() / 24) - 1][0] += returned;
@@ -930,6 +989,7 @@ impl Chain {
                 intensity += flow.rain[h] / HOUR;
             }
             if trace
+                && !DISTRIBUTED
                 && (first < next
                     || volume > 0.
                     || total(opening) > 0.
@@ -955,7 +1015,8 @@ impl Chain {
             }
             daily.accumulate(&hour);
         }
-        if next != due.len() || steps.next().is_some() || tails.next().is_some() {
+        if !bins.is_empty() || next != due.len() || steps.next().is_some() || tails.next().is_some()
+        {
             return Err("unconsumed sediment interval".into());
         }
         if !history.furrow.is_empty() && !history.spatial_furrow {
@@ -964,6 +1025,9 @@ impl Chain {
                 x[1] += mixed_gross[1] / CELLS as f64;
             }
         }
+        if let Some(link) = &state.pending {
+            self.exchange.pending.mix(&link.origins);
+        }
         self.exchange.closing = state.inventory();
         for crossing in &state.transit {
             self.exchange.pending.mix(&crossing.load);
@@ -971,8 +1035,15 @@ impl Chain {
         let (mobile, pending, _) = state.stocks();
         self.closing_kg += total(mobile) + total(pending);
         let kg = total(daily.exported);
-        let det = total(daily.interrill) + total(daily.rill);
-        let dep = total(daily.deposited);
+        let (det, dep, interrill) = if DISTRIBUTED {
+            (stations.det, stations.dep, interrill_kg)
+        } else {
+            (
+                total(daily.interrill) + total(daily.rill),
+                total(daily.deposited),
+                total(daily.interrill),
+            )
+        };
         if peak_shear == 0. && det + dep + kg == 0. {
             return Ok((width, 0., None));
         }
@@ -1007,6 +1078,7 @@ impl Chain {
         };
         let friction = f64::from(crate::event::rill_friction(&day.surface));
         let boundary = Boundary {
+            composition: None,
             fractions,
             det,
             dep,
@@ -1016,7 +1088,7 @@ impl Chain {
             enrichment,
             radius: peak_shear * friction / (1.11 * 9810. * grade),
             intensity_m_s: intensity / f64::from(wet_hours.max(1)),
-            interrill_kg_m2: total(daily.interrill) / p.area,
+            interrill_kg_m2: interrill / p.area,
             // Only the legacy steady route reads the polynomials.
             loads: vec![],
             load_scale_kg_m: 0.,

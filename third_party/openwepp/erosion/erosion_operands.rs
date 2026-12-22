@@ -681,6 +681,20 @@ fn erosion_rill_friction(
     Ok((frcsol, frccov + frlive + frcsol))
 }
 
+pub(super) fn gilley_width(q: f64, mut width_m: f64, rspace_m: f64, rwflag: bool) -> f64 {
+    // Gilley rill-width growth (`shears.for:83-89`).
+    if rwflag {
+        let wdthck = 1.13 * q.powf(0.303);
+        if width_m < wdthck {
+            width_m = wdthck;
+        }
+    }
+    if width_m > rspace_m {
+        width_m = rspace_m;
+    }
+    width_m
+}
+
 /// `shears.for`: rill flow shear via the Chezy uniform-flow depth
 /// iteration. `q` is the shear discharge `qshear`, `sslope` the local
 /// gradient. Returns the shear stress (Pa) and the (possibly grown) rill
@@ -688,7 +702,7 @@ fn erosion_rill_friction(
 fn erosion_shears(
     q: f64,
     sslope: f64,
-    mut width_m: f64,
+    width_m: f64,
     rspace_m: f64,
     rwflag: bool,
     frcsol: f64,
@@ -700,16 +714,7 @@ fn erosion_shears(
     } else {
         sslope
     };
-    // Gilley rill-width growth (`shears.for:83-89`).
-    if rwflag {
-        let wdthck = 1.13 * q.powf(0.303);
-        if width_m < wdthck {
-            width_m = wdthck;
-        }
-    }
-    if width_m > rspace_m {
-        width_m = rspace_m;
-    }
+    let width_m = gilley_width(q, width_m, rspace_m, rwflag);
     if width_m.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater)
         || frctrl.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater)
     {

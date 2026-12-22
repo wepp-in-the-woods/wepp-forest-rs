@@ -2284,6 +2284,9 @@ pub(in crate::continuous) fn simulate(
         }
         let mut chain = erosion::HourlyChain::default();
         let mut timed_chain = erosion::timed::Chain::default();
+        if DISTRIBUTED {
+            timed_chain.prepare(&days);
+        }
         let mut profile_length = 0.;
         let mut profile_area = 0.;
         let mut boundary = None;

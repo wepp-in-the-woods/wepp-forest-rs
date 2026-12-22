@@ -20,12 +20,21 @@ pub(super) struct Partition {
     excess: Bins,
 }
 
+/// Depths in metres on the distributed erosion clock.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Minute {
+    pub direct: f64,
+    pub rain: f64,
+    pub excess: f64,
+}
+
 // The accepted contour or field trial owns both the closing surface and
 // the time-resolved hydrograph until the next OFE takes it.
 #[derive(Default)]
 pub(super) struct History {
     // Water closure counts every accepted step, including those where
     // no mineral, dissolved or reporting state could change.
+    pub minute: Vec<Minute>,
     pub water_steps: usize,
     pub steps: super::wave::Steps,
     pub area_m2: f64,
@@ -168,6 +177,11 @@ impl Timed {
         let mut incoming = arrivals.iter().peekable();
         let mut departures = Vec::new();
         let mut history = History {
+            minute: if matches!(recording, Recording::Sparse) {
+                vec![Minute::default(); N * 60]
+            } else {
+                Vec::new()
+            },
             area_m2: area,
             ..Default::default()
         };
@@ -267,6 +281,12 @@ impl Timed {
                             },
                         );
                         soil[h] += flux.entry;
+                        if !history.minute.is_empty() {
+                            let k = (now / MINUTE) as usize;
+                            debug_assert!(next <= (k + 1) as f64 * MINUTE);
+                            history.minute[k].direct += flux.runoff;
+                            history.minute[k].excess += flux.excess;
+                        }
                         partition.direct[h] += flux.runoff;
                         partition.excess[h] += flux.excess;
                         entry += flux.entry;
@@ -282,6 +302,11 @@ impl Timed {
                         }
                     }
                     now = next;
+                }
+                if water > 0. && !history.minute.is_empty() {
+                    let k = (t / MINUTE) as usize;
+                    debug_assert!(end <= (k + 1) as f64 * MINUTE);
+                    history.minute[k].rain += water;
                 }
                 partition.rain[h] += water;
                 rain += water;
@@ -322,6 +347,11 @@ impl Timed {
         }
         // Canopy carry on a rainless date has no storm clock.
         for (h, supply) in soil.iter().enumerate() {
+            if net > 0. && !history.minute.is_empty() {
+                for m in &mut history.minute[h * 60..(h + 1) * 60] {
+                    m.rain += net / N as f64 / 60.;
+                }
+            }
             partition.rain[h] += net / N as f64;
             partition.soil[h] = (*supply + net / N as f64) as f32;
         }

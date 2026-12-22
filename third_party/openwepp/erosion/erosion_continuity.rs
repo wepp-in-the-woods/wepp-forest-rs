@@ -244,6 +244,7 @@ enum Wave1PointRegion {
 /// operands).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DirectWave1ContinuityState {
+    pub regions: Vec<super::DepositRegion>,
     pub active: bool,
     /// E.4: the ENRICHED exit flow composition (`enrich.for` lineage);
     /// `None` when the quantum ran without enrichment operands.
@@ -295,6 +296,7 @@ impl DirectWave1ContinuityState {
     #[must_use]
     pub fn inactive() -> Self {
         Self {
+            regions: vec![],
             active: false,
             exit_class_fractions: None,
             enrichment_ratio: None,
@@ -374,6 +376,7 @@ struct Wave1Drivers {
 /// Mutable 101-point grid state for one OFE solve.
 #[derive(Debug, Clone)]
 struct Wave1RouteGrid {
+    dx: f64,
     load: Vec<f64>,
     tcap: Vec<f64>,
     detach: Vec<f64>,
@@ -397,16 +400,22 @@ struct Wave1RouteGrid {
 }
 
 impl Wave1RouteGrid {
-    fn new() -> Self {
+    fn x(&self, index: usize) -> f64 {
+        index as f64 * self.dx
+    }
+
+    fn new(subdivision: usize) -> Self {
+        let points = (DIRECT_WAVE1_GRID_POINTS - 1) * subdivision + 1;
         Self {
-            load: vec![0.0; DIRECT_WAVE1_GRID_POINTS],
-            tcap: vec![0.0; DIRECT_WAVE1_GRID_POINTS],
-            detach: vec![0.0; DIRECT_WAVE1_GRID_POINTS],
-            region: vec![Wave1PointRegion::Untouched; DIRECT_WAVE1_GRID_POINTS],
-            clamped: vec![false; DIRECT_WAVE1_GRID_POINTS],
-            diagnostic_zone: vec![0; DIRECT_WAVE1_GRID_POINTS],
-            deposition_integral: vec![0.; DIRECT_WAVE1_GRID_POINTS],
-            detachment_midpoint_rate: vec![0.; DIRECT_WAVE1_GRID_POINTS],
+            dx: WAVE1_GRID_DX / subdivision as f64,
+            load: vec![0.0; points],
+            tcap: vec![0.0; points],
+            detach: vec![0.0; points],
+            region: vec![Wave1PointRegion::Untouched; points],
+            clamped: vec![false; points],
+            diagnostic_zone: vec![0; points],
+            deposition_integral: vec![0.; points],
+            detachment_midpoint_rate: vec![0.; points],
             next_diagnostic_zone: 1,
             ilast: 0,
         }
@@ -424,13 +433,13 @@ impl Wave1RouteGrid {
 /// Simpson 1/3 pairs; odd counts of at least three reserve the final three
 /// intervals for Simpson 3/8. Single detachment intervals use the
 /// midpoint reconstructed during the march.
-fn wave1_integrate_rate_block(rates: &[f64]) -> f64 {
+fn wave1_integrate_rate_block(rates: &[f64], dx: f64) -> f64 {
     let intervals = rates.len().saturating_sub(1);
     if intervals == 0 {
         return 0.0;
     }
     if intervals == 1 {
-        return 0.5 * WAVE1_GRID_DX * (rates[0] + rates[1]);
+        return 0.5 * dx * (rates[0] + rates[1]);
     }
 
     let simpson_intervals = if intervals % 2 == 0 {
@@ -441,12 +450,11 @@ fn wave1_integrate_rate_block(rates: &[f64]) -> f64 {
     let mut integral = 0.0;
     let mut start = 0;
     while start < simpson_intervals {
-        integral +=
-            WAVE1_GRID_DX / 3.0 * (rates[start] + 4.0 * rates[start + 1] + rates[start + 2]);
+        integral += dx / 3.0 * (rates[start] + 4.0 * rates[start + 1] + rates[start + 2]);
         start += 2;
     }
     if simpson_intervals < intervals {
-        integral += 3.0 * WAVE1_GRID_DX / 8.0
+        integral += 3.0 * dx / 8.0
             * (rates[start] + 3.0 * rates[start + 1] + 3.0 * rates[start + 2] + rates[start + 3]);
     }
     integral
@@ -462,7 +470,7 @@ fn wave1_flux_run_residual(grid: &Wave1RouteGrid, theta: f64, start: usize, end:
         let left_rate = grid.detach[start] + theta;
         let right_rate = grid.detach[end] + theta;
         let integrated =
-            WAVE1_GRID_DX / 6. * (left_rate + 4. * grid.detachment_midpoint_rate[end] + right_rate);
+            grid.dx / 6. * (left_rate + 4. * grid.detachment_midpoint_rate[end] + right_rate);
         return ((grid.load[end] - grid.load[start]) - integrated).abs();
     }
     let rates: Vec<f64> = (start..=end)
@@ -482,7 +490,7 @@ fn wave1_flux_run_residual(grid: &Wave1RouteGrid, theta: f64, start: usize, end:
         };
         let next = offset + block_intervals;
         let load_change = grid.load[start + next] - grid.load[start + offset];
-        let quadrature = wave1_integrate_rate_block(&rates[offset..=next]);
+        let quadrature = wave1_integrate_rate_block(&rates[offset..=next], grid.dx);
         residual += (load_change - quadrature).abs();
         offset = next;
     }
@@ -493,7 +501,7 @@ fn wave1_flux_closure(grid: &Wave1RouteGrid, theta: f64) -> (f64, f64) {
     let mut flux_scale = 0.0;
     let mut residual = 0.0;
     let mut interval = 1;
-    while interval < DIRECT_WAVE1_GRID_POINTS {
+    while interval < grid.load.len() {
         let region = grid.region[interval];
         let zone = grid.diagnostic_zone[interval];
         let eligible = zone != 0
@@ -511,7 +519,7 @@ fn wave1_flux_closure(grid: &Wave1RouteGrid, theta: f64) -> (f64, f64) {
 
         let start = interval - 1;
         let mut end_interval = interval;
-        while end_interval + 1 < DIRECT_WAVE1_GRID_POINTS
+        while end_interval + 1 < grid.load.len()
             && grid.diagnostic_zone[end_interval + 1] == zone
             && grid.region[end_interval + 1] == region
             && grid.region[end_interval] == region
@@ -528,15 +536,6 @@ fn wave1_flux_closure(grid: &Wave1RouteGrid, theta: f64) -> (f64, f64) {
         interval = end_interval + 1;
     }
     (residual, flux_scale)
-}
-
-#[inline]
-fn wave1_grid_x(index: usize) -> f64 {
-    // xinput(i) = (i-1)*0.01 in legacy 1-based indexing.
-    #[allow(clippy::cast_precision_loss)]
-    {
-        index as f64 * WAVE1_GRID_DX
-    }
 }
 
 fn wave1_diagnostic_interval_zone(
@@ -1139,7 +1138,7 @@ fn wave1_depos(
     let (atc, btc, ctc) = (seg.atc, seg.btc, seg.ctc);
     let ibeg = grid.ilast + 1;
     // Legacy `depos.for:70` `if (ibeg.lt.102)`.
-    if ibeg >= DIRECT_WAVE1_GRID_POINTS {
+    if ibeg >= grid.load.len() {
         return;
     }
 
@@ -1154,7 +1153,7 @@ fn wave1_depos(
         *ldlast_out = tclast - rate * (xe + qostar) / phi;
     };
 
-    if wave1_grid_x(ibeg) > xe {
+    if grid.x(ibeg) > xe {
         // Deposition region ends before the next grid point
         // (`depos.for:73`).
         if qostar <= -1.0 || qostar >= 0.0 || xe <= -qostar {
@@ -1166,10 +1165,10 @@ fn wave1_depos(
         let mut i = grid.ilast;
         loop {
             i += 1;
-            if i >= DIRECT_WAVE1_GRID_POINTS {
+            if i >= grid.load.len() {
                 break;
             }
-            let x = wave1_grid_x(i);
+            let x = grid.x(i);
             if x > xe {
                 break;
             }
@@ -1190,18 +1189,14 @@ fn wave1_depos(
                     grid.clamped[i] = true;
                 }
                 grid.region[i] = Wave1PointRegion::Deposition;
-                grid.diagnostic_zone[i] = wave1_diagnostic_interval_zone(
-                    diagnostic_zone,
-                    xb,
-                    wave1_grid_x(i - 1),
-                    i == ibeg,
-                );
+                grid.diagnostic_zone[i] =
+                    wave1_diagnostic_interval_zone(diagnostic_zone, xb, grid.x(i - 1), i == ibeg);
                 if grid.diagnostic_zone[i] != 0 && !grid.clamped[i] {
                     grid.deposition_integral[i] = deposition_rate_integral(
                         |xi| {
                             wave1_depeqs(xb, cdep, atc, btc, phi, theta, xi, ktrato, qostar) + theta
                         },
-                        wave1_grid_x(i - 1),
+                        grid.x(i - 1),
                         x,
                     );
                 }
@@ -1233,7 +1228,7 @@ fn wave1_depos(
         }
         // Forest DEPOS. At a shared endpoint use the already bounded grid
         // load, including its no-source constraint. Keep the analytic rate.
-        if wave1_grid_x(grid.ilast) == xe {
+        if grid.x(grid.ilast) == xe {
             *ldlast = grid.load[grid.ilast];
         }
     }
@@ -1264,15 +1259,15 @@ fn wave1_erod_march(
     ldlast: f64,
     diagnostic_zone: u32,
 ) -> Option<(f64, f64)> {
-    for i in ibeg..DIRECT_WAVE1_GRID_POINTS {
-        let x = wave1_grid_x(i);
+    for i in ibeg..grid.load.len() {
+        let x = grid.x(i);
         if x > xe {
             break;
         }
         let (x_from, ld_from) = if i == ibeg {
             (xb, ldlast)
         } else {
-            (wave1_grid_x(i - 1), grid.load[i - 1])
+            (grid.x(i - 1), grid.load[i - 1])
         };
         let shr = wave1_march_shear(seg.a * x * x + seg.b * x + seg.c);
         let dcap = wave1_detachment_capacity(eata, drivers.taucn, shr);
@@ -1292,7 +1287,7 @@ fn wave1_erod_march(
             grid.clamped[i] = step.clamped;
             grid.region[i] = Wave1PointRegion::Detachment;
             grid.diagnostic_zone[i] =
-                wave1_diagnostic_interval_zone(diagnostic_zone, xb, wave1_grid_x(i - 1), i == ibeg);
+                wave1_diagnostic_interval_zone(diagnostic_zone, xb, grid.x(i - 1), i == ibeg);
             // An isolated full cell has no stored midpoint for the Simpson
             // check. Cubic Hermite interpolation reconstructs its midpoint
             // load independently of the RK4 stage loads.
@@ -1434,12 +1429,12 @@ fn wave1_erod(
 
     // A shear crossing can split the reach before the next output point.
     let ibeg = grid.ilast + 1;
-    if xe <= xb || ibeg >= DIRECT_WAVE1_GRID_POINTS {
+    if xe <= xb || ibeg >= grid.load.len() {
         return outcome;
     }
     let mut anchor = xb;
     *dl = 0.;
-    if wave1_grid_x(ibeg) <= xe {
+    if grid.x(ibeg) <= xe {
         let zone = grid.begin_diagnostic_zone();
         if let Some((xdbeg, load)) =
             wave1_erod_march(grid, seg, eata, drivers, xb, xe, ibeg, *ldlast, zone)
@@ -1447,7 +1442,7 @@ fn wave1_erod(
             *ldlast = load;
             return Wave1ErodOutcome { ndep: true, xdbeg };
         }
-        anchor = wave1_grid_x(grid.ilast);
+        anchor = grid.x(grid.ilast);
         *ldlast = grid.load[grid.ilast];
     }
     if drivers.qostar > -1.0 && drivers.qostar < 0.0 && xe > -drivers.qostar {
@@ -1542,6 +1537,8 @@ fn wave1_dispatch_detachment(
 // The segment control flow mirrors `route.for`'s big do-loop one-for-one.
 #[allow(clippy::too_many_lines)]
 fn wave1_route(
+    subdivision: usize,
+    distributed: bool,
     segments: &[Wave1SegmentCoefficients],
     drivers: &Wave1Drivers,
     strldn: f64,
@@ -1550,7 +1547,7 @@ fn wave1_route(
         &mut super::Wave1EnrichmentState,
     )>,
 ) -> Result<Wave1RouteGrid, DirectRuntimeError> {
-    let mut grid = Wave1RouteGrid::new();
+    let mut grid = Wave1RouteGrid::new(subdivision);
     let first = segments
         .first()
         .ok_or(DirectRuntimeError::DirectDomainViolation {
@@ -1602,6 +1599,44 @@ fn wave1_route(
             dl
         };
         validate_finite("erosion.wave1.route_du", du)?;
+        // EROSTEP returns the unchanged inlet before any capacity crossing
+        // test if all three sources are zero. Stay on the normal path for
+        // partial flow support or a change from a depositing reach.
+        if distributed
+            && du >= 0.
+            && ldlast == 0.
+            && drivers.theta == 0.
+            && classification.regime == Wave1ShearRegime::BelowCritical
+            && (drivers.qostar >= 0. || drivers.qostar <= -1.)
+        {
+            dl = 0.;
+            // Stations are initialized to zero. Only their capacity and
+            // provenance need writing. Retain the normal quadrature check.
+            let first = grid.ilast + 1;
+            if first < grid.load.len() && grid.x(first) <= seg.xl {
+                let zone = grid.begin_diagnostic_zone();
+                let mut end = first;
+                while end < grid.load.len() && grid.x(end) <= seg.xl {
+                    end += 1;
+                }
+                for j in first..end {
+                    grid.tcap[j] = wave1_transport_capacity(
+                        seg.atc,
+                        seg.btc,
+                        seg.ctc,
+                        drivers.ktrato,
+                        grid.x(j),
+                    );
+                }
+                grid.region[first..end].fill(Wave1PointRegion::Detachment);
+                grid.diagnostic_zone[first..end].fill(zone);
+                grid.diagnostic_zone[first] =
+                    wave1_diagnostic_interval_zone(zone, seg.xu, grid.x(first - 1), true);
+                grid.ilast = end - 1;
+            }
+            continue;
+        }
+
         if du < 0.0 {
             // Deposition at the upper end of the segment (`route.for:212`).
             let cdep = wave1_depc(
@@ -1727,8 +1762,8 @@ fn wave1_route(
     }
 
     if drivers.qout_m2_s == 0.0 {
-        for index in grid.ilast + 1..DIRECT_WAVE1_GRID_POINTS {
-            if index as f64 * WAVE1_GRID_DX >= -drivers.qostar {
+        for index in grid.ilast + 1..grid.load.len() {
+            if index as f64 * grid.dx >= -drivers.qostar {
                 grid.region[index] = Wave1PointRegion::FlowEnd;
                 grid.load[index] = 0.0;
             }
@@ -1846,7 +1881,7 @@ fn wave1_finalize_route(
         &mut super::Wave1EnrichmentState,
     )>,
 ) -> Result<(), DirectRuntimeError> {
-    let toe = DIRECT_WAVE1_GRID_POINTS - 1;
+    let toe = grid.load.len() - 1;
     if grid.region[toe] == Wave1PointRegion::Untouched {
         return Err(DirectRuntimeError::DirectDomainViolation {
             field: "erosion.wave1.route_toe_uncomputed",
@@ -2190,10 +2225,10 @@ fn wave1_totals(
     validate_finite("erosion.wave1.denorm_scale", denorm)?;
 
     let inflow_kg_m = grid.load[0] * denorm;
-    let exported_kg_m = grid.load[DIRECT_WAVE1_GRID_POINTS - 1] * denorm;
+    let exported_kg_m = grid.load[grid.load.len() - 1] * denorm;
     let mut total_detach_kg_m = 0.0;
     let mut total_depos_kg_m = 0.0;
-    for j in 1..DIRECT_WAVE1_GRID_POINTS {
+    for j in 1..grid.load.len() {
         let delta = (grid.load[j] - grid.load[j - 1]) * denorm;
         if delta >= 0.0 {
             total_detach_kg_m += delta;
@@ -2267,6 +2302,7 @@ fn wave1_totals(
             });
 
     Ok(DirectWave1ContinuityState {
+        regions: Vec::new(),
         active: true,
         exit_class_fractions: enrichment.as_ref().map(|state| state.frcflw),
         enrichment_ratio: enrichment.as_ref().and_then(|state| state.enrichment_ratio),
@@ -2349,6 +2385,38 @@ pub fn compute_direct_wave1_continuity_quantum(
     inputs: &DirectWave1ContinuityInputs,
     passby_exempt: bool,
 ) -> Result<DirectWave1ContinuityState, DirectRuntimeError> {
+    station_trial(inputs, passby_exempt, false, 1)
+}
+
+/// Only the independent rate integral can trigger a finer march. Preserve
+/// S2's four halvings and retain the coarsest solution confirmed by every
+/// finer trial. Start each trial with fresh loads and enrichment.
+pub(super) fn distributed_quantum(
+    inputs: &DirectWave1ContinuityInputs,
+) -> Result<DirectWave1ContinuityState, DirectRuntimeError> {
+    const HALVINGS: u32 = 4;
+    let mut accepted = None;
+    for level in 0..=HALVINGS {
+        match station_trial(inputs, true, true, 1 << level) {
+            Ok(result) if level == 0 => return Ok(result),
+            Ok(result) => {
+                accepted.get_or_insert(result);
+            }
+            Err(DirectRuntimeError::DirectClosureToleranceExceeded {
+                field: "erosion.wave1.flux_closure",
+            }) if level < HALVINGS => accepted = None,
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(accepted.expect("finest trial succeeded"))
+}
+
+fn station_trial(
+    inputs: &DirectWave1ContinuityInputs,
+    passby_exempt: bool,
+    distributed: bool,
+    subdivision: usize,
+) -> Result<DirectWave1ContinuityState, DirectRuntimeError> {
     if !inputs.enabled {
         return Ok(DirectWave1ContinuityState::inactive());
     }
@@ -2413,7 +2481,12 @@ pub fn compute_direct_wave1_continuity_quantum(
             inputs.strldn,
         )
     });
+    if distributed && let Some(state) = &mut enrichment_state {
+        state.regions = Some(Vec::new());
+    }
     let grid = wave1_route(
+        subdivision,
+        distributed,
         &coefficients,
         &drivers,
         inputs.strldn,
@@ -2422,13 +2495,17 @@ pub fn compute_direct_wave1_continuity_quantum(
     if let Some(state) = &enrichment_state {
         state.validate_unit_sum(qout > 0.0)?;
     }
-    wave1_totals(
+    let mut result = wave1_totals(
         inputs,
         &drivers,
         &grid,
         &coefficients,
         enrichment_state.as_ref(),
-    )
+    )?;
+    if let Some(regions) = enrichment_state.and_then(|s| s.regions) {
+        result.regions = regions;
+    }
+    Ok(result)
 }
 
 /// `param.for:249-390`: re-derive the receiving OFE's normalized shear and
@@ -2721,7 +2798,7 @@ mod flux_tests {
                 ctc: capacity,
                 ..first
             };
-            let grid = wave1_route(&[first, second], &drivers, 0.5, None).unwrap();
+            let grid = wave1_route(1, false, &[first, second], &drivers, 0.5, None).unwrap();
             let join = 0.25 + 0.25 * (1.5_f64 / 2.).powi(3);
             let expected = capacity + (join - capacity) * (1.0_f64 / 1.5).powi(3);
             assert!((grid.load[50] - join).abs() <= f64::EPSILON);
@@ -2782,7 +2859,7 @@ mod flux_tests {
                 ctc: 0.,
             };
             let shear = wave1_xcrit(seg.a, seg.b, seg.c, drivers.taucn, seg.xu, xl).unwrap();
-            let mut grid = Wave1RouteGrid::new();
+            let mut grid = Wave1RouteGrid::new(1);
             grid.ilast = 25;
             let (mut rate, mut load) = (0., 0.75);
             grid.load[25] = load;
@@ -2839,14 +2916,14 @@ mod flux_tests {
         let join = delivered(first, first.xl);
         let supply = |x: f64| join + drivers.theta * (x - second.xu);
         let third = segment(second.xl, 1., -4.430256237669971, 5.3162775903165125);
-        let grid = wave1_route(&[first, second, third], &drivers, 0., None).unwrap();
+        let grid = wave1_route(1, false, &[first, second, third], &drivers, 0., None).unwrap();
         assert_eq!(grid.region[47], Wave1PointRegion::Detachment);
         assert_eq!(grid.region[48], Wave1PointRegion::Deposition);
         assert_eq!(grid.region[59], Wave1PointRegion::Deposition);
         assert_eq!(grid.region[60], Wave1PointRegion::Detachment);
         assert!((0.48 / exit(second)).powf(drivers.phi) < f64::EPSILON);
         for i in 60..=88 {
-            let x = wave1_grid_x(i);
+            let x = grid.x(i);
             let expected = delivered(second, x);
             assert!(grid.load[i] < supply(x));
             assert!((grid.load[i] - expected).abs() <= i as f64 * f64::EPSILON * expected);
@@ -2892,7 +2969,7 @@ mod flux_tests {
         let x = wave1_depend(0., xl, a, b, cdep, phi, theta, k, 0.);
         let root = (theta - b * k) * (phi + 2.) / (2. * a * k * (phi + 1.));
         assert!((x - root).abs() <= 4. * f64::EPSILON * root);
-        let mut grid = Wave1RouteGrid::new();
+        let mut grid = Wave1RouteGrid::new(1);
         let (mut rate, mut load) = (0., 0.);
         wave1_depos(&mut grid, 0., x, cdep, &seg, &drivers, &mut rate, &mut load);
         assert!(rate >= 0.);
@@ -3019,7 +3096,7 @@ mod flux_tests {
             pkro: 0.,
             beta: 0.,
         };
-        let mut grid = Wave1RouteGrid::new();
+        let mut grid = Wave1RouteGrid::new(1);
         grid.ilast = 99;
         let entering = 1.41745495e-5;
         grid.load[99] = entering;
@@ -3068,7 +3145,7 @@ mod flux_tests {
             pkro: 6.44271176e-6,
             beta: 0.5,
         };
-        let mut grid = Wave1RouteGrid::new();
+        let mut grid = Wave1RouteGrid::new(1);
         let mut dl = 0.;
         let initial = 0.165997386 - drivers.theta * (0.81 - seg.xu);
         for end in [seg.xl, 0.82] {
@@ -3117,7 +3194,7 @@ mod flux_tests {
             pkro: 3.29418322e-6,
             beta: 0.5,
         };
-        let mut grid = Wave1RouteGrid::new();
+        let mut grid = Wave1RouteGrid::new(1);
         grid.ilast = 33;
         let mut dl = 0.;
         let mut load = 3.59564001e-4;
@@ -3205,7 +3282,7 @@ mod flux_tests {
             pkro: 2.061926e-5,
             beta: 0.5,
         };
-        let mut grid = Wave1RouteGrid::new();
+        let mut grid = Wave1RouteGrid::new(1);
         let mut dl = 0.;
         let mut load = 0.;
         let result = wave1_erod(
@@ -3485,7 +3562,7 @@ mod flux_tests {
             btc: 1.5687507947714217,
             ctc: 0.,
         };
-        let mut grid = Wave1RouteGrid::new();
+        let mut grid = Wave1RouteGrid::new(1);
         grid.ilast = 63;
         grid.load[63] = 5.551969841769462e-6;
         grid.detach[63] = 0.0019660338543161715;
@@ -3513,7 +3590,7 @@ mod flux_tests {
     #[test]
     fn resolved_rate_tracks_the_steep_charleston_deposition_front() {
         // Year 1/day 297, OFE 3. The two full grid cells before surface flow ends.
-        let mut grid = Wave1RouteGrid::new();
+        let mut grid = Wave1RouteGrid::new(1);
         let loads = [
             0.3808084608199621,
             0.19945240167622452,
@@ -3541,8 +3618,8 @@ mod flux_tests {
                             qostar,
                         )
                     },
-                    wave1_grid_x(i - 1),
-                    wave1_grid_x(i),
+                    grid.x(i - 1),
+                    grid.x(i),
                 );
             }
         }
