@@ -27,6 +27,10 @@ Mesh and runtime qualification do not depend on choosing a recovery law.
 
 ## Runtime
 
+Use the [2 m development model](../work-packages/20261222_functional_hydrology/package.md)
+for functional work now. Apply the following targets during later optimization
+and qualification. Missing a runtime target alone does not block development.
+
 **Target 2× native WEPP Forest wall time or less. The limit is 4×.**
 Use the native hourly hillslope executable as the production denominator.
 Also report ratios to unselected Rust and speedup over the frozen Stage 1

@@ -80,6 +80,8 @@ pub struct Hillslope {
     pub hillslope_id: i32,
     pub years: i32,
     pub water_balance: Balance,
+    #[serde(default)]
+    pub distributed_hydrology: bool,
     pub inputs: HillInputs,
     #[serde(skip)]
     pub panel: Vec<Constituent>,
@@ -218,6 +220,15 @@ impl Hillslope {
         )?;
         let i = &run.inputs;
         paths(&[&i.management, &i.slope, &i.climate, &i.soil])?;
+        if run.distributed_hydrology
+            && (run.water_balance != Balance::Hourly || i.irrigation.is_some())
+        {
+            return Err(format!(
+                "{}: distributed_hydrology requires hourly water_balance without irrigation",
+                file.display()
+            )
+            .into());
+        }
         if let Some(ir) = &i.irrigation {
             if ir.system != System::Furrow && ir.furrow_transport.is_some() {
                 return Err("furrow_transport requires furrow irrigation".into());

@@ -1,7 +1,8 @@
 # S06 · Hold mesh selection
 
 **22 December 2026 · [Updated assessment of sediment stability](#sediment-stability).**
-Runtime still blocks selection. The original S06 findings follow.
+The [functional model](../20261222_functional_hydrology/package.md) now uses
+2 m for development. The original qualification findings follow.
 
 **No tested spacing supports all the requested decisions.** Keep
 71619520 at the ordinary opt-in 32 strips as a reproducible control.
@@ -323,7 +324,7 @@ sum the five exported classes on the last OFE with `audit.measures(flow[-1], mas
 Match dates, then sum absolute differences. All three sets of totals
 agreed with [terminal_sum_candidate](differences.csv) for `export_kg`.
 
-**Decision.** Retain the 2 m grid for comparison. Its [measured runtime](scores.csv)
-of 3.29× native median and 6.80× on deck 1 misses both targets. Prioritize
-runtime and stability of delivered loads under refinement. Keep fixed 32
-as the control. A06 remains held.
+**Development decision.** Use the 2 m target for the functional model.
+Its [measured runtime](scores.csv) of 3.29× native median and 6.80× on deck 1
+is acceptable for development. Defer optimization. Retain the pinned fixed
+32 control for comparisons. A06 remains held.

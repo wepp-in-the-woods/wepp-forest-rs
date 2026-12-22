@@ -7,9 +7,13 @@ use crate::event::ponding::{Plane, Ponding};
 /// Fixed reference, also used by the independent peak and furrow grids.
 pub(super) const CELLS: usize = 32;
 
+/// Development grid from the Stage 2A.3 refinement study. Each OFE
+/// has equal strips no longer than this target, in metres.
+pub(super) const DISTRIBUTED_SPACING_M: f64 = 2.0;
+
 /// Keep soil and management boundaries. The last strip has the same
 /// area as its neighbors, even if the OFE is shorter than the target.
-/// The diagnostic driver supplies a positive spacing in metres.
+/// None retains the fixed grid for the existing timed runner.
 pub(super) fn cell_count(length_m: f64, target_m: Option<f64>) -> usize {
     target_m.map_or(CELLS, |dx| ((length_m / dx).ceil() as usize).max(1))
 }

@@ -1,14 +1,14 @@
 # Campaign roadmap
 
-## Distributed hydrology · Mesh selection held
+## Distributed hydrology · Functional model first
 
-**Branch** `feature/distributed-hillslope-hydrology` · [Study decision](docs/work-packages/20261221_spatial_convergence/decision.md#sediment-stability) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
+**Branch** `feature/distributed-hillslope-hydrology` · [Working model](docs/work-packages/20261222_functional_hydrology/package.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | [Compare numerical stability and runtime](docs/work-packages/20261221_spatial_convergence/decision.md#sediment-stability) with WEPP erosion relationships fixed. | Water and delivered loads remain stable under refinement, budgets close and runtime meets both targets. |
+| Now | Exercise the 2 m hourly model on connected hillslopes. Check time refinement at fixed spacing with WEPP erosion relationships unchanged. | Water and sediment budgets close and delivered loads remain stable across step sizes. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
-| Later · 2A.4 | Measure P11 work during rain and test skipping inactive regions against fixed 32. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |
+| Later · 2A.4 | Profile and optimize the functional model against the same 2 m reference. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |
 | Held | Reserve A06, the archive, H2637 and P181 for separate authorization. | A frozen candidate passes the bounded gates. |
 
 ## Board rules

@@ -101,6 +101,15 @@ detail, migration and capability checks.
 
 For continuous runs, pass all selected controls to one invocation. Existing commands work unchanged. Use [the batch runner guide](batch.md) to migrate supervisors to `--threads N` and `--progress-json`, verify fresh products and handle interrupted runs.
 
+### Distributed hydrology migration
+
+Launchers on the development branch should replace `WEPP_DISTRIBUTED=1`
+with [`distributed_hydrology = true`](hillslope.md#distributed-hourly-model)
+at the top level of each participating hillslope file. The executable
+ignores the old environment variable. The new selection uses a 2 m target
+spacing. To reproduce the historical 32-strip trial use its pinned build.
+Existing files without the key retain the standard model.
+
 ## Production argument policy
 
 Each scientific setting and output selection belongs to one run-file key. The executable rejects retired flags even when they agree with the file. It reads no model settings from the environment. Use command arguments for commands, file paths and destinations. Prefix a path starting with a dash with `./`. The remaining flags provide help, version, capability discovery, a hillslope stderr trace, worker counts, the watershed pass memory target and live batch progress. Standalone diagnostics have their own interfaces.

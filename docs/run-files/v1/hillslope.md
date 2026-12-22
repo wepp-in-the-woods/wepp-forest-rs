@@ -27,6 +27,7 @@ pass = "H12.hbp"
 | --- | --- |
 | `hillslope_id` | Required positive integer. IDs must be unique in a batch. Use the same ID in the receiving watershed. |
 | `water_balance` | Required `"hourly"` or `"daily"`. Hourly uses hourly runoff and event sediment on single and multiple OFEs. Daily uses daily water balance. |
+| `distributed_hydrology` | Optional boolean, default `false`. Set to `true` for the [distributed hourly model](#distributed-hourly-model). |
 | `outputs.format` | Optional. `"parquet"` is the supported batch format and default. |
 | `outputs.totalwatsed3` | Optional boolean, default `false`. Set to `true` on every hill for [inline TotalWatSed3](reporting.md). |
 | `outputs.pass` | Optional. Use exactly `H<ID>.hbp` to create a routing pass in the output directory. Omit for tables alone. Standard hourly passes use HBP 2.2 without a panel and 2.3 with one. Daily passes use HBP 2.0. |
@@ -37,6 +38,27 @@ pass = "H12.hbp"
 Rainfed single-OFE hourly runs include the [five-minute direct peak](../../user-guide.md#five-minute-hillslope-peaks)
 by default for ordinary and breakpoint climate. Existing peak fields and pass
 files retain their original meanings.
+
+## Distributed hourly model
+
+To try the development model, put these settings before `[inputs]` in
+each hillslope run file that should use it.
+
+```toml
+water_balance = "hourly"
+distributed_hydrology = true
+```
+
+The model routes surface water down each OFE in equal strips up to 2 m
+long. Water arriving from upslope can infiltrate, remain in storage or
+continue downhill. Erosion and constituent transport follow the same
+water transfers. Untimed rain starts at midnight. The model rejects
+daily balance, irrigation and contour retry with this option.
+
+Use the usual `run`, `hillslopes` and `write-pass` commands. Look for
+`distributed=upwind target_m=2` on stderr. Regenerate the hillslope
+passes before routing the watershed. Pass formats stay the same.
+Omit the key or set it to `false` for the existing calculation.
 
 ## Timed rain
 

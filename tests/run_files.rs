@@ -26,6 +26,44 @@ fn success(dir: &Path, args: &[&str]) {
 }
 
 #[test]
+fn distributed_hydrology_is_an_hourly_rainfed_run_file_choice() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("hill.toml");
+    let read = |text: &str| {
+        fs::write(&path, text).unwrap();
+        Hillslope::read(&path)
+    };
+    assert!(!read(HILL).unwrap().distributed_hydrology);
+    let trial = format!("distributed_hydrology = true\n{HILL}");
+    assert!(read(&trial).unwrap().distributed_hydrology);
+    for invalid in [
+        format!("distributed_hydrology = 1\n{HILL}"),
+        format!("distributed_hydrology = true\n{trial}"),
+        format!("distributed_hydrology = 'true'\n{HILL}"),
+        trial.replace("hourly", "daily"),
+        format!("{trial}\n[inputs.irrigation]\nsystem='sprinkler'\nfixed='a.irr'"),
+    ] {
+        assert!(read(&invalid).is_err(), "{invalid}");
+    }
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/run-files");
+    let plain = invoke(&sample, &["run", "p1.run.toml"]);
+    assert!(plain.status.success());
+    let inherited = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+        .current_dir(&sample)
+        .env("WEPP_DISTRIBUTED", "1")
+        .args(["run", "p1.run.toml"])
+        .output()
+        .unwrap();
+    assert!(inherited.status.success());
+    assert!(plain.stdout == inherited.stdout && plain.stderr == inherited.stderr);
+    assert!(
+        !invoke(&sample, &["run", "p1.run.toml", "--distributed"])
+            .status
+            .success()
+    );
+}
+
+#[test]
 fn both_roles_accept_only_unit_interval_snow_albedo() {
     let tmp = tempfile::tempdir().unwrap();
     let path = tmp.path().join("control");

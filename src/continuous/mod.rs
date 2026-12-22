@@ -366,12 +366,7 @@ fn simulate(
     out: &mut impl Write,
     reports: Option<&mut parquet::Hill>,
 ) -> Result<(), Box<dyn Error>> {
-    let distributed = match std::env::var_os("WEPP_DISTRIBUTED") {
-        None => false,
-        Some(v) if v == "1" => true,
-        _ => return Err("set WEPP_DISTRIBUTED=1 or unset it".into()),
-    };
-    if distributed {
+    if run.distributed_hydrology {
         distributed::driver::simulate(path, run, trace, mode, out, reports)
     } else {
         driver::simulate(path, run, trace, mode, out, reports)

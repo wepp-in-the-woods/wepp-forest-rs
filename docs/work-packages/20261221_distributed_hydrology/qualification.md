@@ -1,6 +1,11 @@
 # Distributed upwind qualification
 
-The run selector is `WEPP_DISTRIBUTED=1` on continuous hourly hillslopes.
+For the [current model](../20261222_functional_hydrology/package.md)
+use the run file. The replay driver now writes the key in a separate
+trial deck. Reproduce the historical evidence with the original revision
+of both driver and model.
+
+The historical run selector was `WEPP_DISTRIBUTED=1` on continuous hourly hillslopes.
 Unset it for the original model. The executable identifies the selected
 path on stderr. Daily balance, fixed or depletion irrigation, furrow
 routing and contour retry remain controls. Selection rejects those

@@ -4,7 +4,6 @@ import calendar
 import csv
 import hashlib
 import math
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -58,6 +57,12 @@ def compare(folder, year, years, n):
     return [count, *(v for k in fields for v in (*largest[k][1:], *totals[k]))]
 
 
+def distributed_control(deck):
+    trial = deck.with_name("distributed.toml")
+    trial.write_text("distributed_hydrology = true\n" + deck.read_text())
+    return trial
+
+
 def history(idx, folder, args):
     if idx in ("H", "P"):
         deck = next((folder/"runs").glob("*.run.toml"))
@@ -81,16 +86,13 @@ def history(idx, folder, args):
             if row["wq_config"]:
                 wq = dict(config=row["wq_config"], budget=folder/(name+".wq.csv"))
             deck = stage_control(path, water_quality=wq)
-        env = os.environ.copy()
-        env.pop("WEPP_DISTRIBUTED", None)
-        if name == "trial" and selected:
-            env["WEPP_DISTRIBUTED"] = "1"
-        cmd = [binary.resolve(), "run", deck]
+        control = distributed_control(deck) if name == "trial" and selected else deck
+        cmd = [binary.resolve(), "run", control]
         if idx == "H":
             cmd.extend(["--trace", "9", "48"])
         with (folder/(name+".csv")).open("wb") as out, (folder/(name+".log")).open("wb") as log:
             start = time.monotonic()
-            subprocess.run(cmd, stdout=out, stderr=log, env=env, cwd=deck.parent, check=True)
+            subprocess.run(cmd, stdout=out, stderr=log, cwd=deck.parent, check=True)
             elapsed = time.monotonic()-start
         done.write_text(f"{elapsed:.3f}")
     plain = "unselected" if selected else "trial"
@@ -99,9 +101,9 @@ def history(idx, folder, args):
         if base.exists():
             assert base.read_bytes() == (folder/f"{plain}.{suffix}").read_bytes(), (idx, suffix)
     if not selected:
-        check = subprocess.run([args.trial.resolve(), "run", stage_control(path)], capture_output=True,
-                               env=dict(os.environ, WEPP_DISTRIBUTED="1"))
-        assert check.returncode and not check.stdout and b"distributed trial" in check.stderr
+        check = subprocess.run([args.trial.resolve(), "run", distributed_control(stage_control(path))],
+                               capture_output=True)
+        assert check.returncode and not check.stdout and b"distributed_hydrology" in check.stderr
     data = compare(folder, year, years, n)
     seconds = [(folder/(mode+".seconds")).read_text() for mode in ("control", "trial")]
     return [idx, *seconds, *data]

@@ -5,7 +5,8 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Selection held · A06 held | [Stage 2A.3 spatial convergence](20261221_spatial_convergence/package.md) | [Prioritize numerical stability of delivered loads and runtime.](20261221_spatial_convergence/decision.md#sediment-stability) |
+| Functional · Opt-in | [Distributed hourly hillslopes](20261222_functional_hydrology/package.md) | Check time refinement on the working 2 m grid. Defer optimization. |
+| Development mesh selected · A06 held | [Stage 2A.3 spatial convergence](20261221_spatial_convergence/package.md) | [Keep the spatial comparisons for qualification.](20261221_spatial_convergence/decision.md#sediment-stability) |
 | Diagnostic | [Two pulses with ponding](20261222_coupled_pulses/package.md) | [Retain the timing control for regression checks.](20261222_coupled_pulses/decision.md#next-decision) |
 | Selection held | [Moving front and rewetting](20261222_moving_front/package.md) | [Review the coupled pulse comparison.](20261222_coupled_pulses/decision.md) |
 | Selection held | [Contact and settling](20261222_contact_settling/package.md) | [Review moving-front results](20261222_moving_front/decision.md) and measure P11 work during rain. |

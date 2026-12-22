@@ -128,23 +128,10 @@ pub(in crate::continuous) fn simulate(
     }
     let cli = &i.climate;
     let irrigated = i.irrigation.is_some();
-    // Physical spacing remains a scratch experiment. No run-file change.
-    let target_m = None;
-    if distributed {
-        if !hourly_balance || irrigated {
-            return Err(format!(
-                "{}: distributed trial requires hourly balance without irrigation",
-                path.display()
-            )
-            .into());
-        }
+    let target_m = distributed.then_some(wave::DISTRIBUTED_SPACING_M);
+    if let Some(dx) = target_m {
         eprintln!(
-            "distributed=upwind strips={} untimed_origin_s=0 deck={}",
-            if target_m.is_none() {
-                wave::CELLS.to_string()
-            } else {
-                "physical".into()
-            },
+            "distributed=upwind target_m={dx} untimed_origin_s=0 deck={}",
             path.display()
         );
     }
@@ -370,7 +357,7 @@ pub(in crate::continuous) fn simulate(
                 let pipe = select_pipe(&mg.registries.drains, y.drset, depth)?;
                 if distributed && y.conset != 0 {
                     return Err(format!(
-                        "{}: distributed trial excludes contour retry",
+                        "{}: distributed_hydrology excludes contour retry",
                         path.display()
                     )
                     .into());

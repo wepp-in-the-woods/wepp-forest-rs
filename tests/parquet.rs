@@ -1393,12 +1393,7 @@ fn pollutant_confluence_preserves_sources_and_carriers() {
     ] {
         fs::write(dir.join("unsupported.run.toml"), control).unwrap();
         let mut command = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"));
-        // This rejection belongs to the panel contract. The distributed
-        // selector would reject daily balance before the panel is read.
-        command
-            .env_remove("WEPP_DISTRIBUTED")
-            .current_dir(dir)
-            .args(["hillslopes", mode]);
+        command.current_dir(dir).args(["hillslopes", mode]);
         let error = command.arg("unsupported.run.toml").output().unwrap();
         assert!(!error.status.success());
         assert!(String::from_utf8_lossy(&error.stderr).contains("paired hourly"));

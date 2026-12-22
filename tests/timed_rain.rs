@@ -87,19 +87,13 @@ climate = "p1.cli"
     run
 }
 
-fn run(dir: &Path, deck: &str, args: &[&str]) -> (String, String) {
-    run_mode(dir, deck, args, false)
+fn distributed_run(dir: &Path, deck: &str, args: &[&str]) -> (String, String) {
+    run(dir, &format!("distributed_hydrology = true\n{deck}"), args)
 }
 
-fn run_mode(dir: &Path, deck: &str, args: &[&str], distributed: bool) -> (String, String) {
+fn run(dir: &Path, deck: &str, args: &[&str]) -> (String, String) {
     fs::write(dir.join("hill.run.toml"), deck).unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"));
-    if distributed {
-        command.env("WEPP_DISTRIBUTED", "1");
-    } else {
-        command.env_remove("WEPP_DISTRIBUTED");
-    }
-    let output = command
+    let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .current_dir(dir)
         .args(["run", "hill.run.toml"])
         .args(args)
@@ -150,7 +144,7 @@ fn mr01_daily_and_hourly_match_dated_observations_without_counting_them_twice() 
     let dir = tmp.path();
     let events = deck(dir, false, false);
     let (csv, first) = run(dir, &events, &["--trace", "1", "1"]);
-    let (trial, _) = run_mode(dir, &events, &[], true);
+    let (trial, _) = distributed_run(dir, &events, &[]);
     let (plain, _) = run(dir, &events, &[]);
     assert_eq!(plain, csv);
     assert!(first.contains("event_clock_s=86400 next_input=1 pending_rain_m=0.0036"));
@@ -162,7 +156,7 @@ fn mr01_daily_and_hourly_match_dated_observations_without_counting_them_twice() 
     assert!(second.contains("(2700.0, 0.0)"));
     assert_eq!(csv, reference);
     assert_eq!(daily, run(dir, &observed.replace("hourly", "daily"), &[]).0);
-    assert_eq!(trial, run_mode(dir, &observed, &[], true).0);
+    assert_eq!(trial, distributed_run(dir, &observed, &[]).0);
     for history in [csv, daily, trial] {
         assert_eq!(history.lines().count(), 366);
         assert_eq!(row(&history, "1,1,1,")[3], 3.6);
@@ -931,7 +925,8 @@ fn winter_breakpoints_use_the_same_hourly_overlap_as_start_dated_events() {
                 .replacen("11 1 180 2 170 -2", "-0.5 -0.5 0 0 0 -0.5", 1);
             fs::write(path, cli).unwrap();
             let input = input + "\n[inputs.snow]\nrst=-1\nnewsnw=100\nssd=250\n";
-            let (csv, trace) = run_mode(dir, &input, &["--trace", "1", "2"], distributed);
+            let input = format!("distributed_hydrology = {distributed}\n{input}");
+            let (csv, trace) = run(dir, &input, &["--trace", "1", "2"]);
             assert!((row(&csv, "1,1,1,")[5] - 3.6).abs() < 24. * f64::from(f32::EPSILON) * 3.6);
             assert_eq!(row(&csv, "1,1,2,")[3], 5.6);
             assert_eq!(only_hour(&trace, "hourly_liquid_m=[", 0), 0.0056);
@@ -960,7 +955,7 @@ fn winter_calendar_leap_year_and_terminal_remainder() {
     }
     let (csv, report) = run(dir, &input, &[]);
     assert_eq!(report.matches("pending_rain_m=0.003").count(), 2);
-    let (trial, log) = run_mode(dir, &input, &[], true);
+    let (trial, log) = distributed_run(dir, &input, &[]);
     assert_eq!(log.matches("pending_rain_m=0.003").count(), 2);
     // All precipitation is snow. No liquid enters or leaves the soil.
     // Compare the two stores to their own physical budgets on every date.
@@ -1099,16 +1094,8 @@ fn distributed_cligen_hands_off_actual_arrivals() {
     .unwrap();
     let (control, log) = run(dir, &runfile, &["--trace", "1", "1"]);
     assert!(!log.contains("first_arrival="));
-    let trial = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
-        .current_dir(dir)
-        .env("WEPP_DISTRIBUTED", "1")
-        .args(["run", "hill.run.toml", "--trace", "1", "1"])
-        .output()
-        .unwrap();
-    let trace = String::from_utf8(trial.stderr).unwrap();
-
-    assert!(trial.status.success(), "{trace}");
-    let csv = String::from_utf8(trial.stdout).unwrap();
+    let (csv, trace) = distributed_run(dir, &runfile, &["--trace", "1", "1"]);
+    assert!(trace.contains("distributed=upwind target_m=2 "));
     assert_ne!(row(&csv, "1,1,1,")[15], row(&control, "1,1,1,")[15]);
     let donor = row(&csv, "1,1,1,");
     let receiver = row(&csv, "2,1,1,");
@@ -1148,9 +1135,12 @@ fn distributed_year_end_and_panel_readback() {
         writeln!(events,"\n[[inputs.rain_events]]\nstart_day = {d}\nstart_s = 84600\nduration_s = 1800\ndepth_mm = 80").unwrap();
     }
     let invoke = |cmd: &str, deck: &str| {
-        fs::write(dir.join("hill.run.toml"), deck).unwrap();
+        fs::write(
+            dir.join("hill.run.toml"),
+            format!("distributed_hydrology = true\n{deck}"),
+        )
+        .unwrap();
         let result = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
-            .env("WEPP_DISTRIBUTED", "1")
             .current_dir(dir)
             .args([cmd, "hill.run.toml"])
             .output()
