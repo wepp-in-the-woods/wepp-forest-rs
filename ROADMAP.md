@@ -6,7 +6,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Verify connected hillslope and channel routing with the 2 m model. Include [timing-sensitive cases](docs/work-packages/20261222_time_refinement/decision.md#where-timing-matters). | Pass volumes, class loads and arrival times reconcile with channel inputs through recession and midnight. |
+| Now | [Route two distributed tributaries through a confluence](docs/work-packages/20261222_connected_routing/package.md#next-action). | Tributary water and classes reconcile across midnight, held baseflow enters once and worker counts agree. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
 | Later · 2A.4 | Profile and optimize the functional model against the same 2 m reference. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |
 | Held | Reserve A06, the archive, H2637 and P181 for separate authorization. | A frozen candidate passes the bounded gates. |

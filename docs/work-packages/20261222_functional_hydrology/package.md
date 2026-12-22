@@ -69,7 +69,7 @@ and catches accidental activation by inherited settings, malformed
 keys and incompatible balance or irrigation choices.
 
 **Next.** [Time refinement](../20261222_time_refinement/decision.md)
-supports keeping the current adaptive step. Exercise connected hillslope
-and channel routing with the 2 m model. Leave optimization, final mesh
-qualification, A06 and the two long histories for later. No default
-change, release or deployment.
+supports keeping the current adaptive step. [One-reach routing](../20261222_connected_routing/package.md)
+passed with the 2 m model. Check tributaries joining a downstream reach.
+Leave optimization, final mesh qualification, A06 and the two long
+histories for later. No default change, release or deployment.

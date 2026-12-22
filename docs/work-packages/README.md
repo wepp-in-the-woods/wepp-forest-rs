@@ -5,7 +5,8 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Functional · Opt-in | [Distributed hourly hillslopes](20261222_functional_hydrology/package.md) | Verify connected hillslope and channel routing. Defer optimization. |
+| One reach passed | [Connected routing at 2 m](20261222_connected_routing/package.md) | Check two tributaries at a confluence, including baseflow and midnight carryover. |
+| Functional · Opt-in | [Distributed hourly hillslopes](20261222_functional_hydrology/package.md) | Continue connected routing checks. Defer optimization. |
 | Bounded check passed | [Time refinement at 2 m](20261222_time_refinement/package.md) | [Keep the original hydraulic step. Carry the timing cases into routing checks.](20261222_time_refinement/decision.md) |
 | Development mesh selected · A06 held | [Stage 2A.3 spatial convergence](20261221_spatial_convergence/package.md) | [Keep the spatial comparisons for qualification.](20261221_spatial_convergence/decision.md#sediment-stability) |
 | Diagnostic | [Two pulses with ponding](20261222_coupled_pulses/package.md) | [Retain the timing control for regression checks.](20261222_coupled_pulses/decision.md#next-decision) |
