@@ -271,6 +271,7 @@ mod tests {
         let mut outlet = 0.;
         let mut supplied = 0.;
         let mut errors = [0.; 2];
+        let mut peak = 0_f64;
         let mut steps = 0;
         // After cutoff x=h^(3/2)/R + 1.5 sqrt(h) t. At t=7Tc/6
         // the toe depth is h_eq/4. Integrate h dx along this profile.
@@ -323,6 +324,9 @@ mod tests {
                     pending[i] = arriving;
                     arriving = out;
                 }
+                if stage == 0 {
+                    peak = peak.max(arriving / dt);
+                }
                 outlet += arriving;
             }
             let stock = waves.iter().map(|w| w.mean().mobile_m * area).sum::<f64>()
@@ -340,7 +344,12 @@ mod tests {
                     });
             errors[stage] = (stock - exact).abs();
         }
-        eprintln!("parts={parts} cells={cells} out_m3={outlet} errors_m3={errors:?}");
+        // Once the rising characteristic reaches the outlet the exact
+        // rate is R W L. Resolve that contributing length to within dx.
+        assert!((peak - width * rate * length).abs() <= width * rate * dx);
+        eprintln!(
+            "parts={parts} cells={cells} peak_m3_s={peak} out_m3={outlet} errors_m3={errors:?}"
+        );
         (outlet, errors.iter().sum())
     }
 

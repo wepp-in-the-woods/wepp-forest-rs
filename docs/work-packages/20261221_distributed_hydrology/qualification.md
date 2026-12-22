@@ -96,6 +96,8 @@ alpha 1, equilibrium toe depth is 0.01 m. The characteristic after
 cutoff satisfies x = h^(3/2)/R + 1.5 sqrt(h) t. Integrating h dx gives
 the independent storage test. At fixed 320 cells and common steps the
 1, 2, 5, 10, 20 and 40 part meshes each exported 0.7629747381210147 m³.
+Their peak was 0.003999999999999942 m³/s against the analytical
+0.004 m³/s from supply times area.
 The per-step checks use committed depths, nonnegative transfer,
 actual dt, CFL and transit. Refinement at one OFE gave the following
 absolute storage errors.
@@ -178,3 +180,63 @@ each day's tagged sediment with the hillslope contribution in the
 channel bed budget, check unchanged carrier files and exercise
 different worker counts. The full Cargo gate passed 604 tests with
 four external-fixture tests ignored. The locked release build passed.
+
+## What changed on wet days
+
+[Selected dates](events.csv) include the preceding day for each event.
+For detail, run both binaries with the staged TOML and append
+`--trace Y J` where Y is the **one-based simulation year** and J is
+Julian day. Set the selector only on the trial. Compare rows with the
+same calendar keys. The following depths are local unless labeled Q.
+
+- **H2637, 1987/044** (1 44). OFE 19 had 34 mm liquid. The first
+  arrival at midnight included 35.37350 m³ of return and 0.00139 m³
+  direct. It accepted 1,350.28454 m³ over the day and closed with
+  35.36808 m³ in transit. Control and trial QOFE were 180.74669 and
+  168.47115 mm. The [old FIN jump](investigation.md#replayed-event)
+  has no counterpart in the trial. The original probe through this
+  date matched the qualified daily CSV through all 836 rows.
+- **H2637, 1995/048** (9 48). Forest entered with 47.00 mm snow on
+  OFE 19 and reported 131.76 mm liquid. Both Rust runs entered with
+  75.160385 mm snow, 911.70605 mm soil water and received 19.66547 mm
+  liquid. Their terminal layer inputs, interception, Ks and suction
+  agree. Trial net liquid arrived in hours 22–24. It began with
+  7.82324 mm retained and 0.18437 mm mobile and accepted 44.50674 mm
+  against the control's 61.97465 mm runon. Terminal Q was 83.82259,
+  4.8408866 and 3.6728764 mm respectively. The Forest gap already
+  involves different winter forcing and stocks upstream of routing.
+- **H2637, 1996/037** (10 37). Forest began with 104.50 mm snow
+  and reported 205.14 mm liquid. Both Rust runs began with 167.72685 mm
+  snow and reported 188.59064 mm liquid. Q was 161.1072, 151.79758
+  and 151.24405 mm. Trial QOFE was 2,873.637 mm on the nineteenth
+  equal-area element. Dividing by 19 recovers the whole-hill depth.
+- **P11, 2014/290** (15 290). OFE 2 absorbed the entire pulse in
+  all three models. Runon was 1.139633, 1.0820209 and 1.065745 mm.
+  Trial acceptance was 0.129680 m³ starting at 3,836.719 s.
+  Capture was 1.047040 mm and reinfiltration 0.018705 mm. Both
+  are included in entry. On 2012/075, the native dry outlet coincides
+  with only 65.80 mm of liquid against 83.60 mm in Rust.
+- **P395, 2025/352** (6 352). Both Rust histories delivered 133.1 mm
+  rain. Entering OFE 5 soil water was 700.17664 and 695.498 mm and
+  rill width 0.16997 and 0.15757 m. Q increased from 100.91792 to
+  106.69497 mm and peak from 19.706532 to 20.012457 mm/h. Delivery
+  fell from 1,886.222 to 1,742.780 kg/m. Control hour 2 included
+  66.20216 mm return in 98.53265 mm outflow. The trial had no local
+  return that day. Its hour 2 received 494.123 m³, discharged
+  606.247 m³ and detached 33,338 kg in rills. Maximum strip shear
+  reached 16.24 Pa against 3.5247 Pa critical. Large erosion persists
+  with direct surface flow. The [prior Kr sensitivity](../20261214_hourly_event/package.md#sediment-transfer-and-the-large-p395-response)
+  and differing antecedent states preclude attributing the change
+  to toe return alone.
+
+### Additional archive traces
+
+These four full-history traces produced the same CSVs as the ordinary
+runs. The unequal opening states matter when interpreting the changes.
+
+| ID and trace | OFE | Observation |
+|---|---:|---|
+| 459, 2009/001 (10 1) | 1 | Both released 137.017 mm rain plus melt. Control outflow was 1.5022 mm return. Trial net supply of 136.6563 mm split into 95.9356 mm entry and 40.7207 mm direct outflow, starting in hour 4 as available room fell. Lateral flow dropped from 83.0143 to 48.5272 mm. |
+| 485, 2011/105 (12 105) | 1 | The control peak of 27.1146 mm/h in hour 1 was return. Trial peak was 5.8017 mm/h in hour 2. Of 38.6389 mm net input, retention rose by 21.9918 mm from 9.1017 mm, 6.5377 mm entered soil and 10.1093 mm left directly. Another 2.3479 mm returned at hour 24. |
+| 1631, 2005/003 (26 3) | 14 | Entering soil water changed from 400.227 to 377.530 mm. Local receipt rose from 1,368.984 to 1,555.782 mm. The trial accepted 4,669.235 m³, admitted 44.739 mm to soil and discharged 1,674.176 mm locally, equivalent to 119.584 mm Q. |
+| 1143, 2025/074 (6 74) | 5 | Both entered with 841.8834 mm of soil water. The control's entire 363.7104 mm outlet was return. Trial return was 1.9810 mm of 352.0791 mm outflow. Initial mobile water was 1.162 mm plus midnight arrivals, including 13.282 m³ of return. Delivery fell from 891.4364 to 660.4040 kg/m. |
