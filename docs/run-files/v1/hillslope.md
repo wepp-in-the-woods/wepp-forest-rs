@@ -60,6 +60,13 @@ Use the usual `run`, `hillslopes` and `write-pass` commands. Look for
 passes before routing the watershed. Pass formats stay the same.
 Omit the key or set it to `false` for the existing calculation.
 
+For sediment leaving the hill, compare sediment yield. In the daily
+Parquet reports, distributed detachment and deposition include sediment
+that settles in the same strip where it detached. Standard hourly reports
+count increases and decreases in load between stations. These totals can
+differ substantially even when little sediment leaves the hill. See the
+[Kamloops hill 45 comparison](../../work-packages/20261222_hill45/package.md).
+
 ## Timed rain
 
 Choose one of two ways to supply a hillslope precipitation clock.

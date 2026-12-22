@@ -18,8 +18,8 @@ with one and eight workers. Production code and defaults remain unchanged.
 | Hillslope baseflow, m³ | 2,013,220.80 | 2,013,348.83 |
 | Outlet discharge, m³ | 2,010,960.08 | 2,011,087.94 |
 | Peak discharge, m³/s | 0.3280144 | 0.3280143 |
-| Hillslope gross detachment, kg | 0.138 | 167.464 |
-| Hillslope deposition, kg | 0.088 | 166.932 |
+| Reported hillslope detachment, kg | 0.138 | 167.464 |
+| Reported hillslope deposition, kg | 0.088 | 166.932 |
 | Hillslope export, kg | 0.050 | 0.532 |
 | Fresh channel erosion, kg | 9,594.93 | 9,595.88 |
 | Outlet sediment, kg | 5,584.96 | 5,585.78 |
@@ -30,9 +30,11 @@ was 0.222 kg on day 208. Annual differences were +0.0064% for outlet
 volume and +0.0148% for sediment.
 
 Only hill 45 exported surface water or sediment, on days 208 and 314.
-On day 208 the distributed model detached 128.85 kg and deposited
-128.59 kg on that hill. The standard run detached about 0.000003 kg.
-Retain this difference for anyone using spatial soil loss estimates.
+The two runs report detachment and deposition differently. The
+[hill 45 investigation](../20261222_hill45/package.md) found that
+counting hourly load changes at the standard stations gives 2.291 kg
+detachment and 1.759 kg deposition for the distributed year. The
+distributed calculation also uses much more local rainfall excess.
 The outlet agreement cannot establish which local estimate is right.
 Tracing identified 0.407 kg of hillslope material at the distributed
 outlet. Channel erosion supplied the remaining 5,585.37 kg.
