@@ -841,15 +841,22 @@ pub fn erosion_rill_hydraulics(
         frcsol,
         frctrl,
     )?;
-    let (shrend_raw, _) = erosion_shears(
-        qshear_m2_s,
-        slopes.slpend,
-        width_m,
-        rspace_m,
-        false,
-        frcsol,
-        frctrl,
-    )?;
+    // A strip supplies the same slope twice. SHEARS grows and caps the
+    // width before solving depth, so that solve already used width_m.
+    let shrend_raw = if slopes.slpend == slopes.cnslp {
+        shrsol_raw
+    } else {
+        erosion_shears(
+            qshear_m2_s,
+            slopes.slpend,
+            width_m,
+            rspace_m,
+            false,
+            frcsol,
+            frctrl,
+        )?
+        .0
+    };
     // `param.for:202,209`: floor both shear surfaces at 1e-6.
     let shrsol_pa = shrsol_raw.max(0.000_001);
     let shrend_pa = shrend_raw.max(0.000_001);
@@ -964,6 +971,39 @@ pub fn erosion_detinr(
 #[cfg(test)]
 mod rill_boundary_tests {
     use super::*;
+
+    #[test]
+    fn strip_shear_matches_two_depth_solves() {
+        let cover = ErosionRillCoverInputs {
+            rilcov: 0.2,
+            canhgt_m: 0.4,
+            hmax_m: 0.6,
+            flivmx: 5.,
+        };
+        let (soil, total) = erosion_rill_friction(0.2, 0.4, 0.6, 5.).unwrap();
+        let slope = 0.1_f64;
+        for end in [slope.next_down(), slope, slope.next_up(), 0.04] {
+            let slopes = ErosionShearSlopes {
+                cnslp: slope,
+                slpend: end,
+            };
+            for (q, seed, temporary) in [
+                (0., 0.15, false),
+                (0.002, 0.15, false),
+                (0.002, 0., true),
+                (0.002, 0.3, true),
+                (1., 0., true),
+            ] {
+                let h = erosion_rill_hydraulics(q, &slopes, &cover, seed, 1., temporary).unwrap();
+                let (mean, width) =
+                    erosion_shears(q, slope, seed, 1., temporary, soil, total).unwrap();
+                let (toe, _) = erosion_shears(q, end, width, 1., false, soil, total).unwrap();
+                assert_eq!(h.width_m, width);
+                assert_eq!(h.shrsol_pa, mean.max(1e-6));
+                assert_eq!(h.shrend_pa, toe.max(1e-6));
+            }
+        }
+    }
 
     #[test]
     fn charleston_receiver_uses_upper_rill_width_and_current_cover() {
