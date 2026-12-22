@@ -1,15 +1,22 @@
 # Stage 2A · Distributed hydrology architecture
 
-**In progress · 21 December 2026** · `feature/distributed-hillslope-hydrology`
+**A01–A05 complete · A06 held · 21 December 2026** · `feature/distributed-hillslope-hydrology`
 
 [Performance requirements](../../requirements/distributed-hydrology-performance.md) ·
 [Stage 1 handoff](../20261221_distributed_hydrology/qualification.md) ·
 [Campaign board](../../../ROADMAP.md)
 
-**Next action** — Complete the physical sweep against the [frozen protocol](protocol.md).
-The [A01 production-work baseline](base.csv) misses 4× on 1641, 1617 and 1660.
-Median paired cost is 5.93×, nearest-rank p95 60.94×, slowest pair 68.09×
-and summed ratio 10.50×. Replay details and the WQ increment follow below.
+[A05 decision and evidence](decision.md) · [Frozen protocol and reproduction](protocol.md)
+
+**Hold before A06.** Sparse replay at 20 m achieved 0.975× median native
+cost and 3.315× at p95. Two decks exceeded 2×. Water failed the event
+criterion even at fixed resolution, and coarsening changed detachment.
+Keep sparse replay in the opt-in trial. No spacing qualifies.
+
+**Next investigation** — Isolate soil precision on 1641, then repeat the
+independent budgets. Resolve shear and peak sensitivity on 925, P11 and
+P395 before freezing a mesh. The [handoff](decision.md#handoff) lists
+the conditions for reconsideration.
 
 ## Starting point
 
@@ -17,15 +24,16 @@ Freeze the [Stage 1 evidence](../20261221_distributed_hydrology/pairs.csv)
 at `8b3ef644d34a409b620241dbf26dfcbb082f8b45`. Of 424 hourly multi-OFE
 cases, 423 finished. Median paired slowdown was 91.7× versus unselected
 Rust. All 459 completed unselected comparisons matched. The independent
-daily checks passed. Event-scale precision and production cost still need
-measurement.
+daily checks passed. Stage 1 left event-scale precision and production cost
+open for A01–A05.
 
 | Role | Pin and selection |
 |---|---|
 | Production timing baseline | Forest `b96bfced25b7388e930100693f5549df93375a99`, `release/wepp_261207_hill`, SHA-256 `3679bc0e6b9d33338d1e6f7ca3cc6799e6f3c4f41692b4c922874fda961e2ef7` |
 | Rust control | `173f487f5c79a608865d7c9fc9c0956d915071c7`, selector unset |
 | Measured 32-strip trial | `beda897596924df721f208acbde3e44b3494c27a`, `WEPP_DISTRIBUTED=1` |
-| Candidate | Record commit, locked release build, mesh and consumer settings. Rerun unselected controls. |
+| A03 mesh | `90d41576`, locked release builds, five scratch spacings and 32-strip control |
+| A04 sparse replay | `af763c8e`, locked release builds at 20 m and 5 m, ordinary release compatibility checked with selector unset and fixed 32 |
 
 **Reserve H2637 and Hangman P181 (1536) for final verification.** Their
 [stopped prefixes](../20261221_distributed_hydrology/prefixes.csv) end
@@ -114,7 +122,7 @@ where it reads the timed strips. Preserve its own grid and the independent
   against overlapping storms. If reach resolution still dominates, evaluate
   a reduced-order reach separately against the same physical checks.
 
-### Final verification and stop
+### A06 · Final verification and stop (held)
 
 Freeze the selected architecture and decision tolerances before the expensive
 runs. Run `cargo test --workspace --locked` and `cargo build --release --locked`.

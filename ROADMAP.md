@@ -8,11 +8,11 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | A01 time native Forest, unselected Rust and fixed-grid upwind on the [development cases](docs/work-packages/20261221_hydrology_architecture/cases.csv). | Workloads, scoring and event windows are reproducible. |
-| In parallel | A02 profile costs and trace shared mesh dependencies. | Time, memory and active work are attributed to components. |
-| After baseline | A03 test physical cell spacing, then A04 address measured bottlenecks. | Independent budgets, prediction effects and paired costs support an architecture decision. |
+| Now | Trace layer stock rounding and deep drainage on 1641 using the [A05 evidence](docs/work-packages/20261221_hydrology_architecture/decision.md). | Independent water budgets meet the event target and inherited controls remain accounted for. |
+| In parallel | Resolve mesh sensitivity on 925, P11 and P395. Measure the remaining P11 chemistry cost. | Refinement supports erosion and peak decisions with all consumers and sources intact. |
+| Held | A06 requires a separately authorized frozen candidate. | Both physical and cost gates support final verification. |
 
-**Stop here** — Reserve H2637 and P181 for final verification of a frozen candidate. Leave solver benchmarking and production defaults for separate decisions.
+**Stop here** — Reserve full H2637 and P181 for A06. Keep solver comparisons and production defaults separate.
 
 ## Board rules
 

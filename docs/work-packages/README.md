@@ -4,7 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| In progress | [Stage 2A distributed hydrology architecture](20261221_hydrology_architecture/package.md) | Measure cost and event closure across physical meshes on the bounded histories. |
+| A06 held | [Stage 2A distributed hydrology architecture](20261221_hydrology_architecture/package.md) | Resolve [water precision and erosion sensitivity](20261221_hydrology_architecture/decision.md) before freezing a candidate. |
 | Partial qualification | [Stage 1 distributed hillslope hydrology](20261221_distributed_hydrology/package.md) | Keep the [stopped histories](20261221_distributed_hydrology/qualification.md) separate from final candidate verification in [Stage 2A](20261221_hydrology_architecture/package.md). |
 | Verified locally | [Snow albedo](20261221_snow_albedo/package.md) | Optional fixed fraction in both TOML controls. |
 | Verified locally | [TotalWatSed3 performance](20261220_totalwatsed3/package.md) | [Replay results](20261220_totalwatsed3/package.md#scale-and-artifacts) for 36, 1,740 and 24,218 hillslopes. |
