@@ -960,6 +960,26 @@ probe
         Column::new(&profile, 0, true).unwrap()
     }
 
+    // Characterize REAL PURK at the storage precision boundary. Keep
+    // this control distinct from any wider distributed column.
+    #[test]
+    fn hourly_deep_flux_can_round_out_of_real_stock() {
+        let mut c = frost_column();
+        for l in &mut c.layers {
+            l.st = l.fc;
+        }
+        let l = c.layers.last_mut().unwrap();
+        l.st = 0.03125; // m, an exact binary fraction
+        l.fc = l.st.next_down();
+        let available = f64::from(l.st) - f64::from(l.fc);
+        let before = super::super::audit::soil(&c);
+        let deep = c.percolate(0.).unwrap();
+        assert_eq!(deep, (available / 24.) as f32);
+        assert!(deep > 0.);
+        assert_eq!(before, super::super::audit::soil(&c));
+        assert!(before - f64::from(deep) < before);
+    }
+
     #[test]
     fn dry_saturated_return_meets_local_supply_across_signed_balance() {
         use super::super::{

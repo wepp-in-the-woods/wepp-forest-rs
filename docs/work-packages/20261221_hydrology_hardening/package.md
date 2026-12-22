@@ -42,4 +42,6 @@ pulses, weeks and unions. Keep daily and local absolute bounds, zero
 scale, drift, pending inventory, transit, bed and species reconciliation.
 A roundoff explanation leaves a miss open. Keep historical pins intact.
 
-**Next** — H01 baseline and ownership map.
+[H01 ownership and initial reproduction](ownership.md).
+
+**Next** — H02 paired percolation and hour 24. Complete serial timings.
