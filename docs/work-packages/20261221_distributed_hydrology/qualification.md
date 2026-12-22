@@ -7,13 +7,74 @@ routing and contour retry remain controls. Selection rejects those
 combinations before simulation. The trial uses the same deck schema and
 pass versions. No deployment or production default changed.
 
+## Decision on 21 December 2026
+
+DH-01 through DH-06 are implemented. **Qualification is partial.**
+Use the completed cases as an opt-in upwind reference. Hold formal
+Stage 2 qualification pending a decision on the two expensive histories.
+The user stopped both for runtime. No alternative solver was benchmarked.
+No default, release or deployment changed.
+
+[Completed comparisons](pairs.csv) cover 423 of the 424 December
+hourly multi-OFE decks (6,913,801 OFE-days), pinned P11, single-OFE
+agricultural ID 1 and 34 control-only histories. All 459 unselected
+daily CSVs and ten applicable chemistry files matched the starting
+binary byte for byte. The 25 daily decks, contours 17, 1569 and 1570,
+furrows 1575–1577 and sprinklers 1579–1581 rejected trial selection.
+Their trial columns contain unselected controls. No archived input was
+missing. General rollout also requires coverage for these combinations.
+
+Each field records both values at the largest absolute change on any
+OFE, then sums on the last OFE over the full history. Sums of daily
+peaks are diagnostic. Q is depth on cumulative area and QOFE on local
+area. Rust CSV is round-trip precision. Native WAT Q uses seven fractional
+digits in scientific notation. Timings are concurrent wall seconds on
+Linux, with up to twelve workers. The 423 cases took a median 0.221 s
+control and 18.926 s trial. The median paired slowdown was 91.7×.
+Terminal runoff totals increased on 326, fell on 95 and matched on two.
+Sediment increased on 362, fell on 47 and matched on 14. Accuracy
+requires independent observations, particularly for the large erosion
+changes.
+
+| History | Forest Q mm | Rust control Q mm | Trial Q mm | Control → trial sediment kg/m | Trial s |
+|---|---:|---:|---:|---:|---:|
+| P11 | 370.147 | 1805.473 | 994.063 | 0.01792 → 0.16541 | 52.535 |
+| P45 | 53092.519 | 48610.660 | 48341.729 | 4.760 → 14.342 | 1028.299 |
+| P395 | 2807.791 | 3013.469 | 3060.941 | 32118.690 → 29835.740 | 89.875 |
+
+[Independent balances](balances.csv) cover 425 completed selected
+histories. Every daily check passed. The largest absolute hillslope
+residual was +0.117897 m³ on ID 1636, synthetic year 32 day 4, against
+8.17204 m³ allowed. The largest absolute accumulated hillslope drift
+was −33.91224 m³ on ID 1473. The largest surface link discrepancy was
+1.274 × 10⁻¹⁰ m³. A zero maximum leaves the date unset (0,0,0).
+The ledger includes terminal stocks. For example, P45 ended with
+36.6255 mm retained and 0.4242 mm mobile on OFE 12 plus 1.39039 m³
+of incoming return in transit.
+
+[Stopped histories](prefixes.csv) cover complete days only, from
+the beginning of each input. The trial ran 14,327 s on H2637 through
+2006/358 (138,662 OFE-days) and 14,461 s on Hangman P181, ID 1536,
+through 2017/077 (63,935 OFE-days). H2637 terminal Q was 26669.414
+versus 26669.773 mm and P181 292.767 versus 273.354 mm, control then
+trial. All three target H2637 dates are included. No full-period totals,
+final inventory or final drift are claimed for either. Earlier builds
+and the experiment that merged source days are excluded. A faster
+reference preserving source attribution or an explicitly revised
+acceptance scope is needed before closing these two cases.
+
 ## Method
 
 The comparison starts at Rust `173f487f5c79a608865d7c9fc9c0956d915071c7`.
 The trial is `beda897596924df721f208acbde3e44b3494c27a`. Build both with
 the lockfile. The [driver](qualify.sh) stages native Forest
 `b96bfced25b7388e930100693f5549df93375a99` and the input pins listed
-in [the package](package.md). From the repository root run
+in [the package](package.md). The full driver includes both long
+histories and can take many hours. For the completed subset use
+`replay.py` with the IDs in pairs.csv after staging P11. With both
+partial CSVs alongside that subset and the four native WAT files,
+`python3 "$pkg/evidence.py" "$work" --prefix` reproduces the fixed
+cutoffs. The full campaign commands from the repository root are
 
 ```bash
 pkg=docs/work-packages/20261221_distributed_hydrology

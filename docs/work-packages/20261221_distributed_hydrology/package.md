@@ -1,12 +1,15 @@
 # Stage 1 — Establish conservative distributed hydrology
 
-**Qualification running · 21 December 2026** · `feature/distributed-hillslope-hydrology`
+**Implemented · Partial qualification · 21 December 2026** · `feature/distributed-hillslope-hydrology`
 
 [Investigation and replay results](investigation.md) ·
 [Calculation and acceptance requirements](../../requirements/distributed-hydrology.md) ·
 [Campaign board](../../../ROADMAP.md)
 
-**Next action** — Finish the 34-year H2637 replay and final matrix.
+**Decision** — Hold formal Stage 2 qualification. The user stopped
+H2637 and P181 for runtime after the target events. Review cost and
+acceptance scope before any further runs. The remaining 423 archive
+trials and the P11 and agricultural trials completed.
 The trial runs with `WEPP_DISTRIBUTED=1`. Unset the variable for the
 control. See [qualification](qualification.md) for the method and evidence.
 
@@ -51,19 +54,18 @@ commands build whatever Rust source is in the working tree.
 | [P11](../../backlog/20261215-lane-d-multi-ofe-surface-routing/p11.sh) | Forest 261207 and Rust, hourly, 2000–2015, 17,532 OFE-days. On 2014/290 OFE 2 received 1.139633 and 1.0820209 mm respectively, both with zero outflow. Largest local outlet QOFE gap on OFE 3 was 0 vs 170.5128 mm on 2012/075. Period sums were 1110.439513 vs 5416.419924 mm. Preserve the earlier December study at its own revision. |
 | [openWEPP probe](../../backlog/20261215-lane-d-multi-ofe-surface-routing/probe.sh) | 49 routing tests passed, then 87 in the complete module including those 49. Legacy management had no extra coefficients. Native fixtures carried them. The late pulse left 0.308437 m³ on the mesh with zero clamp. |
 
-These checks establish the starting point. The candidate still needs
-the following work.
+These checks establish the starting point. See the [qualification decision](qualification.md) for the new evidence.
 
 ## Implementation sequence
 
 | Status | Task and dependencies | Completion evidence |
 | --- | --- | --- |
-| Implemented | **DH-01** Add trial selection and a regression that distinguishes actual routing from the existing connected-plane path in [the driver](../../../src/continuous/mod.rs#L2291). | Preserve the current control. Trace source, arrival, withdrawal and outlet for the two-OFE case. Record unsupported inputs explicitly. |
+| Implemented | **DH-01** Add trial selection and a regression that distinguishes actual routing from the existing connected-plane path in [the driver](../../../src/continuous/mod.rs). | Preserve the current control. Trace source, arrival, withdrawal and outlet for the two-OFE case. Record unsupported inputs explicitly. |
 | Implemented | **DH-02** After DH-01, supply local rain and winter release through [precipitation](../../../src/continuous/precipitation.rs) and [hourly routing](../../../src/continuous/hourly.rs). | Each local supply integrates to its net depth. Dry receivers and recession stay connected. No time compression or second admission of melt. |
 | Implemented | **DH-03** Exercise [Wave](../../../src/continuous/wave.rs) and volume handoff independently, then integrate with DH-02. | Exact shared transfer bookkeeping, nonnegative committed storage, bounded CFL and refinement evidence. |
 | Implemented | **DH-04** After DH-02 and DH-03, reconcile [soil entry](../../../src/event/ponding.rs), hourly layer updates, lateral transfers and toe return. | Hourly incoming surface return appears once. Terminal return and new overflow close even without rain. Trace H2637 through 1987/044 early. |
-| Qualifying | **DH-05** Develop an independent balance reconstruction alongside DH-01. Apply to DH-04 before expanding the replay set. | Report residuals, derived error bounds and first failing inputs for surfaces, soils, links, transit and whole slopes. |
-| Qualifying | **DH-06** After DH-05, check [timed erosion](../../../src/continuous/erosion/timed.rs), [constituents](../../../src/continuous/wq/runon.rs) and [HBP 2.3](../20261219_hbp23/package.md) through actual readers. | Deliver the matrix below, changed predictions, costs, unresolved limits and a Stage 2 readiness decision. |
+| Partial qualification | **DH-05** Develop an independent balance reconstruction alongside DH-01. Apply to DH-04 before expanding the replay set. | Report residuals, derived error bounds and first failing inputs for surfaces, soils, links, transit and whole slopes. |
+| Partial qualification | **DH-06** After DH-05, check [timed erosion](../../../src/continuous/erosion/timed.rs), [constituents](../../../src/continuous/wq/runon.rs) and [HBP 2.3](../20261219_hbp23/package.md) through actual readers. | Deliver the matrix below, changed predictions, costs, unresolved limits and a Stage 2 readiness decision. |
 
 ## Reuse from openWEPP
 

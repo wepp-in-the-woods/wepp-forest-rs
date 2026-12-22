@@ -1,18 +1,5 @@
 # Campaign roadmap
 
-## Stage 1 — Conservative distributed hillslope hydrology
-
-**Branch** `feature/distributed-hillslope-hydrology` · [Work package](docs/work-packages/20261221_distributed_hydrology/package.md) · [Specification](docs/requirements/distributed-hydrology.md)
-
-**Goal** — Route hourly water through each OFE with existing Forest friction and local infiltration. Qualify the upwind reference before comparing higher-order solvers.
-
-| When | Next action | Ready to move on when |
-| --- | --- | --- |
-| Now | Complete the [qualification histories](docs/work-packages/20261221_distributed_hydrology/qualification.md). | Every date, failed check, unsupported control and endpoint inventory is accounted for. |
-| After verification | Record the Stage 2 readiness decision. | The measured reference and limits are reproducible. |
-
-**Stop here** — Leave solver benchmarking and default adoption for separate decisions. The [candidate review](docs/work-packages/20261215_release_builds/package.md) remains separate.
-
 ## Board rules
 
 - On `main`, keep the template and rules only. On a campaign branch, insert one live board above these rules. Small changes can use a work package alone.

@@ -3,10 +3,43 @@ import csv
 import math
 import re
 import sys
+from itertools import islice
 from pathlib import Path
 from replay import cases, dates, inventory
 
 work = Path(sys.argv[1])
+# Complete days only, fixed at the requested stop. Never infer completion
+# or a zero residual from a truncated file.
+limits = {"H": 7298 * 19, 1536: 3365 * 19} if "--prefix" in sys.argv else {}
+
+
+def prefixes():
+    with (work/"prefixes.csv").open("w") as stream:
+        out = csv.writer(stream, lineterminator="\n")
+        out.writerow(["id","rows","through_year","through_j","quantity","max_ofe","year","j",
+                      "control","trial","terminal_control_sum","terminal_trial_sum"])
+        for idx, limit in limits.items():
+            folder = work/str(idx)
+            start, years = (1987,34) if idx == "H" else (2008,17)
+            worst, totals = {}, {}
+            with (folder/"control.csv").open() as a, (folder/"trial.csv").open() as b:
+                data = zip(dates(start, years, 19),csv.DictReader(a),csv.DictReader(b), strict=True)
+                for count,(date,x,y) in enumerate(islice(data,limit),1):
+                    for r in (x,y):
+                        assert date == (int(r["ofe"]), start+int(r["simulation_year"])-1, int(r["julian_day"]))
+                    for k in ("runoff_mm","qofe_mm","surface_runon_mm","peak_mm_h","sed_leave_kg_m"):
+                        left, right = float(x[k]), float(y[k])
+                        assert math.isfinite(left+right) and min(left,right) >= 0.
+                        gap = abs(left-right)
+                        if k not in worst or gap > worst[k][0]:
+                            worst[k] = (gap,*date,x[k],y[k])
+                        if date[0] == 19:
+                            t = totals.setdefault(k,[0.,0.])
+                            t[0] += left
+                            t[1] += right
+            assert count == limit and date[0] == 19
+            for k in worst:
+                out.writerow([idx,count,*date[1:],k,*worst[k][1:],*totals[k]])
 
 
 def balances():
@@ -14,6 +47,8 @@ def balances():
         out = csv.writer(stream, lineterminator="\n")
         out.writerow(["id","balance","days","drift_m3","max_signed_m3","bound_at_max_m3","year","j","ofe"])
         for idx in ["H", "P", 1, *cases]:
+            if idx in limits:
+                continue
             log = (work/str(idx)/"trial.log").read_text()
             assert "distributed=upwind strips=32" in log
             checks = re.findall(r"balance=(\w+) days=(\d+) drift_m3=(\S+) max_signed_m3=(\S+) bound_m3=(\S+) at=\((\d+), (\d+), (\d+)\)", log)
@@ -45,7 +80,7 @@ def native(idx, year, years, n, out):
         total = [0.,0.,0.]
         worst = None
         series = zip(dates(year, years, n), wat, csv.DictReader(base), csv.DictReader(trial), strict=True)
-        for date, a, b, c in series:
+        for date, a, b, c in islice(series,limits.get(idx)):
             assert date == tuple(int(a[k]) for k in ("OFE","Y","J"))
             for r in (b,c):
                 assert date == (int(r["ofe"]), year+int(r["simulation_year"])-1, int(r["julian_day"]))
@@ -123,7 +158,9 @@ if __name__ == "__main__":
                       "residual_kg","max_abs_local_kg","max_abs_link_kg"])
         for idx in [1617,1660]:
             chemistry(idx, out)
-    if len(sys.argv) == 2:
+    if len(sys.argv) == 2 or limits:
+        if limits:
+            prefixes()
         with (work/"pairs.csv").open() as pairs:
             counts = {r["id"]:int(r["rows"]) for r in csv.DictReader(pairs)}
         balances()
