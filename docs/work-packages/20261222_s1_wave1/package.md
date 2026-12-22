@@ -109,3 +109,12 @@ ranking, 1641 internal transfers and P11 deliveries. Separate any
 persistent storage gap from time refinement before S3–S4. Keep
 coupled performance requirements deferred until after S4. A06, the
 full archive, H2637, P181 and the 240-control suite remain outside scope.
+
+### Review decision · 22 December 2026
+
+The 1143 results are encouraging and the differences from the simplified
+transient calculation are acceptable for continuing the study. Keep
+that comparison as context. Judge [S2](../20261222_s2_wave1/package.md)
+by stability under Wave-1 refinement and conservation on the same
+water. The 1143 difference alone provides no reason to tune erosion
+parameters, add a sediment store or change a WEPP relationship.

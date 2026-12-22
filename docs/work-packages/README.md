@@ -5,7 +5,8 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Baseline complete | [S1 hourly Wave-1](20261222_s1_wave1/package.md) | Compare five finer intervals in S2, including the 1143 recession balance. |
+| Comparison complete | [S2 Wave-1 interval refinement](20261222_s2_wave1/package.md) | Test hydrograph reduction in S3 against five-minute loads and one-minute pulses. |
+| Baseline complete | [S1 hourly Wave-1](20261222_s1_wave1/package.md) | [See the refinement results.](20261222_s2_wave1/package.md) |
 | Passed | [S0 water performance](20261222_s0_water/package.md) | [See the hourly sediment comparison.](20261222_s1_wave1/package.md) |
 | Integrated | [Green–Ampt depth reuse](20261222_depth/package.md) | P11 chemistry profiling moves to S5. |
 | Trial verified | [Repeated ponded infiltration solves](20261222_ponding/package.md) | [See the production replay.](20261222_depth/package.md) |
