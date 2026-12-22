@@ -4,8 +4,9 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Reviewed · Selection held | [RILL1D technical review](20261222_rill1d_review/package.md) | [Test a finite deposit under continuous and interrupted flow.](20261222_rill1d_review/review.md#8-recommended-next-experiment) |
-| Selection held | [Mineral fate on rewetting](20261222_mineral_fate/package.md) | [Test release over finite contact with spare transport capacity.](20261222_mineral_fate/decision.md#refinement-and-the-next-decision) |
+| Selection held | [Finite sediment release](20261222_finite_release/package.md) | [Cross fine-rich and coarse-rich deposits with reversed feed order.](20261222_finite_release/decision.md#next-experiment) |
+| Reviewed · Selection held | [RILL1D technical review](20261222_rill1d_review/package.md) | [Review finite release on continuous and interrupted flows.](20261222_finite_release/decision.md) |
+| Selection held | [Mineral fate on rewetting](20261222_mineral_fate/package.md) | [Review the finite-contact tests.](20261222_finite_release/decision.md) |
 | Selection held | [Two pulses with ponding](20261222_coupled_pulses/package.md) | [Review retention and release on identical water histories.](20261222_mineral_fate/decision.md) |
 | Selection held | [Moving front and rewetting](20261222_moving_front/package.md) | [Review the coupled pulse comparison.](20261222_coupled_pulses/decision.md) |
 | Selection held | [Contact and settling](20261222_contact_settling/package.md) | [Review moving-front results](20261222_moving_front/decision.md) and measure P11 work during rain. |
