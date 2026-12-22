@@ -4,7 +4,8 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Selection held | [Finite sediment release](20261222_finite_release/package.md) | [Cross fine-rich and coarse-rich deposits with reversed feed order.](20261222_finite_release/decision.md#next-experiment) |
+| Selection held | [Selective sediment recovery](20261222_selective_recovery/package.md) | [Test the total recovery rate as the deposit changes.](20261222_selective_recovery/decision.md#next-experiment) |
+| Selection held | [Finite sediment release](20261222_finite_release/package.md) | [Review early tagged sorting under reversed feed order.](20261222_selective_recovery/decision.md) |
 | Reviewed · Selection held | [RILL1D technical review](20261222_rill1d_review/package.md) | [Review finite release on continuous and interrupted flows.](20261222_finite_release/decision.md) |
 | Selection held | [Mineral fate on rewetting](20261222_mineral_fate/package.md) | [Review the finite-contact tests.](20261222_finite_release/decision.md) |
 | Selection held | [Two pulses with ponding](20261222_coupled_pulses/package.md) | [Review retention and release on identical water histories.](20261222_mineral_fate/decision.md) |
