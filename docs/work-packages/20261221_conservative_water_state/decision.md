@@ -125,7 +125,7 @@ median was still 45.19× native without the Rust WQ table. [Scores](scores.csv)
 also compare unselected Rust. The 2× goal and 4× limit remain unmet on
 fixed. No mesh follows from a timing result.
 
-Carry this water calculation into **2A.3** for spatial convergence and mesh
+Carry this water calculation into [2A.3](../20261221_spatial_convergence/package.md) for spatial convergence and mesh
 selection. Keep the [H08 spatial concerns](../20261221_hydrology_hardening/decision.md#conditions-for-reconsideration)
 and the 1143 onset change visible. Reserve broader optimization for
 **2A.4**. Keep A06, wider histories and default adoption held.

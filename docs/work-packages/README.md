@@ -3,6 +3,7 @@
 See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
+| In progress · A06 held | [Stage 2A.3 spatial convergence](20261221_spatial_convergence/package.md) | Verify independent controls and decide on a mesh. |
 | --- | --- | --- |
 | 2A.2 complete · A06 held | [Stage 2A.2 conservative water state](20261221_conservative_water_state/package.md) | [Carry the corrected water state into 2A.3 spatial convergence. Keep P11 optimization for 2A.4.](20261221_conservative_water_state/decision.md) |
 | H08 complete · A06 held | [Stage 2A.1 hydrology hardening](20261221_hydrology_hardening/package.md) | [Resolve water precision, mesh sensitivity and P11 cost before freezing a candidate.](20261221_hydrology_hardening/decision.md) |

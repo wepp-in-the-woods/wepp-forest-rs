@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Next | Start 2A.3 with the conservative water state. Test convergence across OFE boundaries and trace the 1143 detachment onset. | Mesh choice has physical support and preserves the water and class gates. |
+| Now | Run [2A.3](docs/work-packages/20261221_spatial_convergence/package.md) with the conservative water state. Test convergence across OFE boundaries and trace the 1143 detachment onset. | Mesh choice has physical support and preserves the water and class gates. |
 | Later | Reserve broader optimization for 2A.4, including the fixed 32 P11 overruns. | Recheck matched predictions, source identity, consumer products and costs. |
 | Held | A06 requires separate authorization and a frozen candidate. | The physical, product and cost gates support final verification. |
 
