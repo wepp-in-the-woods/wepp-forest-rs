@@ -5,9 +5,10 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Corrected | [Distributed interrill runoff and melt](20261222_interrill/package.md) | Regenerate both head and side passes for the confluence check. |
+| Three layouts passed | [Head and side inflows](20261222_side_inflows/package.md) | Check outlet timing and sediment under hillslope time refinement. |
+| Corrected | [Distributed interrill runoff and melt](20261222_interrill/package.md) | [See the regenerated passes.](20261222_side_inflows/package.md) |
 | Initial diagnosis | [Kamloops hill 45](20261222_hill45/package.md) | [Use the corrected results.](20261222_interrill/package.md) |
-| Intact watershed passed | [Kamloops at 2 m](20261222_kamloops/package.md) | Exercise nonzero sediment delivery from side inflows. |
+| Intact watershed passed | [Kamloops at 2 m](20261222_kamloops/package.md) | [Review the side inflow check.](20261222_side_inflows/package.md) |
 | Two networks passed | [Distributed tributaries at a confluence](20261222_confluence/package.md) | [Review the intact Kamloops replay.](20261222_kamloops/package.md) |
 | One reach passed | [Connected routing at 2 m](20261222_connected_routing/package.md) | [Follow the confluence results.](20261222_confluence/package.md) |
 | Functional · Opt-in | [Distributed hourly hillslopes](20261222_functional_hydrology/package.md) | Continue connected routing checks. Defer optimization. |

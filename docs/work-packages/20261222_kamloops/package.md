@@ -66,10 +66,8 @@ outlet. Channel erosion supplied the remaining 5,585.37 kg.
 
 ## Next action
 
-Check nonzero lateral sediment delivery on the [existing confluence](../20261222_confluence/package.md).
-Regenerate the 1143 and 925 passes with the corrected model. Replay
-the head positions first, then move the same passes to side positions
-in a controlled copy. Keep all other inputs fixed. Check transfer of each
-class, attribution and storage through the junction and midnight.
-Kamloops supplied only slow water from the sides. Keep optimization,
-A06, the wider archive, H2637 and P181 deferred.
+Kamloops supplied only slow water from the sides. The controlled
+[head and side comparison](../20261222_side_inflows/package.md) verified
+nonzero sediment delivery with the corrected 1143 and 925 passes.
+Follow the [outlet timing check](../20261222_side_inflows/package.md#next-action).
+Keep optimization, A06, the wider archive, H2637 and P181 deferred.

@@ -92,7 +92,8 @@ quantities in the CSV use 12 significant digits.
   outlet fell from 5,585.781 to 5,585.381 kg. The largest daily channel
   class residual stayed at 2.49 × 10⁻¹³ kg.
 
-Regenerate distributed passes before comparing [head and side inflows](../20261222_kamloops/package.md#next-action).
+The [head and side comparison](../20261222_side_inflows/package.md)
+used regenerated distributed passes for both hills.
 Keep the original tests tied to their revisions. Retain mixed winter
 precipitation and delayed runoff as limitations for field evaluation.
 

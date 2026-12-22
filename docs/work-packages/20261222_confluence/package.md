@@ -56,4 +56,5 @@ conditions. Field accuracy and exhaustion remain outside this check.
 ## Next action
 
 [The intact Kamloops network passed](../20261222_kamloops/package.md).
-Use the existing 1143 and 925 passes to check sediment from side inflows.
+The [side inflow check](../20261222_side_inflows/package.md) passed with
+regenerated 1143 and 925 passes. Follow the outlet timing check there.
