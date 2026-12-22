@@ -5,7 +5,8 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Comparison complete | [S2 Wave-1 interval refinement](20261222_s2_wave1/package.md) | Test hydrograph reduction in S3 against five-minute loads and one-minute pulses. |
+| Comparison complete | [S3 Wave-1 interval reduction](20261222_s3_reduction/package.md) | Verify storage, transfers and hour-boundary pulses in S4 with the outlet rule. |
+| Comparison complete | [S2 Wave-1 interval refinement](20261222_s2_wave1/package.md) | [See the interval reduction results.](20261222_s3_reduction/package.md) |
 | Baseline complete | [S1 hourly Wave-1](20261222_s1_wave1/package.md) | [See the refinement results.](20261222_s2_wave1/package.md) |
 | Passed | [S0 water performance](20261222_s0_water/package.md) | [See the hourly sediment comparison.](20261222_s1_wave1/package.md) |
 | Integrated | [Green–Ampt depth reuse](20261222_depth/package.md) | P11 chemistry profiling moves to S5. |
