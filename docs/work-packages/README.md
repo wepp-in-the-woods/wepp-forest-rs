@@ -3,6 +3,7 @@
 See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
+| Active | [Mineral fate on rewetting](20261222_mineral_fate/package.md) | Compare retention and release against identical water and contact histories. |
 | --- | --- | --- |
 | Selection held | [Two pulses with ponding](20261222_coupled_pulses/package.md) | [Separate captured and stranded mineral from mobile suspension at fixed water history.](20261222_coupled_pulses/decision.md#next-decision) |
 | Selection held | [Moving front and rewetting](20261222_moving_front/package.md) | [Review the coupled pulse comparison.](20261222_coupled_pulses/decision.md) |

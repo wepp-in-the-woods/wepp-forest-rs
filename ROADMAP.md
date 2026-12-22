@@ -6,7 +6,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Sediment | [Separate captured and stranded mineral from mobile suspension](docs/work-packages/20261222_coupled_pulses/decision.md#next-decision) at fixed water history. | Resolve loss and release on rewetting with source and class closure through refinement. |
+| Sediment | [Separate captured and stranded mineral from mobile suspension](docs/work-packages/20261222_mineral_fate/package.md) at fixed water history. | Resolve loss and release on rewetting with source and class closure through refinement. |
 | Evidence | Seek measured concentration and retained sediment during successive pulses. | The observations distinguish competing retention and release rules. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
 | 2A.4 | Measure P11 work during rain and test skipping inactive regions against fixed 32. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |
