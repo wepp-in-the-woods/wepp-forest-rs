@@ -1,0 +1,45 @@
+# Stage 2A.1 · Distributed hydrology hardening
+
+**Started 21 December 2026** on `feature/distributed-hillslope-hydrology` at
+`1e46cfef6f34fdf647c9843325461f7985be1eae`. A06 stays held.
+
+Keep the [upwind physics](../../requirements/distributed-hydrology.md),
+hourly order, state and source clocks, supported consumers, exclusions,
+independent peak and furrow grids and ordinary 32-strip trial fixed.
+Keep controls and instrumentation in scratch. Separate precision,
+structure and resolution decisions. No archive, H2637, P181, solver
+comparison, default selection or deployment here.
+
+## Sequence
+
+| ID | Dependency and question | Evidence |
+|---|---|---|
+| H01 | Start from [A05 pins](../20261221_hydrology_architecture/package.md). Who owns each update? | Map clocks, units, allocations, controls and baseline costs. |
+| H02 | After H01, isolate 1641 year 11 days 66–72. | Matched layers, last hour, 485 drift, precision experiment and decision. |
+| H03 | After H01, separate coupling from history retention. | Full and sparse consumer and driver checks. |
+| H04 | After H03, reduce measured replay and allocation work. | Clean pairs, counters, P11 chemistry and writer costs. |
+| H05 | After H04, decide whether further skips are safe. | Inactivity, arrival, recession, CFL and reporting counts. |
+| H06 | After H02, assess physical resolution separately. | Analytical, subdivision, refinement and event decisions. |
+| H07 | Throughout, stabilize manual diagnostics and small tests. | Repeatable procedure without shipped controls. |
+| H08 | After H01–H07, review the committed candidate. | Bounded rerun, Cargo and Python gates, open risks and handoff. |
+
+## Frozen validation
+
+Follow the [A05 protocol](../20261221_hydrology_architecture/protocol.md)
+and [requirements](../../requirements/distributed-hydrology-performance.md).
+Score 1, 925, 1641, 1617 and 1660 from day one with all reports, one
+pinned worker, warm-up then three alternating repetitions. Pair with
+native, unselected Rust and A04 on matching meshes. Report deck medians,
+nearest-rank p95, worst pair, pooled wall ratio and failures. Target 2×,
+limit 4× per deck. Diagnose 459, 485 and 1143 separately. Verify actual
+cell counts. Require byte equality for structural changes and controls.
+Keep dry retention, management, detachment and critical shear decisions
+and focal peak hours. No adopted prediction tolerance.
+
+Independently check water and each class and total mineral mass to
+10⁻⁷ of max(supply, expenditure, absolute inventory change) over A05
+pulses, weeks and unions. Keep daily and local absolute bounds, zero
+scale, drift, pending inventory, transit, bed and species reconciliation.
+A roundoff explanation leaves a miss open. Keep historical pins intact.
+
+**Next** — H01 baseline and ownership map.

@@ -197,6 +197,8 @@ independent. The production executable exposes no spacing option.
 
 ## Handoff
 
+Continue in [Stage 2A.1](../20261221_hydrology_hardening/package.md). A06 remains held.
+
 1. Reproduce the 1641 week with paired layer inputs and higher precision
    in scratch. Trace the remaining daily and cumulative errors, including
    485. Require the same independent budgets before proposing changes

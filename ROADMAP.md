@@ -1,14 +1,14 @@
 # Campaign roadmap
 
-## Stage 2A — Distributed hydrology architecture
+## Stage 2A.1 — Distributed hydrology hardening
 
-**Branch** `feature/distributed-hillslope-hydrology` · [Work package](docs/work-packages/20261221_hydrology_architecture/package.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
+**Branch** `feature/distributed-hillslope-hydrology` · [Work package](docs/work-packages/20261221_hydrology_hardening/package.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
 
 **Goal** — Target 2× native Forest runtime with a 4× limit. Check water and sediment conservation to 10⁻⁷ relative per event.
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Trace layer stock rounding and deep drainage on 1641 using the [A05 evidence](docs/work-packages/20261221_hydrology_architecture/decision.md). | Independent water budgets meet the event target and inherited controls remain accounted for. |
+| Now | Establish matched baselines and trace layer stock rounding and deep drainage on 1641 using the [A05 evidence](docs/work-packages/20261221_hydrology_architecture/decision.md). | Independent water budgets meet the event target and inherited controls remain accounted for. |
 | In parallel | Resolve mesh sensitivity on 925, P11 and P395. Measure the remaining P11 chemistry cost. | Refinement supports erosion and peak decisions with all consumers and sources intact. |
 | Held | A06 requires a separately authorized frozen candidate. | Both physical and cost gates support final verification. |
 
