@@ -44,4 +44,6 @@ A roundoff explanation leaves a miss open. Keep historical pins intact.
 
 [H01 ownership and initial reproduction](ownership.md).
 
-**Next** — H02 paired percolation and hour 24. Complete serial timings.
+[H02 precision decision](precision.md) retains the water failure.
+
+**Next** — H03 separate recording and hourly exchange.
