@@ -15,14 +15,14 @@ from build import change
 PIN = "a07022444f60f83fd30004c7d3a468e2e2357c20"
 
 
-def build(root):
+def build(root, *, pin=PIN, check=HERE / "check.rs", count=3):
     tree = root / "src"
     tree.mkdir()
     with subprocess.Popen(
         [
             "git",
             "archive",
-            PIN,
+            pin,
             "Cargo.toml",
             "Cargo.lock",
             "src",
@@ -48,7 +48,7 @@ def build(root):
     change(
         water,
         "let mut delivery = if trace_hills",
-        "let mut previous=[(0_f32,0_f64);3]; let mut delivery = if trace_hills",
+        f"let mut previous=[(0_f32,0_f64);{count}]; let mut delivery = if trace_hills",
     )
     anchor = "        if let Some(router) = &mut pollutants {\n            router"
     change(
@@ -74,7 +74,7 @@ def build(root):
         "self.observed.push((input,rows.each_ref().map(|r| r.outgoing))); " + anchor,
     )
     with storage.open("a") as f:
-        f.write((HERE / "check.rs").read_text())
+        f.write(check.read_text())
     if Path("target/release").is_dir():
         shutil.copytree("target/release", tree / "target/release")
     subprocess.run(

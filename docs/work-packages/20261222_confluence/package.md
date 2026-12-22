@@ -55,10 +55,5 @@ conditions. Field accuracy and exhaustion remain outside this check.
 
 ## Next action
 
-Run one intact small watershed with side inflow and multiple junctions.
-The [Kamloops case](../20261212_watershed_validation/networks.csv)
-(`edde-ca-20261014`) has 53 hillslopes, 21 channels and one full year.
-Verify its current inputs and hourly eligibility first. Follow the
-distributed hillslopes through pass generation, routing and published
-outlet reports with the original network. Keep optimization, the full
-archive, A06, H2637 and P181 deferred.
+[The intact Kamloops network passed](../20261222_kamloops/package.md).
+Use the existing 1143 and 925 passes to check sediment from side inflows.

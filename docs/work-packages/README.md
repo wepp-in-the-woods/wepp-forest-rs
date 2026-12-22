@@ -5,7 +5,8 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Two networks passed | [Distributed tributaries at a confluence](20261222_confluence/package.md) | Verify the intact Kamloops network from hillslope generation through outlet reporting. |
+| Intact watershed passed | [Kamloops at 2 m](20261222_kamloops/package.md) | Exercise nonzero sediment delivery from side inflows. |
+| Two networks passed | [Distributed tributaries at a confluence](20261222_confluence/package.md) | [Review the intact Kamloops replay.](20261222_kamloops/package.md) |
 | One reach passed | [Connected routing at 2 m](20261222_connected_routing/package.md) | [Follow the confluence results.](20261222_confluence/package.md) |
 | Functional · Opt-in | [Distributed hourly hillslopes](20261222_functional_hydrology/package.md) | Continue connected routing checks. Defer optimization. |
 | Bounded check passed | [Time refinement at 2 m](20261222_time_refinement/package.md) | [Keep the original hydraulic step. Carry the timing cases into routing checks.](20261222_time_refinement/decision.md) |

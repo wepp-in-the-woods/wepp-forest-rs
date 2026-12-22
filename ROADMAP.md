@@ -6,7 +6,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | [Run the intact Kamloops network at 2 m](docs/work-packages/20261222_confluence/package.md#next-action) after confirming hourly eligibility. | Original side inflows and tributaries reconcile from hillslope passes to outlet reports for the full year. |
+| Now | [Exercise sediment from side inflows](docs/work-packages/20261222_kamloops/package.md#next-action) with the existing 1143 and 925 passes. | Nonzero side loads reconcile by class and origin through the junction and across midnight. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
 | Later · 2A.4 | Profile and optimize the functional model against the same 2 m reference. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |
 | Held | Reserve A06, the archive, H2637 and P181 for separate authorization. | A frozen candidate passes the bounded gates. |
