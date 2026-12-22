@@ -39,4 +39,21 @@ experiment only. Keep production, mesh selection, 2A.4 and A06 on hold.
    timing is available. A threshold reversal or unsupported return
    timing precludes freezing a mesh.
 
-Next action is to verify the two captures and run the crossed fixtures.
+
+## First pass and extension
+
+Captured both peak steps from day one. The 1641 packet carries 0.658902 kg,
+so the common dry geometry also gets a clear-water twin. The 1617 return
+coincides with 0.000210977 m³ of direct flow. Keep the latter in every
+1617 comparison including the background. The two uninstrumented product
+comparisons and all 362 first-pass budgets passed. The longest three
+rectangles (D/2, D and 2D) all gave zero rill detachment. D is the observed
+29.30675417834724 s direct release interval. Zero detachment alone cannot
+show convergence of positive erosion. Dry toe passage is incomplete at 60 s.
+
+Extend the same halving sequence by D/4, D/8 and D/16. Cross a second
+uniform donor at D/8 with the original receiver and clock levels. Follow
+the loaded dry pulse, D and D/8 to ten minutes, including remaining stocks.
+Exercise midnight on D/8. Split every trial at the same added endpoints.
+Rerun the original cases on that clock. Retain the full extended matrix
+as the decision evidence. These are sensitivity controls only.
