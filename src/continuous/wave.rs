@@ -503,6 +503,131 @@ mod tests {
             last = error;
         }
     }
+    // No soil exchange. Compare the same 40 faces on a shared clock with
+    // every possible number of reaches, including uneven subdivisions.
+    #[test]
+    fn shared_face_has_one_step_residence_on_either_side_of_a_seam() {
+        let cells = 40;
+        let dt = 1.;
+        let dx = 1.;
+        let width = 4.;
+        let pulse = 0.25; // m³, gives c dt/dx = 0.375 at the wettest face.
+        let mut reference = vec![];
+        for parts in 1..=cells {
+            let mut reaches: Vec<_> = (0..parts)
+                .map(|i| {
+                    let n = (i + 1) * cells / parts - i * cells / parts;
+                    (Wave::new(n), Workspace::new(vec![0.; n]), 0.)
+                })
+                .collect();
+            reaches[0].2 = pulse;
+            for tick in 0..2 * cells {
+                let mut release = 0.;
+                let mut faces = vec![];
+                for (wave, work, pending) in &mut reaches {
+                    let area = wave.len() as f64 * dx * width;
+                    wave.accept(*pending, area);
+                    *pending = release;
+                    let b = wave.advance_observed(
+                        plane(wave.len() as f32, 0.),
+                        dt,
+                        0.,
+                        true,
+                        work,
+                        |_, _, step, strips, _, _| {
+                            assert_eq!(step, dt);
+                            faces.extend(strips.iter().map(|s| s.out * width * dx));
+                        },
+                    );
+                    release = b.runoff * area;
+                }
+                if parts == 1 {
+                    assert!(faces[tick.min(cells - 1) + 1..].iter().all(|q| *q == 0.));
+                    reference.push(faces);
+                } else {
+                    // Each seam divides and multiplies by reach count on
+                    // release and admission. Propagate over elapsed steps.
+                    for (a, b) in faces.iter().zip(&reference[tick]) {
+                        assert!((a - b).abs() <= (tick + 1) as f64 * 16. * f64::EPSILON * pulse);
+                    }
+                }
+            }
+        }
+    }
+
+    // Isolate the first step after an instantaneous toe return from the
+    // donor. At fixed packet volume V, h=V/(W dx) and Q=W alpha h^(3/2).
+    #[test]
+    fn first_contact_after_toe_return_scales_with_receiving_strip() {
+        let width = 4.;
+        let length = 4.;
+        let volume = 0.03125;
+        for cells in [1, 2, 4, 8, 16, 32, 64] {
+            let dx = length / cells as f64;
+            let h: f64 = volume / (width * dx);
+            for alpha in [0.5, 2.] {
+                let mut p = plane(length as f32, 0.);
+                p.alpha = alpha;
+                let mut wave = Wave::new(cells);
+                wave.accept(volume, length * width);
+                let mut work = Workspace::new(vec![0.; cells]);
+                let mut first = None;
+                wave.advance_observed(p, 1., 0., true, &mut work, |_, _, dt, strips, _, _| {
+                    first.get_or_insert((dt, strips[0].out * dx * width / dt));
+                });
+                let (dt, q) = first.unwrap();
+                let exact = width * f64::from(alpha) * h.powf(1.5);
+                assert!((q - exact).abs() <= 16. * f64::EPSILON * exact);
+                assert_eq!(dt, 1_f64.min(dx / (1.5 * f64::from(alpha) * h.sqrt())));
+                eprintln!("PULSE {cells} {alpha} {dt} {q} {exact}");
+            }
+        }
+    }
+
+    // q = h^(3/2), R = 1e-4 m/s, L = 10 m. Tc = 100 s. The average
+    // discharge to Tc/2 follows by integrating (Rt)^(3/2) in time.
+    // After 2Tc of rain, the recession characteristic from L/8 has
+    // h=0.0025 m and reaches L at 7Tc/6 after cutoff.
+    #[test]
+    #[ignore = "manual spatial and temporal convergence matrix"]
+    fn separate_space_and_time_on_rise_and_recession() {
+        let rate: f64 = 1e-4;
+        let exact_rise = (rate * 50.).powf(1.5) / 2.5;
+        let exact_fall = 0.0025_f64.powf(1.5);
+        for dt in [0.125_f64, 0.0625, 0.03125] {
+            let mut previous = f64::INFINITY;
+            for cells in [40, 80, 160, 320] {
+                let mut wave = Wave::new(cells);
+                let mut work = Workspace::new(vec![0.; cells]);
+                let mut rise = 0.;
+                for (duration, r) in [(50., rate), (150., rate), (700. / 6., 0.)] {
+                    let mut left: f64 = duration;
+                    while left > 0. {
+                        let step = left.min(dt);
+                        let b = wave.advance_observed(
+                            plane(10., 0.),
+                            step,
+                            r * step,
+                            r == 0.,
+                            &mut work,
+                            |_, _, s, _, _, _| assert_eq!(s, step),
+                        );
+                        if duration == 50. {
+                            rise += b.runoff * 10. / duration;
+                        }
+                        left -= step;
+                    }
+                }
+                let fall = wave.cells.last().unwrap().mobile_m.powf(1.5);
+                eprintln!("PLANE {cells} {dt} {rise} {exact_rise} {fall} {exact_fall}");
+                // One unresolved strip contributes at most R dx in equilibrium.
+                assert!((rise - exact_rise).abs() <= rate * 10. / cells as f64);
+                assert!((fall - exact_fall).abs() < previous);
+                previous = (fall - exact_fall).abs();
+            }
+        }
+    }
+
     #[test]
     fn mr08_last_wet_and_first_dry_minute() {
         let h = f64::from(0.080_f32 / 60.);

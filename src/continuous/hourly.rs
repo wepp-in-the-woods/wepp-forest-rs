@@ -805,11 +805,12 @@ mod tests {
     #[test]
     fn nineteen_width_changes_and_partial_minute() {
         for cells in [1, CELLS] {
-            unequal_widths(cells);
+            unequal_widths(cells, false);
+            unequal_widths(cells, true);
         }
     }
 
-    fn unequal_widths(cells: usize) {
+    fn unequal_widths(cells: usize, steep: bool) {
         let mut arrivals = vec![Arrival {
             at_s: 85770.,
             direct_m3: 0.75,
@@ -824,7 +825,8 @@ mod tests {
                 Wave::new(cells),
                 Plane {
                     length: 1.,
-                    alpha: 1.,
+                    // At fixed friction, quadrupling slope doubles alpha.
+                    alpha: if steep && i % 2 == 1 { 2. } else { 1. },
                     ..impermeable()
                 },
                 0.,
@@ -836,6 +838,14 @@ mod tests {
                 &arrivals,
             );
             steps += day.history.steps.len();
+            assert_eq!(
+                day.history.intake,
+                arrivals
+                    .iter()
+                    .copied()
+                    .filter(|a| a.at_s < 86400.)
+                    .collect::<Vec<_>>()
+            );
             assert!(day.history.steps.iter().all(|s| s.start >= 85770.));
             assert_eq!(day.accepted_m3 + day.transit.volume(), before);
             stored += day.closing.mean().mobile_m * area + day.transit.volume();

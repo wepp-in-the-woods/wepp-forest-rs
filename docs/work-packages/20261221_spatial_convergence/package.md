@@ -66,3 +66,17 @@ values and bound observed sensitivity only. Hold if decisions reverse
 without independent resolution or important tails remain unresolved.
 Distinguish scientific support from cost qualification. End with the
 narrowest discriminating experiment or a supported mesh for 2A.4.
+
+### S01–S02 observations
+
+Manifest regeneration and native SHA-256 passed. Fresh fixed, 5 and 20 m
+replays on all five development decks matched the archived W06
+`/tmp/water2a2/hist` audited records (A05 daily reader) and product
+bytes. Both scratch driver specializations passed the count boundaries.
+The expanded wave and hourly suite passed 30 tests with the manual
+[refinement matrix](plane.csv) included. The three routine seam, pulse
+and width checks took 0.67 s together and catch early transfer, duplicate
+admission or erroneous receiver area. Same dx and dt gave matching faces
+across every subdivision count from one through forty. Recession error
+decreased with spatial refinement at each dt. Next check how discrete
+packets affect actual shear and class decisions.
