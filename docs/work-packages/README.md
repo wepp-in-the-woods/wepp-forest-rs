@@ -3,9 +3,9 @@
 See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
-| Active | [Moving front and rewetting](20261222_moving_front/package.md) | Test partial-cell motion, contact and sediment fate as mobile water disappears. |
+| Selection held | [Moving front and rewetting](20261222_moving_front/package.md) | [Couple the front to ponding and test successive pulses.](20261222_moving_front/decision.md#next-decision) |
 | --- | --- | --- |
-| Selection held | [Contact and settling](20261222_contact_settling/package.md) | [Test a conservative moving front, retained sediment and P11 work during rain.](20261222_contact_settling/decision.md#next-decisions) |
+| Selection held | [Contact and settling](20261222_contact_settling/package.md) | [Review moving-front results](20261222_moving_front/decision.md) and measure P11 work during rain. |
 | Selection held | [Hillslope study](20261221_hillslope_study/package.md) | [Review contact and P11 results. Seek synchronized toe timing.](20261222_contact_settling/decision.md) |
 | Selection held | [Smooth-wave propagation](20261221_wave_propagation/package.md) | [Review the isolated shock and fan tests.](20261221_hillslope_study/decision.md) |
 | Selection held | [Rectangular admission and propagation](20261221_boundary_admission/package.md) | [Follow the wet and dry comparison](20261221_wave_propagation/decision.md) and seek independent return timing. |

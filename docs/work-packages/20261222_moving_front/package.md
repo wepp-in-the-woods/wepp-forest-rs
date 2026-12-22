@@ -3,6 +3,19 @@
 22 December 2026. Follow the [contact decision](../20261222_contact_settling/decision.md#next-decisions)
 from 35827d5e. Use the same pinned W06 and two profiles. Scratch only.
 
+**Bounded tests complete · Mesh selection held.** [Decision](decision.md) ·
+[Self-contained comparison](front.html) · [Reproduction](methods.md)
+
+Tracking wet length removed the large early deposition on two
+impermeable profiles. The receding 1641 pulse still arrives late,
+and local deposition continues to shift under refinement. Finer
+steps in the isolated 925 cycle exposed export before exhaustion.
+No additional donor sediment left after exhaustion. Production
+settings and the fixed 32 control are unchanged.
+
+**Next** [Couple intake and storage to the moving front](decision.md#next-decision)
+and test successive pulses while tracking source and class balances.
+
 ## Protocol before results
 
 1. Keep MUSCL–Hancock on full cells. At the leading edge, carry a wet
@@ -26,5 +39,3 @@ from 35827d5e. Use the same pinned W06 and two profiles. Scratch only.
    physical assumptions separate from measured numerical behavior.
 4. Keep A06, independent sites, archival qualification, toe timing and
    adoption held. Keep P11 performance as a separate investigation.
-
-Status in progress.
