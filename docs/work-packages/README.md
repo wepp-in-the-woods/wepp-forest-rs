@@ -4,7 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Active | [Analytical front and return timing](20261221_front_exposure/package.md) | Separate hydraulic exposure from mineral capacity and check toe timing. |
+| Selection held | [Analytical front and return timing](20261221_front_exposure/package.md) | [Separate intake from propagation and obtain independent toe timing.](20261221_front_exposure/decision.md#next-action) |
 | Selection held | [Controlled boundary experiment](20261221_boundary_experiment/package.md) | [Resolve downstream exposure and toe-return timing.](20261221_boundary_experiment/decision.md#next-decision) |
 | Selection held · A06 held | [Stage 2A.3 spatial convergence](20261221_spatial_convergence/package.md) | [Resolve the duration of arriving water before freezing a mesh. Use fixed 32 for same-grid cost work only.](20261221_spatial_convergence/decision.md#next-discriminating-experiment) |
 | 2A.2 complete · A06 held | [Stage 2A.2 conservative water state](20261221_conservative_water_state/package.md) | [Carry the corrected water state into 2A.3 spatial convergence. Keep P11 optimization for 2A.4.](20261221_conservative_water_state/decision.md) |
