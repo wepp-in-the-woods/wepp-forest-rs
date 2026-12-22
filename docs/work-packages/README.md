@@ -5,12 +5,13 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Verified in scratch | [S4 Wave-1 transfers and storage](20261222_s4_transfers/package.md) | Connect P11 chemistry and reports for the S5 coupled comparison. |
+| Measured in scratch | [S5 coupled Wave-1](20261222_s5_coupled/package.md) | Reduce cost on 485 and resolve two changes in reported time of concentration on 1143. |
+| Verified in scratch | [S4 Wave-1 transfers and storage](20261222_s4_transfers/package.md) | [See coupled consumer checks.](20261222_s5_coupled/package.md#consumer-checks) |
 | Comparison complete | [S3 Wave-1 interval reduction](20261222_s3_reduction/package.md) | [See the timing and supply corrections.](20261222_s4_transfers/package.md) |
 | Comparison complete | [S2 Wave-1 interval refinement](20261222_s2_wave1/package.md) | [See the interval reduction results.](20261222_s3_reduction/package.md) |
 | Baseline complete | [S1 hourly Wave-1](20261222_s1_wave1/package.md) | [See the refinement results.](20261222_s2_wave1/package.md) |
 | Passed | [S0 water performance](20261222_s0_water/package.md) | [See the hourly sediment comparison.](20261222_s1_wave1/package.md) |
-| Integrated | [Green–Ampt depth reuse](20261222_depth/package.md) | P11 chemistry profiling moves to S5. |
+| Integrated | [Green–Ampt depth reuse](20261222_depth/package.md) | [See the P11 profile.](20261222_s5_coupled/package.md#p11) |
 | Trial verified | [Repeated ponded infiltration solves](20261222_ponding/package.md) | [See the production replay.](20261222_depth/package.md) |
 | Measured | [Exact reuse between strips](20261222_reuse/package.md) | [See the deck 1 trial.](20261222_ponding/package.md) |
 | Verified | [Strip shear and shared Yalin terms](20261222_shear/package.md) | [See the repeated-input comparison.](20261222_reuse/package.md) |

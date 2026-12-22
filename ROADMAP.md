@@ -4,12 +4,13 @@
 
 **Branch** `feature/distributed-hillslope-hydrology` · [2 m baseline](docs/work-packages/20261222_depth/package.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md) · [Decks](docs/work-packages/20261221_hydrology_architecture/cases.csv)
 
-**Goal** — Measure the [S4 Wave-1 candidate](docs/work-packages/20261222_s4_transfers/package.md#handoff) with chemistry and all requested products. Keep water-only limits of ≤2× native for the five-deck median and ≤4× for each of the eight histories.
+**Goal** — Bring [coupled Wave-1](docs/work-packages/20261222_s5_coupled/package.md#handoff) within the provisional 2× development median and 8× per-history budgets. Preserve S0 water limits of 2× and 4×.
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Next · S5 | Connect one candidate in scratch, verify P11 chemistry, reports and passes, then time full histories against native. | Record complete costs and fidelity, including 485 and 1143. Set coupled runtime requirements. |
-| S6–S7 | Optimize against those requirements, then qualify the coupled model. | Verify performance, stability, conservation and compatibility on the authorized scope. |
+| Next · S6 | Profile repeated station work on 485 and 1143. Test one exact optimization in scratch. | Repeat the S5 comparisons, including the 485 budget and P11. |
+| Parallel | Resolve the mineral-dependent time of concentration on 1143. | Test both dates and the controlling watershed path before promotion. |
+| S7 | Qualify the coupled model after S6. | Verify performance, stability, conservation and compatibility on the authorized scope. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
 | Held | A06, the archive, H2637 and P181. | Separate authorization is required. |
 

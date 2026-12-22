@@ -47,10 +47,22 @@ worst pair, summed times ratio, spread, CPU, RSS, host, versions,
 hashes and all observations including failures. Repeat affected
 series when contention leaves the decision uncertain.
 
+### Coupled development
+
+Use the [S5 baseline](../work-packages/20261222_s5_coupled/package.md)
+and the same paired procedure for S6. Include sediment, source tracking,
+P11 chemistry, requested budgets, reports and passes. Native keeps its
+original outputs and lacks equivalent P11 chemistry. The provisional
+engineering targets are **≤2× native for the five-deck median** and
+**≤8× for each of the eight histories**. Keep typical development
+turnaround within the existing median budget. On demanding histories
+allow the coupled work an additional four native runtimes, equal to
+the water ceiling. Score whole runs. The independent S0 limits remain.
+
+These targets guide optimization. They confer no release approval.
 Keep standard Rust, Stage 1 and earlier coupled timings as historical
-context. Production changes still require full consumer checks.
-Set coupled requirements after S4. Measure complete costs including
-P11 chemistry and reports in S5.
+context. Require complete histories and verify the physical ledgers
+and all consumers. Preserve outputs for changes intended to be exact.
 
 ## Conservation
 
