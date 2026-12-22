@@ -5,7 +5,8 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Passed | [S0 water performance](20261222_s0_water/package.md) | Hand off accepted distributed water to Wave-1 in S1. |
+| Baseline complete | [S1 hourly Wave-1](20261222_s1_wave1/package.md) | Compare five finer intervals in S2, including the 1143 recession balance. |
+| Passed | [S0 water performance](20261222_s0_water/package.md) | [See the hourly sediment comparison.](20261222_s1_wave1/package.md) |
 | Integrated | [Green–Ampt depth reuse](20261222_depth/package.md) | P11 chemistry profiling moves to S5. |
 | Trial verified | [Repeated ponded infiltration solves](20261222_ponding/package.md) | [See the production replay.](20261222_depth/package.md) |
 | Measured | [Exact reuse between strips](20261222_reuse/package.md) | [See the deck 1 trial.](20261222_ponding/package.md) |
