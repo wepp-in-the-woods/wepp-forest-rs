@@ -63,3 +63,10 @@ H04a [20 m pairs](buffers.csv) isolate reusable strip and mixing scratch
 against H03. All 15 scored product comparisons and 27 wave and hourly
 tests passed. Scratch lives for one OFE solve and has no state across
 days. Room size is fixed at construction and checked in debug builds.
+
+H07 found that the opt-in subhourly patch missed three contexts on
+`1e46cfef` (writer panel, mesh size, outlet depth) and additionally
+the area binding after H03. Updated its scratch-only call sites and
+borrowed step observation. Four clock tests and all seven explicit
+Python checks passed on model `5cc78753`. The diagnostic still has
+one rainfed OFE and its original independent reporting grid.

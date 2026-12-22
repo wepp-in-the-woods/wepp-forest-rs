@@ -13,7 +13,7 @@
          input::SoilParserOptions {
 @@ -2279,6 +2283,7 @@
              profile_length += slope.ofes[index].slplen as f32;
-             let local_area = slope.ofes[index].slplen as f32 * slope.ofes[index].fwidth as f32;
+             let local_area = plane.area_m2;
              profile_area += local_area;
 +            let opening_top = state.top_width_m;
              let peak = if let Some(flow) = &day.flow {
@@ -40,7 +40,7 @@
                  eprintln!(
                      "hill={} ofe={} snow_water_m={}",
 @@ -2631,6 +2642,7 @@
-             diam,
+             &run.panel,
          )?;
      }
 +    diagnostic.finish()?;
@@ -58,14 +58,14 @@
          trace: bool,
      ) -> Result<(f32, f64, Option<Boundary>), String> {
 +        let clock = diagnostic.outlet.as_mut().ok_or("missing breakpoint clock")?;
-         let mut p = Physics::new(plane, soil, ini, day).map_err(|e| e.to_string())?;
+         let cells = state.mobile.len();
+         let mut p = Physics::new(plane, soil, ini, day, cells).map_err(|e| e.to_string())?;
          if !history.furrow.is_empty() && day.water[0] == 0. {
-             // CONTIN evaluates dry irrigation before WATBAL growth.
 @@ -736,6 +738,7 @@
                  )?;
                  hour.accumulate(&balance);
-                 let direct = step.strips[CELLS - 1].out / CELLS as f64 * p.area;
-+                clock.observe(step, direct, &balance, state, steps.peek().map(|s| s.start))?;
+                 let direct = step.outlet_depth() * p.area;
++                clock.observe(&step, direct, &balance, state, steps.peek().map(|s| s.start))?;
                  if direct > 0. {
                      record_departure(arrivals, step.end, step.dt, direct, balance.exported);
                      volume += direct;
