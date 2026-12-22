@@ -5,7 +5,8 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Three layouts passed | [Head and side inflows](20261222_side_inflows/package.md) | Check outlet timing and sediment under hillslope time refinement. |
+| Verified after fix | [Outlet time refinement](20261222_outlet_clock/package.md) | Refresh the eight development controls before profiling. |
+| Three layouts passed | [Head and side inflows](20261222_side_inflows/package.md) | [See the corrected outlet comparison.](20261222_outlet_clock/package.md) |
 | Corrected | [Distributed interrill runoff and melt](20261222_interrill/package.md) | [See the regenerated passes.](20261222_side_inflows/package.md) |
 | Initial diagnosis | [Kamloops hill 45](20261222_hill45/package.md) | [Use the corrected results.](20261222_interrill/package.md) |
 | Intact watershed passed | [Kamloops at 2 m](20261222_kamloops/package.md) | [Review the side inflow check.](20261222_side_inflows/package.md) |

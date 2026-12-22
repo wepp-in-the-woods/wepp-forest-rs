@@ -6,7 +6,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Repeat [time refinement through the confluence](docs/work-packages/20261222_side_inflows/package.md#next-action) for corrected 1143 and 925 at 2 m. | Outlet response stays bounded as the hillslope step shrinks. Water and class budgets close through recession. |
+| Now | Refresh the [eight development controls](docs/work-packages/20261222_outlet_clock/package.md#next-action) with the corrected interval writer at 2 m. | Passes read back strictly, physical changes are explained and both P11 chemistry ledgers close. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
 | Later · 2A.4 | Profile and optimize the functional model against the same 2 m reference. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |
 | Held | Reserve A06, the archive, H2637 and P181 for separate authorization. | A frozen candidate passes the bounded gates. |

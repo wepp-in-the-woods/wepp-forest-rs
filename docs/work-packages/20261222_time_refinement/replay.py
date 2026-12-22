@@ -21,7 +21,7 @@ from observe import extra
 PIN = "5f22b46fe2ec157f0e53c503d37643a1630f8e8c"
 
 
-def build(root, divisor):
+def build(root, divisor, *, pin=PIN):
     dest = root / str(divisor)
     dest.mkdir()
     paths = [
@@ -34,7 +34,7 @@ def build(root, divisor):
         "tests",
     ]
     with subprocess.Popen(
-        ["git", "archive", PIN, *paths], stdout=subprocess.PIPE
+        ["git", "archive", pin, *paths], stdout=subprocess.PIPE
     ) as git:
         subprocess.run(["tar", "-xC", dest], stdin=git.stdout, check=True)
         assert git.wait() == 0

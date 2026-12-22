@@ -119,9 +119,7 @@ of daily stock differences describe persistence and are not fluxes.
 
 ## Next action
 
-Repeat the [time refinement](../20261222_time_refinement/package.md)
-on the corrected 1143 and 925 passes and route them through the same
-side configuration. Hold the 2 m mesh, forcing, MC4 grid and R3 update
-fixed. Compare outlet peaks, timing, daily and cumulative load changes,
-and storage across midnight. The original eight-hill refinement preceded
-the interrill correction and ended at the hillslope boundary.
+The [outlet time refinement](../20261222_outlet_clock/package.md) passed
+after an [interval assignment correction](../20261222_outlet_clock/defect.md).
+Keep this study tied to its original revision. Use the updated pass
+bytes as the reference for future runs.
