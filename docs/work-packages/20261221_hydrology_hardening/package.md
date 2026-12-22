@@ -52,3 +52,8 @@ All 400 library, 16 timed rain and 16 Parquet tests passed. At 5 and 20 m
 all ten release product sets matched A04, including P11 ledgers.
 
 **Next** — H04 measure reusable wave buffers and P11 writing.
+
+H04a [20 m pairs](buffers.csv) isolate reusable strip and mixing scratch
+against H03. All 15 scored product comparisons and 27 wave and hourly
+tests passed. Scratch lives for one OFE solve and has no state across
+days. Room size is fixed at construction and checked in debug builds.

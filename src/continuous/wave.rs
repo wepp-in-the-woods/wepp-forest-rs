@@ -60,6 +60,24 @@ pub(super) struct Mixing {
     pub capture: f64,
 }
 
+/// Scratch for one OFE solve. Every advance overwrites every strip.
+/// An idle day needs soil room, but no hydraulic or mixing records.
+pub(super) struct Workspace {
+    pub room: Vec<f64>,
+    strips: Vec<Strip>,
+    mixing: Vec<Mixing>,
+}
+
+impl Workspace {
+    pub fn new(room: Vec<f64>) -> Self {
+        Self {
+            room,
+            strips: Vec::new(),
+            mixing: Vec::new(),
+        }
+    }
+}
+
 pub(super) struct Step {
     pub mixing: Option<Box<[Mixing]>>,
     pub start: f64,
@@ -142,11 +160,15 @@ impl Wave {
         room: &mut [f64],
         mut emit: impl FnMut(f64, f64),
     ) -> Balance {
-        self.advance_observed(plane, dt, rain, dry, room, |_, end, _, _, _, out| {
-            if out > 0. {
-                emit(end, out);
-            }
-        })
+        let mut work = Workspace::new(room.to_vec());
+        let balance =
+            self.advance_observed(plane, dt, rain, dry, &mut work, |_, end, _, _, _, out| {
+                if out > 0. {
+                    emit(end, out);
+                }
+            });
+        room.copy_from_slice(&work.room);
+        balance
     }
 
     pub fn advance_observed(
@@ -155,16 +177,24 @@ impl Wave {
         dt: f64,
         rain: f64,
         dry: bool,
-        room: &mut [f64],
-        mut emit: impl FnMut(f64, f64, f64, &[Strip], Option<Box<[Mixing]>>, f64),
+        work: &mut Workspace,
+        mut emit: impl FnMut(f64, f64, f64, &[Strip], Option<&[Mixing]>, f64),
     ) -> Balance {
         let n = self.cells.len() as f64;
-        assert_eq!(room.len(), self.cells.len());
+        let Workspace {
+            room,
+            strips,
+            mixing,
+        } = work;
+        debug_assert_eq!(room.len(), self.len());
+        strips.resize(self.len(), Strip::default());
+        if self.track_runon {
+            mixing.resize(self.len(), Mixing::default());
+        }
         let dx = f64::from(plane.length) / n;
         let alpha = f64::from(plane.alpha);
         let mut sum = Balance::default();
         let mut elapsed = 0.;
-        let mut strips = vec![Strip::default(); self.cells.len()];
         while elapsed < dt {
             // Bound the largest characteristic speed dq/dh over the
             // proposed step, even on a dry start or a capacity reduction.
@@ -182,14 +212,11 @@ impl Wave {
             };
             assert!(elapsed + step > elapsed, "non-advancing wave step");
             let mut incoming = 0.;
-            let mut mixing = self
-                .track_runon
-                .then(|| vec![Mixing::default(); self.len()].into_boxed_slice());
             for (i, ((cell, space), strip)) in self
                 .cells
                 .iter_mut()
                 .zip(room.iter_mut())
-                .zip(&mut strips)
+                .zip(strips.iter_mut())
                 .enumerate()
             {
                 let start = cell.mobile_m;
@@ -204,7 +231,7 @@ impl Wave {
                     dry && incoming == 0.,
                     *space,
                 );
-                if let Some(row) = &mut mixing {
+                if self.track_runon {
                     let share = |taken: f64, supply: f64| {
                         if supply > 0. {
                             (taken / supply).min(1.)
@@ -212,7 +239,7 @@ impl Wave {
                             0.
                         }
                     };
-                    row[i] = Mixing {
+                    mixing[i] = Mixing {
                         local_entry: share(f.entry, local),
                         spill: share(f.excess, local - f.entry),
                         reinfiltration: share(f.reinfiltration, start),
@@ -242,7 +269,14 @@ impl Wave {
             if incoming > 0. {
                 sum.runoff += incoming;
             }
-            emit(start, elapsed, step, &strips, mixing, incoming / n);
+            emit(
+                start,
+                elapsed,
+                step,
+                strips,
+                self.track_runon.then_some(mixing.as_slice()),
+                incoming / n,
+            );
         }
         sum.entry /= n;
         sum.excess /= n;
@@ -303,7 +337,7 @@ mod tests {
         assert_eq!(n * parts, cells);
         let mut waves = vec![Wave::new(n); parts];
         let mut pending = vec![0.; parts];
-        let mut room = vec![0.; n];
+        let mut room = Workspace::new(vec![0.; n]);
         let p = plane((length / parts as f64) as f32, 0.);
         let mut outlet = 0.;
         let mut supplied = 0.;

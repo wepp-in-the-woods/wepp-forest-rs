@@ -3,7 +3,7 @@
 //! Forest GRNA/DEPSTO/QINF own the daily partition. All depths are metres.
 #[cfg(test)]
 use super::wave::CELLS;
-use super::wave::{Arrival, Step, Wave};
+use super::wave::{Arrival, Step, Wave, Workspace};
 use crate::event::{Row, ponding::Plane};
 use openwepp_input_contract::parsers::slope::SlopeOfe;
 
@@ -157,7 +157,7 @@ impl Timed {
         let mut loss = (gross - net).max(0.);
         // Unclocked canopy release bypasses the storm, as in the control.
         let bypass = if gross == 0. { net / N as f64 } else { 0. };
-        let mut room = vec![f64::from(storage); surface.len()];
+        let mut work = Workspace::new(vec![f64::from(storage); surface.len()]);
         let mut rows = vec![Row::default()];
         let mut t = 0.;
         let mut partition = Partition::default();
@@ -228,7 +228,7 @@ impl Timed {
                             seconds,
                             water * (seconds / dt),
                             rate == 0.,
-                            &mut room,
+                            &mut work,
                             |offset, s, step, strips, mixing, depth| {
                                 let at_s = if s == seconds { next } else { now + s };
                                 if depth > 0. {
@@ -243,7 +243,7 @@ impl Timed {
                                     &mut settling,
                                     now + offset,
                                     strips,
-                                    mixing.as_deref(),
+                                    mixing,
                                 ) {
                                     return;
                                 }
@@ -253,7 +253,7 @@ impl Timed {
                                     dt: step,
                                     rain_rate: water / dt,
                                     strips: strips.into(),
-                                    mixing,
+                                    mixing: mixing.map(Into::into),
                                 });
                             },
                         );
@@ -266,7 +266,7 @@ impl Timed {
                         reinfiltration += flux.reinfiltration;
                         capture += flux.capture;
                     } else {
-                        for r in &mut room {
+                        for r in &mut work.room {
                             if *r < f64::from(storage) {
                                 *r = (*r + plane.percolation * seconds).min(f64::from(storage));
                             }
@@ -299,7 +299,7 @@ impl Timed {
                 {
                     // One shared soil column per OFE. Re-equilibrate room
                     // only after the actual layer update and drainage.
-                    room.fill(post(h, (soil[h] + bypass) as f32)?);
+                    work.room.fill(post(h, (soil[h] + bypass) as f32)?);
                 }
                 t = end;
             }
