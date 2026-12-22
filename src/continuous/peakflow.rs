@@ -98,7 +98,7 @@ pub(super) fn estimate(day: &Daily, length_m: f64, soil: &SoilOfe, active: bool)
         // Timed::solve splits at minute boundaries. Preserve local spill
         // before routing. Feeding the outlet back would route it twice.
         let mut depths = [0.; DAY_MIN];
-        for step in &history.steps {
+        for step in history.steps.iter() {
             let i = (step.start / MINUTE) as usize;
             *depths.get_mut(i)? +=
                 step.strips.iter().map(|s| s.spill).sum::<f64>() / step.strips.len() as f64;

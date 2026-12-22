@@ -774,7 +774,7 @@ impl Chain {
                 }
                 let (balance, load) = state.advance(
                     &p,
-                    step,
+                    &step,
                     source,
                     (width.into(), *top_width),
                     &due[begin..next],

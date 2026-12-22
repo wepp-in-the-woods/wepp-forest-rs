@@ -178,7 +178,7 @@ fn mr09_arrival_bookkeeping_and_deposition() {
             let (b, _) = state
                 .advance(
                     &p,
-                    step,
+                    &step,
                     (2, 60),
                     (0.15, top),
                     arrivals,
@@ -248,7 +248,7 @@ fn mr09_reports_leave_two_mixtures_and_shower_unchanged() {
         let mut x = Exchange::default();
         let mut history = vec![];
         let mut index = 0;
-        for step in &water.history.steps {
+        for step in water.history.steps.iter() {
             let first = index;
             if index < incoming.len() && incoming[index].at_s == step.start {
                 p.accept(&incoming[index], &mut top).unwrap();
@@ -258,7 +258,7 @@ fn mr09_reports_leave_two_mixtures_and_shower_unchanged() {
                 .sediment
                 .advance(
                     &p,
-                    step,
+                    &step,
                     (2, 60),
                     (0.15, top),
                     &incoming[first..index],
@@ -529,7 +529,7 @@ fn return_pulse_erodes_only_after_receiver_contact() {
         let mut crossing = crossing(HOUR, [0.; 5]);
         crossing.duration = HOUR;
         crossing.load = Load::default();
-        for step in &day.history.steps {
+        for step in day.history.steps.iter() {
             assert!(step.start >= HOUR);
             let due = if step.start == HOUR {
                 std::slice::from_ref(&crossing)
@@ -539,7 +539,7 @@ fn return_pulse_erodes_only_after_receiver_contact() {
             let (b, _) = state
                 .advance(
                     &p,
-                    step,
+                    &step,
                     (2, 60),
                     (0.15, 0.15),
                     due,

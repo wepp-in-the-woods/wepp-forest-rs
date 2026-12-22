@@ -78,13 +78,78 @@ impl Workspace {
     }
 }
 
-pub(super) struct Step {
-    pub mixing: Option<Box<[Mixing]>>,
+/// Borrowed view of one accepted advance, shared by all consumers.
+#[derive(Clone, Copy)]
+pub(super) struct Step<'a> {
+    pub mixing: Option<&'a [Mixing]>,
     pub start: f64,
     pub end: f64,
     pub dt: f64,
     pub rain_rate: f64,
-    pub strips: Box<[Strip]>,
+    pub strips: &'a [Strip],
+}
+
+struct Interval {
+    start: f64,
+    end: f64,
+    dt: f64,
+    rain_rate: f64,
+}
+
+/// A single mesh and mixing policy apply for the whole OFE day.
+/// Store each strip field in step order without per-step allocations.
+#[derive(Default)]
+pub(super) struct Steps {
+    cells: usize,
+    intervals: Vec<Interval>,
+    strips: Vec<Strip>,
+    mixing: Vec<Mixing>,
+}
+
+impl Steps {
+    pub fn push(&mut self, step: Step<'_>) {
+        debug_assert!(self.intervals.is_empty() || self.cells == step.strips.len());
+        debug_assert!(self.intervals.is_empty() || self.mixing.is_empty() == step.mixing.is_none());
+        self.cells = step.strips.len();
+        self.intervals.push(Interval {
+            start: step.start,
+            end: step.end,
+            dt: step.dt,
+            rain_rate: step.rain_rate,
+        });
+        self.strips.extend_from_slice(step.strips);
+        if let Some(rows) = step.mixing {
+            debug_assert_eq!(rows.len(), self.cells);
+            self.mixing.extend_from_slice(rows);
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.intervals.len()
+    }
+
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = Step<'_>> + DoubleEndedIterator {
+        self.intervals.iter().enumerate().map(|(i, t)| {
+            let range = i * self.cells..(i + 1) * self.cells;
+            Step {
+                start: t.start,
+                end: t.end,
+                dt: t.dt,
+                rain_rate: t.rain_rate,
+                strips: &self.strips[range.clone()],
+                mixing: (!self.mixing.is_empty()).then(|| &self.mixing[range]),
+            }
+        })
+    }
+
+    #[cfg(test)]
+    pub fn prefix(&self, len: usize) -> Self {
+        let mut prefix = Self::default();
+        for s in self.iter().take(len) {
+            prefix.push(s);
+        }
+        prefix
+    }
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -96,7 +161,7 @@ pub(super) struct Balance {
     pub runoff: f64,
 }
 
-impl Step {
+impl Step<'_> {
     pub fn outlet_depth(&self) -> f64 {
         self.strips.last().unwrap().out / self.strips.len() as f64
     }

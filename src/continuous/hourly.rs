@@ -27,7 +27,7 @@ pub(super) struct History {
     // Water closure counts every accepted step, including those where
     // no mineral, dissolved or reporting state could change.
     pub water_steps: usize,
-    pub steps: Vec<Step>,
+    pub steps: super::wave::Steps,
     pub area_m2: f64,
     pub furrow: Vec<super::furrow::Interval>,
     pub spatial_furrow: bool,
@@ -252,8 +252,8 @@ impl Timed {
                                     end: at_s,
                                     dt: step,
                                     rain_rate: water / dt,
-                                    strips: strips.into(),
-                                    mixing: mixing.map(Into::into),
+                                    strips,
+                                    mixing,
                                 });
                             },
                         );
@@ -1097,14 +1097,17 @@ mod tests {
             let full = &a.history.steps;
             let sparse = &b.history.steps;
             assert_eq!(full.len(), a.history.water_steps);
-            assert_eq!(full[0].start, sparse[0].start);
+            assert_eq!(
+                full.iter().next().unwrap().start,
+                sparse.iter().next().unwrap().start
+            );
             assert!(
                 sparse
                     .iter()
                     .any(|s| s.start == HOUR && s.strips[0].mobile == 0.)
             );
             assert!(sparse.iter().any(|s| s.start == 4500.));
-            for s in full {
+            for s in full.iter() {
                 if s.strips[0].mobile > 0.
                     || s.mixing
                         .as_ref()
