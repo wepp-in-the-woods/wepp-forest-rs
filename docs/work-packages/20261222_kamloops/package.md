@@ -1,5 +1,9 @@
 # Kamloops distributed watershed
 
+The figures below predate the [interrill correction](../20261222_interrill/package.md).
+The corrected distributed replay yielded 0.0094 kg from the hillslopes
+and 5,585.38 kg at the watershed outlet.
+
 **Passed · 22 December 2026.** The opt-in 2 m model ran the intact
 478.10 ha Kamloops watershed for all 366 days of 2060. The 53 hillslopes,
 21 reaches and 10 junctions completed with the existing WEPP erosion
@@ -63,8 +67,9 @@ outlet. Channel erosion supplied the remaining 5,585.37 kg.
 ## Next action
 
 Check nonzero lateral sediment delivery on the [existing confluence](../20261222_confluence/package.md).
-Move the 1143 and 925 passes from head positions to side positions in
-a controlled copy. Keep all other inputs fixed. Check transfer of each
+Regenerate the 1143 and 925 passes with the corrected model. Replay
+the head positions first, then move the same passes to side positions
+in a controlled copy. Keep all other inputs fixed. Check transfer of each
 class, attribution and storage through the junction and midnight.
 Kamloops supplied only slow water from the sides. Keep optimization,
 A06, the wider archive, H2637 and P181 deferred.

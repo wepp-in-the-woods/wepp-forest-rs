@@ -1,5 +1,9 @@
 # Why Kamloops hill 45 reports 167 kg of detachment
 
+**Historical result.** The [subsequent correction](../20261222_interrill/package.md)
+identified the runoff input defect and reduced calculated detachment
+to 0.877 kg. The original evidence below remains pinned to the old model.
+
 **Bounded response · 22 December 2026.** The large detachment and deposition
 totals persisted under refinement. Two things explain the apparent jump.
 The models feed different water and rainfall rates into the same WEPP
