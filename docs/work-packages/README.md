@@ -5,7 +5,8 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Measured | [Exact reuse between strips](20261222_reuse/package.md) | Measure ponded infiltration on deck 1. |
+| Trial verified | [Repeated ponded infiltration solves](20261222_ponding/package.md) | Integrate within-step reuse and check the full performance series. |
+| Measured | [Exact reuse between strips](20261222_reuse/package.md) | [See the deck 1 trial.](20261222_ponding/package.md) |
 | Verified | [Strip shear and shared Yalin terms](20261222_shear/package.md) | [See the repeated-input comparison.](20261222_reuse/package.md) |
 | Profile complete | [Stage 2A.4 performance baseline](20261222_profile/package.md) | [See the first optimization.](20261222_shear/package.md) |
 | Reference verified | [Eight corrected hillslope controls](20261222_controls/package.md) | [Use the paired timings and profiles.](20261222_profile/package.md) |

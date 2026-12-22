@@ -6,7 +6,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · 2A.4 | Measure [ponded infiltration on deck 1](docs/work-packages/20261222_reuse/package.md#next-action) at 2 m. | Identify which solves determine intake and how much work they require. |
+| Now · 2A.4 | Integrate [exact reuse of ponded depth](docs/work-packages/20261222_ponding/package.md#next-action) within each wave step. | Verify distinct inputs, unchanged products and budgets, and runtime across decks. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
 | Next | Measure chemistry on both P11 decks and reassess the development score. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |
 | Held | Reserve A06, the archive, H2637 and P181 for separate authorization. | A frozen candidate passes the bounded gates. |

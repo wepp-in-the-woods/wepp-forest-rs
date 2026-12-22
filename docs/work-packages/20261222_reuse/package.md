@@ -83,11 +83,6 @@ detachment, deposition, export or class balance was observed.
 
 ## Next action
 
-Measure the [ponded depth solve](../../../src/infiltration.rs#L37-L70)
-on deck 1. It accounted for [48% of sampled cycles](../20261222_profile/package.md#where-the-cycles-went)
-in the original profile. Count repeated inputs, bracket expansions
-and bisections, then check how often available water limits intake.
-Preserve the Green–Ampt relationship and the accepted front and water
-states. Check exact products and budgets before considering a change.
-Keep P11 chemistry separate. A06, the archive, H2637 and P181 remain
-on hold.
+Use the [deck 1 ponded infiltration results](../20261222_ponding/package.md)
+for the next optimization. Keep P11 chemistry separate. A06, the
+archive, H2637 and P181 remain on hold.
