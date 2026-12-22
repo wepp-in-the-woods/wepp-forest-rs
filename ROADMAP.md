@@ -6,9 +6,9 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · 2A.4 | Profile the [corrected 2 m model](docs/work-packages/20261222_controls/package.md#next-action) on 485 and 1143 and measure serial costs against native Forest. | Identify the dominant costs and record paired timings for the development and challenge decks separately. |
+| Now · 2A.4 | Test [one shear evaluation per flowing strip](docs/work-packages/20261222_profile/package.md#next-action) at 2 m. | Width and shear agree, all 92 reference files and independent budgets match, and paired timings show the effect on 485 and 1143. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
-| After profiling | Optimize the measured bottlenecks at the same resolution. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |
+| Next | Reassess Yalin, ponded infiltration and P11 costs after the shear experiment. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |
 | Held | Reserve A06, the archive, H2637 and P181 for separate authorization. | A frozen candidate passes the bounded gates. |
 
 ## Board rules

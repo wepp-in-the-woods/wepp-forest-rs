@@ -99,9 +99,9 @@ Concurrent replays provide correctness evidence only.
 
 ## Next action
 
-Profile the corrected model before changing it. Decks 485 and 1143
-accounted for 10,965,077 of 14,878,620 hydraulic steps. Use both to
-locate costs and keep the [original workload groups](../20261221_hydrology_architecture/cases.csv)
+Use the [Stage 2A.4 profile](../20261222_profile/package.md) for the
+first optimization. Decks 485 and 1143 accounted for 10,965,077 of
+14,878,620 hydraulic steps. Keep the [original workload groups](../20261221_hydrology_architecture/cases.csv)
 separate for [serial timing](../../requirements/distributed-hydrology-performance.md#runtime).
 Preserve these consumer bytes, budgets, WEPP equations and clock. Keep A06,
 the archive, H2637 and P181 on hold.

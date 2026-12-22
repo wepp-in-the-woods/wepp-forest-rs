@@ -5,7 +5,8 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Reference verified | [Eight corrected hillslope controls](20261222_controls/package.md) | Profile 485 and 1143 and measure serial costs against native Forest. |
+| Profile complete | [Stage 2A.4 performance baseline](20261222_profile/package.md) | Test one shear evaluation per flowing strip. |
+| Reference verified | [Eight corrected hillslope controls](20261222_controls/package.md) | [Use the paired timings and profiles.](20261222_profile/package.md) |
 | Verified after fix | [Outlet time refinement](20261222_outlet_clock/package.md) | [Use the refreshed controls.](20261222_controls/package.md) |
 | Three layouts passed | [Head and side inflows](20261222_side_inflows/package.md) | [See the corrected outlet comparison.](20261222_outlet_clock/package.md) |
 | Corrected | [Distributed interrill runoff and melt](20261222_interrill/package.md) | [See the regenerated passes.](20261222_side_inflows/package.md) |
