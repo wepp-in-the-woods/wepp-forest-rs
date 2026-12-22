@@ -29,7 +29,21 @@ CLASS = (
     KEY + " ofe day " + " ".join(f"{item}{k}_kg" for item in ITEMS for k in range(1, 6))
 )
 LABELS = ["dry_clear", "dry_load", "dry_return", "direct", "return"]
-MODES = ["base", "pulse", "half", "rect", "double", "d3", "d6", "d12", "d24"]
+BOX = {
+    "pulse": 0,
+    "sixteenth": 1 / 16,
+    "eighth": 1 / 8,
+    "quarter": 1 / 4,
+    "half": 1 / 2,
+    "rect": 1,
+    "double": 2,
+}
+DONORS = {
+    prefix + str(n): prefix + str(n // 2)
+    for prefix in ("d", "fast")
+    for n in (3, 6, 12, 24)
+}
+MODES = ["base", *BOX, *DONORS]
 
 
 def read(folder):
@@ -119,12 +133,19 @@ def audit(data):
         for hz in (32, 64)
     }
     expected.update((label, "midnight", 20, 64) for label in ("dry_load", "dry_return"))
+    tail = ("pulse", "rect", "eighth")
+    expected.update(
+        ("tail", mode, n, hz)
+        for mode in tail
+        for n in (20, 40, 80, 160)
+        for hz in (32, 64)
+    )
     assert set(rows) == expected and len(rows) == len(data["TRIAL"])
     assert set(classes) <= expected
     for k, r in rows.items():
         label, mode, n, hz = k
         c = controls[714 if label == "return" else 1328]
-        ref = rows[label, "base", c["n"], hz]
+        ref = rows[label, "pulse" if label == "tail" else "base", c["n"], hz]
         b = controls[714 if "return" in label else 1328]
         assert r["steps"] == ref["steps"] and r["rain_m3"] == ref["rain_m3"]
         budget(r["initial_m3"], ref["initial_m3"])
@@ -138,12 +159,11 @@ def audit(data):
             r["initial_m3"] + r["accepted_m3"] + r["rain_m3"],
             r["toe_m3"] + r["soil_m3"] + r["closing_m3"],
         )
-        if mode == "pulse" and label.startswith("dry"):
+        if mode == "pulse" and (label.startswith("dry") or label == "tail"):
             h = supplied * n / c["area_m2"]
             q = c["alpha"] * c["area_m2"] / c["length_m"] * h**1.5
-            # Plane alpha and length are logged with f32 Display.
             assert math.isclose(h, r["h_m"], rel_tol=4 * sys.float_info.epsilon)
-            assert math.isclose(q, r["q_m3_s"], rel_tol=4 * 2**-23)
+            assert math.isclose(q, r["q_m3_s"], rel_tol=16 * sys.float_info.epsilon)
         seen = set()
         error = 0.0
         for row in classes[k]:
@@ -167,7 +187,7 @@ def audit(data):
                     )
                 if generated:
                     assert src[0] == (3 if label == "return" else 2)
-                    assert src[1] == c["day"] or (mode == "midnight" and src[1] == 1329)
+                    assert src[1] == c["day"] + int(mode == "midnight")
                 error = max(
                     error,
                     budget(incoming, accepted + pending),
@@ -185,23 +205,83 @@ def audit(data):
             budget(
                 r["incoming_kg"],
                 c["incoming_kg"]
-                if label in ("dry_load", "direct") and mode != "base"
+                if label in ("dry_load", "direct", "tail") and mode != "base"
                 else 0.0,
             )
+        if mode not in DONORS:
+            assert r["donor_m3"] == r["due_m3"] == r["pending_kg"] == 0.0
+        else:
+            assert r["donor_m3"] > 0 and r["due_m3"] > 0
+        if label in ("direct", "return"):
+            for item in ("initial", "incoming"):
+                comparison = (label, mode, c["n"], hz)
+                for i in range(1, 6):
+                    col = f"{item}{i}_kg"
+                    base = {
+                        (x["ofe"], x["day"]): x[col]
+                        for x in classes[comparison]
+                        if x[col]
+                    }
+                    here = {(x["ofe"], x["day"]): x[col] for x in classes[k] if x[col]}
+                    assert base.keys() == here.keys()
+                    for origin, value in base.items():
+                        budget(value, here[origin])
         assert (r["above_m2_s"] > 0) == (r["peak_Pa"] > r["critical_Pa"])
         assert (r["above_s"] > 0) == (r["first_Pa"] > r["critical_Pa"])
         assert r["rill_kg"] == 0 or r["above_m2_s"] > 0
-    assert len(data["DAY"]) == 2
+        if label == "tail":
+            short = rows["dry_load", mode, n, hz]
+            assert (
+                r["toe_m3"] >= short["toe_m3"]
+                and r["exported_kg"] >= short["exported_kg"]
+            )
+        if label == "return":
+            assert r["incoming_kg"] == ref["incoming_kg"] > 0
+    assert sorted(r["fixture"] for r in data["DAY"]) == ["dry_load", "dry_return"]
     for day in data["DAY"]:
         label = day["fixture"]
         a = rows[label, "midnight", 20, 64]
-        b = rows[label, "rect", 20, 64]
+        b = rows[label, "eighth", 20, 64]
         for field in a.keys() - {"mode", "class_error"}:
             budget(a[field], b[field])
         assert day["due_m3"] > 0 and day["future_m3"] == a["volume_m3"] / 2
         budget(day["accepted_m3"] + day["due_m3"], day["future_m3"])
         budget(day["accepted_kg"] + day["transit_kg"], day["incoming_kg"])
+        budget(day["incoming_kg"], a["incoming_kg"])
+        budget(
+            day["accepted_kg"], a["incoming_kg"] * day["accepted_m3"] / a["volume_m3"]
+        )
     return rows
+
+
+def recession(rows, anchor):
+    # For a rectangular supply ending at T, the rarefaction reaches
+    # the shock at 3T. After the shock passes the toe, the fan alone
+    # determines remaining water. Include the impulse limit T = 0.
+    c = next(r for r in anchor if r["day"] == 1328)
+    for (label, mode, n, hz), r in sorted(rows.items()):
+        if label != "tail":
+            continue
+        duration = c["slot_s"] * BOX[mode]
+        coeff = 4 * c["area_m2"] * c["length_m"] ** 2 / (27 * c["alpha"] ** 2)
+        fan_time = math.sqrt(coeff / r["volume_m3"])
+        assert fan_time >= 2 * duration and duration + fan_time < 600
+        exact = coeff / (600 - duration) ** 2
+        yield {
+            "mode": mode,
+            "n": n,
+            "hz": hz,
+            "duration_s": duration,
+            "front_s": duration + fan_time,
+            "exact_storage_m3": exact,
+            "closing_m3": r["closing_m3"],
+            "error_m3": r["closing_m3"] - exact,
+            "toe_m3": r["toe_m3"],
+            "detached_kg": r["generated_kg"],
+            "deposited_kg": r["deposited_kg"],
+            "exported_kg": r["exported_kg"],
+            "mobile_kg": r["closing_kg"],
+        }
 
 
 def differences(rows):
@@ -213,7 +293,7 @@ def differences(rows):
             ("clock", (label, mode, n, hz // 2)),
             (
                 "donor",
-                (label, {"d6": "d3", "d12": "d6", "d24": "d12"}.get(mode), n, hz),
+                (label, DONORS.get(mode), n, hz),
             ),
         ]:
             if prev not in rows:
@@ -249,6 +329,7 @@ def main(folder, dest):
     for tag in ("ANCHOR", "DAY", "TRIAL", "CLASS"):
         write(dest, tag.lower(), sorted(data[tag], key=lambda r: tuple(r.values())))
     write(dest, "changes", diff)
+    write(dest, "recession", list(recession(rows, data["ANCHOR"])))
     print(len(rows), "cases,", len(data["CLASS"]), "source rows,", len(diff), "pairs")
     for k in ("link_error", "water_error", "class_error"):
         print(k, max(r[k] for r in rows.values()))

@@ -33,12 +33,12 @@ struct Donor {
     volume: f64,
 }
 impl Donor {
-    fn new(mut plane: Plane, n: usize, width: f64, volume: f64) -> Self {
+    fn new(mut plane: Plane, n: usize, width: f64, volume: f64, duration: f64) -> Self {
         plane.ks = 0.;
         plane.depression = 0.;
         plane.percolation = 0.;
         let alpha = f64::from(plane.alpha);
-        let depth = (volume / DURATION / width / alpha).powf(2. / 3.);
+        let depth = (volume / duration / width / alpha).powf(2. / 3.);
         plane.length = (volume / width / depth) as f32;
         let area = width * f64::from(plane.length);
         let mut wave = Wave::new(n);
@@ -125,7 +125,7 @@ pub(super) fn run(
             let a=surface.cells[0];
             let q=strips[0].out*(p.area/n as f64)/dt;
             eprintln!("ANCHOR {} {start} {dt} {n} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}",
-                source.1,p.area,plane.length,plane.alpha,plane.ks,plane.depression,a.front_m,a.retained_m,a.mobile_m,room[0],
+                source.1,p.area,f64::from(plane.length),f64::from(plane.alpha),plane.ks,plane.depression,a.front_m,a.retained_m,a.mobile_m,room[0],
                 widths.0,widths.1,p.slopes[0],p.critical,rate,packet.volume,packet.duration,total(packet.load.classes()),
                 packets[..packets.len()-1].iter().map(|a|a.volume).sum::<f64>(),strips[0].mobile,q,b.first,total(b.rill),total(b.interrill));
         }
@@ -164,7 +164,7 @@ pub(super) fn run(
                             local.depression = 0.;
                             local.percolation = 0.;
                             space.fill(0.);
-                            rain = vec![(WINDOW, 0., true)];
+                            rain = vec![(10. * WINDOW, 0., true)];
                             background = &[];
                         } else {
                             wave.cells = expand(&surface.cells, factor);
@@ -190,12 +190,32 @@ pub(super) fn run(
                             hz,
                         };
                         for mode in [
-                            "base", "pulse", "half", "rect", "double", "d3", "d6", "d12", "d24",
+                            "base",
+                            "pulse",
+                            "sixteenth",
+                            "eighth",
+                            "quarter",
+                            "half",
+                            "rect",
+                            "double",
+                            "d3",
+                            "d6",
+                            "d12",
+                            "d24",
+                            "fast3",
+                            "fast6",
+                            "fast12",
+                            "fast24",
                         ] {
-                            trial.solve(mode);
+                            trial.solve(mode, WINDOW);
+                        }
+                        if *label == "dry_load" {
+                            for mode in ["pulse", "eighth", "rect"] {
+                                trial.solve(mode, 10. * WINDOW);
+                            }
                         }
                         if *bare && factor == 1 && hz == 64 && *label != "dry_clear" {
-                            trial.solve("midnight");
+                            trial.solve("midnight", WINDOW);
                         }
                     }
                 });
@@ -226,7 +246,7 @@ struct Trial<'a> {
 }
 
 impl Trial<'_> {
-    fn solve(&self, mode: &str) {
+    fn solve(&self, mode: &str, window: f64) {
         let p = self.physics;
         let mut wave = self.wave.clone();
         let n = wave.len();
@@ -253,19 +273,24 @@ impl Trial<'_> {
         let a = self.packet;
         let volume = if mode == "base" { 0. } else { a.volume };
         let donor_n = match mode {
-            "d3" => 3,
-            "d6" => 6,
-            "d12" => 12,
-            "d24" => 24,
+            "d3" | "fast3" => 3,
+            "d6" | "fast6" => 6,
+            "d12" | "fast12" => 12,
+            "d24" | "fast24" => 24,
             _ => 0,
         };
-        let mut donor = (donor_n > 0).then(|| Donor::new(self.local, donor_n, p.width, volume));
+
         let duration = match mode {
+            "sixteenth" => DURATION / 16.,
+            "eighth" | "midnight" | "fast3" | "fast6" | "fast12" | "fast24" => DURATION / 8.,
+            "quarter" => DURATION / 4.,
             "half" => DURATION / 2.,
             "double" => 2. * DURATION,
             _ => DURATION,
         };
-        let midnight = DURATION / 2.;
+        let mut donor =
+            (donor_n > 0).then(|| Donor::new(self.local, donor_n, p.width, volume, duration));
+        let midnight = duration / 2.;
         let mut arrivals = self.background.to_vec();
         let background = arrivals.iter().map(|a| a.volume).sum::<f64>();
         if mode == "pulse" {
@@ -274,15 +299,16 @@ impl Trial<'_> {
         for b in &mut arrivals {
             b.at_s = 0.;
         }
-        let key = format!("{} {mode} {n} {}", self.label, self.hz);
+        let label = if window > WINDOW { "tail" } else { self.label };
+        let key = format!("{label} {mode} {n} {}", self.hz);
         let mut accepted = 0.;
         let mut now = 0.;
         let mut tick = 1;
         let mut steps = 0;
         let mut next = 0;
         let mut sent = if mode == "pulse" { volume } else { 0. };
-        let mut pending = 0.;
-        while now < WINDOW {
+
+        while now < window {
             if mode == "midnight" && now == midnight {
                 // Right-edge receipt belongs to the new day. Keep the
                 // original generating OFE and date on both pending portions.
@@ -306,7 +332,14 @@ impl Trial<'_> {
             let (stop, rate, dry) = self.rain[next];
             let edge = tick as f64 / self.hz as f64;
             let mut end = edge.min(stop);
-            for t in [DURATION / 2., DURATION, DURATION * 2.] {
+            for t in [
+                DURATION / 16.,
+                DURATION / 8.,
+                DURATION / 4.,
+                DURATION / 2.,
+                DURATION,
+                DURATION * 2.,
+            ] {
                 if now < t {
                     end = end.min(t);
                 }
@@ -384,9 +417,7 @@ impl Trial<'_> {
             }
             now = end;
         }
-        if let Some(d) = &donor {
-            pending = stored(&d.wave, d.area);
-        }
+        let pending = donor.as_ref().map_or(0., |d| stored(&d.wave, d.area));
         let due = arrivals.iter().map(|b| b.volume).sum::<f64>();
         let mut incoming = Load::default();
         for b in self.background {
@@ -395,7 +426,7 @@ impl Trial<'_> {
         if volume > 0. {
             incoming.mix(&a.load);
         }
-        let mut transit = scaled(a, pending / a.volume, WINDOW).load;
+        let mut transit = scaled(a, pending / a.volume, window).load;
         for b in &arrivals {
             transit.mix(&b.load);
         }
