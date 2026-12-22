@@ -4,8 +4,8 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Active | [Contact and settling](20261222_contact_settling/package.md) | Separate exposure and capacity errors, profile P11 and assess timing evidence. |
-| Selection held | [Hillslope study](20261221_hillslope_study/package.md) | [Separate settling error, measure toe timing and profile P11 active work.](20261221_hillslope_study/decision.md#next-decisions) |
+| Selection held | [Contact and settling](20261222_contact_settling/package.md) | [Test a conservative moving front, retained sediment and P11 work during rain.](20261222_contact_settling/decision.md#next-decisions) |
+| Selection held | [Hillslope study](20261221_hillslope_study/package.md) | [Review contact and P11 results. Seek synchronized toe timing.](20261222_contact_settling/decision.md) |
 | Selection held | [Smooth-wave propagation](20261221_wave_propagation/package.md) | [Review the isolated shock and fan tests.](20261221_hillslope_study/decision.md) |
 | Selection held | [Rectangular admission and propagation](20261221_boundary_admission/package.md) | [Follow the wet and dry comparison](20261221_wave_propagation/decision.md) and seek independent return timing. |
 | Selection held | [Analytical front and return timing](20261221_front_exposure/package.md) | [Separate intake from propagation and obtain independent toe timing.](20261221_front_exposure/decision.md#next-action) |
