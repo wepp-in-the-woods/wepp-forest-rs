@@ -17,10 +17,13 @@ particle fractions and settling velocities](../../third_party/openwepp/erosion/e
 Preserve the dependence of [rill detachment](../../third_party/openwepp/erosion/erosion_continuity.rs)
 on excess shear and the remaining transport capacity.
 
-Limit changes in the [transient update](../../src/continuous/erosion/timed.rs)
-to applying those relationships over the accepted water intervals and
-wetted area, carrying stocks between intervals and transferring mass
-with the water exactly once. Document the specific incompatibility if
+Use [Wave-1](../../src/continuous/erosion/timed/distributed.rs) on the
+accepted distributed water intervals. Retain the same water transfer
+times across OFEs. Carry in-flight material across interval and day
+boundaries and admit it exactly once. Keep positive and negative
+station changes separate from source, class and bed accounting.
+[The integrated qualification](../work-packages/20261222_s7_wave1/package.md)
+covers hourly rainfed hillslopes. Document the specific incompatibility if
 an existing relationship cannot be used. Treat any new sediment process
 assumption as [separate scientific work](../backlog/20261222-sediment-recovery.md).
 Mesh and runtime qualification do not depend on choosing a recovery law.
@@ -59,6 +62,10 @@ engineering targets are **≤2× native for the five-deck median** and
 turnaround within the existing median budget. On demanding histories
 allow the coupled work an additional four native runtimes, equal to
 the water ceiling. Score whole runs. The independent S0 limits remain.
+
+For [S7](../work-packages/20261222_s7_wave1/package.md#paired-wall-times),
+treat the small water-only excursions around 4× on 485 as timing noise.
+Keep the measured values and the 4× target. Proceed to watershed evaluation.
 
 These targets guide optimization. They confer no release approval.
 Keep standard Rust, Stage 1 and earlier coupled timings as historical

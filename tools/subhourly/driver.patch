@@ -61,19 +61,19 @@
          let cells = state.mobile.len();
          let mut p = Physics::new(plane, soil, ini, day, cells).map_err(|e| e.to_string())?;
          if !history.furrow.is_empty() && day.water[0] == 0. {
-@@ -822,6 +824,7 @@
-                 )?;
-                 hour.accumulate(&balance);
+@@ -842,6 +844,7 @@
+                         &mut gross,
+                     )?;
+                     hour.accumulate(&balance);
++                    clock.observe(&step, step.outlet_depth() * p.area, &balance, state, steps.peek().map(|s| s.start))?;
+                     (balance.exported, load)
+                 };
                  let direct = step.outlet_depth() * p.area;
-+                clock.observe(&step, direct, &balance, state, steps.peek().map(|s| s.start))?;
-                 if direct > 0. {
-                     record_departure(
-                         arrivals,
-@@ -903,6 +906,7 @@
+@@ -919,6 +922,7 @@
              // WATBAL saturation return originates at the toe. It has
              // traversed no erodible strip on this OFE. Its first erosive
              // contact is the next OFE after the hour closes.
 +            clock.hourly_direct_m3[h] = volume;
              let returned = history.returns_m3[h];
-             if returned > 0. {
-                 // The toe returns at hour close, in the last receiving bin.
+             if DISTRIBUTED {
+                 stations.interrill = 0.;

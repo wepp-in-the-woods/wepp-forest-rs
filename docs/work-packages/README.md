@@ -5,7 +5,8 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Budgets passed in scratch | [S6 Wave-1 station cost](20261222_s6_station/package.md) | Qualify the candidate in S7 and resolve the timing report before promotion. |
+| Integrated · Opt-in | [S7 Wave-1 qualification](20261222_s7_wave1/package.md) | Compare watershed outlet predictions with observations before recalibration. |
+| Budgets passed in scratch | [S6 Wave-1 station cost](20261222_s6_station/package.md) | [See the integrated results and TOC decision.](20261222_s7_wave1/package.md#timing-report-and-handoff) |
 | Measured in scratch | [S5 coupled Wave-1](20261222_s5_coupled/package.md) | [See the optimization and connected timing results.](20261222_s6_station/package.md) |
 | Verified in scratch | [S4 Wave-1 transfers and storage](20261222_s4_transfers/package.md) | [See coupled consumer checks.](20261222_s5_coupled/package.md#consumer-checks) |
 | Comparison complete | [S3 Wave-1 interval reduction](20261222_s3_reduction/package.md) | [See the timing and supply corrections.](20261222_s4_transfers/package.md) |

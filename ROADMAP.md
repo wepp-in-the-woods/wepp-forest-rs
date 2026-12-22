@@ -1,16 +1,16 @@
 # Campaign roadmap
 
-## Distributed hydrology · Coupled performance and fidelity
+## Distributed hydrology · Watershed evaluation
 
-**Branch** `feature/distributed-hillslope-hydrology` · [2 m baseline](docs/work-packages/20261222_depth/package.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md) · [Decks](docs/work-packages/20261221_hydrology_architecture/cases.csv)
+**Branch** `feature/distributed-hillslope-hydrology` · [S7 qualification](docs/work-packages/20261222_s7_wave1/package.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
 
-**Goal** — Qualify the [S6 Wave-1 candidate](docs/work-packages/20261222_s6_station/package.md#handoff) within the 2× development median and 8× per-history budgets. Preserve S0 water limits of 2× and 4×.
+**Goal** — Evaluate the opt-in distributed model against observed watershed discharge and sediment. Keep the same inputs, parameterizations and channel model in the first comparison.
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Next · S7 | Qualify one coupled implementation on the authorized scope. | Verify stability, conservation, consumer compatibility and fresh release timings against S6. |
-| Before promotion | Resolve mineral-dependent friction in the time-of-concentration report. | Keep the two 1143 dates and the [tributary switch](docs/work-packages/20261222_s6_station/package.md#watershed-timing) as regression cases. |
-| Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
+| Next · S8 | Inventory Blackwood Creek, South Fork Bull Run and Cedar observations. Freeze gauge coverage, scoring windows, metrics and exclusions. | Comparable forcing, evaluation periods, outlet locations, measurement types and observation frequencies are documented. |
+| S8 comparison | Regenerate both sets of passes and route complete histories. Compare volume, peaks, timing, event sediment and missed events before fitting. | Outlet skill and uncertainties are reported separately for each watershed. |
+| Later | Calibrate where warranted and evaluate on independent observations. | Changes address demonstrated deficiencies. Revisit the optional TOC report only if needed. |
 | Held | A06, the archive, H2637 and P181. | Separate authorization is required. |
 
 ## Board rules
