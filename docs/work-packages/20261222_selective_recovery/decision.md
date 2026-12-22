@@ -131,7 +131,9 @@ points between 256 and 512 strips when moving one whole strip per step.
 The sorting contrast survives. The prescribed carrier cannot resolve
 the separate convergence and performance questions on a moving front.
 
-## Next experiment
+## Deferred research
+
+The following proposal belongs to the separate [sediment recovery study](../../backlog/20261222-sediment-recovery.md).
 
 **Test whether total recovery slows as mobile grains disappear.** Hold
 the hydraulics, accessible mass and initial rate fixed. Compare normalized

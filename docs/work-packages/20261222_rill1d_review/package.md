@@ -1,5 +1,8 @@
 # Technical review of RILL1D
 
+**Archived research.** [Sediment recovery](../../backlog/20261222-sediment-recovery.md)
+is a separate scientific question outside the hydrology campaign.
+
 22 December 2026 · Started at c4d661be on the distributed hydrology branch.
 
 Review the user-supplied [Papanicolaou et al. (2010)](https://doi.org/10.1029/2009WR008486)

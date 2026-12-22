@@ -1,5 +1,8 @@
 # Finite release from a tagged surface deposit
 
+**Archived research.** [Sediment recovery](../../backlog/20261222-sediment-recovery.md)
+is a separate scientific question outside the hydrology campaign.
+
 Started 22 December 2026 from 30d2f11e.
 [Review and proposed controls](../20261222_rill1d_review/review.md#8-recommended-next-experiment) ·
 [Previous experiment](../20261222_mineral_fate/decision.md).

@@ -1,7 +1,10 @@
 # Mineral fate during loss and return of mobile water
 
+**Archived research.** [Sediment recovery](../../backlog/20261222-sediment-recovery.md)
+is a separate scientific question outside the hydrology campaign.
+
 Started 22 December 2026 from e67f5147.
-[Previous decision](../20261222_coupled_pulses/decision.md#next-decision) ·
+[Original pulse results](../20261222_coupled_pulses/decision.md) ·
 [Water and forcing](../20261222_coupled_pulses/methods.md).
 Manual scratch experiment only. Leave production and mesh selection unchanged.
 

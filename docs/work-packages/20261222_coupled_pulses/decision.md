@@ -116,16 +116,31 @@ observations distinguish a local spike from an outlet effect.
 
 ## Next decision
 
-Hold the water history fixed and distinguish what happens to suspended
-mineral when water fills depressions or infiltrates. Track sediment
-retained in depressions and stranded on the surface separately by
-origin and class. Compare limiting cases for immobilization and release
-on rewetting with the present update. Start with the two traced
-strips, then repeat the two pulses with and without local erosion.
-Require mass closure, unchanged water, correct behavior with no loss,
-and export and deposition histories stable under time and space
-refinement. Seek measured concentration and retained mass before
-choosing a release rule. Avoid fitting a concentration cap.
+**22 December 2026 · Keep WEPP erosion relationships fixed.** Check the
+[numerical coupling](../../requirements/distributed-hydrology-performance.md#erosion-coupling)
+before attributing a change in deposition to sediment physics.
 
-Keep variable grade, multiple OFEs and adoption pending. Independent
-toe timing and P11 cost remain separate. A06 and held decks stay closed.
+In W06, [water routing](../../../src/continuous/wave.rs) supplies the step
+duration and transferred depth. [State::advance](../../../src/continuous/erosion/timed.rs)
+divides transferred volume by the full step for discharge. It applies
+erosion and settling, exports the outgoing fraction of mobile load once,
+then accepts the upstream strip’s load. Local deposition when mobile
+water vanishes is a W06 convention. Keep it fixed for this comparison.
+
+In the [1641 timing control](../20261222_contact_settling/decision.md#one-representable-change-in-arrival-time),
+moving aligned arrivals one floating-point increment early changed
+40-strip deposition from 10.768 to 255.781 g. Using the known flowing
+duration gave 10.768 g in both cases. This prescribed front isolates a
+timing sensitivity. Routed step volume alone gives neither the duration
+of flow across a face nor the wetted area over time inside a strip.
+
+Use the [synthetic pulse trace](trace.csv) at strips 201 and 256 to check
+the order of entry, storage, export and arrival against the W06 control.
+Keep water transfers fixed. Change integration only where the water
+history supports it. Check time refinement, shear threshold crossings,
+deposition, export and balances by source and class. Where timing remains
+unresolved, report the sensitivity. Keep [recovery and sorting](../../backlog/20261222-sediment-recovery.md)
+outside this decision.
+
+Mesh selection remains held. Retain the [conservation and runtime targets](../../requirements/distributed-hydrology-performance.md).
+Independent toe timing and P11 cost remain open. A06 and held decks stay closed.

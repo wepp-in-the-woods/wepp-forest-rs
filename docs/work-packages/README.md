@@ -1,14 +1,11 @@
 # Rust work packages
 
-See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
+See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts,
+including the [sediment recovery studies](../backlog/20261222-sediment-recovery.md).
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Selection held | [Selective sediment recovery](20261222_selective_recovery/package.md) | [Test the total recovery rate as the deposit changes.](20261222_selective_recovery/decision.md#next-experiment) |
-| Selection held | [Finite sediment release](20261222_finite_release/package.md) | [Review early tagged sorting under reversed feed order.](20261222_selective_recovery/decision.md) |
-| Reviewed · Selection held | [RILL1D technical review](20261222_rill1d_review/package.md) | [Review finite release on continuous and interrupted flows.](20261222_finite_release/decision.md) |
-| Selection held | [Mineral fate on rewetting](20261222_mineral_fate/package.md) | [Review the finite-contact tests.](20261222_finite_release/decision.md) |
-| Selection held | [Two pulses with ponding](20261222_coupled_pulses/package.md) | [Review retention and release on identical water histories.](20261222_mineral_fate/decision.md) |
+| Selection held | [Two pulses with ponding](20261222_coupled_pulses/package.md) | [Check transfer timing with WEPP erosion relationships fixed.](20261222_coupled_pulses/decision.md#next-decision) |
 | Selection held | [Moving front and rewetting](20261222_moving_front/package.md) | [Review the coupled pulse comparison.](20261222_coupled_pulses/decision.md) |
 | Selection held | [Contact and settling](20261222_contact_settling/package.md) | [Review moving-front results](20261222_moving_front/decision.md) and measure P11 work during rain. |
 | Selection held | [Hillslope study](20261221_hillslope_study/package.md) | [Review contact and P11 results. Seek synchronized toe timing.](20261222_contact_settling/decision.md) |

@@ -1,5 +1,8 @@
 # Selective recovery of a finite tagged deposit
 
+**Archived research.** [Sediment recovery](../../backlog/20261222-sediment-recovery.md)
+is a separate scientific question outside the hydrology campaign.
+
 Started 22 December 2026 at 48c7a7ed. [Previous decision](../20261222_finite_release/decision.md#next-experiment).
 Manual scratch experiment. Keep production settings, P11, toe timing,
 A06 and held decks separate.
@@ -53,7 +56,7 @@ Completed 22 December 2026. **Selection held.** Early tagged aggregate
 fractions distinguish all selective rules from bulk recovery across
 the tested combinations. Composition ranges overlap among selective
 rules. Updating normalized shares preserves the total recovery seen
-under bulk release. Test the rate as well as the allocation during
-depletion. No production changes.
+under bulk release. The rate question remains deferred.
+No production changes.
 
 [Decision](decision.md) · [Standalone comparison](sorting.html) · [Methods](methods.md)
