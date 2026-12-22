@@ -1,15 +1,14 @@
 # Campaign roadmap
 
-## Distributed hydrology · Wave-1 storage and transfers
+## Distributed hydrology · Coupled performance and fidelity
 
 **Branch** `feature/distributed-hillslope-hydrology` · [2 m baseline](docs/work-packages/20261222_depth/package.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md) · [Decks](docs/work-packages/20261221_hydrology_architecture/cases.csv)
 
-**Goal** — Verify sediment storage and delivery under the [S3 outlet rule](docs/work-packages/20261222_s3_reduction/package.md#handoff) on [accepted water](docs/work-packages/20261222_s0_water/package.md). Keep water-only limits of ≤2× native for the five-deck median and ≤4× for each of the eight histories. Set coupled requirements after S4.
+**Goal** — Measure the [S4 Wave-1 candidate](docs/work-packages/20261222_s4_transfers/package.md#handoff) with chemistry and all requested products. Keep water-only limits of ≤2× native for the five-deck median and ≤4× for each of the eight histories.
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Next · S4 | Check inter-OFE transfers as intervals change at hour boundaries and midnight. Test a short pulse crossing the hour. Retain both 1143 station checks. | Resolve consequential errors while preserving WEPP relationships, water timing, five-class, source and bed balances, and downstream delivery. |
-| S5 | Measure the complete model against native, including P11 chemistry and reports. | Set new coupled runtime requirements from the measured costs and fidelity. |
+| Next · S5 | Connect one candidate in scratch, verify P11 chemistry, reports and passes, then time full histories against native. | Record complete costs and fidelity, including 485 and 1143. Set coupled runtime requirements. |
 | S6–S7 | Optimize against those requirements, then qualify the coupled model. | Verify performance, stability, conservation and compatibility on the authorized scope. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
 | Held | A06, the archive, H2637 and P181. | Separate authorization is required. |
