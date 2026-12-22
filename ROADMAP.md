@@ -6,7 +6,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Front | [Couple the moving edge to intake and depression storage](docs/work-packages/20261222_moving_front/decision.md#next-decision). | Resolve export before drying, preserve each origin and class, and check spatial refinement. |
+| Front | [Couple the moving edge to intake and depression storage](docs/work-packages/20261222_coupled_pulses/package.md). | Resolve export before drying, preserve each origin and class, and check spatial refinement. |
 | Rewetting | Test a second pulse across connected and disconnected wet areas. | Arrival, transfer and deposition agree with time-resolved controls. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
 | 2A.4 | Measure P11 work during rain and test skipping inactive regions against fixed 32. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |
