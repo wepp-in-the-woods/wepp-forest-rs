@@ -22,7 +22,7 @@ Manual scratch experiment only. Leave production and mesh selection unchanged.
    step ends. Also test complete release on immediate refill within one
    step to expose any dependence on the order of splitting. Transfer only
    material present before accepting the new parcel. No fitted cap or
-   small-water cutoff. These are sensitivity tests, not calibrated laws.
+   small-water cutoff. Treat these rules as sensitivity tests.
 4. Repeat the two pulses with local erosion on and off. Use both
    profiles, no-loss and isolated loss controls, short and long gaps,
    a disconnected wet patch, and independent spatial and temporal
@@ -35,4 +35,11 @@ Manual scratch experiment only. Leave production and mesh selection unchanged.
    Keep the choice of release law open pending independent evidence.
    Leave P11, A06 and held decks separate.
 
-Status in progress.
+## Result
+
+Completed 22 December 2026. **Selection held.** Proportional retention
+eliminated concentrated outlet transfers in these trials. Immediate
+release produced extreme concentrations within the slope. Keep
+retention as a reference and test release over finite contact under
+available transport capacity. [Decision](decision.md) ·
+[Offline comparison](fate.html) · [Reproduction and tables](methods.md).

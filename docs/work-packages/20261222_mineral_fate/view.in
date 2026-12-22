@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where sediment goes as water recedes · W06</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:24px 4vw;max-width:1080px;color:#193346;background:#f6f5ef;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{border-top:4px solid;padding-top:14px}
+small,footer{font-size:13px;color:#4d6471}
+h1,h2,p{margin:6px 0 12px}
+h1{font:clamp(28px,5vw,44px)/1.22 Georgia,serif}
+h2{font-size:20px}
+nav,#controls{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0}
+button,select{font:inherit;border:1px solid #809498;border-radius:5px;background:white;padding:7px 11px;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#193346;color:white}
+label{font-size:14px;margin-right:10px}
+select{margin-left:7px}
+main{padding:18px 3%;border:1px solid #d4dcda;border-radius:9px;background:#fff}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap;margin:7px 0 15px}
+th,td{text-align:right;padding:6px 9px;font-size:14px;border-bottom:1px solid #e0e6e4}
+th{text-align:right;font-weight:600;background:#eef3f2}
+th:first-child,td:first-child{text-align:left}
+tr:hover td{background:#f9f7ed}
+.line{display:grid;grid-template-columns:minmax(98px,1fr) 3fr minmax(76px,1fr);align-items:center;gap:8px;font-size:14px;margin:5px 0}
+.line strong{text-align:right}
+.track{display:flex;height:14px;background:#f2f4f3}
+i{display:inline-block;background:#087673}
+i.alt{background:#c35a20}
+.key{font-size:14px;margin:14px 0}
+.key i{width:13px;height:12px;margin:0 4px 0 9px}
+.note{padding:12px 15px;background:#edf7f4;border-left:4px solid #087673;margin-top:16px}
+footer{margin-top:14px}
+@media(max-width:560px){body{padding:12px}button{font-size:14px}main{padding:12px}th,td{padding:5px}select{padding:5px}}
+.mini{min-width:140px;width:43%}.mini i{height:6px;display:block;margin:2px 0}.eq{background:#f3f6f7}.cards{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.cards div{flex:1 1 130px;padding:11px;background:#edf5f3;border-radius:6px}.cards strong{display:block;font-size:19px}.mini{background:linear-gradient(to right,#eef1f2 1px,transparent 1px);background-size:25% 100%}caption{text-align:left;font-size:14px;color:#456477;margin:7px 0}
+.bars{height:20px;display:flex;background:#f1f4f3} .line{grid-template-columns:minmax(95px,1.2fr) 4fr minmax(64px,1fr)} select{max-width:100%;margin:4px 0;display:block} label{min-width:0;max-width:100%} svg{display:block;width:100%;min-width:485px} h2{margin-top:14px} main>h2:first-child{margin-top:0}.key i{margin-left:0}.key span{margin-right:15px;white-space:nowrap} .line span{line-height:1.2} .plot{overflow:auto}
+</style>
+<header><small>WEPP FOREST &nbsp; / &nbsp; HILLSLOPE STUDY &nbsp; / &nbsp; 22 DEC 2026</small>
+<h1>Where sediment goes as water recedes</h1>
+<nav aria-label="Experiment"></nav></header>
+<div id="controls"></div>
+<main id="result" aria-live="polite"></main>
+<footer>W06 · 71619520 · Controlled tests on two synthetic planes · Mesh selection held · Tables scroll sideways on narrow screens. All plotted data are embedded.</footer>
+<script>
+const [rules,options,planes,local,diffs]=/*DATA*/;
+const el=id=>document.getElementById(id), value=id=>el(id).value;
+const fmt=(x,d=3)=>Math.abs(x)>1e4||Math.abs(x)>0&&Math.abs(x)<0.5*10**-d?x.toExponential(2):x.toFixed(d);
+function select(id,title,options){
+ return '<label>'+title+'<select id="'+id+'">'+options.map(k=>'<option value="'+k[0]+'">'+k[1]+'</option>').join('')+'</select></label>'
+}
+function nums(id,title,n){return select(id,title,n.map(x=>[x,x]))}
+function table(columns,rows){
+ return '<div class="scroll"><table><thead><tr>'+columns.map(c=>'<th scope="col">'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+}
+const names=['Passive','Retain','Held only','Full rewet','Immediate'];
+const menu=select('scenario','Plane · soil room · sequence · grid · nominal Courant number',options);
+const erosion=select('erosion','Local erosion',[['on','On'],['off','Off']]);
+const method=select('rule','Rule', [1,0,2,3,4].map(i=>[rules[i],names[i]]));
+const selected=()=>planes[value('scenario')][value('erosion')];
+const note=t=>'<p class="note">'+t+'</p>';
+const card=(t,x)=>'<div>'+t+'<strong>'+x+'</strong></div>';
+const colors=['#087673','#b04a23','#4166a0','#d6a951','#707d83'];
+const captions=['Exported','Settled','Held','Stranded','Mobile'];
+const legend=n=>'<div class="key">'+captions.slice(0,n).map((s,i)=>'<span><i style="background:'+colors[i]+'"></i>'+s+'</span>').join('')+'</div>';
+const explain='<small>Passive keeps sediment mobile during water loss until settling or exhaustion. Retain partitions it with the water and leaves it in storage or on the surface. Held only releases captured sediment on restart. Full rewet also releases stranded sediment. Immediate includes depletion and refill within one step.</small>';
+function summary(){
+ const d=selected(),p=d.Passive,r=d.Retain;
+ const gap=Math.max(...rules.slice(2).map(k=>d[k].delta));
+ const maximum=Math.max(...rules.map(k=>d[k].input_kg+d[k].det_kg));
+ return '<h2>Same water, five sediment rules</h2><div class="cards">'+card('Water out',fmt(p.water_m3*1000)+' L')+card('Passive export',fmt(p.out_kg)+' kg')+card('Retain export',fmt(r.out_kg)+' kg')+card('Retain peak ratio',fmt(r.peak_ratio,4))+'</div>'+
+ '<h2>Where the sediment ends up</h2>'+legend(5)+rules.map((k,i)=>{
+ const a=d[k];return '<div class="line"><span>'+names[i]+'</span><div class="bars">'+[a.out_kg,a.dep_kg,a.held_kg,a.stranded_kg,a.mobile_kg].map((x,j)=>'<i title="'+captions[j]+' '+fmt(x)+' kg" style="background:'+colors[j]+';width:'+x*100/maximum+'%"></i>').join('')+'</div><strong>'+fmt(a.input_kg+a.det_kg,2)+' kg</strong></div>'
+ }).join('')+'<small>Each total includes incoming sediment and local detachment. All bars use the same scale.</small>'+
+ table(['Rule','Out (kg)','Settled (kg)','Held (kg)','Stranded (kg)','Mobile (kg)'],rules.map((k,i)=>{
+ const a=d[k];return [names[i],...[a.out_kg,a.dep_kg,a.held_kg,a.stranded_kg,a.mobile_kg].map(x=>fmt(x))]
+ }))+explain+note((gap===0?'All four partition rules give the same cumulative outlet history.':'The largest change in cumulative export from releasing retained material is '+fmt(gap,5)+' kg.')+' The peak ratio compares particle volume to water volume inside the slope. Open Release to inspect the water present at each peak.')+
+ '<p><small>Each pulse lasts two transit times. Short and patch cases have a half-transit gap, late cases eight. The patch begins with clear water over the third quarter. Limited room and storage each equal half the plateau depth.</small></p>'
+}
+function release(){
+ const d=selected();
+ return '<h2>What does the outlet miss?</h2><p>Ratio R is estimated particle volume divided by water volume. A value above one challenges dilute transport. The calculation never caps a load.</p>'+
+ table(['Rule','Released (kg)','Peak R inside','Peak R out','Out at R > 1 (kg)','Max gap (kg)'],rules.map((k,i)=>{
+ const a=d[k];return [names[i],fmt(a.release_held_kg+a.release_stranded_kg),fmt(a.peak_ratio),fmt(a.peak_exit),fmt(a.dense_kg),fmt(a.delta??0,5)]
+ }))+'<small>Released mass is gross and can count a particle repeatedly. The gap compares cumulative export with Retain at every step.</small>'+
+ '<h2>At the highest internal ratio</h2>'+table(['Rule','Strip','Time (s)','Water (mL)','Released (g)','Mobile (g)','Opening'],rules.map((k,i)=>{
+ const p=d[k].peak;return [names[i],p.peak_strip,fmt(p.peak_s),fmt(p.water_m3*1e6),fmt(p.release_kg*1000),fmt(p.stock_kg*1000),p.dry?'No flow':p.empty?'Emptied':'Flowing']
+ }))+explain+note('Each row identifies its own peak. A strip can drain and refill during one update. The Immediate rule then places old sediment into whatever water remains, even a trace.')
+}
+function origins(){
+ const a=selected()[value('rule')],rows=a.history;
+ const max=Math.max(...rows.flatMap(r=>r.slice(1)));
+ const time=a.end_s;
+ const x=t=>55+620*t/time,y=m=>201-177*m/max;
+ const graph='<div class="plot"><svg role="img" aria-label="Sediment in kilograms over elapsed time in seconds" viewBox="0 0 706 240">'+
+ [0,.25,.5,.75,1].map(f=>'<path d="M55 '+y(max*f)+'H675" stroke="#d4dcda"/><text text-anchor="end" x="50" y="'+(y(max*f)+4)+'">'+fmt(max*f,1)+'</text><text x="'+x(time*f)+'" y="224" text-anchor="middle">'+Math.round(time*f)+' s</text>').join('')+
+ colors.slice(0,4).map((c,i)=>'<polyline points="'+rows.map(r=>x(r[0])+','+y(r[i+1])).join(' ')+'" fill="none" stroke="'+c+'" stroke-width="2.5"/>').join('')+'</svg></div>';
+ return '<h2>Fate by source (kg)</h2>'+table(['Source','In or detached','Out','Settled','Stranded','Held','Mobile'],a.source.map((s,i)=>[['Pulse one','Pulse two','Local'][i],...s.map(x=>fmt(x,4))]))+
+ '<h2>Mass through time (kg)</h2>'+legend(4)+graph+'<small>Snapshots every eighth of a transit. Export and settling accumulate. Held and stranded stocks can decrease. Internal spikes can fall between snapshots.</small>'+
+ note(a.out_kg?'Half the observed mass left by '+fmt(a.p50_s)+' s. '+(a.last_s===time?'Flow of sediment continued to the observation limit.':'The last observed sediment transfer was at '+fmt(a.last_s)+' s.'):'No sediment reached the outlet in the observation window.')
+}
+function strips(){
+ const d=local[value('strip')];
+ return '<h2>Replay a single strip with the original inflow</h2><p>Profile 1641 · 256 strips · Short gap · 100 mm with storage · Local erosion on</p>'+
+ table(['Rule','In (kg)','Out (kg)','Settled (kg)','Stranded (kg)','Peak R inside','Peak R out'],rules.map((k,i)=>{
+ const a=d[k];return [names[i],...[a.input_kg,a.out_kg,a.dep_kg,a.stranded_kg,a.peak_ratio,a.peak_exit].map(x=>fmt(x))]
+ }))+explain+note('Strip 201 contains the original internal peak. Strip 256 is the outlet. Changing the outlet strip alone yields 7.600 kg under Retain. Applying Retain to all 256 strips yields 1.637 kg.')
+}
+function refinement(){
+ const axis=value('axis'),r=diffs.filter(a=>a[0]===axis&&a[1]===value('erosion')&&a[2]===value('rule'));
+ return '<h2>How much does refinement change the result?</h2><p>Profile 1641 · Short gap · 100 mm with storage. Each row compares cumulative sediment histories at all transfer times.</p>'+
+ table(['Strips','Courant number','Max export gap (kg)','Final change (kg)','Max settling gap (kg)'],r.map(a=>[a[3]+' → '+a[5],a[4]+' → '+a[6],...[a[7],a[8],a[9]].map(x=>fmt(x,5))]))+
+ note('Gaps are absolute. Final change is export on the finer run minus export on the coarser run. The fixed-clock sweep uses 17,408 steps on every grid.')
+}
+const panes=[
+ ['Overview',menu+erosion,summary],
+ ['Release',menu+erosion,release],
+ ['Sources & timing',menu+erosion+method,origins],
+ ['Isolated strips',nums('strip','Strip',[256,201]),strips],
+ ['Refinement',method+erosion+select('axis','Refine',[['space','Grid at fixed clock'],['time','Clock at fixed grid'],['joint','Grid and clock']]),refinement]
+];
+const nav=panes.map(([title],i)=>{
+ const b=document.createElement('button');b.textContent=title;b.onclick=()=>show(i);document.querySelector('nav').append(b);return b
+});
+const state={};
+function show(i){
+ nav.forEach((b,k)=>b.setAttribute('aria-pressed',i===k));
+ el('controls').innerHTML=panes[i][1];
+ const render=()=>{el('result').innerHTML=panes[i][2]()};
+ for(const s of document.querySelectorAll('select')) if(state[s.id])s.value=state[s.id];
+ el('controls').onchange=e=>{state[e.target.id]=e.target.value;render()};
+ render()
+}
+show(0)
+</script>
+</html>

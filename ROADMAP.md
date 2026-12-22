@@ -2,11 +2,11 @@
 
 ## Distributed hydrology · Mesh selection held
 
-**Branch** `feature/distributed-hillslope-hydrology` · [Study decision](docs/work-packages/20261222_coupled_pulses/decision.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
+**Branch** `feature/distributed-hillslope-hydrology` · [Study decision](docs/work-packages/20261222_mineral_fate/decision.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Sediment | [Separate captured and stranded mineral from mobile suspension](docs/work-packages/20261222_mineral_fate/package.md) at fixed water history. | Resolve loss and release on rewetting with source and class closure through refinement. |
+| Sediment | [Test finite contact and spare transport capacity](docs/work-packages/20261222_mineral_fate/decision.md#refinement-and-the-next-decision) with tagged surface material and clean runon. | Release vanishes with contact or capacity, remains source-limited and survives refinement. |
 | Evidence | Seek measured concentration and retained sediment during successive pulses. | The observations distinguish competing retention and release rules. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
 | 2A.4 | Measure P11 work during rain and test skipping inactive regions against fixed 32. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |

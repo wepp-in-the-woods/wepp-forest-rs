@@ -3,9 +3,9 @@
 See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
-| Active | [Mineral fate on rewetting](20261222_mineral_fate/package.md) | Compare retention and release against identical water and contact histories. |
+| Selection held | [Mineral fate on rewetting](20261222_mineral_fate/package.md) | [Test release over finite contact with spare transport capacity.](20261222_mineral_fate/decision.md#refinement-and-the-next-decision) |
 | --- | --- | --- |
-| Selection held | [Two pulses with ponding](20261222_coupled_pulses/package.md) | [Separate captured and stranded mineral from mobile suspension at fixed water history.](20261222_coupled_pulses/decision.md#next-decision) |
+| Selection held | [Two pulses with ponding](20261222_coupled_pulses/package.md) | [Review retention and release on identical water histories.](20261222_mineral_fate/decision.md) |
 | Selection held | [Moving front and rewetting](20261222_moving_front/package.md) | [Review the coupled pulse comparison.](20261222_coupled_pulses/decision.md) |
 | Selection held | [Contact and settling](20261222_contact_settling/package.md) | [Review moving-front results](20261222_moving_front/decision.md) and measure P11 work during rain. |
 | Selection held | [Hillslope study](20261221_hillslope_study/package.md) | [Review contact and P11 results. Seek synchronized toe timing.](20261222_contact_settling/decision.md) |
