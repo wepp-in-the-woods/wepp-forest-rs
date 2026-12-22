@@ -1,8 +1,8 @@
 # Stage 2A.3 · Spatial convergence and mesh selection
 
 Started 21 December 2026 on `feature/distributed-hillslope-hydrology`
-at eb877094c7fc7b7aa003906edee97cd20aba523e. S01 protocol frozen.
-Next reproduce controls and isolate spatial errors. A06 held.
+at eb877094c7fc7b7aa003906edee97cd20aba523e. S01–S05 measured.
+Next complete the S06 decision. A06 held.
 
 Use [W06](../20261221_conservative_water_state/decision.md) model
 716195208cb3180badb45b9b36b46099d9d30dee. Later changes through handoff
@@ -80,3 +80,12 @@ admission or erroneous receiver area. Same dx and dt gave matching faces
 across every subdivision count from one through forty. Recession error
 decreased with spatial refinement at each dt. Next check how discrete
 packets affect actual shear and class decisions.
+
+### S03–S05 measured
+
+[Reproduction and evidence definitions](methods.md). Ran the full physical
+sweep, profile and fixed on eight histories, plus 14 nested histories.
+Added 27 peak-start traces, including 1641 after the first reduction.
+The profile sampled every segment yet missed exact decisions. Next finish
+S06 verification, record the consequential cases and close the selection
+question. Keep the scratch-only policy out of the shipped executable.
