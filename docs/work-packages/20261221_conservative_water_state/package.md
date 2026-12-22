@@ -101,3 +101,15 @@ snowfall and invariant soil, keeping the other fields equal. Both OFEs
 finish with 13 mm in the pack and 3 mm pending from 16 mm. The updated
 workspace suite passed. All eight unselected histories match parent
 daily CSV, HBP, interchange and requested chemistry bytes.
+
+### W05 qualification complete
+
+[Methods and column definitions](methods.md) · [Manual replay](replay.sh)
+· [Budgets](budgets.csv) · [Clean timings](scores.csv).
+All 24 histories completed. No misses across 11,124 adjacent weeks,
+36 focus windows and 24 unions for each of seven quantities. In the
+[first hour on 485](pair.csv), the earlier kernel reproduced both H02
+stocks and fluxes exactly. Matched percolation error fell from
+−2.18733e−9 m to zero. Starting drainage from the same stock of
+0.23928571184388092 m gave −1.75794e−9 m versus −5.56e−18 m.
+Next record the decision on numerical differences and remaining gates.
