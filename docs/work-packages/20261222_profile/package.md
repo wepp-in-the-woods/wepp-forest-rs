@@ -63,13 +63,13 @@ shows selected groups. [Flat symbols](symbols.csv) give a separate check.
 | 1660 | 2.7% | 2.2% | 5.3% | 1.3% | 32.9% |
 
 - On 485 and 1143, [each flowing strip](../../../src/continuous/erosion/timed.rs#L354-L370)
-  supplies the same gradient for both slopes. The [two-slope routine](../../../third_party/openwepp/erosion/erosion_operands.rs#L809-L858)
+  supplies the same gradient for both slopes. The [original two-slope routine](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/a032083ee32d4d21dc6542c0d97edbf7190d9d19/third_party/openwepp/erosion/erosion_operands.rs#L809-L858)
   first establishes the width, then solves the depth iteration again
   at that width for the end slope. The strip reads only the first shear
   and the width. The compiler retained both calls. The second call's
   cycle share measures work present in this build. Actual speedup needs
   a paired experiment.
-- The [Yalin calculation](../../../third_party/openwepp/erosion/erosion_operands.rs#L538-L591)
+- The [Yalin calculation](../../../third_party/openwepp/erosion/erosion_operands.rs#L510-L565)
   depends on current shear and particle properties. Only terms constant
   across the OFE's steps are candidates for reuse without changing results.
 - The expensive development case is different. On deck 1 the
@@ -79,10 +79,6 @@ shows selected groups. [Flat symbols](symbols.csv) give a separate check.
 
 ## Next action
 
-Test a single shear evaluation for the strip calculation. Preserve the
-first evaluation's width growth, spacing cap, checks and shear floor.
-Keep separate slopes for callers that need them and retain hourly width
-updates. Check fixed and temporary widths against the existing calculation,
-then compare every reference file, independent balances and paired times.
-Keep the WEPP relationships, numerical precision and step selection fixed.
+Use the [single-shear and shared Yalin results](../20261222_shear/package.md)
+to guide the next measurements at the same mesh and clock.
 A06, the archive, H2637 and P181 remain on hold.
