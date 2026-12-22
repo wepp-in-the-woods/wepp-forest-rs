@@ -36,4 +36,13 @@ diagnostic controls in scratch. No new settings, Forest edits or publication.
    optimization to 2A.4. A06 stays held. Exclude archive, H2637, P181,
    solver comparisons and adoption.
 
-**In progress** — W01. Manifest and Forest executable hash match H08.
+### W01 complete
+
+[Ownership and sources](ownership.md). Manifest and native hash matched.
+On the H02 matched build `beda8975`, [baseline.py](baseline.py) reproduced
+every frozen matched value. Year 11/066–072 on 1641 had zero supply,
+−0.00015233571450107286 m³ on 0.4962073672329104 m³ and 168 unchanged
+OFE 2 postings. Identical inputs with wider percolation gave +5.43e−14 m³
+posting error. On 485 the −5.511405147311962 m³ union includes
+−3.13749035 m³ percolation and −2.36031107 m³ subsequent drainage.
+Reject H02's restart from rounded layers. Next carry stocks through both.
