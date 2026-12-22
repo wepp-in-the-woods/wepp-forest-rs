@@ -2,7 +2,7 @@
 //! and QINF's q = alpha h^(3/2). See openWEPP ce22bcd ofe_routing/
 //! kinematic_wave.rs for the celerity constraint. Here each cell, including
 //! the runon boundary, can reinfiltrate under the same Green-Ampt law.
-use crate::event::ponding::{Plane, Ponding};
+use crate::event::ponding::{Flux, Plane, Ponding};
 use crate::infiltration::ponded_depth;
 
 // Adjacent strips often give the Green-Ampt solver identical arguments.
@@ -312,16 +312,44 @@ impl Wave {
                 let start = cell.mobile_m;
                 let local = cell.retained_m + rain * (step / dt);
                 *space += plane.percolation * step;
-                // Water arriving across a strip boundary sustains a
-                // wetting episode even when local rain has stopped.
-                let f = cell.step(
-                    plane,
-                    step,
-                    rain * (step / dt),
-                    dry && incoming == 0.,
-                    *space,
-                    &mut solve,
-                );
+                // With no soil room or moving water, a supply that fits
+                // in storage stays put. The upstream face still arrives
+                // at the end of this step and can sustain the front.
+                if *space == 0. && start == 0. && local <= plane.depression {
+                    cell.retained_m = local;
+                    cell.mobile_m = incoming;
+                    cell.ponded = local > 0. || incoming > 0.;
+                    if dry && !cell.ponded {
+                        cell.front_m = 0.;
+                    }
+                    *strip = Strip::default();
+                    if self.track_runon {
+                        mixing[i] = Mixing::default();
+                    }
+                    incoming = 0.;
+                    continue;
+                }
+                let f = if *space == 0. && local >= plane.depression {
+                    // Full depressions cannot capture moving water.
+                    // Only the local surplus joins the existing flow.
+                    let excess = local - plane.depression;
+                    cell.retained_m = plane.depression;
+                    cell.mobile_m += excess;
+                    Flux {
+                        excess,
+                        ..Default::default()
+                    }
+                } else {
+                    // An arrival sustains the front even after rain stops.
+                    cell.step(
+                        plane,
+                        step,
+                        rain * (step / dt),
+                        dry && incoming == 0.,
+                        *space,
+                        &mut solve,
+                    )
+                };
                 if self.track_runon {
                     let share = |taken: f64, supply: f64| {
                         if supply > 0. {
@@ -411,6 +439,91 @@ mod tests {
             depression: 0.,
             alpha: 1.,
         }
+    }
+
+    #[test]
+    fn saturated_storage_spills_only_above_capacity_and_clears_old_records() {
+        let p = Plane {
+            depression: 0.01,
+            ..plane(2., 1e-6)
+        };
+        let mut work = Workspace::new(vec![0.]);
+        let mut w = Wave::new(1);
+        w.track_runon = true;
+        for rain in [
+            p.depression.next_up(),
+            p.depression,
+            p.depression.next_down(),
+        ] {
+            w.cells[0] = Ponding::default();
+            let b = w.advance_observed(p, 1., rain, false, &mut work, |_, _, _, strips, mix, _| {
+                let spill = (rain - p.depression).max(0.);
+                assert_eq!(strips[0].spill, spill);
+                assert_eq!(strips[0].mobile, spill);
+                assert_eq!(mix.unwrap()[0].spill, spill / rain);
+            });
+            assert_eq!(b.entry, 0.);
+            assert_eq!(w.cells[0].retained_m, rain.min(p.depression));
+        }
+    }
+
+    #[test]
+    fn saturated_moving_water_fills_only_the_remaining_depression() {
+        let p = Plane {
+            depression: 0.125,
+            alpha: 0.,
+            ..plane(3., 1e-6)
+        };
+        let mut wave = Wave::new(3);
+        wave.track_runon = true;
+        let mut work = Workspace::new(vec![0.; 3]);
+        for (cell, retained) in wave.cells.iter_mut().zip([0., 0.0625, 0.125]) {
+            cell.mobile_m = 0.25;
+            cell.retained_m = retained;
+        }
+        let b = wave.advance_observed(
+            p,
+            1.,
+            0.0625,
+            false,
+            &mut work,
+            |_, _, _, strips, mix, _| {
+                let mix = mix.unwrap();
+                assert_eq!(mix[0].capture, 0.25);
+                assert!(mix[1] == Mixing::default());
+                assert_eq!(mix[2].spill, 1. / 3.);
+                assert_eq!(strips[2].spill, 0.0625);
+            },
+        );
+        assert_eq!(b.excess, 0.0625 / 3.);
+        assert_eq!(b.capture, b.excess);
+        for (cell, mobile) in wave.cells.iter().zip([0.1875, 0.25, 0.3125]) {
+            assert_eq!(cell.mobile_m, mobile);
+            assert_eq!(cell.retained_m, p.depression);
+        }
+    }
+
+    #[test]
+    fn saturated_arrival_preserves_front_but_does_not_cross_twice() {
+        let mut w = Wave::new(3);
+        for cell in &mut w.cells {
+            cell.front_m = 0.1;
+        }
+        w.cells[0].mobile_m = 0.25;
+        let mut room = [0.; 3];
+        let b = w.advance(
+            plane(3., 1e-6),
+            1.,
+            0.,
+            true,
+            &mut room,
+            |_, _| unreachable!(),
+        );
+        assert_eq!(b, Balance::default());
+        assert_eq!(w.cells[1].mobile_m, 0.125);
+        assert!(w.cells[1].ponded);
+        assert_eq!(w.cells[1].front_m, 0.1);
+        assert_eq!(w.cells[2], Ponding::default());
     }
 
     #[test]
