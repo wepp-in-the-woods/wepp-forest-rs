@@ -5,7 +5,8 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| One reach passed | [Connected routing at 2 m](20261222_connected_routing/package.md) | Check two tributaries at a confluence, including baseflow and midnight carryover. |
+| Two networks passed | [Distributed tributaries at a confluence](20261222_confluence/package.md) | Verify the intact Kamloops network from hillslope generation through outlet reporting. |
+| One reach passed | [Connected routing at 2 m](20261222_connected_routing/package.md) | [Follow the confluence results.](20261222_confluence/package.md) |
 | Functional · Opt-in | [Distributed hourly hillslopes](20261222_functional_hydrology/package.md) | Continue connected routing checks. Defer optimization. |
 | Bounded check passed | [Time refinement at 2 m](20261222_time_refinement/package.md) | [Keep the original hydraulic step. Carry the timing cases into routing checks.](20261222_time_refinement/decision.md) |
 | Development mesh selected · A06 held | [Stage 2A.3 spatial convergence](20261221_spatial_convergence/package.md) | [Keep the spatial comparisons for qualification.](20261221_spatial_convergence/decision.md#sediment-stability) |

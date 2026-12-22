@@ -51,8 +51,5 @@ field accuracy or predict yields for the original networks.
 
 ## Next action
 
-Check two tributaries joining a downstream reach with the same distributed
-passes. Pair 459 and 485 to cross the groundwater threshold at the junction.
-Use 925 and 1143 for contrasting sediment loads. Check the shared midnight
-endpoint, tributary contributions, held baseflow and one versus multiple
-workers. Keep optimization, A06, the archive, H2637 and P181 deferred.
+[Both confluence checks passed](../20261222_confluence/package.md).
+Next verify side inflows and outlet reporting on an intact network.
