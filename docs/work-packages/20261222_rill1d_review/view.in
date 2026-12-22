@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RILL1D and the fate of sediment between pulses · Technical review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5ef;color:#193346;font:17px/1.66 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;justify-content:space-between;gap:15px;letter-spacing:.14em;background:#193346;color:#fff;font-size:12px;font-weight:600;padding:15px 4vw}
+.wrap{max-width:1230px;margin:0 auto;display:grid;grid-template-columns:210px minmax(0,1fr);gap:4%;padding:36px 3% 10vh}
+nav{position:sticky;top:26px;align-self:start}
+nav a{display:block;text-decoration:none;font-size:14px;padding:8px 0;border-bottom:1px solid #d1dad8;color:#193346}
+nav span{display:inline-block;width:25px;color:#006962;font-weight:600;font-size:12px}
+main{min-width:0}
+h1,h2{font-family:Georgia,serif;font-weight:500;line-height:1.16;margin:0}
+h1{font-size:clamp(34px,4.1vw,59px);letter-spacing:-.02em}
+h1+p{font-size:.89em;color:#006962}
+h1+p+p{font-size:.91em;color:#425f6a}
+h2{font-size:clamp(26px,3vw,37px);border-top:2px solid #16817a;padding-top:24px;margin:44px 0 16px;scroll-margin:18px}
+h3{font-size:1.16em;margin:28px 0 12px}
+main>p,li{max-width:77ch}
+li{margin:.7em 0}
+a{color:#006962;text-underline-offset:3px}
+a:hover,a:focus{color:#9d3d14;text-decoration:underline}
+pre{padding:16px;border-left:4px solid #16817a;background:#e7efed;white-space:pre-wrap}
+code{font-size:.91em;overflow-wrap:anywhere}
+.scroll{overflow:auto;background:#fff;border:1px solid #d9dfdd;border-radius:6px;margin:24px 0}
+table{border-collapse:collapse;width:100%;min-width:660px;text-align:left;font-size:14px;line-height:1.5}
+th,td{padding:10px 12px;border-bottom:1px solid #dde4e3;vertical-align:top}
+th{background:#e1eeea}
+td:first-child{font-weight:600;min-width:86px}
+tr:hover td{background:#f6f9f8}
+figure{margin:24px 0;padding:18px 22px;background:white;border-top:4px solid #193346;border-radius:5px;break-inside:avoid}
+figcaption{font-weight:650;font-size:18px;margin-bottom:12px}
+small{display:block;color:#455f6c;font-size:14px;line-height:1.45;margin-top:12px}
+label{font-weight:500;font-size:15px}
+select{font:inherit;max-width:100%;padding:6px;color:#193346;border:1px solid #799394;border-radius:4px;background:white}
+#plot{overflow:auto}
+svg{width:100%;min-width:510px;display:block}
+.axis{fill:#415d6b;font-size:14px}
+.row{display:grid;grid-template-columns:140px 1fr 84px;gap:8px;align-items:center;font-size:14px;margin:10px 0}
+.row b{text-align:right}
+.track{position:relative;height:18px;background:#f2f5f4}
+.track:after{content:"";position:absolute;left:18%;height:100%;width:1px;background:#193346}
+.track i{position:absolute;top:2px;height:14px}
+#score{color:#006962;font-weight:650}
+@media(max-width:910px){.wrap{display:block;padding-top:16px}nav{position:static;display:flex;overflow:auto;margin-bottom:24px}nav a{white-space:nowrap;margin-right:18px}}
+@media(max-width:560px){body{font-size:16px}.wrap{padding:14px}figure{padding:12px}.row{grid-template-columns:102px 1fr 68px;font-size:12px}header{font-size:10px}ol,ul{padding-left:21px}}
+@media print{body{background:#fff;font:10.8pt/1.4 Georgia,serif}.wrap{display:block;padding:0}nav,header{display:none}h1{font-size:24pt}h2{margin:14pt 0 5pt;font-size:17pt;padding-top:8pt}h2,h3{break-after:avoid}tr,pre{break-inside:avoid}table{min-width:0;font:9pt/1.35 system-ui}td,th{padding:5px}.scroll,#plot{overflow:visible}a{color:inherit}*{print-color-adjust:exact}}
+</style>
+<header><span>WEPP FOREST &nbsp; / &nbsp; RESEARCH</span><span>RILL1D &nbsp; · &nbsp; 2010</span></header>
+<div class="wrap">
+<nav aria-label="Review sections"><!-- NAV --></nav>
+<main><!-- BODY --></main></div>
+<!-- JUMP_VIEW -->
+<figure><figcaption>Test 3 · Independent reconstruction of the hydraulic jump</figcaption>
+<div id="plot" tabindex="0"></div>
+<small>Depth and width in metres on a common vertical scale. The water passes through critical depth at the 250 m throat and jumps at 331.4 m. Curves come from the energy and momentum checks described above.</small></figure>
+<!-- /JUMP_VIEW -->
+<!-- FIELD_VIEW -->
+<figure><figcaption>Table 4 · How much does the choice of soil strength matter?</figcaption>
+<label>Critical shear stress <select id="stress"><option value="closest">Closest value in each case</option><option value="2">2 Pa for all four</option><option value="3">3 Pa for all four</option><option value="4">4 Pa for all four</option></select></label>
+<div id="bars"></div><div aria-live="polite" id="score"></div>
+<small>Each label gives the rill number and inflow in mL/s. Bars show signed outlet rate errors, from −100% on the left to +456% on the right. The vertical line marks zero. Only 2, 3 and 4 Pa occur in all four sweeps.</small>
+</figure>
+<!-- /FIELD_VIEW -->
+<script>
+const field=/*field*/,profile=/*profile*/;
+const el=id=>document.getElementById(id);
+function rates(){
+ const k=el('stress').value,fit=k==='closest';
+ el('bars').innerHTML=field.rows.map(r=>{
+   const x=fit?r.closest_error_pct:r.error_pct[k], left=18+.18*Math.min(0,x);
+   return '<div class="row"><span>'+r.case+' · '+(fit?r.closest_Pa:k)+' Pa</span><div class="track"><i style="left:'+left+'%;width:'+.18*Math.abs(x)+'%;background:'+(x<0?'#087673':'#b04a23')+'"></i></div><b>'+(x>0?'+':'')+x.toFixed(2)+'%</b></div>'
+ }).join('');
+ el('score').textContent='Mean absolute percentage error '+(fit?field.closest_mean_abs_pct:field.common_mean_abs_pct[k]).toFixed(2)+'%';
+}
+el('stress').onchange=rates;rates();
+const X=x=>42+1.28*x,Y=y=>260-44*y;
+const axis=[0,1,2,3,4,5].map(i=>'<path d="M42 '+Y(i)+'H682" stroke="#dae3e1"/><text x="30" y="'+(Y(i)+5)+'" text-anchor="end">'+i+'</text><text x="'+X(100*i)+'" y="284" text-anchor="middle">'+i*100+' m</text>').join('');
+const lines=[1,2].map(i=>'<polyline fill="none" stroke="'+(i===1?'#087673':'#b04a23')+'" stroke-width="3" points="'+profile.map(p=>X(p[0])+','+Y(p[i])).join(' ')+'"/>').join('');
+el('plot').innerHTML='<svg viewBox="0 0 720 302" role="img" aria-label="Channel contracts to 3.587 metres and expands. Water depth falls, then jumps from 0.902 to 1.762 metres."><g class="axis">'+axis+lines+'<text x="50" y="30" fill="#923b18">Channel width</text><text x="50" y="160" fill="#00635e">Water depth</text><path d="M466 120V220" stroke="#193346" stroke-dasharray="3 4"/><text x="479" y="131">Jump at 331.4 m</text></g></svg>';
+</script>
+</html>

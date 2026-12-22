@@ -6,7 +6,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Sediment | [Test finite contact and spare transport capacity](docs/work-packages/20261222_mineral_fate/decision.md#refinement-and-the-next-decision) with tagged surface material and clean runon. | Release vanishes with contact or capacity, remains source-limited and survives refinement. |
+| Sediment | [Test release from a finite deposit](docs/work-packages/20261222_rill1d_review/review.md#8-recommended-next-experiment) under continuous and interrupted flow. | Release vanishes with contact or spare capacity, remains source-limited and survives refinement. |
 | Evidence | Seek measured concentration and retained sediment during successive pulses. | The observations distinguish competing retention and release rules. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
 | 2A.4 | Measure P11 work during rain and test skipping inactive regions against fixed 32. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |
