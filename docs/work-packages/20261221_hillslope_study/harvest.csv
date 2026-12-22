@@ -1,0 +1,14 @@
+ofe,simulation_year,julian_day,crop_type,operation,harvested_kg_m2
+1,1,152,2,cutting,0.051146828
+1,1,196,2,cutting,0.32666263
+1,1,244,2,cutting,0.06800706
+1,2,152,2,cutting,0.056101814
+1,2,196,2,cutting,0.26986054
+1,2,244,2,cutting,0.14860253
+1,3,152,2,cutting,0.07277886
+1,3,196,2,cutting,0.35245654
+1,3,244,2,cutting,0.0045933165
+1,4,152,2,cutting,0.12345512
+1,4,196,2,cutting,0.32301107
+1,4,244,2,cutting,0.060868032
+1,5,248,2,cutting,0.39827254

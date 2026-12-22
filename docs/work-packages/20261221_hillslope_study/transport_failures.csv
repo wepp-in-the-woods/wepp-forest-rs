@@ -1,0 +1,5 @@
+id,forcing,n,c,aligned,mode,loaded,strip,end_s,rill_m3_s,reason
+1641,pulse,40,0.375,false,muscl,0,16,9.550487411575487,1e-323,Erosion closure tolerance exceeded for erosion.shears.depth_iteration
+1641,pulse,80,0.375,false,muscl,0,79,69.92321140617767,1.5e-323,Erosion closure tolerance exceeded for erosion.shears.depth_iteration
+1641,pulse,160,0.375,false,muscl,0,82,28.651462234726463,1e-323,Erosion closure tolerance exceeded for erosion.shears.depth_iteration
+1143,pulse,160,0.375,false,muscl,0,119,221.59616409155691,5e-324,Erosion closure tolerance exceeded for erosion.shears.depth_iteration
