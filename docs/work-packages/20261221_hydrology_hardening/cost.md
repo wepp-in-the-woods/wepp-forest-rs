@@ -37,3 +37,22 @@ routing, balance checks and key construction. Initialization, final flush,
 recording mixing and additional consumer products fall outside this timer.
 Do not infer chemistry cost from subtracting a single pair of clean runs.
 Keep the actual ledger and independent species and carrier checks.
+
+## H05 · Empty advances
+
+At 20 m before scheduling, 503,469 of 1,261,318 advances on 925 had
+gross rain but zero net water on a completely inactive surface. This
+also occurred 323,431 times on 1617. Preserve every source minute,
+arrival split, report row and soil posting. Only suppress the empty
+wave calculation after opening and settling, with no intake at that
+instant and no room recovery rate. Recheck after each intake. Inspect
+the full Ponding state, including the infiltration front. No flow
+threshold is involved.
+
+[Isolated pairs](scheduling.csv) gave 1.005, 0.859, 1.005, 0.954 and
+0.953 in manifest order. Keep the change. All 15 scored product sets
+matched and all 28 wave and hourly tests passed. The added test uses
+a return at 3,599 s, room opening at 3,600 s and two hours of intercepted
+rain. Dry static retention alone accounted for at most 10,399 advances
+on these decks at 20 m. Leave it alone. Recession, active front, retained
+solute and changing room require actual updates.

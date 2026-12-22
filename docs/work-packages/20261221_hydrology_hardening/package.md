@@ -51,7 +51,9 @@ policy. The coupled full and sparse fixture passed in under 0.01 s.
 All 400 library, 16 timed rain and 16 Parquet tests passed. At 5 and 20 m
 all ten release product sets matched A04, including P11 ledgers.
 
-[H04 cost and retention decision](cost.md). **Next** — H05 scheduling.
+[H04 cost and retention decision](cost.md). H05 retains only the intercepted minute optimization.
+
+**Next** — H06 refinement checks and H07 diagnostic builds.
 
 H04a [20 m pairs](buffers.csv) isolate reusable strip and mixing scratch
 against H03. All 15 scored product comparisons and 27 wave and hourly

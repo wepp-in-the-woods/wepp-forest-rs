@@ -222,7 +222,17 @@ impl Timed {
                     }
                     let next = incoming.peek().map_or(end, |a| end.min(a.at_s));
                     let seconds = next - now;
-                    if surface.active() || rate > 0. {
+                    // Gross rain may be fully intercepted. Preserve the minute
+                    // row and soil clock, but an empty plane with fixed room
+                    // needs no advance after opening and settlement. Check
+                    // again after accepting each arrival, even within a minute.
+                    let intercepted = rate > 0.
+                        && water == 0.
+                        && plane.percolation == 0.
+                        && matches!(recording, Recording::Sparse)
+                        && !settling
+                        && !history.intake.last().is_some_and(|a| a.at_s == now);
+                    if surface.active() || (rate > 0. && !intercepted) {
                         let flux = surface.advance_observed(
                             plane,
                             seconds,
@@ -265,7 +275,7 @@ impl Timed {
                         runoff += flux.runoff;
                         reinfiltration += flux.reinfiltration;
                         capture += flux.capture;
-                    } else {
+                    } else if plane.percolation != 0. {
                         for r in &mut work.room {
                             if *r < f64::from(storage) {
                                 *r = (*r + plane.percolation * seconds).min(f64::from(storage));
@@ -1119,6 +1129,55 @@ mod tests {
             if !track {
                 assert!(sparse.len() < full.len());
             }
+        }
+    }
+
+    #[test]
+    fn intercepted_minutes_keep_reports_arrivals_and_hourly_room() {
+        let run = |recording| {
+            let mut hours = Vec::new();
+            let (day, rows, _, _) = Timed::coupled(
+                Wave::new(2),
+                Plane {
+                    ks: 1.,
+                    ..impermeable()
+                },
+                0.,
+                Forcing::Rain(0., &[(7200., 1e-5)]),
+                0.,
+                10.,
+                Arrival::default(),
+                &[Arrival {
+                    at_s: 3599.,
+                    return_m3: 0.01,
+                    direct_m3: 0.,
+                }],
+                recording,
+                Some(&mut |hour, entry| {
+                    hours.push((hour, entry));
+                    Ok(1.)
+                }),
+            )
+            .unwrap();
+            (day, hours, rows)
+        };
+        let (a, hours, rows) = run(Recording::Full);
+        let (b, other, reports) = run(Recording::Sparse);
+        assert!(a.history.water_steps > b.history.water_steps);
+        assert_eq!(b.history.steps.iter().next().unwrap().start, 0.);
+        assert_eq!(a.history.intake, b.history.intake);
+        assert_eq!(a.departures, b.departures);
+        assert_eq!(a.closing, b.closing);
+        assert_eq!(hours, other);
+        assert_eq!(hours.len(), 24);
+        assert_eq!(hours[0].1, 0.);
+        assert!(hours[1].1 > 0.);
+        assert_eq!(rows.len(), reports.len());
+        for (x, y) in rows.iter().zip(&reports) {
+            assert_eq!(
+                (x.time, x.liquid, x.infiltration, x.ponding_periods),
+                (y.time, y.liquid, y.infiltration, y.ponding_periods)
+            );
         }
     }
 
