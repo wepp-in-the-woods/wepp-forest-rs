@@ -42,10 +42,6 @@ const WAVE1_CLASSIFIER_SHEAR_EXPONENT: f64 = 0.666_666_67;
 const WAVE1_CLASSIFIER_SHEAR_FLOOR: f64 = 0.0001;
 /// Uniform-segment critical-crossing sentinel (`xcrit.for:95`).
 const WAVE1_XCRIT_UNIFORM_SENTINEL: f64 = 1000.0;
-/// `depc.for:42` / `depeqs.for:56` `10e-8` Fortran literal (= 1.0e-7).
-const WAVE1_DEP_DENOMINATOR_EPSILON: f64 = 1.0e-7;
-/// `depeqs.for:56` evaluation-point shift off the flow-end singularity.
-const WAVE1_DEPEQS_X_SHIFT: f64 = 0.000_001;
 /// `depend.for` Newton iteration cap.
 const WAVE1_DEPEND_MAX_ITERS: usize = 10;
 /// `depend.for:197` residual acceptance (`abs(f) <= 0.001`).
@@ -888,7 +884,7 @@ fn inlet_rate(qostar: f64, phi: f64, capacity: f64, load: f64, gradient: f64) ->
     }
 }
 
-/// `depc.for`: integration constant for the analytic deposition solution.
+/// Anchor D(xu) at DU for every wet inlet, as in Forest depeqs.for:81ff.
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn wave1_depc(
@@ -901,7 +897,7 @@ pub fn wave1_depc(
     ktrato: f64,
     qostar: f64,
 ) -> f64 {
-    if (qostar + xu).abs() >= WAVE1_DEP_DENOMINATOR_EPSILON {
+    if qostar + xu != 0.0 {
         du - (a * ktrato * phi * 2.0 * (qostar + xu) / (phi + 2.0))
             - ((b * ktrato - 2.0 * a * ktrato * qostar - theta) * phi / (phi + 1.0))
     } else {
@@ -911,11 +907,9 @@ pub fn wave1_depc(
 
 /// `depeqs.for`: analytic deposition rate `D(x)`.
 ///
-/// Legacy shifts the evaluation point off the flow-end singularity by
-/// mutating the caller's `x` (grid points included, by reference); the
-/// shift is applied locally here without mutating the caller's grid — that
-/// side effect is unreachable for `qostar >= 0` single-OFE solves and is
-/// deferred with the Increment-2 decreasing-flow scope.
+/// Forest depeqs.for:54-80 keeps the actual wet coordinate. A small
+/// positive inflow is regular. Moving x across the origin would give
+/// a negative base for the fractional power. DEPOS owns dry endpoints.
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn wave1_depeqs(
@@ -929,18 +923,16 @@ pub fn wave1_depeqs(
     ktrato: f64,
     qostar: f64,
 ) -> f64 {
-    let x_eval = if (qostar + x).abs() < WAVE1_DEP_DENOMINATOR_EPSILON {
-        -qostar - WAVE1_DEPEQS_X_SHIFT
-    } else {
-        x
-    };
-    let mut ratio = (xu + qostar) / (x_eval + qostar);
+    if qostar == 0. && x == 0. {
+        return phi * (ktrato * b - theta) / (1. + phi);
+    }
+    let mut ratio = (xu + qostar) / (x + qostar);
     if qostar >= 0.0 && ratio > 1.0 {
         ratio = 1.0;
     }
     let (ratio, expon) = wave1_undflo(ratio, 1.0 + phi);
     let tmpvr1 = 2.0 * a * ktrato;
-    (tmpvr1 * phi * (x_eval + qostar) / (2.0 + phi))
+    (tmpvr1 * phi * (x + qostar) / (2.0 + phi))
         + (phi / (1.0 + phi)) * (b * ktrato - theta - (tmpvr1 * qostar))
         + cdep * ratio.powf(expon)
 }
@@ -1136,6 +1128,10 @@ fn wave1_depos(
     let ktrato = drivers.ktrato;
     let qostar = drivers.qostar;
     let (atc, btc, ctc) = (seg.atc, seg.btc, seg.ctc);
+    // Forest depos.for:77,99,144-156. Flow stops AT -qostar, including
+    // the toe when qostar == -1. Evaluating the capacity polynomial
+    // there can leave a positive roundoff residue without carrier water.
+    let flowing = |x: f64| qostar < -1.0 || qostar >= 0.0 || x < -qostar;
     let ibeg = grid.ilast + 1;
     // Legacy `depos.for:70` `if (ibeg.lt.102)`.
     if ibeg >= grid.load.len() {
@@ -1156,10 +1152,11 @@ fn wave1_depos(
     if grid.x(ibeg) > xe {
         // Deposition region ends before the next grid point
         // (`depos.for:73`).
-        if qostar <= -1.0 || qostar >= 0.0 || xe <= -qostar {
+        if flowing(xe) {
             end_rate_and_load(dl, ldlast);
         } else {
             *ldlast = 0.0;
+            *dl = 0.0;
         }
     } else {
         let mut i = grid.ilast;
@@ -1172,7 +1169,7 @@ fn wave1_depos(
             if x > xe {
                 break;
             }
-            if qostar <= -1.0 || qostar >= 0.0 || x <= -qostar {
+            if flowing(x) {
                 let rate = wave1_depeqs(xb, cdep, atc, btc, phi, theta, x, ktrato, qostar);
                 grid.detach[i] = rate;
                 let xterm = atc * x * x + btc * x + ctc;
@@ -1217,7 +1214,7 @@ fn wave1_depos(
 
         // `depos.for:143-173` end-of-region rate and load with the
         // case-4 flow-end guards.
-        if qostar >= 0.0 || qostar <= -1.0 || xe < -qostar {
+        if flowing(xe) {
             end_rate_and_load(dl, ldlast);
         } else {
             *ldlast = 0.0;
@@ -3069,6 +3066,65 @@ mod flux_tests {
             assert!((drivers.pkro - peak).abs() < 1e-18);
             assert!((drivers.phi - 2.49897671).abs() < 3e-7);
         }
+    }
+
+    #[test]
+    fn h2637_dry_toe_has_no_load_even_with_polynomial_roundoff() {
+        // 1987/032 OFE 7, minute 361. The capacity polynomial at x=1
+        // rounds positive. DEPOS must still stop at the water boundary.
+        let seg = Wave1SegmentCoefficients {
+            xu: 0.9787,
+            xl: 1.,
+            a: 0.,
+            b: 0.,
+            c: 0.,
+            atc: -6.553379636033822,
+            btc: 11.968658824563288,
+            ctc: -5.415279188529466,
+        };
+        let drivers = Wave1Drivers {
+            eta: 0.,
+            taucn: 0.,
+            theta: 0.,
+            phi: -841.4700719516572,
+            ktrato: 0.9995348577043892,
+            qostar: -1.,
+            qout_m2_s: 0.,
+            pkro: 0.,
+            beta: 0.,
+        };
+        let mut grid = Wave1RouteGrid::new(1);
+        grid.ilast = 99;
+        grid.load[99] = 0.0017677857740256173;
+        let mut load = grid.load[99];
+        let mut rate = -1.;
+        wave1_depos(
+            &mut grid, seg.xu, seg.xl, 0., &seg, &drivers, &mut rate, &mut load,
+        );
+        assert_eq!(
+            (rate, load, grid.load[100], grid.tcap[100]),
+            (0., 0., 0., 0.)
+        );
+    }
+
+    #[test]
+    fn h2637_small_wet_inflow_preserves_the_inlet_rate() {
+        // 1988/040 OFE 9, minute 321. Normalize DU to -1 as in the
+        // Forest DEPEQS probe. The solution must satisfy D(xu) = DU.
+        let (b, phi, k) = (1.0396110407707932, 1496.7693956356743, 0.9642437810755464);
+        let du = -1.;
+        for q in [
+            4.776914444193889e-8,
+            1e-7_f64.next_down(),
+            1e-7,
+            1e-7_f64.next_up(),
+        ] {
+            let c = wave1_depc(0., 0., b, phi, 0., du, k, q);
+            let rate = wave1_depeqs(0., c, 0., b, phi, 0., 0., k, q);
+            assert!((rate - du).abs() <= 2. * f64::EPSILON, "{q}: {rate}");
+        }
+        let origin = wave1_depeqs(0., 0., 0., b, phi, 0., 0., k, 0.);
+        assert_eq!(origin, phi * (k * b) / (1. + phi));
     }
 
     #[test]
