@@ -13,7 +13,6 @@ PIN = "716195208cb3180badb45b9b36b46099d9d30dee"
 BASE = HERE.parent / "20261221_boundary_experiment"
 FRONT = HERE.parent / "20261221_front_exposure"
 OLD = HERE.parent / "20261221_boundary_admission"
-SPATIAL = HERE.parent / "20261221_spatial_convergence"
 
 
 def read(path):
@@ -181,7 +180,7 @@ pub fn yalin_factor"""
 
 if __name__ == "__main__":
     root = Path(sys.argv[1]).resolve()
-    out = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else HERE
+    out = Path(sys.argv[2]).resolve()
     out.mkdir(exist_ok=True)
     if (root / "hist").exists():
         collect(root, out)

@@ -76,7 +76,38 @@ def verify(w, out):
         )
 
 
+def baseline(w, out):
+    def wall(file):
+        with file.open() as f:
+            return {
+                (r["id"], r["mode"], int(r["rep"])): float(r["wall_s"])
+                for r in csv.DictReader(f)
+                if r["complete"] == "True" and r["exit"] == "0"
+            }
+
+    old = wall(HERE.parent / "20261221_hydrology_architecture/base.csv")
+    current = wall(w / "serial/raw.csv")
+    with (out / "baseline.csv").open("w") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(["id", "reuse_over_plain", "stage1_over_reuse"])
+        for idx in dict.fromkeys(i for i, _, _ in current):
+            writer.writerow(
+                [
+                    idx,
+                    median(
+                        current[idx, "reuse", k] / current[idx, "plain", k]
+                        for k in (1, 2, 3)
+                    ),
+                    median(
+                        old[idx, "trial", k] / current[idx, "reuse", k]
+                        for k in (1, 2, 3)
+                    ),
+                ]
+            )
+
+
 def scores(w, out):
+    baseline(w, out)
     with (out / "scores.csv").open("w") as f:
         c = csv.writer(f, lineterminator="\n")
         c.writerow(

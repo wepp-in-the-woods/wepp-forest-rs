@@ -1,7 +1,7 @@
 # Hillslope study from controlled waves to field and cost checks
 
 Started 21 December 2026 at 0dbb4df84a5af3f3edc54569b280f03081ca6660.
-Executing the [study arc](../20261221_wave_propagation/study-arc.md).
+Completed the bounded experiments in the [study arc](../20261221_wave_propagation/study-arc.md).
 Use the [physics](../../requirements/distributed-hydrology.md) and
 [performance](../../requirements/distributed-hydrology-performance.md)
 contracts. W06 716195208cb3180badb45b9b36b46099d9d30dee is the control.
@@ -42,4 +42,12 @@ Keep all experimental changes in scratch.
    unsupported switches or cost failures block selection. Reserve A06
    and the archive for a frozen, separately authorized candidate.
 
-Status in progress. No default change, new production controls or deployment.
+## Decision and next action
+
+**Completed locally. Selection held.** See the [findings](decision.md),
+[methods and replay](methods.md) and [standalone viewer](study.html).
+No candidate has a qualifying mesh, identifiable return clock or
+sufficient cost margin. No production controls, changes to defaults or
+deployment. Next isolate contact and settling on exact water, obtain
+independent toe timing and measure the cost of active source updates.
+See the [decision gates](decision.md#next-decisions).

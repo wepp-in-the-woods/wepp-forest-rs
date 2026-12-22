@@ -2,15 +2,14 @@
 
 ## Distributed hydrology · Mesh selection held
 
-**Branch** `feature/distributed-hillslope-hydrology` · [Spatial decision](docs/work-packages/20261221_spatial_convergence/decision.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
+**Branch** `feature/distributed-hillslope-hydrology` · [Study decision](docs/work-packages/20261221_hillslope_study/decision.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Research | [Test propagation, field evidence and cost](docs/work-packages/20261221_hillslope_study/package.md). | Local shear and integrated transport decisions have physical support. |
-| 2A.4 | Use corrected fixed 32 for same-grid performance engineering. Keep both experimental meshes diagnostic. | Preserve consumer bytes, source identity and 10⁻⁷ budgets. Recheck 2× native target and 4× limit. |
-| Held | A06 requires separate authorization and a frozen candidate. | Physical, product and cost gates support final verification. |
-
-**Stop here** — Reserve full H2637 and P181 for A06. Keep solver comparisons and production defaults separate.
+| Contact | [Isolate threshold integration and settling with exact water](docs/work-packages/20261221_hillslope_study/decision.md#next-decisions). | Source, suspension, deposition and export agree under refinement. |
+| Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
+| 2A.4 | Profile active strips and source histories on P11. Keep fixed 32 as control. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |
+| Held | Reserve A06, the archive, H2637 and P181 for separate authorization. | A frozen candidate passes the bounded gates. |
 
 ## Board rules
 

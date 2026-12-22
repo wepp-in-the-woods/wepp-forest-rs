@@ -4,8 +4,8 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Active | [Hillslope study](20261221_hillslope_study/package.md) | Separate wave errors, field support, consumer response and cost. |
-| Selection held | [Smooth-wave propagation](20261221_wave_propagation/package.md) | [Isolate the leading shock and trailing fan.](20261221_wave_propagation/decision.md#next-decision) |
+| Selection held | [Hillslope study](20261221_hillslope_study/package.md) | [Separate settling error, measure toe timing and profile P11 active work.](20261221_hillslope_study/decision.md#next-decisions) |
+| Selection held | [Smooth-wave propagation](20261221_wave_propagation/package.md) | [Review the isolated shock and fan tests.](20261221_hillslope_study/decision.md) |
 | Selection held | [Rectangular admission and propagation](20261221_boundary_admission/package.md) | [Follow the wet and dry comparison](20261221_wave_propagation/decision.md) and seek independent return timing. |
 | Selection held | [Analytical front and return timing](20261221_front_exposure/package.md) | [Separate intake from propagation and obtain independent toe timing.](20261221_front_exposure/decision.md#next-action) |
 | Selection held | [Controlled boundary experiment](20261221_boundary_experiment/package.md) | [Resolve downstream exposure and toe-return timing.](20261221_boundary_experiment/decision.md#next-decision) |
