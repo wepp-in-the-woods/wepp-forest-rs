@@ -1,13 +1,14 @@
 """Audit the controls and compare whole sections with the continuum reference."""
 
 import csv
+import json
 import math
 import struct
 import sys
 from collections import defaultdict
 from pathlib import Path
 
-from front import section
+from front import sample, section
 
 HERE = Path(__file__).resolve().parent
 BASE = HERE.parent / "20261221_boundary_experiment"
@@ -206,6 +207,34 @@ def summarize(t, zones, ref, source):
     )
 
 
+def changes(totals, groups):
+    for k, t in sorted(totals.items()):
+        label, n, hz = k
+        for axis, prev in [
+            ("space", (label, n // 2, hz)),
+            ("time", (label, n, hz // 2)),
+        ]:
+            if prev not in totals:
+                continue
+            row = {"axis": axis, "fixture": label, "n": n, "hz": hz}
+            for field in (
+                "above_m2_s",
+                "potential_kg",
+                "limited_kg",
+                "detached_kg",
+                "deposit_kg",
+                "exported_kg",
+                "storage_kg",
+            ):
+                row["delta_" + field] = t[field] - totals[prev][field]
+            for field in ("above_m2_s", "detached_kg"):
+                row["switches_" + field] = sum(
+                    (new[field] > 0) != (old[field] > 0)
+                    for old, new in zip(groups[prev], groups[k], strict=True)
+                )
+            yield row
+
+
 def reduce(folder, dest):
     data = capture(folder)
     a, b = data["ANCHOR"]
@@ -227,8 +256,22 @@ def reduce(folder, dest):
         == set(totals)
         == {(label, n, hz) for label in DIVISORS for n in GRIDS for hz in (32, 64)}
     )
+    samples = {}
     for k, t in totals.items():
         summarize(t, groups[k], ref, a)
+        label, n, hz = k
+        for z in groups[k]:
+            i = z["section"]
+            duration = ref[label, i]["duration_s"]
+            point = (duration, n, hz, i)
+            if point not in samples:
+                samples[point] = sample(a, law, z["slope"], duration, n, hz, i)
+            z["sample_m2_s"], z["sample_potential_kg"] = samples[point]
+        for field in ("sample_m2_s", "sample_potential_kg"):
+            t[field] = math.fsum(z[field] for z in groups[k])
+        t["sample_wrong_sections"] = sum(
+            (z["sample_m2_s"] > 0) != (z["reference_m2_s"] > 0) for z in groups[k]
+        )
     with (BASE / "trial.csv").open() as f:
         for old in csv.DictReader(f):
             if old["fixture"] != "tail" or old["mode"] == "pulse":
@@ -250,10 +293,42 @@ def reduce(folder, dest):
         for hz in (32, 64):
             for k in ("above_m2_s", "potential_kg", "peak_Pa", "outlet_m3"):
                 assert totals["loaded", n, hz][k] == totals["clear", n, hz][k]
+    # Preserve each historical class by origin, even when mass totals agree.
+    with (BASE / "class.csv").open() as f:
+        for old in csv.DictReader(f):
+            if old["fixture"] != "tail" or old["mode"] == "pulse":
+                continue
+            label = "loaded" if old["mode"] == "eighth" else "long"
+            zones = groups[label, int(old["n"]), int(old["hz"])]
+            for c in CLASSES:
+                suffix = f"{old['ofe']}_{c}"
+                assert float(old[f"exported{c}_kg"]) == zones[-1]["out" + suffix]
+                for field, name in (("deposit", "deposited"), ("mobile", "closing")):
+                    budget(
+                        float(old[f"{name}{c}_kg"]),
+                        math.fsum(z[field + suffix] for z in zones),
+                    )
     dest.mkdir()
+    write(dest, "changes", list(changes(totals, groups)))
     for tag in ("LAW", "ROOT", "RETURN", "TOTAL", "ZONE"):
         write(dest, tag.lower(), sorted(data[tag], key=lambda r: tuple(r.values())))
     write(dest, "reference", list(ref.values()))
+    # A local file can load a sibling script without a web server.
+    fields = [
+        "reference_m2_s",
+        "sample_m2_s",
+        "above_m2_s",
+        "reference_potential_kg",
+        "sample_potential_kg",
+        "potential_kg",
+        "detached_kg",
+    ]
+    with (dest / "chart.js").open("w") as out:
+        out.write("// Generated from zone.csv by reduce.py\nconst profiles = {};\n")
+        for k, zones in sorted(groups.items()):
+            name = "-".join(map(str, k))
+            values = [[float(f"{z[f]:.9g}") for f in fields] for z in zones]
+            out.write(f'profiles["{name}"] = {json.dumps(values)};\n')
     print(len(totals), len(data["ZONE"]), ret)
     for k in ("class_error", "water_error"):
         print(k, max(t[k] for t in totals.values()))

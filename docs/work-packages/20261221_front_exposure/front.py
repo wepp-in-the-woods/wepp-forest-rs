@@ -133,3 +133,59 @@ def section(a, law, root, left, right, duration, panels):
         "quadrature_m2_s": area,
         "reference_potential_kg": free,
     }
+
+
+def sample(a, law, slope, duration, n, hz, index):
+    """Mean exact discharge on each numerical face interval in one section."""
+    length = a["length_m"]
+    volume = a["volume_m3"]
+    width = a["area_m2"] / length
+    velocity = (a["alpha"] ** 2 * volume / (duration * width)) ** (1 / 3)
+    rill = Rill(law, slope)
+    critical = a["critical_Pa"]
+    threshold = rill.flow(critical)
+    q0 = volume / duration
+    if threshold >= q0:
+        return 0.0, 0.0
+    ratio = (q0 / threshold) ** (1 / 3)
+    width_area = a["area_m2"] / n * law["width_m"] / law["spacing_m"]
+    breaks = [a["slot_s"] * m for m in (1 / 16, 1 / 8, 1 / 4, 1 / 2, 1, 2)]
+    exposure = 0.0
+    potential = 0.0
+    for j in range((index - 1) * (n // 20) + 1, index * (n // 20) + 1):
+        x = j * length / n
+        # The plateau ends at T+b. Once the fan reaches the front,
+        # find arrival from the volume of the remaining fan.
+        b = 2 * x / (3 * velocity)
+        arrival = (
+            x / velocity
+            if b <= 2 * duration
+            else duration + math.sqrt(b**3 / (2 * duration))
+        )
+        finish = duration + b * ratio
+        if finish <= arrival:
+            continue
+        start = math.floor(arrival * hz)
+        stop = math.ceil(finish * hz)
+        edges = [k / hz for k in range(start, stop + 1)]
+        edges.extend(t for t in breaks if start / hz < t < stop / hz)
+        edges.sort()
+        for left, right in itertools.pairwise(edges):
+            dt = right - left
+            if dt == 0 or right <= arrival or left >= finish:
+                continue
+            wet = max(left, arrival)
+            seconds = max(0.0, min(right, duration + b) - wet)
+            # Normalize the fan integral by q0, factoring the difference
+            # of inverse squares to avoid cancellation on fine clocks.
+            u = max(wet - duration, b)
+            v = right - duration
+            if v > u:
+                seconds += b**3 * (v - u) * (v + u) / (2 * (u * v) ** 2)
+            flow = q0 * seconds / dt
+            if flow > threshold:
+                exposure += width_area * dt
+                potential += (
+                    width_area * dt * law["kr"] * (rill.stress(flow) - critical)
+                )
+    return exposure, potential

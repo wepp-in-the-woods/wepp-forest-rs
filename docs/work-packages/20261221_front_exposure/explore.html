@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dry front · Section comparison</title>
+<style>
+body{font:16px/1.45 system-ui,sans-serif;margin:auto;padding:1.4rem;max-width:66rem;color:#172f40;background:#f7faf9}
+h1{font-size:clamp(1.55rem,4vw,2.3rem);letter-spacing:-.025em;margin:0}
+p{max-width:83ch;margin:.65rem 0 1rem}
+small,label{font-weight:650;color:#335268}
+form{display:flex;gap:1rem;flex-wrap:wrap;margin:1.3rem 0}
+select{display:block;font:inherit;color:#173345;background:white;padding:.42rem;border:1px solid #778f99;border-radius:.25rem}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;background:white}
+td,th{text-align:right;padding:.3rem .65rem;border-bottom:1px solid #dbe3e6;white-space:nowrap}
+th:first-child{text-align:left}
+td{background:linear-gradient(to right,var(--tone) var(--fill),transparent var(--fill))}
+thead,tfoot{background:#193b4e;color:white}
+tbody tr:first-child{border-bottom:2px solid #50778d}
+tbody tr:hover{outline:2px solid #476576;outline-offset:-2px}
+div{overflow:auto}a{color:#125d72}
+</style>
+<small>1641 · Dry receiver · 600 seconds</small>
+<h1>Where does the wave exceed critical shear?</h1>
+<p>Each row covers the same ground on every grid. The slope rises from 0.28 to 0.50 after section 1. Compare the exact wave integrated over each section, the same wave sampled at strip outlets and the model’s routed wave.</p>
+<form id="controls">
+<label>Inflow<select id="fixture">
+<option value="loaded">3.66 s with sediment</option>
+<option value="clear">3.66 s clear water</option>
+<option value="quarter">7.33 s with sediment</option>
+<option value="long">29.31 s with sediment</option></select></label>
+<label>Strips<select id="cells"><option>20</option><option>40</option><option>80</option><option>160</option><option>320</option><option selected>640</option></select></label>
+<label>Clock (Hz)<select id="rate"><option>32</option><option selected>64</option></select></label>
+<label>Quantity<select id="metric"><option value="area">Exposure (m² s)</option><option value="mass">Rill erosion (g)</option></select></label>
+</form>
+<p id="summary" aria-live="polite"></p>
+<div tabindex="0" role="region" aria-label="Section data">
+<table><thead id="head"></thead><tbody id="body"></tbody><tfoot id="foot"></tfoot></table>
+</div>
+<p id="legend"></p>
+<p>Bars share a scale across all sections of the selected comparison. A zero means no calculated exposure or erosion. <a href="zone.csv">Full precision and particle classes</a> · <a href="decision.md">Decision</a></p>
+<script src="chart.js"></script>
+<script>
+const get=id=>document.getElementById(id)
+const fmt=x=>x===0?"0":x.toPrecision(5)
+function draw(){
+  const key=["fixture","cells","rate"].map(id=>get(id).value).join("-")
+  const mass=get("metric").value==="mass"
+  const rows=profiles[key].map(row=>mass?row.slice(3).map(v=>1000*v):row.slice(0,3))
+  const headings=mass?["Exact potential","Sampled potential","Model potential","Model detached"]:["Exact wave","Sampled wave","Model wave"]
+  const colors=["#d2e4f7","#dfddf1","#c0eadf","#ffdfa9"]
+  const max=Math.max(...rows.flat())||1
+  const totals=headings.map((_,j)=>rows.reduce((s,r)=>s+r[j],0))
+  get("head").innerHTML="<tr><th scope=col>Section</th>"+headings.map(h=>"<th scope=col>"+h+"</th>").join("")+"</tr>"
+  get("body").innerHTML=rows.map((r,i)=>'<tr><th scope=row>'+(i+1)+'</th>'+r.map((v,j)=>'<td style="--tone:'+colors[j]+';--fill:'+100*v/max+'%">'+fmt(v)+'</td>').join("")+"</tr>").join("")
+  get("foot").innerHTML="<tr><th scope=row>Total</th>"+totals.map(v=>"<td>"+fmt(v)+"</td>").join("")+"</tr>"
+  const active=j=>rows.filter(r=>r[j]>0).length
+  get("summary").textContent="Sections above critical shear out of 20 — exact "+active(0)+", sampled "+active(1)+", model "+active(2)+"."
+  get("legend").textContent=mass?"Potential assumes unlimited detachment at the calculated shear. The last column includes transport capacity and the existing load.":"Exposure measures wetted area multiplied by time above 5.6528 Pa."
+}
+get("controls").addEventListener("change",draw)
+draw()
+</script>
+</html>
