@@ -87,6 +87,21 @@ target remains visible even when roundoff explains it. Reject unexplained
 imbalance, double admission, negative stocks or missing transfers. Preserve
 subnormal and zero-input tests. Never drain a tail with a numerical cutoff.
 
+## Sediment stability
+
+The 10⁻⁷ target applies to mass balance within each run. For comparisons
+between runs, prioritize numerical stability and the scale of the decision.
+Keep inputs and WEPP relationships fixed. Check that small timing changes
+and mesh or time refinement give bounded results without growing spikes,
+oscillations or drift. Compare event and full-period outlet loads, including
+the sum of absolute daily changes so opposing errors remain visible.
+
+Report changes in mass alongside the load affected. Near zero, use absolute
+mass. Local threshold crossings and changes in internal deposition warrant
+follow-up when they expose numerical failure, accumulate, affect downstream
+outputs or change a decision. A small difference alone does not hold a mesh.
+Calibration uncertainty provides context only. It sets no solver tolerance.
+
 ## Prediction and compatibility
 
 Set prediction tolerances from the intended decision and data uncertainty

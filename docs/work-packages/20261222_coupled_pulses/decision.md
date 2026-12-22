@@ -134,13 +134,8 @@ duration gave 10.768 g in both cases. This prescribed front isolates a
 timing sensitivity. Routed step volume alone gives neither the duration
 of flow across a face nor the wetted area over time inside a strip.
 
-Use the [synthetic pulse trace](trace.csv) at strips 201 and 256 to check
-the order of entry, storage, export and arrival against the W06 control.
-Keep water transfers fixed. Change integration only where the water
-history supports it. Check time refinement, shear threshold crossings,
-deposition, export and balances by source and class. Where timing remains
-unresolved, report the sensitivity. Keep [recovery and sorting](../../backlog/20261222-sediment-recovery.md)
-outside this decision.
-
-Mesh selection remains held. Retain the [conservation and runtime targets](../../requirements/distributed-hydrology-performance.md).
-Independent toe timing and P11 cost remain open. A06 and held decks stay closed.
+Keep this as a numerical regression case. The [outlet results](../20261221_spatial_convergence/decision.md#sediment-stability)
+take priority over reconciling internal deposits. Revisit the [strip trace](trace.csv)
+if the timing sensitivity causes instability, a balance failure or a
+consequential prediction change. [Recovery and sorting](../../backlog/20261222-sediment-recovery.md)
+remain separate research.

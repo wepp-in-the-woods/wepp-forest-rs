@@ -5,7 +5,8 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Selection held | [Two pulses with ponding](20261222_coupled_pulses/package.md) | [Check transfer timing with WEPP erosion relationships fixed.](20261222_coupled_pulses/decision.md#next-decision) |
+| Selection held · A06 held | [Stage 2A.3 spatial convergence](20261221_spatial_convergence/package.md) | [Prioritize numerical stability of delivered loads and runtime.](20261221_spatial_convergence/decision.md#sediment-stability) |
+| Diagnostic | [Two pulses with ponding](20261222_coupled_pulses/package.md) | [Retain the timing control for regression checks.](20261222_coupled_pulses/decision.md#next-decision) |
 | Selection held | [Moving front and rewetting](20261222_moving_front/package.md) | [Review the coupled pulse comparison.](20261222_coupled_pulses/decision.md) |
 | Selection held | [Contact and settling](20261222_contact_settling/package.md) | [Review moving-front results](20261222_moving_front/decision.md) and measure P11 work during rain. |
 | Selection held | [Hillslope study](20261221_hillslope_study/package.md) | [Review contact and P11 results. Seek synchronized toe timing.](20261222_contact_settling/decision.md) |
@@ -13,7 +14,6 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 | Selection held | [Rectangular admission and propagation](20261221_boundary_admission/package.md) | [Follow the wet and dry comparison](20261221_wave_propagation/decision.md) and seek independent return timing. |
 | Selection held | [Analytical front and return timing](20261221_front_exposure/package.md) | [Separate intake from propagation and obtain independent toe timing.](20261221_front_exposure/decision.md#next-action) |
 | Selection held | [Controlled boundary experiment](20261221_boundary_experiment/package.md) | [Resolve downstream exposure and toe-return timing.](20261221_boundary_experiment/decision.md#next-decision) |
-| Selection held · A06 held | [Stage 2A.3 spatial convergence](20261221_spatial_convergence/package.md) | [Resolve the duration of arriving water before freezing a mesh. Use fixed 32 for same-grid cost work only.](20261221_spatial_convergence/decision.md#next-discriminating-experiment) |
 | 2A.2 complete · A06 held | [Stage 2A.2 conservative water state](20261221_conservative_water_state/package.md) | [Carry the corrected water state into 2A.3 spatial convergence. Keep P11 optimization for 2A.4.](20261221_conservative_water_state/decision.md) |
 | H08 complete · A06 held | [Stage 2A.1 hydrology hardening](20261221_hydrology_hardening/package.md) | [Resolve water precision, mesh sensitivity and P11 cost before freezing a candidate.](20261221_hydrology_hardening/decision.md) |
 | A06 held | [Stage 2A distributed hydrology architecture](20261221_hydrology_architecture/package.md) | Resolve [water precision and erosion sensitivity](20261221_hydrology_architecture/decision.md) before freezing a candidate. |

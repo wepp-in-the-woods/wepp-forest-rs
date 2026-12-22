@@ -1,5 +1,8 @@
 # S06 · Hold mesh selection
 
+**22 December 2026 · [Updated assessment of sediment stability](#sediment-stability).**
+Runtime still blocks selection. The original S06 findings follow.
+
 **No tested spacing supports all the requested decisions.** Keep
 71619520 at the ordinary opt-in 32 strips as a reproducible control.
 Do not freeze it, 2 m or the profile rule for performance qualification.
@@ -284,3 +287,43 @@ paired costs, all consumers and the eight-history budgets after any
 optimization. A scientific mesh freeze requires resolving packet timing
 and demonstrating stable decisions or independent physical evidence
 for changes. A06 remains separately held. No wider replay or rollout.
+
+## Sediment stability
+
+**22 December 2026.** Reassessed the saved W06 histories under the
+[stability criteria](../../requirements/distributed-hydrology-performance.md#sediment-stability).
+Compare sediment delivered at the hill outlet. For each pair of meshes,
+sum the absolute daily differences over the same full history. This
+keeps changes on different days from cancelling. All masses are kg.
+
+| Deck | 2 m export | 1 m export | Daily differences summed, 5 to 2 m | Daily differences summed, 2 to 1 m |
+|---|---:|---:|---:|---:|
+| 1 | 1,170.32 | 1,170.44 | 4.39 | 0.417 |
+| 925 | 618.13 | 608.54 | 25.78 | 9.59 |
+| 1641 | 0 | 0 | 0 | 0 |
+| 1617 | 1.266 | 1.251 | 0.0230 | 0.0152 |
+| 1660 | 1.664 | 1.653 | 0.0370 | 0.0112 |
+| 459 | 0.0000319 | 0.00000651 | 0.00166 | 0.0000254 |
+| 485 | 0.00240 | 0.00234 | 0.000566 | 0.000129 |
+| 1143 | 3,208,162 | 3,200,875 | 43,661 | 14,407 |
+
+The daily differences shrank on all seven exporting decks. Every mesh
+gave zero sediment export on 1641. The P11 onset changes and 1641
+internal deposition differences alone no longer justify a hold.
+
+Keep 1143 as a check on daily sensitivity. On 2025/074 the outlet
+changed from 71.04 to 70.48 tonnes between 2 and 1 m. On 2021/003 it
+changed from 0.457 to 0.210 tonnes. The latter is a large fraction of
+a smaller load. Neither comparison establishes field accuracy. These
+unequal refinement ratios also leave time-step sensitivity open.
+
+For reproduction use the [saved logs](methods.md) under `hist/<id>/probe-{5,2,1}/log`.
+For each [audit.days](../20261221_hydrology_architecture/audit.py) record,
+sum the five exported classes on the last OFE with `audit.measures(flow[-1], mass[-1])[9]`.
+Match dates, then sum absolute differences. All three sets of totals
+agreed with [terminal_sum_candidate](differences.csv) for `export_kg`.
+
+**Decision.** Retain the 2 m grid for comparison. Its [measured runtime](scores.csv)
+of 3.29× native median and 6.80× on deck 1 misses both targets. Prioritize
+runtime and stability of delivered loads under refinement. Keep fixed 32
+as the control. A06 remains held.

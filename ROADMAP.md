@@ -2,11 +2,11 @@
 
 ## Distributed hydrology · Mesh selection held
 
-**Branch** `feature/distributed-hillslope-hydrology` · [Study decision](docs/work-packages/20261222_coupled_pulses/decision.md#next-decision) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
+**Branch** `feature/distributed-hillslope-hydrology` · [Study decision](docs/work-packages/20261221_spatial_convergence/decision.md#sediment-stability) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | [Check how accepted water transfers drive WEPP erosion](docs/work-packages/20261222_coupled_pulses/decision.md#next-decision). Keep the constitutive relationships fixed. | Identify a reproducible timing or transfer error, or record what the water history cannot resolve. |
+| Now | [Compare numerical stability and runtime](docs/work-packages/20261221_spatial_convergence/decision.md#sediment-stability) with WEPP erosion relationships fixed. | Water and delivered loads remain stable under refinement, budgets close and runtime meets both targets. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
 | Later · 2A.4 | Measure P11 work during rain and test skipping inactive regions against fixed 32. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |
 | Held | Reserve A06, the archive, H2637 and P181 for separate authorization. | A frozen candidate passes the bounded gates. |
