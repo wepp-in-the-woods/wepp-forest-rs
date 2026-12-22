@@ -3,6 +3,7 @@
 See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
+| Active | [Stage 2A.2 conservative water state](20261221_conservative_water_state/package.md) | Reproduce the 1641 and 485 stock losses and qualify persistent f64 transfers. |
 | --- | --- | --- |
 | H08 complete · A06 held | [Stage 2A.1 hydrology hardening](20261221_hydrology_hardening/package.md) | [Resolve water precision, mesh sensitivity and P11 cost before freezing a candidate.](20261221_hydrology_hardening/decision.md) |
 | A06 held | [Stage 2A distributed hydrology architecture](20261221_hydrology_architecture/package.md) | Resolve [water precision and erosion sensitivity](20261221_hydrology_architecture/decision.md) before freezing a candidate. |

@@ -1,15 +1,15 @@
 # Campaign roadmap
 
-## Stage 2A.1 — Distributed hydrology hardening
+## Stage 2A.2 — Conservative water state
 
-**Branch** `feature/distributed-hillslope-hydrology` · [Work package](docs/work-packages/20261221_hydrology_hardening/package.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
+**Branch** `feature/distributed-hillslope-hydrology` · [Work package](docs/work-packages/20261221_conservative_water_state/package.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
 
 **Goal** — Target 2× native Forest runtime with a 4× limit. Check water and sediment conservation to 10⁻⁷ relative per event.
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
 | Now | Follow the [H08 handoff](docs/work-packages/20261221_hydrology_hardening/decision.md#conditions-for-reconsideration) to investigate liquid stock and flux precision across days on 1641 and 485. | Independent event, week and union water budgets meet 10⁻⁷. |
-| In parallel | Refine short reaches and shear gradients. Profile P11 sediment replay, memory and ledger output separately. | Physical evidence supports erosion and peak decisions and the selected grid meets cost requirements. |
+| Next | Check management, consumer products and matched costs on the bounded manifest. | Precision effects documented separately from mesh and scheduling. |
 | Held | A06 requires separate authorization and a frozen candidate. | The physical, product and cost gates support final verification. |
 
 **Stop here** — Reserve full H2637 and P181 for A06. Keep solver comparisons and production defaults separate.

@@ -179,6 +179,7 @@ in separate stages. It was syntax checked. Its serial sequence was
 not timed again as one job.
 
 ### Conditions for reconsideration
+See [Stage 2A.2](../20261221_conservative_water_state/package.md) for the water investigation.
 
 1. In a separate numerical study, carry a single authoritative liquid
    stock across days through frost, ET, drainage and lateral exchange.
