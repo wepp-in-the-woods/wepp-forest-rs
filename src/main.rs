@@ -101,6 +101,7 @@ fn run() -> Result<(), Box<dyn Error>> {
   "totalwatsed3_subset": "wepp-forest-totalwatsed3-subset-v1",
   "parquet_field_definitions": 1,
   "mofe_supported": true,
+  "snow_albedo_supported": true,
   "wq_supported": true,
   "wq_daily_schema": "wepp-forest-wq-daily-v2",
   "channel_sediment_daily_supported": true,

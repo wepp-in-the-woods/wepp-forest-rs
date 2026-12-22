@@ -68,14 +68,17 @@ Place the following paths under `[inputs]`. Resolve relative input paths against
 | `gwcoeff` | Optional groundwater coefficients. Omission uses the missing-file branch with the linear reservoir inactive. |
 | `frost` | Optional Forest frost parameter file. Omission uses the native defaults. Soil conductivity rules still determine when frost is modeled. |
 
-An explicitly named parameter file must be readable. Use the optional `[inputs.snow]` table to change snow parameters. Give all three finite numbers together. Omitting the table uses the values shown. Use positive densities.
+An explicitly named parameter file must be readable. Use the optional `[inputs.snow]` table to change snow parameters. Supply rst, newsnw and ssd together. Albedo is optional. Omitting the table uses the values shown. Use positive densities.
 
 ```toml
 [inputs.snow]
 rst = 0.0       # Rain/snow temperature threshold, degrees C
 newsnw = 100.0  # Fresh snow density, kg/m³
 ssd = 250.0     # Settling density, kg/m³
+albedo = 0.50   # Fraction of incoming sunlight reflected by snow (0 to 1)
 ```
+
+Higher albedo reduces solar melt. Forest already includes 0.50 in its solar coefficient, so the multiplier is `(1 − albedo) / 0.50`. A value of 0.70 cuts the solar contribution by 40%. It leaves other melt terms, soil albedo and frost settings alone. The hillslope file controls hillslope snow and the watershed file controls channel snow. Existing passes keep their original history. Omit the key on builds without `snow_albedo_supported` in `capabilities --json`.
 
 ## Migrate a project
 

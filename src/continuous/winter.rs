@@ -1,8 +1,8 @@
 //! Forest b96bfced WINTER, HR_TMP, STMTIM, SNOWD and MELT. The decks
 //! with ksflag=1 advance the channel frost column before SNOWD each hour.
 use super::solar::*;
+use crate::runfile::Snow as SnowParams;
 use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Day;
-use openwepp_input_contract::parsers::snow::SnowParseOutput;
 
 // Forest STMTIM, strict lower bound on source water depth in metres.
 pub(super) const TRACE_LIMIT: f32 = 0.0001;
@@ -143,7 +143,7 @@ impl Snow {
         sky: SunmapResult,
         latitude: f32,
         cover: f32,
-        params: &SnowParseOutput,
+        params: &SnowParams,
         input: Input,
         trace: bool,
         first_day: bool,
@@ -237,7 +237,7 @@ impl Snow {
                     let tf = temp * 1.8;
                     let dew = day.tdpt as f32 * 1.8;
                     let wind = day.vwind as f32 * 3600. / 1609.;
-                    let a = 0.0607 * radiation * (1. - cover);
+                    let a = 0.0607 * radiation * (1. - cover) * params.solar_ratio();
                     let b =
                         0.025 / 24. * tf - 0.84 * (1. - sky.cloud_fraction) * (1. - cover) / 24.;
                     let c = if wind > 0. {
@@ -307,6 +307,62 @@ impl Snow {
 mod tests {
     use super::*;
     use openwepp_input_contract::parsers::snow::parse_snow_from_str;
+
+    fn snow_params(text: &str) -> SnowParams {
+        parse_snow_from_str(text, Default::default())
+            .unwrap()
+            .into()
+    }
+
+    #[test]
+    fn albedo_scales_only_absorbed_shortwave() {
+        let geo = geometry(39.17, 0., 0.);
+        let day = Day {
+            tmin: 5.,
+            tmax: 5.,
+            rad: 300.,
+            tdpt: 5.,
+            vwind: 0.,
+            prcp: 0.,
+            ..snowfall_day()
+        };
+        let sky = sunmap(day.rad as f32, 100, geo);
+        let melt = |albedo: f64, cover| {
+            let table: SnowParams = toml::from_str(&format!(
+                "rst=0.0\nnewsnw=100.0\nssd=250.0\nalbedo={albedo:.2}"
+            ))
+            .unwrap();
+            let params = crate::runfile::snow(Some(&table)).unwrap();
+            let mut pack = Snow {
+                depth: 1.,
+                density: MAX_SNOW_DENSITY,
+                ..Default::default()
+            };
+            let input = pack.receive(&day, 100, None);
+            let out = pack.step(
+                &day,
+                100,
+                sky,
+                geo.radlat,
+                cover,
+                &params,
+                input,
+                false,
+                true,
+                |_, _, _, _, _| {},
+            );
+            out.hourly.iter().sum::<f32>()
+        };
+        // A ripe pack and positive melt all day avoid retention and energy clipping.
+        let other = melt(1., 0.);
+        assert!(other > 0.);
+        let solar = 0.0254 * 0.0607 * day.rad as f32 * 0.04184;
+        for (alpha, factor) in [(0., 2.), (0.5, 1.), (0.7, 0.6), (1., 0.)] {
+            assert!((melt(alpha, 0.) - other - factor * solar).abs() < 1e-6);
+            assert_eq!(melt(alpha, 1.), melt(1., 1.));
+        }
+        assert_eq!(crate::runfile::snow(None).unwrap().solar_ratio(), 1.);
+    }
 
     fn snowfall_day() -> Day {
         Day {
@@ -417,9 +473,7 @@ mod tests {
                 let sky = sunmap(day.rad as f32, j, geo);
                 for i in if reverse { [1, 0] } else { [0, 1] } {
                     let rst = if i == 0 { 0. } else { -10. };
-                    let params =
-                        parse_snow_from_str(&format!("{rst}\n400\n250\n"), Default::default())
-                            .unwrap();
+                    let params = snow_params(&format!("{rst}\n400\n250\n"));
                     let pack = &mut packs[i];
                     let input = pack.receive(&day, j, None);
                     let arrivals = input.hourly;
@@ -506,7 +560,7 @@ mod tests {
     #[test]
     fn winter_tail_arrives_in_first_receiving_hour() {
         let geo = geometry(39.17, 0., 0.);
-        let params = parse_snow_from_str("-1\n100\n250\n", Default::default()).unwrap();
+        let params = snow_params("-1\n100\n250\n");
         let mut pack = Snow::default();
         for j in [24, 25] {
             let temp = if j == 24 { -2. } else { -0.5 };
@@ -539,7 +593,7 @@ mod tests {
     fn bare_rain_requires_every_wet_hour_to_be_above_rst() {
         let geo = geometry(39.17, 0., 0.);
         let sky = sunmap(0., 1, geo);
-        let mut params = parse_snow_from_str("0\n100\n250\n", Default::default()).unwrap();
+        let mut params = snow_params("0\n100\n250\n");
         // HR_TMP uses the 0.5 C mean for this narrow temperature range.
         let day = Day {
             tmin: -0.,
@@ -573,7 +627,7 @@ mod tests {
     #[test]
     fn melting_all_new_snow_still_uses_hourly_timing() {
         let geo = geometry(39.17, 0., 0.);
-        let params = parse_snow_from_str("32\n522\n250\n", Default::default()).unwrap();
+        let params = snow_params("32\n522\n250\n");
         let day = Day {
             tmin: 0.,
             tmax: 10.,
@@ -607,7 +661,7 @@ mod tests {
     fn hourly_melt_uses_cligen_wind_height() {
         let geo = geometry(39.48, 0., 0.);
         let sky = sunmap(0., 1, geo);
-        let params = parse_snow_from_str("0\n100\n250\n", Default::default()).unwrap();
+        let params = snow_params("0\n100\n250\n");
         // Saturated snow releases the full hourly melt. At 5 C with no solar
         // input or rain, only the temperature and wind terms contribute.
         for (wind, expected_mm) in [(5.6, 1.3104137), (0., 0.66675)] {
@@ -663,7 +717,7 @@ mod tests {
             vwind: 2.8,
             ..snowfall_day()
         };
-        let params = parse_snow_from_str("32\n6243\n15610\n", Default::default()).unwrap();
+        let params = snow_params("32\n6243\n15610\n");
         let geo = geometry(44.90, 0.510184109, 155.2655);
         let mut pack = Snow {
             depth: 0.0153256673,
@@ -698,8 +752,7 @@ mod tests {
         let geo = geometry(39.17, 0., 0.);
         let sky = sunmap(0., 1, geo);
         for density in [50., 100., 200., 522., 6243.] {
-            let params =
-                parse_snow_from_str(&format!("0\n{density}\n15610\n"), Default::default()).unwrap();
+            let params = snow_params(&format!("0\n{density}\n15610\n"));
             let mut pack = Snow::default();
 
             let mut first_layer = None;

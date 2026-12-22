@@ -4,7 +4,7 @@ use super::{plant::Plant, soil::Column, solar, winter::Snow};
 use crate::event;
 use crate::pass_day::{INTERVALS, PER_HOUR, STEP_SECONDS};
 use openwepp_climate_runtime_adapter::{SharedNoBreakpointForcing as Day, forest_event_shape};
-use openwepp_input_contract::parsers::{frost, management::*, pmetpara, snow, soil};
+use openwepp_input_contract::parsers::{frost, management::*, pmetpara, soil};
 use std::{error::Error, fs, path::Path};
 
 const STEP: f64 = STEP_SECONDS as f64;
@@ -127,7 +127,7 @@ pub struct Water {
     albedo: f32,
     pack: Snow,
     plant: Plant,
-    snow: snow::SnowParseOutput,
+    snow: crate::runfile::Snow,
     geo: solar::AspectGeometry,
     previous_ks: f32,
     kcb: f32,
@@ -148,7 +148,7 @@ pub struct Inputs {
     mg: ManagementParseOutput,
     yearly_ids: Vec<usize>,
     pm: pmetpara::PmetparaFile,
-    snow: snow::SnowParseOutput,
+    snow: crate::runfile::Snow,
     frost: Option<frost::FrostParseOutput>,
 }
 
