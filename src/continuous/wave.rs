@@ -52,7 +52,7 @@ pub(super) struct Strip {
 
 /// Fractions withdrawn from each successive donor by Ponding::step.
 /// Only connected chemistry receivers need this history.
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, PartialEq)]
 pub(super) struct Mixing {
     pub local_entry: f64,
     pub spill: f64,

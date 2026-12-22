@@ -2173,7 +2173,7 @@ fn simulate(
                     et,
                     initial_soil,
                     audit::soil(column),
-                    h.steps.len(),
+                    h.water_steps,
                     state.event.surface.len(),
                 )?;
             }

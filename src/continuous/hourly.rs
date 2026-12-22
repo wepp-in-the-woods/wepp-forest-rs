@@ -24,6 +24,9 @@ pub(super) struct Partition {
 // the time-resolved hydrograph until the next OFE takes it.
 #[derive(Default)]
 pub(super) struct History {
+    // Water closure counts every accepted step, including those where
+    // no mineral, dissolved or reporting state could change.
+    pub water_steps: usize,
     pub steps: Vec<Step>,
     pub area_m2: f64,
     pub furrow: Vec<super::furrow::Interval>,
@@ -124,6 +127,10 @@ impl Timed {
         if opening.volume() > 0. {
             history.intake.push(opening);
         }
+        let sparse = update.is_some();
+        // Preserve the first step for opening suspension and the first
+        // motionless step after every wet interval for stranded minerals.
+        let mut settling = true;
         let mut reinfiltration = 0.;
         let mut capture = 0.;
         let forcing = shape.iter().map(|&(s, r)| (endpoint(s), f64::from(r)));
@@ -179,6 +186,27 @@ impl Timed {
                             &mut room,
                             |offset, s, step, strips, mixing, depth| {
                                 let at_s = if s == seconds { next } else { now + s };
+                                history.water_steps += 1;
+                                if sparse {
+                                    let mobile =
+                                        strips.iter().any(|w| w.mobile > 0. || w.spill > 0.);
+                                    let previous = std::mem::replace(&mut settling, mobile);
+                                    // A fully absorbed arrival can deposit all five classes.
+                                    // Retained solutes can enter soil without surface flow.
+                                    let arrival = history
+                                        .intake
+                                        .last()
+                                        .is_some_and(|a| a.at_s == now + offset);
+                                    if !previous
+                                        && !mobile
+                                        && !arrival
+                                        && mixing.as_ref().is_none_or(|rows| {
+                                            rows.iter().all(|m| *m == Default::default())
+                                        })
+                                    {
+                                        return;
+                                    }
+                                }
                                 history.steps.push(Step {
                                     start: now + offset,
                                     end: at_s,
@@ -945,6 +973,47 @@ mod tests {
             length: 20.,
             alpha: 1.,
         }
+    }
+
+    #[test]
+    fn sparse_history_keeps_absorbed_arrivals_and_solute_withdrawals() {
+        let incoming = Arrival {
+            at_s: 180.,
+            direct_m3: 0.01,
+            return_m3: 0.02,
+        };
+        let plane = Plane {
+            ks: 1.,
+            ..impermeable()
+        };
+        let mut hours = 0;
+        for track in [false, true] {
+            let mut surface = Wave::new(1);
+            surface.track_runon = track;
+            let (day, _, _, _) = Timed::coupled(
+                surface,
+                plane,
+                1.,
+                0.,
+                &[(600., 1e-5)],
+                0.006,
+                10.,
+                Arrival::default(),
+                &[incoming],
+                Some(&mut |_, _| {
+                    hours += 1;
+                    Ok(1.)
+                }),
+            )
+            .unwrap();
+            assert!(day.history.water_steps > 2);
+            assert_eq!(day.history.intake, [incoming]);
+            assert!(day.history.steps.iter().any(|s| s.start == incoming.at_s));
+            assert_eq!(day.history.steps.len(), if track { 10 } else { 2 });
+            assert_eq!(day.partition.direct, [0.; 24]);
+            assert!((day.partition.soil[0] - 0.009).abs() <= 0.009 * f32::EPSILON);
+        }
+        assert_eq!(hours, 48);
     }
 
     #[test]
