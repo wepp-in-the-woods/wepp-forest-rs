@@ -962,7 +962,23 @@ fn winter_calendar_leap_year_and_terminal_remainder() {
     assert_eq!(report.matches("pending_rain_m=0.003").count(), 2);
     let (trial, log) = run_mode(dir, &input, &[], true);
     assert_eq!(log.matches("pending_rain_m=0.003").count(), 2);
-    assert_eq!(csv, trial);
+    // All precipitation is snow. No liquid enters or leaves the soil.
+    // Compare the two stores to their own physical budgets on every date.
+    let mut snowfall = [0.; 2];
+    let mut initial = [None; 2];
+    assert_eq!(csv.lines().count(), trial.lines().count());
+    for (a, b) in csv.lines().skip(1).zip(trial.lines().skip(1)) {
+        let old: Vec<_> = a.split(',').collect();
+        let new: Vec<_> = b.split(',').collect();
+        assert_eq!(&old[..5], &new[..5]);
+        assert_eq!(old[6], new[6]);
+        assert_eq!(&old[8..], &new[8..]);
+        let i = new[0].parse::<usize>().unwrap() - 1;
+        snowfall[i] += new[3].parse::<f64>().unwrap();
+        assert_eq!(new[5].parse::<f64>().unwrap(), snowfall[i]);
+        assert_eq!(new[7], *initial[i].get_or_insert(new[7]));
+    }
+    assert_eq!(snowfall, [13.; 2]);
     let (_, outlet) = run(dir, &format!("{input}\n[outputs]\ncsv_view='outlet'"), &[]);
     for ofe in [1, 2] {
         let mm = row(&csv, &format!("{ofe},2,365,"))[5];

@@ -91,3 +91,13 @@ boundary this can clear ice and at the upper boundary it can remove
 open water. Compare both stores just below, at and above each cutoff.
 Only clamp to physical geometry in the trial. Next reconcile complete
 production histories, consumers and costs.
+
+The workspace gate exposed one obsolete cross-precision identity in
+`tests/timed_rain.rs`. The parent passed that test. In the two-year
+all-snow fixture, only two columns differed. At 1/059 on OFE 1, SWE
+changed from 1.0000001 to 1 mm. On 1/032 soil storage changed from
+271.7172 to 271.71716 mm. Check every distributed row against cumulative
+snowfall and invariant soil, keeping the other fields equal. Both OFEs
+finish with 13 mm in the pack and 3 mm pending from 16 mm. The updated
+workspace suite passed. All eight unselected histories match parent
+daily CSV, HBP, interchange and requested chemistry bytes.
