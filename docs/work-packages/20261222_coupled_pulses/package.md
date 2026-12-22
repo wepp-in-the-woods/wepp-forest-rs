@@ -29,4 +29,11 @@ Do not change the production solver or freeze a mesh.
    Treat positive tails, right censoring and activity changes explicitly.
    Keep the independent field, P11 cost and A06 work separate.
 
-Status in progress.
+## Result
+
+Completed 22 December 2026. **Selection held.** The wetting history
+changed whether pulse two reached the outlet. Mineral export remained
+sensitive to how water was lost while suspension persisted.
+[Review the decision](decision.md), [compare the results offline](pulses.html)
+or [reproduce the experiment](methods.md). The next test separates
+mobile, captured and stranded mineral with water fixed.

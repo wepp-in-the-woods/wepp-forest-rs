@@ -2,12 +2,12 @@
 
 ## Distributed hydrology · Mesh selection held
 
-**Branch** `feature/distributed-hillslope-hydrology` · [Study decision](docs/work-packages/20261222_moving_front/decision.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
+**Branch** `feature/distributed-hillslope-hydrology` · [Study decision](docs/work-packages/20261222_coupled_pulses/decision.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Front | [Couple the moving edge to intake and depression storage](docs/work-packages/20261222_coupled_pulses/package.md). | Resolve export before drying, preserve each origin and class, and check spatial refinement. |
-| Rewetting | Test a second pulse across connected and disconnected wet areas. | Arrival, transfer and deposition agree with time-resolved controls. |
+| Sediment | [Separate captured and stranded mineral from mobile suspension](docs/work-packages/20261222_coupled_pulses/decision.md#next-decision) at fixed water history. | Resolve loss and release on rewetting with source and class closure through refinement. |
+| Evidence | Seek measured concentration and retained sediment during successive pulses. | The observations distinguish competing retention and release rules. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
 | 2A.4 | Measure P11 work during rain and test skipping inactive regions against fixed 32. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |
 | Held | Reserve A06, the archive, H2637 and P181 for separate authorization. | A frozen candidate passes the bounded gates. |
