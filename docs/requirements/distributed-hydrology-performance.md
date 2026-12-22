@@ -50,9 +50,10 @@ series when contention leaves the decision uncertain.
 ### Coupled development
 
 Use the [S5 baseline](../work-packages/20261222_s5_coupled/package.md)
-and the same paired procedure for S6. Include sediment, source tracking,
+and [S6 comparison](../work-packages/20261222_s6_station/package.md)
+with the same paired procedure. Include sediment, source tracking,
 P11 chemistry, requested budgets, reports and passes. Native keeps its
-original outputs and lacks equivalent P11 chemistry. The provisional
+original outputs and lacks equivalent P11 chemistry. The accepted
 engineering targets are **≤2× native for the five-deck median** and
 **≤8× for each of the eight histories**. Keep typical development
 turnaround within the existing median budget. On demanding histories

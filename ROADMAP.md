@@ -4,13 +4,12 @@
 
 **Branch** `feature/distributed-hillslope-hydrology` · [2 m baseline](docs/work-packages/20261222_depth/package.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md) · [Decks](docs/work-packages/20261221_hydrology_architecture/cases.csv)
 
-**Goal** — Bring [coupled Wave-1](docs/work-packages/20261222_s5_coupled/package.md#handoff) within the provisional 2× development median and 8× per-history budgets. Preserve S0 water limits of 2× and 4×.
+**Goal** — Qualify the [S6 Wave-1 candidate](docs/work-packages/20261222_s6_station/package.md#handoff) within the 2× development median and 8× per-history budgets. Preserve S0 water limits of 2× and 4×.
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Next · S6 | Profile repeated station work on 485 and 1143. Test one exact optimization in scratch. | Repeat the S5 comparisons, including the 485 budget and P11. |
-| Parallel | Resolve the mineral-dependent time of concentration on 1143. | Test both dates and the controlling watershed path before promotion. |
-| S7 | Qualify the coupled model after S6. | Verify performance, stability, conservation and compatibility on the authorized scope. |
+| Next · S7 | Qualify one coupled implementation on the authorized scope. | Verify stability, conservation, consumer compatibility and fresh release timings against S6. |
+| Before promotion | Resolve mineral-dependent friction in the time-of-concentration report. | Keep the two 1143 dates and the [tributary switch](docs/work-packages/20261222_s6_station/package.md#watershed-timing) as regression cases. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
 | Held | A06, the archive, H2637 and P181. | Separate authorization is required. |
 
