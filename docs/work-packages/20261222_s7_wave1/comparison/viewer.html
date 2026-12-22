@@ -1,0 +1,1469 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'"
+    />
+    <title>Hillslope comparison · WEPP Forest</title>
+    <style>
+      :root {
+        --ink: #172f39;
+        --muted: #4c636e;
+        --edge: #d7e0e3;
+        --pine: #006755;
+        --paper: #fff;
+        --bg: #f2f5f5;
+        --blue: #3e54a9;
+        --amber: #b7510c;
+        --teal: #007964;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.45 system-ui,
+          -apple-system,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      header {
+        background: #122f39;
+        color: white;
+      }
+      header > div,
+      main {
+        max-width: 1830px;
+        margin: auto;
+        padding: 0 clamp(12px, 2.6vw, 48px);
+      }
+      header > div,
+      .row,
+      .group,
+      .brand,
+      .options,
+      .legend,
+      .title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      header > div {
+        padding-block: 12px;
+        justify-content: space-between;
+      }
+      .brand {
+        font-size: 15px;
+        letter-spacing: 0.04em;
+        font-weight: 650;
+      }
+      .brand svg {
+        width: 42px;
+      }
+      .brand span {
+        border-left: 1px solid #52717b;
+        padding-left: 15px;
+        font-size: 13px;
+        color: #b7d1d5;
+        font-weight: 450;
+        letter-spacing: 0;
+      }
+      button,
+      select,
+      input {
+        color: inherit;
+        font: inherit;
+        accent-color: var(--pine);
+      }
+      button,
+      select {
+        background: white;
+        border: 1px solid #bacbd0;
+        border-radius: 6px;
+        min-height: 35px;
+        padding: 6px 11px;
+        cursor: pointer;
+        font-weight: 560;
+        font-size: 13px;
+      }
+      select {
+        padding-right: 6px;
+      }
+      button:hover,
+      select:hover {
+        border-color: #298273;
+        background: #eff8f5;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible,
+      [tabindex]:focus-visible {
+        outline: 3px solid #00ac96;
+        outline-offset: 3px;
+      }
+      header button {
+        color: white;
+        background: transparent;
+        border-color: #54717b;
+      }
+      header button:hover {
+        color: white;
+        background: #274853;
+      }
+      #download {
+        background: #d2f4e8;
+        color: #0d463b;
+        border-color: transparent;
+      }
+      #download:hover {
+        background: #aee9d7;
+      }
+      main {
+        padding-bottom: 46px;
+      }
+      .title {
+        justify-content: space-between;
+        margin: 20px 0 16px;
+      }
+      h1 {
+        font-size: clamp(23px, 2.2vw, 32px);
+        line-height: 1.15;
+        letter-spacing: -0.04em;
+        margin: 0 0 5px;
+      }
+      h2 {
+        font-size: 18px;
+        letter-spacing: -0.02em;
+        margin: 0;
+      }
+      p {
+        margin: 4px 0;
+      }
+      small,
+      .muted,
+      #meta {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .kicker,
+      label.control,
+      .cap {
+        display: block;
+        font-weight: 650;
+        font-size: 11px;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      label.control select {
+        display: block;
+        margin-top: 4px;
+        letter-spacing: 0;
+        text-transform: none;
+        font-size: 13px;
+      }
+      #deck {
+        font-size: 15px;
+        min-width: 235px;
+      }
+      .box {
+        border-radius: 10px;
+        background: white;
+        border: 1px solid var(--edge);
+        box-shadow: 0 2px 3px #042b3110;
+        overflow: hidden;
+      }
+      .options {
+        padding: 14px 16px;
+        align-items: end;
+        gap: 12px 18px;
+      }
+      .seg {
+        display: inline-flex;
+      }
+      .seg button {
+        border-radius: 0;
+        margin-left: -1px;
+      }
+      .seg button:first-child {
+        border-radius: 6px 0 0 6px;
+        margin: 0;
+      }
+      .seg button:last-child {
+        border-radius: 0 6px 6px 0;
+      }
+      .seg [aria-pressed="true"] {
+        background: var(--pine);
+        color: white;
+        border-color: var(--pine);
+        z-index: 1;
+      }
+      .cap {
+        margin-bottom: 4px;
+      }
+      .end {
+        margin-left: auto;
+      }
+      .legend {
+        padding: 10px 16px;
+        background: #f7fafa;
+        border-block: 1px solid var(--edge);
+        gap: 8px 20px;
+      }
+      .legend label {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        font-size: 13px;
+        cursor: pointer;
+        font-weight: 650;
+      }
+      .legend input {
+        margin: 0;
+        accent-color: currentColor;
+      }
+      .legend small {
+        font-weight: 400;
+        font-size: 12px;
+      }
+      .sample {
+        display: inline-block;
+        width: 23px;
+        height: 0;
+        border-top: 2.6px solid currentColor;
+      }
+      .model0 {
+        color: var(--blue);
+      }
+      .model1 {
+        color: var(--amber);
+      }
+      .model2 {
+        color: var(--teal);
+      }
+      .model0 .sample {
+        border-top-style: dashed;
+      }
+      .model1 .sample {
+        border-top-style: dotted;
+      }
+      #cursorLabel {
+        font-size: 13px;
+        font-weight: 650;
+      }
+      .status {
+        padding: 8px 16px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        border-bottom: 1px solid var(--edge);
+      }
+      #range {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      #slider {
+        min-width: 95px;
+        flex: 1;
+        max-width: 340px;
+      }
+      #reset,
+      #clear {
+        min-height: 27px;
+        padding: 3px 9px;
+        font-size: 12px;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 132px repeat(var(--cols), minmax(186px, 1fr));
+        min-width: calc(132px + var(--cols) * 186px);
+      }
+      .axis,
+      .col {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 8px 13px;
+        background: #f7fafa;
+      }
+      .axis {
+        font-weight: 650;
+        font-size: 14px;
+        gap: 4px;
+      }
+      .axis small,
+      .col small {
+        font-size: 12px;
+        font-weight: 450;
+      }
+      .col,
+      .cell {
+        border-left: 1.5px solid #9baeb5;
+      }
+      .col {
+        text-align: center;
+        align-items: center;
+        background: white;
+        padding: 7px 3px;
+      }
+      .col button {
+        border: none;
+        background: none;
+        min-height: 22px;
+        color: var(--pine);
+        padding: 0 6px;
+        font-size: 14px;
+      }
+      .col button:hover {
+        text-decoration: underline;
+      }
+      .col b {
+        font-size: 15px;
+      }
+      .axis,
+      .cell {
+        border-top: 1px solid var(--edge);
+      }
+      .axis:first-child {
+        border: 0;
+      }
+      .axis strong {
+        line-height: 1.25;
+      }
+      .axis .unit {
+        font-weight: 550;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .axis span:last-child {
+        font-size: 11px;
+        color: var(--muted);
+        font-weight: 450;
+      }
+      .cell {
+        position: relative;
+        min-width: 0;
+        padding: 0 0 6px;
+        overflow: hidden;
+      }
+      .cell svg {
+        display: block;
+        width: 100%;
+        height: clamp(122px, 15vh, 176px);
+        overflow: visible;
+        user-select: none;
+        touch-action: pan-y;
+        cursor: crosshair;
+      }
+      .cell svg text {
+        font:
+          11px system-ui,
+          sans-serif;
+        fill: #556b75;
+      }
+      .cell svg .nodata {
+        font: 12px system-ui;
+        fill: #70838b;
+      }
+      .vals {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 6px 9px;
+        flex-wrap: wrap;
+        font-size: 12px;
+        font-weight: 620;
+        min-height: 19px;
+        padding: 0 2px;
+      }
+      .vals span:before {
+        content: "•";
+        margin-right: 3px;
+      }
+      .cell.active {
+        background: #f2fbf8;
+      }
+      .hint {
+        font-size: 12px;
+        color: var(--muted);
+        padding: 10px 16px;
+        border-top: 1px solid var(--edge);
+        background: #fbfcfc;
+      }
+      .summary {
+        padding: 17px 18px;
+        margin-top: 16px;
+      }
+      .summary .row {
+        justify-content: space-between;
+        margin-bottom: 9px;
+      }
+      table {
+        border-collapse: collapse;
+        white-space: nowrap;
+        font-size: 13px;
+        width: 100%;
+        text-align: right;
+      }
+      th,
+      td {
+        padding: 8px 12px;
+        border-top: 1px solid var(--edge);
+      }
+      th {
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 12px;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+        padding-left: 0;
+      }
+      td:first-child {
+        font-weight: 600;
+      }
+      td button {
+        min-height: 26px;
+        padding: 3px 8px;
+        color: var(--pine);
+        font-size: 12px;
+      }
+      #tip {
+        position: fixed;
+        pointer-events: none;
+        background: #112f39;
+        color: #fff;
+        padding: 11px 13px;
+        border-radius: 7px;
+        font-size: 12px;
+        z-index: 4;
+        box-shadow: 0 4px 14px #031a2033;
+        min-width: 205px;
+      }
+      #tip > div {
+        display: flex;
+        justify-content: space-between;
+        gap: 18px;
+        margin-top: 4px;
+      }
+      #tip i {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-right: 6px;
+      }
+      #tip b {
+        font-size: 13px;
+      }
+      #tip small {
+        color: #d3e1e5;
+        font-size: 11px;
+      }
+      details {
+        margin-top: 16px;
+        padding: 14px 18px;
+      }
+      summary {
+        font-weight: 650;
+        cursor: pointer;
+      }
+      details p {
+        max-width: 100ch;
+        margin-top: 11px;
+      }
+      code {
+        font-size: 12px;
+        overflow-wrap: anywhere;
+      }
+      #source {
+        margin-top: 12px;
+        border-top: 1px solid var(--edge);
+        padding-top: 9px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 900px) {
+        .legend .end {
+          margin-left: 0;
+        }
+        .options {
+          gap: 9px 13px;
+        }
+        .axis {
+          position: sticky;
+          left: 0;
+          z-index: 1;
+          box-shadow: 1px 0 #c2d0d5;
+        }
+        .grid {
+          grid-template-columns: 107px repeat(var(--cols), minmax(197px, 1fr));
+          min-width: calc(107px + var(--cols) * 197px);
+        }
+        .axis {
+          padding: 8px;
+        }
+        .title {
+          gap: 12px;
+        }
+        .brand span {
+          display: none;
+        }
+      }
+      @media (max-width: 600px) {
+        .brand {
+          font-size: 12px;
+          gap: 6px;
+        }
+        .brand svg {
+          width: 31px;
+        }
+        header button {
+          font-size: 12px;
+          padding-inline: 8px;
+        }
+        .group {
+          gap: 7px;
+        }
+        .title {
+          margin-top: 14px;
+        }
+        .legend {
+          gap: 6px 12px;
+          padding: 9px;
+        }
+        .legend small,
+        .legend .sample {
+          display: none;
+        }
+        .options,
+        .status {
+          padding: 10px;
+        }
+        .options .end {
+          margin-left: 0;
+        }
+        .summary {
+          padding: 12px;
+        }
+        .axis small {
+          font-size: 11px;
+        }
+        #deck {
+          min-width: 0;
+          max-width: 95vw;
+        }
+        .cell svg {
+          height: 125px;
+        }
+        .seg button {
+          padding-inline: 8px;
+        }
+      }
+      @media print {
+        header button,
+        .hint,
+        #slider,
+        #clear,
+        #reset,
+        #download,
+        .options {
+          display: none;
+        }
+        main {
+          padding: 0;
+        }
+        .grid {
+          grid-template-columns: 90px repeat(var(--cols), 1fr);
+          min-width: 0;
+        }
+        .box {
+          box-shadow: none;
+        }
+        .vals {
+          font-size: 9px;
+        }
+        .cell svg {
+          height: 110px;
+        }
+        .axis {
+          position: static;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <div class="brand">
+          <svg
+            viewBox="0 0 48 34"
+            fill="none"
+            aria-hidden="true"
+            stroke="#8fddbd"
+            stroke-width="2.3"
+            stroke-linecap="round"
+          >
+            <path
+              d="M2 6c19 0 15 19 44 19M2 13c16 0 15 17 36 18M2 20c11 0 11 9 21 11M17 3c11 3 11 15 29 15M29 3c4 2 6 8 17 8"
+            /></svg
+          >WEPP FOREST <span>Model comparison</span>
+        </div>
+        <div class="group">
+          <button id="methods">Methods</button><button id="download">↓ &nbsp;Export daily CSV</button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <section class="title">
+        <div>
+          <h1>Hillslope comparison</h1>
+          <div id="meta"></div>
+        </div>
+        <div class="group">
+          <label class="control"
+            >Hillslope
+            <select id="deck"></select
+          ></label>
+          <div>
+            <span class="cap">View</span>
+            <div class="seg" id="views">
+              <button aria-pressed="true">Across OFEs</button
+              ><button aria-pressed="false">Hill outlet</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="box">
+        <div class="options">
+          <div>
+            <span class="cap">Interval</span>
+            <div class="seg" id="intervals">
+              <button>Daily</button><button aria-pressed="true">Monthly</button><button>Annual</button>
+            </div>
+          </div>
+          <label class="control">Period<select id="year"></select></label>
+          <label class="control"
+            >Compare<select id="mode">
+              <option value="-1">Model values</option>
+              <option value="0">Difference vs Fortran</option>
+              <option value="1">Difference vs production</option>
+            </select></label
+          >
+          <label class="control" id="which"
+            >Erosion measure<select id="erosion">
+              <option value="2">Sediment leaving · kg/m</option>
+              <option value="3">Net load change · kg/m</option>
+            </select></label
+          >
+          <label class="control" id="axisOpt"
+            >Y-axis<select id="scale">
+              <option>By OFE</option>
+              <option>Shared by row</option>
+            </select></label
+          >
+          <label class="control end" id="ofeOpt">Elements<select id="ofe"></select></label>
+        </div>
+        <div class="legend" id="legend">
+          <label class="model0"
+            ><input type="checkbox" checked /><span class="sample"></span>Fortran
+            <small>260430</small></label
+          >
+          <label class="model1"
+            ><input type="checkbox" checked /><span class="sample"></span>Production Rust
+            <small>1.3.3</small></label
+          >
+          <label class="model2"
+            ><input type="checkbox" checked /><span class="sample"></span>Candidate Rust
+            <small>S7</small></label
+          >
+          <span class="end muted" id="basis"></span>
+        </div>
+        <div class="status">
+          <span id="range"></span><button id="reset">Full history</button
+          ><span class="end" id="cursorLabel"></span
+          ><input type="range" id="slider" min="0" value="0" aria-label="Inspect period" /><button
+            id="clear"
+          >
+            Clear cursor
+          </button>
+        </div>
+        <div class="hint" style="background: #fff6df; color: #654600" id="admission" hidden></div>
+        <div class="scroll" id="scroll"><div id="grid" class="grid"></div></div>
+        <div class="hint" id="hint"></div>
+      </section>
+      <section class="box summary">
+        <div class="row">
+          <h2 id="summaryTitle"></h2>
+          <small>Raw values for the selected dates · All three models</small>
+        </div>
+        <div class="scroll"><table id="totals"></table></div>
+      </section>
+      <section class="box summary">
+        <div class="row">
+          <h2>Largest daily differences</h2>
+          <label
+            >Candidate Rust compared with &nbsp;
+            <select id="ref">
+              <option value="1">Production Rust</option>
+              <option value="0">Fortran</option>
+            </select></label
+          >
+        </div>
+        <div class="scroll"><table id="events"></table></div>
+        <p class="muted">
+          Select a date to inspect a 31-day window. Each row shows the signed difference on the day with
+          the largest absolute gap for that measure.
+        </p>
+      </section>
+      <details class="box" id="notes">
+        <summary>Methods, units and input provenance</summary>
+        <p>
+          These are complete model histories from the eight S7 benchmark inputs and Kamloops hill 45,
+          with hourly soil balance. Hill 45 uses generated weather for 2060. The other numbers are study
+          IDs, with the original run names alongside. All charts and data are embedded in this file. No
+          network connection is needed. The study compares model outputs only. It contains no gauge
+          observations.
+        </p>
+        <p>
+          <b>Across OFEs.</b> Each column repeats the same dates at a successive overland flow element,
+          moving downslope. The length and distance to the lower edge come from the slope file. Runoff is
+          daily WAT <code>Q</code> in mm at each lower edge. It includes upstream effects. Peak flow is
+          ELEMENT <code>PeakRO</code> in mm/h on the producer’s reported basis. This preserves
+          differences between the historical Fortran peak calculation and the Rust hourly models. The
+          separate five-minute Rust estimate is excluded.
+        </p>
+        <p>
+          <b>Erosion.</b> ELEMENT <code>SedLeave</code> gives sediment leaving each OFE per metre of
+          width. Upstream loads can cross multiple elements, so never add columns. Net load change
+          subtracts the previous OFE’s reported load on the same date, with zero entering OFE 1. The
+          profiles here have constant width. Positive values indicate an increase and negative values a
+          decrease. This difference can include changes in transit storage at midnight. It cannot isolate
+          gross local detachment or deposition.
+        </p>
+        <p>
+          <b>Hill outlet.</b> Volume and peak discharge come from PASS <code>runvol</code> and
+          <code>peakro</code>. Export is volume multiplied by the sum of the five sediment
+          concentrations, in kg. Detachment and deposition are whole-hill values from
+          <code>tdet</code> and <code>tdep</code>, with deposition shown as a positive magnitude.
+          Historical passes only carry sediment on surface EVENT records. Zero can therefore omit
+          internal activity. The distributed model also reports internal station changes on days without
+          export. The Fortran 260430 WSHpas routine requires at least 0.001 m of terminal runoff for a
+          surface event. On Kamloops hill 45 it reported positive OFE runoff on days 208 and 314 but no
+          surface events. The Rust passes include smaller flows.
+        </p>
+        <p>
+          <b>Time and precision.</b> Daily records are matched by year, day of year and OFE. Years
+          beginning at 1 are simulation years. Fortran ELEMENT uses relative years and prints three
+          decimals, so small values can round to zero. All daily WAT and pass keys are present. For each
+          absent ELEMENT row, zero runoff was verified before assigning zero peak and load. Monthly and
+          annual values sum the selected days except for peak flow, which uses each model’s maximum.
+          Differences are taken after aggregation. A window that cuts through a month or year includes
+          only its selected days.
+        </p>
+        <p>
+          <b>Controls.</b> Hover for linked values. Click to lock a date, or focus the time slider and
+          use arrow keys. Drag across any panel to zoom into daily observations. Select an OFE heading to
+          focus that element. Escape clears the cursor. Changing the hillslope resets the dates. The CSV
+          always includes the underlying daily values for all three models and all OFEs in the selected
+          range, with separate hill rows.
+        </p>
+        <div id="source"></div>
+      </details>
+    </main>
+    <div id="tip" hidden></div>
+    <script id="payload" type="application/json">
+      __HISTORIES__
+    </script>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id),
+        data = JSON.parse($("payload").textContent);
+      const names = ["Fortran", "Production Rust", "Candidate Rust"],
+        lines = ["#3e54a9", "#b7510c", "#007964"],
+        dots = ["#acbcff", "#ffb57f", "#62e2c0"];
+      const boxes = Array.from(document.querySelectorAll("#legend input"));
+      const mons = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+      const metrics = [
+        [
+          ["Runoff", "mm"],
+          ["Peak flow", "mm/h"],
+          ["Sediment leaving", "kg/m"],
+          ["Net load change", "kg/m"],
+        ],
+        [
+          ["Runoff volume", "m³"],
+          ["Peak discharge", "m³/s"],
+          ["Sediment export", "kg"],
+          ["Detachment", "kg"],
+          ["Deposition", "kg"],
+        ],
+      ];
+      let deck,
+        days,
+        raw,
+        lo,
+        hi,
+        view = 0,
+        step = 1,
+        bins,
+        cols,
+        rows,
+        base,
+        shown,
+        panels,
+        pin = null,
+        drag = null;
+      const fmt = (x, n = 4) => {
+        if (!x) return "0";
+        const y = Math.abs(x);
+        if (y < 0.001 || y >= 1e6) return x.toExponential(n - 1).replace("e+", "e");
+        return Number(x.toPrecision(n)).toLocaleString("en-US", { maximumFractionDigits: 10 });
+      };
+      const tick = (x) => (!x ? "0" : Math.abs(x) >= 1000 ? fmt(x / 1000, 2) + "k" : fmt(x, 2));
+      const delta = (x) => (x > 0 ? "+" : "") + fmt(x, 5);
+      const yr = (y) => (deck.start === 1 ? "Y" + y : String(y));
+      const day = (i) => days[i].d + " " + mons[days[i].m] + " " + yr(days[i].y);
+      function period(i, short = false) {
+        const b = bins[i],
+          a = days[b.a];
+        if (!step)
+          return short
+            ? a.d + " " + mons[a.m] + (days[lo].y === days[hi].y ? "" : " " + yr(a.y))
+            : day(b.a) + " · day " + a.j;
+        return (step === 1 ? mons[a.m] + " " : "") + yr(a.y);
+      }
+      const rng = (n, cb) => Array.from({ length: n }, (_, i) => cb(i));
+      function expand(series, n) {
+        const a = rng(n, () => new Float64Array(deck.days));
+        for (const [i, ...values] of series) values.forEach((v, k) => (a[k][i] = v));
+        return a;
+      }
+      function load() {
+        deck = data.cases[$("deck").selectedIndex];
+        const d = new Date(0);
+        d.setUTCFullYear(deck.start, 0, 1);
+        let j = 0;
+        days = rng(deck.days, () => {
+          if (!d.getUTCMonth() && d.getUTCDate() === 1) j = 0;
+          const row = {
+            y: d.getUTCFullYear(),
+            m: d.getUTCMonth(),
+            d: d.getUTCDate(),
+            j: ++j,
+            iso: d.toISOString().slice(0, 10),
+          };
+          d.setUTCDate(d.getUTCDate() + 1);
+          return row;
+        });
+        raw = deck.models.map((m) => {
+          const ofes = m.ofe.map((s) => expand(s, 3));
+          ofes.forEach((o, i) => o.push(o[2].map((v, t) => v - (i ? ofes[i - 1][2][t] : 0))));
+          return [ofes, [expand(m.hill, 5)]];
+        });
+        const len = deck.lengths.reduce((a, v) => a + v, 0);
+        $("meta").textContent =
+          deck.lengths.length +
+          " OFE" +
+          (deck.lengths.length > 1 ? "s" : "") +
+          "  ·  " +
+          fmt(len, 6) +
+          " m long  ·  " +
+          fmt(deck.width, 6) +
+          " m wide  ·  " +
+          deck.days.toLocaleString("en-US") +
+          " days  ·  " +
+          yr(deck.start) +
+          "–" +
+          yr(deck.start + deck.years - 1);
+        $("year").innerHTML =
+          '<option value="all">Full history</option>' +
+          rng(
+            deck.years,
+            (i) => '<option value="' + (deck.start + i) + '">' + yr(deck.start + i) + "</option>",
+          ).join("") +
+          '<option hidden value="custom">Selection</option>';
+        $("ofe").innerHTML =
+          '<option value="-1">All OFEs</option>' +
+          deck.lengths.map((_, i) => '<option value="' + i + '">OFE ' + (i + 1) + "</option>").join("");
+        $("source").innerHTML =
+          "<b>Input</b> &nbsp;<code>" +
+          deck.path +
+          "</code><br>Manifest SHA-256 &nbsp;<code>" +
+          deck.hash +
+          "</code>" +
+          [
+            "WEPP Forest 260430 · dac3c950 · wepp_260430_hill",
+            "Production Rust 1.3.3 · 261222 · 65990305",
+            "Candidate Rust · S7 · 03c3fd22 · distributed_hydrology = true",
+          ]
+            .map(
+              (s, i) =>
+                '<p><strong class="model' +
+                i +
+                '">' +
+                s +
+                "</strong><br>Executable SHA-256 &nbsp;<code>" +
+                data.hashes[i] +
+                "</code></p>",
+            )
+            .join("");
+        windowRange(0, deck.days - 1);
+      }
+      function windowRange(a, b, selected = null) {
+        lo = a;
+        hi = b;
+        pin = selected === null ? null : selected - a;
+        $("year").value =
+          lo === 0 && hi === days.length - 1
+            ? "all"
+            : days[lo].y === days[hi].y && days[lo].j === 1 && days[hi].m === 11 && days[hi].d === 31
+              ? String(days[lo].y)
+              : "custom";
+        render();
+      }
+      function partition() {
+        bins = [];
+        for (let i = lo; i <= hi; i++) {
+          const key = step === 0 ? i : step === 1 ? days[i].y * 12 + days[i].m : days[i].y;
+          if (!bins.length || key !== bins[bins.length - 1].key) bins.push({ a: i, b: i, key });
+          else bins[bins.length - 1].b = i;
+        }
+      }
+      function agg(a, k, start = lo, end = hi) {
+        let v = 0;
+        for (let t = start; t <= end; t++) v = k === 1 ? Math.max(v, a[t]) : v + a[t];
+        return v;
+      }
+      function choose(id, index) {
+        Array.from($(id).children).forEach((b, i) => b.setAttribute("aria-pressed", i === index));
+      }
+      function render() {
+        drag = null;
+        $("tip").hidden = true;
+        choose("views", view);
+        choose("intervals", step);
+        partition();
+        const ofe = +$("ofe").value;
+        rows = view ? [0, 1, 2, 3, 4] : [0, 1, +$("erosion").value];
+        cols = view ? [0] : ofe < 0 ? deck.lengths.map((_, i) => i) : [ofe];
+        $("which").hidden = !!view;
+        $("axisOpt").hidden = cols.length === 1;
+        $("ofeOpt").hidden = !!view || deck.lengths.length === 1;
+        base = +$("mode").value;
+        const eligible = boxes.map((b, i) => i).filter((i) => i !== base);
+        if (!eligible.some((i) => boxes[i].checked)) eligible.forEach((i) => (boxes[i].checked = true));
+        shown = eligible.filter((i) => boxes[i].checked);
+        boxes.forEach((b, i) => {
+          b.disabled = i === base || (b.checked && shown.length === 1);
+          b.parentNode.hidden = i === base;
+        });
+        $("basis").textContent =
+          (base < 0 ? "Model values" : "Shown minus " + names[base]) +
+          "  ·  " +
+          (cols.length === 1
+            ? ""
+            : $("scale").selectedIndex
+              ? "Shared scales  ·  "
+              : "OFE scales  ·  ") +
+          "Sums & maximum peaks";
+        $("range").textContent = day(lo) + " – " + day(hi);
+        $("reset").disabled = hi - lo + 1 === deck.days;
+        $("slider").max = bins.length - 1;
+        $("slider").value = pin ?? 0;
+        $("hint").textContent =
+          "Hover to compare · Click to pin · Drag to zoom · Arrow keys on the slider step through time. " +
+          (view
+            ? "Whole-hill pass values. Deposition is a positive magnitude."
+            : (rows[2] === 2
+                ? "Sediment includes material arriving from upstream."
+                : "Net change is outgoing minus upstream load. Negative values indicate a decrease.") +
+              " " +
+              (deck.lengths.length === 1
+                ? ""
+                : "Click an OFE heading to " + (ofe < 0 ? "isolate it." : "restore all columns.")));
+        // Count final-OFE runoff omitted from the historical surface pass.
+        const q = raw[0][0].at(-1)[0],
+          vol = raw[0][1][0][0];
+        let omitted = 0;
+        for (let t = lo; t <= hi; t++) if (q[t] > 0 && vol[t] === 0) omitted++;
+        $("admission").hidden = !view || !omitted;
+        $("admission").textContent =
+          "Fortran 260430 requires 1 mm of terminal runoff for a surface event. In this window " +
+          omitted +
+          (omitted === 1 ? " day has" : " days have") +
+          " positive final-OFE runoff but zero surface volume in its pass. Use Across OFEs to see those flows.";
+        const grid = $("grid");
+        grid.style.setProperty("--cols", cols.length);
+        grid.innerHTML =
+          '<div class="axis"><span class="kicker">' +
+          (view ? "Whole hill" : "Downslope →") +
+          "</span></div>" +
+          cols
+            .map((c) => {
+              if (view)
+                return '<div class="col"><b>Hillslope pass</b><small>Outlet flow and sediment budget</small></div>';
+              const distal = deck.lengths.slice(0, c + 1).reduce((a, v) => a + v, 0);
+              return (
+                '<div class="col"><button data-col="' +
+                c +
+                '" title="Toggle this OFE">OFE ' +
+                (c + 1) +
+                (c === deck.lengths.length - 1 ? " · Outlet" : "") +
+                "</button><small>" +
+                fmt(deck.lengths[c], 5) +
+                " m &nbsp;·&nbsp; ends at " +
+                fmt(distal, 6) +
+                " m</small></div>"
+              );
+            })
+            .join("");
+        panels = [];
+        for (const k of rows) {
+          const [name, unit] = metrics[view][k];
+          grid.insertAdjacentHTML(
+            "beforeend",
+            '<div class="axis"><strong>' +
+              name +
+              '</strong><span class="unit">' +
+              unit +
+              "</span><span>" +
+              (k === 1 ? "Maximum" : "Total") +
+              " · " +
+              ["day", "month", "year"][step] +
+              "</span></div>",
+          );
+          const group = [];
+          for (const c of cols) {
+            const series = raw.map((m) => m[view][c][k]);
+            const stats = series.map((a) => agg(a, k));
+            const values = series.map((a) => bins.map((b) => agg(a, k, b.a, b.b)));
+            const cells = shown.map((i) => ({
+              i,
+              stat: stats[i] - (base < 0 ? 0 : stats[base]),
+              v: values[i].map((v, t) => v - (base < 0 ? 0 : values[base][t])),
+            }));
+            const el = document.createElement("div");
+            el.className = "cell";
+            const label = (view ? "Hill" : "OFE " + (c + 1)) + " · " + name;
+            el.innerHTML =
+              '<svg role="img" aria-label="' +
+              label +
+              '"></svg><div class="vals">' +
+              cells
+                .map((s) => '<span class="model' + s.i + '" title="' + names[s.i] + '"></span>')
+                .join("") +
+              "</div>";
+            grid.appendChild(el);
+            const p = {
+              k,
+              c,
+              el,
+              label,
+              unit,
+              cells,
+              svg: el.firstChild,
+              nums: [...el.lastChild.children],
+              min: 0,
+              max: 0,
+            };
+            for (const s of cells) {
+              p.min = Math.min(p.min, ...s.v);
+              p.max = Math.max(p.max, ...s.v);
+            }
+            group.push(p);
+            panels.push(p);
+            listen(p);
+          }
+          if ($("scale").selectedIndex) {
+            const min = Math.min(...group.map((p) => p.min)),
+              max = Math.max(...group.map((p) => p.max));
+            group.forEach((p) => {
+              p.min = min;
+              p.max = max;
+            });
+          }
+        }
+        grid.querySelectorAll("[data-col]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              $("ofe").value = ofe < 0 ? b.dataset.col : "-1";
+              pin = null;
+              render();
+              $("scroll").scrollLeft = 0;
+            }),
+        );
+        draw();
+        tables();
+      }
+      function draw() {
+        for (const p of panels) {
+          const { svg, min, max, cells } = p,
+            w = svg.clientWidth,
+            h = svg.clientHeight;
+          const left = Math.min(47, Math.max(26, Math.max(tick(min).length, tick(max).length) * 6 + 8)),
+            right = w - 13,
+            top = 13,
+            bottom = h - 25;
+          const extent = max - min || 1,
+            n = bins.length;
+          const x = (i) => left + (right - left) * (n === 1 ? 0.5 : i / (n - 1));
+          const y = (v) => bottom - ((v - min) / extent) * (bottom - top);
+          Object.assign(p, { left, right, x, y, top, bottom });
+          let html = "";
+          const line = (a, b, c, d, color) =>
+            '<path d="M' + a + " " + b + "L" + c + " " + d + '" stroke="' + color + '" fill="none"/>';
+          const text = (a, b, str, align) =>
+            '<text x="' + a + '" y="' + b + '" text-anchor="' + align + '">' + str + "</text>";
+          let ticks =
+            min === max ? [0] : min < 0 && max > 0 ? [min, 0, max] : [min, (max + min) / 2, max];
+          for (const v of ticks) {
+            const pos = y(v);
+            html += line(left, pos, right, pos, v ? "#dfe7e8" : "#aabcc1");
+            if (v === 0 || Math.abs(pos - y(0)) > 13) html += text(left - 5, pos + 3, tick(v), "end");
+          }
+          const count = Math.min(
+            n,
+            Math.max(2, Math.floor((right - left) / (step === 0 ? 84 : step === 1 ? 64 : 45))),
+            9,
+          );
+          for (let j = 0; j < count; j++) {
+            const i = count === 1 ? 0 : Math.round((j * (n - 1)) / (count - 1));
+            const anchor =
+              count === 1 ? "middle" : j === 0 ? "start" : j === count - 1 ? "end" : "middle";
+            html += text(x(i), h - 6, period(i, true), anchor);
+          }
+          const empty = cells.every((s) => s.v.every((v) => v === 0));
+          if (empty)
+            html +=
+              '<text class="nodata" x="' +
+              (left + right) / 2 +
+              '" y="' +
+              (top + bottom) / 2 +
+              '" text-anchor="middle">' +
+              (base < 0 ? "All zero" : "No difference") +
+              "</text>";
+          else
+            for (const s of cells) {
+              let d = "";
+              for (let i = 0; i < n; i++) {
+                if (i && i < n - 1 && s.v[i - 1] === s.v[i] && s.v[i] === s.v[i + 1]) continue;
+                d += (i ? "L" : "M") + x(i).toFixed(2) + " " + y(s.v[i]).toFixed(2);
+              }
+              html +=
+                '<path d="' +
+                d +
+                '" fill="none" stroke="' +
+                lines[s.i] +
+                '" stroke-width="' +
+                [2.1, 2.1, 1.65][s.i] +
+                '" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="' +
+                ["5 3", "1 3", "none"][s.i] +
+                '" opacity=".91"/>';
+              if (n < 18)
+                for (let i = 0; i < n; i++)
+                  html +=
+                    '<circle cx="' +
+                    x(i) +
+                    '" cy="' +
+                    y(s.v[i]) +
+                    '" fill="' +
+                    lines[s.i] +
+                    '" r="' +
+                    (4 - s.i) +
+                    '"/>';
+            }
+          svg.innerHTML =
+            html +
+            '<rect class="brush" y="' +
+            top +
+            '" height="' +
+            (bottom - top) +
+            '" fill="#0e887a" opacity=".14" width="0"/><g class="cursor" visibility="hidden"><line y1="' +
+            top +
+            '" y2="' +
+            bottom +
+            '" stroke="#203e48"/>' +
+            cells.map((s) => '<circle r="3.4" stroke="white" fill="' + lines[s.i] + '"/>').join("") +
+            "</g>";
+          p.cursor = svg.querySelector(".cursor");
+          p.brush = svg.querySelector(".brush");
+        }
+        inspect(pin);
+      }
+      function inspect(i, panel = null, e = null) {
+        const tip = $("tip");
+        tip.hidden = true;
+        $("cursorLabel").textContent =
+          i === null ? "Window totals & peak" : (pin !== null ? "Pinned · " : "") + period(i);
+        $("clear").disabled = pin === null;
+        if (i !== null) $("slider").value = i;
+        $("slider").setAttribute("aria-valuetext", period(+$("slider").value));
+        for (const p of panels) {
+          p.el.classList.toggle("active", p === panel);
+          p.cursor.setAttribute("visibility", i === null ? "hidden" : "visible");
+          if (i !== null) p.cursor.setAttribute("transform", "translate(" + p.x(i) + ",0)");
+          p.cells.forEach((s, j) => {
+            const v = i === null ? s.stat : s.v[i];
+            p.nums[j].textContent = fmt(v);
+            if (i !== null) p.cursor.children[j + 1].setAttribute("cy", p.y(v));
+          });
+        }
+        if (panel && e && i !== null) {
+          tip.innerHTML =
+            "<b>" +
+            period(i) +
+            "</b><br><small>" +
+            panel.label +
+            " (" +
+            panel.unit +
+            ")</small>" +
+            panel.cells
+              .map(
+                (s) =>
+                  '<div><span><i style="background:' +
+                  dots[s.i] +
+                  '"></i>' +
+                  names[s.i] +
+                  "</span><strong>" +
+                  fmt(s.v[i], 7) +
+                  "</strong></div>",
+              )
+              .join("");
+          tip.hidden = false;
+          const left =
+            e.clientX + 18 + tip.offsetWidth > innerWidth
+              ? e.clientX - 16 - tip.offsetWidth
+              : e.clientX + 18;
+          tip.style.left = Math.max(3, left) + "px";
+          tip.style.top =
+            Math.max(4, Math.min(innerHeight - tip.offsetHeight - 6, e.clientY + 15)) + "px";
+        }
+      }
+      function listen(p) {
+        const s = p.svg;
+        const at = (e) =>
+          Math.min(
+            bins.length - 1,
+            Math.max(
+              0,
+              Math.round(
+                ((e.clientX - s.getBoundingClientRect().left - p.left) / (p.right - p.left)) *
+                  (bins.length - 1),
+              ),
+            ),
+          );
+        s.onpointerdown = (e) => {
+          if (e.button !== 0) return;
+          s.setPointerCapture(e.pointerId);
+          drag = { start: at(e), x: e.clientX };
+        };
+        s.onpointermove = (e) => {
+          const i = at(e);
+          if (drag) {
+            for (const q of panels) {
+              q.brush.setAttribute("x", q.x(Math.min(i, drag.start)));
+              q.brush.setAttribute("width", Math.abs(q.x(i) - q.x(drag.start)));
+            }
+          } else if (pin === null) inspect(i, p, e);
+          else inspect(pin, p, e);
+        };
+        s.onpointerup = (e) => {
+          if (!drag) return;
+          const i = at(e),
+            a = Math.min(i, drag.start),
+            b = Math.max(i, drag.start),
+            zoom = a !== b && Math.abs(e.clientX - drag.x) > 5;
+          drag = null;
+          if (zoom) {
+            step = 0;
+            windowRange(bins[a].a, bins[b].b);
+          } else {
+            panels.forEach((q) => q.brush.setAttribute("width", 0));
+            pin = i === pin ? null : i;
+            inspect(pin, p, e);
+          }
+        };
+        s.onpointercancel = () => {
+          drag = null;
+          draw();
+        };
+        s.onpointerleave = () => {
+          if (!drag) inspect(pin);
+        };
+      }
+      function table(id, head, body) {
+        $(id).innerHTML =
+          "<thead><tr>" +
+          head.map((t) => "<th>" + t + "</th>").join("") +
+          "</tr></thead><tbody>" +
+          body.map((row) => "<tr>" + row.map((v) => "<td>" + v + "</td>").join("") + "</tr>").join("") +
+          "</tbody>";
+      }
+      function tables() {
+        const label = (c) => (view ? "Hill" : "OFE " + (c + 1));
+        const headings = rows.map((k) => metrics[view][k].join(" · "));
+        $("summaryTitle").textContent = view ? "Hillslope totals and peak" : "OFE totals and peaks";
+        const totals = [],
+          events = [],
+          ref = +$("ref").value;
+        for (const c of cols) {
+          for (let m = 0; m < 3; m++) {
+            totals.push([
+              '<span class="model' + m + '">' + label(c) + " &nbsp;·&nbsp; " + names[m] + "</span>",
+              ...rows.map((k) => fmt(agg(raw[m][view][c][k], k), 7)),
+            ]);
+          }
+        }
+        for (const k of rows) {
+          let best = null;
+          for (const c of cols) {
+            const a = raw[ref][view][c][k],
+              b = raw[2][view][c][k];
+            for (let i = lo; i <= hi; i++) {
+              const v = b[i] - a[i];
+              if (!best || Math.abs(v) > Math.abs(best.v)) best = { i, c, v, a: a[i], b: b[i] };
+            }
+          }
+          const { i, c, v, a, b } = best;
+          events.push([
+            metrics[view][k].join(" · "),
+            v ? label(c) : "—",
+            v
+              ? '<button data-jump="' + i + '" data-ofe="' + c + '">' + day(i) + " ↗</button>"
+              : "Equal throughout",
+            v ? fmt(a, 6) : "—",
+            v ? fmt(b, 6) : "—",
+            delta(v),
+          ]);
+        }
+        table("totals", ["Location & model", ...headings], totals);
+        table(
+          "events",
+          ["Measure", "Location", "Inspect date", names[ref], names[2], "Difference"],
+          events,
+        );
+        $("events")
+          .querySelectorAll("button")
+          .forEach(
+            (btn) =>
+              (btn.onclick = () => {
+                const i = +btn.dataset.jump,
+                  c = +btn.dataset.ofe;
+                const start = Math.max(0, Math.min(days.length - 31, i - 15));
+                step = 0;
+                windowRange(start, start + 30, i);
+                $("scroll").scrollLeft = Math.max(
+                  0,
+                  panels.find((p) => p.c === c).el.offsetLeft - $("scroll").clientWidth / 2,
+                );
+                $("legend").scrollIntoView({ block: "start" });
+              }),
+          );
+      }
+      function download() {
+        const labels = ["fortran_260430", "production_1.3.3", "candidate_s7"];
+        const out = [
+          "deck,model,year,julian,month,day,scope,ofe,runoff_mm,peak_mm_h,sed_leave_kg_m,net_change_kg_m,runvol_m3,peak_m3_s,export_kg,detachment_kg,deposition_kg",
+        ];
+        for (let i = lo; i <= hi; i++) {
+          const d = days[i];
+          raw.forEach(([ofes, hill], m) => {
+            const head = [deck.id, labels[m], d.y, d.j, d.m + 1, d.d];
+            ofes.forEach((o, c) =>
+              out.push([...head, "ofe", c + 1, ...o.map((a) => a[i]), "", "", "", "", ""].join(",")),
+            );
+            out.push([...head, "hill", "", "", "", "", "", ...hill[0].map((a) => a[i])].join(","));
+          });
+        }
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob([out.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" }),
+        );
+        a.download = "wepp-" + deck.id + "-" + days[lo].iso + "-" + days[hi].iso + ".csv";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      }
+      $("deck").innerHTML = data.cases
+        .map((c) => '<option value="' + c.id + '">' + c.id + " · " + c.title + "</option>")
+        .join("");
+      $("deck").onchange = load;
+      $("methods").onclick = () => {
+        $("notes").open = true;
+        $("notes").scrollIntoView();
+        $("notes").querySelector("summary").focus({ preventScroll: true });
+      };
+      $("download").onclick = download;
+      $("clear").onclick = () => {
+        pin = null;
+        inspect(null);
+      };
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          pin = null;
+          inspect(null);
+        }
+      });
+      $("slider").oninput = (e) => {
+        pin = +e.target.value;
+        inspect(pin);
+      };
+      $("reset").onclick = () => windowRange(0, days.length - 1);
+      $("year").onchange = (e) => {
+        if (e.target.value === "all") windowRange(0, days.length - 1);
+        else {
+          const n = +e.target.value;
+          windowRange(
+            days.findIndex((d) => d.y === n),
+            days.findLastIndex((d) => d.y === n),
+          );
+        }
+      };
+      Array.from($("views").children).forEach(
+        (button, i) =>
+          (button.onclick = () => {
+            view = i;
+            render();
+          }),
+      );
+      Array.from($("intervals").children).forEach(
+        (button, i) =>
+          (button.onclick = () => {
+            step = i;
+            pin = null;
+            render();
+          }),
+      );
+      for (const box of boxes) box.onchange = render;
+      for (const id of ["ofe", "erosion", "scale", "mode"])
+        $(id).onchange = () => {
+          if (id === "mode" && $("mode").value !== "-1") $("ref").value = $("mode").value;
+          render();
+        };
+      $("ref").onchange = tables;
+      let resizing;
+      window.addEventListener("resize", () => {
+        cancelAnimationFrame(resizing);
+        resizing = requestAnimationFrame(draw);
+      });
+      load();
+    </script>
+  </body>
+</html>
