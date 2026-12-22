@@ -8,9 +8,9 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Establish matched baselines and trace layer stock rounding and deep drainage on 1641 using the [A05 evidence](docs/work-packages/20261221_hydrology_architecture/decision.md). | Independent water budgets meet the event target and inherited controls remain accounted for. |
-| In parallel | Resolve mesh sensitivity on 925, P11 and P395. Measure the remaining P11 chemistry cost. | Refinement supports erosion and peak decisions with all consumers and sources intact. |
-| Held | A06 requires a separately authorized frozen candidate. | Both physical and cost gates support final verification. |
+| Now | Follow the [H08 handoff](docs/work-packages/20261221_hydrology_hardening/decision.md#conditions-for-reconsideration) to investigate liquid stock and flux precision across days on 1641 and 485. | Independent event, week and union water budgets meet 10⁻⁷. |
+| In parallel | Refine short reaches and shear gradients. Profile P11 sediment replay, memory and ledger output separately. | Physical evidence supports erosion and peak decisions and the selected grid meets cost requirements. |
+| Held | A06 requires separate authorization and a frozen candidate. | The physical, product and cost gates support final verification. |
 
 **Stop here** — Reserve full H2637 and P181 for A06. Keep solver comparisons and production defaults separate.
 

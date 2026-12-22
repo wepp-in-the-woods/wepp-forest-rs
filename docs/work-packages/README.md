@@ -4,7 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Active | [Stage 2A.1 hydrology hardening](20261221_hydrology_hardening/package.md) | Establish matched baselines and isolate soil precision. |
+| H08 complete · A06 held | [Stage 2A.1 hydrology hardening](20261221_hydrology_hardening/package.md) | [Resolve water precision, mesh sensitivity and P11 cost before freezing a candidate.](20261221_hydrology_hardening/decision.md) |
 | A06 held | [Stage 2A distributed hydrology architecture](20261221_hydrology_architecture/package.md) | Resolve [water precision and erosion sensitivity](20261221_hydrology_architecture/decision.md) before freezing a candidate. |
 | Partial qualification | [Stage 1 distributed hillslope hydrology](20261221_distributed_hydrology/package.md) | Keep the [stopped histories](20261221_distributed_hydrology/qualification.md) separate from final candidate verification in [Stage 2A](20261221_hydrology_architecture/package.md). |
 | Verified locally | [Snow albedo](20261221_snow_albedo/package.md) | Optional fixed fraction in both TOML controls. |
