@@ -1,15 +1,15 @@
 # Campaign roadmap
 
-## Stage 2A.2 — Conservative water state
+## Stage 2A.3 — Spatial convergence and mesh selection
 
-**Branch** `feature/distributed-hillslope-hydrology` · [Work package](docs/work-packages/20261221_conservative_water_state/package.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
+**Branch** `feature/distributed-hillslope-hydrology` · [2A.2 handoff](docs/work-packages/20261221_conservative_water_state/decision.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
 
 **Goal** — Target 2× native Forest runtime with a 4× limit. Check water and sediment conservation to 10⁻⁷ relative per event.
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Follow the [H08 handoff](docs/work-packages/20261221_hydrology_hardening/decision.md#conditions-for-reconsideration) to investigate liquid stock and flux precision across days on 1641 and 485. | Independent event, week and union water budgets meet 10⁻⁷. |
-| Next | Check management, consumer products and matched costs on the bounded manifest. | Precision effects documented separately from mesh and scheduling. |
+| Next | Start 2A.3 with the conservative water state. Test convergence across OFE boundaries and trace the 1143 detachment onset. | Mesh choice has physical support and preserves the water and class gates. |
+| Later | Reserve broader optimization for 2A.4, including the fixed 32 P11 overruns. | Recheck matched predictions, source identity, consumer products and costs. |
 | Held | A06 requires separate authorization and a frozen candidate. | The physical, product and cost gates support final verification. |
 
 **Stop here** — Reserve full H2637 and P181 for A06. Keep solver comparisons and production defaults separate.

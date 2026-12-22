@@ -1,5 +1,8 @@
 # Stage 2A.2 · Conservative water state
 
+**Complete locally.** [Decision and next action](decision.md) · [Evidence and reproduction](methods.md).
+The bounded conservation gate passed. A06 remains held.
+
 Started 21 December 2026 on `feature/distributed-hillslope-hydrology`.
 Parent `0269870af97f029c23c6939b1f008f1acaa42525` has the
 [H06 model and H08 evidence](../20261221_hydrology_hardening/decision.md).
@@ -45,7 +48,7 @@ every frozen matched value. Year 11/066–072 on 1641 had zero supply,
 OFE 2 postings. Identical inputs with wider percolation gave +5.43e−14 m³
 posting error. On 485 the −5.511405147311962 m³ union includes
 −3.13749035 m³ percolation and −2.36031107 m³ subsequent drainage.
-Reject H02's restart from rounded layers. Next carry stocks through both.
+Reject H02's restart from rounded layers. W02 carries stocks through both.
 
 W02 preparation moved the shared simulation and stock reader to
 `src/continuous/driver.rs` so the water calculation can be specialized
@@ -62,8 +65,8 @@ includes the fine frost mesh during winter exchange. Ordered WQ transfers
 carry the actual debits. Retain the SWU small-request test before
 withdrawal. Remove stock clearing and flooring only on the trial.
 All 402 existing library tests passed, then both new donor and trace
-tests passed in under 0.01 s. Next replace the rounded rain, interception
-and report boundaries and recheck the actual integrated state.
+tests passed in under 0.01 s. W03 covers rain, interception
+and reporting boundaries.
 
 ### W03 integrated model
 
@@ -72,8 +75,8 @@ groundwater and surface transfers in metres through the ledger boundary.
 The hill reads the six physical loss terms before millimetre projection.
 Recompute rounding bounds with binary64 unit roundoff. Preliminary fixed
 runs completed on all eight histories. Library tests passed (404) and the
-clock patch applies. Next test process edges and independently reconstruct
-the clean candidate's histories using a scratch observer.
+clock patch applies. W04 and W05 cover process edges and
+independent reconstruction with a scratch observer.
 
 ### W04 process checks
 
@@ -89,8 +92,8 @@ WB11 in openWEPP ce22bcd2
 10⁻¹² m of both endpoints. Physical rationale unknown. At the lower
 boundary this can clear ice and at the upper boundary it can remove
 open water. Compare both stores just below, at and above each cutoff.
-Only clamp to physical geometry in the trial. Next reconcile complete
-production histories, consumers and costs.
+Only clamp to physical geometry in the trial. See W05 for production histories,
+consumers and costs.
 
 The workspace gate exposed one obsolete cross-precision identity in
 `tests/timed_rain.rs`. The parent passed that test. In the two-year
@@ -112,4 +115,31 @@ All 24 histories completed. No misses across 11,124 adjacent weeks,
 stocks and fluxes exactly. Matched percolation error fell from
 −2.18733e−9 m to zero. Starting drainage from the same stock of
 0.23928571184388092 m gave −1.75794e−9 m versus −5.56e−18 m.
-Next record the decision on numerical differences and remaining gates.
+See W06 for numerical differences and remaining gates.
+
+### W06 complete
+
+[Decision](decision.md). Accept bounded conservation. Carry the water
+calculation into spatial convergence in 2A.3. Hold A06. Keep the
+1143 onset change and the P11 cost overrun open. No mesh selection,
+archive replay, adoption or publication here.
+
+The aggregate source review and following checks passed. Workspace tests
+had 640 passes and four ignored. Both selected Parquet checks, 59 Python
+discovery tests, four clock tests and seven opt-in harness checks passed.
+
+```sh
+cargo fmt --all -- --check
+cargo test --workspace --locked
+cargo build --release --locked
+WEPP_DISTRIBUTED=1 cargo test --locked --test parquet -- pollutant_confluence two_headwaters
+WEPP_FOREST_TEST_BIN="$PWD/target/debug/wepp-forest-rs" uv run --locked python -B -m unittest discover -s tools
+cargo test --locked --test subhourly_clock
+python3 -B tools/test_subhourly.py -v
+```
+
+The syntax-checked replay script consolidates commands executed in
+stages. A second reduction of all histories reproduced all nine
+balance and prediction tables byte for byte. Timings were taken once
+under the frozen protocol. Only tests and documentation followed
+the measured model pin.
