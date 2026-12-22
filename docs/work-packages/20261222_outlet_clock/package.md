@@ -98,8 +98,7 @@ harness tests passed.
 
 ## Next action
 
-Refresh the eight development histories and both P11 chemistry ledgers
-with the corrected writer before profiling. Use the corrected 2 m control
-as the byte reference for subsequent optimization. Keep 2024/358 and
+Use the [eight verified histories and both P11 chemistry ledgers](../20261222_controls/package.md)
+as the byte reference for optimization at 2 m. Keep 2024/358 and
 2021/358 for checks of any change to the hydraulic step. Keep A06, the
 archive, H2637 and P181 on hold.

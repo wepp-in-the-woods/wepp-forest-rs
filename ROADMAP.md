@@ -6,9 +6,9 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Refresh the [eight development controls](docs/work-packages/20261222_outlet_clock/package.md#next-action) with the corrected interval writer at 2 m. | Passes read back strictly, physical changes are explained and both P11 chemistry ledgers close. |
+| Now · 2A.4 | Profile the [corrected 2 m model](docs/work-packages/20261222_controls/package.md#next-action) on 485 and 1143 and measure serial costs against native Forest. | Identify the dominant costs and record paired timings for the development and challenge decks separately. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
-| Later · 2A.4 | Profile and optimize the functional model against the same 2 m reference. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |
+| After profiling | Optimize the measured bottlenecks at the same resolution. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |
 | Held | Reserve A06, the archive, H2637 and P181 for separate authorization. | A frozen candidate passes the bounded gates. |
 
 ## Board rules

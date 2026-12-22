@@ -5,7 +5,8 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Verified after fix | [Outlet time refinement](20261222_outlet_clock/package.md) | Refresh the eight development controls before profiling. |
+| Reference verified | [Eight corrected hillslope controls](20261222_controls/package.md) | Profile 485 and 1143 and measure serial costs against native Forest. |
+| Verified after fix | [Outlet time refinement](20261222_outlet_clock/package.md) | [Use the refreshed controls.](20261222_controls/package.md) |
 | Three layouts passed | [Head and side inflows](20261222_side_inflows/package.md) | [See the corrected outlet comparison.](20261222_outlet_clock/package.md) |
 | Corrected | [Distributed interrill runoff and melt](20261222_interrill/package.md) | [See the regenerated passes.](20261222_side_inflows/package.md) |
 | Initial diagnosis | [Kamloops hill 45](20261222_hill45/package.md) | [Use the corrected results.](20261222_interrill/package.md) |
