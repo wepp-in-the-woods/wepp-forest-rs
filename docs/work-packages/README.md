@@ -5,7 +5,8 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Integrated | [Green–Ampt depth reuse](20261222_depth/package.md) | Profile chemistry on both P11 decks. |
+| Passed | [S0 water performance](20261222_s0_water/package.md) | Hand off accepted distributed water to Wave-1 in S1. |
+| Integrated | [Green–Ampt depth reuse](20261222_depth/package.md) | P11 chemistry profiling moves to S5. |
 | Trial verified | [Repeated ponded infiltration solves](20261222_ponding/package.md) | [See the production replay.](20261222_depth/package.md) |
 | Measured | [Exact reuse between strips](20261222_reuse/package.md) | [See the deck 1 trial.](20261222_ponding/package.md) |
 | Verified | [Strip shear and shared Yalin terms](20261222_shear/package.md) | [See the repeated-input comparison.](20261222_reuse/package.md) |

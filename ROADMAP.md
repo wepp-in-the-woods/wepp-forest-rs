@@ -1,15 +1,19 @@
 # Campaign roadmap
 
-## Distributed hydrology · Functional model first
+## Distributed hydrology · Water performance before sediment
 
-**Branch** `feature/distributed-hillslope-hydrology` · [Working model](docs/work-packages/20261222_functional_hydrology/package.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
+**Branch** `feature/distributed-hillslope-hydrology` · [2 m baseline](docs/work-packages/20261222_depth/package.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md) · [Decks](docs/work-packages/20261221_hydrology_architecture/cases.csv)
+
+**[S0 passed](docs/work-packages/20261222_s0_water/package.md).** Keep the water-only limits of ≤2× native for the five-deck median and ≤4× for each of the eight histories. Set coupled requirements after S4.
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · 2A.4 | Profile [P11 chemistry](docs/work-packages/20261222_depth/package.md#next-action) on 1617 and 1660. | Separate load calculation, source tracking and reporting costs against the 2× median target. |
+| Next · S1–S2 | Drive [Wave-1](src/continuous/erosion.rs) with [accepted distributed flows](docs/work-packages/20261222_s0_water/package.md#handoff). Compare hourly, 30, 15, 10, 5 and 1 minute intervals with the transient reference. | Identify the resolution needed for stable event and period loads, peaks and recession. |
+| S3–S4 | Reduce the hydrograph while preserving consequential changes. Resolve storage and transfer errors exposed by the comparison. | Preserve WEPP relationships, accepted water timing, five-class and source balances, and downstream delivery. |
+| S5 | Measure the complete model against native, including P11 chemistry and reports. | Set new coupled runtime requirements from the measured costs and fidelity. |
+| S6–S7 | Optimize against those requirements, then qualify the coupled model. | Verify performance, stability, conservation and compatibility on the authorized scope. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
-| Next | Refresh the profiles on 485 and 1143 with the integrated build. | Identify remaining costs against the 4× per-deck limit. Preserve exact outputs and budgets. |
-| Held | Reserve A06, the archive, H2637 and P181 for separate authorization. | A frozen candidate passes the bounded gates. |
+| Held | A06, the archive, H2637 and P181. | Separate authorization is required. |
 
 ## Board rules
 

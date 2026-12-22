@@ -1,0 +1,24 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 4K of event 'cycles:u'
+# Event count (approx.): 14683374006
+#
+# Overhead|Period|Shared Object|Symbol|IPC   [IPC Coverage]
+ 61.11%|8973172590|model|[.] wepp_forest_rs::continuous::hourly::Timed::coupled|-      -
+ 13.19%|1936085886|model|[.] wepp_forest_rs::event::ponding::Ponding::step|-      -
+ 6.49%|952519939|libm.so.6|[.] __log1p_sse2|-      -
+ 3.53%|517604046|model|[.] wepp_forest_rs::infiltration::ponded_depth|-      -
+ 2.77%|406813448|model|[.] wepp_forest_rs::continuous::hbp::Writer::append|-      -
+ 1.49%|218332053|libc.so.6|[.] __memmove_sse2_unaligned_erms|-      -
+ 0.95%|139170155|model|[.] wepp_forest_rs::continuous::distributed::soil::Column::drain_hourly|-      -
+ 0.76%|111195050|libm.so.6|[.] __ieee754_pow_sse2|-      -
+ 0.60%|88527822|model|[.] wepp_forest_rs::continuous::distributed::driver::simulate::_$u7b$$u7b$closure$u7d$$u7d$::ha6edda401f31514a|-      -
+ 0.56%|82149225|model|[.] miniz_oxide::deflate::core::compress_inner|-      -
+ 0.54%|79663075|model|[.] _ZN14wepp_forest_rs10continuous11distributed4soil6Column14percolate_step17h882667f3c62c3137E.llvm.15870448231502813276|-      -
+ 0.54%|79113847|libc.so.6|[.] _int_malloc|-      -
+ 0.47%|69310761|model|[.] wepp_forest_rs::continuous::hbp::states|-      -
+ 0.42%|61912707|libc.so.6|[.] realloc|-      -
+ 0.39%|57614433|model|[.] wepp_forest_rs::continuous::erosion::timed::water|-      -

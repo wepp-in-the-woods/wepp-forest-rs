@@ -1,4 +1,4 @@
-# Stage 2A · Distributed hydrology performance
+# Distributed hydrology performance
 
 [Work package](../work-packages/20261221_hydrology_architecture/package.md) ·
 [Stage 1 physics](distributed-hydrology.md) ·
@@ -27,34 +27,30 @@ Mesh and runtime qualification do not depend on choosing a recovery law.
 
 ## Runtime
 
-Use the [2 m development model](../work-packages/20261222_functional_hydrology/package.md)
-for functional work now. Apply the following targets during later optimization
-and qualification. Missing a runtime target alone does not block development.
+[S0](../work-packages/20261222_s0_water/package.md) gates further
+work on the distributed water model alone. Use the integrated 2 m
+mesh, adaptive 60 s ceiling and unchanged hourly exchange. The five
+development scores (1, 925, 1641, 1617, 1660) must have median **≤2×**
+native wall time. Each of the eight scores, also including 459, 485
+and 1143, must be **≤4×**. Require complete runs, exact water histories
+and the conservation checks below. A hold blocks S1.
 
-**Target 2× native WEPP Forest wall time or less. The limit is 4×.**
-Use the native hourly hillslope executable as the production denominator.
-Also report ratios to unselected Rust and speedup over the frozen Stage 1
-trial. The historical 91.7× median used Rust as denominator and concurrent
-jobs. It cannot establish the native ratio.
+Use serial single-worker release runs on one logical CPU. Pair each
+build with fresh native runs of the same archived histories. Keep
+native hourly Forest intact, including erosion and its requested
+output. Rust retains normal water output and excludes sediment and
+chemistry in an isolated diagnostic build. Include startup, parsing,
+full simulation and output. Exclude staging, builds, tracing, profiling
+and checking. Warm up once, then alternate order over three measured
+rounds per deck. Score medians of within-round ratios. Report p95,
+worst pair, summed times ratio, spread, CPU, RSS, host, versions,
+hashes and all observations including failures. Repeat affected
+series when contention leaves the decision uncertain.
 
-Proposed scoring for the first baseline is the median paired candidate/native
-ratio for each comparable deck. Report every deck, the median and p95 across
-decks, the slowest pair and the ratio of summed times. Flag every deck above
-4× for review. Freeze the scored workloads and aggregation rule before
-comparing changes. No averaging away a timed-out or incomplete history.
-
-- Use the same host, one worker per execution, identical history and sidecars,
-  equivalent hourly water, erosion and output work. Run release binaries from
-  staged scratch. Exclude compilation, conversion and staging. Include model
-  initialization, computation and normal output. Disable tracing for timing.
-- Alternate execution order after warm-up. Keep raw repetitions and variation.
-  Batch very short runs equally. Record CPU model, OS, thread limits, binary
-  hashes, input hashes, options, elapsed and CPU seconds, peak RSS and exit.
-  Separate throughput under concurrent jobs from single-deck cost.
-- Publish output and feature differences. Where native Forest lacks an
-  equivalent consumer, measure the common workload and report incremental
-  Rust cost separately. Keep full consumer checks. A water-only profile
-  cannot satisfy the end-to-end budget.
+Keep standard Rust, Stage 1 and earlier coupled timings as historical
+context. Production changes still require full consumer checks.
+Set coupled requirements after S4. Measure complete costs including
+P11 chemistry and reports in S5.
 
 ## Conservation
 

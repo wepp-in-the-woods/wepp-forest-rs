@@ -1,0 +1,28 @@
+diff --git a/src/continuous/wave.rs b/src/continuous/wave.rs
+index 2eac5e73..e57de745 100644
+--- a/src/continuous/wave.rs
++++ b/src/continuous/wave.rs
+@@ -312,6 +312,23 @@ impl Wave {
+                 let start = cell.mobile_m;
+                 let local = cell.retained_m + rain * (step / dt);
+                 *space += plane.percolation * step;
++                // With no soil room or moving water, a supply that fits
++                // in storage stays put. The upstream face still arrives
++                // at the end of this step and can sustain the front.
++                if *space == 0. && start == 0. && local <= plane.depression {
++                    cell.retained_m = local;
++                    cell.mobile_m = incoming;
++                    cell.ponded = local > 0. || incoming > 0.;
++                    if dry && !cell.ponded {
++                        cell.front_m = 0.;
++                    }
++                    *strip = Strip::default();
++                    if self.track_runon {
++                        mixing[i] = Mixing::default();
++                    }
++                    incoming = 0.;
++                    continue;
++                }
+                 // Water arriving across a strip boundary sustains a
+                 // wetting episode even when local rain has stopped.
+                 let f = cell.step(
