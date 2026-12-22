@@ -49,7 +49,7 @@
      }
 --- a/src/continuous/erosion/timed.rs
 +++ b/src/continuous/erosion/timed.rs
-@@ -636,9 +636,11 @@
+@@ -714,9 +714,11 @@
          day: &Daily,
          flow: &Flow,
          history: &History,
@@ -61,15 +61,15 @@
          let cells = state.mobile.len();
          let mut p = Physics::new(plane, soil, ini, day, cells).map_err(|e| e.to_string())?;
          if !history.furrow.is_empty() && day.water[0] == 0. {
-@@ -736,6 +738,7 @@
+@@ -822,6 +824,7 @@
                  )?;
                  hour.accumulate(&balance);
                  let direct = step.outlet_depth() * p.area;
 +                clock.observe(&step, direct, &balance, state, steps.peek().map(|s| s.start))?;
                  if direct > 0. {
-                     record_departure(arrivals, step.end, step.dt, direct, balance.exported);
-                     volume += direct;
-@@ -809,6 +812,7 @@
+                     record_departure(
+                         arrivals,
+@@ -903,6 +906,7 @@
              // WATBAL saturation return originates at the toe. It has
              // traversed no erodible strip on this OFE. Its first erosive
              // contact is the next OFE after the hour closes.

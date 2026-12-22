@@ -412,10 +412,32 @@ fn check_furrow_midnight(spatial: bool) {
 }
 
 #[test]
+fn departure_starting_at_hour_boundary_stays_in_that_hour() {
+    let mut rows = [[0.; 6]; 144];
+    let start = 36_000.;
+    let dt = 0.1;
+    // Subtracting this boundary from the rounded end loses part of dt.
+    record_departure(&mut rows, start, start + dt, dt, 1., MASS);
+    assert_eq!(rows[59], [0.; 6]);
+    assert_eq!(rows[60][0], 1.);
+    assert_eq!(rows[60][1..], MASS);
+
+    // A genuine overlap, even one representable instant, must survive.
+    for at in [start.next_down(), start, start.next_up()] {
+        let mut rows = [[0.; 6]; 144];
+        let end = start + 1.;
+        let dt = end - at;
+        record_departure(&mut rows, at, end, dt, dt, [dt; 5]);
+        assert_eq!(rows[59], [(start - at).max(0.); 6]);
+        assert_eq!(rows[60], [end - at.max(start); 6]);
+    }
+}
+
+#[test]
 fn receiving_steps_use_only_departure_overlap() {
     let mut r = [[0.; 6]; 144];
-    record_departure(&mut r, 601., 2., 8., MASS);
-    record_departure(&mut r, 86400., 1800., 9., MASS);
+    record_departure(&mut r, 599., 601., 2., 8., MASS);
+    record_departure(&mut r, 84600., 86400., 1800., 9., MASS);
     for (i, row) in r.iter().enumerate() {
         let (v, portion) = match i {
             0 | 1 => (4., 0.5),

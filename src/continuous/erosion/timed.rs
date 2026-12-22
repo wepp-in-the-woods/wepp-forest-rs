@@ -652,12 +652,26 @@ pub(crate) struct Chain {
 
 // Intersect each accepted flux interval with the receiving clock. The
 // furrow and direct fluxes can straddle adjacent steps.
-fn record_departure(rows: &mut crate::pass_day::Arrivals, end: f64, dt: f64, v: f64, kg: Classes) {
+fn record_departure(
+    rows: &mut crate::pass_day::Arrivals,
+    start: f64,
+    end: f64,
+    dt: f64,
+    v: f64,
+    kg: Classes,
+) {
     const STEP: f64 = crate::pass_day::STEP_SECONDS as f64;
     let last = (end / STEP).ceil() as usize;
     let mut remaining = dt;
     for i in (0..last).rev() {
-        let overlap = remaining.min(end.min((i + 1) as f64 * STEP) - i as f64 * STEP);
+        // The absolute end time can round down when adding dt. Give the
+        // opening bin the remainder so nothing leaks before the start.
+        let left = i as f64 * STEP;
+        let overlap = if start >= left {
+            remaining
+        } else {
+            remaining.min(end.min(left + STEP) - left)
+        };
         let share = overlap / dt;
         rows[i][0] += v * share;
         for (x, m) in rows[i][1..].iter_mut().zip(kg) {
@@ -809,7 +823,14 @@ impl Chain {
                 hour.accumulate(&balance);
                 let direct = step.outlet_depth() * p.area;
                 if direct > 0. {
-                    record_departure(arrivals, step.end, step.dt, direct, balance.exported);
+                    record_departure(
+                        arrivals,
+                        step.start,
+                        step.end,
+                        step.dt,
+                        direct,
+                        balance.exported,
+                    );
                     volume += direct;
                     self.departing.push(Crossing {
                         at_s: step.end,
@@ -843,6 +864,7 @@ impl Chain {
                 };
                 record_departure(
                     arrivals,
+                    step.end - step.dt,
                     step.end,
                     step.dt,
                     step.outlet * p.area,
