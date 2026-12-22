@@ -4,7 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Active | [Rectangular admission and propagation](20261221_boundary_admission/package.md) | Compare face flux and propagation at fixed Courant number. |
+| Selection held | [Rectangular admission and propagation](20261221_boundary_admission/package.md) | [Quantify upwind spreading and seek independent return timing.](20261221_boundary_admission/decision.md#next-decision) |
 | Selection held | [Analytical front and return timing](20261221_front_exposure/package.md) | [Separate intake from propagation and obtain independent toe timing.](20261221_front_exposure/decision.md#next-action) |
 | Selection held | [Controlled boundary experiment](20261221_boundary_experiment/package.md) | [Resolve downstream exposure and toe-return timing.](20261221_boundary_experiment/decision.md#next-decision) |
 | Selection held · A06 held | [Stage 2A.3 spatial convergence](20261221_spatial_convergence/package.md) | [Resolve the duration of arriving water before freezing a mesh. Use fixed 32 for same-grid cost work only.](20261221_spatial_convergence/decision.md#next-discriminating-experiment) |
