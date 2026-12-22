@@ -492,32 +492,6 @@ pub fn erosion_effective_particle(
     Ok((diaeff, spgeff))
 }
 
-/// `shield.for`: dimensionless critical shear from the Shields diagram,
-/// including the legacy mixed linear/log extrapolation above the table.
-#[must_use]
-pub fn erosion_shield(reyn: f64) -> f64 {
-    const Y: [f64; 8] = [0.0772, 0.0579, 0.04, 0.035, 0.034, 0.045, 0.055, 0.057];
-    const R: [f64; 8] = [1.0, 2.0, 4.0, 8.0, 12.0, 100.0, 400.0, 1000.0];
-    let ycr = if reyn < R[0] {
-        let slope = (Y[1].ln() - Y[0].ln()) / (R[1].ln() - R[0].ln());
-        Y[0].ln() - slope * (R[0].ln() - reyn.ln())
-    } else if reyn > R[7] {
-        let slope = (Y[7].ln() - Y[6].ln()) / (R[7].ln() - R[6].ln());
-        Y[7] + slope * (reyn.ln() - R[7].ln())
-    } else {
-        let mut value = Y[7].ln();
-        for i in 1..8 {
-            if reyn >= R[i - 1] && reyn <= R[i] {
-                let slope = (Y[i].ln() - Y[i - 1].ln()) / (R[i].ln() - R[i - 1].ln());
-                value = Y[i - 1].ln() + slope * (reyn.ln() - R[i - 1].ln());
-                break;
-            }
-        }
-        value
-    };
-    ycr.exp()
-}
-
 /// `yalin.for`: total sediment transport capacity at a shear stress
 /// (kg m^-1 s^-1) with the class-fraction weighting and the sandy-soil
 /// adjustment (INV-SED-006 floor lives inside this routine).
@@ -545,19 +519,17 @@ pub fn erosion_yalin_with_class_shares(
             field: "erosion.yalin.effsh",
         });
     }
-    let yalcon = 0.635;
     let vstar = (effsh / MSDENS).sqrt();
     let mut t = 0.0;
     let mut deltas = [0.0_f64; EROSION_PARTICLE_CLASS_COUNT];
     let mut p = [0.0_f64; EROSION_PARTICLE_CLASS_COUNT];
     for (index, class) in classes.iter().enumerate() {
         let reyn = vstar * class.dia_m / KINVIS;
-        let ycrit = erosion_shield(reyn);
+        let ycrit = crate::yalin::shield(reyn);
         let delta = vstar * vstar / ((class.spg - 1.0) * ACCGAV * class.dia_m * ycrit) - 1.0;
         if delta > 0.0 {
-            let sigma = delta * 2.45 * class.spg.powf(-0.4) * ycrit.sqrt();
             deltas[index] = delta;
-            p[index] = yalcon * delta * crate::yalin_factor(sigma);
+            p[index] = crate::yalin::transport_term(delta, class.spg, ycrit);
             t += delta;
         }
     }
