@@ -1,15 +1,15 @@
 # Stage 2A · Distributed hydrology architecture
 
-**Scaffolded · 21 December 2026** · `feature/distributed-hillslope-hydrology`
+**In progress · 21 December 2026** · `feature/distributed-hillslope-hydrology`
 
 [Performance requirements](../../requirements/distributed-hydrology-performance.md) ·
 [Stage 1 handoff](../20261221_distributed_hydrology/qualification.md) ·
 [Campaign board](../../../ROADMAP.md)
 
-**Next action** — Establish the paired native Forest and Rust timing harness
-on the five development cases. In parallel, define the event fixtures and
-audit which consumers own the current strip count. Physical cell size is
-the first architecture experiment. No new solver or production change.
+**Next action** — Complete the physical sweep against the [frozen protocol](protocol.md).
+The [A01 production-work baseline](base.csv) misses 4× on 1641, 1617 and 1660.
+Median paired cost is 5.93×, nearest-rank p95 60.94×, slowest pair 68.09×
+and summed ratio 10.50×. Replay details and the WQ increment follow below.
 
 ## Starting point
 
