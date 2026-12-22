@@ -70,3 +70,43 @@ requested yield text. Rust writes its normal interchange set (including
 the reporting peak) and HBP. These are operational comparisons with
 different serialization work. No timings include conversion, build,
 staging or the audit probes. Check native success text as well as exit.
+
+## A02 attribution
+
+```sh
+.venv/bin/python -B "$pkg/build.py" "$w" frozen beda8975 --probe
+bench profile frozen --once
+bench reference frozen --challenge --daily
+.venv/bin/python -B "$pkg/work.py" "$w" profile:base:frozen:trial
+```
+
+[Measured work](work.csv) includes the cost of diagnostic writes. Times
+partition the simulation loop, with the first 23 layer callbacks subtracted
+from coupled routing and added to the last-hour soil and ET block. Reporting
+covers peak estimation through HBP append. Other includes initial setup,
+winter, management and diagnostic output. Erosion includes source handling
+and the mineral trace. Instrumented HBP, Parquet and both WQ ledgers match
+the clean outputs byte for byte. The maximum retained step payload sums
+one day's water records across all OFEs, excluding spare vector capacity
+and allocator bookkeeping. Count mobile-positive strip visits, opening
+source entries visited, CFL cuts, interior arrival splits, mean accepted
+dt and process allocation/reallocation calls. Memory and clock probes are
+excluded from scoring.
+
+On clean 925 and 1617, profiling the same command with
+`perf record -F 997 -e cycles:u` then `perf report --stdio --no-children --sort symbol`
+attributed 24.82 / 10.70% to Physics::cell, 16.97 / 5.93% to Ponding::step,
+16.42 / 8.53% to Wave::advance_observed, 3.22 / 2.01% to Load::withdraw
+and 0.95 / 0.57% to Load::mix. The P11 power routine took 20.42%.
+These are exclusive samples, subject to inlining. Neither source grouping
+nor arrival cuts explain the majority. [Common work](common.csv) alone
+takes 58.17× and 58.70× on P11. The full minus common Rust trial medians
+are 1.17 and 1.45 s including the extra history, chemistry and output.
+
+The wave owns Ponding cells and accepted strips. Room, mixing fractions,
+sediment stocks, gross exchange, slope samples and species inventories
+must follow the local count. The outlet and P6b rain reconstruction read
+the final strip and mean spill. P6b's own estimator grid and the furrow
+profile stay fixed. Parquet already uses gross.len(). At 32 strips, only
+0.74% and 0.34% of strip visits on 925 and 1641 have mobile water.
+Retained water and front history still require entry and storage updates.
