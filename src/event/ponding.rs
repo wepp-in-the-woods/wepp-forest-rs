@@ -2,7 +2,7 @@
 //! ce22bcd ofe_routing/infiltration.rs (Green-Ampt onset and front depth).
 //! The front is a history variable. Water resides in depressions and moving flow.
 //! All depths in metres, time in seconds.
-use crate::infiltration::{integral, ponded_depth};
+use crate::infiltration::integral;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Ponding {
@@ -40,7 +40,15 @@ impl Ponding {
 
     /// Advance one constant-rate interval. The caller supplies *remaining*
     /// soil room, independent of the front depth already in the column.
-    pub fn step(&mut self, p: Plane, dt: f64, rain: f64, dry: bool, room: f64) -> Flux {
+    pub fn step(
+        &mut self,
+        p: Plane,
+        dt: f64,
+        rain: f64,
+        dry: bool,
+        room: f64,
+        solve: impl FnOnce(f64, f64, f64) -> f64,
+    ) -> Flux {
         let local = rain + self.retained_m;
         let supply = local + self.mobile_m;
         let rate = rain / dt;
@@ -62,7 +70,7 @@ impl Ponding {
         } else {
             let start = self.front_m + before;
             let driving = integral(start, p.suction) + p.ks * (dt - onset);
-            before + (ponded_depth(driving, start, p.suction) - start).max(0.)
+            before + (solve(driving, start, p.suction) - start).max(0.)
         };
         let entry = capacity.min(room).min(supply);
         self.front_m += entry;

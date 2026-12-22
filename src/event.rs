@@ -803,6 +803,7 @@ fn surface_excess(rows: &mut [Row], depression: f32, forcing_points: usize) -> (
 #[cfg(test)]
 mod tests {
     use super::ponding::{Plane, Ponding};
+    use crate::infiltration::ponded_depth;
 
     fn plane(suction: f64, depression: f64) -> Plane {
         Plane {
@@ -832,7 +833,7 @@ mod tests {
             let mut max_loss = 0_f64;
             for i in 1..=60 {
                 let t = f64::from(i) * 60.;
-                let flux = state.step(p, 60., r * 60., false, 2.);
+                let flux = state.step(p, 60., r * 60., false, 2., ponded_depth);
                 excess += flux.excess;
                 // Isolate the pre-routing source as in the native probe.
                 state.mobile_m = 0.;
@@ -893,7 +894,7 @@ mod tests {
         };
         for t in [31., 32., 33.] {
             let mut state = Ponding::default();
-            let flow = state.step(p, t, 2. * k * t, false, 2.);
+            let flow = state.step(p, t, 2. * k * t, false, 2., ponded_depth);
             assert_eq!(flow.excess > 0., t > 32.);
             assert_eq!(state.ponded, t > 32.);
         }
@@ -903,14 +904,14 @@ mod tests {
         };
         for t in [64f64.next_down(), 64., 64f64.next_up()] {
             let mut state = Ponding::default();
-            let flow = state.step(p, t, 2. * k * t, false, 2.);
+            let flow = state.step(p, t, 2. * k * t, false, 2., ponded_depth);
             assert_eq!(flow.entry, k * t);
             assert_eq!(flow.excess, (k * t - p.depression).max(0.));
             assert_eq!(state.retained_m, (k * t).min(p.depression));
         }
         for rate in [k.next_down(), k, k.next_up()] {
             let mut state = Ponding::default();
-            let flow = state.step(p, 1., rate, false, 2.);
+            let flow = state.step(p, 1., rate, false, 2., ponded_depth);
             assert_eq!(flow.entry, rate.min(k));
             assert_eq!(state.ponded, rate > k);
         }
@@ -920,14 +921,14 @@ mod tests {
     fn drainage_shares_capacity_with_light_rain_and_respects_soil_room() {
         let p = plane(0., 0.001);
         let mut state = Ponding::default();
-        state.step(p, 60., 0.00056, false, 2.);
-        let light = state.step(p, 60., 0.00003, false, 2.);
+        state.step(p, 60., 0.00056, false, 2., ponded_depth);
+        let light = state.step(p, 60., 0.00003, false, 2., ponded_depth);
         assert!((light.entry - 0.00006).abs() < 4. * f64::EPSILON * 0.00056);
         assert!((state.retained_m - 0.00047).abs() < 4. * f64::EPSILON * 0.00056);
-        let limited = state.step(p, 600., 0., true, 0.0001);
+        let limited = state.step(p, 600., 0., true, 0.0001, ponded_depth);
         assert_eq!(limited.entry, 0.0001);
         assert!((state.retained_m - 0.00037).abs() < 6. * f64::EPSILON * 0.00056);
-        let empty = state.step(p, 600., 0., true, 2.);
+        let empty = state.step(p, 600., 0., true, 2., ponded_depth);
         assert!((empty.entry - 0.00037).abs() < 6. * f64::EPSILON * 0.00056);
         assert_eq!(state, Ponding::default());
     }

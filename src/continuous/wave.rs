@@ -3,6 +3,26 @@
 //! kinematic_wave.rs for the celerity constraint. Here each cell, including
 //! the runon boundary, can reinfiltrate under the same Green-Ampt law.
 use crate::event::ponding::{Plane, Ponding};
+use crate::infiltration::ponded_depth;
+
+// Adjacent strips often give the Green-Ampt solver identical arguments.
+// Only the solved depth is shared. Supply and soil room belong to each strip.
+fn reuse_ponded_depth(
+    mut solve: impl FnMut(f64, f64, f64) -> f64,
+) -> impl FnMut(f64, f64, f64) -> f64 {
+    let mut last = None;
+    move |driving, front, suction| {
+        let key = [driving, front, suction].map(f64::to_bits);
+        if let Some((previous, depth)) = last {
+            if previous == key {
+                return depth;
+            }
+        }
+        let depth = solve(driving, front, suction);
+        last = Some((key, depth));
+        depth
+    }
+}
 
 /// Fixed reference, also used by the independent peak and furrow grids.
 pub(super) const CELLS: usize = 32;
@@ -281,6 +301,7 @@ impl Wave {
             };
             assert!(elapsed + step > elapsed, "non-advancing wave step");
             let mut incoming = 0.;
+            let mut solve = reuse_ponded_depth(ponded_depth);
             for (i, ((cell, space), strip)) in self
                 .cells
                 .iter_mut()
@@ -299,6 +320,7 @@ impl Wave {
                     rain * (step / dt),
                     dry && incoming == 0.,
                     *space,
+                    &mut solve,
                 );
                 if self.track_runon {
                     let share = |taken: f64, supply: f64| {
@@ -388,6 +410,55 @@ mod tests {
             suction: 0.,
             depression: 0.,
             alpha: 1.,
+        }
+    }
+
+    #[test]
+    fn ponded_depth_reuse_requires_all_three_exact_inputs() {
+        // A bisection can return the same depth for different inputs.
+        // Return the call number so even those misses are observable.
+        let (driving, front, suction) = (0.125_f64, 0.25_f64, 0.5_f64);
+        for changed in [
+            (driving.next_up(), front, suction),
+            (driving, front.next_up(), suction),
+            (driving, front, suction.next_up()),
+        ] {
+            let mut calls = 0;
+            let mut solve = reuse_ponded_depth(|_, _, _| {
+                calls += 1;
+                f64::from(calls)
+            });
+            assert_eq!(solve(driving, front, suction), 1.);
+            assert_eq!(solve(driving, front, suction), 1.);
+            assert_eq!(solve(changed.0, changed.1, changed.2), 2.);
+            assert_eq!(solve(driving, front, suction), 3.);
+        }
+    }
+
+    #[test]
+    fn ponded_depth_reuse_keeps_supply_and_room_local() {
+        // Same front and driving depth. Limit by capacity, water and soil
+        // room respectively. Disable routing to inspect each strip directly.
+        let p = Plane {
+            suction: 0.01,
+            alpha: 0.,
+            ..plane(6., 1e-6)
+        };
+        let dt = 60.;
+        let depth = ponded_depth(p.ks * dt, 0., p.suction);
+        let supply = [2. * depth, depth / 2., 2. * depth];
+        let mut room = [2. * depth, 2. * depth, depth / 4.];
+        let mut wave = Wave::new(3);
+        for (cell, water) in wave.cells.iter_mut().zip(supply) {
+            cell.mobile_m = water;
+            cell.ponded = true;
+        }
+        let initial_room = room;
+        wave.advance(p, dt, 0., false, &mut room, |_, _| {});
+        for (i, entry) in [depth, depth / 2., depth / 4.].into_iter().enumerate() {
+            assert_eq!(wave.cells[i].front_m, entry);
+            assert_eq!(wave.cells[i].mobile_m, supply[i] - entry);
+            assert_eq!(room[i], initial_room[i] - entry);
         }
     }
 
