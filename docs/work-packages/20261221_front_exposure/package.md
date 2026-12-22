@@ -31,3 +31,12 @@ unchanged. No 2A.4, A06 or mesh adoption.
    duration from a reporting bin or use a fit to erosion.
 4. Hold mesh selection if positive erosion or export remains unresolved
    or if toe timing lacks physical support. Report next action and limits.
+
+## Additional diagnostic
+
+The first reduction found a missed ninth section even at 640 strips.
+Before attributing this to wave spreading, evaluate the exact wave at
+the numerical right faces, average discharge over the same clock edges
+and apply the independently inverted rill law. This separates spatial
+sampling and time averaging from differences in the simulated discharge.
+Preserve the continuous integral as the reference.
