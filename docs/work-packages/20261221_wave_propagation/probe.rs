@@ -131,7 +131,7 @@ pub fn experiment() {
         .skip(1)
         .map(|v| v.parse().unwrap())
         .collect();
-    let [length, area, alpha, volume, slot] = args.try_into().unwrap();
+    let [length, area, alpha, volume, slot] = args[..5].try_into().unwrap();
     let plane = Plane {
         length: length as f32,
         alpha: alpha as f32,
@@ -159,4 +159,6 @@ pub fn experiment() {
             }
         }
     }
+    dry(base, volume, slot, &args[5..]);
 }
+include!("dry.rs");
