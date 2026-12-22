@@ -6,9 +6,10 @@
 [Calculation and acceptance requirements](../../requirements/distributed-hydrology.md) ·
 [Campaign board](../../../ROADMAP.md)
 
-**Decision** — Hold formal Stage 2 qualification. The user stopped
-H2637 and P181 for runtime after the target events. Review cost and
-acceptance scope before any further runs. The remaining 423 archive
+**Decision** — Keep formal qualification open. Use the partially verified
+upwind reference for [Stage 2A architecture work](../20261221_hydrology_architecture/package.md).
+H2637 and P181 stopped for runtime after the target events. Reserve
+their full histories for final verification. The remaining 423 archive
 trials and the P11 and agricultural trials completed.
 The trial runs with `WEPP_DISTRIBUTED=1`. Unset the variable for the
 control. See [qualification](qualification.md) for the method and evidence.

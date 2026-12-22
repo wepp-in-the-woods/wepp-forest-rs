@@ -4,7 +4,8 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Partial qualification | [Stage 1 distributed hillslope hydrology](20261221_distributed_hydrology/package.md) | Review [runtime and the stopped H2637 and P181 histories](20261221_distributed_hydrology/qualification.md) before Stage 2. |
+| Scaffolded | [Stage 2A distributed hydrology architecture](20261221_hydrology_architecture/package.md) | Establish native timing and event budgets on the [development cases](20261221_hydrology_architecture/cases.csv) before the physical mesh sweep. |
+| Partial qualification | [Stage 1 distributed hillslope hydrology](20261221_distributed_hydrology/package.md) | Keep the [stopped histories](20261221_distributed_hydrology/qualification.md) separate from final candidate verification in [Stage 2A](20261221_hydrology_architecture/package.md). |
 | Verified locally | [Snow albedo](20261221_snow_albedo/package.md) | Optional fixed fraction in both TOML controls. |
 | Verified locally | [TotalWatSed3 performance](20261220_totalwatsed3/package.md) | [Replay results](20261220_totalwatsed3/package.md#scale-and-artifacts) for 36, 1,740 and 24,218 hillslopes. |
 | Public downloads verified | [1.3.3 sediment capability declarations](20261220_sediment_capabilities/package.md) | [Qualification evidence](20261220_sediment_capabilities/package.md#qualification-results) and [notes](../../release/wepp_forest_rs_261222_release_notes.md). [Version DOI](https://doi.org/10.5281/zenodo.25460665). |

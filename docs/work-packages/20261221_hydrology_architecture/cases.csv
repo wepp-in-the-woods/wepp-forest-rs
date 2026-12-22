@@ -1,0 +1,9 @@
+set,id,run,first_year,years,ofes,soil,ksflag,management,balance,wq_config,sha256,stage1_control_s,stage1_trial_s
+development,1,agriculture/alfalfa-with-cuttings/p2.run,1,5,1,7778,1,98.4,hourly,,d3c4f4aa326475af04efcada124313185774f786de496959f57859394d962eac,0.399,2.460
+development,925,cloud/md/mdobre-foursquare-fovea/wepp/runs/p177.run,2020,6,2,7778,0,98.4,hourly,,259d4f8f15386d456b5caecfd481f784c95ecf240dcaf77fe340b4883a110b0d,0.092,3.936
+development,1641,watchlist/retention-85179901-baseline/p1.run,1,16,3,7778,0,97.3,hourly,,be33ab7538aada5cdc992931903dcdaa99f9bb6b6492856a1eb0cc6b0af99fdd,0.390,5.025
+development,1617,tile/multi/p11.run,2000,3,3,9002,0,98.4,hourly,p11.wq,738e5f4afd714dcf94ec343842e74e5c7ecf27833dfdf930e136202a4ea1513e,0.233,9.976
+development,1660,wq/multi/p11.run,2000,3,3,9002,0,98.4,hourly,p11.wq,799c90a0469fef83214c9301ed2fdc4fa4fbaea91713701a26896883b26a6bcf,0.226,10.121
+challenge,459,cloud/cl/clogging-starch/wepp/runs/p38.run,2000,16,3,9002,0,98.4,hourly,,ae125a9a94014f152cac586823407e9d87bc617c1b4822e9c6ffeaecb93d2b0e,0.329,40.362
+challenge,485,cloud/cl/clogging-starch/wepp/runs/p64.run,2000,16,3,9002,0,98.4,hourly,,4ec695f0ca2fe8b2b515e94aea5b839db84820ed1ab5a01cc362b4f8f5e1447c,1.324,155.086
+challenge,1143,cloud/md/mdobre-foursquare-fovea/wepp/runs/p395.run,2020,6,5,7778,0,98.4,hourly,,38b3949115a81b17dd23c1a4d3f34783034b45c0206fee3e720535afe416475a,0.459,89.875
