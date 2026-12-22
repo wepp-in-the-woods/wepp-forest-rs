@@ -4,7 +4,7 @@
 prediction matches the small disturbances. It misses 14 dry section
 decisions and overstates early water at every fine-grid station.
 [Decision and next experiment](decision.md) · [Methods](methods.md) ·
-[Single-file offline viewer](propagation.html)
+[Single-file offline viewer](propagation.html) · [Proposed study path](study-arc.md)
 
 Started 21 December 2026 on feature/distributed-hillslope-hydrology at
 2a89bd309d9d307ebd8609ec7be6068785485fe8. Follow the
