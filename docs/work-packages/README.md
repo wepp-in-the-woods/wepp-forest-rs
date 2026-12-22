@@ -5,7 +5,8 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Verified | [Strip shear and shared Yalin terms](20261222_shear/package.md) | Measure repeated inputs on 485 and 1143. |
+| Measured | [Exact reuse between strips](20261222_reuse/package.md) | Measure ponded infiltration on deck 1. |
+| Verified | [Strip shear and shared Yalin terms](20261222_shear/package.md) | [See the repeated-input comparison.](20261222_reuse/package.md) |
 | Profile complete | [Stage 2A.4 performance baseline](20261222_profile/package.md) | [See the first optimization.](20261222_shear/package.md) |
 | Reference verified | [Eight corrected hillslope controls](20261222_controls/package.md) | [Use the paired timings and profiles.](20261222_profile/package.md) |
 | Verified after fix | [Outlet time refinement](20261222_outlet_clock/package.md) | [Use the refreshed controls.](20261222_controls/package.md) |

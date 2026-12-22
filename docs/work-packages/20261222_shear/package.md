@@ -102,10 +102,6 @@ that median can be attributed to the optimizations.
 
 ## Next action
 
-Measure how often successive strip calls on 485 and 1143 have exactly
-equal discharge, width, slope and cover, and how often they repeat the
-same shear for an unchanged particle mixture. Compare the potential
-saving with moving invariant particle and cover terms out of the loop.
-Require exact outputs and unchanged budgets. Keep ponded infiltration
-on 1 and chemistry on P11 as separate performance questions. Keep A06,
-the archive, H2637 and P181 on hold.
+Use the [exact strip comparisons and fixed-term trial](../20261222_reuse/package.md)
+to guide the next performance measurements. A06, the archive, H2637 and
+P181 remain on hold.
