@@ -1,0 +1,33 @@
+# Analytical front and return timing
+
+Started 21 December 2026 on feature/distributed-hillslope-hydrology at
+1aa3635bd8780eca2536f4f2bd6b069e17426252. Follow the
+[boundary decision](../20261221_boundary_experiment/decision.md#next-decision)
+and [DH-04](../../requirements/distributed-hydrology.md#dh-04--soil-exchange-and-return).
+Scratch only. Keep the W06 model, clock ownership, products and toe posting
+unchanged. No 2A.4, A06 or mesh adoption.
+
+## Protocol
+
+1. Rebuild the two day-one histories and validate contacts, consumer bytes
+   and dry controls against the boundary experiment. Track 20 fixed
+   sections on the 1641 dry receiver with the same step in sampled
+   slope at 1/20 of the length. Use the short rectangle D/8 loaded and
+   clear, the D/4 threshold challenge and the D subcritical control.
+   Double receiver count from 20 through 640. Compare 32 and 64 Hz.
+2. Integrate area × time above critical and unlimited rill potential
+   on the analytical dry-front solution. Independently invert the shear
+   relation. Split the plateau, shock, recession and fixed slope break.
+   Test analytical and numerical section budgets at 600 s, accounting
+   for suspended material still on the plane. Compare the potential
+   deficit from hydraulics with actual suppression by load and capacity.
+   Check source, class and water transfers to 10⁻⁷ relative with exact
+   zero on empty paths. Report successive changes and threshold switches.
+   There is no calibrated tolerance for field prediction.
+3. Trace the first hour of 1617 day 714 OFE 2 through soil inflows,
+   drainage and overflow. Check deck provenance, time resolution,
+   observations and independent constraints on emergence. Test whether
+   the known observations uniquely determine delivery. Do not infer
+   duration from a reporting bin or use a fit to erosion.
+4. Hold mesh selection if positive erosion or export remains unresolved
+   or if toe timing lacks physical support. Report next action and limits.
