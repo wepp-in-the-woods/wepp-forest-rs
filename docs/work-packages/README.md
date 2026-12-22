@@ -4,6 +4,7 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Active | [Smooth-wave propagation](20261221_wave_propagation/package.md) | Measure wet gain and phase and test the transfer to dry-front exposure. |
 | Selection held | [Rectangular admission and propagation](20261221_boundary_admission/package.md) | [Quantify upwind spreading and seek independent return timing.](20261221_boundary_admission/decision.md#next-decision) |
 | Selection held | [Analytical front and return timing](20261221_front_exposure/package.md) | [Separate intake from propagation and obtain independent toe timing.](20261221_front_exposure/decision.md#next-action) |
 | Selection held | [Controlled boundary experiment](20261221_boundary_experiment/package.md) | [Resolve downstream exposure and toe-return timing.](20261221_boundary_experiment/decision.md#next-decision) |
