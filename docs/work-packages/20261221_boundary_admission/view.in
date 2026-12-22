@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Boundary admission · Dry receiver</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f3f6f6;color:#152f3a;font:16px/1.45 system-ui,sans-serif;margin:0}
+main{max-width:1080px;margin:auto;padding:clamp(1rem,3vw,2.5rem)}
+h1{letter-spacing:-.035em;font-size:clamp(1.65rem,4vw,2.5rem);margin:0}
+h2{font-size:1.14rem;margin:0 0 .35rem}
+p{max-width:87ch;margin:.4rem 0 .95rem}
+small,label,summary{font-weight:650;color:#325369}
+label{font-size:.91rem}
+form,.row{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem}
+form{margin:1.25rem 0}
+select{display:block;max-width:100%;color:#132f40;border:1px solid #87999c;font:inherit;background:white;padding:.48rem .35rem;border-radius:.35rem}
+section{border:1px solid #d5dfe0;border-radius:.65rem;padding:clamp(.7rem,2vw,1.35rem);margin:1rem 0;background:white}
+.row{justify-content:space-between}
+#lines{justify-content:flex-start;margin-bottom:.4rem}
+#lines label{cursor:pointer;display:flex;align-items:center;gap:.25rem}
+svg{display:block;width:100%;font:14px system-ui,sans-serif;fill:#425964}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:.93rem}
+td,th{text-align:right;padding:.55rem .45rem;border-bottom:1px solid #dbe3e6;white-space:nowrap}
+thead{background:#edf2f3}
+th:first-child{text-align:left}
+.scroll{overflow:auto}
+.note{color:#3d5966;font-size:.89rem;margin:.65rem 0 0}
+summary{cursor:pointer}
+:focus-visible{outline:3px solid #b04c11;outline-offset:2px}
+</style>
+<main>
+<small>DISTRIBUTED HYDROLOGY &nbsp; / &nbsp; 1641 &nbsp; / &nbsp; DRY RECEIVER</small>
+<h1>Where does the hydrograph change?</h1>
+<p>All runs deliver 35.963 litres to a 4.57 m plane. Point admission and integrated inflow gave identical section histories in all 48 matched pairs. Compare how far the analytical flow is imposed before the model takes over.</p>
+<form id="controls">
+<label>Rectangular release<select id="fixture">
+<option value="loaded">3.66 s · 659 g sediment</option>
+<option value="clear">3.66 s · clear water</option>
+<option value="quarter">7.33 s · 659 g sediment</option>
+<option value="long">29.31 s · 659 g sediment</option></select></label>
+<label>Receiver strips<select id="n"><option>20</option><option>40</option><option>80</option><option>160</option><option>320</option><option selected>640</option></select></label>
+<label>Courant number<select id="clock"><option value="375">0.375</option><option value="750">0.750</option></select></label>
+<label>Outlet of section<select id="station"><option value="1">1 · 0.229 m</option><option value="8">8 · 1.828 m</option><option selected value="9">9 · 2.057 m</option><option value="20">20 · 4.570 m</option></select></label>
+<label>Time window<select id="window"><option value="120">First 120 s</option><option value="600">All 600 s</option><option selected value="peak">Around peak</option></select></label>
+</form>
+<section>
+<h2>Section discharge in litres per second</h2>
+<div id="lines" class="row"></div>
+<svg id="chart" role="img" aria-labelledby="description"></svg>
+<p id="description" class="note" aria-live="polite"></p>
+<p class="note">Time in seconds since release began. Display bins are 0.5 s through 120 s and 5 s thereafter. Exact flow means the analytical solution averaged on the model clock. Overlapping curves can be hidden using the checkboxes.</p>
+</section>
+<section>
+<h2>Selected section and whole receiver over 600 seconds</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Whole receiver results">
+<table><thead><tr><th>Flow prescribed</th><th id="shear">Section peak</th><th>Active<br>sections</th><th>Exposure<br>m² s</th><th>Potential<br>g</th><th>Detached<br>g</th><th>Exported<br>g</th><th>Toe error<br>% of inflow</th></tr></thead>
+<tbody id="rows"></tbody></table>
+</div>
+<p id="reference" class="note"></p>
+</section>
+<details open>
+<summary>Reading the experiment</summary>
+<p>Each treatment uses the same sediment equations. The first strip shrinks under refinement. The first section always covers the initial 5% of the reach. Imposing analytical water fluxes throughout the plane is a diagnostic control. At 20 strips, the first strip and first section coincide.</p>
+<p>The threshold is 5.6528 Pa. Exposure integrates wetted area over time above the threshold. A section is active if any strip crosses that threshold. Potential uses unrestricted rill detachment. Actual detachment includes transport capacity and load. Export also includes incoming sediment.</p>
+<p>Toe error sums the absolute differences in water volume over every accepted interval at the final outlet, divided by the released volume. The table uses the full resolution histories. The clock uses the plateau wave speed and splits at the end of release and 600 s.</p>
+</details>
+</main>
+<script>
+const inputs=/*DATA*/;
+const byId=id=>document.getElementById(id)
+const modes=["flux","first","section","all"]
+const names=["Inlet only","Through first strip","Through first section","All faces"]
+const colors=["#a83712","#684baa","#007860","#16384e"]
+const dash=["","9 5","2 4","11 4 2 4"]
+byId("lines").innerHTML=names.map((name,i)=>'<label><input type="checkbox" id="line'+i+'" checked><svg aria-hidden="true" style="width:32px;height:12px"><path d="M0 6H32" stroke="'+colors[i]+'" stroke-width="3" stroke-dasharray="'+dash[i]+'"/></svg>'+name+'</label>').join("")
+function draw(){
+  const [fixture,n,c,station,range]=["fixture","n","clock","station","window"].map(id=>byId(id).value)
+  const key=(m,f)=>[f,m,n,c].join("-")
+  const lines=modes.map(m=>inputs.series[key(m,fixture==="clear"?"loaded":fixture)][station].map(q=>q/1e6))
+  const totals=modes.map(m=>inputs.totals[key(m,fixture)])
+  const edges=inputs.edges
+  const peak=Math.max(...lines.flat())
+  const at=edges[lines[3].indexOf(Math.max(...lines[3]))]
+  const peakWindow=fixture==="long"?45:20
+  const start=range==="peak"?Math.max(0,at-peakWindow/4):0
+  const end=range==="peak"?start+peakWindow:Number(range)
+  const width=Math.max(340,byId("chart").clientWidth),h=260
+  const x=t=>52+(width-74)*(t-start)/(end-start)
+  const y=q=>h-32-(h-50)*q/peak
+  let svg=""
+  for(let i=0;i<=4;i++){
+    const t=start+(end-start)*i/4,q=peak*i/4
+    svg+='<path d="M52 '+y(q)+' H'+x(end)+'" stroke="#d6e1e3"/><text x="47" y="'+(y(q)+5)+'" text-anchor="end">'+q.toFixed(2)+'</text><text x="'+x(t)+'" y="250" text-anchor="middle">'+Number(t.toFixed(2))+'</text>'
+  }
+  for(const i of [3,2,1,0]){
+    if(!byId("line"+i).checked)continue
+    let d=""
+    lines[i].forEach((q,j)=>{
+      if(edges[j]>=end||edges[j+1]<=start)return
+      d+=(d?"V"+y(q):"M"+x(start)+" "+y(q))+"H"+x(Math.min(end,edges[j+1]))
+    })
+    svg+='<path d="'+d+'" stroke="'+colors[i]+'" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="'+dash[i]+'" fill="none"/>'
+  }
+  byId("chart").setAttribute("viewBox","0 0 "+width+" "+h)
+  byId("chart").innerHTML=svg
+  byId("description").textContent="Section "+station+" · Peak display-bin discharge (L/s) — "+names.map((m,i)=>m.toLowerCase()+" "+Math.max(...lines[i]).toFixed(3)).join(", ")+"."
+  const mass=q=>q===0?"0":(q*1000).toFixed(3)
+  byId("shear").innerHTML="Section "+station+"<br>peak Pa"
+  byId("rows").innerHTML=totals.map((t,i)=>'<tr><th scope="row" style="color:'+colors[i]+'">'+names[i]+'</th>'+[t.peak[station].toFixed(3),t.above_sections+" / 20",t.above_m2_s.toFixed(3),mass(t.potential_kg),mass(t.detached_kg),mass(t.exported_kg),(100*t.toe_L1_over_V).toFixed(3)].map(v=>"<td>"+v+"</td>").join("")+"</tr>").join("")
+  const r=totals[0]
+  byId("reference").textContent="Section peak is the highest shear anywhere in the selected section before display binning. All other columns cover the full plane. Continuous analytical wave — "+r.exact_sections+" active sections, "+r.reference_m2_s.toFixed(3)+" m² s exposure and "+mass(r.reference_potential_kg)+" g potential. Nominal timestep "+r.nominal_s.toPrecision(4)+" s."
+}
+document.addEventListener("change",draw)
+window.addEventListener("resize",draw)
+draw()
+</script>
+</html>
