@@ -16,6 +16,15 @@ comparisons. The conservation and stability criteria remain unchanged.
 [Reproduction](methods.md) · [Build hashes](builds.sha256) ·
 [Requirements](../../requirements/distributed-hydrology-performance.md)
 
+## H2637 comparison
+
+The [offline report](hillslopes.html) adds all 19 OFEs for 1987–2020.
+The candidate in this report is `d5a72f2b`. It corrects two deposition
+boundaries exposed by the requested H2637 replay. All three models
+completed 12,419 days. The previous nine histories retained identical
+daily comparison values. See the [failures, checks and results](comparison/README.md#h2637-and-the-two-deposition-boundaries).
+The timing results below still refer to the original S7 qualification.
+
 ## Paired wall times
 
 Seconds are medians for the coupled series. Each ratio is the median
@@ -173,4 +182,4 @@ coverage, temporal resolution and existing calibration and evaluation
 windows. Separate measured suspended load from modeled total delivery.
 Keep the ±50% event comparison separate from conservation checks.
 No field validation, default change, release or deployment is implied.
-A06, the archive sweep, H2637, P181 and the 240-control suite remain held.
+A06, the archive sweep, P181 and the 240-control suite remain held.

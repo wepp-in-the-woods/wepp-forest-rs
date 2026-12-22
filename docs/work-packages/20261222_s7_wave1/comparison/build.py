@@ -12,7 +12,11 @@ import pyarrow.parquet as pq
 
 HERE = Path(__file__).resolve().parent
 WP = HERE.parents[1]
+sys.path.insert(0, str(WP.parents[1] / "tools"))
+from stage_hillslope import digest as manifest_digest
+
 NAMES = {
+    2637: "Uncapped Spectacular · p2637",
     1143: "Foursquare · p395",
     485: "Clogging Starch · p64",
     45: "Kamloops · p45",
@@ -145,6 +149,7 @@ def pack(idx, manifest, root, records):
                     ".man",
                     ".slp",
                     ".txt",
+                    ".inp",
                 ):
                     assert (
                         source.read_bytes() == (f / "runs" / source.name).read_bytes()
@@ -210,6 +215,15 @@ def pack(idx, manifest, root, records):
 def main(root):
     with (WP / "20261221_hydrology_architecture/cases.csv").open() as f:
         manifest = {int(r["id"]): r for r in csv.DictReader(f)}
+    manifest[2637] = {
+        "first_year": 1987,
+        "years": 34,
+        "ofes": 19,
+        "run": "uncapped-spectacular/with_wepp_ui/runs/p2637.run",
+        "sha256": manifest_digest(
+            f for f in (root / "fortran/2637/runs").iterdir() if f.suffix != ".toml"
+        ),
+    }
     manifest[45] = {
         "first_year": 2060,
         "years": 1,
@@ -221,7 +235,13 @@ def main(root):
         products = list(csv.DictReader(f))
     assert len(products) == 92
     for r in products:
-        assert digest(root / "candidate" / r["id"] / r["path"]) == r["sha256"], r
+        expected = r["sha256"]
+        if (r["id"], r["path"]) == ("1143", "out/H1.hbp"):
+            # Two class masses changed in 2021/013 bin 17. See README.
+            expected = (
+                "3c51f8542f26466e2411249d0202ed20eb5ba384cc6163c324eaedca75b2f56c"
+            )
+        assert digest(root / "candidate" / r["id"] / r["path"]) == expected, r
     hashes = [
         digest(root / f) for f in ("native", "production/model", "candidate/model")
     ]

@@ -290,8 +290,25 @@
       }
       .grid {
         display: grid;
-        grid-template-columns: 132px repeat(var(--cols), minmax(186px, 1fr));
-        min-width: calc(132px + var(--cols) * 186px);
+        --column: 186px;
+        --axis: 166px;
+        gap: 0;
+        grid-template-columns: var(--axis) repeat(var(--cols), minmax(var(--column), 1fr));
+      }
+      .grid.dense {
+        --column: 54px;
+      }
+      .dense .vals {
+        flex-direction: column;
+        gap: 0;
+        font-size: 11px;
+      }
+      .dense .vals span:before {
+        content: none;
+      }
+      .dense .col button {
+        font-size: 12px;
+        padding: 0;
       }
       .axis,
       .col {
@@ -302,6 +319,9 @@
         background: #f7fafa;
       }
       .axis {
+        position: sticky;
+        left: 0;
+        z-index: 1;
         font-weight: 650;
         font-size: 14px;
         gap: 4px;
@@ -313,7 +333,16 @@
       }
       .col,
       .cell {
-        border-left: 1.5px solid #9baeb5;
+        position: relative;
+      }
+      .col::after,
+      .cell::after {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 1px;
+        background: #91a4ac;
+        pointer-events: none;
       }
       .col {
         text-align: center;
@@ -350,27 +379,43 @@
         font-size: 12px;
         color: var(--muted);
       }
-      .axis span:last-child {
+      .axis:not(:first-child) {
+        padding-right: 56px;
+      }
+      .ticks {
+        position: absolute;
+        right: 0;
+        top: 0;
+        width: 56px;
+        pointer-events: none;
+      }
+      .axis .aggregation {
         font-size: 11px;
         color: var(--muted);
         font-weight: 450;
       }
       .cell {
-        position: relative;
         min-width: 0;
-        padding: 0 0 6px;
+        margin: 0;
+        padding: 0;
         overflow: hidden;
       }
+      .ticks,
       .cell svg {
+        height: clamp(122px, 15vh, 176px);
+      }
+      .cell svg {
+        margin: 0;
+        padding: 0;
         display: block;
         width: 100%;
-        height: clamp(122px, 15vh, 176px);
-        overflow: visible;
+        overflow: hidden;
         user-select: none;
         touch-action: pan-y;
         cursor: crosshair;
       }
-      .cell svg text {
+      .cell svg text,
+      .ticks text {
         font:
           11px system-ui,
           sans-serif;
@@ -389,7 +434,7 @@
         font-size: 12px;
         font-weight: 620;
         min-height: 19px;
-        padding: 0 2px;
+        padding: 0 2px 6px;
       }
       .vals span:before {
         content: "•";
@@ -507,15 +552,8 @@
         .options {
           gap: 9px 13px;
         }
-        .axis {
-          position: sticky;
-          left: 0;
-          z-index: 1;
-          box-shadow: 1px 0 #c2d0d5;
-        }
         .grid {
-          grid-template-columns: 107px repeat(var(--cols), minmax(197px, 1fr));
-          min-width: calc(107px + var(--cols) * 197px);
+          --axis: 146px;
         }
         .axis {
           padding: 8px;
@@ -570,6 +608,7 @@
           min-width: 0;
           max-width: 95vw;
         }
+        .ticks,
         .cell svg {
           height: 125px;
         }
@@ -591,7 +630,7 @@
           padding: 0;
         }
         .grid {
-          grid-template-columns: 90px repeat(var(--cols), 1fr);
+          grid-template-columns: 146px repeat(var(--cols), minmax(0, 1fr));
           min-width: 0;
         }
         .box {
@@ -600,11 +639,12 @@
         .vals {
           font-size: 9px;
         }
+        .ticks,
         .cell svg {
           height: 110px;
         }
         .axis {
-          position: static;
+          position: relative;
         }
       }
     </style>
@@ -673,12 +713,6 @@
               <option value="3">Net load change · kg/m</option>
             </select></label
           >
-          <label class="control" id="axisOpt"
-            >Y-axis<select id="scale">
-              <option>By OFE</option>
-              <option>Shared by row</option>
-            </select></label
-          >
           <label class="control end" id="ofeOpt">Elements<select id="ofe"></select></label>
         </div>
         <div class="legend" id="legend">
@@ -692,7 +726,7 @@
           >
           <label class="model2"
             ><input type="checkbox" checked /><span class="sample"></span>Candidate Rust
-            <small>S7</small></label
+            <small>S7 corrected</small></label
           >
           <span class="end muted" id="basis"></span>
         </div>
@@ -736,11 +770,16 @@
       <details class="box" id="notes">
         <summary>Methods, units and input provenance</summary>
         <p>
-          These are complete model histories from the eight S7 benchmark inputs and Kamloops hill 45,
-          with hourly soil balance. Hill 45 uses generated weather for 2060. The other numbers are study
-          IDs, with the original run names alongside. All charts and data are embedded in this file. No
-          network connection is needed. The study compares model outputs only. It contains no gauge
-          observations.
+          These are complete model histories from the eight S7 benchmark inputs, Kamloops hill 45 and
+          H2637, with hourly soil balance. Hill 45 uses generated weather for 2060. H2637 covers
+          1987–2020 with 19 OFEs. The other numbers are study IDs, with the original run names alongside.
+          All charts and data are embedded in this file. No network connection is needed. The study
+          compares model outputs only. It contains no gauge observations.
+        </p>
+        <p>
+          <b>Candidate Rust.</b> The S7 build shown for all hills includes two deposition corrections
+          needed to complete H2637. Sediment stops where the water ends. Small positive inflows retain
+          the upstream deposition rate at the inlet.
         </p>
         <p>
           <b>Across OFEs.</b> Each column repeats the same dates at a successive overland flow element,
@@ -841,13 +880,10 @@
       const delta = (x) => (x > 0 ? "+" : "") + fmt(x, 5);
       const yr = (y) => (deck.start === 1 ? "Y" + y : String(y));
       const day = (i) => days[i].d + " " + mons[days[i].m] + " " + yr(days[i].y);
-      function period(i, short = false) {
+      function period(i) {
         const b = bins[i],
           a = days[b.a];
-        if (!step)
-          return short
-            ? a.d + " " + mons[a.m] + (days[lo].y === days[hi].y ? "" : " " + yr(a.y))
-            : day(b.a) + " · day " + a.j;
+        if (!step) return day(b.a) + " · day " + a.j;
         return (step === 1 ? mons[a.m] + " " : "") + yr(a.y);
       }
       const rng = (n, cb) => Array.from({ length: n }, (_, i) => cb(i));
@@ -912,7 +948,7 @@
           [
             "WEPP Forest 260430 · dac3c950 · wepp_260430_hill",
             "Production Rust 1.3.3 · 261222 · 65990305",
-            "Candidate Rust · S7 · 03c3fd22 · distributed_hydrology = true",
+            "Candidate Rust · S7 corrected · d5a72f2b · distributed_hydrology = true",
           ]
             .map(
               (s, i) =>
@@ -965,7 +1001,6 @@
         rows = view ? [0, 1, 2, 3, 4] : [0, 1, +$("erosion").value];
         cols = view ? [0] : ofe < 0 ? deck.lengths.map((_, i) => i) : [ofe];
         $("which").hidden = !!view;
-        $("axisOpt").hidden = cols.length === 1;
         $("ofeOpt").hidden = !!view || deck.lengths.length === 1;
         base = +$("mode").value;
         const eligible = boxes.map((b, i) => i).filter((i) => i !== base);
@@ -978,13 +1013,9 @@
         $("basis").textContent =
           (base < 0 ? "Model values" : "Shown minus " + names[base]) +
           "  ·  " +
-          (cols.length === 1
-            ? ""
-            : $("scale").selectedIndex
-              ? "Shared scales  ·  "
-              : "OFE scales  ·  ") +
+          (cols.length > 1 ? "Shared scale per row  ·  " : "") +
           "Sums & maximum peaks";
-        $("range").textContent = day(lo) + " – " + day(hi);
+        $("range").textContent = (cols.length > 1 ? "Each OFE  ·  " : "") + day(lo) + " – " + day(hi);
         $("reset").disabled = hi - lo + 1 === deck.days;
         $("slider").max = bins.length - 1;
         $("slider").value = pin ?? 0;
@@ -1011,6 +1042,8 @@
           (omitted === 1 ? " day has" : " days have") +
           " positive final-OFE runoff but zero surface volume in its pass. Use Across OFEs to see those flows.";
         const grid = $("grid");
+        const dense = cols.length > 5;
+        grid.classList.toggle("dense", dense);
         grid.style.setProperty("--cols", cols.length);
         grid.innerHTML =
           '<div class="axis"><span class="kicker">' +
@@ -1021,18 +1054,9 @@
               if (view)
                 return '<div class="col"><b>Hillslope pass</b><small>Outlet flow and sediment budget</small></div>';
               const distal = deck.lengths.slice(0, c + 1).reduce((a, v) => a + v, 0);
-              return (
-                '<div class="col"><button data-col="' +
-                c +
-                '" title="Toggle this OFE">OFE ' +
-                (c + 1) +
-                (c === deck.lengths.length - 1 ? " · Outlet" : "") +
-                "</button><small>" +
-                fmt(deck.lengths[c], 5) +
-                " m &nbsp;·&nbsp; ends at " +
-                fmt(distal, 6) +
-                " m</small></div>"
-              );
+              const info = fmt(deck.lengths[c], 5) + " m · ends at " + fmt(distal, 6) + " m";
+              const outlet = c === deck.lengths.length - 1 ? " · Outlet" : "";
+              return `<div class="col"><button data-col="${c}" title="OFE ${c + 1}${outlet} · ${info}">OFE ${c + 1}${dense ? "" : outlet}</button>${dense ? "" : "<small>" + info + "</small>"}</div>`;
             })
             .join("");
         panels = [];
@@ -1044,12 +1068,13 @@
               name +
               '</strong><span class="unit">' +
               unit +
-              "</span><span>" +
+              '</span><span class="aggregation">' +
               (k === 1 ? "Maximum" : "Total") +
               " · " +
               ["day", "month", "year"][step] +
-              "</span></div>",
+              '</span><svg class="ticks" aria-hidden="true"></svg></div>',
           );
+          const axis = grid.lastElementChild.lastElementChild;
           const group = [];
           for (const c of cols) {
             const series = raw.map((m) => m[view][c][k]);
@@ -1078,6 +1103,7 @@
               el,
               label,
               unit,
+              axis,
               cells,
               svg: el.firstChild,
               nums: [...el.lastChild.children],
@@ -1092,14 +1118,12 @@
             panels.push(p);
             listen(p);
           }
-          if ($("scale").selectedIndex) {
-            const min = Math.min(...group.map((p) => p.min)),
-              max = Math.max(...group.map((p) => p.max));
-            group.forEach((p) => {
-              p.min = min;
-              p.max = max;
-            });
-          }
+          const min = Math.min(...group.map((p) => p.min)),
+            max = Math.max(...group.map((p) => p.max));
+          group.forEach((p) => {
+            p.min = min;
+            p.max = max;
+          });
         }
         grid.querySelectorAll("[data-col]").forEach(
           (b) =>
@@ -1116,12 +1140,11 @@
       function draw() {
         for (const p of panels) {
           const { svg, min, max, cells } = p,
-            w = svg.clientWidth,
-            h = svg.clientHeight;
-          const left = Math.min(47, Math.max(26, Math.max(tick(min).length, tick(max).length) * 6 + 8)),
-            right = w - 13,
-            top = 13,
-            bottom = h - 25;
+            { width: right, height: h } = svg.getBoundingClientRect();
+          const showDates = cols.length === 1 && p.k === rows.at(-1);
+          const left = 0,
+            top = 10,
+            bottom = h - (showDates ? 25 : 10);
           const extent = max - min || 1,
             n = bins.length;
           const x = (i) => left + (right - left) * (n === 1 ? 0.5 : i / (n - 1));
@@ -1132,26 +1155,27 @@
             '<path d="M' + a + " " + b + "L" + c + " " + d + '" stroke="' + color + '" fill="none"/>';
           const text = (a, b, str, align) =>
             '<text x="' + a + '" y="' + b + '" text-anchor="' + align + '">' + str + "</text>";
-          let ticks =
+          let labels = "";
+          const ticks =
             min === max ? [0] : min < 0 && max > 0 ? [min, 0, max] : [min, (max + min) / 2, max];
           for (const v of ticks) {
             const pos = y(v);
             html += line(left, pos, right, pos, v ? "#dfe7e8" : "#aabcc1");
-            if (v === 0 || Math.abs(pos - y(0)) > 13) html += text(left - 5, pos + 3, tick(v), "end");
+            if (p.c === cols[0] && (v === 0 || Math.abs(pos - y(0)) > 13))
+              labels += text(51, pos + 3, tick(v), "end");
           }
-          const count = Math.min(
-            n,
-            Math.max(2, Math.floor((right - left) / (step === 0 ? 84 : step === 1 ? 64 : 45))),
-            9,
-          );
-          for (let j = 0; j < count; j++) {
-            const i = count === 1 ? 0 : Math.round((j * (n - 1)) / (count - 1));
-            const anchor =
-              count === 1 ? "middle" : j === 0 ? "start" : j === count - 1 ? "end" : "middle";
-            html += text(x(i), h - 6, period(i, true), anchor);
+          if (p.c === cols[0]) p.axis.innerHTML = labels;
+          if (showDates) {
+            const count = Math.min(n, 9, Math.max(2, Math.floor(right / 94)));
+            for (let j = 0; j < count; j++) {
+              const i = count === 1 ? 0 : Math.round((j * (n - 1)) / (count - 1));
+              const align =
+                count === 1 ? "middle" : j === 0 ? "start" : j === count - 1 ? "end" : "middle";
+              html += text(x(i), h - 6, step ? period(i) : day(bins[i].a), align);
+            }
           }
           const empty = cells.every((s) => s.v.every((v) => v === 0));
-          if (empty)
+          if (empty && cols.length === 1)
             html +=
               '<text class="nodata" x="' +
               (left + right) / 2 +
@@ -1160,7 +1184,7 @@
               '" text-anchor="middle">' +
               (base < 0 ? "All zero" : "No difference") +
               "</text>";
-          else
+          else if (!empty)
             for (const s of cells) {
               let d = "";
               for (let i = 0; i < n; i++) {
@@ -1222,7 +1246,7 @@
           if (i !== null) p.cursor.setAttribute("transform", "translate(" + p.x(i) + ",0)");
           p.cells.forEach((s, j) => {
             const v = i === null ? s.stat : s.v[i];
-            p.nums[j].textContent = fmt(v);
+            p.nums[j].textContent = fmt(v, cols.length > 5 ? 3 : 4);
             if (i !== null) p.cursor.children[j + 1].setAttribute("cy", p.y(v));
           });
         }
@@ -1379,7 +1403,8 @@
           );
       }
       function download() {
-        const labels = ["fortran_260430", "production_1.3.3", "candidate_s7"];
+        const labels = ["fortran_260430", "production_1.3.3", "candidate_s7_corrected"];
+        const chunks = [];
         const out = [
           "deck,model,year,julian,month,day,scope,ofe,runoff_mm,peak_mm_h,sed_leave_kg_m,net_change_kg_m,runvol_m3,peak_m3_s,export_kg,detachment_kg,deposition_kg",
         ];
@@ -1392,17 +1417,28 @@
             );
             out.push([...head, "hill", "", "", "", "", "", ...hill[0].map((a) => a[i])].join(","));
           });
+          if (i === hi || d.y !== days[i + 1].y) {
+            chunks.push(out.join("\r\n") + "\r\n");
+            out.length = 0;
+          }
         }
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(
-          new Blob([out.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" }),
-        );
+        a.href = URL.createObjectURL(new Blob(chunks, { type: "text/csv;charset=utf-8" }));
         a.download = "wepp-" + deck.id + "-" + days[lo].iso + "-" + days[hi].iso + ".csv";
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 10000);
       }
       $("deck").innerHTML = data.cases
-        .map((c) => '<option value="' + c.id + '">' + c.id + " · " + c.title + "</option>")
+        .map(
+          (c) =>
+            '<option value="' +
+            c.id +
+            '">' +
+            (c.id === 2637 ? "H2637" : c.id) +
+            " · " +
+            c.title +
+            "</option>",
+        )
         .join("");
       $("deck").onchange = load;
       $("methods").onclick = () => {
@@ -1452,7 +1488,7 @@
           }),
       );
       for (const box of boxes) box.onchange = render;
-      for (const id of ["ofe", "erosion", "scale", "mode"])
+      for (const id of ["ofe", "erosion", "mode"])
         $(id).onchange = () => {
           if (id === "mode" && $("mode").value !== "-1") $("ref").value = $("mode").value;
           render();

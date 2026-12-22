@@ -11,7 +11,7 @@
 | Next · S8 | Inventory Blackwood Creek, South Fork Bull Run and Cedar observations. Freeze gauge coverage, scoring windows, metrics and exclusions. | Comparable forcing, evaluation periods, outlet locations, measurement types and observation frequencies are documented. |
 | S8 comparison | Regenerate both sets of passes and route complete histories. Compare volume, peaks, timing, event sediment and missed events before fitting. | Outlet skill and uncertainties are reported separately for each watershed. |
 | Later | Calibrate where warranted and evaluate on independent observations. | Changes address demonstrated deficiencies. Revisit the optional TOC report only if needed. |
-| Held | A06, the archive, H2637 and P181. | Separate authorization is required. |
+| Held | A06, the archive sweep and P181. | Separate authorization is required. |
 
 ## Board rules
 

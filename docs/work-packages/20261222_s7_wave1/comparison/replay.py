@@ -17,18 +17,44 @@ def kamloops(root):
     source = root / "kamloops"
     source.mkdir()
     stage(source)
-    for role in ["fortran", "production", "candidate"]:
-        folder = root / role / "45"
+    run_single(root, source, 45)
+
+
+def h2637(root):
+    from convert_run import render
+
+    ref = "b03b7b644b81e961e775778fec672f6aa5e6e8e7"
+    fixture = (
+        "docs/work-packages/20260503-wb05a-h2637-ofe19-hourly-qcap-resolution/"
+        "artifacts/replays/with_wepp_ui/runs"
+    )
+    source = root / "h2637"
+    runs = source / "runs"
+    runs.mkdir(parents=True)
+    contents = subprocess.check_output(
+        ["git", "-C", "../wepp-forest", "archive", f"{ref}:{fixture}"]
+    )
+    subprocess.run(["tar", "-x", "-C", runs], input=contents, check=True)
+    (runs / "h2637.toml").write_text(
+        "distributed_hydrology = true\n" + render(runs / "p2637.run")
+    )
+    run_single(root, source, 2637)
+
+
+def run_single(root, source, idx, roles=("fortran", "production", "candidate")):
+    for role in roles:
+        folder = root / role / str(idx)
         runs = folder / "runs"
         runs.mkdir(parents=True)
-        for pattern in ["p45.*", "*.txt", "chan.inp", "h45.toml"]:
+        for pattern in [f"p{idx}.*", "*.txt", "chan.inp", f"h{idx}.toml"]:
             for f in (source / "runs").glob(pattern):
-                shutil.copy(f, runs)
+                if f.suffix != ".err":
+                    shutil.copy(f, runs)
         if role == "fortran":
             (folder / "output").mkdir()
             cmd = [root / "native"]
         else:
-            deck = runs / "h45.toml"
+            deck = runs / f"h{idx}.toml"
             if role == "production":
                 deck.write_text(
                     deck.read_text().removeprefix("distributed_hydrology = true\n")
@@ -42,7 +68,7 @@ def kamloops(root):
                 "1",
             ]
         with (
-            (runs / "p45.run").open() as inp,
+            (runs / f"p{idx}.run").open() as inp,
             (folder / "stdout").open("w") as stdout,
             (folder / "log").open("w") as log,
         ):
@@ -55,16 +81,25 @@ def kamloops(root):
                 in (folder / "stdout").read_text()
             )
         else:
-            assert (folder / "out/H45.hbp").exists()
+            assert (folder / f"out/H{idx}.hbp").exists()
             assert (
                 "distributed=upwind target_m=2 " in (folder / "log").read_text()
             ) == (role == "candidate")
-        print(role, 45, "complete", flush=True)
+        print(role, idx, "complete", flush=True)
 
 
 if __name__ == "__main__":
     root = Path(sys.argv[1]).resolve()
-    for role in sys.argv[2:] or ["fortran", "production", "candidate", "kamloops"]:
+    for role in sys.argv[2:] or [
+        "fortran",
+        "production",
+        "candidate",
+        "kamloops",
+        "h2637",
+    ]:
+        if role == "h2637":
+            h2637(root)
+            continue
         if role == "kamloops":
             kamloops(root)
             continue
