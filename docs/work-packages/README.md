@@ -3,6 +3,7 @@
 See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
+| Active | [Moving front and rewetting](20261222_moving_front/package.md) | Test partial-cell motion, contact and sediment fate as mobile water disappears. |
 | --- | --- | --- |
 | Selection held | [Contact and settling](20261222_contact_settling/package.md) | [Test a conservative moving front, retained sediment and P11 work during rain.](20261222_contact_settling/decision.md#next-decisions) |
 | Selection held | [Hillslope study](20261221_hillslope_study/package.md) | [Review contact and P11 results. Seek synchronized toe timing.](20261222_contact_settling/decision.md) |
