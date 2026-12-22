@@ -5,7 +5,8 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Trial verified | [Repeated ponded infiltration solves](20261222_ponding/package.md) | Integrate within-step reuse and check the full performance series. |
+| Integrated | [Green–Ampt depth reuse](20261222_depth/package.md) | Profile chemistry on both P11 decks. |
+| Trial verified | [Repeated ponded infiltration solves](20261222_ponding/package.md) | [See the production replay.](20261222_depth/package.md) |
 | Measured | [Exact reuse between strips](20261222_reuse/package.md) | [See the deck 1 trial.](20261222_ponding/package.md) |
 | Verified | [Strip shear and shared Yalin terms](20261222_shear/package.md) | [See the repeated-input comparison.](20261222_reuse/package.md) |
 | Profile complete | [Stage 2A.4 performance baseline](20261222_profile/package.md) | [See the first optimization.](20261222_shear/package.md) |

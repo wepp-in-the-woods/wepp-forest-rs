@@ -6,9 +6,9 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · 2A.4 | Integrate [exact reuse of ponded depth](docs/work-packages/20261222_ponding/package.md#next-action) within each wave step. | Verify distinct inputs, unchanged products and budgets, and runtime across decks. |
+| Now · 2A.4 | Profile [P11 chemistry](docs/work-packages/20261222_depth/package.md#next-action) on 1617 and 1660. | Separate load calculation, source tracking and reporting costs against the 2× median target. |
 | Field | Obtain synchronized direct and toe discharge with saturation and drain state. | The measured duration distinguishes competing onset predictions. |
-| Next | Measure chemistry on both P11 decks and reassess the development score. | Preserve consumer bytes and budgets, reach 2× native median and 4× per deck. |
+| Next | Refresh the profiles on 485 and 1143 with the integrated build. | Identify remaining costs against the 4× per-deck limit. Preserve exact outputs and budgets. |
 | Held | Reserve A06, the archive, H2637 and P181 for separate authorization. | A frozen candidate passes the bounded gates. |
 
 ## Board rules

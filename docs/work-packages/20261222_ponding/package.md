@@ -1,6 +1,6 @@
 # Stage 2A.4 · Repeated ponded infiltration solves
 
-**Recommend adopting the one-result trial · 22 December 2026.**
+**Trial verified · 22 December 2026.**
 On the five-year deck 1 history, reusing an exactly repeated
 Green–Ampt depth cut wall time by **50.8%**. The median paired ratio
 fell from **6.08× to 2.99× native Forest**. All four trial pairs were
@@ -75,10 +75,6 @@ remains [the previous measurement](../20261222_shear/package.md#runtime-against-
 
 ## Next action
 
-Integrate the one-result reuse in the wave loop with a focused
-regression for an exact repeat, a one-bit change in each argument
-and different supply or room at identical solver inputs. Keep the
-result local to one accepted step. Repeat the eight controls and
-paired performance series, checking for overhead on decks with fewer
-repeats. Keep P11 chemistry as a separate measurement. A06, the
-archive, H2637 and P181 remain on hold.
+Use the [integrated build and complete series](../20261222_depth/package.md)
+for current performance and follow-up work. The figures above describe
+the isolated trial.
