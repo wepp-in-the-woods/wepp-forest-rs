@@ -1,8 +1,9 @@
 # Stage 2A.3 · Spatial convergence and mesh selection
 
 Started 21 December 2026 on `feature/distributed-hillslope-hydrology`
-at eb877094c7fc7b7aa003906edee97cd20aba523e. S01–S05 measured.
-Next complete the S06 decision. A06 held.
+at eb877094c7fc7b7aa003906edee97cd20aba523e. **Complete locally. Mesh selection held.**
+[Decision and next experiment](decision.md) · [Methods](methods.md).
+A06 held.
 
 Use [W06](../20261221_conservative_water_state/decision.md) model
 716195208cb3180badb45b9b36b46099d9d30dee. Later changes through handoff
@@ -78,14 +79,38 @@ The expanded wave and hourly suite passed 30 tests with the manual
 and width checks took 0.67 s together and catch early transfer, duplicate
 admission or erroneous receiver area. Same dx and dt gave matching faces
 across every subdivision count from one through forty. Recession error
-decreased with spatial refinement at each dt. Next check how discrete
-packets affect actual shear and class decisions.
+decreased with spatial refinement at each dt. See the [packet analysis](decision.md#consequential-cases) for the deck results.
 
 ### S03–S05 measured
 
 [Reproduction and evidence definitions](methods.md). Ran the full physical
 sweep, profile and fixed on eight histories, plus 14 nested histories.
 Added 27 peak-start traces, including 1641 after the first reduction.
-The profile sampled every segment yet missed exact decisions. Next finish
-S06 verification, record the consequential cases and close the selection
-question. Keep the scratch-only policy out of the shipped executable.
+The profile sampled every segment yet missed exact decisions. The policy stays in scratch.
+
+### S06 complete
+
+[Selection held](decision.md#qualification-and-handoff). Evidence at
+2c2fa663 followed the scaffold 4dae8862, analytical controls d0dc9a79
+and scratch study d1154d91. Independent repeat reduction matched all
+26 CSVs byte for byte. All 120 W06 absolute rows, 108 event rows
+excluding parent distance, 588 budget rows and 69 geometry records
+reproduced. The initial species reduction assumed that both P11
+files had a tile column. Verified its absence on 1660 and presence on
+1617 and repeated the reduction. No run was discarded.
+
+Reviewed the aggregate diff. Changes under `src/` are confined to tests. The manual replay script was syntax checked and executed in
+stages. These gates passed. The workspace had 642 passes and five
+ignored including the separately executed analytical matrix.
+Both selected Parquet tests, 59 Python discovery tests, four clock
+tests and seven manual harness tests passed.
+
+```sh
+cargo fmt --all -- --check
+cargo test --workspace --locked
+cargo build --release --locked
+WEPP_DISTRIBUTED=1 cargo test --locked --test parquet -- pollutant_confluence two_headwaters
+WEPP_FOREST_TEST_BIN="$PWD/target/debug/wepp-forest-rs" uv run --locked python -B -m unittest discover -s tools
+cargo test --locked --test subhourly_clock
+python3 -B tools/test_subhourly.py -v
+```

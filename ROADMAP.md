@@ -1,16 +1,14 @@
 # Campaign roadmap
 
-## Stage 2A.3 — Spatial convergence and mesh selection
+## Distributed hydrology · Mesh selection held
 
-**Branch** `feature/distributed-hillslope-hydrology` · [2A.2 handoff](docs/work-packages/20261221_conservative_water_state/decision.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
-
-**Goal** — Target 2× native Forest runtime with a 4× limit. Check water and sediment conservation to 10⁻⁷ relative per event.
+**Branch** `feature/distributed-hillslope-hydrology` · [Spatial decision](docs/work-packages/20261221_spatial_convergence/decision.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Run [2A.3](docs/work-packages/20261221_spatial_convergence/package.md) with the conservative water state. Test convergence across OFE boundaries and trace the 1143 detachment onset. | Mesh choice has physical support and preserves the water and class gates. |
-| Later | Reserve broader optimization for 2A.4, including the fixed 32 P11 overruns. | Recheck matched predictions, source identity, consumer products and costs. |
-| Held | A06 requires separate authorization and a frozen candidate. | The physical, product and cost gates support final verification. |
+| Research | [Separate arrival duration from receiver refinement](docs/work-packages/20261221_spatial_convergence/decision.md#next-discriminating-experiment) for direct and return packets. | Local shear and integrated transport decisions have physical support. |
+| 2A.4 | Use corrected fixed 32 for same-grid performance engineering. Keep both experimental meshes diagnostic. | Preserve consumer bytes, source identity and 10⁻⁷ budgets. Recheck 2× native target and 4× limit. |
+| Held | A06 requires separate authorization and a frozen candidate. | Physical, product and cost gates support final verification. |
 
 **Stop here** — Reserve full H2637 and P181 for A06. Keep solver comparisons and production defaults separate.
 
