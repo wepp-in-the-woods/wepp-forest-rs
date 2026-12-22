@@ -35,6 +35,44 @@ pub(super) struct History {
     pub intake: Vec<Arrival>,
 }
 
+/// Replay policy has no authority over hydraulic advances or transfers.
+#[derive(Clone, Copy)]
+pub(super) enum Recording {
+    Full,
+    Sparse,
+}
+
+impl History {
+    // The first advance processes opening suspension. The first quiet
+    // advance after motion settles any remaining material. Keep arrivals
+    // even on complete absorption, and mixing even without discharge.
+    fn record(
+        &mut self,
+        policy: Recording,
+        settling: &mut bool,
+        start: f64,
+        strips: &[super::wave::Strip],
+        mixing: Option<&[super::wave::Mixing]>,
+    ) -> bool {
+        self.water_steps += 1;
+        if matches!(policy, Recording::Full) {
+            return true;
+        }
+        let moving = strips.iter().any(|w| w.mobile > 0. || w.spill > 0.);
+        let settle = std::mem::replace(settling, moving);
+        settle
+            || moving
+            || self.intake.last().is_some_and(|a| a.at_s == start)
+            || mixing.is_some_and(|rows| rows.iter().any(|m| *m != Default::default()))
+    }
+}
+
+/// The storm uses elapsed seconds. Melt keeps the original hourly gaps.
+pub(super) enum Forcing<'a> {
+    Rain(f32, &'a [(f32, f32)]),
+    Melt(&'a [f32; N]),
+}
+
 pub(super) struct Timed {
     pub history: History,
     pub closing: Wave,
@@ -64,12 +102,12 @@ impl Timed {
             surface,
             plane,
             storage,
-            start,
-            shape,
+            Forcing::Rain(start, shape),
             throughfall,
             area,
             opening,
             arrivals,
+            Recording::Full,
             None,
         )
         .unwrap()
@@ -80,18 +118,28 @@ impl Timed {
         mut surface: Wave,
         plane: Plane,
         storage: f32,
-        start: f32,
-        shape: &[(f32, f32)],
+        forcing: Forcing<'_>,
         throughfall: f32,
         area: f64,
         opening: Arrival,
         arrivals: &[Arrival],
+        recording: Recording,
         mut update: Option<&mut dyn FnMut(usize, f32) -> Result<f64, String>>,
     ) -> Result<(Self, Vec<Row>, f32, f32), String> {
         // Same source grid before and after a report. Face crossings can
         // further subdivide a minute, but never change its IDAT allocation.
         const MINUTE: f64 = 60.;
         const DAY: f64 = HOUR * N as f64;
+        let slots;
+        let (start, shape) = match forcing {
+            Forcing::Rain(start, shape) => (start, shape),
+            Forcing::Melt(hourly) => {
+                slots = std::array::from_fn::<_, N, _>(|i| {
+                    ((i + 1) as f32 * HOUR as f32, hourly[i] / HOUR as f32)
+                });
+                (0., slots.as_slice())
+            }
+        };
         let origin = f64::from(start);
         let endpoint = |s| (origin + f64::from(s)).min(DAY);
         let mut last = origin;
@@ -127,9 +175,6 @@ impl Timed {
         if opening.volume() > 0. {
             history.intake.push(opening);
         }
-        let sparse = update.is_some();
-        // Preserve the first step for opening suspension and the first
-        // motionless step after every wet interval for stranded minerals.
         let mut settling = true;
         let mut reinfiltration = 0.;
         let mut capture = 0.;
@@ -186,26 +231,21 @@ impl Timed {
                             &mut room,
                             |offset, s, step, strips, mixing, depth| {
                                 let at_s = if s == seconds { next } else { now + s };
-                                history.water_steps += 1;
-                                if sparse {
-                                    let mobile =
-                                        strips.iter().any(|w| w.mobile > 0. || w.spill > 0.);
-                                    let previous = std::mem::replace(&mut settling, mobile);
-                                    // A fully absorbed arrival can deposit all five classes.
-                                    // Retained solutes can enter soil without surface flow.
-                                    let arrival = history
-                                        .intake
-                                        .last()
-                                        .is_some_and(|a| a.at_s == now + offset);
-                                    if !previous
-                                        && !mobile
-                                        && !arrival
-                                        && mixing.as_ref().is_none_or(|rows| {
-                                            rows.iter().all(|m| *m == Default::default())
-                                        })
-                                    {
-                                        return;
-                                    }
+                                if depth > 0. {
+                                    departures.push(Arrival {
+                                        at_s,
+                                        direct_m3: depth * area,
+                                        return_m3: 0.,
+                                    });
+                                }
+                                if !history.record(
+                                    recording,
+                                    &mut settling,
+                                    now + offset,
+                                    strips,
+                                    mixing.as_deref(),
+                                ) {
+                                    return;
                                 }
                                 history.steps.push(Step {
                                     start: now + offset,
@@ -214,14 +254,6 @@ impl Timed {
                                     rain_rate: water / dt,
                                     strips: strips.into(),
                                     mixing,
-                                });
-                                if depth == 0. {
-                                    return;
-                                }
-                                departures.push(Arrival {
-                                    at_s,
-                                    direct_m3: depth * area,
-                                    return_m3: 0.,
                                 });
                             },
                         );
@@ -994,12 +1026,12 @@ mod tests {
                 surface,
                 plane,
                 1.,
-                0.,
-                &[(600., 1e-5)],
+                Forcing::Rain(0., &[(600., 1e-5)]),
                 0.006,
                 10.,
                 Arrival::default(),
                 &[incoming],
+                Recording::Sparse,
                 Some(&mut |_, _| {
                     hours += 1;
                     Ok(1.)
@@ -1014,6 +1046,77 @@ mod tests {
             assert!((day.partition.soil[0] - 0.009).abs() <= 0.009 * f32::EPSILON);
         }
         assert_eq!(hours, 48);
+    }
+
+    #[test]
+    fn recording_cannot_change_coupled_water_or_drop_settling() {
+        // One cell fills then drains as room opens in the second hour.
+        // Further rain infiltrates without movement.
+        let run = |recording, track| {
+            let mut surface = Wave::new(1);
+            surface.track_runon = track;
+            let mut supply = vec![];
+            let day = Timed::coupled(
+                surface,
+                Plane {
+                    ks: 1.,
+                    depression: 0.001,
+                    ..impermeable()
+                },
+                0.,
+                Forcing::Rain(0., &[(120., 0.), (240., 1e-4), (4200., 0.), (4800., 1e-5)]),
+                0.018,
+                10.,
+                Arrival::default(),
+                &[Arrival {
+                    at_s: 4500.,
+                    return_m3: 0.01,
+                    direct_m3: 0.02,
+                }],
+                recording,
+                Some(&mut |_, entry| {
+                    supply.push(entry);
+                    Ok(1.)
+                }),
+            )
+            .unwrap()
+            .0;
+            (day, supply)
+        };
+        for track in [false, true] {
+            let (a, supply) = run(Recording::Full, track);
+            let (b, other) = run(Recording::Sparse, track);
+            assert_eq!(supply, other);
+            assert_eq!(supply.len(), 24);
+            assert_eq!(a.closing, b.closing);
+            assert_eq!(a.history.intake, b.history.intake);
+            assert_eq!(a.partition.direct, b.partition.direct);
+            assert!(!a.departures.is_empty());
+            assert_eq!(a.departures, b.departures);
+            assert_eq!(a.history.water_steps, b.history.water_steps);
+            let full = &a.history.steps;
+            let sparse = &b.history.steps;
+            assert_eq!(full.len(), a.history.water_steps);
+            assert_eq!(full[0].start, sparse[0].start);
+            assert!(
+                sparse
+                    .iter()
+                    .any(|s| s.start == HOUR && s.strips[0].mobile == 0.)
+            );
+            assert!(sparse.iter().any(|s| s.start == 4500.));
+            for s in full {
+                if s.strips[0].mobile > 0.
+                    || s.mixing
+                        .as_ref()
+                        .is_some_and(|m| m[0] != Default::default())
+                {
+                    assert!(sparse.iter().any(|r| r.start == s.start && r.end == s.end));
+                }
+            }
+            if !track {
+                assert!(sparse.len() < full.len());
+            }
+        }
     }
 
     #[test]

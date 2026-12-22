@@ -94,6 +94,33 @@ impl<'a> CropPhase<'a> {
     }
 }
 
+/// Depths in m over one OFE, except the hourly lateral link in m³.
+/// Hours 1–23 post inside the distributed solve. The common final hour
+/// posts after ET. Only unrouted controls mix return into lateral supply.
+#[derive(Default)]
+struct Drainage {
+    tile: f32,
+    lateral: f32,
+    returnflow: f32,
+    return_depths: [f32; 24],
+    lateral_out: [f32; 24],
+}
+
+impl Drainage {
+    fn post(&mut self, hour: usize, flux: (f32, f32, f32), area: f32, routed: bool) {
+        let (lat, overflow, drained) = flux;
+        self.tile += drained;
+        self.lateral += lat;
+        self.returnflow += overflow;
+        self.return_depths[hour] = overflow;
+        self.lateral_out[hour] = if routed {
+            lat * area
+        } else {
+            (lat + overflow) * area
+        };
+    }
+}
+
 #[derive(Clone, Default)]
 struct Transfer {
     audit: audit::Ledger,
@@ -126,6 +153,7 @@ struct Transfer {
 // Both closures borrow the same OFE in different passes. Keep their inputs
 // immutable so persistent updates are visible through the state argument.
 struct Plane<'a, Prepare, Route> {
+    area_m2: f32,
     initial: &'a InitialCroplandData,
     state: PlaneState,
     prepare: Prepare,
@@ -133,6 +161,38 @@ struct Plane<'a, Prepare, Route> {
 }
 
 impl Transfer {
+    // WATBAL_HOURLY adds SURDRA at the toe after the soil update.
+    // A routed receiver gets it only on the surface. Stable ordering
+    // leaves direct discharge first at shared endpoints.
+    fn post_hourly(
+        &mut self,
+        area: f32,
+        lateral: [f32; 24],
+        returns: [f32; 24],
+        history: Option<&mut hourly::History>,
+    ) {
+        self.hourly_volume = lateral;
+        self.hourly_return_volume = returns.map(|depth| depth * area);
+        if let Some(history) = history {
+            history.returns_m3 = returns.map(|v| f64::from(v) * f64::from(area));
+            if self.routed {
+                let direct = self.arrivals.len();
+                for (h, &return_m3) in history.returns_m3.iter().enumerate() {
+                    if return_m3 > 0. {
+                        self.arrivals.push(wave::Arrival {
+                            at_s: (h + 1) as f64 * hourly::HOUR,
+                            direct_m3: 0.,
+                            return_m3,
+                        });
+                    }
+                }
+                if self.arrivals.len() > direct {
+                    self.arrivals.sort_by(|a, b| a.at_s.total_cmp(&b.at_s));
+                }
+            }
+        }
+    }
+
     // The native outlet retains small flows below the old WSHPAS cutoffs
     // (Forest b96bfced, lines 170 and 260–264).
     // Surface water and sediment leave per metre of outlet
@@ -542,7 +602,8 @@ fn simulate(
     for (index, plane) in slope.ofes.iter().enumerate() {
         let length = plane.slplen as f32;
         total_length += length;
-        total_area += length * plane.fwidth as f32;
+        let area_m2 = length * plane.fwidth as f32;
+        total_area += area_m2;
         // PROFIL integrates elevation from the outlet back to the divide.
         let distance = plane.points.last().unwrap().xinput as f32;
         let rise: f32 = plane
@@ -1453,19 +1514,15 @@ fn simulate(
             let opening = state.event.surface.mean();
             let initial_soil = if distributed { audit::soil(column) } else { 0. };
             let transit_in = state.event.transit.volume();
-            let area = plane.fwidth as f32 * length;
+            let area = area_m2;
             let start = application.furrow.map_or(0., |a| a.start);
             let today = state.event.today();
             let tail = state.event.furrow.advance(today, start, furrow)?;
             let tailwater = tail.iter().fold(0., |q, s| q + s.outlet) as f32;
             let furrow_day = furrow.applied > 0. || !tail.is_empty();
             let mut timed_day = None;
-            let mut tile = 0.;
-            let mut lateral = 0.;
+            let mut drainage = Drainage::default();
             let mut deep = 0.;
-            let mut returnflow = 0.;
-            let mut return_depths = [0.; 24];
-            let mut lateral_out = [0.; 24];
             let lateral_in = transfer.hourly_volume;
             let mut entered = 0.;
             // Commit hours 1..23 inside the wave. The final hour retains
@@ -1476,13 +1533,8 @@ fn simulate(
                 }
                 entered += supply;
                 deep += column.percolate(supply + lateral_in[h] / area)?;
-                let (lat, overflow, drained) =
-                    column.drain_hourly(entered, gradient, length, phase.pipe.as_ref());
-                tile += drained;
-                lateral += lat;
-                lateral_out[h] = lat * area;
-                return_depths[h] = overflow;
-                returnflow += overflow;
+                let flux = column.drain_hourly(entered, gradient, length, phase.pipe.as_ref());
+                drainage.post(h, flux, area, true);
                 Ok(column
                     .layers
                     .iter()
@@ -1494,19 +1546,10 @@ fn simulate(
             // contour retries with different hydraulics from the same state.
             let mut solve = |flow_length, flow_alpha| {
                 if transfer.routed {
-                    // Follow each reach once. Connected runon encounters
-                    // the receiver's own capacity and local travel length.
-                    // DISAG compresses wet hours for the daily event solve.
-                    // The persistent wave needs this receiver's local clock,
-                    // including dry gaps and any release from its snowpack.
-                    let slots;
-                    let (origin, forcing) = if melt_event {
-                        slots = std::array::from_fn::<_, 24, _>(|i| {
-                            ((i + 1) as f32 * 3600., hourly[i] / 3600.)
-                        });
-                        (0., slots.as_slice())
+                    let forcing = if melt_event {
+                        hourly::Forcing::Melt(&hourly)
                     } else {
-                        (timed.map_or(0., |rain| rain.start_s), shape.as_slice())
+                        hourly::Forcing::Rain(timed.map_or(0., |rain| rain.start_s), &shape)
                     };
                     let (day, rows, storm, q) = hourly::Timed::coupled(
                         state.event.surface.clone(),
@@ -1519,12 +1562,16 @@ fn simulate(
                             alpha: flow_alpha,
                         },
                         capacity,
-                        origin,
                         forcing,
                         throughfall,
                         f64::from(area),
                         state.event.transit,
                         &transfer.arrivals,
+                        if distributed {
+                            hourly::Recording::Sparse
+                        } else {
+                            hourly::Recording::Full
+                        },
                         distributed.then_some(
                             &mut post as &mut dyn FnMut(usize, f32) -> Result<f64, String>,
                         ),
@@ -1815,55 +1862,30 @@ fn simulate(
                         er = residue_evap;
                     }
                 }
-                let (lat, overflow, drained) = if hourly_balance {
+                let flux = if hourly_balance {
                     column.drain_hourly(daily_fin, gradient, length, phase.pipe.as_ref())
                 } else {
                     column.drain_daily(daily_fin, gradient, length, phase.pipe.as_ref())
                 };
-                tile += drained;
-                lateral += lat;
-                returnflow += overflow;
-                if hourly_balance {
-                    return_depths[hour] = overflow;
-                    lateral_out[hour] = if transfer.routed {
-                        lat * area
-                    } else {
-                        (lat + overflow) * area
-                    };
-                }
+                // Daily WATBAL posts return at day close.
+                drainage.post(
+                    if hourly_balance { hour } else { 23 },
+                    flux,
+                    area,
+                    transfer.routed,
+                );
             }
+            let Drainage {
+                tile,
+                lateral,
+                returnflow,
+                return_depths,
+                lateral_out,
+            } = drainage;
             if hourly_balance {
-                for (hour, overflow) in return_depths.into_iter().enumerate() {
-                    // Forest WATBAL_HOURLY adds SURDRA to the *outlet*
-                    // after this hour's soil update. It cannot also enter
-                    // the downstream soil as lateral inflow.
-                    if transfer.routed {
-                        if overflow > 0. {
-                            history.as_mut().unwrap().returns_m3[hour] =
-                                f64::from(overflow) * f64::from(area);
-                            transfer.arrivals.push(wave::Arrival {
-                                at_s: (hour + 1) as f64 * hourly::HOUR,
-                                direct_m3: 0.,
-                                return_m3: f64::from(overflow) * f64::from(area),
-                            });
-                        }
-                    }
-                    transfer.hourly_volume[hour] = lateral_out[hour];
-                    transfer.hourly_return_volume[hour] = overflow * area;
-                }
-            }
-            if furrow_day
-                && !transfer.routed
-                && let Some(hist) = &mut history
-            {
-                // Daily WATBAL computes return only at the close of the day.
-                if !hourly_balance {
-                    return_depths[23] = returnflow;
-                }
+                transfer.post_hourly(area, lateral_out, return_depths, history.as_mut());
+            } else if furrow_day && let Some(hist) = &mut history {
                 hist.returns_m3 = return_depths.map(|v| f64::from(v) * f64::from(area));
-            }
-            if transfer.routed && returnflow > 0. {
-                transfer.arrivals.sort_by(|a, b| a.at_s.total_cmp(&b.at_s));
             }
             let surface_volume = storm_volume + returnflow * length;
             q = if furrow_day {
@@ -2264,6 +2286,7 @@ fn simulate(
             })
         };
         planes.push(Plane {
+            area_m2,
             initial: ini,
             state,
             prepare,
@@ -2336,13 +2359,10 @@ fn simulate(
         hill.completed(0, false)?;
     }
     for (day_index, forcing_day) in forcing.daily_forcing.into_iter().enumerate() {
-        let local_area =
-            |i: usize| f64::from(slope.ofes[i].slplen as f32 * slope.ofes[i].fwidth as f32);
         let opening = distributed.then(|| {
             planes
                 .iter()
-                .enumerate()
-                .map(|(i, p)| audit::stock(&p.state, local_area(i)))
+                .map(|p| audit::stock(&p.state, f64::from(p.area_m2)))
                 .collect::<Vec<_>>()
         });
         let final_day = day_index + 1 == climate.daily_records.len();
@@ -2483,7 +2503,7 @@ fn simulate(
             };
             ledger = transfer.audit;
             for (i, (p, day)) in planes.iter().zip(&days).enumerate() {
-                let a = local_area(i);
+                let a = f64::from(p.area_m2);
                 let loss = f64::from(day.tile)
                     + f64::from(day.winter_trace)
                     + (f64::from(day.water[7]) + f64::from(day.water[8]) + f64::from(day.water[9]))
@@ -2529,7 +2549,7 @@ fn simulate(
             }
             state.rill_width_m = day.surface.rill_width_m;
             profile_length += slope.ofes[index].slplen as f32;
-            let local_area = slope.ofes[index].slplen as f32 * slope.ofes[index].fwidth as f32;
+            let local_area = plane.area_m2;
             profile_area += local_area;
             let peak = if let Some(flow) = &day.flow {
                 if let Some(history) = &day.history {

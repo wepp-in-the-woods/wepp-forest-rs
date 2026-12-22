@@ -46,4 +46,9 @@ A roundoff explanation leaves a miss open. Keep historical pins intact.
 
 [H02 precision decision](precision.md) retains the water failure.
 
-**Next** — H03 separate recording and hourly exchange.
+H03 separates geometry, melt slots, drainage, hourly links and replay
+policy. The coupled full and sparse fixture passed in under 0.01 s.
+All 400 library, 16 timed rain and 16 Parquet tests passed. At 5 and 20 m
+all ten release product sets matched A04, including P11 ledgers.
+
+**Next** — H04 measure reusable wave buffers and P11 writing.

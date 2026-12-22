@@ -1030,12 +1030,12 @@ probe
                     Wave::default(),
                     p,
                     1.,
-                    3600.,
-                    &[(60., rain / 60.)],
+                    super::super::hourly::Forcing::Rain(3600., &[(60., rain / 60.)]),
                     rain,
                     10.,
                     Arrival::default(),
                     &[packet],
+                    super::super::hourly::Recording::Sparse,
                     Some(&mut post),
                 )
                 .unwrap();
