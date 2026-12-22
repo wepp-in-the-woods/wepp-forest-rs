@@ -6,6 +6,9 @@ at c8e6db9d3a1898d9459396870d9cfc0a11b5d473. Follow the
 Use the same W06 f64 pin, A05 inputs and physical budgets. Manual scratch
 experiment only. Keep production, mesh selection, 2A.4 and A06 on hold.
 
+**Complete locally. [Selection held](decision.md).** See the
+[manual replay and evidence definitions](methods.md).
+
 ## Protocol
 
 1. Replay 1641 profile and 1617 fixed from day one. Capture each receiver
@@ -39,7 +42,6 @@ experiment only. Keep production, mesh selection, 2A.4 and A06 on hold.
    timing is available. A threshold reversal or unsupported return
    timing precludes freezing a mesh.
 
-
 ## First pass and extension
 
 Captured both peak steps from day one. The 1641 packet carries 0.658902 kg,
@@ -57,3 +59,35 @@ the loaded dry pulse, D and D/8 to ten minutes, including remaining stocks.
 Exercise midnight on D/8. Split every trial at the same added endpoints.
 Rerun the original cases on that clock. Retain the full extended matrix
 as the decision evidence. These are sensitivity controls only.
+
+## Verification and handoff
+
+Scaffold 48e2d7c9, first pass 62571586 and extended experiment d7dc6285.
+The A05 manifest matched. A fresh archive and the development build
+produced the same six result files byte for byte. In each run both
+day-one histories completed and observer products matched clean reports,
+including the 1617 quality budget. The fresh archive binaries had SHA-256
+digests as follows.
+
+| Build | Digest | 1641 peak KiB | 1617 peak KiB |
+| --- | --- | ---: | ---: |
+| Mesh control | `165ee679c36ab3fe6a5b1dcd08845e202e1e8f65ea659755c17d6ee9a93ff6ec` | 33,868 | 81,728 |
+| Observer | `a2ca06f5ec7cbcda944192bab19826b8a77e07deea493a81ce0773207bf39030` | 34,680 | 80,496 |
+
+666 controlled trials, 859 source rows and 1,070 matched differences.
+Maximum relative residuals were 7.31e−15 on transfers, 8.82e−14 on
+receiver water and 5.56e−14 by source and class. Both midnight controls
+matched continuous totals. The loaded case had 0.330089 kg in transit,
+retained source (1, 1328) and generated its local sediment on day 1329.
+Scratch corruption checks caught a receiver imbalance, missing midnight
+receipt, changed class export, relabelled source day and missing trial.
+Ruff checks, formatting and rustfmt passed. The following command passed
+all 30 focused tests including analytical refinement.
+
+```sh
+cargo test --locked --lib -- continuous::wave::tests continuous::hourly::tests --include-ignored --test-threads=1
+```
+
+[Next decision](decision.md#next-decision) depends on independent
+integrated exposure and return timing. No production changes, performance
+qualification, A06 replay or rollout.

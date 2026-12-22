@@ -6,7 +6,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Research | [Separate arrival duration from receiver refinement](docs/work-packages/20261221_boundary_experiment/package.md) for direct and return packets. | Local shear and integrated transport decisions have physical support. |
+| Research | [Check integrated exposure against the analytical dry front](docs/work-packages/20261221_boundary_experiment/decision.md#next-decision) and obtain independent toe-return timing. | Local shear and integrated transport decisions have physical support. |
 | 2A.4 | Use corrected fixed 32 for same-grid performance engineering. Keep both experimental meshes diagnostic. | Preserve consumer bytes, source identity and 10⁻⁷ budgets. Recheck 2× native target and 4× limit. |
 | Held | A06 requires separate authorization and a frozen candidate. | Physical, product and cost gates support final verification. |
 
