@@ -4,8 +4,8 @@ See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Active | [Smooth-wave propagation](20261221_wave_propagation/package.md) | Measure wet gain and phase and test the transfer to dry-front exposure. |
-| Selection held | [Rectangular admission and propagation](20261221_boundary_admission/package.md) | [Quantify upwind spreading and seek independent return timing.](20261221_boundary_admission/decision.md#next-decision) |
+| Selection held | [Smooth-wave propagation](20261221_wave_propagation/package.md) | [Isolate the leading shock and trailing fan.](20261221_wave_propagation/decision.md#next-decision) |
+| Selection held | [Rectangular admission and propagation](20261221_boundary_admission/package.md) | [Follow the wet and dry comparison](20261221_wave_propagation/decision.md) and seek independent return timing. |
 | Selection held | [Analytical front and return timing](20261221_front_exposure/package.md) | [Separate intake from propagation and obtain independent toe timing.](20261221_front_exposure/decision.md#next-action) |
 | Selection held | [Controlled boundary experiment](20261221_boundary_experiment/package.md) | [Resolve downstream exposure and toe-return timing.](20261221_boundary_experiment/decision.md#next-decision) |
 | Selection held · A06 held | [Stage 2A.3 spatial convergence](20261221_spatial_convergence/package.md) | [Resolve the duration of arriving water before freezing a mesh. Use fixed 32 for same-grid cost work only.](20261221_spatial_convergence/decision.md#next-discriminating-experiment) |
