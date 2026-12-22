@@ -1,5 +1,5 @@
---- a/src/continuous/mod.rs
-+++ b/src/continuous/mod.rs
+--- a/src/continuous/driver.rs
++++ b/src/continuous/driver.rs
 @@ -372,6 +372,10 @@
          &dir.join(&i.slope),
          slope::SlopeParserOptions::compatibility(),

@@ -46,3 +46,8 @@ OFE 2 postings. Identical inputs with wider percolation gave +5.43e−14 m³
 posting error. On 485 the −5.511405147311962 m³ union includes
 −3.13749035 m³ percolation and −2.36031107 m³ subsequent drainage.
 Reject H02's restart from rounded layers. Next carry stocks through both.
+
+W02 preparation moved the shared simulation and stock reader to
+`src/continuous/driver.rs` so the water calculation can be specialized
+once at dispatch. No arithmetic changes. All 402 library tests passed
+and the relocated subhourly patch applies.

@@ -1,27 +1,13 @@
 //! Independent trial ledger. Fluxes and stocks cross this boundary in m³.
 //! Compare actual intakes with donor releases as in openWEPP ce22bcd
 //! direct_runtime/laned_active.rs, including midnight transit and soil.
-use super::{PlaneState, soil::Column};
+use super::soil::Column;
 
 pub(super) fn soil(c: &Column) -> f64 {
     c.layers
         .iter()
         .map(|l| f64::from(l.st) + f64::from(l.ice) + f64::from(l.dz) * f64::from(l.wp))
         .sum()
-}
-
-pub(super) fn stock(s: &PlaneState, area: f64) -> f64 {
-    let wave = s.event.surface.mean();
-    (soil(&s.column)
-        + wave.mobile_m
-        + wave.retained_m
-        + f64::from(s.annual_state.carry)
-        + f64::from(s.pack.swe())
-        + s.pack.pending_m()
-        + s.event.pending_m()
-        + s.frost.as_ref().map_or(0., |f| f64::from(f.thaw_storage())))
-        * area
-        + s.event.transit.volume()
 }
 
 #[derive(Default, Clone, Copy)]
