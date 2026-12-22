@@ -52,3 +52,50 @@ fn purk_keeps_both_sides_of_the_trace_boundary() {
         assert_eq!(c.layers.last().unwrap().st, amount - deep);
     }
 }
+
+#[test]
+fn fully_intercepted_rain_leaves_even_subnormal_carry() {
+    for carry in [0., f64::from_bits(1), f64::MIN_POSITIVE] {
+        assert_eq!(
+            super::interception::allocate(0.01, carry, 0.01, 0.),
+            (0.01, 0., carry)
+        );
+    }
+}
+
+#[test]
+fn frozen_saturation_return_and_drainage_debit_the_logged_donors() {
+    use super::{Flow, Pipe};
+    let mut c = column();
+    let pipe = Pipe {
+        depth: 0.15,
+        diameter: 0.05,
+        spacing: 2.,
+        capacity_per_day: 0.0024,
+    };
+    c.flows = Some(Vec::new());
+    for l in &mut c.layers {
+        l.coca = 1.;
+        l.threshold = l.fc;
+        l.st = l.ul.into();
+        l.frost_mean_k = 1e-5;
+        l.lateral_k = 1e-5;
+    }
+    c.layers[0].ice = 0.002;
+    let before = c.total();
+    let (lat, toe, tile) = c.drain_hourly(0., 0.1, 100., Some(&pipe));
+    assert!(lat > 0. && toe > 0. && tile > 0.);
+    assert!(
+        (before - c.total() - tile - lat - toe).abs()
+            <= f64::EPSILON * before * c.layers.len() as f64
+    );
+    let mut withdrawals = [0.; 2];
+    for f in c.flows.unwrap() {
+        match f {
+            Flow::Tile(_, depth) => withdrawals[0] += depth,
+            Flow::Lateral(_, depth) => withdrawals[1] += depth,
+            _ => panic!("unexpected flux"),
+        }
+    }
+    assert_eq!(withdrawals, [tile, lat]);
+}

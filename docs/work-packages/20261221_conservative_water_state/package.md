@@ -74,3 +74,20 @@ Recompute rounding bounds with binary64 unit roundoff. Preliminary fixed
 runs completed on all eight histories. Library tests passed (404) and the
 clock patch applies. Next test process edges and independently reconstruct
 the clean candidate's histories using a scratch observer.
+
+### W04 process checks
+
+Pin `716195208cb3180badb45b9b36b46099d9d30dee` for the builds.
+411 library tests passed in 6.69 s including both precisions of the
+freeze/thaw cycle, a leap-year storm with half the input pending until
+hour 1, subnormal carry and frozen saturated tile, lateral and toe
+withdrawals. Existing unequal-width, dry, recession, sparse arrival,
+HBP, erosion and transport fixtures run alongside them. The new tests
+catch erasure of positive stores and loss of flux identity.
+WB11 in openWEPP ce22bcd2
+`hydrology/support_helpers_mod/coupling/frost.rs` snaps geometry within
+10⁻¹² m of both endpoints. Physical rationale unknown. At the lower
+boundary this can clear ice and at the upper boundary it can remove
+open water. Compare both stores just below, at and above each cutoff.
+Only clamp to physical geometry in the trial. Next reconcile complete
+production histories, consumers and costs.

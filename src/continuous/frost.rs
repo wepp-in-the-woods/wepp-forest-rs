@@ -5383,3 +5383,64 @@ mod tests {
     }
 }
 }
+
+#[test]
+fn front_rounding_at_both_wb11_endpoints() {
+    let dz: Depth = 0.01;
+    for edge in [WB11_ZERO_THRESHOLD, dz - WB11_ZERO_THRESHOLD] {
+        for depth in [edge.next_down(), edge, edge.next_up()] {
+            let mut cell = FrostFineLayerState {
+                fine_layer_thickness_m: dz,
+                slfsd_m: depth,
+                slsic_m: depth * 0.25,
+                slsw_theta: 0.125,
+                ..Default::default()
+            };
+            let liquid = |c: &FrostFineLayerState| (dz - c.slfsd_m) * c.slsw_theta;
+            let before = (cell.slsic_m, liquid(&cell));
+            Frost::refresh_fine_frost_flag(&mut cell);
+            if super::DISTRIBUTED {
+                assert_eq!((cell.slsic_m, liquid(&cell)), before);
+                assert_eq!(cell.fgfrst, 2.);
+            } else if depth <= WB11_ZERO_THRESHOLD {
+                assert_eq!(cell.slsic_m, 0.);
+            } else if depth >= dz - WB11_ZERO_THRESHOLD {
+                assert_eq!(liquid(&cell), 0.);
+            }
+        }
+    }
+}
+
+#[test]
+fn partial_freeze_then_thaw_returns_the_same_water() {
+    let mut fine = [FrostFineLayerState {
+        layer_index: 1,
+        fine_layer_thickness_m: 0.01,
+        slsw_theta: 0.25,
+        ..Default::default()
+    }];
+    let layers = [FrostLayerWaterState {
+        dg_m: 0.1,
+        upper_limit_m: 0.05,
+        ..Default::default()
+    }];
+    let mut held = 0.;
+    let energy = FROST_RUNTIME_LATENT_HEAT_WATER_J_M3 * 0.001;
+    assert!(Frost::freeze_fine_front_step(&mut fine, &layers, energy, &mut held).1);
+    assert!((fine[0].slsic_m - 0.001).abs() <= Depth::EPSILON * 0.001);
+    let mut exchange = [FrostLayerExchangeState::default()];
+    assert!(
+        Frost::thaw_front(
+            &mut fine,
+            &mut exchange,
+            &layers,
+            0,
+            2. * energy,
+            true,
+            &mut held
+        )
+        .1
+    );
+    assert_eq!(fine[0].slsic_m + held, 0.);
+    assert!((fine[0].slsw_theta - 0.25).abs() <= Depth::EPSILON);
+}

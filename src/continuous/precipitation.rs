@@ -630,6 +630,25 @@ mod tests {
     }
 
     #[test]
+    fn leap_year_pending_supply_crosses_into_hour_one_once() {
+        let end = DAY * 366.;
+        let series = Series(vec![pulse(end - HOUR, end + HOUR, 7.2)]);
+        let mut state = EventState::new(2);
+        for i in 0..365 {
+            assert!(state.day(&series, i).unwrap().is_none());
+        }
+        let last = state.receive(&series, 365, true).unwrap().unwrap();
+        check_m(last.hourly_m[23], 3.6);
+        assert_eq!(state.pending[0].source_day, 366);
+        assert_eq!(last.depth_m + state.pending_m(), series.supplied(366));
+        let first = state.receive(&series, 366, false).unwrap().unwrap();
+        check_m(first.hourly_m[0], 3.6);
+        assert_eq!(series.supplied(367), 0.);
+        assert_eq!(last.depth_m + first.depth_m, series.supplied(366));
+        assert_eq!(state.pending_m(), 0.);
+    }
+
+    #[test]
     fn one_source_can_survive_more_than_one_report() {
         let series = Series(vec![pulse(DAY / 2., 2.5 * DAY, 8.)]);
         let mut state = EventState::new(2);
