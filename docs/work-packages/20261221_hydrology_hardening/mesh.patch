@@ -1,0 +1,18 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -426,7 +426,14 @@
+         _ => return Err("set WEPP_DISTRIBUTED=1 or unset it".into()),
+     };
+     // Physical spacing remains a scratch experiment. No run-file change.
+-    let target_m = None;
++    let target_m = std::env::var("WEPP_TEST_DX")
++        .ok()
++        .map(|v| v.parse::<f64>().unwrap());
++    if let Some(dx) = target_m {
++        assert!(distributed && [1., 2., 5., 10., 20.].contains(&dx));
++        eprintln!("target_m={dx} diagnostic");
++    }
++
+     if distributed {
+         if !hourly_balance || irrigated {
+             return Err(format!(

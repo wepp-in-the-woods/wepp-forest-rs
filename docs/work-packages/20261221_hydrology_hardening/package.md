@@ -70,3 +70,7 @@ the area binding after H03. Updated its scratch-only call sites and
 borrowed step observation. Four clock tests and all seven explicit
 Python checks passed on model `5cc78753`. The diagnostic still has
 one rainfed OFE and its original independent reporting grid.
+
+[Manual procedure and evidence definitions](methods.md). H07 replaces
+live source substitutions with standalone archived builds and explicit
+patches. The old harness remains tied to its historical revisions.
