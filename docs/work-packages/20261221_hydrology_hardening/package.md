@@ -53,7 +53,11 @@ all ten release product sets matched A04, including P11 ledgers.
 
 [H04 cost and retention decision](cost.md). H05 retains only the intercepted minute optimization.
 
-**Next** — H06 refinement checks and H07 diagnostic builds.
+H06 analytical supply, matched and independent refinement, neighboring
+spacing multiples, 19 unequal widths, slope sampling and return pulse
+passed (6 tests in 1.11 s). Keep all mesh choices experimental.
+
+**Next** — Verify history and products through H07–H08.
 
 H04a [20 m pairs](buffers.csv) isolate reusable strip and mixing scratch
 against H03. All 15 scored product comparisons and 27 wave and hourly

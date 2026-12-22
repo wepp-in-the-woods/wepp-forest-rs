@@ -242,6 +242,21 @@ struct Physics {
     temporary: bool,
 }
 
+// Sample at each physical strip center on the OFE's own profile.
+// Input distances may be absolute or normalized.
+fn strip_slope(
+    points: &[openwepp_input_contract::parsers::slope::SlopePoint],
+    i: usize,
+    cells: usize,
+) -> f64 {
+    let x = (i as f64 + 0.5) / cells as f64 * points.last().unwrap().xinput;
+    let j = points
+        .partition_point(|p| p.xinput < x)
+        .clamp(1, points.len() - 1);
+    let (a, b) = (&points[j - 1], &points[j]);
+    a.slpinp + (b.slpinp - a.slpinp) * (x - a.xinput) / (b.xinput - a.xinput)
+}
+
 impl Physics {
     fn new(
         plane: &SlopeOfe,
@@ -258,13 +273,7 @@ impl Physics {
                 if day.contour.is_some() {
                     return f64::from(s.slope);
                 }
-                let points = &plane.points;
-                let x = (i as f64 + 0.5) / cells as f64 * points.last().unwrap().xinput;
-                let j = points
-                    .partition_point(|p| p.xinput < x)
-                    .clamp(1, points.len() - 1);
-                let (a, b) = (&points[j - 1], &points[j]);
-                a.slpinp + (b.slpinp - a.slpinp) * (x - a.xinput) / (b.xinput - a.xinput)
+                strip_slope(&plane.points, i, cells)
             })
             .collect();
         Ok(Self {

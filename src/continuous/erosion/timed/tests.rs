@@ -574,3 +574,19 @@ fn return_pulse_erodes_only_after_receiver_contact() {
         );
     }
 }
+
+#[test]
+fn slope_samples_preserve_breaks_on_short_and_refined_planes() {
+    use openwepp_input_contract::parsers::slope::SlopePoint;
+    for length in [1., 16.] {
+        let points = [(0., 0.), (0.25, 0.375), (1., 0.)].map(|(x, slpinp)| SlopePoint {
+            xinput: x * length,
+            slpinp,
+        });
+        assert_eq!(strip_slope(&points, 0, 1), 0.25);
+        assert_eq!(strip_slope(&points, 0, 2), 0.375);
+        assert_eq!(strip_slope(&points, 1, 2), 0.125);
+        assert_eq!(strip_slope(&points, 0, 4), 0.1875);
+        assert_eq!(strip_slope(&points, 3, 4), 0.0625);
+    }
+}
