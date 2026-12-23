@@ -882,7 +882,7 @@ pub(in crate::continuous) fn simulate(
                             );
                         }
                     },
-                );
+                )?;
                 hourly = release.hourly;
                 released_rain = release.released_rain;
                 winter_input = !release.bare_rain;

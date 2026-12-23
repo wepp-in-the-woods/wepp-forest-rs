@@ -520,7 +520,7 @@ impl Water {
                         );
                     }
                 },
-            );
+            )?;
             if let Some(f) = &mut self.frost {
                 f.finish(&mut self.column);
             }
@@ -908,6 +908,22 @@ mod tests {
         )
         .unwrap();
         (water, d.clone())
+    }
+
+    #[test]
+    fn channel_partitions_a_wet_winter_hour_with_the_selected_rule() {
+        let (mut w, mut d) = channel_fixture();
+        w.snow = toml::from_str("precipitation_phase='harder_pomeroy_hourly'").unwrap();
+        d.prcp = 0.01;
+        d.stmdur = 3600.;
+        d.tmin = -1.;
+        d.tmax = -1.;
+        d.tdpt = -1.;
+        let plan = w.plan(&d, 1);
+        let forcing = w.prepare_planned(&d, 1, true, plan).unwrap();
+        assert!(forcing.winter_input && forcing.released_rain);
+        assert!(forcing.liquid > 0. && w.pack.swe() > 0.);
+        assert!((w.pack.swe() + forcing.liquid - 0.01).abs() < 24. * f32::EPSILON * 0.01);
     }
 
     #[test]

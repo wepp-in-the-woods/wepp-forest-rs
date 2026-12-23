@@ -63,6 +63,7 @@ mod interception;
 mod irrigation;
 mod parquet;
 mod peakflow;
+mod phase;
 mod uptake;
 pub use parquet::{run_hillslopes, run_hillslopes_with, run_parquet, run_parquet_with_sources};
 mod perennial;

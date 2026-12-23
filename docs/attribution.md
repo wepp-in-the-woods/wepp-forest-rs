@@ -118,6 +118,13 @@ repository” in the imported license refer to openWEPP. Local changes include
 event timing, binary pass layouts, parser compatibility and sediment
 continuity. Comments identify adaptations in the main source tree.
 
+The [hourly precipitation phase candidate](../src/continuous/phase.rs)
+adapts the [Harder–Pomeroy method](https://doi.org/10.1002/hyp.9799)
+from openWEPP `9a640496`. It uses the
+[hourly solver and psychrometrics](https://github.com/rogerlew/openWEPP/tree/9a640496cc37feec3a2f3ca8e6b50f9ef5c566cb/crates/openwepp-meteorology/src)
+and [dew-point saturation convention](https://github.com/rogerlew/openWEPP/blob/9a640496cc37feec3a2f3ca8e6b50f9ef5c566cb/crates/openwepp-hillslope-orchestrator/src/runtime_inputs/06_simimpl28_hourly_forcing.rs).
+The local implementation uses the Forest receiving clock and snowpack.
+
 [Cargo.lock](../Cargo.lock) records exact dependency versions. Retain the
 required notices and license texts for dependencies shipped in each distribution.
 

@@ -51,6 +51,7 @@ fn distributed_hydrology_is_an_hourly_rainfed_run_file_choice() {
     let inherited = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .current_dir(&sample)
         .env("WEPP_DISTRIBUTED", "1")
+        .env("WEPP_PRECIPITATION_PHASE", "harder_pomeroy_hourly")
         .args(["run", "p1.run.toml"])
         .output()
         .unwrap();
@@ -61,6 +62,47 @@ fn distributed_hydrology_is_an_hourly_rainfed_run_file_choice() {
             .status
             .success()
     );
+}
+
+#[test]
+fn snow_phase_and_parameter_aliases_are_shared_by_both_roles() {
+    use wepp_forest_rs::runfile::PrecipitationPhase::{HarderPomeroyHourly, LegacyRst};
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("control.toml");
+    let hill = HILL.split("[inputs.snow]").next().unwrap();
+    let long = "rain_snow_threshold_c=-1.5\nfresh_snow_density_kg_m3=120\nsettling_density_threshold_kg_m3=275";
+    let candidate = "precipitation_phase='harder_pomeroy_hourly'";
+    let legacy = "precipitation_phase='legacy_rst'";
+    for (table, expected) in [
+        (long.to_owned(), Some(LegacyRst)),
+        (legacy.to_owned(), Some(LegacyRst)),
+        (candidate.to_owned(), Some(HarderPomeroyHourly)),
+        (format!("{long}\n{candidate}"), Some(HarderPomeroyHourly)),
+        (format!("{long}\nrst=-1.5"), None),
+        (format!("{long}\nnewsnw=120"), None),
+        (format!("{long}\nssd=275"), None),
+        (format!("{candidate}\n{candidate}"), None),
+        (format!("{candidate}\nrst=-1.5"), None),
+        (format!("{candidate}\nphase='legacy_rst'"), None),
+        (long.replace("120", "0"), None),
+        ("precipitation_phase='harder_pomeroy'".to_owned(), None),
+        ("precipitation_phase=true".to_owned(), None),
+    ] {
+        fs::write(&path, format!("{hill}\n[inputs.snow]\n{table}\n")).unwrap();
+        let h = Hillslope::read(&path)
+            .ok()
+            .map(|r| r.inputs.snow.unwrap().precipitation_phase);
+        assert_eq!(h, expected, "{table}");
+        fs::write(&path, format!("{WS}\n[inputs.snow]\n{table}\n")).unwrap();
+        let w = Watershed::read(&path)
+            .ok()
+            .map(|r| r.inputs.snow.unwrap().precipitation_phase);
+        assert_eq!(w, expected, "{table}");
+    }
+    fs::write(&path, format!("{hill}\n[snow]\n{candidate}\n")).unwrap();
+    assert!(Hillslope::read(&path).is_err());
+    fs::write(&path, format!("{WS}\n[snow]\n{candidate}\n")).unwrap();
+    assert!(Watershed::read(&path).is_err());
 }
 
 #[test]
@@ -229,6 +271,8 @@ fn connected_storm_reports_are_optional_and_do_not_change_routing() {
     let out = "examples/run-files/output";
     for args in [
         vec!["run", hill, "--output", "daily"],
+        vec!["run", hill, "--precipitation-phase", "legacy_rst"],
+        vec!["watershed", ws, out, "--precipitation-phase", "legacy_rst"],
         vec!["run", hill, "--parquet", out, "1"],
         vec!["write-pass", hill, "1"],
         vec!["hillslopes", out, "1", hill],
@@ -504,6 +548,10 @@ fn batch_flags_are_bounded_and_advertised() {
     let dir = root.path();
     let result = invoke(dir, &["capabilities", "--json"]);
     let caps: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(
+        caps["snow_precipitation_phases"],
+        serde_json::json!(["legacy_rst", "harder_pomeroy_hourly"])
+    );
     assert_eq!(caps["hillslopes_threads_max"], 16);
     assert_eq!(caps["hillslopes_attempt_all"], true);
     assert_eq!(caps["hillslopes_progress"], "jsonl-v1");

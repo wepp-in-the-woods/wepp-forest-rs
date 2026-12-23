@@ -37,6 +37,15 @@ Forest comparisons. Convert a copy offline with `python3 tools/convert_run.py
 runs/p1.run runs/pw0.run`. The [historical comparisons](replays/README.md) record commands for
 their original revisions.
 
+The default winter rule classifies each wet hour using the configured
+rain–snow threshold. To compare fractional rain and snow, set
+`precipitation_phase = "harder_pomeroy_hourly"` in `[inputs.snow]`.
+The candidate uses hourly air temperature and daily climate-file dew point.
+See [snow parameters, units and aliases](run-files/v1/README.md#snow-and-precipitation-phase)
+before changing a hillslope or channel run. Compare stored snow water
+and rain plus melt separately. A change in snowfall alone cannot predict
+the change in spring runoff.
+
 ## Direct WEPPpy Parquet
 
 Run the bundled one-year storm from the checkout root. Use a fresh

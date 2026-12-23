@@ -102,6 +102,7 @@ fn run() -> Result<(), Box<dyn Error>> {
   "parquet_field_definitions": 1,
   "mofe_supported": true,
   "snow_albedo_supported": true,
+  "snow_precipitation_phases": ["legacy_rst", "harder_pomeroy_hourly"],
   "wq_supported": true,
   "wq_daily_schema": "wepp-forest-wq-daily-v2",
   "channel_sediment_daily_supported": true,
