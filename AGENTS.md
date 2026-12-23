@@ -115,6 +115,38 @@ and template in `ROADMAP.md`.
 
 Start at the [work-package index](docs/work-packages/README.md) for open assignments. Read the linked package before editing. Keep its status, reproducible evidence, and next action current so another agent can resume. For development packages, use the documented physical and management invariants to decide correctness. Use Forest comparisons to investigate differences. Record justified deviations with an independent check.
 
+## Work-package viewer and interactive reports
+
+Organize the site by dated work package. Use the package and its entry in
+the [index](docs/work-packages/README.md) for status, findings and next
+actions. Link finished reports from the package alongside their methods,
+data and follow-up studies. Exclude generator templates from report lists.
+Preserve published URLs and provide a route back to the owning package.
+Follow the [viewer build and metadata guide](docs/work-packages/20261223_pages_viewer/package.md)
+when adding reports or changing presentation. Use the [shared theme](tools/pages/theme.css).
+
+Treat each report as a dated experiment. Show the study date, model
+versions or revisions actually evaluated, input scenario and comparison
+period. Distinguish these from the page edit date and documentation
+revision. Identify experimental runs and link later corrections or
+superseding results. Keep earlier results available at their original
+revisions. Mark unknown model revisions explicitly.
+
+Use the [Blackwood template](docs/work-packages/20261222_s8_blackwood/calibration/viewer.html)
+as the visual reference for the viewer and interactive reports. Reuse
+its dark header, light background, white panels, system type, tabular
+numerals, compact controls and tables. Share styling in the generators.
+For model comparisons use charcoal for observations, indigo for Fortran,
+amber for production Rust and teal for candidate Rust. Pair colors with
+labels and distinct line styles or markers. Show units and use common
+scales across comparable panels. Keep the release-note rules separate.
+
+Embed styles, scripts and data in standalone downloads. When restyling
+an existing report, verify that the data, calculations, exports and
+scientific conclusions are unchanged. Test affected pages under the
+`/wepp-forest-rs/` site path at desktop and mobile widths. Check links,
+keyboard controls, chart interactions and offline use of standalone files.
+
 ## Comparing the models
 
 Use the production requirements to choose decks. Favor large differences in runoff, erosion and water balance across climates, soils and management. Check the soil version, parameter overrides, sidecars and hourly balance mode. Use pond cases when the task concerns ponds. The archived production deck inventory and staging code are in `tools/replay_local.py`.

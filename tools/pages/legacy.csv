@@ -1,0 +1,27 @@
+blob,path,study
+43ddfcb2a692f4ab15fa049596dde897e4b2b762,work-packages/20261221_boundary_admission/admission.html,W06 control 71619520 · Experimental hillslope study
+b7641eaf4746b4517300e678691dea1269717f7c,work-packages/20261221_front_exposure/explore.html,W06 control 71619520 · Experimental hillslope study
+a08b09be77f35b16a7d68caae3d6ed3e1a774e1d,work-packages/20261221_hillslope_study/study.html,W06 control 71619520 · Experimental hillslope study
+9bfc8dc946a637d013a6541a636d1e320640d142,work-packages/20261221_wave_propagation/propagation.html,W06 control 71619520 · Experimental hillslope study
+c104ea7b9211b1fceb7f29e15e3cbe7c4e81a733,work-packages/20261222_contact_settling/contact.html,W06 control 71619520 · Experimental hillslope study
+1aff187d471ba25be6d4814dccd6b96928b61156,work-packages/20261222_coupled_pulses/pulses.html,W06 control 71619520 · Experimental hillslope study
+42613cc4e66c4a1ad84a8eb881efbf514dcdc6a8,work-packages/20261222_finite_release/release.html,W06 · Controlled sediment release · H1641 plateau
+aeb73857e30b890b892765b86a751a05326b5113,work-packages/20261222_mineral_fate/fate.html,W06 · Experimental sediment accounting · H1641 pulse
+134d8ccb84247341d9838f730d60facfbf4a1554,work-packages/20261222_moving_front/front.html,W06 control 71619520 · Experimental hillslope study
+e5580917d351c3e626eb00dde3813f1efa6dda5f,work-packages/20261222_rill1d_review/review.html,Literature review · Papanicolaou et al. (2010) · No model run
+37de662c34cfe0e4fb60f1433061e5da4c451dc3,work-packages/20261222_s3_reduction/compare.html,Wave-1 · S3 diagnostic based on 6a5106bd · Eight hillslope histories
+ffcfb4ddf1330c9c60a6ebdc35f84ef75bff996f,work-packages/20261222_s4_transfers/compare.html,Wave-1 · S4 diagnostic based on 02bfc261 · H1641 · 60 pulse start times
+28e87302b86b7b6972195ace64d3082e82d289d7,work-packages/20261222_s7_wave1/events.html,Fortran 260430 · Rust 1.3.3 · S7 d5a72f2b · Runoff and erosion on 10 matched hillslopes including H2637
+459dbd3f068e77b55352a35b453d540d3fc711df,work-packages/20261222_s7_wave1/hillslopes.html,Fortran 260430 · Rust 1.3.3 · S7 d5a72f2b · Runoff and erosion on 10 matched hillslopes including H2637
+10d691df4835891d0eff2434b6423ce4e7276c78,work-packages/20261222_s8_blackwood/blackwood.html,Fortran 260430 · S7 0d8853d6 · 1980–2025 · Two channel width sets
+e4d45427bad95ccc61aafec77bac27e7c34890c9,work-packages/20261222_s8_blackwood/calibration/floods.html,S7 · Blackwood flood peaks and volumes · Five channel roughness settings
+fbde1fd3343c3d380244bea777eeb7b962573393,work-packages/20261222_s8_blackwood/calibration/resistance.html,S7 260dc20c · Experimental Enhanced WEPP resistance · Blackwood floods
+661cc5f8992ff5095b97bafdbc5cb2b39358df7c,work-packages/20261222_s8_blackwood/calibration/storm.html,S7 260dc20c · January 1997 flood · Storm timing experiment
+61e933fa6fcf929b46758798024c213fb3f428c9,work-packages/20261222_s8_blackwood/calibration/streamflow.html,Fortran 260430 · S7 260dc20c · 1982–2025 · In-sample calibration
+f50ff3ab9cb806cf06067bcad9545221756a4e19,work-packages/20261222_s8_blackwood/calibration/travel.html,S7 · Archived e8f69f07 passes and 260dc20c channel tests · Five flood windows
+b24917bfcf86f0b2ce39a35b986bd7cad22ddfe4,work-packages/20261222_selective_recovery/sorting.html,W06 · Particle sorting experiment · H1641 plateau
+3b5e55e60f67477f592b209001a65361f0129716,work-packages/20261223_blackwood_diagnosis/lateral/availability/availability.html,Rust 535a3bf2 and hourly trial based on 79a14fcf · Original weather · 1982–2025
+5bce95b2ff7452f403e52182106f4ae56fc73c9b,work-packages/20261223_blackwood_diagnosis/lateral/availability/calibrated.html,Fortran 260430 and hourly trial based on Rust 79a14fcf · Matched forcing · 1982–2025
+8fffe7e0f58015d081167cde6a412063bc7e9e05,work-packages/20261223_blackwood_diagnosis/lateral/lateral.html,Rust 535a3bf2 and trials based on 82b081a8 · Original weather · 1982–2025
+74ea04ec16ec9c7ae33bd71b3ce628d8929100ec,work-packages/20261223_blackwood_diagnosis/spring/spring.html,Fortran 260430 · Standard and distributed Rust 535a3bf2 · April–July 1982–2025
+e99347a9a0e86aaef02ece5532f20f7ace71e137,work-packages/20261223_blackwood_diagnosis/winter-placement/placement.html,Rust 535a3bf2 and historical timing trial based on 4f5d644c · 1982–2025

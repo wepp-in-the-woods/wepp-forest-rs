@@ -181,4 +181,4 @@ cmp "$pkg/melt_impact.csv" "$work/melt.csv"
 ```
 
 For the native refreezing trace, negative reserve reproducer and
-three affected paired histories, use the [short replay](p144.md#reproduce).
+three affected paired histories, use the [short replay](p144.md#reproduce-the-historical-failure).
