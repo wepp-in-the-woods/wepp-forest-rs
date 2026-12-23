@@ -1,0 +1,38 @@
+/* Keep the original plot dimensions, series encodings and control states. */
+.study-trail, .study-context {
+  font: 13px/1.45 system-ui, sans-serif;
+  padding-inline: 3%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.study-trail a:first-child { color: white; font-weight: 700; letter-spacing: .04em }
+.study-trail a:last-child { margin-left: auto }
+.study-context { color: var(--muted); background: white; padding-block: 10px; border-bottom: 1px solid var(--rule) }
+.study-context b { color: var(--ink) }
+body > header:has(> strong:first-child + span:last-child) { display: none }
+body > header:has(.brand) { background: var(--bg); color: var(--ink) }
+body > header .brand { display: none }
+body > header:has(.brand) > div { justify-content: end; padding-bottom: 0 }
+body > header:has(.brand) button { color: var(--pine); background: white; border-color: var(--rule) }
+body > header:has(.brand) button:hover { background: #e6f3ef }
+body > header:has(#controls), body > header:has(nav[aria-label="Experiment"]) { border: none }
+body:has(> main#result) > header > small:first-child { display: none }
+body > header > small:first-child { color: var(--muted) }
+body:has(> main#result), body:has(> form#controls) { padding-top: 0 }
+body:has(> main#result) .study-trail, body:has(> form#controls) .study-trail { margin-bottom: 0 }
+body:has(> form#controls) .study-context { margin-bottom: 14px }
+body:has(> form#controls) .study-trail { overflow: visible }
+body > main > header:first-child:not(:has(h1)) { color: var(--pine) }
+body section { border-radius: 8px }
+body button[aria-pressed=true], body button.on { color: white; background: var(--pine) }
+@media(max-width: 720px) {
+  .study-trail { gap: 8px 15px }
+  .study-trail a:last-child { margin: 0 }
+  h1 { font-size: 22px }
+}
+body:has(> main#result), body:has(> form#controls) { margin-inline: auto; max-width: 1220px; padding: 0 3% 24px }
+body:has(> main#result) .study-trail, body:has(> form#controls) .study-trail,
+body:has(> main#result) .study-context, body:has(> form#controls) .study-context {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+}

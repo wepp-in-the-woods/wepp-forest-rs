@@ -123,3 +123,13 @@ If access looks wrong, disable the workflow, clear the enable variable,
 cancel outstanding jobs and remove the group’s repository access. Isolate
 the machine, preserve audit logs, rotate exposed credentials and rebuild
 the environment before reconnecting it.
+
+## Work-package site
+
+The [Pages workflow](../.github/workflows/pages.yml) builds the
+[work-package viewer](work-packages/20261223_pages_viewer/package.md)
+on GitHub-hosted Linux. It reads the full history for document revisions.
+Pull requests touching the site build and check a local copy. Only the
+main branch can upload and deploy the site. Keep Pages set to GitHub
+Actions. To republish, run the workflow on main. The generated HTML and
+assets belong in the deployment artifact.
