@@ -1702,6 +1702,33 @@ fn wave1_route(
                     &mut dl,
                     &mut ldlast,
                 );
+                // H186: at a steep capacity join, a sub-station exit can
+                // lose the entire deposition increment to cancellation in
+                // Tc - D*(x+qostar)/phi. If this exceeds available load,
+                // integrate the same WEPP rate from the known inlet.
+                if distributed
+                    && grid.x(grid.ilast) <= seg.xu
+                    && ldlast > loadup + drivers.theta * (xdend - seg.xu)
+                {
+                    ldlast = loadup
+                        + deposition_rate_integral(
+                            |x| {
+                                wave1_depeqs(
+                                    seg.xu,
+                                    cdep,
+                                    seg.atc,
+                                    seg.btc,
+                                    drivers.phi,
+                                    drivers.theta,
+                                    x,
+                                    drivers.ktrato,
+                                    drivers.qostar,
+                                ) + drivers.theta
+                            },
+                            seg.xu,
+                            xdend,
+                        );
+                }
                 // `route.for:250-253`.
                 if let Some((enrichment_inputs, state)) = enrichment.as_mut() {
                     if ldlast > 0.0 && drivers.qout_m2_s > 0.0 {
@@ -2700,6 +2727,43 @@ pub fn derive_wave1_slope_segments(
 #[cfg(test)]
 mod flux_tests {
     use super::*;
+
+    #[test]
+    fn h186_short_deposition_exit_preserves_interrill_supply() {
+        // Blackwood +20%, -1.5 °C, OFE 1, 2002/312 minute 427.
+        let slopes = [
+            (0., 0.2001, 1.9940963723730665, 0.6279591915207068),
+            (0.2001, 0.6, -0.11039446869066323, 1.0490678088175591),
+            (0.6, 0.9999, 0.4925291680044976, 0.6873136268004626),
+            (0.9999, 1., 5512.683664184189, -5510.952602275883),
+        ]
+        .map(|(xu, xl, a, b)| DirectWave1SlopeSegment { xu, xl, a, b });
+        let pkro = 1.3748712168748511e-9 * 62.06999969482422 / 62.07;
+        let qout = pkro * 62.07;
+        let (_, segments) = wave1_xinflo(&slopes, qout, 0., 62.06999969482422, 62.07);
+        let drivers = Wave1Drivers {
+            eta: 0.,
+            taucn: 4. / 0.01549811200645477,
+            theta: 53.47632912475294,
+            phi: 0.5 * 0.00021332420017713892 / pkro,
+            ktrato: 31.57620230021252,
+            qostar: 0.,
+            qout_m2_s: qout,
+            pkro,
+            beta: 0.5,
+        };
+        let grid = wave1_route(1, true, &segments, &drivers, 0., None).unwrap();
+        // The 55-digit analytic solution at the exit, then subcritical
+        // flow with interrill input only to the toe.
+        let expected = 37.24968288374757 + drivers.theta * (1. - 0.9999000000498168);
+        let supply = 37.249682881100306 + drivers.theta * (1. - 0.9999);
+        let toe = grid.load[100];
+        assert!(toe < supply, "{toe} >= {supply}");
+        assert!(
+            (toe - expected).abs() <= f64::EPSILON * expected,
+            "{toe} vs {expected}"
+        );
+    }
 
     #[test]
     fn h565_trace_inflow_can_form_a_positive_rill_with_no_export() {
