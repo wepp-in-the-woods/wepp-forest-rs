@@ -45,6 +45,46 @@ def check(browser, url, width):
                     a["rule"] == b["rule"]
                     and abs(float(a["joint"]) - float(b["joint"])) < 1e-12
                 )
+    page.locator('nav [data-view="locations"]').press("Enter")
+    assert page.locator(".mapFrame").count() == 2
+    assert page.locator("[data-station]").count() == 5
+    assert (
+        page.locator(".mapFrame image")
+        .first.get_attribute("href")
+        .startswith("data:image/jpeg")
+    )
+    assert page.locator("[data-station]").evaluate_all(
+        """pins=>pins.every(pin=>{
+          const map=pin.closest(".mapFrame").getBoundingClientRect();
+          const box=pin.getBoundingClientRect();
+          return box.left>=map.left && box.right<=map.right;
+        })"""
+    )
+    for station in [428, 724, 784, 809, 848]:
+        pin = page.locator(f'[data-station="{station}"]')
+        pin.press("Enter")
+        assert pin.get_attribute("aria-pressed") == "true"
+        assert page.input_value("#pair").startswith(str(station) + "-")
+    page.locator('[data-pair="809-149"]').click()
+    assert "7.37 km" in page.inner_text(".locator")
+    locations = download(page)
+    assert len(locations) == 7 and {r["site"] for r in locations} == {
+        "428",
+        "724",
+        "784",
+        "809",
+        "848",
+    }
+    ward = next(r for r in locations if r["site"] == "848" and r["hill"] == "195")
+    assert (
+        float(ward["latitude"]) == 39.13545 and float(ward["longitude"]) == -120.21865
+    )
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.locator(".mapLink").click()
+    assert page.input_value("#pair") == "809-149" and page.locator("#snow").is_visible()
+    page.locator('#content [data-view="locations"]').click()
+    assert page.locator('[data-station="809"]').get_attribute("aria-pressed") == "true"
+    page.select_option("#pair", "848-195")
     for view in ["profile", "site", "robust", "checks"]:
         page.locator(f'nav [data-view="{view}"]').press("Enter")
         if view == "site":
@@ -66,6 +106,9 @@ def check(browser, url, width):
                 assert href.endswith("/20261223_blackwood_snow/calibration/fit.html")
             else:
                 assert "/wepp-forest-rs/" in href and page.request.get(href).ok, href
+    page.goto(url + "#locations")
+    page.reload()
+    page.wait_for_selector(".mapFrame")
     assert not errors, errors
     print("Passed", width, url, flush=True)
     page.close()

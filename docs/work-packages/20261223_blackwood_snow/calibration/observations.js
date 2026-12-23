@@ -37,7 +37,7 @@ function site() {
   ])}${select("mode", "Hydrology", [
     ["D", "Distributed"],
     ["S", "Standard"],
-  ])}</div>
+  ])}<button data-view="locations">Station map</button></div>
  <section class="siteplot"><div class="row"><h2>${p.name} / H${p.hill} · ${depth ? "Depth" : "SWE"} (${unit})</h2>
  <div class="legend">${available.map((k) => `<button class="${k}" data-line="${k}" aria-pressed="true"><i></i>${labels[k]}</button>`).join("")}</div></div>
  <p>${pairNote()} · ${regional ? "Regional check only" : "Local fitting station"}</p>
