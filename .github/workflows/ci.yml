@@ -23,7 +23,15 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    # Enable only after restricting the group to these main workflows (docs/dev-infrastructure.md).
+    runs-on: >-
+      ${{ fromJSON(
+        github.repository == 'wepp-in-the-woods/wepp-forest-rs' &&
+        github.event_name == 'push' &&
+        github.ref == 'refs/heads/main' && github.ref_protected == true &&
+        vars.WEPP_MAIN_RUNNERS_READY == 'true' &&
+        '{"group":"wepp-forest-main","labels":"x86_64-unknown-linux-gnu"}' ||
+        '"ubuntu-24.04"') }}
     timeout-minutes: 30
     env:
       RUSTUP_TOOLCHAIN: 1.92.0
@@ -35,13 +43,21 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        if: runner.environment == 'github-hosted'
         with:
           python-version: '3.12'
-      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt
+      - if: runner.environment == 'github-hosted'
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt
+      - name: Verify the preinstalled toolchain
+        if: runner.environment == 'self-hosted'
+        run: |
+          rustc -vV | grep -Fx 'host: x86_64-unknown-linux-gnu'
+          python3 -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))'
       - run: cargo fmt --all -- --check
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: runner.environment == 'github-hosted'
         with:
           key: linux-tests
       - run: cargo test --workspace --locked --no-fail-fast
       - name: Run Python tests with the CLI built by Cargo integration tests
-        run: WEPP_FOREST_TEST_BIN="$PWD/target/debug/wepp-forest-rs" python -m unittest discover -s tools
+        run: WEPP_FOREST_TEST_BIN="$PWD/target/debug/wepp-forest-rs" python3 -m unittest discover -s tools

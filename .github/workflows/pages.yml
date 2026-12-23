@@ -18,7 +18,15 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    # Enable only after restricting the group to these main workflows (docs/dev-infrastructure.md).
+    runs-on: >-
+      ${{ fromJSON(
+        github.repository == 'wepp-in-the-woods/wepp-forest-rs' &&
+        (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+        github.ref == 'refs/heads/main' && github.ref_protected == true &&
+        vars.WEPP_MAIN_RUNNERS_READY == 'true' &&
+        '{"group":"wepp-forest-main","labels":"x86_64-unknown-linux-gnu"}' ||
+        '"ubuntu-24.04"') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -26,6 +34,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Install Markdown renderer
+        if: runner.environment == 'github-hosted'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pandoc
       - name: Build and check the archive
         run: |
