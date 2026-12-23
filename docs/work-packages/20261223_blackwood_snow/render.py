@@ -1,7 +1,6 @@
-"""Build the standalone Blackwood explorer from verified study tables. No model calls."""
+"""Build the standalone S13 explorer from verified study tables. No model calls."""
 
 import argparse
-import hashlib
 import json
 import zlib
 from base64 import b64encode
@@ -14,36 +13,7 @@ S12 = HERE.parent / "20261223_blackwood_diagnosis/calibrated"
 THEME = HERE.parents[2] / "tools/pages/theme.css"
 
 
-def phase_tables(basin, flow):
-    tables = {}
-    for name in [
-        "scores",
-        "means",
-        "stations",
-        "grids",
-        "floods",
-        "water",
-        "sediment",
-        "audit",
-        "conditions",
-    ]:
-        df = pd.read_csv(basin / f"{name}.csv")
-        tables[name] = df.astype(object).where(df.notna(), None).to_dict("records")
-    daily = pd.read_csv(basin / "daily.csv")
-    assert daily.pop("date").equals(flow.date)
-    tables["daily"] = daily.to_dict("list")
-    for entry in (basin / "stations.sha256").read_text().splitlines():
-        digest, name = entry.split()
-        path = basin / name
-        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-            raise ValueError(f"Station history differs from the basin replay: {path}")
-        days = pd.read_csv(path).query("date >= '1982-01-01'").reset_index(drop=True)
-        assert days.date.equals(flow.date)
-        tables[path.stem] = days[["swe", "depth"]].to_dict("list")
-    return tables
-
-
-def payload(scratch, basin):
+def payload(scratch):
     forest = scratch.parent / "forest"
     # Keep the published CSV precision. Reuse station and hill columns across pairs.
     snow = pd.read_csv(scratch / "daily.csv")
@@ -131,7 +101,7 @@ def payload(scratch, basin):
             t = pd.concat([t, f], ignore_index=True)
         tables[key] = t
     # Avoid fixed decimal truncation of small scientific values.
-    raw = {"phase": phase_tables(basin, flow)}
+    raw = {}
     for name, df in tables.items():
         if name.startswith(("site", "hill")) or name == "flow":
             raw[name] = {
@@ -144,12 +114,7 @@ def payload(scratch, basin):
     return b64encode(zlib.compress(blob, level=9)).decode()
 
 
-def render(scratch, basin, dest):
-    for f in [*(HERE / "basin").glob("*.csv"), HERE / "basin/stations.sha256"]:
-        if f.read_bytes() != (basin / f.name).read_bytes():
-            raise ValueError(
-                f"Reproduce the basin comparison before rendering. Mismatch in {f.name}"
-            )
+def render(scratch, dest):
     for study in ["snow", "forest"]:
         for path in (HERE / study).glob("*.csv"):
             if path.read_bytes() != (scratch.parent / study / path.name).read_bytes():
@@ -157,12 +122,16 @@ def render(scratch, basin, dest):
                     f"Reproduce S13 before rendering. Mismatch in {path.name}"
                 )
     page = (HERE / "viewer.html").read_text()
-    page = page.replace(
-        "/*SCRIPT*/",
-        (HERE / "report.js").read_text() + "\n" + (HERE / "basin/phase.js").read_text(),
+    script = (
+        (HERE / "report.js")
+        .read_text()
+        .replace("/*CHARTS*/\n", (HERE / "charts.js").read_text())
+    )
+    page = page.replace("/*SCRIPT*/", script).replace(
+        "/*REPORT*/\n", (HERE / "report.css").read_text()
     )
     page = page.replace("/*THEME*/", THEME.read_text()).replace(
-        "__PAYLOAD__", payload(scratch, basin)
+        "__PAYLOAD__", payload(scratch)
     )
     dest.write_text(page)
     print(f"{dest} ({dest.stat().st_size:,} bytes)")
@@ -171,7 +140,6 @@ def render(scratch, basin, dest):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snow", type=Path, help="snow directory created by verify.sh")
-    parser.add_argument("basin", type=Path, help="verified basin analysis directory")
     parser.add_argument("html", type=Path)
     args = parser.parse_args()
-    render(args.snow, args.basin, args.html)
+    render(args.snow, args.html)

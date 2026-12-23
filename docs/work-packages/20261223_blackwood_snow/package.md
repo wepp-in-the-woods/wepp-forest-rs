@@ -21,14 +21,21 @@ Keep hourly Harder–Pomeroy opt-in for diagnosis. Review storm retention and re
 a further experiment. Precipitation adjustment and qualification remain
 on hold.
 
-## Interactive report
+## Interactive reports
 
-[**Explore observed and simulated water at Blackwood Creek**](blackwood.html)
+[**S14 · Harder–Pomeroy snowpack and streamflow**](basin/phase.html)
+· [Findings and methods](basin/README.md) · [Storm partition](basin/README.md#rain-and-snow-by-storm)
+
+Start with water year 2022. The shared cursor compares basin SWE,
+SNOTEL and hill SWE, and USGS discharge on the same day. Select an
+ASO or SNODAS date for a comparison over the same cells. **Rain or snow?**
+shows hourly phase totals for a study storm, any date range or individual
+wet spells. On January 8, 2017 the distributed candidate split 192.11 mm
+into 110.75 mm of rain and 81.36 mm of snowfall SWE. Legacy classified
+all 192.11 mm as rain. Both packs released zero liquid that day.
+
+[**S13 · Original Blackwood observations and controls**](blackwood.html)
 · [Methods and data](snow/methods.md) · [Rebuild the report](snow/methods.md#interactive-report)
-
-Open **Phase trial** for the coupled candidate and its controls. Choose
-an outlet, survey, station, storm or water budget comparison. The other
-five tabs retain their S13 data and calculations.
 
 Compare USGS daily discharge and SNOTEL measurements with both Rust
 controls and [wepp_260430](forest/README.md). Choose a station and water

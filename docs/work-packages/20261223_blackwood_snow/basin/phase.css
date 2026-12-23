@@ -1,0 +1,28 @@
+.decision{margin-bottom:16px}
+.tandem{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:16px}
+.aside{min-width:0}
+.aside h3{margin-top:18px}
+.aside strong,.timeline h3{font-size:14px}
+.aside :is(th,td){padding:8px 5px;font-size:12px}
+.aside #onDate tbody tr:last-child{background:var(--soft);font-weight:650}
+.timeline .ribbon{border-top:1px solid var(--rule);margin-top:12px;padding-top:11px}
+.timeline .plot{height:156px}
+.timeline .chart{margin-top:3px}
+.timeline .read{padding:5px 8px;font-size:12px;margin:0}
+.timeline .read strong{font-size:12px}
+.timeline .legend{column-gap:13px}
+#basinSWE circle[fill="var(--obs)"]{r:5.2px}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.jumps button,#toEvent{padding:5px 9px;font-size:12px}
+.jumps button[aria-pressed=true]{color:white;background:var(--pine)}
+.split{padding:15px 0 9px}
+.split .row{font-size:13px;gap:4px}
+.split .row b{font-size:14px}
+.stack{background:var(--faint);display:flex;border-radius:6px;overflow:hidden;height:25px;margin:8px 0}
+.stack i{display:block;background:currentColor}
+.stack i.rain{background:repeating-linear-gradient(-50deg,transparent 0 3px,currentColor 3px 5px)}
+.dayList{max-height:375px;overflow:auto}
+input[type=date]{font:560 13px system-ui;height:34px;padding:4px 8px;border:1px solid #9fb2b8;color:var(--ink);background:white;border-radius:5px}
+#trialOptions{min-width:0}
+@media(max-width:1080px){.tandem{grid-template-columns:minmax(0,1fr)}.aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.aside section{margin:0}}
+@media(max-width:720px){.aside{grid-template-columns:minmax(0,1fr)}.timeline .legend{column-gap:10px}.timeline .read{gap:3px 10px}.timeline .legend button{font-size:11px}.control,.tools{gap:10px}.tools label{min-width:0;max-width:100%}select{max-width:100%}.timeline .plot{height:165px}#comparison .equal>section+section{margin-top:0}.aside :is(th,td){padding:7px 4px;font-size:11px}}

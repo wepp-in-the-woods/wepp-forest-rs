@@ -18,8 +18,11 @@ done
 uv run --locked --isolated --group analysis --group geo python -B \
     "$study/maps.py" "$project" "$grids" "$work/analysis"
 "$python" -B "$study/evaluate.py" "$work" "$archive" "$original"
+"$python" -B "$study/partition.py" "$archive" "$work"
 for file in "$study"/*.csv "$study"/*.sha256; do
     cmp "$file" "$work/analysis/${file##*/}"
 done
-"$python" -B "$study/../render.py" "$original/snow" "$work/analysis" "$work/blackwood.html"
+"$python" -B "$study/../render.py" "$original/snow" "$work/blackwood.html"
 cmp "$study/../blackwood.html" "$work/blackwood.html"
+"$python" -B "$study/render.py" "$work/analysis" "$work/phase.html"
+cmp "$study/phase.html" "$work/phase.html"

@@ -1,6 +1,6 @@
 // Reuse the report's teal candidate and amber control drawing slots.
 // Data keys and downloads retain the actual hydrology and phase selections.
-const trialNames = { obs: "Observed", D: "Hourly H–P", S: "Legacy", F: "wepp_260430" };
+const trialNames = labels;
 const trialKey = (k) => ({ obs: "obs", D: "H" + state.trialMode, S: state.trialMode, F: "F" })[k];
 const trialValues = (fn) => Object.fromEntries(modes.map((k) => [k, fn(trialKey(k))]));
 const trialLabels = (ks) => ks.map((k) => `<span class="${k}">${trialNames[k]}</span>`);
@@ -29,15 +29,7 @@ const trialTable = (title, items, head, values) =>
     title,
   );
 function trial() {
-  const pages = [
-    ["outlet", "Outlet & seasons"],
-    ["survey", "Airborne snow"],
-    ["site", "Station snow"],
-    ["storms", "Floods & storm grids"],
-    ["balance", "Water & sediment"],
-  ];
   $("content").innerHTML = `<div class="tools control">
-    ${select("trialPage", "Compare", pages)}
     ${select("trialMode", "Rust hydrology", [
       ["D", "Distributed · primary"],
       ["S", "Standard · paired"],
@@ -45,11 +37,13 @@ function trial() {
     <div id="trialOptions" class="tools"></div></div>
     <div id="comparison"></div>
     <details><summary>Run design and data sources</summary>
-    <p>23 December 2026 · Experimental hourly Harder–Pomeroy (H–P) at e4b37223, legacy Rust at fd748085 and historical Fortran wepp_260430 at dac3c950. The selected hydrology applies to both Rust lines. The other five tabs preserve the S13 comparisons. In downloads D and S are legacy distributed and standard, HD and HS are their hourly candidates, and F is wepp_260430.</p>
+    <p>23 December 2026 · Experimental hourly Harder–Pomeroy (H–P) at e4b37223, legacy Rust at fd748085 and historical Fortran wepp_260430 at dac3c950. The selected hydrology applies to both Rust lines. The original S13 report remains available separately. In downloads D and S are legacy distributed and standard, HD and HS are their hourly candidates, and F is wepp_260430.</p>
     <p>Both candidate runs start in January 1980. All 601 hills and 315 channels use the hourly phase split with air temperature and climate-file dew point. The legacy winter threshold is −1.5 °C. Both treatments retain the S12 calibration including precipitation ×1.20. The first two years initialize storage. Full histories include differences in antecedent state. No parameters were fitted here.</p>
     <p>USGS 10336660 daily means include estimates. Flow depths divide both volumes by the 26.579 km² modeled hillslope area, 8.12% smaller than the gauge area. Station data are NRCS SNOTEL points. ASO uses measured depth and modeled density. SNODAS is a gridded analysis. Historical Fortran has daily snow balance gaps and unreliable instantaneous peaks.</p>
     </details>`;
   ({
+    linked: linked,
+    partition: partition,
     outlet: trialOutlet,
     survey: trialSurvey,
     site: trialSite,
@@ -89,7 +83,7 @@ function trialOutlet() {
   <div class="grid">
   <section><h2>Blackwood Creek discharge · m³/s</h2>
   <p>${all ? "Daily means grouped by calendar month, October first." : "Calendar year " + state.trialPeriod + " · daily means."} ${help}</p>
-  <div class="chart-head">${key(modes, trialNames)}</div>${chart("trialQ", "USGS and simulated mean discharge")}
+  <div class="chart-head">${phaseLegend()}</div>${chart("trialQ", "USGS and simulated mean discharge")}
   <p id="trialFlags"></p></section>
   <section><h2>Flow by season · 44-year mean</h2><p>Equivalent water depth in mm. April–July combines the two spring rows.</p>
   ${table(
@@ -137,7 +131,6 @@ function trialOutlet() {
     "m³/s",
     rows.findIndex((r) => r.obs === Math.max(...rows.map((t) => t.obs))),
     {
-      names: trialNames,
       digits: 3,
       fill: true,
       detail: (r) =>
@@ -173,7 +166,7 @@ function trialSurvey() {
       : Math.max(...values.flatMap((row) => Object.values(row)).filter(Number.isFinite));
   $("comparison").innerHTML = `<section><h2>Airborne snow surveys · 2022</h2>
   <p>${num(survey[0].cells, 0)} shared cells · Common scale · Signed differences show H–P minus ASO${unit === "pp" ? " in percentage points" : ""}.</p>
-  <div id="flights">${survey.map((r, i) => bars(when(r.start) + (r.end === r.start ? "" : "–" + Number(r.end.slice(-2))) + " · " + when(r.close) + " close", values[i], max || 1, unit, "ASO", digits, trialNames)).join("")}</div>
+  <div id="flights">${survey.map((r, i) => bars(when(r.start) + (r.end === r.start ? "" : "–" + Number(r.end.slice(-2))) + " · " + when(r.close) + " close", values[i], max || 1, unit, "ASO", digits)).join("")}</div>
   <p>ASO sampled at 30 m cell centers on the same hillslope footprint for all three flights. The 50 m source pixels may repeat. Flight timing varies by pixel. Select adjacent model closes to test timing. Positive SWE counts cells with any snow.</p>
   <p>ASO derives SWE from lidar depth and modeled density. The April survey cites ±0.08 m long-term depth uncertainty. No basin SWE confidence interval is available. Fortran depth was unavailable.</p><div class="callout"><b>All shared hillslopes · flight-end closes.</b> H–P starts above the March survey and loses 318.4 mm SWE by April 9, compared with 165.8 mm from ASO. April mean depth nearly matches the grid, yet only 66.6% of modeled cells have snow versus 93.8% in ASO. May depth exceeds the survey by 0.75 m.</div><p>May 2023 data remain outstanding.</p>
   </section><section><h2>Where did the water go? · Whole hillslope area</h2>
@@ -274,7 +267,7 @@ function trialSite() {
   const stats = data.phase.stations.filter(paired);
   $("comparison").innerHTML = `<section><h2>${pairNote()}</h2>
  <p>Water year ${y} · ${depth ? "Depth in m · Fortran depth unavailable" : "Snow water equivalent in mm"}. ${help}</p>
- <div class="chart-head">${key(depth ? modes.slice(0, -1) : modes, trialNames)}</div>
+ <div class="chart-head">${phaseLegend(depth ? modes.slice(0, -1) : modes)}</div>
  ${chart("trialPack", "Measured and simulated snow")}
  <p id="trialQA"></p>
  </section>
@@ -289,7 +282,6 @@ function trialSite() {
     unit,
     rows.findIndex((r) => r.label === y + "-04-09"),
     {
-      names: trialNames,
       digits,
       detail: (r) => ($("trialQA").textContent = "SNOTEL QC / QA · " + r.quality),
     },
@@ -344,7 +336,7 @@ function trialStorms() {
   const floods = data.phase.floods.filter((r) => r.pool === state.trialPool);
   $("comparison").innerHTML =
     `<div class="grid"><section><h2>Daily mean discharge · m³/s</h2><p>Shaded interval · ${start} – ${end}. ${help}</p>
- <div class="chart-head">${key(modes, trialNames)}</div>${chart("trialFlood", "Observed flood hydrograph and simulations")}</section>
+ <div class="chart-head">${phaseLegend()}</div>${chart("trialFlood", "Observed flood hydrograph and simulations")}</section>
  <section>${
    hasGrid
      ? `<h2>Storm snow storage · mm SWE</h2>
@@ -367,7 +359,7 @@ function trialStorms() {
  )}
  <p>SNODAS grids are available for the January 2017 and April 2018 storms. Observations here are USGS daily means.</p>`
  }
- </section></div><section><h2>Storm water budget · mm</h2><p>Opening SWE precedes the shaded interval. Liquid is rain plus released melt. Rain can remain stored in the pack, so the change in SWE alone cannot identify snowfall.</p>${trialWater([start], end)}</section>
+ </section></div><section><h2><button id="splitFlood">Rain or snow? →</button> Storm water budget · mm</h2><p>Opening SWE precedes the shaded interval. Liquid is rain plus released melt. Rain can remain stored in the pack, so the change in SWE alone cannot identify snowfall.</p>${trialWater([start], end)}</section>
  <section><div class="row"><h2>Largest observed daily flows · ${state.trialPool === "all" ? "all months" : state.trialPool}</h2><button id="floodCSV">Flood scores CSV</button></div>
  <p>Bias across the top 20 and 50 observed events, separated by at least seven days. Peak uses the largest simulated daily mean within one day of the observation. Volume covers the centered week.</p>
  ${table(
@@ -388,11 +380,11 @@ function trialStorms() {
     "m³/s",
     6 + stormRows.findIndex((r) => r.obs === Math.max(...stormRows.map((t) => t.obs))),
     {
-      names: trialNames,
       band: [6, last],
       digits: 3,
     },
   );
+  $("splitFlood").onclick = () => openEvent(start, end);
   $("floodCSV").onclick = () => download(data.phase.floods, "phase-floods.csv");
   save(trialCSV(rows, "m3/s"), "phase-flood-" + start, "storm");
 }

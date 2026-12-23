@@ -1,6 +1,6 @@
 # Blackwood Creek · Hourly Harder–Pomeroy basin trial
 
-23 December 2026 · [Interactive report](../blackwood.html) · [Work package](../package.md) · [Phase implementation](../phase.md)
+23 December 2026 · [Snowpack and streamflow](phase.html) · [Original controls](../blackwood.html) · [Work package](../package.md) · [Phase implementation](../phase.md)
 
 **Keep the legacy rule as the default.** In this calibrated basin,
 hourly Harder–Pomeroy improved total runoff and reduced the April 2022
@@ -44,6 +44,73 @@ to 220.52 mm. HD ended May with 784.22 mm SWE versus 269.37 in D and
 released 778.48 mm of liquid in June–July versus 304.20. The 2022
 April–July total improved from 341.93 to 540.36 mm against 622.79
 observed. That year alone gives a misleading picture of long-term timing.
+
+## Rain and snow by storm
+
+In the [interactive phase report](phase.html), **Snow & flow** puts
+basin SWE, SNOTEL versus hill SWE, and outlet flow on the same calendar.
+The 43 complete water years run from October 1982 through September
+2025. The initial view highlights April 9, 2022. Basin lines average
+all modeled OFEs. Choose a grid date for the separate shared-cell
+comparison. The daily CSV contains both sets of means.
+
+**Rain or snow?** shows the two Rust phase rules before snowpack mixing,
+melt or retention. Choose a study interval or enter any inclusive range
+in 1982–2025. **Storm split** opens the wet spell containing the chart
+date, or the day itself when dry. A wet spell includes consecutive dates
+when any of the four Rust basin histories received precipitation. A dry
+day in all four separates spells. This descriptive grouping keeps the
+calendar fixed across switches. It can combine separate meteorological
+storms. The selector offers the full basin and four station hills.
+The basin ledger always covers all hills. Fortran contributes historical
+SWE and flow. Its saved outputs do not provide the hourly split.
+
+| Distributed interval | P | Legacy rain | Legacy snow | H–P rain | H–P snow | H–P liquid |
+|---|---:|---:|---:|---:|---:|---:|
+| Dec 29, 1996 – Jan 4, 1997 | 555.40 | 533.23 | 22.17 | 500.00 | 55.39 | 161.65 |
+| Dec 31, 2005 – Jan 1, 2006 | 184.41 | 137.63 | 46.78 | 121.35 | 63.06 | 43.68 |
+| Jan 8, 2017 | 192.11 | 192.11 | 0.00 | 110.75 | 81.36 | 0.00 |
+| Jan 8–9, 2017 | 243.73 | 205.29 | 38.44 | 111.18 | 132.55 | 0.42 |
+| Apr 6–8, 2018 | 109.92 | 109.92 | 0.00 | 108.72 | 1.19 | 45.15 |
+| Oct 24–25, 2021 | 340.77 | 325.48 | 15.29 | 180.24 | 160.53 | 175.45 |
+
+All terms are mm water equivalent. The January rows overlap. The two
+rules agree on total received precipitation for these windows at the
+displayed precision. During April 6–8, 2018 the candidate classified
+only 1.19 mm as snow, yet storage increased 64.77 mm. Even if every
+millimetre of snowfall remained, the pack also had to retain at least
+63.57 mm of the incoming rain. This lower bound follows from rain
+minus all liquid released. It cannot identify the age of released water.
+There is no direct basin-wide observation of precipitation phase.
+
+Between October 1, 2021 and April 9, 2022 the coupled HD run classified
+806.85 mm as snowfall against 390.91 in D, with 1,264.40 mm received.
+This differs from applying the candidate to the legacy activation history.
+Each run's own snow state determines when the winter routine runs.
+
+### Hourly replay
+
+[partition.py](partition.py) builds [a scratch probe](probe.rs) with the
+repository's CLIGEN adapter, slope and soil readers, solar geometry,
+phase solver and winter routine. It instruments a copy of the winter
+routine to sum hourly rain and the frozen remainder of incoming water
+immediately after the phase choice. The shared model sources are unchanged.
+Nonwinter precipitation is rain. Both modes start in January 1980 and
+retain their production water precision, pending arrivals, temperature
+smoothing and daily climate-file dew point. These decks use generated
+storms with frost disabled. Dispatch uses each run's archived opening
+snow presence. Plant cover enters the melt calculation after the split.
+
+All 601 hills reproduced WAT precipitation exactly on every OFE-day
+in D, HD, S and HS. For 2,309 of 2,335 OFEs, canopy cover was constant
+in the event records. The replay also matched all published daily SWE
+and RM values exactly on those OFEs. For the 26 with varying cover,
+only the pre-melt split is used. The report takes all snow stocks and
+liquid releases directly from the archived runs. Basin daily rain plus
+snow matched precipitation within 0.000011 mm, with zero omitted trace
+water. [Daily partition](partition.csv) contains water depths in mm.
+The optional H-number prefix denotes a station hill. Unprefixed columns
+use hillslope area across all 601 hills.
 
 ## Floods and sediment
 
@@ -257,9 +324,8 @@ and restarted both histories from 1980 in fresh directories.
 The archived S12 run file and pass hashes matched on all 1,202 hillslope
 runs. We reproduced the S13 baseline, 40 original tables and four
 spatial tables. A second extraction from the completed candidate runs
-matched all published trial tables. The original report's 28 embedded
-tables are unchanged from `26bb055a`. The new phase view uses its own
-data within the same file. Chrome checks cover the offline file and the
+matched all published trial tables. The [original S13 report](../blackwood.html) is byte-identical to
+`26bb055a`. The [phase report](phase.html) is a separate offline file. Chrome checks cover the offline file and the
 Pages build at 390 and 1,350 pixels, including keyboard controls, links,
 chart inspection and CSV downloads.
 
@@ -297,7 +363,7 @@ bash "$s/basin/replay.sh" "$archive/P25/base" "$work"
 
 To analyze completed simulations, start here. [analyze.sh](analyze.sh)
 reads the completed histories, regenerates the analysis tables, compares
-them to this revision and rebuilds the same standalone report. The
+them to this revision and rebuilds both standalone reports. The
 executable hash in runs.csv is build-specific. If it differs on another
 toolchain, check the input, pass and daily output hashes separately.
 
@@ -314,4 +380,18 @@ SWE within the [publication precision bound](../spatial/depth.py).
 [maps.py](maps.py) checks the original coverage and observation columns
 before appending candidate values. [evaluate.py](evaluate.py) checks
 outlet volumes against the channel water history and exported sediment
-against the routing ledger. See the [report rebuild and browser checks](../snow/methods.md#interactive-report).
+against the routing ledger.
+
+To repeat only the phase extraction and [report build](render.py) after
+the basin analysis, run
+
+```sh
+.venv/bin/python -B "$s/basin/partition.py" "$archive" "$work"
+cmp "$work/analysis/partition.csv" "$s/basin/partition.csv"
+.venv/bin/python -B "$s/basin/render.py" "$work/analysis" "$work/phase.html"
+cmp "$work/phase.html" "$s/basin/phase.html"
+```
+
+The renderer reads the original S13 report, saved trial tables and
+eight hash-checked station-hill histories. The [browser checks](../snow/methods.md#interactive-report)
+exercise both reports in the site and offline.

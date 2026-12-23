@@ -1,8 +1,9 @@
-"""Manual Blackwood browser checks on the Pages build and standalone artifact."""
+"""Manual S13 browser checks on the Pages build and standalone artifact."""
 
 import csv
 import functools
 import http.server
+import itertools
 import sys
 import threading
 from pathlib import Path
@@ -64,7 +65,59 @@ def check_storage(page):
                     assert a[key] == b[key] or float(a[key]) == float(b[key])
 
 
+def check_linked(page):
+    page.wait_for_selector("#basinSWE")
+    assert "Apr 9, 2022" in page.inner_text("#focusDate")
+    assert all(
+        x in page.inner_text("#matched") for x in ("291.14", "206.45", "18.27", "14.76")
+    )
+    page.locator("#siteSWE").press("ArrowRight")
+    for chart in ("basinSWE", "siteSWE", "outletQ"):
+        assert "2022-04-10" in page.inner_text("#" + chart + "Read")
+    page.locator("#outletQ").press("Home")
+    assert "2021-10-01" in page.inner_text("#basinSWERead")
+    page.locator('[data-day="2022-05-14"]').click()
+    assert "413.63" in page.inner_text("#matched")
+    rows = download(page)
+    assert len(rows) == 365
+    april = next(r for r in rows if r["date"] == "2022-04-09")
+    assert round(float(april["matched_hp_mm"]), 2) == 206.45
+    assert round(float(april["hill_hp_mm"]), 2) == 52.30
+    assert round(float(april["station_swe_mm"]), 2) == 297.18
+    page.locator('[data-year="2017"]').press("Enter")
+    assert page.locator("[data-day]").count() == 5
+    page.select_option("#span", "winter")
+    page.locator('[data-day="2017-01-08"]').click()
+    page.click("#toEvent")
+    page.select_option("#stormChoice", "2017-01-08/2017-01-08")
+    for mode in "DS":
+        page.select_option("#trialMode", mode)
+        row = download(page, "#eventCSV")[0]
+        assert float(row["legacy_snow_mm"]) == 0
+        assert round(float(row["hp_snow_mm"]), 2) == 81.36
+        assert round(float(row["hp_rain_mm"]), 2) == 110.75
+        assert float(row["basin_hp_liquid_mm"]) == 0
+    page.select_option("#trialMode", "D")
+    page.select_option("#stormChoice", "2018-04-06/2018-04-08")
+    daily = download(page)
+    assert len(daily) == 3
+    assert round(sum(float(r["hp_snow_mm"]) for r in daily), 2) == 1.19
+    page.select_option("#scope", "H417")
+    assert download(page, "#eventCSV")[0]["area"] == "H417"
+    page.fill("#eventStart", "2018-04-09")
+    assert page.locator('[role="alert"]').is_visible()
+    page.fill("#eventEnd", "2018-04-10")
+    assert len(download(page)) == 2
+    page.select_option("#scope", "basin")
+    spells = download(page, "#allSpells")
+    assert spells[0]["start"] == "1982-01-01"
+    assert all(a["end"] < b["start"] for a, b in itertools.pairwise(spells))
+    page.locator("[data-spell]").first.press("Enter")
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+
+
 def check_trial(page):
+    page.locator('nav [data-view="outlet"]').press("Enter")
     page.wait_for_selector("#trialQ")
     assert page.input_value("#trialMode") == "D"
     page.locator("#trialQ").press("Home")
@@ -83,7 +136,7 @@ def check_trial(page):
             assert a["date"] == b["date"]
             assert float(a["harder_pomeroy_hourly"]) == float(b["H" + m])
     assert len(download(page, "#scoresCSV")) == 50
-    page.select_option("#trialPage", "survey")
+    page.click('nav [data-view="survey"]')
     flights = page.locator("#flights .band")
     assert flights.count() == 3
     for m in "DS":
@@ -104,7 +157,7 @@ def check_trial(page):
     page.select_option("#area", "all")
     page.select_option("#close", "last")
     page.select_option("#quantity", "swe")
-    page.select_option("#trialPage", "site")
+    page.click('nav [data-view="site"]')
     page.select_option("#trialYear", "2017")
     page.locator("#trialPack").press("End")
     assert "2017-09-30" in page.inner_text("#trialPackRead")
@@ -117,7 +170,7 @@ def check_trial(page):
         assert "NaN" not in page.inner_html("#comparison")
     page.select_option("#trialStock", "depth")
     assert all(r["wepp_260430"] == "" for r in download(page))
-    page.select_option("#trialPage", "storms")
+    page.click('nav [data-view="storms"]')
     page.select_option("#trialStorm", "2005-12-31")
     assert "37.94" in page.inner_text('table[aria-label="Daily storm flow"]')
     page.select_option("#trialStorm", "2018-04-06")
@@ -125,14 +178,14 @@ def check_trial(page):
     page.select_option("#clock", "earlier")
     assert len(download(page, "#floodCSV")) == 30
     page.select_option("#clock", "later")
-    page.select_option("#trialPage", "balance")
+    page.click('nav [data-view="balance"]')
     assert len(download(page, "#sedCSV")) == 5
     assert len(download(page, "#auditCSV")) == 34
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
-    page.locator('nav [data-view="flow"]').press("Enter")
+    page.click('nav [data-view="linked"]')
 
 
-def check(page, url, offline):
+def check(page, url, offline, is_trial=False):
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
     page.on(
@@ -145,8 +198,7 @@ def check(page, url, offline):
     )
     page.set_default_timeout(8000)
     page.goto(url)
-    check_trial(page)
-    page.wait_for_selector("#hydro")
+    page.wait_for_selector("#basinSWE" if is_trial else "#hydro")
     assert page.locator("#links").is_visible() != offline
     if not offline:
         for link in page.locator("#links a").all():
@@ -155,6 +207,12 @@ def check(page, url, offline):
         assert "package.md.html" in page.locator(".study-trail a").nth(1).get_attribute(
             "href"
         )
+    if is_trial:
+        check_linked(page)
+        check_trial(page)
+        assert not errors, errors
+        page.close()
+        return
     assert "204.02" in page.inner_text("main")
     page.focus("#hydro")
     page.keyboard.press("Home")
@@ -277,16 +335,17 @@ def main(site, chrome):
         browser = api.chromium.launch(executable_path=chrome)
         for width in [1350, 390]:
             for offline in [True, False]:
-                url = (
-                    (HERE / "blackwood.html").as_uri()
-                    if offline
-                    else f"http://127.0.0.1:{server.server_port}/wepp-forest-rs/work-packages/{HERE.name}/blackwood.html"
-                )
-                page = browser.new_page(
-                    viewport={"width": width, "height": 930}, offline=offline
-                )
-                check(page, url, offline)
-                print("Passed", width, url, flush=True)
+                for report in ["basin/phase.html", "blackwood.html"]:
+                    url = (
+                        (HERE / report).as_uri()
+                        if offline
+                        else f"http://127.0.0.1:{server.server_port}/wepp-forest-rs/work-packages/{HERE.name}/{report}"
+                    )
+                    page = browser.new_page(
+                        viewport={"width": width, "height": 930}, offline=offline
+                    )
+                    check(page, url, offline, report == "basin/phase.html")
+                    print("Passed", width, url, flush=True)
         browser.close()
         server.shutdown()
 
