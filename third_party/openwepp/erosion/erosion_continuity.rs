@@ -124,9 +124,8 @@ pub struct Wave1InterOfeContinuity {
 #[derive(Debug, Clone, PartialEq)]
 pub struct DirectWave1ContinuityInputs {
     pub enabled: bool,
-    /// Inter-OFE continuity operands; `None` on OFE-1 / single-OFE lanes
-    /// (the coefficient rewrite is skipped, matching the legacy
-    /// `iplane > 1 ∧ qout > 0 ∧ qin > 0` guard).
+    /// Upstream continuity operands. Absent on OFE 1 and for clean
+    /// distributed return flow with no upstream surface discharge.
     pub inter_ofe: Option<Wave1InterOfeContinuity>,
     /// E.4 enrichment operands; `None` skips the class-composition state
     /// entirely (crafted/legacy-instrument quanta) — the production
@@ -2516,9 +2515,15 @@ fn station_trial(
     // applied only for a downstream OFE with positive local outflow AND
     // positive inflow — the legacy `iplane > 1 ∧ qout > 0 ∧ qin > 0` guard.
     let mut coefficients = coefficients;
-    if let Some(inter_ofe) = &inputs.inter_ofe {
-        if qout > 0.0 && inputs.qin_m2_s > 0.0 {
+    if qout > 0.0 && inputs.qin_m2_s > 0.0 {
+        if let Some(inter_ofe) = &inputs.inter_ofe {
             wave1_apply_inter_ofe_continuity(&mut coefficients, inputs, inter_ofe, qostar)?;
+        } else if distributed {
+            // Clean return water has no donor shear or transport profile.
+            // Use PARAM's zero-capacity branch (param.for:308-365). Raw
+            // XINFLO alone divides by 1 + qostar even when the toe flow
+            // is just one rounding step from zero (H565).
+            wave1_rewrite_inter_ofe_coefficients(&mut coefficients, inputs, qostar, qostar)?;
         }
     }
 
@@ -2864,6 +2869,71 @@ mod flux_tests {
             (toe - expected).abs() <= f64::EPSILON * expected,
             "{toe} vs {expected}"
         );
+    }
+
+    #[test]
+    fn h565_clean_return_recession_cannot_exceed_critical_shear() {
+        // 2015/046, OFE 4. Clear return water only, with no donor
+        // coefficients. The shear floor is 1e-6 Pa, critical shear
+        // 2.47 Pa. Even at the PARAM limit the slope factor (<1.3)
+        // times 1001 cannot sustain detachment.
+        let mut inputs = DirectWave1ContinuityInputs {
+            enabled: true,
+            segments: [
+                (0., 0.2669, 0., 0.857994354495563),
+                (0.2669, 0.7331, 0.5308691162460901, 0.7163053873694816),
+                (0.7331, 1., 0.5126656883484719, 0.7296503203612255),
+            ]
+            .map(|(xu, xl, a, b)| DirectWave1SlopeSegment { xu, xl, a, b })
+            .to_vec(),
+            qin_m2_s: 3.0165694293824605e-5,
+            efflen_m: 61.040000915527344,
+            slplen_m: 61.04,
+            cntlen_m: 61.04,
+            rspace_m: 1.,
+            width_m: 0.15987183153629303,
+            field_width_m: 143.2,
+            effdrn_s: 300.,
+            effdrr_s: 300.,
+            kr_s_m: 1e-5,
+            kradjf: 0.3906278258123955,
+            shcrit_pa: 2.,
+            tcadjf: 1.2339072593276632,
+            shrsol_pa: 1e-6,
+            tcend_kg_s_m: WAVE1_TCEND_FLOOR,
+            ktrato: 1.,
+            veleff_m_s: 0.00022188378929644835,
+            beta: 0.5,
+            ..DirectWave1ContinuityInputs::zero()
+        };
+        for scale in [0.5, 0.75, 1., 2., 4., 16.] {
+            inputs.peakro_m_s = scale * 4.567288493341628e-23;
+            inputs.runoff_depth_m = scale * 1.3701865568377305e-20;
+            let result = distributed_quantum(&inputs).unwrap();
+            assert_eq!(result.total_detachment_kg, 0., "scale {scale}");
+            assert_eq!(result.total_deposition_kg, 0.);
+            assert_eq!(result.exported_sediment_kg_m, 0.);
+        }
+
+        // Bracket the inherited PARAM denominator guard. Compare
+        // the physical inlet shear against the unexpanded profile.
+        inputs.segments = vec![DirectWave1SlopeSegment {
+            xu: 0.,
+            xl: 1.,
+            a: 0.,
+            b: 1.,
+        }];
+        let guard = WAVE1_QOSTAR_MINUS_ONE_SHIFT;
+        for q in [guard.next_down(), guard, guard.next_up()] {
+            inputs.peakro_m_s = inputs.qin_m2_s * (1. + 1. / q) / inputs.efflen_m;
+            inputs.runoff_depth_m = inputs.peakro_m_s * inputs.effdrn_s;
+            let result = distributed_quantum(&inputs).unwrap();
+            assert_eq!(result.qostar, q);
+            let expected = inputs.shrsol_pa * q.abs() / (1. + q).abs().max(0.001);
+            let shear = inputs.shrsol_pa * result.end_shear_coefficients.2;
+            assert!((shear - expected).abs() <= 4. * f64::EPSILON * expected);
+            assert_eq!(result.total_detachment_kg, 0.);
+        }
     }
 
     #[test]
@@ -3326,7 +3396,7 @@ mod flux_tests {
     }
 
     #[test]
-    fn h202_steep_inlet_needs_a_second_station_refinement() {
+    fn h202_steep_inlet_respects_param_normalization() {
         // Graceful-ratification, 1982/175 minute 0, OFE 11. No incoming
         // load or interrill source. Omit particle bookkeeping for this ODE.
         let inputs = DirectWave1ContinuityInputs {
@@ -3364,30 +3434,36 @@ mod flux_tests {
             surface_frozen: false,
             theta_suppressed: false,
         };
+        // Preserve the raw XINFLO control used for the historical
+        // RUNGE comparison, with no distributed return-flow rewrite.
         assert!(matches!(
-            station_trial(&inputs, true, true, 16),
+            station_trial(&inputs, true, false, 16),
             Err(DirectRuntimeError::DirectClosureToleranceExceeded {
                 field: "erosion.wave1.flux_closure"
             })
         ));
-        let result = distributed_quantum(&inputs).unwrap();
-        assert_eq!(result.load.len(), 3201);
+        let raw = station_trial(&inputs, true, false, 32).unwrap();
         // Forest b03b7b64 RUNGE, first 1/3200 step with the same XINFLO
         // coefficients. The native calculation uses single precision.
         let native_first = 9991.99121;
+        assert!((raw.load[1] - native_first).abs() <= 2. * f64::from(f32::EPSILON) * native_first);
+        assert!(raw.flux_closure_residual <= WAVE1_FLUX_CLOSURE_REL_TOL * raw.flux_closure_scale);
+        assert!(raw.total_detachment_kg > raw.total_deposition_kg);
+        assert!(raw.total_deposition_kg > 0.);
+        let net = raw.total_detachment_kg - raw.total_deposition_kg;
+        let export = raw.exported_sediment_kg_m * inputs.field_width_m;
         assert!(
-            (result.load[1] - native_first).abs() <= 2. * f64::from(f32::EPSILON) * native_first
+            (net - export).abs() <= WAVE1_PUBLICATION_CLOSURE_REL_TOL * raw.total_detachment_kg
         );
-        assert!(
-            result.flux_closure_residual <= WAVE1_FLUX_CLOSURE_REL_TOL * result.flux_closure_scale
-        );
-        assert!(result.total_detachment_kg > result.total_deposition_kg);
-        assert!(result.total_deposition_kg > 0.);
-        let net = result.total_detachment_kg - result.total_deposition_kg;
-        let export = result.exported_sediment_kg_m * inputs.field_width_m;
-        assert!(
-            (net - export).abs() <= WAVE1_PUBLICATION_CLOSURE_REL_TOL * result.total_detachment_kg
-        );
+
+        // The clean-return solve now takes PARAM's bounded profile.
+        // Verify the result independently at the finest retry spacing.
+        let bounded = distributed_quantum(&inputs).unwrap();
+        let fine = station_trial(&inputs, true, true, 256).unwrap();
+        assert_eq!(bounded.total_detachment_kg, fine.total_detachment_kg);
+        assert_eq!(bounded.total_deposition_kg, fine.total_deposition_kg);
+        assert_eq!(bounded.exported_sediment_kg_m, fine.exported_sediment_kg_m);
+        assert!(bounded.total_detachment_kg < raw.total_detachment_kg);
     }
 
     #[test]
