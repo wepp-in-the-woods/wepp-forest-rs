@@ -1,6 +1,12 @@
 # S13–S16 · Blackwood snow and seasonal discharge
 
-**December 23, 2026 · S13 complete · S14 hourly phase trial ready for operator review.**
+**December 23, 2026 · S13 complete · S14 independent phase calibration running.**
+
+**Current extension.** Fit the legacy air threshold and the hourly
+hydrometeor offset independently under the [same predeclared design](calibration/design.md).
+Keep the original phase trial and S12 calibration fixed as references.
+Stop for operator review before adoption or any further calibration.
+
 We used the [archived S12 calibration](../20261223_blackwood_diagnosis/calibrated/methods.md)
 with distributed (D) primary, standard (S) paired and Fortran
 `wepp_260430` (F) as the historical control. During S13 no model rerun,
