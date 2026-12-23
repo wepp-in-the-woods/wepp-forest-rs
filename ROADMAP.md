@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · Operator review | Review the [station calibration](docs/work-packages/20261223_blackwood_snow/calibration/fit.html) and [station sensitivity](docs/work-packages/20261223_blackwood_snow/calibration/README.md). | Defer fitted watershed runs, adoption and further calibration pending operator direction. |
+| Now · Operator review | Review the [fitted watershed comparison](docs/work-packages/20261223_blackwood_snow/watershed/watershed.html) and [findings](docs/work-packages/20261223_blackwood_snow/watershed/README.md) alongside [station sensitivity](docs/work-packages/20261223_blackwood_snow/calibration/README.md). | Operator selects the next diagnostic. Hold adoption and further calibration. |
 | On hold · S14 attribution | Separate hourly rain and snow from liquid held in the pack on identical starting states, including the 2005, 2017 and 2018 floods. | Independent phase and outflow evidence explains excess retention or closes the hypothesis. |
 | Later · S15–S16 | Isolate precipitation adjustment, then [qualify both Rust modes](docs/work-packages/20261223_blackwood_snow/package.md#s16-qualification). | Separate forcing and model effects on snow, discharge, sediment and cost. |
 

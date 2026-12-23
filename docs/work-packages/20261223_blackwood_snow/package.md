@@ -1,6 +1,17 @@
 # S13–S16 · Blackwood snow and seasonal discharge
 
-**December 23, 2026 · S13 complete · S14 station calibration ready for operator review.**
+**December 23, 2026 · S13 complete · S14 fitted watershed comparison ready for operator review.**
+
+[**Interactive fitted watershed comparison**](watershed/watershed.html) · [Findings](watershed/README.md) · [Methods and data](watershed/methods.md)
+
+**Keep S12 as the control.** The four connected replays show that the
+station fits reduce daily discharge NSE from 0.620 to 0.559 for RST and
+0.531 for H–P in distributed mode. Both underestimate April 9, 2022 SWE
+more severely than S12. Top-20 flood volume bias improves, but larger
+overpredictions hide missed floods. Both fits increase the sum of absolute
+weekly volume errors. Standard confirms these findings. Review retention
+in January 2017 and temporary hillslope storage in February 1986 before
+another experiment.
 
 [**Interactive station calibration**](calibration/fit.html) · [Station map](calibration/fit.html#locations) · [Results](calibration/README.md) · [Design and reproduction](calibration/design.md)
 
@@ -9,8 +20,8 @@ of 0.5317 for RST at −1.90890634 °C and 0.5015 for hourly
 Harder–Pomeroy at +3.25717 °C. Historical wepp_260430 scored 0.5252.
 Leaving Tahoe City Cross out nearly eliminates the difference between
 the refitted rules. Standard verified the two selections on the four hills.
-**Watershed evaluation of the fitted settings is deferred.** Hold the
-defaults and precipitation ×1.20. Stop before further calibration or adoption.
+Hold the defaults and precipitation ×1.20. Stop before further calibration
+or adoption.
 
 We used the [archived S12 calibration](../20261223_blackwood_diagnosis/calibrated/methods.md)
 with distributed (D) primary, standard (S) paired and Fortran
@@ -33,6 +44,14 @@ a further experiment. Precipitation adjustment and qualification remain
 on hold.
 
 ## Interactive reports
+
+[**S14 · Watershed comparison after station calibration**](watershed/watershed.html)
+· [Findings](watershed/README.md) · [Reproduction](watershed/methods.md)
+
+Compare both station-selected rules with the earlier S12 threshold,
+zero-offset hourly trial and historical Fortran. Select a flood to inspect
+its hydrograph and phase split or a survey date to match SWE and discharge.
+The station tab and map reuse the verified hillslope histories.
 
 [**S14 · Harder–Pomeroy snowpack and streamflow**](basin/phase.html)
 · [Findings and methods](basin/README.md) · [Storm partition](basin/README.md#rain-and-snow-by-storm)
@@ -60,7 +79,8 @@ quantities. Each view exports CSV data. The standalone HTML works offline.
 ## Operator review
 
 The findings below describe the original S13 controls. See the
-[basin results](basin/README.md) for the subsequent S14 decision.
+[original phase trial](basin/README.md) and [fitted watershed results](watershed/README.md)
+for the subsequent S14 comparisons.
 
 **All three models carried too little snow into spring 2022.** The
 [three airborne surveys](spatial/README.md) now provide in-basin evidence.
@@ -313,7 +333,12 @@ If station choice reverses the finding, seek in-basin evidence before fitting.
 
 ## S14 Fixed-input attribution
 
-**Hourly phase trial completed.** [Methods, findings and next experiment](basin/README.md)
+**Fitted watershed evaluation completed.** The [station-selected runs](watershed/README.md)
+retain the January 8, 2017 rain and miss most of the observed flood.
+They release more liquid than the April 6–8, 2018 precipitation and still
+miss most of the measured discharge. Keep attribution open.
+
+**Earlier hourly phase trial completed.** [Methods, findings and next experiment](basin/README.md)
 cover the coupled replay. The flood criterion below rules out promoting
 this candidate under the fixed calibration. Isolating phase from
 retention with identical entering states is still open. Stop for review

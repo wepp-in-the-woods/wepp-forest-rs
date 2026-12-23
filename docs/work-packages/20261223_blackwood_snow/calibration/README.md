@@ -4,8 +4,8 @@
 
 **Operator review.** RST gave the better four-station daily SWE score.
 The lead nearly disappears when Tahoe City Cross is left out and the
-two rules are refitted. Keep the production defaults. No fitted watershed
-results are available. The [earlier basin report](../basin/phase.html)
+two rules are refitted. Keep the production defaults. See the subsequent
+[fitted watershed comparison](../watershed/README.md) and [interactive report](../watershed/watershed.html). The [earlier basin report](../basin/phase.html)
 uses the original −1.5 °C threshold and zero offset.
 
 The [station map](fit.html#locations) shows the four fitting stations
@@ -92,6 +92,5 @@ within 0.000023 mm/day. The modeled partition precedes retention and
 melt. No basin-wide phase observation was used.
 
 **Decision.** Review station representativeness and the strong H–P shift
-before assigning physical meaning to either fit. Keep fitted watershed
-replays, outlet timing and floods, ASO, sediment and basin balance checks
-deferred. No further calibration or adoption is authorized here.
+before assigning physical meaning to either fit. The operator subsequently authorized
+watershed evaluation of these settings. No further calibration or adoption is authorized here.

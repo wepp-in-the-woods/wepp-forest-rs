@@ -106,13 +106,13 @@ def subset(job):
     return total, np.hstack(stocks), np.hstack(depths), checks
 
 
-def aggregate(work, archive, mode, workers):
+def aggregate(work, archive, mode, workers, match_inputs=matched):
     name = MODES[mode]
     root = work / "full" / name
     dest = work / "analysis"
     dest.mkdir(exist_ok=True)
     assert sha(work / "full/model") == (root / "model.sha256").read_text().strip()
-    inputs = matched(archive / "P25/full" / name / "runs", root / "runs")
+    inputs = match_inputs(archive / "P25/full" / name / "runs", root / "runs")
     manifest = pd.read_csv(root / "passes.csv").set_index("hill").sort_index()
     assert manifest.index.tolist() == list(range(1, 602))
     ids = range(1, 602)
