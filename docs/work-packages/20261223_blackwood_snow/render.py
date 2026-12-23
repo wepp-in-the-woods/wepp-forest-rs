@@ -77,6 +77,10 @@ def payload(scratch):
         "ward": "soil/ward",
         "daily": "outlet/daily",
         "trace": "outlet/infiltration",
+        "grids": "spatial/comparison",
+        "water": "spatial/balance",
+        "coverage": "spatial/coverage",
+        "peaks": "spatial/peaks",
     }.items():
         t = pd.read_csv(HERE / f"{source}.csv")
         if key in ("years", "storm"):

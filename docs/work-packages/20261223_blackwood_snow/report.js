@@ -14,6 +14,12 @@ const state = {
   months: "NM",
   storm: "2017-01-08/1",
   phase: "wet",
+  area: "all",
+  quantity: "swe",
+  close: "last",
+  budgetMode: "D",
+  gridStorm: "2017-01-07",
+  clock: "later",
 };
 const models = ["D", "S", "F"],
   modes = ["obs", ...models],
@@ -66,8 +72,8 @@ function table(head, rows, caption) {
     )
     .join("")}</tbody></table></div>`;
 }
-function bars(title, values, max, units = "mm") {
-  return `<div class="band"><div class="row"><strong>${title}</strong><b class="D">${sign(values.D - values.obs)} ${units}</b></div>${modes.map((k) => `<div class="bar ${k}"><span>${labels[k]}</span><div class="rail ${k}"><i style="width:${(100 * values[k]) / max}%"></i></div><span>${num(values[k])}</span></div>`).join("")}</div>`;
+function bars(title, values, max, units = "mm", ref = "Observed", digits = 2) {
+  return `<div class="band"><div class="row"><strong>${title}</strong><b class="D">${sign(values.D - values.obs, digits)} ${units}</b></div>${modes.map((k) => `<div class="bar ${k}"><span>${k === "obs" ? ref : labels[k]}</span><div class="rail ${k}"><i style="width:${(100 * (values[k] ?? 0)) / max}%"></i></div><span>${num(values[k], digits)}</span></div>`).join("")}</div>`;
 }
 function save(rows, name, what) {
   exportRows = rows;
@@ -318,6 +324,8 @@ function flow() {
  ${seasons.map((r) => bars(r.name.replace("-", "–"), r, max)).join("")}
  <div class="callout">${all ? "<b>40 of 44 springs</b> fell short in D. Its mean deficit was 204.02 mm, compared with 226.68 mm in F. April and May account for 163.54 mm of the D deficit." : "All volumes use the modeled area. The three windows omit August through October."}</div></section>
  </div>
+ <section class="block"><div class="row"><h2>Airborne snow surveys · 2022</h2><button data-view="storage">Explore the three flights →</button></div>
+ <p>By March 11, distributed was 219.88 mm below the airborne SWE estimate. The deficit reached 272.87 mm by April 9. Lidar depth also shows a shortfall.</p></section>
  <div class="grid block"><section><h2>Mean peak snow water equivalent · mm</h2>
  <p>Circles show observations, squares distributed (D) and diamonds wepp_260430 (F). Choose a pair to inspect individual years.</p>${siteList()}
  <p class="note">Complete water years ending 1983–2025, CSS Lab 1984–2024. Each series uses its own peak.</p>
@@ -920,6 +928,138 @@ function events() {
       download(hills, "hills-" + event.start + "-" + event.days + "-" + state.phase + ".csv");
   save(budget, "budget-" + event.start + "-" + event.days + "-" + state.phase, "basin");
 }
+function storage() {
+  const surveys = data.grids.filter(
+    (r) =>
+      r.source === "ASO" &&
+      r.group === state.area &&
+      (state.close === "prior"
+        ? r.close < r.start
+        : r.close === (state.close === "last" ? r.end : r.start)),
+  );
+  const [suffix, unit, digits] = {
+    swe: ["", "mm", 2],
+    depth: ["_depth_m", "m", 3],
+    positive: ["_positive_pct", "percentage points", 2],
+  }[state.quantity];
+  const flights = surveys.map((r) => ({
+    title: when(r.start) + (r.start === r.end ? "" : "–" + Number(r.end.slice(-2))),
+    close: when(r.close),
+    obs: r["grid" + (suffix || "_mm")],
+    ...Object.fromEntries(models.map((k) => [k, r[k + suffix]])),
+  }));
+  const step = state.quantity === "depth" ? 0.1 : 10;
+  const high = Math.max(...flights.flatMap((r) => modes.map((k) => r[k])).filter(Number.isFinite));
+  const top = state.quantity === "positive" ? 100 : Math.max(1, Math.ceil(high / step)) * step;
+  const water = data.water.filter((r) => r.mode === state.budgetMode);
+  const jan = state.gridStorm.startsWith("2017");
+  const grids = data.grids.filter(
+    (r) =>
+      r.source === "SNODAS" &&
+      r.group === "all" &&
+      r.start.startsWith(state.gridStorm.slice(0, 7)) &&
+      (Date.parse(r.start) - Date.parse(r.close)) / 86400000 === (state.clock === "later" ? 1 : 2),
+  );
+  const [i, j] = jan ? [1, 2] : [0, 3];
+  const delta = (k) => sign(grids[j][k] - grids[i][k]);
+  const peaks = data.peaks.filter((r) => r.start === state.gridStorm);
+  const peak = peaks[0];
+  $("content").innerHTML = `<div class="control tools">
+  ${select("area", "Mapped area", [
+    ["all", "All shared hillslopes"],
+    ["below_2100", "Below 2,100 m"],
+    ["2100_to_2300", "2,100 to below 2,300 m"],
+    ["above_or_at_2300", "2,300 m and above"],
+    ...["H195", "H149", "H210", "H417"].map((h) => [h, h]),
+  ])}
+  ${select("quantity", "Measure", [
+    ["swe", "Snow water equivalent (mm)"],
+    ["depth", "Snow depth (m)"],
+    ["positive", "Area with positive SWE (%)"],
+  ])}
+  ${select("close", "Model close", [
+    ["last", "Last flight day"],
+    ["first", "First flight day"],
+    ["prior", "Day before survey"],
+  ])}
+  </div>
+  <section><div class="row"><h2>2022 airborne snow surveys</h2><button id="coverageCSV">Grid coverage CSV</button></div>
+  <p>${num(surveys[0].cells, 0)} mapped cells · Common scale 0–${+top.toFixed(1)} ${state.quantity === "positive" ? "%" : unit} · Signed difference is distributed minus ASO.</p>
+  <div id="flights" aria-live="polite">${flights.map((r) => bars(r.title + "<br><small>Model close · " + r.close + "</small>", r, top, unit, "ASO", digits)).join("")}</div>
+  <p>ASO estimated snow water equivalent (SWE) from lidar depth and modeled density. The April survey report cites ±0.08 m long-term depth uncertainty. Fortran depth was unavailable. Change the model close to check flight timing.</p>
+  <p class="note">All three surveys share ${num(data.coverage[0].shared, 0)} hillslope cells with valid SWE and depth, including snow-free cells. Nearby 30 m cells may share a 50 m pixel. Positive SWE does not imply complete snow cover.</p>
+  <div class="callout"><b>Across all shared hillslopes</b>, the distributed SWE deficit grew from 219.88 mm on March 11 to 272.87 mm on April 9. Over those 29 days the model delivered 155.71 mm against 152.46 mm at the gauge. Check accumulation and early release before March 10. May 2023 grids are still needed for a wet-year comparison.</div></section>
+  <section><div class="row"><h2>Water budgets · all hills · mm</h2><div class="tools">
+  ${select(
+    "budgetMode",
+    "Model",
+    models.map((k) => [k, labels[k]]),
+  )}<button id="waterCSV">All budgets CSV</button></div></div>
+  ${table(
+    [
+      "Interval",
+      "Precip.",
+      "Rain + melt",
+      "ΔSWE",
+      "Δsoil",
+      "ET",
+      "Lateral",
+      "USGS",
+      "Outlet",
+      "Outlet − USGS",
+    ],
+    water.map((r) => [
+      when(r.start) + (r.start.startsWith("2021") ? " 2021" : "") + " – " + when(r.end),
+      num(r.precip),
+      num(r.liquid),
+      sign(r.closing_swe - r.opening_swe),
+      sign(r.d_soil),
+      num(r.et),
+      num(r.lateral),
+      num(r.gauge),
+      num(r.outlet),
+      sign(r.outlet - r.gauge),
+    ]),
+    "2022 water budget",
+  )}
+  <p>April–July overlaps the survey intervals. Gauge and model volumes use the original 26.58 km² model area, 8.12% smaller than the gauge catchment. The budget export includes deep drainage, surface flow, base flow, routing and residuals.</p></section>
+  <section><div class="row"><h2>Snow storage during the missed floods · mm of SWE</h2><button id="peaksCSV">USGS peaks CSV</button></div>
+  <p>NOAA SNODAS assimilates observations into a snow model. Its 06:00 UTC snapshot falls at 22:00 on the previous fixed UTC−8 day. Compare the daily closes on either side of that time over ${num(grids[0].cells, 0)} hillslope cells.</p>
+  <div class="tools chart-head">
+  ${select("gridStorm", "Storm", [
+    ["2017-01-07", "January 7–9, 2017"],
+    ["2018-04-06", "April 6–8, 2018"],
+  ])}
+  ${select("clock", "Model timing", [
+    ["later", "2 hours later"],
+    ["earlier", "22 hours earlier"],
+  ])}
+  </div>
+  ${table(
+    [
+      "Grid date UTC",
+      "Model day UTC−8",
+      "SNODAS",
+      ...models.map((k) => labels[k]),
+      "Distributed − grid",
+    ],
+    grids.map((r) => [
+      r.start,
+      r.close,
+      num(r.grid_mm),
+      ...models.map((k) => num(r[k])),
+      sign(r.D_minus_grid),
+    ]),
+    "Storm SWE",
+  )}
+  <div id="change" class="callout" aria-live="polite">SNODAS changed by <b>${delta("grid_mm")} mm</b> between ${when(grids[i].start)} and ${when(grids[j].start)} UTC. Distributed changed by <b>${delta("D")} mm</b> between the ${when(grids[i].close)} and ${when(grids[j].close)} closes. Neither series measures pack drainage.</div>
+  <p id="peaks">USGS 10336660 reached ${num(peak.peak_cfs, 0)} ft³/s on ${when(peak.fixed.slice(0, 10))} at ${peaks.map((r) => r.fixed.slice(11, 16)).join(" and ")} UTC−8 (flags ${peak.flags}). The three-day mean from 15-minute samples was ${num(peak.three_day_mean_m3_s)} m³/s.</p></section>`;
+  for (const name of ["coverage", "water", "peaks"]) {
+    $(name + "CSV").onclick = () => download(data[name], "blackwood-" + name + ".csv");
+  }
+  save(data.grids, "grids", "all grids");
+}
+
 function render() {
   panels = [];
   document.querySelectorAll("nav [data-view]").forEach((button) => {
@@ -927,7 +1067,7 @@ function render() {
     else button.removeAttribute("aria-current");
   });
   if (!data.years.some((r) => paired(r) && r.wy === +state.wy)) state.wy = "peaks";
-  ({ flow, snow, conditions, events })[view]();
+  ({ flow, snow, storage, conditions, events })[view]();
   $("content").setAttribute("aria-busy", "false");
 }
 document.addEventListener("click", (e) => {
@@ -955,7 +1095,7 @@ document.addEventListener("click", (e) => {
     state.phase = "wet";
   } else return;
   render();
-  if (!link.view) {
+  if (!el.closest("nav")) {
     document.querySelector("nav [aria-current]").focus();
     document.querySelector("nav").scrollIntoView({ block: "start" });
   }

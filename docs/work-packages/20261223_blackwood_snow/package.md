@@ -15,17 +15,56 @@ S14–S16 remain pending.
 Compare USGS daily discharge and SNOTEL measurements with both Rust
 controls and [wepp_260430](forest/README.md). Choose a station and water
 year to inspect SWE, depth, density, precipitation and temperature.
-Fortran depth and density are unavailable. The storm charts follow the
+Fortran depth and density are unavailable. Open **Airborne & gridded snow**
+for the 2022 surveys, water budgets and 2017–18 storm snapshots.
+The storm charts follow the
 same date through snow storage and streamflow. Hillslope budgets are modeled
 quantities. Each view exports CSV data. The standalone HTML works offline.
 
 ## Operator review
 
-**Seek in-basin evidence before fitting.** The low hills appear short of
-snow at Ward and long at Tahoe City Cross. The available P could usually
-supply even the higher observed peak if loss were zero. The direction of
-the daily storage difference changes with the weather and opening pack.
-A single change to precipitation or retention has no support here.
+**All three models carried too little snow into spring 2022.** The
+[three airborne surveys](spatial/README.md) now provide in-basin evidence.
+Distributed was already 219.88 mm below the airborne SWE estimate on
+March 11. That gap grew by 52.99 mm through April 9 despite a close
+match in discharge over those 29 days (155.71 mm against 152.46 mm).
+
+From October 1 to March 11, distributed received 1,228.33 mm of
+precipitation and passed 990.44 mm to the soil surface as rain plus
+melt. Its outlet exceeded
+the gauge by 309.22 mm over that interval. April–July discharge then fell
+280.86 mm short. The first priority for review is to distinguish too little
+accumulation from too much early release **before March 10**. A single
+water year cannot settle the precipitation adjustment or identify the
+responsible process.
+
+[**Airborne & gridded snow** in the interactive report](blackwood.html) · [Survey dates and elevation bands](spatial/comparison.csv) · [2022 water budgets](spatial/balance.csv)
+
+The table compares 29,393 identical 30 m hillslope cells with valid ASO
+depth and SWE in all surveys. Values are means including snow-free cells.
+Model columns use the last flight day's close. ASO derives SWE from
+lidar depth and estimated density. F has no archived physical depth.
+
+| 2022 survey | ASO SWE mm | D mm | S mm | F mm | ASO depth m | D / S depth m |
+|---|---:|---:|---:|---:|---:|---:|
+| March 10–11 | 456.91 | 237.03 | 237.03 | 236.88 | 1.192 | 0.693 / 0.693 |
+| April 8–9 | 291.14 | 18.27 | 18.27 | 14.76 | 0.596 | 0.052 / 0.052 |
+| May 14 | 296.30 | 103.45 | 103.45 | 92.39 | 0.583 | 0.327 / 0.327 |
+
+**Timing and density alone cannot explain the April contrast.** From
+April 7 through 9, D had 18.27–30.04 mm. At or above 2,300 m the April 9
+comparison was 45.53 mm D against 468.18 mm ASO. Below 2,100 m D was bare
+against 105.38 mm. Each model fell short in each elevation band at all
+three survey closes. Individual sites vary. H149 exceeded the March
+estimate on just 11 mapped cells, while H195 fell short on 129.
+
+**Keep the opposite storm responses in view.** On the shared hillslope
+mask, NOAA SNODAS estimated a 52.79 mm gain across January 8, 2017 against
+192.11 mm in D. Over April 6–8, 2018 it estimated a 58.40 mm decline
+against 8.53 mm in D. SNODAS snapshots lead the paired model closes by
+two hours and assimilate observations. Using the preceding close reduces
+the January model gain to 58.31 mm. These comparisons cannot measure
+pack drainage or establish a general storage bias.
 
 | Evidence | What survived the comparison |
 |---|---|
@@ -53,9 +92,26 @@ changes in surface stores are directly recoverable for only the archived
 trace windows. See the [first snow contrasts](snow/contrasts.csv),
 [donor audit](soil/audit.csv) and [outlet days](outlet/daily.csv).
 
+### Observation review
+
+- **Use the fixed UTC−8 clock for flood timing.** The [USGS record](observations.md#observations-checked)
+  has two equal January 8, 2017 maxima at 20:15 and 21:15 PST. Keep
+  both when evaluating timing. The April 7, 2018 maximum was at 09:45
+  PDT, or 08:45 on the [storm replay clock](../20261223_blackwood_diagnosis/storm/methods.md).
+- **Keep Blackwood 2 as riparian evidence.** The published location
+  lands on TOPAZ 434, channel 875, with H81 and H82 on either side.
+  The two installed soil probes have no confirmed depths, coordinates
+  or overlap with the target storms. Do not assign them to upland hills.
+- **Check snow storage independently of release.** Regional SNOTEL,
+  aircraft estimates and gridded reanalyses have different measurement
+  support. None directly measures water draining from the pack.
+
 ### Recommended experiments for review
 
-1. **First obtain [independent observations](observations.md).** Compare in-basin open and
+1. **Prioritize the 2022 pre-March deficit.** If authorized after review,
+   separate early rain, retained snowfall and dry depletion against
+   [independent observations](observations.md). Seek the outstanding
+   May 2023 grids for a wet-year check. Compare in-basin open and
    forest sites at the lower and higher elevations. Pair shielded gauge
    catch, wet-hour temperature, humidity and phase with SWE, depth and
    pack drainage. Check the catchment delineation independently. A point
@@ -75,7 +131,9 @@ trace windows. See the [first snow contrasts](snow/contrasts.csv),
 authorizing any further work. [Reproduction instructions](snow/methods.md)
 and the [manual archive check](verify.sh) cover all five analyses. The
 362 fixture checks, original baseline and byte comparisons of all 40
-saved CSVs passed.
+saved CSVs passed. The [spatial follow-up](spatial/README.md#reproduction)
+uses the six Git LFS rasters at `532e5013`. A separate manual replay
+matched all four additional CSVs byte for byte.
 
 ## Opening evidence
 

@@ -10,6 +10,21 @@ sha256sum --quiet -c tests/fixtures/snow.sha256
 .venv/bin/python -B docs/work-packages/20261223_blackwood_snow/baseline.py
 ```
 
+## Airborne snow grids
+
+The [2022 Truckee mosaics](blackwood_snow/aso/) from
+[USBR RISE 72713](https://data.usbr.gov/catalog/6401/item/72713)
+include 50 m depth and SWE in metres for March 10–11, April 8–9 and
+May 14. Git LFS stores these six GeoTIFFs separately from the 362
+opening checks. If only pointers are present, restore the objects from
+a checkout or remote that has them. Verify the hydrated bytes before the
+[spatial comparison](../../docs/work-packages/20261223_blackwood_snow/spatial/README.md).
+
+```sh
+git lfs checkout 'tests/fixtures/blackwood_snow/aso/*.tif'
+sha256sum --quiet -c docs/work-packages/20261223_blackwood_snow/spatial/aso.sha256
+```
+
 ## Blackwood controls
 
 [Seven hills](blackwood_snow/hills.csv) cover 26 OFEs. Locations are centroids
