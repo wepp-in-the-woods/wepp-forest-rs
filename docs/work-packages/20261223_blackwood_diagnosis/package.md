@@ -12,9 +12,10 @@ Keep the archived three-way comparison pinned to its original revisions.
 
 The [S9 routing](mc4/README.md), [storm timing](storm/README.md) and
 [S10 resistance](reynolds/README.md) studies are complete. Retain production
-MC4 and Forest resistance. S11 restored the standard control. Resume S12
-with November–December peaks on the three original routes. Hold snow
-equations fixed and assess sediment after discharge attribution.
+MC4 and Forest resistance. S11 restored the standard control. The
+[three calibrated runs](calibrated/README.md) are complete. The next
+S12 question is why all three deliver so much November–December water
+outside observed flood weeks. Keep snow equations fixed during attribution.
 
 **Decision to make** — Which changes improve flood timing at an acceptable
 cost, and where did the uncalibrated daily fit diverge from 260430?
@@ -28,7 +29,7 @@ Replay state from January 1980. Score every daily mean at USGS 10336660 in
 1982–2025, with separate sensitivity checks for estimates and flagged
 native dates. Keep full histories manual and diagnostic changes in scratch.
 
-For S11–S12 freeze the original `p100_t0` inputs, hourly water balance,
+The original S11 and spring S12 comparison used `p100_t0`, hourly water balance,
 Forest resistance, 600 s routing and n = 0.040. Keep any S9 routing or
 forcing change and S10 resistance treatment out of this comparison.
 Preserve the historical 260430 record, including its [peak warnings](../20261222_s8_blackwood/paired.md#fortran-outlet-peak-warning)
@@ -101,7 +102,16 @@ Both runs cover all 601 hills and outlet 916. See [run checks](spring/runs.csv),
 The [H180 experimental cancellation case](../20261222_s8_blackwood/calibration/enhanced/h180.md)
 remains separate.
 
-## S12 · Explain the uncalibrated fit gap
+## S12 · Discharge attribution
+
+**Calibrated three-way comparison complete.** Use the [current report](calibrated/three.html)
+and [run settings](calibrated/methods.md) for the November–December
+investigation. All three use precipitation ×1.20, rain–snow threshold
+−1.5 °C, Kcb 0.95 and the 10 → 25 anisotropy replacement. Rust at
+`fd748085` includes the hourly correction in both modes. Keep the
+earlier uncalibrated comparisons pinned for historical attribution.
+
+### Original fit gap
 
 **Seasonal attribution complete.** Standard Rust accounts for 94.5% of
 the April–July increase in daily squared error against Fortran. The
@@ -133,13 +143,12 @@ passed the matched controls. Keep Forest findings in its defect ledger.
 
 - Use the [common daily calendar](spring/outlet.csv) to follow up on
   favorable and unfavorable events, including the October 2021 reversal.
-- **Next.** Investigate November–December peaks. In the [matched ratio-25 runs](lateral/availability/calibration.md)
-  seasonal volume bias was +103.65% for Rust and +114.68% for 260430.
-  Separate that volume error from daily and subdaily peak errors. Check
-  the December 2005 and January 1997 floods against the fixed-weather
-  histories at the same routing settings. Compare precipitation timing,
-  opening snow water, rain and melt delivery, soil stocks and recession.
-  Snow is a hypothesis. Keep the snow routines fixed during attribution.
+- **Next.** Trace November–December flow outside the 20 largest observed
+  event windows. Those dates account for 77% of the Fortran seasonal
+  excess and 85% in both Rust modes. The [50-event check](calibrated/season.csv)
+  leaves a majority outside as well. Separate mistimed modeled events
+  and sustained drainage before attributing the excess to any one process.
+  Use the [matched event weeks](calibrated/weeks.csv) for the peak contrast.
 - Trace entering stores and forcing first. Follow surface and lateral
   delivery, groundwater, storage and recession through the hillslope
   passes, channel exchanges and outlet. Match OFE, year and Julian day.

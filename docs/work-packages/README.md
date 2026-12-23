@@ -5,7 +5,7 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Active · S12 | [S9–S12 Blackwood flood performance and discharge attribution](20261223_blackwood_diagnosis/package.md) | Trace November–December peaks across the three original routes with snow physics fixed. Retain Forest resistance after the [S10 study](20261223_blackwood_diagnosis/reynolds/README.md). |
+| Active · S12 | [S9–S12 Blackwood flood performance and discharge attribution](20261223_blackwood_diagnosis/package.md) | Trace November–December excess outside observed flood weeks in the [three calibrated runs](20261223_blackwood_diagnosis/calibrated/README.md). Keep snow equations fixed. |
 | Baseline complete | [S8 Blackwood calibration and flood routing](20261222_s8_blackwood/package.md) | Use the [archived controls](20261222_s8_blackwood/calibration/README.md) for S9–S12. |
 | Implemented | [Work-package viewer and report styling](20261223_pages_viewer/package.md) | Keep report provenance alongside each experiment. |
 | Integrated · Opt-in | [S7 Wave-1 qualification](20261222_s7_wave1/package.md) | Use the [S8 integration findings](20261222_s8_blackwood/calibration/design.md) when qualifying later changes. |
