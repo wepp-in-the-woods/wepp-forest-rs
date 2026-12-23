@@ -1,0 +1,9 @@
+# Keep the original whitespace and line endings of archived inputs.
+snotel_observed/** -text -whitespace
+snowfreeze_observed/** -text -whitespace
+cancov_forest/** -text -whitespace
+precip_phase_observed/** -text -whitespace
+blackwood_snow/runs/** -text -whitespace
+blackwood_snow/*.csv -text
+blackwood_snow/*/*.csv -text
+blackwood_snow/original-weather/** -text -whitespace

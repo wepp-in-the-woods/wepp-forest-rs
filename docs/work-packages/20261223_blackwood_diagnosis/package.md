@@ -5,7 +5,7 @@ to compare observed and simulated streamflow. The [November–December report](d
 shows how 194 shallow hills supply much of the lateral flow.
 The [conductivity comparison](drainage/conductivity/README.md)
 separates the vertical and lateral effects of the 200 mm soil step.
-Snow equations remain fixed.
+Snow equations remain fixed. Continue with the [S13 snow investigation](../20261223_blackwood_snow/package.md).
 
 ## Interactive studies
 
@@ -194,10 +194,10 @@ passed the matched controls. Keep Forest findings in its defect ledger.
   on winter excess. Reducing lateral conductivity improved daily NSE
   but worsened KGE and flood volumes. The [surface-referenced curve](drainage/conductivity/curve.md)
   remains a two-hill experiment.
-- **Next.** Review the prior openWEPP snow work alongside the
-  November–December excess and April–July deficit. Leave the scope
-  of any snow experiment open. The conductivity tests do not establish
-  that snow explains either discrepancy.
+- **Next.** Use the [openWEPP review and S13 controls](../20261223_blackwood_snow/package.md)
+  to distinguish accumulation, depletion and liquid release from soil
+  response. The conductivity tests do not establish that snow explains
+  either seasonal discrepancy.
 - Trace entering stores and forcing first. Follow surface and lateral
   delivery, groundwater, storage and recession through the hillslope
   passes, channel exchanges and outlet. Match OFE, year and Julian day.
@@ -233,8 +233,8 @@ recalibration.
 
 ## Deferred work
 
-Revisit snow only after reviewing the discharge findings and the earlier
-openWEPP snow work. Leave the scope undecided. Retain the [channel
+Keep [precipitation adjustment](../20261223_blackwood_snow/package.md#s15-precipitation-adjustment)
+after fixed-input diagnosis. Retain the [channel
 storage and release question](../20261222_s8_blackwood/calibration/README.md#sediment-after-discharge-selection)
 and the South Fork Bull Run and Cedar observation inventories for later
 work. Keep [new sediment processes](../../backlog/20261222-sediment-recovery.md)
