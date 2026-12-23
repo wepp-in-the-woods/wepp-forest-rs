@@ -1,0 +1,121 @@
+<main>
+<h1>Can changing the storm clock improve flood predictions?</h1>
+<p>Blackwood Creek · 601 hills · 2,335 OFEs · 315 reaches · Hourly soil correction · Manning’s n = 0.040</p>
+<small>December 23, 2026 · Rust 41cb7ccf · Experimental storm schedules and routing · Calibrated R25, five floods in 1997–2021</small>
+<section>
+<div class="row">
+<h2 id="quantity">Outlet discharge · m³/s</h2>
+<label>First day <select id="event"></select></label>
+<label>Left <select id="left"></select></label>
+<label>Right <select id="right"></select></label>
+<label><input type="checkbox" id="supply"> Show channel inflow</label>
+</div>
+<p id="sub"></p>
+<div class="key" id="legend"></div>
+<div class="read" id="read" aria-live="polite"></div>
+<div class="grid">
+<div><h2 id="titleA"></h2><svg id="graphA" role="img" tabindex="0" aria-label="First routing selection. Use arrow keys for half-hour values."></svg></div>
+<div><h2 id="titleB"></h2><svg id="graphB" role="img" tabindex="0" aria-label="Second routing selection. Use arrow keys for half-hour values."></svg></div>
+</div>
+<small>All values are half-hour means. The shaded intervals mark the second day. Hover or use arrow keys to inspect both panels. The gauge shows USGS 10336660 at the outlet. Inflow sums all external hillslope contributions before channel exchange and routing.</small>
+</section>
+<section>
+<h2>Flood timing and volume</h2>
+<div class="scroll"><table>
+<thead><tr><th>Routing</th><th>Schedule</th><th>Day peak · m³/s</th><th>Starts</th><th>Day mean</th><th>Duration · h</th><th>Midnight</th><th>48 h RMSE</th><th>48 h peak</th><th>Starts</th><th>Week · Mm³</th><th>Week bias</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<p>Day peaks and times refer to the largest half-hour mean on the first day. Duration divides the integrated half-hour volume for day one by this peak. Midnight is the following 00:00–00:30 mean. The 48 h peak and RMSE use all 96 half hours. D2 marks a peak on the second day. All flow rates and RMSE are in m³/s. The week starts three days before the selected date.</p>
+<small id="quality"></small>
+</section>
+<section>
+<h2>How consistent is the improvement across floods?</h2>
+<p>48 h RMSE in m³/s. Lower values indicate closer agreement with the gauge. Each storm contributes 96 half hours to the pooled error.</p>
+<div class="scroll"><table>
+<thead><tr><th>Flood</th><th colspan="3" id="overA"></th><th colspan="3" id="overB"></th></tr>
+<tr><th>First day</th><th>Generated</th><th>Uniform</th><th>Station</th><th>Generated</th><th>Uniform</th><th>Station</th></tr></thead>
+<tbody id="overview"></tbody></table></div>
+<p id="influence"></p>
+</section>
+<section>
+<h2>Where the water goes during the first 48 hours · million m³</h2>
+<div class="scroll"><table><thead><tr><th>Schedule</th><th>Precipitation</th><th>Day 1 liquid</th><th>48 h liquid</th><th>Soil entry</th><th>Reinfiltration</th><th>Surface export</th><th>Lateral + tile</th><th>Closing soil</th><th>Closing SWE</th></tr></thead>
+<tbody id="budget"></tbody></table></div>
+<p>Reinfiltration is part of soil entry. Liquid supply includes snowpack release. Surface and lateral exports are measured at hillslope outlets. Closing stores include antecedent water.</p>
+<h2>Six-hour shares of each day’s precipitation</h2>
+<div class="scroll"><table><thead><tr><th id="station"></th><th>Delivered mm</th><th>00–06</th><th>06–12</th><th>12–18</th><th>18–24</th></tr></thead><tbody id="parts"></tbody></table></div>
+<p>Only the timing comes from the station. The uniform test assigns 25% to each block. Both schedules redistribute each OFE’s original received depth, preserving carry across midnight. A dry day stays dry.</p>
+</section>
+<p>Manual event sensitivity · UTC−8 throughout · R25 distributed · Precipitation ×1.20 · Rain–snow threshold −1.5 °C · Kcb 0.95 · Anisotropy 10 → 25 · Fixed snow physics and requested channel exchange · Water-only routing</p>
+</main>
+<script>
+const events=/*DATA*/, $=id=>document.getElementById(id);
+const router={route600:'Production · 600 s',volume60:'Volume · 60 s',route60:'Endpoint · 60 s',volume600:'Volume · 600 s'};
+const names=['Generated','Uniform','Station'], colors=['#4058b5','#a9510a','#00745d','#272939'];
+const fmt=(x,n=2)=>x.toFixed(n), time=m=>[Math.floor(m/60)%24,m%60].map(n=>String(n).padStart(2,'0')).join(':');
+const cells=items=>'<tr>'+items.map(a=>'<td>'+a+'</td>').join('')+'</tr>';
+let pos=24,cur, panels=[];
+function inspect(){
+ const q=cur.obs.q[pos];
+ $('read').innerHTML='<b>Day '+(pos<48?1:2)+' · '+time(30*pos)+'</b> '+panels.map((p,j)=>'<b>'+(j?'Right':'Left')+'</b> '+p.data.slice(0,3).map((v,k)=>'<strong style="color:'+colors[k]+'">'+fmt(v[pos])+'</strong>').join(' / ')).join(' &nbsp; ')+' &nbsp; Gauge '+fmt(q);
+ for (const p of panels){
+  const el=p.svg.querySelector('.cursor');
+  for (const a of ['x1','x2']) el.setAttribute(a,p.x(pos+0.5));
+ }
+}
+function chart(panel,hi){
+ const {svg,data}=panel,w=svg.clientWidth,l=42,r=w-20,b=265;
+ const p=10**Math.floor(Math.log10(hi/5)),step=[1,2,2.5,5,10].find(n=>n*p>=hi/5)*p;
+ const x=i=>l+(r-l)*i/96,y=v=>b-250*v/(5*step);panel.x=x;
+ let h='<rect x="'+x(48)+'" y="15" height="250" width="'+(r-x(48))+'" fill="#f0f5f6"/>';
+ for(let i=0;i<=5;i++){
+  let v=i*step;
+  h+='<path stroke="#d7e4e6" d="M'+l+' '+y(v)+'H'+r+'"/><text x="37" y="'+(y(v)+4)+'" text-anchor="end">'+Number(v.toPrecision(4))+'</text>';
+ }
+ for(let i=0;i<=96;i+=w<480?24:12)h+='<text y="286" text-anchor="middle" x="'+x(i)+'">'+i/2+' h</text>';
+ data.forEach((q,k)=>{
+  h+='<path stroke="'+colors[k]+'" stroke-width="'+(k===3?1.8:2.4)+'" fill="none" d="'+q.map((v,i)=>(i?'L':'M')+x(i+.5)+' '+y(v)).join(' ')+'"/>';
+  if(k===3)q.forEach((v,i)=>h+='<circle fill="'+colors[k]+'" cx="'+x(i+.5)+'" cy="'+y(v)+'" r="1.95"/>');
+ });
+ svg.innerHTML='<g font-size="12" fill="#49636b">'+h+'</g><line class="cursor" y1="15" y2="'+b+'" stroke="#718b90"/>';
+ svg.onpointermove=e=>{pos=Math.max(0,Math.min(95,Math.floor((e.clientX-svg.getBoundingClientRect().left-l)*96/(r-l))));inspect();};
+ svg.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();pos=Math.max(0,Math.min(95,pos+(e.key==='ArrowRight'?1:-1)));inspect();}};
+}
+function draw(){
+ cur=events[$('event').value];
+ const modes=['generated','uniform','station'], selected=[$('left').value,$('right').value];
+ const source=$('supply').checked;
+ $('quantity').textContent=(source?'Channel inflow':'Outlet discharge')+' · m³/s';
+ const keys=selected.flatMap(r=>modes.map(m=>m+'-'+r));
+ const all=Object.values(events);
+ const squared=(e,k)=>e.lines[k].rmse48_halfhour**2;
+ const pooled=(list,k)=>Math.sqrt(list.reduce((a,e)=>a+squared(e,k),0)/list.length);
+ $('overA').textContent=router[selected[0]];
+ $('overB').textContent=router[selected[1]];
+ $('overview').innerHTML=all.map(e=>cells([e.day,...keys.map(k=>fmt(e.lines[k].rmse48_halfhour))])).join('')+cells(['Pooled',...keys.map(k=>fmt(pooled(all,k)))]);
+ const rest=all.filter(e=>e!==events.dec05);
+ $('influence').textContent='Excluding December 2005, pooled RMSE changes from generated to station timing as follows. '+[0,3].map(i=>router[selected[i]]+' from '+fmt(pooled(rest,keys[i]))+' to '+fmt(pooled(rest,keys[i+2]))+' m³/s.').join(' ');
+ $('sub').textContent='Same daily precipitation in all branches. The station schedule follows '+cur.station+' in four six-hour blocks per day. '+(source?'Both routers see the same incoming water. The gauge remains at the outlet.':'');
+ $('legend').innerHTML=[...names,'USGS'].map((v,k)=>'<span style="color:'+colors[k]+'">'+(k===3?'● ':'━ ')+v+'</span>').join('');
+ panels=selected.map((r,i)=>{
+  const key=i?'B':'A', rows=modes.map(m=>cur.lines[m+'-'+r]);
+  $('title'+key).textContent=source?'External hillslope inflow':router[r];
+  return {svg:$('graph'+key),rows,data:[...rows.map(s=>source?s.hills:s.q),cur.obs.q]};
+ });
+ const hi=Math.max(...panels.flatMap(p=>p.data.flat()));
+ for(const p of panels)chart(p,hi);
+ inspect();
+ const row=(method,name,s)=>cells([method,name,fmt(s.peak30),time(s.peak30_start_min),fmt(s.mean_day),fmt(s.equivalent30_h),fmt(s.first_half_hour_day2),s.schedule?fmt(s.rmse48_halfhour):'—',fmt(s.peak48h),'D'+(s.peak48h_start_min>=1440?2:1)+' '+time(s.peak48h_start_min),fmt(s.volume_m3/1e6,3),s.schedule?fmt(s.week_bias_pct,1)+'%':'—']);
+ $('rows').innerHTML=row('USGS','Gauge',cur.obs)+panels.map((p,j)=>p.rows.map((s,i)=>row(router[selected[j]],names[i],s)).join('')).join('');
+ $('quality').textContent='The week contains '+cur.obs.estimated_days+' estimated USGS daily mean'+(cur.obs.estimated_days===1?'':'s')+'. Gauge volumes use daily means. The first two days have complete quarter-hour coverage.'+(cur===events.jan17?' 157 readings are marked revised.':'');
+ const parts=panels[0].rows.map(s=>s.source);
+ $('budget').innerHTML=parts.map((s,i)=>cells([names[i],...['precip_m3','day1_liquid_m3','liquid_m3','entered_m3','reinfiltration_m3','surface_m3','lateral_tile_m3','soil_close_m3','swe_close_m3'].map(k=>fmt(s[k]/1e6,4))])).join('');
+ $('station').textContent=cur.station;
+ $('parts').innerHTML=cur.fractions.map((f,i)=>cells(['Day '+(i+1),fmt(parts[0]['day'+(i+1)+'_mm']),...f.map(x=>fmt(100*x,1)+'%')])).join('');
+}
+for(const [k,e] of Object.entries(events))$('event').add(new Option(e.day,k));
+for(const id of ['left','right'])for(const [k,label] of Object.entries(router))$(id).add(new Option(label,k));
+$('right').value='volume60';
+for(const e of document.querySelectorAll('select,input')) e.onchange=draw;
+window.onresize=draw;
+draw();
+</script></body></html>

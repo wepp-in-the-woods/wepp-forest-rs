@@ -1,0 +1,64 @@
+<main>
+<h1>Two discharges at the same flow depth</h1>
+<p>H1 · OFE 2 · January 1, 1997 geometry · 20 mm/h test intensity · 10% roughness concentration · Experimental Enhanced WEPP resistance</p>
+<small>December 23, 2026 · Rust 6fd8b4e6 · Experimental openWEPP ce22bcd2 resistance · H1 OFE 2, January 1, 1997</small>
+<section>
+<div class="row">
+<label for="depth">Mobile depth &nbsp; <output id="value" for="depth"></output></label>
+<input type="range" id="depth" min="0" max="200" value="100" step="1">
+<button data-index="38">4.38 mm</button><button data-index="100">5 mm</button><button data-index="146">5.46 mm</button>
+</div>
+<p id="status" aria-live="polite"></p>
+<div class="pair">
+<div><h2>Unit discharge · L/s per metre</h2><svg id="q" role="img" aria-label="Two discharge curves separate inside the shaded depth interval."></svg></div>
+<div><h2>Local wave celerity · m/s</h2><svg id="c" role="img" aria-label="Wave celerity differs between the rising and falling depth sweeps."></svg></div>
+</div>
+<div class="key"><span style="color:#4058b5">━ Rising depth</span><span style="color:#a34b0f">┅ Falling depth</span><span>Shading marks two admissible solutions</span></div>
+<div class="scroll"><table><thead><tr><th>Previous step</th><th>Discharge · L/s per m</th><th>Reynolds number</th><th>Total friction</th><th>Celerity · m/s</th></tr></thead><tbody id="values"></tbody></table></div>
+<p>Move the slider, use the arrow keys or select a depth on either chart. Each sweep starts in a region with one solution. At each 0.01 mm increment the solver starts from its previous answer. Curves break where a sweep changes regime. These paths show the numerical response to prescribed depths.</p>
+</section>
+<section>
+<h2>Why the answers separate</h2>
+<p>At 5 mm, two adjacent starting discharges straddle Re = 1,000 in binary64 arithmetic. The skin friction factor falls from 0.525 to 0.142. Both resulting discharges satisfy the equilibrium equation. Each has its own local wave speed.</p>
+<p>Independent root searches place the overlap between 4.38018 and 5.45699 mm. Picking either branch throughout the overlap forces a discharge jump at one edge. A smaller time step cannot supply the missing physical rule.</p>
+<h2>H195 has a different failure</h2>
+<p>At 0.0001076 mm depth the recorded starting discharge exceeds the only root by about 14 million times. Eight limited Newton steps cannot reach it. Starting from the kernel’s own estimate recovers the unique answer.</p>
+<small>Fixed-depth diagnostics using openWEPP ce22bcd2 and the S8 Blackwood inputs. Production retains WEPP Forest resistance.</small>
+</section>
+</main>
+<script>
+const sweep=/*SWEEP*/, limits=/*LIMITS*/, el=id=>document.getElementById(id), colors=['#4058b5','#a34b0f'];
+function chart(id,offset,scale,lo,step,index){
+ const svg=el(id),w=svg.clientWidth,x=i=>44+(w-60)*i/200,y=v=>241-(v-lo)*220/(4*step);
+ const [a,b]=limits.map(h=>x((h-4)*100));
+ let html='<rect x="'+a+'" width="'+(b-a)+'" y="21" height="220" fill="#e2f3f0"/>';
+ for(let i=0;i<5;i++){
+  const v=lo+step*i;
+  html+='<path stroke="#cbdde2" d="M44 '+y(v)+'H'+x(200)+'"/><text text-anchor="end" x="38" y="'+(y(v)+4)+'">'+v.toFixed(2)+'</text>';
+  html+='<text x="'+x(i*50)+'" y="259" text-anchor="middle">'+(4+i/2).toFixed(1)+'</text>';
+ }
+ html+='<text x="'+x(100)+'" y="279" text-anchor="middle">Mobile depth · mm</text>';
+ html+='<path stroke="#587480" d="M'+x(index)+' 21V241"/>';
+ for(const k of [0,1]){
+  const j=offset+2*k;
+  const path=sweep.map((v,i)=>{
+   const start=i===0||(sweep[i-1][1+2*k]>0.00114)!==(v[1+2*k]>0.00114);
+   return (start?'M':'L')+x(i)+' '+y(v[j]*scale);
+  }).join(' ');
+  html+='<path fill="none" stroke="'+colors[k]+'" stroke-width="2.6" stroke-dasharray="'+(k?'6 4':'none')+'" d="'+path+'"/>';
+  html+='<circle cx="'+x(index)+'" cy="'+y(sweep[index][j]*scale)+'" r="'+(k?3:5)+'" fill="'+colors[k]+'"/>';
+ }
+ svg.innerHTML='<g fill="#49636b" font-size="12">'+html+'</g>';
+ svg.onclick=e=>{el('depth').value=Math.round((e.clientX-svg.getBoundingClientRect().left-44)*200/(w-60));draw()};
+}
+function draw(){
+ const i=Number(el('depth').value),v=sweep[i],h=v[0]/1000;
+ el('value').textContent=v[0].toFixed(2)+' mm';
+ el('status').textContent=v[0]>limits[0]&&v[0]<limits[1]?'Two roots. The falling sweep delivers '+((v[3]/v[1]-1)*100).toFixed(1)+'% more water per second.':'One root. Both sweeps give the same discharge.';
+ chart('q',1,1000,0.4,0.4,i);chart('c',2,1,0.32,0.04,i);
+ el('values').innerHTML=[1,3].map(j=>'<tr>'+[j===1?'Shallower':'Deeper',(v[j]*1000).toFixed(6),(v[j]/1.14e-6).toFixed(2),(8*9.81*0.09378848224878311*h**3/v[j]**2).toFixed(6),v[j+1].toFixed(6)].map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('');
+}
+el('depth').oninput=draw;
+for(const b of document.querySelectorAll('button'))b.onclick=()=>{el('depth').value=b.dataset.index;draw()};
+window.onresize=draw;draw();
+</script></body></html>

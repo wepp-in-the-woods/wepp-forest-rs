@@ -1,0 +1,147 @@
+<main>
+<style>
+#summary{border-left:3px solid #00745d;background:#e6f3ef;padding:10px 14px}
+#curve{height:300px} .key{flex-wrap:wrap} h2{margin-bottom:8px}
+@media(max-width:720px){#curve{height:220px}nav{gap:6px}.key{gap:9px}h1{font-size:22px}select{max-width:100%}}
+</style>
+<div class="row"><h1>Blackwood Creek · Three calibrated models</h1><button id="download">Download selected days</button></div>
+<p>USGS 10336660 · 601 hillslopes · 315 channels · 1982–2025 · Precipitation ×1.20 · Rain–snow threshold −1.5 °C · Kcb 0.95 · Anisotropy 10 → 25</p>
+<p>Study of December 23, 2026 · Fortran 260430 (dac3c950) · Rust standard and distributed (fd748085)
+<span id="links" hidden> · <a href="../package.md">Blackwood work package</a> · <a href="methods.md">Methods</a> · <a href="scores.csv">Scores</a></span></p>
+<p id="summary"></p>
+<section>
+<div class="row"><h2>Fit to the gauge</h2>
+<label>Scoring period <select id="period"><option value="daily">Daily · full record</option><option value="monthly">Monthly means</option><option value="Apr-Jul">April–July · daily</option><option value="Nov-Dec">November–December · daily</option><option value="November">November · daily</option><option value="December">December · daily</option><option value="without-Oct2021">Daily · omit October 2021</option><option value="unflagged">Daily · omit flagged peak days</option><option value="no-estimates">Daily · omit USGS estimates</option><option value="without-Dec31-2005">Daily · omit December 31, 2005</option></select></label></div>
+<div class="scroll"><table><thead><tr><th>Model</th><th>NSE</th><th>KGE</th><th>Mean</th><th>Bias</th><th>Correlation</th><th>SD ratio</th><th>RMSE</th><th>n</th></tr></thead><tbody id="scores"></tbody></table></div>
+<small>Mean and RMSE in m³/s. Original KGE uses correlation, standard deviation ratio and mean ratio. The first two years initialize each simulation. All observed days enter the main score, with no holdout. Flag exclusions drop the same dates for every series.</small>
+</section>
+<section>
+<h2>Daily mean discharge · m³/s</h2>
+<nav aria-label="Compare flows">
+<button data-series="all">All models</button><button data-series="port">260430 and standard</button><button data-series="rust">Both Rust modes</button><button data-series="pair">260430 and distributed</button>
+</nav>
+<nav aria-label="Date selection">
+<label>Year <select id="year"><option value="all">All years</option></select></label>
+<label>Months <select id="months"><option value="1,12">Full year</option><option value="4,7">April–July</option><option value="11,12">November–December</option><option value="1,1">January</option><option value="2,2">February</option><option value="3,3">March</option><option value="4,4">April</option><option value="5,5">May</option><option value="6,6">June</option><option value="7,7">July</option><option value="8,8">August</option><option value="9,9">September</option><option value="10,10">October</option><option value="11,11">November</option><option value="12,12">December</option></select></label>
+<button data-day="1995-12-12">Dec 12, 1995</button><button data-day="1997-01-01">Jan 1, 1997</button><button data-day="2005-05-19">May 19, 2005</button><button data-day="2005-12-31">Dec 31, 2005</button><button data-day="2016-12-10">Dec 10, 2016</button><button data-day="2017-01-08">Jan 8, 2017</button><button data-day="2018-04-07">Apr 7, 2018</button><button data-day="2021-10-24">Oct 24, 2021</button><button data-day="2022-12-31">Dec 31, 2022</button><button id="reset">Full record</button>
+</nav>
+<div class="key" id="legend"></div>
+<div class="read" id="read" aria-live="polite"></div>
+<svg id="curve" tabindex="0" role="img" aria-label="Observed and modeled discharge. Inspect values with arrow keys."></svg>
+<small>Multi-year curves average each calendar date and omit February 29. Scores above are independent of the chart selection. Downloads contain all four daily series and flags for the selected dates including leap days. Values come from daily outlet volumes divided by 86,400 seconds.</small>
+</section>
+<section>
+<div class="row"><h2>Floods and sediment</h2><label>Largest 20 floods <select id="pool"><option value="all">All months</option><option value="Apr-Jul">April–July</option><option value="Nov-Dec">November–December</option></select></label></div>
+<div class="scroll"><table><thead><tr><th>Model</th><th>Peak daily bias</th><th>Seven-day bias</th><th>Export, t</th><th>Load bias</th><th>Windows within ±50%</th></tr></thead><tbody id="floods"></tbody></table></div>
+<small>Events are ranked by observed daily mean at least a week apart. Compare the maximum daily mean within ±1 day and centered seven-day volume. Sediment uses January 1982 through September 29, 1992 for all selections. Outlet export and suspended load differ in scope.</small>
+</section>
+<section>
+<div class="row"><h2>Water delivered by the hillslopes</h2>
+<label>Window <select id="source"><option value="Nov-Dec">November–December</option><option value="Apr-Jul">April–July</option><option value="year">Calendar year</option></select></label></div>
+<div class="scroll"><table><thead><tr><th>Model</th><th>Opening SWE</th><th>Precip.</th><th>Liquid</th><th>Closing SWE</th><th>Soil change</th><th>Surface</th><th>Lateral</th><th>Baseflow</th><th>Delivery</th></tr></thead><tbody id="balance"></tbody></table></div>
+<p id="window"></p>
+<small>Millimetres over 26.579 km² of hillslopes. SWE is snow water equivalent. Liquid is reported rain plus melt. Delivery sums surface, lateral, tile and baseflow at the hillslope outlets before channel routing. Storage includes water from earlier days.</small>
+</section>
+<section>
+<div class="row"><h2>Where does the November–December excess occur?</h2>
+<label>Largest observed events <select id="limit"><option>20</option><option>50</option></select></label></div>
+<p id="split"></p>
+<div class="scroll"><table><thead><tr><th>Model</th><th>Days</th><th>Observed · Mm³</th><th>Modeled · Mm³</th><th>Excess · Mm³</th><th>Share of excess</th><th>Days above gauge</th><th>Lateral / delivery</th></tr></thead><tbody id="rest"></tbody></table></div>
+<small>Use only November and December days inside or outside the selected seven-day windows. Volumes are summed over the 44 years. Share of excess divides the group’s net volume error by the full seasonal net error. The last column is the fraction of hillslope delivery from lateral flow before routing. It does not measure the cause of the error.</small>
+</section>
+<section>
+<h2>What differs between runs</h2>
+<p>Fortran 260430 retains its historical calculations. Both Rust modes use the same executable, with the winter arrival and hourly percolation corrections. Standard uses the original Rust hillslope solver. Distributed enables transient surface routing and its associated coupling. All three runs use Forest surface resistance, corrected channel widths, Manning’s n = 0.040 and 600 s channel routing.</p>
+<p>Each run starts in January 1980. The comparison uses one shared calibration. No parameters were refit. Air temperature is unchanged. Soils originally at anisotropy 1 retain that value.</p>
+</section>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),data=/*daily*/,scores=/*scores*/,floods=/*floods*/,sed=/*sediment*/;
+const water=/*water*/, weeks=/*weeks*/, season=/*season*/;
+const labels={obs:'USGS',F:'Fortran 260430',S:'Rust standard',D:'Rust distributed'};
+const color={obs:'#142e39',F:'#3653aa',S:'#a34b0f',D:'#00745d'};
+const dash={F:'9 3',S:'4 3',D:'10 3 2 3'};
+if(location.protocol.startsWith('http'))$('links').hidden=false;
+/*HELPERS*/
+const names=['F','S','D'];
+const series={port:['obs','F','S'],rust:['obs','D','S'],pair:['obs','F','D'],all:['obs','F','D','S']};
+let group='all';
+const metric=(k,period='daily')=>scores.find(v=>v.model===k&&v.period===period);
+const signed=v=>(v>0?'+':'')+fmt(v,4);
+const f=metric('F'),s=metric('S'),d=metric('D');
+$('summary').textContent='Daily NSE changes by '+signed(s.nse-f.nse)+' from Fortran to standard Rust and by '+signed(d.nse-s.nse)+' from standard to distributed Rust. The corresponding KGE changes are '+signed(s.kge-f.kge)+' and '+signed(d.kge-s.kge)+'.';
+for (const day of new Set(weeks.map(v=>v.date)))$('source').add(new Option('Week centered on '+day,day));
+function balance(){
+ const mode=$('source').value, event=mode.includes('-')&&mode.length===10;
+ const rows=event?weeks.filter(w=>w.date===mode):water.filter(w=>w.period===mode);
+ $('balance').innerHTML=rows.map(r=>tr([badge(r.model),...[r.opening_swe,r.precip,r.liquid,r.closing_swe,r.closing_soil-r.opening_soil,r.surface,r.lateral,r.base,r.delivery].map(x=>fmt(x,2))])).join('');
+ $('window').textContent=event?'Seven-day outlet volume in million m³. USGS '+fmt(rows[0].obs_7d_m3/1e6)+' · '+rows.map(r=>labels[r.model]+' '+fmt(r.sim_7d_m3/1e6)).join(' · '):'Average of 44 periods, with stocks taken at the start and close of each period.';
+}
+$('source').onchange=balance;balance();
+function partition(){
+ const n=+$('limit').value, rows=season.filter(s=>s.n===n);
+ $('rest').innerHTML=rows.map(r=>tr([badge(r.model),r.group+' · '+r.days,...[r.obs_m3,r.sim_m3,r.excess_m3].map(v=>fmt(v/1e6,2)),fmt(r.net_excess_share_pct,1)+'%',r.over_days,fmt(100*r.lateral_mm/r.delivery_mm,1)+'%'])).join('');
+ const outside=rows.filter(r=>r.group==='outside');
+ $('split').textContent='Share of seasonal excess outside the '+n+' largest observed event windows. '+outside.map(r=>labels[r.model]+' '+fmt(r.net_excess_share_pct,1)+'%').join(' · ');
+}
+$('limit').onchange=partition;partition();
+function score(){
+ $('scores').innerHTML=names.map(k=>{
+  const r=metric(k,$('period').value);
+  return tr([badge(k),fmt(r.nse,4),fmt(r.kge,4),fmt(r.mean_m3_s),fmt(r.bias_pct,2)+'%',fmt(r.r),fmt(r.sd_ratio),fmt(r.rmse_m3_s),r.n.toLocaleString('en-US')])
+ }).join('')
+}
+function events(){
+ $('floods').innerHTML=names.map(k=>{
+  const f=floods.find(v=>v.model===k&&v.n===20&&v.pool===$('pool').value),s=sed.find(v=>v.model===k);
+  return tr([badge(k),fmt(f.peak_daily_bias_pct,1)+'%',fmt(f.seven_day_bias_pct,1)+'%',fmt(s.sim_t,1),fmt(s.load_bias_pct,1)+'%',s.hit+' / 36'])
+ }).join('')
+}
+function draw(){
+ const y=$('year').value,[lo,hi]=$('months').value.split(',').map(Number),keys=series[group];
+ document.querySelectorAll('[data-series]').forEach(b=>{b.classList.toggle('on',group===b.dataset.series);b.setAttribute('aria-pressed',group===b.dataset.series)});
+ selected=list.filter(i=>{const d=data.date[i],m=+d.slice(5,7);return (y==='all'||d.startsWith(y))&&m>=lo&&m<=hi});
+ const bins=new Map();
+ for(const i of selected){
+  const day=data.date[i].slice(5);
+  if(y==='all'&&day==='02-29')continue;
+  if(!bins.has(day))bins.set(day,[]);
+  bins.get(day).push(i)
+ }
+ const days=Array.from(bins.keys()), ticks=[];
+ const curves=Object.fromEntries(keys.map(k=>[k,days.map(d=>avg(bins.get(d).map(i=>data[k][i])))]));
+ days.forEach((d,i)=>{
+  if(lo===hi){if([0,7,14,21,28].includes(i))ticks.push([i,String(i+1)])}
+  else if(d.endsWith('-01')&&($('curve').clientWidth>560||hi-lo<5||+d.slice(0,2)%3===1))ticks.push([i,'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[+d.slice(0,2)-1]])
+ });
+ $('legend').innerHTML=keys.map(k=>badge(k,(dash[k]?'┅ ':'━ ')+labels[k])).join('');
+ graph('curve',curves,ticks,(i,g)=>{
+  if(i<0)i=days.indexOf(focus);
+  mark('curve',g,i);
+  if(i<0){$('read').textContent='Point at a date or use the arrow keys.';return}
+  const pos=bins.get(days[i])[0];
+  let when=y==='all'?days[i]:data.date[pos];
+  if(y!=='all'){
+   if(data.estimated[pos])when+=' · estimated';
+   for(const k of keys.slice(1))if(data[k+'_flag'][pos])when+=' · '+labels[k]+' peak flagged'
+  }
+  values('read',when,curves,i);return i
+ },lo===hi)
+}
+for(let y=1982;y<=2025;y++)$('year').add(new Option(y,y));
+document.querySelectorAll('[data-series]').forEach(b=>b.onclick=()=>{group=b.dataset.series;draw()});
+document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{
+ const d=b.dataset.day,m=+d.slice(5,7);
+ $('year').value=d.slice(0,4);$('months').value=m+','+m;focus=d.slice(5);draw();
+ if(weeks.some(w=>w.date===d)){$('source').value=d;balance()}
+});
+$('year').onchange=$('months').onchange=()=>{focus='';draw()};
+$('reset').onclick=()=>{$('year').value='all';$('months').value='1,12';focus='';$('source').value='Nov-Dec';balance();draw()};
+$('period').onchange=score;$('pool').onchange=events;
+$('download').onclick=()=>{
+ const cols=Object.keys(data),rows=[cols.join(','),...selected.map(i=>cols.map(k=>data[k][i]).join(','))];
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')+'\n'],{type:'text/csv'}));a.download='blackwood-three.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+window.addEventListener('resize',draw);score();events();draw()
+</script></body></html>

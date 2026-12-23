@@ -1,0 +1,98 @@
+<main>
+<style>
+.summary{background:#e4f3ef;border-left:4px solid #00745d;padding:10px 14px;margin:12px 0}
+.panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+#keys{margin:10px 0}#jump{justify-content:flex-start;margin:10px 0}#keys label{display:flex;align-items:center;gap:3px;cursor:pointer}#keys input{accent-color:#00745d}.key span{white-space:nowrap}.key svg,td svg{display:inline-block;width:27px;height:9px;margin-right:5px;cursor:default}
+#active{margin:10px 0 5px}#date{max-width:100%;font:inherit;padding:5px}
+@media(max-width:850px){.panes{grid-template-columns:minmax(0,1fr)}svg{height:170px}.row{gap:8px}}
+</style>
+<div class="row"><h1>Blackwood Creek · Conductivity at 200 mm</h1><button id="download">Download daily CSV</button></div>
+<p>December 23, 2026 study · Distributed Rust fd748085 · 601 hillslopes · 315 channels · USGS 10336660 · 1982–2025</p>
+<small>Precipitation ×1.20 · Rain–snow threshold −1.5 °C · Kcb 0.95 · Reference anisotropy 10 → 25
+<span id="links" hidden> · <a href="../../package.md">S12</a> · <a href="README.md">Methods and results</a> · <a href="../drainage.html">Winter lateral flow</a></span></small>
+<div class="summary">The surface inputs stay fixed. Each test lowers vertical conductivity, lateral conductivity or both below 200 mm on 180 shallow hills and one deeper comparison hill, H572. All other hills retain their original passes. The three trials are diagnostic.</div>
+<section>
+<div class="row"><h2>Daily flow</h2><label>Inspect <input type="date" id="date" min="1982-01-01" max="2025-12-31" value="2002-11-08"></label>
+<label>Window <select id="span"><option value="31">31 days</option><option value="91">91 days</option><option value="365">365 days</option></select></label>
+<label>Hillslope flow <select id="field"><option value="lateral">Lateral</option><option value="surface">Surface</option><option value="delivery">Total</option></select></label></div>
+<div class="row" id="jump"><button data-day="2002-11-08">Nov 2002</button><button data-day="1997-01-01">Jan 1997</button><button data-day="2005-12-31">Dec 2005</button><button data-day="2021-10-25">Oct 2021</button><button id="largest">Largest outlet change</button></div>
+<div class="key" id="keys"></div>
+<div class="panes">
+<div><h2>Watershed outlet · m³/s</h2><svg id="outlet" tabindex="0" aria-label="Daily outlet discharge. Use left and right arrows to inspect dates."></svg></div>
+<div><h2 id="component"></h2><svg id="source" tabindex="0" aria-label="Flow from the shallow hills. Use left and right arrows to inspect dates."></svg></div>
+</div>
+<small>The shallow hills plot sums 180 hills before routing. Toggle overlapping lines above. Each plot rescales to its visible lines. Point or use arrow keys on either plot to read the same date.</small>
+<h2 id="active" aria-live="polite"></h2>
+<div class="scroll"><table><thead><tr><th>Case</th><th>Outlet</th><th>Shallow lateral</th><th>Shallow surface</th><th>Shallow total</th></tr></thead><tbody id="detail"></tbody></table></div>
+</section>
+<section>
+<div class="row"><h2>Outlet performance</h2><label>Scored dates <select id="period"><option value="daily">Full record</option><option>Apr-Jul</option><option>Nov-Dec</option><option value="outside">Nov–Dec outside flood weeks</option><option value="peak">Nov–Dec in flood weeks</option></select></label></div>
+<div class="scroll"><table><thead><tr><th>Case</th><th>NSE</th><th>KGE</th><th>Bias</th><th>Excess · million m³</th><th>Top 20 peak bias</th><th>Top 20 volume bias</th></tr></thead><tbody id="metrics"></tbody></table></div>
+<small>All scores use the same calibration. The last two columns always use the 20 largest independent observed events over the full record, with the highest daily mean within one day and volume over seven days. The seasonal filter uses November–December’s own top 20.</small>
+</section>
+<small>CSV values are daily mean m³/s. Unqualified series are outlet flows. Surface, lateral and delivery columns sum the 180 shallow hills, counting each hillslope once at its toe.</small>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {days:d,scores,floods}=/*DATA*/;
+/*AXES*/
+const labels={gauge:'Gauge',reference:'Reference',vertical:'Vertical only',lateral:'Lateral only',both:'Both'};
+const colors={gauge:'#142e39',reference:'#00745d',vertical:'#3653aa',lateral:'#a34b0f',both:'#87397b'};
+const dash={gauge:'',reference:'',vertical:'7 4',lateral:'9 3',both:'2 3'};
+const keys=Object.keys(labels),cases=keys.slice(1);
+const line=k=>'<svg aria-hidden="true" viewBox="0 0 27 9"><path stroke="'+colors[k]+'" stroke-width="2.5" stroke-dasharray="'+dash[k]+'" d="M0 4H27"/></svg>'+labels[k];
+const tr=a=>'<tr>'+a.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+const f=(x,n=3)=>x.toFixed(n),pct=x=>f(x,1)+'%';
+let plots={},focusDay=0,start=0;
+function inspect(j){
+ if(j<0)return;
+ focusDay=j;
+ for(const [id,a] of Object.entries(plots))for(const attr of ['x1','x2'])$(id+'Cursor').setAttribute(attr,a.x(j));
+ const i=start+j;
+ $('active').textContent=d.date[i]+' · Daily mean, m³/s';
+ $('detail').innerHTML=keys.map(k=>tr([line(k),f(d[k][i]),...['lateral','surface','delivery'].map(v=>k==='gauge'?'—':f(d[k+'_'+v][i]))])).join('');
+}
+function draw(reset=false){
+ const n=+$('span').value,center=d.date.indexOf($('date').value);
+ if(center<0)return;
+ start=Math.max(0,Math.min(d.date.length-n,center-Math.floor(n/2)));
+ if(reset)focusDay=center-start;
+ plots={};const sel=$('field');
+ $('component').textContent='Shallow hills · '+sel.selectedOptions[0].text+' · m³/s';
+ for(const id of ['outlet','source']){
+  const series=(id==='outlet'?keys:cases).filter(k=>$('show-'+k).checked);
+  if(!series.length){$(id).innerHTML='';continue}
+  const values=series.map(k=>d[id==='outlet'?k:k+'_'+sel.value].slice(start,start+n));
+  const max=Math.max(...values.flat()),unit=10**Math.floor(Math.log10(max||1));
+  const step=Math.max(1,Math.ceil(2.5*max/unit))*unit/10;
+  const count=$(id).clientWidth<480?3:5;
+  const ticks=Array.from({length:count},(_,i)=>{const j=Math.round(i*(n-1)/(count-1));return [j,d.date[start+j].slice(5).replace('-','/')]});
+  const a=axes(id,n,4*step,ticks,[0,step,2*step,3*step,4*step]);plots[id]=a;
+  a.grid();series.forEach((k,i)=>a.trace(values[i],colors[k],dash[k]));a.finish(inspect)
+ }
+ inspect(focusDay)
+}
+function score(){
+ $('metrics').innerHTML=cases.map(k=>{
+ const s=scores.find(v=>v.mode===k&&v.period===$('period').value),b=floods.find(v=>v.mode===k);
+ return tr([line(k),f(s.nse,4),f(s.kge,4),pct(s.bias_pct),f(s.excess_m3/1e6,2),pct(b.peak_daily_bias_pct),pct(b.seven_day_bias_pct)])}).join('');
+}
+$('keys').innerHTML=keys.map(k=>'<label><input type="checkbox" id="show-'+k+'" checked>'+line(k)+'</label>').join('');
+$('keys').onchange=e=>{
+ if(!cases.some(k=>$('show-'+k).checked))e.target.checked=true;
+ draw()
+};
+$('period').onchange=score;
+$('span').onchange=$('date').onchange=()=>draw(true);
+$('field').onchange=()=>draw();
+$('largest').dataset.day=scores.filter(s=>s.period==='daily').sort((a,b)=>Math.abs(b.delta_m3_s)-Math.abs(a.delta_m3_s))[0].largest_date;
+for(const b of document.querySelectorAll('[data-day]'))b.onclick=()=>{$('date').value=b.dataset.day;draw(true)};
+$('download').onclick=()=>{
+ const names=Object.keys(d),rows=d.date.map((_,i)=>names.map(k=>d[k][i]).join(','));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([[names.join(','),...rows].join('\n')+'\n'],{type:'text/csv'}));a.download='blackwood-conductivity.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+};
+$('links').hidden=location.protocol==='file:';
+window.addEventListener('resize',()=>draw());draw(true);score();
+</script>
+</body></html>
