@@ -7,9 +7,13 @@ The [native peak warning](paired.md#fortran-outlet-peak-warning) affects
 18 distinct dates. Preserve the raw series and resolve the inconsistent
 Fortran peaks before using them for flood evaluation.
 
-**22 December 2026.** Input inventory complete. Gauge evaluation and
-calibration remain pending. The [S7 watershed replay](../20261222_s7_wave1/blackwood11.md)
-uses a separate 601-hillslope project, graceful-ratification. Use its
+[Calibration results](calibration/README.md) · [Daily comparison](calibration/streamflow.html) · [Flood hydrographs](calibration/floods.html) · [Channel timing and hillslope friction](calibration/travel.html) · [Surface resistance](calibration/resistance.html) · [Storm timing](calibration/storm.html)
+
+The gauge study uses the 601-hillslope project. Its [design](calibration/design.md)
+covers the station, drainage area, full-record scoring and executable
+revisions. The [event trace](calibration/january.md) documents a separate
+water balance defect in historical Fortran H386. The [S7 watershed replay](../20261222_s7_wave1/blackwood11.md)
+uses this same 601-hillslope project, graceful-ratification. Use its
 corrected channel widths for any gauge evaluation of that project. Keep
 its geometry separate from the two inventories below and from the
 [earlier 19-OFE build](../20261222_s7_wave1/blackwood.md).
@@ -30,7 +34,7 @@ A blank sediment field means no daily load. Keep zero values. The
 [USGS station history](https://pubs.usgs.gov/wdr/1999/ca-99-3/ca99-3.pdf#page=103)
 describes the change in sampling in October 1992. These suspended loads exclude bedload.
 The [time series inventory](https://api.waterdata.usgs.gov/ogcapi/v1/collections/time-series-metadata/items?monitoring_location_id=USGS-10336660&limit=500&f=json)
-lists instantaneous discharge from 1987-10-02. Subdaily gaps and intervals have not been assessed.
+lists instantaneous discharge from 1987-10-02. The [flood study](calibration/floods.md) records intervals and gaps for 108 selected windows.
 
 From the repository root, reproduce the [USGS extraction](observations.py) with a fresh cache.
 
@@ -54,8 +58,14 @@ MultipleInterpolated (2) takes a separate Daymet build path. Both use the Tahoe 
 
 In the newer project's CLIGEN log the precipitation random-deviate quality check failed in July 1986 and 1987 and August 2002–04. The build continued. All watershed daily precipitation amounts in `wepp.cli` match `ws.prn` within 0.05 mm after converting hundredths of an inch. Within-storm timing is generated.
 
-## Proposed comparison
+## Earlier proposal for the 625-hillslope project
 
-Use the newer geometry with corrected widths and Armored Bare on 381 and 591. Keep climate, management, soil, routing and channel parameters fixed across builds. Regenerate each set of passes from January 1980. Allow 1980–81 for warm-up. Score daily discharge through 2025 and annual peaks for WY 1983–2025. For sediment preserve the [36 observed event windows](../20261214_blackwood_negative_sediment/windows.csv) and the historical split of 19 in 1982–85 and 17 from 1986 through September 29, 1992. Both periods have been examined previously.
+This separate proposal remains unrun. Use the 625-hillslope geometry with corrected widths and Armored Bare on 381 and 591. Keep climate, management, soil, routing and channel parameters fixed across builds. Regenerate each set of passes from January 1980. Allow 1980–81 for warm-up. Score daily discharge through 2025 and annual peaks for WY 1983–2025. For sediment preserve the [36 observed event windows](../20261214_blackwood_negative_sediment/windows.csv) and the historical split of 19 in 1982–85 and 17 from 1986 through September 29, 1992. Both periods have been examined previously.
 
-Next verify the outlet and drainage area, lock metrics and scoring windows, and prepare matched run files for a manual replay.
+## Next actions on the 601-hillslope project
+
+Check the duration and spatial timing of liquid input and the large
+lateral-flow differences before further calibration. Use the [MC4 controls](calibration/mc4/README.md)
+to assess an efficient channel revision. Preserve the existing erosion
+laws, keep sediment assessment independent of discharge selection, and
+treat the historical native water and peak defects separately.

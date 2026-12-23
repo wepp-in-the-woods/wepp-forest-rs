@@ -8,9 +8,11 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Next · S8 | Confirm [Blackwood Creek](docs/work-packages/20261222_s8_blackwood/package.md) outlet geometry and inventory South Fork Bull Run and Cedar observations. Freeze gauge coverage, scoring windows, metrics and exclusions. | Comparable forcing, evaluation periods, outlet locations, measurement types and observation frequencies are documented. |
-| S8 comparison | Regenerate both sets of passes and route complete histories. Compare volume, peaks, timing, event sediment and missed events before fitting. | Outlet skill and uncertainties are reported separately for each watershed. |
-| Later | Calibrate where warranted and evaluate on independent observations. | Changes address demonstrated deficiencies. Revisit the optional TOC report only if needed. |
+| Next · S8 | Trace [Blackwood winter retention](docs/work-packages/20261222_s8_blackwood/calibration/storm/README.md) by elevation and snow state. | Separate precipitation timing, pack storage and surface and lateral delivery against individual storms. |
+| Channel routing | Test an efficient conservative MC4 update against the [pulse and watershed results](docs/work-packages/20261222_s8_blackwood/calibration/mc4/README.md). | Resolve short reaches, keep accepted water and sediment intervals consistent, and check runtime before promotion. |
+| Numerical stability | Qualify [deposition arithmetic at nearly steady flow](docs/work-packages/20261222_s8_blackwood/calibration/enhanced/h180.md). | Reproduce H180 with unchanged limits, check boundary cases and replay affected histories. |
+| Sediment | Trace the Blackwood export deficit through hillslope supply, retention, remobilization and residence in the channel network. | Compare the observed event loads on dates with adequate runoff. Keep new sediment process assumptions separate. |
+| Other watersheds | Inventory South Fork Bull Run and Cedar observations. Document geometry, forcing, coverage, score definitions and exclusions before the paired histories. | Outlet skill and uncertainties are reported separately for each watershed. |
 | Held | A06, the archive sweep and P181. | Separate authorization is required. |
 
 ## Board rules

@@ -5,8 +5,8 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Model comparison · Blackwood | [S8 gauge record, forcing and paired watershed runs](20261222_s8_blackwood/package.md) | Resolve the native peak inconsistency before scoring Fortran flood peaks. Confirm gauge geometry and freeze scoring windows. |
-| Integrated · Opt-in | [S7 Wave-1 qualification](20261222_s7_wave1/package.md) | Compare watershed outlet predictions with observations before recalibration. |
+| Model comparison · Blackwood | [S8 Blackwood calibration and flood routing](20261222_s8_blackwood/package.md) | Use the [station comparisons](20261222_s8_blackwood/calibration/storm/README.md) to trace winter release and lateral supply. Use the short-reach tests to evaluate MC4 changes. Keep the historical Forest defects visible. |
+| Integrated · Opt-in | [S7 Wave-1 qualification](20261222_s7_wave1/package.md) | Use the [S8 integration findings](20261222_s8_blackwood/calibration/design.md) when qualifying later changes. |
 | Budgets passed in scratch | [S6 Wave-1 station cost](20261222_s6_station/package.md) | [See the integrated results and TOC decision.](20261222_s7_wave1/package.md#timing-report-and-handoff) |
 | Measured in scratch | [S5 coupled Wave-1](20261222_s5_coupled/package.md) | [See the optimization and connected timing results.](20261222_s6_station/package.md) |
 | Verified in scratch | [S4 Wave-1 transfers and storage](20261222_s4_transfers/package.md) | [See coupled consumer checks.](20261222_s5_coupled/package.md#consumer-checks) |

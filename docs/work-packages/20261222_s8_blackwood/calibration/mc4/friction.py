@@ -42,13 +42,30 @@ def stage(cal, factor):
     folder = cal / "mc/friction" / f"f{factor}"
     folder.mkdir(parents=True, exist_ok=True)
     rates, lateral, base = hills(cal / "friction" / f"f{factor}")
+    return assemble(
+        cal,
+        folder,
+        factor,
+        "jan97",
+        [(1997, i + 1) for i in range(4)],
+        8,
+        rates,
+        lateral,
+        base,
+    )
+
+
+def assemble(cal, folder, factor, event, dates, days_left, rates, lateral, base):
+    """Insert consecutive days in a private copy and verify the full control."""
+    count_days = len(dates)
+    assert rates.shape == (602, count_days, N)
     a = pd.read_csv(HERE.parent / "areas.csv").groupby("hill").area_m2.sum()
     hill_area = np.r_[0, a.loc[1:601].to_numpy()].astype(F)
     area = np.zeros(315, dtype=F)
-    held = np.zeros((315, 4), dtype=F)
+    held = np.zeros((315, count_days), dtype=F)
     used = []
     for k in range(315):
-        name = f"jan97-{k}"
+        name = f"{event}-{k}"
         b = bytearray((cal / "mc/n040/snap" / name).read_bytes())
         width, length, _, _, _, count = struct.unpack_from("<5fI", b)
         parents = list(struct.unpack_from(f"<{count}I", b, 24))
@@ -57,21 +74,21 @@ def stage(cal, factor):
         left, right, head = hill_area[ids]
         upper = sum(area[parents], F(0)) if parents else head
         area[k] = upper + (left + right + F(width) * F(length))
-        up = sum(held[parents], np.zeros(4, dtype=F))
+        up = sum(held[parents], np.zeros(count_days, dtype=F))
         local = base[ids]
         if area[k] / F(10000) < 1:  # gwcoeff.txt, fourth line
             held[k] = up + local.sum(axis=0)
             local[:] = 0
         else:
             local[2] += up
-        source = np.zeros((4, 2, N), dtype="<f4")
+        source = np.zeros((count_days, 2, N), dtype="<f4")
         for slot, h in enumerate(ids):
             target = source[:, 0 if slot == 2 else 1, :]
             target += rates[h]
             target += ((lateral[h] + local[slot]) / F(86400))[:, None]
         for i, values in enumerate(source):
-            start = len(b) - (39 - 31 - i) * DAY_BYTES
-            assert struct.unpack_from("<II", b, start) == (1997, i + 1)
+            start = len(b) - (days_left - i) * DAY_BYTES
+            assert struct.unpack_from("<II", b, start) == dates[i]
             orig = np.frombuffer(b, "<f4", 2 * N, start + 8).reshape(2, N)
             if factor == 1:
                 np.testing.assert_array_equal(values, orig, err_msg=f"{k=} {ids=} {i=}")

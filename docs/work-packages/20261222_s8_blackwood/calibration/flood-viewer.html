@@ -1,0 +1,126 @@
+<main>
+<h1>Flood peaks and channel roughness</h1>
+<p>Blackwood Creek · 1982–2025 · 601 hillslopes · 315 channels · Outlet 916</p>
+<section>
+<div class="row"><h2>Outlet discharge · m³/s</h2>
+<label>Rank by <select id="group"><option value="daily_rank">USGS daily mean</option><option value="observed_peak_wy">USGS annual peak</option><option value="s7_peak_wy">S7 annual peak</option></select></label>
+<label>Event <select id="event"></select></label>
+<label>Forcing <select id="forcing"><option value="fit">+20% precipitation, −1.5 °C</option><option value="base">Original inputs</option></select></label></div>
+<p>The 50 highest observed daily means are at least seven days apart. Switch to annual peaks to compare the storm S7 selected with the observed flood for the same water year. S7 dates use the adjusted forcing at n = 0.040. The forcing selector changes the curves and keeps the event fixed.</p>
+<div class="key"><span>━ USGS samples</span><span style="color:#788b93">━ USGS daily mean</span><span class="native">━ Fortran 260430 · 0.040</span><span class="rust">━ S7 · 0.040</span><span id="higher" class="warning">┅ S7 · 0.100</span><label style="color:#892d7e"><input type="checkbox" id="surface" checked> S7 hillslope surface inflow</label></div>
+<div class="read" id="read" aria-live="polite"></div>
+<svg id="hydro" role="img" tabindex="0" style="height:290px" aria-label="Seven days of discharge. Use arrow keys to inspect ten-minute samples."></svg>
+<p id="drivers"></p><small id="measured"></small>
+<div class="scroll" style="margin:10px 0">
+<table><thead><tr><th>Series</th><th>Selected day mean · m³/s</th><th>Selected day peak · m³/s</th><th>Equivalent hours at peak</th><th>Seven-day volume · Mm³</th><th>Volume bias</th></tr></thead><tbody id="focused"></tbody></table>
+</div>
+<small>Purple shows the sum of ten-minute hillslope surface volumes divided by 600 seconds before channel routing. It excludes lateral flow and baseflow. The shaded day is the selected daily high flow. Black connects USGS samples no more than 15 minutes apart. Grey steps show daily means. Model curves connect ten-minute endpoints. Sample times use UTC−8 year-round. Generated storm timing and summer clock differences limit hourly comparisons. Equivalent hours divide the day's volume by its peak rate and 3,600.</small>
+</section>
+<section>
+<h2>S7 roughness sweep</h2>
+<p>All five runs use the same +20% precipitation, −1.5 °C hillslope passes. Only channel routing Manning’s n changes. Bare-channel n stays at 0.030. These scores stay fixed when you change the event or forcing above.</p>
+<div class="scroll"><table><thead><tr><th>Routing n</th><th>Daily NSE</th><th>Daily KGE</th><th>Jan 1, 1997 peak · m³/s</th><th>Top 20 daily bias</th><th>Top 20 volume bias</th><th>Peak MAE ±1 day</th><th>Annual max MAE</th><th>Export · t</th></tr></thead><tbody id="sweep"></tbody></table></div>
+<small>Daily bias uses the maximum daily mean within ±1 day. Volume uses seven-day sums. Both compare sums across the top 20. Peak mean absolute errors use 43 annual floods and are in m³/s. Export covers January 1982 through September 29, 1992.</small>
+</section>
+<section>
+<div class="row"><h2>Observed and modeled annual flood peaks · m³/s</h2>
+<label>Routing n <select id="n"></select></label><label>Compare <select id="match"><option value="max_pm1_m3_s">Within ±1 day</option><option value="same_day_m3_s">Same day</option><option value="sim_max_m3_s">Water-year maxima</option></select></label></div>
+<p>Black indicates the observed instantaneous peak. Green indicates S7 with the selected roughness. Year labels refer to October–September water years.</p>
+<div class="read" id="peakinfo" aria-live="polite"></div>
+<svg id="peaks" role="img" tabindex="0" aria-label="Annual flood peak comparison. Use arrow keys to inspect peaks by water year."></svg>
+<small>Water-year maxima may occur in different storms. The readout gives both peak dates. Historical Fortran annual maxima are omitted because of peak and volume inconsistencies.</small>
+</section>
+</main>
+<script>
+"use strict";
+const data=/*SERIES*/, $=id=>document.getElementById(id);
+const labels={Foriginal:"Fortran 260430",Roriginal:"S7",F040:"Fortran 260430",R040:"S7 · 0.040",R100:"S7 · 0.100"};
+const ink="#172f39",blue="#3e54a9",green="#00745d",orange="#ac4804",colors=[blue,green,orange];
+const display=(x,n=2)=>x==null?"—":x.toFixed(n), pct=x=>(x>0?"+":"")+display(x,1)+"%";
+const sum=v=>v.reduce((a,b)=>a+b,0), cells=a=>"<tr>"+a.map(x=>"<td>"+x+"</td>").join("")+"</tr>";
+function scale(max){
+ const power=10**Math.floor(Math.log10(max/5));
+ const step=Math.ceil(max/5/power)*power, ticks=[0];
+ while(ticks.at(-1)<max)ticks.push(ticks.at(-1)+step);
+ return [ticks.at(-1),ticks]
+}
+/*AXES*/
+function hydrograph(){
+ const e=data.profiles[+$("event").value],fit=$("forcing").value==="fit";
+ const keys=fit?["F040","R040","R100"]:["Foriginal","Roriginal"];
+ $("higher").hidden=!fit;
+ const lines=keys.map(k=>e.curves[k].flow);
+ const inflow=$("surface").checked?e.surface[fit?"p120_t15":"p100_t0"]:[];
+ const [top,ticks]=scale(Math.max(...inflow,...e.usgs,...e.points.map(a=>a[1]),...lines.flat()));
+ const p=axes("hydro",1009,top,e.dates.map((d,j)=>[j*144+72,d.slice(5)]),ticks);
+ p.rect(p.x(432),p.x(576),0,top,"#fff2df");
+ p.grid();
+ inflow.forEach((v,j)=>{
+  const a=p.x(j),b=p.x(j+1),c="#a24e91";
+  if(j)p.line(a,p.y(inflow[j-1]),a,p.y(v),c);
+  p.line(a,p.y(v),b,p.y(v),c)
+ });
+ lines.forEach((v,i)=>p.trace(v,colors[i],i===2?"5 3":"none"));
+ e.usgs.forEach((v,j)=>{
+  const x=p.x(j*144);
+  if(j)p.line(x,p.y(e.usgs[j-1]),x,p.y(v),"#87999e");
+  p.line(x,p.y(v),p.x((j+1)*144),p.y(v),"#87999e")
+ });
+ e.points.forEach(([m,q],j)=>{
+  const prev=e.points[j-1];
+  if(prev && m-prev[0]<=15)p.line(p.x(prev[0]/10),p.y(prev[1]),p.x(m/10),p.y(q),ink);
+  p.dot(m/10,q,ink,1.05);
+ });
+ p.finish(i=>{
+  const day=Math.max(0,Math.ceil(i/144)-1),mins=(i-day*144)*10;
+  const hh=String(Math.floor(mins/60)).padStart(2,"0"),mm=String(mins%60).padStart(2,"0");
+  const sample=e.points.find(a=>a[0]===i*10);
+  $("read").innerHTML=i<0?"Inspect any ten-minute endpoint for flow rates.":'<b>'+e.dates[day]+' '+hh+':'+mm+'</b> &nbsp; USGS mean '+display(e.usgs[day])+(sample?" · measured "+display(sample[1]):"")+
+   (inflow.length&&i>0?' &nbsp; <span style="color:#892d7e">Surface '+display(inflow[i-1])+'</span>':"")+
+   keys.map((k,j)=>' &nbsp; <span style="color:'+colors[j]+'">'+labels[k]+' '+display(lines[j][i])+'</span>').join("");
+ });
+ const k=fit?"p120_t15":"p100_t0",a=e.drivers;
+ $("drivers").textContent="Seven-day hillslope totals · precipitation "+display(a[k+"_p_mm"],1)+" mm · snow water change "+display(a[k+"_dswe_mm"],1)+" mm · surface volume "+display(a[k+"_surface_m3"]/1e6,3)+" Mm³ · highest combined surface rate "+display(a[k+"_surface_peak_m3_s"])+" m³/s";
+ $("measured").textContent=(e.points.length?e.points.length+" USGS readings ("+e.qualified+" qualified, "+e.estimated_samples+" estimated). ":"No subdaily observations available. ")+(e.peak?"Observed annual peak of "+display(e.peak[1])+" m³/s on "+e.peak[0]+". ":"No observed annual peak falls in this window. ")+(e.estimated.some(Boolean)?"The window includes estimated daily discharge.":"");
+ const q=e.usgs[3],peak=e.peak&&e.peak[0]===e.date?e.peak[1]:null,vol=sum(e.usgs)*.0864;
+ $("focused").innerHTML=cells(["USGS",display(q),display(peak),peak?display(q*24/peak,1):"—",display(vol,3),"—"])+keys.map((k,j)=>{
+  const a=e.curves[k],v=sum(a.means)*.0864;
+  return cells(['<b style="color:'+colors[j]+'">'+labels[k]+'</b>',display(a.means[3]),display(a.peaks[3]),a.peaks[3]?display(a.means[3]*24/a.peaks[3],1):"—",display(v,3),pct(100*(v/vol-1))])
+ }).join("");
+}
+function floods(){
+ const rows=data.floods.filter(x=>x.n===$("n").value);
+ const y=rows.map(r=>r.peak_m3_s),x=rows.map(r=>r[$("match").value]);
+ const [top,ticks]=scale(Math.max(...x,...y));
+ const step=$("peaks").clientWidth<550?7:4;
+ const p=axes("peaks",rows.length,top,rows.map((r,i)=>[i,r.water_year]).filter(([i])=>i%step===0),ticks);
+ p.grid();rows.forEach((r,i)=>{
+  p.line(p.x(i),p.y(x[i]),p.x(i),p.y(y[i]),"#95b1ad");
+  p.dot(i,y[i],ink,3.6);p.dot(i,x[i],green,3)
+ });
+ p.finish(i=>{
+  const r=rows[i];
+  $("peakinfo").textContent=i<0?"Inspect a year to see the peak dates and discharges.":r.water_year+" · USGS "+display(y[i])+" on "+r.date+(r.flags?" ("+r.flags+")":"")+" · S7 comparison "+display(x[i])+" · S7 annual maximum "+display(r.sim_max_m3_s)+" on "+r.sim_max_date;
+ });
+}
+function group(){
+ const current=data.windows[+$("event").value],key=$("group").value;
+ const year=current?.s7_peak_wy||current?.observed_peak_wy||1997;
+ $("event").replaceChildren();
+ data.windows.map((row,i)=>({i,row})).filter(o=>o.row[key]!=null).sort((a,b)=>a.row[key]-b.row[key]).forEach(({row,i})=>{
+  const name=(key==="daily_rank"?"#":"WY ")+row[key]+" · "+row.date;
+  $("event").add(new Option(name,i,false,key==="daily_rank"?row.date===current?.date:row[key]===year));
+ });
+ hydrograph()
+}
+$("group").onchange=group;
+data.modes.forEach(r=>{
+ $("n").add(new Option(r.n,r.n));
+ $("sweep").insertAdjacentHTML("beforeend",cells([r.n,display(r.nse,3),display(r.kge,3),display(r.jan97_peak_m3_s),pct(r.top20_max_daily_bias_pct),pct(r.top20_7d_bias_pct),display(r.max_pm1_mae_m3_s),display(r.sim_max_mae_m3_s),display(r.sim_t,1)]));
+});
+$("surface").onchange=$("event").onchange=$("forcing").onchange=hydrograph;
+$("match").onchange=$("n").onchange=floods;
+window.addEventListener("resize",()=>{hydrograph();floods()});
+group();floods();
+</script>
+</body></html>
