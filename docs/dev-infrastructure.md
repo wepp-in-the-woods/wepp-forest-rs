@@ -1,7 +1,10 @@
 # Development infrastructure
 
 **Keep untrusted code off local machines.** This repository is public.
-Keep pull requests and release qualification on GitHub-hosted runners.
+Keep pull requests, Pages deployment and release qualification on GitHub-hosted
+runners. After [provisioning](#provision-routine-main-builds), protected
+`main` uses isolated self-hosted Linux runners for routine tests and site
+builds. The optional native check has a separate authorization policy.
 
 [Routine CI](../.github/workflows/ci.yml) runs one Linux job on pull
 requests and pushes to `main`. It checks Rust formatting, runs the locked
@@ -75,19 +78,53 @@ token. See [GitHub’s security guidance](https://docs.github.com/en/actions/ref
    unprivileged account. Destroy the VM after each job, including failures
    and cancellations. Deny access to host files, Docker sockets, SSH agents,
    deployment credentials, signing keys and private network services.
-2. Before registering anything, an organization owner must restrict the
-   `wepp-forest-native` runner group to this repository and to the exact
-   workflow below. Enable access for this public repository only within
-   those restrictions. Labels select hardware. They cannot prevent a
-   different workflow from requesting the runner.
+2. Before registering a runner, have an organization owner restrict its
+   group to this repository and the exact workflow references for that
+   group below. Allow public repository access only within these restrictions.
+   Labels select hardware. They cannot prevent a different workflow from
+   requesting the runner.
 3. If the [runner group policy](https://docs.github.com/en/enterprise-cloud%40latest/actions/how-tos/manage-runners/self-hosted-runners/manage-access)
-   cannot enforce both restrictions, leave the feature off and the machines
-   unregistered. A repository-wide runner would be reachable from other
-   workflows, including modified workflow files on branches.
-4. Provision a disposable runner in that group with the exact Rust target
-   label. After checking the group policy, isolation and branch protection,
-   a repository admin can set the Actions variable `WEPP_SELF_HOSTED_ENABLED`
-   to `true`. A missing variable denies self-hosted work.
+   cannot enforce both restrictions, keep the machines unregistered and
+   the readiness variables unset. A repository-wide runner would be
+   reachable from modified workflow files on branches.
+
+## Provision routine main builds
+
+Create a dedicated organization group named `wepp-forest-main` with
+selected workflow access limited to these two references.
+
+```text
+wepp-in-the-woods/wepp-forest-rs/.github/workflows/ci.yml@refs/heads/main
+wepp-in-the-woods/wepp-forest-rs/.github/workflows/pages.yml@refs/heads/main
+```
+
+Provide disposable Linux x64 VMs with the `x86_64-unknown-linux-gnu` label.
+Preinstall the Linux tools above, rustfmt for Rust 1.92.0, Python 3.12
+as `python3`, Pandoc 3 and the [release lint tools](release-checklist.md#release-note-lint).
+Check the VM image can run the locked tests and the [site build](work-packages/20261223_pages_viewer/package.md#local-verification)
+without sudo. Each VM needs a fresh workspace and its own Cargo directories.
+Plan for CI and Pages to start together.
+
+After verifying the restrictions, VM isolation, capacity and branch
+protection, a repository admin can set the repository Actions variable
+`WEPP_MAIN_RUNNERS_READY` to `true`. Leave it unset at organization level.
+This selects the group for pushes to protected `main` and manual Pages
+builds on that ref. Check the first run's runner group and confirm that
+the VM is destroyed. The build can upload the site artifact. Only the
+GitHub-hosted deployment job receives Pages write and OIDC permissions.
+
+With the variable absent or disabled the workflows use GitHub-hosted
+Linux. If the pool goes offline while enabled, queued jobs stay queued.
+Set the variable to `false`, cancel affected jobs and start fresh runs.
+Use a Pages dispatch on `main` to republish. Check both workflows before
+re-enabling the pool.
+
+## Provision the optional native check
+
+Use a separate `wepp-forest-native` group and a disposable runner with the
+exact Rust target label. After checking the group policy, isolation and
+branch protection, a repository admin can set the Actions variable
+`WEPP_SELF_HOSTED_ENABLED` to `true`. A missing variable denies native work.
 
 The group’s only allowed workflow reference is
 
@@ -97,7 +134,7 @@ wepp-in-the-woods/wepp-forest-rs/.github/workflows/trusted-native.yml@refs/heads
 
 ## Run a trusted check
 
-Only a repository administrator may initiate self-hosted work. Review
+Only a repository administrator may initiate the native check. Review
 the current `main` commit and choose one target. For example, from this
 repository an administrator can run
 
@@ -128,7 +165,8 @@ the environment before reconnecting it.
 
 The [Pages workflow](../.github/workflows/pages.yml) builds the
 [work-package viewer](work-packages/20261223_pages_viewer/package.md)
-on GitHub-hosted Linux. It reads the full history for document revisions.
+on Linux using the [routine runner policy](#provision-routine-main-builds).
+It reads the full history for document revisions.
 Pull requests touching the site build and check a local copy. Only the
 main branch can upload and deploy the site. Keep Pages set to GitHub
 Actions. To republish, run the workflow on main. The generated HTML and

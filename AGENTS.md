@@ -76,9 +76,11 @@ campaign. Keep isolated candidate routines off production branches.
 ## Development infrastructure
 
 Read [development infrastructure](docs/dev-infrastructure.md) before using
-a build host, registering a runner or changing CI. Keep pull requests on
-GitHub-hosted runners. Self-hosted checks require a fresh repository-admin
-dispatch from protected `main` and an isolated runner.
+a build host, registering a runner or changing CI. Keep pull requests,
+Pages deployment and release qualification on GitHub-hosted runners.
+Once provisioned, use isolated single-job runners for routine CI and Pages
+builds on protected `main`. The separate native check still requires a fresh
+repository-admin dispatch from protected `main` and an isolated runner.
 
 ## Python and release tests
 
