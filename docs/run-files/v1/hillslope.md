@@ -132,8 +132,11 @@ For untimed winter precipitation the generated start is a one-based slot.
 A rounded 24-hour storm starts in slot 1. Other storms keep their selected
 start, even if some precipitation falls tomorrow. Daily precipitation
 counts arrivals, including any overlap with a new source. The pack and
-liquid release use the receiving hour's temperature. Winter release is
-hourly, so subhourly phase changes are unresolved.
+liquid release use the receiving hour's temperature. The optional
+[Harder–Pomeroy phase rule](README.md#snow-and-precipitation-phase)
+also uses the receiving day's dew point, including for a tail crossing
+midnight. Both standard and distributed hillslopes use the selected rule.
+Winter release is hourly, so subhourly phase changes are unresolved.
 
 Hourly balance carries
 the [wetting front and depression water](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_mr07_ponding/package.md#verified-hourly-path)

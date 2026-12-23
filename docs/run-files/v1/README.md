@@ -68,17 +68,66 @@ Place the following paths under `[inputs]`. Resolve relative input paths against
 | `gwcoeff` | Optional groundwater coefficients. Omission uses the missing-file branch with the linear reservoir inactive. |
 | `frost` | Optional Forest frost parameter file. Omission uses the native defaults. Soil conductivity rules still determine when frost is modeled. |
 
-An explicitly named parameter file must be readable. Use the optional `[inputs.snow]` table to change snow parameters. Supply rst, newsnw and ssd together. Albedo is optional. Omitting the table uses the values shown. Use positive densities.
+An explicitly named parameter file must be readable.
+
+## Snow and precipitation phase
+
+Both the hillslope and watershed schemas accept one optional `[inputs.snow]`
+table. Omit the table for the Forest defaults shown below. Each hillslope
+file controls its own snowpack. The watershed file controls snow on channel
+planes. It cannot change the history in a hillslope pass.
 
 ```toml
 [inputs.snow]
-rst = 0.0       # Rain/snow temperature threshold, degrees C
-newsnw = 100.0  # Fresh snow density, kg/m³
-ssd = 250.0     # Settling density, kg/m³
-albedo = 0.50   # Fraction of incoming sunlight reflected by snow (0 to 1)
+precipitation_phase = "legacy_rst"
+rain_snow_threshold_c = 0.0
+fresh_snow_density_kg_m3 = 100.0
+settling_density_threshold_kg_m3 = 250.0
+albedo = 0.50
 ```
 
-Higher albedo reduces solar melt. Forest already includes 0.50 in its solar coefficient, so the multiplier is `(1 − albedo) / 0.50`. A value of 0.70 cuts the solar contribution by 40%. It leaves other melt terms, soil albedo and frost settings alone. The hillslope file controls hillslope snow and the watershed file controls channel snow. Existing passes keep their original history. Omit the key on builds without `snow_albedo_supported` in `capabilities --json`.
+| Descriptive key | Original key | Meaning |
+|---|---|---|
+| `rain_snow_threshold_c` | `rst` | Air temperature in °C at or below which the legacy rule assigns all precipitation to snow. |
+| `fresh_snow_density_kg_m3` | `newsnw` | Density in kg/m³ used to convert new snow water equivalent to physical depth. The existing 522 kg/m³ cap still applies. |
+| `settling_density_threshold_kg_m3` | `ssd` | Density in kg/m³ above which cold-pack settling stops. |
+
+Supply all three parameters together when overriding them. Use a finite
+temperature and positive finite densities. Either spelling works for each
+parameter. Supplying both names for the same value is a duplicate field.
+Albedo is optional. It is the reflected fraction from 0 to 1. The solar
+melt multiplier is `(1 − albedo) / 0.50`. For example, 0.70 reduces the
+solar contribution by 40% and leaves other melt terms, soil albedo and
+frost settings unchanged.
+
+### Select a phase rule
+
+Only two values are accepted. Omitting `precipitation_phase` selects
+`"legacy_rst"` and preserves the configured threshold. To use the
+experimental hourly [Harder–Pomeroy method](https://doi.org/10.1002/hyp.9799)
+with default snow parameters, the complete table can be as short as
+
+```toml
+[inputs.snow]
+precipitation_phase = "harder_pomeroy_hourly"
+```
+
+If a table already exists, add only the selector to it. Keep the calibrated
+threshold for a return to `legacy_rst`. The candidate ignores that threshold.
+It uses the winter routine's hourly air temperature and the receiving day's
+climate-file dew point in °C. Relative humidity is capped at saturation.
+A psychrometric energy balance gives the temperature of the falling
+precipitation. The hourly fraction falling as rain is
+`1 / (1 + 2.50286 × 0.125006^T)`, where T is that temperature in °C.
+The remainder falls as snow. Both fractions enter the existing hourly
+snow and liquid calculations. Snowfall can subsequently melt, and a
+pack can retain rain.
+
+The selector leaves precipitation totals, winter activation, source trace
+rules, storm timing and the soil time step unchanged. Outside winter
+processing, precipitation remains rain. No humidity file or station
+download is used. Daily dew point may miss within-storm humidity changes.
+The candidate has not been qualified for production use.
 
 ## Migrate a project
 
@@ -100,6 +149,21 @@ Existing schema-1 chemistry manifests now produce a daily summary with
 detail, migration and capability checks.
 
 For continuous runs, pass all selected controls to one invocation. Existing commands work unchanged. Use [the batch runner guide](batch.md) to migrate supervisors to `--threads N` and `--progress-json`, verify fresh products and handle interrupted runs.
+
+### Snow migration
+
+Existing `rst`, `newsnw` and `ssd` run files and converted `snow.txt`
+values need no edits. For an experiment, copy the controls, set
+`precipitation_phase` under `[inputs.snow]` on the participating hillslopes
+and channels, and regenerate the passes from the original start date in a
+fresh output directory. Restore the original files or set `"legacy_rst"`
+to repeat the control. There is no top-level `[snow]` table, CLI switch
+or environment override.
+
+Check `capabilities --json` for `snow_precipitation_phases` before
+using the selector or descriptive aliases. With an older executable, use
+the original names and omit the selector. Older executables cannot run
+the candidate. Only include `albedo` on builds with `snow_albedo_supported`.
 
 ### Distributed hydrology migration
 

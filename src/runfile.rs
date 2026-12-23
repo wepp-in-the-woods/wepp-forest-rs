@@ -570,14 +570,36 @@ fn read_albedo<'de, D: serde::Deserializer<'de>>(input: D) -> std::result::Resul
     Ok(value)
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PrecipitationPhase {
+    #[default]
+    LegacyRst,
+    HarderPomeroyHourly,
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct SnowTable {
+    #[serde(alias = "rain_snow_threshold_c")]
+    rst: Option<f64>,
+    #[serde(alias = "fresh_snow_density_kg_m3")]
+    newsnw: Option<f64>,
+    #[serde(alias = "settling_density_threshold_kg_m3")]
+    ssd: Option<f64>,
+    #[serde(default = "forest_snow_albedo", deserialize_with = "read_albedo")]
+    albedo: f64,
+    precipitation_phase: Option<PrecipitationPhase>,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(try_from = "SnowTable")]
 pub struct Snow {
     pub(crate) rst: f64,
     pub(crate) newsnw: f64,
     pub(crate) ssd: f64,
-    #[serde(default = "forest_snow_albedo", deserialize_with = "read_albedo")]
     albedo: f64,
+    pub precipitation_phase: PrecipitationPhase,
 }
 
 impl Snow {
@@ -593,31 +615,56 @@ impl From<snow::SnowParseOutput> for Snow {
             newsnw: parsed.newsnw,
             ssd: parsed.ssd,
             albedo: forest_snow_albedo(),
+            precipitation_phase: PrecipitationPhase::default(),
         }
     }
 }
 
+impl TryFrom<SnowTable> for Snow {
+    type Error = Box<dyn Error>;
+
+    fn try_from(s: SnowTable) -> Result<Self> {
+        // Selecting a phase model alone inherits the same Forest parameters
+        // as an omitted table. Never silently complete a partial parameter set.
+        let params = match (s.rst, s.newsnw, s.ssd) {
+            (None, None, None) if s.precipitation_phase.is_some() => snow(None)?,
+            (Some(rst), Some(newsnw), Some(ssd)) => {
+                if !rst.is_finite()
+                    || !newsnw.is_finite()
+                    || !ssd.is_finite()
+                    || newsnw <= 0.
+                    || ssd <= 0.
+                {
+                    return Err(
+                        "inputs.snow requires finite rst and positive finite newsnw and ssd".into(),
+                    );
+                }
+                snow::parse_snow_from_str(
+                    &format!("{rst}\n{newsnw}\n{ssd}"),
+                    snow::SnowParseOptions {
+                        mode: snow::ParseMode::Compatibility,
+                    },
+                )?
+                .into()
+            }
+            _ => return Err("inputs.snow requires rst, newsnw and ssd together".into()),
+        };
+        Ok(Self {
+            albedo: s.albedo,
+            precipitation_phase: s.precipitation_phase.unwrap_or_default(),
+            ..params
+        })
+    }
+}
+
 pub(crate) fn snow(s: Option<&Snow>) -> Result<Snow> {
+    if let Some(s) = s {
+        return Ok(s.clone());
+    }
     let options = snow::SnowParseOptions {
         mode: snow::ParseMode::Compatibility,
     };
-    let Some(s) = s else {
-        return Ok(snow::parse_snow_file("", options)?.into());
-    };
-    if !s.rst.is_finite()
-        || !s.newsnw.is_finite()
-        || !s.ssd.is_finite()
-        || s.newsnw <= 0.
-        || s.ssd <= 0.
-    {
-        return Err("inputs.snow requires finite rst and positive finite newsnw and ssd".into());
-    }
-    let parsed =
-        snow::parse_snow_from_str(&format!("{}\n{}\n{}", s.rst, s.newsnw, s.ssd), options)?;
-    Ok(Snow {
-        albedo: s.albedo,
-        ..parsed.into()
-    })
+    Ok(snow::parse_snow_file("", options)?.into())
 }
 
 // The pinned parsers expose the Forest defaults through their missing-file

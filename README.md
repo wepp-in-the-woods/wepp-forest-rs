@@ -64,7 +64,7 @@ Connected routing requires matching Rust binaries.
 | Topic | Guides |
 | --- | --- |
 | Running the model | [User guide](docs/user-guide.md) · [Optional reproducibility container](release/README.md#optional-reproducibility-container) |
-| TOML inputs | [Hillslope](docs/run-files/v1/hillslope.md) · [Watershed](docs/run-files/v1/watershed.md) |
+| TOML inputs | [Hillslope](docs/run-files/v1/hillslope.md) · [Watershed](docs/run-files/v1/watershed.md) · [Snow and precipitation phase](docs/run-files/v1/README.md#snow-and-precipitation-phase) |
 | Processes | [Hourly runoff and erosion](docs/work-packages/20261214_hourly_event/package.md) · [R3 channel parameterization and bed storage](docs/usersum/channel-parameterization.md) |
 | Storms across midnight | [Rollover requirements and defect register](docs/requirements/midnight-rollover.md) · [Reproduction cases](docs/work-packages/20261216_midnight_rollover/package.md) |
 | Management and chemistry | [Agriculture and irrigation](docs/user-guide.md#agricultural-management) · [Water quality](docs/user-guide.md#water-quality-on-continuous-hillslopes) |
