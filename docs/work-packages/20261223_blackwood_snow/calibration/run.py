@@ -1,9 +1,5 @@
-"""Manual calibrated Blackwood runs. Reuse the S12 full-history production driver."""
+"""Prepare only the four station hills for production verification."""
 
-import argparse
-import shutil
-import subprocess
-import sys
 import tomllib
 from pathlib import Path
 
@@ -15,7 +11,7 @@ CONTROLS = {"RST": -1.5, "HP": 0.0}
 
 
 def name(rule, x):
-    return f"{rule}{x:+g}"
+    return f"{rule}{x:+}"
 
 
 def configure(source, rule, x):
@@ -44,56 +40,55 @@ def configure(source, rule, x):
     return text.encode()
 
 
-def stage(archive, root, rule, x):
-    lo, hi = BOUNDS[rule]
-    assert lo <= x <= hi
-    work = root / name(rule, x)
-    if not work.exists():
-        base = archive / "P25/base"
-        (work / "full").mkdir(parents=True)
-        shutil.copyfile(root / "model", work / "full/model")
-        (work / "full/model").chmod(0o755)
-        shutil.copytree(base, work / "base")
-        runs = work / "base/runs"
-        for deck in [runs / f"p{h}.run.toml" for h in range(1, 602)] + [
-            runs / "width.toml"
-        ]:
-            deck.write_bytes(configure(deck.read_bytes(), rule, x))
-    assert (work / "full/model").read_bytes() == (root / "model").read_bytes()
-    return work
+def replay(archive, root):
+    """Run only the four station hills under the two frozen settings."""
+    import csv
+    import shutil
+    import subprocess
+    from concurrent.futures import ThreadPoolExecutor
 
+    def hill(job):
+        case, h = job
+        log = case / f"{h}.log"
+        with log.open("wb") as stream:
+            subprocess.run(
+                [
+                    root / "model",
+                    "hillslopes",
+                    case / f"hills/{h}",
+                    case / f"runs/p{h}.run.toml",
+                    "--threads",
+                    "1",
+                ],
+                cwd=case,
+                stdout=stream,
+                stderr=stream,
+                check=True,
+            )
+        print("Verified exit", case, h, flush=True)
 
-def simulate(archive, root, rule, x, mode, workers):
-    work = stage(archive, root, rule, x)
-    with (work / (mode + ".log")).open("x") as log:
-        subprocess.run(
-            [
-                "/usr/bin/time",
-                "-v",
-                sys.executable,
-                "-B",
-                SPRING / "replay.py",
-                work / "base",
-                work / "full",
-                MODES[mode],
-                "--workers",
-                str(workers),
-                "--threads",
-                "12",
-            ],
-            check=True,
-            stdout=log,
-            stderr=log,
-        )
+    jobs = []
+    with (root / "optima.csv").open() as f:
+        for row in csv.DictReader(f):
+            rule, x = row["rule"], float(row["value_c"])
+            for mode in MODES.values():
+                source = archive / "P25/full" / mode / "runs"
+                case = root / name(rule, x) / "full" / mode
+                runs = case / "runs"
+                runs.mkdir(parents=True)
+                for h in [149, 195, 210, 417]:
+                    deck = f"p{h}.run.toml"
+                    content = configure((source / deck).read_bytes(), rule, x)
+                    (runs / deck).write_bytes(content)
+                    for path in tomllib.loads(content.decode())["inputs"].values():
+                        if isinstance(path, str):
+                            shutil.copyfile(source / path, runs / path)
+                    jobs.append((case, h))
+    with ThreadPoolExecutor(len(jobs)) as pool:
+        list(pool.map(hill, jobs))
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("archive", type=Path)
-    ap.add_argument("root", type=Path)
-    ap.add_argument("rule", choices=BOUNDS)
-    ap.add_argument("value", type=float)
-    ap.add_argument("mode", choices=MODES)
-    ap.add_argument("--workers", type=int, default=44)
-    args = ap.parse_args()
-    simulate(args.archive, args.root, args.rule, args.value, args.mode, args.workers)
+    import sys
+
+    replay(*[Path(x).resolve() for x in sys.argv[1:]])

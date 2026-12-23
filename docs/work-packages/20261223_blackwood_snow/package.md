@@ -1,18 +1,23 @@
 # S13–S16 · Blackwood snow and seasonal discharge
 
-**December 23, 2026 · S13 complete · S14 independent phase calibration running.**
+**December 23, 2026 · S13 complete · S14 station calibration ready for operator review.**
 
-**Current extension.** Fit the legacy air threshold and the hourly
-hydrometeor offset independently under the [same predeclared design](calibration/design.md).
-Keep the original phase trial and S12 calibration fixed as references.
-Stop for operator review before adoption or any further calibration.
+[**Interactive station calibration**](calibration/fit.html) · [Results](calibration/README.md) · [Design and reproduction](calibration/design.md)
+
+Fitting daily SWE at four local SNOTEL stations gave a mean NSE/KGE
+of 0.5317 for RST at −1.90890634 °C and 0.5015 for hourly
+Harder–Pomeroy at +3.25717 °C. Historical wepp_260430 scored 0.5252.
+Leaving Tahoe City Cross out nearly eliminates the difference between
+the refitted rules. Standard verified the two selections on the four hills.
+**Watershed evaluation of the fitted settings is deferred.** Hold the
+defaults and precipitation ×1.20. Stop before further calibration or adoption.
 
 We used the [archived S12 calibration](../20261223_blackwood_diagnosis/calibrated/methods.md)
 with distributed (D) primary, standard (S) paired and Fortran
 `wepp_260430` (F) as the historical control. During S13 no model rerun,
 change to physics or precipitation, calibration or qualification took place.
 
-**S14 · Keep the legacy phase default.** The operator subsequently
+**Earlier S14 trial · Original settings.** The operator subsequently
 authorized the [hourly Harder–Pomeroy implementation](phase.md) and
 [basin-wide trial](basin/README.md). We ran all 601 hillslopes and
 315 channels from 1980 through 2025 in distributed and standard modes.

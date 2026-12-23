@@ -25,14 +25,23 @@ def build(tmp):
     shutil.copy(HERE / "probe.rs", tmp)
     text = (source / "winter.rs").read_text()
     for anchor, extra in [
-        ("pub(super) struct WinterRelease {", "pub snow_mm:f64, pub rain_mm:f64,"),
-        ("let mut out = [0.; 24];", "let (mut snow_mm,mut rain_mm)=(0.,0.);"),
+        (
+            "pub(super) struct WinterRelease {",
+            "pub snow_mm:f64, pub rain_mm:f64, pub next_rst:f32,",
+        ),
+        (
+            "let mut out = [0.; 24];",
+            "let (mut snow_mm,mut rain_mm)=(0.,0.); let mut next_rst=f32::INFINITY;",
+        ),
         ("            if snow > 0. {\n                // WINTER", None),
-        ("Ok(WinterRelease {", "snow_mm, rain_mm,"),
+        ("Ok(WinterRelease {", "snow_mm, rain_mm, next_rst,"),
     ]:
         assert text.count(anchor) == 1, anchor
         if extra is None:
-            extra = """snow_mm += (f64::from(water)-f64::from(rain))*1000.;
+            extra = """if water > 0. && temp > params.rst as f32 {
+                         next_rst = next_rst.min(temp);
+                     }
+                     snow_mm += (f64::from(water)-f64::from(rain))*1000.;
                      rain_mm += f64::from(rain)*1000.;"""
             text = text.replace(anchor, extra + anchor)
         else:
@@ -63,14 +72,22 @@ def build(tmp):
 
 
 def one(job):
-    h, archive, work, tmp = job
+    h, legacy, work, tmp = job
     roots = [
-        (work if k.startswith("H") else archive / "P25") / "full" / MODES[k[-1]]
-        for k in KEYS
+        (work if k.startswith("H") else legacy) / "full" / MODES[k[-1]] for k in KEYS
     ]
     inputs = roots[0] / "runs" / f"p{h}"
     config = tomllib.loads(inputs.with_suffix(".run.toml").read_text())
-    assert config["inputs"]["snow"] == {"rst": -1.5, "newsnw": 100.0, "ssd": 250.0}
+    params = config["inputs"]["snow"]
+    rst = params.get("rain_snow_threshold_c", params.get("rst"))
+    assert params.get("precipitation_phase", "legacy_rst") == "legacy_rst"
+    other = tomllib.loads((roots[1] / "runs" / f"p{h}.run.toml").read_text())["inputs"][
+        "snow"
+    ]
+    assert other["precipitation_phase"] == "harder_pomeroy_hourly"
+    offset = other.get("hp_phase_temperature_offset_c", 0.0)
+    for settings in (params, other):
+        assert (settings["newsnw"], settings["ssd"]) == (100.0, 250.0)
 
     def table(run, kind, cols):
         p = run / f"hills/{h}/interchange/H.{kind}.parquet"
@@ -102,7 +119,8 @@ def one(job):
     opening = np.zeros(refs.shape[:-1], dtype="u1")
     opening[:, :, 1:] = refs[:, :, :-1, 1] > 0
     raw = subprocess.check_output(
-        [tmp / "probe", inputs, *map(str, cover[0] / 100)], input=opening.tobytes()
+        [tmp / "probe", inputs, str(rst), str(offset), *map(str, cover[0] / 100)],
+        input=opening.tobytes(),
     )
     values = np.frombuffer(raw, "<f8").reshape(n, 4, len(DATES), 6)
     for index in range(4):
@@ -147,7 +165,7 @@ def main(archive, work, workers):
     checked = 0
     with ProcessPoolExecutor(workers) as pool:
         for h, (results, area, fixed) in enumerate(
-            pool.map(one, [(h, archive, work, tmp) for h in range(1, 602)]), 1
+            pool.map(one, [(h, archive / "P25", work, tmp) for h in range(1, 602)]), 1
         ):
             checked += fixed
             total += results
