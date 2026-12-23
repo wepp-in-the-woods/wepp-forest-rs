@@ -1352,7 +1352,16 @@ fn wave1_erod_interval(
             )
         }
     };
-    let capacity = |x| ((seg.atc * x + seg.btc) * x + seg.ctc) * drivers.ktrato;
+    let capacity = |x| {
+        // At the flow end the discharge factor is exactly zero. A
+        // positive polynomial residue can hide the last crossing (H65)
+        // and bypass DEPOS even though no carrier remains.
+        if drivers.qout_m2_s == 0. && x == -drivers.qostar {
+            0.
+        } else {
+            ((seg.atc * x + seg.btc) * x + seg.ctc) * drivers.ktrato
+        }
+    };
     // EROSTEP tests the downstream trial before EROCROSS checks its
     // anchor. DEPEND can leave a small inlet excess on a rising capacity
     // curve. That residual alone does not start a new deposition reach.
@@ -2727,6 +2736,37 @@ pub fn derive_wave1_slope_segments(
 #[cfg(test)]
 mod flux_tests {
     use super::*;
+
+    #[test]
+    fn h65_erod_finds_deposition_before_a_dry_toe() {
+        // Blackwood Kcb 0.65, OFE 11, 1993/146 minute 25. The residual
+        // of the expanded capacity at x=1 is larger than the inlet load.
+        let slopes = [
+            (0., 0.1541, 0., 1.0800858733001202),
+            (0.1541, 0.5765, -0.13110476901498505, 1.1002891182053294),
+            (0.5765, 1., -0.5011038284846155, 1.3135935759895714),
+        ]
+        .map(|(xu, xl, a, b)| DirectWave1SlopeSegment { xu, xl, a, b });
+        let qin = 0.00014244288516519378;
+        let (qostar, segments) = wave1_xinflo(&slopes, 0., qin, 63.85, 63.85);
+        let drivers = Wave1Drivers {
+            eta: 0.07024744358108938,
+            taucn: 2.7318662823972235,
+            theta: 0.,
+            phi: -44.9322432194629,
+            ktrato: 1.0078015041284445,
+            qostar,
+            qout_m2_s: 0.,
+            pkro: -qin / 63.85,
+            beta: 0.5,
+        };
+        let inlet = 6.61721745379774e-17;
+        let grid = wave1_route(1, true, &segments, &drivers, inlet, None).unwrap();
+        assert_eq!(grid.load[99], inlet);
+        assert_eq!(grid.load[100], 0.);
+        assert_eq!(grid.tcap[100], 0.);
+        assert_eq!(grid.region[100], Wave1PointRegion::FlowEnd);
+    }
 
     #[test]
     fn h186_short_deposition_exit_preserves_interrill_supply() {
