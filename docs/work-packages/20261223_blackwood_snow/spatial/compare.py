@@ -174,11 +174,25 @@ def balances(archive):
 
 def compare(root, archive, inputs, out):
     out.mkdir(exist_ok=True, parents=True)
-    slots, hill, elev, xy, crs = planes(root)
-    lon, lat = map(np.asarray, transform(crs, "EPSG:4326", *xy))
     models = np.load(inputs / "stocks.npz")
     assert np.array_equal(models["dates"], DATES.strftime("%Y-%m-%d"))
     depth_models = np.load(inputs / "depth.npz")
+    rows, coverage = grid_rows(root, inputs, models, depth_models, MODES)
+    for name, results in [
+        ("balance", list(balances(archive))),
+        ("comparison", rows),
+        ("coverage", coverage),
+        ("peaks", list(gauge(inputs))),
+    ]:
+        pd.DataFrame(results).to_csv(
+            out / f"{name}.csv", index=False, float_format="%.10g"
+        )
+
+
+def grid_rows(root, inputs, models, depth_models, modes):
+    """Sample the same terrain and flight footprints for any matched run pair."""
+    slots, hill, elev, xy, crs = planes(root)
+    lon, lat = map(np.asarray, transform(crs, "EPSG:4326", *xy))
     rows, coverage = [], []
 
     def record(source, first, last, grid, closes, depth=None):
@@ -223,14 +237,14 @@ def compare(root, archive, inputs, out):
                     "grid_mm": grid[keep].mean(),
                     "grid_positive_pct": 100 * (grid[keep] > 0).mean(),
                 }
-                for k in MODES:
+                for k in modes:
                     values = models[k][DATES.get_loc(date), slots[keep]]
                     row[k] = values.mean()
                     row[k + "_minus_grid"] = values.mean() - row["grid_mm"]
                     row[k + "_positive_pct"] = 100 * (values > 0).mean()
                 if depth is not None:
                     row["grid_depth_m"] = depth[keep].mean()
-                    for k in ("D", "S"):
+                    for k in [m for m in modes if m in depth_models]:
                         row[k + "_depth_m"] = depth_models[k][
                             DATES.get_loc(date), slots[keep]
                         ].mean()
@@ -264,15 +278,7 @@ def compare(root, archive, inputs, out):
         for day in pd.date_range(start, periods=5):
             grid = snodas(inputs / f"SNODAS_{day:%Y%m%d}.tar", day, lon, lat)
             record("SNODAS", day.date(), day.date(), grid, [day - 2 * DAY, day - DAY])
-    for name, results in [
-        ("balance", list(balances(archive))),
-        ("comparison", rows),
-        ("coverage", coverage),
-        ("peaks", list(gauge(inputs))),
-    ]:
-        pd.DataFrame(results).to_csv(
-            out / f"{name}.csv", index=False, float_format="%.10g"
-        )
+    return rows, coverage
 
 
 if __name__ == "__main__":

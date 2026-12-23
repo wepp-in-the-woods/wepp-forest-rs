@@ -1,24 +1,34 @@
 # S13–S16 · Blackwood snow and seasonal discharge
 
-**December 23, 2026 · S13 complete, awaiting operator review.**
+**December 23, 2026 · S13 complete · S14 hourly phase trial ready for operator review.**
 We used the [archived S12 calibration](../20261223_blackwood_diagnosis/calibrated/methods.md)
 with distributed (D) primary, standard (S) paired and Fortran
 `wepp_260430` (F) as the historical control. During S13 no model rerun,
 change to physics or precipitation, calibration or qualification took place.
-The S14 basin experiment and S15–S16 remain pending.
 
-**Subsequent candidate implementation · December 23, 2026.**
-[Hourly Harder–Pomeroy](phase.md) is available by explicit
-[run-file selection](../../run-files/v1/README.md#snow-and-precipitation-phase)
-at `e4b37223`. The legacy rule remains the default. At fixed precipitation
-the candidate increased April 9, 2022 SWE on H195 and H417 but overshot
-both March airborne estimates. Review the two-hill check before authorizing
-a basin experiment. The report below preserves the original S13 runs.
+**S14 · Keep the legacy phase default.** The operator subsequently
+authorized the [hourly Harder–Pomeroy implementation](phase.md) and
+[basin-wide trial](basin/README.md). We ran all 601 hillslopes and
+315 channels from 1980 through 2025 in distributed and standard modes.
+Only the [phase selector](../../run-files/v1/README.md#snow-and-precipitation-phase)
+changed in the run files. The candidate reduced the April 9, 2022 ASO
+deficit from 272.87 to 84.69 mm, but exceeded both March and May SWE.
+Daily SWE and depth RMSE increased on all seven station–hill pairs.
+Distributed daily NSE fell from 0.620 to −0.276 and the April–July
+half-volume date moved from 0.5 to 18.0 days late. Top-20 flood volume
+bias worsened from −26.52% to −79.00%.
+Keep hourly Harder–Pomeroy opt-in for diagnosis. Review storm retention and release before
+a further experiment. Precipitation adjustment and qualification remain
+on hold.
 
 ## Interactive report
 
 [**Explore observed and simulated water at Blackwood Creek**](blackwood.html)
 · [Methods and data](snow/methods.md) · [Rebuild the report](snow/methods.md#interactive-report)
+
+Open **Phase trial** for the coupled candidate and its controls. Choose
+an outlet, survey, station, storm or water budget comparison. The other
+five tabs retain their S13 data and calculations.
 
 Compare USGS daily discharge and SNOTEL measurements with both Rust
 controls and [wepp_260430](forest/README.md). Choose a station and water
@@ -30,6 +40,9 @@ same date through snow storage and streamflow. Hillslope budgets are modeled
 quantities. Each view exports CSV data. The standalone HTML works offline.
 
 ## Operator review
+
+The findings below describe the original S13 controls. See the
+[basin results](basin/README.md) for the subsequent S14 decision.
 
 **All three models carried too little snow into spring 2022.** The
 [three airborne surveys](spatial/README.md) now provide in-basin evidence.
@@ -136,8 +149,8 @@ trace windows. See the [first snow contrasts](snow/contrasts.csv),
    anisotropy, frost settings and channel controls fixed.
 
 **S13 decision.** Keep the calibration fixed. The subsequent
-[phase candidate](phase.md) remains experimental. Review the evidence
-before authorizing a broader replay. [Reproduction instructions](snow/methods.md)
+[phase candidate](phase.md) remains experimental after the
+[basin trial](basin/README.md). [Reproduction instructions](snow/methods.md)
 and the [manual archive check](verify.sh) cover all five analyses. The
 362 fixture checks, original baseline and byte comparisons of all 40
 saved CSVs passed. The [spatial follow-up](spatial/README.md#reproduction)
@@ -281,6 +294,12 @@ forcing and site uncertainty, redirect work to the soil and outlet comparison.
 If station choice reverses the finding, seek in-basin evidence before fitting.
 
 ## S14 Fixed-input attribution
+
+**Hourly phase trial completed.** [Methods, findings and next experiment](basin/README.md)
+cover the coupled replay. The flood criterion below rules out promoting
+this candidate under the fixed calibration. Isolating phase from
+retention with identical entering states is still open. Stop for review
+before another physics experiment or S15.
 
 Select only a mechanism supported by S13. Reproduce the control pass first.
 Keep probes in scratch and replay all preceding state from January 1980.

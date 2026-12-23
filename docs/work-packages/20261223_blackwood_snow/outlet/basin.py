@@ -96,9 +96,15 @@ def channels(run):
 def ledger(archive, mode):
     run = archive / "P25/full" / {"D": "distributed", "S": "standard"}[mode]
     h = pd.read_csv(archive / f"{mode}.csv", index_col="date", parse_dates=True)
+    q = pd.read_csv(S12 / "calibrated/daily.csv", index_col="date", parse_dates=True)
+    h["carry"] = hill_carry(run)
+    return account(run, h, q, mode)
+
+
+def account(run, h, q, mode):
+    """Check all receiving balances against the given routed outlet series."""
     assert h.index.equals(DATES) and not h[["tile", "seep", "ice"]].to_numpy().any()
     h = h.drop(columns=["tile", "seep", "ice"])
-    h["carry"] = hill_carry(run)
     # End of day after today's outflow debit, before tomorrow's recharge.
     rate = [
         float(line.split()[0])
@@ -125,7 +131,6 @@ def ledger(archive, mode):
     )
     x["routing_m3"] = (x.delivery + x.c_exchange - x.d_reach - x.outlet) * M3_PER_MM
     x["net_route"] = x.outlet - x.delivery
-    q = pd.read_csv(S12 / "calibrated/daily.csv", index_col="date", parse_dates=True)
     x = x.loc["1982":].copy()
     assert q.index.equals(x.index) and np.isfinite(x).all().all()
     np.testing.assert_allclose(q[mode], x.outlet * M3_PER_MM / 86400, rtol=1e-11)

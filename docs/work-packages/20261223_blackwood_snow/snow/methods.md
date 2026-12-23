@@ -163,13 +163,16 @@ break the observed line. CSS Lab uses only its complete years.
 The [generator](../render.py) checks the saved snow and Fortran results against the
 scratch directory created by [verify.sh](../verify.sh). It reads the
 continuous station and hill pairs from that directory, together with
-the S12 gauge record and scores and the saved S13 tables. It embeds the
-[chart code](../report.js) in the report. From the repository root after
-running the full check above, with `out` still pointing at its results, run
+the S12 gauge record and scores and the saved S13 tables. The [phase trial](../basin/README.md#reproduce) adds the two outlet
+series and verified station histories under a separate data key. It
+checks the saved basin tables and station hashes. The generator embeds
+both the [shared charts](../report.js) and [phase controls](../basin/phase.js)
+in one offline report. From the repository root after
+running the full check above, with `out` pointing at the S13 results and `work` at the basin replay, run
 
 ```sh
 s=docs/work-packages/20261223_blackwood_snow
-.venv/bin/python -B "$s/render.py" "$out/snow" "$out/blackwood.html"
+.venv/bin/python -B "$s/render.py" "$out/snow" "$work/analysis" "$out/blackwood.html"
 cmp "$out/blackwood.html" "$s/blackwood.html"
 ```
 

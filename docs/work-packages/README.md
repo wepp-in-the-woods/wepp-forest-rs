@@ -5,7 +5,7 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| S13 · Operator review | [S13–S16 Blackwood snow and seasonal discharge](20261223_blackwood_snow/package.md) | Review the [snow, soil and outlet findings](20261223_blackwood_snow/package.md#operator-review). Check the [wepp_260430 comparison](20261223_blackwood_snow/forest/README.md) and [2022 airborne snow deficit](20261223_blackwood_snow/spatial/README.md). Review the [opt-in phase candidate](20261223_blackwood_snow/phase.md) before a basin replay. |
+| S14 · Operator review | [S13–S16 Blackwood snow and seasonal discharge](20261223_blackwood_snow/package.md) | Review the [hourly phase trial](20261223_blackwood_snow/basin/README.md) and [interactive comparisons](20261223_blackwood_snow/blackwood.html). The smaller April SWE deficit came with missed floods and later spring flow. Keep legacy phase and S12 inputs. |
 | S12 · Baseline complete | [S9–S12 Blackwood flood performance and discharge attribution](20261223_blackwood_diagnosis/package.md) | Keep the three matched controls for [S13](20261223_blackwood_snow/package.md). [Internal anisotropy](../backlog/20261223-internal-anisotropy.md) is deferred. |
 | Baseline complete | [S8 Blackwood calibration and flood routing](20261222_s8_blackwood/package.md) | Use the [archived controls](20261222_s8_blackwood/calibration/README.md) for S9–S12. |
 | Implemented | [Work-package viewer and report styling](20261223_pages_viewer/package.md) | Keep report provenance alongside each experiment. |
