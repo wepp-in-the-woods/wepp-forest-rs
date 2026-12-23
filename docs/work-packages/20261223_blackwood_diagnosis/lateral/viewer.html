@@ -1,0 +1,202 @@
+<main>
+<div class="row"><h1>Lateral flow at Blackwood Creek</h1><button id="download">Download selected daily data</button></div>
+<p>601 hillslopes · 2,335 OFEs · Original weather · 1982–2025 · USGS 10336660</p>
+<details>
+<summary>What the experiment tells us</summary>
+<p><strong>Why did Fortran fit spring discharge better?</strong> The 260430 calculation can leave a draining deep layer wet by taking the water out of shallower layers that did not qualify for drainage. On H417, 84.93 of 95.03 mm left excluded layers on the first OFE on May 19, 2005. Restoring that rule alone in scratch standard Rust recovers 26% of the April–July NSE gap. Both current Rust modes restrict withdrawals to the contributing layers.</p>
+<p><strong>Where did the missing water go?</strong> On May 19, distributed Rust delivered 46,766 m³ less than standard Rust. Extra storage accounts for the difference. About 32,178 m³ entered soil storage, 13,624 m³ stayed on the surface and 964 m³ remained in transit. Lateral export differed by just 531 m³.</p>
+<p><strong>Can we reuse the old calibration?</strong> Changing the 10:1 horizons to 25:1 improved spring discharge in 36 of 44 years in standard Rust by daily squared error. It moved much of the water from surface runoff to lateral flow. Compare the two anisotropy tabs for the full records, then select individual storms. Distributed Rust also improved in 36 springs. The tested ratios are sensitivity cases.</p>
+<p><strong>Can numerical layering affect the result?</strong> In a separate dry, uniform 914 mm column inspired by Boll et al. (2015), placing the boundary at 150 mm within the same top 200 mm produced lateral flow from layer 1 in hour 70. At 50 mm it began from the bottom in hour 307. Both solvers received 1 mm/h directly into the soil. On May 19 the top layer was the sole eligible donor for 1.57% of gross distributed lateral volume. The artificial share is unknown.</p>
+</details>
+<nav aria-label="Explore comparisons">
+<button data-mode="routing">Model comparison</button>
+<button data-mode="clock">Soil entry and donors</button>
+<button data-mode="ratio">Standard anisotropy</button>
+<button data-mode="candidate">Distributed anisotropy</button>
+<a href="#panel">Five hillslopes</a> · <a href="#hourly">Hourly soil trace</a>
+</nav>
+<p id="explain"></p>
+<nav aria-label="Outlet period">
+<label>Year <select id="year"><option value="all">1982–2025</option></select></label>
+<label>Period <select id="period"><option value="4,7">Apr–Jul</option><option value="5,5">May</option><option value="1,12">Full year</option><option value="11,12">Nov–Dec</option></select></label>
+<button id="event">May 19, 2005</button><button id="spring">All springs</button><button id="all">Full record</button>
+</nav>
+<nav aria-label="Other event dates"><span>Inspect a date</span>
+<button data-day="1996-05-17">May 17, 1996</button>
+<button data-day="1997-01-01">Jan 1, 1997</button>
+<button data-day="2009-05-05">May 5, 2009</button>
+<button data-day="2010-10-24">Oct 24, 2010</button>
+<button data-day="2017-07-14">Jul 14, 2017</button>
+<button data-day="2021-10-24">Oct 24, 2021</button>
+</nav>
+<section>
+<div class="scroll"><table aria-label="Observed and simulated discharge">
+<thead><tr><th>Outlet 916</th><th>Daily NSE</th><th>Daily KGE</th><th>Volume bias</th><th>Mean · m³/s</th><th>Lateral · mm</th><th>Surface · mm</th><th>Supply · mm</th></tr></thead>
+<tbody id="scores"></tbody></table></div>
+<small id="note"></small>
+</section>
+<section>
+<div class="row"><h2>Outlet discharge · m³/s</h2><div class="key" id="key"></div></div>
+<div class="read" id="read" aria-live="polite"></div>
+<svg id="flow" tabindex="0" role="img" aria-label="Daily water discharge. Use arrow keys or point to inspect both charts."></svg>
+<small>Points on multi-year curves are calendar-day averages, omitting Feb 29. Scores and totals include all selected days. Point or use arrow keys to inspect the same day in both charts.</small>
+</section>
+<section>
+<div class="row"><h2 id="title">Hillslope delivery</h2>
+<label>Measure <select id="field"><option value="lateral">Lateral delivery</option><option value="surface">Surface delivery</option><option value="supply">Total delivery</option><option value="liquid">Rain plus melt</option><option value="soil">Closing soil water</option></select></label></div>
+<div class="read" id="depthRead" aria-live="polite"></div>
+<svg id="depth" tabindex="0" role="img" aria-label="Hillslope daily depths. Point or use the arrow keys."></svg>
+<small>Delivery is measured at the final OFE of each hill before channel routing, over 26.579 km². Supply includes surface, lateral, baseflow and tile contributions. Downloads include all models in m³/s and hillslope depths in mm.</small>
+</section>
+<section id="panel">
+<h2>How conductivity changes hillslope delivery</h2>
+<p>Change only the 10:1 horizons. Leave 1:1 horizons intact. Each point comes from a separate 46-year run. The original setting is 10. Horizontal axis positions represent the six tested settings.</p>
+<nav aria-label="Select a hillslope and period">
+<label>Hill <select id="hill"><option>417</option><option>90</option><option>72</option><option>341</option><option>7</option></select></label>
+<label>Period <select id="scope"><option value="Apr-Jul">Apr–Jul mean total</option><option value="annual">Annual mean total</option><option value="May19">May 19, 2005</option></select></label>
+<label>Measure <select id="measure"><option value="lateral_mm">Lateral</option><option value="surface_mm">Surface</option><option value="supply_mm">Total supply</option></select></label>
+</nav>
+<div class="read" id="ratioRead" aria-live="polite"></div>
+<svg id="ratio" tabindex="0" role="img" aria-label="Conductivity ratio response in millimetres, equally spaced tested ratios."></svg>
+<div class="scroll"><table aria-label="All six ratio responses in millimetres">
+<thead><tr><th>Depth · mm</th><th>0.5</th><th>1</th><th>2</th><th>5</th><th>10 · original</th><th>25</th></tr></thead>
+<tbody id="ratioTable"></tbody></table></div>
+<small>H417 and H90 have the largest May 19 lateral shortfalls in multi-OFE and single-OFE hills, relative to Fortran. H72 and H341 have the largest surpluses. H7 is a separate layered control. These deliberately selected hills illustrate sensitivity, with no independent lateral gauge.</small>
+</section>
+<section id="hourly">
+<h2>May 19, 2005 · One OFE at a time</h2>
+<p>Restart each comparison from the same standard Rust soil layers. The receiver keeps its actual upstream inputs unless explicitly changed. Each OFE is tested independently. These local experiments cannot be summed as a new watershed route.</p>
+<nav aria-label="Select hourly trace">
+<label>Hill / OFE <select id="plane"></select></label>
+<label>Measure <select id="flux"><option value="lat">Lateral out</option><option value="input">Total soil entry</option><option value="ret">Surface return</option><option value="wet">Eligible wet thickness</option><option value="unsupported">From excluded layers</option><option value="storage">Stock after drainage</option></select></label>
+<label>Test <select id="test"><option value="local">Soil entry and donors</option><option value="received">Incoming lateral flow</option></select></label>
+</nav>
+<div class="read" id="hourRead" aria-live="polite"></div>
+<svg id="hours" tabindex="0" role="img" aria-label="Hourly depths. Point or use arrow keys to inspect a step."></svg>
+<div class="scroll"><table aria-label="Daily depths from the local counterfactual">
+<thead><tr><th>Local test · mm</th><th>Soil entry</th><th>Lateral out</th><th>From excluded layers</th><th>Surface return</th></tr></thead>
+<tbody id="hourTable"></tbody></table></div>
+<small>Input includes local soil entry and water received below the surface. Storage is sampled after hourly drainage, before end-of-day root uptake. R redistributes incoming lateral volume uniformly. Z removes it. Both preserve upstream surface return. The first OFE has no upstream supply.</small>
+</section>
+<details><summary>Run key and limits</summary>
+<p>F is the archived Fortran 260430 record. S and D are corrected standard and distributed Rust. U, B and UB change the positive infiltration schedule, lateral donor rule or both in scratch standard Rust. K1 and K25 use the unchanged standard executable with altered horizon inputs. D25 repeats the higher ratio in distributed Rust. Other settings are fixed across Rust controls. The D switch includes surface transfers and the distributed solver.</p>
+<p>Gauge observations are daily means after 1980–81 warm-up. No calibration or holdout. A higher score under a historical defect does not validate the defect. The sensitivity runs do not establish field values for anisotropy.</p>
+</details>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const data=/*DATA*/;
+const panel=/*PANEL*/;
+const local=/*HOURS*/;
+const labels={obs:'USGS',F:'F · Fortran 260430',S:'S · Standard',D:'D · Distributed',B:'B · Historical donors',U:'U · Uniform entry',UB:'UB · Both changes',K1:'K1 · Ratio 1',K25:'K25 · Ratio 25',D25:'D25 · Distributed 25',R:'R · Uniform lateral',Z:'Z · No lateral input'};
+const color={obs:'#142e39',F:'#3653aa',S:'#00745d',D:'#973683',B:'#ae4d0a',U:'#6a6913',UB:'#8045a3',K1:'#ad4d0b',K25:'#913996',D25:'#af4905',R:'#ae4d0a',Z:'#753dad'};
+const dash={D:'3 2',S:'8 2',B:'5 2',U:'2 2',K25:'3 2',R:'3 2'};
+const tests={routing:['obs','F','S','D'],clock:['obs','F','S','U','B','UB'],ratio:['obs','K1','S','K25'],candidate:['obs','F','D','D25']};
+const explain={routing:'Compare the historical Fortran record with standard and distributed Rust using the original soils.',clock:'U spreads positive local infiltration across 24 hours. B lets excluded soil layers fund lateral drainage. UB restores both historical rules. All three use the corrected Rust winter clock.',ratio:'K1 and K25 replace the 10:1 horizon ratios in standard Rust with 1 or 25. All 3,085 horizons already at 1:1 remain unchanged. S is the original soil.',candidate:'D25 changes the original 10:1 horizons to 25:1 in distributed Rust. D uses the original soils. F is the historical Fortran reference.'};
+const sum=v=>v.reduce((a,b)=>a+b,0),avg=v=>sum(v)/v.length,sd=v=>{const mu=avg(v);return Math.sqrt(avg(v.map(x=>(x-mu)**2)))};
+const fmt=(v,n=3)=>Number.isFinite(v)?v.toFixed(n):'—';
+const badge=(k,t=labels[k])=>'<span style="color:'+color[k]+'">'+t+'</span>';
+const tr=values=>'<tr>'+values.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+const list=data.date.map((_,i)=>i);
+let mode='routing',focus='',selected=[];
+/*AXES*/
+function graph(id,lines,ticks,read,points=false){
+ const n=Object.values(lines)[0].length,max=Math.max(...Object.values(lines).flat());
+ const scale=10**Math.floor(Math.log10(max||1)),step=Math.max(1,Math.ceil(2.5*max/scale))*scale/10;
+ const a=axes(id,n,4*step,ticks,[0,step,step*2,step*3,step*4]);
+ a.grid();
+ for(const [k,v] of Object.entries(lines)){
+  a.trace(v,color[k],dash[k]||'');
+  if(points)v.forEach((x,i)=>a.dot(i,x,color[k]));
+ }
+ a.finish(j=>read(j,a));
+ return a
+}
+function mark(id,a,j){
+ for(const attr of ['x1','x2'])$(id+'Cursor').setAttribute(attr,j<0?-10:a.x(j));
+}
+function values(target,heading,lines,j){
+ $(target).innerHTML='<b>'+heading+'</b> '+Object.entries(lines).map(([k,v])=>badge(k,k+' '+fmt(v[j]))).join(' &nbsp; ');
+}
+function draw(){
+ const year=$('year').value,[lo,hi]=$('period').value.split(',').map(Number),field=$('field').value,keys=tests[mode];
+ $('explain').textContent=explain[mode];
+ document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('on',mode===b.dataset.mode);b.setAttribute('aria-pressed',mode===b.dataset.mode)});
+ selected=list.filter(i=>{const d=data.date[i],m=Number(d.slice(5,7));return (year==='all'||d.startsWith(year))&&m>=lo&&m<=hi});
+ const bins=new Map();
+ for(let i of selected){
+  const day=data.date[i].slice(5);
+  if(day==='02-29'&&year==='all')continue;
+  if(!bins.has(day))bins.set(day,[]);
+  bins.get(day).push(i)
+ }
+ const days=Array.from(bins.keys()),curve=k=>days.map(day=>avg(bins.get(day).map(i=>data[k][i]))),series=k=>selected.map(i=>data[k][i]);
+ const obs=series('obs'),mu=avg(obs),sigma=sd(obs),years=year==='all'?44:1;
+ $('scores').innerHTML=keys.map(k=>{
+  const v=series(k),m=avg(v),s=sd(v),r=avg(v.map((x,i)=>(x-m)*(obs[i]-mu)))/(sigma*s);
+  const nse=1-avg(v.map((x,i)=>(x-obs[i])**2))/sigma**2,kge=1-Math.hypot(r-1,s/sigma-1,m/mu-1);
+  return tr([badge(k),k==='obs'?'—':fmt(nse,4),k==='obs'?'—':fmt(kge,4),k==='obs'?'—':fmt(100*(m/mu-1),1)+'%',fmt(m),...['lateral','surface','supply'].map(f=>k==='obs'?'—':fmt(sum(series(k+'_'+f))/years,2))])
+ }).join('');
+ $('note').textContent=selected.length.toLocaleString('en-US')+' scored days · '+sum(series('estimated'))+' USGS estimates · '+sum(series('flag'))+' historical peak flags · Hillslope depths are totals for the period, averaged over selected years.';
+ $('key').innerHTML=keys.map(k=>badge(k,(dash[k]?'┅ ':'━ ')+labels[k])).join('');
+ $('title').textContent=$('field').selectedOptions[0].text+' · '+(field==='soil'?'mm':'mm/day');
+ const ticks=[];
+ days.forEach((d,i)=>{
+  if(lo===hi){if([0,7,14,21,28].includes(i))ticks.push([i,String(i+1)])}
+  else if(d.endsWith('-01')&&($('flow').clientWidth>580||hi-lo<5||Number(d.slice(0,2))%3===1))ticks.push([i,'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[Number(d.slice(0,2))-1]])
+ });
+ const flows=Object.fromEntries(keys.map(k=>[k,curve(k)])),depths=Object.fromEntries(keys.slice(1).map(k=>[k,curve(k+'_'+field)]));
+ const charts={};
+ function show(i){
+  if(!charts.depth)return;
+  if(i<0)i=days.indexOf(focus);
+  for(const id of ['flow','depth'])mark(id,charts[id],i);
+  if(i<0){$('read').textContent=$('depthRead').textContent='Point at a date or use the arrow keys.';return}
+  let title=(year==='all'?'':year+'-')+days[i];
+  if(year!=='all'){
+   const index=bins.get(days[i])[0];
+   if(data.estimated[index])title+=' · estimated';
+   if(data.flag[index])title+=' · peak flagged';
+  }
+  values('read',title,flows,i);values('depthRead',title,depths,i)
+ }
+ charts.flow=graph('flow',flows,ticks,show);charts.depth=graph('depth',depths,ticks,show);show(-1)
+}
+function ratios(){
+ const ks=['F','S','D','B'],steps=[0.5,1,2,5,10,25],lines={};
+ for(const k of ks){
+  lines[k]=steps.map(x=>panel.find(r=>r.hill===Number($('hill').value)&&r.period===$('scope').value&&r.model===k&&r.ratio===x)[$('measure').value])
+ }
+ $('ratioTable').innerHTML=ks.map(k=>tr([badge(k),...lines[k].map(x=>fmt(x,2))])).join('');
+ graph('ratio',lines,steps.map((x,i)=>[i,String(x)]),(i,a)=>{if(i<0)i=4;mark('ratio',a,i);values('ratioRead','Ratio '+steps[i],lines,i)},true)
+}
+function hours(){
+ const plane=local[$('plane').value],ks=$('test').value==='local'?['S','U','B','UB']:['S','R','Z'];
+ const lines=Object.fromEntries(ks.map(k=>[k,plane[k][$('flux').value]]));
+ $('hourTable').innerHTML=ks.map(k=>tr([badge(k),...['input','lat','unsupported','ret'].map(f=>fmt(sum(plane[k][f])) )])).join('');
+ graph('hours',lines,[1,6,12,18,24].map(h=>[h-1,h]),(i,a)=>{if(i<0)i=0;mark('hours',a,i);values('hourRead','Hour '+(i+1),lines,i)})
+}
+for(let y=1982;y<=2025;y++)$('year').add(new Option(y,y));
+for(let p of Object.keys(local))$('plane').add(new Option(p,p));
+$('plane').value='417 / 1';
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;draw()});
+function period(y,m,day=''){$('year').value=y;$('period').value=m;focus=day;draw()}
+$('all').onclick=()=>period('all','1,12');
+$('spring').onclick=()=>period('all','4,7');
+$('event').onclick=()=>period('2005','5,5','05-19');
+document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{
+ const [y,m]=b.dataset.day.split('-');
+ period(y,m==='05'?'5,5':m==='07'?'4,7':'1,12',b.dataset.day.slice(5))
+});
+$('year').onchange=$('period').onchange=()=>{focus='';draw()};
+$('field').onchange=draw;
+$('scope').onchange=$('measure').onchange=$('hill').onchange=ratios;
+$('plane').onchange=$('flux').onchange=$('test').onchange=hours;
+$('download').onclick=()=>{
+ const cols=Object.keys(data),rows=[cols.join(','),...selected.map(i=>cols.map(k=>data[k][i]).join(','))];
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')+'\n'],{type:'text/csv'}));a.download='blackwood-lateral.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+function render(){draw();ratios();hours()}
+window.addEventListener('resize',render);render();
+</script></body></html>

@@ -125,6 +125,11 @@ def passes(work, out, mode):
 
 
 def outlet(work, out, mode):
+    reference = work.parent / "final/p100_t0.csv" if mode == "distributed" else None
+    return trial_outlet(work, mode, reference)
+
+
+def trial_outlet(work, mode, reference=None):
     root = work / "full" / mode / "out"
     data = (
         pq.ParquetFile(root / "interchange/ebe_pw0.parquet")
@@ -153,9 +158,9 @@ def outlet(work, out, mode):
     assert np.isfinite(x).all().all() and (x >= 0).all().all()
     x.index = DATES
     x.columns = ["volume_m3", "peak_m3_s", "export_kg"]
-    if mode == "distributed":
+    if reference is not None:
         prior = pd.read_csv(
-            work.parent / "final/p100_t0.csv",
+            reference,
             engine="pyarrow",
             parse_dates=["date"],
             index_col=0,

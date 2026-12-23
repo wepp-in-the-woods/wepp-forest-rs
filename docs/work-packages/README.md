@@ -5,7 +5,7 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Active · April–July | [S9–S12 Blackwood flood performance and discharge attribution](20261223_blackwood_diagnosis/package.md) | Follow the [winter clock study](20261223_blackwood_diagnosis/winter-placement/README.md) with the [May 2005 soil and transfer checks](20261223_blackwood_diagnosis/winter-placement/review.md#other-mechanisms-to-distinguish) before S9. |
+| Active · S9 | [S9–S12 Blackwood flood performance and discharge attribution](20261223_blackwood_diagnosis/package.md) | After the [lateral flow and anisotropy comparison](20261223_blackwood_diagnosis/lateral/README.md), test isolated MC4 reach 759 with fixed inflow. |
 | Baseline complete | [S8 Blackwood calibration and flood routing](20261222_s8_blackwood/package.md) | Use the [archived controls](20261222_s8_blackwood/calibration/README.md) for S9–S12. |
 | Integrated · Opt-in | [S7 Wave-1 qualification](20261222_s7_wave1/package.md) | Use the [S8 integration findings](20261222_s8_blackwood/calibration/design.md) when qualifying later changes. |
 | Budgets passed in scratch | [S6 Wave-1 station cost](20261222_s6_station/package.md) | [See the integrated results and TOC decision.](20261222_s7_wave1/package.md#timing-report-and-handoff) |

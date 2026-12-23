@@ -1,10 +1,14 @@
 # S9–S12 · Blackwood flood performance and discharge attribution
 
-**Active · December 23, 2026.** The [April–July comparison](spring/README.md)
-and [winter storm placement trial](winter-placement/README.md) precede S9.
-Next trace May 19, 2005 with matched entering stocks and daily infiltration.
-Separate hourly soil entry from lateral transfers. Hold snow physics and
-calibration fixed.
+**Active · December 23, 2026.** The [April–July comparison](spring/README.md),
+[winter storm placement trial](winter-placement/README.md) and
+[lateral flow experiments](lateral/README.md) precede S9. The historical
+donor rule explains about a quarter of the April–July NSE gap between
+260430 and standard Rust. Both Rust modes conserve water across the
+May 19, 2005 OFE transfers. Preserve the donor correction and original
+calibration for attribution. Start S9 with reach 759. The [Coweeta column tests](lateral/coweeta.md)
+found sensitivity to the first layer boundary. Check deeper storage
+and conductivity on several Blackwood events before revising any soil rule.
 
 **Decision to make** — Which changes improve flood timing at an acceptable
 cost, and where did the uncalibrated daily fit diverge from 260430?
