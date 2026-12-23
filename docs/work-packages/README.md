@@ -5,7 +5,7 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Active · S9 | [S9–S12 Blackwood flood performance and discharge attribution](20261223_blackwood_diagnosis/package.md) | Test MC4 reach 759 with fixed inflow. Both Rust modes now use the [hourly interior transfer correction](20261223_blackwood_diagnosis/lateral/availability/adoption.md). |
+| Active · S9 | [S9–S12 Blackwood flood performance and discharge attribution](20261223_blackwood_diagnosis/package.md) | Cross storm timing with production MC4 and the [60 s routing trial](20261223_blackwood_diagnosis/mc4/README.md) using the corrected hourly histories. |
 | Baseline complete | [S8 Blackwood calibration and flood routing](20261222_s8_blackwood/package.md) | Use the [archived controls](20261222_s8_blackwood/calibration/README.md) for S9–S12. |
 | Implemented | [Work-package viewer and report styling](20261223_pages_viewer/package.md) | Keep report provenance alongside each experiment. |
 | Integrated · Opt-in | [S7 Wave-1 qualification](20261222_s7_wave1/package.md) | Use the [S8 integration findings](20261222_s8_blackwood/calibration/design.md) when qualifying later changes. |

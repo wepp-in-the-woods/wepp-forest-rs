@@ -1,0 +1,81 @@
+<main>
+<h1>How much of the flood delay comes from channel routing?</h1>
+<p>Blackwood Creek · S9 · 315 reaches · Fixed S8 inflows and requested exchanges · Water only</p>
+<section>
+<div class="row">
+<h2>Outlet discharge · m³/s</h2>
+<label>First day <select id="event"></select></label>
+<label>Manning’s n <select id="rough"><option value="040">0.040</option><option value="100">0.100</option><option value="same">0.100 with 0.040 opening history</option></select></label>
+<label>Trial interval <select id="step"></select></label>
+</div>
+<p>Both trials use the selected interval. The dashed line follows the five-second numerical reference. All models receive the same ten-minute hillslope supply.</p>
+<div class="key" id="legend"></div>
+<div class="read" id="read" aria-live="polite"></div>
+<svg id="hydro" tabindex="0" role="img" style="height:324px" aria-label="Outlet for two days. Use left and right arrow keys to compare ten-minute means."></svg>
+<small>Model curves show ten-minute means at interval centers. Gauge dots show half-hour means integrated from three quarter-hour samples. Time is UTC−8. Midnight starts the shaded second day.</small>
+</section>
+<section>
+<h2>First day and surrounding week</h2>
+<div class="scroll"><table>
+<thead><tr><th>Routing</th><th>Day peak · m³/s</th><th>Bin starts</th><th>Day mean · m³/s</th><th>Equivalent hours</th><th>48 h RMSE · m³/s</th><th>Week · Mm³</th><th>Week lag · min</th><th>Week peak error vs 5 s</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<p>Peaks use aligned ten-minute means. Equivalent duration is daily volume divided by the day peak. RMSE uses paired half-hour means. The seven-day window starts three days before the selected date. Peak error compares the largest ten-minute means anywhere in that week.</p>
+<small>Lag is the outlet centroid minus the external supply centroid. Exchange and changes in water storage can make it negative. The five-second run is a numerical comparison. Use the gauge to assess flood fit.</small>
+</section>
+<section>
+<h2>Reach 759 · fixed 1,585.2 m length and 600 m³ pulse</h2>
+<p>Each row splits the same channel into more pieces. The current 600 s accounting adds at least five minutes per piece for this dry pulse. Change the interval and roughness above to compare the two methods.</p>
+<div class="scroll"><table>
+<thead><tr><th>Pieces</th><th>Control lag · min</th><th>Endpoint trial · min</th><th>Volume trial · min</th><th>5 s lag · min</th><th>Volume peak · m³/s</th><th>5 s peak · m³/s</th></tr></thead>
+<tbody id="splits"></tbody></table></div>
+<small>The pulse rises linearly to 1 m³/s in ten minutes and recedes in ten minutes. Both peak columns use ten-minute averages. The control is the original 600 s endpoint router.</small>
+</section>
+<p>Research comparison using archived S8 histories, before the hourly interior percolation change. Snow and sediment routines were outside this test.</p>
+</main>
+<script>
+const data=/*DATA*/, pulse=/*PULSE*/, $=id=>document.getElementById(id);
+const colors=['#3e54a9','#ad490b','#00745d','#27333a','#633b88'];
+const fmt=(v,n=2)=>v.toFixed(n), clock=m=>[Math.floor(m/60)%24,m%60].map(x=>String(x).padStart(2,'0')).join(':');
+const line=(name,list)=>'<tr><td>'+name+'</td>'+list.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+let chosen=54, current, series, labels, x;
+function read(){
+ const i=chosen, t=i*10, obs=current.gauge[Math.floor(i/3)];
+ $('read').innerHTML='<b>Day '+(1+Math.floor(t/1440))+' · '+clock(t)+'</b> '+series.map((s,j)=>'<span style="color:'+colors[j]+'">'+fmt(s.q[i])+'</span>').join(' &nbsp; / &nbsp; ')+' &nbsp; · &nbsp; Gauge '+(obs==null?'gap':fmt(obs))+' m³/s';
+ $('cursor').setAttribute('x1',x(i+0.5)); $('cursor').setAttribute('x2',x(i+0.5));
+}
+function draw(){
+ const ev=$('event').value, n=$('rough').value, step=+$('step').value;
+ current=data[ev];
+ series=['route-600','route-'+step,'volume-'+step,'route-5'].map(key=>current.lines[n+'-'+key]);
+ labels=['Control 600 s','Endpoint '+step+' s','Volume '+step+' s','Reference 5 s'];
+ $('legend').innerHTML=[...labels,'USGS'].map((a,i)=>'<span style="color:'+colors[i]+'">'+(i===4?'● ':i===3?'┄ ':'━ ')+a+'</span>').join('');
+ const svg=$('hydro'), w=svg.clientWidth, l=44, r=w-18, b=290, high=Math.max(...current.gauge,...series.flatMap(s=>s.q));
+ const power=10**Math.floor(Math.log10(high/5)), dy=[1,2,2.5,5,10].find(a=>a*power>=high/5)*power;
+ x=i=>l+(r-l)*i/288;
+ const y=v=>b-(b-15)*v/(5*dy);
+ let html='<rect x="'+x(144)+'" y="15" width="'+(r-x(144))+'" height="275" fill="#eff5f6"/>';
+ for(let k=0;k<=5;k++){
+   const v=k*dy;
+   html+='<path stroke="#d7e4e6" d="M'+l+' '+y(v)+' H'+r+'"/><text x="38" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text>';
+ }
+ for(let i=0;i<=288;i+=w<560?72:36)html+='<text x="'+x(i)+'" y="312" text-anchor="middle">'+(i/6)+' h</text>';
+ series.forEach((s,j)=>{
+    html+='<path fill="none" stroke="'+colors[j]+'" stroke-width="'+(j===3?1.6:2.4)+'" '+(j===3?'stroke-dasharray="4 4"':'')+' d="'+s.q.map((v,i)=>(i?'L':'M')+x(i+.5)+' '+y(v)).join(' ')+'"/>';
+ });
+ current.gauge.forEach((v,i)=>{if(v!==null)html+='<circle fill="'+colors[4]+'" cx="'+x(3*i+1.5)+'" cy="'+y(v)+'" r="2.5"/>';});
+ svg.innerHTML='<g fill="#49636b" font-size="12">'+html+'</g><line id="cursor" y1="15" y2="'+b+'" stroke="#718b90"/>';
+ svg.onpointermove=e=>{chosen=Math.min(287,Math.max(0,Math.floor((e.clientX-svg.getBoundingClientRect().left-l)*288/(r-l))));read();};
+ $('rows').innerHTML=series.map((s,i)=>line(labels[i],[fmt(s.peak10),clock(s.peak10_start_min),fmt(s.mean_day),fmt(s.equivalent_h),fmt(s.rmse48_halfhour),fmt(s.volume_m3/1e6,4),fmt(s.lag_min),fmt(s.peak_delta_pct)+'%'])).join('');
+ $('splits').innerHTML=[1,2,5,10,20].map(k=>{
+   const rows=['endpoint-600','endpoint-'+step,'volume-'+step,'endpoint-5'].map(v=>pulse[(n==='040'?'040':'100')+'-'+k+'-'+v]);
+   return line(k,[...rows.map(v=>fmt(v[0]/60)),fmt(rows[2][1],3),fmt(rows[3][1],3)]);
+ }).join('');
+ read();
+}
+for(const [id,row] of Object.entries(data))$('event').add(new Option(row.date,id));
+for(const step of [600,120,60,30,15])if(data.jan97.lines['040-volume-'+step])$('step').add(new Option(step+' s',step));
+$('step').value='60';
+$('hydro').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();chosen=Math.max(0,Math.min(287,chosen+(e.key==='ArrowLeft'?-1:1)));read();}};
+for(const sel of document.querySelectorAll('select'))sel.onchange=draw;
+window.onresize=draw;draw();
+</script></body></html>

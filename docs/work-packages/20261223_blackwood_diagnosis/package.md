@@ -10,8 +10,9 @@ calibration for attribution. Both Rust modes now use the
 [hourly interior transfer correction](lateral/availability/adoption.md).
 Keep the archived three-way comparison pinned to its original revisions.
 
-Start S9 with isolated reach 759 and fixed inflow. Separate routing delay
-from storm duration. Then resolve the S10 Reynolds ambiguity in scratch
+The [S9.1–S9.2 routing comparison](mc4/README.md) is complete. Continue
+with S9.3 storm duration using the 60 s volume trial in scratch and
+production MC4 as the control. Then resolve the S10 Reynolds ambiguity in scratch
 or document the hold. Keep Forest resistance in S7. Continue S12 with
 the original three routes and assess sediment after discharge attribution.
 
@@ -46,21 +47,20 @@ with identical channel inputs in a separate directory. Keep 1.3.3 unchanged.
 
 ## S9 · Flood performance
 
-**First experiment.** Reproduce the [isolated reach tests](../20261222_s8_blackwood/calibration/mc4/isolated/README.md)
-for reach 759 at both roughnesses, keeping total length and pulse volume
-fixed as the reach is subdivided. Use the 600 s control and 5 s reference
-to evaluate an efficient conservative MC4 update. Check centroid lag,
-peak, attenuation, channel stock and volume closure before using the gauge.
+**S9.1 and S9.2 complete.** The [fixed pulse and five-flood replay](mc4/README.md)
+reproduced the delay and recovered most of the roughness response.
+The [offline comparison](mc4/routing.html) shows why routing alone cannot
+resolve the flood errors. Keep the 60 s trial in scratch.
 
-1. Reuse the [five MC4 windows](../20261222_s8_blackwood/calibration/mc4/README.md)
-   with identical external inflows, initial states and requested exchanges.
-   Vary only routing. Quantify short-reach delay and sensitivity to n.
-2. Separately repeat the [storm timing comparison](../20261222_s8_blackwood/calibration/storm/README.md)
+**Next · S9.3.** Regenerate the paired histories with the merged hourly
+percolation and winter storm placement corrections from January 1980.
+
+1. Repeat the [storm timing comparison](../20261222_s8_blackwood/calibration/storm/README.md)
    on floods with adequate subdaily observations. Preserve each hill's
    daily depth. Compare generated and observed timing at fixed routing,
    then cross both schedules with the candidate router. Document gaps,
    clock alignment and proxy stations. Hold snow physics fixed.
-3. Report crest magnitude and arrival, overnight flow, equivalent duration,
+2. Report crest magnitude and arrival, overnight flow, equivalent duration,
    subdaily RMSE, seven-day volume, and elapsed time against the same
    control. Show both misses and overpredictions. Distinguish convergence
    toward the fine routing solution from agreement with observations.
