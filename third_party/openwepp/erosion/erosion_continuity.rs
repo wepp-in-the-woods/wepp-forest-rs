@@ -371,6 +371,7 @@ struct Wave1Drivers {
 /// Mutable 101-point grid state for one OFE solve.
 #[derive(Debug, Clone)]
 struct Wave1RouteGrid {
+    distributed: bool,
     dx: f64,
     load: Vec<f64>,
     tcap: Vec<f64>,
@@ -402,6 +403,7 @@ impl Wave1RouteGrid {
     fn new(subdivision: usize) -> Self {
         let points = (DIRECT_WAVE1_GRID_POINTS - 1) * subdivision + 1;
         Self {
+            distributed: false,
             dx: WAVE1_GRID_DX / subdivision as f64,
             load: vec![0.0; points],
             tcap: vec![0.0; points],
@@ -1181,8 +1183,15 @@ fn wave1_depos(
                 grid.load[i] = tcap - rate * (x + qostar) / phi;
                 // `depos.for:116`: prevent erroneous detachment from the
                 // deposition equation when there is no interrill source.
-                if theta <= 0.0 && i > 0 && grid.load[i] > grid.load[i - 1] {
-                    grid.load[i] = grid.load[i - 1];
+                // A sub-station onset can follow detachment in the
+                // same cell. Bound deposition by its actual inlet (H45).
+                let previous = if grid.distributed && i == ibeg && xb > grid.x(i - 1) {
+                    *ldlast
+                } else {
+                    grid.load[i - 1]
+                };
+                if theta <= 0.0 && grid.load[i] > previous {
+                    grid.load[i] = previous;
                     grid.clamped[i] = true;
                 }
                 grid.region[i] = Wave1PointRegion::Deposition;
@@ -1275,7 +1284,7 @@ fn wave1_erod_march(
             grid.region[i] = Wave1PointRegion::FlowEnd;
             grid.detach[i] = 0.;
         } else {
-            let step = wave1_erod_interval(seg, eata, drivers, x_from, x, ld_from);
+            let step = grid.erod_step(seg, eata, drivers, x_from, x, ld_from);
             if let Some(x) = step.onset {
                 return Some((x, step.load));
             }
@@ -1310,6 +1319,56 @@ fn wave1_erod_march(
         grid.ilast = i;
     }
     None
+}
+
+impl Wave1RouteGrid {
+    fn erod_step(
+        &self,
+        seg: &Wave1SegmentCoefficients,
+        eata: f64,
+        drivers: &Wave1Drivers,
+        mut x: f64,
+        end: f64,
+        mut load: f64,
+    ) -> Wave1ErodStep {
+        if !self.distributed
+            || eata == 0.
+            || drivers.theta != 0.
+            || drivers.qostar >= -1.
+            || 2. * seg.atc * x + seg.btc >= 0.
+            || 2. * seg.atc * end + seg.btc >= 0.
+        {
+            return wave1_erod_interval(seg, eata, drivers, x, end, load);
+        }
+        // H45. On wet recession with falling capacity the RK4 floor
+        // hid an unstable step. Resolve dG/dx = Dc (1 - G/Tc) on
+        // its relaxation length Tc/Dc until EROCROSS finds deposition.
+        loop {
+            let tc = wave1_transport_capacity(seg.atc, seg.btc, seg.ctc, drivers.ktrato, x);
+            let shear = wave1_march_shear(seg.a * x * x + seg.b * x + seg.c);
+            let dc = wave1_detachment_capacity(eata, drivers.taucn, shear);
+            let next = if dc > 0. && tc > load {
+                (x + tc / dc).min(end)
+            } else {
+                end
+            };
+            if next <= x {
+                // The relaxation length is below coordinate resolution.
+                // The limiting load at the crossing is capacity.
+                return Wave1ErodStep {
+                    load: tc,
+                    clamped: false,
+                    onset: Some(x),
+                };
+            }
+            let step = wave1_erod_interval(seg, eata, drivers, x, next, load);
+            if next == end || step.onset.is_some() {
+                return step;
+            }
+            x = next;
+            load = step.load;
+        }
+    }
 }
 
 /// Forest erod.for, EROSTEP and EROCROSS. Use the same inlet for
@@ -1460,7 +1519,7 @@ fn wave1_erod(
         return outcome;
     }
     if anchor < xe {
-        let step = wave1_erod_interval(seg, eata, drivers, anchor, xe, *ldlast);
+        let step = grid.erod_step(seg, eata, drivers, anchor, xe, *ldlast);
         *ldlast = step.load;
         if let Some(xdbeg) = step.onset {
             return Wave1ErodOutcome { ndep: true, xdbeg };
@@ -1558,6 +1617,7 @@ fn wave1_route(
     )>,
 ) -> Result<Wave1RouteGrid, DirectRuntimeError> {
     let mut grid = Wave1RouteGrid::new(subdivision);
+    grid.distributed = distributed;
     let first = segments
         .first()
         .ok_or(DirectRuntimeError::DirectDomainViolation {
@@ -2745,6 +2805,75 @@ pub fn derive_wave1_slope_segments(
 #[cfg(test)]
 mod flux_tests {
     use super::*;
+
+    #[test]
+    fn h45_recession_reaches_capacity_before_the_first_station() {
+        // Blackwood +10%, -1.5 C, OFE 10 on 2016/081, minute 0.
+        let seg = Wave1SegmentCoefficients {
+            xu: 0.,
+            xl: 0.0871,
+            a: 0.,
+            b: -1366.6884856313984,
+            c: 1367.3038290463262,
+            atc: 0.,
+            btc: -1366.6884856313984,
+            ctc: 1366.6884856936038,
+        };
+        let drivers = Wave1Drivers {
+            eta: 20923.053910769886,
+            taucn: 117.48897427774023,
+            theta: 0.,
+            phi: -4.342750719919954,
+            ktrato: 4.343567367504586e-5,
+            qostar: -1.0002868736436978,
+            qout_m2_s: 7.94593404407351e-7,
+            pkro: -4.616395997933131e-5,
+            beta: 1.,
+        };
+        let capacity = |x| wave1_transport_capacity(seg.atc, seg.btc, seg.ctc, drivers.ktrato, x);
+        let mut grid = Wave1RouteGrid::new(1);
+        grid.distributed = true;
+        let mut load = 0.;
+        let mut rate = 0.;
+        let result = wave1_erod(
+            &mut grid,
+            &seg,
+            drivers.eta,
+            &drivers,
+            0.,
+            0.06864289171529027,
+            &mut rate,
+            &mut load,
+        );
+        assert!(result.ndep);
+        let onset = result.xdbeg;
+        // Integrating the capacity deficit by exponential midpoint
+        // gives x = 7.2223381e-6. Require agreement within one local
+        // step, independent of the station spacing (0.01).
+        let inlet_dc = drivers.eta * (seg.c.powf(0.666667) - drivers.taucn);
+        assert!(
+            (onset - 7.2223381e-6).abs() < capacity(0.) / inlet_dc,
+            "{onset}"
+        );
+        assert!((capacity(onset) - load).abs() <= f64::EPSILON * capacity(onset));
+        let top = load;
+        let cdep = wave1_depc(
+            onset,
+            seg.atc,
+            seg.btc,
+            drivers.phi,
+            0.,
+            0.,
+            drivers.ktrato,
+            drivers.qostar,
+        );
+        wave1_depos(
+            &mut grid, onset, seg.xl, cdep, &seg, &drivers, &mut rate, &mut load,
+        );
+        assert!(capacity(seg.xl) < load && load < top);
+        assert!(grid.load[1] < top && grid.load[1] >= load);
+        assert!(grid.load[1..=grid.ilast].windows(2).all(|p| p[1] < p[0]));
+    }
 
     #[test]
     fn blackwood_rising_capacity_handoff_precedes_a_second_crossing() {
