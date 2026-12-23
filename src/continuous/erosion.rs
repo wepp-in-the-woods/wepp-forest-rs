@@ -203,6 +203,17 @@ struct Quantum<'a> {
     length: f32,
 }
 
+// At a dry toe XINFLO locates the flow end at efflen / slplen.
+// A full reach must use the same length twice. HourlyChain can also
+// select a shorter, partially wetted reach, which must stay shorter.
+fn continuity_length(hydraulic: f32, route: f64, peak: f64, inflow: f64) -> f64 {
+    if peak == 0. && inflow > 0. && hydraulic == route as f32 {
+        route
+    } else {
+        hydraulic.into()
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn solve<const DISTRIBUTED: bool>(
     plane: &SlopeOfe,
@@ -364,13 +375,7 @@ fn solve<const DISTRIBUTED: bool>(
         peakro_m_s: peak,
         runoff_depth_m: runoff,
         qin_m2_s: inflow,
-        // With a dry toe, XINFLO divides the effective length by
-        // the OFE length. Preserve exactly full infiltration support.
-        efflen_m: if DISTRIBUTED && peak == 0. && inflow > 0. {
-            route_length
-        } else {
-            hydraulic_length.into()
-        },
+        efflen_m: continuity_length(hydraulic_length, route_length, peak, inflow),
         slplen_m: route_length,
         cntlen_m: route_length,
         rspace_m: spacing,
@@ -650,6 +655,63 @@ impl HourlyChain {
 #[cfg(test)]
 mod hourly_tests {
     use super::*;
+
+    #[test]
+    fn blackwood_474_dry_receiver_deposits_the_incoming_load() {
+        // 1980 day 184, hour 9, OFE 6. The full reach rounds up in f32.
+        let length = 59.65;
+        let hydraulic = length as f32;
+        let qin = 0.000137421251435621;
+        let incoming_kg_m = 0.14903659558914126;
+        let mut hour = DirectWave1ContinuityInputs {
+            enabled: true,
+            segments: vec![DirectWave1SlopeSegment {
+                xu: 0.,
+                xl: 1.,
+                a: 0.14581734757770015,
+                b: 0.9270913467045355,
+            }],
+            qin_m2_s: qin,
+            efflen_m: hydraulic.into(),
+            slplen_m: length,
+            cntlen_m: length,
+            rspace_m: 2.,
+            width_m: 0.18963877856731415,
+            field_width_m: 114.7,
+            effdrn_s: 3600.,
+            effdrr_s: 3600.,
+            kr_s_m: 0.0001,
+            kradjf: 0.20856594599623096,
+            shcrit_pa: 2.,
+            tcadjf: 2.,
+            shrsol_pa: 3.2330540236880414,
+            tcend_kg_s_m: 0.05903892310702996,
+            ktrato: 0.9969600211186,
+            veleff_m_s: 0.00021332420017713892,
+            beta: 0.5,
+            strldn: 0.0073952837101917135,
+            ..DirectWave1ContinuityInputs::zero()
+        };
+        let mixed = compute_direct_wave1_continuity_quantum(&hour, true).unwrap();
+        assert!(mixed.qostar < -1. && mixed.exported_sediment_kg_m > 0.);
+
+        for reach in [hydraulic.next_down(), hydraulic] {
+            hour.efflen_m = continuity_length(reach, length, 0., qin);
+            let r = compute_direct_wave1_continuity_quantum(&hour, true).unwrap();
+            assert_eq!(r.qostar == -1., reach == hydraulic);
+            assert_eq!(r.total_detachment_kg, 0.);
+            assert_eq!(r.exported_sediment_kg_m, 0.);
+            let supplied = incoming_kg_m * hour.field_width_m;
+            assert!((r.total_deposition_kg - supplied).abs() <= 8. * f64::EPSILON * supplied);
+        }
+        // Positive recession and longer contributing reaches retain their
+        // original hydraulic operands, even for the smallest positive peak.
+        for reach in [hydraulic.next_down(), hydraulic, hydraulic.next_up()] {
+            let wet = continuity_length(reach, length, 0_f64.next_up(), qin);
+            assert_eq!(wet, f64::from(reach));
+        }
+    }
+
     #[test]
     fn reversing_cell_keeps_gross_masses_and_hourly_scales() {
         let mut cells = Vec::new();
