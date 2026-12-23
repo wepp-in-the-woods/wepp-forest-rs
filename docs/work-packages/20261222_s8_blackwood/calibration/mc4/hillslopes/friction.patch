@@ -1,0 +1,196 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -73,6 +73,7 @@
+ mod rap;
+ mod soil;
+ mod solar;
++mod snapshot;
+ pub mod tile;
+ mod tillage;
+ mod wave;
+--- /dev/null
++++ b/src/continuous/snapshot.rs
+@@ -0,0 +1,39 @@
++// Scratch-only Linux write-pass snapshot for the Blackwood water sensitivity.
++// Process-local mode is set once immediately before the first altered date.
++use std::sync::atomic::{AtomicUsize, Ordering};
++static FACTOR: AtomicUsize = AtomicUsize::new(1);
++
++pub(super) fn factor() -> usize {
++    FACTOR.load(Ordering::Relaxed)
++}
++pub(super) fn alpha(input: f32, factor: usize) -> f32 {
++    input / (factor as f32).sqrt()
++}
++
++pub(super) fn branch() -> std::io::Result<()> {
++    unsafe extern "C" {
++        fn fork() -> i32;
++        fn waitpid(pid: i32, status: *mut i32, options: i32) -> i32;
++    }
++    // No parallel worker pool, logger thread, or subprocess in write-pass.
++    // Stop if a library introduced any other thread. No shared output streams
++    // are pending (the HBP writer is still building the payload in memory).
++    let threads = || std::fs::read_dir("/proc/self/task")?.collect::<std::io::Result<Vec<_>>>();
++    for m in [1,4,16] {
++        assert_eq!(threads()?.len(),1,"write-pass is not single-threaded");
++        // SAFETY: Linux-only diagnostic in a verified single-threaded process.
++        let pid = unsafe { fork() };
++        if pid < 0 {return Err(std::io::Error::last_os_error())}
++        if pid == 0 {
++            FACTOR.store(m,Ordering::Relaxed);
++            eprintln!("BRANCH factor={m} threads={}",threads()?.len());
++            return Ok(());
++        }
++        let mut status=0;
++        // SAFETY: wait on only our own child and supply writable process status.
++        if unsafe { waitpid(pid,&mut status,0) } != pid {return Err(std::io::Error::last_os_error())}
++        if status!=0 {eprintln!("CHILD FAILED factor={m} status={status}");}
++    }
++    // Everything after the shared lead is handled in three private children.
++    std::process::exit(if [1,4,16].iter().all(|m| std::path::Path::new(&format!("done_{m}")).is_file()){0}else{1});
++}
+--- a/src/continuous/driver.rs
++++ b/src/continuous/driver.rs
+@@ -1249,6 +1249,10 @@
+             let tailwater = tail.iter().fold(0., |q, s| q + s.outlet) as f32;
+             let furrow_day = furrow.applied > 0. || !tail.is_empty();
+             let mut timed_day = None;
++            let probe = distributed && d.year == 1997 && julian <= 4;
++            let factor = if probe { snapshot::factor() } else { 1 };
++            let mut observed_alpha = 0.;
++            let mut observed_entry = (0.,0.);
+             let mut drainage = Drainage::default();
+             let mut deep = 0.;
+             let lateral_in = transfer.hourly_volume.map(|v| v as Depth);
+@@ -1282,6 +1286,7 @@
+                     } else {
+                         hourly::Forcing::Rain(timed.map_or(0., |rain| rain.start_s), &shape)
+                     };
++                    observed_alpha = flow_alpha;
+                     let (day, rows, storm, q) = hourly::Timed::coupled(
+                         state.event.surface.clone(),
+                         event::ponding::Plane {
+@@ -1290,7 +1295,7 @@
+                             suction: f64::from(suction.max(0.)),
+                             depression: f64::from(depression),
+                             length: flow_length,
+-                            alpha: flow_alpha,
++                            alpha: snapshot::alpha(flow_alpha,factor),
+                         },
+                         capacity.into(),
+                         forcing,
+@@ -1378,6 +1383,7 @@
+                     );
+                 }
+                 std::mem::swap(&mut state.event.surface, &mut day.closing);
++                observed_entry = (day.reinfiltration,day.capture);
+                 history = Some(std::mem::take(&mut day.history));
+                 state.event.transit = day.transit;
+                 transfer.arrivals = std::mem::take(&mut day.departures);
+@@ -1930,6 +1936,25 @@
+                 let et = f64::from(ep) + f64::from(es) + f64::from(er) + f64::from(water.carry)
+                     - f64::from(plant_int)
+                     - f64::from(residue_int);
++                if probe {
++                    assert!(contour.is_none() && !furrow_day);
++                    eprint!("PLANE,{factor},{julian},{}",index+1);
++                    for v in [a, f64::from(observed_alpha), f64::from(snapshot::alpha(observed_alpha,factor)),
++                        f64::from(precip_mm), f64::from(liquid)*a, f64::from(net)*a,
++                        h.minute.iter().map(|v|v.excess).sum::<f64>()*a, f64::from(entered)*a,
++                        observed_entry.0*a,observed_entry.1*a, h.returns_m3.iter().sum::<f64>(),
++                        opening.mobile_m*a,opening.retained_m*a,transit_in,
++                        surface_stock.mobile_m*a,surface_stock.retained_m*a,state.event.transit.volume(),
++                        initial_soil*a,soil::stock(column)*a,
++                        h.intake.iter().map(|x| x.volume()).sum::<f64>(),flow.water.iter().sum::<f64>()*a,
++                        lateral_in.iter().copied().map(f64::from).sum::<f64>(),to_m3(lateral),
++                        to_m3(deep), to_m3(tile), et*a, f64::from(pack.swe())*a,
++                        f64::from(ks),f64::from(depression),f64::from(gradient)] {
++                        eprint!(",{v}");
++                    }
++                    for v in melt_rates { eprint!(",{v}"); }
++                    eprintln!();
++                }
+                 transfer.audit.plane(
+                     (d.year, julian, index + 1),
+                     a,
+@@ -2150,6 +2175,10 @@
+             }
+         }
+         let d = &precipitation::weather(forcing_day, timed.as_ref());
++        if distributed && (d.year,d.mon,d.day) == (1997,1,1) {
++            assert!(pass_id.is_some() && reports.is_none() && run.panel.is_empty());
++            snapshot::branch()?;
++        }
+         if (d.mon, d.day) == (1, 1) {
+             year += 1;
+             julian = 0;
+@@ -2670,6 +2699,11 @@
+         if let Some(hill) = reports.as_deref_mut() {
+             hill.completed(day_index + 1, final_day)?;
+         }
++        if distributed && (d.year, julian)==(1997,4) {
++            ledger.report();
++            std::fs::write(format!("done_{}",snapshot::factor()),"ok")?;
++            return Ok(());
++        }
+     }
+     if let Some(sim) = quality {
+         sim.finish()?;
+--- a/src/continuous/hbp.rs
++++ b/src/continuous/hbp.rs
+@@ -357,6 +357,9 @@
+             }
+         }
+         p.extend(state);
++        if r.year == 1997 && slot <= 4 {
++            std::fs::write(format!("f{}_{}.bin",super::snapshot::factor(),slot),&p)?;
++        }
+         put!(
+             self.directory,
+             year,
+--- a/src/continuous/wave.rs
++++ b/src/continuous/wave.rs
+@@ -409,6 +409,42 @@
+ #[cfg(test)]
+ mod tests {
+     use super::*;
++
++    #[test]
++    fn blackwood_fixed_excess_friction_probe() {
++        // Synthetic saturated 200 m uniform slope. Total excess is 20 mm
++        // over 30 min. Input, no entry, and initial storage are identical.
++        let mut previous_peak=f64::INFINITY;
++        let mut previous_half=0.;
++        let mut previous_end=0.;
++        for factor in [1,4,16] {
++            let mut w = Wave::new(100);
++            let mut work = Workspace::new(vec![0.;100]);
++            let a = crate::continuous::snapshot::alpha(1.,factor);
++            assert_eq!(a,1./(factor as f32).sqrt());
++            let p=Plane{alpha:a,..plane(200.,1e-6)};
++            let (mut peak,mut half,mut end30,mut out,mut excess)=(0_f64,0_f64,0_f64,0_f64,0_f64);
++            for minute in 0..360 {
++                let rain=if minute<30 {0.020/30.} else {0.};
++                let b=w.advance_observed(p,60.,rain,minute>=30,&mut work,|_,_,_,_,_,_|{});
++                assert_eq!(b.entry,0.);
++                assert_eq!(b.reinfiltration,0.);
++                peak=peak.max(b.runoff*60.*1000.);
++                excess+=b.excess;
++                out+=b.runoff;
++                if out>=0.010 && half==0. { half=(minute+1) as f64; }
++                if minute==29 {end30=w.mean().mobile_m;}
++            }
++            let held=w.mean().mobile_m+w.mean().retained_m;
++            let error=excess-out-held;
++            eprintln!("FIXED factor={factor} alpha={a} input_m={excess} peak_1min_mm_h={peak} half_min={half} held_30min_m={end30} out_6h_m={out} held_6h_m={held} residual_m={error}");
++            assert!((excess-0.020).abs()<1e-14 && error.abs()<1e-14);
++            assert!(peak<previous_peak && half>previous_half && end30>previous_end);
++            previous_peak=peak;
++            previous_half=half;
++            previous_end=end30;
++        }
++    }
+
+     #[test]
+     fn physical_mesh_preserves_short_elements_and_spacing_multiples() {

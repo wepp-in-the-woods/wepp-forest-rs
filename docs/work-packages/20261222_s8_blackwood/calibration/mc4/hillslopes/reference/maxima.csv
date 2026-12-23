@@ -1,0 +1,12 @@
+measure,max_abs,hill,date,factor
+residual_m3,6.039044819772243e-10,98,1997-01-01,1
+pass_minus_toe_m3,0.004479069204535335,386,1997-01-02,4
+bin_minus_pass_m3,5.056790541857481e-10,120,1997-01-01,1
+max_diff_precip_mm,0.0,1,1997-01-01,1
+max_diff_liquid_m3,0.0,1,1997-01-01,1
+max_diff_melt_m_s,0.0,1,1997-01-01,1
+max_diff_swe_close_m3,0.0,1,1997-01-01,1
+max_diff_net_m3,0.0,1,1997-01-01,1
+max_diff_alpha_source,7.510185241699219e-05,330,1997-01-03,16
+max_diff_ks_m_s,1.0748946351668565e-05,571,1997-01-03,16
+max_diff_depression_m,0.0,1,1997-01-01,1

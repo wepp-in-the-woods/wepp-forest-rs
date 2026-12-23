@@ -1,0 +1,10 @@
+    Finished `release` profile [optimized] target(s) in 0.67s
+     Running unittests src/lib.rs (target/release/deps/wepp_forest_rs-3e69ade39d2088b5)
+
+running 1 test
+test continuous::wave::tests::blackwood_fixed_excess_friction_probe ... FIXED factor=1 alpha=1 input_m=0.01999999999999999 peak_1min_mm_h=39.88838314524349 half_min=31 held_30min_m=0.010235749132302836 out_6h_m=0.019982824359530693 held_6h_m=0.000017175640469315093 residual_m=-0.00000000000000001822137276133451
+FIXED factor=4 alpha=0.5 input_m=0.020000000000000007 peak_1min_mm_h=25.455844122715718 half_min=42 held_30min_m=0.01490883117545686 out_6h_m=0.01993203365153861 held_6h_m=0.00006796634846137463 residual_m=0.00000000000000002316126890972159
+FIXED factor=16 alpha=0.25 input_m=0.020000000000000014 peak_1min_mm_h=12.727922061357857 half_min=66 held_30min_m=0.017454415587728436 out_6h_m=0.019733040418503607 held_6h_m=0.0002669595814963868 residual_m=0.00000000000000002043721095135176
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 436 filtered out; finished in 0.01s

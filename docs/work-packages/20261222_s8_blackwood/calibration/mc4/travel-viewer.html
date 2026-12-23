@@ -1,0 +1,89 @@
+<main>
+<h1>How much delay comes from the routing interval?</h1>
+<p>Blackwood Creek · S7 · 601 hillslopes · 315 reaches · +20% precipitation · −1.5 °C · Kcb 0.95</p>
+<section>
+<div class="row"><h2>Outlet discharge · m³/s</h2>
+<label>Test <select id="mode"><option value="channel">Channel routing</option><option value="hill">Hillslope friction</option></select></label>
+<label>Starting day <select id="event"></select></label>
+<label>MC4 interval <select id="step"></select></label>
+<label id="nl">Manning’s n <select id="n"><option>0.040</option><option>0.100</option></select></label>
+</div>
+<p id="explain"></p>
+<div class="key" id="key"></div>
+<div class="read" id="read" aria-live="polite"></div>
+<svg id="hydro" tabindex="0" role="img" style="height:318px" aria-label="Two-day hydrograph. Use arrow keys to inspect each minute."></svg>
+<p id="obs"></p>
+<small>The shaded day drives the peak comparison. Dots show gauge readings on UTC−8 throughout the year. Lines join readings at most 15 minutes apart. Model curves use one-minute display samples. The tables retain peaks at the solver interval. Purple steps sum all hillslope inputs before channel exchanges. Storm timing is generated.</small>
+</section>
+<section>
+<h2 id="title"></h2>
+<p id="hint"></p>
+<div class="scroll"><table>
+<thead><tr><th>Interval</th><th id="parameter"></th><th>Day peak · m³/s</th><th>Time</th><th>Day mean · m³/s</th><th>Week · Mm³</th><th>Centroid lag · min</th><th>Storage ÷ flow · min</th><th>Short · %</th><th>Limited · %</th></tr></thead>
+<tbody id="results"></tbody></table></div>
+<p>Centroid lag measures the difference in timing between the outlet and all external hillslope inflow over seven days centered on the selected day. Storage and exchange can make this lag negative. Mean channel storage divided by mean outlet flow gives a second time scale for the same week. Short counts active reach intervals with full reach travel time below half a step. Limited counts those with outlet discharge reduced to reserve the next half interval.</p>
+<small>Water-only sensitivity test. The original 600-second cases reproduce the complete channel run. Finer intervals retain the same ten-minute hillslope supply and requested channel exchanges. Finer timing does not add meteorological detail. Sediment is held outside the experiment.</small>
+</section>
+</main>
+<script>
+const data=/*DATA*/, $=id=>document.getElementById(id);
+/*AXES*/
+const hill=()=>$("mode").value==="hill", pad=x=>String(x).padStart(2,"0");
+function time(s){return pad(Math.floor(s/3600))+":"+pad(Math.floor(s/60)%60)+":"+pad(s%60)}
+function options(){
+ const previous=$("step").value;
+ $("event").disabled=hill();
+ if(hill())$("event").value="jan97";
+ $("nl").hidden=!hill();
+ const steps=hill()?[600,30,5]:[600,300,150,60,30,15,5];
+ $("step").innerHTML=steps.map(t=>'<option value="'+t+'">'+t+' s</option>').join("");
+ $("step").value=steps.includes(+previous)?previous:"5";
+ draw();
+}
+function draw(){
+ const ev=data[$("event").value], dt=+$("step").value, n=+$("n").value;
+ const rows=ev.lines.filter(v=>hill()?v.n===n&&v.history_n===.04&&[600,30,5].includes(v.step_s):v.n===v.history_n&&v.friction===1)
+  .sort((a,b)=>b.step_s-a.step_s||a.n-b.n||a.friction-b.friction);
+ const selected=rows.filter(v=>v.step_s===dt);
+ const label=v=>hill()?"f × "+v.friction:"n "+v.n.toFixed(3);
+ const series=selected.map((v,i)=>({color:["#00745d","#3e54a9","#b04709"][i],q:v.q,label:label(v)}));
+ if(dt!==600)series.unshift({color:"#7d878c",q:rows[0].q,label:"600 s · "+label(rows[0])});
+ $("explain").textContent=hill()?"The three hillslope runs share the state entering January 1. Friction scales only in the wave calculation for four days. Each channel test uses the same opening state and exchanges from n = 0.040.":"Compare two channel roughnesses with identical hillslope delivery. Each uses its own prior history. The grey curve keeps the 600-second reference visible at finer intervals.";
+ $("key").innerHTML='<span>━ USGS</span>'+series.map(v=>'<span style="color:'+v.color+'">━ '+v.label+'</span>').join("")+'<label style="color:#892d7e"><input id="inlet" type="checkbox" '+(show?"checked":"")+'> Hillslope inflow'+(hill()?" · f × 1":"")+'</label>';
+ $("inlet").onchange=e=>{show=e.target.checked;draw()};
+ const points=ev.points, gauge=new Map(points), source=selected[0].source;
+ const max=Math.max(...points.map(p=>p[1]),...rows.map(v=>Math.max(...v.q)),...(show?source:[0]));
+ const top=1.08*max, marks=[0,1,2,3,4].map(i=>i*top/4);
+ const labels=($("hydro").clientWidth<580?[0,12,24,36]:[0,6,12,18,24,30,36,42]).map(i=>[i*60,i===24?"Day 2":pad(i%24)+":00"]);
+ const p=axes("hydro",2881,top,labels,marks);
+ p.rect(p.L,p.x(1440),0,top,"#f1f6f7");p.grid();
+ if(show)source.forEach((q,i)=>{
+   const x=p.x(i*10);p.line(x,p.y(q),p.x(i*10+10),p.y(q),"#892d7e");
+   if(i)p.line(x,p.y(source[i-1]),x,p.y(q),"#892d7e");
+ });
+ series.forEach((v,i)=>p.trace(v.q,v.color,dt!==600&&i===0?"5 3":"none"));
+ points.forEach(([i,q],j)=>{
+   if(j&&i-points[j-1][0]<=15)p.line(p.x(points[j-1][0]),p.y(points[j-1][1]),p.x(i),p.y(q),"#172f39");
+   p.dot(i,q,"#172f39",1.9);
+ });
+ p.finish(i=>{
+   $("read").textContent=i<0?"Move across the curve or use the arrow keys to inspect discharge.":
+   "Day "+(1+Math.floor(i/1440))+" · "+time((i%1440)*60)+"   USGS "+(gauge.has(i)?gauge.get(i).toFixed(2):"—")+"   "+series.map(v=>v.label+"  "+v.q[i].toFixed(2)).join("   ");
+ });
+ const obs=points.filter(v=>v[0]<1440).sort((a,b)=>b[1]-a[1])[0];
+ $("obs").textContent="First occurrence of the highest USGS sample on "+ev.day+" was "+obs[1].toFixed(2)+" m³/s at "+time(obs[0]*60)+".";
+ $("title").textContent=hill()?"Response to hillslope friction":"Response to channel roughness";
+ $("parameter").textContent=hill()?"Wave friction":"Routing n";
+ $("hint").textContent="Highlighted rows show the selected interval. The peak time uses the model clock.";
+ $("results").innerHTML=rows.map(v=>'<tr'+(v.step_s===dt?' style="background:#e2f5ef;font-weight:650"':'')+'>'+
+ [v.step_s+' s',label(v),v.peak_m3_s.toFixed(2),time(v.peak_s),v.mean_m3_s.toFixed(2),(v.volume_m3/1e6).toFixed(3),v.centroid_from_inflow_min.toFixed(2),v.stock_over_discharge_min.toFixed(2),v.center_day_short_pct.toFixed(1),v.center_day_limited_pct.toFixed(1)].map(t=>'<td>'+t+'</td>').join("")+'</tr>').join("");
+}
+let show=true;
+$("event").innerHTML=Object.entries(data).map(([key,v])=>'<option value="'+key+'">'+v.day+'</option>').join("");
+$("mode").onchange=options;
+for(const id of ["event","step","n"])$(id).onchange=draw;
+window.onresize=draw;
+options();
+</script>
+</body>
+</html>
