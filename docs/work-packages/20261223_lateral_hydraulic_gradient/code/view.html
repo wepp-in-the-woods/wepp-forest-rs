@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang=en><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>Where lateral drainage begins · WEPP</title>
+<style>
+:root{--ink:#132f3c;--mute:#47616c;--rule:#d2e1e1;--green:#006859;--red:#a44b13;--bg:#f2f6f6}
+*{box-sizing:border-box}body{font:14px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums;margin:0;background:var(--bg);color:var(--ink)}
+header{background:#102f3c;color:white;padding:14px 3%;letter-spacing:.05em}header span{color:#bae0db;margin-left:15px}
+main{max-width:1510px;padding:15px 3% 30px;margin:auto}
+h1{font-size:28px;margin:0;letter-spacing:-.035em}h2{font-size:18px;margin:0 0 8px}h3{margin:0;font-size:15px}
+p{margin:5px 0 11px;color:var(--mute)}section,details{padding:14px 17px;background:#fff;border:1px solid var(--rule);border-radius:9px;margin:14px 0}
+nav,.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row{justify-content:space-between}
+button,select{font:inherit;font-weight:540;color:inherit;border:1px solid #96afb6;background:white;padding:6px 10px;border-radius:5px;max-width:100%;cursor:pointer}button:hover,select:hover{background:#f0f9fa}button.on,button.main{background:var(--green);color:#fff;border-color:var(--green)}a{color:var(--green)}label,small,summary{color:var(--mute)}small{display:block;margin-top:6px}summary{cursor:pointer;font-weight:bold}
+:focus-visible{outline:3px solid #f08536;outline-offset:2px}input{accent-color:var(--green)}input[type=range]{flex:auto;min-width:120px}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap}th,td{padding:7px 9px;border-bottom:1px solid #e3ebed}
+th{font-weight:600;background:#f4f8f9;color:#395968;font-size:12px}tr:last-child td{border:0}td:first-child,th:first-child{text-align:left}
+tr.pick td{background:#fff4de}td.hit{color:#9b440d;font-weight:700;background:#fff1d3}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:8px 0}.grid>div{min-width:0}
+svg{display:block;width:100%;height:auto}#plot{height:232px;cursor:crosshair;touch-action:pan-y}
+.metric{padding:6px 0 0;font-size:13px}.metric b{font-size:18px}#line{min-height:24px;font-weight:600}#note{margin:8px 0 4px;padding:9px 12px;background:#e9f5f2;border-left:3px solid var(--green)}
+#read{font-weight:bold}#status{color:var(--red)}#layersA,#layersB{margin-top:5px}
+@media(max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}main{padding:12px 10px}section,details{padding:11px}h1{font-size:22px}header span{display:block;margin:5px 0 0}button,select{padding:5px 6px}label{max-width:100%}nav,.row{gap:7px}td,th{padding:6px}}
+</style></head><body>
+<header><b>WEPP FOREST</b><span>Vertical water movement · Scratch investigation · 79a14fcf</span></header>
+<main>
+<div class="row"><h1>Where lateral drainage begins</h1><button id="download">Download paired hours</button></div>
+<p>One 914 mm column · 40% slope · 15 m length · Anisotropy 1 · Soil entry 1 mm/h for 360 hours followed by 120 hours of recession</p>
+<nav><a href="#matrix">Onset and balances</a> · <a href="#bw">Blackwood states</a> · <a href="#tests">Perched flow and drainage</a> · <a href="#methods">Methods</a></nav>
+<section>
+<nav><label>Compare with control <select id="rule"></select></label><label>Precision <select id="mode"><option value="D">Distributed</option><option value="S">Standard</option></select></label><label>Vertical steps per hour <select id="steps"></select></label></nav>
+<div id="note"></div>
+<nav id="splits"><b>Top two layers, mm</b><button data-s="50">50 / 150</button><button data-s="100">100 / 100</button><button data-s="150">150 / 50</button><label>Plot <select id="field"><option value="lat">Hourly lateral flow</option><option value="total">Cumulative lateral flow</option><option value="returned">Cumulative return</option><option value="stock">Total soil water</option><option value="d2">Layer 2 downward flux</option><option value="sat2">Layer 2 stock / capacity</option></select></label></nav>
+<p id="status" role="status">Loading embedded records…</p>
+<div id="line"></div><svg id="plot" tabindex="0" aria-label="Control and comparison over time. Use arrows or the slider."></svg>
+<nav><button id="prev" aria-label="Previous hour">−</button><input type=range id="hour" min=1 max=480 value=80 aria-label="Selected hour"><button id="next" aria-label="Next hour">+</button><span id="read"></span>
+<button id="jumpA">Control onset</button><button id="jumpB">Trial onset</button><button id="stop">Input ends</button></nav>
+<small>Both curves use the selected vertical clock and the same external hourly schedule. The thin rule at hour 360 marks the end of soil input. The control is solid and the trial is dashed.</small>
+</section>
+<section>
+<h2>Hourly layer budgets</h2>
+<p>Depths at left are mm below the surface. Blue shows water above wilting at hour opening. Teal shows the closing stock. Bar length is relative to layer capacity. The black tick marks the lateral threshold. Orange marks actual withdrawals.</p>
+<div class="grid"><div id="layersA"></div><div id="layersB"></div></div>
+<small>All table entries in mm. Down and up are transfers out of the layer. Back is upward redistribution of excess after vertical exchange. A filled dot marks eligibility. Return leaves layer 1. The base is sealed. Stocks in the cumulative budget include water at wilting.</small>
+<div id="budget" class="scroll"></div>
+</section>
+<section id="matrix"><h2>Move the boundary in the upper 200 mm</h2>
+<p>First hour and first layer debited, followed by cumulative depths over 480 hours. Select a row to inspect onset. A dash under Hour indicates no lateral flow in this window. Timing is shown only for benchmarked cases.</p>
+<div id="compare" class="scroll"></div>
+<small>Time ratios are median elapsed time per column hour relative to the one-step control, measured outside the full model. Layer display values are rounded. Use the study CSVs for closure checks.</small></section>
+<section><h2>Does the result hold on a finer vertical mesh?</h2>
+<p>Keep the top split at 100 / 100 mm. Divide each of the four lower layers into 1, 2, 4 or 8 equal cells. Each entry shows first hour / first layer debited. The last column gives total surface return for 34 layers in mm.</p><div class="scroll" id="refine"></div></section>
+<section id="bw">
+<h2>Blackwood · Matched hourly states</h2>
+<nav><label>Hill / OFE <select id="hill"><option>572 / 1</option><option>90 / 1</option><option>417 / 1</option><option>417 / 2</option></select></label><label>Day <select id="year"><option value=2005>May 19, 2005</option><option value=1997>Jan 1, 1997</option><option value=2016>Oct 16, 2016</option></select></label><label>Hour <select id="bh"></select></label></nav>
+<p id="context"></p><div id="bwtable" class="scroll"></div>
+<h3 style="margin-top:16px">Same opening layers and input, one vertical step</h3>
+<div id="fork" class="scroll"></div>
+<small>Depths in mm. Historical states come from January 1980 replays. The lower table restarts each method independently for one hour. It holds the evaporation term fixed and does not reroute runoff. Only the final OFE exports directly from the hill.</small>
+</section>
+<section id="tests">
+<h2>Can the column support a perched wet zone?</h2>
+<p>Hours with a debit from layer 1 or 2, its immediate support full and layer 4 unsaturated during a 96-hour test, starting at 84% saturation. Compare an open profile with a zero-conductivity layer 3. Positive net flux is downward. These checks and the covered plot use one step per hour.</p>
+<div id="perch" class="scroll"></div>
+<small>Hours count every positive debit. In standard precision the hourly cap leaves a 0.00000186 mm withdrawal in the late hours. This accounts for 31 extra hours at a negligible volume. In the blocked profile WEPP can fill the third layer, while the gradient trials block entry at its upper face.</small>
+<h2 style="margin-top:16px">Covered plot · 30 days of drainage</h2>
+<p>Reported observations were 1.26 m³ with 76% in the first five days. WEPP-UI reported 1.22 m³ and 90%. The uniform starting saturation and nominal plot dimensions are assumptions. This is an independent check on the wetting results.</p>
+<div id="drain" class="scroll"></div>
+</section>
+<details id="methods"><summary>Study scope and units</summary>
+<p>The main experiment starts at wilting. Water goes to the first two layers in proportion to thickness unless the surface-only control is selected. Entry goes directly into the soil. No deep leakage, ET, surface routing, roots or frozen water in the synthetic tests. Drainage, lateral support and top-down debits use the production routines except where stated. The two precision paths run the same imposed supply.</p>
+<p>Head trials estimate pressure and unsaturated conductivity with Campbell power laws anchored at 10 or 33 kPa at field capacity and 1500 kPa at wilting. No pressure curves were measured here. The secant test averages conductivity across the pressure interval. None solve saturated pressure. See the accompanying assumptions and study notes for the equations and full evidence.</p>
+<p>Boll et al. (2015), pp. 333–338, DOI 10.1111/1752-1688.12294. The study's 1 mm/h forcing is a diagnostic half-rate control. The published dry wetting test and covered-plot observations are distinct.</p>
+</details>
+</main><script>
+"use strict";
+const db=/*STUDY*/;
+const $=x=>document.getElementById(x),num=(x,d=3)=>Number.isFinite(x)?x.toFixed(d):'—',mm=x=>num(1000*x),sum=a=>a.reduce((s,x)=>s+x,0);
+const names={control:"Original",hourcap:"Hourly availability",internal:"Interior faces only",forward:"Top down",surface:"Surface only",chain:"Full support chain",head33:"Head · 33 kPa",head10:"Head · 10 kPa",sec33:"Secant · 33 kPa"};
+const notes={control:"The original daily limit is divided by 24. The first two layers receive water in proportion to thickness.",hourcap:"Limit each transfer by the water available in that step. The original method takes one twenty-fourth of available excess when water limits the flux.",internal:"Apply hourly availability to internal exchanges only. The sealed base makes these runs equal to the hourly availability trial.",forward:"Reverse only the vertical sweep. The receiving layer can pass incoming water on in the same step.",surface:"Put the entire input in layer 1. The physical receiving thickness changes across splits in this diagnostic.",chain:"Require every layer below the donor to be saturated. This diagnostic can exclude legitimate perching.",head33:"Use matric and gravitational head differences with endpoint conductivities in series. Dry receivers can dominate the resistance.",head10:"Move the assumed field capacity suction from 33 to 10 kPa. Keep the same wetting geometry.",sec33:"Use the 33 kPa curve and average conductivity over the interface pressure range before combining half-cell resistances."};
+for(const [v,t] of Object.entries(names))if(v!=='control')$('rule').add(new Option(t,v));
+for(let i=1;i<=24;i++)$('bh').add(new Option(i,i));$('bh').value='14';
+let split=100,epoch=0,panels=[],tick=80;
+const table=(h,rows)=>'<table><thead><tr>'+h.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+const colors=['#3a5eb0','#007660'];
+const code=()=>$('rule').value,mode=()=>$('mode').value,steps=()=>+$('steps').value;
+function results(k,n,s=split){return db.summary.find(r=>r.mode===mode()&&r.rule===k&&r.n===n&&r.case==='steady'&&r.split===s&&r.refine===1)}
+async function readTrace(k){
+ const n=steps(),r=results(k,n),[layers,b64]=db.traces[[mode(),k,n,split].join('/')];
+ const bytes=Uint8Array.from(atob(b64),s=>s.charCodeAt(0));
+ const v=new Float32Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+ const data=[];let total=0,returned=0,input=0,idx=0;
+ for(let h=1;h<=480;h++){
+   const rows=layers.map(l=>{let row={...l};for(let key of db.fields)row[key]=v[idx++];return row});
+   const lat=sum(rows.map(l=>l.debit));total+=lat;returned+=rows[0].overflow;input+=sum(rows.map(l=>l.direct));
+   data.push({rows,lat,total,returned,input,stock:1000*r.initial+sum(rows.map(l=>l.closing)),d2:rows[1].down,sat2:rows[1].prelat/rows[1].capacity*100})
+ }
+ return {r,k,data}
+}
+function setHour(t){
+ tick=Math.max(1,Math.min(480,Math.round(t)));$('hour').value=tick;
+ if(!panels.length)return;
+ $('read').textContent='Hour '+tick;
+ const vals=panels.map(p=>p.data[tick-1]);
+ const field=$('field').value;
+ $('line').innerHTML=panels.map((p,i)=>'<span style="color:'+colors[i]+'">'+names[p.k]+' '+num(vals[i][field],field==='lat'?6:3)+'</span>').join(' &nbsp; / &nbsp; ')+(field==='sat2'?' %':' mm');
+ panels.forEach((p,i)=>{
+   const v=vals[i],r=p.r;
+   let html='<h3 style="color:'+colors[i]+'">'+names[p.k]+' · '+(r.onset?'onset '+r.onset+' h, layer '+r.first_donor:'no onset')+'</h3>';
+   let z=0;
+   html+='<svg viewBox="0 0 480 244" role="img" aria-label="Layer thicknesses and water contents">';
+   for(const [j,l] of v.rows.entries()){
+    let y=10+z*.245,h=l.dz*.245;z+=l.dz;
+    const col=l.debit>0?'#b75212':'#05816c';
+    html+='<rect x="47" width="363" y="'+y+'" height="'+(h-1)+'" fill="#ebf1f4"/><rect x="47" y="'+(y+1)+'" height="'+(h*.41)+'" width="'+(l.opening/l.capacity*360)+'" fill="#779cd5"/><rect x="47" y="'+(y+h*.48)+'" width="'+(l.closing/l.capacity*360)+'" height="'+(h*.42)+'" fill="'+col+'"/>';
+    const x=47+360*l.threshold/l.capacity;
+    html+='<path d="M'+x+' '+y+'v'+(h-1)+'" stroke="#142f39"/><text x="5" y="'+(y+h+2)+'" font-size="11">'+Math.round(z)+'</text><text x="420" y="'+(y+h/2+4)+'" font-size="12" fill="'+col+'">L'+(j+1)+(l.eligible?' ●':'')+'</text>';
+   }
+   html+='</svg><div class="scroll">'+table(['Layer','Open','Entry','Down','Up','Back','Debit','Close'],v.rows.map((l,j)=>[j+1,...['opening','direct','down','up','back','debit','closing'].map(t=>t==='debit'&&l[t]>0?'<b style="color:#a44b13">'+num(l[t],5)+'</b>':num(l[t]))]))+'</div>';
+   html+='<small>Return '+num(v.rows[0].overflow)+' mm · Hourly lateral '+num(v.lat,6)+' mm</small>';
+   $('layers'+('AB'[i])).innerHTML=html;
+ });
+ $('budget').innerHTML=table(['Through hour '+tick,'Initial','Input','Lateral','Return','Deep','Closing','Residual (mm)'],panels.map((p,i)=>{let v=vals[i];return [names[p.k],mm(p.r.initial),num(v.input),num(v.total),num(v.returned),'0',num(v.stock),num(1000*p.r.initial+v.input-v.total-v.returned-v.stock,5)]}));
+ const x=52+($('plot').clientWidth-68)*(tick-1)/479;
+ $('cursor').setAttribute('d','M'+x+' 9V203')
+}
+function graph(){
+ if(!panels.length)return;
+ const w=$('plot').clientWidth, a=$('field').value, x=t=>52+(t-1)*(w-68)/479;
+ const ymax=Math.max(...panels.flatMap(p=>p.data.map(t=>t[a])))||1, y=v=>203-194*v/ymax;
+ let g='';
+ for(let j=0;j<=4;j++){
+  const v=ymax*j/4;
+  g+='<path stroke="#dfebed" d="M52 '+y(v)+'H'+(w-16)+'"/><text x="46" text-anchor="end" y="'+(y(v)+4)+'" font-size="11">'+num(v,ymax<.1?5:ymax<10?2:1)+'</text>';
+ }
+ for(let t of [1,120,240,360,480]){
+  g+='<text x="'+x(t)+'" text-anchor="middle" y="222" font-size="12">'+t+' h</text>';
+ }
+ g+='<path d="M'+x(360)+' 9V203" stroke="#6a8590" stroke-dasharray="4 4"/>';
+ panels.forEach((p,i)=>{
+   const path=p.data.map((v,j)=>(j?'L':'M')+num(x(j+1),2)+' '+num(y(v[a]),3)).join('');
+   g+='<path d="'+path+'" stroke="'+colors[i]+'" stroke-width="2" fill="none" '+(i?'stroke-dasharray="6 2"':'')+'/>';
+ });
+ $('plot').innerHTML=g+'<path id="cursor" stroke="#b75212" stroke-width="1.6"/>';
+ setHour(tick)
+}
+function matrix(){
+ const rows=[];
+ for(const k of Object.keys(names)){
+  for(const s of [50,100,150]){
+   const r=results(k,steps(),s);if(!r)continue;
+   let cost=db.timings.find(q=>q.mode===mode()&&q.rule===k&&q.n===steps());
+   rows.push(['<button data-code="'+k+'" data-split="'+s+'" data-hour="'+(r.onset||480)+'">'+names[k]+'</button>',s+' / '+(200-s),r.onset||'—',r.first_donor||'—',...[r.input,r.lateral,r.return,r.deep,r.closing,r.recession].map(mm),num(1000*r.max_error,6),cost?num(cost.relative,2)+'×':'—'])
+  }
+ }
+ $('compare').innerHTML=table(['Trial','Split (mm)','Hour','Layer','Input','Lateral','Return','Deep','Closing','Last 120 h lateral','Max |error|','Time'],rows);
+ for(const el of $('compare').querySelectorAll('button')){
+  if(+el.dataset.split===split && ['control',code()].includes(el.dataset.code))el.closest('tr').className='pick';
+  el.onclick=()=>{if(el.dataset.code!=='control')$('rule').value=el.dataset.code;split=+el.dataset.split;tick=+el.dataset.hour;refresh();$('splits').scrollIntoView()}
+ }
+}
+function blackwood(){
+ const [h,o]=$('hill').value.split(' / ').map(Number);
+ const match=q=>q.mode===mode()&&q.hill===h&&q.ofe===o&&q.year===+$('year').value&&q.hour===+$('bh').value;
+ const r=db.real.filter(match), b=db.matched.filter(match);
+ $('context').textContent=(mode()==='S'?'Standard':'Distributed')+' · '+(h===417&&o===1?'Internal OFE':'Toe OFE')+' · Soil input '+mm(r[0].input)+' mm · Evaporation '+mm(sum(r.map(v=>v.evap)))+' mm · Return '+mm(r[0].return)+' mm';
+ $('bwtable').innerHTML=table(['Layer','Thickness','Opening','Direct','Down','Back','Before debit','Capacity','% full','Debit','Closing'],r.map(q=>[q.layer,...[q.dz,q.opening,q.direct,q.down,q.up,q.before_debit,q.ul].map(mm),num(100*q.before_debit/q.ul,1),mm(q.lat),mm(q.closing)]));
+ $('fork').innerHTML=table(['Method','L2 down','L2 up incl. back','L3 down','First donor','Lateral','Return','Deep','Closing incl. WP'],b.map(q=>[names[q.rule],mm(q.d2),mm(q.u2),mm(q.d3),q.donor||'—',mm(q.lat),mm(q.overflow),mm(q.deep),mm(q.closing)]))
+}
+function checks(){
+ const mesh=[];
+ for(const k of ['control','hourcap','head33','head10','sec33'])for(const n of [1,16,64]){
+  const rs=[1,2,4,8].map(r=>db.summary.find(q=>q.case==='steady'&&q.split===100&&q.mode===mode()&&q.rule===k&&q.n===n&&q.refine===r));
+  mesh.push([names[k],n,...rs.map(q=>q.onset?q.onset+' / L'+q.first_donor:'—'),mm(rs[3].return)])
+ }
+ $('refine').innerHTML=table(['Trial','Steps / h','6 layers','10 layers','18 layers','34 layers','Return'],mesh);
+ const keep=r=>r.mode===mode()&&r.n===1;
+ $('perch').innerHTML=table(['Method','Layer 3','Hours','Upper debit (mm)','L2 → L3 net','L3 → L4 net','All lateral','Return'],db.perch.filter(keep).map(q=>[names[q.rule],q.barrier?'Blocked':'Open',q.blocked_perch,...[q.upper_debit,q.cross23,q.cross34,q.lat,q.return].map(mm)]));
+ $('drain').innerHTML=table(['Method','Depth (mm)','Opening (mm)','Export (m³)','First 5 days (%)','Last day (mm)','Closing (mm)'],db.summary.filter(q=>keep(q)&&q.case==='drain').map(q=>[names[q.rule],q.depth,mm(q.initial),num(q.plot_m3),num(q.first5_pct,1),mm(q.last24),mm(q.closing)]))
+}
+async function refresh(){
+ const id=++epoch;
+ const n=steps(),opts=['internal','surface','chain','forward'].includes(code())?[1]:[1,4,16,64,256];
+ $('steps').replaceChildren(...opts.map(x=>new Option(x,x)));$('steps').value=opts.includes(n)?n:1;
+ $('note').textContent=notes[code()];$('status').textContent='Reading embedded records…';
+ for(const e of document.querySelectorAll('[data-s]')){
+  e.classList.toggle('on',+e.dataset.s===split);e.setAttribute('aria-pressed',+e.dataset.s===split)
+ }
+ try{
+  const next=await Promise.all(['control',code()].map(readTrace));if(id!==epoch)return;
+  panels=next;graph();matrix();blackwood();checks();
+  $('jumpA').disabled=!next[0].r.onset;$('jumpB').disabled=!next[1].r.onset;
+  $('status').textContent='';
+ }catch(e){$('status').textContent='Could not load the data. Use a current browser with gzip decompression. '+e;throw e}
+}
+$('download').onclick=()=>{
+ const out=['mode,rule,split_mm,steps,hour,layer,dz_mm,capacity_mm,fc_mm,threshold_mm,'+db.fields.map(f=>f==='eligible'?f:f+'_mm').join(',')];
+ for(const p of panels)p.data.forEach((v,h)=>v.rows.forEach((l,i)=>out.push([p.r.mode,p.k,p.r.split,p.r.n,h+1,i+1,l.dz,l.capacity,l.fc,l.threshold,...db.fields.map(f=>l[f])].join(','))));
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([out.join('\n')],{type:'text/csv'}));
+ link.download='layers-'+mode()+'-'+code()+'-'+split+'-'+steps()+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+};
+for(const e of document.querySelectorAll('[data-s]'))e.onclick=()=>{split=+e.dataset.s;refresh()};
+for(const id of ['rule','mode','steps'])$(id).onchange=refresh;
+for(const id of ['hill','year','bh'])$(id).onchange=blackwood;
+$('field').onchange=graph;
+$('hour').oninput=e=>setHour(+e.target.value);
+$('prev').onclick=()=>setHour(tick-1);$('next').onclick=()=>setHour(tick+1);
+$('stop').onclick=()=>setHour(360);
+$('jumpA').onclick=()=>setHour(panels[0].r.onset);$('jumpB').onclick=()=>setHour(panels[1].r.onset);
+$('plot').onpointerdown=e=>setHour(1+479*(e.clientX-$('plot').getBoundingClientRect().left-52)/($('plot').clientWidth-68));
+$('plot').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();setHour(tick+(e.key==='ArrowLeft'?-1:1))}};
+window.addEventListener('resize',graph);refresh()
+</script></body></html>

@@ -5,6 +5,7 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Research archive | [Lateral hydraulic gradient](20261223_lateral_hydraulic_gradient/README.md) | Keep this experiment on its own branch. Use the archived replay to reproduce the column tests. |
 | Active · S9 | [S9–S12 Blackwood flood performance and discharge attribution](20261223_blackwood_diagnosis/package.md) | After the [lateral flow and anisotropy comparison](20261223_blackwood_diagnosis/lateral/README.md), test isolated MC4 reach 759 with fixed inflow. |
 | Baseline complete | [S8 Blackwood calibration and flood routing](20261222_s8_blackwood/package.md) | Use the [archived controls](20261222_s8_blackwood/calibration/README.md) for S9–S12. |
 | Integrated · Opt-in | [S7 Wave-1 qualification](20261222_s7_wave1/package.md) | Use the [S8 integration findings](20261222_s8_blackwood/calibration/design.md) when qualifying later changes. |

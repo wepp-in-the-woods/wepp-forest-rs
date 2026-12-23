@@ -1,0 +1,5 @@
+OPEN,mask=([false, false, true], [false, false, true]) debits_m=[4.298560661707156e-5, 0.0, 0.0] total_m=0.00004298560661707156
+OPEN,ratio=0 flux_m=0.00125 predicted_m=0.00125
+OPEN,ratio=0.75 flux_m=0.0006250000000000006 predicted_m=0.000625
+OPEN,ratio=0.95 flux_m=0.00027950849718747645 predicted_m=0.00027950849718747384
+OPEN,ratio=1 flux_m=0.00027950849718747645 predicted_m=0.00027950849718747384

@@ -1,0 +1,17 @@
+   Compiling wepp-forest-rs v1.3.3 (/home/workdir/wepp-gradient-Ot6e8IRc/probe)
+    Finished `release` profile [optimized] target(s) in 21.42s
+     Running unittests src/lib.rs (target/release/deps/wepp_forest_rs-b8e937af6aec04ee)
+
+running 10 tests
+test continuous::distributed::soil::hydraulic_study::campaigns ... ok
+test continuous::distributed::soil::hydraulic_study::costs ... ok
+test continuous::distributed::soil::hydraulic_study::matched_splits ... ok
+test continuous::distributed::soil::hydraulic_study::real_states ... ok
+test continuous::distributed::soil::hydraulic_study::verify ... ok
+test continuous::soil::hydraulic_study::campaigns ... ok
+test continuous::soil::hydraulic_study::costs ... ok
+test continuous::soil::hydraulic_study::matched_splits ... ok
+test continuous::soil::hydraulic_study::real_states ... ok
+test continuous::soil::hydraulic_study::verify ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 437 filtered out; finished in 259.26s
