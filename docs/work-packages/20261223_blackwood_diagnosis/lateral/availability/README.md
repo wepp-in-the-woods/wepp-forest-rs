@@ -1,6 +1,6 @@
 # Blackwood · Hourly percolation and anisotropy
 
-[Interactive comparison](availability.html) · [H572 and the prior storm](event.md) · [Reproduction](methods.md) · [Outlet scores](scores.csv) · [Seasonal water](water.csv)
+[Calibrated comparison with 260430](calibration.md) · [Original-weather report](availability.html) · [H572 and the prior storm](event.md) · [Reproduction](methods.md) · [Outlet scores](scores.csv) · [Seasonal water](water.csv)
 
 **The hourly rule improves the spring hydrograph and weakens several large winter floods.** Raising anisotropy from 10 to 25 improves the overall daily fit under either vertical rule. The combination has the best full-record NSE and KGE among these four distributed runs. Its spring KGE is essentially tied with 260430. The remaining peak errors matter for sediment. Keep the change experimental.
 

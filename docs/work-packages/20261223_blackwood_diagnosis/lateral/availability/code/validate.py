@@ -14,7 +14,7 @@ from ratios import edit
 
 
 def inputs(m):
-    base = cal / "final/p100_t0/runs"
+    base = cal / "final" / ("p120_t15" if m == "P25" else "p100_t0") / "runs"
     source = run(m) / "runs"
     names = sorted(f.name for f in base.iterdir())
     assert len(names) == 3015 and names == sorted(f.name for f in source.iterdir())
@@ -78,7 +78,7 @@ def route(m, n):
             link.symlink_to(source)
         assert link.resolve() == source.resolve()
     report = trial_outlet(folder, root.name)
-    if not m.startswith("C"):
+    if m not in ("C10", "C25", "P25"):
         src = lat if m.endswith("25") else SPRING
         key = ({"S25": "K25", "D25": "D25"}).get(m, root.name)
         ref = pd.read_csv(src / "runs.csv").set_index("mode").loc[key]

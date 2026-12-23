@@ -1,0 +1,111 @@
+<main>
+<style>
+#summary{border-left:3px solid #00745d;background:#e6f3ef;padding:10px 14px}
+#curve{height:300px} .key{flex-wrap:wrap} h2{margin-bottom:8px}
+@media(max-width:720px){#curve{height:220px}nav{gap:6px}.key{gap:9px}h1{font-size:22px}select{max-width:100%}}
+</style>
+<div class="row"><h1>Blackwood Creek · Calibrated streamflow</h1><button id="download">Download selected days</button></div>
+<p>USGS 10336660 · 601 hillslopes · 315 channels · 1982–2025 · Precipitation ×1.20 · Rain–snow threshold −1.5 °C · Kcb 0.95</p>
+<p id="summary"></p>
+<section>
+<div class="row"><h2>Fit to the gauge</h2>
+<label>Scoring period <select id="period"><option value="daily">Daily · full record</option><option value="monthly">Monthly means</option><option value="Apr-Jul">April–July · daily</option><option value="Nov-Dec">November–December · daily</option><option value="without-Oct2021">Daily · omit October 2021</option><option value="unflagged">Daily · omit flagged peak days</option><option value="no-estimates">Daily · omit USGS estimates</option><option value="without-Dec31-2005">Daily · omit December 31, 2005</option></select></label></div>
+<div class="scroll"><table><thead><tr><th>Model</th><th>NSE</th><th>KGE</th><th>Mean</th><th>Bias</th><th>Correlation</th><th>SD ratio</th><th>RMSE</th><th>n</th></tr></thead><tbody id="scores"></tbody></table></div>
+<small>Mean and RMSE in m³/s. Original KGE uses correlation, standard deviation ratio and mean ratio. The first two years initialize each simulation. All observed days enter the main score, with no holdout. Flag exclusions drop the same dates for every series.</small>
+</section>
+<section>
+<h2>Daily mean discharge · m³/s</h2>
+<nav aria-label="Compare flows"><button data-series="pair">Matched ratio 25</button><button data-series="prior">Against prior 260430</button><button data-series="fortran">Fortran 10 vs 25</button><button data-series="all">All four</button></nav>
+<nav aria-label="Date selection">
+<label>Year <select id="year"><option value="all">All years</option></select></label>
+<label>Months <select id="months"><option value="1,12">Full year</option><option value="4,7">April–July</option><option value="11,12">November–December</option><option value="1,1">January</option><option value="5,5">May</option><option value="10,10">October</option><option value="12,12">December</option></select></label>
+<button data-day="1997-01-01">Jan 1, 1997</button><button data-day="2005-05-19">May 19, 2005</button><button data-day="2005-12-31">Dec 31, 2005</button><button data-day="2017-01-08">Jan 8, 2017</button><button data-day="2021-10-24">Oct 24, 2021</button><button id="reset">Full record</button>
+</nav>
+<div class="key" id="legend"></div>
+<div class="read" id="read" aria-live="polite"></div>
+<svg id="curve" tabindex="0" role="img" aria-label="Observed and modeled discharge. Inspect values with arrow keys."></svg>
+<small>Multi-year curves average each calendar date and omit February 29. Scores above are independent of the chart selection. Downloads contain all four daily series and flags for the selected dates including leap days. Values come from daily outlet volumes divided by 86,400 seconds.</small>
+</section>
+<section>
+<div class="row"><h2>Floods and sediment</h2><label>Largest 20 floods <select id="pool"><option value="all">All months</option><option value="Apr-Jul">April–July</option></select></label></div>
+<div class="scroll"><table><thead><tr><th>Model</th><th>Peak daily bias</th><th>Seven-day bias</th><th>Export, t</th><th>Load bias</th><th>Windows within ±50%</th></tr></thead><tbody id="floods"></tbody></table></div>
+<small>Events are ranked by observed daily mean at least a week apart. Compare the maximum daily mean within ±1 day and centered seven-day volume. Sediment uses January 1982 through September 29, 1992 for either selection. Outlet export and suspended load differ in scope.</small>
+</section>
+<section>
+<h2>What changed?</h2>
+<p>260430 uses the historical Fortran executables. Rust 25 uses distributed routing, corrected winter timing and eligible lateral withdrawals, and applies the hourly availability limit between soil layers. The bottom boundary is unchanged. Both 25 runs use the same 6,901 edited horizons. The 3,085 ratio-1 horizons stay fixed.</p>
+<p>The two ratio-10 histories come from the original S8 calibration. Rust 10 predates the subsequent model changes. Comparing the two Rust histories cannot isolate the hourly correction. The original-weather experiment isolates that change at each ratio.</p>
+</section>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),data=/*daily*/,scores=/*scores*/,floods=/*floods*/,sed=/*sediment*/;
+const labels={obs:'USGS',F10:'260430 · 10',R10:'Rust S8 · 10',F25:'260430 · 25',R25:'Rust hourly · 25'};
+const color={obs:'#142e39',F10:'#9a4d0c',F25:'#3653aa',R10:'#874580',R25:'#00745d'};
+const dash={F10:'5 3',R10:'5 3'};
+/*HELPERS*/
+const names=['F25','R25','F10','R10'];
+const series={pair:['obs','F25','R25'],prior:['obs','F10','R25'],fortran:['obs','F10','F25'],all:['obs',...names]};
+let group='pair';
+const metric=(k,period='daily')=>scores.find(v=>v.model===k&&v.period===period);
+const signed=v=>(v>0?'+':'')+fmt(v,4);
+const a=metric('R25'),b=metric('F25');
+$('summary').textContent='At ratio 25, Rust scored '+fmt(a.nse,4)+' NSE and '+fmt(a.kge,4)+' KGE. Relative to 260430, the daily differences were '+signed(a.nse-b.nse)+' NSE and '+signed(a.kge-b.kge)+' KGE.';
+function score(){
+ $('scores').innerHTML=names.map(k=>{
+  const r=metric(k,$('period').value);
+  return tr([badge(k),fmt(r.nse,4),fmt(r.kge,4),fmt(r.mean_m3_s),fmt(r.bias_pct,2)+'%',fmt(r.r),fmt(r.sd_ratio),fmt(r.rmse_m3_s),r.n.toLocaleString('en-US')])
+ }).join('')
+}
+function events(){
+ $('floods').innerHTML=names.map(k=>{
+  const f=floods.find(v=>v.model===k&&v.n===20&&v.pool===$('pool').value),s=sed.find(v=>v.model===k);
+  return tr([badge(k),fmt(f.peak_daily_bias_pct,1)+'%',fmt(f.seven_day_bias_pct,1)+'%',fmt(s.sim_t,1),fmt(s.load_bias_pct,1)+'%',s.hit+' / 36'])
+ }).join('')
+}
+function draw(){
+ const y=$('year').value,[lo,hi]=$('months').value.split(',').map(Number),keys=series[group];
+ document.querySelectorAll('[data-series]').forEach(b=>{b.classList.toggle('on',group===b.dataset.series);b.setAttribute('aria-pressed',group===b.dataset.series)});
+ selected=list.filter(i=>{const d=data.date[i],m=+d.slice(5,7);return (y==='all'||d.startsWith(y))&&m>=lo&&m<=hi});
+ const bins=new Map();
+ for(const i of selected){
+  const day=data.date[i].slice(5);
+  if(y==='all'&&day==='02-29')continue;
+  if(!bins.has(day))bins.set(day,[]);
+  bins.get(day).push(i)
+ }
+ const days=Array.from(bins.keys()), ticks=[];
+ const curves=Object.fromEntries(keys.map(k=>[k,days.map(d=>avg(bins.get(d).map(i=>data[k][i])))]));
+ days.forEach((d,i)=>{
+  if(lo===hi){if([0,7,14,21,28].includes(i))ticks.push([i,String(i+1)])}
+  else if(d.endsWith('-01')&&($('curve').clientWidth>560||hi-lo<5||+d.slice(0,2)%3===1))ticks.push([i,'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[+d.slice(0,2)-1]])
+ });
+ $('legend').innerHTML=keys.map(k=>badge(k,(dash[k]?'┅ ':'━ ')+labels[k])).join('');
+ graph('curve',curves,ticks,(i,g)=>{
+  if(i<0)i=days.indexOf(focus);
+  mark('curve',g,i);
+  if(i<0){$('read').textContent='Point at a date or use the arrow keys.';return}
+  const pos=bins.get(days[i])[0];
+  let when=y==='all'?days[i]:data.date[pos];
+  if(y!=='all'){
+   if(data.estimated[pos])when+=' · estimated';
+   for(const k of keys.slice(1))if(data[k+'_flag'][pos])when+=' · '+labels[k]+' peak flagged'
+  }
+  values('read',when,curves,i)
+ },lo===hi)
+}
+for(let y=1982;y<=2025;y++)$('year').add(new Option(y,y));
+document.querySelectorAll('[data-series]').forEach(b=>b.onclick=()=>{group=b.dataset.series;draw()});
+document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{
+ const d=b.dataset.day,m=+d.slice(5,7);
+ $('year').value=d.slice(0,4);$('months').value=m+','+m;focus=d.slice(5);draw()
+});
+$('year').onchange=$('months').onchange=()=>{focus='';draw()};
+$('reset').onclick=()=>{$('year').value='all';$('months').value='1,12';focus='';draw()};
+$('period').onchange=score;$('pool').onchange=events;
+$('download').onclick=()=>{
+ const cols=Object.keys(data),rows=[cols.join(','),...selected.map(i=>cols.map(k=>data[k][i]).join(','))];
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')+'\n'],{type:'text/csv'}));a.download='blackwood-calibrated.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+window.addEventListener('resize',draw);score();events();draw()
+</script></body></html>
