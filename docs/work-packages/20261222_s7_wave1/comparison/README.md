@@ -1,5 +1,7 @@
 # Hillslope comparison
 
+[Event correlation](../events.html) · [Findings and methods](events.md)
+
 Open [hillslopes.html](../hillslopes.html) locally. Only that file is
 needed. The report opens on H2637 with all 19 OFEs. Each row shares one
 vertical scale across the displayed elements and models. The date range

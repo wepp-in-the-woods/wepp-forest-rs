@@ -1,6 +1,6 @@
 # S7 · Integrated Wave-1 qualification
 
-[Interactive hillslope comparison](hillslopes.html) · [Inputs and replay](comparison/README.md)
+[Interactive hillslope comparison](hillslopes.html) · [Event correlation](events.html) · [Event findings](comparison/events.md) · [Inputs and replay](comparison/README.md)
 
 **Accepted for watershed evaluation · 22 December 2026.** Model
 `03c3fd22` integrates [S6](../20261222_s6_station/package.md) for
