@@ -1,0 +1,269 @@
+# S13–S16 · Blackwood snow and seasonal discharge
+
+**December 23, 2026 · S13 complete, awaiting operator review.**
+We used the [archived S12 calibration](../20261223_blackwood_diagnosis/calibrated/methods.md)
+with distributed (D) primary and standard (S) paired. No model rerun,
+change to physics or precipitation, calibration or qualification took place.
+S14–S16 remain pending.
+
+## Interactive report
+
+[**Explore observed and simulated water at Blackwood Creek**](blackwood.html)
+· [Methods and data](snow/methods.md) · [Rebuild the report](snow/methods.md#interactive-report)
+
+Compare USGS daily discharge and SNOTEL measurements with both Rust
+controls. Choose a station and water year to inspect SWE, depth, density,
+precipitation and temperature. The storm charts follow the same date
+through snow storage and streamflow. Hillslope budgets are modeled
+quantities. Each view exports CSV data. The standalone HTML works offline.
+
+## Operator review
+
+**Seek in-basin evidence before fitting.** The low hills appear short of
+snow at Ward and long at Tahoe City Cross. The available P could usually
+supply even the higher observed peak if loss were zero. The direction of
+the daily storage difference changes with the weather and opening pack.
+A single change to precipitation or retention has no support here.
+
+| Evidence | What survived the comparison |
+|---|---|
+| [Snow and forcing](snow/README.md) · [Site-years](snow/years.csv) · [Storms](snow/events.csv) | H195 mean peak SWE is 346 mm below Ward but 216 above Tahoe. All seven pairings gain less on wet bare starts and lose more on jointly dry packed days in aggregate, including ±1 day shifts. Sparse V samples and a reversal on the stricter Palisades dry subset limit transfer. |
+| [Water and timing audit](balance/README.md) · [Signed residuals](balance/totals.csv) | All 873,704 OFE-days match the receiving clock at WAT precision. No omitted P. H195 held all 192.60 mm on January 8, 2017 as depth fell. Basin RM was zero and D discharge 4.37 versus 64.89 mm observed. |
+| [Matched donors](soil/README.md) · [Event budgets](soil/events.csv) | On April 7–8, 2018 H14/H16 received 57.39/57.99 mm and delivered 31.02/4.48 in D and 34.65/4.46 in S. The deeper profile gained 47.68 mm in D against 16.16 on H14. Ward provides little evidence for deep frost. |
+| [Basin accounting](outlet/README.md) · [Recessions](outlet/recession.csv) | November–December lateral export alone averaged 127.56 mm against 72.54 at the gauge. April–July RM averaged 893.76, ET 366.36 and soil drawdown 145.64. Terminal delivery was 673.84 versus gauge 877.70. Net channel effects were +0.16 and −0.16 mm in those two seasons. |
+
+**The April 2018 deficit survives comparable local inputs.** April 6–8
+P at Ward/H195 was 101.60/101.76 mm and ΔSWE −48.26/−45.64. Higher
+sites disagree and neither station constrains basin drainage directly.
+Basin RM was 118.43 mm, soil gained 88.79, and outlet D/S gave
+21.83/21.53 against 105.21 at the gauge. The soil response merits a
+separate test even if the snow timing changes. Gross infiltration and
+changes in surface stores are directly recoverable for only the archived
+trace windows. See the [first snow contrasts](snow/contrasts.csv),
+[donor audit](soil/audit.csv) and [outlet days](outlet/daily.csv).
+
+### Recommended experiments for review
+
+1. **First obtain independent observations.** Compare in-basin open and
+   forest sites at the lower and higher elevations. Pair shielded gauge
+   catch, wet-hour temperature, humidity and phase with SWE, depth and
+   pack drainage. Check the catchment delineation independently. A point
+   record or a smaller outlet error alone cannot identify a forcing bias.
+2. **Keep opposite snow responses in the same test.** If authorized later,
+   separate mixed-day accumulation (November 2002 and 2014) from dry
+   loss with measured forcing and a signed energy budget. Check warm
+   rain retention independently on December 30–31, 1996 and January 8,
+   2017. Reject a uniform storage change that deepens missed floods.
+3. **Check antecedent wetness and travel time.** Pair profile moisture,
+   lateral discharge and return flow across shallow and deep soils through
+   an April-like event and the next dry week. Compare against November
+   2002 and the December 2005 timing control. Keep the S12 conductivity,
+   anisotropy, frost settings and channel controls fixed.
+
+**Stop here.** No mechanism selected. Review these priorities before
+authorizing any further work. [Reproduction instructions](snow/methods.md)
+and the [manual archive check](verify.sh) cover all four analyses. The
+362 fixture checks, original baseline and byte comparisons of all 32
+saved CSVs passed.
+
+## Opening evidence
+
+Run from the repository root with the [analysis environment](../../python.md).
+[baseline.py](baseline.py) reads the copied observations, H195 history,
+[S12 daily flow](../20261223_blackwood_diagnosis/calibrated/daily.csv) and
+[observed event mask](../20261223_blackwood_diagnosis/drainage/flows.csv).
+It needs no model executable, network, donor checkout or original run directory.
+
+```sh
+sha256sum -c tests/fixtures/snow.sha256 --quiet
+.venv/bin/python -B docs/work-packages/20261223_blackwood_snow/baseline.py
+```
+
+Signed outlet errors are mean mm per season over 26,579,114.31 m² of hills.
+Keep unscaled discharge in m³/s for scoring. The modeled catchment is 8.12%
+smaller than the gauge catchment. A precipitation multiplier can compensate
+for this difference.
+
+| Control | Daily NSE / KGE | Nov–Dec | Jan–Mar | Apr–Jul |
+|---|---|---:|---:|---:|
+| F · Forest 260430 | 0.5462 / 0.7683 | +83.19 | +100.89 | −226.68 |
+| S · Rust standard | 0.6201 / 0.7712 | +75.45 | +81.78 | −204.08 |
+| D · Rust distributed | 0.6195 / 0.7699 | +75.19 | +81.45 | −204.02 |
+
+For the 43 complete winter–spring pairs ending in 1983–2025, average the
+smaller of positive winter excess and positive following spring shortfall,
+counting zero if either is absent. D could shift 60.11 mm from November–December
+or 133.90 mm from November–March against a 201.59 mm spring shortfall under
+perfect recovery without overshooting either season. This bookkeeping ignores
+feedbacks on ET and soil stocks. April–May accounts for 163.54 mm of the
+44-year mean deficit. D's April–July center averages only 0.54 day late.
+Check both volume and release timing.
+
+Ward Creek #3 and H195 are about 3.1 km apart at 2,057 and 2,066 m.
+All amounts below are mm. P is precipitation, ΔSWE is the change in stored
+snow water, and RM is modeled rain plus melt reaching the surface before
+interception. Ward is a nearby point outside the basin.
+
+| Dates | Ward P / ΔSWE | D H195 P / ΔSWE | D H195 RM | Reason to inspect |
+|---|---:|---:|---:|---|
+| Nov 6–12, 2002 | 332.74 / +121.92 | 324.96 / 0 | 324.96 | Largest outside-week daily excess on Nov 8 |
+| Nov 29–Dec 1, 2014 | 66.04 / +50.80 | 67.32 / 0 | 67.32 | Both start bare, similar precipitation |
+| Dec 29, 1996–Jan 4, 1997 | 556.26 / 0 | 553.80 / +201.29 | 352.51 | Storage difference reverses before the crest |
+| Jan 8, 2017 | 223.52 / +25.40 | 192.60 / +192.60 | 0 | All three basin controls released zero new liquid |
+
+On 104 jointly wet, initially bare November–December days outside the top
+20 observed weeks, Ward gained 596.90 mm and H195 gained 169.95 mm in total.
+Requiring V at both ends for PREC and WTEQ leaves only 11 dates. On 682
+jointly dry days with snow initially present at both sites, Ward gained
+25.40 mm and H195 lost 1,482.40 mm in total. These are preliminary comparisons
+of daily endpoints. Gauge catch, pillow resolution, redistribution, exposure
+and timing can all affect the sign.
+
+## Fixed controls
+
+Use `graceful-ratification`, 601 hills, 2,335 OFEs, 315 corrected channels and
+outlet 916. F is `dac3c950d8b16cc73774bf5ce2e7e11f80baac70`. S and D used
+`fd74808543b620dd1bed8b90b78678e1c182919e`, reproducible at
+[4587bff7](../20261223_blackwood_diagnosis/package.md#reproducing-the-model-revisions).
+Initialize January 1980. Score 1982–2025 with no holdout.
+
+Keep positive daily precipitation ×1.20, original temperature, RST −1.5 °C,
+new/settled densities 100/250 kg/m³, albedo 0.50, Kcb 0.95, soil-file 10 → 25
+only where originally 10, existing conductivity, hourly balance, Forest
+resistance, MC4 at 600 s and channel Manning’s n = 0.040. Preserve the
+[receiving clock](../20261223_blackwood_diagnosis/winter-placement/README.md)
+and [hourly percolation](../20261223_blackwood_diagnosis/lateral/availability/adoption.md).
+Keep [internal anisotropy](../../backlog/20261223-internal-anisotropy.md) deferred.
+
+S and D share winter calculations. Their March 31 SWE agrees to 0.001 mm
+in the [seasonal means](../20261223_blackwood_diagnosis/calibrated/water.csv).
+Use D for discovery, check S at each discriminating case and expand paired
+tests if they disagree. F retains its [historical defects](../20261223_blackwood_diagnosis/winter-placement/review.md).
+Keep the [original-weather spring study](../20261223_blackwood_diagnosis/spring/README.md)
+separate from this calibration.
+
+The opening comparison reads saved tables only. For planning a later replay,
+the seven archived hills sum to 182.03 s for [D](../20261223_blackwood_diagnosis/calibrated/distributed-passes.csv)
+and 31.92 s for [S](../20261223_blackwood_diagnosis/calibrated/standard-passes.csv)
+in the S12 pass logs. These are sums of recorded job times. Measure serial
+performance and watershed routing separately for qualification.
+
+## S13 Where does the water go?
+
+**Completed protocol.** Extend the H195 comparison to H149 at a different exposure.
+Use Tahoe City Cross as a same-elevation forcing contrast, Rubicon #2 with
+H417 and Palisades Tahoe with H210 for higher terrain. Report elevation,
+aspect, cover, separation, missing records and usable years for every pair.
+Use CSS Lab as a regional check. Keep station and basin quantities separate.
+
+1. Match calendar year, Julian day and OFE. Difference continuous stocks
+   before masking. Use received P, account for midnight tails and trace
+   omissions, and repeat with ±1 day alignment. Preserve edited and missing
+   flags, gauge decreases and ΔSWE greater than P. Compare the primary
+   record with strict subsets. Separate the S12 top 20 weeks and repeat
+   with 50 and the union of observed and modeled weeks.
+2. From November through March compare precipitation, wet-hour temperature
+   where observed, daily extrema (°C), measured depth (m), density (kg/m³)
+   and SWE (mm). Contrast jointly wet bare starts, rain on existing snow
+   and jointly dry spells. Classify warm, mixed and cold spells from
+   measured extrema around freezing. Check discrepancies in forcing first.
+3. For complete water years compare opening SWE plus all precipitation to
+   observed peak SWE on its date, allowing zero loss. Account for the
+   October precipitation reset explicitly. Report peak magnitude and date,
+   March 31 stock, dry decline, disappearance and April–July release by year.
+   Report uncertainty across years and sites. Station P minus ΔSWE cannot
+   directly measure pack drainage.
+4. Independently check opening SWE + received P − omitted P − RM − closing
+   SWE on these rainfed hills. Recover SWE in mm as depth in m times density
+   in kg/m³ from HBP fields 200 and 201 where available. Compare to WAT
+   at native precision. Distinguish potential melt, retained water and
+   release. Keep snow and soil ice separate.
+
+### Soil and outlet comparison
+
+In parallel, match H14/H16 on supply and terrain, then H417/H572 on storm
+dates. Use [S12 donor methods](../20261223_blackwood_diagnosis/drainage/methods.md)
+to track entering stocks, interception, infiltration, storage change, ET,
+deep drainage, lateral and surface export, groundwater, channel exchanges
+and discharge. Cancel internal runon and count terminal delivery once.
+Compare wetting, two following days and seven-day recessions. Differences in
+length, bed, vegetation and profile depth limit causal inference.
+
+All 601 hills have frost disabled in S12. Channels enable it separately.
+Check Ward soil temperatures and moisture as field context before considering
+a frost experiment. Retain the [conductivity controls](../20261223_blackwood_diagnosis/drainage/conductivity/README.md)
+and [storm schedules](../20261223_blackwood_diagnosis/storm/README.md) as
+comparisons. December 2005 isolates timing sensitivity. April 2018 tests
+the soil path despite substantial liquid supply.
+
+**Review criteria.** Deliver paired site-year and event tables, flags,
+signed balances, first unexplained date and both values in physical units.
+If the accumulation and depletion gaps disappear after accounting for
+forcing and site uncertainty, redirect work to the soil and outlet comparison.
+If station choice reverses the finding, seek in-basin evidence before fitting.
+
+## S14 Fixed-input attribution
+
+Select only a mechanism supported by S13. Reproduce the control pass first.
+Keep probes in scratch and replay all preceding state from January 1980.
+Trace the [winter dispatch](../../../src/continuous/driver.rs#L628-L638),
+[hourly supply and release](../../../src/continuous/winter.rs#L94-L299),
+[solar geometry](../../../src/continuous/solar.rs), [storm inputs](../../../src/continuous/forcing.rs)
+and [drainage](../../../src/continuous/soil.rs). Compare identical entering
+operands through the responsible routine before attributing a difference.
+
+| S13 signal | Smallest follow-up |
+|---|---|
+| Too little P even with zero loss | Audit catch, area, elevation and Daymet/PRISM scaling. Proceed to S15 if supported. |
+| Enough P, too little gain from bare starts | Separate temperature bias and timing from the hourly phase rule. Compare observed phase classifications before testing humidity dependence. |
+| Excess loss on jointly dry days | Reconstruct daily midpoint branch, shortwave, air/cloud, wind/dewpoint and rain heat. Check energy limits independently. |
+| Warm rain stored while depth falls | Check density-based retention around 350 kg/m³ separately from settling. Examine Dec 30–31, 1996 and Jan 8, 2017 before testing bounded liquid storage. |
+| Similar liquid, different export | Trace soil and groundwater response. Close the snow hypothesis if no independent snow failure remains. |
+
+Test below, at and above each implicated branch. Require water conservation
+and, for thermal candidates, a signed heat budget in J/m² including storage,
+phase change and exported heat. Reject improvements confined to depth or
+obtained by worsening rain-on-snow floods. Defer multilayer, fractional-cover
+and canopy processes absent a measured need. See the [donor evidence](evidence.md).
+
+## S15 Precipitation adjustment
+
+After diagnosis, adjust precipitation in a separate experiment. Retain the
+×1.20 control. Use station and elevation evidence to choose the direction
+and range before examining fit. Compare original ×1.00 and ×1.20 on the
+same corrected build and soils, then test the supported adjustment. Use
+the [original climates](../../../tests/fixtures/blackwood_snow/original-weather/)
+for the seven hills and watershed weather check. Cross
+the retained snow treatment with the same precipitation levels if S14
+selected one. Vary only positive CLIGEN depths on hills and watershed,
+preserving temperature, duration, shape, timing and all other controls.
+Do not regenerate CLIGEN. Keep any later joint recalibration separate.
+
+Report precipitation, storage, release and discharge effects individually.
+Reject a multiplier that masks a timing error or requires implausible snow
+storage. If exposure or catchment area dominates, record that uncertainty
+before assigning a basin-wide correction.
+
+## S16 Qualification
+
+Repeat complete F/S/D control comparisons and evaluate the selected Rust
+candidate in both modes. Follow [S8 scoring](../20261222_s8_blackwood/calibration/design.md)
+for all 16,071 USGS 10336660 days and 528 equally weighted monthly means.
+Report NSE, original KGE and components, bias, estimates and native-flag
+sensitivities, seasonal volumes, spring center and half-volume date, observed
+snow skill and site-level regressions. Compare top 20/50 peaks within ±1 day,
+centered seven-day volumes and the five S9 subdaily events. Assess the 36
+sediment windows through September 29, 1992 after discharge selection.
+
+Apply [performance and conservation requirements](../../requirements/distributed-hydrology-performance.md).
+Use paired serial release timings with warmup and three alternating rounds.
+Five-deck median ≤2× native, each of eight ≤4× water-only and ≤8× coupled.
+Report hill batch and watershed routing CPU, wall and RSS separately.
+Reconstruct water and sediment event balances independently, including
+the 10⁻⁷ relative target and precision limits. Keep long histories manual.
+
+**Production decision.** Use the small S/D separation to focus experiments.
+Qualify distributed hydrology separately against the fixed control, including
+event behavior, transfer and sediment stability, runtime and compatibility.
+Report unresolved [S7 holds](../20261222_s7_wave1/package.md). Keep any
+default change and release approval separate from snow calibration.

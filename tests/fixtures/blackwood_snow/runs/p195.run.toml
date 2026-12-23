@@ -1,0 +1,25 @@
+distributed_hydrology = true
+schema = "wepp-forest-hillslope-runfile-v1"
+run_name = "p195"
+unit_system = "metric"
+years = 46
+hillslope_id = 195
+water_balance = "hourly"
+
+[inputs]
+management = "p195.man"
+slope = "p195.slp"
+soil = "p195.sol"
+climate = "p195.cli"
+gwcoeff = "gwcoeff.txt"
+pmetpara = "pmetpara.txt"
+
+[outputs]
+format = "parquet"
+pass = "H195.hbp"
+totalwatsed3 = false
+
+[inputs.snow]
+rst = -1.5
+newsnw = 100.0
+ssd = 250.0

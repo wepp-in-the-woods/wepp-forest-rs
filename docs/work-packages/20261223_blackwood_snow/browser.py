@@ -1,0 +1,156 @@
+"""Manual S13 browser checks on the Pages build and standalone artifact."""
+
+import csv
+import functools
+import http.server
+import sys
+import threading
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+HERE = Path(__file__).resolve().parent
+
+
+def download(page, button="#export"):
+    with page.expect_download() as pending:
+        page.click(button)
+    with pending.value.path().open() as stream:
+        return list(csv.DictReader(stream))
+
+
+def check(page, url, offline):
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.on(
+        "request",
+        lambda r: (
+            None
+            if r.url.startswith(("file:", "http://127.0.0.1:", "blob:"))
+            else errors.append(r.url)
+        ),
+    )
+    page.set_default_timeout(8000)
+    page.goto(url)
+    page.wait_for_selector("#hydro")
+    assert page.locator("#links").is_visible() != offline
+    if not offline:
+        for link in page.locator("#links a").all():
+            href = link.evaluate("a=>a.href")
+            assert "/wepp-forest-rs/" in href and page.request.get(href).ok
+        assert "package.md.html" in page.locator(".study-trail a").nth(1).get_attribute(
+            "href"
+        )
+    assert "204.02" in page.inner_text("main")
+    page.focus("#hydro")
+    page.keyboard.press("Home")
+    assert "Oct" in page.inner_text("#hydroRead")
+    page.keyboard.press("ArrowRight")
+    assert "Nov" in page.inner_text("#hydroRead")
+    page.click('[data-line="S"]')
+    assert not page.locator("#hydro path[stroke-dasharray='5 6']").count()
+    page.click('[data-line="S"]')
+    assert page.locator("#hydro path[stroke-dasharray='5 6']").count()
+    page.select_option("#period", "2017")
+    q = download(page)
+    assert len(q) == 365 and q[7]["date"] == "2017-01-08"
+    with (
+        HERE.parent / "20261223_blackwood_diagnosis/calibrated/daily.csv"
+    ).open() as source:
+        expected = [r for r in csv.DictReader(source) if r["date"].startswith("2017")]
+    for a, b in zip(q, expected, strict=True):
+        for dst, src in [
+            ("USGS_m3_s", "obs"),
+            ("distributed_m3_s", "D"),
+            ("standard_m3_s", "S"),
+        ]:
+            assert abs(float(a[dst]) - float(b[src])) < 1e-12
+    page.click('[data-pair="848-195"]')
+    assert "42 / 43" in page.inner_text("#content")
+    for site in page.locator("#pair option").evaluate_all("a=>a.map(o=>o.value)"):
+        page.select_option("#pair", site)
+        assert "NaN" not in page.inner_html("#content")
+    assert len(download(page)) == 41
+    page.select_option("#pair", "848-195")
+    page.locator("#pack").press("Home")
+    page.locator("#expand").press("Enter")
+    assert page.input_value("#wy") == "1983"
+    page.select_option("#measure", "depth")
+    assert "No paired measurements" in page.inner_text("#content")
+    page.select_option("#wy", "2017")
+    for k in ["density", "low", "high", "change", "p", "swe"]:
+        page.select_option("#measure", k)
+        assert "NaN" not in page.inner_html("#content")
+    series = download(page)
+    jan = next(r for r in series if r["date"] == "2017-01-08")
+    assert (
+        float(jan["observed"]) == 403.86
+        and round(float(jan["distributed"]), 2) == 450.50
+    )
+    page.click('[data-view="conditions"]')
+    page.select_option("#months", "ND")
+    page.select_option("#filter", "out_obs20")
+    rows = {r["kind"]: r for r in download(page)}
+    assert rows["bare"]["days"] == "104" and rows["dry"]["days"] == "682"
+    assert float(rows["bare"]["obs_change"]) == 596.90
+    page.select_option("#filter", "V")
+    page.select_option("#lag", "1")
+    assert "NaN" not in page.inner_html("#content")
+    page.click('[data-view="events"]')
+    assert "64.89" in page.inner_text("#content")
+    page.locator("#q").press("ArrowLeft")
+    for name in ["q", "snow"]:
+        assert "Jan 7, 2017" in page.inner_text("#" + name + "Read")
+    page.locator("#snow rect").click(force=True)
+    assert "Jan 8, 2017" in page.inner_text("#qRead")
+    storm = download(page, "#stormCSV")
+    assert len(storm) == 15 and storm[7]["station_SWE_mm"] == jan["observed"]
+    for event in page.locator("#storm option").evaluate_all("a=>a.map(o=>o.value)"):
+        page.select_option("#storm", event)
+        for phase in ["wet", "next2", "next7"]:
+            page.select_option("#phase", phase)
+            page.locator("#q").press("End")
+            assert "NaN" not in page.inner_html("#content")
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.select_option("#storm", "2018-04-07/2")
+    page.select_option("#phase", "wet")
+    hills = download(page, "#hillsCSV")
+    assert len(hills) == 8
+    assert [
+        round(float(r["delivery"]), 2)
+        for r in hills
+        if r["mode"] == "D" and r["hill"] in ("14", "16")
+    ] == [31.02, 4.48]
+    assert round(float(download(page)[0]["gauge"]), 2) == 81.56
+    assert not errors, errors
+    page.close()
+
+
+def main(site, chrome):
+    handler = functools.partial(
+        http.server.SimpleHTTPRequestHandler, directory=site.parent
+    )
+    with (
+        http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server,
+        sync_playwright() as api,
+    ):
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        browser = api.chromium.launch(executable_path=chrome)
+        for width in [1350, 390]:
+            for offline in [True, False]:
+                url = (
+                    (HERE / "blackwood.html").as_uri()
+                    if offline
+                    else f"http://127.0.0.1:{server.server_port}/wepp-forest-rs/work-packages/{HERE.name}/blackwood.html"
+                )
+                page = browser.new_page(
+                    viewport={"width": width, "height": 930}, offline=offline
+                )
+                check(page, url, offline)
+                print("Passed", width, url, flush=True)
+        browser.close()
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]).resolve(), sys.argv[2])

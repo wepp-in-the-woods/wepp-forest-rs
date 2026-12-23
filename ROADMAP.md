@@ -1,5 +1,19 @@
 # Campaign roadmap
 
+## Blackwood snow and seasonal discharge
+
+**Branch** `feature/distributed-hillslope-hydrology` · [S13–S16 work package](docs/work-packages/20261223_blackwood_snow/package.md)
+
+**Goal** — Explain excess winter liquid and missing spring discharge. Test precipitation adjustment after identifying where the water goes.
+
+| When | Next action | Ready to move on when |
+| --- | --- | --- |
+| Now · Operator review | Review [S13 findings and proposed experiments](docs/work-packages/20261223_blackwood_snow/package.md#operator-review). Resolve which in-basin observations can distinguish snow storage from soil response. | Operator selects the next investigation or closes it. |
+| On hold · S14 | If authorized, test the smallest supported mechanism at fixed S12 inputs. | Independent observations and water accounting support the change, or close the hypothesis. |
+| Later · S15–S16 | Isolate precipitation adjustment, then [qualify both Rust modes](docs/work-packages/20261223_blackwood_snow/package.md#s16-qualification). | Separate forcing and model effects on snow, discharge, sediment and cost. |
+
+**Stop here** — Hold physics and precipitation fixed pending operator review. Distributed remains opt-in.
+
 ## Board rules
 
 - On `main`, keep the template and rules only. On a campaign branch, insert one live board above these rules. Small changes can use a work package alone.
