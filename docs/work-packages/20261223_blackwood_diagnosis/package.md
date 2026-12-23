@@ -1,6 +1,6 @@
 # S9–S12 · Blackwood flood performance and discharge attribution
 
-**Active · December 23, 2026.** Start with the [three calibrated models](calibrated/three.html)
+**S12 handoff · December 23, 2026.** Start with the [three calibrated models](calibrated/three.html)
 to compare observed and simulated streamflow. The [November–December report](drainage/drainage.html)
 shows how 194 shallow hills supply much of the lateral flow.
 The [conductivity comparison](drainage/conductivity/README.md)
@@ -42,8 +42,10 @@ MC4 and Forest resistance. S11 restored the standard control. The
 use the corrected model. The earlier two-model trial and original-weather
 runs remain available for historical comparison.
 
-**Decision to make** — Which changes improve flood timing at an acceptable
-cost, and where did the uncalibrated daily fit diverge from 260430?
+**Decision.** Keep the existing conductivity and soil-file anisotropy.
+The [internal adjustment](../../backlog/20261223-internal-anisotropy.md)
+remains experimental. Review the earlier openWEPP snow studies before
+defining any changes to seasonal water delivery.
 
 ## Comparison controls
 
@@ -192,9 +194,10 @@ passed the matched controls. Keep Forest findings in its defect ledger.
   on winter excess. Reducing lateral conductivity improved daily NSE
   but worsened KGE and flood volumes. The [surface-referenced curve](drainage/conductivity/curve.md)
   remains a two-hill experiment.
-- **Next.** [Isolate the deepest source horizon](drainage/README.md#next-experiment)
-  on the shallow hills. Separate slower delivery from a switch to surface
-  return. Keep the other calibrated parameters and snow equations fixed.
+- **Next.** Review the prior openWEPP snow work alongside the
+  November–December excess and April–July deficit. Leave the scope
+  of any snow experiment open. The conductivity tests do not establish
+  that snow explains either discrepancy.
 - Trace entering stores and forcing first. Follow surface and lateral
   delivery, groundwater, storage and recession through the hillslope
   passes, channel exchanges and outlet. Match OFE, year and Julian day.

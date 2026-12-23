@@ -163,6 +163,8 @@ measurements give no physical reason to force the two layers to match.
 The subsequent [200 mm experiment](conductivity/README.md) isolates
 the conductivity step that complicates interpretation of this taper.
 It preserves the upper soil properties across all three trials.
+The [backlog decision](../../../backlog/20261223-internal-anisotropy.md)
+defers further anisotropy work. If reopened, use the following checks.
 
 1. Keep the [last-horizon 25 to 10 test](README.md#next-experiment)
    as a controlled diagnostic. It isolates the calibration change while

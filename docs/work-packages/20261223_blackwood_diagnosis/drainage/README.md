@@ -158,6 +158,10 @@ assigning a depth-dependent ratio.
 
 ## Next experiment
 
+**Deferred.** The [internal anisotropy backlog](../../../backlog/20261223-internal-anisotropy.md)
+records the decision to retain the current inputs. The following
+last-horizon test is a proposal for a future study.
+
 Use a single input change to distinguish the effect of extending high
 anisotropy to the base. Restore the original 10 **only on the last
 source horizon of the 808 shallow OFEs**, preserving upper 25s and every
