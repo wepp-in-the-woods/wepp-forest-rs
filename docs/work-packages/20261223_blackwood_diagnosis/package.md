@@ -10,11 +10,11 @@ calibration for attribution. Both Rust modes now use the
 [hourly interior transfer correction](lateral/availability/adoption.md).
 Keep the archived three-way comparison pinned to its original revisions.
 
-The [S9 routing](mc4/README.md) and [storm timing](storm/README.md)
-experiments are complete. Keep the 60 s volume trial in scratch. Next
-resolve the S10 Reynolds ambiguity in scratch
-or document the hold. Keep Forest resistance in S7. Continue S12 with
-the original three routes and assess sediment after discharge attribution.
+The [S9 routing](mc4/README.md), [storm timing](storm/README.md) and
+[S10 resistance](reynolds/README.md) studies are complete. Retain production
+MC4 and Forest resistance. S11 restored the standard control. Resume S12
+with November–December peaks on the three original routes. Hold snow
+equations fixed and assess sediment after discharge attribution.
 
 **Decision to make** — Which changes improve flood timing at an acceptable
 cost, and where did the uncalibrated daily fit diverge from 260430?
@@ -71,23 +71,22 @@ Keep empirical TOC multipliers and new sediment processes out of scope.
 
 ## S10 · Reynolds ambiguity
 
-Reproduce the [two-root case](../20261222_s8_blackwood/calibration/enhanced/README.md#two-discharges-at-one-depth)
-on H1 OFE 2 and the H195 startup failure in the isolated Enhanced WEPP
-resistance kernel. Check both initial guesses, the independently bracketed
-roots, and resistance and discharge just below, at and above Re = 1,000.
-Trace the discontinuity to the source equations. Distinguish solver
-convergence from a physically justified choice of branch.
+**Complete · experimental hold.** The [independent root checks](reynolds/README.md)
+reproduced the H195 startup failure and both H1 OFE 2 solutions. H195
+exhausted the clipped Newton steps. The existing cold retry recovers the
+unique discharge. On H1 the jump in skin resistance admits two equilibria
+between 4.380 and 5.457 mm. The [depth sweep](reynolds/reynolds.html)
+shows why history selects different discharge and celerity at equal depth.
+The original two starting guesses miss some cases with a second root.
 
-**Exit.** Demonstrate a defensible, reproducible discharge and celerity
-through the transition, or document why the formulation remains ambiguous
-and keep it experimental. Repeat fixed-depth and flood comparisons for
-any proposed remedy, including runtime. Retain Forest resistance in S7.
-This question concerns the experimental hydraulic skin term, separate
-from the Yalin sediment calculation.
+Retain Forest resistance in S7. A defensible transition law requires
+independent physical evidence and repeated fixed-depth, flood and runtime
+comparisons. This finding concerns experimental skin resistance only.
+The Yalin sediment calculation is separate.
 
 ## S11 · Restore the standard Rust control
 
-The [pilot](standard-pilot.csv) compared the [released 1.3.3 hill binary](../../../release/records/wepp_forest_rs_261222.json)
+**Complete.** The [pilot](standard-pilot.csv) compared the [released 1.3.3 hill binary](../../../release/records/wepp_forest_rs_261222.json)
 with the S8 build at `260dc20c`. Both stopped on the same 11 hills at
 the same year, Julian day, hour and OFE with sediment export without
 flow. The largest difference in reported export was 1.51 × 10⁻¹³ kg/m.
@@ -134,7 +133,7 @@ passed the matched controls. Keep Forest findings in its defect ledger.
 
 - Use the [common daily calendar](spring/outlet.csv) to follow up on
   favorable and unfavorable events, including the October 2021 reversal.
-- Investigate November–December peaks. In the [matched ratio-25 runs](lateral/availability/calibration.md)
+- **Next.** Investigate November–December peaks. In the [matched ratio-25 runs](lateral/availability/calibration.md)
   seasonal volume bias was +103.65% for Rust and +114.68% for 260430.
   Separate that volume error from daily and subdaily peak errors. Check
   the December 2005 and January 1997 floods against the fixed-weather
