@@ -10,9 +10,9 @@ calibration for attribution. Both Rust modes now use the
 [hourly interior transfer correction](lateral/availability/adoption.md).
 Keep the archived three-way comparison pinned to its original revisions.
 
-The [S9.1–S9.2 routing comparison](mc4/README.md) is complete. Continue
-with S9.3 storm duration using the 60 s volume trial in scratch and
-production MC4 as the control. Then resolve the S10 Reynolds ambiguity in scratch
+The [S9 routing](mc4/README.md) and [storm timing](storm/README.md)
+experiments are complete. Keep the 60 s volume trial in scratch. Next
+resolve the S10 Reynolds ambiguity in scratch
 or document the hold. Keep Forest resistance in S7. Continue S12 with
 the original three routes and assess sediment after discharge attribution.
 
@@ -52,21 +52,17 @@ reproduced the delay and recovered most of the roughness response.
 The [offline comparison](mc4/routing.html) shows why routing alone cannot
 resolve the flood errors. Keep the 60 s trial in scratch.
 
-**Next · S9.3.** Regenerate the paired histories with the merged hourly
-percolation and winter storm placement corrections from January 1980.
+**S9.3 complete.** The [storm schedule replay](storm/README.md) crossed
+three schedules and four routing choices on corrected R25 histories.
+Station timing reduced pooled 48-hour RMSE from 27.38 to 20.30 m³/s
+with production MC4. December 2005 accounted for 93% of the reduction
+in squared error. The [interactive report](storm/storm.html) shows
+why crest agreement can coexist with large weekly volume errors.
 
-1. Repeat the [storm timing comparison](../20261222_s8_blackwood/calibration/storm/README.md)
-   on floods with adequate subdaily observations. Preserve each hill's
-   daily depth. Compare generated and observed timing at fixed routing,
-   then cross both schedules with the candidate router. Document gaps,
-   clock alignment and proxy stations. Hold snow physics fixed.
-2. Report crest magnitude and arrival, overnight flow, equivalent duration,
-   subdaily RMSE, seven-day volume, and elapsed time against the same
-   control. Show both misses and overpredictions. Distinguish convergence
-   toward the fine routing solution from agreement with observations.
-
-**Exit.** Retain or reject the update on numerical stability, conservation,
-observed flood performance and measured cost. Before promotion test the
+**Exit decision.** Keep production forcing and routing unchanged.
+The 60 s volume calculation conserved water, cost about 4.4 times as
+much in isolated replay and worsened pooled error on generated storms.
+Before any future promotion test the
 coupled model with both R3 sediment updates on each accepted water interval,
 including class, source, substrate and connected-storm checks. Follow the
 [existing runtime criteria](../../requirements/distributed-hydrology-performance.md#runtime)
