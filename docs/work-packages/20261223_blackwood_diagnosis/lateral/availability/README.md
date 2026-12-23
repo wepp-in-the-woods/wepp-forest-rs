@@ -2,9 +2,9 @@
 
 [Calibrated comparison with 260430](calibration.md) · [Original-weather report](availability.html) · [H572 and the prior storm](event.md) · [Reproduction](methods.md) · [Outlet scores](scores.csv) · [Seasonal water](water.csv)
 
-**The hourly rule improves the spring hydrograph and weakens several large winter floods.** Raising anisotropy from 10 to 25 improves the overall daily fit under either vertical rule. The combination has the best full-record NSE and KGE among these four distributed runs. Its spring KGE is essentially tied with 260430. The remaining peak errors matter for sediment. Keep the change experimental.
+**The hourly rule improves the spring hydrograph and weakens several large winter floods.** Raising anisotropy from 10 to 25 improves the overall daily fit under either vertical rule. The combination has the best full-record NSE and KGE among these four distributed runs. Its spring KGE is essentially tied with 260430. The remaining peak errors matter for sediment. The [production correction](adoption.md) adopts the hourly limit in both Rust modes and retains the original calibration defaults.
 
-The [earlier column experiment](https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/61eb01b8/docs/work-packages/20261223_lateral_hydraulic_gradient) suggested applying the water availability limit after converting conductivity to an hourly transfer depth. Here C applies that change only between layers. D keeps the existing calculation. Both retain the same bottom boundary, lateral rule and donor eligibility. The ratio changes only horizons originally set to 10. The meteorological inputs are the original Blackwood inputs. Every case begins in January 1980.
+The [earlier column experiment](https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/61eb01b8/docs/work-packages/20261223_lateral_hydraulic_gradient) suggested applying the water availability limit after converting conductivity to an hourly transfer depth. Here C applies that change only between layers. D keeps the historical calculation. Both retain the same bottom boundary, lateral rule and donor eligibility. The ratio changes only horizons originally set to 10. The meteorological inputs are the original Blackwood inputs. Every case begins in January 1980.
 
 ## Discharge against USGS 10336660
 
@@ -49,4 +49,4 @@ In the [hourly trace](event.md), May 18 supplied 106.17 mm. The original calcula
 
 From January 1982 through September 29, 1992 the gauge recorded 14,647 t of suspended load. [Simulated exports](sediment.csv) were 661 t in D10, 597 t in D25, 707 t in C10 and 645 t in C25, compared with 3,376 t in 260430. Every distributed case fell below half the observed load in all 36 event windows. The quantities differ in scope. No sediment coefficients were fit.
 
-Before changing a production default, trace the December 2005 and January 1997 floods through the same paired histories. Check opening storage, surface delivery, lateral delivery and the recession at fixed channel settings. The hourly comparison demonstrates sensitivity to discretization. The observations do not resolve which vertical profile is correct.
+For flood attribution, trace the December 2005 and January 1997 floods through the same paired histories. Check opening storage, surface delivery, lateral delivery and the recession at fixed channel settings. The hourly comparison demonstrates sensitivity to discretization. The observations do not resolve which vertical profile is correct.

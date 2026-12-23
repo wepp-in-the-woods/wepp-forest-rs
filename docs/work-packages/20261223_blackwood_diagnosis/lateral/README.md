@@ -8,7 +8,7 @@ The historical lateral withdrawal error helped 260430 match the gauge. Restoring
 
 See the [Coweeta column tests](coweeta.md) for an independent check against Boll et al. (2015). At fixed 200 mm receiving depth and 1 mm/h soil input, moving one internal boundary shifted first lateral drainage from hour 70 to hour 307. Both Rust modes showed the effect. The published onset and drainage volumes remain unresolved.
 
-The [full hourly percolation experiment](availability/README.md) now follows the same histories at both anisotropy settings. The [H572 trace](availability/event.md) separates the prior day's wetting from the May 19 pulse. Keep the interior availability change experimental. The timing improvement in spring comes with lower daily flow on major winter floods.
+The [full hourly percolation experiment](availability/README.md) now follows the same histories at both anisotropy settings. The [H572 trace](availability/event.md) separates the prior day's wetting from the May 19 pulse. Both Rust modes now use the [corrected hourly limit](availability/adoption.md). The timing improvement in spring comes with lower daily flow on major winter floods.
 
 ## Discharge results
 

@@ -6,9 +6,14 @@
 donor rule explains about a quarter of the April–July NSE gap between
 260430 and standard Rust. Both Rust modes conserve water across the
 May 19, 2005 OFE transfers. Preserve the donor correction and original
-calibration for attribution. Start S9 with reach 759. The [Coweeta column tests](lateral/coweeta.md)
-found sensitivity to the first layer boundary. Check deeper storage
-and conductivity on several Blackwood events before revising any soil rule.
+calibration for attribution. Both Rust modes now use the
+[hourly interior transfer correction](lateral/availability/adoption.md).
+Keep the archived three-way comparison pinned to its original revisions.
+
+Start S9 with isolated reach 759 and fixed inflow. Separate routing delay
+from storm duration. Then resolve the S10 Reynolds ambiguity in scratch
+or document the hold. Keep Forest resistance in S7. Continue S12 with
+the original three routes and assess sediment after discharge attribution.
 
 **Decision to make** — Which changes improve flood timing at an acceptable
 cost, and where did the uncalibrated daily fit diverge from 260430?
@@ -124,12 +129,22 @@ The [winter comparison](winter-placement/placement.html) isolates the
 defect correction for generated storms. Keeping the generated start
 accounts for 30.47 mm of the 33.79 mm March 31 snow water difference
 and 0.87 day of the 2.64-day April–July center shift from Fortran to
-standard Rust. Keep the correction. The [three-part review](winter-placement/review.md)
+standard Rust. Keep the correction. The [release-note evidence](winter-placement/README.md#winter-storm-history-for-release-notes)
+traces the rule to archived WEPP 2010.1 and separates the measured
+Blackwood effect from the unknown original intent.
+The [three-part review](winter-placement/review.md)
 confirmed a separate temperature history leak in Forest. Both Rust modes
 passed the matched controls. Keep Forest findings in its defect ledger.
 
 - Use the [common daily calendar](spring/outlet.csv) to follow up on
   favorable and unfavorable events, including the October 2021 reversal.
+- Investigate November–December peaks. In the [matched ratio-25 runs](lateral/availability/calibration.md)
+  seasonal volume bias was +103.65% for Rust and +114.68% for 260430.
+  Separate that volume error from daily and subdaily peak errors. Check
+  the December 2005 and January 1997 floods against the fixed-weather
+  histories at the same routing settings. Compare precipitation timing,
+  opening snow water, rain and melt delivery, soil stocks and recession.
+  Snow is a hypothesis. Keep the snow routines fixed during attribution.
 - Trace entering stores and forcing first. Follow surface and lateral
   delivery, groundwater, storage and recession through the hillslope
   passes, channel exchanges and outlet. Match OFE, year and Julian day.
@@ -143,6 +158,25 @@ passed the matched controls. Keep Forest findings in its defect ledger.
 account of where skill was lost or gained, with reproducible dates,
 units and both values for each contrast. Identify which corrections
 are justified and which questions remain unresolved before recalibration.
+
+## Release notes · How to interpret changes in model fit
+
+The release notes must explain to end users how observed streamflow
+extends parity testing. Running two model versions with identical inputs
+shows where their predictions diverge. Comparing each with the same gauge
+record helps identify which events, seasons and processes to investigate.
+Unexpected gains and losses in NSE or KGE both warrant investigation.
+Neither score alone establishes whether a process is represented correctly.
+
+Use the [Blackwood winter timing experiment](winter-placement/README.md#winter-storm-history-for-release-notes)
+to illustrate how errors can offset one another. Shifting storms earlier
+partly masked a seasonal delay. Preserving the generated start reduced
+April–July daily NSE from 0.4151 to 0.3693 while improving volume bias
+from −31.4% to −29.7%. Explain how the receiving-hour check verified the
+correction independently of the scores. Advise users to recheck parameters
+calibrated on earlier versions because those values may have compensated
+for a defect. Distinguish fixed-input comparisons from results after
+recalibration.
 
 ## Deferred work
 

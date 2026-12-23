@@ -60,6 +60,42 @@ Full-record NSE hides large offsets between events. H → S adds only 239.06 (m�
 
 Over 1980–2025 H and S both receive 70,391.797 mm of precipitation and 70,267.23 mm of liquid to the precision shown. The correction redistributes water across seasons. It leaves less soil water entering April and accounts for 12.16 mm of the 16.87 mm extra April–May soil gain. Even with the historical schedule, H delivers 19.31 mm less than F in April–May. The pre-channel seasonal center shifts 1.71 days from F to H and another 0.86 day from H to S. Next isolate soil entry and lateral transfers on May 19, 2005 with matched entering states. See the [review](review.md).
 
+## Winter storm history for release notes
+
+**Suggested release text.** The archived WEPP 2010.1 code shifts some winter storms earlier when they would end at or after midnight. The first Lake Tahoe source import into WEPP-Forest contains the same rule. Rust preserves the generated start and carries the remaining precipitation across midnight. In an uncalibrated Blackwood Creek replay for 1982–2025, that correction increased mean March 31 snow water equivalent by 30.47 mm. April–July volume bias improved from −31.4% to −29.7%, while daily Nash–Sutcliffe efficiency **fell from 0.4151 to 0.3693** (−0.0458). The earlier placement partly offset a seasonal delay in simulated discharge.
+
+### What the source dates establish
+
+| Evidence | Finding |
+|---|---|
+| June 6, 1996 · `stmtim.for`, lines 3–6 | The header credits Charles R. Meyer with extracting the routine from `WINTER`. It gives no date or author for the start adjustment itself. |
+| January 28, 2010 · WEPP 2010.1 | The earliest copy checked identifies its version and date in `inidat.for`, lines 329–331. In `stmtim.for`, line 58 moves the start to `24 − duration` when start plus duration exceeds 24. Line 61 excludes the end slot. Five other archived copies, through the directory labeled `wepp2014.2`, contain the same adjustment. |
+| May 15, 2020 · WEPP-Forest `48c4be0d5` | The Lake Tahoe import already has the adjustment at line 58 and the end test at line 64. Line 60 separately sets the start of a 24-hour storm to slot 1. That exception is absent from the 2010.1 copy. |
+| Forest 260430 · `dac3c950` | The same rule remains at lines 58–64. The [native clock check](verify-clock.sh) covers this version and Forest `56e47a6c`. |
+| December 16, 2026 · Rust [`9cff319a`](https://github.com/wepp-in-the-woods/wepp-forest-rs/commit/9cff319aee7db3b7778d77e449ff00563c12fb1e) | [MR-02](../../20261216_mr02_winter/package.md#verified-winter-arrivals) corrected timing for generated winter storms. The [1.1.0 scientific report](../../../release-notes/wepp_forest_rs_261216/README.md) documents the correction. The Blackwood replay later quantified its effect on seasonal discharge. |
+
+The source establishes that this behavior predates the Forest import. We found no explanation for excluding slot 24 and no evidence of deliberate calibration. *Compensation* describes the measured effect at Blackwood. The original motivation and first implementation date remain unknown.
+
+### How to cite the comparison
+
+Use **H → S** in the [scores](scores.csv), [seasonal stocks](seasons.csv) and [annual timing](years.csv). Both runs use standard Rust. Only H reinstates the historical placement. The correction delayed the April–July center of volume by 0.87 day on average over 44 seasons. Across the 5,368 seasonal days, KGE rose from 0.5777 to 0.5796. Across all 16,071 days, NSE decreased by 0.0044. The archived Fortran result (April–July NSE 0.4889) includes other model differences. Comparing it directly with S cannot isolate this defect. Discharge observations alone cannot verify the simulated snowpack.
+
+### Verify the source history
+
+The `jimf-weppbuild` archive entered Git on April 29, 2025. The January 2010 date comes from the version declaration inside the archived code. With both source archives available, these commands read the pinned files without changing either checkout.
+
+```bash
+archive=/workdir/jimf-weppbuild
+forest=/workdir/wepp-forest
+a=d5a58da50678fa34d7108f68a3c60bb90571fc4c
+f=48c4be0d57cc895ef43e3cc920ae623e54839455
+git -C "$archive" show "$a:weppbuild/wepp2010/inidat.for" | sed -n '329,331p'
+git -C "$archive" show "$a:weppbuild/wepp2010/stmtim.for" | sed -n '3,6p;57,61p'
+git -C "$archive" grep -nF 'wnttim = 24.0 - wntdur' "$a" -- 'weppbuild/*/stmtim.for'
+git -C "$forest" show "$f:WEPP_Lake_Tahoe_5_15_2020/stmtim.for" | sed -n '57,64p'
+git -C "$forest" show dac3c950:src/stmtim.for | sed -n '57,64p'
+```
+
 ## Reproduce manually
 
 Use the archived [standard full runs](../spring/README.md) in the same directory as the S8 calibration controls. Their release executable is from `535a3bf2`, with identical production source at `4f5d644c`. The trial used the latter archive. Run from the Rust root with the project Python environment. The separate scratch directory keeps all generated model output away from the repository.

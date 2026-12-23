@@ -57,7 +57,7 @@ Two quantities constrain the interpretation of this discrepancy.
 - The text on p. 335 gives 2 mm/h, or 48 mm/day if continuous. Figure 4 approaches 2 mm/day of lateral flow. Applied water, infiltration, return and lateral flux are distinct. The plotted flux does not establish the input duration.
 - Even at full saturation, the current single-OFE law caps lateral discharge at `47.63 × 0.914 × sin(atan(0.4)) / 15 = 1.078 mm/day` under the assumed ratio of 1. The plotted plateau cannot be achieved with that set of inputs. The high-rate trial reached this calculated limit.
 
-The current model splits incoming water across the first two layers, then computes vertical transfer bottom-up. For each hour it divides the lesser of daily potential and available excess by 24. The immediate-neighbor test can therefore enable shallow drainage in uniform material. This is a reproducible modeling question. It does not establish that either the historical donor defect or an OFE transfer error is present in Rust.
+The historical model at `82b081a8` splits incoming water across the first two layers, then computes vertical transfer bottom-up. For each hour it divides the lesser of daily potential and available excess by 24. The immediate-neighbor test can therefore enable shallow drainage in uniform material. This is a reproducible modeling question. It does not establish that either the historical donor defect or an OFE transfer error is present in Rust.
 
 ## Does onset follow numerical layering?
 
@@ -79,7 +79,7 @@ The [layer 2 trace](coweeta-steps.csv) shows the sequence. In the production spl
 
 The [May 19, 2005 screen](shallow.csv) counts hours with positive lateral flux and layer 1 as the **only** eligible donor. Standard Rust had 3,959 such OFE-hours on 147 hills, supplying 12,278 of 811,830 m³ of gross lateral flow (1.51%). Distributed Rust had 4,259 on 142 hills, supplying 12,450 of 793,869 m³ (1.57%). The denominator includes internal transfers. This diagnostic excludes hours with several eligible donors. It cannot determine whether shallow drainage was artificial or whether it changed gauge discharge.
 
-**Next check.** Recover the original wetting schedule, actual hydraulic parameters including anisotropy and wilting point, and initial water profile. Trace the layer stocks and downward capacity below shallow donors on multiple Blackwood events before considering a numerical change. Keep this distinct from Table 3, which changes horizontal OFE representation and the slopes seen by the solver. Its concave profile shifts from 186 to 49 mm/year of lateral flow and from 48 to 141 mm/year of surface runoff between one and ten OFEs. That finding cautions against transferring a calibration across discretizations. It does not identify an optimal Blackwood ratio.
+**Next check.** Recover the original wetting schedule, actual hydraulic parameters including anisotropy and wilting point, and initial water profile. The [hourly correction and repeat column tests](availability/adoption.md) follow the [Blackwood layer traces](availability/event.md). Keep this distinct from Table 3, which changes horizontal OFE representation and the slopes seen by the solver. Its concave profile shifts from 186 to 49 mm/year of lateral flow and from 48 to 141 mm/year of surface runoff between one and ten OFEs. That finding cautions against transferring a calibration across discretizations. It does not identify an optimal Blackwood ratio.
 
 ## Reproduction
 
