@@ -38,15 +38,65 @@ measurement combines that scale difference with flow direction.
   with antecedent moisture and rainfall. Water-table depth changes
   during a storm. Its relationship with drainage cannot be read directly
   as a static property of each soil layer.
-- Two studies measured both directions directly. [Tada & Okumura
-  (2000), DOI 10.20660/applfor.9.2_33](https://doi.org/10.20660/applfor.9.2_33)
-  generally found $K_h>K_v$ in forest slope samples, with stronger
-  anisotropy in layers poorer in macropores. [Germer & Braun (2015),
-  DOI 10.2136/sssaj2015.02.0071](https://doi.org/10.2136/sssaj2015.02.0071)
-  found $A$ near 0.5 in both layers of one Austrian slope sample.
-  A deep value of 1 would be a modeling choice. Neither a universal
-  lower bound of 1 nor a monotone decline follows from these results.
-  These two findings use the authors' abstracts.
+
+## What paired measurements tell us
+
+### A large decline in conductivity can coexist with a small change in ratio
+
+[Germer & Braun (2015), DOI 10.2136/sssaj2015.02.0071](https://doi.org/10.2136/sssaj2015.02.0071)
+cut one roughly 600 mm tall soil column from an Austrian landslide
+slope into two blocks. They measured vertical flow through each block,
+then rotated it to measure flow along the downslope axis. Table 1,
+experiments 2–5, gives the paired results. Multiply the reported cm/day
+by 10/24 to obtain mm/h.
+
+| Block | Vertical, mm/h | Downslope, mm/h | Ratio |
+| --- | ---: | ---: | ---: |
+| Upper | 402.8 | 237.0 | 0.589 |
+| Lower | 165.3 | 83.7 | 0.506 |
+
+From upper to lower block, lateral conductivity fell 65%, vertical
+conductivity fell 59% and their ratio fell just 14%. The authors
+observed preferential flow through cracks. Cutting the column may
+have interrupted flow paths. In particular, the lower section's
+vertical estimate was 811.8 cm/day intact and 396.7 cm/day after
+cutting. Pairing the intact value with the rotated block would mix
+experimental conditions. These two blocks show why a decline in
+lateral conductivity alone cannot determine the ratio's depth trend.
+
+### Forest cores show both directions of preferential flow
+
+[Tada & Okumura (2000), DOI 10.20660/applfor.9.2_33](https://doi.org/10.20660/applfor.9.2_33)
+sampled four positions on a forested slope in Japan. They measured
+vertical flow and then radial horizontal flow through the same cores
+(155 mm diameter, 100 mm tall). The radial test combines horizontal
+directions. It cannot isolate downslope flow.
+
+Three details from the Japanese text affect interpretation.
+
+1. **Instrument comparison.** On uniform sand the radial apparatus
+   could read about twice as high as the vertical one. The authors
+   therefore required $K_h/K_v>2$ for clear horizontal preference.
+   **24 of 70** cores passed that screen (p. 35). The other 46 include
+   uncertain cases and some with strong vertical preference.
+2. **Selection for the regression.** After excluding abrupt jumps
+   associated with possible pipe or crack flow, the authors analyzed
+   18 cores. Figure 4 gives $K_h=1.32K_v^{0.86}$ with both conductivities
+   in cm/s and $r=0.94$. This describes a subset selected on the ratio
+   itself. Applying it to every WEPP horizon would extend it beyond
+   the population measured, and the coefficient depends on units.
+3. **Depth and structure.** Seven of the nine cases in the two
+   lower particle-density classes in Table 1 occurred at 100 or 200 mm
+   sampling depths. The authors associated them with horizontally
+   spreading bamboo rhizomes (p. 39). They also describe vertical
+   root channels at 300 mm and deeper and stronger horizontal preference near
+   600 mm in some clayey subsoil samples (pp. 35–38). The full profiles
+   show considerable scatter. Those counts give no probability of
+   anisotropy at any particular depth.
+
+Both studies show why imposing a deep ratio of 1 or a monotone decline
+would be a modeling choice. A ratio below 1 is possible even when
+lateral flow is rapid. Neither study establishes Blackwood values.
 
 ## What WEPP studies assumed
 
@@ -100,6 +150,13 @@ curve. They occupy **94.3% of the shallow area and 32.0% of the modeled
 basin**. In 738 OFEs the 200–400 mm value also exceeds the top 100 mm.
 This calculation concerns saturated properties only. Water availability,
 the hydraulic gradient and the active layers determine actual flow.
+
+For H417 OFE 2, holding vertical inputs fixed, the 200–400 mm layer
+has no greater lateral conductivity than the 100–200 mm layer only
+when its ratio is at most $60/450$ of the upper ratio. That gives
+**3.33** with an upper ratio of 25, or **1.66** with the trial upper
+mean of 12.46. These are equality points for this profile. The paired
+measurements give no physical reason to force the two layers to match.
 
 ## Implications for S12
 
