@@ -1,0 +1,147 @@
+<main>
+<style>
+.note{background:#e4f3ef;border-left:4px solid #00745d;padding:10px 14px;margin:12px 0}
+#flow,#source{height:206px}.key span{white-space:nowrap}.row+.row{margin-top:8px}
+#readout{font-weight:650;margin:10px 0 4px}#readout small{font-weight:450}
+.panel h2{display:flex;min-height:36px;align-items:center}.panel{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
+#legend{margin:10px 0}.key i{display:inline-block;width:24px;height:3px;vertical-align:middle;margin-right:5px}
+#dailies td,#dailies th{padding-block:5px}
+@media(max-width:850px){.panel{grid-template-columns:1fr}#flow,#source{height:180px}nav{gap:6px}.key{row-gap:4px}}
+</style>
+<div class="row"><h1>Blackwood Creek · Where does the lateral flow come from?</h1><button id="download">Download season CSV</button></div>
+<p>November–December 1982–2025 · 601 hillslopes · 2,335 OFEs · Precipitation ×1.20 · Rain–snow threshold −1.5 °C · Kcb 0.95 · Anisotropy 10 → 25</p>
+<small>December 23, 2026 study · Fortran 260430 (dac3c950) · Rust standard and distributed (fd748085)
+<span id="links" hidden> · <a href="../package.md">Work package</a> · <a href="README.md">Findings</a> · <a href="methods.md">Methods</a> · <a href="../calibrated/three.html">Three calibrated models</a></span></small>
+<div class="note">The 194 hills with 400 mm input profiles occupy 34% of the area. Outside the largest 20 observed flood weeks, they supply 62–65% of lateral flow. Their mapped profiles extend to 600 mm, with anisotropy 25 throughout. The other 407 hills end at 1.</div>
+<section>
+<div class="row"><h2>Daily outlet and hillslope flows</h2><label>Season <select id="year"></select></label></div>
+<nav aria-label="Examples">
+<button data-day="2002-11-08">Nov 8, 2002</button><button data-day="1988-11-14">Nov 14, 1988</button><button data-day="2005-12-31">Dec 31, 2005</button><button data-day="2021-12-14">Dec 14, 2021</button><button data-day="2022-12-11">Dec 11, 2022</button>
+</nav>
+<div id="legend" class="key"></div>
+<div id="readout" aria-live="polite"></div>
+<div class="scroll"><table id="dailies"><thead><tr><th>Model</th><th>Outlet · m³/s</th><th>Rain + melt · mm</th><th>Opening soil · mm</th><th>Lateral · mm</th><th>From shallow hills</th><th>Surface · mm</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="panel">
+<div><h2>Outlet · m³/s</h2>
+<svg id="flow" tabindex="0" role="img" aria-label="Daily USGS and simulated outlet flow. Use arrow keys to change dates."></svg></div>
+<div><label><strong>Hillslopes · m³/s</strong> <select id="path">
+<option value="lateral">All lateral</option><option value="lateral_shallow">Lateral · 194 shallow hills</option><option value="other">Lateral · 407 deeper hills</option><option value="bottom">Lateral · bottom layer debit</option><option value="upper">Lateral · upper layer debit</option><option value="sole">Only bottom layer active</option><option value="surface">Surface runoff</option>
+</select></label>
+<svg id="source" tabindex="0" role="img" aria-label="Daily hillslope delivery before routing. Use left and right arrow keys to change dates."></svg></div>
+</div>
+<div class="read" id="value"></div>
+<small>Move the pointer, tap or use the arrow keys on either plot. Shading marks the 20 largest independent November–December gauge events ±3 days. Both plots share a daily mean scale. Hillslope volumes are divided by 86,400 s before routing. Layer withdrawals refer to the last OFE. Only Rust has layer traces.</small>
+</section>
+<section>
+<div class="row"><h2>Net outlet excess and lateral delivery · million m³</h2>
+<label>Dates <select id="mask">
+<option value="obs20">Outside 20 gauge weeks</option><option value="any20">Outside 20 weeks per series</option>
+<option value="obs50">Outside 50 gauge weeks</option><option value="any50">Outside 50 weeks per series</option>
+<option value="clean">Outside 20 gauge weeks, unflagged</option><option value="all">All November–December days</option>
+</select></label></div>
+<p>All 44 years. Excluding weeks per series removes the union of the gauge and each model’s independently ranked weeks. Unflagged dates omit USGS estimates and flagged Fortran peaks.</p>
+<div class="scroll"><table><thead><tr><th>Model</th><th>Days</th><th>Gauge</th><th>Outlet</th><th>Net excess</th><th>Lateral</th><th>From shallow hills</th><th>Bottom debit</th><th>Only bottom active</th></tr></thead><tbody id="totals"></tbody></table></div>
+<div class="row"><h2>When does the excess occur?</h2><label>Count days since <select id="clock"><option value="liquid">Rain or melt</option><option value="precip">Precipitation</option></select></label></div>
+<p>Count from the latest positive basin input in any model, including October. Negative errors offset positive ones. Each percentage uses that model’s net excess over the selected dates.</p>
+<div class="scroll"><table><thead><tr><th>Days since input</th><th>Days</th><th>Fortran · million m³</th><th>Share</th><th>Standard · million m³</th><th>Share</th><th>Distributed · million m³</th><th>Share</th></tr></thead><tbody id="timing"></tbody></table></div>
+<small>These dates locate the excess in time. They do not determine the age of the water that drained or its contribution to measured streamflow.</small>
+</section>
+<section>
+<div class="row"><h2>How depth affects lateral conductivity</h2>
+<label>Profile <select id="profile"><option value="417-2">H417 · OFE 2</option><option value="417-1">H417 · OFE 1</option><option value="572-1">H572 · OFE 1</option></select></label></div>
+<p id="depthNote"></p>
+<div class="scroll"><table><thead><tr><th>Modeled layer · mm</th><th>Multiplier</th><th>Horizontal K at 1× · mm/h</th><th>Calibrated horizontal K · mm/h</th></tr></thead><tbody id="depthRows"></tbody></table></div>
+<small>Both Rust modes map the same properties. K is saturated hydraulic conductivity. The 1× reference uses the same layer mapping with all source ratios set to one. Actual hourly drainage depends on storage and slope geometry.</small>
+</section>
+<section>
+<h2>How fast does discharge fall?</h2>
+<p id="spells"></p>
+<div class="scroll"><table><thead><tr><th>Series</th><th>Median day 0 · m³/s</th><th>Median day 7 · m³/s</th><th>Median of paired ratios</th></tr></thead><tbody id="recessions"></tbody></table></div>
+<small>The recession sample always excludes the 20 observed flood weeks. Each ratio uses the same spell’s day 7 divided by day 0. USGS estimates are included.</small>
+</section>
+<small>Input depth, bed conductivity, relief and anisotropy vary together. This comparison uses one common calibration. It cannot isolate the effect of a depth rule. CSV discharge is in m³/s, water depths in mm over all hills, lags in days and dates in local calendar order.</small>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {days:d,scale,recessions,profiles}=/*DATA*/;
+/*PALETTE*/
+/*AXES*/
+const names=['F','S','D'],keys=['obs',...names],all=d.date.map((_,i)=>i);
+const tr=v=>'<tr>'+v.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+const label=k=>'<b style="color:'+color[k]+'">'+labels[k]+'</b>';
+const f=(x,n=2)=>x.toFixed(n),pct=(a,b)=>b?f(100*a/b,1)+'%':'—';
+const sum=(ids,key)=>ids.reduce((v,i)=>v+d[key][i],0);
+const total=(ids,key)=>sum(ids,key)*.0864;
+const gap=(ids,key)=>total(ids,key)-total(ids,'obs');
+const ranges=['Same day','1–2 days','3–6 days','7+ days'];
+function summary(){
+ const mask=$('mask').value,c=$('clock').value;
+ const ids=all.filter(i=>mask==='all'||(mask==='clean'?!d.obs20[i]&&!d.estimated[i]&&!d.F_flag[i]:!d[mask][i]));
+ $('totals').innerHTML=names.map(k=>{
+  const lat=sum(ids,k+'_lateral');
+  return tr([label(k),ids.length,f(total(ids,'obs')),f(total(ids,k)),f(gap(ids,k)),f(lat*scale*.0864),pct(sum(ids,k+'_lateral_shallow'),lat),...['bottom','sole'].map(v=>k==='F'?'—':pct(sum(ids,k+'_'+v),lat))])
+ }).join('');
+ $('timing').innerHTML=ranges.map((name,j)=>{
+  const part=ids.filter(i=>{const lag=d[c+'_lag'][i];return j===(lag===0?0:lag<=2?1:lag<7?2:3)});
+  return tr([name,part.length,...names.flatMap(k=>[f(gap(part,k)),pct(gap(part,k),gap(ids,k))])])
+ }).join('');
+ const spells=recessions.filter(v=>v.clock===c);
+ $('spells').textContent=spells[0].n+' spells with seven days without modeled '+(c==='liquid'?'rain or melt':'precipitation')+' after the last input day. All eight days fall outside the 20 gauge weeks.';
+ $('recessions').innerHTML=keys.map(k=>{const z=spells.find(r=>r.model===k);return tr([label(k),f(z.start,3),f(z.end,3),pct(z.ratio,1)])}).join('')
+}
+let focusDay=7,ids,plots,lines;
+function inspect(day){
+ if(day<0)return;
+ focusDay=day;
+ const i=ids[day],desc=d.obs20[i]?'Gauge flood week':d.any20[i]?'Modeled flood week only':'Outside all four top-20 sets';
+ for(const [id,a] of Object.entries(plots)){
+  const cursor=$(id+'Cursor');
+  for(const attr of ['x1','x2'])cursor.setAttribute(attr,a.x(day))
+ }
+ $('readout').innerHTML=d.date[i]+' · USGS '+f(d.obs[i],3)+' m³/s'+(d.estimated[i]?' (estimated)':'')+' · <small>'+desc+' · '+d.liquid_lag[i]+' days since rain or melt'+(d.F_flag[i]?' · Fortran peak flagged':'')+'</small>';
+ $('rows').innerHTML=names.map(k=>{const v=s=>d[k+'_'+s][i];return tr([label(k),f(d[k][i],3),f(v('liquid')),f(v('enter_soil')),f(v('lateral'),3),pct(v('lateral_shallow'),v('lateral')),f(v('surface'),3)])}).join('');
+ $('value').innerHTML='Before routing · '+Object.keys(lines.source).map(k=>label(k)+' '+f(lines.source[k][day],3)).join(' &nbsp; ')+' m³/s';
+ document.querySelectorAll('[data-day]').forEach(b=>b.classList.toggle('on',b.dataset.day===d.date[i]))
+}
+function draw(){
+ const field=$('path').value;
+ ids=all.filter(i=>d.date[i].startsWith($('year').value));
+ lines={flow:{},source:{}};
+ for(const k of keys){
+  lines.flow[k]=ids.map(i=>d[k][i]);
+  if(k==='obs'||(k==='F'&&['bottom','upper','sole'].includes(field)))continue;
+  lines.source[k]=ids.map(i=>scale*(field==='other'?d[k+'_lateral'][i]-d[k+'_lateral_shallow'][i]:d[k+'_'+field][i]))
+ }
+ const max=Math.max(...Object.values(lines).flatMap(z=>Object.values(z)).flat()),unit=10**Math.floor(Math.log10(max||1)),step=Math.ceil(max*2.5/unit)*unit/10;
+ plots={};
+ for(const id of ['flow','source']){
+  const ticks=($(id).clientWidth<480?[0,15,30,45,60]:[0,10,20,30,40,50,60]).map(i=>[i,d.date[ids[i]].slice(5).replace('-','/')]);
+  const a=axes(id,ids.length,4*step,ticks,[0,step,step*2,step*3,step*4]);
+  plots[id]=a;
+  ids.forEach((i,j)=>{if(d.obs20[i])a.rect(Math.max(a.L,a.x(j-.5)),Math.min(a.R,a.x(j+.5)),0,4*step,'#e5eeee')});
+  a.grid();
+  for(const [k,v] of Object.entries(lines[id]))a.trace(v,color[k],dash[k]||'');
+  a.finish(inspect)
+ }
+ inspect(focusDay)
+}
+$('legend').innerHTML=keys.map(k=>'<span><i style="background:'+(k==='obs'?color[k]:'repeating-linear-gradient(90deg,'+color[k]+' 0 '+dash[k].split(' ')[0]+'px,transparent 0 '+(+dash[k].split(' ')[0]+3)+'px)')+'"></i>'+label(k)+'</span>').join('');
+for(const y of new Set(d.date.map(s=>s.slice(0,4))))$('year').add(new Option(y,y));
+$('year').value='2002';
+$('year').onchange=$('path').onchange=draw;
+$('mask').onchange=$('clock').onchange=summary;
+for(const b of document.querySelectorAll('[data-day]'))b.onclick=()=>{const day=b.dataset.day;$('year').value=day.slice(0,4);focusDay=+day.slice(-2)-1+(day.slice(5,7)==='12'?30:0);draw()};
+$('download').onclick=()=>{
+ const keys=Object.keys(d),a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([[keys.join(','),...ids.map(i=>keys.map(k=>d[k][i]).join(','))].join('\n')],{type:'text/csv'}));
+ a.download='blackwood-'+$('year').value+'-nov-dec.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+function profile(){
+ const rows=profiles.filter(r=>r.hill+'-'+r.ofe===$('profile').value),r=rows[0];
+ $('depthNote').textContent='Input profile '+r.input_mm+' mm · Modeled depth '+r.base_mm+' mm · Bed conductivity '+r.bed_mm_h+' mm/h. '+(r.hill===417?'The final layer extends the 25× multiplier below 500 mm.':'The first two layers blend two different ratios. The bottom retains 1×.');
+ $('depthRows').innerHTML=rows.map((x,i)=>tr([(i?rows[i-1].bottom_mm:0)+'–'+x.bottom_mm,f(x.multiplier,1)+'×',f(x.k_unit*3.6e6,1),f(x.k_mm_h,1)])).join('')
+}
+$('profile').onchange=profile;
+profile();summary();draw();window.addEventListener('resize',draw);
+</script></body></html>

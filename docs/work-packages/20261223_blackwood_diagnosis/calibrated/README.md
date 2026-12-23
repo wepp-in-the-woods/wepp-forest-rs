@@ -55,6 +55,8 @@ This identifies the dominant pathway. Antecedent storage, water supply,
 drainage rates and mistimed storms remain possible contributors. Neither
 this partition nor outlet discharge alone identifies a snow defect.
 
+Follow the [lateral flow traces](../drainage/README.md) for the timing, soil depth groups and hourly donor checks using these same calibrated runs.
+
 ## Floods and sediment
 
 For the largest 20 observed events across **all months**, peak daily bias

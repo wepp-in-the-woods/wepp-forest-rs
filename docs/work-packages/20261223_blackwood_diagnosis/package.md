@@ -13,9 +13,9 @@ Keep the archived three-way comparison pinned to its original revisions.
 The [S9 routing](mc4/README.md), [storm timing](storm/README.md) and
 [S10 resistance](reynolds/README.md) studies are complete. Retain production
 MC4 and Forest resistance. S11 restored the standard control. The
-[three calibrated runs](calibrated/README.md) are complete. The next
-S12 question is why all three deliver so much November–December water
-outside observed flood weeks. Keep snow equations fixed during attribution.
+[three calibrated runs](calibrated/README.md) are complete. The [S12 lateral flow study](drainage/README.md)
+locates a rapid response on 194 shallow hills. Next isolate the deepest
+source horizon while keeping snow equations fixed.
 
 **Decision to make** — Which changes improve flood timing at an acceptable
 cost, and where did the uncalibrated daily fit diverge from 260430?
@@ -143,12 +143,15 @@ passed the matched controls. Keep Forest findings in its defect ledger.
 
 - Use the [common daily calendar](spring/outlet.csv) to follow up on
   favorable and unfavorable events, including the October 2021 reversal.
-- **Next.** Trace November–December flow outside the 20 largest observed
-  event windows. Those dates account for 77% of the Fortran seasonal
-  excess and 85% in both Rust modes. The [50-event check](calibrated/season.csv)
-  leaves a majority outside as well. Separate mistimed modeled events
-  and sustained drainage before attributing the excess to any one process.
-  Use the [matched event weeks](calibrated/weeks.csv) for the peak contrast.
+- [November–December lateral flow](drainage/drainage.html) ·
+  [Methods](drainage/methods.md) · [Volume partitions](drainage/volumes.csv) ·
+  [Donor checks](drainage/donors.csv). On dates outside the 20 largest
+  observed weeks, 93–94% of net excess occurs within two days of
+  modeled liquid input, counting the input day. The 194 shallow hills
+  supply 62–65% of lateral delivery on those outside dates.
+- **Next.** [Isolate the deepest source horizon](drainage/README.md#next-experiment)
+  on the shallow hills. Separate slower delivery from a switch to surface
+  return. Keep the other calibrated parameters and snow equations fixed.
 - Trace entering stores and forcing first. Follow surface and lateral
   delivery, groundwater, storage and recession through the hillslope
   passes, channel exchanges and outlet. Match OFE, year and Julian day.
