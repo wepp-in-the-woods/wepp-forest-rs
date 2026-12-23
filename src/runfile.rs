@@ -590,6 +590,8 @@ struct SnowTable {
     #[serde(default = "forest_snow_albedo", deserialize_with = "read_albedo")]
     albedo: f64,
     precipitation_phase: Option<PrecipitationPhase>,
+    #[serde(default)]
+    hp_phase_temperature_offset_c: f64,
 }
 
 #[derive(Clone, Deserialize)]
@@ -600,6 +602,7 @@ pub struct Snow {
     pub(crate) ssd: f64,
     albedo: f64,
     pub precipitation_phase: PrecipitationPhase,
+    pub hp_phase_temperature_offset_c: f64,
 }
 
 impl Snow {
@@ -616,6 +619,7 @@ impl From<snow::SnowParseOutput> for Snow {
             ssd: parsed.ssd,
             albedo: forest_snow_albedo(),
             precipitation_phase: PrecipitationPhase::default(),
+            hp_phase_temperature_offset_c: 0.,
         }
     }
 }
@@ -624,6 +628,9 @@ impl TryFrom<SnowTable> for Snow {
     type Error = Box<dyn Error>;
 
     fn try_from(s: SnowTable) -> Result<Self> {
+        if !s.hp_phase_temperature_offset_c.is_finite() {
+            return Err("inputs.snow.hp_phase_temperature_offset_c must be finite".into());
+        }
         // Selecting a phase model alone inherits the same Forest parameters
         // as an omitted table. Never silently complete a partial parameter set.
         let params = match (s.rst, s.newsnw, s.ssd) {
@@ -652,6 +659,7 @@ impl TryFrom<SnowTable> for Snow {
         Ok(Self {
             albedo: s.albedo,
             precipitation_phase: s.precipitation_phase.unwrap_or_default(),
+            hp_phase_temperature_offset_c: s.hp_phase_temperature_offset_c,
             ..params
         })
     }

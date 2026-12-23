@@ -105,11 +105,12 @@ frost settings unchanged.
 Only two values are accepted. Omitting `precipitation_phase` selects
 `"legacy_rst"` and preserves the configured threshold. To use the
 experimental hourly [Harder–Pomeroy method](https://doi.org/10.1002/hyp.9799)
-with default snow parameters, the complete table can be as short as
+with default snow parameters, use the following table. The offset is optional.
 
 ```toml
 [inputs.snow]
 precipitation_phase = "harder_pomeroy_hourly"
+hp_phase_temperature_offset_c = 0.0
 ```
 
 If a table already exists, add only the selector to it. Keep the calibrated
@@ -117,8 +118,13 @@ threshold for a return to `legacy_rst`. The candidate ignores that threshold.
 It uses the winter routine's hourly air temperature and the receiving day's
 climate-file dew point in °C. Relative humidity is capped at saturation.
 A psychrometric energy balance gives the temperature of the falling
-precipitation. The hourly fraction falling as rain is
-`1 / (1 + 2.50286 × 0.125006^T)`, where T is that temperature in °C.
+precipitation. The optional finite `hp_phase_temperature_offset_c`
+defaults to 0.0 °C. Add it to the solved hydrometeor temperature to get T.
+Positive values produce more rain. Negative values favor snow. This
+changes only the hourly partition, leaving air and dew-point temperatures,
+the solver and melt forcing intact. The legacy rule ignores the offset.
+The hourly fraction falling as rain is
+`1 / (1 + 2.50286 × 0.125006^T)`, where T includes the offset in °C.
 The remainder falls as snow. Both fractions enter the existing hourly
 snow and liquid calculations. Snowfall can subsequently melt, and a
 pack can retain rain.
@@ -151,6 +157,11 @@ detail, migration and capability checks.
 For continuous runs, pass all selected controls to one invocation. Existing commands work unchanged. Use [the batch runner guide](batch.md) to migrate supervisors to `--threads N` and `--progress-json`, verify fresh products and handle interrupted runs.
 
 ### Snow migration
+
+No migration is needed for the hourly rule. Omit
+`hp_phase_temperature_offset_c` to preserve the original coefficients.
+For an offset experiment, use the same value under `[inputs.snow]` on
+the participating hillslopes and watershed. Regenerate the passes.
 
 Existing `rst`, `newsnw` and `ssd` run files and converted `snow.txt`
 values need no edits. For an experiment, copy the controls, set

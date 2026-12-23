@@ -37,6 +37,7 @@ mod runfile {
     }
     pub struct Snow {
         pub precipitation_phase: PrecipitationPhase,
+        pub hp_phase_temperature_offset_c: f64,
         pub newsnw: f64,
         pub rst: f64,
         pub ssd: f64,
@@ -102,6 +103,7 @@ fn main() {
                         runfile::PrecipitationPhase::LegacyRst
                     },
                     newsnw: 100.,
+                    hp_phase_temperature_offset_c: 0.,
                     rst: -1.5,
                     ssd: 250.,
                 };
