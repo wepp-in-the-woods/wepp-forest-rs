@@ -1367,7 +1367,11 @@ fn wave1_erod_interval(
     // curve. That residual alone does not start a new deposition reach.
     // Preserve immediate deposition where the raw capacity starts
     // below zero, even if it recovers before the first trial.
-    if capacity(xb) < 0.0 {
+    // The anchor can be the load just returned by DEPOS. Use its
+    // evaluation order here. Horner rounding on a steep rising limb
+    // can falsely restart deposition before the next crossing (H562).
+    let inlet_capacity = (seg.atc * xb * xb + seg.btc * xb + seg.ctc) * drivers.ktrato;
+    if inlet_capacity < 0.0 {
         step.onset = Some(xb);
         return step;
     }
@@ -1387,7 +1391,7 @@ fn wave1_erod_interval(
         }
         let (trial, clamped) = load(upper);
         if trial > capacity(upper) {
-            if incoming > capacity(xb) {
+            if incoming > inlet_capacity {
                 step.onset = Some(xb);
                 return step;
             }
@@ -2736,6 +2740,63 @@ pub fn derive_wave1_slope_segments(
 #[cfg(test)]
 mod flux_tests {
     use super::*;
+
+    #[test]
+    fn blackwood_rising_capacity_handoff_precedes_a_second_crossing() {
+        // H562 (2016/302) and H513 (2018/141). No interrill input or
+        // excess shear. Each DEPOS exit is on the rising limb.
+        for [xu, atc, btc, ctc, k, q, load] in [
+            [
+                0.9998430411163243,
+                -3744312.1946969987,
+                7488015.940453048,
+                -3743701.956462988,
+                2803.552530421024,
+                -1.0066332497226467,
+                5025.506157272617,
+            ],
+            [
+                0.9998533294155918,
+                -2212252.518209281,
+                4424159.453944808,
+                -2211906.2727227104,
+                1.1747083117059267,
+                -1.0332210770033121,
+                0.7824838355355301,
+            ],
+        ] {
+            let seg = Wave1SegmentCoefficients {
+                xu,
+                xl: 1.,
+                a: 0.,
+                b: 0.,
+                c: 0.,
+                atc,
+                btc,
+                ctc,
+            };
+            let drivers = Wave1Drivers {
+                eta: 0.,
+                taucn: 1.,
+                theta: 0.,
+                phi: -3.,
+                ktrato: k,
+                qostar: q,
+                qout_m2_s: 1.,
+                pkro: -1.,
+                beta: 1.,
+            };
+            assert!(load <= wave1_transport_capacity(atc, btc, ctc, k, xu));
+            let step = wave1_erod_interval(&seg, 0., &drivers, xu, 1., load);
+            let turn = -btc / (2. * atc);
+            let onset = step.onset.unwrap();
+            assert!(
+                xu < turn && turn < onset && onset < 1.,
+                "{xu} {turn} {onset}"
+            );
+            assert_eq!(step.load, load);
+        }
+    }
 
     #[test]
     fn h65_erod_finds_deposition_before_a_dry_toe() {
