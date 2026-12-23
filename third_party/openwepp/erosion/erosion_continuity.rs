@@ -2008,7 +2008,14 @@ fn validate_wave1_geometry_scalars(
         inputs.rspace_m,
         WB11_ZERO_THRESHOLD,
     )?;
-    wave1_validate_min("erosion.wave1.width_m", inputs.width_m, WB11_ZERO_THRESHOLD)?;
+    // SHEARS applies its 1e-12 m guard to wetted perimeter when forming
+    // hydraulic radius. PARAM only requires a positive rill width for
+    // load normalization. A Gilley width can be smaller on receding flow.
+    if !inputs.width_m.is_finite() || inputs.width_m <= 0. {
+        return Err(DirectRuntimeError::DirectDomainViolation {
+            field: "erosion.wave1.width_m",
+        });
+    }
     wave1_validate_min(
         "erosion.wave1.field_width_m",
         inputs.field_width_m,
@@ -2693,6 +2700,50 @@ pub fn derive_wave1_slope_segments(
 #[cfg(test)]
 mod flux_tests {
     use super::*;
+
+    #[test]
+    fn h565_trace_inflow_can_form_a_positive_rill_with_no_export() {
+        // Blackwood +20% precipitation, −1.5 °C, OFE 5, 2005/004 minute 425.
+        // Reduce the dry-toe case to one uniform reach below critical shear.
+        let qin = 6.164565716344106e-90;
+        let width = super::super::operands::gilley_width(qin, 0., 1., true);
+        assert!(width > 0. && width < WB11_ZERO_THRESHOLD);
+        let mut inputs = DirectWave1ContinuityInputs {
+            enabled: true,
+            segments: vec![DirectWave1SlopeSegment {
+                xu: 0.,
+                xl: 1.,
+                a: 0.,
+                b: 1.,
+            }],
+            qin_m2_s: qin,
+            efflen_m: 61.04,
+            slplen_m: 61.04,
+            cntlen_m: 61.04,
+            rspace_m: 1.,
+            width_m: width,
+            field_width_m: 143.2,
+            effdrn_s: 300.,
+            kr_s_m: 1e-5,
+            kradjf: 1.,
+            shcrit_pa: 2.,
+            tcadjf: 1.,
+            shrsol_pa: 1e-6,
+            tcend_kg_s_m: WAVE1_TCEND_FLOOR,
+            ktrato: 1.,
+            veleff_m_s: 0.0002,
+            beta: 1.,
+            ..DirectWave1ContinuityInputs::zero()
+        };
+        let result = distributed_quantum(&inputs).unwrap();
+        assert_eq!(result.total_detachment_kg, 0.);
+        assert_eq!(result.total_deposition_kg, 0.);
+        assert_eq!(result.exported_sediment_kg_m, 0.);
+        for invalid in [0., -width, f64::INFINITY, f64::NAN] {
+            inputs.width_m = invalid;
+            assert!(validate_wave1_geometry_scalars(&inputs).is_err());
+        }
+    }
 
     #[test]
     fn h352_decreasing_flow_hands_off_at_capacity() {
