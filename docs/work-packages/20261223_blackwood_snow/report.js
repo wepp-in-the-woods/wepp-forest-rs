@@ -1,10 +1,18 @@
 const $ = (id) => document.getElementById(id);
 let data,
-  view = "flow",
+  view = "trial",
   exportRows = [],
   exportName,
   panels = [];
 const state = {
+  trialMode: "D",
+  trialPage: "outlet",
+  trialPeriod: "all",
+  trialYear: "2022",
+  trialSample: "S13",
+  trialStorm: "2017-01-08",
+  trialStock: "swe",
+  trialPool: "all",
   period: "all",
   pair: "848-195",
   wy: "peaks",
@@ -47,8 +55,8 @@ const siteName = (p) =>
 const when = (d) => months[+d.slice(5, 7) - 1] + " " + Number(d.slice(8));
 const labelDay = (d) => when(d) + ", " + d.slice(0, 4);
 const hiddenLines = new Set();
-const key = (available = modes) =>
-  `<div class="legend">${available.map((k) => `<button class="${k}" data-line="${k}" title="Toggle ${labels[k]} line" aria-pressed="${!hiddenLines.has(k)}"><i></i>${labels[k]}${k === "obs" ? "" : " (" + k + ")"}</button>`).join("")}</div>`;
+const key = (available = modes, names = labels) =>
+  `<div class="legend">${available.map((k) => `<button class="${k}" data-line="${k}" title="Toggle ${names[k]} line" aria-pressed="${!hiddenLines.has(k)}"><i></i>${names[k]}${names !== labels || k === "obs" ? "" : " (" + k + ")"}</button>`).join("")}</div>`;
 const select = (name, title, options) =>
   `<label>${title}<select id="${name}">${options.map(([value, text]) => `<option value="${value}" ${String(value) === state[name] ? "selected" : ""}>${text}</option>`).join("")}</select></label>`;
 const choosePair = () =>
@@ -72,8 +80,8 @@ function table(head, rows, caption) {
     )
     .join("")}</tbody></table></div>`;
 }
-function bars(title, values, max, units = "mm", ref = "Observed", digits = 2) {
-  return `<div class="band"><div class="row"><strong>${title}</strong><b class="D">${sign(values.D - values.obs, digits)} ${units}</b></div>${modes.map((k) => `<div class="bar ${k}"><span>${k === "obs" ? ref : labels[k]}</span><div class="rail ${k}"><i style="width:${(100 * (values[k] ?? 0)) / max}%"></i></div><span>${num(values[k], digits)}</span></div>`).join("")}</div>`;
+function bars(title, values, max, units = "mm", ref = "Observed", digits = 2, names = labels) {
+  return `<div class="band"><div class="row"><strong>${title}</strong><b class="D">${sign(values.D - values.obs, digits)} ${units}</b></div>${modes.map((k) => `<div class="bar ${k}"><span>${k === "obs" ? ref : names[k]}</span><div class="rail ${k}"><i style="width:${(100 * (values[k] ?? 0)) / max}%"></i></div><span>${num(values[k], digits)}</span></div>`).join("")}</div>`;
 }
 function save(rows, name, what) {
   exportRows = rows;
@@ -139,7 +147,7 @@ function plot(id, rows, units, focus, opts = {}) {
     read.innerHTML =
       `<strong>${r.label}</strong>` +
       modes
-        .map((k) => `<b class="${k}"><span>${labels[k]}</span> ${num(r[k], digits)}</b>`)
+        .map((k) => `<b class="${k}"><span>${(opts.names ?? labels)[k]}</span> ${num(r[k], digits)}</b>`)
         .join("") +
       `<span>${units}</span>`;
     if (opts.detail) opts.detail(r, index);
@@ -928,6 +936,26 @@ function events() {
       download(hills, "hills-" + event.start + "-" + event.days + "-" + state.phase + ".csv");
   save(budget, "budget-" + event.start + "-" + event.days + "-" + state.phase, "basin");
 }
+function surveyControls(){
+  return `  ${select("area", "Mapped area", [
+    ["all", "All shared hillslopes"],
+    ["below_2100", "Below 2,100 m"],
+    ["2100_to_2300", "2,100 to below 2,300 m"],
+    ["above_or_at_2300", "2,300 m and above"],
+    ...["H195", "H149", "H210", "H417"].map((h) => [h, h]),
+  ])}
+  ${select("quantity", "Measure", [
+    ["swe", "Snow water equivalent (mm)"],
+    ["depth", "Snow depth (m)"],
+    ["positive", "Area with positive SWE (%)"],
+  ])}
+  ${select("close", "Model close", [
+    ["last", "Last flight day"],
+    ["first", "First flight day"],
+    ["prior", "Day before survey"],
+  ])}
+`;
+}
 function storage() {
   const surveys = data.grids.filter(
     (r) =>
@@ -965,23 +993,7 @@ function storage() {
   const peaks = data.peaks.filter((r) => r.start === state.gridStorm);
   const peak = peaks[0];
   $("content").innerHTML = `<div class="control tools">
-  ${select("area", "Mapped area", [
-    ["all", "All shared hillslopes"],
-    ["below_2100", "Below 2,100 m"],
-    ["2100_to_2300", "2,100 to below 2,300 m"],
-    ["above_or_at_2300", "2,300 m and above"],
-    ...["H195", "H149", "H210", "H417"].map((h) => [h, h]),
-  ])}
-  ${select("quantity", "Measure", [
-    ["swe", "Snow water equivalent (mm)"],
-    ["depth", "Snow depth (m)"],
-    ["positive", "Area with positive SWE (%)"],
-  ])}
-  ${select("close", "Model close", [
-    ["last", "Last flight day"],
-    ["first", "First flight day"],
-    ["prior", "Day before survey"],
-  ])}
+  ${surveyControls()}
   </div>
   <section><div class="row"><h2>2022 airborne snow surveys</h2><button id="coverageCSV">Grid coverage CSV</button></div>
   <p>${num(surveys[0].cells, 0)} mapped cells · Common scale 0–${+top.toFixed(1)} ${state.quantity === "positive" ? "%" : unit} · Signed difference is distributed minus ASO.</p>
@@ -1067,7 +1079,8 @@ function render() {
     else button.removeAttribute("aria-current");
   });
   if (!data.years.some((r) => paired(r) && r.wy === +state.wy)) state.wy = "peaks";
-  ({ flow, snow, storage, conditions, events })[view]();
+  $("archive").hidden = view === "trial";
+  ({ trial, flow, snow, storage, conditions, events })[view]();
   $("content").setAttribute("aria-busy", "false");
 }
 document.addEventListener("click", (e) => {
@@ -1084,7 +1097,10 @@ document.addEventListener("click", (e) => {
     panels.forEach((p) => p.draw());
     return;
   }
-  if (link.view) view = link.view;
+  if (link.view) {
+    if ((view === "trial") !== (link.view === "trial")) hiddenLines.clear();
+    view = link.view;
+  }
   else if (link.pair) {
     view = "snow";
     state.pair = link.pair;

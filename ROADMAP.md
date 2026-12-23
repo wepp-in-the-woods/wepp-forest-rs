@@ -8,8 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · Operator review | Review the [hourly Harder–Pomeroy candidate and two-hill checks](docs/work-packages/20261223_blackwood_snow/phase.md) alongside the [S13 findings](docs/work-packages/20261223_blackwood_snow/package.md#operator-review). | Decide whether to authorize a basin comparison. |
-| On hold · S14 basin attribution | If authorized, retain S12 inputs and assess March and April storage alongside the 2017 and 2018 floods. | Independent observations and water accounting support the change, or close the hypothesis. |
+| Now · Operator review | Review the [basin phase trial](docs/work-packages/20261223_blackwood_snow/basin/README.md) and [interactive report](docs/work-packages/20261223_blackwood_snow/blackwood.html). Keep the legacy default. | Decide whether to close this candidate or authorize a focused storm trace. |
+| On hold · S14 attribution | Separate hourly rain and snow from liquid held in the pack on identical starting states, including the 2005, 2017 and 2018 floods. | Independent phase and outflow evidence explains excess retention or closes the hypothesis. |
 | Later · S15–S16 | Isolate precipitation adjustment, then [qualify both Rust modes](docs/work-packages/20261223_blackwood_snow/package.md#s16-qualification). | Separate forcing and model effects on snow, discharge, sediment and cost. |
 
 **Stop here** — Keep the default phase rule and precipitation unchanged pending review. Distributed hydrology and hourly Harder–Pomeroy remain opt-in.

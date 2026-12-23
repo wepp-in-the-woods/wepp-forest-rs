@@ -1,4 +1,4 @@
-"""Manual S13 browser checks on the Pages build and standalone artifact."""
+"""Manual Blackwood browser checks on the Pages build and standalone artifact."""
 
 import csv
 import functools
@@ -64,6 +64,74 @@ def check_storage(page):
                     assert a[key] == b[key] or float(a[key]) == float(b[key])
 
 
+def check_trial(page):
+    page.wait_for_selector("#trialQ")
+    assert page.input_value("#trialMode") == "D"
+    page.locator("#trialQ").press("Home")
+    assert "Oct" in page.inner_text("#trialQRead")
+    page.locator("#trialQ").press("ArrowRight")
+    assert "Nov" in page.inner_text("#trialQRead")
+    page.locator('[data-line="S"]').press("Enter")
+    assert not page.locator("#trialQ path[stroke-dasharray='5 6']").count()
+    page.locator('[data-line="S"]').press("Enter")
+    page.select_option("#trialPeriod", "2017")
+    with (HERE / "basin/daily.csv").open() as source:
+        actual = [r for r in csv.DictReader(source) if r["date"].startswith("2017")]
+    for m in "DS":
+        page.select_option("#trialMode", m)
+        for a, b in zip(download(page), actual, strict=True):
+            assert a["date"] == b["date"]
+            assert float(a["harder_pomeroy_hourly"]) == float(b["H" + m])
+    assert len(download(page, "#scoresCSV")) == 50
+    page.select_option("#trialPage", "survey")
+    flights = page.locator("#flights .band")
+    assert flights.count() == 3
+    for m in "DS":
+        page.select_option("#trialMode", m)
+        with (HERE / "basin/grids.csv").open() as source:
+            ref = list(csv.DictReader(source))
+        assert len(download(page)) == len(ref) == 144
+        for i, flight in enumerate(
+            r
+            for r in ref
+            if r["source"] == "ASO" and r["group"] == "all" and r["end"] == r["close"]
+        ):
+            assert f"{float(flight['H' + m]):.2f}" in flights.nth(i).inner_text()
+    page.select_option("#area", "above_or_at_2300")
+    page.select_option("#close", "prior")
+    page.select_option("#quantity", "depth")
+    assert "—" in flights.nth(1).inner_text()
+    page.select_option("#area", "all")
+    page.select_option("#close", "last")
+    page.select_option("#quantity", "swe")
+    page.select_option("#trialPage", "site")
+    page.select_option("#trialYear", "2017")
+    page.locator("#trialPack").press("End")
+    assert "2017-09-30" in page.inner_text("#trialPackRead")
+    assert len(download(page, "#stationCSV")) == 35
+    assert "104" in page.inner_text(
+        'table[aria-label="Daily SWE change on matched dates"]'
+    )
+    for sample in ["common", "common_V"]:
+        page.select_option("#trialSample", sample)
+        assert "NaN" not in page.inner_html("#comparison")
+    page.select_option("#trialStock", "depth")
+    assert all(r["wepp_260430"] == "" for r in download(page))
+    page.select_option("#trialPage", "storms")
+    page.select_option("#trialStorm", "2005-12-31")
+    assert "37.94" in page.inner_text('table[aria-label="Daily storm flow"]')
+    page.select_option("#trialStorm", "2018-04-06")
+    page.select_option("#trialPool", "Apr-Jul")
+    page.select_option("#clock", "earlier")
+    assert len(download(page, "#floodCSV")) == 30
+    page.select_option("#clock", "later")
+    page.select_option("#trialPage", "balance")
+    assert len(download(page, "#sedCSV")) == 5
+    assert len(download(page, "#auditCSV")) == 34
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.locator('nav [data-view="flow"]').press("Enter")
+
+
 def check(page, url, offline):
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
@@ -77,6 +145,7 @@ def check(page, url, offline):
     )
     page.set_default_timeout(8000)
     page.goto(url)
+    check_trial(page)
     page.wait_for_selector("#hydro")
     assert page.locator("#links").is_visible() != offline
     if not offline:

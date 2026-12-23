@@ -3,10 +3,10 @@
 December 23, 2026 · [Run-file settings and aliases](../../run-files/v1/README.md#snow-and-precipitation-phase) · [S13 observations](package.md#operator-review)
 
 **Scope.** The operator requested an opt-in implementation after the S13
-analysis. The historical interactive report and archived controls
-still describe their original revisions. This check covers the new
+analysis. The [interactive report](blackwood.html) now includes the
+[subsequent basin comparison](basin/README.md) and the original controls. This check covers the new
 selector, the hourly split, two individual hills and a small connected
-example. Basin attribution and qualification remain on hold.
+example. The basin trial found worse flood response. Qualification remains on hold.
 
 ## Select the candidate
 
