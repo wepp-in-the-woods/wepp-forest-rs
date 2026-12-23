@@ -1,8 +1,9 @@
 # S9–S12 · Blackwood flood performance and discharge attribution
 
-**Planned · December 23, 2026.** Start with S9. The [S8 results](../20261222_s8_blackwood/calibration/README.md)
-and the [standard solver pilot](standard-pilot.csv) are the starting evidence.
-No new model change has been qualified.
+**Active · December 23, 2026.** The [April–July comparison](spring/README.md)
+and [offline viewer](spring/spring.html) precede S9. We brought S11 forward
+to recover a full standard watershed. Next trace the May 19, 2005 soil and
+runoff differences. Hold snow physics and calibration fixed.
 
 **Decision to make** — Which changes improve flood timing at an acceptable
 cost, and where did the uncalibrated daily fit diverge from 260430?
@@ -29,10 +30,9 @@ and [H386 water balance finding](../20261222_s8_blackwood/calibration/january.md
 | S7 distributed, `distributed_hydrology = true` | Effect of enabling the distributed model, including its precision, transfer and erosion coupling changes |
 | Released Rust 1.3.3, `65990305` | Unmodified verification reference for the standard path on successful hills |
 
-Build one corrected Rust executable for the two S7 runs. Change only the
-hillslope run-file switch, regenerate each set of passes and route each
-independently with the same channel inputs. Keep output directories separate.
-Do not maintain a patched 1.3.3 branch.
+One corrected Rust executable runs both S7 modes. Only the hillslope
+run-file switch changes. Each mode regenerates and routes its own passes
+with identical channel inputs in a separate directory. Keep 1.3.3 unchanged.
 
 ## S9 · Flood performance
 
@@ -77,7 +77,7 @@ through the transition, or document why the formulation remains ambiguous
 and keep it experimental. Repeat fixed-depth and flood comparisons for
 any proposed remedy, including runtime. Retain Forest resistance in S7.
 This question concerns the experimental hydraulic skin term, separate
-from the Yalin sediment calculation. S11 can proceed even if S10 stays open.
+from the Yalin sediment calculation.
 
 ## S11 · Restore the standard Rust control
 
@@ -85,36 +85,24 @@ The [pilot](standard-pilot.csv) compared the [released 1.3.3 hill binary](../../
 with the S8 build at `260dc20c`. Both stopped on the same 11 hills at
 the same year, Julian day, hour and OFE with sediment export without
 flow. The largest difference in reported export was 1.51 × 10⁻¹³ kg/m.
-H1, H98 and H195 produced byte-identical 46-year passes. Equivalence on
-the other successful hills remains to be tested.
+The [correction and regression](spring/repair.md) at `535a3bf2` preserve
+the full dry reach length in the standard XINFLO ratio. The [11 traces](spring/dry.csv)
+all close with zero export. All 590 previously successful histories have
+identical water and sediment delivery to 1.3.3. Only gross exchange
+fields change on [16 hill-days](spring/changed.csv).
 
-To reproduce the pilot, copy the [captured](../20261222_s8_blackwood/calibration/design.md#reproduction)
-`final/p100_t0/runs` directory to scratch. Remove the
-`distributed_hydrology = true` line from the copied hill controls so both
-binaries read the standard deck. Run each binary's `write-pass` on
-`p<ID>.run.toml` for each CSV row. Compare the SHA-256 of successful
-stdout payloads and the reported operands and date on failure.
-
-1. Start with H474, 1980 day 184, hour 9, OFE 6. Trace the last wet
-   interval, water at the toe, routed load and class supply. Reproduce
-   the first incorrect update with a bounded regression. Check the other
-   ten failures for distinct mechanisms before generalizing the fix.
-2. Correct the numerical handoff on the current standard path. Preserve
-   WEPP relationships and existing mass checks. Check dry, just-wet
-   and receding flow against independent supply and carrier constraints.
-   Keep the experimental [H180 cancellation case](../20261222_s8_blackwood/calibration/enhanced/h180.md)
-   separate unless the same mechanism is demonstrated.
-3. Compare every one of the **590 previously successful hills** against
-   unmodified 1.3.3. Compare pass bytes first. Decode any differences,
-   identify the first divergent field, and quantify daily maxima and
-   full-period totals. Verify distributed results against S8 as well.
-   Record revisions, hashes, release builds, regression and workspace tests.
-
-**Exit.** Complete 601 hills and the watershed in both Rust modes. Explain
-all material changes from the release and the frozen S8 reference before
-using the standard run to attribute the fit gap.
+Both runs cover all 601 hills and outlet 916. See [run checks](spring/runs.csv),
+[standard pass hashes](spring/standard-passes.csv) and [distributed pass hashes](spring/distributed-passes.csv).
+The [H180 experimental cancellation case](../20261222_s8_blackwood/calibration/enhanced/h180.md)
+remains separate.
 
 ## S12 · Explain the uncalibrated fit gap
+
+**Seasonal attribution complete.** Standard Rust accounts for 94.5% of
+the April–July increase in daily squared error against Fortran. The
+[full comparison](spring/README.md) separates actual outlet results, water
+delivered to channels and entering stocks. Follow up on the first
+unexplained updates before recommending a model change.
 
 [Original inputs and scores](../20261222_s8_blackwood/calibration/scores.csv)
 give daily NSE/KGE of 0.5775/0.5923 for 260430 and 0.5227/0.5614 for S7
@@ -127,11 +115,8 @@ similar (−30.7% native, −29.7% distributed), while daily correlation
 falls from 0.780 to 0.708. This locates a difference without identifying
 its cause.
 
-- Compare 260430 with standard Rust, then standard with distributed,
-  then both endpoints. Calculate daily NSE, KGE and its components,
-  volume bias and squared error contributions by season, year and event.
-  Use one common observed calendar. Include favorable and unfavorable
-  events, the April–July recession and the October 2021 reversal.
+- Use the [common daily calendar](spring/outlet.csv) to follow up on
+  favorable and unfavorable events, including the October 2021 reversal.
 - Trace entering stores and forcing first. Follow surface and lateral
   delivery, groundwater, storage and recession through the hillslope
   passes, channel exchanges and outlet. Match OFE, year and Julian day.
