@@ -2,32 +2,40 @@
 
 23 December 2026 · [Work package](../package.md) · [Fixed phase trial](../basin/README.md)
 
-## Selection fixed before scoring
+## Selection using local snow observations
 
-Follow the [S8 discharge objective](../../20261222_s8_blackwood/calibration/design.md).
-For each phase rule separately, maximize the arithmetic mean of daily
-Nash–Sutcliffe efficiency (NSE) and original Kling–Gupta efficiency (KGE).
-KGE uses the Euclidean distance of correlation, standard deviation ratio
-and mean ratio from (1,1,1). Both ratios are simulated over observed.
-Use all 16,071 daily means at USGS 10336660 in 1982–2025 including
-estimated flows, in m³/s at outlet 916. A tie favors higher NSE, then
-the archived setting, then lower parameter value. Report the maxima
-for the individual terms too. Monthly means, seasonal timing, floods,
-snow, sediment and physical balances do not enter the ranking.
-These are in-sample fits. The ancillary observations diagnose mechanisms
-and tradeoffs. They are not independent temporal validation.
+The initial plan to optimize outlet discharge was superseded by a
+station-only comparison. We stopped the sweep before a connected trial
+completed. No partial histories enter the fit. The operator deferred
+watershed evaluation of these settings.
 
-Every point runs **distributed hydrology** on all 601 hills and 315
-channels from January 1980 through December 2025, including the same
-two warm-up years. Use production Rust `42ed64a3` and the
+Fit daily snow water equivalent (SWE in mm) on all 15,706 days of
+water years 1983–2025. Follow the [S8 efficiency definitions](../../20261222_s8_blackwood/calibration/design.md)
+on snow. Compute NSE and original KGE for each SNOTEL–hill pair,
+then average the two metrics. KGE uses the Euclidean distance of
+correlation, standard deviation ratio and mean ratio from (1,1,1),
+with simulated over observed ratios. Use daily WAT closes and the
+same-day station value, including edited observations and zero SWE.
+Area-weight OFEs within a hill. Give each of four local stations
+one quarter of the score. Average H149 and H195 scores within each of
+Ward Creek and Tahoe City Cross. Pair Palisades Tahoe with H210 and
+Rubicon with H417. Keep the more distant CSS Lab for a separate check.
+A tie favors higher mean NSE, then the lower sampled temperature.
+Report the individual metric and station maxima and the leave-one-station-out
+fits on the evaluated set. Sites share hills and storms.
+These are in-sample scores with no temporal holdout.
+
+SNOTEL depth, ASO, sediment and discharge do not enter selection.
+Start every snow history on January 1, 1980. Follow the same continuous
+weather through December 31, 2025 including warm-up. Rank on **distributed
+hydrology** and repeat the control, winning value and its sampled
+neighbors in standard precision. Replay each frozen setting in both
+hydrology modes on the four hills with their own passes.
+Use production Rust `42ed64a3` and the
 [S12 files](../../20261223_blackwood_diagnosis/calibrated/methods.md).
-Preserve positive precipitation ×1.20, the entire weather sequence,
-Kcb 0.95, anisotropy 25 on the selected horizons, hourly balance,
-snow density settings 100 and 250 kg/m³, corrected widths, routing,
-groundwater, soil and sediment parameters. Change only the selected
-phase setting on all 602 decks. Each trial builds and routes its own
-passes. Standard repeats the selected settings and adjacent sampled
-points as a paired check. It cannot move the distributed selections.
+Preserve positive precipitation ×1.20, Kcb 0.95, anisotropy 25 on
+the selected horizons, hourly balance, snow density settings 100 and
+250 kg/m³ and all other hillslope parameters. Change only the phase settings.
 
 Reuse the two controls at their archived revisions, Rust `fd748085`
 for legacy −1.5 °C and `e4b37223` for hourly zero. Keep Fortran
@@ -71,29 +79,47 @@ as a physical correction. These limits apply only to this experiment.
 
 ## Numerical design
 
-[Search code](search.py) evaluates both endpoints and every 0.5 °C
-across each interval. At each subsequent level refine **every** sampled
-local maximum in each profile, including one-sided endpoints and tied
-neighbors. Test new points on both sides where in bounds, successively
-0.25, 0.125, 0.0625 and 0.03125 °C away. Always retain all earlier
-trials. Compare the best point, its sampled neighbors and the score
-increment by level. The final step is a sixteenth of the original
-spacing and finer than the 0.1 °C daily temperature reporting increment.
-It describes numerical search resolution only.
+[Station search](station.py) compiles a scratch copy of the production
+winter routine with the [probe](../basin/probe.rs). The station search
+uses its own evolving snow depth and pending arrivals for dispatch.
+These four hills have no frost or external rain clock and all six OFEs
+have constant canopy. Soil and routing do not feed back to the snow
+calculation on these decks. The probe checks **every** daily SWE value
+on every OFE against the archived production controls in both modes.
+The scope of this shortcut ends at the selected hills.
 
-No unimodality or smoothness assumption enters selection. The global
-maximum is known only over the evaluated points. An RST step between
-sampled values can flip individual wet hours. H–P has a smooth fraction
-but the coupled model has discrete activation, storage and runoff
-branches. Narrow peaks can escape the first grid, and an endpoint
-maximum leaves the exterior unresolved. No claim of a continuous global
-optimum, transferable calibration or production adoption follows.
+**Legacy threshold.** The production comparison casts the threshold to
+f32 and classifies wet hours at or below that value as snow. Partition
+the domain into 0.125 °C tiles to distribute work. Start at the lower
+edge of each tile. During a complete history record the smallest wet
+hourly temperature strictly above the current f32 threshold. Until that
+next value, no decision can change. By chronological induction the
+pack, activation, arrivals and later temperatures stay the same, even
+where smoothing depends on previous hours. Jump to that value, start
+again from 1980, and repeat to the tile edge. Include the upper domain
+endpoint. Merge the four sorted sets of transitions and carry each
+hill's score forward only up to its next transition. This enumerates
+all distinct comparison outcomes within bounds for these histories,
+including ties and plateaus. The reported coordinate is a representative
+f32 input, with rounding at the f64 run-file boundary.
+
+**Hourly offset.** Test all 6,001 points at 0.001 °C spacing across the
+entire domain. [Refine](refine.py) the ten highest sampled local maxima
+including eligible endpoints and both component leaders. Subdivide
+the adjacent intervals tenfold twice, to 0.0001 and 0.00001 °C.
+Keep earlier samples. The nested coarser grids and final neighbors
+show numerical convergence. Spacing describes the search, not physical
+temperature precision. The smooth fraction can still trigger discrete
+changes in snowpack activation and release. An unsampled narrow maximum
+or a better fit outside the bounds cannot be excluded. There is no
+claim of a continuous global optimum for H–P or a discharge optimum for
+either rule.
 
 ## Manual reproduction
 
 Use the [project environment](../../../python.md) and the complete
-[S12 and fixed phase histories](../basin/README.md#reproduction).
-Use a fresh directory on a volume with several hundred GB free. The
+[S12 and fixed phase histories](../basin/README.md#reproduce).
+Use a fresh directory on a volume with space for the 16 production hill runs. The
 first two paths below are the original archives on this machine.
 The original calibration directory was `/home/workdir/blackwood-fit-GaUq20Qq`.
 
@@ -104,24 +130,43 @@ archive=/home/workdir/blackwood-three-TOsLHmyQ
 hp=/home/workdir/blackwood-hp-DGLoiItw
 work=$(mktemp -d /home/workdir/blackwood-fit-XXXXXXXX)
 sha256sum --quiet -c tests/fixtures/snow.sha256
-sha256sum --quiet -c "$s/spatial/aso.sha256"
 cargo build --locked --release
 cp target/release/wepp-forest-rs "$work/model"
 bash "$study/check-zero.sh" "$archive" "$hp" "$work"
-.venv/bin/python -B "$study/search.py" "$archive" "$work" "$hp" --simulate
+.venv/bin/python -B "$study/station.py" "$archive" "$work" "$hp"
+.venv/bin/python -B "$study/refine.py" "$archive" "$work" "$hp"
+.venv/bin/python -B "$study/run.py" "$archive" "$work"
+.venv/bin/python -B "$study/check.py" "$archive" "$work" "$hp" --production
+.venv/bin/python -B "$study/render.py" "$work" "$work/fit.html"
+for f in optima convergence sensitivity response stations balances; do
+    cmp "$work/$f.csv" "$study/$f.csv"
+done
+cmp "$work/fit.html" "$study/fit.html"
+uv run --offline --no-project --with playwright python -B "$study/browser.py"
 ```
 
-[Staging](run.py) checks the full parsed TOML before launching the
-[S12 driver](../../20261223_blackwood_diagnosis/spring/replay.py).
-The driver uses 44 hill workers and 12 routing threads per job,
-overlapping routing with the next hill batch. Omit `--simulate` to
-recompute the search from completed runs. Retain every directory,
-including logs. A failed job requires investigation before a clean
-retry. Never use an incomplete history in the ranking.
+The fixed phase directory supplies its archived HP passes and the S13
+`recheck/snow/daily.csv` extract. Its SHA-256 is
+`f0bad6d5fd0f965b7c41df8a3994569247cb8e9e1531cd0235cb6593f7ad2e66`.
+The [production verification](run.py) checks parsed TOML, copies
+just the four hills and their inputs, and executes the release binary.
+[Independent checks](check.py) compare every selected daily OFE SWE
+exactly with WAT and recompute scores with the S8 implementation.
+They sample the representable threshold below 17 interval edges and
+check either side of the winning interval. For absolute agreement the
+score tolerance is 2 × 10⁻¹², below the precision reported in the tables.
 
-The search checks the file set and contents against S12 for each mode,
-verifies 601 deck hashes, and records the hashes of the executable, the
-input tree, the concatenated pass digests in hill order and the daily
-outlet CSV. It reuses the S8 scoring functions and checks the outlet
-calendar, sediment ledger and interval water bound. Binary hashes
-depend on toolchain and build environment.
+[Extraction](evidence.py) uses observations and historical Fortran from
+the original S13 report. Check the pass depth (m) times density (kg/m³)
+against WAT SWE (mm) within the S13 publication precision bound.
+Calculate daily P − liquid − change in SWE separately on each OFE.
+Obtain phase totals from the [instrumented hourly solver](../basin/partition.py)
+and verify P, SWE and release against WAT. The daily SWE fields are
+published as f32. The seven-day change correlation uses paired endpoints
+in the same continuous season. Mean annual peaks use the first date of
+each maximum. Near-tied plateaus can shift that date between precisions.
+
+The [standalone page](fit.html) embeds summaries and selected station
+series. [Browser tests](browser.py) optionally accept the root of a
+[Pages build](../../20261223_pages_viewer/package.md#local-verification)
+to verify both variants at desktop and phone widths.
