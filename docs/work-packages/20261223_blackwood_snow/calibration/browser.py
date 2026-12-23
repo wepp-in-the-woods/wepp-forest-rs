@@ -60,12 +60,21 @@ def check(browser, url, width):
           return box.left>=map.left && box.right<=map.right;
         })"""
     )
-    for station in [428, 724, 784, 809, 848]:
+    for station, reason in {
+        428: "no calibration weight",
+        724: "half is shrub",
+        784: "within 1 m",
+        809: "same two hills",
+        848: "different sun exposure",
+    }.items():
         pin = page.locator(f'[data-station="{station}"]')
         pin.press("Enter")
         assert pin.get_attribute("aria-pressed") == "true"
         assert page.input_value("#pair").startswith(str(station) + "-")
+        assert reason in page.inner_text("#pairReason")
+    assert "111°" in page.inner_text("#pairReason")
     page.locator('[data-pair="809-149"]').click()
+    assert "188°" in page.inner_text("#pairReason")
     assert "7.37 km" in page.inner_text(".locator")
     locations = download(page)
     assert len(locations) == 7 and {r["site"] for r in locations} == {

@@ -74,6 +74,24 @@ function locatorMap(pair, detail) {
  <image href="${relief}" x="${left(extent[0])}" y="${top(extent[3])}" width="${(extent[2] - extent[0]) * scale}" height="${(extent[3] - extent[1]) * scale}"/>
  ${outline}${detail ? "" : line}${labels.join("")}${ruler}</svg>${pins}</div>`;
 }
+function pairingReason(p) {
+  const exposure =
+    p.hill === 195
+      ? "H195 faces east-southeast (111°)"
+      : "H149 faces south (188°)";
+  switch (p.site) {
+    case 848:
+      return `${exposure}. S13 started with H195 and added H149 to compare two forested slopes at nearly the same elevation with different sun exposure.`;
+    case 809:
+      return `${exposure}. Tahoe City Cross is just 3 m higher than Ward Creek. Using the same two hills for both stations shows how much their snow records differ against identical simulations.`;
+    case 724:
+      return "H417 represents higher terrain about 30 m above Rubicon. Half its area is forest and half is shrub. The station records do not establish a matching canopy.";
+    case 784:
+      return "H210 extends the comparison to high-elevation forest. Its elevation is within 1 m of Palisades Tahoe, though the station is nearly 10 km away.";
+    case 428:
+      return "CSS Lab checks the original Ward Creek hill, H195, against another regional snow record at a similar elevation. At nearly 28 km away, CSS Lab carries no calibration weight.";
+  }
+}
 function locations() {
   const p = active(),
     station = geography.stations[p.site];
@@ -113,11 +131,16 @@ function locations() {
    )
    .join("")}</div>
  <div class="tools">${choosePair()}<button class="mapLink" data-view="site">Compare snow →</button></div>
+ <p id="pairReason"><strong>Why this pair?</strong> ${pairingReason(p)}</p>
  ${locatorMap(p, true)}
  <p class="note">Blackwood Creek · The orange dot marks the selected hill centroid. The dashed line on the regional map shows station-to-centroid separation.</p>
  </section></div>
+ <section><h2>How we chose the hillslopes</h2>
+ <p>All five stations lie outside Blackwood Creek basin. S13 chose hills at similar elevations to compare exposure and weather across the region. We kept those pairs fixed for both phase rules. We did not search the 601 hills for the nearest centroid or the best snow fit.</p>
+ <p><strong>Why the shared hills matter.</strong> Ward Creek and Tahoe City Cross averaged 947 and 385 mm of annual peak SWE, respectively, over water years 1983–2025. The same modeled snowpack can fall short at Ward and exceed observations at Tahoe City Cross. Elevation alone cannot explain that difference.</p>
+ <p><strong>Calibration weight.</strong> Each local station contributes 25%. We average the H195 and H149 scores within each of the two shared stations, so each of those pairs contributes 12.5%. Rubicon and Palisades Tahoe each use one hill. CSS Lab is a separate regional check.</p></section>
  <section class="locationTable"><h2>Station and hillslope coordinates</h2>
- <p>Ward Creek and Tahoe City Cross share the same two model hills. CSS Lab is a separate regional check. Select any pair below to locate it.</p>
+ <p>Select a pair to see why it was chosen and locate it on both maps.</p>
  ${table(
    [
      "Station / hill",
