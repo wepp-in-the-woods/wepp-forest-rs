@@ -1,4 +1,11 @@
-# S8 · Blackwood Creek observation and climate inventory
+# S8 · Blackwood Creek observations and watershed comparisons
+
+[Interactive outlet comparison](blackwood.html) · [Fortran 260430 and S7 results](paired.md)
+
+The paired 1980–2025 runs completed with both sets of channel widths.
+The [native peak warning](paired.md#fortran-outlet-peak-warning) affects
+18 distinct dates. Preserve the raw series and resolve the inconsistent
+Fortran peaks before using them for flood evaluation.
 
 **22 December 2026.** Input inventory complete. Gauge evaluation and
 calibration remain pending. The [S7 watershed replay](../20261222_s7_wave1/blackwood11.md)
