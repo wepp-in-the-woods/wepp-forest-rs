@@ -953,13 +953,14 @@ fn deposition_exit(mut lo: f64, mut hi: f64, rate: impl Fn(f64) -> f64) -> f64 {
     }
 }
 
-/// Forest DEPEND / DEPBIS. On increasing flow the inlet and end
-/// bracket a rate zero when the end rate is nonnegative. Resolve that
-/// bracket to adjacent coordinates. Decreasing flow retains the Forest
-/// wet-end checks and Newton iteration.
+/// Forest DEPEND / DEPBIS. A wet distributed segment can bracket the
+/// rate zero for either direction of discharge change. Stopping Newton
+/// on a small negative rate leaves load above capacity at the handoff
+/// (H352). Retain the Forest dry-end search and standard-model behavior.
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn wave1_depend(
+    distributed: bool,
     xu: f64,
     xl: f64,
     a: f64,
@@ -980,11 +981,11 @@ pub fn wave1_depend(
         r1 + r2 * (x + qostar) + cdep * ratio.powf(expon)
     };
     let mut xdend;
-    if qostar >= 0.0 {
+    if qostar >= 0.0 || (distributed && xl < -qostar) {
         if rate(xl) < 0.0 {
             // The integrating-factor-weighted rate has its maximum where
             // the transport-capacity gradient equals the interrill input.
-            if phi > 0.0 && tmpvr1 < 0.0 {
+            if tmpvr1 < 0.0 && (phi > 0.0 || (distributed && phi < 0.0)) {
                 let turn = (theta - b * ktrato) / tmpvr1;
                 if xu < turn && turn < xl && rate(turn) >= 0.0 {
                     return deposition_exit(xu, turn, rate);
@@ -1647,6 +1648,7 @@ fn wave1_route(
                 drivers.qostar,
             );
             let mut xdend = wave1_depend(
+                distributed,
                 seg.xu,
                 seg.xl,
                 seg.atc,
@@ -2693,13 +2695,46 @@ mod flux_tests {
     use super::*;
 
     #[test]
+    fn h352_decreasing_flow_hands_off_at_capacity() {
+        // Blackwood, 2016/290 minute 20, OFE 10. The first segment has
+        // linear capacity and no interrill source. Solve D(x) = 0 directly.
+        let (q, phi) = (-16.833035482695653, -85.13406223588396);
+        let (b, c, k) = (0.02656620152246199, 0.9149859307196018, 1.0061975481994678);
+        let inlet = 0.9518610090443809;
+        let du = phi * (k * c - inlet) / q;
+        let constant: f64 = phi * k * b / (1. + phi);
+        let root = q * (-(constant / (constant - du)).ln() / (1. + phi)).exp_m1();
+        let cdep = wave1_depc(0., 0., b, phi, 0., du, k, q);
+        let x = wave1_depend(true, 0., 0.444, 0., b, cdep, phi, 0., k, q);
+        let rate = |z| wave1_depeqs(0., cdep, 0., b, phi, 0., z, k, q);
+        assert!(rate(x.next_down()) < 0. && rate(x) >= 0., "{x} {}", rate(x));
+        // The rate uses x + q. Its representable spacing limits x.
+        assert!((x - root).abs() <= 2. * q.abs() * f64::EPSILON);
+        let capacity = k * (b * x + c);
+        let load = capacity - rate(x) * (x + q) / phi;
+        assert!(load > 0. && load <= capacity && capacity < inlet);
+    }
+
+    #[test]
+    fn decreasing_flow_finds_the_first_exit_even_if_the_end_is_depositing() {
+        // D(x) = -0.1 + 1.6x - 1.9x². Both ends are negative, but
+        // capacity rises faster than supply over the first half.
+        let (a, b, phi, q) = (-1., 1., -3., -2.);
+        let cdep = wave1_depc(0., a, b, phi, 0., -0.1, 1., q);
+        let end = |xl| wave1_depend(true, 0., xl, a, b, cdep, phi, 0., 1., q);
+        let root = (1.6 - (1.6_f64.powi(2) - 4. * 1.9 * 0.1).sqrt()) / (2. * 1.9);
+        assert_eq!(end(0.5 * root), 0.5 * root);
+        assert!((end(1.) - root).abs() < 16. * f64::EPSILON);
+    }
+
+    #[test]
     fn decreasing_flow_checks_the_wet_end_after_newton_stalls() {
         // With phi=-3 and qostar=-2 the ODE reduces to
         // D(x) = 1.675 x² - 0.7 x - 0.05. Newton steps upstream of
         // the inlet from the first trial. There is one positive root.
         let (a, b, phi, q, du) = (1., -0.5, -3., -2., -0.05);
         let cdep = wave1_depc(0., a, b, phi, 0., du, 1., q);
-        let exit = |xl| wave1_depend(0., xl, a, b, cdep, phi, 0., 1., q);
+        let exit = |xl| wave1_depend(false, 0., xl, a, b, cdep, phi, 0., 1., q);
         let root = (0.7 + (0.49_f64 + 4. * 1.675 * 0.05).sqrt()) / (2. * 1.675);
         assert_eq!(exit(0.25), 0.25);
         assert!((exit(1.) - root).abs() < 16. * f64::EPSILON);
@@ -2758,7 +2793,7 @@ mod flux_tests {
             let [xu, xl, a, b, c, du, phi, k, q, supply] =
                 [0.8064_f32, 0.871, a, b, c, du, phi, k, q, supply].map(f64::from);
             let cdep = wave1_depc(xu, a, b, phi, 0., du, k, q);
-            let x = wave1_depend(xu, xl, a, b, cdep, phi, 0., k, q);
+            let x = wave1_depend(false, xu, xl, a, b, cdep, phi, 0., k, q);
             let d = wave1_depeqs(xu, cdep, a, b, phi, 0., x, k, q);
             let load = wave1_transport_capacity(a, b, c, k, x) - d * (x + q) / phi;
             assert!(
@@ -2969,7 +3004,7 @@ mod flux_tests {
         };
         let du = inlet_rate(0., phi, 0., 0., k * b - theta);
         let cdep = wave1_depc(0., a, b, phi, theta, du, k, 0.);
-        let x = wave1_depend(0., xl, a, b, cdep, phi, theta, k, 0.);
+        let x = wave1_depend(false, 0., xl, a, b, cdep, phi, theta, k, 0.);
         let root = (theta - b * k) * (phi + 2.) / (2. * a * k * (phi + 1.));
         assert!((x - root).abs() <= 4. * f64::EPSILON * root);
         let mut grid = Wave1RouteGrid::new(1);
@@ -3013,7 +3048,7 @@ mod flux_tests {
         let capacity = |x| k * x * (a * x + b);
         let du = phi * (capacity(xu) - load) / xu;
         let cdep = wave1_depc(xu, a, b, phi, theta, du, k, 0.);
-        let x = wave1_depend(xu, xl, a, b, cdep, phi, theta, k, 0.);
+        let x = wave1_depend(false, xu, xl, a, b, cdep, phi, theta, k, 0.);
         let rate = |v| wave1_depeqs(xu, cdep, a, b, phi, theta, v, k, 0.);
         assert!(rate(x.next_down()) < 0. && rate(x) >= 0.);
         assert!(capacity(x) < load + theta * (x - xu));
@@ -3030,7 +3065,7 @@ mod flux_tests {
         let (a, b, k) = (8.661854632464067, -1.420780392123174, 0.46685275784099967);
         let (phi, theta) = (16.741215137489057, 0.9186234184361128);
         let cdep = -1.4701549960910911;
-        let x = wave1_depend(xu, xl, a, b, cdep, phi, theta, k, 0.);
+        let x = wave1_depend(false, xu, xl, a, b, cdep, phi, theta, k, 0.);
         let rate = wave1_depeqs(xu, cdep, a, b, phi, theta, x, k, 0.);
         assert!(x > 0.21 && x < xl);
         assert!(rate >= 0. && rate <= 4. * f64::EPSILON * phi);
@@ -3521,7 +3556,7 @@ mod flux_tests {
                 expected,
             ] = row.map(f64::from);
             let cdep = wave1_depc(xu, a, b, phi, theta, du, k, q);
-            let x = wave1_depend(xu, xl, a, b, cdep, phi, theta, k, q);
+            let x = wave1_depend(false, xu, xl, a, b, cdep, phi, theta, k, q);
             let rate = wave1_depeqs(xu, cdep, a, b, phi, theta, x, k, q);
             let load = k * ((a * x + b) * x + c) - rate * (x + q) / phi;
             assert!(load <= incoming + theta * (x - xu), "{load} at {x}");
@@ -3633,7 +3668,7 @@ mod flux_tests {
         .map(f64::from);
         let cdep = wave1_depc(0., a, b, phi, theta, du, k, q);
         for xl in [0.05, 0.08] {
-            let x = wave1_depend(0., xl, a, b, cdep, phi, theta, k, q);
+            let x = wave1_depend(false, 0., xl, a, b, cdep, phi, theta, k, q);
             let rate = wave1_depeqs(0., cdep, a, b, phi, theta, x, k, q);
             let load = k * ((a * x + b) * x + c) - rate * (x + q) / phi;
             assert!((x - 0.0001200181578).abs() < 1e-11, "{x}");
@@ -3656,7 +3691,7 @@ mod flux_tests {
         .map(f64::from);
         let cdep = wave1_depc(0., a, b, phi, 0., du, k, q);
         for xl in [0.05, 0.000099] {
-            let x = wave1_depend(0., xl, a, b, cdep, phi, 0., k, q);
+            let x = wave1_depend(false, 0., xl, a, b, cdep, phi, 0., k, q);
             let rate = wave1_depeqs(0., cdep, a, b, phi, 0., x, k, q);
             let load = k * ((a * x + b) * x + c) - rate * (x + q) / phi;
             assert!((x - 4.66522652e-5).abs() < 4e-12, "{x}");

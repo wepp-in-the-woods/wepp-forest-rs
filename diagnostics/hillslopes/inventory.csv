@@ -1676,3 +1676,4 @@ wq | watchlist,wq/zero_organic_n/p1.run,GRAND LAKE CO,2005,3,1,9003,0,98.4,hourl
 mofe,cloud/gr/graceful-ratification/wepp/runs/p169.run.toml,TAHOE CA,1980,46,19,7778,0,98.4,hourly,,/wc1/runs/gr/graceful-ratification/wepp/runs,1e019a1e54d3119354358c8ca02b0d49e9dd935db91da7ccb299401746a4160b
 mofe,cloud/gr/graceful-ratification/wepp/runs/p513.run.toml,TAHOE CA,1980,46,7,7778,0,98.4,hourly,,/wc1/runs/gr/graceful-ratification/wepp/runs,afcabe2e18f0dc257b1c6e12fad15da6fb78a33b553eca537a495bb7b67f0046
 mofe,cloud/gr/graceful-ratification/wepp/runs/p202.run.toml,TAHOE CA,1980,46,17,7778,0,98.4,hourly,,/wc1/runs/gr/graceful-ratification/wepp/runs,9463c414906c3433a2601b842dbbf50f48836d39590fce0ec5203e34d8e40f06
+mofe,cloud/gr/graceful-ratification/mofe11/wepp/runs/p352.run.toml,TAHOE CA,1980,46,10,7778,0,98.4,hourly,,/wc1/runs/gr/graceful-ratification/wepp/runs (11-OFE maximum),a19198df96adba1a62ad6498d1cad083952fcada1cb5765760479f6fa18fdcc0

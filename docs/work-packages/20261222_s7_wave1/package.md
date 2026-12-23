@@ -2,9 +2,11 @@
 
 [Interactive hillslope comparison](hillslopes.html) · [Event correlation](events.html) · [Event findings](comparison/events.md) · [Inputs and replay](comparison/README.md)
 
-The [Blackwood MOFE replay](blackwood.md) extends station refinement
-for a steep inlet on H202. The earlier comparisons and timings below
-retain their original revisions.
+The [first Blackwood MOFE replay](blackwood.md) extends station refinement
+for a steep inlet on H202. The [601-hillslope replay](blackwood11.md)
+corrects the deposition endpoint on H352 and isolates the effect of channel
+width on outlet sediment. The comparisons and timings below retain their
+original revisions.
 
 **Accepted for watershed evaluation · 22 December 2026.** Model
 `03c3fd22` integrates [S6](../20261222_s6_station/package.md) for
