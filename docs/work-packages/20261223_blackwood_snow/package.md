@@ -3,9 +3,17 @@
 **December 23, 2026 · S13 complete, awaiting operator review.**
 We used the [archived S12 calibration](../20261223_blackwood_diagnosis/calibrated/methods.md)
 with distributed (D) primary, standard (S) paired and Fortran
-`wepp_260430` (F) as the historical control. No model rerun,
+`wepp_260430` (F) as the historical control. During S13 no model rerun,
 change to physics or precipitation, calibration or qualification took place.
-S14–S16 remain pending.
+The S14 basin experiment and S15–S16 remain pending.
+
+**Subsequent candidate implementation · December 23, 2026.**
+[Hourly Harder–Pomeroy](phase.md) is available by explicit
+[run-file selection](../../run-files/v1/README.md#snow-and-precipitation-phase)
+at `e4b37223`. The legacy rule remains the default. At fixed precipitation
+the candidate increased April 9, 2022 SWE on H195 and H417 but overshot
+both March airborne estimates. Review the two-hill check before authorizing
+a basin experiment. The report below preserves the original S13 runs.
 
 ## Interactive report
 
@@ -127,8 +135,9 @@ trace windows. See the [first snow contrasts](snow/contrasts.csv),
    2002 and the December 2005 timing control. Keep the S12 conductivity,
    anisotropy, frost settings and channel controls fixed.
 
-**Stop here.** No mechanism selected. Review these priorities before
-authorizing any further work. [Reproduction instructions](snow/methods.md)
+**S13 decision.** Keep the calibration fixed. The subsequent
+[phase candidate](phase.md) remains experimental. Review the evidence
+before authorizing a broader replay. [Reproduction instructions](snow/methods.md)
 and the [manual archive check](verify.sh) cover all five analyses. The
 362 fixture checks, original baseline and byte comparisons of all 40
 saved CSVs passed. The [spatial follow-up](spatial/README.md#reproduction)
