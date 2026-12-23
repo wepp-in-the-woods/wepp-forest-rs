@@ -1,0 +1,172 @@
+<main>
+<div class="row"><h1>April–July hydrology</h1><button id="download">Download selected days</button></div>
+<p>Blackwood Creek · Original inputs · 601 hillslopes, 315 channels · Daily observations and three independent watershed routes · <a href="#annual" id="goFull">Full outlet record</a></p>
+<nav aria-label="Select years">
+<label>Season <select id="period"><option value="all">All 44 seasons</option><option value="wet">11 highest volumes</option><option value="dry">11 lowest volumes</option></select></label>
+<button data-period="all">1982–2025</button><button data-period="2005">May 2005</button><button data-period="2017">July 2017</button><button data-period="2023">May 2023</button><button data-period="2000">2000 reversal</button>
+</nav>
+<section>
+<div class="scroll"><table aria-label="Scores on all selected days">
+<thead><tr><th>Outlet 916</th><th>Daily NSE</th><th>Daily KGE</th><th>Correlation</th><th>Volume bias</th><th>Mean · m³/s</th><th>Timing vs gauge</th></tr></thead>
+<tbody id="scores"></tbody></table></div>
+<small id="note"></small>
+</section>
+<section>
+<div class="row"><h2>Outlet discharge · m³/s</h2><div class="key" id="key"></div></div>
+<div id="read" class="read" aria-live="polite"></div>
+<svg id="flow" tabindex="0" role="img" aria-label="Daily discharge. Use arrow keys or point at a day to inspect both charts."></svg>
+<small>Multi-year curves show the mean for each calendar day. Scores use every selected daily value. Timing measures the average annual shift in the center of volume within April–July.</small>
+</section>
+<section>
+<div class="row"><h2 id="caption">Hillslope water</h2>
+<label>Measure <select id="field">
+<option value="liquid">Rain plus melt</option><option value="supply">Total delivery to channels</option>
+<option value="surface">Surface delivery</option><option value="lateral">Lateral delivery</option><option value="base">Baseflow</option>
+<option value="soil">Soil water</option><option value="swe">Snow water equivalent</option><option value="et">Evapotranspiration</option><option value="precip">Precipitation</option>
+</select></label></div>
+<div id="hread" class="read" aria-live="polite"></div>
+<svg id="hills" tabindex="0" role="img" aria-label="Hillslope water in millimetres. Use arrow keys or point at a day to inspect both charts."></svg>
+<small>Depths refer to 26.579 km² of contributing hillslopes. Stocks are end-of-day values. Total delivery sums surface water, lateral flow, drainage and baseflow before channel routing. Nearly coincident Rust curves can hide each other.</small>
+</section>
+<section>
+<div class="row"><h2>Where daily fit changes</h2><small>Positive values mean more squared error · (m³/s)²</small></div>
+<div class="scroll"><table aria-label="Differences in summed daily squared error by month"><thead><tr><th>Change</th><th>April</th><th>May</th><th>June</th><th>July</th><th>Season</th></tr></thead><tbody id="differences"></tbody></table></div>
+<small>Each step compares routed outlet discharge with the same USGS observations. The first step includes all differences between Fortran and standard Rust. The second isolates the distributed switch in the corrected Rust executable.</small>
+</section>
+<details id="annual">
+<summary>Full outlet record · January–December</summary>
+<div class="row" style="margin-top:14px"><h2>Discharge · m³/s</h2>
+<label>Year <select id="year"><option value="0">1982–2025 · monthly means</option></select></label>
+<button id="october">Oct 24, 2021</button>
+<button id="allcsv">Download 16,071 days</button></div>
+<div class="read" id="yearRead" aria-live="polite"></div>
+<svg id="yearPlot" tabindex="0" role="img" aria-label="Daily means by year, monthly means over the full record. Choose a year by clicking or pressing Enter."></svg>
+<div class="scroll"><table aria-label="Daily scores for the selected full years">
+<thead><tr><th>Outlet 916</th><th>Daily NSE</th><th>Daily KGE</th><th>Correlation</th><th>Volume bias</th><th>Mean · m³/s</th><th>Scored days</th></tr></thead>
+<tbody id="fullScores"></tbody></table></div>
+<small>Full calendar years use all available days, including February 29. Select a month on the chart to expand that year. These controls are independent of the seasonal view.</small>
+</details>
+<details><summary>Controls and coverage</summary>
+<p>USGS 10336660 · 1982–2025 after a 1980–81 warm-up. The high and low groups rank seasons by observed April–July volume. Every day contributes, including USGS estimates. Flags identify a historical Fortran peak inconsistent with daily volume. These scores use volume divided by 86,400 seconds.</p>
+<p>WEPP Forest 260430 and Rust S7 standard and distributed. All use original climate, hourly water balance, corrected widths, 600 s routing and Manning’s n of 0.040. No refitting. Each run includes all 2,335 OFEs. CSV columns F, S and D identify Fortran, standard and distributed. Unprefixed discharges are in m³/s. Hillslope variables are in mm.</p>
+</details>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const {values,years,quartiles,record}=/*DATA*/;
+const ids=['obs','F','S','D'], names=['USGS','Fortran 260430','S7 standard','S7 distributed'];
+const colors=['#172f39','#3e54a9','#ad4c06','#00745d'], styles=['','', '7 3','3 2'];
+const date=i=>new Date(Date.UTC(2001,3,1+i)).toISOString().slice(5,10);
+const sum=a=>a.reduce((s,x)=>s+x,0),mean=a=>sum(a)/a.length,sd=a=>{let m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))};
+const num=(v,n=3)=>v.toFixed(n),sign=(v,n=2)=>(v>0?'+':'')+num(v,n);
+const badge=(i,t)=>'<span style="color:'+colors[i]+'">'+t+'</span>';
+const span=(t,i)=>badge(i,(i>1?'┅ ':'━ ')+t);
+const row=arr=>'<tr>'+arr.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+const days=Array.from({length:122},(_,i)=>i);
+const cuts=[0,30,61,91,122];
+const focus={'2005':48,'2017':99,'2023':51};
+let selected=[],cursor=-1;
+/*AXES*/
+function scoreTable(target,series,center){
+ const obs=series('obs'), mu=mean(obs), sigma=sd(obs);
+;
+ const err=ids.map(key=>series(key).map((x,j)=>(x-obs[j])**2));
+ $(target).innerHTML=ids.map((key,i)=>{
+  let a=series(key),m=mean(a),s=sd(a),r=mean(a.map((v,j)=>(v-m)*(obs[j]-mu)))/(s*sigma);
+  let nse=1-mean(err[i])/sigma**2,kge=1-Math.hypot(r-1,s/sigma-1,m/mu-1);
+  let lag=center?mean(selected.map(j=>center(key,j)-center('obs',j))):null;
+  return row([span(names[i],i),i?num(nse,4):'—',i?num(kge,4):'—',i?num(r):'—',i?sign(100*(m/mu-1),1)+'%':'—',num(m),center?(i?sign(lag)+' d':'Reference'):obs.length.toLocaleString('en-US')])
+ }).join('');
+ return err;
+}
+function draw(){
+ const period=$('period').value, field=$('field').value;
+ selected=years.map((y,i)=>i).filter(i=>period==='all'||years[i]===Number(period)||period==='wet'&&quartiles[i]===4||period==='dry'&&quartiles[i]===1);
+ document.querySelectorAll('[data-period]').forEach(b=>{b.classList.toggle('on',b.dataset.period===period);b.setAttribute('aria-pressed',b.dataset.period===period)});
+ const series=key=>selected.flatMap(i=>values[key].slice(i*122,i*122+122));
+ const curves=key=>days.map(j=>mean(selected.map(i=>values[key][i*122+j])));
+ const center=(k,i)=>{const x=values[k].slice(i*122,i*122+122);return sum(x.map((v,j)=>j*v))/sum(x)};
+ const err=scoreTable('scores',series,center),obs=series('obs');
+ $('note').textContent=obs.length.toLocaleString('en-US')+' scored days · '+sum(series('estimated'))+' estimated by USGS · '+sum(series('flag'))+' flagged Fortran peaks · Positive timing shifts indicate later delivery.';
+ $('differences').innerHTML=[[1,2],[2,3],[1,3]].map(([a,b])=>{
+  const delta=err[b].map((v,j)=>v-err[a][j]);
+  return row([names[a]+' → '+names[b],...[0,1,2,3].map(m=>sign(sum(delta.filter((_,j)=>j%122>=cuts[m]&&j%122<cuts[m+1])),1)),sign(sum(delta),1)])
+ }).join('');
+ const flow=ids.map(curves),hills=[null,...ids.slice(1).map(k=>curves(k+'_'+field))];
+ const stock=field==='soil'||field==='swe';
+ $('caption').textContent='Hillslopes · '+$('field').selectedOptions[0].text+' · '+(stock?'mm':'mm/day');
+ const charts={};
+ function plot(id,lines){
+  let max=Math.max(...lines.filter(Boolean).flat()), scale=10**Math.floor(Math.log10(max||1)),step=Math.max(1,Math.ceil(2.5*max/scale))*scale/10;
+  const a=axes(id,122,4*step,[[0,'Apr 1'],[30,'May 1'],[61,'Jun 1'],[91,'Jul 1'],[121,'Jul 31']],[0,step,2*step,3*step,4*step]);
+  a.grid(); for (let j of [30,61,91])a.line(a.x(j),a.y(0),a.x(j),a.y(4*step));
+  for(let i of [0,1,2,3])if(lines[i])a.trace(lines[i],colors[i],styles[i]);
+  charts[id]=a;
+  a.finish(i=>{if(charts.hills)show(i)})
+ }
+ function show(j){
+  if(j<0)j=cursor;
+  for(let id of ['flow','hills']){
+   const x=j<0?-10:charts[id].x(j);
+   for(let end of ['x1','x2'])$(id+'Cursor').setAttribute(end,x);
+  }
+  const label=j<0?'Season mean':(selected.length===1?years[selected[0]]+'-':'')+date(j);
+  for(let [lines,target] of [[flow,'read'],[hills,'hread']]){
+   $(target).innerHTML='<b>'+label+'</b> '+lines.map((a,i)=>a?badge(i,names[i]+' '+num(j<0?mean(a):a[j])):'').filter(Boolean).join(' &nbsp; ');
+  }
+  if(j>=0&&selected.length===1){
+   const t=122*selected[0]+j;
+   if(values.estimated[t])$('read').append(' · USGS estimate');
+   if(values.flag[t])$('read').append(' · Flagged peak');
+  }
+ }
+ plot('flow',flow);plot('hills',hills);show(cursor)
+}
+$('key').innerHTML=names.map(span).join('');
+for (let y of years)$('period').add(new Option(y,y));
+$('period').onchange=()=>{cursor=-1;draw()};
+document.querySelectorAll('[data-period]').forEach(b=>b.onclick=()=>{$('period').value=b.dataset.period;cursor=focus[b.dataset.period]??-1;draw()});
+$('field').onchange=draw;
+$('download').onclick=()=>{
+ const keys=Object.keys(values),lines=[['date',...keys].join(',')];
+ for(let i of selected)for(let j of days)lines.push([years[i]+'-'+date(j),...keys.map(k=>values[k][122*i+j])].join(','));
+ download($('period').value,lines)
+};
+function download(name,lines){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/csv'}));a.download='blackwood-'+name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+function whole(focusDate){
+ if(!$('annual').open)return;
+ const year=Number($('year').value),rows=year?record.filter(r=>r[0].startsWith(String(year))):record;
+ scoreTable('fullScores',key=>rows.map(r=>r[ids.indexOf(key)+1]));
+ const months=new Map();
+ if(!year)for(const r of rows){
+  const m=r[0].slice(0,7);if(!months.has(m))months.set(m,[]);months.get(m).push(r)
+ }
+ const values=year?rows:Array.from(months,([m,items])=>[m,...ids.map((_,i)=>mean(items.map(r=>r[i+1])))]);
+ const data=ids.map((_,i)=>values.map(r=>r[i+1]));
+ let max=Math.max(...data.flat()),scale=10**Math.floor(Math.log10(max||1)),step=Math.ceil(2.5*max/scale)*scale/10;
+ const labels=[];
+ values.forEach(([d],i)=>{
+  if(year&&['01-01','04-01','07-01','10-01'].includes(d.slice(5)))labels.push([i,['Jan','Apr','Jul','Oct'][labels.length]]);
+  if(!year&&i%120===0)labels.push([i,d.slice(0,4)])
+ });
+ const a=axes('yearPlot',values.length,4*step,labels,[0,step,2*step,3*step,4*step]);
+ a.grid();data.forEach((line,i)=>a.trace(line,colors[i],styles[i]));
+ function show(j){
+  if(j<0&&focusDate)j=values.findIndex(r=>r[0]===focusDate);
+  const pos=j<0?-10:a.x(j);
+  for(let end of ['x1','x2'])$('yearPlotCursor').setAttribute(end,pos);
+  $('yearRead').innerHTML=j<0?'Point at the chart or use the arrow keys.':'<b>'+values[j][0]+'</b> '+names.map((s,i)=>badge(i,s+' '+num(data[i][j]))).join(' &nbsp; ')+(values[j][5]?' · USGS estimate':'')+(values[j][6]?' · Flagged peak':'')
+ }
+ a.finish(show,year?null:i=>{$('year').value=values[i][0].slice(0,4);whole()});
+}
+for(let y of years)$('year').add(new Option(y,y));
+$('annual').ontoggle=()=>whole();
+$('goFull').onclick=()=>{$('annual').open=true};
+$('year').onchange=()=>whole();
+$('october').onclick=()=>{$('year').value=2021;whole('2021-10-24')};
+$('allcsv').onclick=()=>download('outlet',['date,obs,F,S,D,estimated,flag',...record.map(r=>r.join(','))]);
+window.addEventListener('resize',()=>{draw();whole()});draw();
+</script></body></html>

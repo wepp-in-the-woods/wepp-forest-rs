@@ -1,0 +1,61 @@
+<main>
+<h1>What if the rain continued through the evening?</h1>
+<p>January 1–2, 1997 · Blackwood Creek · 601 hillslopes · 315 channels · Same precipitation each day, same entering states</p>
+<section>
+<div class="row"><h2>Precipitation · mm/h</h2>
+<label>MC4 interval <select id="dt"><option value="600">600 seconds</option><option value="5">5 seconds</option></select></label></div>
+<div class="key"><span>● USGS</span><span class="rust">━ S7 generated</span><span style="color:#ab4606">┅ Uniform 24 h</span><span class="native">━ Ward Creek timing</span></div>
+<div class="read" id="read" aria-live="polite"></div>
+<svg id="rain" role="img" tabindex="0" aria-label="Precipitation rates. Use arrow keys to inspect." style="height:155px"></svg>
+<h2>Outlet discharge · m³/s</h2>
+<svg id="flow" role="img" tabindex="0" aria-label="Outlet discharge. Use arrow keys to inspect." style="height:290px"></svg>
+<small>Time is UTC−8. The shaded region marks January 2. Points show 15-minute observations. Lines show five-minute samples of the modeled curves. Peak values in the table use the actual routing interval.</small>
+</section>
+<section>
+<h2>January 1 crest and overnight flow</h2>
+<div class="scroll"><table><thead><tr><th>Timing</th><th>Peak · m³/s</th><th>Time</th><th>Jan 2 00:00 · m³/s</th><th>48 h RMS error · m³/s</th><th>Week · Mm³</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p>The week runs from December 29 through January 4. Only January 1–2 winter precipitation timing changes. Each hillslope retains its calibrated daily total. The Ward Creek trial uses the fraction falling in each six-hour block at SNOTEL 848. All hills still share the same timing.</p>
+<small>Each run uses original Forest resistance, S7 hydrology, +20% precipitation, −1.5 °C phase threshold, Kcb 0.95 and channel n = 0.040. Requested channel exchanges are fixed. The gauge and the weather station are separate sites. The station serves as a timing proxy.</small>
+</section></main>
+<script>
+const data=/*DATA*/, $=id=>document.getElementById(id);
+/*AXES*/
+function draw(){
+ const runs=data.runs.filter(r=>r.step_s===+$("dt").value);
+ const colors=["#00745d","#ab4606","#3e54a9"],labels=["Jan 1","06","12","18","Jan 2","06","12","18"].map((a,i)=>[i*72,a]);
+ function rain(i,j){
+   if(i===576)return 0;
+   const d=i>=288?1:0,h=(i%288)/12,D=data.depth[d];
+   if(j===0){const n=d?5:10;return h<n?D/n:0}
+   if(j===1)return D/24;
+   return D*(d?[17,14,5,4]:[26,26,20,18])[Math.floor(h/6)]/(d?240:540);
+ }
+ const stamp=s=>[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(v=>String(v).padStart(2,"0")).join(":");
+ for(const id of ["rain","flow"]){
+   const top=id==="rain"?24:200;
+   const p=axes(id,577,top,labels,[0,1,2,3,4].map(i=>i*top/4));
+   p.rect(p.x(288),p.x(576),0,top,"#eaf4f2");p.grid();
+   runs.forEach((v,j)=>{
+     if(id==="flow")p.trace(v.curve,colors[j],j===1?"6 3":"none");
+     else{
+      for(let i=0;i<576;i+=12){
+       p.line(p.x(i),p.y(rain(i,j)),p.x(i+12),p.y(rain(i,j)),colors[j]);
+       if(i)p.line(p.x(i),p.y(rain(i-12,j)),p.x(i),p.y(rain(i,j)),colors[j]);
+      }
+     }
+   });
+   if(id==="flow")data.obs.forEach((v,i)=>p.dot(i*3,v,"#172f39",2));
+   p.finish(i=>{
+    const other=$(id==="rain"?"flowCursor":"rainCursor");
+    if(other)for(const k of ["x1","x2"])other.setAttribute(k,i<0?-10:p.x(i));
+    $("read").textContent=i<0?"Inspect either chart with the pointer or arrow keys.":"Jan "+(1+Math.floor(i/288))+" "+stamp(i%288*300)+"   USGS "+(data.obs[i/3]?.toFixed(2)??"—")+"   "+runs.map((v,j)=>v.name+" "+v.curve[i].toFixed(2)+" ("+(i===576?"—":rain(i,j).toFixed(1))+" mm/h)").join("   ");
+   });
+ }
+ function tr(a){return "<tr>"+a.map(x=>"<td>"+x+"</td>").join("")+"</tr>"}
+ const peak=Math.max(...data.obs.slice(0,96));
+ $("rows").innerHTML=tr(["USGS",peak.toFixed(2),stamp(data.obs.indexOf(peak)*900),data.obs[96].toFixed(2),"—",(data.volume/1e6).toFixed(3)])+runs.map(v=>tr([v.name,v.peak_m3_s.toFixed(2),stamp(v.peak_s),v.midnight_m3_s.toFixed(2),v.rmse48_m3_s.toFixed(2),(v.volume_m3/1e6).toFixed(3)])).join("");
+}
+$("dt").onchange=draw;
+window.onresize=draw;
+draw();
+</script></body></html>

@@ -1,0 +1,137 @@
+--- a/src/event/ponding.rs
++++ b/src/event/ponding.rs
+@@ -25,6 +25,7 @@
+
+ #[derive(Debug, Default, PartialEq)]
+ pub(crate) struct Flux {
++    pub capacity: f64,
+     pub entry: f64,
+     pub excess: f64,
+     /// Part of entry supplied by moving water, including accepted runon.
+@@ -41,6 +42,13 @@
+     /// Advance one constant-rate interval. The caller supplies *remaining*
+     /// soil room, independent of the front depth already in the column.
+     pub fn step(&mut self, p: Plane, dt: f64, rain: f64, dry: bool, room: f64) -> Flux {
++        self.step_with(p, dt, rain, dry, room, ponded_depth)
++    }
++
++    pub fn step_with(
++        &mut self, p: Plane, dt: f64, rain: f64, dry: bool, room: f64,
++        solve: impl FnOnce(f64, f64, f64) -> f64,
++    ) -> Flux {
+         let local = rain + self.retained_m;
+         let supply = local + self.mobile_m;
+         let rate = rain / dt;
+@@ -62,7 +70,7 @@
+         } else {
+             let start = self.front_m + before;
+             let driving = integral(start, p.suction) + p.ks * (dt - onset);
+-            before + (ponded_depth(driving, start, p.suction) - start).max(0.)
++            before + (solve(driving, start, p.suction) - start).max(0.)
+         };
+         let entry = capacity.min(room).min(supply);
+         self.front_m += entry;
+@@ -86,6 +94,7 @@
+             *self = Self::default();
+         }
+         Flux {
++            capacity,
+             entry,
+             excess,
+             reinfiltration,
+--- a/src/continuous/wave.rs
++++ b/src/continuous/wave.rs
+@@ -281,6 +281,9 @@
+             };
+             assert!(elapsed + step > elapsed, "non-advancing wave step");
+             let mut incoming = 0.;
++            let mut seen = std::collections::HashSet::new();
++            let mut last = None;
++            let mut counts = std::collections::BTreeMap::new();
+             for (i, ((cell, space), strip)) in self
+                 .cells
+                 .iter_mut()
+@@ -293,13 +296,43 @@
+                 *space += plane.percolation * step;
+                 // Water arriving across a strip boundary sustains a
+                 // wetting episode even when local rain has stopped.
+-                let f = cell.step(
++                let mut current = None;
++                let supply = local + start;
++                let f = cell.step_with(
+                     plane,
+                     step,
+                     rain * (step / dt),
+                     dry && incoming == 0.,
+                     *space,
++                    |driving, front, suction| {
++                        let key = [driving, front, suction].map(f64::to_bits);
++                        let mut work = [0; 2];
++                        let depth = crate::infiltration::counted(driving, front, suction, &mut work);
++                        current = Some((key, work));
++                        depth
++                    },
+                 );
++                if let Some((key, [expand, bisect])) = current {
++                    let limit = if f.capacity < (*space).min(supply) {
++                        "capacity"
++                    } else if supply < f.capacity.min(*space) {
++                        "supply"
++                    } else if *space < f.capacity.min(supply) {
++                        "room"
++                    } else {
++                        "tie"
++                    };
++                    assert_eq!(f.entry, f.capacity.min(*space).min(supply));
++                    let previous = last.is_some_and(|(_, k)| k == key);
++                    let adjacent = last == Some((i.wrapping_sub(1), key));
++                    let repeated = !seen.insert(key);
++                    let slot = counts.entry((limit, expand, bisect)).or_insert([0usize; 4]);
++                    slot[0] += 1;
++                    slot[1] += usize::from(adjacent);
++                    slot[2] += usize::from(previous);
++                    slot[3] += usize::from(repeated);
++                    last = Some((i, key));
++                }
+                 if self.track_runon {
+                     let share = |taken: f64, supply: f64| {
+                         if supply > 0. {
+@@ -333,6 +366,10 @@
+                 cell.ponded = cell.mobile_m > 0. || cell.retained_m > 0.;
+                 incoming = out;
+             }
++            eprintln!("STEP {}", self.len());
++            for ((limit, expand, bisect), [n, adj, prev, any]) in counts {
++                eprintln!("SOLVE {limit} {expand} {bisect} {n} {adj} {prev} {any}");
++            }
+             let start = elapsed;
+             elapsed = if step == left { dt } else { elapsed + step };
+             if incoming > 0. {
+--- a/src/infiltration.rs
++++ b/src/infiltration.rs
+@@ -35,6 +35,10 @@
+ }
+
+ pub(crate) fn ponded_depth(gravity_m: f64, previous_m: f64, suction: f64) -> f64 {
++    counted(gravity_m, previous_m, suction, &mut [0; 2])
++}
++
++pub(crate) fn counted(gravity_m: f64, previous_m: f64, suction: f64, work: &mut [usize; 2]) -> f64 {
+     if suction <= 0. {
+         return gravity_m;
+     }
+@@ -50,12 +54,14 @@
+         if residual(upper) <= 0.0 {
+             break;
+         }
++        work[0] += 1;
+         upper = 2.0 * upper + 1.0e-9;
+     }
+     if residual(upper) > 0.0 {
+         return upper;
+     }
+     for _ in 0..80 {
++        work[1] += 1;
+         let mid = 0.5 * (lower + upper);
+         if residual(mid) > 0.0 {
+             lower = mid;

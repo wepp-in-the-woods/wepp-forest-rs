@@ -1,0 +1,469 @@
+//! Wave-1 on accepted distributed water. The whole hill shares one
+//! interval clock. Direct water carries a constant class concentration
+//! until the next solve. Clean toe return joins at the closing endpoint.
+use super::*;
+use crate::continuous::hourly::Minute;
+
+#[derive(Default)]
+pub(super) struct Stations {
+    pub det: f64,
+    pub dep: f64,
+    pub interrill: f64,
+}
+
+#[derive(Clone, Default, Debug, PartialEq)]
+pub(super) struct Link {
+    pub origins: Load,
+    direct: f64,
+    returned: f64,
+    pub kg: Classes,
+    boundary: Option<Box<Boundary>>,
+}
+
+impl Link {
+    // An end-of-hour direct packet and a clean toe return enter
+    // at the start of the next receiving hour. Earlier packets
+    // can also be followed by new arrivals within that hour.
+    fn append(&mut self, direct: f64, returned: f64, kg: Classes, b: Option<&Boundary>) {
+        self.direct += direct;
+        self.returned += returned;
+        add(&mut self.kg, kg);
+        if direct > 0. {
+            self.boundary = b.cloned().map(Box::new);
+        }
+    }
+}
+
+type Minutes = [Minute];
+
+// Use the five-minute hydrograph clock for rainfall, excess, changing
+// flow or a wet outlet. Resolve short direct pulses on the minute grid
+// even when a pulse crosses an hourly soil update (S4, 1641).
+fn schedule(series: &[&Minutes], h: usize) -> usize {
+    let mut outlet = 60;
+
+    let start = h * 60;
+    for (k, data) in series.iter().enumerate() {
+        if data.is_empty() {
+            continue;
+        }
+        let hour = &data[start..start + 60];
+        let wet = |x: &Minute| x.direct > 0.;
+        if hour.iter().any(|x| x.rain > 0. || x.excess > 0.) {
+            outlet = outlet.min(5);
+        }
+        if !hour.iter().any(wet) {
+            continue;
+        }
+        let mixed = !hour.iter().all(wet);
+        if mixed || k + 1 == series.len() {
+            outlet = outlet.min(5);
+        }
+        if !mixed {
+            continue;
+        }
+        let mut j = start;
+        while j < start + 60 {
+            if !wet(&data[j]) {
+                j += 1;
+                continue;
+            }
+            // A run shorter than one soil hour can fit inside the S3
+            // test. Treat unknown support beyond the day conservatively.
+            let before = data[..j]
+                .iter()
+                .rev()
+                .take(60)
+                .take_while(|x| wet(x))
+                .count();
+            let count = data[j..].iter().take(60).take_while(|x| wet(x)).count();
+            if before + count < 60 {
+                return 1;
+            }
+            j += count;
+        }
+    }
+    outlet
+}
+
+impl Chain {
+    pub(crate) fn prepare(&mut self, days: &[Daily]) {
+        let series: Vec<&Minutes> = days
+            .iter()
+            .map(|d| d.history.as_ref().map_or(&[][..], |x| x.minute.as_slice()))
+            .collect();
+        self.durations = std::array::from_fn(|h| schedule(&series, h));
+    }
+}
+
+// Minute of acceptance on the receiver, including 1440 for tomorrow.
+pub(super) type Ledger = std::collections::BTreeMap<usize, Link>;
+
+pub(super) struct Hour<'a> {
+    pub source: Source,
+    pub h: usize,
+    pub plane: &'a SlopeOfe,
+    pub soil: &'a SoilOfe,
+    pub ini: &'a InitialCroplandData,
+    pub day: &'a Daily,
+    pub width: f32,
+    pub top: f64,
+    pub dt: usize,
+}
+
+impl Hour<'_> {
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn sweep(
+        self,
+        exchange: &mut Exchange,
+        hour_export: &mut Classes,
+        gross: &mut Vec<[f64; 2]>,
+        station: &mut Stations,
+        arrivals: &mut crate::pass_day::Arrivals,
+        bed: &mut Classes,
+        minute: &Minutes,
+        incoming: &mut Ledger,
+        due: &[Crossing],
+        packets: &[Crossing],
+        returned: f64,
+        out: &mut Ledger,
+    ) -> Result<(), String> {
+        if packets.is_empty() && due.is_empty() && returned == 0. {
+            return Ok(());
+        }
+        let Self {
+            source,
+            h,
+            plane,
+            soil,
+            ini,
+            day,
+            width,
+            top,
+            dt,
+        } = self;
+        let seconds = (dt * 60) as f64;
+        let (mut left, mut right) = (due, packets);
+        for (idx, chunk) in minute.chunks_exact(dt).enumerate() {
+            let start = h * 60 + idx * dt;
+            let end = (start + dt) as f64 * 60.;
+            let (inlet, tail) = left.split_at(left.partition_point(|a| a.at_s < end));
+            left = tail;
+            let (departure, tail) = right.split_at(right.partition_point(|a| a.at_s <= end));
+            right = tail;
+            let mut link = incoming.remove(&start).unwrap_or_default();
+            let accepted = inlet.iter().map(|a| a.volume).sum::<f64>();
+            if (link.direct + link.returned - accepted).abs()
+                > (inlet.len() + 3) as f64 * f64::EPSILON * accepted
+            {
+                return Err(format!(
+                    "Wave-1 inlet differs from accepted water at minute {start}"
+                ));
+            }
+            let ret = if (idx + 1) * dt == 60 { returned } else { 0. };
+            let direct = chunk.iter().map(|a| a.direct).sum::<f64>();
+            debug_assert_eq!(direct > 0., !departure.is_empty());
+            if departure.is_empty() && inlet.is_empty() && ret == 0. {
+                continue;
+            }
+            let face = departure.iter().map(|a| a.volume).sum::<f64>();
+            let early = departure
+                .iter()
+                .filter(|a| a.at_s < end)
+                .map(|a| a.volume)
+                .sum::<f64>();
+            let last = departure
+                .iter()
+                .filter(|a| a.at_s == end)
+                .map(|a| a.volume)
+                .sum::<f64>();
+            let mut origins = Load::default();
+            let load = total(link.kg);
+            let mut b = link.boundary.take().map(|x| *x);
+            let mut exported = [0.; 5];
+            let (mut det, mut dep) = (0., 0.);
+            if direct > 0. || accepted > 0. {
+                let rain = chunk.iter().map(|a| a.rain).sum::<f64>();
+                let excess = chunk.iter().map(|a| a.excess).sum::<f64>();
+                let runoff = direct as f32;
+                let peak = runoff / seconds as f32;
+                let tail = (direct > 0. && !peak.is_normal()).then_some(direct);
+                let mut rows = [crate::event::Row::default(); 2];
+                rows[0].rainfall_rate = if day.melt {
+                    0.
+                } else {
+                    (rain / seconds) as f32
+                };
+                rows[1].time = seconds as f32;
+                rows[1].excess = excess as f32;
+                if load > 0. {
+                    b.as_mut().unwrap().fractions = link.kg.map(|m| m / load);
+                }
+                let qin = accepted / plane.fwidth / seconds;
+                let mut top = top;
+                let quantum = Quantum {
+                    tail,
+                    runoff,
+                    peak,
+                    duration: seconds as f32,
+                    rows: &rows,
+                    width,
+                    length: plane.slplen as f32,
+                };
+                let (_, mass) = solve::<true>(
+                    plane, soil, ini, day, qin, load / plane.fwidth, &mut top, &mut b, quantum,
+                )
+                .map_err(|e| format!("Wave-1 minute {start}, duration {dt} min, inflow {qin} m²/s, runoff {direct} m, load {load} kg. {e}"))?;
+
+                let boundary = b
+                    .as_mut()
+                    .ok_or_else(|| format!("missing active Wave-1 solution at minute {start}"))?;
+                det = boundary.det;
+                dep = boundary.dep;
+                let splash = boundary.interrill_kg_m2 * plane.slplen * plane.fwidth;
+
+                if mass > 0. {
+                    if face <= 0. {
+                        return Err(format!("Wave-1 load without carrier at minute {start}"));
+                    }
+                    let sum = total(boundary.fractions);
+                    exported = boundary.fractions.map(|x| mass * plane.fwidth * (x / sum));
+                    if !exported.iter().all(|&v| v.is_finite() && v >= 0.) {
+                        return Err(format!("invalid Wave-1 class export at minute {start}"));
+                    }
+                }
+                let composition = boundary.composition.take().unwrap();
+                if load + det + dep + splash + mass > 0. {
+                    let scale = boundary.load_scale_kg_m * plane.fwidth;
+                    origins = account(
+                        source,
+                        &link.origins,
+                        scale,
+                        boundary,
+                        direct == 0.,
+                        composition,
+                        bed,
+                        exchange,
+                    );
+                }
+                // Keep WEPP station increases and decreases in the report. Integrate
+                // the two signs separately if spatial retry subdivided a report cell.
+                let cells = DIRECT_WAVE1_GRID_POINTS - 1;
+                let n = boundary.loads.len() - 1;
+                debug_assert_eq!(n % cells, 0);
+                if n == cells {
+                    accumulate_cells(gross, &boundary.loads, boundary.load_scale_kg_m);
+                } else {
+                    gross.resize(cells, [0.; 2]);
+                    for (i, pair) in boundary.loads.windows(2).enumerate() {
+                        let change = (pair[1] - pair[0]) * boundary.load_scale_kg_m;
+                        gross[i / (n / cells)][usize::from(change < 0.)] += change;
+                    }
+                }
+                station.det += det;
+                station.dep += dep;
+                station.interrill += splash;
+                add(hour_export, exported);
+                // Original water advances never straddle a minute. Apply the interval
+                // concentration only to direct water. Toe return remains clean.
+                if mass > 0. {
+                    for p in departure {
+                        let bin =
+                            (p.at_s / crate::pass_day::STEP_SECONDS as f64).ceil() as usize - 1;
+                        for (row, m) in arrivals[bin][1..].iter_mut().zip(exported) {
+                            *row += m * (p.volume / face);
+                        }
+                    }
+                }
+
+                boundary.loads = Vec::new();
+            }
+            let part = |v: f64| {
+                if v > 0. {
+                    exported.map(|m| m * (v / face))
+                } else {
+                    [0.; 5]
+                }
+            };
+            let late = part(last);
+            // Crossings exactly on the end time enter the next interval.
+            if early > 0. {
+                let dst = out.entry(start).or_default();
+                transfer(dst, &origins, early / face);
+                dst.append(early, 0., part(early), b.as_ref());
+            }
+            if last + ret > 0. {
+                let dst = out.entry(start + dt).or_default();
+                if last > 0. {
+                    transfer(dst, &origins, last / face);
+                }
+                dst.append(last, ret, late, b.as_ref());
+            }
+            let supply = load + det;
+            let spent = total(exported) + dep;
+            let error = (supply - spent).abs();
+            // Four operations per station and eight per class for the
+            // independent scalar sum and class conversion (S1).
+            let nu = ((DIRECT_WAVE1_GRID_POINTS - 1) * 4 + 5 * 8) as f64 * f64::EPSILON / 2.;
+            if !error.is_finite() || error > nu / (1. - nu) * (supply + spent) {
+                return Err(format!(
+                    "Wave-1 mass imbalance at minute {start}, supplied {supply}, spent {spent} kg"
+                ));
+            }
+        }
+        debug_assert!(left.is_empty() && right.is_empty());
+        Ok(())
+    }
+}
+
+pub(super) fn begin_day(bins: &mut Ledger, pending: &mut Option<Link>) {
+    let opening = std::mem::replace(pending, bins.remove(&(24 * 60)));
+    if let Some(mut opening) = opening {
+        if let Some(now) = bins.remove(&0) {
+            opening.origins.mix(&now.origins);
+            opening.append(now.direct, now.returned, now.kg, now.boundary.as_deref());
+        }
+        bins.insert(0, opening);
+    }
+}
+
+fn transfer(dst: &mut Link, load: &Load, fraction: f64) {
+    for &(key, x) in &load.0 {
+        dst.origins.insert(key, x.map(|m| m * fraction));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn account(
+    source: Source,
+    incoming: &Load,
+    scale: f64,
+    boundary: &Boundary,
+    dry: bool,
+    composition: Composition,
+    bed: &mut Classes,
+    exchange: &mut Exchange,
+) -> Load {
+    let Composition {
+        soil: frac,
+        interrill: fidel,
+        theta,
+        regions,
+    } = composition;
+    let mut start = boundary.loads[0];
+    let end = *boundary.loads.last().unwrap();
+    let mut stock = incoming.clone();
+    let mut deposit = Load::default();
+    let local = |rill: f64, splash: f64| -> Classes {
+        std::array::from_fn(|k| rill * frac[k] + splash * fidel[k])
+    };
+    if dry {
+        // PARAM suppresses theta here. Every grain stops on this OFE.
+        debug_assert_eq!((theta, end), (0., 0.));
+        stock.insert(source, local(boundary.det, 0.));
+        deposit = std::mem::take(&mut stock);
+    } else {
+        let mut top = 0.;
+        for DepositRegion {
+            top: x,
+            bottom: y,
+            inlet: ldtop,
+            outlet: ldbot,
+            fractions,
+        } in regions
+        {
+            let rill = (ldtop - start - theta * (x - top)).max(0.);
+            stock.insert(source, local(rill * scale, theta * (y - top) * scale));
+            let supply = stock.classes();
+            let bottom = fractions.map(|v| v * ldbot * scale);
+            // Withdraw the survivors directly. Subtracting a nearly
+            // complete deposit from the supply loses the small transfer.
+            // A class at its supply limit travels in full. Independently
+            // check each signed excess against roundoff in the readback.
+            let travel = std::array::from_fn(|k| {
+                if bottom[k] < supply[k] {
+                    bottom[k] / supply[k]
+                } else {
+                    1.
+                }
+            });
+            let survivors = stock.withdraw(travel);
+            deposit.mix(&stock);
+            stock = survivors;
+            top = y;
+            start = ldbot;
+        }
+        let splash = theta * (1. - top);
+        stock.insert(
+            source,
+            local((end - start - splash).max(0.) * scale, splash * scale),
+        );
+    }
+    add(bed, deposit.classes());
+    exchange.accepted.mix(incoming);
+    exchange.deposited.mix(&deposit);
+    exchange.exported.mix(&stock);
+    stock
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn distributed_clock_retains_short_pulses_across_hours() {
+        let mut m = [Minute::default(); 180];
+        let dry = m;
+        assert_eq!(schedule(&[&m], 0), 60);
+        m[0].rain = 0.001;
+        assert_eq!(schedule(&[&m], 0), 5);
+        for length in [59, 60, 61] {
+            m = dry;
+            for row in &mut m[30..30 + length] {
+                row.direct = 1.;
+            }
+            for h in 0..2 {
+                assert_eq!(schedule(&[&m, &dry], h), if length < 60 { 1 } else { 5 });
+            }
+        }
+        for shift in 0..60 {
+            m = dry;
+            for row in &mut m[shift + 12..shift + 18] {
+                row.direct = f64::from_bits(1);
+            }
+            for j in shift + 12..shift + 18 {
+                assert_eq!(schedule(&[&m, &dry], j / 60), 1);
+            }
+        }
+        for row in &mut m {
+            row.direct = 1.;
+        }
+        assert_eq!(schedule(&[&m, &dry], 0), 60);
+        assert_eq!(schedule(&[&dry, &m], 0), 5);
+    }
+
+    #[test]
+    fn distributed_midnight_accepts_each_source_once() {
+        let packet = |day, kg| Link {
+            direct: kg,
+            returned: 1.,
+            kg: [kg; 5],
+            origins: Load(vec![((1, day), [kg; 5])]),
+            boundary: None,
+        };
+        let mut pending = Some(packet(1, 2.));
+        let mut bins = Ledger::from([(0, packet(2, 3.)), (1440, packet(2, 4.))]);
+        begin_day(&mut bins, &mut pending);
+        let opening = bins.remove(&0).unwrap();
+        assert_eq!((opening.direct, opening.returned), (5., 2.));
+        assert_eq!(opening.kg, [5.; 5]);
+        assert_eq!(
+            opening.origins.0,
+            vec![((1, 1), [2.; 5]), ((1, 2), [3.; 5])]
+        );
+        assert!(bins.is_empty());
+        begin_day(&mut bins, &mut pending);
+        assert_eq!(bins.remove(&0), Some(packet(2, 4.)));
+        assert!(pending.is_none());
+    }
+}

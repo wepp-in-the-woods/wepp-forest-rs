@@ -42,10 +42,6 @@ const WAVE1_CLASSIFIER_SHEAR_EXPONENT: f64 = 0.666_666_67;
 const WAVE1_CLASSIFIER_SHEAR_FLOOR: f64 = 0.0001;
 /// Uniform-segment critical-crossing sentinel (`xcrit.for:95`).
 const WAVE1_XCRIT_UNIFORM_SENTINEL: f64 = 1000.0;
-/// `depc.for:42` / `depeqs.for:56` `10e-8` Fortran literal (= 1.0e-7).
-const WAVE1_DEP_DENOMINATOR_EPSILON: f64 = 1.0e-7;
-/// `depeqs.for:56` evaluation-point shift off the flow-end singularity.
-const WAVE1_DEPEQS_X_SHIFT: f64 = 0.000_001;
 /// `depend.for` Newton iteration cap.
 const WAVE1_DEPEND_MAX_ITERS: usize = 10;
 /// `depend.for:197` residual acceptance (`abs(f) <= 0.001`).
@@ -128,9 +124,8 @@ pub struct Wave1InterOfeContinuity {
 #[derive(Debug, Clone, PartialEq)]
 pub struct DirectWave1ContinuityInputs {
     pub enabled: bool,
-    /// Inter-OFE continuity operands; `None` on OFE-1 / single-OFE lanes
-    /// (the coefficient rewrite is skipped, matching the legacy
-    /// `iplane > 1 ∧ qout > 0 ∧ qin > 0` guard).
+    /// Upstream continuity operands. Absent on OFE 1 and for clean
+    /// distributed return flow with no upstream surface discharge.
     pub inter_ofe: Option<Wave1InterOfeContinuity>,
     /// E.4 enrichment operands; `None` skips the class-composition state
     /// entirely (crafted/legacy-instrument quanta) — the production
@@ -244,6 +239,7 @@ enum Wave1PointRegion {
 /// operands).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DirectWave1ContinuityState {
+    pub regions: Vec<super::DepositRegion>,
     pub active: bool,
     /// E.4: the ENRICHED exit flow composition (`enrich.for` lineage);
     /// `None` when the quantum ran without enrichment operands.
@@ -295,6 +291,7 @@ impl DirectWave1ContinuityState {
     #[must_use]
     pub fn inactive() -> Self {
         Self {
+            regions: vec![],
             active: false,
             exit_class_fractions: None,
             enrichment_ratio: None,
@@ -374,6 +371,8 @@ struct Wave1Drivers {
 /// Mutable 101-point grid state for one OFE solve.
 #[derive(Debug, Clone)]
 struct Wave1RouteGrid {
+    distributed: bool,
+    dx: f64,
     load: Vec<f64>,
     tcap: Vec<f64>,
     detach: Vec<f64>,
@@ -397,16 +396,23 @@ struct Wave1RouteGrid {
 }
 
 impl Wave1RouteGrid {
-    fn new() -> Self {
+    fn x(&self, index: usize) -> f64 {
+        index as f64 * self.dx
+    }
+
+    fn new(subdivision: usize) -> Self {
+        let points = (DIRECT_WAVE1_GRID_POINTS - 1) * subdivision + 1;
         Self {
-            load: vec![0.0; DIRECT_WAVE1_GRID_POINTS],
-            tcap: vec![0.0; DIRECT_WAVE1_GRID_POINTS],
-            detach: vec![0.0; DIRECT_WAVE1_GRID_POINTS],
-            region: vec![Wave1PointRegion::Untouched; DIRECT_WAVE1_GRID_POINTS],
-            clamped: vec![false; DIRECT_WAVE1_GRID_POINTS],
-            diagnostic_zone: vec![0; DIRECT_WAVE1_GRID_POINTS],
-            deposition_integral: vec![0.; DIRECT_WAVE1_GRID_POINTS],
-            detachment_midpoint_rate: vec![0.; DIRECT_WAVE1_GRID_POINTS],
+            distributed: false,
+            dx: WAVE1_GRID_DX / subdivision as f64,
+            load: vec![0.0; points],
+            tcap: vec![0.0; points],
+            detach: vec![0.0; points],
+            region: vec![Wave1PointRegion::Untouched; points],
+            clamped: vec![false; points],
+            diagnostic_zone: vec![0; points],
+            deposition_integral: vec![0.; points],
+            detachment_midpoint_rate: vec![0.; points],
             next_diagnostic_zone: 1,
             ilast: 0,
         }
@@ -424,13 +430,13 @@ impl Wave1RouteGrid {
 /// Simpson 1/3 pairs; odd counts of at least three reserve the final three
 /// intervals for Simpson 3/8. Single detachment intervals use the
 /// midpoint reconstructed during the march.
-fn wave1_integrate_rate_block(rates: &[f64]) -> f64 {
+fn wave1_integrate_rate_block(rates: &[f64], dx: f64) -> f64 {
     let intervals = rates.len().saturating_sub(1);
     if intervals == 0 {
         return 0.0;
     }
     if intervals == 1 {
-        return 0.5 * WAVE1_GRID_DX * (rates[0] + rates[1]);
+        return 0.5 * dx * (rates[0] + rates[1]);
     }
 
     let simpson_intervals = if intervals % 2 == 0 {
@@ -441,12 +447,11 @@ fn wave1_integrate_rate_block(rates: &[f64]) -> f64 {
     let mut integral = 0.0;
     let mut start = 0;
     while start < simpson_intervals {
-        integral +=
-            WAVE1_GRID_DX / 3.0 * (rates[start] + 4.0 * rates[start + 1] + rates[start + 2]);
+        integral += dx / 3.0 * (rates[start] + 4.0 * rates[start + 1] + rates[start + 2]);
         start += 2;
     }
     if simpson_intervals < intervals {
-        integral += 3.0 * WAVE1_GRID_DX / 8.0
+        integral += 3.0 * dx / 8.0
             * (rates[start] + 3.0 * rates[start + 1] + 3.0 * rates[start + 2] + rates[start + 3]);
     }
     integral
@@ -462,7 +467,7 @@ fn wave1_flux_run_residual(grid: &Wave1RouteGrid, theta: f64, start: usize, end:
         let left_rate = grid.detach[start] + theta;
         let right_rate = grid.detach[end] + theta;
         let integrated =
-            WAVE1_GRID_DX / 6. * (left_rate + 4. * grid.detachment_midpoint_rate[end] + right_rate);
+            grid.dx / 6. * (left_rate + 4. * grid.detachment_midpoint_rate[end] + right_rate);
         return ((grid.load[end] - grid.load[start]) - integrated).abs();
     }
     let rates: Vec<f64> = (start..=end)
@@ -482,7 +487,7 @@ fn wave1_flux_run_residual(grid: &Wave1RouteGrid, theta: f64, start: usize, end:
         };
         let next = offset + block_intervals;
         let load_change = grid.load[start + next] - grid.load[start + offset];
-        let quadrature = wave1_integrate_rate_block(&rates[offset..=next]);
+        let quadrature = wave1_integrate_rate_block(&rates[offset..=next], grid.dx);
         residual += (load_change - quadrature).abs();
         offset = next;
     }
@@ -493,7 +498,7 @@ fn wave1_flux_closure(grid: &Wave1RouteGrid, theta: f64) -> (f64, f64) {
     let mut flux_scale = 0.0;
     let mut residual = 0.0;
     let mut interval = 1;
-    while interval < DIRECT_WAVE1_GRID_POINTS {
+    while interval < grid.load.len() {
         let region = grid.region[interval];
         let zone = grid.diagnostic_zone[interval];
         let eligible = zone != 0
@@ -511,7 +516,7 @@ fn wave1_flux_closure(grid: &Wave1RouteGrid, theta: f64) -> (f64, f64) {
 
         let start = interval - 1;
         let mut end_interval = interval;
-        while end_interval + 1 < DIRECT_WAVE1_GRID_POINTS
+        while end_interval + 1 < grid.load.len()
             && grid.diagnostic_zone[end_interval + 1] == zone
             && grid.region[end_interval + 1] == region
             && grid.region[end_interval] == region
@@ -528,15 +533,6 @@ fn wave1_flux_closure(grid: &Wave1RouteGrid, theta: f64) -> (f64, f64) {
         interval = end_interval + 1;
     }
     (residual, flux_scale)
-}
-
-#[inline]
-fn wave1_grid_x(index: usize) -> f64 {
-    // xinput(i) = (i-1)*0.01 in legacy 1-based indexing.
-    #[allow(clippy::cast_precision_loss)]
-    {
-        index as f64 * WAVE1_GRID_DX
-    }
 }
 
 fn wave1_diagnostic_interval_zone(
@@ -889,7 +885,7 @@ fn inlet_rate(qostar: f64, phi: f64, capacity: f64, load: f64, gradient: f64) ->
     }
 }
 
-/// `depc.for`: integration constant for the analytic deposition solution.
+/// Anchor D(xu) at DU for every wet inlet, as in Forest depeqs.for:81ff.
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn wave1_depc(
@@ -902,7 +898,7 @@ pub fn wave1_depc(
     ktrato: f64,
     qostar: f64,
 ) -> f64 {
-    if (qostar + xu).abs() >= WAVE1_DEP_DENOMINATOR_EPSILON {
+    if qostar + xu != 0.0 {
         du - (a * ktrato * phi * 2.0 * (qostar + xu) / (phi + 2.0))
             - ((b * ktrato - 2.0 * a * ktrato * qostar - theta) * phi / (phi + 1.0))
     } else {
@@ -912,11 +908,9 @@ pub fn wave1_depc(
 
 /// `depeqs.for`: analytic deposition rate `D(x)`.
 ///
-/// Legacy shifts the evaluation point off the flow-end singularity by
-/// mutating the caller's `x` (grid points included, by reference); the
-/// shift is applied locally here without mutating the caller's grid — that
-/// side effect is unreachable for `qostar >= 0` single-OFE solves and is
-/// deferred with the Increment-2 decreasing-flow scope.
+/// Forest depeqs.for:54-80 keeps the actual wet coordinate. A small
+/// positive inflow is regular. Moving x across the origin would give
+/// a negative base for the fractional power. DEPOS owns dry endpoints.
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn wave1_depeqs(
@@ -930,18 +924,16 @@ pub fn wave1_depeqs(
     ktrato: f64,
     qostar: f64,
 ) -> f64 {
-    let x_eval = if (qostar + x).abs() < WAVE1_DEP_DENOMINATOR_EPSILON {
-        -qostar - WAVE1_DEPEQS_X_SHIFT
-    } else {
-        x
-    };
-    let mut ratio = (xu + qostar) / (x_eval + qostar);
+    if qostar == 0. && x == 0. {
+        return phi * (ktrato * b - theta) / (1. + phi);
+    }
+    let mut ratio = (xu + qostar) / (x + qostar);
     if qostar >= 0.0 && ratio > 1.0 {
         ratio = 1.0;
     }
     let (ratio, expon) = wave1_undflo(ratio, 1.0 + phi);
     let tmpvr1 = 2.0 * a * ktrato;
-    (tmpvr1 * phi * (x_eval + qostar) / (2.0 + phi))
+    (tmpvr1 * phi * (x + qostar) / (2.0 + phi))
         + (phi / (1.0 + phi)) * (b * ktrato - theta - (tmpvr1 * qostar))
         + cdep * ratio.powf(expon)
 }
@@ -962,13 +954,14 @@ fn deposition_exit(mut lo: f64, mut hi: f64, rate: impl Fn(f64) -> f64) -> f64 {
     }
 }
 
-/// Forest DEPEND / DEPBIS. On increasing flow the inlet and end
-/// bracket a rate zero when the end rate is nonnegative. Resolve that
-/// bracket to adjacent coordinates. Decreasing flow retains the Forest
-/// wet-end checks and Newton iteration.
+/// Forest DEPEND / DEPBIS. A wet distributed segment can bracket the
+/// rate zero for either direction of discharge change. Stopping Newton
+/// on a small negative rate leaves load above capacity at the handoff
+/// (H352). Retain the Forest dry-end search and standard-model behavior.
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn wave1_depend(
+    distributed: bool,
     xu: f64,
     xl: f64,
     a: f64,
@@ -989,11 +982,11 @@ pub fn wave1_depend(
         r1 + r2 * (x + qostar) + cdep * ratio.powf(expon)
     };
     let mut xdend;
-    if qostar >= 0.0 {
+    if qostar >= 0.0 || (distributed && xl < -qostar) {
         if rate(xl) < 0.0 {
             // The integrating-factor-weighted rate has its maximum where
             // the transport-capacity gradient equals the interrill input.
-            if phi > 0.0 && tmpvr1 < 0.0 {
+            if tmpvr1 < 0.0 && (phi > 0.0 || (distributed && phi < 0.0)) {
                 let turn = (theta - b * ktrato) / tmpvr1;
                 if xu < turn && turn < xl && rate(turn) >= 0.0 {
                     return deposition_exit(xu, turn, rate);
@@ -1137,9 +1130,13 @@ fn wave1_depos(
     let ktrato = drivers.ktrato;
     let qostar = drivers.qostar;
     let (atc, btc, ctc) = (seg.atc, seg.btc, seg.ctc);
+    // Forest depos.for:77,99,144-156. Flow stops AT -qostar, including
+    // the toe when qostar == -1. Evaluating the capacity polynomial
+    // there can leave a positive roundoff residue without carrier water.
+    let flowing = |x: f64| qostar < -1.0 || qostar >= 0.0 || x < -qostar;
     let ibeg = grid.ilast + 1;
     // Legacy `depos.for:70` `if (ibeg.lt.102)`.
-    if ibeg >= DIRECT_WAVE1_GRID_POINTS {
+    if ibeg >= grid.load.len() {
         return;
     }
 
@@ -1154,26 +1151,27 @@ fn wave1_depos(
         *ldlast_out = tclast - rate * (xe + qostar) / phi;
     };
 
-    if wave1_grid_x(ibeg) > xe {
+    if grid.x(ibeg) > xe {
         // Deposition region ends before the next grid point
         // (`depos.for:73`).
-        if qostar <= -1.0 || qostar >= 0.0 || xe <= -qostar {
+        if flowing(xe) {
             end_rate_and_load(dl, ldlast);
         } else {
             *ldlast = 0.0;
+            *dl = 0.0;
         }
     } else {
         let mut i = grid.ilast;
         loop {
             i += 1;
-            if i >= DIRECT_WAVE1_GRID_POINTS {
+            if i >= grid.load.len() {
                 break;
             }
-            let x = wave1_grid_x(i);
+            let x = grid.x(i);
             if x > xe {
                 break;
             }
-            if qostar <= -1.0 || qostar >= 0.0 || x <= -qostar {
+            if flowing(x) {
                 let rate = wave1_depeqs(xb, cdep, atc, btc, phi, theta, x, ktrato, qostar);
                 grid.detach[i] = rate;
                 let xterm = atc * x * x + btc * x + ctc;
@@ -1185,23 +1183,26 @@ fn wave1_depos(
                 grid.load[i] = tcap - rate * (x + qostar) / phi;
                 // `depos.for:116`: prevent erroneous detachment from the
                 // deposition equation when there is no interrill source.
-                if theta <= 0.0 && i > 0 && grid.load[i] > grid.load[i - 1] {
-                    grid.load[i] = grid.load[i - 1];
+                // A sub-station onset can follow detachment in the
+                // same cell. Bound deposition by its actual inlet (H45).
+                let previous = if grid.distributed && i == ibeg && xb > grid.x(i - 1) {
+                    *ldlast
+                } else {
+                    grid.load[i - 1]
+                };
+                if theta <= 0.0 && grid.load[i] > previous {
+                    grid.load[i] = previous;
                     grid.clamped[i] = true;
                 }
                 grid.region[i] = Wave1PointRegion::Deposition;
-                grid.diagnostic_zone[i] = wave1_diagnostic_interval_zone(
-                    diagnostic_zone,
-                    xb,
-                    wave1_grid_x(i - 1),
-                    i == ibeg,
-                );
+                grid.diagnostic_zone[i] =
+                    wave1_diagnostic_interval_zone(diagnostic_zone, xb, grid.x(i - 1), i == ibeg);
                 if grid.diagnostic_zone[i] != 0 && !grid.clamped[i] {
                     grid.deposition_integral[i] = deposition_rate_integral(
                         |xi| {
                             wave1_depeqs(xb, cdep, atc, btc, phi, theta, xi, ktrato, qostar) + theta
                         },
-                        wave1_grid_x(i - 1),
+                        grid.x(i - 1),
                         x,
                     );
                 }
@@ -1222,7 +1223,7 @@ fn wave1_depos(
 
         // `depos.for:143-173` end-of-region rate and load with the
         // case-4 flow-end guards.
-        if qostar >= 0.0 || qostar <= -1.0 || xe < -qostar {
+        if flowing(xe) {
             end_rate_and_load(dl, ldlast);
         } else {
             *ldlast = 0.0;
@@ -1233,7 +1234,7 @@ fn wave1_depos(
         }
         // Forest DEPOS. At a shared endpoint use the already bounded grid
         // load, including its no-source constraint. Keep the analytic rate.
-        if wave1_grid_x(grid.ilast) == xe {
+        if grid.x(grid.ilast) == xe {
             *ldlast = grid.load[grid.ilast];
         }
     }
@@ -1264,15 +1265,15 @@ fn wave1_erod_march(
     ldlast: f64,
     diagnostic_zone: u32,
 ) -> Option<(f64, f64)> {
-    for i in ibeg..DIRECT_WAVE1_GRID_POINTS {
-        let x = wave1_grid_x(i);
+    for i in ibeg..grid.load.len() {
+        let x = grid.x(i);
         if x > xe {
             break;
         }
         let (x_from, ld_from) = if i == ibeg {
             (xb, ldlast)
         } else {
-            (wave1_grid_x(i - 1), grid.load[i - 1])
+            (grid.x(i - 1), grid.load[i - 1])
         };
         let shr = wave1_march_shear(seg.a * x * x + seg.b * x + seg.c);
         let dcap = wave1_detachment_capacity(eata, drivers.taucn, shr);
@@ -1283,7 +1284,7 @@ fn wave1_erod_march(
             grid.region[i] = Wave1PointRegion::FlowEnd;
             grid.detach[i] = 0.;
         } else {
-            let step = wave1_erod_interval(seg, eata, drivers, x_from, x, ld_from);
+            let step = grid.erod_step(seg, eata, drivers, x_from, x, ld_from);
             if let Some(x) = step.onset {
                 return Some((x, step.load));
             }
@@ -1292,7 +1293,7 @@ fn wave1_erod_march(
             grid.clamped[i] = step.clamped;
             grid.region[i] = Wave1PointRegion::Detachment;
             grid.diagnostic_zone[i] =
-                wave1_diagnostic_interval_zone(diagnostic_zone, xb, wave1_grid_x(i - 1), i == ibeg);
+                wave1_diagnostic_interval_zone(diagnostic_zone, xb, grid.x(i - 1), i == ibeg);
             // An isolated full cell has no stored midpoint for the Simpson
             // check. Cubic Hermite interpolation reconstructs its midpoint
             // load independently of the RK4 stage loads.
@@ -1318,6 +1319,56 @@ fn wave1_erod_march(
         grid.ilast = i;
     }
     None
+}
+
+impl Wave1RouteGrid {
+    fn erod_step(
+        &self,
+        seg: &Wave1SegmentCoefficients,
+        eata: f64,
+        drivers: &Wave1Drivers,
+        mut x: f64,
+        end: f64,
+        mut load: f64,
+    ) -> Wave1ErodStep {
+        if !self.distributed
+            || eata == 0.
+            || drivers.theta != 0.
+            || drivers.qostar >= -1.
+            || 2. * seg.atc * x + seg.btc >= 0.
+            || 2. * seg.atc * end + seg.btc >= 0.
+        {
+            return wave1_erod_interval(seg, eata, drivers, x, end, load);
+        }
+        // H45. On wet recession with falling capacity the RK4 floor
+        // hid an unstable step. Resolve dG/dx = Dc (1 - G/Tc) on
+        // its relaxation length Tc/Dc until EROCROSS finds deposition.
+        loop {
+            let tc = wave1_transport_capacity(seg.atc, seg.btc, seg.ctc, drivers.ktrato, x);
+            let shear = wave1_march_shear(seg.a * x * x + seg.b * x + seg.c);
+            let dc = wave1_detachment_capacity(eata, drivers.taucn, shear);
+            let next = if dc > 0. && tc > load {
+                (x + tc / dc).min(end)
+            } else {
+                end
+            };
+            if next <= x {
+                // The relaxation length is below coordinate resolution.
+                // The limiting load at the crossing is capacity.
+                return Wave1ErodStep {
+                    load: tc,
+                    clamped: false,
+                    onset: Some(x),
+                };
+            }
+            let step = wave1_erod_interval(seg, eata, drivers, x, next, load);
+            if next == end || step.onset.is_some() {
+                return step;
+            }
+            x = next;
+            load = step.load;
+        }
+    }
 }
 
 /// Forest erod.for, EROSTEP and EROCROSS. Use the same inlet for
@@ -1359,13 +1410,26 @@ fn wave1_erod_interval(
             )
         }
     };
-    let capacity = |x| ((seg.atc * x + seg.btc) * x + seg.ctc) * drivers.ktrato;
+    let capacity = |x| {
+        // At the flow end the discharge factor is exactly zero. A
+        // positive polynomial residue can hide the last crossing (H65)
+        // and bypass DEPOS even though no carrier remains.
+        if drivers.qout_m2_s == 0. && x == -drivers.qostar {
+            0.
+        } else {
+            ((seg.atc * x + seg.btc) * x + seg.ctc) * drivers.ktrato
+        }
+    };
     // EROSTEP tests the downstream trial before EROCROSS checks its
     // anchor. DEPEND can leave a small inlet excess on a rising capacity
     // curve. That residual alone does not start a new deposition reach.
     // Preserve immediate deposition where the raw capacity starts
     // below zero, even if it recovers before the first trial.
-    if capacity(xb) < 0.0 {
+    // The anchor can be the load just returned by DEPOS. Use its
+    // evaluation order here. Horner rounding on a steep rising limb
+    // can falsely restart deposition before the next crossing (H562).
+    let inlet_capacity = (seg.atc * xb * xb + seg.btc * xb + seg.ctc) * drivers.ktrato;
+    if inlet_capacity < 0.0 {
         step.onset = Some(xb);
         return step;
     }
@@ -1385,7 +1449,7 @@ fn wave1_erod_interval(
         }
         let (trial, clamped) = load(upper);
         if trial > capacity(upper) {
-            if incoming > capacity(xb) {
+            if incoming > inlet_capacity {
                 step.onset = Some(xb);
                 return step;
             }
@@ -1434,12 +1498,12 @@ fn wave1_erod(
 
     // A shear crossing can split the reach before the next output point.
     let ibeg = grid.ilast + 1;
-    if xe <= xb || ibeg >= DIRECT_WAVE1_GRID_POINTS {
+    if xe <= xb || ibeg >= grid.load.len() {
         return outcome;
     }
     let mut anchor = xb;
     *dl = 0.;
-    if wave1_grid_x(ibeg) <= xe {
+    if grid.x(ibeg) <= xe {
         let zone = grid.begin_diagnostic_zone();
         if let Some((xdbeg, load)) =
             wave1_erod_march(grid, seg, eata, drivers, xb, xe, ibeg, *ldlast, zone)
@@ -1447,7 +1511,7 @@ fn wave1_erod(
             *ldlast = load;
             return Wave1ErodOutcome { ndep: true, xdbeg };
         }
-        anchor = wave1_grid_x(grid.ilast);
+        anchor = grid.x(grid.ilast);
         *ldlast = grid.load[grid.ilast];
     }
     if drivers.qostar > -1.0 && drivers.qostar < 0.0 && xe > -drivers.qostar {
@@ -1455,7 +1519,7 @@ fn wave1_erod(
         return outcome;
     }
     if anchor < xe {
-        let step = wave1_erod_interval(seg, eata, drivers, anchor, xe, *ldlast);
+        let step = grid.erod_step(seg, eata, drivers, anchor, xe, *ldlast);
         *ldlast = step.load;
         if let Some(xdbeg) = step.onset {
             return Wave1ErodOutcome { ndep: true, xdbeg };
@@ -1542,6 +1606,8 @@ fn wave1_dispatch_detachment(
 // The segment control flow mirrors `route.for`'s big do-loop one-for-one.
 #[allow(clippy::too_many_lines)]
 fn wave1_route(
+    subdivision: usize,
+    distributed: bool,
     segments: &[Wave1SegmentCoefficients],
     drivers: &Wave1Drivers,
     strldn: f64,
@@ -1550,7 +1616,8 @@ fn wave1_route(
         &mut super::Wave1EnrichmentState,
     )>,
 ) -> Result<Wave1RouteGrid, DirectRuntimeError> {
-    let mut grid = Wave1RouteGrid::new();
+    let mut grid = Wave1RouteGrid::new(subdivision);
+    grid.distributed = distributed;
     let first = segments
         .first()
         .ok_or(DirectRuntimeError::DirectDomainViolation {
@@ -1602,6 +1669,44 @@ fn wave1_route(
             dl
         };
         validate_finite("erosion.wave1.route_du", du)?;
+        // EROSTEP returns the unchanged inlet before any capacity crossing
+        // test if all three sources are zero. Stay on the normal path for
+        // partial flow support or a change from a depositing reach.
+        if distributed
+            && du >= 0.
+            && ldlast == 0.
+            && drivers.theta == 0.
+            && classification.regime == Wave1ShearRegime::BelowCritical
+            && (drivers.qostar >= 0. || drivers.qostar <= -1.)
+        {
+            dl = 0.;
+            // Stations are initialized to zero. Only their capacity and
+            // provenance need writing. Retain the normal quadrature check.
+            let first = grid.ilast + 1;
+            if first < grid.load.len() && grid.x(first) <= seg.xl {
+                let zone = grid.begin_diagnostic_zone();
+                let mut end = first;
+                while end < grid.load.len() && grid.x(end) <= seg.xl {
+                    end += 1;
+                }
+                for j in first..end {
+                    grid.tcap[j] = wave1_transport_capacity(
+                        seg.atc,
+                        seg.btc,
+                        seg.ctc,
+                        drivers.ktrato,
+                        grid.x(j),
+                    );
+                }
+                grid.region[first..end].fill(Wave1PointRegion::Detachment);
+                grid.diagnostic_zone[first..end].fill(zone);
+                grid.diagnostic_zone[first] =
+                    wave1_diagnostic_interval_zone(zone, seg.xu, grid.x(first - 1), true);
+                grid.ilast = end - 1;
+            }
+            continue;
+        }
+
         if du < 0.0 {
             // Deposition at the upper end of the segment (`route.for:212`).
             let cdep = wave1_depc(
@@ -1615,6 +1720,7 @@ fn wave1_route(
                 drivers.qostar,
             );
             let mut xdend = wave1_depend(
+                distributed,
                 seg.xu,
                 seg.xl,
                 seg.atc,
@@ -1668,6 +1774,33 @@ fn wave1_route(
                     &mut dl,
                     &mut ldlast,
                 );
+                // H186: at a steep capacity join, a sub-station exit can
+                // lose the entire deposition increment to cancellation in
+                // Tc - D*(x+qostar)/phi. If this exceeds available load,
+                // integrate the same WEPP rate from the known inlet.
+                if distributed
+                    && grid.x(grid.ilast) <= seg.xu
+                    && ldlast > loadup + drivers.theta * (xdend - seg.xu)
+                {
+                    ldlast = loadup
+                        + deposition_rate_integral(
+                            |x| {
+                                wave1_depeqs(
+                                    seg.xu,
+                                    cdep,
+                                    seg.atc,
+                                    seg.btc,
+                                    drivers.phi,
+                                    drivers.theta,
+                                    x,
+                                    drivers.ktrato,
+                                    drivers.qostar,
+                                ) + drivers.theta
+                            },
+                            seg.xu,
+                            xdend,
+                        );
+                }
                 // `route.for:250-253`.
                 if let Some((enrichment_inputs, state)) = enrichment.as_mut() {
                     if ldlast > 0.0 && drivers.qout_m2_s > 0.0 {
@@ -1727,8 +1860,8 @@ fn wave1_route(
     }
 
     if drivers.qout_m2_s == 0.0 {
-        for index in grid.ilast + 1..DIRECT_WAVE1_GRID_POINTS {
-            if index as f64 * WAVE1_GRID_DX >= -drivers.qostar {
+        for index in grid.ilast + 1..grid.load.len() {
+            if index as f64 * grid.dx >= -drivers.qostar {
                 grid.region[index] = Wave1PointRegion::FlowEnd;
                 grid.load[index] = 0.0;
             }
@@ -1846,7 +1979,7 @@ fn wave1_finalize_route(
         &mut super::Wave1EnrichmentState,
     )>,
 ) -> Result<(), DirectRuntimeError> {
-    let toe = DIRECT_WAVE1_GRID_POINTS - 1;
+    let toe = grid.load.len() - 1;
     if grid.region[toe] == Wave1PointRegion::Untouched {
         return Err(DirectRuntimeError::DirectDomainViolation {
             field: "erosion.wave1.route_toe_uncomputed",
@@ -1974,7 +2107,14 @@ fn validate_wave1_geometry_scalars(
         inputs.rspace_m,
         WB11_ZERO_THRESHOLD,
     )?;
-    wave1_validate_min("erosion.wave1.width_m", inputs.width_m, WB11_ZERO_THRESHOLD)?;
+    // SHEARS applies its 1e-12 m guard to wetted perimeter when forming
+    // hydraulic radius. PARAM only requires a positive rill width for
+    // load normalization. A Gilley width can be smaller on receding flow.
+    if !inputs.width_m.is_finite() || inputs.width_m <= 0. {
+        return Err(DirectRuntimeError::DirectDomainViolation {
+            field: "erosion.wave1.width_m",
+        });
+    }
     wave1_validate_min(
         "erosion.wave1.field_width_m",
         inputs.field_width_m,
@@ -2190,10 +2330,10 @@ fn wave1_totals(
     validate_finite("erosion.wave1.denorm_scale", denorm)?;
 
     let inflow_kg_m = grid.load[0] * denorm;
-    let exported_kg_m = grid.load[DIRECT_WAVE1_GRID_POINTS - 1] * denorm;
+    let exported_kg_m = grid.load[grid.load.len() - 1] * denorm;
     let mut total_detach_kg_m = 0.0;
     let mut total_depos_kg_m = 0.0;
-    for j in 1..DIRECT_WAVE1_GRID_POINTS {
+    for j in 1..grid.load.len() {
         let delta = (grid.load[j] - grid.load[j - 1]) * denorm;
         if delta >= 0.0 {
             total_detach_kg_m += delta;
@@ -2267,6 +2407,7 @@ fn wave1_totals(
             });
 
     Ok(DirectWave1ContinuityState {
+        regions: Vec::new(),
         active: true,
         exit_class_fractions: enrichment.as_ref().map(|state| state.frcflw),
         enrichment_ratio: enrichment.as_ref().and_then(|state| state.enrichment_ratio),
@@ -2349,6 +2490,44 @@ pub fn compute_direct_wave1_continuity_quantum(
     inputs: &DirectWave1ContinuityInputs,
     passby_exempt: bool,
 ) -> Result<DirectWave1ContinuityState, DirectRuntimeError> {
+    station_trial(inputs, passby_exempt, false, 1)
+}
+
+/// Only the independent rate integral can trigger a finer march. Keep
+/// S2's four halvings and the coarsest solution confirmed by every finer
+/// trial. If the last trial still fails, allow one more such sweep for
+/// steep inlet gradients (H202). Each trial starts with fresh loads and
+/// enrichment. The second sweep caps work at 25,600 sediment intervals.
+pub(super) fn distributed_quantum(
+    inputs: &DirectWave1ContinuityInputs,
+) -> Result<DirectWave1ContinuityState, DirectRuntimeError> {
+    const SWEEP_HALVINGS: u32 = 4;
+    const MAX_HALVINGS: u32 = 2 * SWEEP_HALVINGS;
+    let mut accepted = None;
+    for level in 0..=MAX_HALVINGS {
+        match station_trial(inputs, true, true, 1 << level) {
+            Ok(result) if level == 0 => return Ok(result),
+            Ok(result) => {
+                accepted.get_or_insert(result);
+                if level == SWEEP_HALVINGS {
+                    break;
+                }
+            }
+            Err(DirectRuntimeError::DirectClosureToleranceExceeded {
+                field: "erosion.wave1.flux_closure",
+            }) if level < MAX_HALVINGS => accepted = None,
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(accepted.expect("finest trial succeeded"))
+}
+
+fn station_trial(
+    inputs: &DirectWave1ContinuityInputs,
+    passby_exempt: bool,
+    distributed: bool,
+    subdivision: usize,
+) -> Result<DirectWave1ContinuityState, DirectRuntimeError> {
     if !inputs.enabled {
         return Ok(DirectWave1ContinuityState::inactive());
     }
@@ -2396,9 +2575,15 @@ pub fn compute_direct_wave1_continuity_quantum(
     // applied only for a downstream OFE with positive local outflow AND
     // positive inflow — the legacy `iplane > 1 ∧ qout > 0 ∧ qin > 0` guard.
     let mut coefficients = coefficients;
-    if let Some(inter_ofe) = &inputs.inter_ofe {
-        if qout > 0.0 && inputs.qin_m2_s > 0.0 {
+    if qout > 0.0 && inputs.qin_m2_s > 0.0 {
+        if let Some(inter_ofe) = &inputs.inter_ofe {
             wave1_apply_inter_ofe_continuity(&mut coefficients, inputs, inter_ofe, qostar)?;
+        } else if distributed {
+            // Clean return water has no donor shear or transport profile.
+            // Use PARAM's zero-capacity branch (param.for:308-365). Raw
+            // XINFLO alone divides by 1 + qostar even when the toe flow
+            // is just one rounding step from zero (H565).
+            wave1_rewrite_inter_ofe_coefficients(&mut coefficients, inputs, qostar, qostar)?;
         }
     }
 
@@ -2413,7 +2598,12 @@ pub fn compute_direct_wave1_continuity_quantum(
             inputs.strldn,
         )
     });
+    if distributed && let Some(state) = &mut enrichment_state {
+        state.regions = Some(Vec::new());
+    }
     let grid = wave1_route(
+        subdivision,
+        distributed,
         &coefficients,
         &drivers,
         inputs.strldn,
@@ -2422,13 +2612,17 @@ pub fn compute_direct_wave1_continuity_quantum(
     if let Some(state) = &enrichment_state {
         state.validate_unit_sum(qout > 0.0)?;
     }
-    wave1_totals(
+    let mut result = wave1_totals(
         inputs,
         &drivers,
         &grid,
         &coefficients,
         enrichment_state.as_ref(),
-    )
+    )?;
+    if let Some(regions) = enrichment_state.and_then(|s| s.regions) {
+        result.regions = regions;
+    }
+    Ok(result)
 }
 
 /// `param.for:249-390`: re-derive the receiving OFE's normalized shear and
@@ -2613,13 +2807,349 @@ mod flux_tests {
     use super::*;
 
     #[test]
+    fn h45_recession_reaches_capacity_before_the_first_station() {
+        // Blackwood +10%, -1.5 C, OFE 10 on 2016/081, minute 0.
+        let seg = Wave1SegmentCoefficients {
+            xu: 0.,
+            xl: 0.0871,
+            a: 0.,
+            b: -1366.6884856313984,
+            c: 1367.3038290463262,
+            atc: 0.,
+            btc: -1366.6884856313984,
+            ctc: 1366.6884856936038,
+        };
+        let drivers = Wave1Drivers {
+            eta: 20923.053910769886,
+            taucn: 117.48897427774023,
+            theta: 0.,
+            phi: -4.342750719919954,
+            ktrato: 4.343567367504586e-5,
+            qostar: -1.0002868736436978,
+            qout_m2_s: 7.94593404407351e-7,
+            pkro: -4.616395997933131e-5,
+            beta: 1.,
+        };
+        let capacity = |x| wave1_transport_capacity(seg.atc, seg.btc, seg.ctc, drivers.ktrato, x);
+        let mut grid = Wave1RouteGrid::new(1);
+        grid.distributed = true;
+        let mut load = 0.;
+        let mut rate = 0.;
+        let result = wave1_erod(
+            &mut grid,
+            &seg,
+            drivers.eta,
+            &drivers,
+            0.,
+            0.06864289171529027,
+            &mut rate,
+            &mut load,
+        );
+        assert!(result.ndep);
+        let onset = result.xdbeg;
+        // Integrating the capacity deficit by exponential midpoint
+        // gives x = 7.2223381e-6. Require agreement within one local
+        // step, independent of the station spacing (0.01).
+        let inlet_dc = drivers.eta * (seg.c.powf(0.666667) - drivers.taucn);
+        assert!(
+            (onset - 7.2223381e-6).abs() < capacity(0.) / inlet_dc,
+            "{onset}"
+        );
+        assert!((capacity(onset) - load).abs() <= f64::EPSILON * capacity(onset));
+        let top = load;
+        let cdep = wave1_depc(
+            onset,
+            seg.atc,
+            seg.btc,
+            drivers.phi,
+            0.,
+            0.,
+            drivers.ktrato,
+            drivers.qostar,
+        );
+        wave1_depos(
+            &mut grid, onset, seg.xl, cdep, &seg, &drivers, &mut rate, &mut load,
+        );
+        assert!(capacity(seg.xl) < load && load < top);
+        assert!(grid.load[1] < top && grid.load[1] >= load);
+        assert!(grid.load[1..=grid.ilast].windows(2).all(|p| p[1] < p[0]));
+    }
+
+    #[test]
+    fn blackwood_rising_capacity_handoff_precedes_a_second_crossing() {
+        // H562 (2016/302) and H513 (2018/141). No interrill input or
+        // excess shear. Each DEPOS exit is on the rising limb.
+        for [xu, atc, btc, ctc, k, q, load] in [
+            [
+                0.9998430411163243,
+                -3744312.1946969987,
+                7488015.940453048,
+                -3743701.956462988,
+                2803.552530421024,
+                -1.0066332497226467,
+                5025.506157272617,
+            ],
+            [
+                0.9998533294155918,
+                -2212252.518209281,
+                4424159.453944808,
+                -2211906.2727227104,
+                1.1747083117059267,
+                -1.0332210770033121,
+                0.7824838355355301,
+            ],
+        ] {
+            let seg = Wave1SegmentCoefficients {
+                xu,
+                xl: 1.,
+                a: 0.,
+                b: 0.,
+                c: 0.,
+                atc,
+                btc,
+                ctc,
+            };
+            let drivers = Wave1Drivers {
+                eta: 0.,
+                taucn: 1.,
+                theta: 0.,
+                phi: -3.,
+                ktrato: k,
+                qostar: q,
+                qout_m2_s: 1.,
+                pkro: -1.,
+                beta: 1.,
+            };
+            assert!(load <= wave1_transport_capacity(atc, btc, ctc, k, xu));
+            let step = wave1_erod_interval(&seg, 0., &drivers, xu, 1., load);
+            let turn = -btc / (2. * atc);
+            let onset = step.onset.unwrap();
+            assert!(
+                xu < turn && turn < onset && onset < 1.,
+                "{xu} {turn} {onset}"
+            );
+            assert_eq!(step.load, load);
+        }
+    }
+
+    #[test]
+    fn h65_erod_finds_deposition_before_a_dry_toe() {
+        // Blackwood Kcb 0.65, OFE 11, 1993/146 minute 25. The residual
+        // of the expanded capacity at x=1 is larger than the inlet load.
+        let slopes = [
+            (0., 0.1541, 0., 1.0800858733001202),
+            (0.1541, 0.5765, -0.13110476901498505, 1.1002891182053294),
+            (0.5765, 1., -0.5011038284846155, 1.3135935759895714),
+        ]
+        .map(|(xu, xl, a, b)| DirectWave1SlopeSegment { xu, xl, a, b });
+        let qin = 0.00014244288516519378;
+        let (qostar, segments) = wave1_xinflo(&slopes, 0., qin, 63.85, 63.85);
+        let drivers = Wave1Drivers {
+            eta: 0.07024744358108938,
+            taucn: 2.7318662823972235,
+            theta: 0.,
+            phi: -44.9322432194629,
+            ktrato: 1.0078015041284445,
+            qostar,
+            qout_m2_s: 0.,
+            pkro: -qin / 63.85,
+            beta: 0.5,
+        };
+        let inlet = 6.61721745379774e-17;
+        let grid = wave1_route(1, true, &segments, &drivers, inlet, None).unwrap();
+        assert_eq!(grid.load[99], inlet);
+        assert_eq!(grid.load[100], 0.);
+        assert_eq!(grid.tcap[100], 0.);
+        assert_eq!(grid.region[100], Wave1PointRegion::FlowEnd);
+    }
+
+    #[test]
+    fn h186_short_deposition_exit_preserves_interrill_supply() {
+        // Blackwood +20%, -1.5 °C, OFE 1, 2002/312 minute 427.
+        let slopes = [
+            (0., 0.2001, 1.9940963723730665, 0.6279591915207068),
+            (0.2001, 0.6, -0.11039446869066323, 1.0490678088175591),
+            (0.6, 0.9999, 0.4925291680044976, 0.6873136268004626),
+            (0.9999, 1., 5512.683664184189, -5510.952602275883),
+        ]
+        .map(|(xu, xl, a, b)| DirectWave1SlopeSegment { xu, xl, a, b });
+        let pkro = 1.3748712168748511e-9 * 62.06999969482422 / 62.07;
+        let qout = pkro * 62.07;
+        let (_, segments) = wave1_xinflo(&slopes, qout, 0., 62.06999969482422, 62.07);
+        let drivers = Wave1Drivers {
+            eta: 0.,
+            taucn: 4. / 0.01549811200645477,
+            theta: 53.47632912475294,
+            phi: 0.5 * 0.00021332420017713892 / pkro,
+            ktrato: 31.57620230021252,
+            qostar: 0.,
+            qout_m2_s: qout,
+            pkro,
+            beta: 0.5,
+        };
+        let grid = wave1_route(1, true, &segments, &drivers, 0., None).unwrap();
+        // The 55-digit analytic solution at the exit, then subcritical
+        // flow with interrill input only to the toe.
+        let expected = 37.24968288374757 + drivers.theta * (1. - 0.9999000000498168);
+        let supply = 37.249682881100306 + drivers.theta * (1. - 0.9999);
+        let toe = grid.load[100];
+        assert!(toe < supply, "{toe} >= {supply}");
+        assert!(
+            (toe - expected).abs() <= f64::EPSILON * expected,
+            "{toe} vs {expected}"
+        );
+    }
+
+    #[test]
+    fn h565_clean_return_recession_cannot_exceed_critical_shear() {
+        // 2015/046, OFE 4. Clear return water only, with no donor
+        // coefficients. The shear floor is 1e-6 Pa, critical shear
+        // 2.47 Pa. Even at the PARAM limit the slope factor (<1.3)
+        // times 1001 cannot sustain detachment.
+        let mut inputs = DirectWave1ContinuityInputs {
+            enabled: true,
+            segments: [
+                (0., 0.2669, 0., 0.857994354495563),
+                (0.2669, 0.7331, 0.5308691162460901, 0.7163053873694816),
+                (0.7331, 1., 0.5126656883484719, 0.7296503203612255),
+            ]
+            .map(|(xu, xl, a, b)| DirectWave1SlopeSegment { xu, xl, a, b })
+            .to_vec(),
+            qin_m2_s: 3.0165694293824605e-5,
+            efflen_m: 61.040000915527344,
+            slplen_m: 61.04,
+            cntlen_m: 61.04,
+            rspace_m: 1.,
+            width_m: 0.15987183153629303,
+            field_width_m: 143.2,
+            effdrn_s: 300.,
+            effdrr_s: 300.,
+            kr_s_m: 1e-5,
+            kradjf: 0.3906278258123955,
+            shcrit_pa: 2.,
+            tcadjf: 1.2339072593276632,
+            shrsol_pa: 1e-6,
+            tcend_kg_s_m: WAVE1_TCEND_FLOOR,
+            ktrato: 1.,
+            veleff_m_s: 0.00022188378929644835,
+            beta: 0.5,
+            ..DirectWave1ContinuityInputs::zero()
+        };
+        for scale in [0.5, 0.75, 1., 2., 4., 16.] {
+            inputs.peakro_m_s = scale * 4.567288493341628e-23;
+            inputs.runoff_depth_m = scale * 1.3701865568377305e-20;
+            let result = distributed_quantum(&inputs).unwrap();
+            assert_eq!(result.total_detachment_kg, 0., "scale {scale}");
+            assert_eq!(result.total_deposition_kg, 0.);
+            assert_eq!(result.exported_sediment_kg_m, 0.);
+        }
+
+        // Bracket the inherited PARAM denominator guard. Compare
+        // the physical inlet shear against the unexpanded profile.
+        inputs.segments = vec![DirectWave1SlopeSegment {
+            xu: 0.,
+            xl: 1.,
+            a: 0.,
+            b: 1.,
+        }];
+        let guard = WAVE1_QOSTAR_MINUS_ONE_SHIFT;
+        for q in [guard.next_down(), guard, guard.next_up()] {
+            inputs.peakro_m_s = inputs.qin_m2_s * (1. + 1. / q) / inputs.efflen_m;
+            inputs.runoff_depth_m = inputs.peakro_m_s * inputs.effdrn_s;
+            let result = distributed_quantum(&inputs).unwrap();
+            assert_eq!(result.qostar, q);
+            let expected = inputs.shrsol_pa * q.abs() / (1. + q).abs().max(0.001);
+            let shear = inputs.shrsol_pa * result.end_shear_coefficients.2;
+            assert!((shear - expected).abs() <= 4. * f64::EPSILON * expected);
+            assert_eq!(result.total_detachment_kg, 0.);
+        }
+    }
+
+    #[test]
+    fn h565_trace_inflow_can_form_a_positive_rill_with_no_export() {
+        // Blackwood +20% precipitation, −1.5 °C, OFE 5, 2005/004 minute 425.
+        // Reduce the dry-toe case to one uniform reach below critical shear.
+        let qin = 6.164565716344106e-90;
+        let width = super::super::operands::gilley_width(qin, 0., 1., true);
+        assert!(width > 0. && width < WB11_ZERO_THRESHOLD);
+        let mut inputs = DirectWave1ContinuityInputs {
+            enabled: true,
+            segments: vec![DirectWave1SlopeSegment {
+                xu: 0.,
+                xl: 1.,
+                a: 0.,
+                b: 1.,
+            }],
+            qin_m2_s: qin,
+            efflen_m: 61.04,
+            slplen_m: 61.04,
+            cntlen_m: 61.04,
+            rspace_m: 1.,
+            width_m: width,
+            field_width_m: 143.2,
+            effdrn_s: 300.,
+            kr_s_m: 1e-5,
+            kradjf: 1.,
+            shcrit_pa: 2.,
+            tcadjf: 1.,
+            shrsol_pa: 1e-6,
+            tcend_kg_s_m: WAVE1_TCEND_FLOOR,
+            ktrato: 1.,
+            veleff_m_s: 0.0002,
+            beta: 1.,
+            ..DirectWave1ContinuityInputs::zero()
+        };
+        let result = distributed_quantum(&inputs).unwrap();
+        assert_eq!(result.total_detachment_kg, 0.);
+        assert_eq!(result.total_deposition_kg, 0.);
+        assert_eq!(result.exported_sediment_kg_m, 0.);
+        for invalid in [0., -width, f64::INFINITY, f64::NAN] {
+            inputs.width_m = invalid;
+            assert!(validate_wave1_geometry_scalars(&inputs).is_err());
+        }
+    }
+
+    #[test]
+    fn h352_decreasing_flow_hands_off_at_capacity() {
+        // Blackwood, 2016/290 minute 20, OFE 10. The first segment has
+        // linear capacity and no interrill source. Solve D(x) = 0 directly.
+        let (q, phi) = (-16.833035482695653, -85.13406223588396);
+        let (b, c, k) = (0.02656620152246199, 0.9149859307196018, 1.0061975481994678);
+        let inlet = 0.9518610090443809;
+        let du = phi * (k * c - inlet) / q;
+        let constant: f64 = phi * k * b / (1. + phi);
+        let root = q * (-(constant / (constant - du)).ln() / (1. + phi)).exp_m1();
+        let cdep = wave1_depc(0., 0., b, phi, 0., du, k, q);
+        let x = wave1_depend(true, 0., 0.444, 0., b, cdep, phi, 0., k, q);
+        let rate = |z| wave1_depeqs(0., cdep, 0., b, phi, 0., z, k, q);
+        assert!(rate(x.next_down()) < 0. && rate(x) >= 0., "{x} {}", rate(x));
+        // The rate uses x + q. Its representable spacing limits x.
+        assert!((x - root).abs() <= 2. * q.abs() * f64::EPSILON);
+        let capacity = k * (b * x + c);
+        let load = capacity - rate(x) * (x + q) / phi;
+        assert!(load > 0. && load <= capacity && capacity < inlet);
+    }
+
+    #[test]
+    fn decreasing_flow_finds_the_first_exit_even_if_the_end_is_depositing() {
+        // D(x) = -0.1 + 1.6x - 1.9x². Both ends are negative, but
+        // capacity rises faster than supply over the first half.
+        let (a, b, phi, q) = (-1., 1., -3., -2.);
+        let cdep = wave1_depc(0., a, b, phi, 0., -0.1, 1., q);
+        let end = |xl| wave1_depend(true, 0., xl, a, b, cdep, phi, 0., 1., q);
+        let root = (1.6 - (1.6_f64.powi(2) - 4. * 1.9 * 0.1).sqrt()) / (2. * 1.9);
+        assert_eq!(end(0.5 * root), 0.5 * root);
+        assert!((end(1.) - root).abs() < 16. * f64::EPSILON);
+    }
+
+    #[test]
     fn decreasing_flow_checks_the_wet_end_after_newton_stalls() {
         // With phi=-3 and qostar=-2 the ODE reduces to
         // D(x) = 1.675 x² - 0.7 x - 0.05. Newton steps upstream of
         // the inlet from the first trial. There is one positive root.
         let (a, b, phi, q, du) = (1., -0.5, -3., -2., -0.05);
         let cdep = wave1_depc(0., a, b, phi, 0., du, 1., q);
-        let exit = |xl| wave1_depend(0., xl, a, b, cdep, phi, 0., 1., q);
+        let exit = |xl| wave1_depend(false, 0., xl, a, b, cdep, phi, 0., 1., q);
         let root = (0.7 + (0.49_f64 + 4. * 1.675 * 0.05).sqrt()) / (2. * 1.675);
         assert_eq!(exit(0.25), 0.25);
         assert!((exit(1.) - root).abs() < 16. * f64::EPSILON);
@@ -2678,7 +3208,7 @@ mod flux_tests {
             let [xu, xl, a, b, c, du, phi, k, q, supply] =
                 [0.8064_f32, 0.871, a, b, c, du, phi, k, q, supply].map(f64::from);
             let cdep = wave1_depc(xu, a, b, phi, 0., du, k, q);
-            let x = wave1_depend(xu, xl, a, b, cdep, phi, 0., k, q);
+            let x = wave1_depend(false, xu, xl, a, b, cdep, phi, 0., k, q);
             let d = wave1_depeqs(xu, cdep, a, b, phi, 0., x, k, q);
             let load = wave1_transport_capacity(a, b, c, k, x) - d * (x + q) / phi;
             assert!(
@@ -2721,7 +3251,7 @@ mod flux_tests {
                 ctc: capacity,
                 ..first
             };
-            let grid = wave1_route(&[first, second], &drivers, 0.5, None).unwrap();
+            let grid = wave1_route(1, false, &[first, second], &drivers, 0.5, None).unwrap();
             let join = 0.25 + 0.25 * (1.5_f64 / 2.).powi(3);
             let expected = capacity + (join - capacity) * (1.0_f64 / 1.5).powi(3);
             assert!((grid.load[50] - join).abs() <= f64::EPSILON);
@@ -2782,7 +3312,7 @@ mod flux_tests {
                 ctc: 0.,
             };
             let shear = wave1_xcrit(seg.a, seg.b, seg.c, drivers.taucn, seg.xu, xl).unwrap();
-            let mut grid = Wave1RouteGrid::new();
+            let mut grid = Wave1RouteGrid::new(1);
             grid.ilast = 25;
             let (mut rate, mut load) = (0., 0.75);
             grid.load[25] = load;
@@ -2839,14 +3369,14 @@ mod flux_tests {
         let join = delivered(first, first.xl);
         let supply = |x: f64| join + drivers.theta * (x - second.xu);
         let third = segment(second.xl, 1., -4.430256237669971, 5.3162775903165125);
-        let grid = wave1_route(&[first, second, third], &drivers, 0., None).unwrap();
+        let grid = wave1_route(1, false, &[first, second, third], &drivers, 0., None).unwrap();
         assert_eq!(grid.region[47], Wave1PointRegion::Detachment);
         assert_eq!(grid.region[48], Wave1PointRegion::Deposition);
         assert_eq!(grid.region[59], Wave1PointRegion::Deposition);
         assert_eq!(grid.region[60], Wave1PointRegion::Detachment);
         assert!((0.48 / exit(second)).powf(drivers.phi) < f64::EPSILON);
         for i in 60..=88 {
-            let x = wave1_grid_x(i);
+            let x = grid.x(i);
             let expected = delivered(second, x);
             assert!(grid.load[i] < supply(x));
             assert!((grid.load[i] - expected).abs() <= i as f64 * f64::EPSILON * expected);
@@ -2889,10 +3419,10 @@ mod flux_tests {
         };
         let du = inlet_rate(0., phi, 0., 0., k * b - theta);
         let cdep = wave1_depc(0., a, b, phi, theta, du, k, 0.);
-        let x = wave1_depend(0., xl, a, b, cdep, phi, theta, k, 0.);
+        let x = wave1_depend(false, 0., xl, a, b, cdep, phi, theta, k, 0.);
         let root = (theta - b * k) * (phi + 2.) / (2. * a * k * (phi + 1.));
         assert!((x - root).abs() <= 4. * f64::EPSILON * root);
-        let mut grid = Wave1RouteGrid::new();
+        let mut grid = Wave1RouteGrid::new(1);
         let (mut rate, mut load) = (0., 0.);
         wave1_depos(&mut grid, 0., x, cdep, &seg, &drivers, &mut rate, &mut load);
         assert!(rate >= 0.);
@@ -2933,7 +3463,7 @@ mod flux_tests {
         let capacity = |x| k * x * (a * x + b);
         let du = phi * (capacity(xu) - load) / xu;
         let cdep = wave1_depc(xu, a, b, phi, theta, du, k, 0.);
-        let x = wave1_depend(xu, xl, a, b, cdep, phi, theta, k, 0.);
+        let x = wave1_depend(false, xu, xl, a, b, cdep, phi, theta, k, 0.);
         let rate = |v| wave1_depeqs(xu, cdep, a, b, phi, theta, v, k, 0.);
         assert!(rate(x.next_down()) < 0. && rate(x) >= 0.);
         assert!(capacity(x) < load + theta * (x - xu));
@@ -2950,7 +3480,7 @@ mod flux_tests {
         let (a, b, k) = (8.661854632464067, -1.420780392123174, 0.46685275784099967);
         let (phi, theta) = (16.741215137489057, 0.9186234184361128);
         let cdep = -1.4701549960910911;
-        let x = wave1_depend(xu, xl, a, b, cdep, phi, theta, k, 0.);
+        let x = wave1_depend(false, xu, xl, a, b, cdep, phi, theta, k, 0.);
         let rate = wave1_depeqs(xu, cdep, a, b, phi, theta, x, k, 0.);
         assert!(x > 0.21 && x < xl);
         assert!(rate >= 0. && rate <= 4. * f64::EPSILON * phi);
@@ -2995,6 +3525,136 @@ mod flux_tests {
     }
 
     #[test]
+    fn h202_steep_inlet_respects_param_normalization() {
+        // Graceful-ratification, 1982/175 minute 0, OFE 11. No incoming
+        // load or interrill source. Omit particle bookkeeping for this ODE.
+        let inputs = DirectWave1ContinuityInputs {
+            enabled: true,
+            inter_ofe: None,
+            enrichment: None,
+            segments: vec![DirectWave1SlopeSegment {
+                xu: 0.0,
+                xl: 1.0,
+                a: 0.0,
+                b: 1.000000023460807,
+            }],
+            peakro_m_s: 1.58785995463262e-9,
+            runoff_depth_m: 9.527159505751115e-8,
+            qin_m2_s: 0.0023206869780191047,
+            efflen_m: 60.93000030517578,
+            slplen_m: 60.93,
+            cntlen_m: 60.93,
+            rspace_m: 1.0,
+            width_m: 0.21215738356113434,
+            field_width_m: 64.3,
+            effdrn_s: 60.0,
+            effdrr_s: 60.0,
+            kr_s_m: 8e-5,
+            kradjf: 0.13068048250402506,
+            shcrit_pa: 2.0,
+            tcadjf: 2.0,
+            detinr_kg_s_m2: 0.0,
+            shrsol_pa: 0.012626127240415837,
+            tcend_kg_s_m: 1e-10,
+            ktrato: 1.0,
+            veleff_m_s: 0.00020047857043459702,
+            beta: 0.5,
+            strldn: 0.0,
+            surface_frozen: false,
+            theta_suppressed: false,
+        };
+        // Preserve the raw XINFLO control used for the historical
+        // RUNGE comparison, with no distributed return-flow rewrite.
+        assert!(matches!(
+            station_trial(&inputs, true, false, 16),
+            Err(DirectRuntimeError::DirectClosureToleranceExceeded {
+                field: "erosion.wave1.flux_closure"
+            })
+        ));
+        let raw = station_trial(&inputs, true, false, 32).unwrap();
+        // Forest b03b7b64 RUNGE, first 1/3200 step with the same XINFLO
+        // coefficients. The native calculation uses single precision.
+        let native_first = 9991.99121;
+        assert!((raw.load[1] - native_first).abs() <= 2. * f64::from(f32::EPSILON) * native_first);
+        assert!(raw.flux_closure_residual <= WAVE1_FLUX_CLOSURE_REL_TOL * raw.flux_closure_scale);
+        assert!(raw.total_detachment_kg > raw.total_deposition_kg);
+        assert!(raw.total_deposition_kg > 0.);
+        let net = raw.total_detachment_kg - raw.total_deposition_kg;
+        let export = raw.exported_sediment_kg_m * inputs.field_width_m;
+        assert!(
+            (net - export).abs() <= WAVE1_PUBLICATION_CLOSURE_REL_TOL * raw.total_detachment_kg
+        );
+
+        // The clean-return solve now takes PARAM's bounded profile.
+        // Verify the result independently at the finest retry spacing.
+        let bounded = distributed_quantum(&inputs).unwrap();
+        let fine = station_trial(&inputs, true, true, 256).unwrap();
+        assert_eq!(bounded.total_detachment_kg, fine.total_detachment_kg);
+        assert_eq!(bounded.total_deposition_kg, fine.total_deposition_kg);
+        assert_eq!(bounded.exported_sediment_kg_m, fine.exported_sediment_kg_m);
+        assert!(bounded.total_detachment_kg < raw.total_detachment_kg);
+    }
+
+    #[test]
+    fn h2637_dry_toe_has_no_load_even_with_polynomial_roundoff() {
+        // 1987/032 OFE 7, minute 361. The capacity polynomial at x=1
+        // rounds positive. DEPOS must still stop at the water boundary.
+        let seg = Wave1SegmentCoefficients {
+            xu: 0.9787,
+            xl: 1.,
+            a: 0.,
+            b: 0.,
+            c: 0.,
+            atc: -6.553379636033822,
+            btc: 11.968658824563288,
+            ctc: -5.415279188529466,
+        };
+        let drivers = Wave1Drivers {
+            eta: 0.,
+            taucn: 0.,
+            theta: 0.,
+            phi: -841.4700719516572,
+            ktrato: 0.9995348577043892,
+            qostar: -1.,
+            qout_m2_s: 0.,
+            pkro: 0.,
+            beta: 0.,
+        };
+        let mut grid = Wave1RouteGrid::new(1);
+        grid.ilast = 99;
+        grid.load[99] = 0.0017677857740256173;
+        let mut load = grid.load[99];
+        let mut rate = -1.;
+        wave1_depos(
+            &mut grid, seg.xu, seg.xl, 0., &seg, &drivers, &mut rate, &mut load,
+        );
+        assert_eq!(
+            (rate, load, grid.load[100], grid.tcap[100]),
+            (0., 0., 0., 0.)
+        );
+    }
+
+    #[test]
+    fn h2637_small_wet_inflow_preserves_the_inlet_rate() {
+        // 1988/040 OFE 9, minute 321. Normalize DU to -1 as in the
+        // Forest DEPEQS probe. The solution must satisfy D(xu) = DU.
+        let (b, phi, k) = (1.0396110407707932, 1496.7693956356743, 0.9642437810755464);
+        let du = -1.;
+        for q in [
+            4.776914444193889e-8,
+            1e-7_f64.next_down(),
+            1e-7,
+            1e-7_f64.next_up(),
+        ] {
+            let c = wave1_depc(0., 0., b, phi, 0., du, k, q);
+            let rate = wave1_depeqs(0., c, 0., b, phi, 0., 0., k, q);
+            assert!((rate - du).abs() <= 2. * f64::EPSILON, "{q}: {rate}");
+        }
+        let origin = wave1_depeqs(0., 0., 0., b, phi, 0., 0., k, 0.);
+        assert_eq!(origin, phi * (k * b) / (1. + phi));
+    }
+
+    #[test]
     fn p45_deposition_reports_one_bounded_outlet_load() {
         // Forest P45 52/049, OFE 12, hour 21, segment 4. Only the
         // transport polynomial and normalized deposition drivers enter DEPOS.
@@ -3019,7 +3679,7 @@ mod flux_tests {
             pkro: 0.,
             beta: 0.,
         };
-        let mut grid = Wave1RouteGrid::new();
+        let mut grid = Wave1RouteGrid::new(1);
         grid.ilast = 99;
         let entering = 1.41745495e-5;
         grid.load[99] = entering;
@@ -3068,7 +3728,7 @@ mod flux_tests {
             pkro: 6.44271176e-6,
             beta: 0.5,
         };
-        let mut grid = Wave1RouteGrid::new();
+        let mut grid = Wave1RouteGrid::new(1);
         let mut dl = 0.;
         let initial = 0.165997386 - drivers.theta * (0.81 - seg.xu);
         for end in [seg.xl, 0.82] {
@@ -3117,7 +3777,7 @@ mod flux_tests {
             pkro: 3.29418322e-6,
             beta: 0.5,
         };
-        let mut grid = Wave1RouteGrid::new();
+        let mut grid = Wave1RouteGrid::new(1);
         grid.ilast = 33;
         let mut dl = 0.;
         let mut load = 3.59564001e-4;
@@ -3205,7 +3865,7 @@ mod flux_tests {
             pkro: 2.061926e-5,
             beta: 0.5,
         };
-        let mut grid = Wave1RouteGrid::new();
+        let mut grid = Wave1RouteGrid::new(1);
         let mut dl = 0.;
         let mut load = 0.;
         let result = wave1_erod(
@@ -3317,7 +3977,7 @@ mod flux_tests {
                 expected,
             ] = row.map(f64::from);
             let cdep = wave1_depc(xu, a, b, phi, theta, du, k, q);
-            let x = wave1_depend(xu, xl, a, b, cdep, phi, theta, k, q);
+            let x = wave1_depend(false, xu, xl, a, b, cdep, phi, theta, k, q);
             let rate = wave1_depeqs(xu, cdep, a, b, phi, theta, x, k, q);
             let load = k * ((a * x + b) * x + c) - rate * (x + q) / phi;
             assert!(load <= incoming + theta * (x - xu), "{load} at {x}");
@@ -3429,7 +4089,7 @@ mod flux_tests {
         .map(f64::from);
         let cdep = wave1_depc(0., a, b, phi, theta, du, k, q);
         for xl in [0.05, 0.08] {
-            let x = wave1_depend(0., xl, a, b, cdep, phi, theta, k, q);
+            let x = wave1_depend(false, 0., xl, a, b, cdep, phi, theta, k, q);
             let rate = wave1_depeqs(0., cdep, a, b, phi, theta, x, k, q);
             let load = k * ((a * x + b) * x + c) - rate * (x + q) / phi;
             assert!((x - 0.0001200181578).abs() < 1e-11, "{x}");
@@ -3452,7 +4112,7 @@ mod flux_tests {
         .map(f64::from);
         let cdep = wave1_depc(0., a, b, phi, 0., du, k, q);
         for xl in [0.05, 0.000099] {
-            let x = wave1_depend(0., xl, a, b, cdep, phi, 0., k, q);
+            let x = wave1_depend(false, 0., xl, a, b, cdep, phi, 0., k, q);
             let rate = wave1_depeqs(0., cdep, a, b, phi, 0., x, k, q);
             let load = k * ((a * x + b) * x + c) - rate * (x + q) / phi;
             assert!((x - 4.66522652e-5).abs() < 4e-12, "{x}");
@@ -3485,7 +4145,7 @@ mod flux_tests {
             btc: 1.5687507947714217,
             ctc: 0.,
         };
-        let mut grid = Wave1RouteGrid::new();
+        let mut grid = Wave1RouteGrid::new(1);
         grid.ilast = 63;
         grid.load[63] = 5.551969841769462e-6;
         grid.detach[63] = 0.0019660338543161715;
@@ -3513,7 +4173,7 @@ mod flux_tests {
     #[test]
     fn resolved_rate_tracks_the_steep_charleston_deposition_front() {
         // Year 1/day 297, OFE 3. The two full grid cells before surface flow ends.
-        let mut grid = Wave1RouteGrid::new();
+        let mut grid = Wave1RouteGrid::new(1);
         let loads = [
             0.3808084608199621,
             0.19945240167622452,
@@ -3541,8 +4201,8 @@ mod flux_tests {
                             qostar,
                         )
                     },
-                    wave1_grid_x(i - 1),
-                    wave1_grid_x(i),
+                    grid.x(i - 1),
+                    grid.x(i),
                 );
             }
         }

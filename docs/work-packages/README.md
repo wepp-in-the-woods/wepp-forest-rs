@@ -1,9 +1,48 @@
 # Rust work packages
 
-See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts.
+See the [backlog tracker](../backlog/TRACKER.md) for deferred concepts,
+including the [sediment recovery studies](../backlog/20261222-sediment-recovery.md).
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Active · S9 | [S9–S12 Blackwood flood performance and discharge attribution](20261223_blackwood_diagnosis/package.md) | Test MC4 reach 759 with fixed inflow. Both Rust modes now use the [hourly interior transfer correction](20261223_blackwood_diagnosis/lateral/availability/adoption.md). |
+| Baseline complete | [S8 Blackwood calibration and flood routing](20261222_s8_blackwood/package.md) | Use the [archived controls](20261222_s8_blackwood/calibration/README.md) for S9–S12. |
+| Integrated · Opt-in | [S7 Wave-1 qualification](20261222_s7_wave1/package.md) | Use the [S8 integration findings](20261222_s8_blackwood/calibration/design.md) when qualifying later changes. |
+| Budgets passed in scratch | [S6 Wave-1 station cost](20261222_s6_station/package.md) | [See the integrated results and TOC decision.](20261222_s7_wave1/package.md#timing-report-and-handoff) |
+| Measured in scratch | [S5 coupled Wave-1](20261222_s5_coupled/package.md) | [See the optimization and connected timing results.](20261222_s6_station/package.md) |
+| Verified in scratch | [S4 Wave-1 transfers and storage](20261222_s4_transfers/package.md) | [See coupled consumer checks.](20261222_s5_coupled/package.md#consumer-checks) |
+| Comparison complete | [S3 Wave-1 interval reduction](20261222_s3_reduction/package.md) | [See the timing and supply corrections.](20261222_s4_transfers/package.md) |
+| Comparison complete | [S2 Wave-1 interval refinement](20261222_s2_wave1/package.md) | [See the interval reduction results.](20261222_s3_reduction/package.md) |
+| Baseline complete | [S1 hourly Wave-1](20261222_s1_wave1/package.md) | [See the refinement results.](20261222_s2_wave1/package.md) |
+| Passed | [S0 water performance](20261222_s0_water/package.md) | [See the hourly sediment comparison.](20261222_s1_wave1/package.md) |
+| Integrated | [Green–Ampt depth reuse](20261222_depth/package.md) | [See the P11 profile.](20261222_s5_coupled/package.md#p11) |
+| Trial verified | [Repeated ponded infiltration solves](20261222_ponding/package.md) | [See the production replay.](20261222_depth/package.md) |
+| Measured | [Exact reuse between strips](20261222_reuse/package.md) | [See the deck 1 trial.](20261222_ponding/package.md) |
+| Verified | [Strip shear and shared Yalin terms](20261222_shear/package.md) | [See the repeated-input comparison.](20261222_reuse/package.md) |
+| Profile complete | [Stage 2A.4 performance baseline](20261222_profile/package.md) | [See the first optimization.](20261222_shear/package.md) |
+| Reference verified | [Eight corrected hillslope controls](20261222_controls/package.md) | [Use the paired timings and profiles.](20261222_profile/package.md) |
+| Verified after fix | [Outlet time refinement](20261222_outlet_clock/package.md) | [Use the refreshed controls.](20261222_controls/package.md) |
+| Three layouts passed | [Head and side inflows](20261222_side_inflows/package.md) | [See the corrected outlet comparison.](20261222_outlet_clock/package.md) |
+| Corrected | [Distributed interrill runoff and melt](20261222_interrill/package.md) | [See the regenerated passes.](20261222_side_inflows/package.md) |
+| Initial diagnosis | [Kamloops hill 45](20261222_hill45/package.md) | [Use the corrected results.](20261222_interrill/package.md) |
+| Intact watershed passed | [Kamloops at 2 m](20261222_kamloops/package.md) | [Review the side inflow check.](20261222_side_inflows/package.md) |
+| Two networks passed | [Distributed tributaries at a confluence](20261222_confluence/package.md) | [Review the intact Kamloops replay.](20261222_kamloops/package.md) |
+| One reach passed | [Connected routing at 2 m](20261222_connected_routing/package.md) | [Follow the confluence results.](20261222_confluence/package.md) |
+| Functional · Opt-in | [Distributed hourly hillslopes](20261222_functional_hydrology/package.md) | Continue connected routing checks. Defer optimization. |
+| Bounded check passed | [Time refinement at 2 m](20261222_time_refinement/package.md) | [Keep the original hydraulic step. Carry the timing cases into routing checks.](20261222_time_refinement/decision.md) |
+| Development mesh selected · A06 held | [Stage 2A.3 spatial convergence](20261221_spatial_convergence/package.md) | [Keep the spatial comparisons for qualification.](20261221_spatial_convergence/decision.md#sediment-stability) |
+| Diagnostic | [Two pulses with ponding](20261222_coupled_pulses/package.md) | [Retain the timing control for regression checks.](20261222_coupled_pulses/decision.md#next-decision) |
+| Selection held | [Moving front and rewetting](20261222_moving_front/package.md) | [Review the coupled pulse comparison.](20261222_coupled_pulses/decision.md) |
+| Selection held | [Contact and settling](20261222_contact_settling/package.md) | [Review moving-front results](20261222_moving_front/decision.md) and measure P11 work during rain. |
+| Selection held | [Hillslope study](20261221_hillslope_study/package.md) | [Review contact and P11 results. Seek synchronized toe timing.](20261222_contact_settling/decision.md) |
+| Selection held | [Smooth-wave propagation](20261221_wave_propagation/package.md) | [Review the isolated shock and fan tests.](20261221_hillslope_study/decision.md) |
+| Selection held | [Rectangular admission and propagation](20261221_boundary_admission/package.md) | [Follow the wet and dry comparison](20261221_wave_propagation/decision.md) and seek independent return timing. |
+| Selection held | [Analytical front and return timing](20261221_front_exposure/package.md) | [Separate intake from propagation and obtain independent toe timing.](20261221_front_exposure/decision.md#next-action) |
+| Selection held | [Controlled boundary experiment](20261221_boundary_experiment/package.md) | [Resolve downstream exposure and toe-return timing.](20261221_boundary_experiment/decision.md#next-decision) |
+| 2A.2 complete · A06 held | [Stage 2A.2 conservative water state](20261221_conservative_water_state/package.md) | [Carry the corrected water state into 2A.3 spatial convergence. Keep P11 optimization for 2A.4.](20261221_conservative_water_state/decision.md) |
+| H08 complete · A06 held | [Stage 2A.1 hydrology hardening](20261221_hydrology_hardening/package.md) | [Resolve water precision, mesh sensitivity and P11 cost before freezing a candidate.](20261221_hydrology_hardening/decision.md) |
+| A06 held | [Stage 2A distributed hydrology architecture](20261221_hydrology_architecture/package.md) | Resolve [water precision and erosion sensitivity](20261221_hydrology_architecture/decision.md) before freezing a candidate. |
+| Partial qualification | [Stage 1 distributed hillslope hydrology](20261221_distributed_hydrology/package.md) | Keep the [stopped histories](20261221_distributed_hydrology/qualification.md) separate from final candidate verification in [Stage 2A](20261221_hydrology_architecture/package.md). |
 | Verified locally | [Snow albedo](20261221_snow_albedo/package.md) | Optional fixed fraction in both TOML controls. |
 | Verified locally | [TotalWatSed3 performance](20261220_totalwatsed3/package.md) | [Replay results](20261220_totalwatsed3/package.md#scale-and-artifacts) for 36, 1,740 and 24,218 hillslopes. |
 | Public downloads verified | [1.3.3 sediment capability declarations](20261220_sediment_capabilities/package.md) | [Qualification evidence](20261220_sediment_capabilities/package.md#qualification-results) and [notes](../../release/wepp_forest_rs_261222_release_notes.md). [Version DOI](https://doi.org/10.5281/zenodo.25460665). |

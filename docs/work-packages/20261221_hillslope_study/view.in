@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where erosion begins · Hillslope study</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#f6f5f0;color:#162d35;font:16px/1.5 system-ui,sans-serif}header{background:#10373b;color:#f9f7f2;padding:24px 0 22px}
+main,header div{width:min(1080px,94%);margin:auto}h1{font:normal clamp(31px,4vw,48px)/1.1 Georgia,serif;margin:10px 0}h2{font:normal 28px Georgia,serif;margin:7px 0}
+.tag{font-size:12px;letter-spacing:2px;font-weight:700;color:#acdcd0}header p{color:#dfebe5;margin:0}nav,.controls{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+button,select{background:white;color:#14353d;font:inherit;border:1px solid #a6b7b4;padding:7px 12px;border-radius:6px;cursor:pointer;max-width:100%}
+button[aria-pressed=true]{background:#155950;color:white}button:hover,select:hover{border-color:#0f4b42} :focus-visible{outline:3px solid #cc5613;outline-offset:2px}
+label{display:grid;gap:4px;font-size:14px;font-weight:600;max-width:100%}select{font-size:15px;font-weight:400}
+section{background:white;padding:clamp(12px,2.5vw,28px);border:1px solid #dce2dc;border-radius:10px;margin-bottom:20px}section>p{margin:6px 0 16px;max-width:83ch;color:#40585e}
+.scroll{overflow:auto}table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;width:100%;white-space:nowrap}th,td{padding:8px 10px;text-align:right;border-bottom:1px solid #e4e7e3}
+th{background:#edf3f0}td:first-child,th:first-child{text-align:left}td:first-child{font-weight:600}
+#bars{display:flex;height:210px;gap:2px;margin:12px 0 4px;background:repeating-linear-gradient(#dce5e3 0 1px,transparent 1px 25%);border-bottom:1px solid #97a7a6}
+#bars button{position:relative;flex:1;display:flex;align-items:end;gap:1px;padding:0;border:none;background:none;border-radius:0;min-width:0}
+#bars button:hover,#bars button.sel{background:#f9e3b4}i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px}#bars i{flex:1;margin:0;border-radius:0}
+#detail,.note{padding:12px 15px;background:#f4f1e7;border-left:4px solid #ab6321;margin:16px 0;font-size:15px}.axis{display:flex;justify-content:space-between;margin:0 0 14px;color:#39555c;font-size:13px}
+small{color:#435e61}#curve{width:100%;display:block;background:#f6f8f7}footer{padding:0 0 32px;color:#46605f;font-size:14px}.prior{font-weight:600;color:#805023} @media(max-width:560px){#bars{gap:1px;height:155px}#bars button{gap:0}nav button{font-size:14px;padding:6px 8px}th,td{padding:6px}header{padding:18px 0}}
+</style>
+<header><div><div class="tag">WEPP FOREST &nbsp; / &nbsp; 21 DEC 2026 &nbsp; / &nbsp; OFFLINE</div>
+<h1>Where erosion begins</h1><p>Limited reconstruction sharpens the front. Both routes still miss the ninth section of the short pulse at 640 cells.</p></div></header>
+<main>
+<nav aria-label="Experiment"><button aria-pressed="true">Wave fronts</button><button>Flume</button><button>Soil &amp; cover</button><button>Field plots</button><button>Runtime</button></nav>
+<section>
+<h2 id="title"></h2><p id="intro"></p><div id="controls" class="controls"></div><div id="result"></div>
+</section>
+<footer>Research controls only · W06 71619520 · All displayed data are embedded. Keep mesh selection on hold.</footer>
+</main>
+<script>
+const [waves,refs,flume,patch,field,cost]=/*DATA*/;
+const el=id=>document.getElementById(id), val=id=>el(id).value;
+const colors=['#253942','#93a5b1','#b35416','#007669','#705493'];
+const names={ref:'Continuous',exact:'Exact faces',upwind:'Upwind',muscl:'MUSCL',tvd:'TVD'};
+const num=(x,d=3)=>x==null?'—':x===0?'0':Math.abs(x)<.001?x.toExponential(2):x.toLocaleString('en-US',{maximumFractionDigits:d});
+const table=(headers,rows)=>'<div class="scroll"><table><thead><tr>'+headers.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+const opts=(id,label,arr,init)=>'<label>'+label+'<select id="'+id+'">'+arr.map(x=>{let [k,t]=Array.isArray(x)?x:[x,x];return '<option value="'+k+'" '+(k===init?'selected':'')+'>'+t+'</option>'}).join('')+'</select></label>';
+const swatch=(i,text)=>'<i style="background:'+colors[i]+'"></i>'+text;
+const note=s=>'<div class="note">'+s+'</div>';
+const grids=[20,40,80,160,320,640];
+const mlabels=['Potential (g)','Exposure (m² s)','Volume error L1 (%)','Early water (L)','Peak (L/s)','First positive end (s)','Clear detachment (g)','Loaded deposition (g)'];
+function wave(){
+ let f=val('fixture'),n=+val('grid'),c=val('c'),k=+val('metric'),R=refs[f.replace('A','')],data=waves[[f,n,c]],scale=[1000,1,100,1000,1000,1,1000,1000][k];
+ let transport=data.exact[1][0][6]!=null;
+ if(k>=6&&!transport){el('result').innerHTML=note('Transport was measured on the unshifted finite pulses at C = 0.375, with 20–160 cells.')+'<button id="match">Show the matched 160-cell test</button>';el('match').onclick=()=>{el('fixture').value=f.slice(0,4)==='1641'?'1641pulse':f;el('grid').value=160;el('c').value=.375;wave()};return}
+ const a=R.reduce((s,x)=>s+x[0],0),e=R.reduce((s,x)=>s+x[1],0);
+ let series={ref:[[null,a,e,0,0,null],R],...data};
+ let ids=Object.keys(series).filter(s=>s!=='ref'||k<2);
+ let x=(s,i)=>series[s][1][i][k]*scale,max=Math.max(...ids.flatMap(s=>series[s][1].map(r=>r[k]*scale)));
+ const bars=R.map((_,i)=>'<button aria-label="Inspect section '+(i+1)+'" data-index="'+i+'">'+ids.map(s=>'<i style="background:'+colors[Object.keys(names).indexOf(s)]+';height:'+(max?100*x(s,i)/max:0)+'%"></i>').join('')+'</button>').join('');
+ el('result').innerHTML='<div class="axis"><strong>'+mlabels[k]+'</strong><span>Scale 0 – '+num(max,5)+'</span></div><div id="bars">'+bars+'</div><div class="axis"><span>1 · Inlet</span><span>20 equal sections →</span><span>20 · Outlet</span></div><div id="detail" aria-live="polite"></div>'+table(['Method','Mean L1 (%)','Potential (g)','Exposure (m² s)','Sections switched','Absolute error¹ (g)'],Object.entries(series).map(([s,[m]])=>[swatch(Object.keys(names).indexOf(s),names[s]),num(m[0]==null?null:m[0]*100),num(m[1]*1000),num(m[2]),m[3],num(m[4]*1000)]))+
+ '<p><small>¹ Sum of absolute differences in section potential against the continuous solution. A switch changes whether a section ever exceeds critical shear. L1 compares volumes at the same 20 faces. Select a section to read its values.</small></p>'+
+ (data.tvd?'':note('TVD requested an outgoing transfer from an empty first strip. Its dry-start runs stopped before accepting the step.'))+
+ (transport?'<small>Transport includes a scratch underflow fix on four MUSCL trials. Deposition and export include the effect of limited capacity.</small>':'');
+ const buttons=[...el('bars').children];
+ function inspect(i){buttons.forEach((b,j)=>b.classList.toggle('sel',i===j));el('detail').innerHTML='<b>Section '+(i+1)+' · '+5*i+'–'+5*(i+1)+'%</b> &nbsp; '+ids.map(s=>names[s]+' <b>'+num(x(s,i),6)+'</b>').join(' &nbsp; ')}
+ buttons.forEach((b,i)=>b.onclick=()=>inspect(i));inspect(8)
+}
+function cascade(){
+ const law=val('law'),n=val('resolution'),ids=['action65536','volume'+n,...(law==='Forest'?['W06'+n]:[])],a=ids.map(s=>flume[law][s]),max=Math.max(...a.flat()),t=a[0].length/4,limit=+val('range');
+ const end=limit?Math.round((law==='Forest'?310:40)*4):t*4;
+ el('result').innerHTML='<svg id="curve" viewBox="0 0 920 270" role="img" aria-label="Discharge hydrograph by method">'+a.map((r,i)=>'<polyline fill="none" stroke="'+colors[[0,2,3][i]]+'" stroke-width="2.6" points="'+r.slice(0,end).map((v,j)=>[(j+1)*920/end,263-255*v/max].join(',')).join(' ')+'"/>').join('')+'</svg><div class="axis"><span>0 s</span><span>0 – '+num(max,5)+' L/s per m</span><span>'+end/4+' s</span></div>'+
+ table(['Method','Peak (L/s per m)','Max bin end (s)','L1 (% supply)'],a.map((r,i)=>[swatch([0,2,3][i],['Characteristics','Volume check','W06'][i]),num(Math.max(...r),6),num((1+r.indexOf(Math.max(...r)))/4),num(r.reduce((s,v,k)=>s+Math.abs(v-a[0][k]),0)*.25/201.44*100)]))+
+ note(law==='Forest'?'The Forest reference has a flat crest from about 217 to 265.5 s. The largest bin can move with arithmetic rounding.':'The sharp rise peaks near 24.6 s. Compare with the matching Manning resistance only. W06 uses its own 3/2 law.')
+}
+function soil(){
+ let rows=patch[['grade','shape','soil','supply','cells'].map(val)];
+ el('result').innerHTML=table(['Order','Out (L)','Peak (L/min)','Centroid (min)','First wet min','Re-entry (L)','SL/h','SL/(h Fr²)'],Object.entries(rows).map(([s,v])=>[s,...v.map((x,i)=>x==null||i===3&&x===0?'—':num([0,4].includes(i)?1000*x:x))]))+note('B is bare, R is rough and V is vegetated. Read left to right downhill. BRV and VRB preserve the same inventory. The final two columns give minimum screening ratios on wet reaches. Values below 5 and 20 respectively need review.')+'<small>All cases have three 4 m reaches. Supply lasts 12 minutes for runon or one hour for rainfall. The accounting window includes 20 more minutes of drainage.</small>'
+}
+function plots(){
+ let rows=['Marking Corral','Onaqui'].map(s=>[s,...field[[s,val('border'),val('window')]]]);
+ el('result').innerHTML=table(['Site','Plot-years','15 L/min','30 L/min','45 L/min'],rows.map(r=>[r[0],r[1],...r.slice(2,5)]))+'<h3>Median sediment rate (g/min)</h3>'+table(['Site','Plot-years','15 L/min','30 L/min','45 L/min'],rows.map(r=>[r[0],r[1],...r.slice(5)]))+note('Bordered plots followed rainfall simulations. Each plot received consecutive releases. The common window starts at the first recorded point and ends at the shortest available record or 8 minutes. Castlehead remains reserved.')
+}
+function runtime(){
+ let common=val('series')==='common',ids=common?[1617,1660]:[1,925,1641,1617,1660];
+ el('result').innerHTML=table(['Deck','Native (s)','Plain Rust ×','Fixed 32 ×','Reuse ×','Reuse (s)','Peak MiB'],ids.map(i=>{let d=cost[val('series')+i];return [i,num(d.native[1]),num(d.plain[0]),num(d.fixed[0]),'<b class="'+(d.reuse[0]>4?'prior':'')+'">'+num(d.reuse[0])+'</b>',num(d.reuse[1]),num(d.reuse[3]/1024,1)]}))+note('The full-run median with reuse is 3.16× native against a 2× target. Both P11 histories exceed the 4× per-deck limit even with water quality disabled.')
+}
+const panes=[
+ ['Erosion potential along the slope','Compare the continuous solution, the same water sampled on the grid and two routing methods. Each finite input is a controlled release.',opts('fixture','Test',[['1641pulse','1641 · short pulse'],['1641pulseA','1641 · aligned cutoff'],['1641shock','1641 · sustained inflow'],['1641fan','1641 · wet cutoff'],['925pulse','925 · grade break'],['1143pulse','1143 · 60 s supply']])+opts('grid','Cells',grids,640)+opts('c','Courant',[.75,.375,.1875],.375)+opts('metric','Show',mlabels.map((s,i)=>[i,s])),wave],
+ ['Iwagaki slope cascade','Three impermeable 8 m reaches receive lateral supply for ten seconds. Curves show 0.25 s averages at C ≤ 0.75. The two resistance laws have distinct references.',opts('law','Discharge law',['Manning','Forest'])+opts('resolution','Cells per reach',[40,160,640],160)+opts('range','Window',[[1,'Rise and crest'],[0,'Full series']]),cascade],
+ ['Cover order and soil entry','Compare outlet volumes and their time centroids across five arrangements. The middle sink interrupts upstream flow while local rain can still generate runoff below it.',opts('grade','Grade',[[.035,'3.5%'],[.14,'14%']])+opts('shape','Downhill profile',['uniform','gentler','steeper'])+opts('soil','Soil',[['sealed','Sealed'],['dry','100 mm room'],['limited','5 mm room'],['sink','All absorbing'],['break','Middle sink']],'dry')+opts('supply','Supply',[['15L','15 L/min'],['45L','45 L/min'],['23mm','23 mm rain'],['92mm','92 mm rain']],'45L')+opts('cells','Cells per reach',[4,8,16],16),soil],
+ ['SageSTEP measured runoff (L/min)','Each value is the median of plot-level mean rates over common observed times. Columns give the applied rate at the point inlet.',opts('border','Bordered',['All','Yes','No'])+opts('window','Recorded support',[['common','All eligible'],['480','Full eight minutes']]),plots],
+ ['End-to-end time relative to native Forest','Median of three paired ratios per deck after warm-up on one worker. Reuse skips empty sediment work and repeated equal-slope shear calculations.',opts('series','Scored workload',[['serial','All consumers'],['common','P11 without water quality']]),runtime]
+];
+const nav=[...document.querySelectorAll('nav button')];
+function show(i){let [title,intro,controls,draw]=panes[i];nav.forEach((b,k)=>b.setAttribute('aria-pressed',i===k));el('title').textContent=title;el('intro').textContent=intro;el('controls').innerHTML=controls;el('controls').onchange=draw;draw()}
+nav.forEach((b,i)=>b.onclick=()=>show(i));show(0)
+</script></html>

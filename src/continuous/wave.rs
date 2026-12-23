@@ -2,11 +2,41 @@
 //! and QINF's q = alpha h^(3/2). See openWEPP ce22bcd ofe_routing/
 //! kinematic_wave.rs for the celerity constraint. Here each cell, including
 //! the runon boundary, can reinfiltrate under the same Green-Ampt law.
-use crate::event::ponding::{Plane, Ponding};
+use crate::event::ponding::{Flux, Plane, Ponding};
+use crate::infiltration::ponded_depth;
 
-/// Equal strips along the flow path. Resolution checked by halving dx in
-/// the uniform-wave controls. No dry-depth or elapsed-time cutoff.
+// Adjacent strips often give the Green-Ampt solver identical arguments.
+// Only the solved depth is shared. Supply and soil room belong to each strip.
+fn reuse_ponded_depth(
+    mut solve: impl FnMut(f64, f64, f64) -> f64,
+) -> impl FnMut(f64, f64, f64) -> f64 {
+    let mut last = None;
+    move |driving, front, suction| {
+        let key = [driving, front, suction].map(f64::to_bits);
+        if let Some((previous, depth)) = last {
+            if previous == key {
+                return depth;
+            }
+        }
+        let depth = solve(driving, front, suction);
+        last = Some((key, depth));
+        depth
+    }
+}
+
+/// Fixed reference, also used by the independent peak and furrow grids.
 pub(super) const CELLS: usize = 32;
+
+/// Development grid from the Stage 2A.3 refinement study. Each OFE
+/// has equal strips no longer than this target, in metres.
+pub(super) const DISTRIBUTED_SPACING_M: f64 = 2.0;
+
+/// Keep soil and management boundaries. The last strip has the same
+/// area as its neighbors, even if the OFE is shorter than the target.
+/// None retains the fixed grid for the existing timed runner.
+pub(super) fn cell_count(length_m: f64, target_m: Option<f64>) -> usize {
+    target_m.map_or(CELLS, |dx| ((length_m / dx).ceil() as usize).max(1))
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Wave {
@@ -46,7 +76,7 @@ pub(super) struct Strip {
 
 /// Fractions withdrawn from each successive donor by Ponding::step.
 /// Only connected chemistry receivers need this history.
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, PartialEq)]
 pub(super) struct Mixing {
     pub local_entry: f64,
     pub spill: f64,
@@ -54,13 +84,96 @@ pub(super) struct Mixing {
     pub capture: f64,
 }
 
-pub(super) struct Step {
-    pub mixing: Option<Box<[Mixing; CELLS]>>,
+/// Scratch for one OFE solve. Every advance overwrites every strip.
+/// An idle day needs soil room, but no hydraulic or mixing records.
+pub(super) struct Workspace {
+    pub room: Vec<f64>,
+    strips: Vec<Strip>,
+    mixing: Vec<Mixing>,
+}
+
+impl Workspace {
+    pub fn new(room: Vec<f64>) -> Self {
+        Self {
+            room,
+            strips: Vec::new(),
+            mixing: Vec::new(),
+        }
+    }
+}
+
+/// Borrowed view of one accepted advance, shared by all consumers.
+#[derive(Clone, Copy)]
+pub(super) struct Step<'a> {
+    pub mixing: Option<&'a [Mixing]>,
     pub start: f64,
     pub end: f64,
     pub dt: f64,
     pub rain_rate: f64,
-    pub strips: [Strip; CELLS],
+    pub strips: &'a [Strip],
+}
+
+struct Interval {
+    start: f64,
+    end: f64,
+    dt: f64,
+    rain_rate: f64,
+}
+
+/// A single mesh and mixing policy apply for the whole OFE day.
+/// Store each strip field in step order without per-step allocations.
+#[derive(Default)]
+pub(super) struct Steps {
+    cells: usize,
+    intervals: Vec<Interval>,
+    strips: Vec<Strip>,
+    mixing: Vec<Mixing>,
+}
+
+impl Steps {
+    pub fn push(&mut self, step: Step<'_>) {
+        debug_assert!(self.intervals.is_empty() || self.cells == step.strips.len());
+        debug_assert!(self.intervals.is_empty() || self.mixing.is_empty() == step.mixing.is_none());
+        self.cells = step.strips.len();
+        self.intervals.push(Interval {
+            start: step.start,
+            end: step.end,
+            dt: step.dt,
+            rain_rate: step.rain_rate,
+        });
+        self.strips.extend_from_slice(step.strips);
+        if let Some(rows) = step.mixing {
+            debug_assert_eq!(rows.len(), self.cells);
+            self.mixing.extend_from_slice(rows);
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.intervals.len()
+    }
+
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = Step<'_>> + DoubleEndedIterator {
+        self.intervals.iter().enumerate().map(|(i, t)| {
+            let range = i * self.cells..(i + 1) * self.cells;
+            Step {
+                start: t.start,
+                end: t.end,
+                dt: t.dt,
+                rain_rate: t.rain_rate,
+                strips: &self.strips[range.clone()],
+                mixing: (!self.mixing.is_empty()).then(|| &self.mixing[range]),
+            }
+        })
+    }
+
+    #[cfg(test)]
+    pub fn prefix(&self, len: usize) -> Self {
+        let mut prefix = Self::default();
+        for s in self.iter().take(len) {
+            prefix.push(s);
+        }
+        prefix
+    }
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -70,6 +183,12 @@ pub(super) struct Balance {
     pub reinfiltration: f64,
     pub capture: f64,
     pub runoff: f64,
+}
+
+impl Step<'_> {
+    pub fn outlet_depth(&self) -> f64 {
+        self.strips.last().unwrap().out / self.strips.len() as f64
+    }
 }
 
 // Integrate h^(3/2) for a linear source update from a to b. Cancel
@@ -88,6 +207,10 @@ impl Wave {
             cells: vec![Ponding::default(); n],
             track_runon: false,
         }
+    }
+
+    pub fn len(&self) -> usize {
+        self.cells.len()
     }
 
     pub fn active(&self) -> bool {
@@ -126,11 +249,15 @@ impl Wave {
         room: &mut [f64],
         mut emit: impl FnMut(f64, f64),
     ) -> Balance {
-        self.advance_observed(plane, dt, rain, dry, room, |_, end, _, _, _, out| {
-            if out > 0. {
-                emit(end, out);
-            }
-        })
+        let mut work = Workspace::new(room.to_vec());
+        let balance =
+            self.advance_observed(plane, dt, rain, dry, &mut work, |_, end, _, _, _, out| {
+                if out > 0. {
+                    emit(end, out);
+                }
+            });
+        room.copy_from_slice(&work.room);
+        balance
     }
 
     pub fn advance_observed(
@@ -139,16 +266,24 @@ impl Wave {
         dt: f64,
         rain: f64,
         dry: bool,
-        room: &mut [f64],
-        mut emit: impl FnMut(f64, f64, f64, &[Strip], Option<Box<[Mixing; CELLS]>>, f64),
+        work: &mut Workspace,
+        mut emit: impl FnMut(f64, f64, f64, &[Strip], Option<&[Mixing]>, f64),
     ) -> Balance {
         let n = self.cells.len() as f64;
-        assert_eq!(room.len(), self.cells.len());
+        let Workspace {
+            room,
+            strips,
+            mixing,
+        } = work;
+        debug_assert_eq!(room.len(), self.len());
+        strips.resize(self.len(), Strip::default());
+        if self.track_runon {
+            mixing.resize(self.len(), Mixing::default());
+        }
         let dx = f64::from(plane.length) / n;
         let alpha = f64::from(plane.alpha);
         let mut sum = Balance::default();
         let mut elapsed = 0.;
-        let mut strips = vec![Strip::default(); self.cells.len()];
         while elapsed < dt {
             // Bound the largest characteristic speed dq/dh over the
             // proposed step, even on a dry start or a capacity reduction.
@@ -164,30 +299,58 @@ impl Wave {
             } else {
                 left
             };
+            assert!(elapsed + step > elapsed, "non-advancing wave step");
             let mut incoming = 0.;
-            let mut mixing = self
-                .track_runon
-                .then(|| Box::new([Mixing::default(); CELLS]));
+            let mut solve = reuse_ponded_depth(ponded_depth);
             for (i, ((cell, space), strip)) in self
                 .cells
                 .iter_mut()
                 .zip(room.iter_mut())
-                .zip(&mut strips)
+                .zip(strips.iter_mut())
                 .enumerate()
             {
                 let start = cell.mobile_m;
                 let local = cell.retained_m + rain * (step / dt);
                 *space += plane.percolation * step;
-                // Water arriving across a strip boundary sustains a
-                // wetting episode even when local rain has stopped.
-                let f = cell.step(
-                    plane,
-                    step,
-                    rain * (step / dt),
-                    dry && incoming == 0.,
-                    *space,
-                );
-                if let Some(row) = &mut mixing {
+                // With no soil room or moving water, a supply that fits
+                // in storage stays put. The upstream face still arrives
+                // at the end of this step and can sustain the front.
+                if *space == 0. && start == 0. && local <= plane.depression {
+                    cell.retained_m = local;
+                    cell.mobile_m = incoming;
+                    cell.ponded = local > 0. || incoming > 0.;
+                    if dry && !cell.ponded {
+                        cell.front_m = 0.;
+                    }
+                    *strip = Strip::default();
+                    if self.track_runon {
+                        mixing[i] = Mixing::default();
+                    }
+                    incoming = 0.;
+                    continue;
+                }
+                let f = if *space == 0. && local >= plane.depression {
+                    // Full depressions cannot capture moving water.
+                    // Only the local surplus joins the existing flow.
+                    let excess = local - plane.depression;
+                    cell.retained_m = plane.depression;
+                    cell.mobile_m += excess;
+                    Flux {
+                        excess,
+                        ..Default::default()
+                    }
+                } else {
+                    // An arrival sustains the front even after rain stops.
+                    cell.step(
+                        plane,
+                        step,
+                        rain * (step / dt),
+                        dry && incoming == 0.,
+                        *space,
+                        &mut solve,
+                    )
+                };
+                if self.track_runon {
                     let share = |taken: f64, supply: f64| {
                         if supply > 0. {
                             (taken / supply).min(1.)
@@ -195,7 +358,7 @@ impl Wave {
                             0.
                         }
                     };
-                    row[i] = Mixing {
+                    mixing[i] = Mixing {
                         local_entry: share(f.entry, local),
                         spill: share(f.excess, local - f.entry),
                         reinfiltration: share(f.reinfiltration, start),
@@ -225,7 +388,14 @@ impl Wave {
             if incoming > 0. {
                 sum.runoff += incoming;
             }
-            emit(start, elapsed, step, &strips, mixing, incoming / n);
+            emit(
+                start,
+                elapsed,
+                step,
+                strips,
+                self.track_runon.then_some(mixing.as_slice()),
+                incoming / n,
+            );
         }
         sum.entry /= n;
         sum.excess /= n;
@@ -240,6 +410,26 @@ impl Wave {
 mod tests {
     use super::*;
 
+    #[test]
+    fn physical_mesh_preserves_short_elements_and_spacing_multiples() {
+        for dx in [1_f64, 2., 5., 10., 20.] {
+            assert_eq!(cell_count(dx / 2., Some(dx)), 1);
+            for n in [1, 2, 7, 32] {
+                let length = dx * n as f64;
+                for (l, count) in [
+                    (length.next_down(), n),
+                    (length, n),
+                    (length.next_up(), n + 1),
+                ] {
+                    let cells = cell_count(l, Some(dx));
+                    assert_eq!(cells, count);
+                    assert!(l / cells as f64 <= dx);
+                }
+            }
+        }
+        assert_eq!(cell_count(1., None), CELLS);
+    }
+
     fn plane(length: f32, ks: f64) -> Plane {
         Plane {
             length,
@@ -248,6 +438,381 @@ mod tests {
             suction: 0.,
             depression: 0.,
             alpha: 1.,
+        }
+    }
+
+    #[test]
+    fn saturated_storage_spills_only_above_capacity_and_clears_old_records() {
+        let p = Plane {
+            depression: 0.01,
+            ..plane(2., 1e-6)
+        };
+        let mut work = Workspace::new(vec![0.]);
+        let mut w = Wave::new(1);
+        w.track_runon = true;
+        for rain in [
+            p.depression.next_up(),
+            p.depression,
+            p.depression.next_down(),
+        ] {
+            w.cells[0] = Ponding::default();
+            let b = w.advance_observed(p, 1., rain, false, &mut work, |_, _, _, strips, mix, _| {
+                let spill = (rain - p.depression).max(0.);
+                assert_eq!(strips[0].spill, spill);
+                assert_eq!(strips[0].mobile, spill);
+                assert_eq!(mix.unwrap()[0].spill, spill / rain);
+            });
+            assert_eq!(b.entry, 0.);
+            assert_eq!(w.cells[0].retained_m, rain.min(p.depression));
+        }
+    }
+
+    #[test]
+    fn saturated_moving_water_fills_only_the_remaining_depression() {
+        let p = Plane {
+            depression: 0.125,
+            alpha: 0.,
+            ..plane(3., 1e-6)
+        };
+        let mut wave = Wave::new(3);
+        wave.track_runon = true;
+        let mut work = Workspace::new(vec![0.; 3]);
+        for (cell, retained) in wave.cells.iter_mut().zip([0., 0.0625, 0.125]) {
+            cell.mobile_m = 0.25;
+            cell.retained_m = retained;
+        }
+        let b = wave.advance_observed(
+            p,
+            1.,
+            0.0625,
+            false,
+            &mut work,
+            |_, _, _, strips, mix, _| {
+                let mix = mix.unwrap();
+                assert_eq!(mix[0].capture, 0.25);
+                assert!(mix[1] == Mixing::default());
+                assert_eq!(mix[2].spill, 1. / 3.);
+                assert_eq!(strips[2].spill, 0.0625);
+            },
+        );
+        assert_eq!(b.excess, 0.0625 / 3.);
+        assert_eq!(b.capture, b.excess);
+        for (cell, mobile) in wave.cells.iter().zip([0.1875, 0.25, 0.3125]) {
+            assert_eq!(cell.mobile_m, mobile);
+            assert_eq!(cell.retained_m, p.depression);
+        }
+    }
+
+    #[test]
+    fn saturated_arrival_preserves_front_but_does_not_cross_twice() {
+        let mut w = Wave::new(3);
+        for cell in &mut w.cells {
+            cell.front_m = 0.1;
+        }
+        w.cells[0].mobile_m = 0.25;
+        let mut room = [0.; 3];
+        let b = w.advance(
+            plane(3., 1e-6),
+            1.,
+            0.,
+            true,
+            &mut room,
+            |_, _| unreachable!(),
+        );
+        assert_eq!(b, Balance::default());
+        assert_eq!(w.cells[1].mobile_m, 0.125);
+        assert!(w.cells[1].ponded);
+        assert_eq!(w.cells[1].front_m, 0.1);
+        assert_eq!(w.cells[2], Ponding::default());
+    }
+
+    #[test]
+    fn ponded_depth_reuse_requires_all_three_exact_inputs() {
+        // A bisection can return the same depth for different inputs.
+        // Return the call number so even those misses are observable.
+        let (driving, front, suction) = (0.125_f64, 0.25_f64, 0.5_f64);
+        for changed in [
+            (driving.next_up(), front, suction),
+            (driving, front.next_up(), suction),
+            (driving, front, suction.next_up()),
+        ] {
+            let mut calls = 0;
+            let mut solve = reuse_ponded_depth(|_, _, _| {
+                calls += 1;
+                f64::from(calls)
+            });
+            assert_eq!(solve(driving, front, suction), 1.);
+            assert_eq!(solve(driving, front, suction), 1.);
+            assert_eq!(solve(changed.0, changed.1, changed.2), 2.);
+            assert_eq!(solve(driving, front, suction), 3.);
+        }
+    }
+
+    #[test]
+    fn ponded_depth_reuse_keeps_supply_and_room_local() {
+        // Same front and driving depth. Limit by capacity, water and soil
+        // room respectively. Disable routing to inspect each strip directly.
+        let p = Plane {
+            suction: 0.01,
+            alpha: 0.,
+            ..plane(6., 1e-6)
+        };
+        let dt = 60.;
+        let depth = ponded_depth(p.ks * dt, 0., p.suction);
+        let supply = [2. * depth, depth / 2., 2. * depth];
+        let mut room = [2. * depth, 2. * depth, depth / 4.];
+        let mut wave = Wave::new(3);
+        for (cell, water) in wave.cells.iter_mut().zip(supply) {
+            cell.mobile_m = water;
+            cell.ponded = true;
+        }
+        let initial_room = room;
+        wave.advance(p, dt, 0., false, &mut room, |_, _| {});
+        for (i, entry) in [depth, depth / 2., depth / 4.].into_iter().enumerate() {
+            assert_eq!(wave.cells[i].front_m, entry);
+            assert_eq!(wave.cells[i].mobile_m, supply[i] - entry);
+            assert_eq!(room[i], initial_room[i] - entry);
+        }
+    }
+
+    // Adapted from openWEPP ce22bcd ofe_routing/d10b_reconciliation_tests.rs.
+    // Same dx and step across every seam. Boundary water is accepted at
+    // the start of the next step just as for an interior upwind face.
+    fn uniform(parts: usize, cells: usize) -> (f64, f64) {
+        let length = 10.;
+        let width = 4.;
+        let rate = 1e-4;
+        let steady_h: f64 = 0.01; // alpha=1, h^(3/2) = rate * length
+        let tc = steady_h / rate;
+        let dx = length / cells as f64;
+        let area = width * length / parts as f64;
+        let n = cell_count(length / parts as f64, Some(dx));
+        assert_eq!(n * parts, cells);
+        let mut waves = vec![Wave::new(n); parts];
+        let mut pending = vec![0.; parts];
+        let mut room = Workspace::new(vec![0.; n]);
+        let p = plane((length / parts as f64) as f32, 0.);
+        let mut outlet = 0.;
+        let mut supplied = 0.;
+        let mut errors = [0.; 2];
+        let mut peak = 0_f64;
+        let mut steps = 0;
+        // After cutoff x=h^(3/2)/R + 1.5 sqrt(h) t. At t=7Tc/6
+        // the toe depth is h_eq/4. Integrate h dx along this profile.
+        for (stage, (duration, r, h)) in
+            [(2. * tc, rate, steady_h), (7. * tc / 6., 0., steady_h / 4.)]
+                .into_iter()
+                .enumerate()
+        {
+            let mut left = duration;
+            while left > 0. {
+                // No strip can exceed total rain at any time.
+                let dt = left.min(dx / (1.5 * (rate * 2. * tc).sqrt()));
+                left -= dt;
+                steps += 1;
+                supplied += r * dt * width * length;
+                let mut arriving = 0.;
+                for (i, w) in waves.iter_mut().enumerate() {
+                    let before = w.mean().mobile_m * area;
+                    w.accept(pending[i], area);
+                    let mut calls = 0;
+                    let b = w.advance_observed(
+                        p,
+                        dt,
+                        r * dt,
+                        r == 0.,
+                        &mut room,
+                        |start, end, s, strips, _, _| {
+                            calls += 1;
+                            assert!(end > start);
+                            for strip in strips {
+                                assert!(strip.mobile >= strip.out && strip.out >= 0.);
+                                assert!(
+                                    1.5 * strip.mobile.sqrt() * s / dx <= 1. + 4. * f64::EPSILON
+                                );
+                            }
+                        },
+                    );
+                    assert_eq!(calls, 1);
+                    assert!(
+                        w.cells
+                            .iter()
+                            .all(|c| c.mobile_m >= 0. && c.retained_m == 0.)
+                    );
+                    let actual = w.mean().mobile_m * area;
+                    let out = b.runoff * area;
+                    let input = before + pending[i] + r * dt * area;
+                    assert!(
+                        (input - out - actual).abs() <= (2 * n + 16) as f64 * f64::EPSILON * input
+                    );
+                    pending[i] = arriving;
+                    arriving = out;
+                }
+                if stage == 0 {
+                    peak = peak.max(arriving / dt);
+                }
+                outlet += arriving;
+            }
+            let stock = waves.iter().map(|w| w.mean().mobile_m * area).sum::<f64>()
+                + pending.iter().sum::<f64>();
+            assert!(
+                (supplied - stock - outlet).abs()
+                    <= ((steps + cells) * 32) as f64 * f64::EPSILON * supplied
+            );
+            let exact = width
+                * (0.6 * h.powf(2.5) / rate
+                    + if stage == 1 {
+                        0.5 * duration * h.powf(1.5)
+                    } else {
+                        0.
+                    });
+            errors[stage] = (stock - exact).abs();
+        }
+        // Once the rising characteristic reaches the outlet the exact
+        // rate is R W L. Resolve that contributing length to within dx.
+        assert!((peak - width * rate * length).abs() <= width * rate * dx);
+        eprintln!(
+            "parts={parts} cells={cells} peak_m3_s={peak} out_m3={outlet} errors_m3={errors:?}"
+        );
+        (outlet, errors.iter().sum())
+    }
+
+    #[test]
+    fn equal_mesh_subdivision_and_recession() {
+        let (reference, _) = uniform(1, 320);
+        for parts in [2, 5, 10, 20, 40] {
+            let (out, _) = uniform(parts, 320);
+            assert!((reference - out).abs() <= 320. * 32. * f64::EPSILON * reference);
+        }
+        let mut last = f64::INFINITY;
+        for cells in [40, 80, 160, 320] {
+            let (_, error) = uniform(1, cells);
+            assert!(error < last);
+            last = error;
+        }
+    }
+    // No soil exchange. Compare the same 40 faces on a shared clock with
+    // every possible number of reaches, including uneven subdivisions.
+    #[test]
+    fn shared_face_has_one_step_residence_on_either_side_of_a_seam() {
+        let cells = 40;
+        let dt = 1.;
+        let dx = 1.;
+        let width = 4.;
+        let pulse = 0.25; // m³, gives c dt/dx = 0.375 at the wettest face.
+        let mut reference = vec![];
+        for parts in 1..=cells {
+            let mut reaches: Vec<_> = (0..parts)
+                .map(|i| {
+                    let n = (i + 1) * cells / parts - i * cells / parts;
+                    (Wave::new(n), Workspace::new(vec![0.; n]), 0.)
+                })
+                .collect();
+            reaches[0].2 = pulse;
+            for tick in 0..2 * cells {
+                let mut release = 0.;
+                let mut faces = vec![];
+                for (wave, work, pending) in &mut reaches {
+                    let area = wave.len() as f64 * dx * width;
+                    wave.accept(*pending, area);
+                    *pending = release;
+                    let b = wave.advance_observed(
+                        plane(wave.len() as f32, 0.),
+                        dt,
+                        0.,
+                        true,
+                        work,
+                        |_, _, step, strips, _, _| {
+                            assert_eq!(step, dt);
+                            faces.extend(strips.iter().map(|s| s.out * width * dx));
+                        },
+                    );
+                    release = b.runoff * area;
+                }
+                if parts == 1 {
+                    assert!(faces[tick.min(cells - 1) + 1..].iter().all(|q| *q == 0.));
+                    reference.push(faces);
+                } else {
+                    // Each seam divides and multiplies by reach count on
+                    // release and admission. Propagate over elapsed steps.
+                    for (a, b) in faces.iter().zip(&reference[tick]) {
+                        assert!((a - b).abs() <= (tick + 1) as f64 * 16. * f64::EPSILON * pulse);
+                    }
+                }
+            }
+        }
+    }
+
+    // Isolate the first step after an instantaneous toe return from the
+    // donor. At fixed packet volume V, h=V/(W dx) and Q=W alpha h^(3/2).
+    #[test]
+    fn first_contact_after_toe_return_scales_with_receiving_strip() {
+        let width = 4.;
+        let length = 4.;
+        let volume = 0.03125;
+        for cells in [1, 2, 4, 8, 16, 32, 64] {
+            let dx = length / cells as f64;
+            let h: f64 = volume / (width * dx);
+            for alpha in [0.5, 2.] {
+                let mut p = plane(length as f32, 0.);
+                p.alpha = alpha;
+                let mut wave = Wave::new(cells);
+                wave.accept(volume, length * width);
+                let mut work = Workspace::new(vec![0.; cells]);
+                let mut first = None;
+                wave.advance_observed(p, 1., 0., true, &mut work, |_, _, dt, strips, _, _| {
+                    first.get_or_insert((dt, strips[0].out * dx * width / dt));
+                });
+                let (dt, q) = first.unwrap();
+                let exact = width * f64::from(alpha) * h.powf(1.5);
+                assert!((q - exact).abs() <= 16. * f64::EPSILON * exact);
+                assert_eq!(dt, 1_f64.min(dx / (1.5 * f64::from(alpha) * h.sqrt())));
+                eprintln!("PULSE {cells} {alpha} {dt} {q} {exact}");
+            }
+        }
+    }
+
+    // q = h^(3/2), R = 1e-4 m/s, L = 10 m. Tc = 100 s. The average
+    // discharge to Tc/2 follows by integrating (Rt)^(3/2) in time.
+    // After 2Tc of rain, the recession characteristic from L/8 has
+    // h=0.0025 m and reaches L at 7Tc/6 after cutoff.
+    #[test]
+    #[ignore = "manual spatial and temporal convergence matrix"]
+    fn separate_space_and_time_on_rise_and_recession() {
+        let rate: f64 = 1e-4;
+        let exact_rise = (rate * 50.).powf(1.5) / 2.5;
+        let exact_fall = 0.0025_f64.powf(1.5);
+        for dt in [0.125_f64, 0.0625, 0.03125] {
+            let mut previous = f64::INFINITY;
+            for cells in [40, 80, 160, 320] {
+                let mut wave = Wave::new(cells);
+                let mut work = Workspace::new(vec![0.; cells]);
+                let mut rise = 0.;
+                for (duration, r) in [(50., rate), (150., rate), (700. / 6., 0.)] {
+                    let mut left: f64 = duration;
+                    while left > 0. {
+                        let step = left.min(dt);
+                        let b = wave.advance_observed(
+                            plane(10., 0.),
+                            step,
+                            r * step,
+                            r == 0.,
+                            &mut work,
+                            |_, _, s, _, _, _| assert_eq!(s, step),
+                        );
+                        if duration == 50. {
+                            rise += b.runoff * 10. / duration;
+                        }
+                        left -= step;
+                    }
+                }
+                let fall = wave.cells.last().unwrap().mobile_m.powf(1.5);
+                eprintln!("PLANE {cells} {dt} {rise} {exact_rise} {fall} {exact_fall}");
+                // One unresolved strip contributes at most R dx in equilibrium.
+                assert!((rise - exact_rise).abs() <= rate * 10. / cells as f64);
+                assert!((fall - exact_fall).abs() < previous);
+                previous = (fall - exact_fall).abs();
+            }
         }
     }
 

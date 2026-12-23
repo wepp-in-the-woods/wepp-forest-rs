@@ -1,6 +1,7 @@
 //! IDAT and WATBAL use the expansion in Forest src/interception_budget.f90.
 //! Keep canopy, residue and carry as independent depths until the water
 //! balance consumes them. A rounded sum can erase an entire day's infiltration.
+use super::Depth;
 fn sum(terms: &[f64]) -> f64 {
     let mut expansion = [0.; 6];
     let mut count = 0;
@@ -24,7 +25,7 @@ fn sum(terms: &[f64]) -> f64 {
     expansion[..count].iter().sum()
 }
 
-pub(super) fn remaining(supply: f32, carry: f32, plant: f32, residue: f32) -> f64 {
+pub(super) fn remaining(supply: Depth, carry: Depth, plant: Depth, residue: Depth) -> f64 {
     sum(&[
         supply.into(),
         carry.into(),
@@ -33,13 +34,13 @@ pub(super) fn remaining(supply: f32, carry: f32, plant: f32, residue: f32) -> f6
     ])
 }
 
-fn bounded(supply: f32, carry: f32, prior: f32, request: f32) -> f32 {
+fn bounded(supply: Depth, carry: Depth, prior: Depth, request: Depth) -> Depth {
     if remaining(supply, carry, prior, request) >= 0. {
         return request;
     }
-    let mut accepted = remaining(supply, carry, prior, 0.) as f32;
+    let mut accepted = remaining(supply, carry, prior, 0.) as Depth;
     if remaining(supply, carry, prior, accepted) < 0. {
-        accepted = f32::from_bits(accepted.to_bits() - 1);
+        accepted = accepted.next_down();
     }
     accepted
 }
@@ -47,19 +48,35 @@ fn bounded(supply: f32, carry: f32, prior: f32, request: f32) -> f32 {
 // Forest src/rochek.for takes the local remainder before WATBAL
 // moves carried interception into today's stores. DISAG's connected
 // melt profile controls storm timing and cannot fund this budget.
-pub(super) fn allocate(supply: f32, carry: f32, plant: f32, residue: f32) -> (f32, f32, f32) {
+pub(super) fn allocate(
+    supply: Depth,
+    carry: Depth,
+    plant: Depth,
+    residue: Depth,
+) -> (Depth, Depth, Depth) {
     let plant = bounded(supply, carry, 0., plant);
     let residue = bounded(supply, carry, plant, residue);
     (
         plant,
         residue,
-        remaining(supply, carry, plant, residue) as f32,
+        remaining(supply, carry, plant, residue) as Depth,
     )
 }
 
-#[cfg(test)]
+control_tests! {
 mod tests {
     use super::*;
+    #[test]
+    fn canopy_restoration_never_overdraws_the_residue_supply() {
+        let rain = 0.0008_f32;
+        let carry = 0.000012439676;
+        for requested in [rain.next_down(), rain, rain.next_up(), rain + carry] {
+            let (canopy, residue, net) = allocate(rain, carry, carry, requested);
+            assert_eq!(canopy, carry);
+            assert_eq!(residue, requested.min(rain));
+            assert_eq!(net, rain - residue);
+        }
+    }
     #[test]
     fn p45_connected_melt_preserves_runon_when_local_melt_is_intercepted() {
         // Forest ROCHEK, OFE 12, year 100 day 96. The connected
@@ -96,5 +113,21 @@ mod tests {
         assert_eq!(plant, 0.01);
         assert_eq!(net, carry);
         assert_eq!(remaining(0.01, carry, plant, residue), f64::from(carry));
+    }
+}
+}
+
+pub(super) fn intercept(
+    supply: Depth,
+    irs_active: bool,
+    carry: Depth,
+    capacities: impl FnOnce() -> (f32, f32),
+) -> (Depth, Depth, Depth) {
+    if irs_active && supply > 0. {
+        let (plant, residue) = capacities();
+        allocate(supply, carry, plant.into(), residue.into())
+    } else {
+        // No IDAT stores. ROCHEK still sees local water and carry.
+        (0., 0., supply + carry)
     }
 }

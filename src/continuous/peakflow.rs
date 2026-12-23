@@ -87,7 +87,7 @@ pub(super) fn estimate(day: &Daily, length_m: f64, soil: &SoilOfe, active: bool)
             || day
                 .history
                 .as_ref()
-                .is_some_and(|h| h.steps.iter().any(|s| s.strips[CELLS - 1].out > 0.))
+                .is_some_and(|h| h.steps.iter().any(|s| s.strips.last().unwrap().out > 0.))
         {
             None
         } else {
@@ -98,9 +98,10 @@ pub(super) fn estimate(day: &Daily, length_m: f64, soil: &SoilOfe, active: bool)
         // Timed::solve splits at minute boundaries. Preserve local spill
         // before routing. Feeding the outlet back would route it twice.
         let mut depths = [0.; DAY_MIN];
-        for step in &history.steps {
+        for step in history.steps.iter() {
             let i = (step.start / MINUTE) as usize;
-            *depths.get_mut(i)? += step.strips.iter().map(|s| s.spill).sum::<f64>() / CELLS as f64;
+            *depths.get_mut(i)? +=
+                step.strips.iter().map(|s| s.spill).sum::<f64>() / step.strips.len() as f64;
         }
         depths
     } else {

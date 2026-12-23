@@ -43,6 +43,7 @@ fn establishes_ridge(height: f32, spacing: f32) -> bool {
     height >= 0.10 && spacing > 0.6 && spacing < 1.4
 }
 
+control_only! {
 pub(super) fn intensities(op: &OperationCroplandData, mfocod: usize) -> (f32, f32) {
     if mfocod == 1 {
         (op.mfo1 as f32, op.effect_line[2] as f32)
@@ -50,14 +51,18 @@ pub(super) fn intensities(op: &OperationCroplandData, mfocod: usize) -> (f32, f3
         (op.mfo2 as f32, op.effect_line[3] as f32)
     }
 }
+}
 
+control_only! {
 /// Flatten standing residue into the youngest cohort before burial.
 pub(super) fn flatten(standing: &mut f32, mfo: f32) -> f32 {
     let previous = *standing;
     *standing *= (-8.535 * mfo.powi(2)).exp();
     previous - *standing
 }
+}
 
+control_only! {
 /// Mix one residue cohort, conserving mass across ridge, rill and buried pools.
 pub(super) fn mix(
     ridge: &mut f32,
@@ -86,6 +91,7 @@ pub(super) fn mix(
     *buried += w * (*ridge - ridge_after) + (1. - w) * (*rill - rill_after);
     *ridge = ridge_after;
     *rill = rill_after;
+}
 }
 
 struct TilledLayer {
@@ -226,7 +232,7 @@ impl SoilState {
     }
 }
 
-#[cfg(test)]
+control_tests! {
 mod tests {
     use super::*;
 
@@ -480,4 +486,5 @@ P962 surface
             assert!((flat + sub + stand - (ridge + buried + standing)).abs() < 1e-6);
         }
     }
+}
 }

@@ -1,0 +1,16 @@
+--- a/src/continuous/erosion.rs
++++ b/src/continuous/erosion.rs
+@@ -402,6 +402,13 @@
+     } else {
+         compute_direct_wave1_continuity_quantum(&inputs, true)?
+     };
++    if !DISTRIBUTED && peak == 0. && result.exported_sediment_kg_m != 0. {
++        eprintln!("DRY length={} effective={} qin={} incoming={} export={} det={} dep={} width={} inputs={:?}", route_length, hydraulic_length as f64, inflow,incoming_load,result.exported_sediment_kg_m,result.total_detachment_kg,result.total_deposition_kg,plane.fwidth, inputs);
++        let mut full=inputs.clone();
++        full.efflen_m=route_length;
++        let replay=compute_direct_wave1_continuity_quantum(&full,true)?;
++        eprintln!("FULL export={} det={} dep={}",replay.exported_sediment_kg_m,replay.total_detachment_kg,replay.total_deposition_kg);
++    }
+     let friction = 1.11
+         + 4.5 * cover.rilcov.powf(1.5544)
+         + if cover.hmax_m > 0. {

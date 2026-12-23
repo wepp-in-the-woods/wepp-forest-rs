@@ -35,7 +35,7 @@ fn receiver() -> Physics {
             ratio: 1.,
             fractions: MASS.map(|m| m / 0.4),
         },
-        slopes: [0.1; CELLS],
+        slopes: vec![0.1; CELLS],
         sand: 0.4,
         spacing: 1.,
         width: 4.,
@@ -121,7 +121,7 @@ fn mr09_arrival_bookkeeping_and_deposition() {
     assert_eq!(total(MASS) / 10., 0.04);
     assert_eq!(total(MASS) / p.width, 0.10);
     let day = 24. * HOUR;
-    let mut link = State::default();
+    let mut link = State::new(CELLS);
     let due = link.receive(vec![crossing(day - 1., MASS), crossing(day, MASS)]);
     assert_eq!(due.len(), 1);
     assert_eq!(due[0].at_s, day - 1.);
@@ -178,7 +178,7 @@ fn mr09_arrival_bookkeeping_and_deposition() {
             let (b, _) = state
                 .advance(
                     &p,
-                    step,
+                    &step,
                     (2, 60),
                     (0.15, top),
                     arrivals,
@@ -248,7 +248,7 @@ fn mr09_reports_leave_two_mixtures_and_shower_unchanged() {
         let mut x = Exchange::default();
         let mut history = vec![];
         let mut index = 0;
-        for step in &water.history.steps {
+        for step in water.history.steps.iter() {
             let first = index;
             if index < incoming.len() && incoming[index].at_s == step.start {
                 p.accept(&incoming[index], &mut top).unwrap();
@@ -258,7 +258,7 @@ fn mr09_reports_leave_two_mixtures_and_shower_unchanged() {
                 .sediment
                 .advance(
                     &p,
-                    step,
+                    &step,
                     (2, 60),
                     (0.15, top),
                     &incoming[first..index],
@@ -307,7 +307,7 @@ fn check_furrow_midnight(spatial: bool) {
         let uninterrupted = Recession::default()
             .advance_to(366, 79200., event, day * 2.)
             .unwrap();
-        let mut reference = State::default();
+        let mut reference = State::new(CELLS);
         let mut split = EventState::new(1);
         let mut reference_exchange = Exchange::default();
         let mut prior = 0.;
@@ -412,10 +412,32 @@ fn check_furrow_midnight(spatial: bool) {
 }
 
 #[test]
+fn departure_starting_at_hour_boundary_stays_in_that_hour() {
+    let mut rows = [[0.; 6]; 144];
+    let start = 36_000.;
+    let dt = 0.1;
+    // Subtracting this boundary from the rounded end loses part of dt.
+    record_departure(&mut rows, start, start + dt, dt, 1., MASS);
+    assert_eq!(rows[59], [0.; 6]);
+    assert_eq!(rows[60][0], 1.);
+    assert_eq!(rows[60][1..], MASS);
+
+    // A genuine overlap, even one representable instant, must survive.
+    for at in [start.next_down(), start, start.next_up()] {
+        let mut rows = [[0.; 6]; 144];
+        let end = start + 1.;
+        let dt = end - at;
+        record_departure(&mut rows, at, end, dt, dt, [dt; 5]);
+        assert_eq!(rows[59], [(start - at).max(0.); 6]);
+        assert_eq!(rows[60], [end - at.max(start); 6]);
+    }
+}
+
+#[test]
 fn receiving_steps_use_only_departure_overlap() {
     let mut r = [[0.; 6]; 144];
-    record_departure(&mut r, 601., 2., 8., MASS);
-    record_departure(&mut r, 86400., 1800., 9., MASS);
+    record_departure(&mut r, 599., 601., 2., 8., MASS);
+    record_departure(&mut r, 84600., 86400., 1800., 9., MASS);
     for (i, row) in r.iter().enumerate() {
         let (v, portion) = match i {
             0 | 1 => (4., 0.5),
@@ -449,7 +471,7 @@ fn furrow_load_must_cross_the_downstream_grade() {
             duration: 60.,
             ..Default::default()
         };
-        let mut state = State::default();
+        let mut state = State::new(CELLS);
         let steps = Recession::default().advance(1, 0., event).unwrap();
         let mut x = Exchange::default();
         for s in steps {
@@ -463,4 +485,130 @@ fn furrow_load_must_cross_the_downstream_grade() {
     let flat_toe = export(false);
     let steep_toe = export(true);
     assert!(flat_toe < steep_toe, "flat {flat_toe}, steep {steep_toe}");
+}
+
+#[test]
+fn overlapping_sources_preserve_order_and_mass_by_class() {
+    let a = (1, 365);
+    let b = (1, 366);
+    let c = (2, 366);
+    let d = (3, 366);
+    let mut x = Load(vec![(a, [1.; 5]), (b, [2.; 5]), (c, [3.; 5])]);
+    x.mix(&Load(vec![
+        (a, [1.; 5]),
+        (c, [4.; 5]),
+        (d, [5.; 5]),
+        (b, [6.; 5]),
+    ]));
+    let expected = vec![(a, [2.; 5]), (b, [8.; 5]), (c, [7.; 5]), (d, [5.; 5])];
+    assert_eq!(x.0, expected);
+    let mut out = x.withdraw([0., 1., 0.25, 0.5, 0.75]);
+    assert_eq!(out.0[2], (c, [0., 7., 1.75, 3.5, 5.25]));
+    out.mix(&x.withdraw([1.; 5]));
+    assert_eq!(out.0, expected);
+    assert!(x.0.is_empty());
+}
+
+#[test]
+fn return_pulse_erodes_only_after_receiver_contact() {
+    let mut p = receiver();
+    p.kr = 0.02;
+    // Same clear water and dry receiver as MR09. No local rain or
+    // direct runoff. The return at hour close carries no sediment.
+    for (ks, volume) in [(0., 0.), (1., 0.4), (0., 0.4)] {
+        let packet = Arrival {
+            at_s: HOUR,
+            direct_m3: 0.,
+            return_m3: volume,
+        };
+        let day = Timed::solve(
+            Wave::default(),
+            Plane {
+                ks,
+                percolation: 0.,
+                suction: 0.,
+                depression: 0.,
+                length: 10.,
+                alpha: 1.,
+            },
+            2.,
+            0.,
+            &[],
+            0.,
+            p.area,
+            Arrival::default(),
+            if volume > 0. {
+                std::slice::from_ref(&packet)
+            } else {
+                &[]
+            },
+        )
+        .0;
+        let mut state = State::new(CELLS);
+        let mut exchange = Exchange::default();
+        let mut gross = [[0.; 2]; CELLS];
+        let mut budget = Budget::default();
+        let mut crossing = crossing(HOUR, [0.; 5]);
+        crossing.duration = HOUR;
+        crossing.load = Load::default();
+        for step in day.history.steps.iter() {
+            assert!(step.start >= HOUR);
+            let due = if step.start == HOUR {
+                std::slice::from_ref(&crossing)
+            } else {
+                &[]
+            };
+            let (b, _) = state
+                .advance(
+                    &p,
+                    &step,
+                    (2, 60),
+                    (0.15, 0.15),
+                    due,
+                    &mut exchange,
+                    &mut gross,
+                )
+                .unwrap();
+            budget.accumulate(&b);
+        }
+        assert_eq!(budget.interrill, [0.; 5]);
+        assert_eq!(budget.accepted, [0.; 5]);
+        let active = volume > 0. && ks == 0.;
+        assert_eq!(budget.shear > p.critical, active);
+        assert_eq!(total(budget.rill) > 0., active);
+        let (mobile, _, bed) = state.stocks();
+        for k in 0..5 {
+            let recovered = mobile[k] + bed[k] + exchange.exported.classes()[k];
+            assert!(
+                (budget.rill[k] - recovered).abs()
+                    <= (day.history.steps.len() * CELLS * 16) as f64
+                        * f64::EPSILON
+                        * budget.rill[k]
+            );
+        }
+        eprintln!(
+            "return_m3={volume} ks={ks} shear_pa={} rill_kg={} export_kg={} bed_kg={} mobile_kg={}",
+            budget.shear,
+            total(budget.rill),
+            total(budget.exported),
+            total(bed),
+            total(mobile)
+        );
+    }
+}
+
+#[test]
+fn slope_samples_preserve_breaks_on_short_and_refined_planes() {
+    use openwepp_input_contract::parsers::slope::SlopePoint;
+    for length in [1., 16.] {
+        let points = [(0., 0.), (0.25, 0.375), (1., 0.)].map(|(x, slpinp)| SlopePoint {
+            xinput: x * length,
+            slpinp,
+        });
+        assert_eq!(strip_slope(&points, 0, 1), 0.25);
+        assert_eq!(strip_slope(&points, 0, 2), 0.375);
+        assert_eq!(strip_slope(&points, 1, 2), 0.125);
+        assert_eq!(strip_slope(&points, 0, 4), 0.1875);
+        assert_eq!(strip_slope(&points, 3, 4), 0.0625);
+    }
 }

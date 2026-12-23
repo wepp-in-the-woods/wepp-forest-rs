@@ -228,9 +228,9 @@ fn furrow_pass_and_new_shower_use_the_receiving_hour() {
     let (rows, trace) = read(run("furrow", schedule, 1, "", &["--trace", "1", "151"]));
     // The complete winter history changes opening soil water. Integrate
     // the resulting production outlet interval on both sides of midnight.
-    assert!(trace.contains("end: 621.6328125"));
-    let tail = 0.006183883_f32 as f64;
-    let today = tail * (86400. - 84851.3984375) / (87021.6328125 - 84851.3984375);
+    assert!(trace.contains("end: 621.25,"));
+    let tail = 0.0061820997_f32 as f64;
+    let today = tail * (86400. - 84850.7421875) / (87021.25 - 84850.7421875);
     for (date, h, depth) in [(150, 23, today), (151, 0, tail - today)] {
         let row = &rows[date - 1];
         let e = events.iter().find(|e| e.julian_day == date as u16).unwrap();

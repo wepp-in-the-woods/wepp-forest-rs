@@ -1,0 +1,10 @@
+experiment,site,plots,plots_in_series,runs,unmatched_plots,samples
+small,Castlehead,74,74,147,0,2931
+small,Marking Corral,184,210,417,30,6403
+small,Onaqui,270,231,456,0,8731
+large,Castlehead,30,30,60,0,1045
+large,Marking Corral,48,47,90,0,1431
+large,Onaqui,68,67,130,0,2175
+rill,Castlehead,60,60,179,0,1084
+rill,Marking Corral,101,100,293,0,1880
+rill,Onaqui,129,129,381,0,2557

@@ -136,6 +136,7 @@ impl Diagnostic {
                 rows[1].time = dt as f32;
                 rows[1].excess = direct as f32;
                 let step = Quantum {
+                    tail: None,
                     runoff: run as f32,
                     duration: dt as f32,
                     peak: run as f32 / dt as f32,
@@ -144,7 +145,7 @@ impl Diagnostic {
                     length: plane.slplen as f32,
                 };
                 let mut boundary = None;
-                let (next, export) = solve(
+                let (next, export) = solve::<false>(
                     plane,
                     soil,
                     ini,

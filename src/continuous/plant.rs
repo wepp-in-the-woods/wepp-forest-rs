@@ -1,7 +1,7 @@
 //! Established perennial branch of Forest INIT1/INITGR/GROW, EVAPPM and SWU.
-use super::portable::{exp, pow};
+use super::portable::exp;
 use super::soil::Layer;
-use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Day;
+
 use openwepp_input_contract::parsers::management::{InitialCroplandData, PlantCroplandData};
 
 // GROW uses this rounded angle in the heat and temperature stress curves.
@@ -34,13 +34,6 @@ impl HarvestIndex {
             - potential * (1. - 1. / (1. + 0.01 * phase * (0.9 - water_stress))))
             .clamp(0., potential);
     }
-}
-
-/// Post-growth balance. ET and remaining canopy storage are in metres.
-pub(super) struct PlantWaterUse {
-    pub et: f32,
-    pub carry: f32,
-    pub stress: f32,
 }
 
 pub struct Plant {
@@ -108,161 +101,6 @@ impl Plant {
             (1. - (-crop.canopy_line[1] as f32 * self.mass).exp()) * crop.growth_line[7] as f32;
         self.lai = crop.terminal_line[1] as f32 * self.mass
             / (self.mass + 0.2756 * (-13.6 * self.mass).exp());
-    }
-    pub fn evaporation(
-        &self,
-        day: &Day,
-        elev: f32,
-        radpot_ly: f32,
-        kcb: f32,
-        rawp: f32,
-        resint: f32,
-        layers: &mut [Layer],
-    ) -> (f32, f32) {
-        let (hi, lo) = (day.tmax as f32, day.tmin as f32);
-        let t = (hi + lo) / 2.;
-        let saturation = |v: f32| exp(17.27 * v / (v + 237.3));
-        let vapor = |v: f32| 0.6108 * saturation(v);
-        let ed = vapor(day.tdpt as f32);
-        let ee = (vapor(hi) + vapor(lo)) / 2.;
-        let ra = day.rad as f32 / 23.9;
-        let rso = radpot_ly / 23.9;
-        let rbo =
-            (0.34 - 0.14 * ed.sqrt()) * 4.9e-9 * ((hi + 273.2).powi(4) + (lo + 273.2).powi(4)) / 2.
-                * (1.35 * ra / rso - 0.35);
-        let wind = day.vwind as f32 * 4.87 / (67.8f32 * 10. - 5.42).ln();
-        let dlt = 4098. / (t + 237.3).powi(2) * 0.6108 * saturation(t);
-        let gma = 0.000665 * (101.3 * pow(1. - 0.0065 * elev / 293., 5.26));
-        let eto = (0.408 * dlt * (ra * 0.77 - rbo) + gma * (900. / (t + 273.)) * (ee - ed) * wind)
-            / (dlt + gma * (1. + 0.34 * wind));
-        let adjust = (0.04 * (wind - 2.) - 0.004 * (ed / vapor(hi) * 100. - 45.))
-            * pow(self.height / 3., 0.3);
-        let kcbadj = if self.lai > 0. && self.root > 0. {
-            kcb + adjust
-        } else {
-            0.
-        };
-        let shade = exp(-0.45 * self.lai);
-        let etke = if kcbadj > 0. { kcbadj * shade } else { 1.2 };
-        let l = &layers[0];
-        // EVAPPM integrates the top 100 mm. Keep the thickness factors
-        // separate even when the first layer spans exactly this depth.
-        const EPDP: f32 = 0.1;
-        let tew = 1000. * (l.theta_fc - 0.3 * l.wp) * EPDP;
-        let rew = (57.856 * (l.theta_fc - l.wp) + 0.280) * EPDP / EPDP;
-        let wfevp = 1000. * (l.st * EPDP / l.dz + 0.7 * l.wp * EPDP);
-        let kr = if tew - wfevp <= rew {
-            1.
-        } else {
-            (wfevp / (tew - rew)).powi(2)
-        };
-        let mut taw = 0.;
-        let mut wf = 0.;
-        let mut top = 0.;
-        for l in layers.iter() {
-            let dz = (self.root - top).min(l.dz);
-            taw += 1000. * (l.theta_fc - l.wp) * dz;
-            if top + l.dz >= self.root {
-                // Complete the root-zone sum with a partial terminal layer.
-                wf += l.st * 1000. * dz / l.dz;
-                break;
-            }
-            wf += 1000. * l.st;
-            top += l.dz;
-        }
-        let raw = (rawp + 0.04 * (5. - kcbadj * eto)) * taw;
-        let deficit = taw - raw;
-        let ks = if deficit <= 0. || taw - wf <= raw {
-            1.
-        } else {
-            wf / deficit
-        };
-        let ep = eto * ks * (kcbadj * (1. - shade)) * 0.001;
-        let pot = eto * etke * 0.001;
-        let es = if pot > resint {
-            let ke = (etke * kr)
-                .min(exp(-0.5 * ((self.standing + self.residue) + 0.1)) * (1.2 + adjust));
-            ke * (pot - resint) / etke + resint
-        } else {
-            pot
-        };
-        let draw = (es - resint).min(layers[0].st);
-        layers[0].st -= draw;
-        (ep, draw + resint)
-    }
-    // Forest WATBAL and WATBAL_HOURLY after growth. SWU defines
-    // stress as uptake / root demand, or 1 when there is no demand.
-    pub(super) fn water_use(
-        &self,
-        layers: &mut [Layer],
-        ep: f32,
-        intercepted: f32,
-        crop_tolerance: f64,
-    ) -> PlantWaterUse {
-        if ep <= 0. || self.root <= 0. {
-            // WATBAL clears PINTLV before dispatch. Only a wet canopy
-            // enters the interception balance when SWU is bypassed.
-            let (et, carry) = if intercepted > 0. {
-                (ep.min(intercepted), (intercepted - ep).max(0.))
-            } else {
-                (0., 0.)
-            };
-            return PlantWaterUse {
-                et,
-                carry,
-                stress: 1.,
-            };
-        }
-
-        let carry = (intercepted - ep).max(0.);
-        let demand = (ep - intercepted).max(0.);
-        let (uptake, stress) = if demand > 0. {
-            let tolerance = if crop_tolerance <= 0. {
-                0.25
-            } else {
-                (crop_tolerance as f32).clamp(0.1, 0.4)
-            };
-            let actual = self.uptake(layers, demand, tolerance);
-            (actual, actual / demand)
-        } else {
-            (0., 1.)
-        };
-        PlantWaterUse {
-            et: uptake + intercepted - carry,
-            carry,
-            stress,
-        }
-    }
-
-    pub fn uptake(&self, layers: &mut [Layer], ep: f32, tolerance: f32) -> f32 {
-        if ep <= 0. {
-            return 0.;
-        }
-        let mut used = 0.;
-        let mut z = 0.;
-        for l in layers {
-            z += l.dz;
-            let target = (1. - exp(-3.065 * z.min(self.root) / self.root)) * ep / 0.953346;
-            // SWU scales the unmet demand before dividing by the stress threshold.
-            let limit = tolerance * l.ul;
-            let mut draw = target - used;
-            if l.st < limit {
-                draw = draw * l.st / limit;
-            }
-            draw = draw.min(l.st);
-            if draw < 1e-10 {
-                draw = 0.;
-            }
-            l.st -= draw;
-            if l.st < 1e-10 {
-                l.st = 0.;
-            }
-            used += draw;
-            if z >= self.root {
-                break;
-            }
-        }
-        used
     }
 }
 
@@ -1036,7 +874,8 @@ mod tests {
         ] {
             plant.root = root;
             column.layers[0].st = stock;
-            let water = plant.water_use(&mut column.layers, ep, canopy, 0.25);
+            let water =
+                crate::continuous::uptake::water_use(&plant, &mut column.layers, ep, canopy, 0.25);
             assert_eq!(water.stress, 1.);
             assert_eq!(water.carry, (canopy - ep).max(0.));
             assert_eq!(water.et + water.carry, canopy);
@@ -1052,7 +891,8 @@ mod tests {
         let mut column = uptake_column();
         let ep = 4.1961436e-14;
         let intercepted = 4.25020698e-6;
-        let water = plant.water_use(&mut column.layers, ep, intercepted, 0.25);
+        let water =
+            crate::continuous::uptake::water_use(&plant, &mut column.layers, ep, intercepted, 0.25);
         assert_eq!(water.et, ep);
         assert_eq!(water.carry, intercepted - ep);
         assert_eq!(water.stress, 1.);
@@ -1066,7 +906,13 @@ mod tests {
         plant.root = 0.5;
         let stock = 4.05588398e-5;
         column.layers[0].st = stock;
-        let water = plant.water_use(&mut column.layers, -8.47193733e-5, 0., 0.25);
+        let water = crate::continuous::uptake::water_use(
+            &plant,
+            &mut column.layers,
+            -8.47193733e-5,
+            0.,
+            0.25,
+        );
         assert_eq!(water.et, 0.);
         assert_eq!(water.carry, 0.);
         assert_eq!(water.stress, 1.);
@@ -1087,7 +933,7 @@ mod tests {
             (0., 0., 0.001, 0.),
         ] {
             top[0].st = stock;
-            let water = plant.water_use(top, 0.003, 0.001, 0.25);
+            let water = crate::continuous::uptake::water_use(&plant, top, 0.003, 0.001, 0.25);
             assert_eq!(water.stress, stress);
             assert_eq!(water.carry, 0.);
             assert_eq!(water.et, et);
@@ -1113,7 +959,7 @@ mod tests {
         }
         let mut plant = Plant::unplanted(0.);
         plant.root = 0.2867849;
-        let used = plant.uptake(layers, 0.0026131729, 0.25);
+        let used = crate::continuous::uptake::uptake(&plant, layers, 0.0026131729, 0.25);
         assert_eq!(used, 0.0026131733);
         assert_eq!(layers[0].st, 0.);
         assert_eq!(layers[1].st, 0.002855391);
@@ -1127,7 +973,10 @@ mod tests {
 
         // A sub-threshold request must not deplete the surface.
         layers[0].st = 0.02;
-        assert_eq!(plant.uptake(layers, 1e-11, 0.25), 0.);
+        assert_eq!(
+            crate::continuous::uptake::uptake(&plant, layers, 1e-11, 0.25),
+            0.
+        );
         assert_eq!(layers[0].st, 0.02);
     }
 

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>From a wet wave to a dry front · WEPP Forest</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f1;color:#152f36;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:32px 24px 48px}
+h1,h2,p{margin:0}h1{font-size:clamp(2rem,5vw,3.1rem);letter-spacing:-.045em;line-height:1.12;margin:10px 0}
+h2{font-size:1.35rem;letter-spacing:-.025em}p{max-width:79ch}
+.eyebrow{font-size:.77rem;font-weight:750;text-transform:uppercase;letter-spacing:.12em;color:#126355}
+header{margin-bottom:25px}section{padding:22px 25px;background:white;border:1px solid #d5dfd9;border-radius:14px;margin-top:16px}
+.controls{display:flex;flex-wrap:wrap;gap:12px 20px;margin:16px 0}
+label{display:grid;gap:4px;font-size:.8rem;font-weight:650;color:#3f5659}
+select{font:inherit;font-size:.95rem;color:#132f37;min-height:38px;border:1px solid #90a6a6;border-radius:6px;padding:6px 10px;background:#fff}
+:focus-visible{outline:3px solid #1753ab;outline-offset:2px}
+.wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:.92rem}
+td,th{text-align:right;padding:7px 10px;border-bottom:1px solid #e2e8e4}th:first-child{text-align:left}
+thead{color:#42585b;font-size:.82rem}tbody th{font-weight:650}
+.key{display:inline-block;width:12px;height:12px;margin-right:7px;background:var(--color)}
+svg{display:block;width:100%;min-width:630px}text{fill:#365257;font:13px system-ui,sans-serif}
+.small,footer{font-size:.88rem;color:#445c60;margin-top:10px}
+#detail{background:#eef5f3;border-radius:7px;padding:12px 16px;max-width:none;font-size:.93rem;font-variant-numeric:tabular-nums}
+#detail strong{color:#0e5f56}#stationbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0}
+#stationbar label{display:flex;gap:8px;align-items:center}
+#stationbar span{font-size:.87rem}#chart g[data-i]{cursor:pointer}#chart g[data-i]:hover rect:first-child{fill:#eff3ee}
+tr.selected{background:#eef5f3}footer{margin-top:18px}
+@media(max-width:650px){main{padding:21px 12px}section{padding:15px 12px}.controls{gap:10px}td,th{padding:7px}}
+</style>
+<main>
+<header>
+<div class="eyebrow">WEPP Forest &nbsp; / &nbsp; 1641 &nbsp; / &nbsp; 21 Dec 2026</div>
+<h1>From a wet wave to a dry front</h1>
+<p>The upwind formula predicts how a small wave spreads on wet ground. Applied to a dry front, it can miss where erosion starts. Compare the same 35.96 L release on six grids across a 4.57 m plane.</p>
+</header>
+<section aria-labelledby="dryTitle">
+<h2 id="dryTitle">Dry front · Where does shear exceed 5.6528 Pa?</h2>
+<div class="controls">
+<label>Release<select id="fixture"><option value="loaded">Short · 3.663 s</option><option value="quarter">Quarter · 7.327 s</option><option value="long">Long · 29.307 s</option></select></label>
+<label>Cells<select id="n"><option>20</option><option>40</option><option>80</option><option>160</option><option>320</option><option selected>640</option></select></label>
+<label>Courant number · both tests<select id="c"><option>0.375</option><option value="0.75">0.750</option></select></label>
+<label>Chart measure<select id="metric"><option>Exposure (m² s)</option><option>Potential (g)</option><option>Water before arrival (L)</option></select></label>
+</div>
+<div class="wrap"><table aria-label="Whole plane comparison and chart key"><thead><tr><th>Water treatment</th><th>Active sections</th><th>Exposure (m² s)</th><th>Potential (g)</th></tr></thead><tbody id="summary"></tbody></table></div>
+<div class="wrap"><svg viewBox="0 0 920 252" id="chart" role="img" aria-label="Selected measure over twenty equal sections, from inlet to outlet"></svg></div>
+<div id="stationbar"><label>Inspect section<select id="station"></select></label><span id="switch"></span></div>
+<p id="detail" aria-live="polite"></p>
+<p class="small">Each section covers 5% of the plane. Exposure counts wetted area × time above critical shear. Potential is unrestricted rill detachment before sediment supply or transport limits. Early water counts complete intervals ending by analytical arrival at each section outlet. The centered wet prediction is an offline estimate.</p>
+</section>
+<section aria-labelledby="wetTitle">
+<h2 id="wetTitle">Wet wave · How much survives?</h2>
+<div class="controls">
+<label>Experiment<select id="test"><option value="driven">Driven inlet</option><option value="0.15">Periodic · 0.150 transit</option><option value="0.375">Periodic · 0.375 transit</option><option value="0.75">Periodic · 0.750 transit</option></select></label>
+<label>Cycles per reach<select id="mode"><option>1</option><option>2</option><option selected>4</option></select></label>
+<label>Station<select id="wetstation"></select></label>
+</div>
+<div class="wrap"><table aria-label="Measured and predicted wet response by grid"><thead><tr><th>Cells</th><th>Gain</th><th>Upwind gain</th><th>Phase (°)</th><th>Upwind phase (°)</th></tr></thead><tbody id="waves"></tbody></table></div>
+<p id="note" class="small"></p>
+</section>
+<footer>Manual experiment · W06 71619520 · All measurements are embedded for offline use. Mesh selection remains open.</footer>
+</main>
+<script>
+const [dry,wet]=/*DATA*/;
+const el=id=>document.getElementById(id), val=id=>el(id).value;
+const colors=['#536a80','#b34e16','#007367'], names=['Analytical faces','Wet prediction','Upwind routing'];
+for(let i=1;i<=20;i++)for(const key of ['station','wetstation'])el(key).add(new Option(i+' · '+5*i+'%',i));
+el('station').value=8;el('wetstation').value=20;
+const fmt=(x,d=3)=>x===0?'0':Math.abs(x)<0.5*10**(-d)?x.toExponential(2):x.toFixed(d);
+function draw(){
+ const data=dry[[val('fixture'),val('n'),val('c')]], m=el('metric').selectedIndex, k=+val('station')-1;
+ const total=(i,j)=>data.reduce((a,row)=>a+row[j][i],0);
+ el('summary').innerHTML=names.map((name,i)=>`<tr><th scope="row"><span class="key" style="--color:${colors[i]}"></span>${name}</th><td>${data.filter(r=>r[0][i]>0).length} / 20</td><td>${fmt(total(i,0))}</td><td>${fmt(total(i,1))}</td></tr>`).join('');
+ const top=Math.max(...data.flatMap(r=>r[m]))||1;
+ let svg='<text x="62" y="21">'+val('metric')+'</text><text x="894" y="21" text-anchor="end">Inlet → Outlet</text>';
+ for(let i=0;i<=4;i++){
+  const y=210-42*i;
+  svg+=`<text x="54" y="${y+4}" text-anchor="end">${fmt(top*i/4,2)}</text><path d="M62 ${y}H902" stroke="#dce4e2"/>`;
+ }
+ const misses=[];
+ data.forEach((row,j)=>{
+  const x=62+42*j;
+  if((row[0][1]>0)!=(row[0][2]>0))misses.push(j+1);
+  svg+=`<g data-i="${j+1}"><rect x="${x}" y="34" width="42" height="204" fill="${j===k?'#dcefe8':'transparent'}"/>`;
+  row[m].forEach((v,i)=>{
+   const h=168*v/top;
+   svg+=`<rect x="${x+5+i*11}" y="${210-h}" width="9" height="${h}" fill="${colors[i]}"><title>${names[i]} · ${fmt(v,5)}</title></rect>`;
+  });
+  svg+=`<text x="${x+21}" y="230" text-anchor="middle">${j+1}</text></g>`;
+ });
+ el('chart').innerHTML=svg;
+ el('switch').textContent=misses.length?'Wet prediction and routing disagree on onset in '+(misses.length===1?'section ':'sections ')+misses.join(', ')+'.':'Wet prediction and routing agree on all section switches.';
+ el('detail').innerHTML='<strong>Section '+(k+1)+' · '+val('metric')+'</strong><br>'+names.map((name,i)=>name+' '+fmt(data[k][m][i],5)).join(' &nbsp; · &nbsp; ');
+ const w=wet[[val('test'),val('c'),val('mode'),val('wetstation')]];
+ el('waves').innerHTML=w.map(([n,...v])=>`<tr class="${n===+val('n')?'selected':''}"><th scope="row">${n}</th>${v.map(x=>'<td>'+fmt(x,7)+'</td>').join('')}</tr>`).join('');
+ el('note').textContent='Linear transport would retain unit gain and zero phase error. The paired disturbance has relative amplitude 1/4096. '+(val('test')==='driven'?'Positive phase means the inlet signal leads the continuum response downstream.':'One transit is the time to travel the plane at the base characteristic speed. Positive spatial phase means the wave lags the continuum.');
+}
+el('chart').addEventListener('click',event=>{const group=event.target.closest('[data-i]');if(group){el('station').value=group.dataset.i;draw();}});
+document.addEventListener('change',draw);draw();
+</script>
+</html>

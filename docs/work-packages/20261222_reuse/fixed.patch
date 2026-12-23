@@ -1,0 +1,132 @@
+--- a/src/continuous/erosion/timed.rs
++++ b/src/continuous/erosion/timed.rs
+@@ -229,6 +229,8 @@
+ }
+
+ struct Physics {
++    powers: [f64; 5],
++    friction: std::cell::OnceCell<(f64, f64)>,
+     particles: [ErosionParticleClass; 5],
+     cover: ErosionRillCoverInputs,
+     delivery: InterrillDelivery,
+@@ -278,6 +280,8 @@
+             })
+             .collect();
+         Ok(Self {
++            powers: particles.map(|p| p.spg.powf(-0.4)),
++            friction: Default::default(),
+             particles,
+             cover: ErosionRillCoverInputs {
+                 rilcov: s.rill_cover.into(),
+@@ -352,19 +356,27 @@
+         let mut wetted = 0.;
+         let mut inter = 0.;
+         if q > 0. {
+-            let h = erosion_rill_hydraulics(
++            let h = strip_hydraulics(
+                 q / self.width * self.spacing,
+                 &ErosionShearSlopes {
+                     cnslp: slope,
+                     slpend: slope,
+                 },
+-                &self.cover,
++                || {
++                    if let Some(&v) = self.friction.get() {
++                        return Ok(v);
++                    }
++                    let c = self.cover;
++                    let v = erosion_rill_friction(c.rilcov, c.canhgt_m, c.hmax_m, c.flivmx)?;
++                    let _ = self.friction.set(v);
++                    Ok(v)
++                },
+                 width,
+                 self.spacing,
+                 self.temporary && width == 0.,
+             )?;
+             tau = h.shrsol_pa;
+-            let (tc, mix) = erosion_yalin_with_class_shares(tau, &self.particles, self.sand)?;
++            let (tc, mix) = strip_yalin(tau, &self.particles, self.sand, |i| self.powers[i])?;
+             let fraction = h.width_m / self.spacing;
+             wetted = area * fraction;
+             let rate = tc * self.width * fraction;
+--- a/third_party/openwepp/erosion/erosion_operands.rs
++++ b/third_party/openwepp/erosion/erosion_operands.rs
+@@ -514,6 +514,15 @@
+     classes: &[ErosionParticleClass; EROSION_PARTICLE_CLASS_COUNT],
+     sand: f64,
+ ) -> Result<(f64, [f64; EROSION_PARTICLE_CLASS_COUNT]), DirectRuntimeError> {
++    strip_yalin(effsh, classes, sand, |i| classes[i].spg.powf(-0.4))
++}
++
++pub(super) fn strip_yalin(
++    effsh: f64,
++    classes: &[ErosionParticleClass; EROSION_PARTICLE_CLASS_COUNT],
++    sand: f64,
++    power: impl Fn(usize) -> f64,
++) -> Result<(f64, [f64; EROSION_PARTICLE_CLASS_COUNT]), DirectRuntimeError> {
+     if effsh.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+         return Err(DirectRuntimeError::DirectDomainViolation {
+             field: "erosion.yalin.effsh",
+@@ -529,7 +538,7 @@
+         let delta = vstar * vstar / ((class.spg - 1.0) * ACCGAV * class.dia_m * ycrit) - 1.0;
+         if delta > 0.0 {
+             deltas[index] = delta;
+-            p[index] = crate::yalin::transport_term(delta, class.spg, ycrit);
++            p[index] = crate::yalin::with_power(delta, power(index), ycrit);
+             t += delta;
+         }
+     }
+@@ -652,7 +661,7 @@
+     Ok(shear_pa.max(1.0e-6))
+ }
+
+-fn erosion_rill_friction(
++pub(super) fn erosion_rill_friction(
+     rilcov: f64,
+     canhgt: f64,
+     hmax: f64,
+@@ -786,6 +795,19 @@
+     rspace_m: f64,
+     temporary: bool,
+ ) -> Result<ErosionRillHydraulics, DirectRuntimeError> {
++    strip_hydraulics(qshear_m2_s, slopes, || {
++        erosion_rill_friction(cover.rilcov, cover.canhgt_m, cover.hmax_m, cover.flivmx)
++    }, width_seed_m, rspace_m, temporary)
++}
++
++pub(super) fn strip_hydraulics(
++    qshear_m2_s: f64,
++    slopes: &ErosionShearSlopes,
++    friction: impl FnOnce() -> Result<(f64, f64), DirectRuntimeError>,
++    width_seed_m: f64,
++    rspace_m: f64,
++    temporary: bool,
++) -> Result<ErosionRillHydraulics, DirectRuntimeError> {
+     validate_finite("erosion.rill.qshear", qshear_m2_s)?;
+     validate_finite("erosion.rill.width_seed", width_seed_m)?;
+     validate_finite("erosion.rill.cnslp", slopes.cnslp)?;
+@@ -800,8 +822,7 @@
+             field: "erosion.rill.rspace",
+         });
+     }
+-    let (frcsol, frctrl) =
+-        erosion_rill_friction(cover.rilcov, cover.canhgt_m, cover.hmax_m, cover.flivmx)?;
++    let (frcsol, frctrl) = friction()?;
+     // Grow the rill width at the shear discharge (`shears.for` rwflag=1),
+     // then evaluate both shears on the grown width.
+     let (shrsol_raw, width_m) = erosion_shears(
+--- a/src/yalin.rs
++++ b/src/yalin.rs
+@@ -36,6 +36,11 @@
+ /// Dimensionless transport contribution for positive excess shear.
+ #[inline]
+ pub fn transport_term(delta: f64, spg: f64, ycrit: f64) -> f64 {
+-    let sigma = delta * 2.45 * spg.powf(-0.4) * ycrit.sqrt();
++    with_power(delta, spg.powf(-0.4), ycrit)
++}
++
++#[inline]
++pub fn with_power(delta: f64, power: f64, ycrit: f64) -> f64 {
++    let sigma = delta * 2.45 * power * ycrit.sqrt();
+     0.635 * delta * crate::yalin_factor(sigma)
+ }

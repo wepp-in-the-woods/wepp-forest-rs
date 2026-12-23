@@ -3,9 +3,6 @@ const WS10_ZERO_THRESHOLD: f64 = 1.0e-12;
 const WS18_AGRAV: f64 = 32.2;
 pub(super) const WS18_MSDH2O: f64 = 1.94;
 const WS18_KNVIS: f64 = 1.05e-05;
-const WS18_YALCON: f64 = 0.635;
-const WS18_SHIELD_REYNOLDS: [f64; 8] = [1.0, 2.0, 4.0, 8.0, 12.0, 100.0, 400.0, 1000.0];
-const WS18_SHIELD_VALUES: [f64; 8] = [0.0772, 0.0579, 0.04, 0.035, 0.034, 0.045, 0.055, 0.057];
 // Hydraulic coefficients depend on applied shear and the particle properties.
 // Both R3 substeps use these same coefficients with different sediment loads.
 #[derive(Clone, Copy)]
@@ -22,40 +19,6 @@ struct Ws18TrncapState<const N: usize> {
     dltrat: [f64; N],
     ws: [f64; N],
     qs_local: [f64; N],
-}
-fn ws18_shield_parameter(reyn: f64) -> f64 {
-    if reyn <= WS10_ZERO_THRESHOLD {
-        return WS18_SHIELD_VALUES[0];
-    }
-
-    let reynolds = reyn.ln();
-    if reyn < WS18_SHIELD_REYNOLDS[0] {
-        let i = 1;
-        let slope = (WS18_SHIELD_VALUES[i].ln() - WS18_SHIELD_VALUES[i - 1].ln())
-            / (WS18_SHIELD_REYNOLDS[i].ln() - WS18_SHIELD_REYNOLDS[i - 1].ln());
-        let ycr = WS18_SHIELD_VALUES[0].ln() - (slope * (WS18_SHIELD_REYNOLDS[0].ln() - reynolds));
-        return ycr.exp();
-    }
-
-    if reyn > WS18_SHIELD_REYNOLDS[WS18_SHIELD_REYNOLDS.len() - 1] {
-        let i = WS18_SHIELD_REYNOLDS.len() - 1;
-        let slope = (WS18_SHIELD_VALUES[i].ln() - WS18_SHIELD_VALUES[i - 1].ln())
-            / (WS18_SHIELD_REYNOLDS[i].ln() - WS18_SHIELD_REYNOLDS[i - 1].ln());
-        let ycr = WS18_SHIELD_VALUES[i] + (slope * (reynolds - WS18_SHIELD_REYNOLDS[i].ln()));
-        return ycr.exp();
-    }
-
-    for i in 1..WS18_SHIELD_REYNOLDS.len() {
-        if reyn >= WS18_SHIELD_REYNOLDS[i - 1] && reyn <= WS18_SHIELD_REYNOLDS[i] {
-            let slope = (WS18_SHIELD_VALUES[i].ln() - WS18_SHIELD_VALUES[i - 1].ln())
-                / (WS18_SHIELD_REYNOLDS[i].ln() - WS18_SHIELD_REYNOLDS[i - 1].ln());
-            let ycr = WS18_SHIELD_VALUES[i - 1].ln()
-                + (slope * (reynolds - WS18_SHIELD_REYNOLDS[i - 1].ln()));
-            return ycr.exp();
-        }
-    }
-
-    WS18_SHIELD_VALUES[WS18_SHIELD_VALUES.len() - 1]
 }
 
 pub(super) fn ws18_trncap<const N: usize>(
@@ -111,15 +74,18 @@ impl<const N: usize> TransportCapacity<N> {
         let mut t = 0.0_f64;
         for k in 0..class_count {
             let reyn = vstar * crdia_ft[k] / WS18_KNVIS;
-            let ycrit = ws18_shield_parameter(reyn.max(1.0e-12));
+            let ycrit = if reyn > WS10_ZERO_THRESHOLD {
+                wepp_forest_rs::yalin::shield(reyn)
+            } else {
+                wepp_forest_rs::yalin::FIRST_SHIELD
+            };
             let mut delta_k =
                 (vstar * vstar / ((crspg[k] - 1.0) * WS18_AGRAV * crdia_ft[k] * ycrit)) - 1.0;
             if delta_k <= 0.0 || !delta_k.is_finite() {
                 delta_k = 0.0;
                 p[k] = 0.0;
             } else {
-                let sigma = delta_k * 2.45 * crspg[k].powf(-0.4) * ycrit.sqrt();
-                p[k] = WS18_YALCON * delta_k * wepp_forest_rs::yalin_factor(sigma);
+                p[k] = wepp_forest_rs::yalin::transport_term(delta_k, crspg[k], ycrit);
             }
             delta[k] = delta_k;
             t += delta_k;

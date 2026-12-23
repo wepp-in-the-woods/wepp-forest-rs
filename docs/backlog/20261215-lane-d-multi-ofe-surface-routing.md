@@ -2,6 +2,11 @@
 
 **State** `concept` · Deferred 2026-12-15. Current Forest routing remains the default.
 
+**21 December update** — [Stage 1](../work-packages/20261221_distributed_hydrology/package.md)
+extends the Rust timed wave with Forest friction and runon reinfiltration.
+The proposed full Lane D resistance and surface-only runon comparison
+below remains deferred.
+
 ## Question
 
 Does keeping upstream runoff on the surface improve predictions at a gauged

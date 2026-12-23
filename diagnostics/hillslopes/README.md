@@ -1,10 +1,11 @@
 # Hillslope diagnostic archive
 
-[Inventory](inventory.csv) lists 1,674 run controls. Use the `run` path as
+[Inventory](inventory.csv) lists 1,678 run controls. Use the `run` path as
 the identifier. A number such as P1 is local to a project or experiment.
 `sets` records overlapping uses. The archive includes deliberate rejection
 probes and hillslopes whose Forest passes supplied watershed comparisons.
 A listing implies neither successful execution nor agreement.
+Append new entries to preserve the row numbers used in historical studies.
 
 [Two malformed decks must fail in both models](../../docs/work-packages/20261213_hillslope_support/package.md#expected-input-failures).
 Keep the duplicate P26 slope position and the P5 NaN dew points intact.
@@ -30,6 +31,8 @@ this archive. Only the hourly model advances overnight.
 
 From the repository root, verify the archive and stage a copy. Native WEPP
 can write files in its working directory. Keep the archive read-only.
+The [Blackwood MOFE cases](../../docs/work-packages/20261222_s7_wave1/blackwood.md)
+already have Rust TOML controls. Stage these directly and skip conversion.
 
 ```sh
 python3 tools/stage_hillslope.py
@@ -72,7 +75,7 @@ Numbered work packages refer to this repository or the named upstream
 repository. Paths such as `/wc1` identify the original collection site.
 All inputs needed for staging are here.
 
-* **cloud** contains 1,456 hillslopes from 32 WEPPcloud projects. The 23
+* **cloud** contains 1,460 hillslopes from 33 WEPPcloud projects. The 23
   local cases match the manifests in `tools/replay_local.py`. The lost
   incorporate-cerebrum P1 was recovered from the earlier arcane-p1 Forest
   replay copy. Fractious, Subtle and Palouse supplied 185 paired passes.
@@ -80,7 +83,10 @@ All inputs needed for staging are here.
   [Networks](networks.csv) identifies the full project inputs and replay
   drivers. Preserve their staging steps for output names and channel edits.
   WB34 supplied three pond cases. Two format probes exercise single-input
-  and RAP projects.
+  and RAP projects. Graceful-ratification supplied four 46-year
+  MOFE histories for the distributed sediment checks. The [H352 case](../../docs/work-packages/20261222_s7_wave1/blackwood11.md)
+  from the 11-OFE build has its own `mofe11` directory because the shared
+  PMET inputs changed.
 * **hangman** preserves the December hybrid P181 trace. The 19-OFE
   reconstruction uses mdobre-undimmed-cellulite terrain, soil and weather
   with agricultural management from P1308, P1419 and P1513.

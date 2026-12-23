@@ -1,0 +1,27 @@
+--- a/src/continuous/wave.rs
++++ b/src/continuous/wave.rs
+@@ -294,6 +294,10 @@
+                 *space += plane.percolation * step;
+                 // Water arriving across a strip boundary sustains a
+                 // wetting episode even when local rain has stopped.
++                let mut check = *cell;
++                let expected = check.step(
++                    plane, step, rain * (step / dt), dry && incoming == 0., *space,
++                );
+                 let f = cell.step_with(
+                     plane,
+                     step,
+@@ -312,6 +316,13 @@
+                         depth
+                     },
+                 );
++                assert_eq!(cell.ponded, check.ponded);
++                assert_eq!(
++                    [cell.front_m, cell.retained_m, cell.mobile_m, f.entry, f.excess,
++                     f.reinfiltration, f.capture].map(f64::to_bits),
++                    [check.front_m, check.retained_m, check.mobile_m, expected.entry, expected.excess,
++                     expected.reinfiltration, expected.capture].map(f64::to_bits)
++                );
+                 if self.track_runon {
+                     let share = |taken: f64, supply: f64| {
+                         if supply > 0. {

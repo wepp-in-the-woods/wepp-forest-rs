@@ -601,10 +601,7 @@ pub(super) struct Profile {
 }
 
 impl Profile {
-    pub(super) fn new(
-        layers: &[super::soil::Layer],
-        frost: Option<&super::frost::PassFrost>,
-    ) -> Self {
+    pub(super) fn new(layers: &[super::soil::Layer], frost: Option<&super::PassFrost>) -> Self {
         let top = &layers[0];
         let mut liquid = 0.;
         let mut frozen = 0.;

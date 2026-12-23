@@ -52,7 +52,7 @@ pub(super) struct Annual {
     daily_cover_loss: f32,
     pub water_stress: f32,
     pub nutrient_limit: Option<f32>,
-    pub carry: f32,
+    pub carry: f64,
 }
 
 impl Annual {

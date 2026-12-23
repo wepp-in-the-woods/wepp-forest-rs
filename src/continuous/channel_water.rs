@@ -799,7 +799,8 @@ impl Water {
                 .percolate(fin)
                 .map_err(|e| format!("{} day {j} channel hour {h}: {e}", d.year))?;
             if h == 24 {
-                (ep, es) = self.plant.evaporation(
+                (ep, es) = super::uptake::evaporation(
+                    &self.plant,
                     d,
                     self.elev,
                     radpot_ly,

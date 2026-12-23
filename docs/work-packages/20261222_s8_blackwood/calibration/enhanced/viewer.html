@@ -1,0 +1,79 @@
+<main>
+<h1>Does dynamic surface resistance spread the flood?</h1>
+<p>Blackwood Creek · 601 hillslopes · 315 channels · Matched forcing · 600-second MC4 · n = 0.040</p>
+<section>
+<div class="row"><h2>Outlet discharge · m³/s</h2>
+<label>Flood <select id="event"><option value="jan97">January 1997</option><option value="dec05">December 2005</option><option value="apr18">April 2018</option></select></label>
+<label>Roughness concentration <select id="cover"><option>10%</option><option selected>20%</option><option>60%</option></select></label>
+<label><input type="checkbox" id="zoom" checked> Center three days</label></div>
+<p>Each seven-day experiment starts from the same S7 history as its control. Only the wave resistance and corresponding time-step calculation change. The shaded area marks the central day. Disabled options have an incomplete hillslope run and no simulated outlet.</p>
+<div class="key"><span>━ USGS samples</span><span class="rust">━ S7 control</span><span class="native">┅ Dynamic resistance</span></div>
+<div class="read" id="read" aria-live="polite"></div>
+<svg id="outlet" role="img" tabindex="0" aria-label="Outlet discharge. Arrow keys inspect ten-minute values." style="height:270px"></svg>
+<div class="row"><h2>Hillslope inputs to the channel network · m³/s</h2></div>
+<svg id="supply" role="img" tabindex="0" aria-label="Hillslope inflow before routing. Arrow keys inspect interval means." style="height:194px"></svg>
+<small>Shared vertical scale. Upper curves connect outlet endpoints. Dots show USGS observations in UTC−8. Lines join samples up to 15 minutes apart. Lower curves show ten-minute means including surface, lateral, tile and baseflow before channel exchanges. Hours refer to generated storm times in the simulation.</small>
+</section>
+<section>
+<h2>Seven-day results</h2>
+<p>Peak and duration use the full week, even when zoomed. Duration divides weekly volume by the peak rate. RMS error compares modeled discharge with available quarter-hour readings. Cost compares summed elapsed hillslope times for the event forks, excluding the common history and channel replay.</p>
+<div class="scroll"><table><thead><tr><th>Run</th><th>Peak · m³/s</th><th>Peak time</th><th>Duration · h</th><th>Volume · Mm³</th><th>Bias</th><th>RMS error · m³/s</th><th>Cost</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+<section>
+<h2>What the experiment changes</h2>
+<p>The reference uses Forest’s equivalent friction. The experimental branches recompute skin, form, wave and vegetation resistance using the pinned openWEPP kernels. Slope, LAI and canopy height come from the model. A common 60 mm element height, skin coefficient 500 and unit drag coefficients follow the paper’s examples. The three concentrations describe the fraction occupied by roughness elements. They have no site calibration.</p>
+<small>+20% precipitation, −1.5 °C phase threshold, Kcb 0.95. Each restart uses the full pre-event history from 1980. The channel replay retains requested water exchanges. Results cover only these seven-day windows. They cannot establish full-period NSE, KGE or sediment response under dynamic resistance.</small>
+</section>
+</main>
+<script>
+const data=/*DATA*/, $=id=>document.getElementById(id);
+/*AXES*/
+function draw(){
+ const ev=data[$("event").value], control=ev.trials[0];
+ for(const option of $("cover").options)option.disabled=!ev.trials.some(v=>v.mode===parseInt(option.value));
+ if($("cover").selectedOptions[0].disabled)$("cover").value=ev.trials[1].mode+"%";
+ const k=ev.trials.findIndex(v=>v.mode===parseInt($("cover").value)),current=ev.trials[k];
+ const b=$("zoom").checked?288:0,e=1008-b,n=e-b+1;
+ const top=1.06*Math.max(...ev.trials.map(t=>Math.max(...t.q,...t.supply)),...ev.obs.map(pair=>pair[1]));
+ const labels=ev.dates.map((d,i)=>[i*144+72-b,d.slice(5)]).filter(p=>p[0]>0&&p[0]<n);
+ const ticks=[0,1,2,3,4].map(i=>top*i/4);
+ function stamp(i){
+   if(i===1008)return ev.dates[6].slice(5)+" 24:00";
+   const min=Math.round(i*10)%1440;
+   return ev.dates[Math.floor(i/144)].slice(5)+" "+String(Math.floor(min/60)).padStart(2,"0")+":"+String(min%60).padStart(2,"0");
+ }
+ for(const id of ["outlet","supply"]){
+   const p=axes(id,n,top,labels,ticks);
+   p.rect(p.x(432-b),p.x(576-b),0,top,"#eaf4f2");p.grid();
+   for(const [trial,colour,style] of [[control,"#00745d","none"],[current,"#3e54a9","6 3"]]){
+     if(id==="outlet")p.trace(trial.q.slice(b,e+1),colour,style);
+     else{
+       const q=trial.supply.slice(b,e);
+       for(let j=0;j<q.length;j++){
+         p.line(p.x(j),p.y(q[j]),p.x(j+1),p.y(q[j]),colour);
+         if(j)p.line(p.x(j),p.y(q[j-1]),p.x(j),p.y(q[j]),colour);
+       }
+     }
+   }
+   if(id==="outlet")ev.obs.forEach(([i,q],j)=>{
+     if(i<b||i>e)return;
+     if(j&&i-ev.obs[j-1][0]<=1.5&&ev.obs[j-1][0]>=b)p.line(p.x(ev.obs[j-1][0]-b),p.y(ev.obs[j-1][1]),p.x(i-b),p.y(q),"#172f39");
+     p.dot(i-b,q,"#172f39",1.9);
+   });
+   p.finish(j=>{
+     const i=b+j,other=$(id==="outlet"?"supplyCursor":"outletCursor"),x=j<0?-10:p.x(j);
+     if(other){other.setAttribute("x1",x);other.setAttribute("x2",x)}
+     const pair=ev.obs.find(v=>v[0]===i);
+     const texts=[control,current].map(t=>"out "+t.q[i]?.toFixed(2)+" · in "+(i>0?t.supply[i-1].toFixed(2):"—"));
+     $("read").textContent=j<0?"Move across either chart or use the arrow keys.":stamp(i)+"   USGS "+(pair?pair[1].toFixed(2):"—")+"   S7 "+texts[0]+"   Dynamic "+texts[1];
+   });
+ }
+ function tr(values,active){return '<tr'+(active?' style="background:#e2f5ef;font-weight:650"':'')+'>'+values.map(v=>'<td>'+v+'</td>').join("")+'</tr>'}
+ $("rows").innerHTML=tr(["USGS",control.obs_peak.toFixed(2),stamp(control.observed_index),(ev.volume/3600/control.obs_peak).toFixed(2),(ev.volume/1e6).toFixed(3),"—","—","—"])+ev.trials.map((v,i)=>tr([i?"Dynamic · "+v.mode+"%":"S7",v.max_7d_m3_s.toFixed(2),stamp(v.peak_index),v.week_equivalent_h.toFixed(2),(v.volume_m3/1e6).toFixed(3),v.volume_bias.toFixed(1)+"%",v.rmse.toFixed(2),v.relative_cost.toFixed(1)+"×"],k===i)).join("");
+}
+for(const id of ["event","cover","zoom"])$(id).onchange=draw;
+window.onresize=draw;
+draw();
+</script>
+</body>
+</html>

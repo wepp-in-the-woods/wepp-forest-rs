@@ -22,8 +22,17 @@ use openwepp_input_contract::parsers::{
 };
 pub(crate) use operands::ErosionParticleClass;
 use operands::*;
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq)]
+struct Composition {
+    soil: [f64; 5],
+    interrill: [f64; 5],
+    theta: f64,
+    regions: Vec<DepositRegion>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct Boundary {
+    composition: Option<Composition>,
     pub intensity_m_s: f64,
     pub enrichment: f64,
     pub interrill_kg_m2: f64,
@@ -84,14 +93,14 @@ fn validate_nonnegative_direct_m(
     }
 }
 pub(super) fn daily_frost(
-    frost: Option<&mut super::frost::Frost>,
+    frost: Option<(f32, f32, f32, u32)>,
     top: &super::soil::Layer,
     carry: &mut ErosionIfrostCarry,
 ) -> Result<ErosionFrostRegime, DirectRuntimeError> {
     let Some(frost) = frost else {
         return Ok(ErosionFrostRegime::Unfrozen);
     };
-    let (depth, thaw, frozen_thickness, cycles) = frost.entering_soil_frost();
+    let (depth, thaw, frozen_thickness, cycles) = frost;
     let unfrozen = (top.dz - frozen_thickness) / top.dz;
     let available = if unfrozen > 0.01 {
         top.st / unfrozen
@@ -162,7 +171,7 @@ pub fn route(
     top_width: &mut f64,
     boundary: &mut Option<Boundary>,
 ) -> Result<(f32, f64), DirectRuntimeError> {
-    solve(
+    solve::<false>(
         plane,
         soil,
         ini,
@@ -172,6 +181,7 @@ pub fn route(
         top_width,
         boundary,
         Quantum {
+            tail: None,
             runoff: day.equivalent_runoff,
             duration: day.duration,
             peak: day.q / day.duration,
@@ -183,6 +193,8 @@ pub fn route(
 }
 
 struct Quantum<'a> {
+    // Preserve positive recession when the f32 rate becomes subnormal.
+    tail: Option<f64>,
     runoff: f32,
     duration: f32,
     peak: f32,
@@ -191,8 +203,19 @@ struct Quantum<'a> {
     length: f32,
 }
 
+// At a dry toe XINFLO locates the flow end at efflen / slplen.
+// A full reach must use the same length twice. HourlyChain can also
+// select a shorter, partially wetted reach, which must stay shorter.
+fn continuity_length(hydraulic: f32, route: f64, peak: f64, inflow: f64) -> f64 {
+    if peak == 0. && inflow > 0. && hydraulic == route as f32 {
+        route
+    } else {
+        hydraulic.into()
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
-fn solve(
+fn solve<const DISTRIBUTED: bool>(
     plane: &SlopeOfe,
     soil: &SoilOfe,
     ini: &InitialCroplandData,
@@ -205,7 +228,11 @@ fn solve(
 ) -> Result<(f32, f64), DirectRuntimeError> {
     let surface = &day.surface;
     let top = &day.top;
-    let (runoff, peak, melt) = (step.runoff, step.peak, day.melt);
+    let melt = day.melt;
+    let (runoff, peak) = match step.tail {
+        Some(d) => (d, d / f64::from(step.duration)),
+        None => (f64::from(step.runoff), f64::from(step.peak)),
+    };
     let width = f64::from(step.width);
     if runoff <= 0. && inflow <= 0. {
         *boundary = None;
@@ -250,7 +277,11 @@ fn solve(
         hmax_m: surface.max_height_m.into(),
         flivmx: surface.max_live_friction.into(),
     };
-    let discharge = f64::from(peak * hydraulic_length);
+    let discharge = if step.tail.is_some() {
+        peak * f64::from(hydraulic_length)
+    } else {
+        f64::from(step.peak * hydraulic_length)
+    };
     let hydraulics = erosion_rill_hydraulics(
         if discharge > 0. { discharge } else { inflow } * spacing,
         &slopes,
@@ -285,7 +316,7 @@ fn solve(
         soil.ki,
         adj.kiadjf,
         intensity.effint_m_s * f64::from(day.nozzle_energy),
-        runoff.into(),
+        runoff,
         intensity.effdrr_s,
         delivery.ratio,
         spacing,
@@ -325,55 +356,57 @@ fn solve(
         } else {
             None
         };
-    let result = compute_direct_wave1_continuity_quantum(
-        &DirectWave1ContinuityInputs {
-            enabled: true,
-            enrichment: Some(Box::new(Wave1EnrichmentInputs {
-                classes,
-                fidel: delivery.fractions,
-                tcf1: erosion_yalin_with_class_shares(
-                    0.5 * (hydraulics.shrend_pa + hydraulics.shrsol_pa),
-                    &classes,
-                    sand,
-                )?
-                .1,
-                ssasol: erosion_surface_soil_ssa(sand, silt, clay, orgmat)?,
-                inflow_fractions: boundary.as_ref().map(|b| b.fractions),
-            })),
-            segments,
-            inter_ofe,
-            peakro_m_s: peak.into(),
-            runoff_depth_m: runoff.into(),
-            qin_m2_s: inflow,
-            efflen_m: hydraulic_length.into(),
-            slplen_m: route_length,
-            cntlen_m: route_length,
-            rspace_m: spacing,
-            width_m: width,
-            field_width_m: plane.fwidth * strip_scale,
-            effdrn_s: duration,
-            effdrr_s: if intensity.effdrr_s > 0. {
-                intensity.effdrr_s
-            } else {
-                duration
-            },
-            kr_s_m: soil.kr,
-            kradjf: adj.kradjf,
-            shcrit_pa: soil.shcrit,
-            tcadjf: adj.tcadjf,
-            detinr_kg_s_m2: detachment,
-            shrsol_pa: hydraulics.shrsol_pa,
-            tcend_kg_s_m: transport.tcend_kg_s_m,
-            ktrato: transport.ktrato,
-            veleff_m_s: erosion_falvel(gravity, diameter),
-            beta: if melt { 1. } else { 0.5 },
-            strldn: incoming_load * spacing / (duration * width * transport.tcend_kg_s_m),
-            surface_frozen: day.surface_frozen,
-            theta_suppressed: melt,
-            ..DirectWave1ContinuityInputs::zero()
+    let inputs = DirectWave1ContinuityInputs {
+        enabled: true,
+        enrichment: Some(Box::new(Wave1EnrichmentInputs {
+            classes,
+            fidel: delivery.fractions,
+            tcf1: erosion_yalin_with_class_shares(
+                0.5 * (hydraulics.shrend_pa + hydraulics.shrsol_pa),
+                &classes,
+                sand,
+            )?
+            .1,
+            ssasol: erosion_surface_soil_ssa(sand, silt, clay, orgmat)?,
+            inflow_fractions: boundary.as_ref().map(|b| b.fractions),
+        })),
+        segments,
+        inter_ofe,
+        peakro_m_s: peak,
+        runoff_depth_m: runoff,
+        qin_m2_s: inflow,
+        efflen_m: continuity_length(hydraulic_length, route_length, peak, inflow),
+        slplen_m: route_length,
+        cntlen_m: route_length,
+        rspace_m: spacing,
+        width_m: width,
+        field_width_m: plane.fwidth * strip_scale,
+        effdrn_s: duration,
+        effdrr_s: if intensity.effdrr_s > 0. {
+            intensity.effdrr_s
+        } else {
+            duration
         },
-        true,
-    )?;
+        kr_s_m: soil.kr,
+        kradjf: adj.kradjf,
+        shcrit_pa: soil.shcrit,
+        tcadjf: adj.tcadjf,
+        detinr_kg_s_m2: detachment,
+        shrsol_pa: hydraulics.shrsol_pa,
+        tcend_kg_s_m: transport.tcend_kg_s_m,
+        ktrato: transport.ktrato,
+        veleff_m_s: erosion_falvel(gravity, diameter),
+        beta: if melt { 1. } else { 0.5 },
+        strldn: incoming_load * spacing / (duration * width * transport.tcend_kg_s_m),
+        surface_frozen: day.surface_frozen,
+        theta_suppressed: melt,
+        ..DirectWave1ContinuityInputs::zero()
+    };
+    let result = if DISTRIBUTED {
+        distributed_quantum(&inputs)?
+    } else {
+        compute_direct_wave1_continuity_quantum(&inputs, true)?
+    };
     let friction = 1.11
         + 4.5 * cover.rilcov.powf(1.5544)
         + if cover.hmax_m > 0. {
@@ -382,6 +415,12 @@ fn solve(
             0.
         };
     *boundary = Some(Boundary {
+        composition: DISTRIBUTED.then(|| Composition {
+            soil: classes.map(|p| p.frac),
+            interrill: delivery.fractions,
+            theta: result.theta,
+            regions: result.regions,
+        }),
         intensity_m_s: intensity.effint_m_s,
         enrichment: result.enrichment_ratio.unwrap_or_default(),
         interrill_kg_m2: result.interrill_contribution_kg_m2,
@@ -520,6 +559,7 @@ impl HourlyChain {
             rows[1].time = HOUR as f32;
             rows[1].excess = direct as f32;
             let step = Quantum {
+                tail: None,
                 runoff,
                 peak: rate,
                 duration: HOUR as f32,
@@ -528,7 +568,7 @@ impl HourlyChain {
                 length: hydraulic_length,
             };
             let incoming = slot.load;
-            let (next, export) = solve(
+            let (next, export) = solve::<false>(
                 plane,
                 soil,
                 ini,
@@ -615,6 +655,63 @@ impl HourlyChain {
 #[cfg(test)]
 mod hourly_tests {
     use super::*;
+
+    #[test]
+    fn blackwood_474_dry_receiver_deposits_the_incoming_load() {
+        // 1980 day 184, hour 9, OFE 6. The full reach rounds up in f32.
+        let length = 59.65;
+        let hydraulic = length as f32;
+        let qin = 0.000137421251435621;
+        let incoming_kg_m = 0.14903659558914126;
+        let mut hour = DirectWave1ContinuityInputs {
+            enabled: true,
+            segments: vec![DirectWave1SlopeSegment {
+                xu: 0.,
+                xl: 1.,
+                a: 0.14581734757770015,
+                b: 0.9270913467045355,
+            }],
+            qin_m2_s: qin,
+            efflen_m: hydraulic.into(),
+            slplen_m: length,
+            cntlen_m: length,
+            rspace_m: 2.,
+            width_m: 0.18963877856731415,
+            field_width_m: 114.7,
+            effdrn_s: 3600.,
+            effdrr_s: 3600.,
+            kr_s_m: 0.0001,
+            kradjf: 0.20856594599623096,
+            shcrit_pa: 2.,
+            tcadjf: 2.,
+            shrsol_pa: 3.2330540236880414,
+            tcend_kg_s_m: 0.05903892310702996,
+            ktrato: 0.9969600211186,
+            veleff_m_s: 0.00021332420017713892,
+            beta: 0.5,
+            strldn: 0.0073952837101917135,
+            ..DirectWave1ContinuityInputs::zero()
+        };
+        let mixed = compute_direct_wave1_continuity_quantum(&hour, true).unwrap();
+        assert!(mixed.qostar < -1. && mixed.exported_sediment_kg_m > 0.);
+
+        for reach in [hydraulic.next_down(), hydraulic] {
+            hour.efflen_m = continuity_length(reach, length, 0., qin);
+            let r = compute_direct_wave1_continuity_quantum(&hour, true).unwrap();
+            assert_eq!(r.qostar == -1., reach == hydraulic);
+            assert_eq!(r.total_detachment_kg, 0.);
+            assert_eq!(r.exported_sediment_kg_m, 0.);
+            let supplied = incoming_kg_m * hour.field_width_m;
+            assert!((r.total_deposition_kg - supplied).abs() <= 8. * f64::EPSILON * supplied);
+        }
+        // Positive recession and longer contributing reaches retain their
+        // original hydraulic operands, even for the smallest positive peak.
+        for reach in [hydraulic.next_down(), hydraulic, hydraulic.next_up()] {
+            let wet = continuity_length(reach, length, 0_f64.next_up(), qin);
+            assert_eq!(wet, f64::from(reach));
+        }
+    }
+
     #[test]
     fn reversing_cell_keeps_gross_masses_and_hourly_scales() {
         let mut cells = Vec::new();

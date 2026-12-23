@@ -1,8 +1,10 @@
 //! Replay the accepted water steps for a single dissolved species. Units
 //! are kg and m³ across a face, including the last face of the day.
+#[cfg(test)]
+use super::super::wave::CELLS;
 use super::super::{
     hourly::{HOUR, History},
-    wave::{Arrival, CELLS, Step},
+    wave::{Arrival, Step},
 };
 use super::Result;
 const DAY: f64 = 24. * HOUR;
@@ -15,11 +17,11 @@ pub(super) struct Packet {
 
 /// The receiving OFE owns one of these per species. Adjacent OFEs share
 /// one face. Its midnight packets are due at the next day's first step.
-#[derive(Debug, Default, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(super) struct Runon {
     pending: Vec<Packet>,
-    mobile: [f64; CELLS],
-    retained: [f64; CELLS],
+    mobile: Vec<f64>,
+    retained: Vec<f64>,
 }
 
 #[derive(Default)]
@@ -30,6 +32,14 @@ pub(super) struct Delivery {
 }
 
 impl Runon {
+    pub fn new(cells: usize) -> Self {
+        Self {
+            pending: Vec::new(),
+            mobile: vec![0.; cells],
+            retained: vec![0.; cells],
+        }
+    }
+
     pub fn pending(&self) -> f64 {
         self.pending.iter().map(|p| p.kg).sum()
     }
@@ -51,7 +61,7 @@ impl Runon {
             kg
         };
         let mut upstream = 0.;
-        for (i, (m, w)) in mixing.iter().zip(&step.strips).enumerate() {
+        for (i, (m, w)) in mixing.iter().zip(step.strips).enumerate() {
             let local = &mut self.retained[i];
             let moving = &mut self.mobile[i];
             *soil += withdraw(local, m.local_entry) + withdraw(moving, m.reinfiltration);
@@ -82,7 +92,7 @@ impl Runon {
         let mut due = due.into_iter().peekable();
         let mut intake = history.intake.iter().peekable();
         let mut d = Delivery::default();
-        for step in &history.steps {
+        for step in history.steps.iter() {
             while let Some(water) = intake.next_if(|w| w.at_s == step.start) {
                 let mut accepted = Arrival {
                     at_s: step.start,
@@ -105,8 +115,8 @@ impl Runon {
                     .into());
                 }
             }
-            let kg = self.step(step, &mut d.infiltrated);
-            let direct_m3 = step.strips[CELLS - 1].out / CELLS as f64 * history.area_m2;
+            let kg = self.step(&step, &mut d.infiltrated);
+            let direct_m3 = step.outlet_depth() * history.area_m2;
             if direct_m3 > 0. {
                 d.outgoing.push(Packet {
                     water: Arrival {
@@ -228,13 +238,13 @@ mod tests {
             ]
         };
         let mut whole = solve(Wave::default(), Arrival::default(), &input(60.));
-        let mut full = Runon::default();
+        let mut full = Runon::new(CELLS);
         let reference = full.advance(&whole.history, input(60.)).unwrap();
         let mut left = input(DAY);
         let mut right = left.split_off(3);
         right[0].water.at_s = 1.;
         let a = solve(Wave::default(), Arrival::default(), &left);
-        let mut split = Runon::default();
+        let mut split = Runon::new(CELLS);
         let first = split.advance(&a.history, left).unwrap();
         assert_eq!(first.accepted, 0.0001);
         assert!(first.outgoing.is_empty());
@@ -243,12 +253,13 @@ mod tests {
         assert!((first.infiltrated + split.stock() - first.accepted).abs() < f64::EPSILON);
         assert_eq!(split, terminal);
         let b = solve(a.closing, a.transit, &right);
-        let step = &b.history.steps[0];
+        let step = b.history.steps.iter().next().unwrap();
         assert_eq!(step.start, 0.);
         assert!(step.end <= 1.);
         // Compare the first interval separately, before any new water.
         let mut short = b.history;
-        let later = short.steps.split_off(1);
+        let first_step = short.steps.prefix(1);
+        let all_steps = std::mem::replace(&mut short.steps, first_step);
         let later_water = short.intake.split_off(1);
         let mut snapshot = terminal;
         let opening = snapshot.advance(&short, vec![]).unwrap();
@@ -258,7 +269,7 @@ mod tests {
             (snapshot.stock() + opening.infiltrated - split.stock() - opening.accepted).abs()
                 < f64::EPSILON
         );
-        let end = |h: &History| h.steps.last().unwrap().end;
+        let end = |h: &History| h.steps.iter().next_back().unwrap().end;
         let completion = end(&whole.history);
         let cut = whole
             .history
@@ -266,20 +277,20 @@ mod tests {
             .iter()
             .position(|s| s.start == 60.)
             .unwrap();
-        whole.history.steps.truncate(cut + 1);
+        whole.history.steps = whole.history.steps.prefix(cut + 1);
         whole.history.intake.truncate(3);
-        let mut uninterrupted = Runon::default();
+        let mut uninterrupted = Runon::new(CELLS);
         let early = uninterrupted
             .advance(&whole.history, input(60.)[..3].to_vec())
             .unwrap();
         assert_eq!(snapshot, uninterrupted);
         assert_eq!(end(&whole.history), end(&short) + 60.);
         assert!((early.infiltrated - first.infiltrated - opening.infiltrated).abs() < f64::EPSILON);
-        short.steps.extend(later);
+        short.steps = all_steps;
         short.intake.extend(later_water);
         let last = split.advance(&short, right).unwrap();
         assert_eq!(full, split);
-        assert_eq!(split, Runon::default());
+        assert_eq!(split, Runon::new(CELLS));
         assert_eq!(whole.closing, b.closing);
         assert!(!b.closing.active());
         assert_eq!(completion, end(&short) + 60.);
@@ -299,7 +310,7 @@ mod tests {
 
     #[test]
     fn mr13_no_dry_credit_and_only_available_dissolving_capacity() {
-        let mut dry = Runon::default();
+        let mut dry = Runon::new(CELLS);
         assert!(
             dry.advance(&History::default(), vec![packet(1., 1., 0., 0.001)])
                 .is_err()

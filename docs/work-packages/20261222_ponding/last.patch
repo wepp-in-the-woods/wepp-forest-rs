@@ -1,0 +1,60 @@
+--- a/src/event/ponding.rs
++++ b/src/event/ponding.rs
+@@ -41,6 +41,13 @@
+     /// Advance one constant-rate interval. The caller supplies *remaining*
+     /// soil room, independent of the front depth already in the column.
+     pub fn step(&mut self, p: Plane, dt: f64, rain: f64, dry: bool, room: f64) -> Flux {
++        self.step_with(p, dt, rain, dry, room, ponded_depth)
++    }
++
++    pub fn step_with(
++        &mut self, p: Plane, dt: f64, rain: f64, dry: bool, room: f64,
++        solve: impl FnOnce(f64, f64, f64) -> f64,
++    ) -> Flux {
+         let local = rain + self.retained_m;
+         let supply = local + self.mobile_m;
+         let rate = rain / dt;
+@@ -62,7 +69,7 @@
+         } else {
+             let start = self.front_m + before;
+             let driving = integral(start, p.suction) + p.ks * (dt - onset);
+-            before + (ponded_depth(driving, start, p.suction) - start).max(0.)
++            before + (solve(driving, start, p.suction) - start).max(0.)
+         };
+         let entry = capacity.min(room).min(supply);
+         self.front_m += entry;
+--- a/src/continuous/wave.rs
++++ b/src/continuous/wave.rs
+@@ -281,6 +281,7 @@
+             };
+             assert!(elapsed + step > elapsed, "non-advancing wave step");
+             let mut incoming = 0.;
++            let mut last = None;
+             for (i, ((cell, space), strip)) in self
+                 .cells
+                 .iter_mut()
+@@ -293,12 +294,23 @@
+                 *space += plane.percolation * step;
+                 // Water arriving across a strip boundary sustains a
+                 // wetting episode even when local rain has stopped.
+-                let f = cell.step(
++                let f = cell.step_with(
+                     plane,
+                     step,
+                     rain * (step / dt),
+                     dry && incoming == 0.,
+                     *space,
++                    |driving, front, suction| {
++                        let key = [driving, front, suction].map(f64::to_bits);
++                        if let Some((prior, depth)) = last {
++                            if prior == key {
++                                return depth;
++                            }
++                        }
++                        let depth = crate::infiltration::ponded_depth(driving, front, suction);
++                        last = Some((key, depth));
++                        depth
++                    },
+                 );
+                 if self.track_runon {
+                     let share = |taken: f64, supply: f64| {

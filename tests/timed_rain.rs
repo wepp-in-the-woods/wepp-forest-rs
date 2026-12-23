@@ -87,6 +87,10 @@ climate = "p1.cli"
     run
 }
 
+fn distributed_run(dir: &Path, deck: &str, args: &[&str]) -> (String, String) {
+    run(dir, &format!("distributed_hydrology = true\n{deck}"), args)
+}
+
 fn run(dir: &Path, deck: &str, args: &[&str]) -> (String, String) {
     fs::write(dir.join("hill.run.toml"), deck).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
@@ -140,6 +144,7 @@ fn mr01_daily_and_hourly_match_dated_observations_without_counting_them_twice() 
     let dir = tmp.path();
     let events = deck(dir, false, false);
     let (csv, first) = run(dir, &events, &["--trace", "1", "1"]);
+    let (trial, _) = distributed_run(dir, &events, &[]);
     let (plain, _) = run(dir, &events, &[]);
     assert_eq!(plain, csv);
     assert!(first.contains("event_clock_s=86400 next_input=1 pending_rain_m=0.0036"));
@@ -151,7 +156,8 @@ fn mr01_daily_and_hourly_match_dated_observations_without_counting_them_twice() 
     assert!(second.contains("(2700.0, 0.0)"));
     assert_eq!(csv, reference);
     assert_eq!(daily, run(dir, &observed.replace("hourly", "daily"), &[]).0);
-    for history in [csv, daily] {
+    assert_eq!(trial, distributed_run(dir, &observed, &[]).0);
+    for history in [csv, daily, trial] {
         assert_eq!(history.lines().count(), 366);
         assert_eq!(row(&history, "1,1,1,")[3], 3.6);
         assert_eq!(row(&history, "1,1,2,")[3], 5.6);
@@ -344,12 +350,30 @@ fn transit(trace: &str) -> f64 {
     value(report, "transit_direct_m3=") + value(report, "transit_return_m3=")
 }
 
+fn leap_day_pulse(dir: &Path, duration: usize) -> String {
+    let mut events = deck(dir, true, false);
+    let depth = if duration == 3600 {
+        // A permeable top horizon admits the full pulse. Supply enough
+        // to generate soil return at hour close after interior drainage.
+        let path = dir.join("p1.sol");
+        let soil = fs::read_to_string(&path)
+            .unwrap()
+            .replace("1.29 29.3 0.35", "1.29 60.0 0.35");
+        fs::write(path, soil).unwrap();
+        120
+    } else {
+        // The shorter pulse generates a direct surface wave.
+        80
+    };
+    writeln!(events,"\n[[inputs.rain_events]]\nstart_day = 59\nstart_s = {}\nduration_s = {duration}\ndepth_mm = {depth}",86400-duration).unwrap();
+    events
+}
+
 #[test]
 fn mr08_connected_dry_date() {
     for duration in [3600, 1800] {
         let tmp = tempfile::tempdir().unwrap();
-        let mut events = deck(tmp.path(), true, false);
-        writeln!(events,"\n[[inputs.rain_events]]\nstart_day = 59\nstart_s = {}\nduration_s = {duration}\ndepth_mm = 80",86400-duration).unwrap();
+        let events = leap_day_pulse(tmp.path(), duration);
         let (csv, wet) = run(tmp.path(), &events, &["--trace", "1", "59"]);
         let (replay, dry) = run(tmp.path(), &events, &["--trace", "1", "60"]);
         assert_eq!(csv, replay);
@@ -482,17 +506,19 @@ fn small_recession_arrives_in_the_first_dry_hour() {
 // Compare the emitted pass to independent terminal OFE depths and loads,
 // including any dry-day tail, the leap day slot and the final common year.
 fn check_terminal_pass(dir: &Path, csv: &str, width: f64) {
-    use openwepp_input_contract::parsers::hbp::{self, EventLayout};
-    use wepp_forest_rs::{
-        continuous::{Output, run_output},
-        pass_day::HillDay,
-    };
+    use wepp_forest_rs::continuous::{Output, run_output};
     let mut buf = Vec::new();
     run_output(&dir.join("hill.run.toml"), None, Output::Pass(1), &mut buf).unwrap();
+    read_terminal_pass(dir, csv, width, &buf);
+}
+
+fn read_terminal_pass(dir: &Path, csv: &str, width: f64, buf: &[u8]) {
+    use openwepp_input_contract::parsers::hbp::{self, EventLayout};
+    use wepp_forest_rs::pass_day::HillDay;
     let mut rows = csv.lines().filter(|line| line.starts_with("2,"));
     let mut count = 0;
     hbp::visit_hbp_days_with_event_layout(
-        &buf,
+        buf,
         &dir.join("H1.hbp"),
         hbp::HbpParseOptions {
             expected_hillslope_id: Some(1),
@@ -654,8 +680,7 @@ fn mr09_classes_across_leap_day_and_outputs() {
     for duration in [1800, 3600] {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path();
-        let mut events = deck(dir, true, false);
-        writeln!(events,"\n[[inputs.rain_events]]\nstart_day = 59\nstart_s = {}\nduration_s = {duration}\ndepth_mm = 80",86400-duration).unwrap();
+        let mut events = leap_day_pulse(dir, duration);
         events.push_str("\n[outputs]\npass='H1.hbp'\n");
         let (csv, wet) = run(dir, &events, &["--trace", "1", "59"]);
         let (again, dry) = run(dir, &events, &["--trace", "1", "60"]);
@@ -853,10 +878,15 @@ fn mr09_classes_across_leap_day_and_outputs() {
 
 #[test]
 fn mr09_grown_rill_and_top_width_survive_dry_recession() {
-    // Stress the same 30-minute deck beyond its initial 15 cm rill
-    // geometry. Resetting either width at midnight must be observable.
+    // Lengthen both OFEs in the same ratio to sustain two dry hours
+    // of recession and grow the rill beyond its initial 15 cm width.
     let tmp = tempfile::tempdir().unwrap();
     let mut events = deck(tmp.path(), true, false);
+    fs::write(
+        tmp.path().join("p1.slp"),
+        "97.5\n2\n180 10.0\n2 400.0\n0, 0.1 1, 0.1\n2 200.0\n0, 0.1 1, 0.1\n",
+    )
+    .unwrap();
     events.push_str("\n[[inputs.rain_events]]\nstart_day = 59\nstart_s = 84600\nduration_s = 1800\ndepth_mm = 250\n");
     let (csv, wet) = run(tmp.path(), &events, &["--trace", "1", "59"]);
     let (again, dry) = run(tmp.path(), &events, &["--trace", "1", "60"]);
@@ -906,23 +936,26 @@ fn winter_generated_arrivals_drive_daily_water() {
 fn winter_breakpoints_use_the_same_hourly_overlap_as_start_dated_events() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
-    let mut results = vec![];
-    for observed in [false, true] {
-        let input = deck(dir, false, observed);
-        let path = dir.join("p1.cli");
-        let cli = fs::read_to_string(&path)
-            .unwrap()
-            .replacen("11 1 180 2 170 -2", "-2 -2 0 0 0 -2", 1)
-            .replacen("11 1 180 2 170 -2", "-0.5 -0.5 0 0 0 -0.5", 1);
-        fs::write(path, cli).unwrap();
-        let input = input + "\n[inputs.snow]\nrst=-1\nnewsnw=100\nssd=250\n";
-        let (csv, trace) = run(dir, &input, &["--trace", "1", "2"]);
-        assert!((row(&csv, "1,1,1,")[5] - 3.6).abs() < 24. * f64::from(f32::EPSILON) * 3.6);
-        assert_eq!(row(&csv, "1,1,2,")[3], 5.6);
-        assert_eq!(only_hour(&trace, "hourly_liquid_m=[", 0), 0.0056);
-        results.push(csv);
+    for distributed in [false, true] {
+        let mut results = vec![];
+        for observed in [false, true] {
+            let input = deck(dir, false, observed);
+            let path = dir.join("p1.cli");
+            let cli = fs::read_to_string(&path)
+                .unwrap()
+                .replacen("11 1 180 2 170 -2", "-2 -2 0 0 0 -2", 1)
+                .replacen("11 1 180 2 170 -2", "-0.5 -0.5 0 0 0 -0.5", 1);
+            fs::write(path, cli).unwrap();
+            let input = input + "\n[inputs.snow]\nrst=-1\nnewsnw=100\nssd=250\n";
+            let input = format!("distributed_hydrology = {distributed}\n{input}");
+            let (csv, trace) = run(dir, &input, &["--trace", "1", "2"]);
+            assert!((row(&csv, "1,1,1,")[5] - 3.6).abs() < 24. * f64::from(f32::EPSILON) * 3.6);
+            assert_eq!(row(&csv, "1,1,2,")[3], 5.6);
+            assert_eq!(only_hour(&trace, "hourly_liquid_m=[", 0), 0.0056);
+            results.push(csv);
+        }
+        assert_eq!(results[0], results[1]);
     }
-    assert_eq!(results[0], results[1]);
 }
 
 #[test]
@@ -944,6 +977,25 @@ fn winter_calendar_leap_year_and_terminal_remainder() {
     }
     let (csv, report) = run(dir, &input, &[]);
     assert_eq!(report.matches("pending_rain_m=0.003").count(), 2);
+    let (trial, log) = distributed_run(dir, &input, &[]);
+    assert_eq!(log.matches("pending_rain_m=0.003").count(), 2);
+    // All precipitation is snow. No liquid enters or leaves the soil.
+    // Compare the two stores to their own physical budgets on every date.
+    let mut snowfall = [0.; 2];
+    let mut initial = [None; 2];
+    assert_eq!(csv.lines().count(), trial.lines().count());
+    for (a, b) in csv.lines().skip(1).zip(trial.lines().skip(1)) {
+        let old: Vec<_> = a.split(',').collect();
+        let new: Vec<_> = b.split(',').collect();
+        assert_eq!(&old[..5], &new[..5]);
+        assert_eq!(old[6], new[6]);
+        assert_eq!(&old[8..], &new[8..]);
+        let i = new[0].parse::<usize>().unwrap() - 1;
+        snowfall[i] += new[3].parse::<f64>().unwrap();
+        assert_eq!(new[5].parse::<f64>().unwrap(), snowfall[i]);
+        assert_eq!(new[7], *initial[i].get_or_insert(new[7]));
+    }
+    assert_eq!(snowfall, [13.; 2]);
     let (_, outlet) = run(dir, &format!("{input}\n[outputs]\ncsv_view='outlet'"), &[]);
     for ofe in [1, 2] {
         let mm = row(&csv, &format!("{ofe},2,365,"))[5];
@@ -1035,4 +1087,151 @@ fn mr14_internal_detachment_and_dry_deposition_survive_zero_outlet() {
             classes(surface_report(&dry, ofe), "bed_kg")
         );
     }
+}
+
+#[test]
+fn distributed_cligen_hands_off_actual_arrivals() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let runfile = deck(dir, true, false)
+        .split(STORM)
+        .next()
+        .unwrap()
+        .to_owned();
+    let path = dir.join("p1.cli");
+    let text =
+        fs::read_to_string(&path)
+            .unwrap()
+            .replacen("2020 0 0 0 0 11", "2020 12 0.5 0.5 1 11", 1);
+    fs::write(path, text).unwrap();
+    let soil = dir.join("p1.sol");
+    let text = fs::read_to_string(&soil).unwrap();
+    let (first, last) = text.rsplit_once("1.29 29.3 ").unwrap();
+    fs::write(
+        soil,
+        format!("{first}1.29 293 {last}")
+            .replacen("0.23 0.42", "0.23 1.0", 1)
+            .replacen("1.29 29.3 ", "1.29 0.1 ", 1),
+    )
+    .unwrap();
+    let (control, log) = run(dir, &runfile, &["--trace", "1", "1"]);
+    assert!(!log.contains("first_arrival="));
+    let (csv, trace) = distributed_run(dir, &runfile, &["--trace", "1", "1"]);
+    assert!(trace.contains("distributed=upwind target_m=2 "));
+    assert_ne!(row(&csv, "1,1,1,")[15], row(&control, "1,1,1,")[15]);
+    let donor = row(&csv, "1,1,1,");
+    let receiver = row(&csv, "2,1,1,");
+    let start = value(&trace, "first_departure=Some(Arrival { at_s: ");
+    assert!(start > 0.);
+    assert_eq!(start, value(&trace, "first_arrival=Some(Arrival { at_s: "));
+    assert!(donor[15] > 0. && receiver[13] > 0.);
+    assert!((donor[15] * 2. - receiver[13]).abs() < 8. * f64::from(f32::EPSILON) * receiver[13]);
+    assert_eq!(receiver[15], 0.);
+    // The second OFE absorbs its runon. Neither local spill nor
+    // incoming discharge can substitute for direct runoff in DETINR.
+    let mut absorbed = 0.;
+    for line in trace.lines().filter(|s| s.starts_with("sediment ofe=2 ")) {
+        absorbed += value(line, "accepted_m3=");
+        assert_eq!(classes(line, "interrill_kg"), [0.; 5]);
+        assert_eq!(classes(line, "exported_kg"), [0.; 5]);
+    }
+    assert!(absorbed > 0.);
+    let downstream = trace.split_once("ofe=2 net_m=").unwrap().1;
+    assert!(value(downstream, "reinfiltration_m=") > 0.);
+    let closing = downstream.split_once("closing=").unwrap().1;
+    assert_eq!(value(closing, "mobile_m: "), 0.);
+    assert_eq!(value(closing, "retained_m: "), 0.);
+    let posted: f64 = downstream
+        .split_once("hourly_soil_m=[")
+        .unwrap()
+        .1
+        .split_once(']')
+        .unwrap()
+        .0
+        .split(", ")
+        .map(|x| x.parse::<f64>().unwrap())
+        .sum();
+    let supplied = value(&trace, "ofe=2 net_m=") + receiver[13] / 1000.;
+    assert!((posted - supplied).abs() <= 8. * f64::from(f32::EPSILON) * supplied);
+    assert!(trace.contains("balance=hill days=731"));
+}
+
+#[test]
+fn distributed_year_end_and_panel_readback() {
+    use openwepp_input_contract::parsers::hbp;
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let mut events = deck(dir, true, false);
+    for d in [366, 731] {
+        writeln!(events,"\n[[inputs.rain_events]]\nstart_day = {d}\nstart_s = 84600\nduration_s = 1800\ndepth_mm = 80").unwrap();
+    }
+    let invoke = |cmd: &str, deck: &str| {
+        fs::write(
+            dir.join("hill.run.toml"),
+            format!("distributed_hydrology = true\n{deck}"),
+        )
+        .unwrap();
+        let result = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+            .current_dir(dir)
+            .args([cmd, "hill.run.toml"])
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        result
+    };
+    let run = invoke("run", &events);
+    assert!(transit(&String::from_utf8(run.stderr).unwrap()) > 0.);
+    let csv = String::from_utf8(run.stdout).unwrap();
+    fs::write(
+        dir.join("panel.toml"),
+        include_str!("../examples/run-files/pollutants.toml"),
+    )
+    .unwrap();
+    let tagged = events.replace("[inputs]", "[inputs]\npollutants='panel.toml'");
+    let bytes = invoke("write-pass", &tagged).stdout;
+    let pass =
+        hbp::parse_hbp_from_bytes(&bytes, &dir.join("H1.hbp"), hbp::HbpParseOptions::strict())
+            .unwrap();
+    assert_eq!(pass.schema_minor, 3);
+    assert_eq!(pass.pollutants.len(), 2);
+    read_terminal_pass(dir, &csv, 10., &bytes);
+}
+
+#[test]
+fn distributed_melt_runoff_does_not_generate_rain_splash() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let input = deck(dir, true, false).replace(STORM, "")
+        + "\n[inputs.snow]\nrst=-1\nnewsnw=350\nssd=250\n";
+    let path = dir.join("p1.cli");
+    let cli = fs::read_to_string(&path)
+        .unwrap()
+        .replace(
+            "\n1 1 2020 0 0 0 0 11 1 180 2 170 -2",
+            "\n1 1 2020 100 6 0.5 1 -5 -5 0 0 0 -5",
+        )
+        .replace(
+            "\n2 1 2020 0 0 0 0 11 1 180 2 170 -2",
+            "\n2 1 2020 0 0 0 0 15 10 300 10 170 8",
+        );
+    fs::write(path, cli).unwrap();
+    // Restrict infiltration so the snow-only storm produces flowing meltwater.
+    let soil = dir.join("p1.sol");
+    let text = fs::read_to_string(&soil)
+        .unwrap()
+        .replace("0.23 0.42", "0.23 1.0")
+        .replace("1.29 29.3 ", "1.29 0.1 ");
+    fs::write(soil, text).unwrap();
+    let (_, trace) = distributed_run(dir, &input, &["--trace", "1", "2"]);
+    assert!(trace.contains("melt_hour="));
+    let mut runoff = 0.;
+    for line in trace.lines().filter(|s| s.starts_with("sediment ofe=")) {
+        runoff += value(line, "outlet_m3=");
+        assert_eq!(classes(line, "interrill_kg"), [0.; 5]);
+    }
+    assert!(runoff > 0.);
 }

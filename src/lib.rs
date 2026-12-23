@@ -7,6 +7,7 @@ pub mod interchange;
 
 pub mod pass_day;
 pub mod runfile;
+pub mod yalin;
 
 /// Exact international avoirdupois pound, shared by channel and pond sediment.
 pub const KG_PER_LB: f64 = 0.453_592_37;

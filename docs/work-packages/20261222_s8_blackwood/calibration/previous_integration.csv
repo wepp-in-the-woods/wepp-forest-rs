@@ -1,0 +1,9 @@
+case,previous_held_hill,common_inputs,common_passes,changed_passes,routed_previously
+p120_t15,,3015,601,49,True
+p110_t15,45,3015,600,38,False
+p100_t0,,3015,601,42,True
+p120_t15_k65,,3015,601,50,True
+p100_t0_k65,,3015,601,34,True
+p120_t0,,3015,601,47,True
+p110_t0,,3015,601,37,True
+p100_t15,45,3015,600,45,False

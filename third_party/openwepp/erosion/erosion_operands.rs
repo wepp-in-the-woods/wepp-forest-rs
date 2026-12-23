@@ -492,32 +492,6 @@ pub fn erosion_effective_particle(
     Ok((diaeff, spgeff))
 }
 
-/// `shield.for`: dimensionless critical shear from the Shields diagram,
-/// including the legacy mixed linear/log extrapolation above the table.
-#[must_use]
-pub fn erosion_shield(reyn: f64) -> f64 {
-    const Y: [f64; 8] = [0.0772, 0.0579, 0.04, 0.035, 0.034, 0.045, 0.055, 0.057];
-    const R: [f64; 8] = [1.0, 2.0, 4.0, 8.0, 12.0, 100.0, 400.0, 1000.0];
-    let ycr = if reyn < R[0] {
-        let slope = (Y[1].ln() - Y[0].ln()) / (R[1].ln() - R[0].ln());
-        Y[0].ln() - slope * (R[0].ln() - reyn.ln())
-    } else if reyn > R[7] {
-        let slope = (Y[7].ln() - Y[6].ln()) / (R[7].ln() - R[6].ln());
-        Y[7] + slope * (reyn.ln() - R[7].ln())
-    } else {
-        let mut value = Y[7].ln();
-        for i in 1..8 {
-            if reyn >= R[i - 1] && reyn <= R[i] {
-                let slope = (Y[i].ln() - Y[i - 1].ln()) / (R[i].ln() - R[i - 1].ln());
-                value = Y[i - 1].ln() + slope * (reyn.ln() - R[i - 1].ln());
-                break;
-            }
-        }
-        value
-    };
-    ycr.exp()
-}
-
 /// `yalin.for`: total sediment transport capacity at a shear stress
 /// (kg m^-1 s^-1) with the class-fraction weighting and the sandy-soil
 /// adjustment (INV-SED-006 floor lives inside this routine).
@@ -545,19 +519,17 @@ pub fn erosion_yalin_with_class_shares(
             field: "erosion.yalin.effsh",
         });
     }
-    let yalcon = 0.635;
     let vstar = (effsh / MSDENS).sqrt();
     let mut t = 0.0;
     let mut deltas = [0.0_f64; EROSION_PARTICLE_CLASS_COUNT];
     let mut p = [0.0_f64; EROSION_PARTICLE_CLASS_COUNT];
     for (index, class) in classes.iter().enumerate() {
         let reyn = vstar * class.dia_m / KINVIS;
-        let ycrit = erosion_shield(reyn);
+        let ycrit = crate::yalin::shield(reyn);
         let delta = vstar * vstar / ((class.spg - 1.0) * ACCGAV * class.dia_m * ycrit) - 1.0;
         if delta > 0.0 {
-            let sigma = delta * 2.45 * class.spg.powf(-0.4) * ycrit.sqrt();
             deltas[index] = delta;
-            p[index] = yalcon * delta * crate::yalin_factor(sigma);
+            p[index] = crate::yalin::transport_term(delta, class.spg, ycrit);
             t += delta;
         }
     }
@@ -709,6 +681,20 @@ fn erosion_rill_friction(
     Ok((frcsol, frccov + frlive + frcsol))
 }
 
+pub(super) fn gilley_width(q: f64, mut width_m: f64, rspace_m: f64, rwflag: bool) -> f64 {
+    // Gilley rill-width growth (`shears.for:83-89`).
+    if rwflag {
+        let wdthck = 1.13 * q.powf(0.303);
+        if width_m < wdthck {
+            width_m = wdthck;
+        }
+    }
+    if width_m > rspace_m {
+        width_m = rspace_m;
+    }
+    width_m
+}
+
 /// `shears.for`: rill flow shear via the Chezy uniform-flow depth
 /// iteration. `q` is the shear discharge `qshear`, `sslope` the local
 /// gradient. Returns the shear stress (Pa) and the (possibly grown) rill
@@ -716,7 +702,7 @@ fn erosion_rill_friction(
 fn erosion_shears(
     q: f64,
     sslope: f64,
-    mut width_m: f64,
+    width_m: f64,
     rspace_m: f64,
     rwflag: bool,
     frcsol: f64,
@@ -728,16 +714,7 @@ fn erosion_shears(
     } else {
         sslope
     };
-    // Gilley rill-width growth (`shears.for:83-89`).
-    if rwflag {
-        let wdthck = 1.13 * q.powf(0.303);
-        if width_m < wdthck {
-            width_m = wdthck;
-        }
-    }
-    if width_m > rspace_m {
-        width_m = rspace_m;
-    }
+    let width_m = gilley_width(q, width_m, rspace_m, rwflag);
     if width_m.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater)
         || frctrl.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater)
     {
@@ -841,15 +818,22 @@ pub fn erosion_rill_hydraulics(
         frcsol,
         frctrl,
     )?;
-    let (shrend_raw, _) = erosion_shears(
-        qshear_m2_s,
-        slopes.slpend,
-        width_m,
-        rspace_m,
-        false,
-        frcsol,
-        frctrl,
-    )?;
+    // A strip supplies the same slope twice. SHEARS grows and caps the
+    // width before solving depth, so that solve already used width_m.
+    let shrend_raw = if slopes.slpend == slopes.cnslp {
+        shrsol_raw
+    } else {
+        erosion_shears(
+            qshear_m2_s,
+            slopes.slpend,
+            width_m,
+            rspace_m,
+            false,
+            frcsol,
+            frctrl,
+        )?
+        .0
+    };
     // `param.for:202,209`: floor both shear surfaces at 1e-6.
     let shrsol_pa = shrsol_raw.max(0.000_001);
     let shrend_pa = shrend_raw.max(0.000_001);
@@ -964,6 +948,39 @@ pub fn erosion_detinr(
 #[cfg(test)]
 mod rill_boundary_tests {
     use super::*;
+
+    #[test]
+    fn strip_shear_matches_two_depth_solves() {
+        let cover = ErosionRillCoverInputs {
+            rilcov: 0.2,
+            canhgt_m: 0.4,
+            hmax_m: 0.6,
+            flivmx: 5.,
+        };
+        let (soil, total) = erosion_rill_friction(0.2, 0.4, 0.6, 5.).unwrap();
+        let slope = 0.1_f64;
+        for end in [slope.next_down(), slope, slope.next_up(), 0.04] {
+            let slopes = ErosionShearSlopes {
+                cnslp: slope,
+                slpend: end,
+            };
+            for (q, seed, temporary) in [
+                (0., 0.15, false),
+                (0.002, 0.15, false),
+                (0.002, 0., true),
+                (0.002, 0.3, true),
+                (1., 0., true),
+            ] {
+                let h = erosion_rill_hydraulics(q, &slopes, &cover, seed, 1., temporary).unwrap();
+                let (mean, width) =
+                    erosion_shears(q, slope, seed, 1., temporary, soil, total).unwrap();
+                let (toe, _) = erosion_shears(q, end, width, 1., false, soil, total).unwrap();
+                assert_eq!(h.width_m, width);
+                assert_eq!(h.shrsol_pa, mean.max(1e-6));
+                assert_eq!(h.shrend_pa, toe.max(1e-6));
+            }
+        }
+    }
 
     #[test]
     fn charleston_receiver_uses_upper_rill_width_and_current_cover() {

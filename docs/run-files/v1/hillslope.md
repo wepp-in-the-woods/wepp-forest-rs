@@ -27,6 +27,7 @@ pass = "H12.hbp"
 | --- | --- |
 | `hillslope_id` | Required positive integer. IDs must be unique in a batch. Use the same ID in the receiving watershed. |
 | `water_balance` | Required `"hourly"` or `"daily"`. Hourly uses hourly runoff and event sediment on single and multiple OFEs. Daily uses daily water balance. |
+| `distributed_hydrology` | Optional boolean, default `false`. Set to `true` for the [distributed hourly model](#distributed-hourly-model). |
 | `outputs.format` | Optional. `"parquet"` is the supported batch format and default. |
 | `outputs.totalwatsed3` | Optional boolean, default `false`. Set to `true` on every hill for [inline TotalWatSed3](reporting.md). |
 | `outputs.pass` | Optional. Use exactly `H<ID>.hbp` to create a routing pass in the output directory. Omit for tables alone. Standard hourly passes use HBP 2.2 without a panel and 2.3 with one. Daily passes use HBP 2.0. |
@@ -37,6 +38,48 @@ pass = "H12.hbp"
 Rainfed single-OFE hourly runs include the [five-minute direct peak](../../user-guide.md#five-minute-hillslope-peaks)
 by default for ordinary and breakpoint climate. Existing peak fields and pass
 files retain their original meanings.
+
+## Distributed hourly model
+
+To try the development model, put these settings before `[inputs]` in
+each hillslope run file that should use it.
+
+```toml
+water_balance = "hourly"
+distributed_hydrology = true
+```
+
+The model routes surface water down each OFE in equal strips up to 2 m
+long. Water arriving from upslope can infiltrate, remain in storage or
+continue downhill. Erosion and constituent transport follow the same
+water transfers. Untimed rain starts at midnight. The model rejects
+daily balance, irrigation and contour retry with this option.
+
+Use the usual `run`, `hillslopes` and `write-pass` commands. Look for
+`distributed=upwind target_m=2` on stderr. Regenerate the hillslope
+passes before routing the watershed. Pass formats stay the same.
+Omit the key or set it to `false` for the existing calculation.
+
+With distributed hydrology, all OFEs use the same erosion interval
+during each hour. The [Wave-1 solver](../../work-packages/20261222_s7_wave1/package.md)
+uses one minute for short runoff pulses and five minutes for rain,
+local excess, changing flow or direct flow at the hill outlet. Other
+hours use one hour. Water still advances on its own adaptive clock,
+with a maximum step of 60 seconds and hourly soil updates.
+
+Interrill erosion uses direct runoff leaving the OFE over the interval.
+Rain intensity contributes only during local excess. Melt supplies
+water without rain impact. Clean saturation return enters at the toe.
+The five sediment classes travel with direct water. Material crossing
+an OFE boundary at midnight enters the next OFE on the following date.
+
+Daily detachment and deposition in `H.pass` sum increases and decreases
+in load between WEPP stations. Opposing changes within a station interval
+can cancel. For delivery, use the reported sediment yield or multiply
+each outlet concentration by runoff volume. Regenerate older distributed
+passes before comparing watershed results. The optional time of
+concentration report retains its [known sensitivity](../../work-packages/20261222_s6_station/package.md#watershed-timing)
+on planes with zero reported shear.
 
 ## Timed rain
 
@@ -103,7 +146,8 @@ balance retains a separate solve per date. Timed passes retain departures on the
 travel with the actual water arrivals. A dry receiving date can detach
 rill material or deposit an incoming load. The paired pass counts detachment when the
 material deposits or leaves the hillslope, which can shift it across a day
-or year boundary. Use Parquet for physical daily gross detachment.
+or year boundary. Use Parquet for daily totals. The distributed model
+reports station changes as described above.
 The watershed climate remains non-breakpoint.
 
 Use `run FILE --trace 1 1` to inspect the first day's storm shape and
@@ -125,7 +169,11 @@ the wave drains, stderr retains the nonzero deposit totals. See the
 [report inventory](../../user-guide.md#reading-a-storm-across-midnight)
 for snow, link and channel stocks and zero-export deposition. Traced
 `sediment` rows show hourly arrivals, gross detachment by mechanism,
-deposition and export in kg with opening and closing mobile stocks.
+deposition and export in kg with opening and closing mobile stocks
+for standard timed runs. With distributed hydrology, these rows give
+the erosion interval in minutes, accepted and outlet water in m³,
+interrill supply and export by class in kg. The distributed solver
+carries mineral between intervals only during transit between OFEs.
 
 ## Additional inputs
 

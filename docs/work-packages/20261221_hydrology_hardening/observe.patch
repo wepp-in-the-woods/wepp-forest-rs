@@ -1,0 +1,257 @@
+--- a/src/continuous/audit.rs
++++ b/src/continuous/audit.rs
+@@ -143,6 +143,11 @@
+         // Soil operations plus hourly snow mixing/settling and frost
+         // ingress/egress, two conversions each for precip, ET and exits.
+         let residual = self.external - self.delta - self.outlet - self.subsurface;
++
++        eprintln!(
++            "EXIT {} {} {} {}",
++            date.0, date.1, self.outlet, self.subsurface
++        );
+         self.hill.record(
+             "hillslope",
+             date,
+--- a/src/continuous/erosion/timed.rs
++++ b/src/continuous/erosion/timed.rs
+@@ -432,7 +432,9 @@
+     ) -> Result<(Budget, Load), String> {
+         let cells = self.mobile.len();
+         debug_assert_eq!(cells, step.strips.len());
++
+         let (opening, before) = self.class_stock();
++        crate::continuous::probe::count(12, before);
+         let mut budget = Budget::default();
+         for a in arrivals {
+             self.mobile[0].mix(&a.load);
+@@ -690,6 +692,8 @@
+             p.cover.canhgt_m = day.surface.canopy_height_m.into();
+         }
+         let (mobile, pending, _) = state.stocks();
++
++        let old = (mobile, pending, state.deposits());
+         self.opening_kg += total(mobile) + total(pending);
+         self.updates += cells * (1 + history.steps.len())
+             + history.furrow.len() * if history.spatial_furrow { CELLS } else { 1 };
+@@ -922,6 +926,26 @@
+             self.exchange.pending.mix(&crossing.load);
+         }
+         let (mobile, pending, _) = state.stocks();
++
++        eprintln!(
++            "MASS {} {} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {} {} {}",
++            source.1,
++            source.0,
++            old.0,
++            old.1,
++            old.2,
++            mobile,
++            pending,
++            state.deposits(),
++            daily.interrill,
++            daily.rill,
++            daily.deposited,
++            daily.exported,
++            daily.accepted,
++            daily.shear,
++            p.critical,
++            p.slopes.len()
++        );
+         self.closing_kg += total(mobile) + total(pending);
+         let kg = total(daily.exported);
+         let det = total(daily.interrill) + total(daily.rill);
+--- a/src/continuous/hourly.rs
++++ b/src/continuous/hourly.rs
+@@ -221,4 +221,6 @@
+                         history.intake.push(*a);
+                     }
+                     let next = incoming.peek().map_or(end, |a| end.min(a.at_s));
++                    super::probe::count(8, usize::from(next < end));
++                    super::probe::interval();
+                     let seconds = next - now;
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -15,6 +15,7 @@
+ mod irrigation;
+ mod parquet;
+ mod peakflow;
++mod probe;
+ pub use parquet::{run_hillslopes, run_hillslopes_with, run_parquet, run_parquet_with_sources};
+ mod perennial;
+ mod plant;
+@@ -407,6 +408,8 @@
+     use crate::runfile::{self, Balance, System};
+     let dir = path.parent().unwrap_or(Path::new("."));
+     let years = run.years as usize;
++    let _activity = probe::Activity;
++    let _t0 = probe::time(0);
+     let hourly_balance = run.water_balance == Balance::Hourly;
+     let i = &run.inputs;
+     let spatial_furrow = i
+@@ -433,7 +436,6 @@
+         assert!(distributed && [1., 2., 5., 10., 20.].contains(&dx));
+         eprintln!("target_m={dx} diagnostic");
+     }
+-
+     if distributed {
+         if !hourly_balance || irrigated {
+             return Err(format!(
+@@ -809,6 +811,7 @@
+             plant.lai = first.crop.terminal_line[1] as f32 * plant.cover;
+         }
+         let cells = wave::cell_count(plane.slplen, target_m);
++        eprintln!("GRID {} {} {}", index + 1, plane.slplen, cells);
+         let operations = &mg.registries.operations;
+         let plants = &mg.registries.plants;
+         if let Some(sim) = &mut quality {
+@@ -1538,6 +1541,7 @@
+                 if h == 23 {
+                     return Ok(0.);
+                 }
++                let _t2 = probe::time(2);
+                 entered += supply;
+                 deep += column.percolate(supply + lateral_in[h] / area)?;
+                 let flux = column.drain_hourly(entered, gradient, length, phase.pipe.as_ref());
+@@ -1558,6 +1562,7 @@
+                     } else {
+                         hourly::Forcing::Rain(timed.map_or(0., |rain| rain.start_s), &shape)
+                     };
++                    let _t1 = probe::time(1);
+                     let (day, rows, storm, q) = hourly::Timed::coupled(
+                         state.event.surface.clone(),
+                         event::ponding::Plane {
+@@ -1819,6 +1824,7 @@
+                 );
+             }
+             let substeps = if hourly_balance { 24 } else { 1 };
++            let _t3 = probe::time(3);
+             for hour in (if distributed { 23 } else { 0 })..substeps {
+                 if hourly_balance {
+                     // Negative FIN debits existing stores, never rainfall.
+@@ -1882,6 +1888,7 @@
+                     transfer.routed,
+                 );
+             }
++            drop(_t3);
+             let Drainage {
+                 tile,
+                 lateral,
+@@ -2183,6 +2190,36 @@
+                 let et = f64::from(ep) + f64::from(es) + f64::from(er) + f64::from(water.carry)
+                     - f64::from(plant_int)
+                     - f64::from(residue_int);
++
++                eprintln!(
++                    "HISTORY {} {} {} {}",
++                    d.year,
++                    julian,
++                    index + 1,
++                    probe::history(h)
++                );
++                probe::count(9, h.steps.len());
++                for s in h.steps.iter() {
++                    probe::count(10, s.strips.len());
++                    probe::count(11, s.strips.iter().filter(|x| x.mobile > 0.).count());
++                }
++                eprintln!(
++                    "FLOW {} {} {} {} {} {} {} {} {} {} {} {:?} {} {}",
++                    d.year,
++                    julian,
++                    index + 1,
++                    a,
++                    to_m3(entry) + to_m3(bypass),
++                    surface_stock.mobile_m * a,
++                    surface_stock.retained_m * a,
++                    state.event.transit.volume(),
++                    h.intake.first().map_or(-1., |x| x.at_s),
++                    h.steps.len(),
++                    h.steps.iter().map(|s| s.dt).sum::<f64>(),
++                    flow.water.map(|v| v * a),
++                    h.returns_m3.iter().sum::<f64>(),
++                    h.steps.bytes()
++                );
+                 transfer.audit.plane(
+                     (d.year, julian, index + 1),
+                     a,
+@@ -2515,6 +2552,17 @@
+                     + f64::from(day.winter_trace)
+                     + (f64::from(day.water[7]) + f64::from(day.water[8]) + f64::from(day.water[9]))
+                         * 0.001;
++
++                eprintln!(
++                    "WATER {} {} {} {} {} {} {}",
++                    d.year,
++                    julian,
++                    i + 1,
++                    opening[i],
++                    audit::stock(&p.state, a),
++                    rain * a,
++                    loss * a
++                );
+                 ledger.external(opening[i], audit::stock(&p.state, a), rain * a, loss * a);
+             }
+             ledger.finish_day((d.year, julian, planes.len()))?;
+@@ -2560,6 +2608,7 @@
+             profile_area += local_area;
+             let peak = if let Some(flow) = &day.flow {
+                 if let Some(history) = &day.history {
++                    let _t4 = probe::time(4);
+                     (state.rill_width_m, sediment, boundary) = timed_chain
+                         .route(
+                             (index + 1, day_index + 1),
+@@ -2636,6 +2685,7 @@
+                 }
+             }
+             if let Some(sim) = &mut quality {
++                let _t5 = probe::time(5);
+                 timed_chain.exchange.closing_water_m3 = (state.event.surface.mean().mobile_m
+                     + state.event.furrow.depth())
+                     * f64::from(local_area);
+@@ -2652,6 +2702,7 @@
+                 )?;
+             }
+             let geometry = &slope.ofes[index];
++            let _t6 = probe::time(6);
+             let estimate = if report_peak {
+                 peakflow::estimate(day, geometry.slplen, &profile.ofes[index], irs_active)
+             } else {
+--- a/src/continuous/wave.rs
++++ b/src/continuous/wave.rs
+@@ -107,6 +107,11 @@
+ }
+
+ impl Steps {
++    pub fn bytes(&self) -> usize {
++        std::mem::size_of_val(&self.intervals[..])
++            + std::mem::size_of_val(&self.strips[..])
++            + std::mem::size_of_val(&self.mixing[..])
++    }
+     pub fn push(&mut self, step: Step<'_>) {
+         debug_assert!(self.intervals.is_empty() || self.cells == step.strips.len());
+         debug_assert!(self.intervals.is_empty() || self.mixing.is_empty() == step.mixing.is_none());
+@@ -263,6 +268,7 @@
+         while elapsed < dt {
+             // Bound the largest characteristic speed dq/dh over the
+             // proposed step, even on a dry start or a capacity reduction.
++            super::probe::activity(&self.cells, room, plane, rain, dry);
+             let peak = self
+                 .cells
+                 .iter()
+@@ -276,6 +282,7 @@
+                 left
+             };
+             assert!(elapsed + step > elapsed, "non-advancing wave step");
++            super::probe::count(7, usize::from(step < left));
+             let mut incoming = 0.;
+             for (i, ((cell, space), strip)) in self
+                 .cells
+--- a/src/continuous/wq/mod.rs
++++ b/src/continuous/wq/mod.rs
+@@ -180,6 +180,7 @@
+             )
+             .into());
+         }
++        let _time = super::probe::Writer::start();
+         write!(out, "{key},{},{}", self.id, f.operations)?;
+         for x in [
+             self.opening,

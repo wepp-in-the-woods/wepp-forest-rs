@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two pulses on a hillslope · W06</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:24px 4vw;max-width:1080px;color:#193346;background:#f6f5ef;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{border-top:4px solid;padding-top:14px}
+small,footer{font-size:13px;color:#4d6471}
+h1,h2,p{margin:6px 0 12px}
+h1{font:clamp(28px,5vw,44px)/1.22 Georgia,serif}
+h2{font-size:20px}
+nav,#controls{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0}
+button,select{font:inherit;border:1px solid #809498;border-radius:5px;background:white;padding:7px 11px;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#193346;color:white}
+label{font-size:14px;margin-right:10px}
+select{margin-left:7px}
+main{padding:18px 3%;border:1px solid #d4dcda;border-radius:9px;background:#fff}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap;margin:7px 0 15px}
+th,td{text-align:right;padding:6px 9px;font-size:14px;border-bottom:1px solid #e0e6e4}
+th{text-align:right;font-weight:600;background:#eef3f2}
+th:first-child,td:first-child{text-align:left}
+tr:hover td{background:#f9f7ed}
+.line{display:grid;grid-template-columns:minmax(98px,1fr) 3fr minmax(76px,1fr);align-items:center;gap:8px;font-size:14px;margin:5px 0}
+.line strong{text-align:right}
+.track{display:flex;height:14px;background:#f2f4f3}
+i{display:inline-block;background:#087673}
+i.alt{background:#c35a20}
+.key{font-size:14px;margin:14px 0}
+.key i{width:13px;height:12px;margin:0 4px 0 9px}
+.note{padding:12px 15px;background:#edf7f4;border-left:4px solid #087673;margin-top:16px}
+footer{margin-top:14px}
+@media(max-width:560px){body{padding:12px}button{font-size:14px}main{padding:12px}th,td{padding:5px}select{padding:5px}}
+.mini{min-width:140px;width:43%}.mini i{height:6px;display:block;margin:2px 0}.eq{background:#f3f6f7}.cards{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.cards div{flex:1 1 130px;padding:11px;background:#edf5f3;border-radius:6px}.cards strong{display:block;font-size:19px}.mini{background:linear-gradient(to right,#eef1f2 1px,transparent 1px);background-size:25% 100%}caption{text-align:left;font-size:14px;color:#456477;margin:7px 0}
+</style>
+<header><small>WEPP FOREST &nbsp; / &nbsp; HILLSLOPE STUDY &nbsp; / &nbsp; 22 DEC 2026</small>
+<h1>Two pulses on a hillslope</h1>
+<nav aria-label="Experiment"></nav></header>
+<div id="controls"></div>
+<main id="result" aria-live="polite"></main>
+<footer>W06 · 71619520 · Controlled tests on two synthetic planes · Mesh selection held · Tables scroll sideways on narrow screens. All plotted data are embedded.</footer>
+<script>
+const [data,trace]=/*DATA*/;
+const el=id=>document.getElementById(id), value=id=>el(id).value;
+const fmt=(x,d=3)=>x>0&&x<0.5*10**-d?x.toExponential(2):x.toFixed(d);
+function select(id,title,options){
+ return '<label>'+title+'<select id="'+id+'">'+options.map(k=>'<option value="'+k[0]+'">'+k[1]+'</option>').join('')+'</select></label>'
+}
+function nums(id,title,n){return select(id,title,n.map(x=>[x,x]))}
+function table(columns,rows){
+ return '<div class="scroll"><table><thead><tr>'+columns.map(c=>'<th scope="col">'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+}
+const profile=nums('site','Profile',[1641,925]);
+const grid=nums('n','Strips',[256,128,64,32,16]);
+const paths=[['pond','100 mm + storage'],['deep','100 mm only'],['both','Limited + storage'],['intake','Limited only']];
+const gaps=select('gap','Sequence',[['short','Short gap'],['late','Long gap'],['patch','Short + clear patch']]);
+const phases=['first','gap','second','tail'];
+const labels=['First pulse','Gap','Second pulse','Drainage'];
+function get(kind,loss=value('loss'),site=value('site')){
+ return data[[site,value('n'),loss,kind].join('-')]
+}
+const L=x=>fmt(1000*x);
+const note=t=>'<p class="note">'+t+'</p>';
+const card=(t,x)=>'<div>'+t+'<strong>'+x+'</strong></div>';
+function dense(d){
+ return phases.reduce((sum,p)=>sum+d['ratio'+p].dense_export_kg,0)
+}
+function pulses(){
+ const d=get(value('gap')),t=d.tail;
+ const T=d.first.end_s/2;
+ const sources=[1,2,3].map(i=>d['source'+i]);
+ const stamp=x=>x<0?'—':fmt(x,2);
+ return '<h2>What reached the outlet?</h2><p>Each pulse runs for two transit times. One transit takes '+fmt(T,2)+' s. The gap lasts '+fmt((d.gap.end_s-d.first.end_s)/T,1)+' transits.</p>'+
+ '<div class="cards">'+card('Water out',L(t.out_m3)+' L')+card('Sediment out',fmt(t.export_kg)+' kg')+card('Out at ratio &gt; 1',fmt(dense(d))+' kg')+card('Mobile length at restart',fmt(d.gap.wet_m)+' m')+'</div>'+
+ '<h2>Water and sediment at each phase end</h2>'+
+ table(['Phase','Time (s)','Wet areas','Soil (L)','Held (L)','Mobile (L)','Out (L)','Out (kg)'],phases.map((p,i)=>{
+ const a=d[p];return [labels[i],fmt(a.end_s,2),a.patches,L(a.entry_m3),L(a.retained_m3),L(a.mobile_m3),L(a.out_m3),fmt(a.export_kg)]
+ }))+'<small>Soil entry and outlet totals accumulate. Wet areas count separate stretches of mobile water. Held water fills depressions.</small>'+
+ '<h2>Final sediment by origin (kg)</h2>'+
+ table(['Origin','Supplied','Deposited','Suspended','Out'],sources.map((s,i)=>[['First pulse','Second pulse','Local erosion'][i],...[s.input_kg+s.det_kg,s.dep_kg,s.suspended_kg,s.export_kg].map(x=>fmt(x))]))+
+ '<h2>Water by origin and outlet timing</h2>'+
+ table(['Source','In (L)','Soil (L)','Held (L)','Mobile (L)','Out (L)','First (s)','50% (s)','Last (s)'],sources.map((s,i)=>{
+ const a=d['water'+(i+1)];return [['First pulse','Second pulse','Clear patch'][i],...[s.water_in_m3,s.entry_m3,s.retained_m3,s.mobile_m3,s.out_m3].map(L),stamp(a.first_s),stamp(a.p50_s),stamp(a.last_s)+(a.censored?'*':'')]
+ }))+'<small>Times use observed transfers only. A dash means no outflow. An asterisk marks flow at the end of observation.</small>'+
+ note('The limited soil capacity and depression storage each equal half the plateau depth. The clear patch starts between 50% and 75% of the slope length. The concentration tab explains the volume ratio.')
+}
+function history(){
+ const cases=[['Half transit','short'],['Reset still areas','forget'],['Reset all','erase'],['One transit','one'],['Two transits','two'],['Four transits','four'],['Eight transits','late'],['No storage, half','short','deep']];
+ return '<h2>Does the first pulse change the second?</h2><p>Profile 1641 · 100 mm soil capacity. The first three rows have exactly the same stocks at restart. Only the Green–Ampt history changes.</p>'+
+ table(['Gap or control','Held (L)','Mobile (L)','Still (m)','Still history (L)','Out (L)','Out (kg)'],cases.map(([title,k,l])=>{
+ const d=get(k,l||'pond',1641);
+ return [title,L(d.gap.retained_m3),L(d.gap.mobile_m3),fmt(d.exposure.still_m),L(d.exposure.still_history_m3),L(d.tail.out_m3),fmt(d.tail.export_kg)]
+ }))+note('Still areas hold water without flow. History is the accumulated intake during ongoing wetting before any reset, expressed as equivalent litres. It is already counted in soil entry. The resets are diagnostic interventions.')
+}
+function concentration(){
+ const d=get('short'), donor=get('donor'),ref=d.upwind;
+ const rows=[['Moving edge',d.tail,dense(d),Math.max(...phases.map(p=>d['ratio'+p].peak_exit_ratio))],['No local erosion',donor.tail,dense(donor),Math.max(...phases.map(p=>donor['ratio'+p].peak_exit_ratio))],['W06 upwind',ref,ref.dense_export_kg,ref.peak_exit_ratio]];
+ const max=Math.max(...rows.map(r=>r[1].export_kg));
+ return '<h2>How much sediment leaves in concentrated flow?</h2><p>Short gap · Estimated solids volume divided by carrier water volume, measured each time water leaves the outlet.</p>'+
+ table(['Run','Water (L)','Peak ratio','Total (kg)','Ratio &gt; 1 (kg)','Share'],rows.map(([name,t,m,r])=>[name,L(t.out_m3),fmt(r),fmt(t.export_kg),fmt(m),t.export_kg?fmt(m/t.export_kg*100,2)+'%':'—']))+
+ (max?'<div class="key"><i></i> All export <i class="alt"></i> Export at ratio &gt; 1</div>'+rows.map(([name,t,m])=>'<div class="line"><span>'+name+'</span><div><div class="track"><i style="width:'+100*t.export_kg/max+'%"></i></div><div class="track"><i class="alt" style="width:'+100*m/max+'%"></i></div></div><strong>'+fmt(t.export_kg)+' kg</strong></div>').join(''):'<p>No export in any of these runs.</p>')+
+ note('A ratio above one challenges the dilute transport assumption. It does not trigger a cap. Turning off local erosion leaves both incoming loads intact. W06 changes the routing and sediment update together.')
+}
+function detail(){
+ const id=value('strip'),rows=trace[id],stock=id==='201';
+ return '<h2>'+ (stock?'Peak suspended volume ratio':'Peak outlet volume ratio')+'</h2><p>Profile 1641 · 256 strips · Short gap · 100 mm soil capacity with storage. Each row is one recorded update.</p>'+
+ table(['End (s)','Mobile (mL)','Out (mL)','Stock ratio','Exit ratio'],rows.map(r=>[fmt(r.end_s),fmt(r.closing_m3*1e6),fmt(r.out_m3*1e6),fmt(r.stock_ratio),fmt(r.exit_ratio)]))+
+ '<h2>Sediment ledger (kg)</h2>'+table(['End (s)','Opening','Incoming','Detached','Deposited','Out','Closing'],rows.map(r=>[fmt(r.end_s),...[r.opening_kg,r.in_kg,r.det_kg,r.dep_kg,r.out_kg,r.closing_kg].map(x=>fmt(x,5))]))+
+ note('The strip spends its opening stock before accepting inflow. An empty stock or absent transfer has a reported ratio of zero. Rows without mobile water or inflow can be skipped.')
+}
+function refinement(){
+ const rows=[16,32,64,128,256,512].map(n=>[n,data['1641-'+n+'-pond-short']]);
+ const up=value('method')==='upwind';
+ return '<h2>Where does mesh refinement help?</h2><p>Profile 1641 · Short gap · 100 mm soil capacity with storage. The nominal time step halves each time the strip count doubles.</p>'+
+ table(['Strips','First (s)','Last (s)','Out (L)','Out (kg)','Ratio &gt; 1 (kg)'],rows.map(([n,d])=>{
+ const t=up?d.upwind:d.tail,w=up?t:d.water2;
+ return [n,fmt(w.first_s),fmt(w.last_s),L(t.out_m3),fmt(t.export_kg),fmt(up?t.dense_export_kg:dense(d),5)]
+ }))+'<h2>Outlet sediment by method (kg)</h2><div class="key"><i></i> Moving edge <i class="alt"></i> W06 upwind</div>'+
+ rows.map(([n,d])=>'<div class="line"><span>'+n+' strips</span><div><div class="track"><i style="width:'+100*d.tail.export_kg/rows[0][1].tail.export_kg+'%"></i></div><div class="track"><i class="alt" style="width:'+100*d.upwind.export_kg/rows[0][1].tail.export_kg+'%"></i></div></div><strong>'+fmt(up?d.upwind.export_kg:d.tail.export_kg)+'</strong></div>').join('')+
+ note('The numbers next to the bars show the selected method. At 512 strips the two water totals differ by 0.275 L. Sediment totals differ by 5.60 kg. Neither method is a field observation.')
+}
+const panes=[
+ ['Pulses',profile+grid+gaps+select('loss','Soil capacity',paths),pulses],
+ ['Wetting history',nums('n','Strips',[256,128,64,32]),history],
+ ['Concentration',profile+nums('n','Strips',[256,128,32])+select('loss','Soil capacity',paths.concat([['storage','Sealed + storage']])),concentration],
+ ['Mesh refinement',select('method','Table', [['tracked','Moving edge'],['upwind','W06 upwind']]),refinement],
+ ['Strip trace',nums('strip','Strip',[201,256]),detail]
+];
+const nav=panes.map(([title],i)=>{
+ const b=document.createElement('button');b.textContent=title;b.onclick=()=>show(i);document.querySelector('nav').append(b);return b
+});
+function show(i){
+ const site=el('site')?.value;
+ nav.forEach((b,k)=>b.setAttribute('aria-pressed',i===k));
+ el('controls').innerHTML=panes[i][1];
+ if(site&&el('site'))el('site').value=site;
+ const render=()=>{el('result').innerHTML=panes[i][2]()};
+ el('controls').onchange=render;
+ render()
+}
+show(0)
+</script>
+</html>

@@ -1,0 +1,1214 @@
+<style>
+  .plots {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .plot {
+    padding: 14px 16px 10px;
+    text-align: center;
+  }
+  .plot + .plot {
+    border-left: 1px solid #b8c8cc;
+  }
+  .plot h2 {
+    font-size: 15px;
+    margin: 0 0 5px;
+  }
+  .plot svg {
+    display: block;
+    max-width: 440px;
+    width: 100%;
+    margin: auto;
+    cursor: crosshair;
+    touch-action: pan-y;
+    overflow: visible;
+  }
+  .plot svg text {
+    font: 12px system-ui;
+    fill: #526974;
+  }
+  .plot svg text.name {
+    font-weight: 650;
+    fill: currentColor;
+  }
+  .scores {
+    display: flex;
+    justify-content: space-evenly;
+    gap: 4px;
+  }
+  .scores span {
+    display: flex;
+    flex-direction: column;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .scores b {
+    font-size: 19px;
+    color: var(--ink);
+    letter-spacing: -0.025em;
+  }
+  .plot .extra {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 5px;
+  }
+  .legend {
+    font-size: 13px;
+    gap: 7px 15px;
+  }
+  .legend b,
+  .detail b {
+    white-space: nowrap;
+  }
+  .detail {
+    background: #f5faf9;
+    border-top: 1px solid var(--edge);
+    padding: 12px 16px;
+    gap: 10px 20px;
+  }
+  .detail select {
+    max-width: 100%;
+  }
+  #numbers {
+    display: flex;
+    align-items: center;
+    gap: 10px 22px;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  #numbers strong {
+    display: block;
+    font-size: 17px;
+  }
+  .note {
+    margin-top: 7px;
+    line-height: 1.6;
+  }
+  #context {
+    color: #35545a;
+  }
+  .strip {
+    display: grid;
+    grid-template-columns: 155px repeat(var(--n), minmax(52px, 1fr));
+    font-size: 12px;
+  }
+  .strip > * {
+    border-left: 1px solid #ccdade;
+    border-top: 1px solid var(--edge);
+    padding: 7px 0;
+    text-align: center;
+    font-weight: 600;
+  }
+  .strip button,
+  .matrix button {
+    font-size: 12px;
+    min-height: 27px;
+    padding: 5px 3px;
+    background: transparent;
+    border: 0;
+    border-radius: 3px;
+    color: var(--pine);
+  }
+  .strip button[aria-pressed="true"],
+  .matrix .picked {
+    background: var(--pine);
+    color: white;
+  }
+  .strip .label {
+    text-align: left;
+    position: sticky;
+    left: 0;
+    background: white;
+    border-left: 0;
+    padding-right: 5px;
+  }
+  .strip .label,
+  .strip .counts {
+    color: var(--muted);
+  }
+  .strip button:hover,
+  .matrix button:hover {
+    box-shadow: inset 0 0 0 2px #007964;
+  }
+  .matrix th,
+  .matrix td {
+    text-align: center;
+    padding: 6px 7px;
+  }
+  .matrix th:first-child,
+  .matrix td:first-child {
+    text-align: left;
+    padding-left: 0;
+    position: sticky;
+    left: 0;
+    background: white;
+  }
+  .matrix td:nth-child(4n + 2),
+  .matrix th.sep {
+    border-left: 1px solid #b8c8cc;
+  }
+  .matrix td button {
+    color: inherit;
+    width: 100%;
+  }
+  .matrix .selected {
+    box-shadow: inset 0 0 0 2px var(--pine);
+  }
+  #ranking td,
+  #ranking th {
+    padding-block: 5px;
+  }
+  #ranking tr.active {
+    background: #e7f6f1;
+  }
+  .rule {
+    display: inline-block;
+    width: 22px;
+    border-top: 2px dashed #77909a;
+    vertical-align: middle;
+  }
+  .small {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .flag {
+    color: #8b4a0b;
+  }
+  .tag {
+    font-weight: 650;
+  }
+  .scroll {
+    overflow-x: auto;
+  }
+  @media (max-width: 960px) {
+    .plots {
+      grid-template-columns: 1fr;
+    }
+    .plot + .plot {
+      border-left: none;
+      border-top: 1px solid var(--edge);
+    }
+    .detail .end {
+      margin: 0;
+    }
+    .matrix th:first-child,
+    .matrix td:first-child {
+      max-width: 125px;
+    }
+    .matrix td:first-child button {
+      white-space: normal;
+    }
+  }
+  @media (max-width: 600px) {
+    .options .end {
+      margin: 0;
+    }
+    .detail {
+      padding: 10px;
+    }
+    .title .group,
+    .control {
+      min-width: 0;
+    }
+    .title select {
+      max-width: 90vw;
+    }
+    .strip {
+      grid-template-columns: 122px repeat(var(--n), minmax(55px, 1fr));
+    }
+    .detail .group {
+      max-width: 100%;
+    }
+    #numbers {
+      gap: 8px 15px;
+    }
+    #numbers strong {
+      font-size: 15px;
+    }
+  }
+</style>
+<main>
+  <section class="title">
+    <div>
+      <h1>Event correlation</h1>
+      <div id="meta"></div>
+    </div>
+    <div class="group">
+      <label class="control">Hillslope<select id="deck"></select></label>
+      <label class="control">Location<select id="site"></select></label>
+    </div>
+  </section>
+  <section class="box">
+    <div class="options">
+      <div>
+        <span class="cap">Measure</span>
+        <div class="seg" id="metric">
+          <button>Runoff</button><button>Peak flow</button><button>Sediment</button>
+        </div>
+      </div>
+      <label class="control"
+        >Window<select id="window">
+          <option value="tail">Precipitation + 1 day</option>
+          <option value="wet">Precipitation only</option>
+          <option value="daily">Individual days</option>
+          <option value="week">7-day blocks</option>
+        </select></label
+      >
+      <label class="control"
+        >Positive response<select id="support">
+          <option value="any">Any model</option>
+          <option value="all">All three models</option>
+        </select></label
+      >
+      <label class="control"
+        >Sensitivity<select id="omit">
+          <option value="no">Keep all</option>
+          <option value="yes">Drop largest event</option>
+        </select></label
+      >
+      <label class="control end"
+        >Plot spacing<select id="spacing">
+          <option value="sqrt">Square root</option>
+          <option value="linear">Linear</option>
+          <option value="rank">Ranks</option>
+        </select></label
+      >
+    </div>
+    <div class="legend">
+      <b id="count"></b><span id="context"></span
+      ><span class="end"><i class="rule"></i> Equal values</span><span id="units"></span>
+    </div>
+    <div class="plots" id="plots"></div>
+    <div class="row detail" id="inspector">
+      <div class="group">
+        <select id="event" aria-label="Inspect event"></select
+        ><button id="prev" aria-label="Previous event">←</button
+        ><button id="next" aria-label="Next event">→</button>
+      </div>
+      <div id="numbers"></div>
+      <button class="end" id="unpin">Clear pin</button>
+    </div>
+    <div class="hint" id="readout"></div>
+  </section>
+  <section class="box summary">
+    <div class="row">
+      <h2>Across OFEs</h2>
+      <label class="control"
+        >Table statistic<select id="stat">
+          <option value="r">Pearson r</option>
+          <option value="rho">Spearman ρ</option>
+          <option value="ccc">Concordance</option>
+        </select></label
+      >
+    </div>
+    <div class="scroll"><div class="strip" id="strip"></div></div>
+    <p class="small note" id="stripinfo"></p>
+  </section>
+  <section class="box summary" id="overview">
+    <div class="row">
+      <h2>All hillslope outlets</h2>
+      <small id="caption"></small><button id="stats">↓ &nbsp;Export statistics</button>
+    </div>
+    <p class="note" id="comparison"></p>
+    <div class="scroll"><table class="matrix" id="matrix"></table></div>
+    <p class="small note">
+      Select a score to inspect its hill and measure. N counts the same windows for all three pairs.
+      Darker green indicates higher agreement on the selected statistic. A dash means insufficient
+      variation or fewer than three windows.
+    </p>
+  </section>
+  <section class="box summary">
+    <div class="row">
+      <h2>Which models respond?</h2>
+      <small id="presenceTitle"></small>
+    </div>
+    <div class="scroll"><table id="presence"></table></div>
+    <p class="small note">
+      “Only here” counts windows with a positive value from this model and zero from both others. Select
+      a date to inspect the largest such response. Printed zeros and the historical pass threshold affect
+      these counts.
+    </p>
+  </section>
+  <section class="box summary">
+    <div class="row">
+      <h2>Largest event differences</h2>
+      <label class="control"
+        >Sort by absolute gap<select id="sort">
+          <option value="0">Candidate vs production</option>
+          <option value="1">Candidate vs Fortran</option>
+          <option value="2">Production vs Fortran</option>
+        </select></label
+      >
+    </div>
+    <div class="scroll"><table id="ranking"></table></div>
+    <p class="small note">
+      Select a date to pin that window in all three plots. Differences are signed, with the horizontal
+      value subtracted from the vertical value.
+    </p>
+  </section>
+  <details class="box" id="notes">
+    <summary>Methods, units and input provenance</summary>
+    <p>
+      <b>Question.</b> Do the two Rust builds respond more similarly to the same forcing than either does
+      to Forest 260430? The models share input decks. These comparisons contain no observations and
+      cannot identify which routine causes a difference.
+    </p>
+    <p>
+      <b>Windows.</b> The default groups consecutive CLIGEN days with precipitation above zero, including
+      snow, plus the first dry day when available. This gives late runoff one day to arrive. Each day
+      belongs to at most one window. Dry weather flow beyond the tail is excluded. Long wet spells can
+      merge storms. Choose precipitation only to remove the tail, individual days to include delayed flow
+      and melt, or consecutive seven-day blocks from the first simulation day, including a short final
+      block. No boundaries reset at New Year.
+    </p>
+    <p>
+      <b>Responses.</b> Runoff and sediment are summed within windows. Peak flow is the maximum reported
+      daily peak. Each location and measure uses a common set of dates for all pairs. By default any
+      positive value qualifies, so a model reporting zero is retained and two models can both be zero.
+      The stricter filter requires all three values above zero. Counts below the plots show how often
+      both members of each pair were positive. “Drop largest event” removes one window with the highest
+      value in any model after filtering, with ties resolved by earliest start. This is calculated
+      separately at each location and measure.
+    </p>
+    <p>
+      <b>Statistics.</b> Pearson r measures linear association. Spearman ρ uses average ranks for ties.
+      Lin’s concordance compares values against the equality line and penalizes shifts in mean and scale.
+      It uses twice the population covariance divided by the sum of both population variances and the
+      squared difference in means. All three are withheld for fewer than three windows or a constant
+      series. Small samples and many zeros can give misleadingly high correlations. Mean absolute error
+      (MAE) is the average absolute pair difference in physical units. The closer model has the smaller
+      absolute distance to the candidate for that window. No pooling across hills or significance tests.
+    </p>
+    <p>
+      <b>Axes.</b> Each panel uses the same range on both axes. Square root spacing expands small values
+      and preserves zero. Ranks run from 1 to N. Plot spacing never changes the statistics. Hover over a
+      point or use the date control for values in original units.
+    </p>
+    <p>
+      <b>Fields.</b> Hill outlet uses the surface pass, including volume in m³, peak discharge in m³/s
+      and sediment export in kg from volume times total class concentration. OFEs use WAT Q (mm), ELEMENT
+      PeakRO (mm/h) and SedLeave (kg/m of width), including upstream contributions. Never sum OFE
+      columns. The historical Fortran pass requires 1 mm of terminal runoff and can omit small flows
+      visible at the final OFE. Fortran ELEMENT uses three decimal places. Peak definitions differ across
+      builds. The separate Rust rolling five-minute estimate is excluded.
+    </p>
+    <p>
+      <b>Replays.</b> All histories run from day one with hourly soil balance. Year labels beginning with
+      Y denote simulation years. Daily data and the common CLIGEN precipitation series are embedded.
+      Event CSV covers the active selection. Statistics CSV covers all locations and measures with
+      current filters.
+    </p>
+    <div id="source"></div>
+  </details>
+</main>
+<script id="payload" type="application/json">
+  __HISTORIES__
+</script>
+<script>
+  "use strict";
+  const $ = (id) => document.getElementById(id),
+    data = JSON.parse($("payload").textContent);
+  const models = ["Fortran", "Production Rust", "Candidate Rust"],
+    short = ["Fortran", "Production", "Candidate"],
+    colors = ["#3e54a9", "#b7510c", "#007964"];
+  const pairs = [
+      [1, 2],
+      [0, 2],
+      [0, 1],
+    ],
+    pairNames = ["Rust pair", "Candidate / Fortran", "Production / Fortran"];
+  const measures = ["Runoff", "Peak flow", "Sediment"],
+    units = [
+      ["m³", "m³/s", "kg"],
+      ["mm", "mm/h", "kg/m"],
+    ];
+  const fmt = (n, d = 4) =>
+    n === 0
+      ? "0"
+      : Math.abs(n) < 0.001 || Math.abs(n) >= 1e6
+        ? n.toExponential(d - 1)
+        : Number(n.toPrecision(d)).toLocaleString("en-US", { maximumFractionDigits: 10 });
+  const score = (v) => (v === null ? "—" : v > 0.9995 && v < 1 ? ">0.999" : v.toFixed(3));
+  const percent = (v) => (100 * v).toFixed(1) + "%";
+  const opt = (v, label) => '<option value="' + v + '">' + label + "</option>";
+  const hillLabel = (h) => (h.id === 2637 ? "H2637" : String(h.id));
+  const cellName = (i) => (i ? "OFE " + i : "Hill outlet");
+  let deck = data.cases[0],
+    site = 0,
+    metric = 0,
+    active,
+    pin = null,
+    charts = [],
+    cache = new Map();
+  function windows(h, mode) {
+    const result = [],
+      p = h.precip;
+    for (let a = 0; a < h.days; ) {
+      let b = a;
+      if (mode === "week") b = Math.min(a + 6, h.days - 1);
+      else if (mode !== "daily") {
+        if (p[a] === 0) {
+          a++;
+          continue;
+        }
+        while (b + 1 < h.days && p[b + 1] > 0) b++;
+        if (mode === "tail" && b + 1 < h.days) b++;
+      }
+      let rain = 0;
+      for (let t = a; t <= b; t++) rain += p[t];
+      result.push({ a, b, rain });
+      a = b + 1;
+    }
+    return result;
+  }
+  function ranks(values) {
+    const order = values.map((v, i) => i).sort((a, b) => values[a] - values[b]),
+      r = [];
+    for (let a = 0; a < order.length; ) {
+      let b = a + 1;
+      while (b < order.length && values[order[b]] === values[order[a]]) b++;
+      for (let j = a; j < b; j++) r[order[j]] = (a + b + 1) / 2;
+      a = b;
+    }
+    return r;
+  }
+  function sum(x) {
+    return x.reduce((a, b) => a + b, 0);
+  }
+  function correlation(x, y) {
+    const n = x.length;
+    if (n < 3 || x.every((v) => v === x[0]) || y.every((v) => v === y[0])) return { r: null, ccc: null };
+    const mx = sum(x) / n,
+      my = sum(y) / n;
+    let xx = 0,
+      yy = 0,
+      xy = 0;
+    for (let i = 0; i < n; i++) {
+      const a = x[i] - mx,
+        b = y[i] - my;
+      xx += a * a;
+      yy += b * b;
+      xy += a * b;
+    }
+    const clamp = (v) => Math.min(1, Math.max(-1, v));
+    return { r: clamp(xy / Math.sqrt(xx * yy)), ccc: clamp((2 * xy) / (xx + yy + n * (mx - my) ** 2)) };
+  }
+  function analyze(wins, rows, k) {
+    const n = wins.length,
+      series = rows.map((row) => {
+        const values = Array(n).fill(0);
+        let i = 0,
+          total = 0;
+        for (const day of row) {
+          const v = day[k + 1];
+          total = k === 1 ? Math.max(total, v) : total + v;
+          while (i < n && wins[i].b < day[0]) i++;
+          if (i < n && wins[i].a <= day[0]) values[i] = k === 1 ? Math.max(values[i], v) : values[i] + v;
+        }
+        return { values, total };
+      });
+    const all = $("support").value === "all";
+    const events = [];
+    for (let j = 0; j < n; j++) {
+      const v = series.map((s) => s.values[j]);
+      if ((all ? Math.min(...v) : Math.max(...v)) > 0) events.push({ ...wins[j], v });
+    }
+    const largest = events.reduce((i, e, j) => (Math.max(...e.v) > Math.max(...events[i].v) ? j : i), 0);
+    const removed = $("omit").value === "yes" ? events.splice(largest, 1)[0] : null;
+    const values = models.map((_, m) => events.map((e) => e.v[m])),
+      rank = values.map(ranks);
+    const stats = pairs.map(([x, y]) => {
+      let gap = 0,
+        both = 0;
+      for (const e of events) {
+        gap += Math.abs(e.v[x] - e.v[y]);
+        if (e.v[x] > 0 && e.v[y] > 0) both++;
+      }
+      return {
+        ...correlation(values[x], values[y]),
+        rho: correlation(rank[x], rank[y]).r,
+        mae: events.length ? gap / events.length : null,
+        both,
+      };
+    });
+    const coverage = series.map((s, m) =>
+      s.total ? (k === 1 ? Math.max(0, ...values[m]) : sum(values[m])) / s.total : null,
+    );
+    return { events, stats, values, rank, coverage, removed };
+  }
+  function get(h, i, k) {
+    const key = [h.id, i, k].join("-");
+    if (!cache.has(key)) {
+      const wkey = "w" + h.id;
+      if (!cache.has(wkey)) cache.set(wkey, windows(h, $("window").value));
+      const rows = h.models.map((m) => (i ? m.ofe[i - 1] : m.hill));
+      cache.set(key, analyze(cache.get(wkey), rows, k));
+    }
+    return cache.get(key);
+  }
+  const unit = () => units[+!!site][metric];
+  const label = (m) => '<span class="model' + m + '">' + short[m] + "</span>";
+  function day(h, t) {
+    const d = new Date(0);
+    d.setUTCFullYear(h.start, 0, t + 1);
+    const iso = d.toISOString().slice(0, 10);
+    return h.start === 1 ? "Y" + d.getUTCFullYear() + iso.slice(4) : iso;
+  }
+  const dateRange = (e) => day(deck, e.a) + (e.b === e.a ? "" : " – " + day(deck, e.b));
+  function plots() {
+    const root = $("plots"),
+      spacing = $("spacing").value,
+      values = spacing === "rank" ? active.rank : active.values;
+    const extent = (spacing === "rank" ? active.events.length : Math.max(0, ...values.flat())) || 1;
+    const scale = (v) => (spacing === "sqrt" ? Math.sqrt(v / extent) : v / extent);
+    const origin = 71,
+      end = 367,
+      top = 12,
+      bottom = 308;
+    const axis = (t) => fmt(extent * (spacing === "sqrt" ? t * t : t), 3);
+    const x = (v) => origin + (end - origin) * scale(v),
+      y = (v) => bottom - (bottom - top) * scale(v);
+    root.innerHTML = "";
+    charts = pairs.map(([a, b], j) => {
+      const s = active.stats[j],
+        article = document.createElement("div");
+      article.className = "plot";
+      const caption = short[b] + " vs " + short[a];
+      let svg =
+        '<svg viewBox="0 0 390 357" role="img" aria-label="' +
+        caption +
+        " scatter plot, " +
+        active.events.length +
+        ' points">';
+      for (let i = 0; i <= 4; i++) {
+        const t = i / 4,
+          xx = origin + t * (end - origin),
+          yy = bottom - t * (bottom - top);
+        const text = axis(t);
+        svg +=
+          '<path d="M' +
+          xx +
+          " " +
+          top +
+          "V" +
+          bottom +
+          "M" +
+          origin +
+          " " +
+          yy +
+          "H" +
+          end +
+          '" stroke="#dfe7e8" fill="none"/>';
+        svg +=
+          '<text x="' +
+          (origin - 8) +
+          '" y="' +
+          (yy + 4) +
+          '" text-anchor="end">' +
+          text +
+          '</text><text x="' +
+          xx +
+          '" y="' +
+          (bottom + 19) +
+          '" text-anchor="middle">' +
+          text +
+          "</text>";
+      }
+      svg += '<path d="M71 308L367 12" stroke="#778e98" stroke-width="1.6" stroke-dasharray="5 4"/>';
+      svg +=
+        '<text class="name model' +
+        a +
+        '" x="219" y="348" text-anchor="middle">' +
+        models[a] +
+        " →</text>";
+      svg +=
+        '<text class="name model' +
+        b +
+        '" transform="translate(13 160) rotate(-90)" text-anchor="middle">' +
+        models[b] +
+        " →</text>";
+      const points = active.events.map((e, i) => [x(values[a][i]), y(values[b][i])]);
+      const crowded = points.length > 200;
+      svg +=
+        '<g fill="' +
+        [colors[2], colors[0], colors[1]][j] +
+        '" fill-opacity="' +
+        (crowded ? 0.42 : 0.67) +
+        '">';
+      for (const [cx, cy] of points)
+        svg +=
+          '<circle cx="' +
+          cx.toFixed(2) +
+          '" cy="' +
+          cy.toFixed(2) +
+          '" r="' +
+          (crowded ? 2.6 : 3.7) +
+          '"/>';
+      svg +=
+        '</g><circle class="mark" visibility="hidden" r="6" stroke="#102e38" stroke-width="2" fill="#ffd574"/></svg>';
+      const summary = [
+        ["Pearson r", s.r],
+        ["Spearman ρ", s.rho],
+        ["Concordance", s.ccc],
+      ];
+      article.innerHTML =
+        "<h2>" +
+        label(b) +
+        " vs " +
+        label(a) +
+        '</h2><div class="scores">' +
+        summary
+          .map(
+            ([title, v]) =>
+              "<span>" + title + '<b title="' + (v ?? "Unavailable") + '">' + score(v) + "</b></span>",
+          )
+          .join("") +
+        "</div>" +
+        svg +
+        '<div class="extra">Both positive <b>' +
+        s.both +
+        "</b> &nbsp;·&nbsp; MAE <b>" +
+        (s.mae === null ? "—" : fmt(s.mae) + " " + unit()) +
+        "</b></div>";
+      root.appendChild(article);
+      const chart = article.querySelector("svg"),
+        mark = chart.querySelector(".mark");
+      function nearest(e) {
+        const loc = new DOMPoint(e.clientX, e.clientY).matrixTransform(chart.getScreenCTM().inverse());
+        let best = null,
+          d2 = Infinity;
+        points.forEach(([px, py], i) => {
+          const r = (px - loc.x) ** 2 + (py - loc.y) ** 2;
+          if (r < d2) {
+            best = i;
+            d2 = r;
+          }
+        });
+        return best;
+      }
+      chart.onpointermove = (e) => {
+        if (pin === null) inspect(nearest(e));
+      };
+      chart.onpointerleave = () => {
+        if (pin === null) inspect(null);
+      };
+      chart.onclick = (e) => {
+        const i = nearest(e);
+        lock(i === pin ? null : i);
+      };
+      return { mark, points };
+    });
+    inspect(pin);
+  }
+  function inspect(i) {
+    const e = active.events[i];
+    $("event").value = e ? String(i) : "";
+    for (const c of charts) {
+      c.mark.setAttribute("visibility", e ? "visible" : "hidden");
+      if (e) {
+        const [x, y] = c.points[i];
+        c.mark.setAttribute("cx", x);
+        c.mark.setAttribute("cy", y);
+      }
+    }
+    $("unpin").disabled = pin === null;
+    $("numbers").innerHTML = e
+      ? '<span class="small">' +
+        (pin === null ? "Hover" : "Pinned") +
+        " · " +
+        (e.b - e.a + 1) +
+        " d<br>" +
+        fmt(e.rain) +
+        " mm precip.</span>" +
+        e.v
+          .map(
+            (v, j) =>
+              '<span class="model' + j + '">' + short[j] + "<strong>" + fmt(v, 6) + "</strong></span>",
+          )
+          .join("") +
+        "<b>" +
+        unit() +
+        "</b>"
+      : '<span class="muted">' +
+        (active.events.length
+          ? "Hover to compare · Click a point to pin · Use arrows to step through dates"
+          : "No matching events. Try another location or filter.") +
+        "</span>";
+  }
+  function lock(i) {
+    pin = i;
+    inspect(i);
+    document
+      .querySelectorAll("[data-event]")
+      .forEach((b) => b.closest("tr").classList.toggle("active", +b.dataset.event === i));
+  }
+  function ranking() {
+    const [x, y] = pairs[+$("sort").value],
+      gap = (e) => e.v[y] - e.v[x];
+    const order = active.events
+      .map((e, i) => i)
+      .sort((a, b) => Math.abs(gap(active.events[b])) - Math.abs(gap(active.events[a])));
+    $("ranking").innerHTML =
+      "<thead><tr><th>Event · " +
+      unit() +
+      "</th><th>Days</th><th>Precip. (mm)</th>" +
+      models.map((name, m) => '<th class="model' + m + '">' + name + "</th>").join("") +
+      "<th>Difference</th></tr></thead><tbody>" +
+      order
+        .slice(0, 10)
+        .map((i) => {
+          const e = active.events[i],
+            v = gap(e);
+          return (
+            '<tr><td><button data-event="' +
+            i +
+            '">' +
+            dateRange(e) +
+            "</button></td><td>" +
+            (e.b - e.a + 1) +
+            "</td><td>" +
+            fmt(e.rain, 5) +
+            "</td>" +
+            e.v.map((v) => "<td>" + fmt(v, 6) + "</td>").join("") +
+            "<td><b>" +
+            (v > 0 ? "+" : "") +
+            fmt(v, 6) +
+            "</b></td></tr>"
+          );
+        })
+        .join("") +
+      "</tbody>";
+    $("ranking")
+      .querySelectorAll("button")
+      .forEach(
+        (b) =>
+          (b.onclick = () => {
+            lock(+b.dataset.event);
+            $("plots").scrollIntoView({ block: "center" });
+          }),
+      );
+    lock(pin);
+  }
+  function presence() {
+    const { events, values } = active;
+    const reduce = metric === 1 ? (a) => Math.max(0, ...a) : sum;
+    const kind = metric === 1 ? "Maximum" : "Total";
+    $("presenceTitle").textContent =
+      cellName(site) + " · " + measures[metric] + " (" + unit() + ") · Selected windows";
+    $("presence").innerHTML =
+      "<thead><tr><th>Model</th><th>Positive</th><th>Only here</th><th>" +
+      kind +
+      "</th><th>" +
+      kind +
+      " only here</th><th>Share</th><th>Largest only here</th></tr></thead><tbody>" +
+      models
+        .map((name, m) => {
+          const only = events.filter((e) => e.v[m] > 0 && e.v.every((v, j) => j === m || v === 0));
+          const largest = only.reduce((a, e) => (!a || e.v[m] > a.v[m] ? e : a), null);
+          const total = reduce(values[m]),
+            exclusive = reduce(only.map((e) => e.v[m]));
+          const link = largest
+            ? '<button data-index="' + events.indexOf(largest) + '">' + dateRange(largest) + "</button>"
+            : "—";
+          const share = total ? fmt((100 * exclusive) / total, 3) + "%" : "—";
+          return (
+            '<tr><td class="model' +
+            m +
+            '">' +
+            name +
+            "</td><td>" +
+            values[m].filter((v) => v > 0).length +
+            "</td><td>" +
+            only.length +
+            "</td><td>" +
+            fmt(total, 6) +
+            "</td><td>" +
+            fmt(exclusive, 6) +
+            "</td><td>" +
+            share +
+            "</td><td>" +
+            link +
+            "</td></tr>"
+          );
+        })
+        .join("") +
+      "</tbody>";
+    $("presence")
+      .querySelectorAll("button")
+      .forEach(
+        (b) =>
+          (b.onclick = () => {
+            lock(+b.dataset.index);
+            $("plots").scrollIntoView({ block: "center" });
+          }),
+      );
+  }
+  function detail() {
+    active = get(deck, site, metric);
+    pin = null;
+    const { events, coverage, removed } = active;
+    const n = events.length,
+      common = events.filter((e) => e.v.every((v) => v > 0)).length;
+    $("count").textContent =
+      n.toLocaleString("en-US") +
+      " " +
+      (n === 1 ? "window" : "windows") +
+      " · " +
+      common +
+      " positive in all three";
+    $("units").textContent = cellName(site) + " · " + measures[metric] + " (" + unit() + ")";
+    let prod = 0,
+      fort = 0;
+    for (const { v } of events) {
+      const a = Math.abs(v[2] - v[1]),
+        b = Math.abs(v[2] - v[0]);
+      if (a < b) prod++;
+      if (b < a) fort++;
+    }
+    $("context").textContent = n
+      ? "Candidate closer to production in " +
+        prod +
+        ", Fortran in " +
+        fort +
+        " · " +
+        (n - prod - fort) +
+        " tied"
+      : "";
+    $("event").innerHTML =
+      opt("", "Inspect a window") + events.map((e, i) => opt(i, dateRange(e))).join("");
+    for (const id of ["event", "prev", "next"]) $(id).disabled = !n;
+    $("readout").innerHTML =
+      (removed ? "Excluded " + dateRange(removed) + ". " : "") +
+      (n && Math.min(...active.stats.map((s) => s.both)) < 3
+        ? '<b class="flag">Fewer than three shared positive values in at least one pair. </b>'
+        : "") +
+      (n
+        ? "Selected windows cover " +
+          coverage.map((v, m) => label(m) + " " + (v === null ? "—" : percent(v))).join(" · ") +
+          " of the full-history " +
+          (metric === 1 ? "maximum peak." : "total.")
+        : "") +
+      (site
+        ? " OFE values include upstream contributions."
+        : " Fortran 260430 can omit flows below 1 mm. Check the last OFE.");
+    $("metric")
+      .querySelectorAll("button")
+      .forEach((b, i) => b.setAttribute("aria-pressed", metric === i));
+    plots();
+    ranking();
+    presence();
+  }
+  function tint(v) {
+    if (v === null) return "#f2f5f5";
+    return v < 0 ? "rgba(187,86,15," + -v * 0.24 + ")" : "rgba(0,143,112," + v ** 3 * 0.25 + ")";
+  }
+  const selectedStat = () => $("stat").selectedOptions[0].textContent;
+  function strip() {
+    const el = $("strip"),
+      indices = deck.lengths.map((_, i) => i + 1),
+      a = indices.map((i) => get(deck, i, metric));
+    el.style.setProperty("--n", indices.length);
+    const title = (s) => '<div class="label">' + s + "</div>";
+    el.innerHTML =
+      title("Downslope →") +
+      indices
+        .map(
+          (i) =>
+            '<button data-site="' + i + '" aria-pressed="' + (site === i) + '">OFE ' + i + "</button>",
+        )
+        .join("") +
+      title("Windows") +
+      a.map((s) => '<div class="counts">' + s.events.length + "</div>").join("") +
+      pairNames
+        .map(
+          (name, j) =>
+            title(name) +
+            a
+              .map((s, k) => {
+                const v = s.stats[j][$("stat").value];
+                return (
+                  '<div title="' +
+                  name +
+                  " · OFE " +
+                  (k + 1) +
+                  " · " +
+                  (v ?? "Unavailable") +
+                  '" style="background:' +
+                  tint(v) +
+                  '">' +
+                  score(v) +
+                  "</div>"
+                );
+              })
+              .join(""),
+        )
+        .join("");
+    $("stripinfo").textContent =
+      selectedStat() +
+      " · " +
+      measures[metric] +
+      " · Select an OFE heading to inspect it. The positive-response filter applies at each OFE.";
+    el.querySelectorAll("button").forEach(
+      (b) =>
+        (b.onclick = () => {
+          site = +b.dataset.site;
+          $("site").value = site;
+          render();
+          scrollTo(0, 0);
+        }),
+    );
+  }
+  function matrix() {
+    $("caption").textContent =
+      selectedStat() +
+      " · " +
+      $("window").selectedOptions[0].textContent +
+      " · " +
+      $("support").selectedOptions[0].textContent +
+      " positive · " +
+      $("omit").selectedOptions[0].textContent;
+    const counts = measures.map((name, k) => {
+      const rows = data.cases
+        .map((h) => get(h, 0, k).stats.map((s) => s[$("stat").value]))
+        .filter((row) => row.every((v) => v !== null));
+      const wins = rows.filter(([rust, c, p]) => rust > c && rust > p).length;
+      return name.toLowerCase() + " <b>" + (rows.length ? wins + " of " + rows.length : "—") + "</b>";
+    });
+    $("comparison").innerHTML =
+      "The Rust pair scores highest on " +
+      counts.join(" · ") +
+      ". Only hills with three defined scores count. Comparisons use unrounded values.";
+    const table = $("matrix");
+    table.innerHTML =
+      "<thead><tr><th>Hillslope</th>" +
+      measures.map((m) => '<th colspan="4" class="sep">' + m + "</th>").join("") +
+      "</tr><tr><th>" +
+      selectedStat() +
+      "</th>" +
+      '<th class="sep">N</th><th>Rust pair</th><th title="Candidate Rust vs Fortran">Cand / F</th><th title="Production Rust vs Fortran">Prod / F</th>'.repeat(
+        3,
+      ) +
+      "</tr></thead><tbody>" +
+      data.cases
+        .map(
+          (h) =>
+            '<tr><td><button data-id="' +
+            h.id +
+            '" class="' +
+            (deck === h ? "picked" : "") +
+            '">' +
+            hillLabel(h) +
+            " · " +
+            h.title.split(" · ")[0] +
+            "</button></td>" +
+            measures
+              .map((m, k) => {
+                const a = get(h, 0, k);
+                return (
+                  '<td class="small">' +
+                  a.events.length +
+                  "</td>" +
+                  a.stats
+                    .map((s, j) => {
+                      const v = s[$("stat").value];
+                      return (
+                        '<td style="background:' +
+                        tint(v) +
+                        '"><button data-id="' +
+                        h.id +
+                        '" data-k="' +
+                        k +
+                        '" title="' +
+                        m +
+                        " · " +
+                        pairNames[j] +
+                        " · " +
+                        (v ?? "Unavailable") +
+                        '" class="' +
+                        (deck === h && !site && metric === k ? "selected" : "") +
+                        '">' +
+                        score(v) +
+                        "</button></td>"
+                      );
+                    })
+                    .join("")
+                );
+              })
+              .join("") +
+            "</tr>",
+        )
+        .join("") +
+      "</tbody>";
+    table.querySelectorAll("button").forEach(
+      (b) =>
+        (b.onclick = () => {
+          metric = +(b.dataset.k ?? metric);
+          $("deck").value = b.dataset.id;
+          load();
+          scrollTo(0, 0);
+        }),
+    );
+  }
+  function save(name, rows) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob([rows.map((r) => r.join(",")).join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" }),
+    );
+    a.download = name + ".csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  const columns = ["hill", "site", "measure", "unit", "window", "positive", "omit_largest"];
+  function fields(h, i, k) {
+    return [
+      h.id,
+      cellName(i),
+      measures[k],
+      units[+!!i][k],
+      $("window").value,
+      $("support").value,
+      $("omit").value,
+    ];
+  }
+  $("download").onclick = () => {
+    const rows = [
+      [
+        ...columns,
+        "start",
+        "end",
+        "days",
+        "precip_mm",
+        "fortran_260430",
+        "production_1.3.3",
+        "candidate_d5a72f2b",
+      ],
+    ];
+    for (const e of active.events)
+      rows.push([
+        ...fields(deck, site, metric),
+        day(deck, e.a),
+        day(deck, e.b),
+        e.b - e.a + 1,
+        e.rain,
+        ...e.v,
+      ]);
+    save("events-" + deck.id + "-" + site + "-" + measures[metric].split(" ")[0], rows);
+  };
+  $("stats").onclick = () => {
+    const rows = [
+      [
+        ...columns,
+        "x",
+        "y",
+        "n",
+        "both_positive",
+        "pearson_r",
+        "spearman_rho",
+        "lin_ccc",
+        "mae",
+        "excluded_start",
+        "excluded_end",
+      ],
+    ];
+    for (const h of data.cases)
+      for (let i = 0; i <= h.lengths.length; i++)
+        for (let k = 0; k < 3; k++) {
+          const { events, stats, removed } = get(h, i, k);
+          stats.forEach((s, j) => {
+            const [x, y] = pairs[j];
+            rows.push([
+              ...fields(h, i, k),
+              models[x],
+              models[y],
+              events.length,
+              s.both,
+              s.r,
+              s.rho,
+              s.ccc,
+              s.mae,
+              removed ? day(h, removed.a) : "",
+              removed ? day(h, removed.b) : "",
+            ]);
+          });
+        }
+    save("event-statistics", rows);
+  };
+  function render() {
+    detail();
+    strip();
+    matrix();
+  }
+  function load() {
+    deck = data.cases[$("deck").selectedIndex];
+    site = 0;
+    $("site").innerHTML =
+      opt(0, "Hill outlet") +
+      deck.lengths.map((l, i) => opt(i + 1, "OFE " + (i + 1) + " · " + fmt(l) + " m")).join("");
+    $("meta").textContent =
+      deck.lengths.length +
+      " OFE" +
+      (deck.lengths.length === 1 ? "" : "s") +
+      " · " +
+      day(deck, 0) +
+      " – " +
+      day(deck, deck.days - 1) +
+      " · Fortran 260430 · Production Rust 1.3.3 · Candidate Rust S7 corrected";
+    $("source").innerHTML =
+      "<b>Input</b> <code>" +
+      deck.path +
+      "</code><br>Manifest SHA-256 <code>" +
+      deck.hash +
+      "</code>" +
+      ["Fortran 260430 · dac3c950", "Production Rust 1.3.3 · 65990305", "Candidate Rust S7 · d5a72f2b"]
+        .map(
+          (s, i) =>
+            '<p><b class="model' +
+            i +
+            '">' +
+            s +
+            "</b><br>Executable SHA-256 <code>" +
+            data.hashes[i] +
+            "</code></p>",
+        )
+        .join("");
+    render();
+  }
+  $("deck").innerHTML = data.cases.map((h) => opt(h.id, hillLabel(h) + " · " + h.title)).join("");
+  $("deck").onchange = load;
+  $("site").onchange = () => {
+    site = +$("site").value;
+    render();
+  };
+  $("metric")
+    .querySelectorAll("button")
+    .forEach(
+      (b, k) =>
+        (b.onclick = () => {
+          metric = k;
+          render();
+        }),
+    );
+  for (const id of ["window", "support", "omit"])
+    $(id).onchange = () => {
+      cache.clear();
+      render();
+    };
+  $("spacing").onchange = plots;
+  $("sort").onchange = ranking;
+  $("stat").onchange = () => {
+    strip();
+    matrix();
+  };
+  $("event").onchange = (e) => lock(e.target.value === "" ? null : +e.target.value);
+  $("prev").onclick = () => lock(pin === null ? active.events.length - 1 : Math.max(pin - 1, 0));
+  $("next").onclick = () => lock(pin === null ? 0 : Math.min(pin + 1, active.events.length - 1));
+  $("unpin").onclick = () => lock(null);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") lock(null);
+  });
+  $("methods").onclick = () => {
+    $("notes").open = true;
+    $("notes").scrollIntoView();
+  };
+  load();
+</script>

@@ -1,0 +1,19 @@
+schema = "wepp-forest-hillslope-runfile-v1"
+run_name = "p169"
+unit_system = "metric"
+years = 46
+hillslope_id = 169
+water_balance = "hourly"
+
+[inputs]
+management = "p169.man"
+slope = "p169.slp"
+soil = "p169.sol"
+climate = "p169.cli"
+gwcoeff = "gwcoeff.txt"
+pmetpara = "pmetpara.txt"
+
+[outputs]
+format = "parquet"
+pass = "H169.hbp"
+totalwatsed3 = false

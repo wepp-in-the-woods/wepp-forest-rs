@@ -67,7 +67,15 @@ pub(super) struct TimedRain {
 }
 
 impl EventState {
+    pub fn pending_m(&self) -> f64 {
+        self.pending.iter().map(|x| x.remaining_m).sum()
+    }
+
     pub fn new(receiver: usize) -> Self {
+        Self::with_cells(receiver, super::wave::CELLS)
+    }
+
+    pub fn with_cells(receiver: usize, cells: usize) -> Self {
         Self {
             receiver,
             clock_s: 0.,
@@ -75,9 +83,9 @@ impl EventState {
             pending: Vec::new(),
             sprinklers: Default::default(),
             furrow: Default::default(),
-            surface: Default::default(),
+            surface: super::wave::Wave::new(cells),
             transit: Default::default(),
-            sediment: Default::default(),
+            sediment: super::erosion::timed::State::new(cells),
         }
     }
 
@@ -263,6 +271,15 @@ impl EventState {
 }
 
 impl Series {
+    pub fn supplied(&self, day: usize) -> f64 {
+        let i = self.0.partition_point(|x| x.source_day < day);
+        self.0[i..]
+            .iter()
+            .take_while(|x| x.source_day == day)
+            .map(|x| x.depth_m)
+            .sum()
+    }
+
     pub fn new(
         climate: &ClimateFile,
         events: &[RainEvent],
@@ -610,6 +627,25 @@ mod tests {
             assert!(!state.unfinished());
             assert_eq!(state.day(&series, 2).unwrap(), None);
         }
+    }
+
+    #[test]
+    fn leap_year_pending_supply_crosses_into_hour_one_once() {
+        let end = DAY * 366.;
+        let series = Series(vec![pulse(end - HOUR, end + HOUR, 7.2)]);
+        let mut state = EventState::new(2);
+        for i in 0..365 {
+            assert!(state.day(&series, i).unwrap().is_none());
+        }
+        let last = state.receive(&series, 365, true).unwrap().unwrap();
+        check_m(last.hourly_m[23], 3.6);
+        assert_eq!(state.pending[0].source_day, 366);
+        assert_eq!(last.depth_m + state.pending_m(), series.supplied(366));
+        let first = state.receive(&series, 366, false).unwrap().unwrap();
+        check_m(first.hourly_m[0], 3.6);
+        assert_eq!(series.supplied(367), 0.);
+        assert_eq!(last.depth_m + first.depth_m, series.supplied(366));
+        assert_eq!(state.pending_m(), 0.);
     }
 
     #[test]

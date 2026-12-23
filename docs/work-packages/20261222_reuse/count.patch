@@ -1,0 +1,139 @@
+--- a/src/continuous/erosion/timed.rs
++++ b/src/continuous/erosion/timed.rs
+@@ -228,7 +228,77 @@
+     volume: f64,
+ }
+
++// One instance per OFE-day. Cover, spacing, plane width, temporary
++// flag, sand fraction and all particle properties are fixed in this scope.
++#[derive(Default)]
++struct Observe {
++    index: usize,
++    visits: usize,
++    wet: usize,
++    adjacent: usize,
++    last: Option<([u64; 3], u64)>,
++    previous_step: Vec<Option<([u64; 3], u64)>>,
++    keys: std::collections::HashSet<[u64; 3]>,
++    shears: std::collections::HashSet<u64>,
++    matches: [usize; 10],
++    floor: usize,
++    active: usize,
++}
++
++impl Observe {
++    fn begin(&mut self, cells: usize) {
++        self.previous_step.resize(cells, None);
++        self.index = 0;
++    }
++    fn visit(&mut self, q: f64, width: f64, slope: f64, tau: f64, active: usize) {
++        let i = self.index;
++        self.visits += 1;
++        self.index += 1;
++        if q == 0. {
++            self.previous_step[i] = None;
++            return;
++        }
++        assert!(q > 0.);
++        self.wet += 1;
++        self.active += active;
++        self.floor += usize::from(tau == 1e-6);
++        let key = [q, width, slope].map(f64::to_bits);
++        let shear = tau.to_bits();
++        if i > 0 {
++            if let Some((a, b)) = self.previous_step[i-1] {
++                self.adjacent += 1;
++                self.matches[0] += usize::from(key[0] == a[0]);
++                self.matches[1] += usize::from(key[1] == a[1]);
++                self.matches[2] += usize::from(key[2] == a[2]);
++                self.matches[3] += usize::from(a == key);
++                self.matches[4] += usize::from(b == shear);
++                self.matches[5] += usize::from(b == shear && tau == 1e-6);
++            }
++        }
++        if let Some((a,b)) = self.last {
++            self.matches[6] += usize::from(a == key);
++            self.matches[7] += usize::from(b == shear);
++        }
++        if let Some((a,b)) = self.previous_step[i] {
++            self.matches[8] += usize::from(a == key);
++            self.matches[9] += usize::from(b == shear);
++        }
++        self.last = Some((key, shear));
++        self.previous_step[i] = self.last;
++        self.keys.insert(key);
++        self.shears.insert(shear);
++    }
++    fn report(&self, source: Source, steps: usize, p: &Physics) {
++        assert_eq!(self.visits, steps * p.slopes.len());
++        eprintln!("REUSE {} {} {} {} {} {} {} {} {} {} {} {} {:?}", source.0, source.1,
++            steps, self.visits, self.wet, self.adjacent, self.keys.len(), self.shears.len(),
++            self.floor, self.active, usize::from(p.cover.rilcov > 0.), usize::from(p.sand > 0.5),
++            self.matches);
++    }
++}
++
+ struct Physics {
++    observe: std::cell::RefCell<Observe>,
+     particles: [ErosionParticleClass; 5],
+     cover: ErosionRillCoverInputs,
+     delivery: InterrillDelivery,
+@@ -278,6 +348,7 @@
+             })
+             .collect();
+         Ok(Self {
++            observe: Default::default(),
+             particles,
+             cover: ErosionRillCoverInputs {
+                 rilcov: s.rill_cover.into(),
+@@ -386,6 +457,7 @@
+                     * dt;
+             }
+         }
++        self.observe.borrow_mut().visit(q, width, slope, tau, crate::yalin::ACTIVE.with(|v| v.replace(0)));
+         let splash = self.delivery.fractions.map(|f| f * inter);
+         add(&mut budget.interrill, splash);
+         stock.insert(source, splash);
+@@ -451,6 +523,7 @@
+         // Forest PARAM (param.for:469-489) uses runoff / excess duration.
+         // Spill can reinfiltrate. Use direct OFE runoff over this step,
+         // bounded by the local rain excess so runon cannot create splash.
++        physics.observe.borrow_mut().begin(cells);
+         let runoff = step.outlet_depth();
+         let mut moving = Load::default();
+         for (i, (cell, water)) in self
+@@ -727,6 +800,8 @@
+         self.opening_kg += total(mobile) + total(pending);
+         self.updates += cells * (1 + history.steps.len())
+             + history.furrow.len() * if history.spatial_furrow { CELLS } else { 1 };
++        assert!(history.furrow.is_empty());
++        crate::yalin::ACTIVE.with(|v| v.set(0));
+         let due = state.receive(std::mem::take(&mut self.departing));
+         // The water solver combines simultaneous midnight direct and
+         // return volumes into one opening intake. Check every subsequent
+@@ -964,6 +1039,7 @@
+                 x[1] += mixed_gross[1] / CELLS as f64;
+             }
+         }
++        p.observe.borrow().report(source,history.steps.len(),&p);
+         self.exchange.closing = state.inventory();
+         for crossing in &state.transit {
+             self.exchange.pending.mix(&crossing.load);
+--- a/src/yalin.rs
++++ b/src/yalin.rs
+@@ -1,6 +1,7 @@
+ //! Forest src/shield.for, yalin.for and trncap.for. Dimensionless terms
+ //! shared by hillslope and channel transport. Adapted from openWEPP ce22bcd.
+ use std::sync::LazyLock;
++thread_local!(pub(crate) static ACTIVE: std::cell::Cell<usize> = const {std::cell::Cell::new(0)});
+
+ const REYNOLDS: [f64; 8] = [1., 2., 4., 8., 12., 100., 400., 1000.];
+ const SHIELDS: [f64; 8] = [0.0772, 0.0579, 0.04, 0.035, 0.034, 0.045, 0.055, 0.057];
+@@ -36,6 +37,7 @@
+ /// Dimensionless transport contribution for positive excess shear.
+ #[inline]
+ pub fn transport_term(delta: f64, spg: f64, ycrit: f64) -> f64 {
++    ACTIVE.with(|v| v.set(v.get()+1));
+     let sigma = delta * 2.45 * spg.powf(-0.4) * ycrit.sqrt();
+     0.635 * delta * crate::yalin_factor(sigma)
+ }
