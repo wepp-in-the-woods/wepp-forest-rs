@@ -5,6 +5,7 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Inventory · Blackwood | [S8 gauge record and forcing](20261222_s8_blackwood/package.md) | Verify outlet geometry and fix the comparison windows before replay. |
 | Integrated · Opt-in | [S7 Wave-1 qualification](20261222_s7_wave1/package.md) | Compare watershed outlet predictions with observations before recalibration. |
 | Budgets passed in scratch | [S6 Wave-1 station cost](20261222_s6_station/package.md) | [See the integrated results and TOC decision.](20261222_s7_wave1/package.md#timing-report-and-handoff) |
 | Measured in scratch | [S5 coupled Wave-1](20261222_s5_coupled/package.md) | [See the optimization and connected timing results.](20261222_s6_station/package.md) |
