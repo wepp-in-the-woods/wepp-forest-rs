@@ -1,6 +1,6 @@
 # Blackwood · Three models with the same calibration
 
-[Standalone comparison](three.html) · [Methods](methods.md) · [Scores](scores.csv) · [Daily flow](daily.csv) · [Differences](differences.csv) · [Influential days](influence.csv)
+December 23, 2026 · [Work package](../package.md) · [Standalone comparison](three.html) · [Methods](methods.md) · [Scores](scores.csv) · [Daily flow](daily.csv) · [Differences](differences.csv) · [Influential days](influence.csv)
 
 **Standard and distributed Rust have almost identical daily skill.** Relative
 to Fortran 260430, standard Rust gains 0.07393 daily NSE. Enabling distributed

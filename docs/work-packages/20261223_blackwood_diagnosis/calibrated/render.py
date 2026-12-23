@@ -18,6 +18,8 @@ header = base.split("<main>")[0].replace(
 axes = base[base.index("function axes(") : base.index("const year=")].replace(
     'if(id==="water"){$("year").value="0";drawFlow()}', ""
 )
+# Preserve the highlighted event as the starting point for arrow keys.
+axes = axes.replace("   read(i)", "   index=read(i) ?? i")
 helpers = original[
     original.index("const sum=") : original.index("function draw()")
 ].replace("/*AXES*/", axes)

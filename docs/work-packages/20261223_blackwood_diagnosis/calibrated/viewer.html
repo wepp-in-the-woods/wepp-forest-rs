@@ -6,6 +6,8 @@
 </style>
 <div class="row"><h1>Blackwood Creek · Three calibrated models</h1><button id="download">Download selected days</button></div>
 <p>USGS 10336660 · 601 hillslopes · 315 channels · 1982–2025 · Precipitation ×1.20 · Rain–snow threshold −1.5 °C · Kcb 0.95 · Anisotropy 10 → 25</p>
+<p>Study of December 23, 2026 · Fortran 260430 (dac3c950) · Rust standard and distributed (fd748085)
+<span id="links" hidden> · <a href="../package.md">Blackwood work package</a> · <a href="methods.md">Methods</a> · <a href="scores.csv">Scores</a></span></p>
 <p id="summary"></p>
 <section>
 <div class="row"><h2>Fit to the gauge</h2>
@@ -59,7 +61,8 @@ const $=id=>document.getElementById(id),data=/*daily*/,scores=/*scores*/,floods=
 const water=/*water*/, weeks=/*weeks*/, season=/*season*/;
 const labels={obs:'USGS',F:'Fortran 260430',S:'Rust standard',D:'Rust distributed'};
 const color={obs:'#142e39',F:'#3653aa',S:'#a34b0f',D:'#00745d'};
-const dash={S:'6 3'};
+const dash={F:'9 3',S:'4 3',D:'10 3 2 3'};
+if(location.protocol.startsWith('http'))$('links').hidden=false;
 /*HELPERS*/
 const names=['F','S','D'];
 const series={port:['obs','F','S'],rust:['obs','D','S'],pair:['obs','F','D'],all:['obs','F','D','S']};
@@ -123,7 +126,7 @@ function draw(){
    if(data.estimated[pos])when+=' · estimated';
    for(const k of keys.slice(1))if(data[k+'_flag'][pos])when+=' · '+labels[k]+' peak flagged'
   }
-  values('read',when,curves,i)
+  values('read',when,curves,i);return i
  },lo===hi)
 }
 for(let y=1982;y<=2025;y++)$('year').add(new Option(y,y));

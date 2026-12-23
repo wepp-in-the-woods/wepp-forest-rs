@@ -41,6 +41,9 @@ with sync_playwright() as p:
         for d in ["2005-05-19", "1997-01-01", "2005-12-31", "2017-01-08", "2021-10-24"]:
             t.click(f'[data-day="{d}"]')
             assert d in t.locator("#read").inner_text()
+    t.click('[data-day="2022-12-31"]')
+    t.press("#curve", "ArrowLeft")
+    assert "2022-12-30" in t.inner_text("#read")
     t.click("#reset")
     t.press("#curve", "ArrowRight")
     assert "01-01" in t.locator("#read").inner_text()
