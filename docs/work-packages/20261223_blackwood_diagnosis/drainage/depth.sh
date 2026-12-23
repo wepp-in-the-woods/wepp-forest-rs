@@ -3,7 +3,7 @@ set -euo pipefail
 runs=$(realpath "$1")/P25/full/distributed/runs
 work=$(realpath "$2")/depth
 mkdir "$work"
-git archive fd74808543b620dd1bed8b90b78678e1c182919e Cargo.toml Cargo.lock src third_party examples \
+git archive 4587bff76786f90c2289cb1a80aa50fc3dafd5de Cargo.toml Cargo.lock src third_party examples \
   docs/work-packages/20261212_alfalfa_frost docs/work-packages/20261212_tile_inlet \
   docs/work-packages/20261213_hourly_tile docs/work-packages/20261213_sediment_precision |
   tar -x -C "$work"

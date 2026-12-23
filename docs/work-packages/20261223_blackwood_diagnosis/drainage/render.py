@@ -12,6 +12,10 @@ base = (S8 / "viewer.html").read_text()
 header = base.split("<main>")[0].replace(
     "Streamflow calibration", "Lateral flow in November and December"
 )
+header = header.replace(
+    "</head>",
+    '<meta name="wepp-study" content="Fortran 260430 · Rust fd748085 standard and distributed · Calibrated lateral flow, November–December 1982–2025">\n</head>',
+)
 axes = base[base.index("function axes(") : base.index("const year=")].replace(
     'if(id==="water"){$("year").value="0";drawFlow()}', ""
 )

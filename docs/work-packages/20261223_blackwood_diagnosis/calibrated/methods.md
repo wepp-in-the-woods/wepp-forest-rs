@@ -16,6 +16,8 @@ this comparison. All three use the same selected Blackwood calibration.
 | S | Rust standard | `fd74808543b620dd1bed8b90b78678e1c182919e`, distributed hydrology omitted |
 | D | Rust distributed | Same release executable with `distributed_hydrology = true` |
 
+For a fresh checkout, use the [equivalent source commit](../package.md#reproducing-the-model-revisions) pinned by the replay script.
+
 The Rust modes include the [midnight storm correction](../winter-placement/README.md)
 and [hourly interior percolation correction](../lateral/availability/adoption.md).
 Fortran retains its historical calculations. F to S includes all port and

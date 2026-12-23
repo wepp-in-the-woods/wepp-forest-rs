@@ -39,6 +39,10 @@ for row in p[p.case.str.startswith("split")].itertuples():
     key = f"{round(row.n * 1000):03d}-{row.case[5:]}-{row.method}-{row.step_s}"
     split[key] = [row.lag_s, row.peak600]
 base = (old.parent / "viewer.html").read_text().split("<main>")[0]
+base = base.replace(
+    "</head>",
+    '<meta name="wepp-study" content="Rust 4587bff7 · Experimental MC4 routing · Fixed S8 inflows, five floods in 1997–2021">\n</head>',
+)
 body = (here / "viewer.html").read_text()
 body = body.replace("/*DATA*/", (out / "display.json").read_text()).replace(
     "/*PULSE*/", json.dumps(split)

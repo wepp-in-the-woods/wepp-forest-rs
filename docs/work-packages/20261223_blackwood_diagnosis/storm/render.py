@@ -23,6 +23,10 @@ style = """
 shell = base.replace("Streamflow calibration", "S9 storm timing").replace(
     "</style>", style + "</style>"
 )
+shell = shell.replace(
+    "</head>",
+    '<meta name="wepp-study" content="Rust 41cb7ccf · Experimental storm schedules and routing · Calibrated R25, five floods in 1997–2021">\n</head>',
+)
 view = (here / "viewer.html").read_text()
 (folder / "storm.html").write_text(
     shell + view.replace("/*DATA*/", (folder / "series.json").read_text())

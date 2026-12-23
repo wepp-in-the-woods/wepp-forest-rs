@@ -7,7 +7,7 @@ mkdir "${3:?new scratch directory}"
 w=$(realpath "$3")
 s=$(cd "$(dirname "$0")" && pwd)
 p=$PWD/.venv/bin/python
-rev=41cb7ccfc3e4735a5363ae7931b6f86c6d2bc565
+rev=4587bff76786f90c2289cb1a80aa50fc3dafd5de
 a=$s/../../20261222_s8_blackwood/calibration
 mkdir -p "$w/tree" "$w/full"/{runs,snap}
 git archive "$rev" Cargo.toml Cargo.lock src third_party examples | tar xf - -C "$w/tree"

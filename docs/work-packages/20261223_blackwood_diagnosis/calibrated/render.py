@@ -15,6 +15,10 @@ original = (lat / "viewer.html").read_text()
 header = base.split("<main>")[0].replace(
     "Streamflow calibration", "Calibrated Blackwood comparison"
 )
+header = header.replace(
+    "</head>",
+    '<meta name="wepp-study" content="Fortran 260430 · Rust fd748085 standard and distributed · Matched calibration, 1982–2025">\n</head>',
+)
 axes = base[base.index("function axes(") : base.index("const year=")].replace(
     'if(id==="water"){$("year").value="0";drawFlow()}', ""
 )

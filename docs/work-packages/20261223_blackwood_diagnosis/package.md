@@ -1,6 +1,29 @@
 # S9–S12 · Blackwood flood performance and discharge attribution
 
-**Active · December 23, 2026.** The [April–July comparison](spring/README.md),
+**Active · December 23, 2026.** Start with the [three calibrated models](calibrated/three.html)
+to compare observed and simulated streamflow. The [November–December report](drainage/drainage.html)
+shows how 194 shallow hills supply much of the lateral flow. The next
+experiment isolates the deepest source horizon while keeping snow
+equations fixed.
+
+## Interactive studies
+
+| Question | Report | Methods and evidence |
+| --- | --- | --- |
+| How well do the three calibrated models fit daily flow? | [S12 · Discharge and sediment](calibrated/three.html) | [Run settings](calibrated/methods.md) · [Scores](calibrated/scores.csv) |
+| Which profiles supply the winter excess? | [S12 · Lateral flow](drainage/drainage.html) | [Layer checks](drainage/methods.md) · [Donor volumes](drainage/donors.csv) |
+| How much does channel routing delay a flood? | [S9.1–2 · Routing](mc4/routing.html) | [Fixed inputs](mc4/README.md) · [Five floods](mc4/floods.csv) |
+| How sensitive are flood crests to storm timing? | [S9.3 · Storm schedules](storm/storm.html) | [Experiment](storm/methods.md) · [All 60 cases](storm/metrics.csv) |
+| Can the experimental resistance law give two solutions? | [S10 · Reynolds transition](reynolds/reynolds.html) | [Root checks](reynolds/README.md) · [Roots](reynolds/roots.csv) |
+| Where did the original spring fit change? | [Spring discharge](spring/spring.html) | [Original inputs](spring/README.md) · [Scores](spring/summary.csv) |
+| What changed with winter storm placement? | [Storm placement](winter-placement/placement.html) | [Controlled change](winter-placement/README.md) · [Scores](winter-placement/scores.csv) |
+| What changed with the donor rule and anisotropy? | [Lateral sensitivity](lateral/lateral.html) | [Soil experiments](lateral/README.md) · [Scores](lateral/scores.csv) |
+| How does the hourly correction affect storage? | [Hourly percolation](lateral/availability/availability.html) | [Methods](lateral/availability/methods.md) · [H572](lateral/availability/event.md) |
+| How did the hourly trial compare with Fortran? | [Earlier calibrated pair](lateral/availability/calibrated.html) | [Calibration](lateral/availability/calibration.md) · [Scores](lateral/availability/calibrated-scores.csv) |
+
+## Study sequence
+
+The [April–July comparison](spring/README.md),
 [winter storm placement trial](winter-placement/README.md) and
 [lateral flow experiments](lateral/README.md) precede S9. The historical
 donor rule explains about a quarter of the April–July NSE gap between
@@ -13,9 +36,9 @@ Keep the archived three-way comparison pinned to its original revisions.
 The [S9 routing](mc4/README.md), [storm timing](storm/README.md) and
 [S10 resistance](reynolds/README.md) studies are complete. Retain production
 MC4 and Forest resistance. S11 restored the standard control. The
-[three calibrated runs](calibrated/README.md) are complete. The [S12 lateral flow study](drainage/README.md)
-locates a rapid response on 194 shallow hills. Next isolate the deepest
-source horizon while keeping snow equations fixed.
+[three calibrated runs](calibrated/README.md) and [lateral flow study](drainage/README.md)
+use the corrected model. The earlier two-model trial and original-weather
+runs remain available for historical comparison.
 
 **Decision to make** — Which changes improve flood timing at an acceptable
 cost, and where did the uncalibrated daily fit diverge from 260430?
@@ -45,6 +68,17 @@ and [H386 water balance finding](../20261222_s8_blackwood/calibration/january.md
 One corrected Rust executable runs both S7 modes. Only the hillslope
 run-file switch changes. Each mode regenerates and routes its own passes
 with identical channel inputs in a separate directory. Keep 1.3.3 unchanged.
+
+### Reproducing the model revisions
+
+The reports retain the actual study revisions. S9.3 used `41cb7ccf`,
+S10 used `6fd8b4e6` and the calibrated S12 runs used `fd748085` before
+the documentation branch was rebased. All three have the same Rust
+sources, Cargo files, vendored code and examples as
+[4587bff7](https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/4587bff76786f90c2289cb1a80aa50fc3dafd5de).
+Replay scripts use that shared commit so fresh checkouts can reproduce
+the builds. Use the experimental harnesses linked above for the study-specific
+changes.
 
 ## S9 · Flood performance
 

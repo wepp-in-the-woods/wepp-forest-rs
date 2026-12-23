@@ -15,6 +15,10 @@ base = (
 base = base.replace("Streamflow calibration", "Reynolds transition").replace(
     "Blackwood Creek · USGS 10336660", "Blackwood Creek · Surface hydraulics"
 )
+base = base.replace(
+    "</head>",
+    '<meta name="wepp-study" content="Rust 6fd8b4e6 · Experimental openWEPP ce22bcd2 resistance · H1 OFE 2, January 1, 1997">\n</head>',
+)
 template = (here / "viewer.html").read_text()
 
 

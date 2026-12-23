@@ -8,6 +8,7 @@ We used the [three completed calibrated runs](../calibrated/methods.md)
 for `graceful-ratification`. F is Forest 260430 at `dac3c950`. S and D
 are the standard and distributed paths in Rust `fd748085`. The linked
 protocol records full revisions, digests, pass precision and run files.
+The probes use the [same model sources](../package.md#reproducing-the-model-revisions) from the shared commit.
 All three use precipitation ×1.20, rain–snow threshold −1.5 °C, Kcb 0.95
 and 10 → 25 on 6,901 soil horizons. We left the other 3,085 at 1.
 Keep the calibrated channel settings, Forest resistance, hourly soil
@@ -132,10 +133,10 @@ subsurface runon from the first against its local debit.
 With only the unfrozen bottom layer contributing, below capacity, the
 fraction of excess released per hour before capping is
 
-\[
-r = \frac{3600 K_{\rm lat}\,\Delta z\,\sin(\arctan S)}
+$$
+r = \frac{3600 K_{\mathrm{lat}}\,\Delta z\,\sin(\arctan S)}
               {L\,(U-T)}.
-\]
+$$
 
 Here K is in m/s, layer thickness, OFE length, upper limit U and
 drainage threshold T are in m. Multiply the excess above T by

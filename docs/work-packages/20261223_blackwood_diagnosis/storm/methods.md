@@ -33,7 +33,7 @@ station cannot establish basin timing or intensity within a block.
 
 ## Paired histories
 
-1. Build the coupled executable from `41cb7ccf` with the S8 read-only
+1. Build the coupled executable from [the shared source revision](../package.md#reproducing-the-model-revisions) with the S8 read-only
    capture in scratch. Route the archived 1980–2025 passes. Require exact
    file agreement for the outlet daily Parquet and sediment budget.
 2. [Replay each hill](hills.py) from January 1980. At each first day,

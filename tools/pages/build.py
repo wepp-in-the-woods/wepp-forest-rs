@@ -9,7 +9,8 @@ import subprocess
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
-from html import escape as esc, unescape
+from html import escape as esc
+from html import unescape
 from itertools import groupby
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
@@ -122,8 +123,8 @@ def read_index(files, rev):
     # A package can have several assignments or a linked status.
     entries = defaultdict(list)
     table = render(WORK / "README.md", files, rev)
-    for row in re.findall(r"<tr[^>]*>(.*?)</tr>", table, re.S):
-        cells = re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)
+    for row in re.findall(r"<tr[^>]*>(.*?)</tr>", table, re.DOTALL):
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", row, re.DOTALL)
         if len(cells) != 3:
             continue
         status, assignment, action = cells
@@ -144,7 +145,7 @@ def package_info(folder, root, entries, headings):
     elif "**Archived research." in root.read_text():
         status = "Archived research"
     subject = f"{title} {headings[root]} {folder.name[9:].replace('_', ' ')}"
-    topics = [name for name, pat in TOPICS.items() if re.search(pat, subject, re.I)]
+    topics = [name for name, pat in TOPICS.items() if re.search(pat, subject, re.IGNORECASE)]
     return day, title, status, topics or ["Other"], entries.get(folder.name, [])
 
 
@@ -257,7 +258,8 @@ def report(path, root, info, context, style, changes):
         return f"<script>{js}</script>"
 
     src = script.sub(inline, src)
-    src = re.sub(r'<a href="([A-Za-z0-9_-]+\.md)">', r'<a href="\1.html">', src)
+    # Standalone reports may link back to ../package.md or a sibling study.
+    src = re.sub(r'(<a href="(?:\.\.?/|[\w-]+/)*[\w-]+\.md)(?=[#"])', r'\1.html', src)
     commit, edited = changes[path][0] if changes[path] else (git("rev-parse", "HEAD"), "Uncommitted")
     location = re.search(r"<header><strong>WEPP FOREST</strong><span>([^<]+)</span></header>", src)
     site = esc(text(location[1])) + " · " if location else ""
@@ -267,7 +269,7 @@ def report(path, root, info, context, style, changes):
 <a href="{source_url(path, commit)}">Report source · {edited} ↗</a>\n<a download href="{esc(path.name)}">Download HTML ↓</a>
 </div><div class="study-context"><b>Study · {display_day(day)}</b> &nbsp; {site}{esc(context)}</div>"""
     # Some standalone documents omit the optional body tag.
-    body = re.search(r"<body\b[^>]*>", src, re.I)
+    body = re.search(r"<body\b[^>]*>", src, re.IGNORECASE)
     if body:
         pos = body.end()
     elif "</head>" in src:
@@ -329,8 +331,8 @@ def build(out):
             continue
         with path.open() as stream:
             prefix = stream.read(4096)
-        title = re.search(r"<title>(.+?)</title>", prefix, re.I)
-        if not title or not re.search(r"<!doctype html", prefix, re.I):
+        title = re.search(r"<title>(.+?)</title>", prefix, re.IGNORECASE)
+        if not title or not re.search(r"<!doctype html", prefix, re.IGNORECASE):
             continue
         if path.name == "viewer.html" or path.name.endswith("-viewer.html"):
             continue

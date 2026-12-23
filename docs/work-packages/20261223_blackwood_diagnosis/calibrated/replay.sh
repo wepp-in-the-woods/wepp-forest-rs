@@ -10,7 +10,7 @@ study=$(cd "$(dirname "$0")" && pwd)
 code="$study/../lateral/availability/code"
 root=$PWD
 p=$root/.venv/bin/python
-rev=fd74808543b620dd1bed8b90b78678e1c182919e
+rev=4587bff76786f90c2289cb1a80aa50fc3dafd5de
 git diff --exit-code "$rev" -- Cargo.toml Cargo.lock src third_party examples
 cargo build --release --locked
 mkdir -p "$work/P25/full"
