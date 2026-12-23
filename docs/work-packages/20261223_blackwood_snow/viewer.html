@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
-<meta name="wepp-study" content="S13 · wepp_260430 dac3c950 · Rust fd748085 · Blackwood S12 controls · Precipitation ×1.20 · 1982–2025">
+<meta name="wepp-study" content="S13 · wepp_260430 dac3c950 · Rust fd748085 · Blackwood S12 controls · Precipitation ×1.20 · 1982–2025 · ASO 2022">
 <title>Blackwood Creek · Snow, soil and seasonal discharge</title>
 <style>
 /*THEME*/
@@ -80,6 +80,14 @@ body main .legend .F[aria-pressed]{color:var(--native)}
 .band strong{font-size:15px}
 .rail,.track{position:relative;background:var(--faint);height:7px;border-radius:3px}
 .rail i{position:absolute;height:100%;border-radius:2px;top:0;left:0;background:currentColor}
+#flights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:12px 0}
+#flights .band{border:1px solid var(--rule);border-radius:6px;padding:14px;background:#f7fafa}
+#flights .bar{margin-top:10px}
+#flights .rail{background:#dde7e7;height:10px}
+#flights .rail.obs i{height:100%;top:0}
+#flights .rail.S i{background:repeating-linear-gradient(120deg,var(--amber) 0 5px,#d28146 5px 7px)}
+#flights .rail.F i{background:repeating-linear-gradient(90deg,var(--native) 0 7px,#9aaae4 7px 9px)}
+@media(max-width:1000px){#flights{grid-template-columns:1fr}}
 .rail.obs i{height:5px;top:1px}
 .bar{display:grid;grid-template-columns:85px 1fr 60px;gap:9px;align-items:center;font-size:12px;font-weight:600;margin-top:5px}
 .bar span:last-child{text-align:right}
@@ -158,6 +166,7 @@ th,td{padding:7px}
 <nav aria-label="Report views">
 <button data-view="flow" aria-current="page">Streamflow</button>
 <button data-view="snow">Snowpack</button>
+<button data-view="storage">Airborne &amp; gridded snow</button>
 <button data-view="conditions">Snow conditions</button>
 <button data-view="events">Storms &amp; soil</button>
 </nav>
@@ -173,10 +182,10 @@ th,td{padding:7px}
 <p><b>23 December 2026 · S13.</b> Blackwood Creek, California. All S12 settings are fixed. The historical Fortran control (F) used wepp_260430 at dac3c950. Both Rust modes used fd748085, the same model source as 4587bff7. Distributed (D) is the primary experimental control and standard (S) is the paired production comparison. F to S includes historical differences in storm timing, temperature history and water transfers. Only the S to D comparison isolates the distributed switch. The full calibration record has no holdout. The 601 hills and 315 channels start in January 1980. Precipitation ×1.20, rain–snow threshold −1.5 °C, albedo 0.50, Kcb 0.95, hourly balance and 600 s MC4 routing are unchanged.</p>
 <p><b>Measurement support.</b> Daily USGS 10336660 means include estimates. Outlet depths divide both volumes by the modeled hillslope area of 26,579,114.31 m², 8.12% smaller than the gauge basin. Station data are USDA NRCS AWDB SNOTEL point measurements in UTC−8. Exposure, catch and canopy can differ. A change in measured snow water equivalent (SWE) cannot isolate drainage. No observed hill discharge or infiltration series was available.</p>
 <p><b>Water checks.</b> The S13 receiving clock matched all 873,704 OFE-days across both Rust modes. No trace precipitation was omitted on the seven hills. Depth times density agreed with reported SWE within the publication precision. Fortran WAT records SWE, with some unexplained snow balances on multi-plane hills. It omits physical snow depth and density. Daily outputs cannot resolve liquid fraction or hourly potential melt. Original S9 generated traces (41cb7ccf) resolve infiltration on 20 distributed days. Terminal exports exclude internal runon. Deep drainage feeds groundwater and is counted only when released.</p>
-<p><b>For operator review.</b> Seek paired in-basin gauge, phase, SWE and drainage measurements before fitting. Test bare accumulation and dry loss separately from warm rain retention. Check profile moisture, travel time and lateral response in April-like storms while retaining the January flood constraints. S14 has not started.</p>
+<p><b>For operator review.</b> Check accumulation and early release before the March 2022 flight. Repeat the spatial check when May 2023 grids become available. Seek paired in-basin gauge, phase, SWE and drainage measurements before fitting. Test bare accumulation and dry loss separately from warm rain retention. Check profile moisture, travel time and lateral response in April-like storms while retaining the January flood constraints. S14 has not started.</p>
 </details>
 <footer><div class="row"><strong>S13 · Blackwood snow and seasonal discharge</strong><span>wepp_260430 dac3c950 · Rust fd748085 · Fixed S12 controls · Study date 23 December 2026</span></div>
-<div id="links" class="prompt"><a href="package.md">Owning work package</a><a href="snow/methods.md">Methods</a><a href="forest/README.md">wepp_260430</a><a href="snow/README.md">Stations</a><a href="balance/README.md">Snow balance</a><a href="soil/README.md">Soil</a><a href="outlet/README.md">Outlet</a></div>
+<div id="links" class="prompt"><a href="package.md">Owning work package</a><a href="snow/methods.md">Methods</a><a href="forest/README.md">wepp_260430</a><a href="snow/README.md">Stations</a><a href="spatial/README.md">Spatial comparisons</a><a href="balance/README.md">Snow balance</a><a href="soil/README.md">Soil</a><a href="outlet/README.md">Outlet</a></div>
 </footer>
 </main>
 <script>

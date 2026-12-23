@@ -173,6 +173,12 @@ s=docs/work-packages/20261223_blackwood_snow
 cmp "$out/blackwood.html" "$s/blackwood.html"
 ```
 
+**Airborne & gridded snow** uses the [separate spatial replay](../spatial/README.md#reproduction).
+The main CSV includes all survey and storm comparisons. Additional buttons
+export grid coverage, complete water budgets and both USGS peak records
+for January along with the April maximum. Changing the flight close or the
+SNODAS alignment leaves observed values unchanged.
+
 The all-years hydrograph groups daily means by calendar month and displays
 October first. Seasonal volumes average annual totals. Daily statistics
 use dates with both an observation and a value for that model, including

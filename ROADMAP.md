@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · Operator review | Review [S13 findings and proposed experiments](docs/work-packages/20261223_blackwood_snow/package.md#operator-review). Review [wepp_260430 balance gaps](docs/work-packages/20261223_blackwood_snow/forest/README.md#physical-checks) and [in-basin evidence](docs/work-packages/20261223_blackwood_snow/observations.md) before choosing a mechanism. | Operator selects the next investigation or closes it. |
+| Now · Operator review | Review [S13 findings and proposed experiments](docs/work-packages/20261223_blackwood_snow/package.md#operator-review). Prioritize the [pre-March 2022 snow deficit](docs/work-packages/20261223_blackwood_snow/spatial/README.md) alongside the 2017 and 2018 flood responses. Check [wepp_260430 balance gaps](docs/work-packages/20261223_blackwood_snow/forest/README.md#physical-checks) and [in-basin evidence](docs/work-packages/20261223_blackwood_snow/observations.md) before choosing a mechanism. | Operator selects the next investigation or closes it. |
 | On hold · S14 | If authorized, test the smallest supported mechanism at fixed S12 inputs. | Independent observations and water accounting support the change, or close the hypothesis. |
 | Later · S15–S16 | Isolate precipitation adjustment, then [qualify both Rust modes](docs/work-packages/20261223_blackwood_snow/package.md#s16-qualification). | Separate forcing and model effects on snow, discharge, sediment and cost. |
 

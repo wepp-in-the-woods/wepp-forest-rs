@@ -19,6 +19,51 @@ def download(page, button="#export"):
         return list(csv.DictReader(stream))
 
 
+def check_storage(page):
+    page.locator('nav [data-view="storage"]').press("Enter")
+    assert page.locator("#flights .band").count() == 3
+    april = page.locator("#flights .band").nth(1)
+    assert all(v in april.inner_text() for v in ("291.14", "18.27", "14.76", "-272.87"))
+    assert "20:15 and 21:15" in page.inner_text("#peaks")
+    assert "+192.11" in page.inner_text("#change")
+    page.select_option("#clock", "earlier")
+    assert "+58.31" in page.inner_text("#change")
+    page.select_option("#gridStorm", "2018-04-06")
+    assert "08:45" in page.inner_text("#peaks")
+    page.select_option("#clock", "later")
+    assert "-58.40" in page.inner_text("#change")
+    page.select_option("#budgetMode", "F")
+    assert "327.81" in page.inner_text('table[aria-label="2022 water budget"]')
+    page.select_option("#quantity", "depth")
+    assert all(v in april.inner_text() for v in ("0.596", "0.052", "—"))
+    page.select_option("#quantity", "positive")
+    assert "93.76" in april.inner_text()
+    page.select_option("#quantity", "swe")
+    page.select_option("#close", "prior")
+    assert "30.04" in april.inner_text()
+    page.select_option("#close", "first")
+    assert "21.75" in april.inner_text()
+    page.select_option("#close", "last")
+    page.select_option("#area", "above_or_at_2300")
+    assert "468.18" in april.inner_text()
+    for group in page.locator("#area option").evaluate_all("a=>a.map(o=>o.value)"):
+        page.select_option("#area", group)
+        assert "NaN" not in page.inner_html("#content")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    for button, source in [
+        ("export", "comparison"),
+        ("waterCSV", "balance"),
+        ("peaksCSV", "peaks"),
+        ("coverageCSV", "coverage"),
+    ]:
+        actual = download(page, "#" + button)
+        with (HERE / f"spatial/{source}.csv").open() as stream:
+            for a, b in zip(actual, csv.DictReader(stream), strict=True):
+                assert a.keys() == b.keys()
+                for key in b:
+                    assert a[key] == b[key] or float(a[key]) == float(b[key])
+
+
 def check(page, url, offline):
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
@@ -101,6 +146,7 @@ def check(page, url, offline):
         and float(jan["wepp_260430"]) == 441.45
         and round(float(jan["distributed"]), 2) == 450.50
     )
+    check_storage(page)
     page.click('[data-view="conditions"]')
     page.select_option("#months", "ND")
     page.select_option("#filter", "out_obs20")
