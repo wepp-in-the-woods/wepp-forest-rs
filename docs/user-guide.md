@@ -40,6 +40,9 @@ their original revisions.
 The default winter rule classifies each wet hour using the configured
 rain–snow threshold. To compare fractional rain and snow, set
 `precipitation_phase = "harder_pomeroy_hourly"` in `[inputs.snow]`.
+The optional `hp_phase_temperature_offset_c` adds a temperature in °C
+to the solved hydrometeor temperature only for this partition. The
+default is zero. A positive offset increases the rain fraction.
 The candidate uses hourly air temperature and daily climate-file dew point.
 See [snow parameters, units and aliases](run-files/v1/README.md#snow-and-precipitation-phase)
 before changing a hillslope or channel run. Compare stored snow water

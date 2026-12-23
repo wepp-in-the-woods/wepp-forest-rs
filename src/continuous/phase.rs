@@ -100,8 +100,8 @@ fn hydrometeor_c(air: f64, dew: f64) -> Option<f64> {
 
 /// Fraction of incoming water equivalent falling as snow. The two
 /// coefficients are the hourly fit, with hydrometeor temperature in °C.
-pub(super) fn snow_fraction(air: f64, dew: f64) -> Option<f64> {
-    let t = hydrometeor_c(air, dew)?;
+pub(super) fn snow_fraction(air: f64, dew: f64, offset_c: f64) -> Option<f64> {
+    let t = hydrometeor_c(air, dew)? + offset_c;
     let rain = 1. / (1. + 2.502_86 * 0.125_006_f64.powf(t));
     Some(1. - rain)
 }
@@ -119,6 +119,22 @@ mod tests {
     }
 
     #[test]
+    fn offset_shifts_only_the_hourly_partition_curve() {
+        // A one-degree shift multiplies rain/snow odds even in unsaturated air.
+        let f = |offset| snow_fraction(2., -5., offset).unwrap();
+        let odds = |p: f64| (1. - p) / p;
+        for offset in [-1., 0., 1.] {
+            let ratio = odds(f(offset)) / odds(f(0.));
+            assert!((ratio - 0.125_006_f64.powf(-offset)).abs() < 1e-12);
+        }
+        let half = -2.502_86_f64.ln() / 0.125_006_f64.ln();
+        let at = |x| snow_fraction(0., 0., x).unwrap();
+        assert!(at(half - 0.01) > 0.5);
+        assert!((at(half) - 0.5).abs() < 1e-12);
+        assert!(at(half + 0.01) < 0.5);
+    }
+
+    #[test]
     fn hourly_donor_fractions_and_saturation() {
         // Saturated reference cases in phase.rs and direct calls to the
         // pinned openWEPP hourly solver with liquid-water dew points.
@@ -131,13 +147,18 @@ mod tests {
             (2., -5., 0.944_911_591_640_371_4),
             (5., 2., 0.001_595_706_751_626_457_8),
         ] {
-            let actual = snow_fraction(air, dew).unwrap();
+            let actual = snow_fraction(air, dew, 0.).unwrap();
             assert!((actual - expected).abs() < 1e-12, "{air} {dew} {actual}");
         }
         for air in [-0.01, 0., 0.01] {
-            assert_eq!(snow_fraction(air, air + 1.), snow_fraction(air, air));
-            assert!(snow_fraction(air, air - 1.).unwrap() > snow_fraction(air, air).unwrap());
+            assert_eq!(
+                snow_fraction(air, air + 1., 0.),
+                snow_fraction(air, air, 0.)
+            );
+            assert!(
+                snow_fraction(air, air - 1., 0.).unwrap() > snow_fraction(air, air, 0.).unwrap()
+            );
         }
-        assert!(snow_fraction(0., -273.15).is_none());
+        assert!(snow_fraction(0., -273.15, 0.).is_none());
     }
 }

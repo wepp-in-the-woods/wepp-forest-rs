@@ -208,7 +208,7 @@ impl Snow {
                     (depth, if depth > 0. { 0. } else { water })
                 }
                 PrecipitationPhase::HarderPomeroyHourly if water > 0. => {
-                    let fraction = super::phase::snow_fraction(f64::from(temp), day.tdpt)
+                    let fraction = super::phase::snow_fraction(f64::from(temp), day.tdpt, params.hp_phase_temperature_offset_c)
                         .ok_or_else(|| format!(
                             "harder_pomeroy_hourly failed in year {} day {j} hour {hour}, air {temp} C, dew point {} C",
                             day.year, day.tdpt

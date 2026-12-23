@@ -48,10 +48,19 @@ fn distributed_hydrology_is_an_hourly_rainfed_run_file_choice() {
     let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/run-files");
     let plain = invoke(&sample, &["run", "p1.run.toml"]);
     assert!(plain.status.success());
+    assert!(
+        !invoke(
+            &sample,
+            &["run", "p1.run.toml", "--hp-phase-temperature-offset-c", "1"]
+        )
+        .status
+        .success()
+    );
     let inherited = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .current_dir(&sample)
         .env("WEPP_DISTRIBUTED", "1")
         .env("WEPP_PRECIPITATION_PHASE", "harder_pomeroy_hourly")
+        .env("WEPP_HP_PHASE_TEMPERATURE_OFFSET_C", "2.5")
         .args(["run", "p1.run.toml"])
         .output()
         .unwrap();
@@ -73,7 +82,21 @@ fn snow_phase_and_parameter_aliases_are_shared_by_both_roles() {
     let long = "rain_snow_threshold_c=-1.5\nfresh_snow_density_kg_m3=120\nsettling_density_threshold_kg_m3=275";
     let candidate = "precipitation_phase='harder_pomeroy_hourly'";
     let legacy = "precipitation_phase='legacy_rst'";
+    let offset = "hp_phase_temperature_offset_c";
     for (table, expected) in [
+        (
+            format!("{candidate}\n{offset}=1.5"),
+            Some(HarderPomeroyHourly),
+        ),
+        (format!("{legacy}\n{offset}=1.5"), Some(LegacyRst)),
+        (format!("{candidate}\n{offset}=nan"), None),
+        (format!("{candidate}\n{offset}=-inf"), None),
+        (format!("{candidate}\n{offset}=1.5\n{offset}=1.5"), None),
+        (format!("{candidate}\n{offset}='1.5'"), None),
+        (
+            format!("{candidate}\nhp_phase_temperature_offset=1.5"),
+            None,
+        ),
         (long.to_owned(), Some(LegacyRst)),
         (legacy.to_owned(), Some(LegacyRst)),
         (candidate.to_owned(), Some(HarderPomeroyHourly)),
@@ -89,14 +112,17 @@ fn snow_phase_and_parameter_aliases_are_shared_by_both_roles() {
         ("precipitation_phase=true".to_owned(), None),
     ] {
         fs::write(&path, format!("{hill}\n[inputs.snow]\n{table}\n")).unwrap();
-        let h = Hillslope::read(&path)
-            .ok()
-            .map(|r| r.inputs.snow.unwrap().precipitation_phase);
+        let expected = expected.map(|rule| (rule, if table.contains(offset) { 1.5 } else { 0. }));
+        let h = Hillslope::read(&path).ok().map(|r| {
+            let snow = r.inputs.snow.unwrap();
+            (snow.precipitation_phase, snow.hp_phase_temperature_offset_c)
+        });
         assert_eq!(h, expected, "{table}");
         fs::write(&path, format!("{WS}\n[inputs.snow]\n{table}\n")).unwrap();
-        let w = Watershed::read(&path)
-            .ok()
-            .map(|r| r.inputs.snow.unwrap().precipitation_phase);
+        let w = Watershed::read(&path).ok().map(|r| {
+            let snow = r.inputs.snow.unwrap();
+            (snow.precipitation_phase, snow.hp_phase_temperature_offset_c)
+        });
         assert_eq!(w, expected, "{table}");
     }
     fs::write(&path, format!("{hill}\n[snow]\n{candidate}\n")).unwrap();
