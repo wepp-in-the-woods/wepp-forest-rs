@@ -24,13 +24,13 @@ fn carries_snow_and_soil_across_years_from_run_control() {
         assert_eq!(&r[..3], &[1., (i / 365 + 1) as f64, (i % 365 + 1) as f64]);
         assert_eq!(r[4], 0.);
         let stocks = match i {
-            0 => Some((4.30, 71.02)),
+            0 => Some((4.30, 70.86)),
             // Stocks after placing winter precipitation in the receiving hours.
             364 => Some((6.87, 15.80)),
             365 => Some((9.87, 15.59)),
             729 => Some((2.30, 17.05)),
             730 => Some((2.30, 16.46)),
-            1094 => Some((0., 20.26)),
+            1094 => Some((0., 20.27)),
             _ => None,
         };
         if let Some((snow, soil)) = stocks {
@@ -224,8 +224,10 @@ fn mccall_bare_ground_snow_releases_the_storm_only_once() {
     for line in csv.lines().skip(1) {
         let (water, peak) = line.rsplit_once(',').unwrap();
         let r: Vec<f64> = water.split(',').map(|v| v.parse().unwrap()).collect();
-        if r[1] == 1. && r[2] == 104. {
+        if r[1] == 2. && r[2] == 130. {
             // Snowmelt has no reconstructed rainfall crest.
+            assert_eq!(r[3], 0.);
+            assert!(r[8] > 0. && opening > r[5]);
             assert!(r[18] > 0.);
             assert_eq!(peak, "");
         }

@@ -683,7 +683,14 @@ impl Column {
             } else {
                 l.frost_k as Depth
             };
-            let sep = (86400. * fx * k).min(vv) / if hourly { 24. } else { 1. };
+            // Between layers, convert conductivity (m/s) to a step depth
+            // before limiting it by the current liquid excess (m).
+            // Keep Forest PURK/PERC's daily limit for bottom seepage.
+            let sep = if hourly && !bottom {
+                (3600. * fx * k).min(vv)
+            } else {
+                (86400. * fx * k).min(vv) / if hourly { 24. } else { 1. }
+            };
             if let Some(log) = &mut self.flows
                 && sep > 0.
             {
@@ -924,6 +931,66 @@ pub(super) fn accumulate_rain_energy(total: &mut f32, shape: &[(f32, f32)]) {
         }
     }
     *total += storm;
+}
+
+// Exercise the same layer exchange in standard and distributed precision.
+#[test]
+fn interior_percolation_limits_the_step_depth_by_liquid_excess() {
+    use openwepp_input_contract::parsers::soil::parse_soil;
+    let profile = parse_soil(
+        "7778\nprobe\n1 1\n'Soil' 'SIL' 1 .16 .75 5282180 .015 3.5\n400 1.38 32.4 1 .239 .081 14.2 14 .25 12.5 0\n1 10000 .01\n",
+        Default::default(),
+    )
+    .unwrap();
+    let mut c = Column::new(&profile, 0, true).unwrap();
+    c.layers.truncate(2);
+    c.layers[1].fc = 0.020;
+    c.layers[1].ul = 0.044;
+    // Forest PURK probe, 44 mm above wilting and 24 mm available.
+    // At 2 mm/h the historical daily stock limit transfers only 1 mm.
+    let mut check = |hourly: bool, k: f32, capacity: f32, fc: f32, ice: Depth, expected: Depth| {
+        let donor = &mut c.layers[0];
+        donor.ul = capacity;
+        donor.st = capacity as Depth - ice;
+        donor.ice = ice;
+        donor.fc = fc;
+        donor.frost_k = k;
+        let before = donor.st;
+        c.layers[1].st = 0.010;
+        c.flows = Some(Vec::new());
+        assert_eq!(c.percolate_step(0., hourly), 0.);
+        let flows = c.flows.take().unwrap();
+        let [Flow::Down(0, depth)] = flows[..] else {
+            panic!("expected just the interior transfer");
+        };
+        assert_eq!(depth, f64::from(expected));
+        assert_eq!(c.layers[0].st, before - expected);
+        assert_eq!(c.layers[1].st, 0.010 + expected);
+    };
+    let k = 2.0_f32 / 3_600_000.;
+    check(true, k, 0.044, 0.020, 0., 3600. * k as Depth);
+    check(
+        false,
+        k,
+        0.044,
+        0.020,
+        0.,
+        0.044_f32 as Depth - 0.020_f32 as Depth,
+    );
+
+    // Binary fractions put the one-hour potential exactly at the excess
+    // in both precisions. Ice occupies part of the field capacity.
+    let k = 1.0_f32 / 131072.;
+    let fc = 1.0_f32 / 64.;
+    let excess = 3600. * k;
+    for rate in [k.next_down(), k, k.next_up()] {
+        let expected = if rate < k {
+            3600. * rate as Depth
+        } else {
+            excess as Depth
+        };
+        check(true, rate, fc + excess, fc, 1. / 128., expected);
+    }
 }
 
 control_tests! {
@@ -1528,8 +1595,9 @@ probe
 
     #[test]
     fn p351_hourly_drainage_uses_the_stored_air_correction() {
-        // Forest 77f6f327f, SCON and WATBAL_HOURLY, OFE 3. Start each
-        // check from the native stocks entering the first hour.
+        // Forest 77f6f327f, SCON and WATBAL_HOURLY, OFE 3. Isolate lateral
+        // drainage with post-PURK stocks (m) from 165a596a. Hourly interior
+        // percolation now differs from the native calculation.
         let profile = input::parse_soil(
             "7778\nKlickitat\n1 0\n'Klickitat' 'ST-L' 5 .16 .75 1000000 .0001 1\n\
              200 1.3 100 10 .4 .224 39.2 23.5 4.5 20 53.8\n\
@@ -1543,7 +1611,12 @@ probe
         let mut column = Column::new(&profile, 0, true).unwrap();
         let slope = 0.456735522_f32.tan();
         // 2020/001. Only the bottom layer can drain.
-        column.percolate(8.35179875e-4).unwrap();
+        let set_stocks = |column: &mut Column, stocks: [f32; 10]| {
+            for (layer, stock) in column.layers.iter_mut().zip(stocks) {
+                layer.st = stock;
+            }
+        };
+        set_stocks(&mut column, [0.009413609, 0.009413609, 0.018268183, 0.017760327, 0.018028809, 0.018028809, 0.02088294, 0.024315884, 0.026823506, 0.027425649]);
         let (lat, returned, _) = column.drain_hourly(1.99388489e-2, slope, 65.56, None);
         assert_eq!(lat, 4.73422870e-6);
         assert_eq!(returned, 0.);
@@ -1551,22 +1624,7 @@ probe
 
         // 2021/034. The second layer is just below saturation. The first
         // layer must keep its water while the second supplies lateral flow.
-        let stocks = [
-            0.0231232699,
-            0.0344485193,
-            0.0695467368,
-            0.0816313699,
-            0.0816342235,
-            0.0816362575,
-            0.0876989439,
-            0.0829364881,
-            0.0736684129,
-            0.0736689344,
-        ];
-        for (layer, stock) in column.layers.iter_mut().zip(stocks) {
-            layer.st = stock;
-        }
-        column.percolate(7.15823495e-4).unwrap();
+        set_stocks(&mut column, [0.022969514, 0.034334548, 0.06851693, 0.08072613, 0.081634104, 0.081636176, 0.08740723, 0.08318344, 0.07411773, 0.07618216]);
         let (lat, returned, _) = column.drain_hourly(6.13884768e-3, slope, 65.56, None);
         assert_eq!(lat, 1.33868004e-3);
         assert_eq!(returned, 0.);

@@ -114,7 +114,7 @@ fn dry_hills_combine_by_id_without_padding_or_empty_schema_loss() {
             values(&wat, "SoilWaterTotal")[i]
         );
     }
-    assert!((values(&wat, "SoilWaterTotal")[0] - 71.02).abs() < 0.005);
+    assert!((values(&wat, "SoilWaterTotal")[0] - 70.86).abs() < 0.005);
     assert!((values(&wat, "Snow-Water")[0] - 4.30).abs() < 0.005);
     run(dir, &["totalwatsed3", "output"]);
     let total = read(dir, "totalwatsed3", 1095);
@@ -740,7 +740,9 @@ fn forest_pass_preserves_hourly_return_and_separate_storm_peak() {
         },
         |record| {
             let ((year, day), hill) = HillDay::decode(&record).unwrap();
-            if year == 1 && matches!(day, 1 | 4) {
+            // The first long storm wets the profile. Day 2 has only
+            // soil return and day 4 also has direct storm runoff.
+            if year == 1 && matches!(day, 2 | 4) {
                 let s = hill.sources.unwrap();
                 let depth: f32 = s.weights.iter().sum();
                 assert!(s.weights.iter().all(|w| *w >= 0.));
@@ -760,7 +762,7 @@ fn forest_pass_preserves_hourly_return_and_separate_storm_peak() {
         },
     )
     .unwrap();
-    assert_eq!(checked, [1, 4]);
+    assert_eq!(checked, [2, 4]);
 }
 
 // Read actual serialized data through the openWEPP parser. HBP rounds
@@ -823,7 +825,7 @@ fn hourly_road_receiver_deposits_and_spatial_totals_recover_delivery() {
         "/tests/fixtures/run-files/road.run.toml"
     );
     run(dir, &["hillslopes", "output", road]);
-    let events = read(dir, "H.ebe", 469);
+    let events = read(dir, "H.ebe", 419);
     let det = |i: usize| values(&events, "Av-det")[i] * values(&events, "Det-Len")[i];
     let dep = |i: usize| values(&events, "Av-dep")[i] * values(&events, "Dep-Len")[i];
     // 2000 day 9. OFE 2 exports sediment into a fully absorbing OFE 3.
@@ -838,8 +840,8 @@ fn hourly_road_receiver_deposits_and_spatial_totals_recover_delivery() {
             "{i} {error}"
         );
     }
-    // Seven small discharges were previously suppressed at the pass.
-    assert_eq!(check_hourly_pass(dir), 262);
+    // Small discharges must also survive serialization.
+    assert_eq!(check_hourly_pass(dir), 226);
     let pass = read(dir, "H.pass", 5844);
     let mut small = 0;
     for i in 0..pass.num_rows() {
@@ -858,7 +860,7 @@ fn hourly_road_receiver_deposits_and_spatial_totals_recover_delivery() {
         };
         assert_eq!(col::<StringArray>(&pass, "event").value(i), kind);
     }
-    assert_eq!(small, 7);
+    assert_eq!(small, 8);
 }
 
 #[test]

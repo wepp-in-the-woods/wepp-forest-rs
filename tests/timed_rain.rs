@@ -350,12 +350,30 @@ fn transit(trace: &str) -> f64 {
     value(report, "transit_direct_m3=") + value(report, "transit_return_m3=")
 }
 
+fn leap_day_pulse(dir: &Path, duration: usize) -> String {
+    let mut events = deck(dir, true, false);
+    let depth = if duration == 3600 {
+        // A permeable top horizon admits the full pulse. Supply enough
+        // to generate soil return at hour close after interior drainage.
+        let path = dir.join("p1.sol");
+        let soil = fs::read_to_string(&path)
+            .unwrap()
+            .replace("1.29 29.3 0.35", "1.29 60.0 0.35");
+        fs::write(path, soil).unwrap();
+        120
+    } else {
+        // The shorter pulse generates a direct surface wave.
+        80
+    };
+    writeln!(events,"\n[[inputs.rain_events]]\nstart_day = 59\nstart_s = {}\nduration_s = {duration}\ndepth_mm = {depth}",86400-duration).unwrap();
+    events
+}
+
 #[test]
 fn mr08_connected_dry_date() {
     for duration in [3600, 1800] {
         let tmp = tempfile::tempdir().unwrap();
-        let mut events = deck(tmp.path(), true, false);
-        writeln!(events,"\n[[inputs.rain_events]]\nstart_day = 59\nstart_s = {}\nduration_s = {duration}\ndepth_mm = 80",86400-duration).unwrap();
+        let events = leap_day_pulse(tmp.path(), duration);
         let (csv, wet) = run(tmp.path(), &events, &["--trace", "1", "59"]);
         let (replay, dry) = run(tmp.path(), &events, &["--trace", "1", "60"]);
         assert_eq!(csv, replay);
@@ -662,8 +680,7 @@ fn mr09_classes_across_leap_day_and_outputs() {
     for duration in [1800, 3600] {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path();
-        let mut events = deck(dir, true, false);
-        writeln!(events,"\n[[inputs.rain_events]]\nstart_day = 59\nstart_s = {}\nduration_s = {duration}\ndepth_mm = 80",86400-duration).unwrap();
+        let mut events = leap_day_pulse(dir, duration);
         events.push_str("\n[outputs]\npass='H1.hbp'\n");
         let (csv, wet) = run(dir, &events, &["--trace", "1", "59"]);
         let (again, dry) = run(dir, &events, &["--trace", "1", "60"]);
@@ -861,10 +878,15 @@ fn mr09_classes_across_leap_day_and_outputs() {
 
 #[test]
 fn mr09_grown_rill_and_top_width_survive_dry_recession() {
-    // Stress the same 30-minute deck beyond its initial 15 cm rill
-    // geometry. Resetting either width at midnight must be observable.
+    // Lengthen both OFEs in the same ratio to sustain two dry hours
+    // of recession and grow the rill beyond its initial 15 cm width.
     let tmp = tempfile::tempdir().unwrap();
     let mut events = deck(tmp.path(), true, false);
+    fs::write(
+        tmp.path().join("p1.slp"),
+        "97.5\n2\n180 10.0\n2 400.0\n0, 0.1 1, 0.1\n2 200.0\n0, 0.1 1, 0.1\n",
+    )
+    .unwrap();
     events.push_str("\n[[inputs.rain_events]]\nstart_day = 59\nstart_s = 84600\nduration_s = 1800\ndepth_mm = 250\n");
     let (csv, wet) = run(tmp.path(), &events, &["--trace", "1", "59"]);
     let (again, dry) = run(tmp.path(), &events, &["--trace", "1", "60"]);
