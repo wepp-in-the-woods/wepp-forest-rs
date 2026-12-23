@@ -149,7 +149,10 @@ def one(job):
     return weighted, area.sum(), fixed.sum()
 
 
-def main(archive, work, workers):
+def main(archive, work, workers, legacy=None):
+    original = legacy is None
+    if original:
+        legacy = archive / "P25"
     tmp = work / "probe"
     build(tmp)
     total = np.zeros((4, len(DATES), 6))
@@ -165,7 +168,7 @@ def main(archive, work, workers):
     checked = 0
     with ProcessPoolExecutor(workers) as pool:
         for h, (results, area, fixed) in enumerate(
-            pool.map(one, [(h, archive / "P25", work, tmp) for h in range(1, 602)]), 1
+            pool.map(one, [(h, legacy, work, tmp) for h in range(1, 602)]), 1
         ):
             checked += fixed
             total += results
@@ -175,7 +178,10 @@ def main(archive, work, workers):
     total /= AREA_M2
     collect("", total)
     for m, rows in zip(KEYS, total, strict=True):
-        path = (work / "analysis" if m.startswith("H") else archive) / f"{m[-1]}.csv"
+        folder = work / "analysis" if m.startswith("H") else (
+            archive if original else legacy / "analysis"
+        )
+        path = folder / f"{m[-1]}.csv"
         ref = pd.read_csv(path, index_col="date", parse_dates=True)
         assert ref.index.equals(DATES)
         np.testing.assert_allclose(rows[:, 0], ref.precip, rtol=1e-11)

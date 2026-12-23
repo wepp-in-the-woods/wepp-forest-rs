@@ -191,9 +191,9 @@ def stations(scratch, dest):
     write(dest, "peaks", peaks)
 
 
-def scores(q, dest):
+def scores(q, dest, models=MODELS):
     seasons, stats, events = [], [], []
-    cols = ["obs", *MODELS]
+    cols = ["obs", *models]
     daily = q[cols]
     assert np.isfinite(daily).all().all()
     periods = {
@@ -230,7 +230,7 @@ def scores(q, dest):
     )
     write(dest, "means", means)
     for label, t in periods.items():
-        for m in MODELS:
+        for m in models:
             diff = t[m] - t.obs
             i = diff.abs().idxmax()
             stats.append(
@@ -249,7 +249,7 @@ def scores(q, dest):
             )
     write(dest, "scores", stats)
     centers = pd.read_csv(REF / "events.csv", parse_dates=["date"])
-    for m in MODELS:
+    for m in models:
         e = centers.query("model == 'D'").copy()
         e["model"] = m
         e["same_day_m3_s"] = e.date.map(q[m])
@@ -286,11 +286,16 @@ def scores(q, dest):
     write(dest, "floods", floods)
 
 
-def matched_budgets(archive, dest, q, budgets):
-    """Use the same published hillslope fields in all five histories."""
+def matched_budgets(archive, dest, q, budgets, histories=None):
+    """Use the same published hillslope fields in all histories."""
+    if histories is None:
+        histories = {
+            m: (dest if m.startswith("H") else archive) / f"{m[-1]}.csv"
+            for m in MODELS
+        }
     rows = []
-    for m in MODELS:
-        series = read((dest if m.startswith("H") else archive) / f"{m[-1]}.csv")
+    for m, path in histories.items():
+        series = read(path)
         series["open_swe"] = series.swe.shift()
         series["open_soil"] = series.soil.shift()
         series["outlet"] = q[m] * 86400 / M3_PER_MM

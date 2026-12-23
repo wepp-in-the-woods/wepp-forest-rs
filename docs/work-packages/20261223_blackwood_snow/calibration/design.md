@@ -6,8 +6,9 @@
 
 The initial plan to optimize outlet discharge was superseded by a
 station-only comparison. We stopped the sweep before a connected trial
-completed. No partial histories enter the fit. The operator deferred
-watershed evaluation of these settings.
+completed. No partial histories enter the fit. The operator initially deferred
+watershed evaluation and subsequently authorized a [separate full replay](../watershed/methods.md)
+at the two frozen settings.
 
 Fit daily snow water equivalent (SWE in mm) on all 15,706 days of
 water years 1983–2025. Follow the [S8 efficiency definitions](../../20261222_s8_blackwood/calibration/design.md)
