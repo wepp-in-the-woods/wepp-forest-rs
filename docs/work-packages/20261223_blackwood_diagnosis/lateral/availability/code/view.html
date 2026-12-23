@@ -1,0 +1,147 @@
+<main>
+<style>
+a{color:#045c56}#decisions{background:#e6f3ef;border-left:3px solid #137368;padding:10px 14px;color:var(--ink)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.profile{height:auto;cursor:auto}
+#clock{flex:1;min-width:100px;accent-color:#00745d}#moment{font-size:16px;font-weight:650}#soilview .scroll{margin-top:8px}h3{font-size:15px;margin:10px 0 5px}.note{margin:10px 0 0}button,select,label{max-width:100%}
+@media(max-width:830px){.grid{grid-template-columns:minmax(0,1fr)}.key{gap:9px}nav{gap:6px}svg{height:190px}h1{font-size:22px}}
+</style>
+<div class="row"><h1>Blackwood Creek · Anisotropy and hourly percolation</h1><button id="download">Download selected daily data</button></div>
+<p>601 hillslopes · 2,335 OFEs · 315 channels · Original weather · Daily mean discharge from 1982 through 2025</p>
+<nav aria-label="Sections"><a href="#soilview">H572 and antecedent conditions</a> · <a href="#swap">Fixed storm input</a> · <a href="#events">Floods and sediment</a></nav>
+<p id="decisions">D uses the inherited percolation calculation. C applies the availability limit after converting conductivity to an hourly depth between soil layers. The bottom boundary and lateral drainage rule stay fixed. The number identifies the ratio on horizons originally set to 10. All ratio-1 horizons are unchanged.</p>
+<nav aria-label="Compare watershed histories">
+<button data-mode="factorial">All four distributed runs</button>
+<button data-mode="old">Anisotropy · original</button>
+<button data-mode="new">Anisotropy · hourly</button>
+<button data-mode="ten">Percolation · 10</button>
+<button data-mode="high">Percolation · 25</button>
+<button data-mode="legacy">Fortran and standard Rust</button>
+</nav>
+<p id="explain"></p>
+<!--PERIOD-->
+<section id="soilview">
+<div class="row"><h2>What entered the storm?</h2><button id="tracecsv">Download hourly series</button></div>
+<p>Each history begins in January 1980. The trace covers April 19 through May 26, 2005. At H572, May 18 supplied 106.17 mm of identical soil input. Compare the two profiles at hour 14 that day, then jump to the May 19 pulse at hour 13.</p>
+<nav>
+<label>Hill / OFE <select id="plane"><option>572 / 1</option><option>90 / 1</option><option>417 / 1</option><option>417 / 2</option></select></label>
+<label>Ratio <select id="ratio"><option>10</option><option>25</option></select></label>
+<label>Plot <select id="field2"><option value="top200">Top 200 mm · opening water</option><option value="lower">Below 200 mm · opening water</option><option value="opening">Entire profile · opening water</option><option value="input">Soil input</option><option value="down2">L2 downward</option><option value="up2">L2 upward redistribution</option><option value="lateral">Total lateral</option><option value="request_mm">Lateral demand before cap</option><option value="available_mm">Drainable excess</option><option value="surface_donor">L1 withdrawal</option><option value="bottom_donor">Bottom withdrawal</option><option value="return">Surface return</option></select></label>
+<button id="zoom">May 19 only</button><button id="wide">Entire trace</button>
+</nav>
+<div id="inspector" class="read"></div>
+<svg id="profileGraph" tabindex="0" role="img" aria-label="Hourly water history in millimetres. Click to select or use the slider."></svg>
+<nav><button id="before" aria-label="Previous hour">−</button><input id="clock" type="range" min="0" max="911" value="732" aria-label="Selected hour"><button id="after" aria-label="Next hour">+</button>
+<span id="moment"></span><button id="prior">May 18 · h 14</button><button data-h="1">May 19 start</button><button data-h="13">Pulse · 13</button><button data-h="14">Hour 14</button></nav>
+<p id="toenote" class="note"></p>
+<div class="grid"><div id="oldprofile"></div><div id="newprofile"></div></div>
+<small>Storage above wilting in mm. The width of the filled bar is the fraction of layer capacity at hour opening. The vertical tick marks closing storage. Gold marks an actual lateral debit. Down and Up leave the indicated layer. The final layer's downward flux is deep loss. Root uptake after hour 24 can change the opening profile for the next day.</small>
+<div id="daytable" class="scroll"></div>
+</section>
+<section id="swap"><h2>H572 · What if the same pulse reached both profiles?</h2>
+<p>Hold the soil input schedule fixed while changing the opening profile and vertical rule independently. Start at hour 13 and propagate to hour 23 before daily evaporation. Compare with a separate one-hour restart at hour 14. These are isolated column tests and do not modify the watershed runs.</p>
+<nav><label>Ratio <select id="sr"><option>10</option><option>25</option></select></label><label>Input from <select id="source"><option value="D">D · original</option><option value="C">C · hourly</option></select></label><label>Start <select id="start"><option value="13">Hour 13 through 23</option><option value="14">Hour 14 alone</option></select></label></nav>
+<div class="scroll" id="swaptable"></div>
+<small>All values in mm. L2 open and input refer to the first hour. Cumulative lateral includes every hour of the selected test.</small></section>
+<section id="events"><h2>Observed floods and suspended sediment</h2>
+<nav><label>Event pool <select id="pool"><option>Apr-Jul</option><option>annual</option></select></label><label>Largest <select id="count"><option>20</option><option>50</option></select></label></nav>
+<div id="floodtable" class="scroll"></div>
+<small>Floods use observed daily means at least seven days apart. Compare the highest simulated daily mean within ±1 day and the centered seven-day volume. Bias uses ratios of sums. The sediment comparison uses model outlet export against measured suspended load, January 1982 through September 29, 1992. The hit count uses 36 sediment windows within ±50% of observed, independent of the flood selection.</small>
+</section>
+</main><script>
+"use strict";
+const $=id=>document.getElementById(id);
+const data=/*DATA*/,hill=/*HILLS*/,swaps=/*SWAPS*/,dates=/*DATES*/,flood=/*FLOODS*/,sed=/*SED*/;
+const labels={obs:'USGS',F:'Fortran 260430',S10:'Standard 10',S25:'Standard 25',D10:'D10 · Original',D25:'D25 · Original',C10:'C10 · Hourly',C25:'C25 · Hourly'};
+const color={obs:'#142e39',F:'#794682',S10:'#855400',S25:'#973683',D10:'#3653aa',D25:'#a74d08',C10:'#00745d',C25:'#983767'};
+const dash={D25:'5 2',C25:'5 2',S25:'5 2'};
+const tests={factorial:['obs','D10','D25','C10','C25'],old:['obs','F','D10','D25'],new:['obs','F','C10','C25'],ten:['obs','F','D10','C10'],high:['obs','F','D25','C25'],legacy:['obs','F','S10','S25','D10']};
+const explain={factorial:'Solid lines use the original ratio. Dashed lines use 25. Compare the changes in timing and volume across the four histories.',old:'Change only the 6,901 ratio-10 horizons in the original distributed model.',new:'Repeat the same anisotropy comparison with the hourly limit.',ten:'Change only the interior percolation calculation, leaving the original soils intact.',high:'Compare both percolation methods at the higher ratio.',legacy:'Historical Forest and the unmodified Rust solver with its two surface options. S denotes standard hydrology.'};
+/*DRAW*/
+for(let y=1982;y<=2025;y++)$('year').add(new Option(y,y));
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;draw()});
+/*EVENTS*/
+const table=(h,rows)=>'<table><thead><tr>'+h.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(tr).join('')+'</tbody></table>';
+const prof=()=>hill[$('plane').value],keys=()=>['D'+$('ratio').value,'C'+$('ratio').value];
+const stamp=i=>dates[i]+' · h '+(1+i%24);
+let zoom=false,at=732,chart=null,offset=0;
+function describe(k,j){
+ const t=prof()[k],n=t.cap.length;
+ let out='<h3>'+badge(k)+' · '+fmt(t.input[j])+' mm input · '+fmt(t.lateral[j])+' mm lateral</h3>';
+ out+='<small>Lateral demand '+fmt(t.request_mm[j])+' mm · drainable excess '+fmt(t.available_mm[j])+' mm</small>';
+ let z=0,rows=[],svg='';
+ for(let l=1;l<=n;l++){
+  const thick=l<=2?100:200,y=10+z*.18,h=thick*.18,cap=t.cap[l-1],v=f=>t[f+l][j];
+  z+=thick;
+  const x=50+360*v('closing')/cap;
+  svg+='<rect x="50" y="'+y+'" width="360" height="'+(h-1)+'" fill="#e4eeee"/><rect x="50" y="'+(y+2)+'" width="'+(360*v('opening')/cap)+'" height="'+(h-5)+'" fill="'+(v('lat')>0?'#b05b13':color[k])+'"/><text x="6" y="'+(y+h+2)+'" font-size="11">'+z+'</text><path d="M'+x+' '+y+'v'+(h-2)+'" stroke="#152c39" stroke-width="2"/><text x="418" y="'+(y+h*.5+4)+'" font-size="11">L'+l+' · '+fmt(v('opening')/cap*100,0)+'%</text>';
+  rows.push(['L'+l,...['opening','down','up','pre','lat','closing'].map(f=>fmt(v(f))),fmt(cap)])
+ }
+ return out+'<svg class="profile" viewBox="0 0 490 '+(23+z*.18)+'" aria-label="Profile at '+stamp(j)+'">'+svg+'</svg><div class="scroll">'+table(['Layer','Open','Down','Up','Pre-debit','Debit','Close','Cap'],rows)+'</div>';
+}
+function showTime(j){
+ at=Math.max(+$('clock').min,Math.min(+$('clock').max,j));$('clock').value=at;
+ $('moment').textContent=stamp(at);
+ const [a,b]=keys();
+ $('oldprofile').innerHTML=describe(a,at);$('newprofile').innerHTML=describe(b,at);
+ const start=at-at%24;
+ $('daytable').innerHTML=table([dates[at]+' · mm','Soil input','L2 down','L2 up','L1 debit','Bottom debit','Lateral','Return','L1-only hours'],[a,b].map(k=>{
+   const t=prof()[k],daily=f=>t[f].slice(start,start+24);
+   return [badge(k),...['input','down2','up2','surface_donor','bottom_donor','lateral','return'].map(f=>fmt(sum(daily(f)))),daily('mask').filter((v,i)=>v===1&&t.lateral[i+start]>0).length]
+ }));
+ if(chart)inspect(at);
+}
+function inspect(j){
+ mark('profileGraph',chart,j-offset);
+ $('inspector').innerHTML='<b>'+stamp(j)+'</b> &nbsp; '+keys().map(k=>badge(k,k+' '+fmt(prof()[k][$('field2').value][j])+' mm')).join(' &nbsp; ')+' · Click to select this hour';
+}
+function soil(){
+ offset=zoom?720:0;const length=zoom?24:912;
+ $('clock').min=offset;$('clock').max=offset+length-1;
+ $('zoom').classList.toggle('on',zoom);$('wide').classList.toggle('on',!zoom);
+ $('toenote').textContent=$('plane').value==='417 / 1'?'Internal OFE. Its lateral flow goes to OFE 2.':'Toe OFE. Its lateral flow exits the hill. Depths below are local to this OFE.';
+ const lines=Object.fromEntries(keys().map(k=>[k,prof()[k][$('field2').value].slice(offset,offset+length)]));
+ const small=$('profileGraph').clientWidth<550;
+ const ids=zoom?(small?[0,6,12,18,23]:[0,3,6,9,12,15,18,21,23]):(small?[0,360,720,911]:[0,144,288,432,576,720,864]);
+ const ticks=ids.map(i=>[i,zoom?'h'+(i+1):dates[i].slice(5)]);
+ chart=null;
+ chart=graph('profileGraph',lines,ticks,i=>{if(chart)inspect(i<0?at:offset+i)},zoom);
+ $('profileGraph').onclick=e=>showTime(offset+Math.round((length-1)*(e.clientX-$('profileGraph').getBoundingClientRect().left-chart.L)/(chart.R-chart.L)));
+ $('profileGraph').onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();showTime(at+(e.key==='ArrowRight'?1:-1))}};
+ showTime(at)
+}
+function swap(){
+ const start=+$('start').value,ratio=+$('sr').value,source=$('source').value;
+ const rows=[];
+ for(const a of ['D','C'])for(const b of ['D','C']){
+  const q=swaps.filter(f=>f.profile===a&&f.input_source===source&&f.rule===b&&f.start===start&&f.ratio===ratio);
+  const u=q[0],v=q.find(x=>x.hour===14);
+  rows.push([badge(a+ratio,a+ratio),badge(b+ratio,b+ratio),...[u.l2_open_mm,u.input_mm,u.l2_down_mm,v.l2_down_mm,...['shallow_mm','bottom_mm','lateral_mm'].map(f=>sum(q.map(r=>r[f])))].map(f=>fmt(f))])
+ }
+ $('swaptable').innerHTML=table(['Profile','Rule','L2 open','Input','L2 down · h'+start,...(start===13?['L2 down · h14']:[]),'L1 debit','Bottom debit','Total lateral'],rows.map(r=>start===13?r:r.filter((_,i)=>i!==5)))
+}
+function events(){
+ const rows=sed.map(s=>{
+  const k=s.model,v=flood.find(f=>f.model===k&&f.period===$('pool').value&&f.n===+$('count').value);
+  return [badge(k),fmt(v.peak_daily_bias_pct,1)+'%',fmt(v.seven_day_bias_pct,1)+'%',fmt(s.sim_t,1),fmt(s.load_bias_pct,1)+'%',s.hit+' / 36']
+ });
+ $('floodtable').innerHTML=table(['Model','Daily peak bias','Seven-day bias','Export (t)','Load bias','Window hits'],rows)
+}
+$('clock').oninput=e=>showTime(+e.target.value);
+$('after').onclick=()=>showTime(at+1);$('before').onclick=()=>showTime(at-1);
+document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>showTime(719+(+b.dataset.h)));
+$('prior').onclick=()=>{zoom=false;at=709;soil()};
+$('zoom').onclick=()=>{zoom=true;at=732;soil()};$('wide').onclick=()=>{zoom=false;soil()};
+for(const id of ['plane','ratio','field2'])$(id).onchange=soil;
+for(const id of ['sr','source','start'])$(id).onchange=swap;
+$('pool').onchange=$('count').onchange=events;
+$('tracecsv').onclick=()=>{
+ const rows=[];
+ for(const [k,t] of Object.entries(prof())){
+   const cols=Object.keys(t).filter(f=>f!=='cap');
+   if(!rows.length)rows.push(['model','hill_ofe','date','hour',...cols].join(','));
+   dates.forEach((d,i)=>rows.push([k,$('plane').value,d,1+i%24,...cols.map(f=>t[f][i])].join(',')))
+ }
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));a.download='blackwood-hours-mm.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+function render(){draw();soil();swap();events()}
+window.addEventListener('resize',render);render();
+</script></body></html>

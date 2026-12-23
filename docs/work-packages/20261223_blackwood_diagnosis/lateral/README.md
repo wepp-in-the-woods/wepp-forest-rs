@@ -8,6 +8,8 @@ The historical lateral withdrawal error helped 260430 match the gauge. Restoring
 
 See the [Coweeta column tests](coweeta.md) for an independent check against Boll et al. (2015). At fixed 200 mm receiving depth and 1 mm/h soil input, moving one internal boundary shifted first lateral drainage from hour 70 to hour 307. Both Rust modes showed the effect. The published onset and drainage volumes remain unresolved.
 
+The [full hourly percolation experiment](availability/README.md) now follows the same histories at both anisotropy settings. The [H572 trace](availability/event.md) separates the prior day's wetting from the May 19 pulse. Keep the interior availability change experimental. The timing improvement in spring comes with lower daily flow on major winter floods.
+
 ## Discharge results
 
 All 16,071 days enter the full-record scores. The spring scores cover 5,368 days. Lag is the mean across 44 years of the difference in discharge-weighted mean day within April–July. Positive means later than the gauge.
