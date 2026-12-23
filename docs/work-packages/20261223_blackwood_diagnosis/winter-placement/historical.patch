@@ -1,0 +1,11 @@
+--- a/src/continuous/winter.rs
++++ b/src/continuous/winter.rs
+@@ -115,7 +115,7 @@
+             let start_slot = if duration == 24 {
+                 1
+             } else {
+-                winter_random_start_hour(j) as usize
++                (winter_random_start_hour(j) as usize).min(24 - duration)
+             };
+             let start = start_slot - 1;
+             let hours = duration.min(24 - start);

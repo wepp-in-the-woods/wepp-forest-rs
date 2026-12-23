@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · April–July | [Trace May 19, 2005](docs/work-packages/20261223_blackwood_diagnosis/spring/README.md#events-and-recession) across all three runs before S9. | Separate the effects of entering soil water and liquid supply from differences in infiltration and delivery under matched inputs. |
+| Now · April–July | [Trace May 19, 2005](docs/work-packages/20261223_blackwood_diagnosis/winter-placement/review.md#other-mechanisms-to-distinguish) before S9. | Isolate hourly soil entry at fixed daily infiltration, then account for lateral and surface transfers across OFEs. |
 | S9 | [Test MC4 short-reach delay and storm duration separately](docs/work-packages/20261223_blackwood_diagnosis/package.md#s9--flood-performance). | Compare timing, volume, stability and runtime against pulse tests, fine routing and observed floods. |
 | Then · S10 | [Resolve the experimental Reynolds ambiguity](docs/work-packages/20261223_blackwood_diagnosis/package.md#s10--reynolds-ambiguity). | Demonstrate a defensible branch choice or document the hold. Keep Forest resistance in S7. |
 | S12 follow-up | [Trace the remaining discharge differences](docs/work-packages/20261223_blackwood_diagnosis/package.md#s12--explain-the-uncalibrated-fit-gap) using the original three routes. | Explain event gains and losses including October 2021 and assess sediment after discharge. |

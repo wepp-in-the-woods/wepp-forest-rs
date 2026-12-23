@@ -1,9 +1,10 @@
 # S9–S12 · Blackwood flood performance and discharge attribution
 
 **Active · December 23, 2026.** The [April–July comparison](spring/README.md)
-and [offline viewer](spring/spring.html) precede S9. We brought S11 forward
-to recover a full standard watershed. Next trace the May 19, 2005 soil and
-runoff differences. Hold snow physics and calibration fixed.
+and [winter storm placement trial](winter-placement/README.md) precede S9.
+Next trace May 19, 2005 with matched entering stocks and daily infiltration.
+Separate hourly soil entry from lateral transfers. Hold snow physics and
+calibration fixed.
 
 **Decision to make** — Which changes improve flood timing at an acceptable
 cost, and where did the uncalibrated daily fit diverge from 260430?
@@ -114,6 +115,14 @@ by the same difference over all dates. The seasonal volume biases are
 similar (−30.7% native, −29.7% distributed), while daily correlation
 falls from 0.780 to 0.708. This locates a difference without identifying
 its cause.
+
+The [winter comparison](winter-placement/placement.html) isolates the
+defect correction for generated storms. Keeping the generated start
+accounts for 30.47 mm of the 33.79 mm March 31 snow water difference
+and 0.87 day of the 2.64-day April–July center shift from Fortran to
+standard Rust. Keep the correction. The [three-part review](winter-placement/review.md)
+confirmed a separate temperature history leak in Forest. Both Rust modes
+passed the matched controls. Keep Forest findings in its defect ledger.
 
 - Use the [common daily calendar](spring/outlet.csv) to follow up on
   favorable and unfavorable events, including the October 2021 reversal.
