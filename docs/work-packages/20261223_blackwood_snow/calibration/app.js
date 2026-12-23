@@ -4,7 +4,7 @@ let data,
   exportName,
   panels = [];
 const state = {
-  view: "profile",
+  view: location.hash === "#locations" ? "locations" : "profile",
   metric: "joint",
   focus: "all",
   window: "full",
@@ -41,7 +41,7 @@ function render() {
     if (b.dataset.view === state.view) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   });
-  ({ profile, site, robust, checks })[state.view]();
+  ({ profile, locations, site, robust, checks })[state.view]();
   $("content").setAttribute("aria-busy", "false");
 }
 document.addEventListener("click", (e) => {

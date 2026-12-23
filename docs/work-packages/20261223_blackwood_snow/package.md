@@ -2,7 +2,7 @@
 
 **December 23, 2026 · S13 complete · S14 station calibration ready for operator review.**
 
-[**Interactive station calibration**](calibration/fit.html) · [Results](calibration/README.md) · [Design and reproduction](calibration/design.md)
+[**Interactive station calibration**](calibration/fit.html) · [Station map](calibration/fit.html#locations) · [Results](calibration/README.md) · [Design and reproduction](calibration/design.md)
 
 Fitting daily SWE at four local SNOTEL stations gave a mean NSE/KGE
 of 0.5317 for RST at −1.90890634 °C and 0.5015 for hourly

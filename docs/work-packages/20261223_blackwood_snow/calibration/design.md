@@ -170,3 +170,40 @@ The [standalone page](fit.html) embeds summaries and selected station
 series. [Browser tests](browser.py) optionally accept the root of a
 [Pages build](../../20261223_pages_viewer/package.md#local-verification)
 to verify both variants at desktop and phone widths.
+
+## Station map
+
+The [map](fit.html#locations) uses the [four SNOTEL coordinates](../../20261222_s8_blackwood/calibration/storm/sites.csv)
+and the [CSS Lab station record](../snow/methods.md) from the same NRCS
+metadata as S13. The seven great-circle distances to [hill centroids](../../../../tests/fixtures/blackwood_snow/hills.csv)
+match the [station inventory](../snow/inventory.csv). The basin outline,
+hillslope polygons and modeled outlet come from the S12 project. The
+basin detail shows all parts of each selected hillslope. Both panels
+use WGS 84 / UTM zone 10N with grid north up.
+
+[USGS 3DEP](https://www.usgs.gov/3d-elevation-program/about-3dep-products-services)
+one-arc-second elevations provide the shaded background. The generator
+reprojects the two tiles onto a 30 m grid, colors the flat Tahoe surface
+from a lake sample and illuminates the terrain from the northwest.
+The background is for orientation only. It does not enter the model.
+The committed [geometry](locations.json) and relief are embedded by
+the renderer, so viewing the map or rebuilding the report needs no map
+service. To regenerate the layers with the original S12 project and
+[CSS Lab donor cache](../snow/css.py), run from the repository root.
+
+```sh
+study=docs/work-packages/20261223_blackwood_snow/calibration
+project=/wc1/runs/gr/graceful-ratification
+tiles=$(mktemp -d)
+base=https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current
+for tile in n39w121 n40w121; do
+    curl -fsSL "$base/$tile/USGS_1_$tile.tif" -o "$tiles/$tile.tif"
+done
+uv run --locked --isolated --group analysis --group geo python -B \
+    "$study/locations.py" "$project" "$tiles" "$tiles/output"
+cmp "$study/locations.json" "$tiles/output/locations.json"
+cmp "$study/relief.jpg" "$tiles/output/relief.jpg"
+```
+
+[locations.py](locations.py) checks the archived source hashes.
+USGS can replace current tiles. JPEG encoding may differ across GDAL builds.

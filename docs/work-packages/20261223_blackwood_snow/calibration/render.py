@@ -62,11 +62,18 @@ def render(root, dest):
             S13 / "charts.js",
             HERE / "profile.js",
             HERE / "observations.js",
+            HERE / "map.js",
         ]
+    )
+    geography = json.loads((HERE / "locations.json").read_text())
+    geography["relief"] = (
+        "data:image/jpeg;base64,"
+        + b64encode((HERE / "relief.jpg").read_bytes()).decode()
     )
     dest.write_text(
         page.replace("/*STYLE*/", css)
         .replace("/*SCRIPT*/", js)
+        .replace("__GEOGRAPHY__", json.dumps(geography, separators=(",", ":")))
         .replace("__PAYLOAD__", payload(root))
     )
     print(dest, dest.stat().st_size)

@@ -8,6 +8,11 @@ two rules are refitted. Keep the production defaults. No fitted watershed
 results are available. The [earlier basin report](../basin/phase.html)
 uses the original −1.5 °C threshold and zero offset.
 
+The [station map](fit.html#locations) shows the four fitting stations
+and CSS Lab relative to Blackwood Creek. Select a station or a
+station–hill pair and choose **Compare snow** to open its records.
+The locations CSV includes geographic coordinates for both endpoints.
+
 ## What was fitted
 
 Use the same 43 complete water years ending 1983–2025, equal local
