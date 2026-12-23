@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · Operator review | Review the [basin phase trial](docs/work-packages/20261223_blackwood_snow/basin/README.md) and [interactive report](docs/work-packages/20261223_blackwood_snow/blackwood.html). Keep the legacy default. | Decide whether to close this candidate or authorize a focused storm trace. |
+| Now · Operator review | Review the [basin phase trial](docs/work-packages/20261223_blackwood_snow/basin/README.md) and [interactive report](docs/work-packages/20261223_blackwood_snow/basin/phase.html). Keep the legacy default. | Decide whether to close this candidate or authorize a focused storm trace. |
 | On hold · S14 attribution | Separate hourly rain and snow from liquid held in the pack on identical starting states, including the 2005, 2017 and 2018 floods. | Independent phase and outflow evidence explains excess retention or closes the hypothesis. |
 | Later · S15–S16 | Isolate precipitation adjustment, then [qualify both Rust modes](docs/work-packages/20261223_blackwood_snow/package.md#s16-qualification). | Separate forcing and model effects on snow, discharge, sediment and cost. |
 
