@@ -14,6 +14,7 @@ THEME = HERE.parents[2] / "tools/pages/theme.css"
 
 
 def payload(scratch):
+    forest = scratch.parent / "forest"
     # Keep the published CSV precision. Reuse station and hill columns across pairs.
     snow = pd.read_csv(scratch / "daily.csv")
     flow = pd.read_csv(S12 / "daily.csv")
@@ -51,7 +52,19 @@ def payload(scratch):
             if name in tables:
                 assert tables[name].equals(series)
             tables[name] = series
+    for h in snow.hill.unique():
+        name = f"hill{h}"
+        native = pd.read_csv(forest / f"{name}.csv")
+        assert native.pop("date").equals(flow.date)
+        tables[name] = tables[name].join(native)
+    keys = {
+        "years": ["lag", "wy", "obs_peak_date", "dry_days"],
+        "samples": ["lag", "period", "kind", "sample", "days", "years", "strict"],
+        "spells": ["kind", "temp", "days", "spells"],
+        "storm": ["lag", "start", "end"],
+    }
     for key, source in {
+        "gaps": "forest/gaps",
         "pairs": "snow/inventory",
         "years": "snow/years",
         "samples": "snow/samples",
@@ -68,6 +81,20 @@ def payload(scratch):
         t = pd.read_csv(HERE / f"{source}.csv")
         if key in ("years", "storm"):
             t = t[t.lag == 0]
+        if key in keys:
+            f = pd.read_csv(forest / f"{key}.csv")
+            on = ["site", "hill"] + keys[key]
+            t = t.merge(
+                f[on + [c for c in f if c.startswith("F_")]],
+                on=on,
+                how="left",
+                validate="1:1",
+            )
+            assert len(t) == len(f) and t.filter(regex="^F_").notna().any(axis=1).all()
+        elif key in ("events", "soil", "seasons", "means"):
+            f = pd.read_csv(forest / f"{key}.csv")
+            assert len(f) == len(t[t["mode"] == "D"])
+            t = pd.concat([t, f], ignore_index=True)
         tables[key] = t
     # Avoid fixed decimal truncation of small scientific values.
     raw = {}
@@ -84,9 +111,12 @@ def payload(scratch):
 
 
 def render(scratch, dest):
-    for path in (HERE / "snow").glob("*.csv"):
-        if path.read_bytes() != (scratch / path.name).read_bytes():
-            raise ValueError(f"Reproduce S13 before rendering. Mismatch in {path.name}")
+    for study in ["snow", "forest"]:
+        for path in (HERE / study).glob("*.csv"):
+            if path.read_bytes() != (scratch.parent / study / path.name).read_bytes():
+                raise ValueError(
+                    f"Reproduce S13 before rendering. Mismatch in {path.name}"
+                )
     page = (HERE / "viewer.html").read_text()
     page = page.replace("/*SCRIPT*/", (HERE / "report.js").read_text())
     page = page.replace("/*THEME*/", THEME.read_text()).replace(

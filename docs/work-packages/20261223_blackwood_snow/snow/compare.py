@@ -215,7 +215,7 @@ def disappearance(s):
     return pd.NaT
 
 
-def annual(x):
+def annual(x, modes=("obs", "D", "S")):
     for y, w in x.groupby("wy"):
         if not (
             w.index[0] == pd.Timestamp(y - 1, 10, 1)
@@ -242,7 +242,7 @@ def annual(x):
             "pre_nonV": (~pre.strict).sum(),
             "pre_gain_gt_p": pre.gain_gt_p.sum(),
         }
-        for k in ["obs", "D", "S"]:
+        for k in modes:
             stock = w[k + "_swe"]
             opening = w[k + "_open"].iloc[0]
             p = pre[k + "_p"].sum()
@@ -291,7 +291,7 @@ def partition(x):
         yield dict(kind=kind, days=len(z), **z[FLUX + FLAGS].sum().to_dict())
 
 
-def classes(x, masks, lag):
+def classes(x, masks, lag, flux=FLUX):
     # Selection sensitivity. Keep counts and both signs, including suspect records.
     v = x.loc[masks.index]
     v = v[v.kind != "other"]
@@ -324,7 +324,7 @@ def classes(x, masks, lag):
                 kind=kind,
                 days=len(z),
                 years=z.wy.nunique(),
-                **z[FLUX + FLAGS].sum().to_dict(),
+                **z[flux + FLAGS].sum().to_dict(),
             )
     for (kind, temp), z in v.groupby(["kind", "temp"]):
         yield dict(
@@ -333,11 +333,11 @@ def classes(x, masks, lag):
             kind=kind,
             days=len(z),
             years=z.wy.nunique(),
-            **z[FLUX + FLAGS].sum().to_dict(),
+            **z[flux + FLAGS].sum().to_dict(),
         )
 
 
-def spells(x):
+def spells(x, flux=FLUX):
     # Adjacent calendar days in the same class, irrespective of annual mask.
     w = x.copy()
     w.loc[(x.index.month > 3) & (x.index.month < 11), "kind"] = "other"
@@ -359,7 +359,7 @@ def spells(x):
             unknown="sum",
             low="min",
             high="max",
-            **{c: "sum" for c in FLUX + FLAGS},
+            **{c: "sum" for c in flux + FLAGS},
         )
     )
     result["temp"] = np.select(
@@ -371,13 +371,13 @@ def spells(x):
     return result.reset_index(drop=True)
 
 
-def events(x):
+def events(x, modes=("obs", "D", "S"), flux=FLUX):
     for start, end in EVENTS:
         w = x.loc[start:end]
         row = dict(
             start=start,
             end=end,
-            **w[FLUX].sum(skipna=False).to_dict(),
+            **w[flux].sum(skipna=False).to_dict(),
             strict=w.strict.sum(),
             gain_gt_p=w.gain_gt_p.sum(),
             p_down=w.p_down.sum(),
@@ -386,10 +386,11 @@ def events(x):
             low=w.low.min(),
             high=w.high.max(),
         )
-        for k in ["obs", "D", "S"]:
+        for k in modes:
             row[k + "_open"] = w[k + "_open"].iloc[0]
             for col in ["depth", "density", "swe"]:
-                row[k + "_" + col] = w[k + "_" + col].iloc[-1]
+                if k + "_" + col in w:
+                    row[k + "_" + col] = w[k + "_" + col].iloc[-1]
         yield row
 
 

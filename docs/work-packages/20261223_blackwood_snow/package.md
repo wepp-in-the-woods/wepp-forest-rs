@@ -2,7 +2,8 @@
 
 **December 23, 2026 · S13 complete, awaiting operator review.**
 We used the [archived S12 calibration](../20261223_blackwood_diagnosis/calibrated/methods.md)
-with distributed (D) primary and standard (S) paired. No model rerun,
+with distributed (D) primary, standard (S) paired and Fortran
+`wepp_260430` (F) as the historical control. No model rerun,
 change to physics or precipitation, calibration or qualification took place.
 S14–S16 remain pending.
 
@@ -12,9 +13,10 @@ S14–S16 remain pending.
 · [Methods and data](snow/methods.md) · [Rebuild the report](snow/methods.md#interactive-report)
 
 Compare USGS daily discharge and SNOTEL measurements with both Rust
-controls. Choose a station and water year to inspect SWE, depth, density,
-precipitation and temperature. The storm charts follow the same date
-through snow storage and streamflow. Hillslope budgets are modeled
+controls and [wepp_260430](forest/README.md). Choose a station and water
+year to inspect SWE, depth, density, precipitation and temperature.
+Fortran depth and density are unavailable. The storm charts follow the
+same date through snow storage and streamflow. Hillslope budgets are modeled
 quantities. Each view exports CSV data. The standalone HTML works offline.
 
 ## Operator review
@@ -32,6 +34,15 @@ A single change to precipitation or retention has no support here.
 | [Matched donors](soil/README.md) · [Event budgets](soil/events.csv) | On April 7–8, 2018 H14/H16 received 57.39/57.99 mm and delivered 31.02/4.48 in D and 34.65/4.46 in S. The deeper profile gained 47.68 mm in D against 16.16 on H14. Ward provides little evidence for deep frost. |
 | [Basin accounting](outlet/README.md) · [Recessions](outlet/recession.csv) | November–December lateral export alone averaged 127.56 mm against 72.54 at the gauge. April–July RM averaged 893.76, ET 366.36 and soil drawdown 145.64. Terminal delivery was 673.84 versus gauge 877.70. Net channel effects were +0.16 and −0.16 mm in those two seasons. |
 
+**The [Fortran comparison](forest/README.md) preserves the main findings.**
+H195 peak SWE in F averaged 387 mm below Ward and 175 above Tahoe.
+F daily NSE was 0.5462 against 0.6195 in D. The F mean April–July shortfall
+was 226.68 mm against 204.02 in D. On April 6–8, 2018, F soil gained
+101.83 mm and the outlet delivered 18.46 mm. Keep [322 unexplained
+Fortran snow balances](forest/gaps.csv) separate from observation errors.
+The largest leaves 47.45 mm unaccounted for on H417 OFE 2. Check the
+reported fluxes before using F to attribute a snow mechanism.
+
 **The April 2018 deficit survives comparable local inputs.** April 6–8
 P at Ward/H195 was 101.60/101.76 mm and ΔSWE −48.26/−45.64. Higher
 sites disagree and neither station constrains basin drainage directly.
@@ -44,7 +55,7 @@ trace windows. See the [first snow contrasts](snow/contrasts.csv),
 
 ### Recommended experiments for review
 
-1. **First obtain independent observations.** Compare in-basin open and
+1. **First obtain [independent observations](observations.md).** Compare in-basin open and
    forest sites at the lower and higher elevations. Pair shielded gauge
    catch, wet-hour temperature, humidity and phase with SWE, depth and
    pack drainage. Check the catchment delineation independently. A point
@@ -62,8 +73,8 @@ trace windows. See the [first snow contrasts](snow/contrasts.csv),
 
 **Stop here.** No mechanism selected. Review these priorities before
 authorizing any further work. [Reproduction instructions](snow/methods.md)
-and the [manual archive check](verify.sh) cover all four analyses. The
-362 fixture checks, original baseline and byte comparisons of all 32
+and the [manual archive check](verify.sh) cover all five analyses. The
+362 fixture checks, original baseline and byte comparisons of all 40
 saved CSVs passed.
 
 ## Opening evidence

@@ -15,8 +15,10 @@ sha256sum --quiet -c tests/fixtures/snow.sha256
 ```
 
 The full analysis needs the retained [S12 archive](../../20261223_blackwood_diagnosis/calibrated/methods.md)
-including D.csv, S.csv, both sets of WAT and HBP files, logs and channel
-outputs. It uses the original generated controls from the [S9.3 archive](../../20261223_blackwood_diagnosis/storm/methods.md)
+including D.csv, S.csv, both sets of Rust WAT and HBP files, logs and channel
+outputs. The [wepp_260430 comparison](../forest/README.md) also needs F.csv
+and the archived 260430 WAT, PASS and input files. The distributed
+analysis uses the original generated controls from the [S9.3 archive](../../20261223_blackwood_diagnosis/storm/methods.md)
 for the direct infiltration and temporary surface stores. The other
 schedules never enter the ledgers. Rust revisions were `fd748085` and
 `41cb7ccf` respectively, with [identical model sources](../../20261223_blackwood_diagnosis/package.md#reproducing-the-model-revisions).
@@ -30,7 +32,7 @@ bash "$s/verify.sh" /home/workdir/blackwood-three-TOsLHmyQ /home/workdir/s93-1mM
 ```
 
 This reproduces and compares the saved tables, including [snow closure](../balance/README.md),
-[soil budgets](../soil/README.md) and [outlet budgets](../outlet/README.md).
+[soil budgets](../soil/README.md), [outlet budgets](../outlet/README.md) and [Fortran checks](../forest/README.md).
 The extra files `$out/snow/daily.csv` and `$out/snow/intervals.csv` hold
 every daily pair and individual spell, including input and quality columns
 in the daily file. To check the annual spreads, field aggregates and event
@@ -158,7 +160,7 @@ With chart focus, use left and right arrows, Home or End. Choose a water
 year in Snowpack or use the button above its year table. Missing dates
 break the observed line. CSS Lab uses only its complete years.
 
-The [generator](../render.py) checks the saved snow results against the
+The [generator](../render.py) checks the saved snow and Fortran results against the
 scratch directory created by [verify.sh](../verify.sh). It reads the
 continuous station and hill pairs from that directory, together with
 the S12 gauge record and scores and the saved S13 tables. It embeds the
@@ -173,8 +175,10 @@ cmp "$out/blackwood.html" "$s/blackwood.html"
 
 The all-years hydrograph groups daily means by calendar month and displays
 October first. Seasonal volumes average annual totals. Daily statistics
-use days paired with observations and the distributed series, including
-gauge estimates. RMSE is the square root of the mean squared daily
+use dates with both an observation and a value for that model, including
+gauge estimates. The F line shows wepp_260430. Fortran snow depth and
+density remain blank. All three temperature curves share the CLIGEN input.
+RMSE is the square root of the mean squared daily
 difference. The snow-condition bars divide signed totals by selected days.
 Storm shading follows the budget interval. Snow totals below the charts
 always refer to the original event. Use the daily download for paired
