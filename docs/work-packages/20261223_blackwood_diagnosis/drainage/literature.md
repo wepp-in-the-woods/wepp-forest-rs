@@ -160,6 +160,10 @@ measurements give no physical reason to force the two layers to match.
 
 ## Implications for S12
 
+The subsequent [200 mm experiment](conductivity/README.md) isolates
+the conductivity step that complicates interpretation of this taper.
+It preserves the upper soil properties across all three trials.
+
 1. Keep the [last-horizon 25 to 10 test](README.md#next-experiment)
    as a controlled diagnostic. It isolates the calibration change while
    preserving the cover-specific vertical inputs. Even 10 would give

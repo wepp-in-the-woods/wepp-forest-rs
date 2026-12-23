@@ -2,9 +2,10 @@
 
 **Active · December 23, 2026.** Start with the [three calibrated models](calibrated/three.html)
 to compare observed and simulated streamflow. The [November–December report](drainage/drainage.html)
-shows how 194 shallow hills supply much of the lateral flow. The next
-experiment isolates the deepest source horizon while keeping snow
-equations fixed.
+shows how 194 shallow hills supply much of the lateral flow.
+The [conductivity comparison](drainage/conductivity/README.md)
+separates the vertical and lateral effects of the 200 mm soil step.
+Snow equations remain fixed.
 
 ## Interactive studies
 
@@ -12,6 +13,7 @@ equations fixed.
 | --- | --- | --- |
 | How well do the three calibrated models fit daily flow? | [S12 · Discharge and sediment](calibrated/three.html) | [Run settings](calibrated/methods.md) · [Scores](calibrated/scores.csv) |
 | Which profiles supply the winter excess? | [S12 · Lateral flow](drainage/drainage.html) | [Layer checks](drainage/methods.md) · [Donor volumes](drainage/donors.csv) |
+| Which conductivity controls the response at 200 mm? | [S12 · Conductivity](drainage/conductivity/conductivity.html) | [Findings](drainage/conductivity/README.md) · [Controls](drainage/conductivity/methods.md) · [Outlet scores](drainage/conductivity/scores.csv) |
 | How much does channel routing delay a flood? | [S9.1–2 · Routing](mc4/routing.html) | [Fixed inputs](mc4/README.md) · [Five floods](mc4/floods.csv) |
 | How sensitive are flood crests to storm timing? | [S9.3 · Storm schedules](storm/storm.html) | [Experiment](storm/methods.md) · [All 60 cases](storm/metrics.csv) |
 | Can the experimental resistance law give two solutions? | [S10 · Reynolds transition](reynolds/reynolds.html) | [Root checks](reynolds/README.md) · [Roots](reynolds/roots.csv) |
@@ -185,6 +187,11 @@ passed the matched controls. Keep Forest findings in its defect ledger.
   observed weeks, 93–94% of net excess occurs within two days of
   modeled liquid input, counting the input day. The 194 shallow hills
   supply 62–65% of lateral delivery on those outside dates.
+- The [200 mm controls](drainage/conductivity/README.md) isolate the
+  lateral response. Lower vertical conductivity alone had little effect
+  on winter excess. Reducing lateral conductivity improved daily NSE
+  but worsened KGE and flood volumes. The [surface-referenced curve](drainage/conductivity/curve.md)
+  remains a two-hill experiment.
 - **Next.** [Isolate the deepest source horizon](drainage/README.md#next-experiment)
   on the shallow hills. Separate slower delivery from a switch to surface
   return. Keep the other calibrated parameters and snow equations fixed.

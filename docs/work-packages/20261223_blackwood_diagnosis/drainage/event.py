@@ -52,6 +52,11 @@ def site(work, k, mode, h):
         assert (
             hashlib.file_digest(f, "sha256").hexdigest() == manifest.at[h, "hbp_sha256"]
         )
+    return read_hours(log, k, h)
+
+
+def read_hours(log, k, h):
+    folder = log.with_suffix("")
     with log.open() as f:
         z = pd.DataFrame(
             [json.loads(s[3:]) for s in f if s.startswith("BW,")], columns=fields

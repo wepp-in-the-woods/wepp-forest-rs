@@ -148,6 +148,14 @@ the 9.44 mm debit. H572’s corresponding fraction is 0.83%. Both are
 conditional rates. Actual hourly demand also depends on which layers
 conduct, the hydraulic gradient, geometry and new supply.
 
+## Follow-up on the 200 mm split
+
+The [conductivity experiment](conductivity/README.md) traces the
+cover-specific surface adjustment, then separates vertical and lateral
+conductivity in three routed trials. Compare the [daily series](conductivity/conductivity.html)
+and the [surface-referenced pilot](conductivity/curve.md) before
+assigning a depth-dependent ratio.
+
 ## Next experiment
 
 Use a single input change to distinguish the effect of extending high
@@ -161,3 +169,8 @@ lateral versus surface delivery. Check for a switch to surface return
 or later release. A smooth taper by depth would be a separate calibration
 hypothesis if the controlled change helps. No parameter or solver
 change has been adopted.
+
+If a configurable depth rule proceeds, group its opt-in
+`use_internal_anisotropy` with its parameters inside
+`[inputs.anisotropy]` in the hillslope run file. The current executable
+has no such table. The explicit soil-file ratios remain the control.
