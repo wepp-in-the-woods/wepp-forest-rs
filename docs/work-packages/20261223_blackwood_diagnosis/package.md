@@ -179,7 +179,9 @@ passed the matched controls. Keep Forest findings in its defect ledger.
   favorable and unfavorable events, including the October 2021 reversal.
 - [November–December lateral flow](drainage/drainage.html) ·
   [Methods](drainage/methods.md) · [Volume partitions](drainage/volumes.csv) ·
-  [Donor checks](drainage/donors.csv). On dates outside the 20 largest
+  [Donor checks](drainage/donors.csv) ·
+  [Anisotropy literature and depth calculation](drainage/literature.md).
+  On dates outside the 20 largest
   observed weeks, 93–94% of net excess occurs within two days of
   modeled liquid input, counting the input day. The 194 shallow hills
   supply 62–65% of lateral delivery on those outside dates.

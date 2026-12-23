@@ -1,6 +1,6 @@
 # Blackwood · November–December lateral flow
 
-December 23, 2026 · [Standalone comparison](drainage.html) · [Methods and reproduction](methods.md) · [Calibrated runs](../calibrated/README.md) · [S12](../package.md)
+December 23, 2026 · [Standalone comparison](drainage.html) · [Methods and reproduction](methods.md) · [Calibrated runs](../calibrated/README.md) · [Anisotropy evidence](literature.md) · [S12](../package.md)
 
 **The excess is concentrated during wetting and the first two days afterward.**
 On the 2,556 dates outside the 20 largest observed November–December flood
