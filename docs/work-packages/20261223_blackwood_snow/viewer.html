@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
-<meta name="wepp-study" content="S13 · Rust fd748085 · Blackwood S12 controls · Precipitation ×1.20 · 1982–2025">
+<meta name="wepp-study" content="S13 · wepp_260430 dac3c950 · Rust fd748085 · Blackwood S12 controls · Precipitation ×1.20 · 1982–2025">
 <title>Blackwood Creek · Snow, soil and seasonal discharge</title>
 <style>
 /*THEME*/
@@ -52,6 +52,7 @@ footer a{display:inline-block;margin-right:14px}
 .legend{column-gap:18px;row-gap:5px;font-size:12px;font-weight:620}
 body main .legend button[aria-pressed]{background:transparent;border:0;padding:3px 0;font-size:12px;white-space:nowrap;display:block}
 body main .legend .obs[aria-pressed]{color:var(--obs)}body main .legend .D[aria-pressed]{color:var(--rust)}body main .legend .S[aria-pressed]{color:var(--amber)}
+body main .legend .F[aria-pressed]{color:var(--native)}
 .legend button[aria-pressed=false]{text-decoration:line-through;opacity:.62}
 .legend button:hover{text-decoration:underline}
 .hills{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:15px;margin:18px 0}
@@ -80,7 +81,7 @@ body main .legend .obs[aria-pressed]{color:var(--obs)}body main .legend .D[aria-
 .rail,.track{position:relative;background:var(--faint);height:7px;border-radius:3px}
 .rail i{position:absolute;height:100%;border-radius:2px;top:0;left:0;background:currentColor}
 .rail.obs i{height:5px;top:1px}
-.bar{display:grid;grid-template-columns:74px 1fr 60px;gap:9px;align-items:center;font-size:12px;font-weight:600;margin-top:5px}
+.bar{display:grid;grid-template-columns:85px 1fr 60px;gap:9px;align-items:center;font-size:12px;font-weight:600;margin-top:5px}
 .bar span:last-child{text-align:right}
 .callout{font-size:13px;line-height:1.55;padding:12px 14px;background:#edf6f3;color:#234c45;border-radius:6px;margin-top:13px}
 .callout b{color:#005d4d}
@@ -92,7 +93,7 @@ th:first-child,td:first-child{text-align:left}
 tbody th{font-weight:560}
 tbody tr:last-child>*{border-bottom:0}
 tbody tr:hover{background:#f2f8f7}
-.compare{display:grid;grid-template-columns:minmax(122px,1fr) 1.1fr 52px 52px 68px;gap:12px;align-items:center;text-align:right}
+.compare{display:grid;grid-template-columns:minmax(122px,1fr) 1.1fr repeat(3,48px) 68px;gap:12px;align-items:center;text-align:right}
 .compare.head{margin-top:14px;color:var(--muted);font-size:11px;font-weight:650}
 button.compare,button.case{width:100%;border:0;border-radius:0;border-top:1px solid #e0e9e9;padding:9px 0}
 .compare>:first-child{text-align:left}
@@ -101,6 +102,7 @@ button.compare,button.case{width:100%;border:0;border-radius:0;border-top:1px so
 .track i{position:absolute;top:-1px;height:4px;background:#aacbc2}
 .track b,.track em{position:absolute;transform:translate(-50%,-50%);width:10px;height:10px;background:var(--obs);top:1px;border-radius:50%}
 .track em{border-radius:1px;background:var(--rust);outline:1px solid white}
+.track u{position:absolute;transform:translate(-50%,-50%) rotate(45deg);width:8px;height:8px;background:var(--native);top:1px;outline:1px solid white}
 .case{display:grid;grid-template-columns:1fr 90px 18px;gap:5px;text-align:left}
 .case small{display:block;margin-top:3px}
 .case strong{font-size:16px;text-align:right}
@@ -125,17 +127,18 @@ nav button{font-size:13px;padding:9px 3px}
 section,details,.control{padding:13px 11px}
 .plot{height:210px}
 .grid,.equal{gap:12px}
-.compare{grid-template-columns:1fr 50px 46px 46px 56px;gap:4px}
+.compare{grid-template-columns:1fr 38px repeat(3,39px) 52px;gap:4px}
 .compare small{display:block}
 button.compare{font-size:12px}
 .scores .big{font-size:17px}.scores{gap:6px}
-.legend{gap:6px 10px}body main .legend button[aria-pressed]{font-size:11px}.legend i{width:14px}
+.legend{gap:6px 10px}.legend{display:grid;grid-template-columns:1fr 1fr}body main .legend button[aria-pressed]{font-size:11px;text-align:left}.legend i{width:14px}
 .tools{gap:9px}.tools label{max-width:100%}
 .read{font-size:12px;padding:7px}.read strong{flex-basis:100%}
 th,td{padding:7px}
+[aria-label="Model minus observations on paired dates"] :is(th,td){font-size:11px;padding:6px 4px}
 .case{grid-template-columns:1fr 83px 15px}
 }
-@media(max-width:365px){.compare{grid-template-columns:1fr 42px 42px 54px}.compare>:nth-child(2){display:none}}
+@media(max-width:365px){.compare{grid-template-columns:1fr repeat(3,38px) 50px}.compare>:nth-child(2){display:none}}
 @media print{nav,.actions,button#export{display:none}section{break-inside:avoid}.scroll{overflow:visible}main{padding:0}}
 </style>
 </head>
@@ -148,7 +151,7 @@ th,td{padding:7px}
 <div class="row">
 <div><div class="kicker">Blackwood Creek &nbsp; / &nbsp; Sierra Nevada</div>
 <h1>Winter excess, spring shortfall</h1>
-<p class="lede">Snow and streamflow observations with simulated hillslope water budgets · 1982–2025</p></div>
+<p class="lede">Observations, Rust distributed and standard, and Fortran wepp_260430 · 1982–2025</p></div>
 <div class="actions">
 <button id="export" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"/></svg><span>Download CSV</span></button>
 </div></div>
@@ -160,14 +163,20 @@ th,td{padding:7px}
 </nav>
 <div id="content" aria-busy="true">Opening the archived observations and model histories…</div>
 <details>
+<summary>Fortran snow balance · 322 daily records exceed printed rounding</summary>
+<p>On June 18, 1982, H417 OFE 2 opened with 317.79 mm of SWE. Reported precipitation and liquid were both 30.48 mm. Closing SWE was 270.34 mm, leaving 47.45 mm unexplained. A positive residual means more water entered or was initially stored than appears in liquid and closing snow. These archived fields cannot identify the cause.</p>
+<p>The table shows the largest gap per affected hill. The download includes every OFE-day exceeding 0.02 mm, the combined rounding allowance of four printed depths. All reported values are preserved.</p>
+<div id="gapTable"></div><button id="gapCSV">Download Fortran gaps CSV</button>
+</details>
+<details>
 <summary>Study design, uncertainties and next experiments</summary>
-<p><b>23 December 2026 · S13.</b> Blackwood Creek, California. All S12 settings are fixed. Both Rust modes used fd748085, the same model source as 4587bff7. Distributed (D) is the primary experimental control and standard (S) is the paired production comparison. The full calibration record has no holdout. The 601 hills and 315 channels start in January 1980. Precipitation ×1.20, rain–snow threshold −1.5 °C, albedo 0.50, Kcb 0.95, hourly balance and 600 s MC4 routing are unchanged.</p>
+<p><b>23 December 2026 · S13.</b> Blackwood Creek, California. All S12 settings are fixed. The historical Fortran control (F) used wepp_260430 at dac3c950. Both Rust modes used fd748085, the same model source as 4587bff7. Distributed (D) is the primary experimental control and standard (S) is the paired production comparison. F to S includes historical differences in storm timing, temperature history and water transfers. Only the S to D comparison isolates the distributed switch. The full calibration record has no holdout. The 601 hills and 315 channels start in January 1980. Precipitation ×1.20, rain–snow threshold −1.5 °C, albedo 0.50, Kcb 0.95, hourly balance and 600 s MC4 routing are unchanged.</p>
 <p><b>Measurement support.</b> Daily USGS 10336660 means include estimates. Outlet depths divide both volumes by the modeled hillslope area of 26,579,114.31 m², 8.12% smaller than the gauge basin. Station data are USDA NRCS AWDB SNOTEL point measurements in UTC−8. Exposure, catch and canopy can differ. A change in measured snow water equivalent (SWE) cannot isolate drainage. No observed hill discharge or infiltration series was available.</p>
-<p><b>Water checks.</b> The S13 receiving clock matched all 873,704 OFE-days across both modes. No trace precipitation was omitted on the seven hills. Depth times density agreed with reported SWE within the publication precision. Daily outputs cannot resolve liquid fraction or hourly potential melt. Original S9 generated traces (41cb7ccf) resolve infiltration on 20 distributed days. Terminal exports exclude internal runon. Deep drainage feeds groundwater and is counted only when released.</p>
+<p><b>Water checks.</b> The S13 receiving clock matched all 873,704 OFE-days across both Rust modes. No trace precipitation was omitted on the seven hills. Depth times density agreed with reported SWE within the publication precision. Fortran WAT records SWE, with some unexplained snow balances on multi-plane hills. It omits physical snow depth and density. Daily outputs cannot resolve liquid fraction or hourly potential melt. Original S9 generated traces (41cb7ccf) resolve infiltration on 20 distributed days. Terminal exports exclude internal runon. Deep drainage feeds groundwater and is counted only when released.</p>
 <p><b>For operator review.</b> Seek paired in-basin gauge, phase, SWE and drainage measurements before fitting. Test bare accumulation and dry loss separately from warm rain retention. Check profile moisture, travel time and lateral response in April-like storms while retaining the January flood constraints. S14 has not started.</p>
 </details>
-<footer><div class="row"><strong>S13 · Blackwood snow and seasonal discharge</strong><span>Rust fd748085 · Fixed S12 controls · Study date 23 December 2026</span></div>
-<div id="links" class="prompt"><a href="package.md">Owning work package</a><a href="snow/methods.md">Methods</a><a href="snow/README.md">Stations</a><a href="balance/README.md">Snow balance</a><a href="soil/README.md">Soil</a><a href="outlet/README.md">Outlet</a></div>
+<footer><div class="row"><strong>S13 · Blackwood snow and seasonal discharge</strong><span>wepp_260430 dac3c950 · Rust fd748085 · Fixed S12 controls · Study date 23 December 2026</span></div>
+<div id="links" class="prompt"><a href="package.md">Owning work package</a><a href="snow/methods.md">Methods</a><a href="forest/README.md">wepp_260430</a><a href="snow/README.md">Stations</a><a href="balance/README.md">Snow balance</a><a href="soil/README.md">Soil</a><a href="outlet/README.md">Outlet</a></div>
 </footer>
 </main>
 <script>

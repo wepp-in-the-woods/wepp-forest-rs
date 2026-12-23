@@ -15,8 +15,10 @@ const state = {
   storm: "2017-01-08/1",
   phase: "wet",
 };
-const modes = ["obs", "D", "S"],
-  labels = { obs: "Observed", D: "Distributed", S: "Standard" };
+const models = ["D", "S", "F"],
+  modes = ["obs", ...models],
+  colors = { obs: "var(--obs)", D: "var(--rust)", S: "var(--amber)", F: "var(--native)" },
+  labels = { obs: "Observed", D: "Distributed", S: "Standard", F: "wepp_260430" };
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const num = (n, d = 2) =>
   n == null
@@ -39,8 +41,8 @@ const siteName = (p) =>
 const when = (d) => months[+d.slice(5, 7) - 1] + " " + Number(d.slice(8));
 const labelDay = (d) => when(d) + ", " + d.slice(0, 4);
 const hiddenLines = new Set();
-const key = () =>
-  `<div class="legend">${modes.map((k) => `<button class="${k}" data-line="${k}" title="Toggle ${labels[k]} line" aria-pressed="${!hiddenLines.has(k)}"><i></i>${labels[k]}${k === "obs" ? "" : " (" + k + ")"}</button>`).join("")}</div>`;
+const key = (available = modes) =>
+  `<div class="legend">${available.map((k) => `<button class="${k}" data-line="${k}" title="Toggle ${labels[k]} line" aria-pressed="${!hiddenLines.has(k)}"><i></i>${labels[k]}${k === "obs" ? "" : " (" + k + ")"}</button>`).join("")}</div>`;
 const select = (name, title, options) =>
   `<label>${title}<select id="${name}">${options.map(([value, text]) => `<option value="${value}" ${String(value) === state[name] ? "selected" : ""}>${text}</option>`).join("")}</select></label>`;
 const choosePair = () =>
@@ -63,9 +65,6 @@ function table(head, rows, caption) {
           .join("")}</tr>`,
     )
     .join("")}</tbody></table></div>`;
-}
-function scores(items) {
-  return `<div class="scores">${items.map(([name, value, unit = ""]) => `<div><small>${name}</small><div class="big">${value} <span class="unit">${unit}</span></div></div>`).join("")}</div>`;
 }
 function bars(title, values, max, units = "mm") {
   return `<div class="band"><div class="row"><strong>${title}</strong><b class="D">${sign(values.D - values.obs)} ${units}</b></div>${modes.map((k) => `<div class="bar ${k}"><span>${labels[k]}</span><div class="rail ${k}"><i style="width:${(100 * values[k]) / max}%"></i></div><span>${num(values[k])}</span></div>`).join("")}</div>`;
@@ -119,7 +118,7 @@ function plot(id, rows, units, focus, opts = {}) {
   const dot = (k, i, r = 3) =>
     hiddenLines.has(k) || rows[i][k] == null
       ? ""
-      : `<circle cx="${xs(i)}" cy="${ys(rows[i][k])}" r="${r}" fill="var(--${k === "D" ? "rust" : k === "S" ? "amber" : "obs"})" stroke="white" stroke-width="1.3"/>`;
+      : `<circle cx="${xs(i)}" cy="${ys(rows[i][k])}" r="${r}" fill="${colors[k]}" stroke="white" stroke-width="1.3"/>`;
   const panel = { index: focus, draw, inspect };
   function inspect(index) {
     panel.index = index;
@@ -127,6 +126,7 @@ function plot(id, rows, units, focus, opts = {}) {
       x = xs(index);
     svg.querySelector(".cursor").innerHTML =
       `<path stroke="#6c858c" stroke-dasharray="3 3" d="M${x} ${top}V${height - bottom}"/>` +
+      dot("F", index, 8) +
       dot("obs", index, 5) +
       dot("S", index, 6) +
       dot("D", index, 4);
@@ -164,9 +164,9 @@ function plot(id, rows, units, focus, opts = {}) {
       if (j % every === 0)
         out += `<text x="${xs(i)}" y="${height - 8}" text-anchor="middle">${rows[i].tick}</text>`;
     });
-    for (const k of ["obs", "D", "S"]) {
+    for (const k of modes) {
       if (hiddenLines.has(k)) continue;
-      const color = k === "D" ? "var(--rust)" : k === "S" ? "var(--amber)" : "var(--obs)";
+      const color = colors[k];
       let d = "",
         line = false;
       rows.forEach((r, i) => {
@@ -177,11 +177,11 @@ function plot(id, rows, units, focus, opts = {}) {
         d += (line ? "L" : "M") + xs(i).toFixed(2) + " " + ys(r[k]).toFixed(2);
         line = true;
       });
-      if (opts.fill && k !== "S" && rows.every((r) => r[k] != null)) {
+      if (opts.fill && ["obs", "D"].includes(k) && rows.every((r) => r[k] != null)) {
         out += `<path fill="${color}" fill-opacity=".055" d="${d}L${xs(n - 1)} ${ys(0)}H${xs(0)}Z"/>`;
       }
-      out += `<path fill="none" stroke="${color}" stroke-width="${k === "S" ? 1.8 : n > 100 ? 1.75 : 2.7}" stroke-linecap="round" stroke-linejoin="round" ${k === "S" ? 'stroke-dasharray="5 6"' : ""} d="${d}"/>`;
-      if (k !== "S")
+      out += `<path fill="none" stroke="${color}" stroke-width="${k === "S" ? 1.8 : n > 100 ? 1.75 : 2.7}" stroke-linecap="round" stroke-linejoin="round" ${k === "S" ? 'stroke-dasharray="5 6"' : k === "F" ? 'stroke-dasharray="1 5"' : ""} d="${d}"/>`;
+      if (["obs", "D"].includes(k))
         rows.forEach((r, i) => {
           if (n < 55 || (rows[i - 1]?.[k] == null && rows[i + 1]?.[k] == null))
             out += dot(k, i, n < 25 ? 4 : 2.5);
@@ -222,6 +222,8 @@ function flowRow(i) {
     obs: f.obs[i],
     D: f.D[i],
     S: f.S[i],
+    F: f.F[i],
+    F_flag: f.F_flag[i],
     estimated: f.estimated[i],
     date: d,
   };
@@ -230,25 +232,37 @@ function stats(rows, units, precision = 2) {
   const good = rows.filter((r) => r.obs != null && r.D != null);
   if (!good.length)
     return '<div class="callout">No paired measurements in this period. Missing observations remain blank.</div>';
-  const gap = good.map((r) => r.D - r.obs);
-  return scores([
-    ["Paired dates", num(gap.length, 0)],
-    ["Daily D − observed", sign(mean(gap), precision), units],
-    ["Daily D RMSE", num(Math.sqrt(mean(gap.map((v) => v * v))), precision), units],
-  ]);
+  return table(
+    ["Model", "Days", "Bias · " + units, "RMSE · " + units],
+    models.map((k) => {
+      const gap = rows.filter((r) => r.obs != null && r[k] != null).map((r) => r[k] - r.obs);
+      return [
+        `<span class="${k}">${labels[k]}</span>`,
+        num(gap.length, 0),
+        gap.length ? sign(mean(gap), precision) : "—",
+        gap.length ? num(Math.sqrt(mean(gap.map((v) => v * v))), precision) : "—",
+      ];
+    }),
+    "Model minus observations on paired dates",
+  );
 }
 function siteList() {
   const rows = data.pairs.map((p) => {
     const a = data.years.filter((r) => pairID(r) === pairID(p));
-    return { p, obs: mean(a.map((r) => r.obs_peak)), D: mean(a.map((r) => r.D_peak)) };
+    return {
+      p,
+      obs: mean(a.map((r) => r.obs_peak)),
+      D: mean(a.map((r) => r.D_peak)),
+      F: mean(a.map((r) => r.F_peak)),
+    };
   });
-  const scale = 100 / Math.max(...rows.flatMap((r) => [r.obs, r.D]));
+  const scale = 100 / Math.max(...rows.flatMap((r) => [r.obs, r.D, r.F]));
   return (
-    `<div class="compare head"><span>Station / hill</span><span></span><span>Obs.</span><span>D</span><span>D − obs.</span></div>` +
+    `<div class="compare head"><span>Station / hill</span><span></span><span>Obs.</span><span>D</span><span>F</span><span>D − obs.</span></div>` +
     rows
       .map(
-        ({ p, obs, D }) =>
-          `<button class="compare" data-pair="${pairID(p)}"><span>${siteName(p)} <small>H${p.hill}</small></span><span class="track"><i style="left:${Math.min(obs, D) * scale}%;width:${Math.abs(obs - D) * scale}%"></i><b style="left:${obs * scale}%"></b><em style="left:${D * scale}%"></em></span><span>${num(obs, 0)}</span><span class="D">${num(D, 0)}</span><span>${sign(D - obs, 0)}</span></button>`,
+        ({ p, obs, D, F }) =>
+          `<button class="compare" data-pair="${pairID(p)}"><span>${siteName(p)} <small>H${p.hill}</small></span><span class="track"><i style="left:${Math.min(obs, D) * scale}%;width:${Math.abs(obs - D) * scale}%"></i><b style="left:${obs * scale}%"></b><em style="left:${D * scale}%"></em><u style="left:${F * scale}%"></u></span><span>${num(obs, 0)}</span><span class="D">${num(D, 0)}</span><span class="F">${num(F, 0)}</span><span>${sign(D - obs, 0)}</span></button>`,
       )
       .join("")
   );
@@ -274,6 +288,7 @@ function flow() {
           tick: months[m],
           ...Object.fromEntries(modes.map((k) => [k, mean(ii.map((i) => f[k][i]))])),
           days: ii.length,
+          F_flag: ii.filter((i) => f.F_flag[i]).length,
           estimated: ii.filter((i) => f.estimated[i]).length,
         };
       })
@@ -284,7 +299,7 @@ function flow() {
         (r) => r.period === name && r.mode === mode && (all || r.year === +state.period),
       );
     const r = get("D");
-    return { name, obs: r.gauge, D: r.outlet, S: get("S").outlet };
+    return { name, obs: r.gauge, D: r.outlet, S: get("S").outlet, F: get("F").outlet };
   });
   const max = Math.max(...seasons.flatMap((r) => modes.map((k) => r[k])));
   const daily = dates.map(flowRow);
@@ -301,20 +316,20 @@ function flow() {
  ${stats(daily, "m³/s", 3)}</section>
  <section><h2>Seasonal volumes · mm</h2><p>${all ? "Mean per season" : "Calendar year " + state.period} · Signed difference is distributed minus gauge.</p>
  ${seasons.map((r) => bars(r.name.replace("-", "–"), r, max)).join("")}
- <div class="callout">${all ? "<b>40 of 44 springs</b> fell short of the gauge. April and May account for 163.54 mm of the 204.02 mm mean deficit." : "Both volumes use the modeled area. The three windows omit August through October."}</div></section>
+ <div class="callout">${all ? "<b>40 of 44 springs</b> fell short in D. Its mean deficit was 204.02 mm, compared with 226.68 mm in F. April and May account for 163.54 mm of the D deficit." : "All volumes use the modeled area. The three windows omit August through October."}</div></section>
  </div>
  <div class="grid block"><section><h2>Mean peak snow water equivalent · mm</h2>
- <p>Observed circles and distributed squares. Choose a pair to inspect individual years.</p>${siteList()}
+ <p>Circles show observations, squares distributed (D) and diamonds wepp_260430 (F). Choose a pair to inspect individual years.</p>${siteList()}
  <p class="note">Complete water years ending 1983–2025, CSS Lab 1984–2024. Each series uses its own peak.</p>
  </section><section><h2>Storms with contrasting responses</h2><p>Distributed minus gauge volume · mm</p>
  ${highlights.map(([id, title, date]) => `<button class="case" data-case="${id}"><span>${title}<small>${date}</small></span><strong>${sign(data.events.find((r) => r.mode === "D" && r.phase === "wet" && eventID(r) === id).error)}</strong><span aria-hidden="true">→</span></button>`).join("")}
- <div class="callout"><b>Station choice changes the sign.</b> H195 averages 346 mm below Ward and 216 mm above Tahoe City Cross. Check in-basin measurements before fitting.</div></section></div>
+ <div class="callout"><b>Station choice changes the sign.</b> H195 averages 346 mm below Ward and 216 mm above Tahoe City Cross in D. In F the differences are −387 and +175 mm. Check in-basin measurements before fitting.</div></section></div>
  <section><h2>Outlet performance · full record</h2>
  ${table(
    ["Series", "Days", "Mean · m³/s", "NSE", "KGE", "Bias", "RMSE · m³/s"],
    [
      ["USGS", num(f.date.length, 0), num(mean(f.obs), 3), "—", "—", "—", "—"],
-     ...["D", "S"].map((m) => {
+     ...models.map((m) => {
        const s = data.scores.find((r) => r.period === "daily" && r.model === m);
        return [
          labels[m],
@@ -329,7 +344,7 @@ function flow() {
    ],
    "S12 daily scores",
  )}
- <p>Nash–Sutcliffe efficiency and original Kling–Gupta efficiency use all daily means. Timing and volume errors can offset each other in the overall bias.</p></section>`;
+ <p>Nash–Sutcliffe efficiency and original Kling–Gupta efficiency use all daily means. Eight dates with Fortran peak warnings remain in the record. Flow uses daily volume divided by 86,400 seconds. Instantaneous Fortran peaks are unreliable.</p></section>`;
   plot(
     "hydro",
     rows,
@@ -341,10 +356,17 @@ function flow() {
       detail: (r) =>
         ($("quality").textContent =
           (all
-            ? num(r.days, 0) + " dates · " + num(r.estimated, 0) + " gauge estimates. "
+            ? num(r.days, 0) +
+              " dates · " +
+              num(r.estimated, 0) +
+              " gauge estimates · " +
+              r.F_flag +
+              " F warnings. "
             : r.estimated
               ? "Estimated gauge value. "
-              : "") + help),
+              : "") +
+          (!all && r.F_flag ? "Fortran peak warning. " : "") +
+          help),
     },
   );
   save(
@@ -353,6 +375,8 @@ function flow() {
       USGS_m3_s: r.obs,
       distributed_m3_s: r.D,
       standard_m3_s: r.S,
+      wepp_260430_m3_s: r.F,
+      F_peak_flag: r.F_flag,
       estimated: r.estimated,
     })),
     "flow-" + state.period,
@@ -374,7 +398,7 @@ function snowRow(i, k) {
     o = data["site" + p.site],
     h = data["hill" + p.hill],
     d = data.flow.date[i];
-  const model = (m) => h[["low", "high"].includes(k) ? k : m + "_" + k][i];
+  const model = (m) => h[["low", "high"].includes(k) ? k : m + "_" + k]?.[i] ?? null;
   const flags = {
     swe: ["WTEQ"],
     p: ["PREC"],
@@ -391,12 +415,14 @@ function snowRow(i, k) {
     obs: o["obs_" + k][i],
     D: model("D"),
     S: model("S"),
+    F: model("F"),
     qc: flags[k].map((f) => f + " " + o[f][i]).join(" · "),
     strict: o.strict[i],
     excess: o.gain_gt_p[i],
     decrease: o.p_down[i],
     D_rm: h.D_rm[i],
     S_rm: h.S_rm[i],
+    F_rm: h.F_rm[i],
   };
 }
 function yearsTable(y) {
@@ -414,7 +440,7 @@ function yearsTable(y) {
     ["Apr–Jul liquid · mm", "spring_rm"],
   ];
   return table(
-    ["Measure", "Station", "Distributed", "Standard"],
+    ["Measure", "Station", ...models.map((m) => labels[m])],
     fields.map(([name, k]) => [
       name,
       ...modes.map((m) => {
@@ -438,6 +464,7 @@ function snow() {
         obs: r.obs_peak,
         D: r.D_peak,
         S: r.S_peak,
+        F: r.F_peak,
         year: r,
       }))
     : range(
@@ -445,7 +472,8 @@ function snow() {
         data.flow.date.indexOf(y.wy + "-09-30"),
       ).map((i) => snowRow(i, k));
   const start = all ? years.length - 1 : rows.findIndex((r) => r.date === y.obs_peak_date);
-  const diff = years.map((r) => r.D_peak - r.obs_peak);
+  const available = modes.filter((m) => rows.some((r) => r[m] != null));
+  if (available.every((k) => hiddenLines.has(k))) hiddenLines.delete("D");
   $("content").innerHTML =
     `<div class="tools control">${choosePair()}${select("wy", "Water year ending", [["peaks", "All years · Peaks"], ...years.map((r) => [r.wy, r.wy]).reverse()])}
  ${
@@ -457,23 +485,32 @@ function snow() {
          Object.entries(measures).map(([k, v]) => [k, v[0]]),
        )
  }</div>
- <section><div class="row"><h2>${all ? "Annual peak SWE · mm" : name + " · " + unit}</h2>${key()}</div><p>${pairNote()}</p>
+ <section><div class="row"><h2>${all ? "Annual peak SWE · mm" : name + " · " + unit}</h2>${key(available)}</div><p>${pairNote()}</p>${!all && ["depth", "density"].includes(k) ? "<p>Fortran depth and density were not archived. Dashes indicate missing data.</p>" : ""}
  ${chart("pack", "Station and model snow record")}
  <div id="snowDetail" class="note"></div>
  ${
    all
-     ? scores([
-         ["Years below station", diff.filter((x) => x < 0).length + " / " + diff.length],
-         ["Mean D − station", sign(mean(diff)), "mm"],
-         ["Negative D margins", years.filter((r) => r.D_margin < 0).length + " / " + years.length],
-       ])
+     ? table(
+         ["Peak SWE", "Years below station", "Mean bias · mm", "MAE · mm", "Negative margins"],
+         models.map((m) => {
+           const diff = years.map((r) => r[m + "_peak"] - r.obs_peak);
+           return [
+             `<span class="${m}">${labels[m]}</span>`,
+             diff.filter((x) => x < 0).length + " / " + diff.length,
+             sign(mean(diff)),
+             num(mean(diff.map(Math.abs))),
+             years.filter((r) => r[m + "_margin"] < 0).length + " / " + years.length,
+           ];
+         }),
+         "Peak snow water comparison",
+       )
      : stats(rows, unit, k === "depth" ? 3 : 2)
  }
  </section><div class="grid block"><section><div class="row"><h2 id="yearTitle"></h2><button id="expand">${all ? "Inspect daily values →" : "← All peak years"}</button></div><div id="yearTable"></div></section>
  <section><h2>Could the inputs supply the peak?</h2><div id="ceiling"></div>
  <p>The zero-loss margin adds all precipitation through the station peak to opening SWE and subtracts the observed peak. A negative margin means even retaining every drop would fall short.</p>
  <p>Disappearance is the first zero after the final positive stock before October. A blank can indicate a censored date. Nearly level peaks can shift the reported day between modes.</p>
- <p>Daily SWE, depth and density describe different properties. Density uses positive SWE and depth. P is received precipitation. Hill temperatures are CLIGEN inputs shared by both modes.</p></section></div>
+ <p>Daily SWE, depth and density describe different properties. Density uses positive SWE and depth. P is received precipitation. Hill temperatures are CLIGEN inputs shared by all three runs. Fortran precipitation uses its historical timing. Dry days use the station and D mask.</p></section></div>
  <section><h2>Station sensitivity · peak SWE in mm</h2>${siteList()}<p>Peaks use complete October–September years. The station and each mode may reach a maximum on different dates. CSS Lab provides regional context.</p></section>`;
   let focusYear = y.wy;
   function detail(z) {
@@ -481,7 +518,7 @@ function snow() {
     $("yearTitle").textContent = "Water year " + z.wy;
     $("yearTable").innerHTML = yearsTable(z);
     $("ceiling").innerHTML =
-      `<div class="callout">Distributed margin <b>${sign(z.D_margin)} mm</b> on ${labelDay(z.obs_peak_date)}. The model released ${num(z.D_pre_rm)} mm through that date.</div><p class="note">Station peak flag ${z.peak_flag} · ${z.strict} days with V endpoints · ${z.gain_gt_p} days with SWE gain above P.</p>`;
+      `<div class="callout">Distributed margin <b>${sign(z.D_margin)} mm</b> on ${labelDay(z.obs_peak_date)}. Through that date D released ${num(z.D_pre_rm)} mm and F released ${num(z.F_pre_rm)} mm.</div><p class="note">Station peak flag ${z.peak_flag} · ${z.strict} days with V endpoints · ${z.gain_gt_p} days with SWE gain above P.</p>`;
   }
   detail(y);
   $("expand").onclick = () => {
@@ -515,12 +552,14 @@ function snow() {
         observed: r.obs,
         distributed: r.D,
         standard: r.S,
+        wepp_260430: r.F,
         flags: r.qc,
         V_endpoints: r.strict,
         gain_gt_p: r.excess,
         gauge_decrease: r.decrease,
         distributed_liquid_mm: r.D_rm,
         standard_liquid_mm: r.S_rm,
+        wepp_260430_liquid_mm: r.F_rm,
       })),
       "snow-" + state.pair + "-" + state.wy + "-" + k,
       "snow",
@@ -582,7 +621,7 @@ function conditions() {
  ])}${select("filter", "Sample", options)}</div>
  <div class="grid"><section><h2>Mean daily change in SWE · mm/day</h2><p>${pairNote()}</p>
  ${sets}<p class="note">Loss to the left · gain to the right. Only classes with matching dates appear. Each bar divides the signed total by the number of days in that class.</p></section>
- <section><h2>How the comparison works</h2><p>Wet and dry must agree at the station and hill. Both start bare or both start with snow. Temperatures refer to measured daily extrema. Warm means minimum above 0 °C, cold means maximum below 0 °C and mixed includes freezing.</p>
+ <section><h2>How the comparison works</h2><p>The station and distributed hill must agree on wet or dry and on opening snow cover. All models use those dates. F mismatches count days when wepp_260430 differs from D in either condition. Temperatures refer to measured daily extrema. Warm means minimum above 0 °C, cold means maximum below 0 °C and mixed includes freezing.</p>
  <p>V requires verified precipitation and SWE at both endpoints. The peak masks use centered seven-day windows ranked on the gauge or the union of observed and modeled weeks.</p>
  <div class="callout">Across all seven pairs, distributed gained less on wet bare days and lost more on dry packed days in the primary sample. The stricter dry sample reverses at Palisades.</div></section></div>
  <section><h2>Water summed over the selected dates · mm</h2>
@@ -592,17 +631,27 @@ function conditions() {
      "Days",
      "Station P",
      "D P",
+     "F P",
+     "F mismatches",
      "Obs. ΔSWE",
      "D ΔSWE",
      "S ΔSWE",
+     "F ΔSWE",
      "D liquid",
      "S liquid",
+     "F liquid",
      "Gain > P days",
    ],
    rows.map((r) => [
      kinds[r.kind],
      r.days,
-     ...[r.obs_p, r.D_p, r.obs_change, r.D_change, r.S_change, r.D_rm, r.S_rm].map((x) => num(x)),
+     num(r.obs_p),
+     num(r.D_p),
+     num(r.F_p),
+     r.F_mismatch,
+     ...[r.obs_change, r.D_change, r.S_change, r.F_change, r.D_rm, r.S_rm, r.F_rm].map((x) =>
+       num(x),
+     ),
      r.gain_gt_p,
    ]),
    "Snow class totals",
@@ -611,7 +660,7 @@ function conditions() {
  <details><summary>Whole spells · fixed November–March sample, same date, all flags</summary>
  <p>These totals group consecutive matched days before classifying their full temperature range. They use the selected station and hill. The day filters above apply only to the daily analysis.</p>
  ${table(
-   ["Class", "Temperature", "Spells", "Days", "Station ΔSWE", "D ΔSWE", "S ΔSWE"],
+   ["Class", "Temperature", "Spells", "Days", "Station ΔSWE", "D ΔSWE", "S ΔSWE", "F ΔSWE"],
    spells.map((r) => [
      kinds[r.kind],
      r.temp,
@@ -620,6 +669,7 @@ function conditions() {
      num(r.obs_change),
      num(r.D_change),
      num(r.S_change),
+     num(r.F_change),
    ]),
    "Whole-spell SWE change in mm",
  )}</details>`;
@@ -660,7 +710,8 @@ function events() {
   const event = all.find((r) => eventID(r) === state.storm);
   const budget = data.events.filter((r) => eventID(r) === state.storm && r.phase === state.phase);
   const d = budget.find((r) => r.mode === "D"),
-    s = budget.find((r) => r.mode === "S");
+    s = budget.find((r) => r.mode === "S"),
+    f = budget.find((r) => r.mode === "F");
   const hills = data.soil.filter(
     (r) =>
       r.start === event.start &&
@@ -677,6 +728,9 @@ function events() {
   const bounds = [data.flow.date.indexOf(d.start) - a, data.flow.date.indexOf(d.end) - a];
   const print = (v) => num(v);
   const paths = [
+    "precip",
+    "d_swe",
+    "snow_rem",
     "liquid",
     "d_soil",
     "et",
@@ -689,6 +743,9 @@ function events() {
     "error",
   ];
   const terms = [
+    "Precipitation",
+    "Snow storage change",
+    "Snow residual",
     "Liquid supply",
     "Soil storage change",
     "Evapotranspiration",
@@ -701,8 +758,8 @@ function events() {
     "Outlet − gauge",
   ];
   const basin = table(
-    ["Basin · mm", "D", "S"],
-    paths.map((k, i) => [terms[i], print(d[k]), print(s[k])]),
+    ["Basin · mm", "D", "S", "F"],
+    paths.map((k, i) => [terms[i], print(d[k]), print(s[k]), print(f[k])]),
     "Storm water budget",
   );
   const trace = data.trace.filter((r) => r.date >= d.start && r.date <= d.end);
@@ -715,15 +772,26 @@ function events() {
     ["delivery", "Delivery"],
   ];
   const largest = Math.max(...hills.flatMap((r) => [r.rm, r.delivery]));
+  hills.sort((a, b) => a.hill - b.hill || models.indexOf(a.mode) - models.indexOf(b.mode));
   const comparison = hills
     .filter((r) => r.mode === "D")
     .map(
       (r) =>
-        `<div class="hill"><strong>H${r.hill}</strong>${fluxes.map(([k, title]) => `<div class="bar D"><span>${title}</span><div class="rail"><i style="width:${largest ? (100 * r[k]) / largest : 0}%;opacity:${k === "rm" ? 0.55 : 1}"></i></div><span>${num(r[k])}</span></div>`).join("")}</div>`,
+        `<div class="hill"><strong>H${r.hill}</strong>${hills
+          .filter((h) => h.hill === r.hill)
+          .map((h) =>
+            fluxes
+              .map(
+                ([k, title]) =>
+                  `<div class="bar ${h.mode}"><span>${h.mode} · ${title}</span><div class="rail"><i style="width:${largest ? (100 * h[k]) / largest : 0}%;opacity:${k === "rm" ? 0.55 : 1}"></i></div><span>${num(h[k])}</span></div>`,
+              )
+              .join(""),
+          )
+          .join("")}</div>`,
     )
     .join("");
   const donor = hills.length
-    ? `<section><h2>Soil and terminal delivery · mm over each hill</h2><p>H14 and H16 are near neighbors. H417 and H572 differ in exposure, slope and travel distance. Only terminal surface, lateral and baseflow count toward delivery. Bars show distributed volumes on a common depth scale. Delivery can exceed liquid supply when earlier storage drains.</p>
+    ? `<section><h2>Soil and terminal delivery · mm over each hill</h2><p>H14 and H16 are near neighbors. H417 and H572 differ in exposure, slope and travel distance. Only terminal surface, lateral and baseflow count toward delivery. Bars compare distributed (D), standard (S) and wepp_260430 (F) on a common depth scale. Delivery can exceed liquid supply when earlier storage drains.</p>
  <div class="hills">${comparison}</div>
  ${table(
    [
@@ -767,10 +835,10 @@ function events() {
  </section><section><h2>${phaseLabel[state.phase]} · basin water</h2>
  <p>${d.start} to ${d.end} · ${d.estimated} estimated gauge days</p>
  ${basin}${extra}
- <p>All depths use the same hillslope area. Storage gain is positive. No area adjustment is applied.</p>
+ <p>All depths use the same hillslope area. Storage gain is positive. Snow residual is P minus liquid and snow gain. The Fortran liquid budget leaves ${sign(f.unassigned)} mm after soil change, ET, deep drainage, lateral and surface export. Interception carry was unavailable for F.</p>
  </section></div>
  <section><h2>Snow during the original event · ${event.start} to ${event.end}</h2>
- <div class="callout"><b>Event finding.</b> ${stories[state.storm]}</div>
+ <div class="callout"><b>Distributed control.</b> ${stories[state.storm]}</div>
  ${table(
    [
      "Location",
@@ -793,7 +861,7 @@ function events() {
  <p>${match.strict} of ${event.days} days have verified P and SWE at both endpoints. Blank values are unavailable. Liquid is simulated before interception.</p><button id="stormCSV">Download paired daily CSV</button></section>
  ${donor}
  <details><summary>How quickly does discharge fall after liquid input stops?</summary>
- <p>Across 45 November–December spells outside the 20 largest observed weeks, all three S12 models received no new liquid for seven days. The gauge averaged 0.73 mm on the last input day and 4.02 mm over the next week. Distributed averaged 2.82 and 8.76 mm. Median day-seven to day-zero discharge ratios were 0.848 observed, 0.523 distributed and 0.524 standard. The model receded faster in relative terms from a higher starting flow. Actual basin input is unknown.</p></details>
+ <p>Across 45 November–December spells outside the 20 largest observed weeks, all three S12 models received no new liquid for seven days. The gauge averaged 0.73 mm on the last input day and 4.02 mm over the next week. Distributed averaged 2.82 and 8.76 mm. Median day-seven to day-zero discharge ratios were 0.848 observed, 0.523 distributed, 0.524 standard and 0.561 wepp_260430. The model receded faster in relative terms from a higher starting flow. Actual basin input is unknown.</p></details>
  <details><summary>Ward soil observations · November–March 2003–2025</summary><p>Station measurements offer field context. S12 disabled frost on all hills and retained channel frost. Moisture is the median of available dates at each depth.</p>
  ${table(
    [
@@ -833,13 +901,17 @@ function events() {
     USGS_m3_s: r.obs,
     distributed_m3_s: r.D,
     standard_m3_s: r.S,
+    wepp_260430_m3_s: r.F,
+    F_peak_flag: r.F_flag,
     estimated: r.estimated,
     station_SWE_mm: snow[i].obs,
     distributed_SWE_mm: snow[i].D,
     standard_SWE_mm: snow[i].S,
+    wepp_260430_SWE_mm: snow[i].F,
     station_flag: snow[i].qc,
     D_hill_liquid_mm: snow[i].D_rm,
     S_hill_liquid_mm: snow[i].S_rm,
+    F_hill_liquid_mm: snow[i].F_rm,
   }));
   $("stormCSV").onclick = () =>
     download(daily, "storm-" + state.pair + "-" + event.start + "-" + event.days + ".csv");
@@ -864,7 +936,8 @@ document.addEventListener("click", (e) => {
   const link = el.dataset;
   if (link.line) {
     if (hiddenLines.has(link.line)) hiddenLines.delete(link.line);
-    else if (hiddenLines.size < 2) hiddenLines.add(link.line);
+    else if (document.querySelectorAll('[data-line][aria-pressed="true"]').length > 1)
+      hiddenLines.add(link.line);
     document
       .querySelectorAll("[data-line]")
       .forEach((b) => b.setAttribute("aria-pressed", !hiddenLines.has(b.dataset.line)));
@@ -902,6 +975,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     const compressed = Uint8Array.from(atob($("data").textContent), (c) => c.charCodeAt(0));
     const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate"));
     data = await new Response(stream).json();
+    const gaps = [...new Set(data.gaps.map((r) => r.hill))].map((h) => {
+      const entries = data.gaps.filter((r) => r.hill === h);
+      const r = entries.reduce((a, b) => (Math.abs(a.gap) > Math.abs(b.gap) ? a : b));
+      return [
+        "H" + h,
+        entries.length,
+        r.ofe,
+        r.date,
+        ...[r.opening, r.p, r.rm, r.closing, r.gap].map((v) => num(v)),
+      ];
+    });
+    $("gapTable").innerHTML = table(
+      ["Hill", "OFE-days", "OFE", "Date", "Opening", "P", "Liquid", "Closing", "Gap"],
+      gaps,
+      "Largest Fortran snow gaps in mm",
+    );
+    $("gapCSV").onclick = () => download(data.gaps, "wepp_260430-snow-gaps-mm.csv");
     render();
   } catch (error) {
     $("content").textContent =

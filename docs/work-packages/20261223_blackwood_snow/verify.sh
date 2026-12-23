@@ -15,7 +15,8 @@ sha256sum --quiet -c tests/fixtures/snow.sha256
 "$python" -B "$here/soil/compare.py" "$archive/P25/full" "$storm" "$out/soil"
 "$python" -B "$here/outlet/basin.py" "$archive" "$out/outlet" --s9 "$storm"
 "$python" -B "$here/snow/summary.py" "$out/snow" "$out/outlet"
-for study in balance snow soil outlet; do
+"$python" -B "$here/forest/compare_forest.py" "$archive" "$out"
+for study in balance snow soil outlet forest; do
     for table in "$here/$study"/*.csv; do
         cmp "$table" "$out/$study/${table##*/}"
     done

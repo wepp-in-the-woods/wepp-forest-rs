@@ -51,6 +51,14 @@ def check(page, url, offline):
     assert not page.locator("#hydro path[stroke-dasharray='5 6']").count()
     page.click('[data-line="S"]')
     assert page.locator("#hydro path[stroke-dasharray='5 6']").count()
+    assert "wepp_260430" in page.inner_text("#hydroRead")
+    page.locator('[data-line="F"]').press("Enter")
+    assert not page.locator("#hydro path[stroke-dasharray='1 5']").count()
+    page.locator('[data-line="F"]').press("Enter")
+    assert page.locator("#hydro path[stroke-dasharray='1 5']").count()
+    page.locator("summary").filter(has_text="Fortran snow balance").click()
+    with (HERE / "forest/gaps.csv").open() as source:
+        assert download(page, "#gapCSV") == list(csv.DictReader(source))
     page.select_option("#period", "2017")
     q = download(page)
     assert len(q) == 365 and q[7]["date"] == "2017-01-08"
@@ -63,9 +71,13 @@ def check(page, url, offline):
             ("USGS_m3_s", "obs"),
             ("distributed_m3_s", "D"),
             ("standard_m3_s", "S"),
+            ("wepp_260430_m3_s", "F"),
         ]:
             assert abs(float(a[dst]) - float(b[src])) < 1e-12
+        assert a["F_peak_flag"] == b["F_flag"].lower()
     page.click('[data-pair="848-195"]')
+    assert "386.80" in page.inner_text("#content")
+    assert float(download(page)[-1]["F_peak"]) == 257.79
     assert "42 / 43" in page.inner_text("#content")
     for site in page.locator("#pair option").evaluate_all("a=>a.map(o=>o.value)"):
         page.select_option("#pair", site)
@@ -77,6 +89,7 @@ def check(page, url, offline):
     assert page.input_value("#wy") == "1983"
     page.select_option("#measure", "depth")
     assert "No paired measurements" in page.inner_text("#content")
+    assert all(r["wepp_260430"] == "" for r in download(page))
     page.select_option("#wy", "2017")
     for k in ["density", "low", "high", "change", "p", "swe"]:
         page.select_option("#measure", k)
@@ -85,6 +98,7 @@ def check(page, url, offline):
     jan = next(r for r in series if r["date"] == "2017-01-08")
     assert (
         float(jan["observed"]) == 403.86
+        and float(jan["wepp_260430"]) == 441.45
         and round(float(jan["distributed"]), 2) == 450.50
     )
     page.click('[data-view="conditions"]')
@@ -93,6 +107,9 @@ def check(page, url, offline):
     rows = {r["kind"]: r for r in download(page)}
     assert rows["bare"]["days"] == "104" and rows["dry"]["days"] == "682"
     assert float(rows["bare"]["obs_change"]) == 596.90
+    assert (
+        float(rows["bare"]["F_change"]) == 170.12 and rows["dry"]["F_mismatch"] == "40"
+    )
     page.select_option("#filter", "V")
     page.select_option("#lag", "1")
     assert "NaN" not in page.inner_html("#content")
@@ -105,6 +122,7 @@ def check(page, url, offline):
     assert "Jan 8, 2017" in page.inner_text("#qRead")
     storm = download(page, "#stormCSV")
     assert len(storm) == 15 and storm[7]["station_SWE_mm"] == jan["observed"]
+    assert float(storm[7]["wepp_260430_SWE_mm"]) == 441.45
     for event in page.locator("#storm option").evaluate_all("a=>a.map(o=>o.value)"):
         page.select_option("#storm", event)
         for phase in ["wet", "next2", "next7"]:
@@ -115,7 +133,13 @@ def check(page, url, offline):
     page.select_option("#storm", "2018-04-07/2")
     page.select_option("#phase", "wet")
     hills = download(page, "#hillsCSV")
-    assert len(hills) == 8
+    assert len(hills) == 12
+    assert [
+        round(float(r["delivery"]), 2)
+        for r in hills
+        if r["mode"] == "F" and r["hill"] in ("14", "16")
+    ] == [49.26, 7.55]
+    assert round(float(download(page)[2]["outlet"]), 2) == 16.00
     assert [
         round(float(r["delivery"]), 2)
         for r in hills
