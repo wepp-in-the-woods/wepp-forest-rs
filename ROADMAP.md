@@ -1,19 +1,18 @@
 # Campaign roadmap
 
-## Distributed hydrology · Watershed evaluation
+## Blackwood flood performance and discharge attribution
 
-**Branch** `feature/distributed-hillslope-hydrology` · [S7 qualification](docs/work-packages/20261222_s7_wave1/package.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
+**Branch** `feature/distributed-hillslope-hydrology` · [S9–S12 work package](docs/work-packages/20261223_blackwood_diagnosis/package.md) · [Requirements](docs/requirements/distributed-hydrology-performance.md)
 
-**Goal** — Evaluate the opt-in distributed model against observed watershed discharge and sediment. Keep the same inputs, parameterizations and channel model in the first comparison.
+**Goal** — Improve flood routing and identify where the uncalibrated Blackwood discharge fit diverges from Fortran 260430.
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Next · S8 | Trace [Blackwood winter retention](docs/work-packages/20261222_s8_blackwood/calibration/storm/README.md) by elevation and snow state. | Separate precipitation timing, pack storage and surface and lateral delivery against individual storms. |
-| Channel routing | Test an efficient conservative MC4 update against the [pulse and watershed results](docs/work-packages/20261222_s8_blackwood/calibration/mc4/README.md). | Resolve short reaches, keep accepted water and sediment intervals consistent, and check runtime before promotion. |
-| Numerical stability | Qualify [deposition arithmetic at nearly steady flow](docs/work-packages/20261222_s8_blackwood/calibration/enhanced/h180.md). | Reproduce H180 with unchanged limits, check boundary cases and replay affected histories. |
-| Sediment | Trace the Blackwood export deficit through hillslope supply, retention, remobilization and residence in the channel network. | Compare the observed event loads on dates with adequate runoff. Keep new sediment process assumptions separate. |
-| Other watersheds | Inventory South Fork Bull Run and Cedar observations. Document geometry, forcing, coverage, score definitions and exclusions before the paired histories. | Outlet skill and uncertainties are reported separately for each watershed. |
-| Held | A06, the archive sweep and P181. | Separate authorization is required. |
+| Now · S9 | [Test MC4 short-reach delay and storm duration separately](docs/work-packages/20261223_blackwood_diagnosis/package.md#s9--flood-performance). | Compare timing, volume, stability and runtime against pulse tests, fine routing and observed floods. |
+| Then · S10 | [Resolve the experimental Reynolds ambiguity](docs/work-packages/20261223_blackwood_diagnosis/package.md#s10--reynolds-ambiguity). | Demonstrate a defensible branch choice or document the hold. Keep Forest resistance in S7. |
+| S11 | [Fix zero-flow export in standard S7](docs/work-packages/20261223_blackwood_diagnosis/package.md#s11--restore-the-standard-rust-control). | Check 590 successful hills against released 1.3.3 and complete all 601 plus routing in both Rust modes. |
+| After S11 · S12 | [Compare 260430, S7 standard and S7 distributed](docs/work-packages/20261223_blackwood_diagnosis/package.md#s12--explain-the-uncalibrated-fit-gap) on original inputs. | Account for seasonal and event gains and losses, starting with April–July. |
+| Deferred | [Snow and follow-up studies](docs/work-packages/20261223_blackwood_diagnosis/package.md#deferred-work). | Review attribution before scoping snow. A06, the archive sweep and P181 remain held. |
 
 ## Board rules
 

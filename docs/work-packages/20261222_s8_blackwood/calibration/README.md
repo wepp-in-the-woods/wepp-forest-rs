@@ -68,9 +68,10 @@ precipitation multiplier.
 4. [Nearby weather and snow measurements](storm/README.md) test
    the timing of the precipitation and the direction of snow storage
    change. The controlled January experiment retains each hill's
-   daily totals. Changing only the timing to match six-hour Ward Creek fractions cuts 48-hour RMS error from 47.36 to 25.51 m³/s at 600 s. Investigate the early-week storage gain and subsequent
-   release by elevation, including lateral water, before tuning
-   hydraulic travel times.
+   daily totals. Changing only the timing to match six-hour Ward Creek
+   fractions cuts 48-hour RMS error from 47.36 to 25.51 m³/s at 600 s.
+   The [next experiments](../../20261223_blackwood_diagnosis/package.md)
+   keep snow physics fixed.
 
 ## Sediment after discharge selection
 

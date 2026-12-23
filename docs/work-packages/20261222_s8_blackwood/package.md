@@ -62,10 +62,9 @@ In the newer project's CLIGEN log the precipitation random-deviate quality check
 
 This separate proposal remains unrun. Use the 625-hillslope geometry with corrected widths and Armored Bare on 381 and 591. Keep climate, management, soil, routing and channel parameters fixed across builds. Regenerate each set of passes from January 1980. Allow 1980–81 for warm-up. Score daily discharge through 2025 and annual peaks for WY 1983–2025. For sediment preserve the [36 observed event windows](../20261214_blackwood_negative_sediment/windows.csv) and the historical split of 19 in 1982–85 and 17 from 1986 through September 29, 1992. Both periods have been examined previously.
 
-## Next actions on the 601-hillslope project
+## Handoff for the 601-hillslope project
 
-Check the duration and spatial timing of liquid input and the large
-lateral-flow differences before further calibration. Use the [MC4 controls](calibration/mc4/README.md)
-to assess an efficient channel revision. Preserve the existing erosion
-laws, keep sediment assessment independent of discharge selection, and
-treat the historical native water and peak defects separately.
+The [S9–S12 work package](../20261223_blackwood_diagnosis/package.md)
+owns flood performance, the experimental Reynolds ambiguity, the
+standard S7 repair and the uncalibrated three-way comparison.
+Keep the original S8 records tied to their revisions. Snow is deferred.
