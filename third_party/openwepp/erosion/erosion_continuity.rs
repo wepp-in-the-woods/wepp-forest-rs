@@ -2385,23 +2385,29 @@ pub fn compute_direct_wave1_continuity_quantum(
     station_trial(inputs, passby_exempt, false, 1)
 }
 
-/// Only the independent rate integral can trigger a finer march. Preserve
-/// S2's four halvings and retain the coarsest solution confirmed by every
-/// finer trial. Start each trial with fresh loads and enrichment.
+/// Only the independent rate integral can trigger a finer march. Keep
+/// S2's four halvings and the coarsest solution confirmed by every finer
+/// trial. If the last trial still fails, allow one more such sweep for
+/// steep inlet gradients (H202). Each trial starts with fresh loads and
+/// enrichment. The second sweep caps work at 25,600 sediment intervals.
 pub(super) fn distributed_quantum(
     inputs: &DirectWave1ContinuityInputs,
 ) -> Result<DirectWave1ContinuityState, DirectRuntimeError> {
-    const HALVINGS: u32 = 4;
+    const SWEEP_HALVINGS: u32 = 4;
+    const MAX_HALVINGS: u32 = 2 * SWEEP_HALVINGS;
     let mut accepted = None;
-    for level in 0..=HALVINGS {
+    for level in 0..=MAX_HALVINGS {
         match station_trial(inputs, true, true, 1 << level) {
             Ok(result) if level == 0 => return Ok(result),
             Ok(result) => {
                 accepted.get_or_insert(result);
+                if level == SWEEP_HALVINGS {
+                    break;
+                }
             }
             Err(DirectRuntimeError::DirectClosureToleranceExceeded {
                 field: "erosion.wave1.flux_closure",
-            }) if level < HALVINGS => accepted = None,
+            }) if level < MAX_HALVINGS => accepted = None,
             Err(error) => return Err(error),
         }
     }
@@ -3066,6 +3072,71 @@ mod flux_tests {
             assert!((drivers.pkro - peak).abs() < 1e-18);
             assert!((drivers.phi - 2.49897671).abs() < 3e-7);
         }
+    }
+
+    #[test]
+    fn h202_steep_inlet_needs_a_second_station_refinement() {
+        // Graceful-ratification, 1982/175 minute 0, OFE 11. No incoming
+        // load or interrill source. Omit particle bookkeeping for this ODE.
+        let inputs = DirectWave1ContinuityInputs {
+            enabled: true,
+            inter_ofe: None,
+            enrichment: None,
+            segments: vec![DirectWave1SlopeSegment {
+                xu: 0.0,
+                xl: 1.0,
+                a: 0.0,
+                b: 1.000000023460807,
+            }],
+            peakro_m_s: 1.58785995463262e-9,
+            runoff_depth_m: 9.527159505751115e-8,
+            qin_m2_s: 0.0023206869780191047,
+            efflen_m: 60.93000030517578,
+            slplen_m: 60.93,
+            cntlen_m: 60.93,
+            rspace_m: 1.0,
+            width_m: 0.21215738356113434,
+            field_width_m: 64.3,
+            effdrn_s: 60.0,
+            effdrr_s: 60.0,
+            kr_s_m: 8e-5,
+            kradjf: 0.13068048250402506,
+            shcrit_pa: 2.0,
+            tcadjf: 2.0,
+            detinr_kg_s_m2: 0.0,
+            shrsol_pa: 0.012626127240415837,
+            tcend_kg_s_m: 1e-10,
+            ktrato: 1.0,
+            veleff_m_s: 0.00020047857043459702,
+            beta: 0.5,
+            strldn: 0.0,
+            surface_frozen: false,
+            theta_suppressed: false,
+        };
+        assert!(matches!(
+            station_trial(&inputs, true, true, 16),
+            Err(DirectRuntimeError::DirectClosureToleranceExceeded {
+                field: "erosion.wave1.flux_closure"
+            })
+        ));
+        let result = distributed_quantum(&inputs).unwrap();
+        assert_eq!(result.load.len(), 3201);
+        // Forest b03b7b64 RUNGE, first 1/3200 step with the same XINFLO
+        // coefficients. The native calculation uses single precision.
+        let native_first = 9991.99121;
+        assert!(
+            (result.load[1] - native_first).abs() <= 2. * f64::from(f32::EPSILON) * native_first
+        );
+        assert!(
+            result.flux_closure_residual <= WAVE1_FLUX_CLOSURE_REL_TOL * result.flux_closure_scale
+        );
+        assert!(result.total_detachment_kg > result.total_deposition_kg);
+        assert!(result.total_deposition_kg > 0.);
+        let net = result.total_detachment_kg - result.total_deposition_kg;
+        let export = result.exported_sediment_kg_m * inputs.field_width_m;
+        assert!(
+            (net - export).abs() <= WAVE1_PUBLICATION_CLOSURE_REL_TOL * result.total_detachment_kg
+        );
     }
 
     #[test]

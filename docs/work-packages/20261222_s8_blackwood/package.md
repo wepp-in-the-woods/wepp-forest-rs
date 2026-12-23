@@ -1,7 +1,9 @@
 # S8 · Blackwood Creek observation and climate inventory
 
-**22 December 2026.** Input inventory complete. No new model runs or calibration.
-The [S7 candidate](../20261222_s7_wave1/package.md#h2637-comparison) is frozen for comparison.
+**22 December 2026.** Input inventory complete. Watershed comparison and
+calibration remain pending. Use the [corrected S7 candidate](../20261222_s7_wave1/blackwood.md)
+for the comparison. The three new MOFE fixtures come from a separate
+601-hillslope project. Keep its geometry distinct from the inventories below.
 
 ## Observations
 

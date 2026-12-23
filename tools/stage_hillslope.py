@@ -2,6 +2,7 @@
 import argparse
 import csv
 from hashlib import sha256
+from itertools import groupby
 from pathlib import Path
 import re
 import shutil
@@ -35,10 +36,14 @@ def verify(paths, row):
         raise ValueError(f"input manifest mismatch: {row['run']}")
 
 
+def deck_inputs(deck, shared, hills):
+    # Both pN.run and pN.run.toml own the numbered pN.* inputs.
+    return shared + hills.get(deck.name.partition(".")[0], [])
+
+
 def stage(row, destination):
     deck = ROOT / row["run"]
-    shared, hills = inputs(deck.parent)
-    paths = shared + hills.get(deck.stem, [])
+    paths = deck_inputs(deck, *inputs(deck.parent))
     verify(paths, row)
     runs = destination / "runs"
     destination.mkdir(parents=True)
@@ -68,14 +73,15 @@ def main():
         print(stage(decks[args.run], args.destination))
         return
 
-    actual = {str(p.relative_to(ROOT)) for p in ROOT.rglob("p[0-9]*.run")}
+    actual = {str(p.relative_to(ROOT)) for p in ROOT.rglob("p[0-9]*.run*")
+              if p.name.endswith((".run", ".run.toml"))}
     if actual != decks.keys():
         raise ValueError(f"unlisted or missing controls: {sorted(actual ^ decks.keys())}")
-    for directory in sorted({(ROOT / name).parent for name in decks}):
+    for directory, controls in groupby(sorted(ROOT / name for name in decks), key=lambda p: p.parent):
         shared, hills = inputs(directory)
-        for deck in directory.glob("p[0-9]*.run"):
+        for deck in controls:
             row = decks[str(deck.relative_to(ROOT))]
-            verify(shared + hills.get(deck.stem, []), row)
+            verify(deck_inputs(deck, shared, hills), row)
     with (ROOT / "networks.csv").open(newline="") as stream:
         for row in csv.DictReader(stream):
             verify((ROOT / row["run"]).parent.iterdir(), row)
