@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scientific reports · WEPP Forest</title>
+  <meta name="description" content="Compare WEPP Forest runoff, erosion, sediment transport and streamflow across model versions and against Blackwood Creek observations.">
+  <style>
+    :root {
+      --ink: #172f39;
+      --pine: #006755;
+      --muted: #4c636e;
+      --edge: #cddcda;
+    }
+    * { box-sizing: border-box }
+    body {
+      margin: 0;
+      background: #f4f7f6;
+      color: var(--ink);
+      font: 1rem/1.55 system-ui, sans-serif;
+    }
+    header { background: #143c3b; color: white }
+    nav, main, footer { width: min(70rem, 90%); margin: auto }
+    nav, footer, .brand { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap }
+    nav { padding: 1rem 0; justify-content: space-between }
+    .brand { font-size: 1.15rem; font-weight: 700; gap: .6rem }
+    nav a { color: white }
+    a { color: var(--pine); text-underline-offset: .2em }
+    a:hover { text-decoration-thickness: 2px }
+    a:focus-visible { outline: 3px solid #c76a00; outline-offset: 4px }
+    h1, h2 { line-height: 1.2; margin: 0; letter-spacing: -.025em }
+    h1 { margin-top: 2.5rem; font-size: clamp(2rem, 5vw, 3rem) }
+    h2 { font-size: 1.3rem }
+    .featured h2 { font-size: 1.32rem }
+    p { margin: .55rem 0 0; color: var(--muted); max-width: 72ch }
+    .featured, .catalog { display: grid; gap: 1rem; margin-top: 1.75rem }
+    .featured { grid-template-columns: repeat(3,1fr) }
+    .featured a {
+      border-radius: .5rem;
+      border: 1px solid var(--edge);
+      border-top: 4px solid currentColor;
+      background: white;
+      text-decoration: none;
+      padding: 1.25rem;
+    }
+    .featured a:nth-child(2) { color: #3e54a9 }
+    .featured a:nth-child(3) { color: #99460d }
+    .featured a:hover { border-color: currentColor }
+    .featured a:hover h2 { text-decoration: underline; text-underline-offset: .2em }
+    .featured span {
+      display: block;
+      font-size: .76rem;
+      letter-spacing: .08em;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-bottom: .7rem;
+    }
+    .featured span::after { content: "→"; float: right; font-size: 1.15rem; line-height: 1 }
+    .catalog { grid-template-columns: 1fr 1fr; gap: 2rem 3rem; margin: 2.25rem 0 }
+    ul { list-style: none; margin: .8rem 0 0; padding: 0; border-top: 2px solid var(--edge) }
+    li { border-bottom: 1px solid var(--edge) }
+    li a { display: block; padding: .6rem 0; font-weight: 500; text-decoration: none }
+    li a:hover { text-decoration: underline }
+    footer { padding: 1.5rem 0 2.5rem; border-top: 1px solid var(--edge); font-size: .93rem }
+    @media (max-width: 52rem) {
+      .featured, .catalog { grid-template-columns: 1fr }
+      h1 { margin-top: 1.6rem }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <nav aria-label="Project">
+      <span class="brand">
+        <svg width="40" height="28" viewBox="0 0 40 28" aria-hidden="true" fill="none" stroke="#95dfcc" stroke-width="2.2" stroke-linejoin="round">
+          <path d="M1 18 12 4l7 9L27 2l12 16M2 22q5-3 11 0t12 0t13 0M2 26q5-3 11 0t12 0t13 0"/>
+        </svg>
+        WEPP Forest
+      </span>
+      <a href="https://github.com/wepp-in-the-woods/wepp-forest-rs">GitHub repository</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Scientific reports</h1>
+    <p>Explore runoff and erosion from individual hillslope elements to the watershed outlet. Each study preserves the model versions and inputs used in its experiments.</p>
+
+    <div class="featured" role="group" aria-label="Featured comparisons">
+      <a href="work-packages/20261222_s7_wave1/hillslopes.html">
+        <span>Hillslopes · S7</span>
+        <h2>Runoff, peak flow and erosion</h2>
+        <p>Start on H2637 with all 19 overland flow elements. Compare Fortran 260430, Rust 1.3.3 and the distributed Rust candidate on shared scales.</p>
+      </a>
+      <a href="work-packages/20261222_s7_wave1/events.html">
+        <span>Hillslopes · S7</span>
+        <h2>Event correlation</h2>
+        <p>See which model pairs agree on individual events across 10 hillslope outlets and 43 overland flow elements.</p>
+      </a>
+      <a href="work-packages/20261223_blackwood_diagnosis/lateral/availability/calibrated.html">
+        <span>Blackwood Creek</span>
+        <h2>Calibrated streamflow</h2>
+        <p>Compare daily discharge against the USGS gauge for 1982–2025. Inspect matched Fortran and Rust runs with the hourly percolation correction in Rust.</p>
+      </a>
+    </div>
+
+    <div class="catalog">
+      <section>
+        <h2>Blackwood Creek hydrology</h2>
+        <ul>
+          <li><a href="work-packages/20261222_s8_blackwood/blackwood.html">Watershed outlet comparison</a></li>
+          <li><a href="work-packages/20261222_s8_blackwood/calibration/streamflow.html">Streamflow calibration and observed discharge</a></li>
+          <li><a href="work-packages/20261223_blackwood_diagnosis/spring/spring.html">April–July runoff and seasonal timing</a></li>
+          <li><a href="work-packages/20261223_blackwood_diagnosis/winter-placement/placement.html">Winter storm placement and snow storage</a></li>
+          <li><a href="work-packages/20261223_blackwood_diagnosis/lateral/lateral.html">Lateral flow and soil anisotropy</a></li>
+          <li><a href="work-packages/20261223_blackwood_diagnosis/lateral/availability/availability.html">Hourly percolation under original weather</a></li>
+        </ul>
+      </section>
+      <section>
+        <h2>Floods and flow routing</h2>
+        <ul>
+          <li><a href="work-packages/20261222_s8_blackwood/calibration/floods.html">Blackwood flood hydrographs and channel roughness</a></li>
+          <li><a href="work-packages/20261222_s8_blackwood/calibration/travel.html">Channel travel time and hillslope friction</a></li>
+          <li><a href="work-packages/20261222_s8_blackwood/calibration/storm.html">Storm timing across Blackwood Creek</a></li>
+          <li><a href="work-packages/20261222_s8_blackwood/calibration/resistance.html">Dynamic surface resistance</a></li>
+          <li><a href="work-packages/20261222_s3_reduction/compare.html">Wave routing across calculation intervals</a></li>
+          <li><a href="work-packages/20261222_s4_transfers/compare.html">One storm at 60 start times on H1641</a></li>
+        </ul>
+      </section>
+      <section>
+        <h2>Hillslope experiments</h2>
+        <ul>
+          <li><a href="work-packages/20261221_hillslope_study/study.html">Where erosion begins</a></li>
+          <li><a href="work-packages/20261221_wave_propagation/propagation.html">Wave propagation over dry soil</a></li>
+          <li><a href="work-packages/20261221_front_exposure/explore.html">Exposure at the dry front</a></li>
+          <li><a href="work-packages/20261221_boundary_admission/admission.html">Runon entering a dry element</a></li>
+          <li><a href="work-packages/20261222_moving_front/front.html">Following the wet edge</a></li>
+          <li><a href="work-packages/20261222_coupled_pulses/pulses.html">Two pulses on a hillslope</a></li>
+        </ul>
+      </section>
+      <section>
+        <h2>Sediment experiments</h2>
+        <ul>
+          <li><a href="work-packages/20261222_contact_settling/contact.html">When does sediment settle?</a></li>
+          <li><a href="work-packages/20261222_mineral_fate/fate.html">Sediment as water recedes</a></li>
+          <li><a href="work-packages/20261222_finite_release/release.html">How much sediment returns to flow?</a></li>
+          <li><a href="work-packages/20261222_selective_recovery/sorting.html">Which grains leave first?</a></li>
+          <li><a href="work-packages/20261222_rill1d_review/review.html">RILL1D review and sediment between pulses</a></li>
+        </ul>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <a href="https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/main/docs/user-guide.md">User guide</a>
+    <a href="https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/main/docs/work-packages/README.md">Study methods and verification</a>
+    <a href="https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/main/docs/release-notes/README.md">Release notes</a>
+    <a href="release-notes/wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r1.2.pdf">Version 1.3.0 report (PDF)</a>
+  </footer>
+</body>
+</html>
