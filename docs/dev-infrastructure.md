@@ -40,6 +40,9 @@ for the same checks and add optional groups for analysis.
 
 ## Machines and build requirements
 
+See the [Linux development qualification](work-packages/20261224_linux_development/package.md)
+for the local checks, Fortran runtime compatibility and comparison with Forest.
+
 | Platform | Rust target and runner label | Required tools |
 | --- | --- | --- |
 | Apple Silicon | `aarch64-apple-darwin` | Apple Command Line Tools, Git, Bash, rustup and Rust 1.92.0 |

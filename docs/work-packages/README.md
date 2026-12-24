@@ -5,6 +5,7 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
+| Qualified locally | [Linux development qualification and Forest comparison](20261224_linux_development/package.md) | Measure sustained throughput on both hosts before assigning large batches by speed. |
 | S12 · Handoff | [S9–S12 Blackwood flood performance and discharge attribution](20261223_blackwood_diagnosis/package.md) | Review the earlier openWEPP snow studies against the seasonal discharge findings. [Internal anisotropy](../backlog/20261223-internal-anisotropy.md) is deferred. |
 | Baseline complete | [S8 Blackwood calibration and flood routing](20261222_s8_blackwood/package.md) | Use the [archived controls](20261222_s8_blackwood/calibration/README.md) for S9–S12. |
 | Implemented | [Work-package viewer and report styling](20261223_pages_viewer/package.md) | Keep report provenance alongside each experiment. |
