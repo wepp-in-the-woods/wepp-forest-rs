@@ -78,9 +78,11 @@ campaign. Keep isolated candidate routines off production branches.
 Read [development infrastructure](docs/dev-infrastructure.md) before using
 a build host, registering a runner or changing CI. Keep pull requests,
 Pages deployment and release qualification on GitHub-hosted runners.
-Once provisioned, use isolated single-job runners for routine CI and Pages
-builds on protected `main`. The separate native check still requires a fresh
-repository-admin dispatch from protected `main` and an isolated runner.
+For protected `main` CI and Pages builds and the separate admin native
+check, use single-job VMs by default. Approved hosts may use the
+[persistent runner exception](docs/dev-infrastructure.md#persistent-runner-exception).
+Keep both runner groups restricted to their listed workflows. The native
+check still requires a fresh repository-admin dispatch from protected `main`.
 
 ## Python and release tests
 
