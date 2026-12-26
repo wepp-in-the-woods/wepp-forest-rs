@@ -1,19 +1,20 @@
 # Campaign roadmap
 
-## Blackwood snow and seasonal discharge
+## Hourly single-layer snowpack and Blackwood discharge
 
-**Branch** `feature/distributed-hillslope-hydrology` · [S13–S16 work package](docs/work-packages/20261223_blackwood_snow/package.md)
+**Branch** `feature/distributed-hillslope-hydrology` · [Snowpack implementation](docs/work-packages/20261226_hourly_snowpack/package.md) · [Blackwood S13–S16](docs/work-packages/20261223_blackwood_snow/package.md)
 
-**Goal** — Explain excess winter liquid and missing spring discharge. Test precipitation adjustment after identifying where the water goes.
+**Goal** — Determine how well one hourly snowpack transfers across climates and gauged watersheds before considering more physics.
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · Operator review | Review the [fitted watershed comparison](docs/work-packages/20261223_blackwood_snow/watershed/watershed.html) and [findings](docs/work-packages/20261223_blackwood_snow/watershed/README.md) alongside [station sensitivity](docs/work-packages/20261223_blackwood_snow/calibration/README.md). | Operator selects the next diagnostic. Hold adoption and further calibration. |
-| Now · Snowpack heat | Review the [coupled radiation trials](docs/work-packages/20261223_blackwood_snow/coupled/coupled.html) and [temperature and storm findings](docs/work-packages/20261223_blackwood_snow/coupled/README.md#next-experiment-for-review). | Operator decides whether to test a conductive surface over one persistent layer with the same measured radiation. Keep production, S12 and drainage fixed. Hold fitting and basin runs. |
-| On hold · S14 basin attribution | On connected hillslopes, separate hourly rain and snow from liquid held in the pack on identical starting states, including the 2005, 2017 and 2018 floods. | Independent phase and outflow evidence explains excess retention or closes the hypothesis. |
-| Later · S15–S16 | Isolate precipitation adjustment, then [qualify both Rust modes](docs/work-packages/20261223_blackwood_snow/package.md#s16-qualification). | Separate forcing and model effects on snow, discharge, sediment and cost. |
+| Now · N1 | Implement the [analytic column](docs/work-packages/20261226_hourly_snowpack/package.md#hourly-contract) and verify the [four controls](docs/work-packages/20261226_hourly_snowpack/controls.md). | Hourly and winter balances close in both precisions. Col de Porte histories reproduce under supplied fluxes. |
+| In parallel · N2 | Qualify [operational radiation](docs/work-packages/20261226_hourly_snowpack/package.md#radiation-boundary) and prepare the [observation panels](docs/work-packages/20261226_hourly_snowpack/qualification.md). | The estimator uses deterministic project inputs. The station and gauge samples are documented. |
+| Next · N3 | Integrate the opt-in pack on hillslopes and channels. | Legacy decks reproduce. Candidate settings and evaluation protocol are frozen. |
+| Then · N4–N5 | Evaluate [expanded SNOTEL sites](docs/work-packages/20261226_hourly_snowpack/qualification.md#station-panel) and [multiple gauged watersheds](docs/work-packages/20261226_hourly_snowpack/qualification.md#watershed-panel). | Review transfer, storm response, seasonal discharge, balances, sediment and cost together. |
+| On hold · S14–S16 | Return to [connected attribution](docs/work-packages/20261223_blackwood_snow/package.md#s14-fixed-input-attribution), precipitation adjustment and final qualification. | Operator reviews the generalization study and selects the next investigation. |
 
-**Stop here** — Keep the default phase rule and precipitation unchanged pending review. Distributed hydrology and hourly Harder–Pomeroy remain opt-in.
+**Stop here** — Preserve production defaults, legacy albedo 0.50 and Blackwood S12 precipitation ×1.20. Hold further fitting, added physical processes and adoption for review.
 
 ## Board rules
 

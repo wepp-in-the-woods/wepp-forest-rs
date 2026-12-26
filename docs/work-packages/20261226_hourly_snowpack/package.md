@@ -1,0 +1,139 @@
+# Hourly single-layer snowpack
+
+**26 December 2026 · Architecture selected · Implementation pending**
+Branch `feature/distributed-hillslope-hydrology` · Baseline Forest `07c65f88`
+
+[Calibration controls](controls.md) · [Station and watershed qualification](qualification.md) · [Blackwood S13–S16](../20261223_blackwood_snow/package.md)
+
+Build one opt-in snowpack that can be tested across climates with the
+same parameters. Keep the existing Forest snowpack and precipitation
+phase defaults. **Before adding another physical process, assess the
+frozen candidate across a wider SNOTEL network and multiple gauged
+watersheds.** Include failures, even where the aggregate score improves.
+
+## Decision and evidence
+
+The [coupled Col de Porte study](../20261223_blackwood_snow/coupled/README.md)
+replayed 103,968 hours. With recorded rain and snowfall, mean absolute
+SWE error at 297 surveys was 181.97 mm with empirical radiation, 87.89
+with observed incoming longwave, 123.16 with observed solar absorption
+and 46.86 with both. All 18 winters improved with both. The analytic
+longwave approximation changed the combined survey error by 0.06 mm
+relative to the finer fourth-power check.
+
+The best result uses measured reflectivity and observed snow presence.
+It is a diagnostic benchmark. The operational trial must rely only on
+the supplied climate, site and run inputs. The same diagnostic ran too
+cold relative to buried probes, made the pack too deep and released
+excess water near the start of rain events. Carry these discrepancies
+into qualification. Defer the previously suggested conductive surface
+test, additional layers, liquid storage or delay, albedo aging, new
+vapor exchange and further settling processes.
+
+## Implementation sequence
+
+| Stage | Deliverable | Evidence before moving on |
+|---|---|---|
+| N0 · Design recorded | Single-layer contract, [four controls](controls.md), observation inventory and qualification plan | Review the proposed key names and the radiation input boundary. No new run-file fields ship at this stage. |
+| N1 · Next | Port the analytic column with an explicit hourly forcing interface. Keep it independent of run-file parsing, observation files and hydrologic routing. | Verify the [one-hour examples](controls.md#one-hour-checks), conservation and continuous Col de Porte histories with supplied fluxes. |
+| N2 · Operational forcing | Specify and verify one deterministic estimate of incoming longwave from available climate. Supply shortwave at the snow surface, then apply fixed albedo once. | Compare estimated and measured radiation before changing any settings. Run the same column with observation inputs removed. Record the residuals by weather, season and station. |
+| N3 · Opt-in integration | Wire the candidate into both roles and precisions with the [proposed configuration](controls.md#run-file-contract). | Pass compatibility, clock, balance and full-deck checks. Freeze code revision, forcing, controls, evaluation samples and metrics before seeing transfer scores. |
+| N4 · Generalization | Run the [expanded SNOTEL comparison](qualification.md#station-panel) without local tuning. | Report every site and winter, forcing differences, failures and uncertainty. Carry the same candidate into N5. |
+| N5 · Generalization | Run [multiple connected watersheds](qualification.md#watershed-panel) and publish the paired station and basin report. | Review the pattern across climates, physical balances and costs. Decide separately on qualification, calibration or a specific remaining hypothesis. |
+
+N1–N3 are implementation and verification. N4–N5 are manual scientific
+studies. No production change, fitted parameter, new watershed run or
+default promotion is part of the N0 record. Preserve S12 and hold S15.
+
+## Hourly contract
+
+Use the [existing phase solver](../../../src/continuous/phase.rs) and
+[station column](../20261223_blackwood_snow/col_de_porte/column.rs) as
+separate owners. The column accepts **already partitioned** snow and
+rain in water equivalent. The reference candidate pairs it with hourly
+Harder–Pomeroy (H–P). Allow fixed legacy RST comparisons to distinguish
+changes in accumulation from changes in melt.
+
+1. Carry ice water equivalent, physical depth and a single bulk ice
+   temperature per OFE or channel plane across days and years. Derive
+   density and cold content from these stocks. Keep one authoritative
+   water stock. Empty ice gives zero depth and no stored heat. Preserve
+   initial Forest depth and its separate 100 kg/m³ density. For an
+   existing initial pack with no temperature input, start at 0 °C and
+   record this assumption in the warmup check.
+2. Evaluate [load-dependent creep](../20261223_blackwood_snow/load/creep.rs)
+   from the opening stock and temperature. Add fresh volume by mass
+   and density. Treat precipitation and rain sensible heat as arrivals
+   at hour start. Fresh ice enters at the colder of air and 0 °C.
+   Bare rain bypasses snow. New ice can melt in its arrival hour.
+3. Use the [whole-pack enthalpy calculation](../20261223_blackwood_snow/enthalpy/phase.rs).
+   In melt-equivalent units, enthalpy is liquid plus
+   `(2.1 / 333.4) × ice × temperature_c`. Equilibrate arrivals,
+   then integrate signed hourly atmospheric exchange analytically.
+   Cold ice follows `C dT/dt = q₀ − kT`. Solve the first crossing
+   with the exponential solution. At freezing, melt remaining ice
+   or refreeze liquid before cooling. Stop exchange when ice is gone.
+   Account for excess rain heat and unused atmospheric energy separately.
+4. Update volume for ice loss and refreezing, respecting the specific
+   volume of pure ice at 917 kg/m³. Release all remaining liquid in
+   that hour. No persistent liquid, daily mean temperature switch
+   inside the column, density-triggered release or internal substeps.
+   Preserve the rain-origin flag as bookkeeping.
+5. Reconcile ice change with snowfall plus freezing less melting and
+   delivery with rain plus melting less freezing. Independently sum
+   the signed heat terms and exported enthalpy. Check hourly, event,
+   winter and terminal balances in both water precisions. Track changes
+   in soil and routing stores independently downstream.
+
+### Radiation boundary
+
+Use W/m² with heat into snow positive. Form absorbed sunlight once as
+`(1 − albedo) × incident shortwave` after terrain and cover effects.
+Use incoming longwave at the same surface. With K = 273.15 K, outgoing
+flux is `σ K⁴ + 4 σ K³ T`, where T is the modeled bulk temperature
+in °C and σ = 5.670374419 × 10⁻⁸ W m⁻² K⁻⁴. Retain unit emissivity,
+the existing atmospheric wind and rain heat terms and the reference
+latent heat 333.4 kJ/kg. Keep units and time conversion at the forcing
+boundary. Exclude the legacy empirical net radiation terms when these
+fluxes are used. Document cover treatment explicitly for forested decks.
+
+The [scratch runner](../20261223_blackwood_snow/coupled/run.rs) uses
+measured fluxes for diagnosis. Keep that path available to a standalone
+test harness. Text, v2 and v3 climate support must describe what the
+files actually supply. Embedded hourly air alone does not supply
+longwave. No runtime fetch or silent substitution of observed snow.
+Select the estimation method in N2 using radiation evidence, including
+dry nights, daylight and rain. Document the air, humidity, cloud and
+wind inputs separately for phase and heat. Preserve ET and frost forcing.
+Hold a free longwave correction out of the calibration interface.
+
+## Verification and integration
+
+* Reproduce the [four radiation treatments](../20261223_blackwood_snow/coupled/README.md#reproduction)
+  using the exact archived forcing and observation masks. Retain the
+  original fallback on missing reflectivity for that replay only.
+  Compare hourly stocks, temperature, depth, melt, refreezing and
+  delivery across full winters. Record the first and largest divergence
+  with entering state and units. Use independent physical checks for
+  bare rain, cold snowfall, mixed precipitation, partial freeze, warming,
+  simultaneous arrival and depletion, and complete melt.
+* Integrate at [WINTER](../../../src/continuous/winter.rs) for both
+  [hillslopes](../../../src/continuous/driver.rs) and [channel planes](../../../src/continuous/channel_water.rs).
+  Preserve the outer winter dispatch, arrival and midnight tail rules,
+  prior temperature, trace handling, frost callback order and downstream
+  release timing. A changed pack can change subsequent dispatch.
+  Compare fixed arrival sequences first, then report actual dispatch
+  and arrival differences in connected replays. Never restore a bare
+  rain hyetograph over an hour with snowfall or retained water.
+* Run reader and migration checks in both roles. Test omitted, explicit,
+  invalid, duplicate and legacy alias inputs, inherited environment,
+  obsolete flags, pass isolation and worker-count invariance. Keep the
+  CLI operational only. Update callers, capabilities where applicable,
+  [run-file documentation](../../run-files/v1/README.md#snow-and-precipitation-phase)
+  and migration examples with implementation.
+* Run `cargo test --workspace --locked`, rebuild the release CLI and
+  compare parent and omitted or explicit legacy full decks before the
+  opt-in studies. Include both phase modes, daily and embedded hourly
+  air, a real snow deck and a connected winter event. Keep large
+  studies out of CI. Measure verification cost and apply the
+  [release test rules](../../release-test-governance.md).
