@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="26 December 2026 · Forest fcbacfc9 · Six US airports, 2021–2025 · Hourly Harder–Pomeroy and legacy RST · Station observations and reconstructed weather">
+<title>Which snow events does RST miss? · WEPP Forest</title>
+<style>
+@@THEME@@
+main,nav{max-width:1120px;margin:auto;padding:0 20px}
+main{padding-bottom:35px}
+.eyebrow{color:var(--pine);font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-top:22px}
+h1{font-size:clamp(27px,4vw,39px);margin:6px 0}
+h2{margin:0 0 8px;font-size:19px}
+h3{margin:0 0 6px;font-size:16px}
+p{margin:6px 0;max-width:92ch}
+.intro{font-size:16px;max-width:90ch}
+small,.note{color:var(--muted);font-size:13px}
+section,.box{background:white;padding:18px 20px;border:1px solid var(--rule);border-radius:9px;margin:15px 0}
+.controls,.split,.links{display:flex;gap:12px 18px;flex-wrap:wrap;align-items:center}
+.links{font-weight:600;margin:13px 0}
+label{display:grid;gap:5px;font-weight:600;flex:auto;min-width:0}
+select,button{min-height:38px;font-weight:500;font-size:14px}
+.controls{align-items:end}
+select{width:100%}
+.split{justify-content:space-between}
+.twins{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.matrix{--model:var(--rust);--tint:#dff2eb}
+.legacy{--model:var(--amber);--tint:#fff0e1}
+.matrix h3{color:var(--model);border-top:4px solid var(--model);padding-top:9px}
+.matrix.legacy h3{border-top-style:dashed}
+table{border-collapse:collapse;width:100%;text-align:right}
+th,td{font-size:13px;padding:8px 9px;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{font-weight:600}
+thead{background:#f3f7f7;color:var(--muted)}
+th:first-child,td:first-child{text-align:left}
+.matrix table{table-layout:fixed;border-spacing:4px;border-collapse:separate}
+.matrix th,.matrix td{border:0;padding:0;white-space:normal;text-align:center}
+.matrix th:first-child{width:25%;text-align:left}
+.matrix thead th{padding:6px 2px}
+.matrix button{width:100%;padding:8px 3px;border-color:transparent;background:#f2f5f5;font-size:12px;line-height:1.4}
+.matrix button.hit{background:var(--tint)}
+.matrix button:hover,.matrix button[aria-pressed=true]{outline:2px solid var(--model);outline-offset:-2px;background:#fff;color:var(--ink)}
+.matrix b{display:block;font-size:clamp(21px,3vw,28px)}
+.matrix .rates{display:flex;gap:6px 16px;flex-wrap:wrap;margin:7px 0;font-size:13px}
+.rates strong{color:var(--model);font-size:16px}
+.summary{margin:15px 0 5px;padding:10px 13px;background:#f1f6f6;border-left:4px solid var(--mast);max-width:none}
+#sampleSize{font-size:15px;margin:15px 0}
+.scroll{overflow:auto;max-width:100%;max-height:320px}
+#evidence{scroll-margin:14px}
+#detail thead{position:sticky;top:0}
+#detail td,#detail th{font-size:12px}
+.chart{display:grid;gap:10px;margin:15px 0}
+.site{display:grid;grid-template-columns:minmax(125px,1fr) 4fr minmax(80px,1fr);gap:12px;align-items:center}
+.site button{text-align:left;font-weight:650;padding:5px 9px;font-size:13px}
+.site button.picked{background:#e5f3ef;border-color:var(--pine)}
+.track{display:flex;flex-direction:column;gap:4px;background:linear-gradient(90deg,#e1e9e9 1px,transparent 1px) 0 0/25% 100%;border-right:1px solid var(--rule)}
+.hp,.rst{height:11px;display:inline-block}
+.hp{background:var(--rust);border-radius:0 8px 8px 0}
+.rst{background:repeating-linear-gradient(120deg,var(--amber) 0 4px,#d38147 4px 6px)}
+.legend{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:13px}
+.legend i{width:23px;margin-right:6px}
+.nums{display:grid;font-size:12px;font-weight:700;text-align:right}
+.nums span:first-child,.active{color:var(--pine)}
+.nums span:last-child{color:var(--amber)}
+.active{background:#eff8f5;font-weight:600}
+#scope{font-weight:600;color:var(--pine);margin:0 0 12px}
+#compare{margin:10px 0}
+details{margin-top:15px}
+summary{font-weight:650;cursor:pointer}
+.axis,.bin{display:grid;align-items:center;padding:4px 20px 4px 0;font-size:13px;grid-template-columns:94px 1fr}
+.axis{grid-template-columns:94px repeat(4,1fr) 0;color:var(--muted);margin-top:12px}
+.axis span:not(:first-child){width:40px;text-align:center;transform:translateX(-50%)}
+.bin{border-top:1px solid var(--rule);cursor:crosshair}
+.bin:hover,.bin:focus{background:#eff8f6}
+.ticks{height:38px;position:relative;background:linear-gradient(90deg,#d5dfe0 1px,transparent 1px) 0 0/25% 100%;border-right:1px solid var(--rule);text-align:center}
+.ticks i{position:absolute;font:16px/12px system-ui;top:0;transform:translateX(-50%)}
+.ticks i:nth-child(2){top:12px;color:var(--pine)}
+.ticks i:nth-child(3){top:24px;color:var(--amber)}
+@media(max-width:720px){
+.twins{grid-template-columns:1fr}
+main,nav{padding-inline:11px}
+section,.box{padding:13px}
+.controls label{width:100%}
+.site{grid-template-columns:112px 1fr 45px;gap:7px}
+.site button{padding:5px;font-size:12px}
+.matrix th{font-size:12px}
+.mast nav{gap:8px 13px}
+}
+</style>
+</head>
+<body>
+<header class="mast"><nav><a href="../package.md" class="brand">WEPP Forest</a><span class="current">Snowpack · N5</span><a href="README.md">Methods &amp; data</a><a href="../n5/transfer.html">Watershed results</a></nav></header>
+<main>
+<div class="eyebrow">26 December 2026 · Six airports · 2021–2025</div>
+<h1>Which snow events does RST miss?</h1>
+<p class="intro">Across six airports with smoothed air and daily dew point, legacy RST at −1.5&nbsp;°C missed <strong>396 of 845</strong> observed snow events. Hourly Harder–Pomeroy missed <strong>105</strong>. That gain came with 42 additional false snow alarms among 1,273 rain events.</p>
+<div class="links"><a href="#explore">Confusion matrices</a><a href="#sites">Airports</a><a href="#temperature">Temperature</a><a href="#weather">Weather sensitivity</a><a href="#basins">Watershed interpretation</a></div>
+<noscript>This offline report needs JavaScript for the interactive tables.</noscript>
+<section id="explore">
+<div class="controls">
+<label>Sample<select id="sample"><option value="event">Fully labeled events</option><option value="transition">Wet hours · −3 to +5 °C</option><option value="hour">All labeled wet hours</option><option value="available">Events with any labels</option></select></label>
+<label>Airport<select id="station"><option value="ALL">All six airports</option></select></label>
+<label>Weather inputs<select id="forcing"><option value="scalar">Smoothed air · daily dew point</option><option value="h4">Smoothed air · H4 humidity</option><option value="measured">Measured hourly air &amp; dew point</option></select></label>
+<label>Legacy RST<select id="threshold"><option value="-1.5">−1.5 °C · Blackwood</option><option value="-2">−2 °C · Cedar</option><option value="0">0 °C · Default</option></select></label>
+<button id="reset">Reset</button>
+</div>
+<p id="sampleSize" role="status"></p><p id="definition" class="note"></p>
+<hr style="border:0;border-bottom:1px solid var(--rule);margin:15px 0">
+<div id="matrices" class="twins"></div>
+<p class="summary" id="finding"></p>
+<p class="note">Each cell shows the count and percentage of its observed row. Select any cell to inspect the underlying records. Snow recall measures how often the rule finds reported snow. Precision measures how often a snow prediction matches the report.</p>
+<div id="evidence" hidden>
+<div class="split"><h3 id="detailTitle"></h3><button id="hide">Close records</button></div>
+<div class="scroll" tabindex="0"><table id="detail"></table></div><p class="note" id="detailNote"></p>
+</div>
+<div class="split" style="margin-top:14px"><button id="csv">Download selected records ↓</button><button id="raw">Download wet hours ↓</button></div>
+</section>
+<section id="sites">
+<div class="split"><h2>How much does the airport matter?</h2>
+<label style="flex:0 1 auto">Compare<select id="metric"><option value="recall">Snow recall</option><option value="falseRate">False alarm rate on rain</option><option value="accuracy">Overall accuracy</option></select></label></div>
+<p class="note">All airports use the selected sample, weather and threshold. Bars run from 0 to 100%. Choose a site to change the matrices.</p>
+<div id="scope"></div><div id="legend" class="legend"></div>
+<div class="chart" id="chart"></div>
+<p class="note">Medford illustrates the effect of a rain-heavy sample. With the initial settings, RST makes the correct call on 336 of 356 events while missing all 20 snow events.</p>
+</section>
+<section id="temperature">
+<h2>Where does the rain bias appear?</h2>
+<p id="tempInfo"></p>
+<div class="legend"><span><b>●</b> Reported snow</span><span style="color:var(--pine)">◆ H–P</span><span style="color:var(--amber)">■ RST</span></div>
+<div id="profile"></div>
+<p class="note" id="binInfo" role="status"></p>
+<p class="note">Each marker gives the share of labeled wet hours classified as snow in a 1 °C band of measured air temperature. The upper edge belongs to the next bin except at +5 °C. Hover or focus a row for counts. Sparse bins carry more uncertainty.</p>
+<p class="summary" id="warm"></p>
+</section>
+<section id="weather">
+<h2>How much do the weather inputs change the answer?</h2>
+<p id="weatherLabel"></p>
+<div class="scroll" tabindex="0"><table id="compare"><thead><tr><th>Inputs</th><th>Snow hits</th><th>Misses</th><th>False snow</th><th>Rain hits</th><th>Accuracy</th></tr></thead><tbody></tbody></table></div>
+<p class="summary" id="paired"></p>
+<p class="note">The measured comparison changes both air temperature and dew point. H4 reconstructs humidity from daily bounds with the same smoothed air. Only air temperature affects RST.</p>
+<button id="near">Show all six airports near freezing</button>
+</section>
+<section id="basins">
+<h2>Can a good streamflow score hide a rain bias?</h2>
+<p>Yes. A model can classify snow as rain and deliver water earlier while other processes delay it. Outlet flow alone cannot identify which process got the timing right.</p>
+<p>The airport reports show a bias toward rain at these RST thresholds. At Cedar Creek, legacy had higher validation discharge skill than the combined candidate. We lack local phase and snow storage observations to say whether that advantage came from compensating errors.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Fixed N5 results · distributed</th><th>Legacy</th><th>H–P only</th><th>Pack only</th><th>Both</th></tr></thead>
+<tbody><tr><th>Cedar daily KGE · validation</th><td>0.771</td><td>0.312</td><td>0.773</td><td>0.746</td></tr>
+<tr><th>Blackwood daily KGE · full</th><td>0.787</td><td>0.437</td><td>0.633</td><td>0.876</td></tr>
+<tr><th>Blackwood SWE · 9 Apr 2022 (mm)</th><td>70.9</td><td>270.8</td><td>8.0</td><td>59.9</td></tr></tbody></table></div>
+<p>Blackwood's April ASO survey measured <strong>291.1 mm</strong> on the common footprint. H–P alone came closest that day, yet had the weakest discharge fit. Changing the pack under H–P reduced April storage by 210.9 mm. Phase, retention and discharge need separate checks.</p>
+<p class="note">These watershed results stay fixed as you explore the airports. Forest 69ba651b with documented numerical trials · Cedar validation 1995–29 Sep 2003 · Blackwood 1982–2025. <a href="../n5/README.md">N5 evidence and limitations</a></p>
+</section>
+<section>
+<h2>Study design and limits</h2>
+<p>Hourly Harder–Pomeroy (H–P) uses a zero temperature offset. We label an hour snow at a frozen fraction of at least 0.5. RST labels snow at or below its temperature threshold. Both use the same observed precipitation hours, without a winter activation gate.</p>
+<p>The six airports supplied 11,654 eligible wet hours. Of 4,216 consecutive wet spells, 2,118 had unambiguous reports for every hour. The event test asks whether snow occurred anywhere in the spell. A correct event can still have the wrong timing or snow amount.</p>
+<details><summary>Observation screening and reproducibility</summary>
+<p>Use the last valid routine temperature and dew point pair per UTC hour from Iowa Environmental Mesonet ASOS records. Require positive measured precipitation. Exclude traces and mixed or ambiguous weather codes from scoring. Observation gaps and ineligible days can split spells. The alternate event sample scores only labeled hours and drops spells with none.</p>
+<p>Station-derived daily inputs use local standard days. Require complete air and dew point records, valid humidity bounds and complete neighboring temperatures. The daily means and extrema include the hours being tested. The stations contributed to earlier reconstruction work. Treat these results as exploratory.</p>
+<p>Forest Rust fcbacfc9 · daily climates from cligen-rs b63800b · 2021–2025. The airport analysis measures category agreement. It does not estimate snow mass, simulate the snowpack or establish local bias at either watershed.</p>
+<p><a href="README.md">Evidence and reproduction</a> · <a href="../package.md">Snowpack package</a> · <a href="../../20261225_climate_v2/hourly/README.md">Earlier hourly study</a></p>
+</details>
+</section>
+</main>
+<script id="data" type="text/plain">@@ROWS@@</script>
+<script>
+const $=id=>document.getElementById(id);
+const sites={TVL:"Lake Tahoe",RNO:"Reno",MFR:"Medford",BZN:"Bozeman",SLC:"Salt Lake City",BTV:"Burlington"};
+const weather={scalar:"Smoothed + daily dew point",h4:"Smoothed + H4",measured:"Hourly observations"};
+const fmt=n=>n.toLocaleString('en-US'), pct=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—';
+const label=t=>String(t).replace('-','−')+' °C';
+const truth=b=>b?'Snow':'Rain';
+const phaseNames=['Snow hit','Missed snow','False snow','Rain hit'];
+for(const [code,name] of Object.entries(sites)) $('station').add(new Option(name+' · '+code,code));
+const raw=$('data').textContent;
+const spells=[],hours=[];
+let prev;
+for(const row of raw.split('\n').slice(1)){
+ const [site,time,obs,...v]=row.split(','),[air,dew,smooth,daily,scalar,h4,measured]=v.map(Number);
+ const ms=Date.parse(time.replace('Z',':00:00Z'));
+ if(!prev||site!==prev.site||ms-prev.ms!==3600000) spells.push([]);
+ const h={site,time,ms,obs,air,dew,smooth,daily,scalar,h4,measured};
+ spells.at(-1).push(h);
+ if(obs!=='unknown') hours.push([h]);
+ prev=h;
+}
+const samples={
+ event:spells.filter(s=>s.every(h=>h.obs!=='unknown')),
+ available:spells.map(s=>s.filter(h=>h.obs!=='unknown')).filter(s=>s.length),
+ hour:hours,
+ transition:hours.filter(([h])=>h.air>=-3&&h.air<=5)
+};
+const notes={
+ event:"Each event is a run of consecutive wet hours at one airport. Every hour must have a clear phase report. One snow hour makes the event positive for that series.",
+ available:"Include incomplete spells and score only their labeled hours. A single labeled snow hour makes the event positive. Unreported snow may change the result.",
+ hour:"Each hour has positive measured precipitation and an unambiguous rain or snow report. Each hour counts once, regardless of amount.",
+ transition:"Each labeled wet hour counts once. Observed air temperature must be between −3 and +5 °C, inclusive, even when predictions use reconstructed air."
+};
+const all={};
+for(const [key,groups] of Object.entries(samples)){
+ all[key]=groups.map(s=>({
+  site:s[0].site,start:s[0].time,end:s.at(-1).time,n:s.length,snow:s.some(h=>h.obs==='snow'),
+  air:Math.min(...s.map(h=>h.air)),smooth:Math.min(...s.map(h=>h.smooth)),
+  scalar:Math.max(...s.map(h=>h.scalar)),h4:Math.max(...s.map(h=>h.h4)),measured:Math.max(...s.map(h=>h.measured))
+ }));
+}
+function classify(x,f,t){
+ const temp=f==='measured'?x.air:x.smooth;
+ return {...x,temp,hp:x[f]>=.5,rst:temp<=t,fraction:x[f]};
+}
+function cell(x,key){return (x.snow?0:2)+(x[key]?0:1)}
+function count(rows,key){
+ const c=[0,0,0,0];
+ for(const x of rows)c[cell(x,key)]++;
+ const [tp,fn,fp,tn]=c;
+ return {c,n:rows.length,snow:tp+fn,rain:fp+tn,recall:[tp,tp+fn],precision:[tp,tp+fp],falseRate:[fp,fp+tn],accuracy:[tp+tn,rows.length]};
+}
+let selected=[],inspected=null;
+function matrix(key,title,m){
+ const part=(i)=>'<td><button data-key="'+key+'" data-cell="'+i+'" aria-pressed="false" class="'+(i===0||i===3?'hit':'')+'" aria-label="'+title+', '+phaseNames[i]+', '+m.c[i]+'"><b>'+fmt(m.c[i])+'</b>'+pct(m.c[i],i<2?m.snow:m.rain)+' · '+phaseNames[i]+'</button></td>';
+ return '<div class="matrix '+(key==='rst'?'legacy':'')+'"><h3>'+title+'</h3><table aria-label="'+title+'"><thead><tr><th>Observed</th><th>Predicted snow</th><th>Predicted rain</th></tr></thead><tbody><tr><th>Snow</th>'+part(0)+part(1)+'</tr><tr><th>Rain</th>'+part(2)+part(3)+'</tr></tbody></table><div class="rates">'+
+ ['recall','precision','accuracy'].map(k=>'<span>'+k[0].toUpperCase()+k.slice(1)+' <strong>'+pct(...m[k])+'</strong></span>').join('')+'</div></div>';
+}
+function inspect(btn){
+ inspected=btn;
+ document.querySelectorAll('#matrices button').forEach(b=>b.setAttribute('aria-pressed',String(btn===b)));
+ if(!btn){$('evidence').hidden=true;return}
+ const {key,cell:i}=btn.dataset,rows=selected.filter(x=>cell(x,key)===Number(i));
+ $('detailTitle').textContent=(key==='rst'?'RST':'H–P')+' · '+phaseNames[i]+' · '+fmt(rows.length)+' records';
+ $('detail').innerHTML='<thead><tr>'+['Airport','First UTC','Hours','Observed','Min air used (°C)','Max H–P snow','H–P','RST'].map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+
+ rows.slice(0,60).map(r=>'<tr>'+[r.site,r.start,r.n,truth(r.snow),r.temp.toFixed(2),pct(r.fraction,1),truth(r.hp),truth(r.rst)].map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')+'</tbody>';
+ $('detailNote').textContent='Showing '+Math.min(60,rows.length)+' of '+fmt(rows.length)+' in airport and time order. Hours count scored reports. The selected records download includes all four cells for both rules.';
+ $('evidence').hidden=false;
+ $('detail').parentElement.scrollTop=0;
+ $('evidence').scrollIntoView({block:'nearest'});
+}
+function plot(site,f,t){
+ const rows=all.transition.filter(x=>site==='ALL'||x.site===site).map(x=>classify(x,f,t));
+ const bins=Array.from({length:8},(_,i)=>{
+  const r=rows.filter(x=>Math.min(Math.floor(x.air),4)===i-3);
+  return {name:(i-3)+' to '+(i-2)+' °C',n:r.length,
+   hits:['snow','hp','rst'].map(k=>r.filter(x=>x[k]).length)};
+ });
+ $('tempInfo').textContent=(sites[site]||'All airports')+' · '+fmt(rows.length)+' near-freezing hours · '+weather[f]+' · RST '+label(t)+'. This panel always uses hourly reports.';
+ $('profile').innerHTML='<div class="axis"><span>Air</span><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>'+
+ bins.map((b,i)=>{
+  const desc=b.name+' · '+b.n+' hours · '+['Observed','H–P','RST'].map((k,j)=>k+' '+b.hits[j]+' ('+pct(b.hits[j],b.n)+')').join(' · ');
+  return '<div class="bin" role="img" tabindex="0" aria-label="'+desc+'"><span>'+b.name+'</span><div class="ticks">'+(b.n?b.hits.map((n,j)=>'<i style="left:'+100*n/b.n+'%">'+['●','◆','■'][j]+'</i>').join(''):'No reports')+'</div></div>';
+ }).join('');
+ const show=e=>$('binInfo').textContent=e.getAttribute('aria-label');
+ const list=$('profile').querySelectorAll('.bin');
+ for(const row of list){
+  row.onfocus=row.onmouseenter=row.onclick=()=>show(row);
+ }
+ show(list[3]);
+ const warm=rows.filter(x=>x.snow&&x.air>0);
+ $('warm').textContent=fmt(warm.length)+' of '+fmt(rows.filter(x=>x.snow).length)+' snow reports occurred above 0 °C. H–P detected '+fmt(warm.filter(x=>x.hp).length)+' of these hours and RST detected '+fmt(warm.filter(x=>x.rst).length)+'.';
+}
+function draw(){
+ inspect(null);
+ const mode=$('sample').value,site=$('station').value,f=$('forcing').value,t=Number($('threshold').value);
+ plot(site,f,t);
+ const data=all[mode],local=data.filter(x=>site==='ALL'||x.site===site);
+ selected=local.map(x=>classify(x,f,t));
+ const hp=count(selected,'hp'),rst=count(selected,'rst'),unit=['event','available'].includes(mode)?'events':'hours';
+ $('sampleSize').textContent=fmt(hp.n)+' '+unit+' · '+fmt(hp.snow)+' observed snow · '+fmt(hp.rain)+' observed rain';
+ $('definition').textContent=notes[mode];
+ $('matrices').innerHTML=matrix('hp','Harder–Pomeroy',hp)+matrix('rst','Legacy RST · '+label(t),rst);
+ const diff=(n,word)=>n===0?'the same number of '+word:fmt(Math.abs(n))+(n>0?' more ':' fewer ')+word;
+ $('finding').textContent='Compared with RST, H–P records '+diff(hp.c[0]-rst.c[0],'snow hits')+' and '+diff(hp.c[2]-rst.c[2],'false snow alarms')+'. Observers reported snow in '+pct(hp.snow,hp.n)+' of these '+unit+'. H–P predicted snow in '+pct(hp.c[0]+hp.c[2],hp.n)+' and RST in '+pct(rst.c[0]+rst.c[2],rst.n)+'.';
+ $('legend').innerHTML='<span><i class="hp"></i> H–P</span><span><i class="rst"></i> RST '+label(t)+'</span>';
+ $('scope').textContent=$('sample').selectedOptions[0].text+' · '+weather[f];
+ const metric=$('metric').value;
+ $('chart').innerHTML=Object.entries(sites).map(([s,name])=>{
+  const sub=data.filter(x=>x.site===s).map(x=>classify(x,f,t));
+  const vals=['hp','rst'].map(k=>count(sub,k)[metric]);
+  return '<div class="site"><button data-site="'+s+'" class="'+(s===site?'picked':'')+'">'+name+'<br><small>n = '+fmt(vals[0][1])+'</small></button><div class="track" aria-hidden="true">'+
+  vals.map(([num,den],i)=>'<i class="'+(i?'rst':'hp')+'" style="width:'+(den?100*num/den:0)+'%"></i>').join('')+'</div><div class="nums">'+vals.map((v,i)=>'<span aria-label="'+(i?'RST':'H–P')+' '+pct(...v)+'">'+pct(...v)+'</span>').join('')+'</div></div>';
+ }).join('');
+ $('weatherLabel').textContent=(sites[site]||'All airports')+' · '+fmt(hp.n)+' '+unit+' · RST '+label(t)+' · The highlighted rows match your selection.';
+ $('compare').querySelector('tbody').innerHTML=Object.entries(weather).map(([k,name])=>{
+  const rows=local.map(x=>classify(x,k,t));
+  return ['hp','rst'].map(key=>{
+   const m=count(rows,key);
+   return '<tr class="'+(k===f?'active':'')+'"><th>'+(key==='hp'?'H–P':'RST')+' · '+name+'</th>'+m.c.map(v=>'<td>'+fmt(v)+'</td>').join('')+'<td>'+pct(...m.accuracy)+'</td></tr>';
+  }).join('');
+ }).join('');
+ const start=f==='measured'?'scalar':f;
+ const rain=local.filter(r=>!r.snow);
+ const before=rain.filter(r=>r[start]>=.5),left=before.filter(r=>r.measured>=.5).length,extra=rain.filter(r=>r[start]<.5&&r.measured>=.5).length;
+ $('paired').textContent=weather[start]+' produced '+fmt(before.length)+' H–P false snow alarms. With measured hourly weather, '+fmt(before.length-left)+' cleared, '+fmt(left)+' remained and '+fmt(extra)+' new ones appeared. The final count was '+fmt(left+extra)+'.';
+}
+function download(file,text){
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
+ link.download=file+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+}
+$('raw').onclick=()=>download('airport-wet-hours',raw+'\n');
+$('csv').onclick=()=>{
+ const fields='station,first_scored_utc,last_scored_utc,scored_hours,observed,minimum_air_used_c,max_hp_snow_fraction,hp,rst,sample,weather,rst_c';
+ download('snow-predictions',[fields,...selected.map(x=>[x.site,x.start,x.end,x.n,truth(x.snow),x.temp,x.fraction,truth(x.hp),truth(x.rst),$('sample').value,$('forcing').value,$('threshold').value].join(','))].join('\n')+'\n');
+};
+$('matrices').onclick=e=>{const b=e.target.closest('button');if(b)inspect(inspected===b?null:b)};
+$('hide').onclick=()=>{inspected.focus();inspect(null)};
+function showMatrices() {draw();$('station').focus({preventScroll:true});$('explore').scrollIntoView()}
+$('chart').onclick=e=>{const b=e.target.closest('button');if(b){$('station').value=b.dataset.site;showMatrices()}};
+$('near').onclick=()=>{$('station').value='ALL';$('sample').value='transition';$('forcing').value='scalar';showMatrices()};
+$('reset').onclick=()=>{document.querySelectorAll('select').forEach(s=>s.selectedIndex=0);draw()};
+document.querySelectorAll('select').forEach(s=>s.onchange=draw);
+draw();
+</script>
+</body>
+</html>

@@ -9,6 +9,7 @@
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
 | Now · Operator review | Review the [paired watershed and station report](docs/work-packages/20261226_hourly_snowpack/n5/transfer.html), [evidence](docs/work-packages/20261226_hourly_snowpack/n5/README.md) and [numerical sensitivity](docs/work-packages/20261226_hourly_snowpack/n5/precision.md). | Decide whether to qualify a separate numerical repair and select a snow-dominated holdout basin. Keep defaults and calibration fixed. |
+| On hold · Melt investigation | Review the [six-airport phase results](docs/work-packages/20261226_hourly_snowpack/phase/phase.html) and [limits on attribution](docs/work-packages/20261226_hourly_snowpack/phase/README.md) before studying melt at Cedar. | Operator authorizes a separate investigation. Keep phase and calibration fixed. |
 | On hold · S14–S16 | Return to [connected attribution](docs/work-packages/20261223_blackwood_snow/package.md#s14-fixed-input-attribution), precipitation adjustment and final qualification. | Operator reviews the generalization study and selects the next investigation. |
 
 **Stop here** — Preserve production defaults, legacy albedo 0.50 and Blackwood S12 precipitation ×1.20. Hold further fitting, added physical processes and adoption for review.
