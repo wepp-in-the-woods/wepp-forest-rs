@@ -4,7 +4,7 @@ use std::{
     path::Path,
     process::{Command, Output},
 };
-use wepp_forest_rs::runfile::{Hillslope, Watershed};
+use wepp_forest_rs::runfile::{Hillslope, HourlyTemperature, Watershed};
 
 const HILL: &str = include_str!("../examples/run-files/p1.run.toml");
 const WS: &str = include_str!("../examples/run-files/pw0.run.toml");
@@ -22,6 +22,52 @@ fn success(dir: &Path, args: &[&str]) {
         r.status.success(),
         "{args:?} {}",
         String::from_utf8_lossy(&r.stderr)
+    );
+}
+
+#[test]
+fn hourly_temperature_is_shared_by_both_roles_and_has_one_source() {
+    use HourlyTemperature::*;
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("control");
+    for (setting, expected) in [
+        ("", Some(Smoothed)),
+        ("hourly_temperature='smoothed'", Some(Smoothed)),
+        ("hourly_temperature='legacy_hrtmp'", Some(LegacyHrtmp)),
+        ("hourly_temperature='legacy'", None),
+        ("hourly_temperature=true", None),
+        (
+            "hourly_temperature='smoothed'\nhourly_temperature='legacy_hrtmp'",
+            None,
+        ),
+        ("[inputs.climate]\nhourly_temperature='legacy_hrtmp'", None),
+    ] {
+        for (base, hill) in [(HILL, true), (WS, false)] {
+            fs::write(
+                &path,
+                base.replace("[inputs]", &format!("[inputs]\n{setting}")),
+            )
+            .unwrap();
+            let got = if hill {
+                Hillslope::read(&path)
+                    .ok()
+                    .map(|r| r.inputs.hourly_temperature)
+            } else {
+                Watershed::read(&path)
+                    .ok()
+                    .map(|r| r.inputs.hourly_temperature)
+            };
+            assert_eq!(got, expected, "{setting}");
+        }
+    }
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/run-files");
+    assert!(
+        !invoke(
+            &sample,
+            &["run", "p1.run.toml", "--hourly-temperature", "legacy_hrtmp"]
+        )
+        .status
+        .success()
     );
 }
 
@@ -59,6 +105,7 @@ fn distributed_hydrology_is_an_hourly_rainfed_run_file_choice() {
     let inherited = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .current_dir(&sample)
         .env("WEPP_DISTRIBUTED", "1")
+        .env("WEPP_HOURLY_TEMPERATURE", "legacy_hrtmp")
         .env("WEPP_PRECIPITATION_PHASE", "harder_pomeroy_hourly")
         .env("WEPP_HP_PHASE_TEMPERATURE_OFFSET_C", "2.5")
         .args(["run", "p1.run.toml"])
@@ -577,6 +624,11 @@ fn batch_flags_are_bounded_and_advertised() {
     assert_eq!(
         caps["snow_precipitation_phases"],
         serde_json::json!(["legacy_rst", "harder_pomeroy_hourly"])
+    );
+    assert_eq!(caps["default_hourly_temperature"], "smoothed");
+    assert_eq!(
+        caps["hourly_temperature_methods"],
+        serde_json::json!(["smoothed", "legacy_hrtmp"])
     );
     assert_eq!(caps["climate_parquet_version"], 2);
     assert_eq!(

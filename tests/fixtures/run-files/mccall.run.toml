@@ -6,6 +6,8 @@ water_balance = "hourly"
 years = 10
 
 [inputs]
+# The original CLIGEN deck has four reversed daily extrema.
+hourly_temperature = "legacy_hrtmp"
 management = "../../../diagnostics/hillslopes/cloud/am/amateurish-regimentation/wepp/runs/p25.man"
 slope = "../../../diagnostics/hillslopes/cloud/am/amateurish-regimentation/wepp/runs/p25.slp"
 climate = "../../../diagnostics/hillslopes/cloud/am/amateurish-regimentation/wepp/runs/p25.cli"

@@ -31,6 +31,8 @@ class RunFiles(unittest.TestCase):
         (runs / "wepp_ui.txt").unlink()
         daily = stage_control(path)
         self.assertEqual(tomllib.loads(daily.read_text())["water_balance"], "daily")
+        self.assertEqual(tomllib.loads(daily.read_text())["inputs"]["hourly_temperature"], "legacy_hrtmp")
+        self.assertNotIn("hourly_temperature", tomllib.loads(render(path))["inputs"])
         self.assertEqual(before, path.read_bytes())
         self.assertEqual(stage_control(path), daily)
         for kind in range(1, 7):

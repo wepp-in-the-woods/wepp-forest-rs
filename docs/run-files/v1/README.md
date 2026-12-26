@@ -66,9 +66,44 @@ Place the following paths under `[inputs]`. Resolve relative input paths against
 | `soil` | Required `.sol`. Includes soil version and conductivity controls. |
 | `pmetpara` | Optional plant and evaporation parameters. Omission uses the Forest missing-file behavior. Supply the project file when the crop lookup requires it. |
 | `gwcoeff` | Optional groundwater coefficients. Omission uses the missing-file branch with the linear reservoir inactive. |
+| `hourly_temperature` | Optional [winter air reconstruction](#hourly-air-temperature) for daily climates. Defaults to `"smoothed"`. Use `"legacy_hrtmp"` for earlier runs. |
 | `frost` | Optional Forest frost parameter file. Omission uses the native defaults. Soil conductivity rules still determine when frost is modeled. |
 
 An explicitly named parameter file must be readable.
+
+## Hourly air temperature
+
+Daily CLIGEN text and climate Parquet v2 now use **smoothed** winter air.
+Omit the key or set `hourly_temperature = "smoothed"` under `[inputs]`.
+To reproduce earlier temperatures, add the following setting alongside
+the climate path in **each hillslope and watershed** run file.
+
+```toml
+[inputs]
+climate = "weather/site.cli"
+hourly_temperature = "legacy_hrtmp"
+```
+
+The watershed setting controls local channel weather. It cannot change
+an existing hillslope pass. Regenerate passes from the start in a fresh
+directory. Hold the requested years fixed when comparing runs. Check
+`hourly_temperature_methods` and `default_hourly_temperature` in
+`capabilities --json`. Older executables predating the selector already
+use HRTMP and reject the new key.
+
+Smoothed air uses separate wet and dry profiles, day length and the
+previous and following daily midpoints. It reaches the supplied minimum
+and maximum and smooths across midnight. Missing neighbors at the ends
+of the run use today's midpoint. Extending a run can therefore change
+air temperatures near the former endpoint. Equal bounds give constant
+air. If Tmin exceeds Tmax, correct the source or use HRTMP for historical
+replay. HRTMP retains the original small-range and early-hour adjustments.
+
+The choice affects winter frost, snow accumulation, melt and both phase
+rules. The default rain/snow rule remains `legacy_rst`. Daily weather,
+storm timing, winter activation and the ET equations are unchanged.
+[Methods, limitations and paired replays](../../work-packages/20261225_climate_v2/daily/README.md)
+describe the differences.
 
 ## Climate Parquet v2
 
@@ -216,7 +251,9 @@ aligned passes from the start in a fresh directory. Verify location,
 normals, calendar, typed precipitation and daily dew point before
 attributing changes to the phase rule. No extra run-file key, data
 service, flag or environment variable is required. Retain the text
-path to replay a legacy deck.
+path and select [legacy HRTMP](#hourly-air-temperature) for historical replay.
+Ordinary run-file conversion inherits the new default. The Fortran
+comparison helper `stage_control` writes the historical choice explicitly.
 
 ### Snow migration
 
@@ -230,7 +267,7 @@ values need no edits. For an experiment, copy the controls, set
 `precipitation_phase` under `[inputs.snow]` on the participating hillslopes
 and channels, and regenerate the passes from the original start date in a
 fresh output directory. Restore the original files or set `"legacy_rst"`
-to repeat the control. There is no top-level `[snow]` table, CLI switch
+to repeat the phase control with the same `hourly_temperature` setting. There is no top-level `[snow]` table, CLI switch
 or environment override.
 
 Check `capabilities --json` for `snow_precipitation_phases` before

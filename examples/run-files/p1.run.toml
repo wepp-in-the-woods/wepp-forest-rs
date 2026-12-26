@@ -10,6 +10,7 @@ water_balance = "hourly"  # "daily" would produce a daily pass.
 management = "../delicate-game/p1.man"
 slope = "../delicate-game/p1.slp"
 climate = "p1.cli"
+# hourly_temperature = "legacy_hrtmp"  # Omit for smoothed winter air.
 soil = "../delicate-game/p1.sol"
 pmetpara = "../delicate-game/pmetpara.txt"
 

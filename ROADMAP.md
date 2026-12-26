@@ -9,7 +9,7 @@
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
 | Now · Operator review | Review the [fitted watershed comparison](docs/work-packages/20261223_blackwood_snow/watershed/watershed.html) and [findings](docs/work-packages/20261223_blackwood_snow/watershed/README.md) alongside [station sensitivity](docs/work-packages/20261223_blackwood_snow/calibration/README.md). | Operator selects the next diagnostic. Hold adoption and further calibration. |
-| On hold · Station forcing | Use the [verified climate v2 reader](docs/work-packages/20261225_climate_v2/package.md) with nearest-pixel gridMET at the four stations. | Operator authorizes the follow-up and fresh inputs preserve RH extrema and unfloored scalar dew point. |
+| On hold · Station forcing | Use the [verified climate v2 reader](docs/work-packages/20261225_climate_v2/package.md) with nearest-pixel gridMET at the four stations. Pair [smoothed and legacy air](docs/work-packages/20261225_climate_v2/daily/README.md) before changing phase calibration. | Operator authorizes the follow-up and fresh inputs preserve RH extrema and unfloored scalar dew point. |
 | On hold · S14 attribution | Separate hourly rain and snow from liquid held in the pack on identical starting states, including the 2005, 2017 and 2018 floods. | Independent phase and outflow evidence explains excess retention or closes the hypothesis. |
 | Later · S15–S16 | Isolate precipitation adjustment, then [qualify both Rust modes](docs/work-packages/20261223_blackwood_snow/package.md#s16-qualification). | Separate forcing and model effects on snow, discharge, sediment and cost. |
 

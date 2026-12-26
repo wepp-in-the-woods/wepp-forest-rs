@@ -990,6 +990,7 @@ fn route_day(
     j: u16,
     day_index: usize,
     humidity: Option<climate_input::Humidity>,
+    air: Option<[f32; 24]>,
     threshold_ha: Option<f32>,
     weather: &mut WeatherMemory,
     results: &mut [OnceLock<RoutedDay>],
@@ -1000,6 +1001,7 @@ fn route_day(
         .map(|state| {
             let mut plan = state.water.plan(d, j);
             plan.humidity = humidity;
+            plan.air = air;
             plan
         })
         .collect::<Vec<_>>();
@@ -1213,6 +1215,12 @@ pub fn run(
     if calendar.last() != Some(&(last, if leap { 366 } else { 365 })) {
         return Err("climate ended before requested years".into());
     }
+    let temperatures = wepp_forest_rs::continuous::temperature::reconstruct(
+        i.hourly_temperature,
+        cli.metadata.deglat,
+        &forcing.daily_forcing[..calendar.len()],
+        &[],
+    )?;
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
         .build()?;
@@ -1424,6 +1432,7 @@ pub fn run(
                 julian,
                 day_index,
                 days.as_ref().map(|rows| rows[day_index].humidity),
+                temperatures.as_ref().map(|rows| rows[day_index]),
                 groundwater.bftharea.map(|v| v as f32),
                 &mut weather,
                 &mut results,

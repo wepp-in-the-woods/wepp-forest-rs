@@ -11,6 +11,7 @@ channel = "pw0.chn"
 management = "../../tests/fixtures/channel-runon/channel.man"
 slope = "pw0.slp"
 climate = "p1.cli"
+# hourly_temperature = "legacy_hrtmp"  # Omit for smoothed winter air.
 soil = "../../tests/fixtures/channel-runon/channel.sol"
 chaninp = "chan.inp"
 pmetpara = "../delicate-game/pmetpara.txt"
