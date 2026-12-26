@@ -133,5 +133,7 @@ The negative part of Forest's empirical melt expression has no demonstrated
 validity as that cooling flux. Avoid adding the benchmark's heat terms
 on top of Forest's or charging the same soil exchange twice.
 
-**Operator decision pending.** No Forest or openWEPP code, model inputs,
-defaults or calibrations changed in this review.
+**Follow-up completed in scratch.** The [full station comparison](../storage/README.md)
+tested both capacities against the inherited rule. Review the remaining
+settling discontinuity and depth bias before changing the model. This
+design review introduced no production changes.
