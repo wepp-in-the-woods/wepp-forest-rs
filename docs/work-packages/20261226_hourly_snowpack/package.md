@@ -45,9 +45,12 @@ most of the simulated flood change between revisions. The autumn
 volume deficit persists under both rules. The [hourly soil trace](recharge/README.md)
 locates the deficit on the hillslopes. On 27 October 1994, soil gained
 139.7 of 142.4 mm of liquid. The former rule generated almost all the
-old surface response through soil return. Review how the prepared forest
-conductivity interacts with the warm rain adjustment and verify rocky
-soil storage before attributing the autumn deficit to melt.
+old surface response through soil return. In the [frost and conductivity
+screen](conductivity/README.md), removing the rain term changed Cedar
+sample delivery by at most 0.052 mm/day over 24 years. Switching on frost
+at Blackwood changed one sampled storm day by −6.07 mm and shifted one
+of 50 peak dates. Check rocky soil storage and the inherited depth
+extension next. The effect on routed Blackwood discharge remains open.
 Keep any new physics or parameter trials on hold for review.
 Apply the [shared melt criteria](qualification.md#shared-melt-physics-and-blackwood-protection)
 to any proposed change. Use one formulation across basins and protect
@@ -69,10 +72,11 @@ KSFlag 1 and that a cold replay exercises the frost calculation. The
 [run file’s frost input](../../run-files/v1/README.md) supplies parameters.
 Its presence alone does not activate frost.
 
-Keep frost active when evaluating the [warm rain conductivity adjustment](recharge/README.md#conductivity-at-the-surface).
-Trace conductivity from the source horizon through the disturbed soil
-mapping to the effective storm value. Qualify one treatment for both
-basins before choosing the map’s hydraulic parameters.
+Keep frost active for the proposed preset. The [surface conductivity
+comparison](conductivity/README.md#cedar) traces the source and mapped
+values to storm intake. Verify what cover effects the mapped values
+already include and qualify one treatment in both basins before choosing
+the map’s hydraulic parameters.
 
 ## Earlier stages
 

@@ -94,7 +94,7 @@ Blackwood’s staged V7778 hillslopes all have KSFlag 0. Its modeled soil averag
 
 ## Next decision
 
-1. Verify whether the prepared forest surface K already represents cover and whether the warm rain adjustment was intended for that input. In scratch, separate the adjustment from frost by retaining the thermal state calculation. Compare the archived migration and the original top horizons separately. Check changes in vertical transfer as well as intake. Keep the corrected percolation rule.
+1. The [paired conductivity screen](../conductivity/README.md) separated the rain term, thawed adjustment and surface input with frost active. Cedar retained almost all the early storm under each treatment. Keep the corrected percolation rule. The intended cover basis of the prepared conductivity still needs verification for the future management map.
 2. Independently reconcile fine-earth density, rock mass, fragment pore volume, effective rooting depth and measured soil moisture with the profile limits. Check the 200 mm extension separately. Test one cause at a time over complete histories. Include summer depletion, annual ET and recession in the checks.
 3. Require the same scientific rule across basins and the [Blackwood safeguards](../qualification.md#shared-melt-physics-and-blackwood-protection). Hold experiments for review. No new user option, fitting, physics change or sediment comparison is proposed here.
 
