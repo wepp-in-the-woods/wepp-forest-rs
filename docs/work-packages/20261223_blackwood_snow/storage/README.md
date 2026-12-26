@@ -4,6 +4,10 @@
 
 [Interactive comparison](storage.html) · [Work package](../package.md) · [Design and donor review](../retention/architecture.md) · [Preceding dry spells](../retention/retention.html)
 
+The subsequent [hourly compaction study](../compaction/compaction.html)
+tests continuous settling and tracked ice temperature on the same
+histories. See its [scientific results](../compaction/README.md).
+
 **Keep immediate drainage as the experimental control for Harder–Pomeroy.**
 Separating ice and liquid, revising pack geometry and removing the 350 kg/m³
 release rule reduced mean daily SWE error by 227 mm. Holding 1% of pore

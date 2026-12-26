@@ -2,9 +2,23 @@
 
 **December 25, 2026 · S13 complete · S14 station and watershed comparisons ready for operator review.**
 
+[**Hourly compaction and ice temperature · Interactive station histories**](compaction/compaction.html) · [Evidence and reproduction](compaction/README.md)
+
+**Keep settling separate from the melt decision.** With H–P and immediate
+drainage, tracking bulk ice temperature reduced mean absolute depth error
+from 0.491 to 0.382 m. A fixed 500 kg/m³ limit reached 0.188 m, with
+opposing January and May density errors. All four laws gave identical
+SWE. The Palisades settling discontinuity disappeared. The tracked
+variant still changes rate abruptly when ice starts at 0 °C and air
+crosses zero. Review a continuous load- and temperature-dependent
+compaction rate next. Keep the daily melt gate, precipitation and
+calibration fixed pending review. No production or basin changes.
+
+## Previous S14 station experiments
+
 [**Hourly drainage · Interactive station comparison**](storage/storage.html) · [Results, hourly checks and reproduction](storage/README.md)
 
-**Test continuous hourly settling next.** At four stations over 43 winters,
+**Earlier drainage comparison.** At four stations over 43 winters,
 separating ice and liquid with immediate drainage reduced Harder–Pomeroy
 daily SWE error from 326.6 to 99.4 mm. Holding 1% of pore space gave
 102.1 mm. With RST, immediate drainage increased error from 117.6 to
@@ -14,8 +28,6 @@ The [Palisades trace](storage/settling.csv) shows the inherited 250 kg/m³
 cutoff causing an extra 30.64 mm of settling in standard mode. Review
 the station results before another experiment. Hold adoption, basin
 runs, precipitation changes and calibration.
-
-## Previous S14 station experiments
 
 [**Spring retention · Interactive dry spells**](retention/retention.html) · [Mechanisms, controls and reproduction](retention/README.md)
 
@@ -84,6 +96,11 @@ a further experiment. Precipitation adjustment and qualification remain
 on hold.
 
 ## Interactive reports
+
+[**S14 · Hourly compaction and tracked ice temperature**](compaction/compaction.html) · [Methods and thermal checks](compaction/README.md)
+
+Compare station depth, density and SWE under four settling laws. Inspect
+the simulated temperature, cold content and melt on the same dates.
 
 [**S14 · Hourly ice and liquid storage**](storage/storage.html) · [Experiment and verification](storage/README.md)
 
@@ -392,6 +409,11 @@ forcing and site uncertainty, redirect work to the soil and outlet comparison.
 If station choice reverses the finding, seek in-basin evidence before fitting.
 
 ## S14 Fixed-input attribution
+
+**Hourly compaction experiment completed in scratch.** The
+[256 station histories](compaction/README.md) compare the settling
+cutoff, two fixed limits and one temperature-dependent rate. The
+tracked temperature affects compaction only. Keep adoption on hold.
 
 **Hourly drainage experiment completed in scratch.** The [three treatments](storage/README.md)
 used identical S12 settings and 1980–2025 inputs. The inherited 350 kg/m³
