@@ -173,3 +173,44 @@ for regressions on other climates. If the pattern is local or ambiguous,
 investigate inputs and coverage first. Preserve additional sites or
 years for independent evaluation of any later fit. Stop for operator
 review before another process, calibration or default change.
+
+## Shared melt physics and Blackwood protection
+
+**On hold for operator review after N5.** Evaluate any correction or
+parameter change with the same snow equations and candidate parameters
+at Cedar and Blackwood. Keep each basin's archived forcing and frozen
+hydrologic settings, including Blackwood S12 precipitation ×1.20.
+Keep experimental alternatives in scratch. Do not expose a process
+switch or select a different formulation per basin to improve NSE or
+KGE. If a parameter needs to vary in space, specify a common relationship
+to an independently observed property and test it outside the development
+sites before proposing it for use.
+
+The [hourly pack](../../../src/continuous/winter.rs) already includes
+wind-driven exchange. Compare the joint distribution of wind, air and
+dew point temperatures, canopy cover and snow state during rain on snow
+in both basins. Check wind height, exposure and storm timing first.
+Similar wind speeds alone cannot establish similar heat inputs. Under
+matched conditions the same equation must give the same response.
+Distinguish heat used to warm the snow from melt, refreezing and release.
+
+Use the [N5 combined run](n5/README.md) as the reference for changes to
+the candidate. Legacy remains a separate control. Before seeing new
+scores, define what would constitute a meaningful Blackwood regression
+in physical units for each priority outcome, using observation uncertainty,
+year-to-year variability and the consequences of error. Keep the same
+histories, masks and event windows. Check the following separately.
+
+* Compare ASO SWE and depth at each flight, station accumulation, depletion
+  and disappearance, and the timing and amount of liquid release. The
+  existing April SWE deficit makes further loss especially consequential.
+* Compare seasonal discharge volumes and timing, individual flood peaks,
+  arrival times and recessions. Trace changes through soil storage and
+  routing. Require water and energy closure independently of fit.
+
+NSE and KGE summarize agreement with a series. They cannot establish
+which process is correct. A Cedar gain or an improved pooled score cannot
+offset a meaningful Blackwood regression. If the mechanism lacks support
+or the evidence cannot rule out material harm, retain the frozen candidate
+and report the uncertainty. The [airport phase analysis](phase/README.md)
+does not establish a melt error at Cedar.
