@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blackwood · Why does snow stay through spring?</title>
+<meta name="wepp-study" content="25 December 2026 · Forest 1d406902 · CLIGEN b63800b · Four SNOTEL stations · 1983–2025 · Experimental snowpack restarts">
+<style>@@THEME@@
+@@STYLE@@</style></head>
+<body>
+<div class="mast"><nav class="wrap"><a href="../package.md" class="brand">WEPP–FOREST</a><span class="current">Blackwood Creek</span><a href="#springs">43 springs</a><a href="#storms">Wet days</a><a href="#method">Methods</a></nav></div>
+<main class="wrap">
+<div class="kicker">Snow investigation &nbsp; / &nbsp; 25 December 2026 &nbsp; / &nbsp; Sierra Nevada</div>
+<h1>Why does the snowpack hold on to water?</h1>
+<p class="lead">At Ward Creek in spring 2022, both models calculated 127.7 mm of melt in ten dry days. RST released 109.9 mm. Harder–Pomeroy released none. Change the starting pack to see how much density matters.</p>
+<section>
+<div class="line"><h2>Follow a dry spell</h2><button id="ward">Ward Creek · 2022 example</button></div>
+<div class="inputs">
+<label>Station<select id="site"></select></label>
+<label>First dry day · duration<select id="spell"></select></label>
+<label>Temperature<select id="air"><option value="daily">Smoothed daily</option><option value="embedded">Bounded ERA5-Land</option></select></label>
+<label>Starting snowpack<select id="trial"></select></label>
+</div>
+<p id="explain"></p>
+<div class="line"><div class="legend"><b class="obs">SNOTEL</b><b class="rst">RST</b><b class="hp">Harder–Pomeroy</b></div>
+<label>Plot <select id="metric"><option value="loss">Cumulative SWE loss</option><option value="s">SWE</option><option value="depth">Depth</option><option value="rho">Bulk density</option></select></label></div>
+<div id="plot"></div>
+<div class="cursor"><span id="start"></span><input type="range" min="0" value="0" aria-label="Day in dry spell" id="day"><span id="end"></span></div>
+<div id="numbers" aria-live="polite"></div>
+<p id="note" class="muted"></p>
+<div class="line"><h3 id="caption"></h3><button id="save">Download spell CSV ↓</button></div>
+<div class="scroll"><table id="table"></table></div>
+<p class="muted">The first point is the prior evening. Melt is WEPP’s applied melt calculation. On these dry days only water leaving the model pack reduces SWE. The snow pillow measures net storage change. A dash means no measurement. Coincident curves overlap.</p>
+</section>
+<section id="springs"><div class="line"><h2>What changes when we match the starting pack?</h2><label>Period <select id="period"><option value="all">March–May</option><option value="3">March</option><option value="4">April</option><option value="5">May</option></select></label></div>
+<p id="summary"></p>
+<div id="bars"></div>
+<p class="muted">Select a starting pack above or choose a row here. The two bars give average release in mm/day. The black mark shows mean SNOTEL loss. Each trial starts once per spell and carries its own pack forward.</p>
+<h3>Why the spring average can mislead</h3>
+<p>Starting each spell at 350 kg/m³ allows immediate drainage. That makes the seasonal average look close while leaving too much release in March and too little in May.</p>
+<div class="scroll"><table id="months"></table></div>
+<p class="muted">Bias is modeled release minus observed loss in mm/day for the 350 kg/m³ test. Intervals resample whole springs across all stations. The sample changes through the season. Results below and above use the selected temperature source.</p>
+</section>
+<section id="storms"><h2>Wet days separate phase from inherited storage</h2>
+<p>For 6,029 spring station-days with incoming precipitation and an existing pack in every history, each single-day replay starts from the RST daily pack. The same-day split can still change drainage.</p>
+<div class="scroll"><table id="wet"></table></div>
+<p id="wetnote"></p><p class="muted">Means in mm/day. Rain held counts rain absorbed during each hour, including water that might leave later. Release includes through-rain and pack drainage. A snow pillow cannot measure those components separately.</p></section>
+<section id="method">
+<h2>Interpretation and limits</h2>
+<div class="grid">
+<div><h3>How WEPP holds water</h3><p>When melt reduces depth, bulk density can increase while the same water stays in the pack. Partial melt releases excess water once the pack reaches 350 kg/m³. This rule represents retention implicitly. The model does not track a separate liquid store.</p></div>
+<div><h3>Why the dry spells matter</h3><p>We selected March–May days with no gauge or modeled precipitation and positive opening SWE in SNOTEL and all eight histories. We kept gains and unchanged observations. Dry days isolate what happens after snowfall.</p></div>
+<div><h3>Experimental restarts</h3><p>One level forest plot per station. Nearest gridMET weather with precipitation ×1.20, same CLIGEN storms, RST −1.5 °C and H–P zero offset. The runs span 1980–2025. Distributed results shown. Standard verified separately. No parameter fitting.</p></div>
+<div><h3>What remains uncertain</h3><p>Snow pillows and depth sensors sample different footprints. Reporting times and gauge errors affect dry-day selection. The 350 kg/m³ test changes the starting state only. It cannot establish a physically correct density or validate streamflow.</p></div>
+</div>
+<p class="muted">Forest 1d406902 · CLIGEN b63800b · USDA NRCS SNOTEL, gridMET and ERA5-Land via Open-Meteo · <a href="README.md">Methods and evidence</a> · <a href="../air/stations.html">Full station histories</a> · <a href="../package.md">Work package</a></p></section>
+</main><script type="application/json" id="data">@@DATA@@</script><script>@@SCRIPT@@</script>
+</body></html>

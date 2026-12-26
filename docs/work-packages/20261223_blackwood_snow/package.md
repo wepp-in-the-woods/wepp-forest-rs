@@ -2,6 +2,17 @@
 
 **December 25, 2026 · S13 complete · S14 station and watershed comparisons ready for operator review.**
 
+[**Spring retention · Interactive dry spells**](retention/retention.html) · [Mechanisms, controls and reproduction](retention/README.md)
+
+**Review liquid storage before another calibration.** Across 5,591 matched
+dry station-days, observed SWE fell by 14.83 mm/day. With smoothed daily
+temperatures RST released 9.13 and H–P 3.36 mm/day. Matching the opening
+SWE, age and density gave both rules 9.10 mm/day. On wet days the phase
+response remained different at the same opening state. Immediate drainage
+overpredicted March loss and underpredicted May loss. Review the
+[proposed storage experiment](retention/README.md#next-experiment-for-review)
+before changing physics or precipitation.
+
 [**Interactive snowpack comparison at four stations**](air/stations.html) · [Methods and findings](air/README.md) · [Paired changes](air/changes.csv)
 
 **Keep smoothed daily temperature as the control.** With matched gridMET
@@ -13,7 +24,7 @@ accumulation improved while post-peak error grew. The five reversed
 Rubicon temperature pairs were present in the source gridMET files.
 [Testing the repair](air/README.md#rubicon-input-audit) changed daily
 SWE by less than 0.113 mm. These are common-plot station runs with
-fixed phase settings. Review storage and release before further calibration.
+fixed phase settings. See the [matched restarts](retention/README.md) for the subsequent storage analysis.
 
 ## Earlier S14 comparisons
 
@@ -59,6 +70,12 @@ a further experiment. Precipitation adjustment and qualification remain
 on hold.
 
 ## Interactive reports
+
+[**S14 · Spring snow retention**](retention/retention.html) · [Dry and wet controls](retention/README.md)
+
+Select a dry spell, change the initial SWE, age or density and compare
+snow loss with SNOTEL. The 43-spring comparison separates monthly bias
+from the full sample. The wet-day table uses identical opening packs.
 
 [**S14 · Daily and hourly temperature at four snow stations**](air/stations.html)
 · [Study design](air/README.md) · [Daily error by winter](air/years.csv)
@@ -356,6 +373,11 @@ If station choice reverses the finding, seek in-basin evidence before fitting.
 
 ## S14 Fixed-input attribution
 
+**Station retention diagnosis completed.** The [matched-state replays](retention/README.md)
+isolate inherited snowpack effects and current phase at four sites.
+The station plots provide no outlet attribution. Keep the connected
+storm and groundwater questions open.
+
 **Fitted watershed evaluation completed.** The [station-selected runs](watershed/README.md)
 retain the January 8, 2017 rain and miss most of the observed flood.
 They release more liquid than the April 6–8, 2018 precipitation and still
@@ -363,8 +385,8 @@ miss most of the measured discharge. Keep attribution open.
 
 **Earlier hourly phase trial completed.** [Methods, findings and next experiment](basin/README.md)
 cover the coupled replay. The flood criterion below rules out promoting
-this candidate under the fixed calibration. Isolating phase from
-retention with identical entering states is still open. Stop for review
+this candidate under the fixed calibration. The [station study](retention/README.md) subsequently compared
+phase with identical entering snow states. Stop for review
 before another physics experiment or S15.
 
 Select only a mechanism supported by S13. Reproduce the control pass first.
