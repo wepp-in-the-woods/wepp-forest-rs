@@ -56,4 +56,5 @@ before(
             }
 """,
 )
-subprocess.run(["cargo", "build", "--release", "--locked"], cwd=root, check=True)
+if __name__ == "__main__":
+    subprocess.run(["cargo", "build", "--release", "--locked"], cwd=root, check=True)
