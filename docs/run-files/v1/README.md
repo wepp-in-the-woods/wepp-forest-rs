@@ -62,13 +62,62 @@ Place the following paths under `[inputs]`. Resolve relative input paths against
 | --- | --- |
 | `management` | Required `.man`. Management must match the modeled planes. Every cropland scenario needs a finite, positive maximum plant height (HMAX, meters, eighth value of the growth record). The solver checks single precision before growth or harvest. |
 | `slope` | Required `.slp`. Geometry and slope profiles. |
-| `climate` | Required CLIGEN `.cli`. |
+| `climate` | Required CLIGEN text `.cli` or [standalone climate v2](#climate-parquet-v2) `.cli.parquet`. |
 | `soil` | Required `.sol`. Includes soil version and conductivity controls. |
 | `pmetpara` | Optional plant and evaporation parameters. Omission uses the Forest missing-file behavior. Supply the project file when the crop lookup requires it. |
 | `gwcoeff` | Optional groundwater coefficients. Omission uses the missing-file branch with the linear reservoir inactive. |
 | `frost` | Optional Forest frost parameter file. Omission uses the native defaults. Soil conductivity rules still determine when frost is modeled. |
 
 An explicitly named parameter file must be readable.
+
+## Climate Parquet v2
+
+Set `climate` in the existing `[inputs]` table of a hillslope or watershed
+run file. A path ending in `.cli.parquet` selects the standalone cligen-rs
+v2 reader. Other paths retain the text parser. Use the same selection for
+`inputs` and `forcing` diagnostics.
+
+```toml
+[inputs]
+climate = "weather/site.cli.parquet"
+# Keep the other required paths in this table.
+```
+
+Use the **generated climate** from cligen-rs. Its 23 daily columns and
+embedded header supply the storm shape, weather, site geometry, station
+normals and calendar. Both observed and stochastic profiles work,
+including WEPPpy K10. The raw daily `.prn.parquet`, climate Parquet v1,
+and reporting exports lack this contract. A missing or incompatible v2
+file stops the run. Forest never searches for text or sidecars.
+
+Every date supplies forcing, including padded or generated days marked
+`source_observed=false`. Keep complete Gregorian years from January 1.
+The existing Forest storm adapter converts millimetres to metres and
+hours to seconds once, retaining the 23.999 h duration cap. For v2,
+`forcing` reports the Forest peak without the older CLIGEN correction.
+The legacy text diagnostic keeps its original peak convention.
+The original typed precision can differ from rounded text. For example, 0.02 mm can print as 0.0 mm in text. Existing
+winter trace limits still apply.
+
+### Hourly humidity for precipitation phase
+
+Only hourly Harder–Pomeroy uses the embedded pair. The file declares
+one method throughout. For a wet winter hour let `f` be the position of
+the final smoothed phase temperature between Tmin and Tmax, bounded to
+[0, 1]. Use 0.5 when Tmin equals Tmax.
+
+| Method | Calculation on the receiving day |
+|---|---|
+| `melodist_h4_v1` | Interpolate from RHmax at Tmin to RHmin at Tmax. Multiply the hourly liquid saturation pressure by RH/100. |
+| `linear_vpd_v1` | Interpolate from VPDmin at Tmin to VPDmax at Tmax in Pa. Subtract that deficit from the hourly liquid saturation pressure. |
+
+Evaluate saturation at the actual hourly temperature, even when the
+interpolation weight reaches an endpoint. The phase solver receives
+the equivalent dew point and retains its ice calculation at and below
+freezing. Nonpositive vapor pressure stops the affected phase call with
+the date and hour. A storm continuing past midnight uses the next day's
+pair. Daily dew point still drives the existing melt and ET calculations.
+The default RST rule ignores hourly humidity.
 
 ## Snow and precipitation phase
 
@@ -115,8 +164,10 @@ hp_phase_temperature_offset_c = 0.0
 
 If a table already exists, add only the selector to it. Keep the calibrated
 threshold for a return to `legacy_rst`. The candidate ignores that threshold.
-It uses the winter routine's hourly air temperature and the receiving day's
-climate-file dew point in °C. Relative humidity is capped at saturation.
+It uses hourly air temperature and the receiving day's humidity. Text
+climates use daily dew point in °C. Climate v2 uses the [hourly
+reconstruction](#hourly-humidity-for-precipitation-phase). Relative
+humidity is capped at saturation.
 A psychrometric energy balance gives the temperature of the falling
 precipitation. The optional finite `hp_phase_temperature_offset_c`
 defaults to 0.0 °C. Add it to the solved hydrometeor temperature to get T.
@@ -155,6 +206,17 @@ Existing schema-1 chemistry manifests now produce a daily summary with
 detail, migration and capability checks.
 
 For continuous runs, pass all selected controls to one invocation. Existing commands work unchanged. Use [the batch runner guide](batch.md) to migrate supervisors to `--threads N` and `--progress-json`, verify fresh products and handle interrupted runs.
+
+### Climate migration
+
+Check `capabilities --json` for `climate_parquet_version = 2` and the
+required method in `climate_hourly_humidity`. Update only the existing
+climate paths for the intended hillslopes and channels. Regenerate
+aligned passes from the start in a fresh directory. Verify location,
+normals, calendar, typed precipitation and daily dew point before
+attributing changes to the phase rule. No extra run-file key, data
+service, flag or environment variable is required. Retain the text
+path to replay a legacy deck.
 
 ### Snow migration
 

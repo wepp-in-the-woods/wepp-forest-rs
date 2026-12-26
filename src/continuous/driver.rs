@@ -142,10 +142,7 @@ pub(in crate::continuous) fn simulate(
             s.system == System::Furrow,
         )
     });
-    let mut climate = climate::parse_climate_file(
-        dir.join(cli),
-        climate::ParserMode::Compatibility(Default::default()),
-    )?;
+    let climate_input::Input { mut climate, days } = climate_input::read(&dir.join(cli))?;
     // The parser checks the complete file. CLIGEN records can extend
     // beyond the run, so only build forcing for the requested years.
     let last_year = climate
@@ -567,6 +564,7 @@ pub(in crate::continuous) fn simulate(
                             year: usize,
                             julian: i32,
                             timed: Option<&precipitation::TimedRain>,
+                            humidity: Option<phase::Humidity>,
                             depletion_applied: &mut bool|
               -> Result<PreparedDay, Box<dyn Error>> {
             let PlaneState {
@@ -630,7 +628,11 @@ pub(in crate::continuous) fn simulate(
                 || pack.pending()
                 || frost.as_ref().is_some_and(|f| f.frozen())
                 || timed.is_some_and(|rain| rain.winter);
-            let input = winter.then(|| pack.receive(d, julian, timed));
+            let input = winter.then(|| {
+                let mut input = pack.receive(d, julian, timed);
+                input.humidity = humidity;
+                input
+            });
             let precip_mm = input
                 .as_ref()
                 .map_or((d.prcp * 1000.) as f32, |i| i.precip_mm as f32);
@@ -2178,6 +2180,7 @@ pub(in crate::continuous) fn simulate(
                 year,
                 julian,
                 timed.as_ref(),
+                days.as_ref().map(|rows| rows[day_index].humidity),
                 &mut depletion_applied,
             )?);
         }

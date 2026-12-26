@@ -16,6 +16,41 @@ fn water_kpa(t: f64) -> f64 {
     0.611 * (17.3 * t / (237.3 + t)).exp()
 }
 
+/// Daily humidity endpoints from cligen-rs climate v2. The scalar dew
+/// point remains on the original weather record for other processes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Humidity {
+    RelativePct { min: f64, max: f64 },
+    DeficitPa { min: f64, max: f64 },
+}
+
+impl Humidity {
+    // cligen-rs SPEC-OBSERVED-PARQUET, hourly reconstruction. Interpolate
+    // at the final receiving-hour temperature, which smoothing may move
+    // outside the daily range. Only the interpolation weight is bounded.
+    pub(super) fn dew_point(self, air: f64, low: f64, high: f64) -> Option<f64> {
+        let f = if low == high {
+            0.5
+        } else {
+            ((air - low) / (high - low)).clamp(0., 1.)
+        };
+        let saturated = 611. * (17.3 * air / (237.3 + air)).exp(); // Pa
+        let pressure = match self {
+            // MELODIST H4, Förster et al. (2016), equation 9.
+            Self::RelativePct { min, max } => saturated * (max + f * (min - max)) / 100.,
+            Self::DeficitPa { min, max } => saturated - (min + f * (max - min)),
+        };
+        if !pressure.is_finite() || pressure <= 0. {
+            return None;
+        }
+        // Invert the liquid-water curve. The phase solver still applies
+        // its ice saturation rule at and below freezing.
+        let log_ratio = (pressure / 611.).ln();
+        let dew = 237.3 * log_ratio / (17.3 - log_ratio);
+        (log_ratio < 17.3 && dew.is_finite()).then_some(dew)
+    }
+}
+
 fn saturation_kpa(t: f64) -> f64 {
     if t <= 0. {
         0.611_15 * (22.452 * t / (272.55 + t)).exp()
@@ -109,6 +144,32 @@ pub(super) fn snow_fraction(air: f64, dew: f64, offset_c: f64) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hourly_humidity_matches_cligen_v2_reference_pressures() {
+        // Decimal reference values from the cligen-rs A3 preflight (Pa).
+        let rh = Humidity::RelativePct { min: 30., max: 90. };
+        let vpd = Humidity::DeficitPa {
+            min: 150.,
+            max: 400.,
+        };
+        for (pair, air, low, high, expected) in [
+            (rh, -1., 0., 10., 511.0791266520),
+            (rh, 0., 0., 10., 549.9),
+            (rh, 5., 0., 10., 523.8821715488),
+            (rh, 11., 0., 10., 394.4671053705),
+            (vpd, 5., 0., 10., 598.1369525813),
+            (vpd, 0., 0., 0., 336.),
+        ] {
+            let dew = pair.dew_point(air, low, high).unwrap();
+            assert!((1000. * water_kpa(dew) - expected).abs() < 5e-11);
+        }
+        let dry = Humidity::DeficitPa {
+            min: 111.,
+            max: water_kpa(30.) * 1000. - 500.,
+        };
+        assert!(dry.dew_point(15., 0., 30.).is_none());
+    }
 
     #[test]
     fn warm_unsaturated_air_uses_the_bracketed_solution() {

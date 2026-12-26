@@ -1,6 +1,7 @@
 use openwepp_climate_runtime_adapter::{SharedClimateDailyForcing, build_climate_runtime_request};
-use openwepp_input_contract::parsers::{climate, slope, soil};
+use openwepp_input_contract::parsers::{slope, soil};
 use std::{env, error::Error, fs, path::Path, process::ExitCode};
+use wepp_forest_rs::continuous::climate_input;
 mod channel;
 mod channel_capacity;
 mod hillslopes;
@@ -59,8 +60,8 @@ wepp-forest-rs write-pass DECK.run.toml > HILL.hbp
 wepp-forest-rs watershed pw0.run.toml OUTPUT_DIR [--threads N] [--pass-memory-mib N]
   Nominal pass buffer target in MiB, default 1024, minimum 512.
 wepp-forest-rs pass-boundary pw0.run.toml
-wepp-forest-rs inputs SLOPE.slp CLIMATE.cli SOIL.sol MANAGEMENT.man
-wepp-forest-rs forcing CLIMATE.cli
+wepp-forest-rs inputs SLOPE.slp CLIMATE.cli[.parquet] SOIL.sol MANAGEMENT.man
+wepp-forest-rs forcing CLIMATE.cli[.parquet]
 wepp-forest-rs infiltration EFFECTIVE_TIME_S PREVIOUS_M KS_M_S SUCTION_M
 wepp-forest-rs event";
 
@@ -101,6 +102,8 @@ fn run() -> Result<(), Box<dyn Error>> {
   "totalwatsed3_subset": "wepp-forest-totalwatsed3-subset-v1",
   "parquet_field_definitions": 1,
   "mofe_supported": true,
+  "climate_parquet_version": 2,
+  "climate_hourly_humidity": ["melodist_h4_v1", "linear_vpd_v1"],
   "snow_albedo_supported": true,
   "snow_precipitation_phases": ["legacy_rst", "harder_pomeroy_hourly"],
   "wq_supported": true,
@@ -164,10 +167,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                 Path::new(slp),
                 slope::SlopeParserOptions::compatibility(),
             )?;
-            let climate = climate::parse_climate_file(
-                cli,
-                climate::ParserMode::Compatibility(Default::default()),
-            )?;
+            let climate = climate_input::read(Path::new(cli))?.climate;
             let soil = soil::parse_soil(
                 &fs::read_to_string(sol)?,
                 soil::SoilParserOptions {
@@ -186,11 +186,16 @@ fn run() -> Result<(), Box<dyn Error>> {
             );
         }
         [cmd, cli] if cmd == "forcing" => {
-            let climate = climate::parse_climate_file(
-                cli,
-                climate::ParserMode::Compatibility(Default::default()),
-            )?;
-            let forcing = build_climate_runtime_request(&climate)?;
+            let input = climate_input::read(Path::new(cli))?;
+            // Preserve the historical text diagnostic. For v2 show the
+            // same unadjusted CLIGEN peak used in both Forest runners.
+            let forcing = if input.days.is_some() {
+                openwepp_climate_runtime_adapter::build_forest_climate_runtime_request(
+                    &input.climate,
+                )?
+            } else {
+                build_climate_runtime_request(&input.climate)?
+            };
             let stdout = std::io::stdout();
             let mut out = stdout.lock();
             use std::io::Write;
