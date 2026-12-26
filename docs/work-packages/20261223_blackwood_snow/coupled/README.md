@@ -276,6 +276,10 @@ on fixed histories. Those bounds do not propagate through this replay.
 
 ## Next experiment for review
 
+**Subsequent decision, 26 December 2026.** Defer the following proposal.
+First [implement the single layer](../../20261226_hourly_snowpack/package.md)
+and assess the frozen candidate across [more stations and multiple watersheds](../../20261226_hourly_snowpack/qualification.md).
+
 Keep one persistent ice layer. Under the same combined radiation
 inputs, test the [existing conductive surface calculation](../conduction/README.md)
 against the whole-pack calculation. Compare the surface temperature

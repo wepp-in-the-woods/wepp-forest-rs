@@ -1,0 +1,6 @@
+fixture,triplet,first_row,last_row,rows,swe,depth,both_positive,density,water_years_with_positive_pair
+snotel_mica_creek_st_joe_id,623:ID:SNTL,1990-09-18,2024-12-31,12448,6352,4408,2586,2540,23
+snotel_paradise_wa,679:WA:SNTL,1980-09-16,2024-12-30,15204,10289,3564,3188,3170,19
+snotel_css_lab_ca,428:CA:SNTL,1981-05-18,2024-12-31,15379,7047,3934,1767,1744,20
+snotel_snowbird_ut,766:UT:SNTL,1989-08-24,2024-12-31,11946,6470,4803,2763,2754,22
+snotel_niwot_co,663:CO:SNTL,1980-06-08,2024-12-31,16022,10421,5943,3501,3382,20

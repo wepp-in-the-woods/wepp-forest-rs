@@ -1,17 +1,25 @@
 # S13–S16 · Blackwood snow and seasonal discharge
 
-**December 26, 2026 · S13 complete · S14 station and watershed comparisons ready for operator review.**
+**December 26, 2026 · S13 complete · S14 exploratory snow studies closed. Candidate qualification pending.**
+
+[**Hourly single-layer snowpack implementation**](../20261226_hourly_snowpack/package.md) · [Calibration controls](../20261226_hourly_snowpack/controls.md) · [Transfer study](../20261226_hourly_snowpack/qualification.md)
+
+**Current decision.** Keep one analytic hourly layer with immediate
+drainage. Preserve 0.50 albedo as the legacy reference. Test the same
+candidate across more SNOTEL stations and multiple gauged watersheds
+before considering additional physics. Earlier proposals below record
+the questions at each stage. Hold calibration, S15 and adoption.
 
 [**Col de Porte · Four coupled radiation trials**](coupled/coupled.html) · [Findings, conservation and reproduction](coupled/README.md)
 
-**Keep the single layer. Test surface and interior temperatures separately.**
+**Surface and interior temperatures constrain different errors.**
 With the station rain and snow held fixed, measured incoming longwave
 cut survey SWE error from 182 to 88 mm. Measured solar absorption alone
 gave 123 mm. Together they gave 47 mm and improved all 18 winters.
 The layer became too cold relative to buried probes and mean storm
 peaks remained high. The solar trial depends on observed snow and
-albedo. Review the [next surface test](coupled/README.md#next-experiment-for-review)
-before fitting drainage or transferring the result to Blackwood.
+albedo. Defer the [proposed surface test](coupled/README.md#next-experiment-for-review)
+until the broader station and watershed evaluation is complete.
 
 [**Col de Porte · Interactive radiation and pit balances**](radiation/radiation.html) · [Energy audit, uncertainty and reproduction](radiation/README.md)
 
@@ -549,8 +557,8 @@ to 7.35 days across 17 complete pairs. The [storm comparison](coupled/coupled.ht
 still shows 2.99 mm/h against 1.97 at the larger collector across 308
 events. On [matched dry nights](coupled/coupled.html#cold) the surface
 averaged −9.49 °C, the combined layer −5.88 and buried probes −0.83.
-Review a diagnostic surface over one persistent layer with the same
-measured radiation and drainage rule. Keep the basin on hold.
+Carry those discrepancies into the [transfer evaluation](../20261226_hourly_snowpack/qualification.md).
+The diagnostic surface and new basin runs remain on hold during implementation.
 
 **Radiation audit complete on fixed histories.** The [18-winter comparison](radiation/README.md)
 uses station radiation and identical surface temperatures. On dry
