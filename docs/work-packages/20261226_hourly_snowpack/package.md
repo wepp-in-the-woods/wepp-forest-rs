@@ -35,6 +35,9 @@ RST missed 396 of 845 observed snow events. H–P missed 105 but raised
 false snow alarms from 2 to 44. The observed rain bias makes compensating
 errors plausible at Cedar. Local phase and storage remain unverified.
 **Hold the follow-up melt investigation for operator review.**
+Apply the [shared melt criteria](qualification.md#shared-melt-physics-and-blackwood-protection)
+to any proposed change. Use one formulation across basins and protect
+Blackwood snow storage and streamflow even if Cedar scores improve.
 
 ## Earlier stages
 
