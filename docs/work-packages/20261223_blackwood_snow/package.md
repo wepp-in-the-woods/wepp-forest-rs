@@ -2,14 +2,25 @@
 
 **December 26, 2026 · S13 complete · S14 station and watershed comparisons ready for operator review.**
 
+[**Col de Porte · Four coupled radiation trials**](coupled/coupled.html) · [Findings, conservation and reproduction](coupled/README.md)
+
+**Keep the single layer. Test surface and interior temperatures separately.**
+With the station rain and snow held fixed, measured incoming longwave
+cut survey SWE error from 182 to 88 mm. Measured solar absorption alone
+gave 123 mm. Together they gave 47 mm and improved all 18 winters.
+The layer became too cold relative to buried probes and mean storm
+peaks remained high. The solar trial depends on observed snow and
+albedo. Review the [next surface test](coupled/README.md#next-experiment-for-review)
+before fitting drainage or transferring the result to Blackwood.
+
 [**Col de Porte · Interactive radiation and pit balances**](radiation/radiation.html) · [Energy audit, uncertainty and reproduction](radiation/README.md)
 
 **Keep one layer and test longwave cooling before fitting drainage.**
 On dry nights the empirical calculation lost 35.8 W/m² less heat than
 the station benchmark at freezing. All 18 winters agreed on the sign.
-During rain the mean difference was −0.5 W/m². Review a coupled
-station replay that isolates longwave and solar changes and lets
-the snow temperature respond. No parameter or production change.
+During rain the mean difference was −0.5 W/m². The [coupled
+station replay](coupled/README.md) above tests both changes with
+a responsive snow temperature. No parameter or production change.
 
 [**Col de Porte · Interactive snow storage and hourly release**](col_de_porte/replay.html) · [Storms, physical balances and reproduction](col_de_porte/README.md)
 
@@ -181,6 +192,8 @@ a further experiment. Precipitation adjustment and qualification remain
 on hold.
 
 ## Interactive reports
+
+[**S14 · Coupled radiation, snow storage and storm outflow**](coupled/coupled.html) · [Methods and physical checks](coupled/README.md)
 
 [**S14 · Snow radiation and pit balances**](radiation/radiation.html) · [Methods and energy attribution](radiation/README.md)
 
@@ -529,6 +542,16 @@ If station choice reverses the finding, seek in-basin evidence before fitting.
 
 ## S14 Fixed-input attribution
 
+**Coupled radiation comparison complete in scratch.** From the same
+[103,968-hour control](coupled/README.md#experimental-contract), both
+radiation changes reduced the error in first snow-free noon from 41.71
+to 7.35 days across 17 complete pairs. The [storm comparison](coupled/coupled.html#flow)
+still shows 2.99 mm/h against 1.97 at the larger collector across 308
+events. On [matched dry nights](coupled/coupled.html#cold) the surface
+averaged −9.49 °C, the combined layer −5.88 and buried probes −0.83.
+Review a diagnostic surface over one persistent layer with the same
+measured radiation and drainage rule. Keep the basin on hold.
+
 **Radiation audit complete on fixed histories.** The [18-winter comparison](radiation/README.md)
 uses station radiation and identical surface temperatures. On dry
 nights, simulated net longwave was −19.5 W/m² against −55.2 W/m²
@@ -536,8 +559,8 @@ at freezing. Across [147 continuous pit intervals](radiation/radiation.html#pits
 the SWE deficit increased 125 times. The lower estimate of excess
 radiation was large enough to account for 94 increases, falling to
 16 when reference fluxes were stressed by ±10%. This establishes
-a plausible energy source. A coupled replay would test retention.
-Review the four-way experiment in the audit before any new run.
+a plausible energy source. The [four-way experiment](coupled/README.md)
+tests how much snow survives when the state responds.
 
 **Col de Porte replay complete in scratch.** The [station study](col_de_porte/README.md)
 supplies archived hourly rain and snow on 103,968 hours. Whole-pack

@@ -296,6 +296,11 @@ under its site prefix.
 
 ## Next experiment for review
 
+**Follow-up, 26 December 2026.** The [coupled replay](../coupled/coupled.html)
+completed this experiment. Its [findings](../coupled/README.md) include
+the interior temperature tradeoff and the fourth-power check. The
+original design follows.
+
 Use a four-way comparison on the same hourly station weather. Retain
 the whole-pack control, substitute longwave only, substitute measured
 absorption only, then substitute both. Use modeled temperature for
