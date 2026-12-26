@@ -65,6 +65,7 @@ pub struct RoutingWeather {
 
 pub struct Preparation {
     pub humidity: Option<super::climate_input::Humidity>,
+    pub air: Option<[f32; 24]>,
     sky: solar::SunmapResult,
     winter: bool,
 }
@@ -424,6 +425,7 @@ impl Water {
             sky,
             winter,
             humidity: None,
+            air: None,
         }
     }
 
@@ -456,10 +458,12 @@ impl Water {
             sky,
             winter,
             humidity,
+            air,
         } = plan;
         let input = winter.then(|| {
             let mut input = self.pack.receive(d, j.into(), None);
             input.humidity = humidity;
+            input.air = air;
             input
         });
         let precip_mm = input

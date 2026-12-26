@@ -75,6 +75,7 @@ pub(crate) use portable::pow as real_pow;
 mod rap;
 mod soil;
 mod solar;
+pub mod temperature;
 pub mod tile;
 mod tillage;
 mod wave;

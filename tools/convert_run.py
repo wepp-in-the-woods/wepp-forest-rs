@@ -135,6 +135,9 @@ def stage_control(path, *, csv_view=None, water_quality=None, text_output=True,
     """Freeze the current scratch inputs for replay tools that also run Fortran."""
     path = Path(path).absolute()
     text = render(path, text_output=text_output, write_pass=write_pass)
+    # This helper stages historical Fortran comparisons. Ordinary run
+    # file conversion (render) keeps the current production default.
+    text = text.replace("[inputs]\n", '[inputs]\nhourly_temperature = "legacy_hrtmp"\n', 1)
     if csv_view is not None:
         text += f"csv_view = {quote(csv_view)}\n"
     if traces:

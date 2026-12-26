@@ -103,6 +103,8 @@ fn run() -> Result<(), Box<dyn Error>> {
   "parquet_field_definitions": 1,
   "mofe_supported": true,
   "climate_parquet_version": 2,
+  "hourly_temperature_methods": ["smoothed", "legacy_hrtmp"],
+  "default_hourly_temperature": "smoothed",
   "climate_hourly_humidity": ["melodist_h4_v1", "linear_vpd_v1"],
   "snow_albedo_supported": true,
   "snow_precipitation_phases": ["legacy_rst", "harder_pomeroy_hourly"],

@@ -825,7 +825,7 @@ fn hourly_road_receiver_deposits_and_spatial_totals_recover_delivery() {
         "/tests/fixtures/run-files/road.run.toml"
     );
     run(dir, &["hillslopes", "output", road]);
-    let events = read(dir, "H.ebe", 419);
+    let events = read(dir, "H.ebe", 418);
     let det = |i: usize| values(&events, "Av-det")[i] * values(&events, "Det-Len")[i];
     let dep = |i: usize| values(&events, "Av-dep")[i] * values(&events, "Dep-Len")[i];
     // 2000 day 9. OFE 2 exports sediment into a fully absorbing OFE 3.
@@ -841,7 +841,7 @@ fn hourly_road_receiver_deposits_and_spatial_totals_recover_delivery() {
         );
     }
     // Small discharges must also survive serialization.
-    assert_eq!(check_hourly_pass(dir), 226);
+    assert_eq!(check_hourly_pass(dir), 224);
     let pass = read(dir, "H.pass", 5844);
     let mut small = 0;
     for i in 0..pass.num_rows() {
@@ -860,7 +860,7 @@ fn hourly_road_receiver_deposits_and_spatial_totals_recover_delivery() {
         };
         assert_eq!(col::<StringArray>(&pass, "event").value(i), kind);
     }
-    assert_eq!(small, 8);
+    assert_eq!(small, 4);
 }
 
 #[test]

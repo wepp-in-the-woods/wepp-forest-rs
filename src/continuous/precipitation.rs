@@ -271,6 +271,23 @@ impl EventState {
 }
 
 impl Series {
+    /// Use positive depth over the occupied half-open intervals, including
+    /// rain after midnight. Irrigation does not select a weather profile.
+    pub(super) fn wet_days(&self, count: usize) -> Vec<bool> {
+        if self.0.is_empty() {
+            return Vec::new();
+        }
+        let mut wet = vec![false; count];
+        for pulse in &self.0 {
+            if pulse.depth_m > 0. {
+                let first = (pulse.start_s / DAY) as usize;
+                let end = ((pulse.end_s / DAY).ceil() as usize).min(count);
+                wet[first..end].fill(true);
+            }
+        }
+        wet
+    }
+
     pub fn supplied(&self, day: usize) -> f64 {
         let i = self.0.partition_point(|x| x.source_day < day);
         self.0[i..]
@@ -421,6 +438,17 @@ pub(super) fn weather(input: SharedClimateDailyForcing, rain: Option<&TimedRain>
 mod tests {
     use super::*;
     use crate::continuous::wave::CELLS;
+    #[test]
+    fn temperature_profile_uses_actual_timed_rain_dates() {
+        for (end, next) in [(DAY - 1., false), (DAY, false), (DAY + 1., true)] {
+            let s = Series(vec![pulse(DAY - 60., end, 2.)]);
+            assert_eq!(s.wet_days(3), [true, next, false]);
+            assert_eq!(s.wet_days(1), [true]);
+        }
+        let dry = Series(vec![pulse(0., DAY, 0.)]);
+        assert_eq!(dry.wet_days(1), [false]);
+    }
+
     #[test]
     fn reports_bracket_onset_and_filling() {
         use crate::event::ponding::Plane;

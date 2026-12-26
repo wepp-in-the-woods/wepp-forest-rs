@@ -9,7 +9,7 @@ from pathlib import Path
 import pyarrow.parquet as pq
 
 
-def run(root, binary, weather, phase, distributed):
+def run(root, binary, weather, phase, distributed, temperature=None):
     deck = root / "examples/run-files"
     deck.mkdir(parents=True)
     for role in ["p1", "pw0"]:
@@ -21,6 +21,8 @@ def run(root, binary, weather, phase, distributed):
             text = text.replace("# [inputs.snow]", "[inputs.snow]")
         if phase == "hp":
             text = text.replace("# precipitation_phase", "precipitation_phase")
+        if temperature is not None:
+            text = text.replace("[inputs]", f"[inputs]\nhourly_temperature = {temperature!r}")
         if weather != "text":
             text = text.replace("p1.cli", "forcing.cli.parquet")
         (deck / name).write_text(text)

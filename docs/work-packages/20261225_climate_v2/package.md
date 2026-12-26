@@ -1,15 +1,25 @@
 # Climate Parquet v2 and hourly humidity
 
-25 December 2026 · Verified locally on `feature/distributed-hillslope-hydrology`
-against Forest `60885499` · [Run-file guide](../../run-files/v1/README.md#climate-parquet-v2)
+25 December 2026 · Verified locally on `feature/distributed-hillslope-hydrology` · [Run-file guide](../../run-files/v1/README.md#hourly-air-temperature)
 
-**Disposition.** Use the existing `inputs.climate` path for a standalone
-`.cli.parquet` file. The default remains legacy RST. Stop before the
-[Blackwood follow-up](../20261223_blackwood_snow/package.md). No station
-fit, watershed recalibration, precipitation adjustment or wepppy change
-was part of this work.
+## Daily temperature · Implemented and verified
 
-## Wet-day temperature timing · Operator review
+[Decision and reproduction](daily/README.md) · [Airport scores](daily/scores.csv) ·
+[Connected controls](daily/connected.txt)
+
+The daily-input default is now `smoothed` for hillslopes and watershed
+channels. Set `hourly_temperature = "legacy_hrtmp"` in each `[inputs]`
+table for historical replay. Against Forest `0c8a0ec0`, all 12 legacy
+cases reproduced 28 files each byte for byte. The phase default remains
+`legacy_rst`. No precipitation, ET equation, calibration or wepppy changes.
+
+The frozen wet and dry profiles reduced near-freezing wet-hour air MAE
+from 2.31 to 1.59 °C. Daily freezing degree-hour error increased from
+2.66 to 2.91 °C·h. Keep the [Blackwood follow-up](../20261223_blackwood_snow/package.md)
+on hold. When resumed, separate the temperature change from forcing
+and phase changes using paired controls.
+
+## Wet-day temperature timing · Earlier experiment
 
 [Interactive timing comparison](timing/timing.html) ·
 [Methods and reproduction](timing/README.md) · [Airport scores](timing/scores.csv) ·
@@ -32,8 +42,8 @@ The ±3-hour candidate restores the supplied extrema on 2,559 complete
 wet days and preserves the first and last hourly temperatures. It reduces
 daily freezing-hour MAE from 0.99 to 0.78 h relative to the daylight model.
 Near-freezing rain and snow accuracy falls from 78.38% to 77.78%.
-Keep this as a diagnostic candidate pending independent timing, frost and
-melt tests. Production remains unchanged.
+This earlier correction remained diagnostic. The daily default above
+uses constrained smoothing in place of the localized taper.
 
 ## Wet-day temperature and storm duration
 
@@ -77,7 +87,7 @@ peak convention and uses the Forest adapter for v2.
 [Hourly reconstruction](../../../src/continuous/phase.rs) follows the
 [cligen-rs contract](https://github.com/rogerlew/cligen-rs/blob/d2c8750/docs/specifications/SPEC-OBSERVED-PARQUET.md#hourly-reconstruction-in-wepp-forest-rs).
 Only a positive incoming winter hour under Harder–Pomeroy evaluates
-the receiving day's pair. Apply the final smoothed air temperature,
+the receiving day's pair. Apply the selected hourly air temperature,
 convert actual vapor pressure to equivalent dew point and retain the
 existing phase solver, ice saturation and temperature offset. The
 daily scalar remains available for melt and ET. Neither producer
@@ -129,7 +139,11 @@ rule explains all 19 capped rows. cligen-rs reported random-deviate
 quality failures for parameters 5 and 7 while completing the stochastic
 examples. Use those examples only for transport and calendar checks.
 
-## Reproduction
+## Reproduction of the original v2 reader
+
+Use Forest `0c8a0ec0` for these original reader checks against `60885499`.
+For the current default and historical opt-in use the
+[daily replay](daily/README.md#reproduction).
 
 From the Forest repository root, use a cligen-rs checkout at `d2c8750`
 with its debug executable built. The checked writer identifies itself as

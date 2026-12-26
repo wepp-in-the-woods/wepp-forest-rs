@@ -157,6 +157,8 @@ pub struct HillInputs {
     pub slope: String,
     pub climate: String,
     #[serde(default)]
+    pub hourly_temperature: HourlyTemperature,
+    #[serde(default)]
     pub rain_events: Vec<RainEvent>,
     pub soil: String,
     pub pmetpara: Option<String>,
@@ -337,6 +339,8 @@ pub struct WatershedInputs {
     pub management: String,
     pub slope: String,
     pub climate: String,
+    #[serde(default)]
+    pub hourly_temperature: HourlyTemperature,
     pub soil: String,
     pub pmetpara: Option<String>,
     pub gwcoeff: Option<String>,
@@ -568,6 +572,14 @@ fn read_albedo<'de, D: serde::Deserializer<'de>>(input: D) -> std::result::Resul
         ));
     }
     Ok(value)
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HourlyTemperature {
+    #[default]
+    Smoothed,
+    LegacyHrtmp,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]

@@ -222,6 +222,12 @@ pub(in crate::continuous) fn simulate(
     let schedule = irrigation::Schedule::read(dir, fixed, depletion, slope.ofes.len(), furrows)?;
     schedule.check_dates(climate.metadata.ibyear, years)?;
     let series = precipitation::Series::new(&climate, &i.rain_events, &schedule)?;
+    let temperatures = temperature::reconstruct(
+        i.hourly_temperature,
+        climate.metadata.deglat,
+        &forcing.daily_forcing,
+        &series.wet_days(forcing.daily_forcing.len()),
+    )?;
     let mut pm = runfile::pm(dir, i.pmetpara.as_deref())?;
     let snow_params = runfile::snow(i.snow.as_ref())?;
     let frost_params = runfile::frost(dir, i.frost.as_deref())?;
@@ -565,6 +571,7 @@ pub(in crate::continuous) fn simulate(
                             julian: i32,
                             timed: Option<&precipitation::TimedRain>,
                             humidity: Option<phase::Humidity>,
+                            air: Option<[f32; 24]>,
                             depletion_applied: &mut bool|
               -> Result<PreparedDay, Box<dyn Error>> {
             let PlaneState {
@@ -631,6 +638,7 @@ pub(in crate::continuous) fn simulate(
             let input = winter.then(|| {
                 let mut input = pack.receive(d, julian, timed);
                 input.humidity = humidity;
+                input.air = air;
                 input
             });
             let precip_mm = input
@@ -2181,6 +2189,7 @@ pub(in crate::continuous) fn simulate(
                 julian,
                 timed.as_ref(),
                 days.as_ref().map(|rows| rows[day_index].humidity),
+                temperatures.as_ref().map(|rows| rows[day_index]),
                 &mut depletion_applied,
             )?);
         }

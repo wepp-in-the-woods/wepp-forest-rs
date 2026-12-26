@@ -60,6 +60,7 @@ impl Tail {
 
 #[derive(Default)]
 pub(super) struct Input {
+    pub air: Option<[f32; 24]>,
     pub humidity: Option<super::phase::Humidity>,
     pub precip_mm: Depth,
     pub omitted_m: Depth,
@@ -179,15 +180,20 @@ impl Snow {
         for (index, release) in out.iter_mut().enumerate() {
             let hour = index + 1;
             let h = hour as f32;
-            let mut temp = hrtmp(hour, sky.halfdy, hi, lo);
+            let mut temp = match &input.air {
+                Some(profile) => profile[index],
+                None => hrtmp(hour, sky.halfdy, hi, lo),
+            };
             let surface_air = temp;
             let radiation = if hi - lo <= 1. {
-                temp = avg;
+                if input.air.is_none() {
+                    temp = avg;
+                }
                 day.rad as f32 * 0.04184 / 24.
             } else {
                 sky.estrad_mj_m2 * radcur(j as f32, h, latitude, sky.dsunmp) / sky.rpoth_mj_m2
             };
-            if hi - lo > 1. && !first_day {
+            if input.air.is_none() && hi - lo > 1. && !first_day {
                 let prev = self.previous_temp;
                 if hour == 1 {
                     smooth = (temp - prev).abs() >= 4.;
