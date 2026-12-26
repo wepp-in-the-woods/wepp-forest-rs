@@ -34,7 +34,12 @@ A subfreezing point reading does not determine the bulk enthalpy, and
 the collectors cannot identify whether a given drop came from current
 melt, rain, earlier storage or adjacent snow.
 
-**Recommended next experiment for review.** Run the existing, unchanged
+**Follow-up, 26 December 2026.** The [Col de Porte replay](../col_de_porte/replay.html)
+completed the French comparison below. The [findings](../col_de_porte/README.md)
+separate the effects of missing snow, absorption of sunlight and early
+storm release. Swiss precipitation phase remains unresolved.
+
+**Original recommendation.** Run the existing, unchanged
 whole-pack and surface calculations at Col de Porte in scratch with
 the archive's hourly rain and snow. First establish continuous forcing,
 initial snow and energy inputs across the observation intervals. Report

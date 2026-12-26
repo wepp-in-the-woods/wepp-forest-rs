@@ -2,15 +2,25 @@
 
 **December 26, 2026 · S13 complete · S14 station and watershed comparisons ready for operator review.**
 
+[**Col de Porte · Interactive snow storage and hourly release**](col_de_porte/replay.html) · [Storms, physical balances and reproduction](col_de_porte/README.md)
+
+**Check the heat supplied to snow before fitting drainage.** With
+archived rain and snow at a French meadow, the whole-pack calculation
+retained 76 mm SWE on average against 257 mm at 297 surveys. Measured
+albedo reduced survey error in all 18 winters. Even with snow present
+at storm onset, simulated peaks were too high and release began too
+early. Keep one layer and review an independent radiation comparison.
+Hold production, S12 settings, adoption, fitting and basin runs.
+
 [**Measured snowpack outflow and temperature · Interactive events**](outflow/outflow.html) · [Observations, balance checks and reproduction](outflow/README.md)
 
 **Keep one layer. Test drainage during rain and dry thaws separately.**
 At Col de Porte both lysimeters reached 0.4 mm/h during 24 hours with
 all sampled snow below −0.2 °C. These fell on three dates during or
 shortly after rain. At Weissfluhjoch, sustained outflow also occurred
-in some dry thaws. Neither site measures Blackwood. Review a
-fixed-input comparison with these observations before introducing
-a drainage parameter. Hold adoption, fitting and basin runs.
+in some dry thaws. Neither site measures Blackwood. The
+[Col de Porte comparison](col_de_porte/README.md) follows up on the
+French observations.
 
 [**Surface melt and refreezing · Interactive winters and matched hours**](conduction/conduction.html) · [Findings, balances and reproduction](conduction/README.md)
 
@@ -162,6 +172,8 @@ a further experiment. Precipitation adjustment and qualification remain
 on hold.
 
 ## Interactive reports
+
+[**S14 · Col de Porte snow storage and hourly release**](col_de_porte/replay.html) · [Methods, uncertainty and balances](col_de_porte/README.md)
 
 [**S14 · Measured snowpack outflow and temperature**](outflow/outflow.html) · [Sources and methods](outflow/README.md)
 
@@ -506,14 +518,25 @@ If station choice reverses the finding, seek in-basin evidence before fitting.
 
 ## S14 Fixed-input attribution
 
+**Col de Porte replay complete in scratch.** The [station study](col_de_porte/README.md)
+supplies archived hourly rain and snow on 103,968 hours. Whole-pack
+warming released excess water in winter and too little in spring.
+Changing to measured albedo when available reduced pit SWE MAE from
+181.97 to 126.18 mm. Free surface drainage increased the primary error
+by 15.50 mm. In [161 storms with ice in every run](col_de_porte/replay.html#storms)
+the whole pack averaged 3.29 mm/h peak delivery against 1.85 mm/h
+measured, even though the apparent post-rain volume deficit disappeared.
+Review dry daytime and nighttime heat against radiation and surface
+temperature before adding liquid routing or retuning anything.
+
 **Independent outflow comparison complete.** The [two-site study](outflow/README.md)
 pairs buried temperatures with collector outflow in 95,363 hours.
 The [individual sequences](outflow/outflow.html#events) show that water
 can reach the base with cold snow elsewhere in the pack. Dry releases
 were uncommon and sensitive to the observation screen. No evidence
 here establishes an hourly contact fraction or a Blackwood outflow rate.
-Review the proposed Col de Porte replay with observed phase and
-independent checks of snow mass and heat before changing physics.
+The [follow-up replay](col_de_porte/README.md) checks snow mass and
+heat using the archived phase split.
 
 **Matched surface heat experiment complete in scratch.** The
 [station comparison](conduction/README.md) fixes arrivals and separates

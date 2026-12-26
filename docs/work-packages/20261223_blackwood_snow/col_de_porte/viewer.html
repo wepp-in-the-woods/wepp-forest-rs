@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="wepp-study" content="Experiment run 26 December 2026 · Experimental Forest 4ed576ce with 8081b598 and ab50e77d · Col de Porte station, archived phase · Winters 1993–2011">
+    <title>Col de Porte · Snow storage and hourly release</title>
+    <style>
+@@THEME@@
+@@CSS@@
+      .lead {
+        max-width: 940px;
+      }
+      .findings {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+      }
+      .findings article {
+        background: white;
+        border-radius: 7px;
+        padding: 13px 16px;
+        border-top: 3px solid var(--pine);
+      }
+      .findings strong {
+        font-size: 23px;
+        display: block;
+        letter-spacing: -0.5px;
+      }
+      .findings article:first-child {
+        border-color: #415d9a;
+      }
+      .findings article:last-child {
+        border-color: #a34712;
+      }
+      .controls {
+        margin: 12px 0;
+      }
+      .controls label {
+        min-width: 0;
+      }
+      #forcing {
+        max-width: 100%;
+      }
+      .key.other {color:#6c4aa1}
+      .key.other:before {border-top-style:dotted}
+      .legend label {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+      }
+      .legend {
+        gap: 6px 18px;
+      }
+      input {
+        accent-color: var(--pine);
+      }
+      .key.bulk {
+        color: #415d9a;
+      }
+      .key.bulk:before {
+        border-top-style: dashed;
+      }
+      .key.drain {
+        color: var(--rust);
+      }
+      .key.contact {
+        color: #9d326c;
+      }
+      .key.contact:before,
+      .key.q1:before {
+        border-top-style: dotted;
+      }
+      .key.gate {
+        color: var(--amber);
+      }
+      .key.gate:before {
+        border-top-style: dashed;
+      }
+      .key.q1 {
+        color: #637580;
+      }
+      .key.q5 {
+        color: #202c34;
+      }
+      .bar {
+        gap: 9px;
+      }
+      button {
+        font-size: 13px;
+      }
+      #clock {
+        font-weight: 700;
+      }
+      #plot text {
+        font-size: 12px;
+      }
+      #plot .title {
+        font-weight: 680;
+        fill: #1f3842;
+      }
+      #plot .mark {
+        stroke: #43575d;
+        stroke-dasharray: 2 3;
+      }
+      #readout {
+        grid-template-columns: repeat(4, 1fr);
+      }
+      #readout strong {
+        font-size: 16px;
+      }
+      #flags {
+        margin-bottom: 14px;
+      }
+      h3 {
+        margin-top: 20px;
+      }
+      #notice {
+        color: var(--pine);
+        font-weight: 600;
+      }
+      #controls {
+        gap: 10px;
+      }
+      .overflow {
+        padding-bottom: 6px;
+      }
+      #storm {
+        width: 100%;
+        min-width: 0;
+      }
+      #jumpList {
+        flex: 2;
+      }
+      #focus {
+        color: #134c45;
+        font-weight: 600;
+      }
+      @media (max-width: 700px) {
+        .findings {
+          grid-template-columns: 1fr;
+          gap: 6px;
+        }
+        .findings strong {
+          font-size: 18px;
+          display: inline;
+          margin-left: 10px;
+        }
+        .findings small {
+          display: block;
+        }
+        .findings article {
+          padding: 7px 12px;
+        }
+        #readout {
+          grid-template-columns: 1fr 1fr;
+        }
+        #plot text {
+          font-size: 10px;
+        }
+        .controls label,
+        #jumpList {
+          flex-basis: 100%;
+        }
+        .cursor output {
+          font-size: 12px;
+        }
+        .legend {
+          gap: 5px 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="mast">
+      <nav class="wrap">
+        <a href="../package.md" class="brand">WEPP–FOREST</a
+        ><span class="current">Blackwood Creek</span><a href="#explore">Winters</a
+        ><a href="#skill">Storage &amp; release</a><a href="#storms">Storms</a
+        ><a href="README.md">Methods</a>
+      </nav>
+    </div>
+    <main class="wrap">
+      <div class="kicker">
+        26 December 2026 &nbsp; / &nbsp; Blackwood S14 &nbsp; / &nbsp; Independent station test
+      </div>
+      <h1>Where did the spring snow go?</h1>
+      <p class="lead">
+        At Col de Porte in the French Alps, all four calculations lose snow too early even with the
+        station’s rain and snow supplied separately. The whole-pack calculation releases too much
+        water in winter and has too little left for spring. Changing how much sunlight the snow
+        reflects makes a bigger difference than changing how meltwater drains.
+      </p>
+      <div class="findings">
+        <article>
+          Mean snow water equivalent<strong>257 vs 76 mm</strong
+          ><small>297 manual surveys vs whole-pack warming</small>
+        </article>
+        <article>
+          With measured reflectivity<strong>56 mm less error</strong
+          ><small>Whole-pack SWE improved in all 18 winters</small>
+        </article>
+        <article>
+          Storm peaks with snow present<strong>1.85 vs 3.29 mm/h</strong
+          ><small>5 m² collector vs whole pack · 161 events</small>
+        </article>
+      </div>
+      <p class="note">
+        Fixed highlights · Hourly weather with albedo 0.50 unless indicated · 1993–94 to 2010–11 ·
+        Experimental snow column only. The collectors measure drainage beneath snow at a point. They
+        do not measure creek discharge.
+      </p>
+      <section id="explore">
+        <div class="bar">
+          <h2>Follow the snow and the water leaving it</h2>
+          <button id="export">Download displayed CSV</button>
+        </div>
+        <div class="controls" id="controls">
+          <label
+            >Weather and albedo · entire report below<select id="forcing">
+              <option value="hourly">Hourly · fixed 0.50</option>
+              <option value="reflection">Hourly · measured albedo</option>
+              <option value="daily">Daily wind and dew · fixed 0.50</option>
+            </select></label
+          >
+          <label>Winter<select id="year"></select></label>
+          <label id="jumpList"
+            >Hourly view · select a storm in this winter<select id="storm"></select
+          ></label>
+          <label
+            >Snow measure<select id="measure">
+              <option value="swe">Water equivalent</option>
+              <option value="depth">Depth</option>
+            </select></label
+          >
+        </div>
+        <p id="notice"></p>
+        <div class="bar">
+          <div class="toggle">
+            <button id="winter">Full winter</button
+            ><button id="zoom">72 hours around cursor</button>
+          </div>
+          <div class="toggle">
+            <button id="survey">24 Mar 2006 · pit</button
+            ><button id="rain">31 Dec 2005 · rain</button
+            ><button id="cold">16 Feb 2008 · dry</button>
+          </div>
+        </div>
+        <div class="legend" id="legend"></div>
+        <p class="note" id="flags"></p>
+        <div id="plot"></div>
+        <div class="cursor">
+          <output id="clock" for="cursor"></output
+          ><input type="range" min="0" id="cursor" aria-label="Date or hour on chart" />
+        </div>
+        <div id="readout" aria-live="polite"></div>
+        <div id="focus"></div>
+        <div class="overflow" id="values"></div>
+        <p class="note" id="hint"></p>
+        <p class="note">
+          Hover, tap or use the slider and arrow keys. Double-click a winter to zoom in. Lines overlap where the calculations agree.
+          Uncheck a line to examine another. The scales include every trace in the current time
+          window, even hidden ones. Rain and snowfall are fixed across every run.
+        </p>
+      </section>
+      <section id="skill">
+        <div class="bar">
+          <h2>How much snow survived?</h2>
+          <span class="case"></span>
+        </div>
+        <p>
+          At each survey, compare the remaining water in the snowpack with the measured core. The
+          daily cosmic-ray instrument covers fewer winters and includes snow-free days. Depth
+          depends on density as well as mass.
+        </p>
+        <div class="overflow" id="storage"></div>
+        <p class="note">
+          Mean absolute error (MAE) uses 297 noon pit surveys, 2,248 daily counter readings against
+          daily means, and 103,605 hourly depths. Gated melt tracks mass only.
+        </p>
+        <h3>When does water reach the collectors?</h3>
+        <div class="controls">
+          <label
+            >Eligible hours<select id="sample">
+              <option value="snow">All observed snow</option>
+              <option value="winter">Winter · Dec–Feb</option>
+              <option value="spring">Spring · Mar–May</option>
+              <option value="rain">Rain</option>
+              <option value="cold_rain">Rain · cold probes</option>
+              <option value="dry">Dry for 24 hours</option>
+              <option value="dry_cold">Dry · cold probes</option>
+              <option value="dry_near">Dry · near freezing</option>
+              <option value="dry_mixed">Dry · mixed temperatures</option>
+            </select></label
+          >
+          <label
+            >Collector area<select id="ref">
+              <option value="q5">5 m²</option>
+              <option value="q1">1 m²</option>
+            </select></label
+          >
+        </div>
+        <p id="population"></p>
+        <div class="overflow" id="flow"></div>
+        <p class="note">
+          Only hours with observed snow and both collectors reporting. Active means ≥0.4 mm/h, used
+          only for counting. Hits count simultaneous activity. Bare means the model ended the hour
+          without ice. Cold requires at least two buried measurements, all below −0.2 °C. Probe
+          temperatures cannot establish the temperature of the entire pack.
+        </p>
+      </section>
+      <section id="storms">
+        <div class="bar">
+          <h2>Do missing snowpacks explain storm errors?</h2>
+          <span class="case"></span>
+        </div>
+        <div class="controls">
+          <label
+            >Storms selected by snow just before rain<select id="subset">
+              <option value="all">All 308 storms</option>
+              <option value="ice">All runs had snow · 161</option>
+              <option value="bare_some">Some runs were bare · 147</option>
+            </select></label
+          >
+        </div>
+        <div class="overflow" id="timing"></div>
+        <p class="note" id="timingNote"></p>
+        <p>
+          In the primary run the whole pack releases just 4.30 mm in the last 24 hours, against 8.24
+          mm measured by the larger collector. Where all runs start with snow, those means are 5.69
+          and 5.26 mm. The apparent shortage reverses, but high peaks and early onset persist.
+          Starting with snow does not guarantee equal amounts or temperatures.
+        </p>
+      </section>
+      <section>
+        <h2>What to test next</h2>
+        <div class="methods">
+          <div>
+            <h3>Check available heat first</h3>
+            <p>
+              At 0 °C the mean modeled solar contribution falls from 0.426 to 0.306 mm of melt
+              equivalent per hour with measured albedo. The whole-pack survey error falls from 182
+              to 126 mm. This sensitivity uses observed snow presence and reflectivity, so it cannot
+              establish predictive skill. Compare the heat terms with independent radiation
+              measurements before fitting drainage.
+            </p>
+          </div>
+          <div>
+            <h3>Keep one layer</h3>
+            <p>
+              Gated melt requires a nonnegative daily temperature midpoint. Whole-pack warming
+              tracks one ice temperature. Surface drainage allows melt above cold ice to leave
+              immediately. Full contact lets it refreeze on passage. All deliver liquid within the
+              hour. Changing contact alone does little to recover the missing snow.
+            </p>
+          </div>
+        </div>
+        <p class="note">
+          Study run 26 December 2026 · Forest 4ed576ce · Experimental calculations 8081b598 and
+          ab50e77d · Open level meadow, archived precipitation with no multiplier · Distributed
+          precision with standard checks · No watershed rerun or recalibration.
+        </p>
+        <p class="note">
+          Observations adapted from
+          <a href="https://doi.pangaea.de/10.1594/PANGAEA.774249">Morin et al. (2012), PANGAEA</a>
+          under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.
+          <a href="https://essd.copernicus.org/articles/4/13/2012/">Measurement methods</a> ·
+          <a href="README.md">Assumptions, balances and reproduction</a> ·
+          <a href="../outflow/outflow.html">Two-site observations</a> ·
+          <a href="../package.md">Blackwood package</a>
+        </p>
+      </section>
+    </main>
+    <script>
+      const db = @@DATA@@;
+
+      const $ = (id) => document.getElementById(id),
+        arms = ["gate", "bulk", "drain", "contact"],
+        all = ["q5", "q1", ...arms];
+      const name = {
+        q5: "5 m² collector",
+        q1: "1 m² collector",
+        gate: "Gated melt",
+        bulk: "Whole pack",
+        drain: "Surface drainage",
+        contact: "Full contact",
+      };
+      const style = {
+        other: ["#6c4aa1", "8 3 2 3"],
+        observed: ["#202c34", ""],
+        q5: ["#202c34", ""],
+        q1: ["#637580", "2 3"],
+        gate: ["#ab4606", "9 4"],
+        bulk: ["#415d9a", "5 3"],
+        drain: ["#00745d", ""],
+        contact: ["#9d326c", "2 4"],
+      };
+      const fmt = (n, k = 2) => (n == null ? "—" : n.toFixed(k)),
+        num = (n) => n.toLocaleString("en-US"),
+        caseId = () => $("forcing").value;
+      function table(id, head, rows) {
+        $(id).innerHTML =
+          "<table><thead><tr>" +
+          head.map((h) => '<th scope="col">' + h + "</th>").join("") +
+          "</tr></thead><tbody>" +
+          rows
+            .map(
+              (r) =>
+                "<tr>" +
+                r
+                  .map((v, i) => (i ? "<td>" + v + "</td>" : '<th scope="row">' + v + "</th>"))
+                  .join("") +
+                "</tr>",
+            )
+            .join("") +
+          "</tbody></table>";
+      }
+      function key(a) {
+        return `<span class="key ${a}">${name[a]}</span>`;
+      }
+      function scores() {
+        const chosen = caseId(),
+          selected = (r) => r.case === chosen;
+        document
+          .querySelectorAll(".case")
+          .forEach((e) => (e.textContent = $("forcing").selectedOptions[0].text));
+        $("notice").textContent = {
+          hourly: "The primary run uses hourly station weather and a fixed snow albedo of 0.50.",
+          reflection:
+            "Diagnostic only. Use observed albedo where snow and a reading coincide, otherwise 0.50. This run uses observation data as input.",
+          daily:
+            "Average wind and derived dew point over each day. Keep hourly air, sunlight, rain and snow.",
+        }[chosen];
+        const stat = (a, m) => db.storage.find((r) => selected(r) && r.arm === a && r.ref === m);
+        table(
+          "storage",
+          ["Calculation", "Mean at pits · mm", "Pit MAE · mm", "Counter MAE · mm", "Depth MAE · m"],
+          [
+            ["Observed", fmt(stat("bulk", "manual").observed), "—", "—", "—"],
+            ...arms.map((a) => [
+              key(a),
+              fmt(stat(a, "manual").simulated),
+              fmt(stat(a, "manual").mae),
+              fmt(stat(a, "counter").mae),
+              fmt(stat(a, "depth")?.mae, 3),
+            ]),
+          ],
+        );
+        const list = db.flow.filter(
+            (r) => selected(r) && r.sample === $("sample").value && r.ref === $("ref").value,
+          ),
+          v = list[0];
+        $("population").textContent =
+          `${num(v.n)} hours · ${name[v.ref]} averaged ${fmt(v.observed, 3)} mm/h and was active in ${num(v.observed_ge04)} hours.`;
+        table(
+          "flow",
+          ["Calculation", "Mean · mm/h", "MAE · mm/h", "Active hours", "Hits", "Bare hours"],
+          list.map((r) => [
+            key(r.arm),
+            fmt(r.simulated, 3),
+            fmt(r.mae, 3),
+            num(r.model_ge04),
+            num(r.hits),
+            num(r.empty_end),
+          ]),
+        );
+        const common = all.map((a) =>
+            db.common.find((r) => selected(r) && r.sample === $("subset").value && r.source === a),
+          ),
+          m = common[0];
+        table(
+          "timing",
+          [
+            "Mean per event",
+            "Volume · mm",
+            "Peak · mm/h",
+            "Last 24 h · mm",
+            "Active · h",
+            "First active · h",
+            "Center of flow · h",
+            "Peak time · h",
+          ],
+          common.map((r) => [
+            key(r.source),
+            ...[r.volume, r.peak, r.tail, r.active, r.first_hour, r.centroid, r.peak_hour].map(
+              (v) => fmt(v),
+            ),
+          ]),
+        );
+        $("timingNote").textContent =
+          `${m.n} storms separated by 24 rain-free hours. Each window starts at first rain (hour 0) and ends 24 hours after last rain. First active hour uses ${m.crossed_n} events with every series below 0.4 mm/h immediately beforehand and reaching it during the event. Flow-weighted time and first peak use ${m.flowing_n} events with positive volume in all series. The same events apply across all three forcing choices.`;
+      }
+      let raw = [],
+        rows = [],
+        pos = 0,
+        mode = "winter",
+        origin = 0,
+        start = 0,
+        loaded = 0,
+        serial = 0;
+      const iso = (t) => new Date(t).toISOString().slice(0, 16).replace("T", " "),
+        hours = 3600000;
+      const visible = (a) => $("show_" + a).checked;
+      async function change(year, kind = "winter", when = null) {
+        const id = ++serial;
+        $("year").value = year;
+        if (year !== loaded) {
+          const w = db.winters[year];
+          const chunk = Uint8Array.from(atob(w.data), (s) => s.charCodeAt(0));
+          const stream = new Blob([chunk]).stream().pipeThrough(new DecompressionStream("gzip"));
+          const series = await new Response(stream).json();
+          if (id !== serial) return;
+          loaded = year;
+          raw = series;
+          origin = Date.parse(w.start + "Z");
+          const events = db.events.filter((e) => e[0] === year);
+          $("storm").replaceChildren(
+            new Option(
+              events.length ? `Select one of ${events.length} storms` : "No paired storms",
+              "",
+            ),
+          );
+          for (const [, time, n] of events)
+            $("storm").add(new Option(time + " · " + n + " h", time));
+          $("storm").disabled = !events.length;
+        }
+        const h = when
+          ? (Date.parse(when.replace(" ", "T") + "Z") - origin) / hours
+          : Math.floor(raw.length / 48) * 24 + 12;
+        display(kind, h);
+      }
+      function display(kind, h) {
+        mode = kind;
+        const whole = kind === "winter",
+          storm = kind === "storm",
+          stamp = iso(origin + h * hours);
+        $("storm").value = storm ? stamp : "";
+        $("winter").setAttribute("aria-pressed", whole);
+        $("zoom").setAttribute("aria-pressed", kind === "zoom");
+        start = whole ? 0 : storm ? h - 24 : Math.min(Math.max(0, h - 36), raw.length - 72);
+        const length = whole
+          ? raw.length / 24
+          : storm
+            ? db.events.find((e) => e[1] === stamp)[2] + 24
+            : 72;
+        pos = whole ? Math.floor(h / 24) : h - start;
+        $("cursor").max = length - 1;
+        const columns = db.fields
+          .map((field, i) => [field, i])
+          .filter(([f]) => !f.includes("_") || f.startsWith(caseId() + "_"))
+          .map(([f, i]) => [f.replace(caseId() + "_", ""), i]);
+        const primary = caseId() === "hourly";
+        name.other = primary ? "Whole pack · measured albedo" : "Whole pack · primary";
+        $("comparison").innerHTML = key("other");
+        if (visible("other")) {
+          for (const field of ["swe", "depth", "out"]) {
+            const column = (primary ? "reflection" : "hourly") + "_bulk_" + field;
+            columns.push(["other_" + field, db.fields.indexOf(column)]);
+          }
+        }
+        rows = Array.from({ length }, (_, j) => {
+          const ix = whole ? j * 24 + 12 : start + j;
+          const line = { time: iso(origin + hours * ix).slice(0, whole ? 10 : 16) };
+          for (const [f, k] of columns) {
+            let v = raw[ix][k];
+            if (whole && (f.endsWith("_out") || ["rain", "snow", "q1", "q5"].includes(f))) {
+              let sum = 0;
+              for (let t = ix - 12; t < ix + 12; t++) {
+                if (raw[t][k] == null) {
+                  sum = null;
+                  break;
+                }
+                sum += raw[t][k];
+              }
+              v = sum;
+            }
+            if (f === "bulk_temp" && !line.bulk_swe) v = null;
+            if (f === "counter" && !whole) continue;
+            line[f] = v;
+          }
+          return line;
+        });
+        $("flags").textContent =
+          (whole
+            ? "Daily · noon stocks, manual pit dots and daily counter line. Water amounts are daily totals."
+            : "Hourly · stocks at hour close, manual pit dots at noon. Water amounts per hour.") +
+          " Missing readings leave gaps. The gated control has no depth estimate." +
+          (visible("other") ? " The purple comparison uses the same precipitation and is excluded from the summary scores below." : "");
+        $("hint").textContent = whole
+          ? "Weather and probe readings refer to noon. Collector totals require all 24 hours."
+          : "Times follow station labels. The model exports all available liquid, including rain on bare ground. “Cold” describes buried probes.";
+        $("focus").textContent = "";
+        if (storm) {
+          const total = (field) => rows.slice(24).reduce((s, r) => s + r[field], 0);
+          $("focus").textContent =
+            `From first rain through the following 24 rain-free hours · ${fmt(total("rain"))} mm rain and ${fmt(total("snow"))} mm snowfall SWE. Drainage totals below exclude the preceding 24 hours.`;
+        }
+        draw();
+      }
+      function cursorHour() {
+        return mode === "winter" ? pos * 24 + 12 : start + pos;
+      }
+      function totals(f) {
+        return fmt(rows.slice(24).reduce((s, r) => s + r[f], 0));
+      }
+      function inspect(i) {
+        pos = i;
+        $("cursor").value = i;
+        const r = rows[i],
+          whole = mode === "winter",
+          event = mode === "storm";
+        $("clock").textContent = r.time;
+        const line = $("mark");
+        line.setAttribute("x1", pixel(i));
+        line.setAttribute("x2", pixel(i));
+        const data = [
+          ["Rain / snow · mm", fmt(r.rain) + " / " + fmt(r.snow)],
+          ["Air / whole pack · °C", fmt(r.air, 1) + " / " + fmt(r.bulk_temp, 1)],
+          ["Sun · W/m² / observed albedo", fmt(r.sw, 0) + " / " + fmt(r.albedo)],
+          [
+            "Buried probes",
+            r.profile === "near"
+              ? "Near freezing"
+              : r.profile === "missing"
+                ? "Unavailable"
+                : r.profile,
+          ],
+        ];
+        $("readout").innerHTML = data
+          .map(([label, v]) => `<div><span>${label}</span><strong>${v}</strong></div>`)
+          .join("");
+        const heads = ["Source", "SWE · mm", "Depth · m", "Water · mm/" + (whole ? "day" : "h")];
+        if (event) heads.push("Storm total · mm");
+        const body = [["Pit and depth", fmt(r.manual), fmt(r.depth, 3), "—"]];
+        if (whole) body.push(["Daily counter", fmt(r.counter), "—", "—"]);
+        for (const a of visible("other") ? [...all, "other"] : all) {
+          const field = arms.includes(a) || a === "other" ? a + "_out" : a;
+          let row = [key(a), fmt(r[a + "_swe"]), fmt(r[a + "_depth"], 3), fmt(r[field])];
+          if (event) row.push(totals(field));
+          body.push(row);
+        }
+        if (event) body[0].push("—");
+        table("values", heads, body);
+      }
+
+      const left = 43;
+      let width = 0;
+      function pixel(i) {
+        return left + (width * i) / (rows.length - 1);
+      }
+      function draw() {
+        const w = $("plot").clientWidth,
+          small = w < 620;
+        width = w - left - 18;
+        const whole = mode === "winter",
+          depth = $("measure").value === "depth",
+          event = mode === "storm";
+        const metric = depth ? "depth" : "swe",
+          unit = whole ? "mm/day" : "mm/h";
+        const stocks = arms.filter((a) => !depth || a !== "gate").map((a) => [a, a + "_" + metric]);
+        if (visible("other")) stocks.push(["other", "other_" + metric]);
+        if (depth) stocks.push(["observed", "depth"]);
+        else if (whole) stocks.push(["observed", "counter"]);
+        const release = [...arms.map((a) => [a, a + "_out"]), ["q1", "q1"], ["q5", "q5"]];
+        if (visible("other")) release.unshift(["other", "other_out"]);
+        const panels = [
+          [depth ? "Snow depth · m" : "Snow water equivalent · mm", stocks, small ? 148 : 170],
+          ["Water delivered · " + unit, release, small ? 118 : 140],
+          [
+            "Rain (blue) and snow (purple) · " + unit,
+            [
+              ["rain", "rain"],
+              ["snow", "snow"],
+            ],
+            65,
+          ],
+        ];
+        let y = 0,
+          svg = "";
+        for (const [label, fields, height] of panels) {
+          const met = fields[0][0] === "rain",
+            pit = fields === stocks && !depth;
+          const values = fields.flatMap(([, id]) => rows.map((r) => r[id]));
+          if (pit) values.push(...rows.map((r) => r.manual));
+          const high = Math.max(...values) || 1,
+            step = 10 ** Math.floor(Math.log10(high / 2)),
+            limit = 2 * step * Math.ceil(high / (2 * step));
+          const top = y + 29,
+            base = top + height,
+            Y = (v) => base - (v * height) / limit;
+          svg += `<text x="1" y="${y + 16}" class="title">${label}</text>`;
+          if (event)
+            svg += `<rect x="${left}" width="${pixel(24) - left}" y="${top}" height="${height}" fill="#eef2f5"/><path d="M${pixel(24)} ${top}V${base}" stroke="#9eaeb3" stroke-dasharray="4 3"/>`;
+          for (const v of [0, limit / 2, limit]) {
+            svg += `<path d="M${left} ${Y(v)}h${width}" stroke="#dae5e6"/><text x="${left - 6}" text-anchor="end" y="${Y(v) + 4}">${+v.toPrecision(4)}</text>`;
+          }
+          for (const [a, field] of fields) {
+            if (met) {
+              const bw = Math.max(0.75, Math.min(9, width / rows.length / 2));
+              rows.forEach((r, j) => {
+                if (r[field] > 0)
+                  svg += `<rect x="${pixel(j) - (a === "rain" ? bw : 0)}" y="${Y(r[field])}" width="${bw}" height="${base - Y(r[field])}" fill="${a === "rain" ? "#267ba6" : "#8456a4"}"/>`;
+              });
+              continue;
+            }
+            if (a !== "observed" && !visible(a)) continue;
+            const [color, dash] = style[a];
+            let path = "",
+              gap = true;
+            rows.forEach((r, j) => {
+              const v = r[field];
+              if (v == null) {
+                gap = true;
+                return;
+              }
+              path += (gap ? "M" : "L") + pixel(j).toFixed(2) + " " + Y(v).toFixed(2);
+              if (gap && rows[j + 1]?.[field] == null)
+                svg += `<circle cx="${pixel(j)}" cy="${Y(v)}" r="2" fill="${color}"/>`;
+              gap = false;
+            });
+            svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="${a === "q5" ? 2.3 : 1.85}" stroke-linejoin="round" stroke-dasharray="${dash || "none"}"/>`;
+          }
+          if (pit)
+            rows.forEach((r, j) => {
+              if (r.manual != null)
+                svg += `<circle cx="${pixel(j)}" cy="${Y(r.manual)}" r="4.1" stroke="white" stroke-width="1.5" fill="#17262e"/>`;
+            });
+          y = base + 6;
+        }
+        const count = small ? 3 : 7;
+        for (let k = 0; k < count; k++) {
+          const i = Math.round(((rows.length - 1) * k) / (count - 1));
+          svg += `<text x="${pixel(i)}" y="${y + 14}" text-anchor="${k === 0 ? "start" : k === count - 1 ? "end" : "middle"}">${rows[i].time.slice(5)}</text>`;
+        }
+        if (event) svg += `<text x="${w - 6}" y="16" text-anchor="end">Shaded · before rain</text>`;
+        $("plot").innerHTML =
+          `<svg width="${w}" height="${y + 20}" role="img" aria-label="${panels[0][0]}, drainage, rain and snow from ${rows[0].time} through ${rows.at(-1).time}. Use the time slider for values.">${svg}<line y1="23" y2="${y - 6}" id="mark" class="mark"/></svg>`;
+        inspect(pos);
+      }
+      $("legend").innerHTML = all
+        .map((a) => `<label><input type="checkbox" id="show_${a}" checked>${key(a)}</label>`)
+        .join("");
+      $("legend").insertAdjacentHTML("beforeend",
+        '<label><input id="show_other" type="checkbox"><span id="comparison"></span></label>');
+      $("legend").onchange = e => e.target.id === "show_other" ? refresh() : draw();
+      for (const s of Object.keys(db.winters))
+        $("year").add(new Option(+s - 1 + "–" + s.slice(-2), s));
+      $("year").onchange = (e) => change(+e.target.value);
+      $("storm").onchange = (e) =>
+        e.target.value ? change(loaded, "storm", e.target.value) : display("winter", cursorHour());
+      $("cursor").oninput = (e) => inspect(+e.target.value);
+      function pointer(e) {
+        const ratio = (e.clientX - $("plot").getBoundingClientRect().left - left) / width;
+        inspect(Math.round(Math.max(0, Math.min(1, ratio)) * (rows.length - 1)));
+      }
+      $("plot").onpointermove = (e) => {
+        if (e.pointerType === "mouse") pointer(e);
+      };
+      $("plot").onpointerdown = pointer;
+      $("plot").ondblclick = () => { if (mode === "winter") display("zoom",cursorHour()) };
+      function refresh() {
+        const old = pos;
+        scores();
+        display(mode, mode === "storm" ? start + 24 : mode === "zoom" ? start + 36 : cursorHour());
+        inspect(old);
+      }
+      $("forcing").onchange = refresh;
+      $("measure").onchange = draw;
+      for (const id of ["ref", "sample", "subset"]) $(id).onchange = scores;
+      $("winter").onclick = () => display("winter", cursorHour());
+      $("zoom").onclick = () => display("zoom", cursorHour());
+      $("survey").onclick = () => change(2006, "winter", "2006-03-24 12:00");
+      $("rain").onclick = () => change(2006, "storm", "2005-12-31 01:00");
+      $("cold").onclick = () => change(2008, "zoom", "2008-02-16 12:00");
+      $("export").onclick = () => {
+        const columns = Object.keys(rows[0]);
+        const csv = [
+          "forcing,view,comparison," + columns.join(","),
+          ...rows.map((r) =>
+            [
+              caseId(),
+              mode,
+              visible("other") ? (caseId() === "hourly" ? "reflection_bulk" : "hourly_bulk") : "",
+              ...columns.map((k) => (typeof r[k] === "number" ? +r[k].toFixed(4) : r[k])),
+            ].join(","),
+          ),
+        ].join("\n");
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+        link.download = `col-de-porte-${loaded}-${caseId()}-${mode}.csv`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      };
+      window.addEventListener("resize", () => {
+        if (rows.length) draw();
+      });
+      scores();
+      change(2006, "winter", "2006-03-24 12:00").catch((e) => {
+        $("notice").textContent =
+          "Could not decompress the winter record. Open in a browser supporting DecompressionStream. " +
+          e.message;
+      });
+    </script>
+  </body>
+</html>
