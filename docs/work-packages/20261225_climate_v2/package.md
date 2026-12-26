@@ -9,6 +9,18 @@ against Forest `60885499` · [Run-file guide](../../run-files/v1/README.md#clima
 fit, watershed recalibration, precipitation adjustment or wepppy change
 was part of this work.
 
+## Localized temperature correction · Operator review
+
+[Interactive investigation](localized/temperature.html) ·
+[Methods and reproduction](localized/README.md) · [Scores](localized/scores.csv)
+
+The ±3-hour candidate restores the supplied extrema on 2,559 complete
+wet days and preserves the first and last hourly temperatures. It reduces
+daily freezing-hour MAE from 0.99 to 0.78 h relative to the daylight model.
+Near-freezing rain and snow accuracy falls from 78.38% to 77.78%.
+Keep this as a diagnostic candidate pending independent timing, frost and
+melt tests. Production remains unchanged.
+
 ## Wet-day temperature and storm duration
 
 The [daylight and radiation study](solar/README.md) at Forest `ec9a0e11`
