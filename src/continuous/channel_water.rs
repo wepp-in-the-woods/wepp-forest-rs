@@ -64,6 +64,7 @@ pub struct RoutingWeather {
 }
 
 pub struct Preparation {
+    pub humidity: Option<super::climate_input::Humidity>,
     sky: solar::SunmapResult,
     winter: bool,
 }
@@ -419,7 +420,11 @@ impl Water {
             || self.pack.pending()
             || self.pack.depth > 0.
             || self.frost.as_ref().is_some_and(|f| f.frozen());
-        Preparation { sky, winter }
+        Preparation {
+            sky,
+            winter,
+            humidity: None,
+        }
     }
 
     pub fn prepare(
@@ -447,8 +452,16 @@ impl Water {
         (self.surface.interrill_cover, self.surface.rill_cover) =
             self.cover_state.advance(&mut self.plant, ridge_fraction);
         self.surface.canopy_height_m = self.plant.height;
-        let Preparation { sky, winter } = plan;
-        let input = winter.then(|| self.pack.receive(d, j.into(), None));
+        let Preparation {
+            sky,
+            winter,
+            humidity,
+        } = plan;
+        let input = winter.then(|| {
+            let mut input = self.pack.receive(d, j.into(), None);
+            input.humidity = humidity;
+            input
+        });
         let precip_mm = input
             .as_ref()
             .map_or(d.prcp * 1000., |i| f64::from(i.precip_mm));

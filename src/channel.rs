@@ -18,6 +18,7 @@ use std::{
 use wepp_forest_rs::continuous::channel_water::{
     ChannelForcing, RoutingWeather, WaterFlux, WeatherMemory,
 };
+use wepp_forest_rs::continuous::climate_input;
 use wepp_forest_rs::pass_day::{INTERVALS as N, STEP_SECONDS};
 const DT: f32 = STEP_SECONDS as f32;
 // Forest's rounded conversion for chntcr from Pa to lbf/ft².
@@ -988,6 +989,7 @@ fn route_day(
     d: &Day,
     j: u16,
     day_index: usize,
+    humidity: Option<climate_input::Humidity>,
     threshold_ha: Option<f32>,
     weather: &mut WeatherMemory,
     results: &mut [OnceLock<RoutedDay>],
@@ -995,7 +997,11 @@ fn route_day(
     weather.start_day();
     let plans = channels
         .iter()
-        .map(|state| state.water.plan(d, j))
+        .map(|state| {
+            let mut plan = state.water.plan(d, j);
+            plan.humidity = humidity;
+            plan
+        })
         .collect::<Vec<_>>();
     let forcing = channels
         .par_iter_mut()
@@ -1163,10 +1169,7 @@ pub fn run(
     if slopes.ofes.len() != topology.rows.len() {
         return Err("channel slope count differs from network".into());
     }
-    let cli = climate::parse_climate_file(
-        dir.join(&i.climate),
-        climate::ParserMode::Compatibility(Default::default()),
-    )?;
+    let climate_input::Input { climate: cli, days } = climate_input::read(&dir.join(&i.climate))?;
     let forcing = build_forest_climate_runtime_request(&cli)?;
     let years = run.years;
     let end_year = cli
@@ -1420,6 +1423,7 @@ pub fn run(
                 d,
                 julian,
                 day_index,
+                days.as_ref().map(|rows| rows[day_index].humidity),
                 groundwater.bftharea.map(|v| v as f32),
                 &mut weather,
                 &mut results,

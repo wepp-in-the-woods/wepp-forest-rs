@@ -60,6 +60,7 @@ impl Tail {
 
 #[derive(Default)]
 pub(super) struct Input {
+    pub humidity: Option<super::phase::Humidity>,
     pub precip_mm: Depth,
     pub omitted_m: Depth,
     hourly: [Depth; 24],
@@ -208,10 +209,18 @@ impl Snow {
                     (depth, if depth > 0. { 0. } else { water })
                 }
                 PrecipitationPhase::HarderPomeroyHourly if water > 0. => {
-                    let fraction = super::phase::snow_fraction(f64::from(temp), day.tdpt, params.hp_phase_temperature_offset_c)
+                    let air = f64::from(temp);
+                    let dew = match input.humidity {
+                        None => day.tdpt,
+                        Some(pair) => pair.dew_point(air, day.tmin, day.tmax).ok_or_else(|| format!(
+                            "invalid hourly vapor pressure on {}-{:02}-{:02} hour {hour}, air {air} C, Tmin {} C, Tmax {} C, {pair:?}",
+                            day.year, day.mon, day.day, day.tmin, day.tmax
+                        ))?,
+                    };
+                    let fraction = super::phase::snow_fraction(air, dew, params.hp_phase_temperature_offset_c)
                         .ok_or_else(|| format!(
                             "harder_pomeroy_hourly failed in year {} day {j} hour {hour}, air {temp} C, dew point {} C",
-                            day.year, day.tdpt
+                            day.year, dew
                         ))?;
                     // Split water equivalent before converting the frozen part
                     // to physical depth. Mixed hours also supply liquid to SNOWD.
@@ -859,4 +868,53 @@ mod tests {
         }
     }
 }
+}
+
+#[cfg(test)]
+#[test]
+fn humidity_uses_the_receiving_day_and_only_wet_hp_hours() {
+    use super::phase::Humidity;
+    let geo = geometry(39.17, 0., 0.);
+    let hp: SnowParams = toml::from_str("precipitation_phase='harder_pomeroy_hourly'").unwrap();
+    let rst: SnowParams = toml::from_str("precipitation_phase='legacy_rst'").unwrap();
+    // An impossible deficit is harmless on a dry day or under RST.
+    let invalid = Humidity::DeficitPa {
+        min: 611.,
+        max: 611.,
+    };
+    let receive = |pack: &mut Snow, j, params: &SnowParams, humidity, depth| {
+        let day = Day {
+            tmin: -0.5,
+            tmax: 0.5,
+            tdpt: -10.,
+            day: j,
+            stmdur: 14400.,
+            prcp: depth,
+            ..snowfall_day()
+        };
+        let mut input = pack.receive(&day, j, None);
+        input.humidity = Some(humidity);
+        pack.step(
+            &day,
+            j,
+            sunmap(0., j, geo),
+            geo.radlat,
+            0.,
+            params,
+            input,
+            false,
+            j == 24,
+            |_, _, _, _, _| {},
+        )
+    };
+    assert!(receive(&mut Snow::default(), 24, &hp, invalid, 0.).is_ok());
+    assert!(receive(&mut Snow::default(), 24, &rst, invalid, 0.004).is_ok());
+    let mut pack = Snow::default();
+    let rh = Humidity::RelativePct { min: 30., max: 90. };
+    receive(&mut pack, 24, &hp, rh, 0.004).unwrap();
+    assert!(pack.pending());
+    // At the one-degree boundary the phase temperature is the daily
+    // mean (0 C), giving exactly zero pressure with a 611 Pa deficit.
+    let error = receive(&mut pack, 25, &hp, invalid, 0.).err().unwrap();
+    assert!(error.contains("1-01-25 hour 1"), "{error}");
 }

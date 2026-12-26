@@ -1,0 +1,14 @@
+*** ERROR *** Could not produce desired level of quality in parameter 5 random deviates (year 2).
+*** ERROR *** Could not produce desired level of quality in parameter 5 random deviates (year 12).
+*** ERROR *** Could not produce desired level of quality in parameter 5 random deviates (year 13).
+*** ERROR *** Could not produce desired level of quality in parameter 5 random deviates (year 24).
+*** ERROR *** Could not produce desired level of quality in parameter 7 random deviates (year 4).
+site 366 1
+gridmet 366 1
+daymet 365 0
+prism 365 0
+prism-vpd 365 0
+vp 366 0
+observed-k10 366 1
+continuous 11322 14
+k10 1461 2

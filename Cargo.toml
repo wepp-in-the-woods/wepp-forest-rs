@@ -31,7 +31,7 @@ snap = "1"
 arrow-array = "60.1.0"
 arrow-schema = "60.1.0"
 chrono = { version = "0.4", default-features = false, features = ["serde"] }
-parquet = { version = "60.1.0", default-features = false, features = ["arrow", "snap"] }
+parquet = { version = "60.1.0", default-features = false, features = ["arrow", "snap", "zstd"] }
 tempfile = "3"
 flate2 = "1"
 openwepp-climate-runtime-adapter = { package = "wepp-forest-climate", version = "=1.0.0", path = "third_party/openwepp/crates/openwepp-climate-runtime-adapter" }

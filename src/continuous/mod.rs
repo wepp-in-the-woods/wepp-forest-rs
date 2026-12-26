@@ -49,6 +49,7 @@ mod distributed {
 mod annual;
 mod audit;
 pub mod channel_water;
+pub mod climate_input;
 mod contour;
 mod daily_et;
 mod driver;

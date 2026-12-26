@@ -43,7 +43,10 @@ rain–snow threshold. To compare fractional rain and snow, set
 The optional `hp_phase_temperature_offset_c` adds a temperature in °C
 to the solved hydrometeor temperature only for this partition. The
 default is zero. A positive offset increases the rain fraction.
-The candidate uses hourly air temperature and daily climate-file dew point.
+The candidate uses hourly air temperature. Text climates supply daily
+dew point. [Climate Parquet v2](run-files/v1/README.md#climate-parquet-v2)
+supplies RH or vapor pressure deficit extrema for hourly reconstruction
+on both hillslopes and channels.
 See [snow parameters, units and aliases](run-files/v1/README.md#snow-and-precipitation-phase)
 before changing a hillslope or channel run. Compare stored snow water
 and rain plus melt separately. A change in snowfall alone cannot predict

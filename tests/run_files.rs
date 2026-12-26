@@ -578,6 +578,11 @@ fn batch_flags_are_bounded_and_advertised() {
         caps["snow_precipitation_phases"],
         serde_json::json!(["legacy_rst", "harder_pomeroy_hourly"])
     );
+    assert_eq!(caps["climate_parquet_version"], 2);
+    assert_eq!(
+        caps["climate_hourly_humidity"],
+        serde_json::json!(["melodist_h4_v1", "linear_vpd_v1"])
+    );
     assert_eq!(caps["hillslopes_threads_max"], 16);
     assert_eq!(caps["hillslopes_attempt_all"], true);
     assert_eq!(caps["hillslopes_progress"], "jsonl-v1");
