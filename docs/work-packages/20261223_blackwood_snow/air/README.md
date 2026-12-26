@@ -41,8 +41,8 @@ peak-to-peak differences from bias on the observed peak date and April 1.
   exchangeable winters and omit spatial, measurement and structural
   uncertainty. The sites and years informed earlier work.
 
-Before refitting, compare entering SWE, snowfall, rain retained and
-liquid release on matched storm and spring days at Ward and Palisades.
+The subsequent [spring retention study](../retention/README.md) compared
+entering SWE, snowfall, retained rain and liquid release at all four sites.
 Use independent phase and melt evidence where available. Keep adoption,
 watershed retuning and further calibration on hold for operator review.
 
