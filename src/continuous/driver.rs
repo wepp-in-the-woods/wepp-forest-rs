@@ -142,7 +142,11 @@ pub(in crate::continuous) fn simulate(
             s.system == System::Furrow,
         )
     });
-    let climate_input::Input { mut climate, days } = climate_input::read(&dir.join(cli))?;
+    let climate_input::Input {
+        mut climate,
+        days,
+        hourly_air,
+    } = climate_input::read(&dir.join(cli))?;
     // The parser checks the complete file. CLIGEN records can extend
     // beyond the run, so only build forcing for the requested years.
     let last_year = climate
@@ -222,8 +226,9 @@ pub(in crate::continuous) fn simulate(
     let schedule = irrigation::Schedule::read(dir, fixed, depletion, slope.ofes.len(), furrows)?;
     schedule.check_dates(climate.metadata.ibyear, years)?;
     let series = precipitation::Series::new(&climate, &i.rain_events, &schedule)?;
-    let temperatures = temperature::reconstruct(
+    let temperatures = temperature::resolve(
         i.hourly_temperature,
+        hourly_air,
         climate.metadata.deglat,
         &forcing.daily_forcing,
         &series.wet_days(forcing.daily_forcing.len()),

@@ -1,9 +1,10 @@
-//! Standalone cligen-rs climate v2 (cli-parquet-v2.fields.json,
+//! Standalone cligen-rs climate v2 and v3 (cli-parquet-v{2,3}.fields.json,
 //! climate-header-v2.schema.json). Keep the Forest parametric adapter
 //! responsible for storm shaping and unit conversion for both formats.
 pub use super::phase::Humidity;
 use arrow_array::{
-    Array, BooleanArray, Float64Array, Int8Array, Int32Array, RecordBatch, StringArray,
+    Array, BooleanArray, FixedSizeListArray, Float64Array, Int8Array, Int32Array, RecordBatch,
+    StringArray,
 };
 use chrono::{Datelike, NaiveDate};
 use openwepp_input_contract::parsers::climate::{
@@ -23,8 +24,11 @@ const VPD: &str = "linear_vpd_v1";
 
 pub struct Input {
     pub climate: ClimateFile,
-    /// Present only for v2, aligned one-to-one with the untrimmed calendar.
+    /// Present for v2 and v3, aligned one-to-one with the untrimmed calendar.
     pub days: Option<Vec<Day>>,
+    /// V3 only. Validate and hash the original Float64 values before
+    /// projection to the winter routine's air precision.
+    pub hourly_air: Option<Vec<[f32; 24]>>,
 }
 
 pub struct Day {
@@ -39,7 +43,8 @@ pub fn read(path: &Path) -> Result<Input> {
         .as_encoded_bytes()
         .ends_with(b".cli.parquet")
     {
-        return read_v2(path).map_err(|e| format!("{}: climate v2: {e}", path.display()).into());
+        return read_parquet(path)
+            .map_err(|e| format!("{}: climate Parquet: {e}", path.display()).into());
     }
     Ok(Input {
         climate: climate::parse_climate_file(
@@ -47,6 +52,7 @@ pub fn read(path: &Path) -> Result<Input> {
             climate::ParserMode::Compatibility(Default::default()),
         )?,
         days: None,
+        hourly_air: None,
     })
 }
 
@@ -124,11 +130,13 @@ fn contract<'a>(
     p: &'a Value,
     profile: &'a str,
     revision: &str,
+    schema_version: &str,
 ) -> Result<Contract<'a>> {
     let spec = &p["effective_runspec"];
     let diagnostics = &p["diagnostics"];
     let actual = &p["actual"];
     let (version, generated) = match profile {
+        "observed_hourly_parquet_v1" => (6, false),
         "observed_parquet_v1" => (2, false),
         "observed_parquet_wepppy_k10_v1" => (4, false),
         "stochastic_parquet_v1" | "stochastic_parquet_wepppy_k10_v1" => (5, true),
@@ -139,7 +147,8 @@ fn contract<'a>(
         || p["generation"]["profile"] != profile
         || spec["generation_profile"] != profile
         || p["artifact"]["output_schema"]["id"] != SCHEMA
-        || p["artifact"]["output_schema"]["version"] != "2"
+        || p["artifact"]["output_schema"]["version"] != schema_version
+        || (version == 6) != (schema_version == "3")
     {
         return Err("inconsistent generation profile or provenance version".into());
     }
@@ -210,7 +219,88 @@ fn contract<'a>(
     })
 }
 
-fn read_v2(path: &Path) -> Result<Input> {
+// SPEC-OBSERVED-HOURLY-PARQUET, cligen-rs b63800b. Check identity
+// against the producer's compact JSON bytes, without reordering fields.
+fn hourly_lineage(raw: &str, p: &Value) -> Result<()> {
+    #[derive(Deserialize)]
+    struct Envelope<'a> {
+        #[serde(borrow)]
+        effective_runspec: &'a serde_json::value::RawValue,
+    }
+    let envelope: Envelope = serde_json::from_str(raw)?;
+    let spec = &p["effective_runspec"];
+    let h = &spec["hourly"];
+    identity(&h["input_sha256"])?;
+    identity(&spec["observed"]["input_sha256"])?;
+    if h["method"] != "bounded_smooth_v1"
+        || h["seed_set"] != "cligen_5_32_3_block_data"
+        || !matches!(h["utc_offset_minutes"].as_i64(), Some(-840..=840))
+        || spec["observed"]["input_sha256"] != p["observed_input"]["input_sha256"]
+        || p["effective_runspec_sha256"]
+            != format!(
+                "{:x}",
+                Sha256::digest(envelope.effective_runspec.get().as_bytes())
+            )
+    {
+        return Err("inconsistent v3 hourly air lineage".into());
+    }
+    Ok(())
+}
+
+#[derive(Default)]
+struct HourlyAir {
+    rows: Vec<[f32; 24]>,
+    digest: Sha256,
+}
+
+impl HourlyAir {
+    fn append(&mut self, batch: &RecordBatch, records: &[ClimateDailyRecord]) -> Result<()> {
+        let lists =
+            column::<FixedSizeListArray>(batch, 23, "hourly_air_c", "degree_Celsius", false)?;
+        let arrow_schema::DataType::FixedSizeList(child, 24) = lists.data_type() else {
+            return Err("expected 24 hourly_air_c slots".into());
+        };
+        if child.is_nullable() || child.name() != "element" {
+            return Err("expected required hourly_air_c element".into());
+        }
+        let values = lists
+            .values()
+            .as_any()
+            .downcast_ref::<Float64Array>()
+            .ok_or("expected Float64 hourly_air_c")?;
+        if values.null_count() != 0 {
+            return Err("null hourly_air_c sample".into());
+        }
+        for (record, x) in records.iter().zip(values.values().chunks_exact(24)) {
+            let ClimateDailyRecord::NoBreakpoint(d) = record else {
+                unreachable!()
+            };
+            let mut row = [0.; 24];
+            for (slot, &air) in x.iter().enumerate() {
+                row[slot] = air as f32;
+                if !row[slot].is_finite() || !(d.tmin..=d.tmax).contains(&air) {
+                    return Err(format!(
+                        "{}-{:02}-{:02}: invalid hourly_air_c slot {slot}",
+                        d.year, d.mon, d.day
+                    )
+                    .into());
+                }
+                self.digest.update(air.to_le_bytes());
+            }
+            if !x.contains(&d.tmin) || !x.contains(&d.tmax) {
+                return Err(format!(
+                    "{}-{:02}-{:02}: hourly_air_c misses daily extrema",
+                    d.year, d.mon, d.day
+                )
+                .into());
+            }
+            self.rows.push(row);
+        }
+        Ok(())
+    }
+}
+
+fn read_parquet(path: &Path) -> Result<Input> {
     let builder = ParquetRecordBatchReaderBuilder::try_new(File::open(path)?)?;
     let metadata = builder.metadata().clone();
     let keys = metadata
@@ -230,7 +320,6 @@ fn read_v2(path: &Path) -> Result<Input> {
     };
     for (name, value) in [
         ("cligen.output_schema", SCHEMA),
-        ("cligen.output_schema_version", "2"),
         ("cligen.precipitation_representation", "parametric"),
         ("cligen.calendar", "proleptic_gregorian"),
         ("cligen.coverage", "complete_run"),
@@ -239,20 +328,60 @@ fn read_v2(path: &Path) -> Result<Input> {
             return Err(format!("unsupported {name}, expected {value}").into());
         }
     }
+    let version = key("cligen.output_schema_version")?;
+    if !matches!(version, "2" | "3") {
+        return Err(format!("unsupported climate Parquet version {version}").into());
+    }
+    let mut air = (version == "3").then(HourlyAir::default);
+    if air.is_some() {
+        // The merged builder schema gives footer keys precedence. Read the
+        // Arrow declaration alone so a stale v2 schema cannot masquerade as v3.
+        let schema_key = parquet::arrow::ARROW_SCHEMA_META_KEY;
+        key(schema_key)?;
+        let hint = keys
+            .iter()
+            .filter(|kv| kv.key == schema_key)
+            .cloned()
+            .collect();
+        let arrow = parquet::arrow::parquet_to_arrow_schema(
+            metadata.file_metadata().schema_descr(),
+            Some(&hint),
+        )?;
+        let meta = arrow.metadata();
+        if meta.get("cligen.output_schema_version").map(String::as_str) != Some(version)
+            || meta.get("cligen.output_schema").map(String::as_str) != Some(SCHEMA)
+        {
+            return Err("inconsistent climate Arrow metadata".into());
+        }
+    }
     let raw = key("cligen.climate_header")?;
     let header: Header = serde_json::from_str(raw)?;
-    let provenance: Value = serde_json::from_str(key("cligen.provenance")?)?;
+    let raw_provenance = key("cligen.provenance")?;
+    let provenance: Value = serde_json::from_str(raw_provenance)?;
     let mut contract = contract(
         &header,
         raw,
         &provenance,
         key("cligen.generation_profile")?,
         key("cligen.provenance_schema_version")?,
+        version,
     )?;
+    if air.is_some() {
+        hourly_lineage(raw_provenance, &provenance)?;
+    }
     let mut climate = header.into_climate();
     let mut days = Vec::new();
     for batch in builder.build()? {
-        contract.append(&batch?, &mut climate.daily_records, &mut days)?;
+        let batch = batch?;
+        let columns = if air.is_some() { 24 } else { 23 };
+        if batch.num_columns() != columns {
+            return Err(format!("expected {columns} climate columns").into());
+        }
+        let first = days.len();
+        contract.append(&batch, &mut climate.daily_records, &mut days)?;
+        if let Some(air) = &mut air {
+            air.append(&batch, &climate.daily_records[first..])?;
+        }
     }
     if contract.next != contract.end {
         return Err(format!("incomplete calendar at {}", contract.next).into());
@@ -261,9 +390,22 @@ fn read_v2(path: &Path) -> Result<Input> {
     if provenance["diagnostics"]["observed_days"] != observed {
         return Err("inconsistent source_observed count".into());
     }
+    let hourly_air = if let Some(air) = air {
+        let diagnostics = &provenance["diagnostics"];
+        if diagnostics["hourly_air_sha256"] != format!("{:x}", air.digest.finalize())
+            || diagnostics["masked_days"] != days.len() - observed
+            || air.rows.len() != days.len()
+        {
+            return Err("inconsistent v3 hourly air digest or coverage".into());
+        }
+        Some(air.rows)
+    } else {
+        None
+    };
     Ok(Input {
         climate,
         days: Some(days),
+        hourly_air,
     })
 }
 
@@ -298,9 +440,6 @@ impl Contract<'_> {
         records: &mut Vec<ClimateDailyRecord>,
         days: &mut Vec<Day>,
     ) -> Result<()> {
-        if b.num_columns() != 23 {
-            return Err("expected 23 climate columns".into());
-        }
         let run = column::<StringArray>(b, 0, "run_id", "1", false)?;
         let profile = column::<StringArray>(b, 1, "generation_profile", "1", false)?;
         let station = column::<StringArray>(b, 2, "station_parameter_set_sha256", "1", false)?;

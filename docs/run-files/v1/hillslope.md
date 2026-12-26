@@ -2,7 +2,7 @@
 
 Use one file per hillslope, including for a hillslope with several overland flow elements (OFEs). A hillslope ID identifies the entire slope. The management, slope and soil files define the OFEs in flow order. Start with the [editable example](../../../examples/run-files/p1.run.toml). See [shared fields, migration and commands](README.md).
 
-See [hourly air temperature](README.md#hourly-air-temperature) for the smoothed default and historical HRTMP replay.
+See [hourly air temperature](README.md#hourly-air-temperature) for the smoothed default and historical HRTMP replay. For [v3](README.md#climate-parquet-v3), omit the selector to use embedded air.
 
 ```toml
 schema = "wepp-forest-hillslope-runfile-v1"

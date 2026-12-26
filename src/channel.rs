@@ -1171,7 +1171,11 @@ pub fn run(
     if slopes.ofes.len() != topology.rows.len() {
         return Err("channel slope count differs from network".into());
     }
-    let climate_input::Input { climate: cli, days } = climate_input::read(&dir.join(&i.climate))?;
+    let climate_input::Input {
+        climate: cli,
+        days,
+        hourly_air,
+    } = climate_input::read(&dir.join(&i.climate))?;
     let forcing = build_forest_climate_runtime_request(&cli)?;
     let years = run.years;
     let end_year = cli
@@ -1215,8 +1219,9 @@ pub fn run(
     if calendar.last() != Some(&(last, if leap { 366 } else { 365 })) {
         return Err("climate ended before requested years".into());
     }
-    let temperatures = wepp_forest_rs::continuous::temperature::reconstruct(
+    let temperatures = wepp_forest_rs::continuous::temperature::resolve(
         i.hourly_temperature,
+        hourly_air,
         cli.metadata.deglat,
         &forcing.daily_forcing[..calendar.len()],
         &[],

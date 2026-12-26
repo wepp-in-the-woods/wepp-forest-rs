@@ -1909,3 +1909,193 @@ fn climate_v2_partitions_the_same_storm_on_hills_and_channels() {
         }
     }
 }
+
+const V3: &str = "tests/fixtures/climate-v3/site.cli.parquet";
+
+#[test]
+fn embedded_air_requires_v3_lineage_daily_extrema_and_digest() {
+    use arrow_array::FixedSizeListArray;
+    use parquet::{arrow::ArrowWriter, file::properties::WriterProperties};
+    use std::sync::Arc;
+    use wepp_forest_rs::continuous::climate_input::read;
+
+    let input = read(Path::new(V3)).unwrap();
+    let days = input.days.unwrap();
+    assert_eq!(days.len(), 731);
+    assert!(!days[424].source_observed);
+    let air = input.hourly_air.unwrap();
+    assert_eq!(air.len(), 731);
+    assert_eq!(
+        (air[0][0], air[0][23], air[1][0], air[1][23]),
+        (-3., 6.5, 7.5, -2.)
+    );
+    assert_eq!(air[2], [-1.; 24]);
+    assert_eq!((air[364][23], air[365][0]), (15., -7.5));
+    assert_eq!(air[424][0], 5.1053505);
+    assert_eq!(air[730][23], -3.);
+
+    let reader = ParquetRecordBatchReaderBuilder::try_new(File::open(V3).unwrap()).unwrap();
+    let mut footer = reader
+        .metadata()
+        .file_metadata()
+        .key_value_metadata()
+        .unwrap()
+        .clone();
+    footer.retain(|kv| kv.key != "ARROW:schema");
+    let b = reader.build().unwrap().next().unwrap().unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("air.cli.parquet");
+    let lists = col::<FixedSizeListArray>(&b, "hourly_air_c");
+    let original = lists
+        .values()
+        .as_any()
+        .downcast_ref::<Float64Array>()
+        .unwrap();
+    // Re-encode with a split at the year boundary. In each negative case
+    // change only one declaration or one sample.
+    let rewrite = |change: Option<(usize, f64)>, bad: &str| {
+        let mut keys = footer.clone();
+        let mut schema = b.schema().as_ref().clone();
+        // Projected batches omit the schema-level metadata. Reattach the
+        // original two Arrow declarations independently of the footer.
+        schema
+            .metadata
+            .insert("cligen.output_schema", "org.openwepp.cligen.cli.parquet");
+        schema.metadata.insert("cligen.output_schema_version", "3");
+        if bad == "arrow" {
+            schema.metadata.insert("cligen.output_schema_version", "2");
+        } else if !bad.is_empty() {
+            let kv = keys.iter_mut().find(|kv| kv.key == bad).unwrap();
+            let text = kv.value.as_mut().unwrap();
+            if bad == "cligen.provenance" {
+                *text = text.replace("synthetic-donor", "different-donor");
+            } else {
+                *text = "2".into();
+            }
+        }
+        let props = WriterProperties::builder()
+            .set_key_value_metadata(Some(keys))
+            .build();
+        let mut columns = b.columns().to_vec();
+        if let Some((slot, value)) = change {
+            let mut x = original.values().to_vec();
+            x[slot] = value;
+            let (field, _, _, _) = lists.clone().into_parts();
+            columns[23] = Arc::new(FixedSizeListArray::new(
+                field,
+                24,
+                Arc::new(Float64Array::from(x)),
+                None,
+            ));
+        }
+        let data = RecordBatch::try_new(Arc::new(schema), columns).unwrap();
+        let mut out =
+            ArrowWriter::try_new(File::create(&file).unwrap(), data.schema(), Some(props)).unwrap();
+        out.write(&data.slice(0, 365)).unwrap();
+        out.flush().unwrap();
+        out.write(&data.slice(365, 366)).unwrap();
+        out.close().unwrap();
+    };
+    rewrite(None, "");
+    assert_eq!(read(&file).unwrap().hourly_air.unwrap(), air);
+    for (change, bad, reason) in [
+        (None, "cligen.output_schema_version", "inconsistent"),
+        (None, "arrow", "Arrow metadata"),
+        (None, "cligen.provenance", "lineage"),
+        (None, "cligen.provenance_schema_version", "inconsistent"),
+        (Some((0, -2.)), "", "extrema"),
+        (Some((1, f64::NAN)), "", "slot 1"),
+        (Some((424 * 24, 50.)), "", "2020-02-29"),
+        // This change vanishes in f32. The digest must use the stored f64.
+        (
+            Some((424 * 24, original.value(424 * 24).next_up())),
+            "",
+            "digest",
+        ),
+    ] {
+        rewrite(change, bad);
+        let message = read(&file).err().unwrap().to_string();
+        assert!(message.contains(reason), "{bad} {message}");
+    }
+}
+
+#[test]
+fn v3_hillslope_and_channel_use_receiving_air_once() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    for name in ["pw0.chn", "pw0.str", "pw0.slp", "chan.inp"] {
+        fs::copy(Path::new("examples/run-files").join(name), dir.join(name)).unwrap();
+    }
+    for name in ["channel.man", "channel.sol"] {
+        fs::copy(
+            Path::new("tests/fixtures/channel-runon").join(name),
+            dir.join(name),
+        )
+        .unwrap();
+    }
+    fs::copy(V3, dir.join("site.cli.parquet")).unwrap();
+    let hill = fs::read_to_string(dir.join(stage_hill(dir, 1, true)))
+        .unwrap()
+        .replace("years = 3", "years = 2")
+        .replace("p1.cli", "site.cli.parquet")
+        .replace(
+            "[inputs.snow]",
+            "[inputs.snow]\nprecipitation_phase='harder_pomeroy_hourly'",
+        );
+    let ws = include_str!("../examples/run-files/pw0.run.toml")
+        .replace("../../tests/fixtures/channel-runon/", "")
+        .replace("../delicate-game/", "")
+        .replace("years = 1", "years = 2")
+        .replace("p1.cli", "site.cli.parquet")
+        .replace("# [inputs.snow]", "[inputs.snow]")
+        .replace("# precipitation_phase", "precipitation_phase");
+    fs::write(dir.join("hill.toml"), &hill).unwrap();
+    fs::write(dir.join("ws.toml"), &ws).unwrap();
+    run(
+        dir,
+        &["hillslopes", "output", "hill.toml", "--threads", "1"],
+    );
+    run(dir, &["watershed", "ws.toml", "output", "--threads", "2"]);
+    for (name, p, swe, rm) in [
+        ("H.wat", "P", "Snow-Water", "RM"),
+        ("chnwb", "P (mm)", "Snow Water (mm)", "RM (mm)"),
+    ] {
+        let table = read(dir, name, 731);
+        let (water, snow, liquid) = (values(&table, p), values(&table, swe), values(&table, rm));
+        assert_eq!(water[424], 2.); // Masked leap day remains forcing.
+        let tol = 24. * f64::from(f32::EPSILON) * 7.25;
+        assert!((snow[2] - 6.905122).abs() < tol);
+        assert!((snow[2] + liquid[2] - 7.25).abs() < tol);
+        // The Jan 13 storm ends one hour into Jan 14.
+        assert!((water[13] - 7.25 / 14.).abs() < tol);
+        assert!((snow[12] - 0.0236445).abs() < tol);
+        assert!((liquid[12] + liquid[13] + snow[13] - 7.25).abs() < tol);
+    }
+    let invoke = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+            .current_dir(dir)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let output = invoke(&["run", "hill.toml", "--trace", "1", "14"]);
+    assert!(output.status.success());
+    let trace = String::from_utf8(output.stderr).unwrap();
+    assert!(trace.contains("winter_hour=1 air_c=4.1053505 raw_c=4.1053505 "));
+    for method in ["smoothed", "legacy_hrtmp"] {
+        for (base, args) in [
+            (&hill, vec!["run", "bad.toml"]),
+            (&ws, vec!["watershed", "bad.toml", "bad-output"]),
+        ] {
+            let conflict = base.replace(
+                "[inputs]",
+                &format!("[inputs]\nhourly_temperature='{method}'"),
+            );
+            fs::write(dir.join("bad.toml"), conflict).unwrap();
+            let result = invoke(&args);
+            assert!(!result.status.success());
+            let msg = String::from_utf8(result.stderr).unwrap();
+            assert!(msg.contains("Remove inputs.hourly_temperature"), "{msg}");
+        }
+    }
+}
