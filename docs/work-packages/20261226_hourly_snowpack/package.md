@@ -1,15 +1,29 @@
 # Hourly single-layer snowpack
 
-**26 December 2026 · Architecture selected · Implementation pending**
+**26 December 2026 · N1 verified in isolation · N2 radiation forcing next**
 Branch `feature/distributed-hillslope-hydrology` · Baseline Forest `07c65f88`
 
-[Calibration controls](controls.md) · [Station and watershed qualification](qualification.md) · [Blackwood S13–S16](../20261223_blackwood_snow/package.md)
+[N1 verification](n1/README.md) · [Calibration controls](controls.md) · [Station and watershed qualification](qualification.md) · [Blackwood S13–S16](../20261223_blackwood_snow/package.md)
 
 Build one opt-in snowpack that can be tested across climates with the
 same parameters. Keep the existing Forest snowpack and precipitation
 phase defaults. **Before adding another physical process, assess the
 frozen candidate across a wider SNOTEL network and multiple gauged
 watersheds.** Include failures, even where the aggregate score improves.
+
+## Current handoff
+
+The [N1 column](../../../src/continuous/snowpack.rs) at `435a325b`
+reproduced all four direct hourly treatments in both water precisions
+for SWE, depth, temperature, melt, refreezing and delivery.
+[Checks and balances](n1/README.md) document two heat rounding
+differences. Production WINTER remains unchanged.
+
+**Next, N2.** Establish a deterministic estimate of incoming longwave
+for the [radiation boundary](#radiation-boundary) and test the fixed
+0.50 albedo with operational forcing. Keep measured radiation as the
+benchmark. Preserve the four controls, phase and drainage while
+isolating forcing error. Hold run-file integration until N3.
 
 ## Decision and evidence
 
@@ -35,8 +49,8 @@ vapor exchange and further settling processes.
 | Stage | Deliverable | Evidence before moving on |
 |---|---|---|
 | N0 · Design recorded | Single-layer contract, [four controls](controls.md), observation inventory and qualification plan | Review the proposed key names and the radiation input boundary. No new run-file fields ship at this stage. |
-| N1 · Next | Port the analytic column with an explicit hourly forcing interface. Keep it independent of run-file parsing, observation files and hydrologic routing. | Verify the [one-hour examples](controls.md#one-hour-checks), conservation and continuous Col de Porte histories with supplied fluxes. |
-| N2 · Operational forcing | Specify and verify one deterministic estimate of incoming longwave from available climate. Supply shortwave at the snow surface, then apply fixed albedo once. | Compare estimated and measured radiation before changing any settings. Run the same column with observation inputs removed. Record the residuals by weather, season and station. |
+| N1 · [Verified](n1/README.md) | Port the analytic column with an explicit hourly forcing interface. Keep it independent of run-file parsing, observation files and hydrologic routing. | Verify the [one-hour examples](controls.md#one-hour-checks), conservation and continuous Col de Porte histories with supplied fluxes. |
+| N2 · Next | Specify and verify one deterministic estimate of incoming longwave from available climate. Supply shortwave at the snow surface, then apply fixed albedo once. | Compare estimated and measured radiation before changing any settings. Run the same column with observation inputs removed. Record the residuals by weather, season and station. |
 | N3 · Opt-in integration | Wire the candidate into both roles and precisions with the [proposed configuration](controls.md#run-file-contract). | Pass compatibility, clock, balance and full-deck checks. Freeze code revision, forcing, controls, evaluation samples and metrics before seeing transfer scores. |
 | N4 · Generalization | Run the [expanded SNOTEL comparison](qualification.md#station-panel) without local tuning. | Report every site and winter, forcing differences, failures and uncertainty. Carry the same candidate into N5. |
 | N5 · Generalization | Run [multiple connected watersheds](qualification.md#watershed-panel) and publish the paired station and basin report. | Review the pattern across climates, physical balances and costs. Decide separately on qualification, calibration or a specific remaining hypothesis. |
