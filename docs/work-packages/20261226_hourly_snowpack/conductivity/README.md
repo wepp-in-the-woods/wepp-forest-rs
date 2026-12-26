@@ -73,6 +73,10 @@ All D cases agree to the displayed precision. Relative to archive, active change
 
 ## Next decision
 
+The [depth replay and SSURGO audit](../storage/README.md) tested the
+bottom increment with the surface break intact. Check whole-soil
+retention and accessible pore volume next.
+
 Check the [rock and density assumptions](../recharge/README.md#storage-in-deep-rocky-soil) against independent profile evidence and separately assess the inherited 200 mm extension. Reconcile fine-earth and whole-soil density, fragment volume, accessible pore space, rooting depth and seasonal moisture before changing storage. Test summer depletion, autumn refill, ET and recession together over full histories. The sampled response supports no new calibration parameter, snow process or change to the percolation correction.
 
 For the future frost-enabled WEPPpy preset, establish what cover effects the prepared K already represents. Keep one physical rule for both basins. Require full routed and station checks under the [Blackwood safeguards](../qualification.md#shared-melt-physics-and-blackwood-protection) before adoption. This screen leaves WEPPpy, production physics, calibration and sediment evaluation untouched.

@@ -49,14 +49,24 @@ old surface response through soil return. In the [frost and conductivity
 screen](conductivity/README.md), removing the rain term changed Cedar
 sample delivery by at most 0.052 mm/day over 24 years. Switching on frost
 at Blackwood changed one sampled storm day by −6.07 mm and shifted one
-of 50 peak dates. Check rocky soil storage and the inherited depth
-extension next. The effect on routed Blackwood discharge remains open.
+of 50 peak dates. The [depth replay and soil survey audit](storage/README.md)
+kept the internal 200 mm break. Removing Forest’s extra bottom layer
+added 2.09 mm of Cedar delivery on 25 November 1999 and 18.98 mm at
+Blackwood on 1 January 1997. Cedar stored more water than the estimated
+fine-earth pores could hold on 73.5% of sampled area-days. Check the
+volume basis and fragment storage before changing soil or snow physics.
+The effect on routed Blackwood discharge remains open.
 Keep any new physics or parameter trials on hold for review.
 Apply the [shared melt criteria](qualification.md#shared-melt-physics-and-blackwood-protection)
 to any proposed change. Use one formulation across basins and protect
 Blackwood snow storage and streamflow even if Cedar scores improve.
 
 ## Future WEPPpy integration
+
+Allow a dedicated Forest-RS soil producer. Keep the [200 mm internal
+break and distinguish both bottom adjustments](storage/README.md#next-decision).
+Define units, retention basis, total fragment volume, actual depth and
+consumer behavior together before altering generated profiles.
 
 Use a dedicated `wepppy/wepp/management/data/disturbed-rs.json` management
 map and run Forest Rust with frost enabled in both basins. Preserve the
