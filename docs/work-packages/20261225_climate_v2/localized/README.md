@@ -3,6 +3,14 @@
 25 December 2026 · Forest 1713c9f2 · Diagnostic revision 1 ·
 [Standalone report](temperature.html) · [Scores](scores.csv) · [Climate package](../package.md)
 
+Report revision 2 · 25 December 2026. The [scientific background](temperature.html#method)
+distinguishes Förster et al.’s MELODIST temperature profiles from the
+Forest regression and explains how H4 supplies hourly humidity. The
+[worked example](temperature.html#correction) follows the ±3 h correction
+through the opening Tahoe storm. [Scientific references](temperature.html#references)
+identify the published methods. Revision 1 is preserved at `b991fdf7`.
+The data, numerical results and interactive controls are unchanged.
+
 ## Reading the results
 
 On 2,559 wet days the three-day daylight model reduced the mean daily

@@ -404,10 +404,6 @@ main .bar {
   color: #405962;
   margin: 6px 0 10px;
 }
-.formula {
-  background: var(--soft);
-  padding: 8px;
-}
 footer {
   padding: 0 0 22px;
 }
@@ -572,5 +568,131 @@ footer p {
   th {
     padding: 4px;
     font-size: 10px;
+  }
+}
+
+.guide {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0 0 17px;
+  font-size: 13px;
+}
+.science {
+  padding: clamp(18px, 2.8vw, 32px);
+  line-height: 1.6;
+}
+.science .kicker {
+  margin-bottom: 5px;
+}
+.science h2 {
+  font-size: 21px;
+}
+.science h3 {
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+.science p {
+  font-size: 14px;
+  color: #314d57;
+  margin: 7px 0 12px;
+}
+.science .standfirst {
+  max-width: 96ch;
+  font-size: 15px;
+  margin: 10px 0 18px;
+}
+.science .subhead {
+  border-top: 1px solid var(--rule);
+  margin-top: 9px;
+  padding-top: 18px;
+}
+.science .methodGrid {
+  gap: 16px 36px;
+}
+.science .methodGrid > div {
+  min-width: 0;
+}
+.equation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 30px;
+  margin: 12px 0 17px;
+  padding: 11px 14px;
+  background: var(--soft);
+  border-left: 3px solid var(--pine);
+  font: 17px/1.6 Georgia, serif;
+}
+.equation sub {
+  font-size: 74%;
+}
+.stacked {
+  flex-direction: column;
+}
+.example {
+  background: #f1f8f6;
+  border-radius: 8px;
+  padding: 16px 19px 7px;
+}
+.example figure {
+  margin: 8px 0 16px;
+}
+.example svg {
+  display: block;
+  width: 100%;
+  max-width: 415px;
+  margin: auto;
+  font: 550 12px system-ui, sans-serif;
+}
+.example figcaption {
+  color: var(--muted);
+  font-size: 12px;
+}
+.references {
+  padding: 0;
+  margin: 8px 0 0;
+  list-style: none;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.references li {
+  padding: 11px 0;
+  scroll-margin-top: 24px;
+}
+.references li + li {
+  border-top: 1px solid var(--rule);
+}
+.references li:target {
+  background: var(--tint);
+}
+@media (max-width:670px) {
+  .guide {
+    gap: 7px 14px;
+  }
+  .guide b {
+    flex-basis: 100%;
+  }
+  .science .methodGrid > div + div {
+    margin-top: 17px;
+  }
+  .science .equation {
+    font-size: 15px;
+    padding: 9px;
+  }
+  .example {
+    padding-inline: 11px;
+  }
+  .science :is(th,td) {
+    font-size: 11px;
+    padding: 6px 4px;
+  }
+}
+@media print {
+  .science {
+    break-inside: auto;
+  }
+  .example, .references li {
+    break-inside: avoid;
   }
 }
