@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackwood · Fresh snow and spring settling</title>
+<meta name="wepp-study" content="25 December 2026 · Forest f0766a25 with experimental compaction at 7fae5eef · CLIGEN b63800b · Four SNOTEL plots · Matched intervals in water years 2003–2025">
+<style>@@THEME@@
+@@STYLE@@
+.bulk{color:var(--rust)}.layer{color:#70468f}.layer:before{border-top-style:dashed}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.cards div{background:#f1f6f6;border-radius:6px;padding:12px 15px;font-size:13px}
+.cards b{display:block;font-size:23px}
+.cards small{display:block}
+#sequence{min-width:0;max-width:100%;flex:1}
+#sequence select{max-width:100%}
+#test{margin-bottom:14px}
+#date{font-weight:700}
+#readout span{min-width:0}
+#phase{margin:9px 0;color:#334c55}
+#scores .controls{margin-top:12px}
+#scores .controls label{flex:1}
+#plot{padding:4px 0}
+#plot .axis{font-size:12px;font-weight:650;fill:#304e59}
+#plot .grid{stroke:#d9e3e6;stroke-width:1}
+#plot .marker{stroke:#536771;stroke-dasharray:3 3}
+h3{margin-top:16px}
+#events h2{margin-bottom:10px}
+.note a{color:var(--pine)}
+.compare{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:20px;align-items:center}
+#scatter svg{display:block;width:100%;cursor:crosshair}
+#scatter text{font-size:12px}
+#focus{font-size:14px;font-weight:650;margin-bottom:10px}
+@media(max-width:980px){.compare{grid-template-columns:minmax(0,1fr);gap:4px}#scatter{width:min(100%,350px);margin:auto}}
+#basis p{margin-bottom:6px}
+#basis .methods{margin-bottom:10px}
+#readout strong{white-space:nowrap}
+@media(max-width:660px){
+.cards{gap:5px}.cards div{padding:7px;font-size:11px}.cards b{font-size:16px}
+.cards small{font-size:11px}#sequence{flex:1 1 100%}
+#scores .controls label{flex:1 1 100%}
+#readout{grid-template-columns:1fr 1fr}
+#test button{font-size:12px}
+.legend{gap:8px}
+}
+</style></head>
+<body>
+<div class="mast"><nav class="wrap"><a href="../package.md" class="brand">WEPP–FOREST</a><span class="current">Blackwood Creek</span><a href="#scores">Results</a><a href="#events">Storms</a><a href="#days">Daily changes</a><a href="#basis">Methods</a></nav></div>
+<main class="wrap">
+<div class="kicker">Snow physics experiment &nbsp; / &nbsp; Sierra Nevada &nbsp; / &nbsp; 25 December 2026</div>
+<h1>Does fresh snow settle too slowly?</h1>
+<p class="lead">Across 673 sequences, keeping fresh snow separate reduced final depth error by 4.53 cm on average. The advantage narrowed to 0.86 cm in the 85 cold sequences where the gauge could account for each day’s SWE gain. Even with separate layers, the pack generally stayed too deep.</p>
+<p class="note">Four SNOTEL stations · Water years 2003–2025 · Harder–Pomeroy · Smoothed daily air · Immediate drainage · Distributed hydrology</p>
+<section id="scores">
+<h2>Depth error from snowfall through the next dry spell</h2>
+<p>Both calculations start with measured depth and follow the same measured snow water equivalent (SWE). The only change is whether new snow immediately mixes with old snow or settles above it. Each sequence has equal weight.</p>
+<div class="controls">
+<label>Station<select id="site"><option value="all">All four stations</option></select></label>
+<label>Every accumulation day must meet<select id="filter"><option value="all">Basic accumulation criteria</option><option value="cold">Maximum air temperature ≤ 0 °C</option><option value="within">SWE gain ≤ gauge precipitation</option><option value="both">Both additional checks</option></select></label>
+</div>
+<div class="cards" aria-live="polite">
+<div>Sequences<b id="number"></b><small id="better"></small></div>
+<div>One layer<b id="first" class="bulk"></b><small>Final depth MAE</small></div>
+<div>Separate layers<b id="second" class="layer"></b><small>Final depth MAE</small></div>
+</div>
+<div class="compare"><div><div class="overflow"><table><thead><tr><th>Mean absolute error (cm)</th><th>One layer</th><th>Separate</th><th>Difference</th><th>95% interval</th></tr></thead><tbody id="results"></tbody></table></div>
+<p class="note">Difference is separate minus one layer. Negative values favor separation. The middle row compares the change in depth from the last accumulation day to the end of the dry spell. The intervals resample whole water years and preserve station pairs. Small station subsets can have few independent years.</p>
+<h3>Which sequences improved?</h3>
+<p>Each mark shows absolute error on the last dry day. Teal circles below the diagonal improved when fresh snow stayed separate. Purple crosses above the line got worse. Select a point or use the sequence menu below.</p>
+<div class="inset" id="focus"></div>
+</div><div id="scatter"></div></div>
+</section>
+<section id="events">
+<div class="bar"><h2>Follow a storm and its dry spell</h2><button id="export">Sequence CSV ↓</button></div>
+<div class="controls" id="test">
+<label id="sequence">Sequences matching the filters above<select id="event"></select></label>
+<div class="row"><button id="prev" aria-label="Previous sequence">‹</button><button id="next" aria-label="Next sequence">›</button></div>
+<button id="worse">Largest setback</button><button id="example">Palisades 2025</button>
+</div>
+<div id="phase"></div>
+<div class="legend"><span class="key obs">Observed</span><span class="key bulk">One layer</span><span class="key layer">Separate layers</span><label class="key daily"><input id="raw" type="checkbox" checked>Archived run</label></div>
+<div id="plot"></div>
+<div class="cursor"><output id="date" for="day"></output><input id="day" type="range" aria-label="Day of sequence" min="0"><button id="transition">Last gain</button></div>
+<div id="readout" aria-live="polite"></div>
+<div class="note" id="details"></div>
+<p class="note">The archived experimental run carries its own SWE from 1980. Both depth trials use the observed SWE curve. Shading separates days of accumulation from the dry interval. Point to either chart or use the arrow keys on the date slider.</p>
+</section>
+<section id="days">
+<div class="bar"><h2>Where does depth drift in one day?</h2><label class="choice">Station<select id="dailySite"><option value="all">All four stations</option></select></label></div>
+<p>Here each day starts again at observed depth and SWE. Positive bias means too much depth was added or too little was lost. These samples include days outside the linked sequences.</p>
+<div class="overflow"><table><thead><tr><th>Mean change (cm/day)</th><th>Days</th><th>Observed</th><th>Archived</th><th>One layer</th><th>Separate</th><th>One layer bias</th><th>95% interval</th></tr></thead><tbody id="daily"></tbody></table></div>
+<p class="note">“Cold” requires station maximum ≤ 0 °C. “Within gauge” requires SWE gain no larger than the precipitation reading. Dry means both the gauge and the model received zero precipitation. A dry day starts with one old layer, so the two trials agree.</p>
+<div class="inset"><strong>The March–April signal persists without a measured mass change.</strong> Across 779 dry days with unchanged SWE, the pack lost 4.44 cm/day. At matched mass the model lost 0.85 cm/day. The archive lost 6.45 cm/day under its own mass, density and melt history. That reversal is why we separate mass and settling.</div>
+</section>
+<section id="basis"><h2>How to interpret the experiment</h2>
+<div class="methods"><div>
+<h3>Matched loads</h3><p>Observed SWE gains on wet days with modeled snow enter as fresh snow at 100 kg/m³ using the archived snowfall timing. During dry spells, spread the observed net mass change evenly over the day. The two parcels share that change in proportion to their mass. Both use the same archived bulk ice temperature.</p>
+<h3>What the sensors can resolve</h3><p>Depth changes in 2.54 cm steps and SWE in 2.54 mm steps. A gauge and a snow pillow sample different areas. Rain, wind, sensor edits and melt can change apparent accumulation. A cold day with a matching gauge gives greater confidence but cannot establish snowfall density or ice temperature.</p></div>
+<div><h3>A remaining spring error</h3><p>Across 383 multi-day dry spells entirely in March and April, the one-day depth bias fell from +3.42 cm on the first day to +1.88 cm on the last. Keeping new snow distinct merits a continuous hourly test. These data cannot identify the effect of liquid water independently.</p>
+<h3>Scope</h3><p>Experimental Forest f0766a25 with the viscous law archived at 7fae5eef · CLIGEN b63800b · gridMET ×1.20 precipitation · 1980–2025 runs. The paired depth calculations use measured endpoints and cannot predict SWE or runoff. No parameters were fitted.</p></div></div>
+<p><a href="README.md">Equations, checks and uncertainty</a> · <a href="../load/load.html">Earlier full histories</a> · <a href="../package.md">Blackwood work package</a></p>
+</section>
+</main>
+<script>
+"use strict";
+const sites=@@SITES@@, daily=@@DAYS@@, contrasts=@@CONTRASTS@@, events=@@EVENTS@@;
+const $=id=>document.getElementById(id), fmt=(x,n=2)=>x==null?"—":x.toFixed(n), signed=v=>(v>0?"+":"")+fmt(v);
+const option=(label,value)=>new Option(label,value);
+for(const [id,name] of Object.entries(sites))for(const k of ["site","dailySite"])$(k).add(option(name,id));
+let selection=[],current;
+function stamp(e,i){return new Date(Date.parse(e.start)+(i-1)*86400000).toISOString().slice(0,10)}
+function stat(e){
+ const error=i=>[1,2].map(k=>100*(e.rows[i][k]-e.rows[i][0]));
+ const a=error(e.gains),b=error(e.rows.length-1);
+ return [a,b.map((x,j)=>x-a[j]),b].map(pair=>pair.map(Math.abs));
+}
+function interval(lo,hi){return fmt(lo)+" to "+fmt(hi)}
+function refresh(pick){
+ const s=$("site").value,f=$("filter").value;
+ selection=events.filter(e=>(s==="all"||String(e.site)===s)&&(f==="all"||(f==="both"?e.within&&e.cold:e[f])));
+ const n=selection.length, errors=selection.map(stat);
+ const mean=(i,k)=>errors.reduce((v,row)=>v+row[i][k],0)/n;
+ $("number").textContent=n;
+ $("better").textContent=errors.filter(x=>x[2][1]<x[2][0]).length+" improved at close";
+ $("first").textContent=fmt(mean(2,0))+" cm";
+ $("second").textContent=fmt(mean(2,1))+" cm";
+ $("results").innerHTML=["Last accumulation day","Dry spell change","Last dry day"].map((label,i)=>{
+  const a=mean(i,0),b=mean(i,1);
+  const ci=contrasts.find(x=>x.site===s&&x.group===f&&x.stage===["gain","dry_change","end"][i]);
+  return '<tr><td>'+label+'</td><td class="bulk">'+fmt(a)+'</td><td class="layer">'+fmt(b)+'</td><td>'+signed(b-a)+'</td><td>'+(ci?interval(ci.low,ci.high):"—")+'</td></tr>';
+ }).join("");
+ $("event").replaceChildren(...selection.map((e,i)=>option(e.start+" · "+sites[e.site]+" · "+(e.rows.length-1)+" d",i)));
+ select(Math.max(0,selection.indexOf(pick)));
+}
+function select(i){
+ current=selection[i];$("event").value=i;
+ $("prev").disabled=i===0;$("next").disabled=i===selection.length-1;
+ $("day").max=current.rows.length-1;$("day").value=current.gains;
+ const e=current;
+ $("phase").textContent=e.gains+" accumulation and "+(e.rows.length-e.gains-1)+" dry days · "+
+ (e.cold?"All gains on freezing days":"Cold criterion unmet")+" · "+
+ (e.within?"Gains within gauge precipitation":"At least one gain exceeds gauge precipitation");
+ scatter();draw();
+}
+function scatter(){
+ const pts=selection.map(e=>stat(e)[2]);
+ const cap=Math.ceil(Math.max(...pts.flat())/4)*4;
+ const x=v=>48+v*264/cap, y=v=>283-v*264/cap;
+ let svg='<path d="M48 19 V283 H312" stroke="#667f87" fill="none"/><path d="M48 283 L312 19" stroke="#667f87" stroke-dasharray="4 3"/>';
+ for(let i=0;i<=4;i++){
+  const v=cap*i/4;
+  svg+='<path d="M48 '+y(v)+'H312 M'+x(v)+' 19V283" stroke="#dde6e9"/><text x="40" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text><text x="'+x(v)+'" y="300" text-anchor="middle">'+v+'</text>';
+ }
+ svg+='<text x="180" y="322" text-anchor="middle">One layer · cm</text><text transform="translate(12 151) rotate(-90)" text-anchor="middle">Separate layers · cm</text>';
+ for(const [a,b] of pts){
+  svg+=b<a?'<circle cx="'+x(a)+'" cy="'+y(b)+'" r="2.6" fill="#00745d" opacity=".55"/>':'<path d="M'+x(a)+' '+y(b)+'m-2 -2l4 4m0 -4l-4 4" stroke="#70468f" stroke-width="1.6" opacity=".75"/>';
+ }
+ const [a,b]=stat(current)[2];
+ svg+='<circle cx="'+x(a)+'" cy="'+y(b)+'" r="6.5" stroke="#172f39" stroke-width="2" fill="none"/>';
+ $("scatter").innerHTML='<svg viewBox="0 0 332 330" role="img" aria-label="Final absolute depth errors. Use the sequence menu for individual results.">'+svg+'</svg>';
+ $("focus").textContent=sites[current.site]+" · "+current.start+" · Final error changed from "+fmt(a)+" to "+fmt(b)+" cm.";
+ $("scatter").onclick=ev=>{
+  const box=$("scatter").getBoundingClientRect();
+  const dist=pts.map(([a,b])=>Math.hypot((ev.clientX-box.left)*332/box.width-x(a),(ev.clientY-box.top)*330/box.height-y(b)));
+  select(dist.indexOf(Math.min(...dist)));
+ };
+}
+function dayInfo(){
+ const i=+$("day").value,r=current.rows[i];
+ $("date").textContent=stamp(current,i);
+ $("readout").innerHTML=["Observed","One layer","Separate","Archived"].map((k,j)=>'<span>'+k+'<strong>'+fmt(r[j],3)+' m</strong></span>').join("");
+ $("details").textContent=(i?(i<=current.gains?"Accumulation":"Dry"):"Opening stocks")+" · Observed SWE "+fmt(r[4])+" mm · Archived SWE "+fmt(r[5])+" mm"+
+ (i?" · Gauge "+fmt(r[6])+" mm · SWE change "+signed(r[7])+" mm · Station high "+fmt(r[8],1)+" °C · Archived snow "+fmt(r[9])+" mm SWE · Mean ice "+fmt(r[10],1)+" °C":"");
+ $("markers").setAttribute("transform","translate("+xAt(i)+" 0)");
+}
+let xAt;
+function draw(){
+ const e=current,a=e.rows,n=a.length-1,w=$("plot").clientWidth,left=55,right=w-15,show=$("raw").checked;
+ xAt=i=>left+(right-left)*i/n;
+ const split=xAt(e.gains+.5);
+ let g='<rect x="'+left+'" y="0" width="'+(split-left)+'" height="356" fill="#edf6f4"/>'+
+ '<rect x="'+split+'" y="0" width="'+(right-split)+'" height="356" fill="#f7f5ef"/>';
+ function text(x,y,s,anchor="middle",cls=""){
+  g+='<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" class="'+cls+'">'+s+'</text>';
+ }
+ function line(x,y,x2,y2,css){g+='<line x1="'+x+'" y1="'+y+'" x2="'+x2+'" y2="'+y2+'" class="'+css+'"/>'}
+ text((left+split)/2,14,split-left>85?"Accumulation":"+");
+ text((right+split)/2,14,right-split>30?"Dry":"–");
+ const colors=["#26343c","#00745d","#70468f","#ab4606","#26343c","#ab4606"];
+ const dash=["","", "7 4","3 4","","3 4"];
+ function plot(keys,top,bottom,unit,precision){
+  const vals=a.flatMap(row=>keys.map(k=>row[k]));
+  const min=Math.min(...vals),max=Math.max(...vals);
+  const span=Math.max(max-min,Math.pow(10,-precision)*4);
+  const lo=Math.max(0,min-.08*span),hi=Math.max(max+.08*span,lo+span);
+  const y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
+  text(0,top-12,unit,"start","axis");
+  for(let i=0;i<=4;i++){
+   const v=lo+(hi-lo)*i/4;
+   line(left,y(v),right,y(v),"grid");text(left-7,y(v)+4,fmt(v,precision),"end");
+  }
+  for(const k of keys){
+   const pts=a.map((row,i)=>xAt(i)+","+y(row[k])).join(" ");
+   g+='<polyline points="'+pts+'" fill="none" stroke="'+colors[k]+'" stroke-width="2.3" stroke-dasharray="'+dash[k]+'"/>';
+   if(k===0||k===4)a.forEach((r,i)=>{g+='<circle cx="'+xAt(i)+'" cy="'+y(r[k])+'" r="3.1" fill="'+colors[k]+'"/>'});
+  }
+ }
+ plot(show?[3,1,2,0]:[1,2,0],40,208,"Depth · m",2);
+ plot(show?[5,4]:[4],253,347,"SWE · mm",0);
+ const steps=Math.min(n,Math.max(1,Math.floor((right-left)/70)));
+ for(let i=0;i<=steps;i++){const j=Math.round(i*n/steps);text(xAt(j),373,stamp(e,j).slice(5),i===steps?"end":i===0?"start":"middle")}
+ g+='<g id="markers">';line(0,20,0,354,"marker");g+='</g>';
+ $("plot").innerHTML='<svg role="img" aria-label="Daily depth and SWE from opening through last dry day. Read individual dates with the slider." viewBox="0 0 '+w+' 382">'+g+'</svg>';
+ dayInfo();
+}
+function move(ev){
+ const p=$("plot").getBoundingClientRect();
+ $("day").value=Math.round((ev.clientX-p.left-xAt(0))/(xAt(1)-xAt(0)));
+ dayInfo();
+}
+$("plot").onpointermove=move;$("plot").onpointerdown=move;
+$("day").oninput=dayInfo;
+$("transition").onclick=()=>{$("day").value=current.gains;dayInfo()};
+$("raw").onchange=draw;
+$("event").onchange=()=>select(+$("event").value);
+$("next").onclick=()=>select(+$("event").value+1);
+$("prev").onclick=()=>select(+$("event").value-1);
+$("site").onchange=$("filter").onchange=()=>refresh(current);
+$("worse").onclick=()=>{
+ const delta=selection.map(e=>{let p=stat(e)[2];return p[1]-p[0]});
+ select(delta.indexOf(Math.max(...delta)));
+};
+function example(){
+ $("site").value=$("filter").value="all";
+ refresh(events.find(e=>e.site===784&&e.start==="2025-03-30"));
+}
+$("example").onclick=example;
+$("export").onclick=()=>{
+ const e=current;
+ const body=["site,date,stage,obs_depth_m,one_m,split_m,archive_depth_m,obs_swe_mm,archive_swe_mm,gauge_mm,obs_change_mm,station_high_c,archive_snow_mm,archive_mean_ice_c",
+ ...e.rows.map((r,i)=>[e.site,stamp(e,i),i===0?"open":i<=e.gains?"gain":"dry",...r].join(","))].join("\n");
+ const link=document.createElement("a");link.href=URL.createObjectURL(new Blob([body],{type:"text/csv"}));
+ link.download=e.site+"-"+e.start+".csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+function dayTable(){
+ const labels={gain:"Accumulation",cold:"Cold",cold_gauge:"Cold and within gauge",dry:"Dry",spring:"March–April dry",spring_flat:"Same SWE in spring",spring_flat_no_melt:"Also no modeled melt"};
+ $("daily").innerHTML=daily.filter(x=>x.site===$("dailySite").value&&labels[x.group]).map(x=>'<tr><td>'+labels[x.group]+'</td><td>'+x.days+'</td>'+
+ [x.change,x.raw,x.one,x.split,x.err].map(y=>'<td>'+signed(y)+'</td>').join("")+'<td>'+interval(x.err_low,x.err_high)+'</td></tr>').join("");
+}
+$("dailySite").onchange=dayTable;
+window.addEventListener("resize",draw);
+example();dayTable();
+</script></body></html>

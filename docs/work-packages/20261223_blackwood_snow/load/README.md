@@ -198,6 +198,10 @@ exhaustion and storage bounds remain in place.
 
 ## Decision and next evidence
 
+The [subsequent matched-load study](../mixing/README.md) separates
+accumulation from dry intervals. [Explore the 673 linked sequences](../mixing/mixing.html)
+at measured SWE. The earlier full-history results below remain unchanged.
+
 Keep the continuous law as a research candidate. Retain fixed 500 as
 an empirical reference. The 0 °C comparison suggests that changing
 temperature sensitivity alone has little leverage over the spring
