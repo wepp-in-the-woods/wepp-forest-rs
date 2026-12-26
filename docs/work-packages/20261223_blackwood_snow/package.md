@@ -2,14 +2,22 @@
 
 **December 25, 2026 · S13 complete · S14 station and watershed comparisons ready for operator review.**
 
+[**Fresh snow and spring settling · Interactive storm sequences**](mixing/mixing.html) · [Matched loads and uncertainty](mixing/README.md)
+
+**Carry fresh snow separately in the next station test.** Across 673
+accumulation and dry sequences, separate settling reduced final depth
+MAE from 14.68 to 10.15 cm at measured SWE. The advantage narrowed to
+0.86 cm in 85 cold sequences with every SWE gain within gauge precipitation.
+Review the proposed continuous hourly test before changing physics.
+
 [**Snow load · Interactive comparison and hourly calculator**](load/load.html) · [Findings and analytical solution](load/README.md)
 
 **Separate errors in snow mass and density before changing physics again.**
 A continuous load- and temperature-dependent settling law reduced daily
 depth MAE from 0.382 to 0.241 m for H–P with immediate drainage. SWE
 stayed identical. The archived fixed 500 kg/m³ experiment gave 0.188 m.
-At Palisades, too little water concealed low density. Review new-snow
-mixing and uninterrupted settlement separately at matched mass and load.
+At Palisades, too little water concealed low density. The [matched station analysis](mixing/README.md)
+separates accumulation from uninterrupted settling.
 Keep the melt calculation, S12 settings and production defaults fixed.
 No basin run, adoption or refitting is proposed at this stage.
 
@@ -106,6 +114,11 @@ a further experiment. Precipitation adjustment and qualification remain
 on hold.
 
 ## Interactive reports
+
+[**S14 · Fresh snow and uninterrupted settling**](mixing/mixing.html) · [Findings and reproduction](mixing/README.md)
+
+Compare one layer and two at the same water mass. Filter by station,
+temperature and gauge agreement, inspect a storm and export its daily values.
 
 [**S14 · Load-dependent snow compaction**](load/load.html) · [Full results and reproduction](load/README.md)
 
@@ -424,6 +437,13 @@ forcing and site uncertainty, redirect work to the soil and outlet comparison.
 If station choice reverses the finding, seek in-basin evidence before fitting.
 
 ## S14 Fixed-input attribution
+
+**Matched snow depth study completed from archives.** The
+[storm and dry spell comparison](mixing/README.md) uses all four sites
+and verifies 32 archived histories. Retaining a fresh surface improved
+486 of 673 final depths. Spring settling remained too slow on dry days
+with unchanged SWE. The two-layer test uses observed SWE endpoints.
+A continuous station replay with modeled mass remains subject to review.
 
 **Load-dependent compaction experiment completed in scratch.**
 The [192 paired histories](load/README.md) compare the previous
