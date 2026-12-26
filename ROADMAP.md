@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · N4 follow-up | Isolate the [first frost water gains](docs/work-packages/20261226_hourly_snowpack/n4/README.md#water-balance-failures-and-verification) at Niwot, CSS Lab and Snowbird. | Preserve the [station results](docs/work-packages/20261226_hourly_snowpack/n4/stations.html). Verify conservation before repeating the failed distributed comparisons. |
+| Hold · N4 review | Review the [confirmed native FRWATC defect and Niwot reproducer](docs/work-packages/20261226_hourly_snowpack/frost/README.md). | Obtain operator direction before repair. Verify layer conservation in Forest and Rust before repeating the failed N4 histories. |
 | Next · N5 | Replay [multiple gauged watersheds](docs/work-packages/20261226_hourly_snowpack/qualification.md#watershed-panel) with the same fixed-albedo pack. | Review transfer, storm response, seasonal discharge, balances, sediment and cost together before deciding on further physics. |
 | On hold · S14–S16 | Return to [connected attribution](docs/work-packages/20261223_blackwood_snow/package.md#s14-fixed-input-attribution), precipitation adjustment and final qualification. | Operator reviews the generalization study and selects the next investigation. |
 

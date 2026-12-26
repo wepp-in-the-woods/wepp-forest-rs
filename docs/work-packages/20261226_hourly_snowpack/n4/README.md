@@ -210,7 +210,14 @@ native Fortran defect. No tolerances were relaxed.
   values in stock-days. Depth is m, snow and liquid fluxes are mm,
   and frozen water is mm. The two modes also differ in soil routing.
 
-## Next investigation
+## Follow-up
+
+The [layer investigation and native reproducer](../frost/README.md)
+confirmed a shared Forest and Rust frost-transfer defect. The original
+scores and first failures above remain unchanged. Stop for operator
+review before repair.
+
+## Original next steps
 
 1. Isolate the first frost gain with layer-by-layer liquid, ice and
    reserve balances, starting with Niwot. Keep the first results.
