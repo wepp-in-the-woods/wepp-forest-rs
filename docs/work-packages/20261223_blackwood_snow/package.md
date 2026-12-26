@@ -1,16 +1,25 @@
 # S13–S16 · Blackwood snow and seasonal discharge
 
-**December 25, 2026 · S13 complete · S14 station and watershed comparisons ready for operator review.**
+**December 26, 2026 · S13 complete · S14 station and watershed comparisons ready for operator review.**
+
+[**Continuous single-layer temperature · Winters and hourly storms**](enthalpy/enthalpy.html) · [Evidence, equations and replay](enthalpy/README.md)
+
+**Keep the archived one-layer control. Hold the new melt calculation.**
+Through 43 scored winters the temperature trial improved dry-spell loss
+MAE from 14.23 to 11.12 mm and increased daily SWE MAE from 99.37 to
+113.70 mm with H–P. It delayed 114.42 mm of January–April delivery to
+soil on average. Extra pore storage increased refreezing and the spring
+excess. Review how much of the pack participates in hourly heat exchange
+before testing any change in scratch. Keep S12 and production fixed.
 
 [**Hourly melt and release · Interactive dry spells**](melt/melt.html) · [Findings, equations and reproduction](melt/README.md)
 
-**Retain a single layer.** In 61,608 dry hours the archived H–P control
+**Earlier dry-spell trial.** In 61,608 dry hours the archived H–P control
 drained 63% of its melt while its tracked bulk ice was below freezing.
 Requiring the layer to warm to freezing before releasing melt reduced
 mean absolute error in SWE loss from 14.23 to 11.11 mm per spell. The
 trial still lost too much water in January and too little in May.
-Review a continuous station test including snowfall and rain before
-changing any production physics. Keep S12 and precipitation ×1.20 fixed.
+The [continuous test](enthalpy/README.md) carries that calculation through snowfall and rain.
 
 [**Continuous surface layers · Storms and full winters**](surface/surface.html) · [Findings and hourly balances](surface/README.md)
 
@@ -132,6 +141,12 @@ a further experiment. Precipitation adjustment and qualification remain
 on hold.
 
 ## Interactive reports
+
+[**S14 · Continuous single-layer temperature**](enthalpy/enthalpy.html) · [Results and reproduction](enthalpy/README.md)
+
+Inspect 172 station winters, four hourly storms and a long dry interval.
+Compare SWE, depth, melt, refreezing, rain, snowfall and release. Select
+a station winter to see where the temperature calculation helps or hurts.
 
 [**S14 · Single-layer melt and release**](melt/melt.html) · [Methods and checks](melt/README.md)
 
@@ -466,15 +481,22 @@ If station choice reverses the finding, seek in-basin evidence before fitting.
 
 ## S14 Fixed-input attribution
 
+**Continuous hourly temperature experiment complete in scratch.**
+The [paired replays](enthalpy/README.md) show that warming the whole
+pack suppresses dry losses at all four stations. Daily SWE improved
+at Palisades and Tahoe City Cross and worsened at Ward and Rubicon.
+Peak timing improved while peak magnitude, depth and disappearance
+errors increased. The change also affected winter activation on some
+dates with identical source climate. Hold adoption, calibration and
+basin runs pending review.
+
 **Hourly dry-weather attribution complete.** The [single-layer trial](melt/README.md)
 starts each dry spell with archived mass and temperature. Opening ice
 never limited the primary comparison. Removing the daily cutoff alone
 increased loss. A temperature-dependent calculation improved loss at all
 four stations, with a residual mean excess of 6.01 mm per spell. SNOTEL
 measures storage and cannot identify the hour water left the snowpack.
-A continuous test must close the water and heat budgets through wet hours,
-retain the current phase and drainage controls and check late melt.
-Hold adoption, calibration and basin runs pending review.
+The [follow-up](enthalpy/README.md) checks water and heat budgets through wet hours and scores late melt.
 
 **Continuous surface experiment completed in scratch.** The
 [96 full histories](surface/README.md) show a small benefit to depth

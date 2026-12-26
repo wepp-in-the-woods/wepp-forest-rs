@@ -257,6 +257,10 @@ a live response because the archive can be revised.
 
 ## Recommendation for review
 
+**Follow-up on 26 December.** The [full-history experiment](../enthalpy/README.md)
+confirms the dry-spell improvement and identifies excess spring storage.
+[Explore individual winters and storms](../enthalpy/enthalpy.html).
+
 Continue with one layer in a **continuous station experiment**. Start
 from the same full histories. Carry the temperature calculation through
 snowfall, rain and dry spells without reinitializing it at storm end.
