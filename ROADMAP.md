@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · N4 | Stage and score the [nine SNOTEL stations](docs/work-packages/20261226_hourly_snowpack/qualification.md#evaluation-freeze) with [Forest 3fe2067c](docs/work-packages/20261226_hourly_snowpack/n3/README.md). | Publish paired results for every site and winter, observation coverage, forcing checks and failures. |
+| Now · N4 follow-up | Isolate the [first frost water gains](docs/work-packages/20261226_hourly_snowpack/n4/README.md#water-balance-failures-and-verification) at Niwot, CSS Lab and Snowbird. | Preserve the [station results](docs/work-packages/20261226_hourly_snowpack/n4/stations.html). Verify conservation before repeating the failed distributed comparisons. |
 | Next · N5 | Replay [multiple gauged watersheds](docs/work-packages/20261226_hourly_snowpack/qualification.md#watershed-panel) with the same fixed-albedo pack. | Review transfer, storm response, seasonal discharge, balances, sediment and cost together before deciding on further physics. |
 | On hold · S14–S16 | Return to [connected attribution](docs/work-packages/20261223_blackwood_snow/package.md#s14-fixed-input-attribution), precipitation adjustment and final qualification. | Operator reviews the generalization study and selects the next investigation. |
 

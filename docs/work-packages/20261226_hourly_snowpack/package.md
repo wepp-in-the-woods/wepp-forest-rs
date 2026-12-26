@@ -1,9 +1,9 @@
 # Hourly single-layer snowpack
 
-**26 December 2026 · N3 integrated and verified · N4 station evaluation next**
+**26 December 2026 · N4 station results · Distributed frost failures under review**
 Branch `feature/distributed-hillslope-hydrology` · Baseline Forest `07c65f88`
 
-[N3 integration evidence](n3/README.md) · [Radiation and albedo report](reflectivity/radiation.html) · [N2 evidence](n2/README.md) · [Reflectivity experiment](reflectivity/README.md) · [N1 verification](n1/README.md) · [Calibration controls](controls.md) · [Station and watershed qualification](qualification.md) · [Blackwood S13–S16](../20261223_blackwood_snow/package.md)
+[Nine-station report](n4/stations.html) · [N4 results and reproduction](n4/README.md) · [N3 integration evidence](n3/README.md) · [Radiation and albedo report](reflectivity/radiation.html) · [N2 evidence](n2/README.md) · [Reflectivity experiment](reflectivity/README.md) · [N1 verification](n1/README.md) · [Calibration controls](controls.md) · [Station and watershed qualification](qualification.md) · [Blackwood S13–S16](../20261223_blackwood_snow/package.md)
 
 Build one opt-in snowpack that can be tested across climates with the
 same parameters. Keep the existing Forest snowpack and precipitation
@@ -37,10 +37,16 @@ Blackwood hillslope 14 and two connected controls. Changing the
 pack at fixed RST reduced peak SWE on this hillslope. Adding H–P
 reversed the direction. This is a sensitivity check only.
 
-**Next, N4.** Use the [frozen evaluation plan](qualification.md#evaluation-freeze)
-to stage the nine stations. Verify inputs, flags, calendar joins and
-the first complete history before expanding. Retain the candidate for
-N5. No tuning or additional snow processes before both panels.
+[N4](n4/README.md) ran the frozen nine-station comparison. Tahoe
+peak-date MAE fell from 21.6 to 10.0 days with both changes. Daily
+SWE MAE barely changed there and rose at every expansion station in
+standard mode. Both complete distributed expansion comparisons also
+worsened. Of 112 histories, 12 distributed runs stopped on a water
+gain during frost exchange at CSS Lab, Niwot or Snowbird.
+
+**Next** — Isolate the [frost gains](n4/failures.csv) before repeating
+those comparisons. Retain the frozen controls for N5. Hold tuning,
+albedo aging and additional processes until both panels are reviewed.
 
 ## Decision and evidence
 
@@ -69,7 +75,7 @@ vapor exchange and further settling processes.
 | N1 · [Verified](n1/README.md) | Port the analytic column with an explicit hourly forcing interface. Keep it independent of run-file parsing, observation files and hydrologic routing. | Verify the [one-hour examples](controls.md#one-hour-checks), conservation and continuous Col de Porte histories with supplied fluxes. |
 | N2 · [Verified in isolation](n2/README.md) | Specify and verify one deterministic estimate of incoming longwave from available climate. Supply shortwave at the snow surface, then apply fixed albedo once. | Compare estimated and measured radiation before changing any settings. Run the same column with observation inputs removed. Record the residuals by weather, season and station. |
 | N3 · [Verified](n3/README.md) | Wire the candidate into both roles and precisions with the [run-file contract](controls.md#run-file-contract). | Pass compatibility, clock, balance and full-deck checks. Freeze code revision, forcing, controls, evaluation samples and metrics before seeing transfer scores. |
-| N4 · Next | Run the [expanded SNOTEL comparison](qualification.md#station-panel) without local tuning. | Report every site and winter, forcing differences, failures and uncertainty. Carry the same candidate into N5. |
+| N4 · First results | [Nine-station comparison](n4/README.md) and [interactive histories](n4/stations.html). | Preserve 100 accepted runs and 12 failed comparisons. Resolve the distributed frost balance separately. |
 | N5 · Generalization | Run [multiple connected watersheds](qualification.md#watershed-panel) and publish the paired station and basin report. | Review the pattern across climates, physical balances and costs. Decide separately on qualification, calibration or a specific remaining hypothesis. |
 
 N1–N3 are implementation and verification. N4–N5 are manual scientific
