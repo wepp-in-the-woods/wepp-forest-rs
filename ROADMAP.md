@@ -8,8 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Hold · N4 review | Review the [confirmed native FRWATC defect and Niwot reproducer](docs/work-packages/20261226_hourly_snowpack/frost/README.md). | Obtain operator direction before repair. Verify layer conservation in Forest and Rust before repeating the failed N4 histories. |
-| Next · N5 | Replay [multiple gauged watersheds](docs/work-packages/20261226_hourly_snowpack/qualification.md#watershed-panel) with the same fixed-albedo pack. | Review transfer, storm response, seasonal discharge, balances, sediment and cost together before deciding on further physics. |
+| Next · N5 | Freeze the [gauged watershed inputs and masks](docs/work-packages/20261226_hourly_snowpack/qualification.md#watershed-panel) with the [repaired Rust frost exchange](docs/work-packages/20261226_hourly_snowpack/frost/repair.md). | Preserve the candidate and local controls. Record hashes, eligible dates and exclusions before scoring. |
+| N5 evaluation | Replay [multiple gauged watersheds](docs/work-packages/20261226_hourly_snowpack/qualification.md#watershed-panel) with the same fixed-albedo pack. | Review transfer, storm response, seasonal discharge, balances, sediment and cost together before deciding on further physics. |
 | On hold · S14–S16 | Return to [connected attribution](docs/work-packages/20261223_blackwood_snow/package.md#s14-fixed-input-attribution), precipitation adjustment and final qualification. | Operator reviews the generalization study and selects the next investigation. |
 
 **Stop here** — Preserve production defaults, legacy albedo 0.50 and Blackwood S12 precipitation ×1.20. Hold further fitting, added physical processes and adoption for review.

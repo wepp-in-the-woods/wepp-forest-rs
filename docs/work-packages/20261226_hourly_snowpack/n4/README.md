@@ -214,8 +214,8 @@ native Fortran defect. No tolerances were relaxed.
 
 The [layer investigation and native reproducer](../frost/README.md)
 confirmed a shared Forest and Rust frost-transfer defect. The original
-scores and first failures above remain unchanged. Stop for operator
-review before repair.
+scores and first failures above remain unchanged. [Rust repair and
+updated results](../frost/repair.md) cover all 112 complete histories.
 
 ## Original next steps
 

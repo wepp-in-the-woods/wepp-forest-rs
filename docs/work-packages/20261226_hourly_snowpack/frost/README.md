@@ -73,12 +73,9 @@ during a zero-flux transfer. Control changes were −0.000000405 mm
 and +0.000005183 mm respectively. The carry in `lackw` can survive
 the last cell and disappear when the routine returns.
 
-**Stopped for operator review** under the [native defect rule](../../../../AGENTS.md#comparing-the-models).
-No production code or audit bounds changed. The first N4 results
-stand. A separate repair would need to demonstrate that each feasible
-layer withdrawal is fully funded above its own dry point, with no
-unaccounted change in ice or reserve. Verify both implementations
-before repeating distributed histories or advancing to N5.
+**Follow-up** · [Rust repair and repeated comparison](repair.md)
+at `69ba651b` restored all 12 distributed histories. The results above
+describe the parent. Native Forest remains open in the [defect ledger](https://github.com/wepp-in-the-woods/wepp-forest/blob/1f0a4db110e88b3fada7465a6f819d2b1eb31328/docs/wepp-forest-defect-ledger-2026-12-13.md#frost-withdrawal-at-the-dry-limit).
 
 ## Reproduce
 
