@@ -253,6 +253,10 @@ The summaries use original precision. Pass a local Pages report URL to
 
 ## Next experiment for review
 
+The [openWEPP architecture review](architecture.md) proposes testing
+a single retained-liquid store first. Use identical geometry with zero
+storage to isolate the effect of capacity. Evaluate refreezing separately.
+
 Compare a physically bounded liquid store with the inherited density
 rule on these same storms and dry spells. Separate ice, liquid, drainage
 and refreezing with mass and signed heat accounting. Check March retention,

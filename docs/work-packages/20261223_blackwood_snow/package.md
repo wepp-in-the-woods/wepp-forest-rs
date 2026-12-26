@@ -10,7 +10,7 @@ temperatures RST released 9.13 and H–P 3.36 mm/day. Matching the opening
 SWE, age and density gave both rules 9.10 mm/day. On wet days the phase
 response remained different at the same opening state. Immediate drainage
 overpredicted March loss and underpredicted May loss. Review the
-[proposed storage experiment](retention/README.md#next-experiment-for-review)
+[single-layer storage design and openWEPP review](retention/architecture.md)
 before changing physics or precipitation.
 
 [**Interactive snowpack comparison at four stations**](air/stations.html) · [Methods and findings](air/README.md) · [Paired changes](air/changes.csv)
