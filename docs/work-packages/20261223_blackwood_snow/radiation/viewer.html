@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="wepp-study" content="Experiment run 26 December 2026 · Forest snow column b1ca340a, thermal trial 8081b598 · Col de Porte, 1993–2011 · Fixed histories">
+    <title>Col de Porte · Snow and the nighttime heat balance</title>
+    <style>
+@@THEME@@
+@@CSS@@
+      .lead {
+        max-width: 960px;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+      .cards article {
+        border-top: 3px solid var(--pine);
+        border-radius: 7px;
+        background: white;
+        padding: 14px;
+      }
+      .cards article:first-child {
+        border-color: var(--amber);
+      }
+      .cards article:last-child {
+        border-color: #435580;
+      }
+      .cards strong {
+        display: block;
+        font-size: 23px;
+      }
+      .controls {
+        margin: 14px 0;
+        gap: 10px;
+      }
+      .controls label {
+        min-width: 0;
+      }
+      #compare {
+        background: #eef5f4;
+        padding: 12px 14px;
+        margin-top: 10px;
+      }
+      .bar {
+        gap: 8px;
+      }
+      input {
+        accent-color: var(--pine);
+      }
+      button {
+        font-size: 13px;
+      }
+      #date {
+        font-weight: bold;
+      }
+      #plot svg,
+      #annual svg {
+        display: block;
+        width: 100%;
+      }
+      #annual svg {
+        touch-action: pan-y;
+      }
+      svg text {
+        font-size: 12px;
+      }
+      svg .title {
+        font-weight: bold;
+        fill: #203b47;
+      }
+      svg .mark {
+        stroke: #2d424d;
+        stroke-dasharray: 2 3;
+      }
+      .key.emp {
+        color: var(--amber);
+      }
+      .key.emp:before {
+        border-top-style: dashed;
+      }
+      .key.lw {
+        color: #365496;
+      }
+      .key.lw:before {
+        border-top-style: dotted;
+      }
+      .key.total {
+        color: var(--pine);
+      }
+      #readout {
+        grid-template-columns: repeat(4, 1fr);
+      }
+      #readout strong {
+        font-size: 16px;
+      }
+      #count {
+        font-weight: 650;
+        color: var(--pine);
+      }
+      #warning {
+        color: #804315;
+        font-weight: 600;
+      }
+      #actions {
+        margin-bottom: 10px;
+      }
+      h3 {
+        margin-top: 18px;
+      }
+      .overflow {
+        padding-bottom: 6px;
+      }
+      @media (max-width: 700px) {
+        .cards {
+          grid-template-columns: 1fr;
+          gap: 6px;
+        }
+        .cards article {
+          padding: 7px 10px;
+        }
+        .cards strong {
+          font-size: 18px;
+          margin-left: 8px;
+          display: inline;
+        }
+        .cards small {
+          display: block;
+        }
+        .controls label {
+          flex-basis: 100%;
+        }
+        #readout {
+          grid-template-columns: 1fr 1fr;
+        }
+        #date {
+          font-size: 12px;
+        }
+        svg text {
+          font-size: 10px;
+        }
+        .toggle button {
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="mast">
+      <nav class="wrap">
+        <a href="../package.md" class="brand">WEPP–FOREST</a><span class="current">Blackwood Creek</span
+        ><a href="#weather">Weather</a><a href="#pits">Survey intervals</a><a href="#storms">Rain</a
+        ><a href="README.md">Methods</a>
+      </nav>
+    </div>
+    <main class="wrap">
+      <div class="kicker">
+        26 December 2026 &nbsp; / &nbsp; S14 &nbsp; / &nbsp; Col de Porte, French Alps
+      </div>
+      <h1>Snow loses too little heat after dark</h1>
+      <p class="lead">
+        All 18 winters show the same dry-night pattern. The Forest calculation lets less energy escape
+        through longwave radiation than the station data imply. No sunlight reaches the snow in these hours,
+        so changing snow reflectivity cannot fix this part of the problem. During rain the average error
+        nearly disappears.
+      </p>
+      <div class="cards">
+        <article>
+          Dry nights<strong>+35.8 W/m²</strong><small>Too much heat retained · 18,207 hours</small>
+        </article>
+        <article>
+          Dry daylight<strong>+41.3 W/m²</strong><small>Longwave alone · 13,152 hours</small>
+        </article>
+        <article>Rain<strong>−0.5 W/m²</strong><small>Longwave alone · 4,007 hours</small></article>
+      </div>
+      <p class="note">
+        Model minus station estimate at a common 0 °C snow surface · Positive means more energy into snow ·
+        Hourly station weather, 1993–94 to 2010–11 · Diagnostic calculations on the
+        <a href="../col_de_porte/replay.html">archived single-layer histories</a>.
+      </p>
+      <section id="weather">
+        <div class="bar">
+          <h2>How does the error change with weather?</h2>
+          <label class="choice"
+            >Hours<select id="sample">
+              <option value="night">Dry night</option>
+              <option value="day">Dry daylight</option>
+              <option value="dim">Dry low light</option>
+              <option value="rain">Rain</option>
+              <option value="dry">All dry hours</option>
+              <option value="cold">Dry · cold probes</option>
+              <option value="dry_cold_release">Dry · cold probes with modeled release</option>
+              <option value="ripe">Dry · probes near freezing</option>
+              <option value="winter">Dec–Feb</option>
+              <option value="spring">Mar–May</option>
+              <option value="snow">All observed snow</option>
+            </select></label
+          >
+        </div>
+        <div id="compare" aria-live="polite"></div>
+        <div id="annual"></div>
+        <p class="note">
+          Mean longwave difference by winter ending year. The scale stays fixed across samples. A blank
+          winter has no qualifying hours. Dry requires 24 precipitation-free hours through the current hour.
+          Night has zero shortwave, daylight exceeds 20 W/m² and low light is in between.
+        </p>
+        <div class="overflow" id="components"></div>
+        <p id="skin"></p>
+        <p class="note">
+          All terms in W/m². The solar comparison includes only known absorption, including zero at night.
+          The longwave benchmark uses downward radiation minus emission at 0 °C. The skin check instead uses
+          the reported surface temperature on both sides. Buried probe groups follow the
+          <a href="../outflow/README.md">two-site study</a>. Modeled release uses the primary run at ≥0.4
+          mm/h with both collectors present.
+        </p>
+      </section>
+      <section id="pits">
+        <div class="bar">
+          <h2>Could that much energy explain the missing snow?</h2>
+          <button id="export">Download hourly CSV</button>
+        </div>
+        <p>
+          Track the difference between successive snow pits. The calculation follows the temperature and ice
+          present in the archived run. A millimeter of melt equivalent is the energy needed to melt one
+          millimeter of water equivalent at freezing. How much actually melts also depends on cooling,
+          refreezing and the other heat terms.
+        </p>
+        <div class="controls">
+          <label
+            >Whole-pack history<select id="historyChoice">
+              <option value="hourly">Fixed albedo 0.50</option>
+              <option value="reflection">Observed albedo where available</option>
+            </select></label
+          >
+          <label>Winter<select id="year"></select></label>
+          <label>Survey dates · noon to noon<select id="pair"></select></label>
+          <label
+            >Radiation uncertainty<select id="stress">
+              <option value="base">Albedo gaps and emissivity</option>
+              <option value="wide">Also stress radiometers ±10%</option>
+            </select></label
+          >
+        </div>
+        <div class="bar" id="actions">
+          <div class="toggle">
+            <button id="snowfall">Jan ’06</button
+            ><button id="spring">Mar ’06</button><button id="storm">Dec ’05</button>
+          </div>
+          <div class="toggle"><button id="prev">Previous</button><button id="next">Next</button></div>
+        </div>
+        <p id="focus" aria-live="polite"></p>
+        <div class="overflow" id="stocks"></div>
+        <p id="warning"></p>
+        <div class="legend">
+          <span class="key obs">Station estimate</span><span class="key emp">Forest</span
+          ><span class="key lw">Cumulative longwave difference</span
+          ><span class="key total">Total radiation range</span>
+        </div>
+        <div id="plot"></div>
+        <div class="cursor">
+          <output id="date" for="cursor"></output
+          ><input id="cursor" type="range" min="0" aria-label="Hour ending on station clock" />
+        </div>
+        <div id="readout" aria-live="polite"></div>
+        <p class="note">
+          Hover, tap or use arrow keys on the slider. The first two panels show potential radiation over the
+          selected period at 0 °C, even if the simulation runs out of snow. The bottom panel integrates only
+          while the calculation has ice, including partial hours and its changing temperature. Missing
+          daylight albedo leaves gaps in the measured solar curve. The shaded range allows all possible
+          reflectivities in those hours and emissivity from 0.985 to 1.
+        </p>
+        <p id="count"></p>
+        <p class="note">
+          The count compares energy and loss over intervals with continuous observed and simulated snow. A
+          sufficient amount of energy does not establish how much snow a different model would retain. The
+          ±10% test moves each reference flux in the direction that widens the range, holding the model
+          fixed. It is a sensitivity test with no assigned probability.
+        </p>
+      </section>
+      <section id="storms">
+        <h2>Does a similar starting pack resolve the timing error?</h2>
+        <p>
+          Of 308 rain events, 163 have a positive daily snow water equivalent (SWE) reading on the preceding
+          date. Just two primary runs and seven runs with measured albedo match that reading within 10%. The
+          table shows every match. The readings are daily means and can differ from the stock immediately
+          before rain.
+        </p>
+        <div class="overflow" id="matches"></div>
+        <p class="note">
+          Peak rate in mm/h and flow-weighted time in hours from first rain through 24 hours after last
+          rain. The reference is the 5 m² collector. Both collectors are included in the
+          <a href="storms.csv">storm data</a>. The sample is too small to choose a drainage time.
+        </p>
+      </section>
+      <section>
+        <h2>What this changes for Blackwood</h2>
+        <p>
+          Preserve one layer and test the radiation supply before changing liquid release. A controlled
+          replay could replace longwave alone, then absorbed sunlight alone, then both. Let the snow
+          temperature respond and check the next day’s melt, winter SWE and storm timing. A single constant
+          adjustment would risk overcooling rain events.
+        </p>
+        <p class="note">
+          26 December 2026 · Forest b1ca340a · Whole-pack trial 8081b598 · Distributed precision · Open
+          level plot, station rain and snow, no precipitation multiplier. No Blackwood rerun, tuning or
+          production change.
+        </p>
+        <p class="note">
+          Observations adapted from
+          <a href="https://doi.pangaea.de/10.1594/PANGAEA.774249">Morin et al. (2012), PANGAEA</a>,
+          <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.
+          <a href="https://essd.copernicus.org/articles/4/13/2012/">Instrument methods</a> ·
+          <a href="README.md">Equations, evidence and limitations</a> ·
+          <a href="../package.md">Blackwood package</a>
+        </p>
+      </section>
+    </main>
+    <script>
+      const db = @@DATA@@;
+
+      const $ = (id) => document.getElementById(id),
+        fmt = (n, k = 1) => (n == null ? "—" : n.toFixed(k)),
+        number = (n) => n.toLocaleString("en-US"),
+        signed = (n) => (n > 0 ? "+" : "") + fmt(n),
+        range = (a, b) => fmt(a) + " to " + fmt(b);
+      const obs = "#25333b",
+        emp = "#a4470e",
+        blue = "#365496",
+        teal = "#006755",
+        left = 45;
+      const historyId = () => $("historyChoice").value,
+        wide = () => $("stress").value === "wide";
+      function table(id, headers, body) {
+        $(id).innerHTML =
+          "<table><thead><tr>" +
+          headers.map((h) => '<th scope="col">' + h + "</th>").join("") +
+          "</tr></thead><tbody>" +
+          body
+            .map(
+              (items) =>
+                "<tr>" +
+                items
+                  .map((d, i) => (i ? "<td>" + d + "</td>" : '<th scope="row">' + d + "</th>"))
+                  .join("") +
+                "</tr>",
+            )
+            .join("") +
+          "</tbody></table>";
+      }
+      function weather() {
+        const sample = $("sample").value;
+        const selected = (r) => r.sample === sample && r.case === "hourly";
+        const a = db.flux.find(selected),
+          b = db.flux.find((r) => r.sample === sample && r.case === "reflection");
+        const u = db.uncertainty.find(selected),
+          s = db.skin.find((r) => r.sample === sample && r.method === "strict");
+        $("compare").innerHTML =
+          `<strong>${signed(a.lw_bias)} W/m² longwave difference</strong> over ${number(a.hours)} hours. Positive in ${u.positive} of ${u.winters} winters. The 95% interval from resampling winters is ${range(u.lower, u.upper)} W/m².`;
+        table(
+          "components",
+          ["Mean flux at 0 °C", "Hours", "Forest", "Station", "Difference"],
+          [
+            ["Longwave", number(a.hours), fmt(a.lw_model), fmt(a.lw_ref), signed(a.lw_bias)],
+            [
+              "Solar · fixed albedo",
+              number(a.sw_known),
+              fmt(a.known_solar),
+              fmt(a.known_absorbed),
+              signed(a.known_sw_bias),
+            ],
+            [
+              "Solar · measured albedo",
+              number(b.sw_known),
+              fmt(b.known_solar),
+              fmt(b.known_absorbed),
+              signed(b.known_sw_bias),
+            ],
+          ],
+        );
+        $("skin").textContent =
+          `Using ${number(s.n)} screened surface readings gives a mean longwave difference of ${signed(s.bias)} W/m², compared with ${signed(s.same_hours_at_zero)} W/m² at 0 °C for those same hours. Allowing ±10% on incoming longwave and varying snow emissivity gives a range of ${range(a.stress_lw_lo, a.stress_lw_hi)} W/m² for the full sample at 0 °C.`;
+        const w = $("annual").clientWidth,
+          step = (w - left - 8) / 18,
+          Y = (v) => 155 - 1.6 * v;
+        let svg = '<text x="0" y="16" class="title">Net longwave · Forest minus station · W/m²</text>';
+        for (const v of [80, 60, 40, 20, 0, -10]) {
+          svg += `<path d="M${left} ${Y(v)}H${w - 8}" stroke="${v ? "#dde4e6" : "#38505a"}"/><text x="${left - 6}" text-anchor="end" y="${Y(v) + 4}">${v}</text>`;
+        }
+        for (let n = 0; n < 18; n++) {
+          const year = 1994 + n,
+            r = db.winters.find((row) => row.sample === sample && row.season === year),
+            x = left + step * (n + 0.5);
+          if (r)
+            svg += `<rect x="${x - step * 0.36}" width="${step * 0.72}" y="${Y(Math.max(0, r.lw_bias))}" height="${Math.abs(r.lw_bias) * 1.6}" fill="${r.lw_bias > 0 ? emp : blue}"><title>${year} · ${signed(r.lw_bias)} W/m² · ${r.hours} hours</title></rect>`;
+          if (w >= 650 || n % 3 === 0) svg += `<text text-anchor="middle" x="${x}" y="190">${year}</text>`;
+        }
+        $("annual").innerHTML =
+          `<svg height="198" aria-label="Winter differences. ${u.positive} of ${u.winters} winters are positive." role="img">${svg}</svg>`;
+      }
+      const pairs = db.intervals.filter((x) => x.case === "hourly"),
+        years = [...new Set(pairs.map((a) => a.season))];
+      for (const year of years) $("year").add(new Option(year - 1 + "–" + String(year).slice(2), year));
+      let index = -1,
+        rows = [],
+        pos = 0,
+        series = [],
+        serial = 0,
+        width;
+      const current = () =>
+        db.intervals.find((i) => i.case === historyId() && i.start === pairs[index].start);
+      async function select(i) {
+        const n = ++serial,
+          r = pairs[i];
+        const bytes = Uint8Array.from(atob(r.series), (s) => s.charCodeAt(0));
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+        const json = await new Response(stream).json();
+        if (n !== serial) return;
+        series = json;
+        index = i;
+        pos = Math.floor(r.hours / 2);
+        $("year").value = r.season;
+        $("pair").replaceChildren();
+        pairs.forEach((u, j) => {
+          if (u.season === r.season)
+            $("pair").add(new Option(u.start.slice(0, 10) + " – " + u.end.slice(0, 10), j));
+        });
+        $("pair").value = i;
+        $("prev").disabled = i === 0;
+        $("next").disabled = i === pairs.length - 1;
+        $("cursor").max = r.hours - 1;
+        update();
+      }
+      function update() {
+        const entry = current(),
+          start = Date.parse(entry.start.replace(" ", "T") + "Z");
+        const selected = db.fields
+          .map((f, i) => [f, i])
+          .filter(
+            ([f]) =>
+              (!f.startsWith("reflection_") && !f.startsWith("hourly_")) || f.startsWith(historyId() + "_"),
+          )
+          .map(([f, i]) => [f.replace(historyId() + "_", ""), i]);
+        let lw = 0,
+          lo = 0,
+          hi = 0;
+        rows = series.map((line, j) => {
+          const r = {
+            time: new Date(start + (j + 1) * 3600000).toISOString().slice(0, 16).replace("T", " "),
+          };
+          for (const [key, i] of selected) r[key] = line[i];
+          lw += r.lw_gap;
+          lo += wide() ? r.stress_lower : r.low;
+          hi += wide() ? r.stress_upper : r.high;
+          return { ...r, cumulative_lw: lw, cumulative_min: lo, cumulative_max: hi };
+        });
+        const low = wide() ? entry.stress_low : entry.min_gap,
+          high = wide() ? entry.stress_high : entry.max_gap;
+        $("focus").innerHTML =
+          `The signed SWE deficit (pit minus model) ${entry.drift > 0 ? "grew" : "shrank"} by <strong>${fmt(Math.abs(entry.drift))} mm</strong>. The radiation difference was <strong>${range(low, high)} mm</strong> of melt equivalent, with a nominal longwave difference of ${signed(entry.lw_gap)} mm.`;
+        table(
+          "stocks",
+          ["Water · mm", "Opening SWE", "Rain", "Snowfall", "Closing SWE", "Release"],
+          [
+            [
+              "Pit balance",
+              entry.obs_open,
+              fmt(entry.rain),
+              fmt(entry.snow),
+              entry.obs_end,
+              fmt(entry.inferred),
+            ],
+            [
+              "Whole pack",
+              fmt(entry.sim_open),
+              fmt(entry.rain),
+              fmt(entry.snow),
+              fmt(entry.sim_end),
+              fmt(entry.out),
+            ],
+            ["5 m² collector", "—", "—", "—", "—", fmt(entry.q5)],
+            ["1 m² collector", "—", "—", "—", "—", fmt(entry.q1)],
+          ],
+        );
+        $("warning").textContent = [
+          entry.inferred < 0
+            ? "Pit storage increased by more than the recorded precipitation. The inferred negative release signals an observation imbalance."
+            : "",
+          !entry.continuous_ice ? "Modeled snow ran out or started bare." : "",
+          !entry.all_snow ? "Observed snow cover was interrupted or missing." : "",
+        ].join(" ");
+        const group = db.counts.find(
+          (r) => r.case === historyId() && r.ref === "inferred" && r.group === "continuous",
+        );
+        $("count").textContent =
+          `Across ${group.intervals} continuous intervals, modeled release exceeded the pit balance ${group.higher} times. In ${wide() ? group.stress_sufficient : group.low_sufficient} of those ${group.higher}, even the lower radiation estimate was as large as the excess release.`;
+        draw();
+      }
+      const pixel = (i) => left + (width * i) / (rows.length - 1);
+      function draw() {
+        const w = $("plot").clientWidth,
+          small = w < 600;
+        width = w - left - 16;
+        let top = 0,
+          svg = "";
+        const panels = [
+          ["Absorbed sunlight at 0 °C · W/m²", ["solar", "absorbed"]],
+          ["Net longwave at 0 °C · W/m²", ["lw_emp", "lw_ref"]],
+          ["Cumulative excess · mm melt equivalent", ["cumulative_lw", "cumulative_min", "cumulative_max"]],
+        ];
+        for (const [label, fields] of panels) {
+          const cumulative = fields.length === 3;
+          const values = fields.flatMap((f) => rows.map((r) => r[f]));
+          const min = Math.min(0, ...values),
+            max = Math.max(0, ...values);
+          const base = 10 ** Math.floor(Math.log10((max - min || 1) / 2));
+          const step = [1, 2, 5, 10].map((x) => x * base).find((v) => v >= (max - min) / 3);
+          const low = Math.floor(min / step) * step,
+            high = Math.ceil(max / step) * step || (!min ? step : 0);
+          const height = small ? 114 : 135,
+            Y = (v) => top + 30 + (height * (high - v)) / (high - low);
+          svg += `<text class="title" x="0" y="${top + 16}">${label}</text>`;
+          for (let i = Math.round(low / step); i <= Math.round(high / step); i++) {
+            const v = i * step;
+            svg += `<path d="M${left} ${Y(v)}h${width}" stroke="${i ? "#e0e7ea" : "#93a7ae"}"/><text x="${left - 6}" y="${Y(v) + 4}" text-anchor="end">${+v.toPrecision(4)}</text>`;
+          }
+          function points(f) {
+            return rows.map((r, j) =>
+              r[f] == null ? null : pixel(j).toFixed(2) + " " + Y(r[f]).toFixed(2),
+            );
+          }
+          if (cumulative)
+            svg += `<polygon points="${points(fields[1]).concat(points(fields[2]).reverse()).join(" ")}" fill="#95d4c5" opacity=".65"/>`;
+          fields.forEach((f, k) => {
+            const color = cumulative ? (k ? teal : blue) : k ? obs : emp,
+              dash = cumulative ? (k ? "none" : "3 3") : k ? "none" : "7 3";
+            let d = "",
+              start = true;
+            const data = points(f);
+            data.forEach((v, j) => {
+              if (v == null) {
+                start = true;
+                return;
+              }
+              if (start && data[j + 1] == null)
+                svg += `<circle cx="${pixel(j)}" cy="${Y(rows[j][f])}" r="2" fill="${color}"/>`;
+              d += (start ? "M" : "L") + v;
+              start = false;
+            });
+            svg += `<path d="${d}" fill="none" stroke="${color}" stroke-linejoin="round" stroke-width="${cumulative && k ? 1.4 : 2}" stroke-dasharray="${dash}"/>`;
+          });
+          top += height + 39;
+        }
+        const ticks = small ? 3 : 7;
+        for (let n = 0; n < ticks; n++) {
+          const j = Math.round(((rows.length - 1) * n) / (ticks - 1));
+          svg += `<text x="${pixel(j)}" y="${top + 12}" text-anchor="${n === 0 ? "start" : n === ticks - 1 ? "end" : "middle"}">${rows[j].time.slice(5)}</text>`;
+        }
+        $("plot").innerHTML =
+          `<svg role="img" aria-label="Hourly sunlight, net longwave and total radiation difference. Move the time slider for numeric values." height="${top + 22}">${svg}<line id="mark" class="mark" y1="25" y2="${top - 8}"/></svg>`;
+        inspect(pos);
+      }
+      function inspect(i) {
+        pos = i;
+        $("cursor").value = i;
+        const r = rows[i];
+        $("mark").setAttribute("x1", pixel(i));
+        $("mark").setAttribute("x2", pixel(i));
+        $("date").textContent = r.time;
+        const data = [
+          ["Solar · Forest / station", fmt(r.solar) + " / " + fmt(r.absorbed)],
+          ["Longwave · Forest / station", fmt(r.lw_emp) + " / " + fmt(r.lw_ref)],
+          ["Air / skin · °C", fmt(r.air) + " / " + (r.skin_ok ? fmt(r.skin) : "—")],
+          ["Cloud fraction / albedo", fmt(r.cloud, 2) + " / " + fmt(r.albedo, 2)],
+          ["Rain / snow · mm", fmt(r.rain, 2) + " / " + fmt(r.snow, 2)],
+          ["Modeled SWE · mm", fmt(r.bulk_swe)],
+          ["Flow · model / 5 m², mm/h", fmt(r.bulk_out, 2) + " / " + fmt(r.q5, 2)],
+          ["Excess to date · mm", range(r.cumulative_min, r.cumulative_max)],
+        ];
+        $("readout").innerHTML = data
+          .map(([t, v]) => `<div><span>${t}</span><strong>${v}</strong></div>`)
+          .join("");
+      }
+      $("sample").onchange = weather;
+      $("year").onchange = (e) => select(pairs.findIndex((r) => r.season === +e.target.value));
+      $("pair").onchange = (e) => select(+e.target.value);
+      $("historyChoice").onchange = $("stress").onchange = update;
+      $("prev").onclick = () => select(index - 1);
+      $("next").onclick = () => select(index + 1);
+      $("cursor").oninput = (e) => inspect(+e.target.value);
+      function move(e) {
+        const x = (e.clientX - $("plot").getBoundingClientRect().left - left) / width;
+        inspect(Math.round(Math.max(0, Math.min(1, x)) * (rows.length - 1)));
+      }
+      $("plot").onpointermove = (e) => {
+        if (e.pointerType === "mouse") move(e);
+      };
+      $("plot").onpointerdown = move;
+      function jump(date) {
+        return select(pairs.findIndex((r) => r.start.startsWith(date)));
+      }
+      $("snowfall").onclick = () => jump("2006-01-26");
+      $("spring").onclick = () => jump("2006-03-15");
+      $("storm").onclick = () => jump("2005-12-29");
+      $("export").onclick = () => {
+        const cols = Object.keys(rows[0]);
+        const csv = [
+          "case,range," + cols.join(","),
+          ...rows.map((r) =>
+            [
+              historyId(),
+              $("stress").value,
+              ...cols.map((f) => (typeof r[f] === "number" ? +r[f].toFixed(5) : r[f])),
+            ].join(","),
+          ),
+        ].join("\n");
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+        link.download = "radiation-" + current().start.slice(0, 10) + "-" + historyId() + ".csv";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      };
+      window.addEventListener("resize", () => {
+        weather();
+        if (rows.length) draw();
+      });
+      table(
+        "matches",
+        [
+          "First rain",
+          "Albedo",
+          "Prior SWE · obs / model",
+          "Peak · obs / model",
+          "Flow center · obs / model",
+        ],
+        db.storms.map((r) => [
+          r.start.slice(0, 16),
+          r.case === "hourly" ? "Fixed" : "Measured",
+          fmt(r.prior_counter) + " / " + fmt(r.prior_model),
+          fmt(r.q5_peak, 2) + " / " + fmt(r.bulk_peak, 2),
+          fmt(r.q5_centroid) + " / " + fmt(r.bulk_centroid),
+        ]),
+      );
+      weather();
+      jump("2006-01-26").catch((e) => {
+        $("focus").textContent =
+          "Unable to unpack the selected interval. Use a browser with DecompressionStream. " + e.message;
+      });
+    </script>
+  </body>
+</html>

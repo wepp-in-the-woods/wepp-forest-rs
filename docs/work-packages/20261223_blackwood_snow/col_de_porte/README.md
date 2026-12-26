@@ -328,7 +328,12 @@ all winters, all 308 events, controls, CSV export and served links.
 
 ## Operator decision
 
-Review an independent heat comparison before changing the snow solver.
+**Follow-up on 26 December 2026.** The [radiation comparison](../radiation/radiation.html)
+completed the fixed-history diagnosis below. The [energy audit](../radiation/README.md)
+found too little longwave cooling in dry weather and recommends a
+coupled one-layer experiment before changing drainage.
+
+**Original recommendation.** Review an independent heat comparison before changing the snow solver.
 On dry hours with observed snow, compare incoming and reflected
 shortwave and estimated net longwave using observed downward longwave
 and surface temperature. Bound emissivity and screen implausible skin
