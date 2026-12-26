@@ -290,3 +290,9 @@ the [Indian Head example](../../user-guide.md#water-quality-on-continuous-hillsl
 For daily Parquet use the [manifest outputs and measure inventory](water-quality.md).
 An enabled hill requests the six daily hillslope fluxes by default. Add
 `[outputs]` to its .wq file to select a subset, extra measures or detail.
+
+### Hourly snowpack
+
+Use [snowpack selection](README.md#select-a-snowpack) for the optional
+single layer in standard or distributed hydrology. Keep phase selection
+separate and regenerate each affected pass from the beginning.

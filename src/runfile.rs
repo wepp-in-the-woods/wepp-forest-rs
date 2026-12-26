@@ -221,6 +221,7 @@ impl Hillslope {
             run.years,
         )?;
         let i = &run.inputs;
+        check_snow_precision(i.snow.as_ref(), run.distributed_hydrology)?;
         paths(&[&i.management, &i.slope, &i.climate, &i.soil])?;
         if run.distributed_hydrology
             && (run.water_balance != Balance::Hourly || i.irrigation.is_some())
@@ -520,6 +521,7 @@ impl Watershed {
             );
         }
         let i = &mut run.inputs;
+        check_snow_precision(i.snow.as_ref(), false)?;
         paths(&[
             &i.structure,
             &i.channel,
@@ -590,9 +592,39 @@ pub enum PrecipitationPhase {
     HarderPomeroyHourly,
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SnowpackModel {
+    #[default]
+    LegacyForest,
+    SingleLayerHourly,
+}
+
+// Forest SNOWD bounds bulk density. Use the same ceiling for fresh input.
+pub(crate) const MAX_FRESH_KG_M3: f64 = 522.;
+
+fn check_snow_precision(snow: Option<&Snow>, distributed: bool) -> Result<()> {
+    if let Some(s) = snow
+        && s.snowpack_model == SnowpackModel::SingleLayerHourly
+    {
+        // The new-volume calculation multiplies water by this specific volume.
+        let representable = if distributed {
+            (1000. / s.newsnw).is_finite()
+        } else {
+            (1000. / s.newsnw as f32).is_finite()
+        };
+        if !representable {
+            return Err("inputs.snow.fresh_snow_density_kg_m3 cannot represent fresh volume in the selected water precision".into());
+        }
+    }
+    Ok(())
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SnowTable {
+    snowpack_model: Option<SnowpackModel>,
+    compaction_rate_multiplier: Option<f64>,
     #[serde(alias = "rain_snow_threshold_c")]
     rst: Option<f64>,
     #[serde(alias = "fresh_snow_density_kg_m3")]
@@ -612,7 +644,9 @@ pub struct Snow {
     pub(crate) rst: f64,
     pub(crate) newsnw: f64,
     pub(crate) ssd: f64,
-    albedo: f64,
+    pub(crate) albedo: f64,
+    pub snowpack_model: SnowpackModel,
+    pub compaction_rate_multiplier: f64,
     pub precipitation_phase: PrecipitationPhase,
     pub hp_phase_temperature_offset_c: f64,
 }
@@ -630,6 +664,8 @@ impl From<snow::SnowParseOutput> for Snow {
             newsnw: parsed.newsnw,
             ssd: parsed.ssd,
             albedo: forest_snow_albedo(),
+            snowpack_model: SnowpackModel::default(),
+            compaction_rate_multiplier: 1.,
             precipitation_phase: PrecipitationPhase::default(),
             hp_phase_temperature_offset_c: 0.,
         }
@@ -643,10 +679,51 @@ impl TryFrom<SnowTable> for Snow {
         if !s.hp_phase_temperature_offset_c.is_finite() {
             return Err("inputs.snow.hp_phase_temperature_offset_c must be finite".into());
         }
+        if s.snowpack_model == Some(SnowpackModel::SingleLayerHourly) {
+            if s.ssd.is_some() {
+                return Err("inputs.snow.ssd (settling_density_threshold_kg_m3) is only valid for legacy_forest".into());
+            }
+            let defaults = snow(None)?;
+            let newsnw = s.newsnw.unwrap_or(defaults.newsnw);
+            if !(newsnw > 0. && newsnw <= MAX_FRESH_KG_M3) {
+                return Err(
+                    "inputs.snow.fresh_snow_density_kg_m3 must be positive and at most 522".into(),
+                );
+            }
+            let rst = s.rst.unwrap_or(defaults.rst);
+            if !rst.is_finite() {
+                return Err("inputs.snow.rain_snow_threshold_c must be finite".into());
+            }
+            let multiplier = s
+                .compaction_rate_multiplier
+                .unwrap_or(defaults.compaction_rate_multiplier);
+            if !multiplier.is_finite() || multiplier <= 0. {
+                return Err(
+                    "inputs.snow.compaction_rate_multiplier must be finite and positive".into(),
+                );
+            }
+            return Ok(Self {
+                snowpack_model: SnowpackModel::SingleLayerHourly,
+                compaction_rate_multiplier: multiplier,
+                newsnw,
+                rst,
+                albedo: s.albedo,
+                precipitation_phase: s.precipitation_phase.unwrap_or_default(),
+                hp_phase_temperature_offset_c: s.hp_phase_temperature_offset_c,
+                ..defaults
+            });
+        }
+        if s.compaction_rate_multiplier.is_some() {
+            return Err(
+                "inputs.snow.compaction_rate_multiplier requires single_layer_hourly".into(),
+            );
+        }
         // Selecting a phase model alone inherits the same Forest parameters
         // as an omitted table. Never silently complete a partial parameter set.
         let params = match (s.rst, s.newsnw, s.ssd) {
-            (None, None, None) if s.precipitation_phase.is_some() => snow(None)?,
+            (None, None, None) if s.precipitation_phase.is_some() || s.snowpack_model.is_some() => {
+                snow(None)?
+            }
             (Some(rst), Some(newsnw), Some(ssd)) => {
                 if !rst.is_finite()
                     || !newsnw.is_finite()

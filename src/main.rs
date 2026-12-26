@@ -109,6 +109,8 @@ fn run() -> Result<(), Box<dyn Error>> {
   "default_hourly_temperature": "smoothed",
   "climate_hourly_humidity": ["melodist_h4_v1", "linear_vpd_v1"],
   "snow_albedo_supported": true,
+  "snowpack_models": ["legacy_forest", "single_layer_hourly"],
+  "default_snowpack_model": "legacy_forest",
   "snow_precipitation_phases": ["legacy_rst", "harder_pomeroy_hourly"],
   "wq_supported": true,
   "wq_daily_schema": "wepp-forest-wq-daily-v2",
