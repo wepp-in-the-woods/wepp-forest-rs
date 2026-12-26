@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="wepp-study" content="26 December 2026 · Forest radiation 1d99fd99 · Column 435a325b · Col de Porte 1993–2011 and Weissfluhjoch 1996–2017 · Fixed-pack replay and separate reflectivity experiment">
+    <title>Snow reflectivity and radiation · Hourly snowpack</title>
+    <style>
+@@THEME@@
+      main,
+      nav {
+        max-width: 1120px;
+        margin: auto;
+        padding: 0 16px;
+      }
+      main {
+        padding-block: 18px 36px;
+      }
+      section {
+        background: white;
+        border: 1px solid var(--rule);
+        padding: 16px;
+        margin-top: 16px;
+        border-radius: 8px;
+      }
+      h1,
+      h2 {
+        margin: 0 0 8px;
+      }
+      p {
+        max-width: 95ch;
+        margin: 8px 0;
+      }
+      small,
+      .note {
+        color: var(--muted);
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 20px;
+        align-items: center;
+        margin: 12px 0;
+      }
+      label {
+        font-weight: 600;
+      }
+      select {
+        display: block;
+        font-weight: 400;
+        margin-top: 4px;
+      }
+      .scroller {
+        overflow: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        white-space: nowrap;
+      }
+      th,
+      td {
+        text-align: right;
+        padding: 6px 10px;
+        border-bottom: 1px solid var(--rule);
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      thead {
+        background: #eef3f4;
+      }
+      .obs {
+        color: var(--ink);
+      }
+      .base {
+        color: var(--amber);
+      }
+      .new {
+        color: var(--pine);
+      }
+      .ref {
+        color: #704688;
+      }
+      .track {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 6px 0;
+      }
+      .track span {
+        width: 84px;
+      }
+      .track i {
+        width: 0;
+        height: 11px;
+        background: currentColor;
+      }
+      .track div {
+        background: var(--bg);
+        flex: 1;
+      }
+      .track b {
+        width: 50px;
+        text-align: right;
+      }
+      #bars {
+        margin: 12px 0 18px;
+      }
+      svg {
+        width: 100%;
+        display: block;
+        touch-action: pan-y;
+      }
+      svg text {
+        font: 12px system-ui;
+        fill: var(--muted);
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--pine);
+        margin: 0;
+      }
+      output {
+        display: block;
+        min-height: 3em;
+      }
+      #stamp {
+        padding: 6px 0;
+        color: var(--muted);
+      }
+      @media (max-width: 640px) {
+        main {
+          padding-inline: 8px;
+        }
+        section {
+          padding: 10px;
+        }
+        .row {
+          gap: 8px;
+        }
+        nav {
+          padding-inline: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="mast">
+      <nav>
+        <a href="../package.md" class="brand">WEPP–FOREST</a
+        ><a href="#compare">Albedo</a><a href="#history">Winter histories</a
+        ><a href="#sky">Longwave</a><a href="README.md">Methods</a>
+      </nav>
+    </header>
+    <main>
+      <h1>How much sunlight does snow absorb?</h1>
+      <div id="stamp">
+        26 December 2026 · Experimental · Forest 1d99fd99 · Single layer
+        435a325b
+      </div>
+      <p>
+        At Col de Porte, aging improved on a fitted constant in seven of nine
+        later winters. The advantage came mostly in spring. At Weissfluhjoch the
+        observed winter albedo exceeded even the proposed fresh-snow value of
+        0.80.
+      </p>
+      <section id="compare">
+        <h2>Reflectivity from snowfall history</h2>
+        <p>
+          Only the first nine Col de Porte winters informed the two fitted
+          scales. The calculation starts at 0.50, brightens with snowfall and
+          fades over time. Every treatment receives the same measured sunlight.
+        </p>
+        <div class="row">
+          <label
+            >Site and snowfall source<select id="panel">
+              <option value="CDP/archive/later">
+                Col de Porte · recorded · 2003–11
+              </option>
+              <option value="CDP/HP/later">Col de Porte · H–P · 2003–11</option>
+              <option value="WFJ/HP/transfer">
+                Weissfluhjoch · H–P · 2000–17
+              </option>
+              <option value="CDP/archive/train">
+                Col de Porte · fit · 1994–2002
+              </option>
+              <option value="CDP/HP/train">
+                Col de Porte · H–P · 1994–2002
+              </option>
+            </select></label
+          >
+          <label>Daylight sample<select id="sample"></select></label>
+        </div>
+        <strong>Solar-weighted albedo · 0 to 1</strong>
+        <div id="bars"></div>
+        <div class="scroller" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th>Treatment</th>
+                <th>Absorbed W/m²</th>
+                <th>Bias W/m²</th>
+                <th>MAE W/m²</th>
+                <th>Albedo RMSE</th>
+              </tr>
+            </thead>
+            <tbody id="scores"></tbody>
+          </table>
+        </div>
+        <p id="explain" aria-live="polite"></p>
+        <p class="note">
+          H–P estimates snowfall from station air and humidity. Summer depth
+          readings near 2 cm at the Swiss site may include exposed ground. Check
+          the 10 and 30 cm samples. Bias is simulated minus observed.
+        </p>
+      </section>
+      <section id="age">
+        <h2>Observed fading after snowfall · Col de Porte</h2>
+        <p>
+          Daylight hours without precipitation, grouped by elapsed time since
+          the last recorded snowfall. The paired count compares each period with
+          the first day of the same snowfall episode.
+        </p>
+        <div class="scroller" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th>Days</th>
+                <th>All</th>
+                <th>Dec–Feb</th>
+                <th>Mar–May</th>
+                <th>Hours</th>
+                <th>Declines / pairs</th>
+              </tr>
+            </thead>
+            <tbody id="fading"></tbody>
+          </table>
+        </div>
+      </section>
+      <section id="history">
+        <h2>Two separate experiments · Col de Porte</h2>
+        <div class="row">
+          <label>Winter ending<select id="year"></select></label
+          ><label
+            >Quantity<select id="measure">
+              <option value="albedo">Daily albedo · fraction</option>
+              <option value="swe">Noon SWE · mm</option>
+            </select></label
+          >
+        </div>
+        <p id="caption"></p>
+        <div id="legend" class="row"></div>
+        <svg
+          id="plot"
+          height="260"
+          role="img"
+          aria-label="Winter time series. Use the day slider to inspect observations and estimates."
+        ></svg>
+        <label for="day">Inspect day</label
+        ><input id="day" type="range" min="0" value="0" />
+        <output id="values" for="day"></output>
+        <p class="note">
+          Daily reflectivity uses observed snow hours above 20 W/m², weighted by
+          sunlight. Missing observations appear as gaps. The SWE runs use
+          recorded snowfall and rain throughout. No aging model drives these SWE
+          curves.
+        </p>
+      </section>
+      <section id="sky">
+        <h2>Incoming longwave over snow · W/m²</h2>
+        <p>
+          Daily solar energy estimates cloudiness. The same cloud estimate
+          carries through the night. Compare the empirical flux implied at
+          freezing with the hourly estimates.
+        </p>
+        <div class="row">
+          <label
+            >Station<select id="site">
+              <option value="CDP">Col de Porte · 1993–2011</option>
+              <option value="WFJ">Weissfluhjoch · 1996–2017</option>
+            </select></label
+          >
+          <label
+            >Conditions<select id="skySample">
+              <option value="snow">Snow cover</option>
+              <option value="dry_night">Dry night</option>
+              <option value="dry_sun">Dry daylight</option>
+              <option value="wet">Precipitation</option>
+              <option value="winter">Dec–Feb</option>
+              <option value="spring">Mar–May</option>
+            </select></label
+          >
+        </div>
+        <div class="scroller" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th>Forcing</th>
+                <th>Hours</th>
+                <th>Observed</th>
+                <th>Estimate</th>
+                <th>Bias</th>
+                <th>MAE</th>
+              </tr>
+            </thead>
+            <tbody id="flux"></tbody>
+          </table>
+        </div>
+        <p>
+          Wet hours show the largest persistent underestimate at Weissfluhjoch.
+          Small mean errors across all hours can conceal opposite errors under
+          dry and wet conditions.
+        </p>
+      </section>
+      <p>
+        <a href="README.md">Reflectivity study</a> ·
+        <a href="../n2/README.md">Fixed-albedo radiation tests</a> ·
+        <a href="../package.md">Work package</a>
+      </p>
+      <small
+        >Adapted from
+        <a href="https://doi.pangaea.de/10.1594/PANGAEA.774249"
+          >Morin et al. (2012)</a
+        >, CC BY 3.0, and
+        <a href="https://doi.org/10.16904/1.7"
+          >WSL Institute for Snow and Avalanche Research SLF (2017)</a
+        >, ODbL 1.0 and DbCL 1.0.</small
+      >
+    </main>
+    <script>
+      const data = @@comparison@@,
+        ages = @@age@@,
+        sky = @@radiation@@,
+        days = @@DAYS@@;
+      const el = (id) => document.getElementById(id),
+        fmt = (x, d = 1) => (x == null ? "—" : x.toFixed(d));
+      const row = (items) =>
+        "<tr>" + items.map((v) => "<td>" + v + "</td>").join("") + "</tr>";
+      const labels = {
+        all: "All snow",
+        DJF: "Dec–Feb",
+        MAM: "Mar–May",
+        wet: "Precipitation",
+        dry: "No precipitation",
+        depth_ge_10cm: "Depth ≥ 10 cm",
+        depth_ge_30cm: "Depth ≥ 30 cm",
+        summer: "July–August",
+      };
+      const options = (id, pairs) =>
+        el(id).replaceChildren(...pairs.map(([v, t]) => new Option(t, v)));
+      const treatments = [
+        ["observed", "Observed", "obs"],
+        ["fixed", "Fixed 0.50", "base"],
+        ["constant", "Fitted fixed", "ref"],
+        ["age", "Aging", "new"],
+      ];
+      const subset = () =>
+        data.filter(
+          (v) => [v.site, v.phase, v.panel].join("/") === el("panel").value,
+        );
+      function compare() {
+        const v = subset().find((v) => v.sample === el("sample").value);
+        el("bars").innerHTML = treatments
+          .map(
+            ([k, t, c]) =>
+              '<div class="track ' +
+              c +
+              '"><span>' +
+              t +
+              '</span><div><i style="display:block;width:' +
+              100 * v[k] +
+              '%"></i></div><b>' +
+              fmt(v[k], 3) +
+              "</b></div>",
+          )
+          .join("");
+        el("scores").innerHTML = treatments
+          .map(([k, t]) =>
+            row([
+              t,
+              fmt(v.absorbed + (v[k + "_bias"] ?? 0)),
+              fmt(v[k + "_bias"]),
+              fmt(v[k + "_mae"]),
+              fmt(v[k + "_rmse"], 3),
+            ]),
+          )
+          .join("");
+        const change = v.age_mae - v.constant_mae;
+        el("explain").textContent =
+          v.hours.toLocaleString("en-US") +
+          " hours · Aging " +
+          (change > 0 ? "raises" : "lowers") +
+          " mean absolute error by " +
+          fmt(Math.abs(change), 2) +
+          " W/m² relative to the fitted constant.";
+      }
+      function panel() {
+        const prev = el("sample").value;
+        options(
+          "sample",
+          subset()
+            .filter((v) => !v.sample.startsWith("deep_"))
+            .map((v) => [
+              v.sample,
+              labels[v.sample] || "Year ending " + v.sample,
+            ]),
+        );
+        if (subset().some((v) => v.sample === prev)) el("sample").value = prev;
+        compare();
+      }
+      el("panel").onchange = panel;
+      el("sample").onchange = compare;
+      panel();
+      el("fading").innerHTML = ages
+        .filter((v) => v.season === "all")
+        .map((v) =>
+          row([
+            v.days,
+            ...ages
+              .filter((a) => a.days === v.days)
+              .map((a) => fmt(a.albedo, 3)),
+            v.hours,
+            v.events ? v.declined + " / " + v.events : "—",
+          ]),
+        )
+        .join("");
+      function flux() {
+        const names = {
+          forest_daily: "Empirical · daily",
+          scalar: "Daily dew point",
+          h4: "Daily RH extrema",
+          hourly_air: "Hourly air · daily dew point",
+          instant: "Hourly air and dew point",
+        };
+        el("flux").innerHTML = sky
+          .filter(
+            (v) =>
+              v.site === el("site").value &&
+              v.sample === el("skySample").value &&
+              names[v.field],
+          )
+          .map((v) =>
+            row([
+              names[v.field],
+              v.hours,
+              ...[v.observed, v.estimate, v.bias, v.mae].map((n) => fmt(n)),
+            ]),
+          )
+          .join("");
+      }
+      el("site").onchange = el("skySample").onchange = flux;
+      flux();
+    </script>
+    <script>
+      const colors = {
+        obs: "#172f39",
+        base: "#ab4606",
+        ref: "#704688",
+        new: "#006755",
+      };
+      options(
+        "year",
+        Object.keys(days).map((y) => [y, y]),
+      );
+      el("year").value = "2009";
+      const graph = el("plot"),
+        slider = el("day");
+      let axis;
+      function draw(reset = false) {
+        const series = days[el("year").value],
+          age = el("measure").value === "albedo";
+        const fields = age
+          ? [
+              ["constant", "Fitted constant", "ref", "6 4"],
+              ["age", "Aging", "new", ""],
+              ["albedo", "Observed", "obs"],
+            ]
+          : [
+              ["empirical", "Empirical longwave", "base", "6 4"],
+              ["measured_daily", "Recorded longwave", "ref", "2 3"],
+              ["scalar", "Estimated longwave", "new", ""],
+              ["manual", "Survey", "obs"],
+            ];
+        const width = graph.clientWidth,
+          right = width - 14,
+          span = right - 38;
+        const top = age
+          ? 1
+          : Math.max(
+              100,
+              Math.ceil(
+                Math.max(
+                  ...series.flatMap((v) => fields.map(([k]) => v[k] || 0)),
+                ) / 100,
+              ) * 100,
+            );
+        const X = (i) => 38 + (span * i) / (series.length - 1),
+          Y = (v) => 225 - (210 * v) / top;
+        axis = { series, fields, age, X, span };
+        el("caption").textContent = age
+          ? "Reflectivity alone. Each point compares the same sunlit hours."
+          : "Snow storage with albedo fixed at 0.50. Only the longwave treatment changes.";
+        el("legend").innerHTML = fields
+          .map(
+            ([k, t, c, d]) =>
+              '<b class="' +
+              c +
+              '">' +
+              (c === "obs" ? "●" : d === "2 3" ? "···" : d ? "– –" : "━━") +
+              " " +
+              t +
+              "</b>",
+          )
+          .join("");
+        let svg = "";
+        for (let j = 0; j <= 4; j++) {
+          const v = (top * j) / 4,
+            y = Y(v);
+          svg +=
+            '<path d="M38 ' +
+            y +
+            "H" +
+            right +
+            '" stroke="#dae4e6"/><text x="33" y="' +
+            (y + 4) +
+            '" text-anchor="end">' +
+            fmt(v, age ? 2 : 0) +
+            "</text>";
+        }
+        let last = -100;
+        series.forEach((v, i) => {
+          if (v.date.endsWith("-01") && X(i) > last + 49 && X(i) < right - 20) {
+            last = X(i);
+            svg +=
+              '<text x="' +
+              last +
+              '" y="246" text-anchor="middle">' +
+              v.date.slice(5, 7) +
+              "/01</text>";
+          }
+        });
+        for (const [key, , c, dash] of fields) {
+          let path = "",
+            dots = "",
+            move = true;
+          series.forEach((v, i) => {
+            if (v[key] == null) {
+              move = true;
+              return;
+            }
+            const x = X(i),
+              y = Y(v[key]);
+            if (c === "obs")
+              dots +=
+                '<circle cx="' +
+                x +
+                '" cy="' +
+                y +
+                '" r="' +
+                (age ? 1.8 : 3.6) +
+                '" fill="' +
+                colors.obs +
+                '"/>';
+            else {
+              path += (move ? "M" : "L") + x + " " + y;
+              move = false;
+              if (
+                age &&
+                series[i - 1]?.[key] == null &&
+                series[i + 1]?.[key] == null
+              )
+                dots +=
+                  '<circle cx="' +
+                  x +
+                  '" cy="' +
+                  y +
+                  '" r="1.6" fill="' +
+                  colors[c] +
+                  '"/>';
+            }
+          });
+          if (path)
+            svg +=
+              '<path d="' +
+              path +
+              '" stroke="' +
+              colors[c] +
+              '" stroke-width="2" stroke-dasharray="' +
+              dash +
+              '" fill="none"/>';
+          svg += dots;
+        }
+        graph.innerHTML =
+          svg +
+          '<line id="cursor" x1="0" x2="0" y1="10" y2="225" stroke="#607a82"/>';
+        slider.max = series.length - 1;
+        if (reset)
+          slider.value = series.findIndex(
+            (v) => v.manual != null && v.albedo != null,
+          );
+        inspect();
+      }
+      function inspect() {
+        const i = Number(slider.value),
+          v = axis.series[i],
+          x = axis.X(i);
+        for (const k of ["x1", "x2"]) el("cursor").setAttribute(k, x);
+        el("values").textContent = [
+          v.date,
+          "Snowfall " + fmt(v.snow) + " mm SWE",
+          ...axis.fields.map(([k, t]) => t + " " + fmt(v[k], axis.age ? 3 : 1)),
+        ].join("  ·  ");
+        slider.setAttribute("aria-valuetext", el("values").textContent);
+      }
+      function point(e) {
+        slider.value = Math.round(
+          ((e.clientX - graph.getBoundingClientRect().left - 38) *
+            (axis.series.length - 1)) /
+            axis.span,
+        );
+        inspect();
+      }
+      graph.onpointerdown = point;
+      graph.onpointermove = (e) => {
+        if (e.pointerType === "mouse") point(e);
+      };
+      slider.oninput = inspect;
+      el("year").onchange = () => draw(true);
+      el("measure").onchange = () => draw();
+      window.addEventListener("resize", () => draw());
+      draw(true);
+    </script>
+  </body>
+</html>
