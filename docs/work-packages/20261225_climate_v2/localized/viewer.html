@@ -17,7 +17,7 @@
 <main class="wrap">
 <div class="top row"><div><div class="kicker">Temperature reconstruction &nbsp; / &nbsp; 25 December 2026</div>
 <h1>Recovering the daily temperature range</h1></div><span class="tag">Experimental &nbsp; · &nbsp; ±3 h candidate</span></div>
-<p class="intro">The three-day daylight model underestimated the daily range by 2.61°C on average. A local correction restores both daily extremes while keeping the first and last hours unchanged.</p>
+<p class="intro">Daily weather files tell us how cold and warm a day became. For snow modeling, we also need to know whether the cold hours coincided with precipitation. Can we recover the daily extremes without losing accuracy when it rains or snows?</p>
 <div class="stats" aria-label="Six-airport findings for the three-hour candidate">
 <div><span>Mean daily range</span><b>6.04 → 8.64°C</b><small>30.2% compression removed</small></div>
 <div><span>Days spanning freezing</span><b>405 → 666</b><small>All 261 missed days recovered</small></div>
@@ -25,6 +25,8 @@
 <div><span>Rain / snow accuracy</span><b>78.38 → 77.78%</b><small>24 fewer correct reports out of 3,969</small></div>
 </div>
 <p class="scope">Daylight → localized ±3 h &nbsp; · &nbsp; 2,559 wet days at six airports &nbsp; · &nbsp; 2021–2025 &nbsp; · &nbsp; MAE means mean absolute error.</p>
+<nav class="guide" aria-label="Scientific context"><b>Scientific context</b>
+<a href="#method">Förster et al. and precipitation phase</a><a href="#compression">Why range is lost</a><a href="#correction">Correction and Tahoe example</a><a href="#evidence">Study limits</a><a href="#references">References</a></nav>
 <noscript>This report needs JavaScript for interactive charts. All calculations and data are embedded.</noscript>
 <section id="explore">
 <div class="row"><h2>Hourly temperature and precipitation phase</h2>
@@ -46,7 +48,7 @@
 <div class="left">
 <div class="legend" id="legend" aria-label="Show or hide temperature curves"></div>
 <div id="chart"></div>
-<div class="foot">Local standard time · Shading shows corrected hours. Bars show the corrected snow fraction. Diamonds show the original daylight estimate. A dot denotes a wet hour without a clear rain or snow report.</div>
+<div class="foot">Local standard time · Shading shows corrected hours. Bars show the corrected snow fraction. Diamonds show the original daylight estimate. A dot denotes a wet hour without a clear rain or snow report. See the <a href="#correction">worked correction</a>.</div>
 </div>
 <aside>
 <div class="row"><h3 id="time"></h3><span id="weather"></span></div>
@@ -74,23 +76,108 @@
 <div class="key"><span>Daylight range</span><span>Recovered range</span></div>
 <div id="bars"></div>
 </section>
-<section id="method">
-<h2>How the experiment works</h2>
+<section id="method" class="science">
+<div class="kicker">Scientific background</div>
+<h2>When did the cold air arrive?</h2>
+<p class="standfirst">A daily minimum of −1°C and maximum of 4°C are consistent with both a cold morning followed by warming and a warm morning followed by a cold front. A storm at dawn would encounter different air in those two cases. The daily bounds alone cannot tell us which sequence occurred.</p>
 <div class="methodGrid">
-<div><h3>1 &nbsp; Reconstruct the day</h3>
-<p>The <a href="../solar/README.md">three-day model</a> uses the station’s daily high and low, the change in temperature midpoint from adjacent days, and day length. Hourly regressions trained on wet days in 2015–2020 exclude the airport being evaluated and the final training date. Forest HRTMP is the legacy temperature control.</p></div>
-<div><h3>2 &nbsp; Restore the extremes</h3>
-<p>Find the lowest and highest daylight estimates in the 22 interior hours. At each, add the difference needed to reach the supplied daily extreme. Apply a half-cosine weight to its neighbors, tapering to zero at the chosen radius, the day boundary or the other anchor, whichever comes first.</p>
-<p class="formula">Weight = ½ [1 + cos(π × distance / width)]</p>
-<p>Clamp the curve to the supplied range. A linear stretch instead rescales all 24 temperatures. Correct extrema guarantee the day spans 0°C when the inputs do. They cannot guarantee the right hour.</p></div>
-<div><h3>3 &nbsp; Check the snow response</h3>
-<p>The <a href="../humidity/README.md">phase diagnostic</a> estimates RH extrema from station VPD and applies H4 at each modeled air temperature. Forest’s hourly Harder–Pomeroy solver uses zero offset and observed wet times. Weather codes classify rain or snow. They do not measure hourly snow water fractions.</p></div>
-<div><h3>4 &nbsp; Interpret the limits</h3>
-<p>Observed daily bounds come from the same 24 hourly reports. This isolates hourly reconstruction under favorable inputs. The radius comparison reuses the same evaluation years. It is exploratory. Only complete wet days with valid humidity and complete neighbors enter the analysis.</p>
-<p>Before adoption, evaluate first and last hours, multi-day transitions, dry days, frost, melt and snow storage on independent records. No watershed, calibration or production changes are included.</p></div>
+<div>
+<h3>Temperature controls two different outcomes</h3>
+<p>For precipitation phase, the important temperature is the one during precipitation. <a href="#ref-hp">Harder &amp; Pomeroy (2013)</a> estimate the temperature of a falling particle from heat and moisture exchange with the air. Evaporation in unsaturated air can cool the particle below air temperature. This allows snow when the air is above 0°C.</p>
+<p>For freezing and thawing, the duration and magnitude of cold and warm conditions also matter during dry hours. We therefore compare the number of hours at or below 0°C and the sum of degrees on each side of zero. These describe air temperature exposure. Actual frost and snowmelt also depend on the surface energy balance and stored heat.</p>
+</div>
+<div>
+<h3>How Förster et al. reconstruct temperature</h3>
+<p><a href="#ref-melodist">Förster et al. (2016, §3.2 and Fig. 3)</a> describe MELODIST’s T1 family of sinusoidal profiles. Daily extrema set the temperature scale. T1a assigns fixed times, T1b uses sunrise for the low and two hours after solar noon for the high, and T1c estimates a monthly lag for the high. The paper’s §3.2 says sunset for the low. We follow Figure 3 and the <a href="https://github.com/kristianfoerster/melodist/blob/master/melodist/temperature.py#L85-L96">authors’ implementation</a>, which both specify sunrise.</p>
+<p>The authors found that fixing the extrema in time slightly exaggerated the amplitude of their <em>average</em> diurnal cycle. On frontal days the observed high or low can fall at a different hour (§4.2). We use T1b as scientific context. The legacy curve plotted here is Forest HRTMP, which uses a sunrise low and a high around 14:00, followed by Forest’s temperature averaging and smoothing rules.</p>
+</div>
+</div>
+<h3 class="subhead">How temperature changes the humidity estimate</h3>
+<p>The experiment uses <a href="#ref-melodist">MELODIST H4 (Eq. 9)</a> for relative humidity (RH) with <em>every</em> air profile. We first derive vapor pressure deficit (VPD) from each station’s hourly air and dewpoint reports. Following the approximation in <a href="#ref-daly">Daly, Smith &amp; Olson (2015, Table 5)</a>, we pair minimum VPD with the daily low to estimate maximum RH, and maximum VPD with the high to estimate minimum RH. Those extrema need not have occurred together.</p>
+<div class="equation" aria-label="Hourly relative humidity interpolation">
+<span>f<sub>h</sub> = (T<sub>h</sub> − T<sub>min</sub>) / (T<sub>max</sub> − T<sub>min</sub>)</span>
+<span>RH<sub>h</sub> = RH<sub>max</sub> + f<sub>h</sub> (RH<sub>min</sub> − RH<sub>max</sub>)</span>
+</div>
+<p>Forest bounds the weight <i>f</i> between zero and one. At the daily low H4 assigns the highest RH. As air warms, estimated RH decreases. Forest converts that RH and the hourly air temperature to vapor pressure and equivalent dewpoint for the <a href="../humidity/README.md">hourly phase calculation</a>. Changing the temperature curve thus changes both inputs to Harder–Pomeroy. Even the measured-air comparison uses estimated humidity.</p>
+</section>
+<section id="compression" class="science">
+<div class="kicker">Forest experiment</div>
+<h2>Why the three-day model loses range</h2>
+<p class="standfirst">The Forest experiment estimates the expected temperature at each hour of a wet day. If the coldest hour varies from storm to storm, an average profile smooths the lows and highs. No single hour has to reach either daily bound.</p>
+<div class="methodGrid">
+<div>
+<h3>What the Daylight curve estimates</h3>
+<p>The <a href="../solar/README.md">three-day regression</a> uses the daily midpoint M = (T<sub>max</sub> + T<sub>min</sub>)/2, the range R = T<sub>max</sub> − T<sub>min</sub>, and day length L in hours. Changes in midpoint from yesterday and toward tomorrow provide information about warming or cooling across the three days.</p>
+<div class="equation stacked" aria-label="Unbounded temperature estimate for hour h">
+<span>T̂<sub>h</sub> = M + a<sub>h</sub> R + b<sub>h</sub> (M<sub>yesterday</sub> − M)</span>
+<span>+ c<sub>h</sub> (M<sub>tomorrow</sub> − M) + d<sub>h</sub> R (L − 12)</span>
+</div>
+<p>Each hour has its own least-squares coefficients. We bound its prediction by the supplied low and high. This keeps temperatures within the range but leaves the timing and amplitude of the fitted curve free. Daylight is a Forest research model. The study did not fit or score a MELODIST T1 curve.</p>
+</div>
+<div>
+<h3>How much of the range disappeared?</h3>
+<p>The estimated minimum was <b>1.19°C too warm</b> on average. The maximum was <b>1.42°C too cool</b>. Together those errors reduced the daily swing by 2.61°C. We measure compression from the ratio of mean daily ranges, using unrounded values.</p>
+<div class="equation"><span>Loss = 1 − mean(R<sub>daylight</sub>) / mean(R<sub>observed</sub>)</span></div>
+<div class="scroll"><table><thead><tr><th scope="col">Wet days</th><th scope="col">Observed</th><th scope="col">Daylight</th><th scope="col">Loss</th></tr></thead>
+<tbody><tr><th scope="row">Six airports</th><td>8.64°C</td><td>6.04°C</td><td>30.2%</td></tr>
+<tr><th scope="row">Lake Tahoe</th><td>9.57°C</td><td>6.36°C</td><td>33.5%</td></tr></tbody></table></div>
+<p>At Tahoe, 161 wet days included both freezing and above-freezing air. The regression missed that combination on 61 days. Across all six airports it missed 261 of 666. These are daily counts, independent of whether precipitation fell during the coldest hour.</p>
+</div>
 </div>
 </section>
-<footer><p>Study and report revision 1 · 25 December 2026 · WEPP Forest 1713c9f2 · Diagnostic candidate, revision 1</p>
+<section id="correction" class="science">
+<div class="kicker">Candidate method</div>
+<h2>Changing the hours around the low and high</h2>
+<p class="standfirst">A full linear stretch rescales the entire day. The experimental Forest correction concentrates the change near the estimated extremes. Its half-cosine taper gives the largest adjustment at the selected hour and fades to zero on each side.</p>
+<div class="methodGrid">
+<div>
+<h3>1 &nbsp; Locate the anchors</h3>
+<p>Start with the bounded Daylight curve D. Among local bins 01 through 22, select the first lowest and first highest values. Leave 00 and 23 untouched so that the temperature jump across midnight stays the same. The low and high adjustments are the differences between each supplied bound and its interior estimate.</p>
+<div class="equation"><span>Δ<sub>low</sub> = T<sub>min</sub> − D<sub>low</sub></span><span>Δ<sub>high</sub> = T<sub>max</sub> − D<sub>high</sub></span></div>
+<h3>2 &nbsp; Taper each adjustment</h3>
+<p>For a distance <i>x</i> in hours from an anchor, use a width <i>w</i> on that side of the anchor. Stop at the chosen radius, the opposite anchor or the day edge, whichever comes first.</p>
+<div class="equation"><span>W(x) = ½ [1 + cos(π min(x / w, 1))]</span></div>
+<p>Add both weighted adjustments to D at each hour, then bound the result by the supplied low and high. With a full three-hour width the weights are 100%, 75%, 25% and 0% at distances of zero, one, two and three hours.</p>
+</div>
+<div class="example">
+<h3>Worked example · Lake Tahoe, 22 January 2024</h3>
+<p>The Daylight curve had its lowest interior temperature of +0.62°C at 06:00. The supplied low was −1.11°C, so the correction at 06:00 was −1.73°C. The high anchor at 13:00 was outside this window.</p>
+<figure>
+<svg viewBox="0 0 350 124" role="img" aria-label="Local cooling from 03 to 09. At 03 and 09 there is no change. At 04 and 08 cooling is 0.43 degrees, at 05 and 07 it is 1.30 degrees, and at 06 it is 1.73 degrees.">
+<g text-anchor="middle" fill="currentColor">
+<text x="25" y="15">03</text><text x="75" y="15">04</text><text x="125" y="15">05</text><text x="175" y="15">06</text><text x="225" y="15">07</text><text x="275" y="15">08</text><text x="325" y="15">09</text>
+<path d="M6 25H344" stroke="#78908e"/>
+<path d="M56 25h38v18H56z M106 25h38v54h-38z M156 25h38v72h-38z M206 25h38v54h-38z M256 25h38v18h-38z" fill="#00745d"/>
+<text x="25" y="42">0</text><text x="75" y="60">−0.43</text><text x="125" y="96">−1.30</text><text x="175" y="114">−1.73</text><text x="225" y="96">−1.30</text><text x="275" y="60">−0.43</text><text x="325" y="42">0</text>
+</g></svg>
+<figcaption>Change in air temperature (°C) by local hour, ±3 h taper. Negative values indicate cooling.</figcaption>
+</figure>
+<p>At 05:00 the airport reported <b>rain</b> and +1.67°C. The correction lowered the estimate from +0.68 to −0.62°C and increased the modeled snow fraction from 66.7% to 94.7%. Both estimates classified this hour as snow.</p>
+<p>The observed low first occurred at <b>20:00</b>. The correction placed it at <b>06:00</b>. This example shows how recovering the range can intensify a phase error. It is the initial day in the <a href="#explore">hourly explorer</a>.</p>
+</div>
+</div>
+</section>
+<section id="evidence" class="science">
+<h2>What the evidence supports</h2>
+<div class="methodGrid">
+<div><h3>Evaluation design</h3>
+<p>We fit each airport’s model using complete wet days from the other five airports from 2015 through 30 December 2020. Excluding 31 December keeps the next-day input out of the test years. The 2021–2025 evaluation uses local standard time, complete adjacent days and valid humidity pairs from <a href="#ref-iem">routine airport reports</a>. The same 24 hourly observations supply the daily bounds and the hourly reference.</p>
+<p>The study holds wet hours fixed and uses a zero phase-temperature offset. Of 4,748 measurable precipitation hours between −3 and +5°C, 3,969 had a clear rain or snow report. The model calls an hour snow at a snow fraction of 50% or more. Weather reports identify a category at observation time. They cannot verify the water fraction falling as snow over the entire hour.</p></div>
+<div><h3>What improved and what remains uncertain</h3>
+<p>Using ±3 h lowered the mean absolute error in daily hours at or below freezing from 0.99 to 0.78 h. But wet transition-hour temperature error rose from 1.57 to 1.65°C. Compared with Daylight, the correction correctly classified 13 fewer snow hours and 11 fewer rain hours.</p>
+<p>All three radii recover the daily bounds by construction. We selected ±3 h as a compromise after comparing the same test years. Independent storm records are needed to assess the choice, especially where extrema occur near midnight. The next physical tests are multi-day continuity, freezing, melt and runoff with continuous weather and snowpack histories. This diagnostic does not measure basin snow storage or discharge.</p></div>
+</div>
+</section>
+<section id="references" class="science">
+<h2>Scientific references and observations</h2>
+<ul class="references">
+<li id="ref-melodist"><b>Förster, K., Hanzer, F., Winter, B., Marke, T., &amp; Strasser, U. (2016).</b> <a href="https://doi.org/10.5194/gmd-9-2315-2016">An open-source MEteoroLOgical observation time series DISaggregation Tool (MELODIST v0.1.1)</a>. <i>Geoscientific Model Development, 9</i>, 2315–2333. See <a href="https://gmd.copernicus.org/articles/9/2315/2016/gmd-9-2315-2016.pdf#page=3">§3.2</a>, <a href="https://gmd.copernicus.org/articles/9/2315/2016/gmd-9-2315-2016.pdf#page=5">Fig. 3 and Eq. 9</a>, and <a href="https://gmd.copernicus.org/articles/9/2315/2016/gmd-9-2315-2016.pdf#page=11">§4.2</a>.</li>
+<li id="ref-daly"><b>Daly, C., Smith, J. I., &amp; Olson, K. V. (2015).</b> <a href="https://doi.org/10.1371/journal.pone.0141140">Mapping atmospheric moisture climatologies across the conterminous United States</a>. <i>PLOS ONE, 10</i>, e0141140. Table 5 evaluates the assumptions behind the daily humidity endpoints.</li>
+<li id="ref-hp"><b>Harder, P., &amp; Pomeroy, J. (2013).</b> <a href="https://doi.org/10.1002/hyp.9799">Estimating precipitation phase using a psychrometric energy balance method</a>. <i>Hydrological Processes, 27</i>, 1901–1914. <a href="https://research-groups.usask.ca/hydrology/documents/pubs/papers/harder_pomeroy_2013.pdf">Author-hosted paper</a>.</li>
+<li id="ref-iem"><b>Iowa Environmental Mesonet, Iowa State University.</b> <a href="https://mesonet.agron.iastate.edu/request/download.phtml">ASOS/AWOS/METAR archive</a>. Routine observations from TVL, RNO, MFR, BZN, SLC and BTV, 2015–2025. See the <a href="README.md">study methods and reproduction steps</a> for input and output definitions.</li>
+</ul>
+</section>
+<footer><p>Study · 25 December 2026 · WEPP Forest 1713c9f2 · Diagnostic candidate, revision 1<br>Report revision 2 · 25 December 2026 · Scientific context and references</p>
 <p><a href="../package.md">Climate v2 work package</a> &nbsp; / &nbsp; <a href="README.md">Reproduction and definitions</a> &nbsp; / &nbsp; <a href="https://mesonet.agron.iastate.edu/request/download.phtml">Iowa Environmental Mesonet ASOS</a></p></footer>
 </main>
 <script type="application/json" id="data">/*DATA*/</script>
