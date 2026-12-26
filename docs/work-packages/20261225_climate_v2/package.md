@@ -9,6 +9,17 @@ against Forest `60885499` · [Run-file guide](../../run-files/v1/README.md#clima
 fit, watershed recalibration, precipitation adjustment or wepppy change
 was part of this work.
 
+## Hourly humidity against observations
+
+The [six-airport diagnostic](humidity/README.md) compares both proposed
+VPD reconstructions with linear VPD and measured dewpoint at Forest
+`0bb3cd27`. With PRISM daily extrema and observed hourly air, conversion
+to RH followed by H4 gave lower dewpoint MAE at all six stations across
+10,663 wet hours from −3 to +5 °C. In a separate station experiment,
+replacing measured air with Forest hourly air reduced phase accuracy
+by about 14 percentage points. Investigate storm temperature timing
+before tuning phase. Hold contract changes and Blackwood runs for review.
+
 ## Implementation
 
 [The shared reader](../../../src/continuous/climate_input.rs) binds the
