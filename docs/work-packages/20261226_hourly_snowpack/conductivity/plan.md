@@ -1,0 +1,9 @@
+# Thawed intake and frost screen
+
+26 December 2026 · [Hourly snowpack](../package.md) · [Prior Cedar trace](../recharge/README.md)
+
+Test the cause of the October 1994 and November 1999 deficits. Keep the N5 combined snow case, corrected percolation, calibration, climate and channel settings fixed. Use every twentieth hillslope starting at 1 in each basin, both D and S, with all OFEs and years. Compare archived Both, frost on with the existing conductivity expression, the same with only its precipitation argument zeroed, and the same with the entire thawed adjustment bypassed. Separately compare staged surface conductivity with the original first horizon value under the bypass. Keep the frozen branch and wet layer limit throughout. Use the same contrasts in both basins. Do not infer basin discharge from the sample.
+
+Check absolute changes in soil entry, vertical and lateral transfer, delivery, deep drainage, surface return where available, frost, snow stocks and release. Test both Cedar floods and the two largest Blackwood liquid days in the 1995–2003 overlap (17 November 1996 and 1 January 1997). Inspect the complete histories, Blackwood flight closes and N5 seasonal windows. Use the archived combined case as the protection reference. No fitting or selecting treatments by skill.
+
+This is a mechanism screen. Keep any additional loss of Blackwood April SWE visible, along with signed changes at each flight and in seasonal and storm water delivery. Flag a shift of one day or more in daily delivery peaks, the minimum resolvable by the daily records. No positive harm allowance is supported by the small sample or a single ASO spring. A change in a hillslope export has no unique translation to gauge error. Make no claim of non-regression or adoption from this screen. Reserve routed and station assessment with predeclared physical margins for a qualified candidate.
