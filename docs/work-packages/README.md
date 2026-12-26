@@ -5,7 +5,7 @@ including the [sediment recovery studies](../backlog/20261222-sediment-recovery.
 
 | Status | Assignment | Next action |
 | --- | --- | --- |
-| Verified locally | [Climate Parquet v2 and hourly humidity](20261225_climate_v2/package.md) | [Run-file migration](../run-files/v1/README.md#climate-migration). Hold Blackwood follow-up. |
+| Verified locally | [Climate Parquet v2 and hourly humidity](20261225_climate_v2/package.md) | Review [six-airport humidity results](20261225_climate_v2/humidity/README.md) and [run-file migration](../run-files/v1/README.md#climate-migration). Hold Blackwood follow-up. |
 | Qualified locally | [Linux development qualification and Forest comparison](20261224_linux_development/package.md) | Measure sustained throughput on both hosts before assigning large batches by speed. |
 | S14 · Operator review | [S13–S16 Blackwood snow and seasonal discharge](20261223_blackwood_snow/package.md) | [Fitted watershed comparison](20261223_blackwood_snow/watershed/watershed.html) · [Findings](20261223_blackwood_snow/watershed/README.md) · [Station calibration](20261223_blackwood_snow/calibration/fit.html). Hold adoption and further calibration. |
 | S12 · Baseline complete | [S9–S12 Blackwood flood performance and discharge attribution](20261223_blackwood_diagnosis/package.md) | Keep the three matched controls for [S13](20261223_blackwood_snow/package.md). [Internal anisotropy](../backlog/20261223-internal-anisotropy.md) is deferred. |
