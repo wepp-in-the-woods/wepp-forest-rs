@@ -1,6 +1,6 @@
 # Hourly single-layer snowpack
 
-**26 December 2026 · Rust frost transfer repaired · N4 replay complete**
+**26 December 2026 · N5 watershed replay in progress**
 Branch `feature/distributed-hillslope-hydrology` · Baseline Forest `07c65f88`
 
 [Nine-station report](n4/stations.html) · [N4 results and reproduction](n4/README.md) · [N3 integration evidence](n3/README.md) · [Radiation and albedo report](reflectivity/radiation.html) · [N2 evidence](n2/README.md) · [Reflectivity experiment](reflectivity/README.md) · [N1 verification](n1/README.md) · [Calibration controls](controls.md) · [Station and watershed qualification](qualification.md) · [Blackwood S13–S16](../20261223_blackwood_snow/package.md)
@@ -52,6 +52,11 @@ at `69ba651b` completed all 112 histories. The five expansion sites
 now have a complete distributed comparison. Their daily SWE MAE rose
 from 135.7 to 238.0 mm with both changes. The native defect remains
 open. Retain the frozen controls for N5. Hold fitting and new processes.
+
+[N5 inputs and masks](n5/plan.md) were frozen at `777062bb`.
+Blackwood distributed legacy rejected a Wave-1 sediment rate integral
+on hillslope 180, OFE 11, 20 February 1986. The release reproduced it. See the [precision study](n5/precision.md).
+Keep any numerical diagnostics separate from completed release runs.
 
 ## Decision and evidence
 
