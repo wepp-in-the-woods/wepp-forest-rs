@@ -9,7 +9,21 @@ against Forest `60885499` · [Run-file guide](../../run-files/v1/README.md#clima
 fit, watershed recalibration, precipitation adjustment or wepppy change
 was part of this work.
 
-## Localized temperature correction · Operator review
+## Wet-day temperature timing · Operator review
+
+[Interactive timing comparison](timing/timing.html) ·
+[Methods and reproduction](timing/README.md) · [Airport scores](timing/scores.csv) ·
+[Paired intervals](timing/paired.csv)
+
+At Forest `8aa8888d`, smoothing a rescaled ERA5-Land trajectory lowered
+near-freezing wet-hour air MAE from 1.57 to 1.26 °C versus Daylight.
+All six airports improved on temperature. Phase accuracy rose from
+78.38% to 80.27%, with 63 of 75 net additional hits at Burlington.
+The daily-input smoothed weather pair recovered the full range and reached
+78.36%. Keep these as historical and daily controls respectively. Review
+storm timing separately before considering adoption or Blackwood runs.
+
+## Localized temperature correction · Earlier experiment
 
 [Interactive investigation](localized/temperature.html) ·
 [Methods and reproduction](localized/README.md) · [Scores](localized/scores.csv)
