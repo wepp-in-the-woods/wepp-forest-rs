@@ -29,6 +29,13 @@ The [precision study](n5/precision.md) documents the full-history
 scratch replay used only for that sensitivity. Standard reproduced the
 direction of the discharge changes. Production code is unchanged.
 
+The [six-airport phase report](phase/phase.html) and [reproduction notes](phase/README.md)
+compare H–P and RST on identical wet spells and hours. At −1.5 °C,
+RST missed 396 of 845 observed snow events. H–P missed 105 but raised
+false snow alarms from 2 to 44. The observed rain bias makes compensating
+errors plausible at Cedar. Local phase and storage remain unverified.
+**Hold the follow-up melt investigation for operator review.**
+
 ## Earlier stages
 
 The [N1 column](../../../src/continuous/snowpack.rs) at `435a325b`
