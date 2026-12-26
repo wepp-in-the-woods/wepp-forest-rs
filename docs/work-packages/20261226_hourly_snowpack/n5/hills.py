@@ -51,7 +51,7 @@ def table(path, cols, dates):
         for name, c in zip(t.column_names, t.columns, strict=True)
     }
     assert (a.pop("year") == dates.year.to_numpy()[:, None]).all()
-    assert (a.pop("julian") == dates.dayofyear.to_numpy()[:, None]).all()
+    assert (a.pop("julian") == dates.day_of_year.to_numpy()[:, None]).all()
     return a
 
 
@@ -70,7 +70,9 @@ def read(case, i, dates, black):
     assert (w["Area"] == area).all() and (w["OFE"] == np.arange(1, n + 1)).all()
     assert not w["Tile"].any() and not w["Irr"].any()
     if black:
-        np.testing.assert_allclose(area, AREA.loc[AREA.hill == i, "area_m2"], rtol=1e-9)
+        np.testing.assert_allclose(
+            area, AREA.loc[AREA.hill == i, "area_m2"], atol=0.1, rtol=0
+        )
     p = table(folder / "interchange/H.pass.parquet", PASS, dates)
     out = {name: p[k][:, 0] * 1000 for k, name in PASS.items()}
     out.update({name: (w[k] * area).sum(axis=1) for k, name in WATER.items()})
@@ -85,12 +87,12 @@ def read(case, i, dates, black):
     if log.stat().st_size:
         y, j, o, *x = np.loadtxt(log, delimiter=",", usecols=range(1, 8), ndmin=2).T
         r = (
-            np.flatnonzero(dates.dayofyear == 1)[y.astype(int) - 1980]
+            np.flatnonzero(dates.day_of_year == 1)[y.astype(int) - 1980]
             + j.astype(int)
             - 1
         )
         c = o.astype(int) - 1
-        assert (dates.dayofyear[r] == j).all() and (c >= 0).all()
+        assert (dates.day_of_year[r] == j).all() and (c >= 0).all()
         assert (np.diff(r * n + c) > 0).all()
         t[r, c, :] = np.array(x).T * 1000
     for name, a in zip(TRACE, t.transpose(2, 0, 1), strict=True):

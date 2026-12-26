@@ -1,9 +1,9 @@
 # Hourly single-layer snowpack
 
-**26 December 2026 · N5 watershed replay in progress**
+**26 December 2026 · N5 ready for operator review**
 Branch `feature/distributed-hillslope-hydrology` · Baseline Forest `07c65f88`
 
-[Nine-station report](n4/stations.html) · [N4 results and reproduction](n4/README.md) · [N3 integration evidence](n3/README.md) · [Radiation and albedo report](reflectivity/radiation.html) · [N2 evidence](n2/README.md) · [Reflectivity experiment](reflectivity/README.md) · [N1 verification](n1/README.md) · [Calibration controls](controls.md) · [Station and watershed qualification](qualification.md) · [Blackwood S13–S16](../20261223_blackwood_snow/package.md)
+[Snow and streamflow report](n5/transfer.html) · [N5 findings](n5/README.md) · [Nine-station report](n4/stations.html) · [N4 results and reproduction](n4/README.md) · [N3 integration evidence](n3/README.md) · [Radiation and albedo report](reflectivity/radiation.html) · [N2 evidence](n2/README.md) · [Reflectivity experiment](reflectivity/README.md) · [N1 verification](n1/README.md) · [Calibration controls](controls.md) · [Station and watershed qualification](qualification.md) · [Blackwood S13–S16](../20261223_blackwood_snow/package.md)
 
 Build one opt-in snowpack that can be tested across climates with the
 same parameters. Keep the existing Forest snowpack and precipitation
@@ -12,6 +12,24 @@ frozen candidate across a wider SNOTEL network and multiple gauged
 watersheds.** Include failures, even where the aggregate score improves.
 
 ## Current handoff
+
+[N5](n5/README.md) compared four frozen treatments in two gauged
+watersheds and both hydrology modes. H–P plus the hourly pack raised
+Blackwood daily KGE from 0.787 to 0.876 but lowered Cedar validation
+KGE from 0.771 to 0.746. On 9 April 2022, ASO measured 291.1 mm SWE.
+The combined model held 59.9 mm. The [interactive report](n5/transfer.html)
+shows the outlet, storage and timing tradeoffs alongside the repaired
+nine-station panel. Keep the legacy defaults and single layer opt-in.
+Review the [limits and next decision](n5/README.md#limits-and-next-decision)
+before any calibration, new process or adoption.
+
+**Numerical qualification.** The release rejected one minute in
+Blackwood distributed legacy, hill 180, OFE 11, 20 February 1986.
+The [precision study](n5/precision.md) documents the full-history
+scratch replay used only for that sensitivity. Standard reproduced the
+direction of the discharge changes. Production code is unchanged.
+
+## Earlier stages
 
 The [N1 column](../../../src/continuous/snowpack.rs) at `435a325b`
 reproduced all four direct hourly treatments in both water precisions
@@ -51,12 +69,7 @@ with no external flux. The [Rust repair and repeat](frost/repair.md)
 at `69ba651b` completed all 112 histories. The five expansion sites
 now have a complete distributed comparison. Their daily SWE MAE rose
 from 135.7 to 238.0 mm with both changes. The native defect remains
-open. Retain the frozen controls for N5. Hold fitting and new processes.
-
-[N5 inputs and masks](n5/plan.md) were frozen at `777062bb`.
-Blackwood distributed legacy rejected a Wave-1 sediment rate integral
-on hillslope 180, OFE 11, 20 February 1986. The release reproduced it. See the [precision study](n5/precision.md).
-Keep any numerical diagnostics separate from completed release runs.
+open. [N5 inputs and masks](n5/plan.md) were frozen at `777062bb`.
 
 ## Decision and evidence
 
@@ -86,7 +99,8 @@ vapor exchange and further settling processes.
 | N2 · [Verified in isolation](n2/README.md) | Specify and verify one deterministic estimate of incoming longwave from available climate. Supply shortwave at the snow surface, then apply fixed albedo once. | Compare estimated and measured radiation before changing any settings. Run the same column with observation inputs removed. Record the residuals by weather, season and station. |
 | N3 · [Verified](n3/README.md) | Wire the candidate into both roles and precisions with the [run-file contract](controls.md#run-file-contract). | Pass compatibility, clock, balance and full-deck checks. Freeze code revision, forcing, controls, evaluation samples and metrics before seeing transfer scores. |
 | N4 · Replayed | [Nine-station comparison](n4/README.md) and [interactive histories](n4/stations.html). | Keep the first results alongside the [verified Rust repeat](frost/repair.md). |
-| N5 · Generalization | Run [multiple connected watersheds](qualification.md#watershed-panel) and publish the paired station and basin report. | Review the pattern across climates, physical balances and costs. Decide separately on qualification, calibration or a specific remaining hypothesis. |
+| N5 · Review | [Two watersheds and nine stations](n5/transfer.html) · [Results](n5/README.md) · [Reproduction](n5/methods.md). | Operator reviews transfer and the numerical sensitivity before selecting further work. |
+
 
 N1–N3 are implementation and verification. N4–N5 are manual scientific
 studies. No production change, fitted parameter, new watershed run or

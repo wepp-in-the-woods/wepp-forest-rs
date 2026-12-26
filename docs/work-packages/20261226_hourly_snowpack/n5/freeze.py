@@ -79,7 +79,13 @@ b_peaks = pd.read_csv(S12 / "events.csv")
 for r in b_peaks.query("model=='F'").itertuples():
     assert np.isclose(x.obs[r.date], r.obs_m3_s)
     events.append(
-        {"basin": "blackwood", "pool": r.pool, "rank": r.rank, "date": r.date, "obs": r.obs_m3_s}
+        {
+            "basin": "blackwood",
+            "pool": r.pool,
+            "rank": r.rank,
+            "date": r.date,
+            "obs": r.obs_m3_s,
+        }
     )
 assert len(events) == 250
 

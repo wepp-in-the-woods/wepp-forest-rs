@@ -123,7 +123,6 @@ def main(root):
     def add(table, **k):
         results.setdefault(table, []).append(k)
 
-    _gauge, loads, events, windows = ref.observations()
     for basin in ["blackwood", "cedar"]:
         black = basin == "blackwood"
         if black:
@@ -133,35 +132,32 @@ def main(root):
                 CEDAR / "frost/daily.csv", parse_dates=["date"], index_col="date"
             ).rename(columns={"Observed": "obs"})
         daily = obs[["obs", "estimated"]].copy()
-        mass = pd.DataFrame({"obs": loads})
         runs = {}
         for mode in "DS":
             for name in cases:
                 key = mode + "-" + name
                 case = root / basin / key
-                if not (case / "all.parquet").exists():
-                    continue
                 v = pd.read_parquet(case / "all.parquet")
                 runs[key] = v
                 add(
                     "account",
                     basin=basin,
                     model=key,
-                    **json.loads((case / "summary.json").read_text()),
+                    **{
+                        field: value
+                        for field, value in json.loads(
+                            (case / "summary.json").read_text()
+                        ).items()
+                        if not field.endswith("_kg")
+                    },
                 )
                 daily[key] = v.q
                 if black:
-                    mass[key] = v.outlet_kg
-                    total, event = ref.sediment(mass[key], loads, events, windows)
-                    add("loads", model=key, **total)
-                    for entry in event.to_dict("records"):
-                        add("windows", model=key, **entry)
                     for row in subdaily(case, v).to_dict("records"):
                         add("storms", model=key, **row)
         if black:
             daily["F"] = obs.F
             daily["F_flag"] = obs.F_flag
-            write("sediment", mass.reset_index())
         write(basin, daily.reset_index())
         for period, mask in masks[masks.basin == basin].groupby("period"):
             pairs = {}

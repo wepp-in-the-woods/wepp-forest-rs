@@ -34,9 +34,18 @@ def digest(files):
 
 def cedar_hash(folder):
     h = hashlib.sha256()
-    for (
-        glob
-    ) in ["*.run", "*.sol", "*.slp", "*.cli", "*.man", "*.txt", "*.inp", "pw0.str", "pw0.chn", "pw0.imp"]:
+    for glob in [
+        "*.run",
+        "*.sol",
+        "*.slp",
+        "*.cli",
+        "*.man",
+        "*.txt",
+        "*.inp",
+        "pw0.str",
+        "pw0.chn",
+        "pw0.imp",
+    ]:
         for path in sorted(folder.glob(glob)):
             h.update(f"{sha(path)}  {path.name}\n".encode())
     return h.hexdigest()
@@ -164,9 +173,9 @@ def setup(work, B, src, C):
                     }
                 )
     pd.DataFrame(settings).to_csv(work / "inputs.csv", index=False)
-    pd.DataFrame(flips, columns=["basin", "file", "day", "month", "year", "pr", "high", "low"]).to_csv(
-        work / "inversions.csv", index=False
-    )
+    pd.DataFrame(
+        flips, columns=["basin", "file", "day", "month", "year", "pr", "high", "low"]
+    ).to_csv(work / "inversions.csv", index=False)
 
 
 if __name__ == "__main__":
