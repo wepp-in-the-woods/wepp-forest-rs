@@ -207,6 +207,10 @@ the original inputs, executable or daily melt decision.
 
 ## Recommended next test
 
+The [subsequent continuous runs](../surface/README.md) completed this
+test with the model's own water balance. [Compare the same sequences](../surface/surface.html)
+without observed resets. The original proposal follows.
+
 Compare one layer with one persistent fresh surface in a continuous
 hourly **station-only** scratch replay. Keep one ice temperature and the
 same analytic viscosity. Define conservative transfer from surface to

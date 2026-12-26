@@ -2,13 +2,22 @@
 
 **December 25, 2026 · S13 complete · S14 station and watershed comparisons ready for operator review.**
 
+[**Continuous surface layers · Storms and full winters**](surface/surface.html) · [Findings and hourly balances](surface/README.md)
+
+**Keep the one-layer control and trace dry-spell water loss.** Carrying
+a fresh surface improved depth changes during 673 storm and dry sequences.
+Daily H–P depth MAE stayed near 0.240 m. The three treatments lost
+22.31 mm SWE on average during dry spells against 11.65 mm observed.
+Review attribution of the water loss before changing melt, calibration
+or production physics.
+
 [**Fresh snow and spring settling · Interactive storm sequences**](mixing/mixing.html) · [Matched loads and uncertainty](mixing/README.md)
 
-**Carry fresh snow separately in the next station test.** Across 673
+**Earlier diagnostic at observed SWE.** Across 673
 accumulation and dry sequences, separate settling reduced final depth
 MAE from 14.68 to 10.15 cm at measured SWE. The advantage narrowed to
 0.86 cm in 85 cold sequences with every SWE gain within gauge precipitation.
-Review the proposed continuous hourly test before changing physics.
+The [continuous experiment](surface/README.md) tests this result using modeled SWE.
 
 [**Snow load · Interactive comparison and hourly calculator**](load/load.html) · [Findings and analytical solution](load/README.md)
 
@@ -114,6 +123,11 @@ a further experiment. Precipitation adjustment and qualification remain
 on hold.
 
 ## Interactive reports
+
+[**S14 · Continuous surface layers**](surface/surface.html) · [Methods and verification](surface/README.md)
+
+Follow modeled and observed depth and SWE through storms or full water
+years. Compare compaction and burial rules without station resets.
 
 [**S14 · Fresh snow and uninterrupted settling**](mixing/mixing.html) · [Findings and reproduction](mixing/README.md)
 
@@ -438,12 +452,18 @@ If station choice reverses the finding, seek in-basin evidence before fitting.
 
 ## S14 Fixed-input attribution
 
+**Continuous surface experiment completed in scratch.** The
+[96 full histories](surface/README.md) show a small benefit to depth
+changes under strain transfer. Neither transfer corrected the spring
+density deficit or changed snow water storage. Review the [dry spell
+losses](surface/dry.csv) before further physics experiments.
+
 **Matched snow depth study completed from archives.** The
 [storm and dry spell comparison](mixing/README.md) uses all four sites
 and verifies 32 archived histories. Retaining a fresh surface improved
 486 of 673 final depths. Spring settling remained too slow on dry days
 with unchanged SWE. The two-layer test uses observed SWE endpoints.
-A continuous station replay with modeled mass remains subject to review.
+The subsequent continuous replay keeps the same sequence dates.
 
 **Load-dependent compaction experiment completed in scratch.**
 The [192 paired histories](load/README.md) compare the previous
