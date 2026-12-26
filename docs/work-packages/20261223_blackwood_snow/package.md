@@ -2,6 +2,19 @@
 
 **December 25, 2026 · S13 complete · S14 station and watershed comparisons ready for operator review.**
 
+[**Snow load · Interactive comparison and hourly calculator**](load/load.html) · [Findings and analytical solution](load/README.md)
+
+**Separate errors in snow mass and density before changing physics again.**
+A continuous load- and temperature-dependent settling law reduced daily
+depth MAE from 0.382 to 0.241 m for H–P with immediate drainage. SWE
+stayed identical. The archived fixed 500 kg/m³ experiment gave 0.188 m.
+At Palisades, too little water concealed low density. Review new-snow
+mixing and uninterrupted settlement separately at matched mass and load.
+Keep the melt calculation, S12 settings and production defaults fixed.
+No basin run, adoption or refitting is proposed at this stage.
+
+## Previous S14 station experiments
+
 [**Hourly compaction and ice temperature · Interactive station histories**](compaction/compaction.html) · [Evidence and reproduction](compaction/README.md)
 
 **Keep settling separate from the melt decision.** With H–P and immediate
@@ -10,11 +23,8 @@ from 0.491 to 0.382 m. A fixed 500 kg/m³ limit reached 0.188 m, with
 opposing January and May density errors. All four laws gave identical
 SWE. The Palisades settling discontinuity disappeared. The tracked
 variant still changes rate abruptly when ice starts at 0 °C and air
-crosses zero. Review a continuous load- and temperature-dependent
-compaction rate next. Keep the daily melt gate, precipitation and
-calibration fixed pending review. No production or basin changes.
-
-## Previous S14 station experiments
+crosses zero. The [continuous load experiment](load/README.md)
+subsequently replaced this rate switch in scratch.
 
 [**Hourly drainage · Interactive station comparison**](storage/storage.html) · [Results, hourly checks and reproduction](storage/README.md)
 
@@ -96,6 +106,11 @@ a further experiment. Precipitation adjustment and qualification remain
 on hold.
 
 ## Interactive reports
+
+[**S14 · Load-dependent snow compaction**](load/load.html) · [Full results and reproduction](load/README.md)
+
+Compare settlement at the four stations, examine density at observed
+SWE and vary pressure, temperature and liquid volume for one hour.
 
 [**S14 · Hourly compaction and tracked ice temperature**](compaction/compaction.html) · [Methods and thermal checks](compaction/README.md)
 
@@ -409,6 +424,11 @@ forcing and site uncertainty, redirect work to the soil and outlet comparison.
 If station choice reverses the finding, seek in-basin evidence before fitting.
 
 ## S14 Fixed-input attribution
+
+**Load-dependent compaction experiment completed in scratch.**
+The [192 paired histories](load/README.md) compare the previous
+temperature regimes with a continuous viscosity equation and its 0 °C
+control. The earlier spring melt discrepancy remains open.
 
 **Hourly compaction experiment completed in scratch.** The
 [256 station histories](compaction/README.md) compare the settling

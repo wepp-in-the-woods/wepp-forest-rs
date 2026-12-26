@@ -4,6 +4,10 @@
 
 [Interactive histories and daily CSV](compaction.html) · [Previous drainage experiment](../storage/README.md) · [Work package](../package.md)
 
+The [subsequent load study](../load/load.html) tests continuous
+viscosity with the same temperature diagnostic. See the
+[results at matched SWE](../load/README.md).
+
 **Continue with analytic settling. Hold adoption.** Estimating bulk ice
 temperature and integrating compaction hourly removed the Palisades
 density cutoff artifact. Harder–Pomeroy depth error fell from 49 to
