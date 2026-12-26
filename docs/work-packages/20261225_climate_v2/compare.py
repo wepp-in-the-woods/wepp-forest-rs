@@ -9,12 +9,16 @@ from pathlib import Path
 import pyarrow.parquet as pq
 
 
-def run(root, binary, weather, phase, distributed, temperature=None):
+def run(root, binary, weather, phase, distributed, temperature=None, years=1):
     deck = root / "examples/run-files"
     deck.mkdir(parents=True)
     for role in ["p1", "pw0"]:
         name = f"{role}.run.toml"
-        text = (Path("examples/run-files") / name).read_text()
+        text = (
+            (Path("examples/run-files") / name)
+            .read_text()
+            .replace("years = 1", f"years = {years}")
+        )
         if role == "p1":
             text = f"distributed_hydrology = {str(distributed).lower()}\n" + text
         elif phase == "hp":
@@ -22,7 +26,9 @@ def run(root, binary, weather, phase, distributed, temperature=None):
         if phase == "hp":
             text = text.replace("# precipitation_phase", "precipitation_phase")
         if temperature is not None:
-            text = text.replace("[inputs]", f"[inputs]\nhourly_temperature = {temperature!r}")
+            text = text.replace(
+                "[inputs]", f"[inputs]\nhourly_temperature = {temperature!r}"
+            )
         if weather != "text":
             text = text.replace("p1.cli", "forcing.cli.parquet")
         (deck / name).write_text(text)
@@ -32,7 +38,9 @@ def run(root, binary, weather, phase, distributed, temperature=None):
         shutil.copyfile("examples/run-files/p1.cli", deck / "p1.cli")
     else:
         shutil.copyfile(
-            Path("tests/fixtures/climate-v2") / f"{weather}.cli.parquet",
+            weather
+            if isinstance(weather, Path)
+            else Path("tests/fixtures/climate-v2") / f"{weather}.cli.parquet",
             deck / "forcing.cli.parquet",
         )
     shutil.copytree("examples/delicate-game", root / "examples/delicate-game")

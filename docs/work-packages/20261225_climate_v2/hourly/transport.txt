@@ -1,0 +1,9 @@
+control accepted
+variable rejected
+nullable rejected
+narrow rejected
+short rejected
+long rejected
+nulls rejected
+H.wat 365 daily rows matched
+chnwb 365 daily rows matched

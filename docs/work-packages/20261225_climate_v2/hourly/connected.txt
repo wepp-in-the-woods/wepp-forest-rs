@@ -1,0 +1,42 @@
+True-rst text smoothed 28
+True-rst text legacy_hrtmp 28
+True-rst h4 smoothed 28
+True-rst h4 legacy_hrtmp 28
+True-rst vpd smoothed 28
+True-rst vpd legacy_hrtmp 28
+True-rst H4 H.wat day3_SWE_RM 7.25 0.0 total_RM 1350.5000013113022
+True-rst H4 chnwb day3_SWE_RM 7.250000722706318 0.0 total_RM 1350.5000782897696
+True-rst VPD H.wat day3_SWE_RM 7.25 0.0 total_RM 1350.5000013113022
+True-rst VPD chnwb day3_SWE_RM 7.250000722706318 0.0 total_RM 1350.5000782897696
+RST matches 28
+True-hp text smoothed 28
+True-hp text legacy_hrtmp 28
+True-hp h4 smoothed 28
+True-hp h4 legacy_hrtmp 28
+True-hp vpd smoothed 28
+True-hp vpd legacy_hrtmp 28
+True-hp H4 H.wat day3_SWE_RM 6.905121803283691 0.3448781371116638 total_RM 1350.4999996758997
+True-hp H4 chnwb day3_SWE_RM 6.905121728777885 0.34487771335989237 total_RM 1350.5000643226595
+True-hp VPD H.wat day3_SWE_RM 7.152331829071045 0.09766824543476105 total_RM 1350.499999357853
+True-hp VPD chnwb day3_SWE_RM 7.152331992983818 0.09766826406121254 total_RM 1350.500069508179
+False-rst text smoothed 28
+False-rst text legacy_hrtmp 28
+False-rst h4 smoothed 28
+False-rst h4 legacy_hrtmp 28
+False-rst vpd smoothed 28
+False-rst vpd legacy_hrtmp 28
+False-rst H4 H.wat day3_SWE_RM 7.250000953674316 0.0 total_RM 1350.5000851154327
+False-rst H4 chnwb day3_SWE_RM 7.250000722706318 0.0 total_RM 1350.5000782897696
+False-rst VPD H.wat day3_SWE_RM 7.250000953674316 0.0 total_RM 1350.5000851154327
+False-rst VPD chnwb day3_SWE_RM 7.250000722706318 0.0 total_RM 1350.5000782897696
+RST matches 28
+False-hp text smoothed 28
+False-hp text legacy_hrtmp 28
+False-hp h4 smoothed 28
+False-hp h4 legacy_hrtmp 28
+False-hp vpd smoothed 28
+False-hp vpd legacy_hrtmp 28
+False-hp H4 H.wat day3_SWE_RM 6.905121803283691 0.3448777198791504 total_RM 1350.5000736489892
+False-hp H4 chnwb day3_SWE_RM 6.905121728777885 0.34487771335989237 total_RM 1350.5000643226595
+False-hp VPD H.wat day3_SWE_RM 7.152331829071045 0.09766826033592224 total_RM 1350.5000693374313
+False-hp VPD chnwb day3_SWE_RM 7.152331992983818 0.09766826406121254 total_RM 1350.500069508179
