@@ -194,6 +194,7 @@ planes. It cannot change the history in a hillslope pass.
 
 ```toml
 [inputs.snow]
+snowpack_model = "legacy_forest"
 precipitation_phase = "legacy_rst"
 rain_snow_threshold_c = 0.0
 fresh_snow_density_kg_m3 = 100.0
@@ -207,13 +208,62 @@ albedo = 0.50
 | `fresh_snow_density_kg_m3` | `newsnw` | Density in kg/m³ used to convert new snow water equivalent to physical depth. The existing 522 kg/m³ cap still applies. |
 | `settling_density_threshold_kg_m3` | `ssd` | Density in kg/m³ above which cold-pack settling stops. |
 
-Supply all three parameters together when overriding them. Use a finite
+For `legacy_forest`, supply all three parameters together when overriding them. Use a finite
 temperature and positive finite densities. Either spelling works for each
 parameter. Supplying both names for the same value is a duplicate field.
 Albedo is optional. It is the reflected fraction from 0 to 1. The solar
 melt multiplier is `(1 − albedo) / 0.50`. For example, 0.70 reduces the
 solar contribution by 40% and leaves other melt terms, soil albedo and
 frost settings unchanged.
+
+### Select a snowpack
+
+Omitting `snowpack_model` selects `legacy_forest`. The legacy pack
+retains the Forest daily temperature gate, empirical melt and density
+rules. For an experimental hourly pack with fractional precipitation
+use the following table in each applicable run file.
+
+```toml
+[inputs.snow]
+snowpack_model = "single_layer_hourly"
+precipitation_phase = "harder_pomeroy_hourly"
+hp_phase_temperature_offset_c = 0.0
+albedo = 0.50
+fresh_snow_density_kg_m3 = 100.0
+compaction_rate_multiplier = 1.0
+```
+
+The two selectors are independent. Selecting only the hourly pack keeps
+`legacy_rst` at 0 °C unless `rain_snow_threshold_c` sets another value.
+Selecting only a phase rule retains the legacy pack. The hourly pack
+accepts a finite threshold and fresh density independently. Fresh
+density must be positive and at most 522 kg/m³. The conversion from
+water to snow depth must fit the selected precision. Channels use
+standard precision. Omit `ssd` and `settling_density_threshold_kg_m3`.
+Only the hourly pack accepts `compaction_rate_multiplier`, a positive
+finite factor on the creep rate. It defaults to 1. Increasing it speeds
+settling. Initial hillslope snow retains the prescribed depth at
+100 kg/m³ and starts at 0 °C. Channel planes start bare.
+
+The hourly pack carries ice mass, depth and bulk temperature through
+winter. Each hour adds partitioned precipitation, accounts for cold
+content and rain heat, integrates warming, cooling, melt and refreezing,
+and drains all remaining liquid. There is no daily melt gate. Fixed
+albedo removes the reflected fraction of incident shortwave once.
+Daily solar energy supplies a cloud estimate and a terrain-adjusted
+daylight distribution. The longwave estimate uses hourly air and daily
+dew point. Cover reduces direct sky exposure and contributes radiation
+at air temperature. Daily wind and dew point drive turbulent exchange
+and rain heat independently of the phase humidity method. The hourly
+pack requires usable solar potential and daylight weights. Polar night
+is unsupported. No albedo aging option is available.
+
+The activation criteria, trace rules, midnight storm tails and frost
+input clock remain in effect. Snow persistence can change the days on
+which winter physics runs. A day with new snowfall retains hourly
+release timing even when the snow melts on arrival. Rebuild from the
+original start and check snow storage, discharge and sediment before
+using results. Generalization across climates is under evaluation.
 
 ### Select a phase rule
 
@@ -242,9 +292,9 @@ changes only the hourly partition, leaving air and dew-point temperatures,
 the solver and melt forcing intact. The legacy rule ignores the offset.
 The hourly fraction falling as rain is
 `1 / (1 + 2.50286 × 0.125006^T)`, where T includes the offset in °C.
-The remainder falls as snow. Both fractions enter the existing hourly
-snow and liquid calculations. Snowfall can subsequently melt, and a
-pack can retain rain.
+The remainder falls as snow. Both fractions enter the selected
+pack. Rain can refreeze in the hourly pack. Only the legacy pack can
+retain liquid between hours.
 
 The selector leaves precipitation totals, winter activation, source trace
 rules, storm timing and the soil time step unchanged. Outside winter
@@ -290,6 +340,17 @@ Ordinary run-file conversion inherits the new default. The Fortran
 comparison helper `stage_control` writes the historical choice explicitly.
 
 ### Snow migration
+
+Use `capabilities --json` to check `snowpack_models` and
+`default_snowpack_model`. Older builds without these fields require
+omission of both new keys. To test the [hourly pack](#select-a-snowpack)
+on a legacy deck, replace `ssd` or its descriptive alias with
+`snowpack_model = "single_layer_hourly"`. Keep the original phase
+settings for a pack-only comparison. Remove
+`compaction_rate_multiplier` and restore the original three-parameter
+table when returning to the legacy pack. Use fresh passes for each
+hillslope change. Selecting a different pack on the watershed alone
+affects its channel planes and leaves existing hillslope passes intact.
 
 No migration is needed for the hourly rule. Omit
 `hp_phase_temperature_offset_c` to preserve the original coefficients.

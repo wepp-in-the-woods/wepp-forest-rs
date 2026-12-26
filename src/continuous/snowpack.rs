@@ -10,7 +10,7 @@ const INITIAL_KG_M3: Depth = 100.; // INIDAT, independent of subsequent snowfall
 const FUSION_KJ_KG: f64 = 333.4;
 const ICE_HEAT_OVER_FUSION: f64 = 2.1 / FUSION_KJ_KG; // K⁻¹
 const SECONDS_H: f64 = 3600.;
-const W_PER_M_H: f64 = WATER_KG_M3 * (FUSION_KJ_KG * 1000.) / SECONDS_H;
+pub(super) const W_PER_M_H: f64 = WATER_KG_M3 * (FUSION_KJ_KG * 1000.) / SECONDS_H;
 const FREEZING_K: f64 = 273.15;
 const SIGMA: f64 = 5.670_374_419e-8; // Stefan–Boltzmann, W m⁻² K⁻⁴
 

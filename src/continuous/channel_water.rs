@@ -287,8 +287,7 @@ impl Water {
             slope,
         };
         let plant = Plant::new(crop, ini.base_line[1] as f32, 0., 0.);
-        let mut pack = Snow::default();
-        pack.density = 100.; // INIDAT initializes the existing pack separately from fresh snow.
+        let pack = Snow::initial(0., &inputs.snow);
         let frost = inputs
             .frost
             .clone()

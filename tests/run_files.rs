@@ -105,6 +105,8 @@ fn distributed_hydrology_is_an_hourly_rainfed_run_file_choice() {
     let inherited = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .current_dir(&sample)
         .env("WEPP_DISTRIBUTED", "1")
+        .env("WEPP_SNOWPACK_MODEL", "single_layer_hourly")
+        .env("WEPP_COMPACTION_RATE_MULTIPLIER", "-1")
         .env("WEPP_HOURLY_TEMPERATURE", "legacy_hrtmp")
         .env("WEPP_PRECIPITATION_PHASE", "harder_pomeroy_hourly")
         .env("WEPP_HP_PHASE_TEMPERATURE_OFFSET_C", "2.5")
@@ -625,6 +627,11 @@ fn batch_flags_are_bounded_and_advertised() {
         caps["snow_precipitation_phases"],
         serde_json::json!(["legacy_rst", "harder_pomeroy_hourly"])
     );
+    assert_eq!(caps["default_snowpack_model"], "legacy_forest");
+    assert_eq!(
+        caps["snowpack_models"],
+        serde_json::json!(["legacy_forest", "single_layer_hourly"])
+    );
     assert_eq!(caps["default_hourly_temperature"], "smoothed");
     assert_eq!(
         caps["hourly_temperature_methods"],
@@ -666,5 +673,118 @@ fn batch_flags_are_bounded_and_advertised() {
         assert!(!result.status.success(), "{flags}");
         assert!(!dir.join("out").exists());
         assert!(result.stdout.is_empty());
+    }
+}
+
+#[test]
+fn snowpack_selection_and_density_precision_are_owned_by_the_reader() {
+    use wepp_forest_rs::runfile::{PrecipitationPhase::*, SnowpackModel::*};
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("snow.toml");
+    let hill = HILL.split("[inputs.snow]").next().unwrap();
+    for (body, expected) in [
+        (
+            "precipitation_phase='harder_pomeroy_hourly'",
+            Some((LegacyForest, HarderPomeroyHourly, 1.)),
+        ),
+        (
+            "snowpack_model='legacy_forest'",
+            Some((LegacyForest, LegacyRst, 1.)),
+        ),
+        (
+            "snowpack_model='single_layer_hourly'",
+            Some((SingleLayerHourly, LegacyRst, 1.)),
+        ),
+        (
+            "snowpack_model='single_layer_hourly'\nnewsnw=522.0\ncompaction_rate_multiplier=0.4",
+            Some((SingleLayerHourly, LegacyRst, 0.4)),
+        ),
+        (
+            "snowpack_model='single_layer_hourly'\nrain_snow_threshold_c=-1.5",
+            Some((SingleLayerHourly, LegacyRst, 1.)),
+        ),
+        (
+            "snowpack_model='single_layer_hourly'\nfresh_snow_density_kg_m3=100\nprecipitation_phase='harder_pomeroy_hourly'",
+            Some((SingleLayerHourly, HarderPomeroyHourly, 1.)),
+        ),
+        ("snowpack_model='legacy_forest'\nnewsnw=100", None),
+        (
+            "snowpack_model='legacy_forest'\ncompaction_rate_multiplier=1",
+            None,
+        ),
+        ("snowpack_model='hourly'", None),
+        ("snowpack_model='single_layer_hourly'\nssd=250", None),
+        (
+            "snowpack_model='single_layer_hourly'\nsettling_density_threshold_kg_m3=250",
+            None,
+        ),
+        (
+            "snowpack_model='single_layer_hourly'\nnewsnw=522.000001",
+            None,
+        ),
+        ("snowpack_model='single_layer_hourly'\nnewsnw=0", None),
+        ("snowpack_model='single_layer_hourly'\nnewsnw=nan", None),
+        ("snowpack_model='single_layer_hourly'\nnewsnw=1e-40", None),
+        (
+            "snowpack_model='single_layer_hourly'\nnewsnw=80\nfresh_snow_density_kg_m3=80",
+            None,
+        ),
+        ("snowpack_model='single_layer_hourly'\nrst=inf", None),
+        (
+            "snowpack_model='single_layer_hourly'\ncompaction_rate_multiplier=0",
+            None,
+        ),
+        (
+            "snowpack_model='single_layer_hourly'\ncompaction_rate_multiplier=-0.1",
+            None,
+        ),
+        (
+            "snowpack_model='single_layer_hourly'\ncompaction_rate_multiplier=inf",
+            None,
+        ),
+        (
+            "snowpack_model='single_layer_hourly'\ncompaction_rate_multiplier=nan",
+            None,
+        ),
+        (
+            "snowpack_model='single_layer_hourly'\ncompaction_rate_multiplier=1\ncompaction_rate_multiplier=1",
+            None,
+        ),
+        (
+            "snowpack_model='single_layer_hourly'\nsnowpack_model='single_layer_hourly'",
+            None,
+        ),
+        (
+            "snowpack_model='single_layer_hourly'\nalbedo_model='age_dependent'",
+            None,
+        ),
+    ] {
+        let read = |s: wepp_forest_rs::runfile::Snow| {
+            (
+                s.snowpack_model,
+                s.precipitation_phase,
+                s.compaction_rate_multiplier,
+            )
+        };
+        fs::write(&path, format!("{hill}\n[inputs.snow]\n{body}")).unwrap();
+        assert_eq!(
+            Hillslope::read(&path)
+                .ok()
+                .map(|h| read(h.inputs.snow.unwrap())),
+            expected,
+            "{body}"
+        );
+        fs::write(&path, format!("{WS}\n[inputs.snow]\n{body}")).unwrap();
+        assert_eq!(
+            Watershed::read(&path)
+                .ok()
+                .map(|w| read(w.inputs.snow.unwrap())),
+            expected,
+            "{body}"
+        );
+    }
+    for (value, valid) in [("1e-40", true), ("1e-310", false)] {
+        fs::write(&path,format!("distributed_hydrology=true\n{hill}\n[inputs.snow]\nsnowpack_model='single_layer_hourly'\nnewsnw={value}")).unwrap();
+        assert_eq!(Hillslope::read(&path).is_ok(), valid);
     }
 }

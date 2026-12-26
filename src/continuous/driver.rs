@@ -323,9 +323,7 @@ pub(in crate::continuous) fn simulate(
             return Err("expected cropland initial conditions".into());
         };
         let daily_et = daily_et::DailyEt::new(&column.layers[0], profile.ofes[index].salb as f32);
-        let mut pack = winter::Snow::default();
-        pack.depth = ini.thaw_line[0] as Depth;
-        pack.density = 100.; // INIDAT initializes the existing pack separately from fresh snow.
+        let pack = winter::Snow::initial(ini.thaw_line[0] as Depth, &snow_params);
         let albedo = profile.ofes[index].salb as f32;
         let cec = profile.ofes[index].layers[0].cec_meq_100g as f32;
         let kinetic_energy = ini.residue_line[0] as f32 * 15.;

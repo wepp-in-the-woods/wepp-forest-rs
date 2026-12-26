@@ -2,7 +2,7 @@
 
 Run the [hillslopes](hillslope.md) first. Each pass supplies one hillslope's water and sediment history. The structure file defines the receiving channels and tributary connections. Start with the [editable example](../../../examples/run-files/pw0.run.toml). See [shared fields, migration and commands](README.md).
 
-Set [snow parameters and precipitation phase](README.md#snow-and-precipitation-phase)
+Set the [snowpack model](README.md#select-a-snowpack) and [precipitation phase](README.md#snow-and-precipitation-phase)
 in `[inputs.snow]` to control local channel snow. To change hillslope snow,
 edit each participating hillslope run file and regenerate its pass before routing.
 
