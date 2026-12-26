@@ -261,7 +261,11 @@ leaving −0.074 mm of atmospheric supply unused.
   dry balances. Two replays produced identical trial and reference
   binaries, CSV evidence and standalone report.
 
-**Next decision for operator review.** Keep the archived single-layer
+**Follow-up completed 26 December 2026.** The [paired observations](../outflow/README.md)
+and [interactive storm and thaw records](../outflow/outflow.html) address
+the question below using two independent alpine sites.
+
+**Original proposal.** Keep the archived single-layer
 control. Seek paired hourly snow-lysimeter outflow and internal snow
 temperature observations during cold sunny intervals, rain on snow and
 spring ripening. Test whether liquid actually escapes with cold ice at
