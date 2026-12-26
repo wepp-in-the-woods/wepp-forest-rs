@@ -9,6 +9,18 @@ against Forest `60885499` · [Run-file guide](../../run-files/v1/README.md#clima
 fit, watershed recalibration, precipitation adjustment or wepppy change
 was part of this work.
 
+## Wet-day temperature and storm duration
+
+The [daylight and radiation study](solar/README.md) at Forest `ec9a0e11`
+used six airports and six USCRN stations. Adding day length to a three-day
+temperature model reduced near-freezing wet-hour air MAE from 1.62 to
+1.57 °C at the airports. Forest HRTMP gave 2.31 °C. The candidate still
+compresses the daily temperature range. Review frost and melt sensitivity
+before any adoption. Measured radiation provided modest extra information
+about the maximum half-hour precipitation fraction at known sites.
+Its benefit for CLIGEN-equivalent duration was uncertain at unseen sites.
+Hold generator changes and further Blackwood calibration for review.
+
 ## Hourly humidity against observations
 
 The [six-airport diagnostic](humidity/README.md) compares both proposed
@@ -17,8 +29,7 @@ VPD reconstructions with linear VPD and measured dewpoint at Forest
 to RH followed by H4 gave lower dewpoint MAE at all six stations across
 10,663 wet hours from −3 to +5 °C. In a separate station experiment,
 replacing measured air with Forest hourly air reduced phase accuracy
-by about 14 percentage points. Investigate storm temperature timing
-before tuning phase. Hold contract changes and Blackwood runs for review.
+by about 14 percentage points. This motivated the wet-day study above.
 
 ## Implementation
 
