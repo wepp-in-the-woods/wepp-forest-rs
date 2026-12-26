@@ -2,6 +2,15 @@
 
 **December 26, 2026 · S13 complete · S14 station and watershed comparisons ready for operator review.**
 
+[**Col de Porte · Interactive radiation and pit balances**](radiation/radiation.html) · [Energy audit, uncertainty and reproduction](radiation/README.md)
+
+**Keep one layer and test longwave cooling before fitting drainage.**
+On dry nights the empirical calculation lost 35.8 W/m² less heat than
+the station benchmark at freezing. All 18 winters agreed on the sign.
+During rain the mean difference was −0.5 W/m². Review a coupled
+station replay that isolates longwave and solar changes and lets
+the snow temperature respond. No parameter or production change.
+
 [**Col de Porte · Interactive snow storage and hourly release**](col_de_porte/replay.html) · [Storms, physical balances and reproduction](col_de_porte/README.md)
 
 **Check the heat supplied to snow before fitting drainage.** With
@@ -9,7 +18,7 @@ archived rain and snow at a French meadow, the whole-pack calculation
 retained 76 mm SWE on average against 257 mm at 297 surveys. Measured
 albedo reduced survey error in all 18 winters. Even with snow present
 at storm onset, simulated peaks were too high and release began too
-early. Keep one layer and review an independent radiation comparison.
+early. The [radiation comparison](radiation/README.md) follows up on these histories.
 Hold production, S12 settings, adoption, fitting and basin runs.
 
 [**Measured snowpack outflow and temperature · Interactive events**](outflow/outflow.html) · [Observations, balance checks and reproduction](outflow/README.md)
@@ -172,6 +181,8 @@ a further experiment. Precipitation adjustment and qualification remain
 on hold.
 
 ## Interactive reports
+
+[**S14 · Snow radiation and pit balances**](radiation/radiation.html) · [Methods and energy attribution](radiation/README.md)
 
 [**S14 · Col de Porte snow storage and hourly release**](col_de_porte/replay.html) · [Methods, uncertainty and balances](col_de_porte/README.md)
 
@@ -518,6 +529,16 @@ If station choice reverses the finding, seek in-basin evidence before fitting.
 
 ## S14 Fixed-input attribution
 
+**Radiation audit complete on fixed histories.** The [18-winter comparison](radiation/README.md)
+uses station radiation and identical surface temperatures. On dry
+nights, simulated net longwave was −19.5 W/m² against −55.2 W/m²
+at freezing. Across [147 continuous pit intervals](radiation/radiation.html#pits)
+the SWE deficit increased 125 times. The lower estimate of excess
+radiation was large enough to account for 94 increases, falling to
+16 when reference fluxes were stressed by ±10%. This establishes
+a plausible energy source. A coupled replay would test retention.
+Review the four-way experiment in the audit before any new run.
+
 **Col de Porte replay complete in scratch.** The [station study](col_de_porte/README.md)
 supplies archived hourly rain and snow on 103,968 hours. Whole-pack
 warming released excess water in winter and too little in spring.
@@ -526,8 +547,8 @@ Changing to measured albedo when available reduced pit SWE MAE from
 by 15.50 mm. In [161 storms with ice in every run](col_de_porte/replay.html#storms)
 the whole pack averaged 3.29 mm/h peak delivery against 1.85 mm/h
 measured, even though the apparent post-rain volume deficit disappeared.
-Review dry daytime and nighttime heat against radiation and surface
-temperature before adding liquid routing or retuning anything.
+The [heat comparison](radiation/radiation.html) examines these losses on
+the archived trajectories without changing liquid routing.
 
 **Independent outflow comparison complete.** The [two-site study](outflow/README.md)
 pairs buried temperatures with collector outflow in 95,363 hours.
