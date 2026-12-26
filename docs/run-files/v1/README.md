@@ -62,11 +62,11 @@ Place the following paths under `[inputs]`. Resolve relative input paths against
 | --- | --- |
 | `management` | Required `.man`. Management must match the modeled planes. Every cropland scenario needs a finite, positive maximum plant height (HMAX, meters, eighth value of the growth record). The solver checks single precision before growth or harvest. |
 | `slope` | Required `.slp`. Geometry and slope profiles. |
-| `climate` | Required CLIGEN text `.cli` or [standalone climate v2](#climate-parquet-v2) `.cli.parquet`. |
+| `climate` | Required CLIGEN text `.cli` or standalone `.cli.parquet` with [daily weather](#climate-parquet-v2) or [embedded air](#climate-parquet-v3). |
 | `soil` | Required `.sol`. Includes soil version and conductivity controls. |
 | `pmetpara` | Optional plant and evaporation parameters. Omission uses the Forest missing-file behavior. Supply the project file when the crop lookup requires it. |
 | `gwcoeff` | Optional groundwater coefficients. Omission uses the missing-file branch with the linear reservoir inactive. |
-| `hourly_temperature` | Optional [winter air reconstruction](#hourly-air-temperature) for daily climates. Defaults to `"smoothed"`. Use `"legacy_hrtmp"` for earlier runs. |
+| `hourly_temperature` | Optional [winter air reconstruction](#hourly-air-temperature) for daily climates. Defaults to `"smoothed"`. Use `"legacy_hrtmp"` for earlier runs. Omit for v3. |
 | `frost` | Optional Forest frost parameter file. Omission uses the native defaults. Soil conductivity rules still determine when frost is modeled. |
 
 An explicitly named parameter file must be readable.
@@ -105,11 +105,42 @@ storm timing, winter activation and the ET equations are unchanged.
 [Methods, limitations and paired replays](../../work-packages/20261225_climate_v2/daily/README.md)
 describe the differences.
 
+## Climate Parquet v3
+
+Use the standalone output of cligen-rs profile `observed_hourly_parquet_v1`.
+The only weather path is the generated climate. For example, in the
+existing table of a hillslope or watershed file use
+
+```toml
+[inputs]
+climate = "weather/site.cli.parquet"
+```
+
+**Omit `hourly_temperature` for v3.** An explicit `smoothed` or
+`legacy_hrtmp` conflicts with the embedded air and stops the run. For
+a daily comparison, generate a matching v2 artifact and use it in the
+same run files. Regenerate hillslope passes before routing.
+
+V3 adds `hourly_air_c` to the 23 daily fields. The 24 local standard
+hours have already been bounded and smoothed by the producer. Slot 0
+supplies the first winter hour after midnight. Storms crossing midnight
+use the receiving day's air and humidity. A shorter simulation takes
+the requested years from the fully validated file, preserving the
+original temperatures at the cut. Forest uses the supplied profile
+directly for frost, snow, melt and either phase rule. Daily ET inputs,
+winter activation and CLIGEN storm timing are unchanged.
+
+The daily calendar, observation mask, parametric precipitation and
+[humidity rules](#hourly-humidity-for-precipitation-phase) below also
+apply to v3. The file supplies no hourly precipitation or measured
+hourly humidity. The daily mask cannot establish whether hourly air
+was measured. [Verification and six-airport comparison](../../work-packages/20261225_climate_v2/hourly/README.md).
+
 ## Climate Parquet v2
 
 Set `climate` in the existing `[inputs]` table of a hillslope or watershed
 run file. A path ending in `.cli.parquet` selects the standalone cligen-rs
-v2 reader. Other paths retain the text parser. Use the same selection for
+reader. The embedded schema selects v2 or v3. Other paths retain the text parser. Use the same selection for
 `inputs` and `forcing` diagnostics.
 
 ```toml
@@ -128,7 +159,7 @@ file stops the run. Forest never searches for text or sidecars.
 Every date supplies forcing, including padded or generated days marked
 `source_observed=false`. Keep complete Gregorian years from January 1.
 The existing Forest storm adapter converts millimetres to metres and
-hours to seconds once, retaining the 23.999 h duration cap. For v2,
+hours to seconds once, retaining the 23.999 h duration cap. For v2 and v3,
 `forcing` reports the Forest peak without the older CLIGEN correction.
 The legacy text diagnostic keeps its original peak convention.
 The original typed precision can differ from rounded text. For example, 0.02 mm can print as 0.0 mm in text. Existing
@@ -138,7 +169,7 @@ winter trace limits still apply.
 
 Only hourly Harder–Pomeroy uses the embedded pair. The file declares
 one method throughout. For a wet winter hour let `f` be the position of
-the final smoothed phase temperature between Tmin and Tmax, bounded to
+the selected hourly air temperature between Tmin and Tmax, bounded to
 [0, 1]. Use 0.5 when Tmin equals Tmax.
 
 | Method | Calculation on the receiving day |
@@ -200,7 +231,7 @@ hp_phase_temperature_offset_c = 0.0
 If a table already exists, add only the selector to it. Keep the calibrated
 threshold for a return to `legacy_rst`. The candidate ignores that threshold.
 It uses hourly air temperature and the receiving day's humidity. Text
-climates use daily dew point in °C. Climate v2 uses the [hourly
+climates use daily dew point in °C. Climate v2 and v3 use the [hourly
 reconstruction](#hourly-humidity-for-precipitation-phase). Relative
 humidity is capped at saturation.
 A psychrometric energy balance gives the temperature of the falling
@@ -244,9 +275,12 @@ For continuous runs, pass all selected controls to one invocation. Existing comm
 
 ### Climate migration
 
-Check `capabilities --json` for `climate_parquet_version = 2` and the
-required method in `climate_hourly_humidity`. Update only the existing
-climate paths for the intended hillslopes and channels. Regenerate
+Check `capabilities --json` for the requested version in
+`climate_parquet_versions` and the method in `climate_hourly_humidity`.
+The original scalar `climate_parquet_version = 2` remains for existing
+v2 clients. For v3 require `3` in the list and `bounded_smooth_v1` in
+`climate_hourly_air`. Remove any daily reconstruction setting and update
+the climate paths for the intended hillslopes and channels. Regenerate
 aligned passes from the start in a fresh directory. Verify location,
 normals, calendar, typed precipitation and daily dew point before
 attributing changes to the phase rule. No extra run-file key, data

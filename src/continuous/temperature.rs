@@ -29,13 +29,25 @@ fn daylight_hours(latitude: f64, ordinal: usize) -> f64 {
 
 /// Build once for the requested calendar. Timed rain is classified by
 /// receiving date. CLIGEN daily amounts retain their source date.
-pub fn reconstruct(
-    method: HourlyTemperature,
+pub fn resolve(
+    method: Option<HourlyTemperature>,
+    embedded: Option<Vec<[f32; 24]>>,
     latitude: f64,
     records: &[Forcing],
     timed_wet: &[bool],
 ) -> Result<Option<Vec<[f32; 24]>>, String> {
-    if method == HourlyTemperature::LegacyHrtmp {
+    // V3 was solved over its entire artifact. Even a shorter simulation
+    // must take its prefix unchanged, including the final midnight join.
+    if let Some(mut air) = embedded {
+        if method.is_some() {
+            return Err(
+                "climate Parquet v3 supplies hourly air. Remove inputs.hourly_temperature".into(),
+            );
+        }
+        air.truncate(records.len());
+        return Ok(Some(air));
+    }
+    if method.unwrap_or_default() == HourlyTemperature::LegacyHrtmp {
         return Ok(None);
     }
     let mut days = Vec::with_capacity(records.len());

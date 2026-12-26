@@ -156,8 +156,8 @@ pub struct HillInputs {
     pub management: String,
     pub slope: String,
     pub climate: String,
-    #[serde(default)]
-    pub hourly_temperature: HourlyTemperature,
+    // Omission allows embedded hourly air to take precedence over daily reconstruction.
+    pub hourly_temperature: Option<HourlyTemperature>,
     #[serde(default)]
     pub rain_events: Vec<RainEvent>,
     pub soil: String,
@@ -339,8 +339,8 @@ pub struct WatershedInputs {
     pub management: String,
     pub slope: String,
     pub climate: String,
-    #[serde(default)]
-    pub hourly_temperature: HourlyTemperature,
+    // Omission allows embedded hourly air to take precedence over daily reconstruction.
+    pub hourly_temperature: Option<HourlyTemperature>,
     pub soil: String,
     pub pmetpara: Option<String>,
     pub gwcoeff: Option<String>,

@@ -35,7 +35,9 @@ Regenerate hourly passes for 600 s timing. Furrow transport defaults to mixed.
 ## Run it
 
 **Source builds on this branch** use [smoothed hourly winter air](docs/run-files/v1/README.md#hourly-air-temperature)
-for daily climates. To replay earlier runs, set `hourly_temperature = "legacy_hrtmp"`
+for daily climates. [Climate Parquet v3](docs/run-files/v1/README.md#climate-parquet-v3)
+provides hourly air directly and requires omitting `hourly_temperature`.
+To replay earlier daily runs, set `hourly_temperature = "legacy_hrtmp"`
 under `[inputs]` on both hillslopes and watersheds. The default precipitation
 phase rule remains `legacy_rst`.
 
@@ -69,7 +71,7 @@ Connected routing requires matching Rust binaries.
 | Topic | Guides |
 | --- | --- |
 | Running the model | [User guide](docs/user-guide.md) · [Optional reproducibility container](release/README.md#optional-reproducibility-container) |
-| TOML inputs | [Hillslope](docs/run-files/v1/hillslope.md) · [Watershed](docs/run-files/v1/watershed.md) · [Climate Parquet v2](docs/run-files/v1/README.md#climate-parquet-v2) · [Snow and precipitation phase](docs/run-files/v1/README.md#snow-and-precipitation-phase) |
+| TOML inputs | [Hillslope](docs/run-files/v1/hillslope.md) · [Watershed](docs/run-files/v1/watershed.md) · [Climate Parquet v2](docs/run-files/v1/README.md#climate-parquet-v2) · [v3 hourly air](docs/run-files/v1/README.md#climate-parquet-v3) · [Snow and precipitation phase](docs/run-files/v1/README.md#snow-and-precipitation-phase) |
 | Processes | [Hourly runoff and erosion](docs/work-packages/20261214_hourly_event/package.md) · [R3 channel parameterization and bed storage](docs/usersum/channel-parameterization.md) |
 | Storms across midnight | [Rollover requirements and defect register](docs/requirements/midnight-rollover.md) · [Reproduction cases](docs/work-packages/20261216_midnight_rollover/package.md) |
 | Management and chemistry | [Agriculture and irrigation](docs/user-guide.md#agricultural-management) · [Water quality](docs/user-guide.md#water-quality-on-continuous-hillslopes) |

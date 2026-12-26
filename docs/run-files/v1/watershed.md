@@ -6,7 +6,7 @@ Set [snow parameters and precipitation phase](README.md#snow-and-precipitation-p
 in `[inputs.snow]` to control local channel snow. To change hillslope snow,
 edit each participating hillslope run file and regenerate its pass before routing.
 
-See [hourly air temperature](README.md#hourly-air-temperature) for the smoothed default and historical HRTMP replay.
+See [hourly air temperature](README.md#hourly-air-temperature) for the smoothed default and historical HRTMP replay. For [v3](README.md#climate-parquet-v3), omit the selector to use embedded air.
 
 ```toml
 schema = "wepp-forest-watershed-runfile-v1"

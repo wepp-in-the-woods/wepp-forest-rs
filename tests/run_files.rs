@@ -51,11 +51,11 @@ fn hourly_temperature_is_shared_by_both_roles_and_has_one_source() {
             let got = if hill {
                 Hillslope::read(&path)
                     .ok()
-                    .map(|r| r.inputs.hourly_temperature)
+                    .map(|r| r.inputs.hourly_temperature.unwrap_or_default())
             } else {
                 Watershed::read(&path)
                     .ok()
-                    .map(|r| r.inputs.hourly_temperature)
+                    .map(|r| r.inputs.hourly_temperature.unwrap_or_default())
             };
             assert_eq!(got, expected, "{setting}");
         }
@@ -631,6 +631,11 @@ fn batch_flags_are_bounded_and_advertised() {
         serde_json::json!(["smoothed", "legacy_hrtmp"])
     );
     assert_eq!(caps["climate_parquet_version"], 2);
+    assert_eq!(caps["climate_parquet_versions"], serde_json::json!([2, 3]));
+    assert_eq!(
+        caps["climate_hourly_air"],
+        serde_json::json!(["bounded_smooth_v1"])
+    );
     assert_eq!(
         caps["climate_hourly_humidity"],
         serde_json::json!(["melodist_h4_v1", "linear_vpd_v1"])
