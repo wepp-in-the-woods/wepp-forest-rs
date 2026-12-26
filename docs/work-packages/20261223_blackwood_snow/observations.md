@@ -9,6 +9,15 @@ equivalent (SWE) or soil moisture for the January 2017 and April 2018
 storms. This inventory distinguishes downloaded measurements, satellite
 classifications and model estimates. It changes no calibration settings.
 
+## Paired outflow and snow temperatures · 26 December 2026
+
+The [S14 inventory extension](outflow/README.md#sierra-nevada-coverage)
+checks regional snow temperature cables and historic Central Sierra
+Snow Laboratory lysimeters. No concurrent buried profile and collector
+record was identified in those files. Two alpine research sites supply
+[paired measurements](outflow/outflow.html) for a separate test of
+liquid release through cold snow. Keep them outside Blackwood calibration.
+
 ## Observations checked
 
 - **Outlet.** USGS station 10336660 returned 288 quarter-hourly values

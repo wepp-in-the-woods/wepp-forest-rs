@@ -2,6 +2,16 @@
 
 **December 26, 2026 · S13 complete · S14 station and watershed comparisons ready for operator review.**
 
+[**Measured snowpack outflow and temperature · Interactive events**](outflow/outflow.html) · [Observations, balance checks and reproduction](outflow/README.md)
+
+**Keep one layer. Test drainage during rain and dry thaws separately.**
+At Col de Porte both lysimeters reached 0.4 mm/h during 24 hours with
+all sampled snow below −0.2 °C. These fell on three dates during or
+shortly after rain. At Weissfluhjoch, sustained outflow also occurred
+in some dry thaws. Neither site measures Blackwood. Review a
+fixed-input comparison with these observations before introducing
+a drainage parameter. Hold adoption, fitting and basin runs.
+
 [**Surface melt and refreezing · Interactive winters and matched hours**](conduction/conduction.html) · [Findings, balances and reproduction](conduction/README.md)
 
 **Keep a single layer and hold both new melt calculations.** With
@@ -10,8 +20,8 @@ identical hourly starting snow, surface drainage supplied an additional
 104.75 mm on passage. Through continuous winters surface drainage
 reduced daily H–P SWE error from 113.70 to 107.22 mm, still above the
 98.95 mm gated comparison on the same storm clock. Winter dry losses
-worsened. Review direct outflow and snow temperature evidence before
-choosing a drainage rule. Hold calibration, production and basin runs.
+worsened. The [field observations](outflow/README.md) examine where
+the two assumptions are plausible.
 
 [**Continuous single-layer temperature · Winters and hourly storms**](enthalpy/enthalpy.html) · [Evidence, equations and replay](enthalpy/README.md)
 
@@ -152,6 +162,8 @@ a further experiment. Precipitation adjustment and qualification remain
 on hold.
 
 ## Interactive reports
+
+[**S14 · Measured snowpack outflow and temperature**](outflow/outflow.html) · [Sources and methods](outflow/README.md)
 
 [**S14 · Surface melt and refreezing**](conduction/conduction.html) · [Results and reproduction](conduction/README.md)
 
@@ -494,6 +506,15 @@ If station choice reverses the finding, seek in-basin evidence before fitting.
 
 ## S14 Fixed-input attribution
 
+**Independent outflow comparison complete.** The [two-site study](outflow/README.md)
+pairs buried temperatures with collector outflow in 95,363 hours.
+The [individual sequences](outflow/outflow.html#events) show that water
+can reach the base with cold snow elsewhere in the pack. Dry releases
+were uncommon and sensitive to the observation screen. No evidence
+here establishes an hourly contact fraction or a Blackwood outflow rate.
+Review the proposed Col de Porte replay with observed phase and
+independent checks of snow mass and heat before changing physics.
+
 **Matched surface heat experiment complete in scratch.** The
 [station comparison](conduction/README.md) fixes arrivals and separates
 one-hour responses from the effects of accumulated snow. Surface
@@ -502,8 +523,8 @@ whole-pack warming, while dry-spell MAE rose from 11.12 to 12.58 mm.
 It reduced excess storage at Ward and Rubicon and increased deficits
 at Tahoe City Cross and Palisades. The gated reconstruction on the
 common clock differs from the earlier live control because winter
-activation can shift storm arrivals. Keep S12 fixed and seek paired
-pack outflow and internal temperature observations before fitting.
+activation can shift storm arrivals. The paired field study above
+keeps S12 fixed and adds no calibration.
 
 **Continuous hourly temperature experiment complete in scratch.**
 The [paired replays](enthalpy/README.md) show that warming the whole
