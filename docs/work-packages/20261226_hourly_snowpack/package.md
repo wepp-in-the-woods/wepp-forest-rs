@@ -53,6 +53,27 @@ Apply the [shared melt criteria](qualification.md#shared-melt-physics-and-blackw
 to any proposed change. Use one formulation across basins and protect
 Blackwood snow storage and streamflow even if Cedar scores improve.
 
+## Future WEPPpy integration
+
+Use a dedicated `wepppy/wepp/management/data/disturbed-rs.json` management
+map and run Forest Rust with frost enabled in both basins. Preserve the
+existing `disturbed.json` and legacy presets. This decision applies to
+future integration. The archived N5 controls remain unchanged.
+
+At WEPPpy `ef5fa09bc`, the generic `disturbed` name match in
+`wepppy/wepp/management/managements.py` would also catch `disturbed-rs`.
+Resolve the new name explicitly and verify the selected file in a generated
+project. In the Rust preset, set `[wepp] frost = true` and
+`[soils] ksflag = true`. Check that the generated V7778 hillslopes carry
+KSFlag 1 and that a cold replay exercises the frost calculation. The
+[run file’s frost input](../../run-files/v1/README.md) supplies parameters.
+Its presence alone does not activate frost.
+
+Keep frost active when evaluating the [warm rain conductivity adjustment](recharge/README.md#conductivity-at-the-surface).
+Trace conductivity from the source horizon through the disturbed soil
+mapping to the effective storm value. Qualify one treatment for both
+basins before choosing the map’s hydraulic parameters.
+
 ## Earlier stages
 
 The [N1 column](../../../src/continuous/snowpack.rs) at `435a325b`
