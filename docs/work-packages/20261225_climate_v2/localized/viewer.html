@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<meta name="wepp-study" content="Forest 1713c9f2 · Experimental localized correction · Six airports · Wet days in 2021–2025">
+<title>Recovering the daily temperature range · WEPP Forest</title>
+<style>/*THEME*/
+/*STYLE*/</style>
+</head>
+<body>
+<header class="mast"><nav class="wrap" aria-label="Investigation">
+<a href="../package.md" class="home"><svg width="37" height="28" viewBox="0 0 40 28" fill="none" stroke="#9be1cd" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M1 23 13 6l6 8L26 3l13 20zM8 14l5-2 4 3 2-1m3-5 4 2 4-2M2 26h36"/></svg> WEPP FOREST</a>
+<span>Climate Parquet v2</span><a href="#explore">Hourly profiles</a><a href="#results">Results</a><a href="#method">Methods</a>
+</nav></header>
+<main class="wrap">
+<div class="top row"><div><div class="kicker">Temperature reconstruction &nbsp; / &nbsp; 25 December 2026</div>
+<h1>Recovering the daily temperature range</h1></div><span class="tag">Experimental &nbsp; · &nbsp; ±3 h candidate</span></div>
+<p class="intro">The three-day daylight model underestimated the daily range by 2.61°C on average. A local correction restores both daily extremes while keeping the first and last hours unchanged.</p>
+<div class="stats" aria-label="Six-airport findings for the three-hour candidate">
+<div><span>Mean daily range</span><b>6.04 → 8.64°C</b><small>30.2% compression removed</small></div>
+<div><span>Days spanning freezing</span><b>405 → 666</b><small>All 261 missed days recovered</small></div>
+<div><span>Freezing hours · daily MAE</span><b>0.99 → 0.78 h</b><small>Smaller errors in time below or at 0°C</small></div>
+<div><span>Rain / snow accuracy</span><b>78.38 → 77.78%</b><small>24 fewer correct reports out of 3,969</small></div>
+</div>
+<p class="scope">Daylight → localized ±3 h &nbsp; · &nbsp; 2,559 wet days at six airports &nbsp; · &nbsp; 2021–2025 &nbsp; · &nbsp; MAE means mean absolute error.</p>
+<noscript>This report needs JavaScript for interactive charts. All calculations and data are embedded.</noscript>
+<section id="explore">
+<div class="row"><h2>Hourly temperature and precipitation phase</h2>
+<button id="exportDay" class="export">↓ Day CSV</button></div>
+<div class="controls">
+<label>Airport<select id="site"></select></label>
+<label>Show days<select id="filter">
+<option value="all">All wet days</option>
+<option value="miss">Missed freezing or thawing</option>
+<option value="both">Rain and snow reported</option>
+<option value="flip">Phase classification changed</option>
+</select></label>
+<div><label for="day">Local date <span id="count"></span></label><div class="paging"><button id="prev" aria-label="Previous wet day">‹</button><select id="day"></select><button id="next" aria-label="Next wet day">›</button></div></div>
+<div><div class="label">Taper radius</div><div id="radius" class="switch" role="group" aria-label="Taper radius in hours"><button data-r="2">±2 h</button><button data-r="3" aria-pressed="true">±3 h</button><button data-r="4">±4 h</button></div></div>
+</div>
+<div id="empty" hidden>No matching days here. Change the airport, filter or radius.</div>
+<div id="detail">
+<div class="chartGrid">
+<div class="left">
+<div class="legend" id="legend" aria-label="Show or hide temperature curves"></div>
+<div id="chart"></div>
+<div class="foot">Local standard time · Shading shows corrected hours. Bars show the corrected snow fraction. Diamonds show the original daylight estimate. A dot denotes a wet hour without a clear rain or snow report.</div>
+</div>
+<aside>
+<div class="row"><h3 id="time"></h3><span id="weather"></span></div>
+<input type="range" min="0" max="23" step="1" id="hour" aria-label="Hour of local day">
+<div id="readout" aria-live="polite"></div>
+<h3>Daily range</h3><div id="ranges"></div>
+<p class="foot" id="timing"></p><div id="dayNote"></div>
+</aside>
+</div>
+<details><summary>All 24 hours and modeled snow fractions</summary><div class="scroll" id="fullDay"></div></details>
+</div>
+</section>
+<section id="results">
+<div class="row"><h2>How the methods compare</h2><div class="row tools"><label for="group">Sample</label><select id="group"></select><button class="export" id="exportScores">↓ Scores CSV</button></div></div>
+<p id="sample" class="sub"></p>
+<div class="switch" id="metrics" role="group" aria-label="Comparison metrics">
+<button data-m="phase" aria-pressed="true">Rain and snow</button><button data-m="frost">Freezing and thawing</button><button data-m="range">Range and continuity</button>
+</div>
+<div class="scroll" id="matrix"></div><p id="notes" class="foot"></p>
+<div class="conclusion"><b>Why keep ±3 hours?</b> The narrower taper has slightly better phase accuracy. A wider taper reduces the error in daily freezing hours. The middle radius is a candidate for coupled testing. The timing of the low and high still comes from the modeled curve.</div>
+</section>
+<section id="stations">
+<h2>Where the daylight model loses range</h2>
+<p class="sub">Each bar starts at 0°C of range. The two segments together give the observed range, which the correction recovers by construction. Select an airport to inspect its days.</p>
+<div class="key"><span>Daylight range</span><span>Recovered range</span></div>
+<div id="bars"></div>
+</section>
+<section id="method">
+<h2>How the experiment works</h2>
+<div class="methodGrid">
+<div><h3>1 &nbsp; Reconstruct the day</h3>
+<p>The <a href="../solar/README.md">three-day model</a> uses the station’s daily high and low, the change in temperature midpoint from adjacent days, and day length. Hourly regressions trained on wet days in 2015–2020 exclude the airport being evaluated and the final training date. Forest HRTMP is the legacy temperature control.</p></div>
+<div><h3>2 &nbsp; Restore the extremes</h3>
+<p>Find the lowest and highest daylight estimates in the 22 interior hours. At each, add the difference needed to reach the supplied daily extreme. Apply a half-cosine weight to its neighbors, tapering to zero at the chosen radius, the day boundary or the other anchor, whichever comes first.</p>
+<p class="formula">Weight = ½ [1 + cos(π × distance / width)]</p>
+<p>Clamp the curve to the supplied range. A linear stretch instead rescales all 24 temperatures. Correct extrema guarantee the day spans 0°C when the inputs do. They cannot guarantee the right hour.</p></div>
+<div><h3>3 &nbsp; Check the snow response</h3>
+<p>The <a href="../humidity/README.md">phase diagnostic</a> estimates RH extrema from station VPD and applies H4 at each modeled air temperature. Forest’s hourly Harder–Pomeroy solver uses zero offset and observed wet times. Weather codes classify rain or snow. They do not measure hourly snow water fractions.</p></div>
+<div><h3>4 &nbsp; Interpret the limits</h3>
+<p>Observed daily bounds come from the same 24 hourly reports. This isolates hourly reconstruction under favorable inputs. The radius comparison reuses the same evaluation years. It is exploratory. Only complete wet days with valid humidity and complete neighbors enter the analysis.</p>
+<p>Before adoption, evaluate first and last hours, multi-day transitions, dry days, frost, melt and snow storage on independent records. No watershed, calibration or production changes are included.</p></div>
+</div>
+</section>
+<footer><p>Study and report revision 1 · 25 December 2026 · WEPP Forest 1713c9f2 · Diagnostic candidate, revision 1</p>
+<p><a href="../package.md">Climate v2 work package</a> &nbsp; / &nbsp; <a href="README.md">Reproduction and definitions</a> &nbsp; / &nbsp; <a href="https://mesonet.agron.iastate.edu/request/download.phtml">Iowa Environmental Mesonet ASOS</a></p></footer>
+</main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
