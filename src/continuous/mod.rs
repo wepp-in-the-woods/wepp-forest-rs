@@ -38,6 +38,8 @@ mod distributed {
     pub(super) mod driver;
     mod frost;
     mod interception;
+    #[cfg(test)]
+    mod snowpack;
     mod soil;
     mod tile;
     mod tillage;
@@ -73,6 +75,9 @@ mod portable;
 mod precipitation;
 pub(crate) use portable::pow as real_pow;
 mod rap;
+// Candidate column under verification. WINTER still owns all production runs.
+#[cfg(test)]
+mod snowpack;
 mod soil;
 mod solar;
 pub mod temperature;
