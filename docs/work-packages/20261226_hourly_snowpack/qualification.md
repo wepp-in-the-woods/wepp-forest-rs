@@ -1,6 +1,6 @@
 # Does the same snowpack work across sites and watersheds?
 
-26 December 2026 · [Implementation package](package.md) · [Proposed controls](controls.md)
+26 December 2026 · [Implementation package](package.md) · [Frozen controls](controls.md)
 
 **Hold additional physics until both panels have results.** Freeze
 the candidate before evaluating transfer. A strong Col de Porte result
@@ -39,6 +39,46 @@ conventions, missing-data rules and metrics. Preserve the first results
 before any subsequent sensitivity analysis. The broader sites have
 historical model studies. Keep their results separate from the four
 development sites and disclose any prior use during model design.
+
+## Evaluation freeze
+
+Set before scoring N4 or N5 on 26 December 2026. Use Forest `3fe2067c`
+and the four comparisons above with [these settings](controls.md#run-file-contract).
+The independent reflectivity fit supplies no inputs. Preserve every
+site and failed comparison in the record. Do not select years by model
+performance.
+
+* At the four development sites repeat the [station plots and masks](../20261223_blackwood_snow/air/README.md)
+  with [frozen inputs](../20261223_blackwood_snow/air/snapshot.sha256).
+  Run 1980–2025. Score WY 1983–2025. Use smoothed v2 as primary and
+  v3 as a paired sensitivity. Retain the local RST of −1.5 °C and
+  original daily precipitation. Keep calibrated basin forcing separate.
+* At the five expansion sites use the [pinned inputs](../../../tests/fixtures/snow.sha256)
+  and [observation inventory](stations.csv). Run the complete local
+  histories, starting in 1986 for Snowbird and Mica Creek, 1980 for
+  the other three, through 2024. As for the development sites, leave
+  out the first two calendar years and the following January–September.
+  Score from WY 1989 or 1983 through WY 2024 where observed. Use the
+  original station RST or the Forest default if omitted. Preserve local
+  vegetation and frost. Keep the unadjusted Snowbird weather.
+* Use same-date closing stocks, zero values and provider-edited values.
+  Report flags. Exclude missing observations separately per quantity.
+  Use the same eligible dates for all treatments and show sensitivity
+  to shifting observations one day each way. For annual timing require
+  a complete observed SWE year. Report partial years for daily errors
+  separately. Use the first annual maximum and first subsequent zero.
+  Exclude all-zero years from timing. Report years with no observed
+  zero as censored. Use errors in mm SWE, m depth and days. Average
+  daily absolute errors within water year, then average years within
+  site and give each site equal weight. Report daily SWE MAE first,
+  retaining the diagnostics below. Resample whole paired water years
+  within station 10,000 times with seed 20261226 for percentile
+  intervals. Report the two forcing groups separately.
+* For N5 retain the two specified watershed controls, scoring periods
+  and metrics below. Recheck raw and staged input digests and publish
+  exact eligible date lists and exclusion counts for each panel before
+  inspecting its scores. Preserve the original masks and explain
+  deviations if unavailable records or an invalid deck require changes.
 
 ## Station panel
 

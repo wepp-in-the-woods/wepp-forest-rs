@@ -1,9 +1,9 @@
 # Hourly single-layer snowpack
 
-**26 December 2026 · N2 verified in isolation · N3 opt-in integration next**
+**26 December 2026 · N3 integrated and verified · N4 station evaluation next**
 Branch `feature/distributed-hillslope-hydrology` · Baseline Forest `07c65f88`
 
-[Radiation and albedo report](reflectivity/radiation.html) · [N2 evidence](n2/README.md) · [Reflectivity experiment](reflectivity/README.md) · [N1 verification](n1/README.md) · [Calibration controls](controls.md) · [Station and watershed qualification](qualification.md) · [Blackwood S13–S16](../20261223_blackwood_snow/package.md)
+[N3 integration evidence](n3/README.md) · [Radiation and albedo report](reflectivity/radiation.html) · [N2 evidence](n2/README.md) · [Reflectivity experiment](reflectivity/README.md) · [N1 verification](n1/README.md) · [Calibration controls](controls.md) · [Station and watershed qualification](qualification.md) · [Blackwood S13–S16](../20261223_blackwood_snow/package.md)
 
 Build one opt-in snowpack that can be tested across climates with the
 same parameters. Keep the existing Forest snowpack and precipitation
@@ -17,7 +17,7 @@ The [N1 column](../../../src/continuous/snowpack.rs) at `435a325b`
 reproduced all four direct hourly treatments in both water precisions
 for SWE, depth, temperature, melt, refreezing and delivery.
 [Checks and balances](n1/README.md) document two heat rounding
-differences. Production WINTER remains unchanged.
+differences. N1 left the production WINTER path unchanged.
 
 The [N2 estimator](n2/README.md) at `1d99fd99` uses supplied daily
 sunlight, hourly air and daily dew point. At fixed albedo 0.50 the
@@ -30,10 +30,17 @@ aging improved absorbed sunlight MAE over a fitted constant by
 1.55 W/m² in the later French winters. The Swiss winter mean exceeded
 the assumed fresh endpoint. Keep this diagnostic outside the pack.
 
-**Next, N3.** Integrate the fixed-albedo candidate in both roles and
-precisions. Follow the [forcing contract](n2/README.md#forcing-contract-for-n3),
-preserve production defaults and verify dispatch and balances before
-freezing the station and watershed evaluation.
+[N3 integration](n3/README.md) at `3fe2067c` enables
+`snowpack_model = "single_layer_hourly"` in both roles. Omitted and
+explicit legacy settings reproduced the parent on 46 years of
+Blackwood hillslope 14 and two connected controls. Changing the
+pack at fixed RST reduced peak SWE on this hillslope. Adding H–P
+reversed the direction. This is a sensitivity check only.
+
+**Next, N4.** Use the [frozen evaluation plan](qualification.md#evaluation-freeze)
+to stage the nine stations. Verify inputs, flags, calendar joins and
+the first complete history before expanding. Retain the candidate for
+N5. No tuning or additional snow processes before both panels.
 
 ## Decision and evidence
 
@@ -61,8 +68,8 @@ vapor exchange and further settling processes.
 | N0 · Design recorded | Single-layer contract, [four controls](controls.md), observation inventory and qualification plan | Review the proposed key names and the radiation input boundary. No new run-file fields ship at this stage. |
 | N1 · [Verified](n1/README.md) | Port the analytic column with an explicit hourly forcing interface. Keep it independent of run-file parsing, observation files and hydrologic routing. | Verify the [one-hour examples](controls.md#one-hour-checks), conservation and continuous Col de Porte histories with supplied fluxes. |
 | N2 · [Verified in isolation](n2/README.md) | Specify and verify one deterministic estimate of incoming longwave from available climate. Supply shortwave at the snow surface, then apply fixed albedo once. | Compare estimated and measured radiation before changing any settings. Run the same column with observation inputs removed. Record the residuals by weather, season and station. |
-| N3 · Next | Wire the candidate into both roles and precisions with the [proposed configuration](controls.md#run-file-contract). | Pass compatibility, clock, balance and full-deck checks. Freeze code revision, forcing, controls, evaluation samples and metrics before seeing transfer scores. |
-| N4 · Generalization | Run the [expanded SNOTEL comparison](qualification.md#station-panel) without local tuning. | Report every site and winter, forcing differences, failures and uncertainty. Carry the same candidate into N5. |
+| N3 · [Verified](n3/README.md) | Wire the candidate into both roles and precisions with the [run-file contract](controls.md#run-file-contract). | Pass compatibility, clock, balance and full-deck checks. Freeze code revision, forcing, controls, evaluation samples and metrics before seeing transfer scores. |
+| N4 · Next | Run the [expanded SNOTEL comparison](qualification.md#station-panel) without local tuning. | Report every site and winter, forcing differences, failures and uncertainty. Carry the same candidate into N5. |
 | N5 · Generalization | Run [multiple connected watersheds](qualification.md#watershed-panel) and publish the paired station and basin report. | Review the pattern across climates, physical balances and costs. Decide separately on qualification, calibration or a specific remaining hypothesis. |
 
 N1–N3 are implementation and verification. N4–N5 are manual scientific

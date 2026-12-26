@@ -2,13 +2,12 @@
 
 26 December 2026 · [Hourly snowpack package](package.md) · [Transfer study](qualification.md)
 
-Expose four quantities with distinct physical effects. Three already
-have public names. Add one rate multiplier to the candidate. Use the
-same values everywhere for the first generalization study. **No fit
-has been performed.** The ranges below are for subsequent sensitivity
+The opt-in pack exposes four quantities with distinct physical effects. Use the
+same values everywhere for the first generalization study. **No coupled
+parameter fit has been performed.** The ranges below are for subsequent sensitivity
 analysis, separate from parser validity and from any adopted calibration.
 
-| Proposed control | Reference | Initial sensitivity range | What can constrain it |
+| Control | Reference | Initial sensitivity range | What can constrain it |
 |---|---:|---:|---|
 | `hp_phase_temperature_offset_c` | 0 °C | −1 to +1 °C | Reported phase during wet hours near freezing |
 | `albedo` | 0.50 | 0.50–0.84 | Reflected and incoming shortwave over snow |
@@ -17,8 +16,8 @@ analysis, separate from parser validity and from any adopted calibration.
 
 ## Run-file contract
 
-**Proposed syntax for N3.** The current [reader](../../../src/runfile.rs)
-does not accept `snowpack_model` or `compaction_rate_multiplier`.
+**Available from Forest `3fe2067c`.** See the [reader](../../../src/runfile.rs)
+and [migration guide](../../run-files/v1/README.md#snow-migration).
 Keep the same table on each participating hillslope and the watershed
 for its local channel planes. Regenerate passes from the original start.
 
