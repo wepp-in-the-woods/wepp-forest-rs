@@ -309,6 +309,10 @@ the full simulation outputs, with rounding only in published records.
 
 ## Next experiment for review
 
+**Follow-up completed 26 December 2026.** The [matched surface
+experiment](../conduction/README.md) implements the proposal below.
+[Explore winters and matched hours](../conduction/conduction.html).
+
 Keep one persistent layer and immediate drainage. First separate the
 effect of warming all the ice from the change in available ice and
 storm timing. Use the same hourly arrival sequence and entering mass

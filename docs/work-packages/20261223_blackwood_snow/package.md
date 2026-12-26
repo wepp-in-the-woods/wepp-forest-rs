@@ -2,15 +2,26 @@
 
 **December 26, 2026 · S13 complete · S14 station and watershed comparisons ready for operator review.**
 
+[**Surface melt and refreezing · Interactive winters and matched hours**](conduction/conduction.html) · [Findings, balances and reproduction](conduction/README.md)
+
+**Keep a single layer and hold both new melt calculations.** With
+identical hourly starting snow, surface drainage supplied an additional
+104.47 mm per station winter in January–April. Full contact refroze
+104.75 mm on passage. Through continuous winters surface drainage
+reduced daily H–P SWE error from 113.70 to 107.22 mm, still above the
+98.95 mm gated comparison on the same storm clock. Winter dry losses
+worsened. Review direct outflow and snow temperature evidence before
+choosing a drainage rule. Hold calibration, production and basin runs.
+
 [**Continuous single-layer temperature · Winters and hourly storms**](enthalpy/enthalpy.html) · [Evidence, equations and replay](enthalpy/README.md)
 
-**Keep the archived one-layer control. Hold the new melt calculation.**
+**Earlier whole-pack trial.**
 Through 43 scored winters the temperature trial improved dry-spell loss
 MAE from 14.23 to 11.12 mm and increased daily SWE MAE from 99.37 to
 113.70 mm with H–P. It delayed 114.42 mm of January–April delivery to
 soil on average. Extra pore storage increased refreezing and the spring
-excess. Review how much of the pack participates in hourly heat exchange
-before testing any change in scratch. Keep S12 and production fixed.
+excess. The [matched surface test](conduction/README.md) isolates how
+much of the pack participates in hourly heat exchange.
 
 [**Hourly melt and release · Interactive dry spells**](melt/melt.html) · [Findings, equations and reproduction](melt/README.md)
 
@@ -141,6 +152,8 @@ a further experiment. Precipitation adjustment and qualification remain
 on hold.
 
 ## Interactive reports
+
+[**S14 · Surface melt and refreezing**](conduction/conduction.html) · [Results and reproduction](conduction/README.md)
 
 [**S14 · Continuous single-layer temperature**](enthalpy/enthalpy.html) · [Results and reproduction](enthalpy/README.md)
 
@@ -480,6 +493,17 @@ forcing and site uncertainty, redirect work to the soil and outlet comparison.
 If station choice reverses the finding, seek in-basin evidence before fitting.
 
 ## S14 Fixed-input attribution
+
+**Matched surface heat experiment complete in scratch.** The
+[station comparison](conduction/README.md) fixes arrivals and separates
+one-hour responses from the effects of accumulated snow. Surface
+drainage reduced first-zero MAE from 13.46 to 12.49 days relative to
+whole-pack warming, while dry-spell MAE rose from 11.12 to 12.58 mm.
+It reduced excess storage at Ward and Rubicon and increased deficits
+at Tahoe City Cross and Palisades. The gated reconstruction on the
+common clock differs from the earlier live control because winter
+activation can shift storm arrivals. Keep S12 fixed and seek paired
+pack outflow and internal temperature observations before fitting.
 
 **Continuous hourly temperature experiment complete in scratch.**
 The [paired replays](enthalpy/README.md) show that warming the whole
