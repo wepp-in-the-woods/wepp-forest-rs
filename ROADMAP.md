@@ -8,8 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · N3 | Integrate the opt-in pack on hillslopes and channels with the [verified radiation inputs](docs/work-packages/20261226_hourly_snowpack/n2/README.md#forcing-contract-for-n3). Keep [albedo aging](docs/work-packages/20261226_hourly_snowpack/reflectivity/README.md) experimental. | Legacy decks reproduce. Candidate settings and evaluation protocol are frozen. |
-| Then · N4–N5 | Evaluate [expanded SNOTEL sites](docs/work-packages/20261226_hourly_snowpack/qualification.md#station-panel) and [multiple gauged watersheds](docs/work-packages/20261226_hourly_snowpack/qualification.md#watershed-panel). | Review transfer, storm response, seasonal discharge, balances, sediment and cost together. |
+| Now · N4 | Stage and score the [nine SNOTEL stations](docs/work-packages/20261226_hourly_snowpack/qualification.md#evaluation-freeze) with [Forest 3fe2067c](docs/work-packages/20261226_hourly_snowpack/n3/README.md). | Publish paired results for every site and winter, observation coverage, forcing checks and failures. |
+| Next · N5 | Replay [multiple gauged watersheds](docs/work-packages/20261226_hourly_snowpack/qualification.md#watershed-panel) with the same fixed-albedo pack. | Review transfer, storm response, seasonal discharge, balances, sediment and cost together before deciding on further physics. |
 | On hold · S14–S16 | Return to [connected attribution](docs/work-packages/20261223_blackwood_snow/package.md#s14-fixed-input-attribution), precipitation adjustment and final qualification. | Operator reviews the generalization study and selects the next investigation. |
 
 **Stop here** — Preserve production defaults, legacy albedo 0.50 and Blackwood S12 precipitation ×1.20. Hold further fitting, added physical processes and adoption for review.
