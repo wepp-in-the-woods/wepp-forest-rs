@@ -1,0 +1,77 @@
+blackwood fa98caffd8d86957698aa6894dd7c88784b048596bb8313e4a78d3de301dad44 dem/wbt/subwta.tif
+blackwood f27e6abd289cda33750cb280f9b389df3ae5734bf3f78500ccf81a60f9744c97 watershed/mofe.tif
+blackwood 3c2c6e7eb2362ab78f91d2e4298a40b864d8e0a92eeb42c6763181c027f803af watershed/hillslopes.parquet
+blackwood 9ac68906717901e0fb0f0a91b92c442e4575671ac0c97c2bf16596c683e03934 dem/dem.tif
+blackwood 29532 601 2335 26578800.0
+cedar d97a87c6ad1c098b6416929040d060e00c9f8dad88e84381919cd60e57be1201 dem/topaz/SUBWTA.ARC
+cedar 8545bcea8bcd24c925a1fb4df3897584e7dcec0eebf1600438d4caf579dfd87a watershed/mofe.tif
+cedar d2e58cd955f5fc5189abe5603686c8a50e3831d6376bf3c56dacceb3ea5915ba watershed/hillslopes.parquet
+cedar 6b1124f9389e42f2af09bd4ffb10ebaaa4a6106e322be8f48e4b073fd16cb886 dem/dem.tif
+cedar 192583 864 1904 19258300.0
+https://rangeland.ntsg.umt.edu/data/rap/rap-vegetation-cover/v3/vegetation-cover-v3-1995.tif EPSG:4326 255.0
+window Window(col_off=np.int32(16762), row_off=np.int32(38097), width=np.int32(338), height=np.int32(245)) 38b5b33fc4925f6b7ab4b43b029da754822fd56fd992dddbaf7d461904165c26
+1995 blackwood shrub tree sum over100 5.9939726398483 44.16846133008262 50.16243396993092 0.00023703101720167952
+window Window(col_off=np.int32(10159), row_off=np.int32(14571), width=np.int32(390), height=np.int32(148)) 8aaf4c231aa5792e45b8d5dcfe0869504ca816c34ba5af8c27f22a9ba2302852
+1995 cedar shrub tree sum over100 0.8763598033055877 73.03295721844607 73.90931702175166 0.0022743440490593666
+https://rangeland.ntsg.umt.edu/data/rap/rap-vegetation-cover/v3/vegetation-cover-v3-1996.tif EPSG:4326 255.0
+window Window(col_off=np.int32(16762), row_off=np.int32(38097), width=np.int32(338), height=np.int32(245)) a309ca48b4504114475c4b5dc2e9df3ab635e89dd46a6a5234fb99f1ca84c859
+1996 blackwood shrub tree sum over100 7.0957605309494785 45.52495597995395 52.62071651090343 0.00027089259108763376
+window Window(col_off=np.int32(10159), row_off=np.int32(14571), width=np.int32(390), height=np.int32(148)) 0b6a8873e4a3c20650d957452ac8fc4ca4755e357a9db0b7a361752b1e87f9a8
+1996 cedar shrub tree sum over100 1.0169537290415043 75.66517813098768 76.68213186002919 0.0001713546886277605
+https://rangeland.ntsg.umt.edu/data/rap/rap-vegetation-cover/v3/vegetation-cover-v3-1997.tif EPSG:4326 255.0
+window Window(col_off=np.int32(16762), row_off=np.int32(38097), width=np.int32(338), height=np.int32(245)) 7405eed947187562c044d0eb2c6b30b9b1ff48cdb84c0a60c92fc59347abe9f0
+1997 blackwood shrub tree sum over100 8.215088717323582 44.42601246105919 52.64110117838277 0.00023703101720167952
+window Window(col_off=np.int32(10159), row_off=np.int32(14571), width=np.int32(390), height=np.int32(148)) 2f1e22f2d5fbb9ee7fe18c2ff4ccfbefecfef24fea917d5765adb918c3389f67
+1997 cedar shrub tree sum over100 1.350607270631364 79.03919868316518 80.38980595379654 0.008167906824589916
+https://rangeland.ntsg.umt.edu/data/rap/rap-vegetation-cover/v3/vegetation-cover-v3-1998.tif EPSG:4326 255.0
+window Window(col_off=np.int32(16762), row_off=np.int32(38097), width=np.int32(338), height=np.int32(245)) 9ba80bafe8dcfd55af1914dbd086afb3366c1d8d7cd892c21e1ef5fb789b1f47
+1998 blackwood shrub tree sum over100 7.3517878911011785 42.13778274414195 49.489570635243126 6.772314777190844e-05
+window Window(col_off=np.int32(10159), row_off=np.int32(14571), width=np.int32(390), height=np.int32(148)) 6a2fdcdb8d4a16d1f86d8abcee98b90a10e8344cce2443b975d49338992c3c3e
+1998 cedar shrub tree sum over100 0.9280621861742729 78.22645820243739 79.15452038861166 0.0023937730744665936
+https://rangeland.ntsg.umt.edu/data/rap/rap-vegetation-cover/v3/vegetation-cover-v3-1999.tif EPSG:4326 255.0
+window Window(col_off=np.int32(16762), row_off=np.int32(38097), width=np.int32(338), height=np.int32(245)) 6fab2488289fc1880fa85ad37169ecf7dcc6c9ae5781987ea1eb70979d03b7e6
+1999 blackwood shrub tree sum over100 7.6732358120005415 46.50162535554652 54.174861167547064 0.0005417851821752675
+window Window(col_off=np.int32(10159), row_off=np.int32(14571), width=np.int32(390), height=np.int32(148)) fbe24342faad154ab5232c6c0782e8647c3260db9ef55844a0f208cd88c695d6
+1999 cedar shrub tree sum over100 1.1641837545370048 76.57604253750331 77.74022629204032 0.0006231079586464018
+https://rangeland.ntsg.umt.edu/data/rap/rap-vegetation-cover/v3/vegetation-cover-v3-2000.tif EPSG:4326 255.0
+window Window(col_off=np.int32(16762), row_off=np.int32(38097), width=np.int32(338), height=np.int32(245)) 162706cac3b3ab5b0c478aea9eb45fe54fefd23903fd77419e961cb8f1fc8b80
+2000 blackwood shrub tree sum over100 6.720642015440878 47.25660300690776 53.97724502234864 0.0005079236082893133
+window Window(col_off=np.int32(10159), row_off=np.int32(14571), width=np.int32(390), height=np.int32(148)) 82b78f02de9bdc0b685b8a8509863a7e16f78d578f00cb33fa483c14e3e5161a
+2000 cedar shrub tree sum over100 0.6310058520222449 84.05284474745953 84.68385059948179 0.0002648208824247208
+https://rangeland.ntsg.umt.edu/data/rap/rap-vegetation-cover/v3/vegetation-cover-v3-2001.tif EPSG:4326 255.0
+window Window(col_off=np.int32(16762), row_off=np.int32(38097), width=np.int32(338), height=np.int32(245)) 97ca43a071d3774cba44f256aa4dfda8d5dbfc04106ee16b8a2e694c81f7ea15
+2001 blackwood shrub tree sum over100 6.459874034945145 45.17391304347826 51.6337870784234 0.000304754164973588
+window Window(col_off=np.int32(10159), row_off=np.int32(14571), width=np.int32(390), height=np.int32(148)) dd97a1d62871c30b606decb42d130947c6483b432606e249443cbbee4fcd3641
+2001 cedar shrub tree sum over100 0.6418271602374042 83.389136112741 84.0309632729784 1.5577698966160047e-05
+https://rangeland.ntsg.umt.edu/data/rap/rap-vegetation-cover/v3/vegetation-cover-v3-2002.tif EPSG:4326 255.0
+window Window(col_off=np.int32(16762), row_off=np.int32(38097), width=np.int32(338), height=np.int32(245)) 125a7166f0b9dd89629893f30957674ba21809d567786f9ebc4abb9571add593
+2002 blackwood shrub tree sum over100 8.707605309494785 45.219930922389274 53.927536231884055 0.0008126777732629012
+window Window(col_off=np.int32(10159), row_off=np.int32(14571), width=np.int32(390), height=np.int32(148)) abc2e87db789c0d902cfcb9801b59bdaa1905f0b30a0c35c7948eb24db32f3dd
+2002 cedar shrub tree sum over100 0.4252088709803046 89.06132940082978 89.48653827181008 0.0
+https://rangeland.ntsg.umt.edu/data/rap/rap-vegetation-cover/v3/vegetation-cover-v3-2003.tif EPSG:4326 255.0
+window Window(col_off=np.int32(16762), row_off=np.int32(38097), width=np.int32(338), height=np.int32(245)) 52578b4bc6a75d43d07a319025efd69907450385a405cebc0705fd8fb937a6d2
+2003 blackwood shrub tree sum over100 7.40952187457673 46.153968576459434 53.56349045103617 0.0005079236082893133
+window Window(col_off=np.int32(10159), row_off=np.int32(14571), width=np.int32(390), height=np.int32(148)) 22bee242735fdd363991ff1b59753711446ac0b9f4988cdc3922de1a9cf78a29
+2003 cedar shrub tree sum over100 0.547400341670864 87.29655265521879 87.84395299688966 0.00015577698966160044
+https://rangeland.ntsg.umt.edu/data/rap/rap-vegetation-cover/v3/vegetation-cover-v3-2021.tif EPSG:4326 255.0
+window Window(col_off=np.int32(16762), row_off=np.int32(38097), width=np.int32(338), height=np.int32(245)) cf87fc42b2b3cc320f269758fd0c8a4aa95a636c93d1588fa9ea4405e864952b
+2021 blackwood shrub tree sum over100 8.930075849925505 50.423642150887176 59.35371800081268 0.0005417851821752675
+window Window(col_off=np.int32(10159), row_off=np.int32(14571), width=np.int32(390), height=np.int32(148)) 3de82499a7c1b862f49a3de4c736a3d622299a9f3d574c0d6e22a1c54defbadf
+2021 cedar shrub tree sum over100 1.2547836517241917 87.52279796243698 88.77758161416116 0.0001609695559836538
+https://rangeland.ntsg.umt.edu/data/rap/rap-vegetation-cover/v3/vegetation-cover-v3-2022.tif EPSG:4326 255.0
+window Window(col_off=np.int32(16762), row_off=np.int32(38097), width=np.int32(338), height=np.int32(245)) 846654bbe1a0f19dc3b84e910bc1dec8041c154fb81e94438bff8ceb64b7bcc5
+2022 blackwood shrub tree sum over100 7.417784098604903 48.289618041446566 55.70740214005147 0.0008465393471488554
+window Window(col_off=np.int32(10159), row_off=np.int32(14571), width=np.int32(390), height=np.int32(148)) 9db8d57070adc5dc85345637c2afd470dadab1ecafa508853e7070b54f40652d
+2022 cedar shrub tree sum over100 1.0249814365753986 88.47523405492697 89.50021549150236 0.0027001344874677414
+https://www.mrlc.gov/geoserver/ows?service=WCS&version=2.0.1&request=GetCoverage&coverageId=mrlc_download__nlcd_tcc_conus_2021_v2021-4&format=image/tiff&subset=X(-2010675,-2003063)&subset=Y(2768726,2774583)
+30b391f5b36900f45b0bd9541710264aec113efc8af47c8000fde2200f2da6c6
+(196, 254) | 30.00, 0.00,-2010675.00|
+| 0.00,-30.00, 2774595.00|
+| 0.00, 0.00, 1.00| EPSG:5070 0.0
+cedar 1.0 77.52028995290343 []
+https://www.mrlc.gov/geoserver/ows?service=WCS&version=2.0.1&request=GetCoverage&coverageId=mrlc_download__nlcd_tcc_conus_2021_v2021-4&format=image/tiff&subset=X(-2056094,-2047698)&subset=Y(2044548,2051600)
+4cbeff24ad24966f47eb8a83820d7f9d3b8317bbeb5b4b599632ace7ae44ac71
+(235, 280) | 30.00, 0.00,-2056095.00|
+| 0.00,-30.00, 2051595.00|
+| 0.00, 0.00, 1.00| EPSG:5070 0.0
+blackwood 1.0 44.76246105919003 []
