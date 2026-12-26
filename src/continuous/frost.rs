@@ -178,7 +178,6 @@ impl Frost {
         fine: &mut [FrostFineLayerState],
         e: &mut FrostLayerExchangeState,
         l: &FrostLayerWaterState,
-        shortfall: &mut Depth,
     ) {
         if e.st_m == 0. {
             e.nwfrzz_m = 0.;
@@ -189,7 +188,7 @@ impl Frost {
         }
         let mut delta = e.st_m - e.yst_m;
         // Aggregation replaces ST from the mesh, so skipped changes are lost.
-        if delta == 0. && *shortfall == 0. {
+        if delta == 0. {
             return;
         }
         if delta < 0. {
@@ -218,13 +217,28 @@ impl Frost {
         }
         let open: Depth = fine.iter().map(Self::fine_layer_unfrozen_depth_m).sum();
         let change = if open > 0. { delta / open } else { 0. };
-        if change != 0. || *shortfall > 0. {
-            for f in fine {
+        if change != 0. {
+            let mut shortfall = 0.;
+            for f in fine.iter_mut() {
                 let dz = Self::fine_layer_unfrozen_depth_m(f);
                 if dz > 0. {
-                    let theta = f.slsw_theta + change - *shortfall / dz;
-                    *shortfall = (l.thetdr - theta).max(0.) * dz;
+                    let theta = f.slsw_theta + change - shortfall / dz;
+                    shortfall = (l.thetdr - theta).max(0.) * dz;
                     f.slsw_theta = theta.max(l.thetdr);
+                }
+            }
+            // FRWATC(1) can leave a debit at the last dry cell. The daily
+            // withdrawal belongs to this layer. Revisit the nearest wet
+            // cells above it before leaving the layer (N4 Niwot, day 349).
+            for f in fine.iter_mut().rev() {
+                if shortfall == 0. {
+                    break;
+                }
+                let dz = Self::fine_layer_unfrozen_depth_m(f);
+                if dz > 0. && f.slsw_theta > l.thetdr {
+                    let debit = ((f.slsw_theta - l.thetdr) * dz).min(shortfall);
+                    f.slsw_theta = (f.slsw_theta - debit / dz).max(l.thetdr);
+                    shortfall -= debit;
                 }
             }
         }
@@ -1795,7 +1809,6 @@ impl Frost {
             && self.fine[0].slsic_m < ACTIVE_SURFACE_ICE_M;
         let frozen = self.frozen();
         self.frozen_at_ingress = frozen;
-        let mut shortfall = 0.;
         for ((e, l), soil) in self.exchange.iter_mut().zip(&self.layers).zip(&col.layers) {
             let end = start + l.fine_layer_count;
             e.st_m = soil.st;
@@ -1805,7 +1818,7 @@ impl Frost {
                     f.slsw_theta = l.thetdr + e.st_m / l.dg_m;
                 }
             } else if self.initial_front.is_none() {
-                Self::ingress_layer(&mut self.fine[start..end], e, l, &mut shortfall);
+                Self::ingress_layer(&mut self.fine[start..end], e, l);
             }
             start = end;
         }
@@ -2829,6 +2842,95 @@ impl Saxton {
             33. - (33. - self.entry) * (theta - self.fc) / (self.por - self.fc)
         };
         -p / 10.
+    }
+}
+
+#[cfg(test)]
+mod withdrawal_tests {
+    use super::*;
+
+    #[test]
+    fn dry_tail_collects_only_open_liquid_after_the_reserve() {
+        // Binary fractions make the dry-point boundary exact at both precisions.
+        // Two donors above a dry cell, one half frozen and one fully open.
+        let mut layer = [FrostLayerWaterState {
+            dg_m: 0.5,
+            thetdr: 0.125,
+            fine_layer_count: 4,
+            ..Default::default()
+        }];
+        layer[0].saxton.fc = 0.5;
+        for target in [0., 0.001, 0.015625, 0.03125, 0.04] {
+            let mut fine = [0.375, 0.375, 0.125, 0.125].map(|slsw_theta| FrostFineLayerState {
+                fine_layer_thickness_m: 0.125,
+                slsw_theta,
+                ..Default::default()
+            });
+            fine[0].slfsd_m = 0.0625;
+            fine[0].slsic_m = 0.015625;
+            fine[3].slfsd_m = 0.125;
+            fine[3].slsic_m = 0.03125;
+            let mut exchange = [FrostLayerExchangeState {
+                nwfrzz_m: 0.00390625,
+                ..Default::default()
+            }];
+            Frost::aggregate_active_layers_from_fine_state(&mut fine, &mut exchange, &mut layer);
+            exchange[0].st_m = target;
+            Frost::ingress_layer(&mut fine, &mut exchange[0], &layer[0]);
+            let liquid =
+                (fine[0].slsw_theta - 0.125) * 0.0625 + (fine[1].slsw_theta - 0.125) * 0.125;
+            assert!((liquid - target).abs() <= Depth::EPSILON * layer[0].dg_m);
+            assert_eq!(exchange[0].nwfrzz_m, 0.);
+            assert_eq!(fine[0].slsic_m, 0.015625);
+            assert_eq!(fine[3].slsic_m, 0.03125);
+            assert!(fine.iter().all(|f| f.slsw_theta >= layer[0].thetdr));
+            assert_eq!(fine[2].slsw_theta, 0.125);
+        }
+    }
+
+    #[test]
+    fn niwot_withdrawal_stays_in_layer_three() {
+        // OFE 1, 1980-12-14. See the full profile in the N4 frost investigation.
+        let mut layer = [FrostLayerWaterState {
+            dg_m: 0.20000000298023224,
+            thetdr: 0.026943881064653397,
+            fine_layer_count: 10,
+            ..Default::default()
+        }];
+        layer[0].saxton.fc = 0.1404043652819259;
+        let mut fine = [
+            0.04305307487682013,
+            0.026950830751807466,
+            0.02695079575256767,
+            0.026950795746229425,
+            0.026950795739897608,
+            0.026950795733562252,
+            0.026950795727217963,
+            0.026950795720862043,
+            0.026950795714494494,
+            0.026950795484616995,
+        ]
+        .map(|slsw_theta| FrostFineLayerState {
+            fine_layer_thickness_m: layer[0].dg_m / 10.,
+            slsw_theta,
+            ..Default::default()
+        });
+        let target = 0.00031071223221992535;
+        let mut exchange = [FrostLayerExchangeState {
+            yst_m: 0.0003234292168503125,
+            st_m: target,
+            ..Default::default()
+        }];
+        Frost::ingress_layer(&mut fine, &mut exchange[0], &layer[0]);
+        Frost::aggregate_active_layers_from_fine_state(&mut fine, &mut exchange, &mut layer);
+        let returned = exchange[0].st_m;
+        let scale = layer[0].dg_m * layer[0].thetdr + target;
+        assert!(
+            (returned - target).abs() <= fine.len() as Depth * Depth::EPSILON * scale,
+            "target {target}, returned {returned}"
+        );
+        assert!(fine.iter().all(|f| f.slsw_theta >= layer[0].thetdr));
+        assert_eq!(exchange[0].nwfrzz_m, 0.);
     }
 }
 
@@ -3878,7 +3980,7 @@ mod tests {
                 for cell in &cells {
                     assert!((cell.slsw_theta - (0.25 + (reserve - retained) / open)).abs() < 1e-7);
                 }
-                Frost::ingress_layer(&mut cells, &mut exchange[0], &water[0], &mut 0.);
+                Frost::ingress_layer(&mut cells, &mut exchange[0], &water[0]);
             }
         }
     }
@@ -4004,7 +4106,7 @@ mod tests {
             assert!((exchange[0].soil_water_m - open * 0.25).abs() < 1e-9);
             assert!((exchange[0].st_m - open * 0.15).abs() < 1e-9);
             exchange[0].st_m += delta;
-            Frost::ingress_layer(&mut fine, &mut exchange[0], &layers[0], &mut 0.);
+            Frost::ingress_layer(&mut fine, &mut exchange[0], &layers[0]);
             Frost::aggregate_active_layers_from_fine_state(&mut fine, &mut exchange, &mut layers);
             assert!((exchange[0].soil_water_m - (open * 0.25 + delta)).abs() < 1e-9);
             assert!((exchange[0].st_m - (open * 0.15 + delta)).abs() < 1e-9);
@@ -4055,7 +4157,7 @@ mod tests {
             let initial = exchange[0].st_m;
             let target = initial + delta;
             exchange[0].st_m = target;
-            Frost::ingress_layer(&mut fine, &mut exchange[0], &layer[0], &mut 0.);
+            Frost::ingress_layer(&mut fine, &mut exchange[0], &layer[0]);
             Frost::aggregate_active_layers_from_fine_state(&mut fine, &mut exchange, &mut layer);
             let returned = exchange[0].st_m;
             assert!(
