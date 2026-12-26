@@ -2,14 +2,23 @@
 
 **December 25, 2026 · S13 complete · S14 station and watershed comparisons ready for operator review.**
 
+[**Hourly melt and release · Interactive dry spells**](melt/melt.html) · [Findings, equations and reproduction](melt/README.md)
+
+**Retain a single layer.** In 61,608 dry hours the archived H–P control
+drained 63% of its melt while its tracked bulk ice was below freezing.
+Requiring the layer to warm to freezing before releasing melt reduced
+mean absolute error in SWE loss from 14.23 to 11.11 mm per spell. The
+trial still lost too much water in January and too little in May.
+Review a continuous station test including snowfall and rain before
+changing any production physics. Keep S12 and precipitation ×1.20 fixed.
+
 [**Continuous surface layers · Storms and full winters**](surface/surface.html) · [Findings and hourly balances](surface/README.md)
 
-**Keep the one-layer control and trace dry-spell water loss.** Carrying
+**Earlier test of additional layers.** Carrying
 a fresh surface improved depth changes during 673 storm and dry sequences.
 Daily H–P depth MAE stayed near 0.240 m. The three treatments lost
 22.31 mm SWE on average during dry spells against 11.65 mm observed.
-Review attribution of the water loss before changing melt, calibration
-or production physics.
+The [hourly analysis](melt/README.md) follows the same 673 spells.
 
 [**Fresh snow and spring settling · Interactive storm sequences**](mixing/mixing.html) · [Matched loads and uncertainty](mixing/README.md)
 
@@ -123,6 +132,11 @@ a further experiment. Precipitation adjustment and qualification remain
 on hold.
 
 ## Interactive reports
+
+[**S14 · Single-layer melt and release**](melt/melt.html) · [Methods and checks](melt/README.md)
+
+Compare hourly air, ice temperature, signed melt potential, release and
+SNOTEL storage. Inspect the largest errors or export a spell with flags.
 
 [**S14 · Continuous surface layers**](surface/surface.html) · [Methods and verification](surface/README.md)
 
@@ -452,11 +466,21 @@ If station choice reverses the finding, seek in-basin evidence before fitting.
 
 ## S14 Fixed-input attribution
 
+**Hourly dry-weather attribution complete.** The [single-layer trial](melt/README.md)
+starts each dry spell with archived mass and temperature. Opening ice
+never limited the primary comparison. Removing the daily cutoff alone
+increased loss. A temperature-dependent calculation improved loss at all
+four stations, with a residual mean excess of 6.01 mm per spell. SNOTEL
+measures storage and cannot identify the hour water left the snowpack.
+A continuous test must close the water and heat budgets through wet hours,
+retain the current phase and drainage controls and check late melt.
+Hold adoption, calibration and basin runs pending review.
+
 **Continuous surface experiment completed in scratch.** The
 [96 full histories](surface/README.md) show a small benefit to depth
 changes under strain transfer. Neither transfer corrected the spring
-density deficit or changed snow water storage. Review the [dry spell
-losses](surface/dry.csv) before further physics experiments.
+density deficit or changed snow water storage. The [dry spell
+losses](surface/dry.csv) motivated the hourly study.
 
 **Matched snow depth study completed from archives.** The
 [storm and dry spell comparison](mixing/README.md) uses all four sites

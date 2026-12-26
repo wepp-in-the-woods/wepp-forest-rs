@@ -200,6 +200,10 @@ is given to diagnostic ice temperature.
 
 ## Decision and next test
 
+**Follow-up completed.** The [single-layer hourly analysis](../melt/README.md)
+traces the same dry spells and tests a temperature-dependent melt calculation.
+See the [hourly report](../melt/melt.html) for the observed and modeled changes.
+
 Retain one layer as the experimental control. Hold both transfers.
 Trace the largest dry SWE losses in the archived hourly records.
 Separate incoming water and phase history from potential melt,
