@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · N5 evaluation | Replay [Blackwood and Cedar Creek](docs/work-packages/20261226_hourly_snowpack/n5/plan.md) with the same fixed-albedo pack. | Review transfer, storm response, seasonal discharge, balances, sediment and cost together before deciding on further physics. |
+| Now · Operator review | Review the [paired watershed and station report](docs/work-packages/20261226_hourly_snowpack/n5/transfer.html), [evidence](docs/work-packages/20261226_hourly_snowpack/n5/README.md) and [numerical sensitivity](docs/work-packages/20261226_hourly_snowpack/n5/precision.md). | Decide whether to qualify a separate numerical repair and select a snow-dominated holdout basin. Keep defaults and calibration fixed. |
 | On hold · S14–S16 | Return to [connected attribution](docs/work-packages/20261223_blackwood_snow/package.md#s14-fixed-input-attribution), precipitation adjustment and final qualification. | Operator reviews the generalization study and selects the next investigation. |
 
 **Stop here** — Preserve production defaults, legacy albedo 0.50 and Blackwood S12 precipitation ×1.20. Hold further fitting, added physical processes and adoption for review.

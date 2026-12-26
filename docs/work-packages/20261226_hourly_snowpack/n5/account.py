@@ -69,7 +69,7 @@ def connected(case):
     l = pd.read_csv(out / "sediment_budget.csv")
     assert (l.year == dates.year).all() and (l.day == dates.day_of_year).all()
     l.index = dates
-    x = x.join(l.drop(columns=["year", "day"]))
+    x = x.join(l[["unmet_m3", "water_residual_m3"]])
     assert np.isfinite(x).all().all()
     x["snow_gap"] = x.precip - x.omitted - x.liquid - x.swe.diff().fillna(x.swe)
     x["hill_gap"] = (
@@ -83,15 +83,6 @@ def connected(case):
         x.c_rm - x.c_et - x.c_deep - (x.c_water + x.c_ice).diff() - x.exchange - x.toe
     )
     x["route_gap_m3"] = (x.delivery + x.exchange - x.reach.diff()) * m3 - x.q * 86400
-    x["sed_gap_kg"] = (
-        x.hills_kg
-        + x.detached_kg
-        + x.released_kg
-        + x.opening_suspended_kg
-        - x.closing_suspended_kg
-        - x.deposited_kg
-        - x.outlet_kg
-    )
     x.index.name = "date"
     x.to_parquet(case / "all.parquet")
     time = (root / "route.err").read_text().splitlines()[-1].split()
@@ -130,12 +121,6 @@ def connected(case):
         "c_deep",
         "toe",
         "exchange",
-        "outlet_kg",
-        "hills_kg",
-        "detached_kg",
-        "deposited_kg",
-        "dry_deposit_kg",
-        "released_kg",
         "unmet_m3",
     ]:
         meta[key] = x[key].sum()
@@ -151,7 +136,6 @@ def connected(case):
         "c_swe",
         "c_water",
         "c_ice",
-        "closing_suspended_kg",
     ]:
         meta["last_" + key] = x[key].iloc[-1]
     for key in [
@@ -164,9 +148,6 @@ def connected(case):
         "plane_gap",
         "route_gap_m3",
         "water_residual_m3",
-        "sed_gap_kg",
-        "residual_kg",
-        "max_class_error_kg",
     ]:
         meta["sum_" + key] = x[key].sum()
         meta["max_" + key] = x[key].abs().max()
@@ -181,7 +162,6 @@ def connected(case):
     (case / "summary.json").write_text(json.dumps(meta, default=float, indent=1))
     print(
         case,
-        meta["max_sed_gap_kg"],
         meta["max_hill_gap"],
         meta["max_route_gap_m3"],
         flush=True,

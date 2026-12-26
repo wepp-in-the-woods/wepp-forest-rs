@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="26 December 2026 · Forest 69ba651b with labeled numerical trials · Blackwood 1980–2025 and Cedar Creek 1980–2003 · Nine SNOTEL stations · Experimental fixed controls">
+<title>Snow storage and streamflow · Two gauged watersheds</title>
+<style>
+@@THEME@@
+main,nav{max-width:1180px;margin:auto;padding:0 20px}
+main{padding-bottom:38px}
+h1{font-size:clamp(25px,3vw,36px);margin:8px 0}
+h2{margin:0 0 10px} h3{font-size:15px;margin:14px 0 5px}
+p{max-width:93ch;margin:8px 0}
+.kicker{margin-top:22px;text-transform:uppercase;color:var(--pine);letter-spacing:.12em;font-weight:700;font-size:12px}
+section,.tools{background:white;border:1px solid var(--rule);border-radius:9px;padding:17px 19px;margin:14px 0}
+.tools,.row,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
+.row{margin:10px 0}
+label{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-weight:600}
+select,input,button{min-height:36px}
+input[type=date]{color:var(--ink);font:inherit;background:white;border:1px solid var(--rule);border-radius:5px;padding:5px}
+input[type=checkbox]{min-height:16px;accent-color:var(--pine)}
+a{color:var(--pine)}.muted,small{color:var(--muted);font-size:13px}
+.notice{border-left:4px solid var(--amber);background:#fff6ec;padding:10px 14px;max-width:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.card{background:#ecf5f1;border-radius:6px;padding:12px}
+.card b{display:block;font-size:22px;margin:3px 0}
+.legend{font-size:13px;margin:6px 0}.key{display:inline-flex;gap:6px;align-items:center}
+.scroll{overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;text-align:right;width:100%;white-space:nowrap;font-size:13px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule)}
+th{color:var(--muted);background:#f4f8f7}
+td:first-child,th:first-child{text-align:left}
+tr.selected{background:#e8f5ef}
+canvas{display:block;width:100%;height:246px;touch-action:pan-y}
+.readout{font-size:13px;min-height:25px;margin-bottom:9px}
+hr{border:0;border-top:1px solid var(--rule);margin:16px 0}
+.jump{display:flex;gap:10px 18px;flex-wrap:wrap;margin:12px 0;font-weight:600}
+@media(max-width:600px){main,nav{padding-inline:10px}section,.tools{padding:12px}.cards{grid-template-columns:1fr 1fr}.card{padding:8px}.card b{font-size:17px}.tools label{width:100%}canvas{height:212px}}
+</style>
+</head>
+<body>
+<header class="mast"><nav><a href="../package.md" class="brand">WEPP Forest</a><span class="current">N5 · Snowpack</span><a href="README.md">Findings</a><a href="methods.md">Methods</a><a href="precision.md">Numerical check</a></nav></header>
+<main>
+<div class="kicker">26 December 2026 · Fixed controls · Experimental</div>
+<h1>Snow storage and streamflow</h1>
+<p>Two gauged watersheds and nine SNOTEL sites test how changing the precipitation phase and the snowpack affects water storage, spring release and flood peaks.</p>
+<p><strong>Both changes improved Blackwood discharge but left too little spring snow.</strong> Cedar Creek’s daily validation fit declined. Neither single change improved Blackwood daily KGE. Keep the legacy defaults.</p>
+<p id="finding"></p>
+<p class="notice" id="warning"></p>
+<div class="jump"><a href="#hydro">Hydrographs</a><a href="#season">Timing</a><a href="#floods">Floods</a><a href="#snow">Surveys</a><a href="#sites">Stations</a><a href="#balance">Balances</a></div>
+<div class="tools">
+<label>Gauge period <select id="period"><option value="full">Blackwood · 1982–2025</option><option value="validation">Cedar · 1995–Sep 2003</option><option value="fit">Cedar · 1982–94</option></select></label>
+<label>Hydrology <select id="mode"><option value="D">Distributed</option><option value="S">Standard</option></select></label>
+<label>Compare <select id="candidate"><option value="both">H–P + hourly pack</option><option value="phase">H–P only</option><option value="pack">Hourly pack only</option></select></label>
+</div>
+<div id="status" role="status">Loading local data…</div>
+<section><h2 id="gauge"></h2><div class="cards" id="cards"></div>
+<div class="row"><label>Fit interval <select id="step"><option value="day">Daily</option><option value="month">Monthly</option></select></label>
+<label>Observation mask <select id="selection"><option value="all">All eligible days</option><option value="measured">Exclude estimated</option><option value="clean">Also exclude native flags</option></select></label></div>
+<div id="fit"></div><p class="muted" id="ci"></p></section>
+<section id="hydro"><h2>Daily streamflow and snow</h2>
+<div class="row"><label>From <input type="date" id="start"></label><label>Days <select id="span"><option>21</option><option>90</option><option selected>365</option><option>730</option></select></label><button id="earlier">Earlier</button><button id="later">Later</button><button id="csv">Download window</button></div>
+<div class="row"><label id="hist"><input type="checkbox" id="native"> Show wepp_260430 discharge</label>
+<label>Other measure <select id="measure"><option value="swe">Snow water equivalent · mm</option><option value="depth">Depth · m</option><option value="snow">Snowfall · mm</option><option value="rain">Rain · mm</option><option value="liquid">Liquid delivery · mm</option><option value="soil">Profile water · mm</option><option value="ice">Soil ice · mm</option><option value="base">Baseflow · mm</option><option value="surface">Surface runoff · mm</option><option value="lateral">Lateral flow · mm</option></select></label></div>
+<p class="muted">Each chart scales to the visible window. Point, tap or use the arrow keys on a chart for values. Gaps indicate missing observations. Gauge masks above affect only the fit table.</p>
+<div id="curves"></div><p class="muted" id="support"></p></section>
+<section id="season"><h2>Seasonal discharge and spring timing</h2><div id="months"></div><div id="lags"></div><h3>April–July water pathways</h3><div id="spring"></div><p class="muted">Means over the selected gauge years in mm per spring. Discharge volume is divided by modeled hillslope area. Positive timing errors indicate late flow.</p></section>
+<section id="floods"><h2>Observed flood windows</h2><div class="row"><label>Largest <select id="top"><option>20</option><option selected>50</option></select></label><label>Pool <select id="pool"></select></label></div>
+<div id="floodtable"></div>
+<p class="muted">Peak columns compare the observed day with the same simulated day or the largest mean within one day. A miss is below half the observed peak even with that allowance. The tail covers days +1 to +3.</p>
+<div id="stormPanel"><hr><label>48-hour event <select id="storm"></select></label><div id="blocks"></div><div id="stormTable"></div><button id="jump">Inspect daily rainfall and snow</button><div id="partition"></div></div>
+</section>
+<section id="snow"><h2>Blackwood snow surveys</h2><div class="row"><label>Survey variable <select id="surveyField"><option value="swe">SWE · mm</option><option value="depth">Depth · m</option></select></label></div><div id="flights"></div><div id="grid"></div><h3>How much of the extra snow remained?</h3><label>Interval <select id="interval"><option value="2021-10-01/2022-04-09">1 October – 9 April</option><option value="2021-10-01/2022-03-11">1 October – 11 March</option><option value="2022-03-12/2022-04-09">12 March – 9 April</option><option value="2022-04-10/2022-05-14">10 April – 14 May</option><option value="2021-10-01/2022-05-14">1 October – 14 May</option></select></label><div id="retention"></div><p class="muted">These are whole-hillslope means for 2021–22. Net pack loss equals opening SWE plus snowfall less closing SWE. Release includes liquid rain as well as water leaving the pack.</p><p class="muted">Airborne Snow Observatory (ASO) means use the shared survey footprint on the last flight day. These three surveys describe one spring. Adjacent model closes and separate SNODAS comparisons are in the <a href="grids.csv">survey table</a>.</p></section>
+<section id="sites"><h2>Nine SNOTEL sites</h2><p>Observed and simulated point histories from the post-repair N4 replay use local daily weather. These plots are separate from the two basin simulations. Select a site and water year to see the snow season.</p>
+<div class="row"><label>Station <select id="station"></select></label><label>Water year <select id="wy"></select></label></div><div id="siteChart"></div><h3>Mean absolute error by station</h3><div id="siteTable"></div>
+<p class="muted">Scores cover all eligible winters. The timing column gives mean absolute peak-date error. <a href="../frost/repair.md">Station methods and repair</a></p></section>
+<section id="balance"><h2>Water balance and execution cost</h2><div id="water"></div><p class="muted" id="budgetnote"></p><div id="cost"></div></section>
+<p class="muted">Study and documentation revision 1 · 26 December 2026 · WEPP Forest Rust 69ba651b · Historical Blackwood reference wepp_260430 · Station climate generator cligen-rs b63800b. Both model defaults remain unchanged. <a href="plan.md">Frozen input controls and scoring masks</a></p>
+</main>
+<script type="application/json" id="data">@@DATA@@</script>
+<script src="viewer.js"></script>
+</body></html>
