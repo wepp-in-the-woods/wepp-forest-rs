@@ -42,8 +42,12 @@ plant cover. The [hourly rain and flood audit](rain/README.md) found
 only 9.58 mm of rain over snow on 25 November 1999 against a daily
 estimate of 69.89 mm. The corrected soil transfer rule accounts for
 most of the simulated flood change between revisions. The autumn
-volume deficit persists under both rules. Next trace infiltration and
-rapid delivery on the snow-free 27 October 1994 control before testing melt.
+volume deficit persists under both rules. The [hourly soil trace](recharge/README.md)
+locates the deficit on the hillslopes. On 27 October 1994, soil gained
+139.7 of 142.4 mm of liquid. The former rule generated almost all the
+old surface response through soil return. Review how the prepared forest
+conductivity interacts with the warm rain adjustment and verify rocky
+soil storage before attributing the autumn deficit to melt.
 Keep any new physics or parameter trials on hold for review.
 Apply the [shared melt criteria](qualification.md#shared-melt-physics-and-blackwood-protection)
 to any proposed change. Use one formulation across basins and protect

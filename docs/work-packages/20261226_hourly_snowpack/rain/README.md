@@ -4,6 +4,9 @@
 
 **Cedar receives much more rain, but Blackwood has the higher fraction falling on snow.** The cumulative depth obscured a serious daily classification error on 25 November 1999. Cedar’s simulated pack was already gone for most of the rain. The large flood deficit persisted with the legacy snow model and on a second storm with no modeled snow. The strongest change between Rust revisions was in how the soil stored and transferred water.
 
+The [hourly soil trace](../recharge/README.md) follows both autumn storms
+through the profile and channel network. See the [next decision](../recharge/README.md#next-decision).
+
 ## How much rain actually coincided with snow?
 
 [Monthly and whole-period totals](overlap.csv) · [Storm days](storms.csv)
