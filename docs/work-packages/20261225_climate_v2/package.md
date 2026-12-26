@@ -1,6 +1,24 @@
-# Climate Parquet v2 and hourly humidity
+# Climate Parquet v2 and v3, hourly temperature and humidity
 
 25 December 2026 · Verified locally on `feature/distributed-hillslope-hydrology` · [Run-file guide](../../run-files/v1/README.md#hourly-air-temperature)
+
+## Embedded hourly air · Implemented and verified
+
+[Forest v3 instructions](../../run-files/v1/README.md#climate-parquet-v3) ·
+[Six-airport evaluation and reproduction](hourly/README.md) ·
+[Connected verification](hourly/connected.txt) · [Seasonal diagnostics](hourly/seasons.csv)
+
+Forest `ef58062a` consumes cligen-rs `b63800b` standalone v3 directly.
+Omit `inputs.hourly_temperature` for these files. The 24 earlier text
+and v2 replay cases reproduced the parent’s outputs byte for byte.
+Production defaults for daily files and precipitation phase are unchanged.
+
+For 3,969 near-freezing airport reports, embedded ERA5-Land temperatures
+increased H–P accuracy from 78.11% to 79.82%. Burlington supplied 52 of
+68 net additional hits. Both fixed RST thresholds lost hits. At Tahoe,
+March–May thawing degree-hour MAE increased from 11.41 to 17.12 °C·h.
+Keep the reanalysis candidate experimental. Review accumulation and
+ablation separately before changing station forcing or calibration.
 
 ## Daily temperature · Implemented and verified
 
