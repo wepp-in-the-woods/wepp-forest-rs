@@ -4,6 +4,10 @@
 
 [Interactive dry spells](retention.html) · [Work package](../package.md) · [Station histories](../air/stations.html) · [Original S12 ledger](../balance/README.md)
 
+**Follow-up** · The [continuous station runs](../storage/storage.html)
+now test both liquid capacities proposed below. See the
+[results and remaining settling cutoff](../storage/README.md).
+
 ## Decision
 
 **Test the representation of liquid storage before recalibrating phase.**

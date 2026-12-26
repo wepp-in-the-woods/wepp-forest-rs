@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blackwood · Separating snow and liquid water</title>
+<meta name="wepp-study" content="25 December 2026 · Forest f0766a25 + experimental hourly storage · CLIGEN b63800b · Four SNOTEL stations · Water years 1983–2025">
+<style>@@THEME@@
+@@STYLE@@
+.zero{color:#754397}.zero:before{border-top-style:dotted}.pore{color:var(--pine)}
+.obs:before{border-top-width:4px}.score{font-size:24px;display:block;letter-spacing:-.03em}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.cards div{background:white;padding:12px 16px;border-radius:8px;border:1px solid var(--rule);font-size:13px}
+#day{min-width:60px}.cursor output{font-size:13px;font-weight:650}
+#readout{grid-template-columns:repeat(4,1fr)}
+#readout div{min-width:0}.controls select{min-width:0}
+table{margin-bottom:9px}.note{margin:8px 0}.controls{margin:14px 0}.mast .wrap{width:min(1140px,94%)}
+@media(max-width:640px){.cards{gap:5px}.cards div{padding:8px;font-size:11px;display:flex;flex-direction:column;justify-content:space-between}.score{font-size:18px}#readout{grid-template-columns:1fr 1fr}.controls>label{flex:1 1 45%;min-width:0}.controls select{font-size:12px;padding:4px}.controls label:first-child{flex-basis:60%}.controls label:nth-child(2){flex-basis:30%}.mast .wrap{gap:9px}}
+</style></head>
+<body>
+<div class="mast"><nav class="wrap"><a href="../package.md" class="brand">WEPP–FOREST</a><span class="current">Blackwood Creek</span><a href="#skill">43 winters</a><a href="#events">Storms</a><a href="README.md">Methods</a></nav></div>
+<main class="wrap">
+<div class="kicker">Blackwood Creek &nbsp; / &nbsp; Snow physics experiment &nbsp; / &nbsp; 25 December 2026</div>
+<h1>How much water should the snowpack hold?</h1>
+<p class="lead">Separating ice from liquid cuts Harder–Pomeroy’s daily SWE error by 70%. Most of the gain comes from letting water drain at any snow density. SWE error increases under RST. Snow depth still points to an overly light pack.</p>
+<div class="cards">
+<div class="daily">Inherited drainage<strong class="score">326.6 mm</strong></div>
+<div class="zero">Immediate drainage<strong class="score">99.4 mm</strong></div>
+<div class="pore">1% of pore volume<strong class="score">102.1 mm</strong></div>
+</div>
+<p class="note">Daily SWE mean absolute error · Four stations · Harder–Pomeroy with smoothed daily air · Water years 1983–2025 · Distributed hydrology</p>
+<section id="season">
+<div class="bar"><h2>Observed and simulated snowpack</h2><button id="export">Daily CSV ↓</button></div>
+<div class="controls">
+<label>Station<select id="site"></select></label>
+<label>Water year<select id="year"></select></label>
+<label>Phase rule<select id="phase"><option value="hp">Harder–Pomeroy</option><option value="rst">RST −1.5 °C</option></select></label>
+<label>Temperature<select id="air"><option value="daily">Smoothed daily</option><option value="embedded">Bounded ERA5-Land</option></select></label>
+<label>Measure<select id="metric"><option value="s">SWE · mm</option><option value="d">Depth · m</option><option value="r">Release · mm/day</option><option value="liq">Held liquid · mm</option></select></label>
+</div>
+<label class="choice"><input id="hide" type="checkbox"> Hide inherited curve and rescale</label>
+<div class="legend" id="legend"></div>
+<div id="plot"></div>
+<div class="cursor"><output id="date" for="day"></output><input type="range" id="day" min="0" aria-label="Day of water year"><button id="peak">Observed peak</button></div>
+<div id="readout" aria-live="polite"></div>
+<p id="notice" class="note"></p>
+<div class="overflow"><table><thead><tr><th>Selected winter</th><th>Peak SWE · mm</th><th>Peak date</th><th>First zero after peak</th><th>SWE MAE · mm</th><th>Depth MAE · m</th></tr></thead><tbody id="winter"></tbody></table></div>
+<p class="note">The first zero can precede another snowfall. Gaps indicate unavailable observations. The daily export covers the selected year and phase at the chart precision.</p>
+</section>
+<section id="skill">
+<div class="bar"><h2>What holds across 43 winters?</h2><label class="choice">Score for <select id="scope"><option value="all">All four stations</option><option value="site">Selected station</option></select></label></div>
+<p class="note" id="label"></p>
+<div class="overflow"><table><thead><tr><th>Phase · drainage</th><th>SWE MAE · mm</th><th>SWE bias · mm</th><th>Depth MAE · m</th><th>Peak bias · mm</th><th>First zero lag · d</th><th>First zero MAE · d</th></tr></thead><tbody id="scores"></tbody></table></div>
+<p class="note">Highlighted rows follow the selected phase. Bias and lag are simulation minus observation. All-site scores give each station equal weight. The small mean first-zero lag hides larger errors at individual stations.</p>
+<h3>Loss on dry spring days · mm/day</h3>
+<div class="overflow"><table><thead><tr><th>Month</th><th>Days</th><th>SNOTEL</th><th>Inherited</th><th>Immediate</th><th>1% pores</th></tr></thead><tbody id="dry"></tbody></table></div>
+<p class="note">These dates had snow at the start in SNOTEL and every inherited run, with no observed or modeled precipitation. Both candidates keep those dates even when their snow has disappeared. An accurate seasonal mean can hide excessive March and insufficient May loss.</p>
+</section>
+<section id="events">
+<h2 id="stormTitle">Storms and thaw</h2>
+<p class="note">Select a date to inspect that winter. Each row gives the change in SWE over the event, then the simulated liquid delivered to the ground. All values are mm. The station does not measure pack drainage or discharge.</p>
+<div class="overflow"><table><thead><tr><th>Start · end</th><th>Observed Δ</th><th>Inherited Δ</th><th>Immediate Δ</th><th>1% Δ</th><th>Inherited release</th><th>Immediate release</th><th>1% release</th></tr></thead><tbody id="storms"></tbody></table></div>
+<p class="note">The 2022 example is a dry spell at Ward Creek. Other stations can receive precipitation on those dates. See the event ledger for opening stocks, precipitation and melt.</p>
+</section>
+<section>
+<h2>One more settling step at Palisades Tahoe</h2>
+<p>On February 26, 2019 the two hydrology modes reached nearly identical densities on opposite sides of the 250 kg/m³ settling cutoff. Standard compacted the pack once more. Four days later the smaller pore volume released more water as the pack filled.</p>
+<div class="overflow"><table><thead><tr><th>H–P · 1% pores</th><th>Feb 26 · hour 20<br>Opening kg/m³</th><th>Depth loss · mm</th><th>Mar 2 · hour 16<br>Capacity · mm</th><th>Release · mm</th></tr></thead>
+<tbody><tr><td>Distributed</td><td>250.0002</td><td>0.00</td><td>44.605</td><td>0.163</td></tr><tr><td>Standard</td><td>249.9999</td><td>30.64</td><td>44.321</td><td>0.447</td></tr></tbody></table></div>
+<p class="note">Smoothed daily temperatures. The experiments remove the 350 kg/m³ drainage switch. The 250 kg/m³ settling cutoff and daily 0 °C melt gate remain.</p>
+</section>
+<section>
+<h2>What the experiment isolates</h2>
+<div class="methods">
+<div><h3>One hourly water balance</h3><p>The inherited model ties drainage to bulk density. Both experiments mix new snow into the pack, shorten it as ice melts and drain excess liquid every hour. Immediate drainage holds no liquid. The other retains up to 1% of the space between ice grains. Neither adds refreezing.</p></div>
+<div><h3>Why hold adoption?</h3><p>Even the lowest SWE error accompanies a depth bias of +0.45 m. With RST, earlier drainage exposes a snowfall deficit. Investigate density evolution and the daily melt gate separately before changing precipitation or calibrating phase.</p></div>
+</div>
+<p class="note">Forest f0766a25 and experimental builds · CLIGEN b63800b · Complete 1980–2025 common-plot histories · Nearest gridMET pixel ×1.20 precipitation · S12 settings · H–P offset 0 °C · No basin routing.</p>
+<a href="README.md">Methods and ledgers</a> · <a href="../retention/retention.html">Earlier matched restarts</a> · <a href="../package.md">Work package</a>
+</section>
+</main>
+<script>
+"use strict";
+const data = @@DATA@@,
+  metrics = @@METRICS@@,
+  events = @@EVENTS@@,
+  spring = @@SPRING@@;
+const el = (id) => document.getElementById(id),
+  val = (id) => el(id).value,
+  put = (id, s) => (el(id).innerHTML = s);
+const labels = ["SNOTEL", "Inherited", "Immediate", "1% pores"],
+  arms = ["legacy", "zero", "pore"],
+  classes = ["obs", "daily", "zero", "pore"];
+const colors = ["#26343c", "#ab4606", "#754397", "#00745d"],
+  dash = ["", "9 5", "2 5", ""];
+const opt = (v, t) => '<option value="' + v + '">' + t + "</option>";
+put("site", [848, 809, 724, 784].map((k) => opt(k, data[k].name)).join(""));
+put(
+  "year",
+  Array.from({ length: 43 }, (_, i) => opt(2025 - i, 2025 - i)).join(""),
+);
+el("year").value = "2022";
+let series,
+  dates,
+  idx = 203,
+  left,
+  right,
+  field,
+  unit,
+  scale,
+  peak;
+const key = () => val("phase") + "-" + val("air");
+const fmt = (n, k = 1) => (Number.isFinite(n) ? n.toFixed(k) : "—");
+const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
+const row = (xs, on = false) =>
+  "<tr" +
+  (on ? ' class="on"' : "") +
+  ">" +
+  xs.map((x) => "<td>" + x + "</td>").join("") +
+  "</tr>";
+const name = () => data[val("site")].name;
+function point(j) {
+  idx = Math.max(0, Math.min(j, dates.length - 1));
+  el("date").textContent = dates[idx];
+  el("day").value = idx;
+  const x = left + ((right - left) * idx) / (dates.length - 1);
+  el("pointer").setAttribute("transform", "translate(" + x + " 0)");
+  put(
+    "readout",
+    series
+      .map((s, i) => {
+        const v = s[field]?.[idx];
+        return (
+          '<div class="' +
+          classes[i] +
+          '"><span>' +
+          labels[i] +
+          "</span><strong>" +
+          (v == null
+            ? "—"
+            : fmt(v / scale, field === "d" ? 3 : 2) + " " + unit) +
+          "</strong></div>"
+        );
+      })
+      .join(""),
+  );
+}
+function chart() {
+  const rec = data[val("site")][val("year")];
+  series = [rec.obs, ...arms.map((a) => rec[key() + "_" + a])];
+  const n = series[0].s.length;
+  dates = Array.from({ length: n }, (_, i) =>
+    new Date(Date.UTC(+val("year") - 1, 9, i + 1)).toISOString().slice(0, 10),
+  );
+  peak = series[0].s.indexOf(Math.max(...series[0].s));
+  el("day").max = n - 1;
+  field = val("metric");
+  scale = field === "d" ? 1000 : 100;
+  unit = field === "d" ? "m" : field === "r" ? "mm/d" : "mm";
+  series[2].liq = Array(n).fill(0);
+  const visible = (i) => !(i === 1 && el("hide").checked);
+  el("hide").disabled = field === "liq";
+  put(
+    "legend",
+    labels
+      .map((label, i) =>
+        visible(i) && series[i][field]
+          ? '<span class="key ' + classes[i] + '">' + label + "</span>"
+          : "",
+      )
+      .join("") +
+      '<span id="tag">' +
+      el("metric").selectedOptions[0].text +
+      "</span>",
+  );
+  el("notice").textContent = {
+    s: "SWE includes both ice and stored liquid. SNOTEL values include edited records.",
+    d: "Depth uses available SNOTEL readings. Gaps in the station series are left blank.",
+    r: "Liquid release includes through-rain and melt. It is a simulated input to the ground.",
+    liq: "The inherited model has no separate liquid measurement. Immediate drainage leaves zero liquid at hour close.",
+  }[field];
+  const w = el("plot").clientWidth,
+    h = w < 550 ? 240 : 290,
+    base = h - 25;
+  left = 43;
+  right = w - 9;
+  const x = (j) => left + ((right - left) * j) / (n - 1);
+  const max =
+    Math.max(
+      1,
+      ...series.map((a, i) =>
+        visible(i) ? Math.max(...(a[field] || [0])) : 0,
+      ),
+    ) / scale;
+  const mag = 10 ** Math.floor(Math.log10(max / 4)),
+    step = Math.ceil(max / 4 / mag) * mag;
+  const y = (v) => base - ((base - 12) * v) / scale / (4 * step);
+  let svg =
+    '<svg role="img" aria-label="Daily ' +
+    el("metric").selectedOptions[0].text +
+    " for " +
+    name() +
+    " in water year " +
+    val("year") +
+    '" viewBox="0 0 ' +
+    w +
+    " " +
+    h +
+    '">';
+  for (let k = 0; k <= 4; k++) {
+    const t = y(k * step * scale);
+    svg +=
+      '<path stroke="#dce5e6" d="M' +
+      left +
+      " " +
+      t +
+      "H" +
+      right +
+      '"/><text x="' +
+      (left - 6) +
+      '" y="' +
+      (t + 4) +
+      '" text-anchor="end">' +
+      Number((k * step).toPrecision(4)) +
+      "</text>";
+  }
+  dates.forEach((d, j) => {
+    if (d.endsWith("-01") && (w >= 560 || (+d.slice(5, 7) + 2) % 2 === 0))
+      svg +=
+        '<text x="' +
+        x(j) +
+        '" y="' +
+        (h - 6) +
+        '" text-anchor="middle">' +
+        new Date(d).toLocaleString("en", { month: "short", timeZone: "UTC" }) +
+        "</text>";
+  });
+  for (const i of [1, 3, 2, 0]) {
+    const a = series[i][field];
+    if (!a || !visible(i)) continue;
+    const path = a
+      .map((v, j) =>
+        v == null
+          ? ""
+          : (a[j - 1] == null ? "M" : "L") +
+            x(j).toFixed(2) +
+            " " +
+            y(v).toFixed(2),
+      )
+      .join("");
+    svg +=
+      '<path fill="none" stroke-width="' +
+      (i === 0 ? 2.6 : 2) +
+      '" stroke="' +
+      colors[i] +
+      '" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="' +
+      dash[i] +
+      '" d="' +
+      path +
+      '"/>';
+  }
+  put(
+    "plot",
+    svg +
+      '<path id="pointer" d="M0 6V' +
+      base +
+      '" stroke="#62757c" stroke-dasharray="4 2"/></svg>',
+  );
+  point(idx);
+  put(
+    "winter",
+    series
+      .map((s, i) => {
+        const p = Math.max(...s.s),
+          j = s.s.indexOf(p),
+          end = s.s.indexOf(0, j);
+        const error = (f, m) =>
+          i
+            ? fmt(
+                mean(
+                  s[f].flatMap((v, k) =>
+                    series[0][f][k] == null
+                      ? []
+                      : [Math.abs(v - series[0][f][k])],
+                  ),
+                ) / m,
+                f === "d" ? 2 : 1,
+              )
+            : "—";
+        return row([
+          labels[i],
+          fmt(p / 100),
+          dates[j],
+          dates[end] || "—",
+          error("s", 100),
+          error("d", 1000),
+        ]);
+      })
+      .join(""),
+  );
+}
+function summary() {
+  const all = val("scope") === "all",
+    match = (r) => all || r.site == val("site");
+  const chosen =
+    el("phase").selectedOptions[0].text +
+    " · " +
+    el("air").selectedOptions[0].text;
+  el("label").textContent =
+    (all ? "Four stations" : name()) +
+    " · " +
+    el("air").selectedOptions[0].text +
+    " · Dry-day comparison uses " +
+    el("phase").selectedOptions[0].text;
+  put(
+    "scores",
+    ["hp", "rst"]
+      .flatMap((p) =>
+        arms.map((a, i) => {
+          const m = metrics.filter(
+            (r) => match(r) && r.case === p + "-" + val("air") && r.arm === a,
+          );
+          return row(
+            [
+              (p === "hp" ? "H–P" : "RST") + " · " + labels[i + 1],
+              ...[
+                "mae",
+                "bias",
+                "depth_mae_m",
+                "peak_bias",
+                "out_lag",
+                "out_mae",
+              ].map((k) =>
+                fmt(mean(m.map((r) => r[k])), k === "depth_mae_m" ? 2 : 1),
+              ),
+            ],
+            p === val("phase"),
+          );
+        }),
+      )
+      .join(""),
+  );
+  put(
+    "dry",
+    [3, 4, 5, 0]
+      .map((month, i) => {
+        const a = spring.filter(
+          (r) =>
+            match(r) &&
+            r.sample === "dry" &&
+            r.month === month &&
+            r.case === key(),
+        );
+        const count = a.reduce((t, r) => t + r.n, 0) / 3;
+        const loss = (arm, k) =>
+          fmt(
+            -a
+              .filter((r) => r.arm === arm)
+              .reduce((t, r) => t + r[k] * r.n, 0) / count,
+            2,
+          );
+        return row(
+          [
+            ["March", "April", "May", "All dates"][i],
+            count.toLocaleString("en-US"),
+            loss("legacy", "obs_change"),
+            ...arms.map((arm) => loss(arm, "change")),
+          ],
+          month === 0,
+        );
+      })
+      .join(""),
+  );
+  el("stormTitle").textContent = name() + " · " + chosen;
+  const set = events.filter((r) => r.site == val("site") && r.case === key());
+  put(
+    "storms",
+    set
+      .filter((r) => r.arm === "legacy")
+      .map((r) => {
+        const a = arms.map((arm) =>
+          set.find((q) => q.arm === arm && q.start === r.start),
+        );
+        return row([
+          '<button data-start="' +
+            r.start +
+            '">' +
+            r.start +
+            " – " +
+            r.end +
+            "</button>",
+          fmt(r.obs_close - r.obs_open),
+          ...a.map((t) => fmt(t.closing - t.opening)),
+          ...a.map((t) => fmt(t.rm)),
+        ]);
+      })
+      .join(""),
+  );
+}
+el("storms").onclick = (e) => {
+  const start = e.target.dataset.start;
+  if (!start) return;
+  el("year").value = +start.slice(0, 4) + Number(+start.slice(5, 7) >= 10);
+  el("metric").value = "s";
+  chart();
+  point(dates.indexOf(start));
+  el("day").focus();
+  el("season").scrollIntoView();
+};
+el("plot").onpointermove = el("plot").onpointerdown = (e) =>
+  point(
+    Math.round(
+      ((e.clientX - el("plot").getBoundingClientRect().left - left) /
+        (right - left)) *
+        (dates.length - 1),
+    ),
+  );
+el("day").oninput = () => point(+val("day"));
+el("peak").onclick = () => point(peak);
+for (const k of ["site", "year", "phase", "air", "metric", "scope", "hide"])
+  el(k).onchange = () => {
+    chart();
+    summary();
+  };
+el("export").onclick = () => {
+  const fields = series.flatMap((a, i) =>
+    ["s", "d", "r", "liq"].filter((f) => a[f]).map((f) => [i, f]),
+  );
+  const csv = [
+    [
+      "date",
+      ...fields.map(
+        ([i, f]) =>
+          ["obs", ...arms][i] +
+          "_" +
+          { s: "swe_mm", d: "depth_m", r: "release_mm", liq: "liquid_mm" }[f],
+      ),
+    ],
+    ...dates.map((d, j) => [
+      d,
+      ...fields.map(([i, f]) =>
+        series[i][f][j] == null
+          ? ""
+          : series[i][f][j] / (f === "d" ? 1000 : 100),
+      ),
+    ]),
+  ]
+    .map((r) => r.join(","))
+    .join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = [val("site"), val("year"), key()].join("-") + ".csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+window.addEventListener("resize", chart);
+chart();
+summary();
+</script></body></html>

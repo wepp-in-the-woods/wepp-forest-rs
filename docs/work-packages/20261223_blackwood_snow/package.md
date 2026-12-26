@@ -2,16 +2,30 @@
 
 **December 25, 2026 · S13 complete · S14 station and watershed comparisons ready for operator review.**
 
+[**Hourly drainage · Interactive station comparison**](storage/storage.html) · [Results, hourly checks and reproduction](storage/README.md)
+
+**Test continuous hourly settling next.** At four stations over 43 winters,
+separating ice and liquid with immediate drainage reduced Harder–Pomeroy
+daily SWE error from 326.6 to 99.4 mm. Holding 1% of pore space gave
+102.1 mm. With RST, immediate drainage increased error from 117.6 to
+149.5 mm. The immediate H–P pack was 0.45 m too deep on average.
+Excess March loss and insufficient May loss offset each other.
+The [Palisades trace](storage/settling.csv) shows the inherited 250 kg/m³
+cutoff causing an extra 30.64 mm of settling in standard mode. Review
+the station results before another experiment. Hold adoption, basin
+runs, precipitation changes and calibration.
+
+## Previous S14 station experiments
+
 [**Spring retention · Interactive dry spells**](retention/retention.html) · [Mechanisms, controls and reproduction](retention/README.md)
 
-**Review liquid storage before another calibration.** Across 5,591 matched
+**Matched restarts identified a storage problem.** Across 5,591 matched
 dry station-days, observed SWE fell by 14.83 mm/day. With smoothed daily
 temperatures RST released 9.13 and H–P 3.36 mm/day. Matching the opening
 SWE, age and density gave both rules 9.10 mm/day. On wet days the phase
 response remained different at the same opening state. Immediate drainage
-overpredicted March loss and underpredicted May loss. Review the
-[single-layer storage design and openWEPP review](retention/architecture.md)
-before changing physics or precipitation.
+overpredicted March loss and underpredicted May loss. The [single-layer design](retention/architecture.md) informed the
+[full-history comparison](storage/README.md).
 
 [**Interactive snowpack comparison at four stations**](air/stations.html) · [Methods and findings](air/README.md) · [Paired changes](air/changes.csv)
 
@@ -70,6 +84,12 @@ a further experiment. Precipitation adjustment and qualification remain
 on hold.
 
 ## Interactive reports
+
+[**S14 · Hourly ice and liquid storage**](storage/storage.html) · [Experiment and verification](storage/README.md)
+
+Compare inherited, immediate and 1% drainage against daily station SWE
+and depth. Select an event or water year and inspect liquid delivered
+to the ground or held in the pack.
 
 [**S14 · Spring snow retention**](retention/retention.html) · [Dry and wet controls](retention/README.md)
 
@@ -372,6 +392,12 @@ forcing and site uncertainty, redirect work to the soil and outlet comparison.
 If station choice reverses the finding, seek in-basin evidence before fitting.
 
 ## S14 Fixed-input attribution
+
+**Hourly drainage experiment completed in scratch.** The [three treatments](storage/README.md)
+used identical S12 settings and 1980–2025 inputs. The inherited 350 kg/m³
+drainage switch was removed in both experiments. The 250 kg/m³ settling
+cutoff and the daily midpoint melt gate remain. Review the measured
+depth, spring and runtime tradeoffs before further work.
 
 **Station retention diagnosis completed.** The [matched-state replays](retention/README.md)
 isolate inherited snowpack effects and current phase at four sites.
