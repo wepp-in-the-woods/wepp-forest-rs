@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="wepp-study" content="26 December 2026 · Forest 3fe2067c · cligen-rs b63800b · Nine SNOTEL plots · WY 1983–2025 where available · Experimental frozen controls" />
+    <title>Snow at nine SNOTEL stations · N4</title>
+    <style>
+      @@THEME@@
+      main, nav {
+        max-width: 1150px;
+        margin: auto;
+        padding: 0 16px;
+      }
+      main {
+        padding-block: 20px 40px;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0 0 9px;
+      }
+      section {
+        background: white;
+        border: 1px solid var(--rule);
+        border-radius: 9px;
+        padding: 16px;
+        margin-top: 16px;
+      }
+      p {
+        max-width: 98ch;
+      }
+      .muted,
+      small {
+        color: var(--muted);
+      }
+      .controls,
+      .cards,
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 18px;
+        align-items: center;
+      }
+      label {
+        display: grid;
+        gap: 4px;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      select {
+        font-weight: 400;
+      }
+      .cards > div {
+        flex: 1 1 230px;
+        background: #edf5f2;
+        border-radius: 6px;
+        padding: 12px;
+      }
+      .cards strong {
+        display: block;
+        font-size: 20px;
+      }
+      .scroll {
+        overflow: auto;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        white-space: nowrap;
+      }
+      td,
+      th {
+        padding: 6px 10px;
+        text-align: right;
+        border-bottom: 1px solid var(--rule);
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+        padding-left: 2px;
+      }
+      th {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .selected {
+        background: #f0f6f7;
+      }
+      td button {
+        border: none;
+        padding: 3px;
+        background: transparent;
+        color: var(--pine);
+        text-decoration: underline;
+      }
+      .legend {
+        margin-top: 12px;
+      }
+      .legend label {
+        display: flex;
+        align-items: center;
+      }
+      .legend i {
+        width: 23px;
+        border-top: 3px solid;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 330px;
+        touch-action: pan-y;
+      }
+      input[type="range"] {
+        width: calc(100% - 56px);
+        margin: 0 10px 8px 46px;
+        accent-color: var(--pine);
+      }
+      #note {
+        margin-top: 12px;
+        color: #85400b;
+      }
+      #sample, #read { margin-block: 8px; }
+      #read {
+        font-size: 14px;
+      }
+      @media (max-width: 600px) {
+        main {
+          padding: 12px 8px;
+        }
+        section {
+          padding: 11px;
+        }
+        h1 {
+          font-size: 22px;
+        }
+        .cards {
+          gap: 6px;
+        }
+        canvas {
+          height: 260px;
+        }
+        .legend {
+          gap: 6px 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="mast">
+      <nav>
+        <a href="../package.md" class="brand">WEPP Forest</a
+        ><span class="current">N4 · Snowpack</span
+        ><a href="README.md">Findings and methods</a
+        ><a href="plan.md">Frozen plan</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Does better peak timing travel beyond Tahoe?</h1>
+      <p class="muted">
+        26 December 2026 · Forest 3fe2067c · cligen-rs b63800b · Experimental
+        single layer · Water years 1983–2025 where available
+      </p>
+      <p>
+        Adding hourly Harder–Pomeroy (H–P) and the single layer together
+        improved peak timing at the four Tahoe plots. Daily snow water
+        equivalent (SWE) error increased at every expansion station in standard
+        mode. Three stations lack a complete distributed comparison.
+      </p>
+      <div class="cards">
+        <div>
+          Tahoe · distributed · 4 sites<strong>21.6 → 10.0 days</strong>Mean
+          absolute peak-date error
+        </div>
+        <div>
+          Expansion · distributed · 2 sites<strong>145 → 296 mm</strong>Daily
+          SWE error, Mica Creek and Paradise
+        </div>
+        <div>
+          Expansion · standard · 5 sites<strong>136 → 238 mm</strong>Daily SWE
+          error, all five stations
+        </div>
+      </div>
+      <small
+        >Fixed reference results above use smoothed daily air. Arrows compare
+        legacy with both changes. No local fitting.</small
+      >
+      <section>
+        <h2>Compare the treatments</h2>
+        <div class="controls">
+          <label
+            >Hydrology<select id="mode">
+              <option value="D">Distributed · primary</option>
+              <option value="S">Standard · paired check</option>
+            </select></label
+          >
+          <label
+            >Air temperature<select id="weather">
+              <option value="daily">Smoothed daily</option>
+              <option value="embedded">Embedded hourly · Tahoe</option>
+              <option value="swap">Extrema swap · CSS Lab</option>
+            </select></label
+          >
+          <label
+            >Score<select id="metric">
+              <option value="swe">Daily SWE MAE · mm</option>
+              <option value="depth">Daily depth MAE · m</option>
+              <option value="bias">Daily SWE bias · mm</option>
+              <option value="april_error">April 1 SWE MAE · mm</option>
+              <option value="peak_days">Peak date MAE · days</option>
+              <option value="out_days">First zero MAE · days</option>
+              <option value="density_bias">Density bias · kg/m³</option>
+            </select></label
+          >
+        </div>
+        <p id="note"></p>
+        <div class="scroll"><table id="scores"></table></div>
+        <p id="ci"></p>
+        <small
+          >MAE is mean absolute error. Bias is simulated minus observed. Group
+          means weight complete four-treatment comparisons equally by site.
+          Expansion uses local DAYMET with PRISM revision. Tahoe uses gridMET
+          ×1.20. Select a station name to inspect its history.</small
+        >
+      </section>
+      <section id="winter">
+        <h2>Inspect one water year</h2>
+        <div class="controls">
+          <label>Station<select id="site"></select></label
+          ><label>Water year ending<select id="year"></select></label>
+          <label
+            >Daily measure<select id="field">
+              <option>SWE · mm</option>
+              <option>Snow depth · m</option>
+              <option>Snowfall · mm SWE</option>
+              <option>Rainfall · mm</option>
+              <option>Liquid delivery · mm</option>
+            </select></label
+          >
+        </div>
+        <div id="legend" class="legend"></div>
+        <p id="sample"></p>
+        <canvas
+          id="plot"
+          role="img"
+          aria-label="Daily series from October through September. Use the slider for individual values."
+        ></canvas>
+        <input
+          type="range"
+          id="day"
+          aria-label="Day of the water year"
+          min="0"
+          max="365"
+          value="182"
+        />
+        <div id="read" aria-live="polite"></div>
+        <p class="muted">
+          Move across the chart or use the slider and arrow keys. Gaps indicate
+          missing observations. Snowfall and rain show model arrivals after
+          overnight carry. Liquid delivery includes rain and melt. Phase and
+          delivery have no matching station measurements.
+        </p>
+      </section>
+      <section>
+        <h2>How to read the comparison</h2>
+        <p>
+          Legacy uses the local rain–snow threshold and legacy pack. Phase only
+          changes the partition to hourly H–P at zero offset. Pack only retains
+          the local threshold. Both uses H–P with the hourly single layer. Snow
+          albedo stays at 0.50 in the single layer.
+        </p>
+        <p>
+          Daily errors average measured dates within each water year, then years
+          within each site. Annual dates require a complete observed SWE year.
+          None of the five expansion sites qualifies. Timing uses the first
+          maximum and the first subsequent zero.
+        </p>
+        <p>
+          Distributed runs at CSS Lab, Niwot and Snowbird stopped when frost
+          processing gained water. Standard has no equivalent distributed audit.
+          Its results show sensitivity and carry this limitation. See the
+          <a href="README.md">full findings</a> before drawing conclusions about
+          transfer.
+        </p>
+      </section>
+    </main>
+    <script id="data" type="application/json">
+      @@DATA@@
+    </script>
+    <script src="viewer.js"></script>
+  </body>
+</html>
