@@ -38,7 +38,12 @@ errors plausible at Cedar. Local phase and storage remain unverified.
 The [Cedar timing and canopy screen](melt/README.md) found an autumn
 flow deficit even under legacy with very little net snow storage.
 Mapped woody cover differs much more between basins than reported
-plant cover. First trace soil refill, forcing and runoff delivery.
+plant cover. The [hourly rain and flood audit](rain/README.md) found
+only 9.58 mm of rain over snow on 25 November 1999 against a daily
+estimate of 69.89 mm. The corrected soil transfer rule accounts for
+most of the simulated flood change between revisions. The autumn
+volume deficit persists under both rules. Next trace infiltration and
+rapid delivery on the snow-free 27 October 1994 control before testing melt.
 Keep any new physics or parameter trials on hold for review.
 Apply the [shared melt criteria](qualification.md#shared-melt-physics-and-blackwood-protection)
 to any proposed change. Use one formulation across basins and protect

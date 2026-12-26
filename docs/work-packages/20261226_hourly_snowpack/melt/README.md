@@ -4,6 +4,10 @@
 
 **The discharge delay starts before substantial snow storage.** Check autumn soil recharge, storm timing and runoff delivery first. The mapped vegetation contrast warrants investigation, but replacing the canopy fraction directly would change Blackwood most. Keep the frozen candidate and defer physics changes and fitting.
 
+**Follow-up** — The [hourly audit and controlled soil replay](../rain/README.md)
+supersede the daily rain proxy for storm interpretation and address the
+first investigation below. See the [next decision](../rain/README.md#next-decision).
+
 ## Is the melt actually late?
 
 The [Cedar timing table](cedar.csv) separates a late outlet response from a late loss of snow. We have local streamflow observations but no matched Cedar pack observations. For each complete validation water year (1996–2002), calculate the center of discharge volume as the daily flow-weighted mean day. Average simulated minus observed dates across years. Positive delays occurred in all seven years for both distributed runs.
