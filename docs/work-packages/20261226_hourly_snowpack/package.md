@@ -34,7 +34,12 @@ compare H–P and RST on identical wet spells and hours. At −1.5 °C,
 RST missed 396 of 845 observed snow events. H–P missed 105 but raised
 false snow alarms from 2 to 44. The observed rain bias makes compensating
 errors plausible at Cedar. Local phase and storage remain unverified.
-**Hold the follow-up melt investigation for operator review.**
+
+The [Cedar timing and canopy screen](melt/README.md) found an autumn
+flow deficit even under legacy with very little net snow storage.
+Mapped woody cover differs much more between basins than reported
+plant cover. First trace soil refill, forcing and runoff delivery.
+Keep any new physics or parameter trials on hold for review.
 Apply the [shared melt criteria](qualification.md#shared-melt-physics-and-blackwood-protection)
 to any proposed change. Use one formulation across basins and protect
 Blackwood snow storage and streamflow even if Cedar scores improve.
