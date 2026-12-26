@@ -9,8 +9,13 @@ const num = (n, k = 2) =>
 const pct = (x) => num(x, 1) + "%";
 const count = (n) => n.toLocaleString("en-US");
 const option = (v, s) => '<option value="' + v + '">' + s + "</option>";
-const series = ["observed", "forest", "daylight", "stretched", "local2", "local3", "local4"];
-const labels = [
+const timingStudy = !!$("candidate");
+const series = timingStudy ? Object.keys(days[0].t) : ["observed", "forest", "daylight", "stretched", "local2", "local3", "local4"];
+const labels = timingStudy ? [
+  "Observed", "Forest HRTMP", "Daylight", "Local ±3 h", "Open edges",
+  "Weather pair", "Smooth local", "Smooth pair", "Analogue", "ERA5-Land times",
+  "ERA5-Land shape", "Smooth ERA5-Land", "Known times¹",
+] : [
   "Observed",
   "Forest HRTMP",
   "Daylight",
@@ -54,21 +59,22 @@ const airports = Object.entries(names)
   .join("");
 $("site").innerHTML = airports;
 $("group").innerHTML = option("ALL", "All six airports") + airports;
-let local = "local3",
+let local = timingStudy ? "era_smooth" : "local3",
   metric = "phase",
   list = [],
   day,
   hour = 6,
   geometry;
-const hidden = new Set(["stretched"]);
+const reference = timingStudy ? "local3" : "stretched";
+const hidden = new Set([timingStudy ? "forest" : reference]);
 const lineStyle = (k) =>
   ({
     observed: ["#22343c", "", 2.25],
     forest: ["#ab4606", "3 5", 2],
     daylight: ["#725590", "8 4", 2.4],
-    stretched: ["#436e96", "9 3 2 3", 2],
+    [reference]: ["#436e96", "9 3 2 3", 2],
   })[k] || ["#00745d", "", 3.2];
-const lines = () => ["observed", "forest", "daylight", "stretched", local];
+const lines = () => ["observed", "forest", "daylight", reference, local];
 const at = (m, h) => day.t[m][h] / 1000;
 function fraction(m, i) {
   if (i < 0 || m === "observed") return "—";
@@ -81,6 +87,8 @@ function changeDay(wanted, keepHour = false) {
     (d) =>
       d.s === $("site").value &&
       (filter === "all" ||
+        (filter === "reverse" && d.t.observed.lastIndexOf(Math.max(...d.t.observed)) < d.times.observed[0]) ||
+        (filter === "edge" && d.times.observed.some((h, i) => !d.t.observed.slice(1, 23).includes(d.t.observed[h]))) ||
         (filter === "miss" && d.miss) ||
         (filter === "both" && d.p.includes(0) && d.p.includes(1)) ||
         (filter === "flip" && d.h.some((h, i) => d.f.daylight[i] >= 5000 !== d.f[local][i] >= 5000))),
@@ -108,7 +116,8 @@ function pick(index, keepHour = false) {
   $("count").textContent = index + 1 + " / " + list.length;
   $("prev").disabled = index === 0;
   $("next").disabled = index === list.length - 1;
-  if (!keepHour) {
+  if (timingStudy && day.s === "TVL" && day.d === "2024-01-22" && !keepHour) hour = 5;
+  else if (!keepHour) {
     const reported = day.h.filter((h, i) => day.p[i] >= 0);
     hour = (reported.length ? reported : day.h)
       .slice()
@@ -117,7 +126,7 @@ function pick(index, keepHour = false) {
       )[0];
   }
   const rangeRows = lines()
-    .filter((m) => m !== "stretched")
+    .filter((m) => m !== reference)
     .map((m) => {
       const lo = Math.min(...day.t[m]) / 1000,
         hi = Math.max(...day.t[m]) / 1000;
@@ -126,8 +135,8 @@ function pick(index, keepHour = false) {
   $("ranges").innerHTML = table(["Air °C", "Low", "High", "Span"], rangeRows, 3);
   const span = (m) => (Math.max(...day.t[m]) - Math.min(...day.t[m])) / 1000;
   const change = span("observed") - span("daylight");
-  const lowTime = (m) => hh(day.t[m].indexOf(Math.min(...day.t[m])));
-  const highTime = (m) => hh(day.t[m].indexOf(Math.max(...day.t[m])));
+  const lowTime = (m) => hh(day.times?.[m][0] ?? day.t[m].indexOf(Math.min(...day.t[m])));
+  const highTime = (m) => hh(day.times?.[m][1] ?? day.t[m].indexOf(Math.max(...day.t[m])));
   $("dayNote").textContent =
     (day.miss ? "Daylight missed the 0°C crossing. " : "") +
     "The correction restores " +
@@ -144,7 +153,7 @@ function pick(index, keepHour = false) {
     lowTime("observed") +
     " / " +
     highTime("observed") +
-    " · Corrected " +
+    (timingStudy ? " · " + nameOf(local) + " " : " · Corrected ") +
     lowTime(local) +
     " / " +
     highTime(local);
@@ -223,7 +232,7 @@ function draw() {
   geometry = { X, Y, L, step, T, E };
   let svg = text(L, 15, "Air temperature (°C)", "start", "axisTitle") + text(W - R, 15, "Local time", "end");
   for (let h = 0; h < 24; h++) {
-    if (at(local, h) !== at("daylight", h))
+    if (!timingStudy && at(local, h) !== at("daylight", h))
       svg +=
         '<rect x="' +
         (X(h) - step / 2) +
@@ -245,7 +254,7 @@ function draw() {
         zero ? "4 3" : "",
       ) + text(L - 7, Y(v) + 4, zero ? "0" : num(v, tick < 1 ? 1 : 0), "end");
   }
-  for (const m of ["forest", "stretched", "daylight", "observed", local]) {
+  for (const m of ["forest", reference, "daylight", "observed", local]) {
     if (hidden.has(m)) continue;
     const [c, d, w] = lineStyle(m);
     svg += path(day.t[m].map((v, i) => (i ? "L" : "M") + X(i) + " " + Y(v / 1000)).join(" "), c, w, d);
@@ -372,6 +381,12 @@ function results() {
     count(base.labels) +
     " phase reports. The day filter above applies only to the hourly explorer.";
   const views = {
+    timing: [
+      ["Low MAE h", "High MAE h", "Low within 2 h", "High within 2 h", "Order correct", "First crossing MAE h", "Days compared"],
+      (s) => [num(s.low_h), num(s.high_h), pct(s.low_within2), pct(s.high_within2),
+        s.order_hits + " / " + s.order_days, num(s.first_cross_h), s.both_cross],
+      "Compare the first modeled extreme to the nearest tied observation that day. Order excludes overlapping ties. First crossing compares the first change across 0°C in either direction on days when both profiles cross. Check the count before comparing errors.",
+    ],
     phase: [
       ["Wet MAE °C", "Correct", "Snow hits", "Rain hits", "Fraction MSE"],
       (s) => [
@@ -396,7 +411,7 @@ function results() {
         ),
       "Mean daily range and modeled minus observed low and high. Step P95 gives the 95th percentile of absolute within-day changes. Midnight is the mean absolute jump across " +
         count(base.junctions) +
-        " consecutive wet-day pairs. The correction preserves the daylight jump.",
+        " consecutive wet-day pairs." + (timingStudy ? "" : " The correction preserves the daylight jump."),
     ],
   };
   const [cols, values, note] = views[metric];
@@ -411,6 +426,18 @@ function results() {
   $("notes").textContent = note;
 }
 function stationBars() {
+  if (timingStudy) {
+    $("barMethod").textContent = nameOf(local);
+    $("bars").innerHTML = Object.entries(names).map(([c, n]) => {
+      const a = score("daylight", c), b = score(local, c);
+      const delta = b.accuracy - a.accuracy;
+      const marker = (x) => ((x - 60) / 40 * 100) + "%";
+      return `<button class="bar" data-site="${c}"><span>${n}</span>
+        <span class="track"><i style="left:${marker(a.accuracy)}"></i><i style="left:${marker(b.accuracy)}"></i></span>
+        <small>${pct(a.accuracy)} → ${pct(b.accuracy)}</small><strong>${delta > 0 ? "+" : ""}${num(delta)} pp</strong></button>`;
+    }).join("");
+    return;
+  }
   const max = Math.ceil(Math.max(...Object.keys(names).map((c) => score("observed", c).range)));
   $("bars").innerHTML = Object.entries(names)
     .map(([c, n]) => {
@@ -514,12 +541,32 @@ $("bars").onclick = (e) => {
   const s = e.target.closest("button")?.dataset.site;
   if (!s) return;
   $("site").value = s;
-  $("filter").value = "miss";
+  $("filter").value = timingStudy ? "all" : "miss";
   $("site").onchange();
   $("explore").scrollIntoView();
   $("site").focus({ preventScroll: true });
 };
-for (const id of ["radius", "metrics"])
+if (timingStudy) {
+  $("candidate").innerHTML = series.slice(4).map((m) => option(m, nameOf(m))).join("");
+  $("candidate").value = local;
+  $("candidate").onchange = () => {
+    local = $("candidate").value;
+    hidden.delete(local);
+    changeDay(day?.d, true);
+    results();
+    stationBars();
+  };
+  $("example").onclick = () => {
+    $("site").value = "TVL";
+    $("filter").value = "all";
+    $("candidate").value = "era_smooth";
+    $("candidate").onchange();
+    changeDay("2024-01-22");
+    $("explore").scrollIntoView();
+    $("hour").focus({preventScroll:true});
+  };
+}
+for (const id of (timingStudy ? ["metrics"] : ["radius", "metrics"]))
   $(id).onclick = (e) => {
     const b = e.target.closest("button");
     if (!b) return;

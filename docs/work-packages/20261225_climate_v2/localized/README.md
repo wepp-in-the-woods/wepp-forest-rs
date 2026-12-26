@@ -3,6 +3,10 @@
 25 December 2026 · Forest 1713c9f2 · Diagnostic revision 1 ·
 [Standalone report](temperature.html) · [Scores](scores.csv) · [Climate package](../package.md)
 
+Report revision 3 · 25 December 2026. The [timing follow-up](../timing/timing.html)
+uses the shared hourly explorer. The range experiment and embedded data are
+unchanged. Revision 2 is preserved at `8aa8888d`.
+
 Report revision 2 · 25 December 2026. The [scientific background](temperature.html#method)
 distinguishes Förster et al.’s MELODIST temperature profiles from the
 Forest regression and explains how H4 supplies hourly humidity. The

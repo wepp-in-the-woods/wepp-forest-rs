@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<meta name="wepp-study" content="Forest 8aa8888d · Experimental timing and ERA5-Land · Six airports · Wet days in 2021–2025">
+<title>When did the cold air arrive? · WEPP Forest</title>
+<style>/*THEME*/
+/*STYLE*/
+.track {position:relative;overflow:visible;background:linear-gradient(to right,#dce6e8 1px,transparent 1px) 0 0 / 25% 100%,#f3f6f7;}
+.track i {position:absolute;transform:translateX(-50%);width:4px;height:10px;}
+.track i + i {background:#00745d;bottom:0;width:10px;border-radius:50%;}
+.key span:before {width:4px;}
+.key span + span:before {width:10px;background:#00745d;border-radius:50%;}
+</style>
+</head>
+<body>
+<header class="mast"><nav class="wrap" aria-label="Investigation">
+<a href="../package.md" class="home"><svg width="37" height="28" viewBox="0 0 40 28" fill="none" stroke="#9be1cd" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M1 23 13 6l6 8L26 3l13 20zM8 14l5-2 4 3 2-1m3-5 4 2 4-2M2 26h36"/></svg> WEPP FOREST</a>
+<span>Climate Parquet v2</span><a href="#explore">Hourly profiles</a><a href="#results">Results</a><a href="#method">Methods</a>
+</nav></header>
+<main class="wrap">
+<div class="top row"><div><div class="kicker">Temperature reconstruction &nbsp; / &nbsp; 25 December 2026</div>
+<h1>When did the cold air arrive?</h1></div><span class="tag">Experimental &nbsp; · &nbsp; Wet-day timing</span></div>
+<p class="intro">At Lake Tahoe, the day’s high came before its low on 159 of 329 wet days. Can daily weather tell us when the temperature turned, or do we need hourly data? Follow the January storm below and compare the same daily bounds under different timing assumptions.</p>
+<div class="stats" aria-label="Pooled results for Local ±3 h and smoothed ERA5-Land">
+<div><span>Wet-hour air error</span><b>1.65 → 1.26°C</b><small>Lower at all six airports</small></div>
+<div><span>First freezing crossing error</span><b>5.98 → 4.36 h</b><small>666 days spanning 0°C</small></div>
+<div><span>Hours ≤ 0°C · daily error</span><b>0.78 → 0.68 h</b><small>Time spent at or below freezing</small></div>
+<div><span>Rain / snow accuracy</span><b>77.78 → 80.27%</b><small>99 additional correct reports of 3,969</small></div>
+</div>
+<p class="scope">Local ±3 h → smoothed ERA5-Land &nbsp; · &nbsp; Six airports &nbsp; · &nbsp; 2,559 wet days in 2021–2025 &nbsp; · &nbsp; Mean absolute errors (MAE) &nbsp; · &nbsp; Observed wet hours, fixed H4 humidity method and zero phase offset.</p>
+<nav class="guide" aria-label="Scientific context"><b>Investigation</b>
+<a href="#exampleText">Tahoe storm</a><a href="#stations">Station differences</a><a href="#method">Reconstruction methods</a><a href="#limits">Evidence and limits</a><a href="../localized/temperature.html">Earlier range study</a></nav>
+<noscript>This report needs JavaScript for interactive charts. All calculations and data are embedded.</noscript>
+<section id="explore">
+<div class="row"><h2>Hourly temperature and precipitation phase</h2>
+<button id="exportDay" class="export">↓ Day CSV</button></div>
+<div class="controls">
+<label>Airport<select id="site"></select></label>
+<label>Show days<select id="filter">
+<option value="all">All wet days</option>
+<option value="reverse">High before low</option>
+<option value="edge">Extreme only at 00 or 23</option>
+<option value="miss">Daylight missed freezing or thawing</option>
+<option value="both">Rain and snow reported</option>
+<option value="flip">Phase classification changed</option>
+</select></label>
+<div><label for="day">Local date <span id="count"></span></label><div class="paging"><button id="prev" aria-label="Previous wet day">‹</button><select id="day"></select><button id="next" aria-label="Next wet day">›</button></div></div>
+<label>Compare with Daylight<select id="candidate"></select></label>
+</div>
+<div id="empty" hidden>No matching days here. Change the airport, filter or profile.</div>
+<div id="detail">
+<div class="chartGrid">
+<div class="left">
+<div class="legend" id="legend" aria-label="Show or hide temperature curves"></div>
+<div id="chart"></div>
+<div class="foot">Local standard time · Bars show the selected model’s snow fraction. Diamonds show the original daylight estimate. A dot denotes a wet hour without a clear rain or snow report. See the <a href="#exampleText">Tahoe example</a>.</div>
+</div>
+<aside>
+<div class="row"><h3 id="time"></h3><span id="weather"></span></div>
+<input type="range" min="0" max="23" step="1" id="hour" aria-label="Hour of local day">
+<div id="readout" aria-live="polite"></div>
+<h3>Daily range</h3><div id="ranges"></div>
+<p class="foot" id="timing"></p><div id="dayNote"></div>
+</aside>
+</div>
+<details><summary>All 24 hours and modeled snow fractions</summary><div class="scroll" id="fullDay"></div></details>
+</div>
+</section>
+<section id="results">
+<div class="row"><h2>How the methods compare</h2><div class="row tools"><label for="group">Sample</label><select id="group"></select><button class="export" id="exportScores">↓ Scores CSV</button></div></div>
+<p id="sample" class="sub"></p>
+<div class="switch" id="metrics" role="group" aria-label="Comparison metrics">
+<button data-m="phase" aria-pressed="true">Rain and snow</button><button data-m="timing">Timing</button><button data-m="frost">Freezing and thawing</button><button data-m="range">Range and continuity</button>
+</div>
+<div class="scroll" id="matrix"></div><p id="notes" class="foot"></p>
+<div class="conclusion"><b>¹ Known times</b> uses the observed clock to test the ±3 h taper with hindsight. Measured air still uses reconstructed humidity. Neither serves as a deployable daily-input prediction.</div>
+</section>
+<section id="stations">
+<h2>Where does phase classification improve?</h2>
+<p class="sub">Select a profile above to compare it with Daylight. Each row shows the fraction of correct rain and snow reports, on a 60–100% scale. Select an airport to explore its wet days.</p>
+<div class="key"><span>Daylight</span><span id="barMethod"></span></div>
+<div id="bars"></div>
+<div class="conclusion"><b>Station effects matter.</b> Compared with Daylight, smoothed ERA5-Land gained 63 correct hours at Burlington and 26 at Tahoe, tied at Reno and lost 14 across the other three airports. Pooled snow hits stayed at 1,571. Rain hits rose from 1,540 to 1,615. The net gain tells us little about snowfall volume.</div>
+</section>
+<section class="science" id="exampleText">
+<div class="kicker">Lake Tahoe · 22 January 2024</div>
+<h2>Moving the low alone leaves the morning rain unresolved</h2>
+<p>At 05:00 local time the airport reported rain and 1.67°C. The low first occurred at 20:00. The original correction put the low at 06:00, cooling the 05:00 estimate from 0.68 to −0.62°C and raising the estimated snow fraction from 66.7% to 94.7%.</p>
+<p>Moving the anchors to the ERA5-Land low at 21:00 and high at 12:00 leaves 05:00 outside either taper. Daylight still predicts snow. Using the entire smoothed ERA5-Land profile gives 1.295°C and a 41.9% snow fraction, a rain classification. The temperatures between the extrema changed the outcome.</p>
+<button id="example">Inspect 05:00 at Tahoe ↑</button>
+</section>
+<section id="method" class="science">
+<div class="kicker">Methods · Independent station and year splits</div>
+<h2>How much of a storm can daily weather recover?</h2>
+<p>Solar heating often produces a morning low and an afternoon high. A front can reverse that sequence, a limitation discussed by <a href="https://gmd.copernicus.org/articles/9/2315/2016/gmd-9-2315-2016.pdf#page=11">Förster et al. (2016, §4.2)</a>. On 1,082 wet days every observed high preceded every low. On 725 days a high or low occurred only in the first or last hour. The local correction excludes those hours as anchors to protect the midnight transition.</p>
+<div class="methodGrid">
+<div><h3>Daily predictors</h3>
+<p><b>Daylight</b> fits 24 hourly temperatures using daily range, changes in adjacent daily midpoints and day length. <b>Local ±3 h</b> restores the supplied extrema with cosine tapers at its first interior low and high. <b>Open edges</b> allows the first and last hour too.</p>
+<p><b>Weather pair</b> searches historical wet days with similar temperatures, humidity, precipitation, season and radiation. It chooses a pair of hours observed together that minimizes total timing error across those neighbors, then applies the same tapers. <b>Analogue</b> rescales the entire closest donor day to the supplied range.</p>
+<p>Each statistical fit uses 2015 through 30 December 2020 at the other five airports. The station being scored supplies its daily weather, including yesterday and tomorrow. Previous experiments used these test years, so these comparisons are exploratory.</p></div>
+<div><h3>Hourly information and continuity</h3>
+<p><b>ERA5-Land times</b> supplies just the hours of the low and high. <b>ERA5-Land shape</b> rescales the hourly 2 m air temperatures of the nearest grid cell to the station’s daily bounds. A model grid can misplace a front or miss local mountain weather.</p>
+<p><b>Smooth local</b> and <b>Smooth pair</b> constrain Daylight at the original or weather-based hours. <b>Smooth ERA5-Land</b> constrains the rescaled reanalysis at its own extrema. Each minimizes the sum of squared departures from the starting curve plus squared hourly changes, including midnight between consecutive eligible wet days. The daily bounds remain exact.</p>
+<p>Holding the same bounds makes daily recovery a check on the calculation. Hourly errors and phase reports tell us whether the placement helped.</p></div>
+</div>
+</section>
+<section class="science" id="limits">
+<h2>What the comparison supports</h2>
+<p><b>Daily forcing.</b> Smooth pair reached 78.36% phase accuracy, within one correct report of Daylight (78.38%), while recovering all 666 days spanning freezing. Mean midnight change was 0.48°C versus 0.51°C observed. The nearest analogue reached 79.11%, but its midnight change was 2.02°C and its wet-hour temperature error was larger.</p>
+<p><b>Historical forcing.</b> Against Daylight, smoothed ERA5-Land reduced wet-hour temperature MAE by 0.31°C (paired 95% interval 0.22–0.41) and increased accuracy by 1.89 percentage points (0.36–3.42). Excluding Burlington leaves a 0.38 point gain (−1.31 to 2.05). These intervals resample calendar months across stations together, conditional on the fitted models.</p>
+<p><b>Remaining uncertainty.</b> The smooth reanalysis still missed the first crossing by 4.36 hours on average. The first crossing can differ in direction. Midnight changes remained too large and daily thawing degree-hour error slightly exceeded Daylight. Historical reanalysis can indirectly reflect station observations through its atmospheric forcing. Treat it as a historical benchmark.</p>
+<p><b>Next test.</b> Separate observed and generated storm timing while holding daily precipitation constant. Here, observed wet hours determine when phase is scored. The air window is −3 to +5°C inclusive. Reports identify rain or snow but give no observed fractional water equivalent. This study leaves precipitation, calibration, production code and watershed runs untouched.</p>
+<h3>Data and scientific references</h3>
+<p>Station observations from the <a href="https://mesonet.agron.iastate.edu/request/download.phtml">Iowa Environmental Mesonet</a>. Daily solar input from <a href="https://www.climatologylab.org/gridmet.html">gridMET</a>. Modified <a href="https://doi.org/10.24381/cds.e2161bac">Copernicus ERA5-Land hourly data</a> via <a href="https://open-meteo.com/en/docs/historical-weather-api">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Hourly profiles were shifted into local standard days, rescaled and optionally smoothed.</p>
+<p><a href="https://doi.org/10.5194/gmd-9-2315-2016">Förster et al. (2016)</a> describe the MELODIST disaggregation methods including H4 humidity. <a href="https://doi.org/10.1002/hyp.9799">Harder and Pomeroy (2013)</a> describe psychrometric phase partitioning. The timing and smoothing experiments here are specific to this study.</p>
+</section>
+<footer><p>Study and report · 25 December 2026 · Forest 8aa8888d · Timing experiment, revision 1 · 2021–2025</p>
+<p><a href="../package.md">Climate v2 work package</a> &nbsp; / &nbsp; <a href="README.md">Methods and reproduction</a> &nbsp; / &nbsp; <a href="../localized/temperature.html">Range correction study</a></p></footer>
+</main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

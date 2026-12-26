@@ -21,11 +21,13 @@ NAMES = {
 }
 
 
-def localized(x, lo, hi, radius):
-    """Cosine tapers centred on the first interior low and high of each day."""
+def localized(x, lo, hi, radius, anchors=None):
+    """Cosine tapers at the specified hours or the first interior low and high."""
     h = np.arange(24)[None, :]
     low = x[:, 1:-1].argmin(1, keepdims=True) + 1
     high = x[:, 1:-1].argmax(1, keepdims=True) + 1
+    if anchors is not None:
+        low, high = anchors
     assert (low != high).all()
 
     def weight(anchor, other):
@@ -35,7 +37,10 @@ def localized(x, lo, hi, radius):
         width = np.minimum(
             radius, np.where(toward, np.minimum(edge, abs(other - anchor)), edge)
         )
-        return 0.5 + 0.5 * np.cos(np.pi * np.minimum(1, abs(h - anchor) / width))
+        # An anchor at 23 has zero outward width at its own bin.
+        return 0.5 + 0.5 * np.cos(
+            np.pi * np.minimum(1, abs(h - anchor) / np.maximum(1, width))
+        )
 
     corrected = x.copy()
     for target, anchor, other in [(lo, low, high), (hi, high, low)]:
@@ -45,7 +50,8 @@ def localized(x, lo, hi, radius):
     corrected = np.clip(corrected, lo, hi)
     np.testing.assert_allclose(corrected.min(1, keepdims=True), lo, atol=1e-12, rtol=0)
     np.testing.assert_allclose(corrected.max(1, keepdims=True), hi, atol=1e-12, rtol=0)
-    np.testing.assert_array_equal(corrected[:, [0, 23]], x[:, [0, 23]])
+    if anchors is None:
+        np.testing.assert_array_equal(corrected[:, [0, 23]], x[:, [0, 23]])
     return corrected
 
 
@@ -77,7 +83,6 @@ def load(tmp):
 
 def calculate(tmp):
     a, obs = load(tmp)
-    pairs = obs[["tmin", "tmax", "vpdmin", "vpdmax"]]
     models = {
         m: a[m].to_numpy().reshape(-1, 24)
         for m in ["observed", "forest", "daylight", "stretched"]
@@ -87,6 +92,13 @@ def calculate(tmp):
     hi = y.max(1, keepdims=True)
     for r in [2, 3, 4]:
         models[f"local{r}"] = localized(models["daylight"], lo, hi, r)
+    return summarize(tmp, a, obs, models)
+
+
+def summarize(tmp, a, obs, models, extra=None):
+    pairs = obs[["tmin", "tmax", "vpdmin", "vpdmax"]]
+    y = models["observed"]
+    lo, hi = y.min(1, keepdims=True), y.max(1, keepdims=True)
     site = a.station.to_numpy()[::24]
     day = a.day.to_numpy()[::24]
     consecutive = (site[:-1] == site[1:]) & (
@@ -148,6 +160,8 @@ def calculate(tmp):
                     "junctions": len(jump),
                 }
             )
+            if extra:
+                rows[-1].update(extra(name, x, ref, b, code))
     scores = pd.DataFrame(rows)
     assert scores[scores.site.eq("ALL")].labels.eq(3969).all()
 
