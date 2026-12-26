@@ -1,0 +1,7 @@
+phase,metric,hourly_lower_site_years,hourly_lower_years,change,low,high
+rst,mae_mm,76,14,7.265222,0.006826,14.390861
+rst,rise_mae_mm,90,19,4.815834,-0.856208,10.966133
+rst,fall_mae_mm,75,14,9.772068,-1.133896,19.929448
+hp,mae_mm,62,16,1.802561,-3.153160,6.755174
+hp,rise_mae_mm,99,29,-3.506237,-7.703099,0.746335
+hp,fall_mae_mm,50,13,6.798338,0.373648,12.870896

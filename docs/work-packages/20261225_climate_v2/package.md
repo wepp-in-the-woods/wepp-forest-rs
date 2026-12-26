@@ -17,8 +17,10 @@ For 3,969 near-freezing airport reports, embedded ERA5-Land temperatures
 increased H–P accuracy from 78.11% to 79.82%. Burlington supplied 52 of
 68 net additional hits. Both fixed RST thresholds lost hits. At Tahoe,
 March–May thawing degree-hour MAE increased from 11.41 to 17.12 °C·h.
-Keep the reanalysis candidate experimental. Review accumulation and
-ablation separately before changing station forcing or calibration.
+Keep the reanalysis candidate experimental. The [four-station follow-up](../20261223_blackwood_snow/air/README.md)
+found smaller H–P accumulation errors but larger post-peak errors.
+[Inspect the snowpack comparison](../20261223_blackwood_snow/air/stations.html)
+before changing station forcing or calibration.
 
 ## Daily temperature · Implemented and verified
 

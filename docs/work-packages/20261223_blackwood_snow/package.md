@@ -1,6 +1,21 @@
 # S13–S16 · Blackwood snow and seasonal discharge
 
-**December 23, 2026 · S13 complete · S14 fitted watershed comparison ready for operator review.**
+**December 25, 2026 · S13 complete · S14 station and watershed comparisons ready for operator review.**
+
+[**Interactive snowpack comparison at four stations**](air/stations.html) · [Methods and findings](air/README.md) · [Paired changes](air/changes.csv)
+
+**Keep smoothed daily temperature as the control.** With matched gridMET
+weather and precipitation ×1.20, embedded ERA5-Land increased mean daily
+absolute SWE error from 117.6 to 124.9 mm for RST and from 326.6 to
+328.4 mm for Harder–Pomeroy over water years 1983–2025. Hourly air helped
+both rules at Ward Creek in 2022. Across the record, Harder–Pomeroy
+accumulation improved while post-peak error grew. The five reversed
+Rubicon temperature pairs were present in the source gridMET files.
+[Testing the repair](air/README.md#rubicon-input-audit) changed daily
+SWE by less than 0.113 mm. These are common-plot station runs with
+fixed phase settings. Review storage and release before further calibration.
+
+## Earlier S14 comparisons
 
 [**Interactive fitted watershed comparison**](watershed/watershed.html) · [Findings](watershed/README.md) · [Methods and data](watershed/methods.md)
 
@@ -45,6 +60,13 @@ on hold.
 
 ## Interactive reports
 
+[**S14 · Daily and hourly temperature at four snow stations**](air/stations.html)
+· [Study design](air/README.md) · [Daily error by winter](air/years.csv)
+
+Select a SNOTEL station, winter and phase rule to compare observed SWE
+and depth with two temperature profiles. The station map, annual bars
+and Rubicon source dates open their corresponding records.
+
 [**S14 · Watershed comparison after station calibration**](watershed/watershed.html)
 · [Findings](watershed/README.md) · [Reproduction](watershed/methods.md)
 
@@ -79,7 +101,8 @@ quantities. Each view exports CSV data. The standalone HTML works offline.
 ## Operator review
 
 The findings below describe the original S13 controls. See the
-[original phase trial](basin/README.md) and [fitted watershed results](watershed/README.md)
+[original phase trial](basin/README.md), [fitted watershed results](watershed/README.md)
+and [station temperature study](air/README.md)
 for the subsequent S14 comparisons.
 
 **All three models carried too little snow into spring 2022.** The
