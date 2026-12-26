@@ -12,7 +12,7 @@ const ITERATIONS: usize = 200;
 const BRACKET_STEP_C: f64 = 40.;
 const LOWER_C: f64 = -120.;
 
-fn water_kpa(t: f64) -> f64 {
+pub(super) fn water_kpa(t: f64) -> f64 {
     0.611 * (17.3 * t / (237.3 + t)).exp()
 }
 

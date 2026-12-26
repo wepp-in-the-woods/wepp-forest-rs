@@ -75,6 +75,8 @@ mod portable;
 mod precipitation;
 pub(crate) use portable::pow as real_pow;
 mod rap;
+#[cfg(test)]
+mod snow_radiation;
 // Candidate column under verification. WINTER still owns all production runs.
 #[cfg(test)]
 mod snowpack;
