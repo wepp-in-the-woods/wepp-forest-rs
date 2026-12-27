@@ -1,0 +1,23 @@
+        // Snapshot eligibility before drawing. The credited sum may be
+        // supply-limited in a layer. Give residual demand the Forest order.
+        let mut remaining = lateral;
+        let mut credit = [0. as Depth; 10];
+        if treatment().0 && remaining > 0. {
+            for (i, l) in self.layers.iter().enumerate() {
+                let available = (l.st - (l.threshold as Depth - l.ice).max(0.)).max(0.);
+                credit[i] = (lateral * (parts[i] / transmissivity))
+                    .min(available)
+                    .min(remaining);
+                remaining -= credit[i];
+            }
+        }
+        let mut left = lateral;
+        for i in 0..self.layers.len() {
+            if !self.has_lateral_drainage_support(i) {
+                continue;
+            }
+            let l = &mut self.layers[i];
+            let available = (l.st - (l.threshold as Depth - l.ice).max(0.)).max(0.);
+            let extra = (available - credit[i]).max(0.).min(remaining);
+            remaining -= extra;
+            let draw = (credit[i] + extra).min(available).min(left);

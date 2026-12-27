@@ -83,6 +83,8 @@ Use the fixed [N5 panel](../conductivity/plan.md), 44 Cedar hillslopes and 31 Bl
 
 ## Recommendation
 
+**Follow-up.** The [donor and transfer timing study](../donor/README.md) tests these choices with a single pulse, uniform slopes and paired full histories. See its [next decision](../donor/README.md#verification-and-next-decision).
+
 Keep the same-layer receiver as a research candidate. Before adoption, separate donor transmissivity, withdrawal order and the number of within-hour transfers. Use matched opening stocks, compare simultaneous versus sequential transfers on the uniform slope and track the travel of one water pulse. Trace how often Cedar’s wet but unsupported layers cross the saturation condition. Seek independent evidence of perched flow, shallow restrictions and soil moisture. Preserve both basins, current calibration and the Blackwood checks. No changes to production, sediment transport, nutrient transport or routed watershed claims follow from these tests.
 
 ## Reproduction
