@@ -31,6 +31,8 @@ Blackwood also illustrates why a lower coefficient can increase actual summer up
 
 ## Recommendation
 
+**Subsequent operator decision.** Retain 0.80 for Cedar. The [drainage investigation](../drainage/README.md) implements that choice, keeping Blackwood at 0.95. The original recommendation below is superseded.
+
 Retain the controls. Use 0.95 as a common conifer reference and 0.80 as a lower sensitivity case while checking the five management assignments and independent summer ET and soil moisture evidence. Check uptake under subdivision and competing vertical and lateral fluxes from matched initial stocks. A plausible reduction in demand can reduce summer depletion while masking a drainage error through extra wet-season surface flow. Require routed annual yield, low flows and floods in both basins under the [Blackwood protection criteria](../qualification.md#shared-melt-physics-and-blackwood-protection) before adoption.
 
 ## Why these values?
