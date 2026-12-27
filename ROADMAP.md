@@ -1,18 +1,20 @@
 # Campaign roadmap
 
-## Hourly single-layer snowpack and Blackwood discharge
+## Hourly subsurface hydrology for forest hillslopes
 
-**Branch** `feature/distributed-hillslope-hydrology` · [Snowpack implementation](docs/work-packages/20261226_hourly_snowpack/package.md) · [Blackwood S13–S16](docs/work-packages/20261223_blackwood_snow/package.md)
+**Branch** `feature/distributed-hillslope-hydrology` · [D1–D8 work package](docs/work-packages/20261227_subsurface_hydrology/package.md) · [Controls and qualification](docs/work-packages/20261227_subsurface_hydrology/controls.md)
 
-**Goal** — Determine how well one hourly snowpack transfers across climates and gauged watersheds before considering more physics.
+**Goal** — Qualify one conservative drainage and lateral flow calculation that captures Cedar’s autumn response, preserves summer water availability and protects Blackwood snow and discharge.
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · Operator review | Review the [paired watershed and station report](docs/work-packages/20261226_hourly_snowpack/n5/transfer.html), [evidence](docs/work-packages/20261226_hourly_snowpack/n5/README.md) and [numerical sensitivity](docs/work-packages/20261226_hourly_snowpack/n5/precision.md). | Decide whether to qualify a separate numerical repair and select a snow-dominated holdout basin. Keep defaults and calibration fixed. |
-| Review · Cedar timing | Review the [surface and clock results](docs/work-packages/20261226_hourly_snowpack/surface/README.md). Test the receiving-layer conductivity switch in paired scratch histories. Hold Cedar Kcb 0.80, Blackwood 0.95 and the 2 m surface target. | Check October response, December drainage, both wet floods and summer uptake before [routed qualification](docs/work-packages/20261226_hourly_snowpack/qualification.md#shared-melt-physics-and-blackwood-protection). Preserve [equivalent regrouping](docs/work-packages/20261226_hourly_snowpack/invariance/README.md). Check winter activation, [management discrepancies](docs/work-packages/20261226_hourly_snowpack/roots/README.md) and standard rounding separately. Defer fire effects. |
-| On hold · S14–S16 | Return to [connected attribution](docs/work-packages/20261223_blackwood_snow/package.md#s14-fixed-input-attribution), precipitation adjustment and final qualification. | Operator reviews the generalization study and selects the next investigation. |
+| Now · D1 | Define state and flux ownership. Reproduce the [contact, clock and antecedent water checks](docs/work-packages/20261227_subsurface_hydrology/controls.md#first-checks). | The versioned control manifest and independent water ledger reproduce the reference histories. |
+| Parallel · Evidence | Reserve independent D8 basins. Keep [N5 snowpack and numerical review](docs/work-packages/20261226_hourly_snowpack/n5/README.md) open. | Record observation coverage, prior use, masks and uncertainty before scoring. |
+| D2–D4 · Drainage | Isolate the [95% conductivity rule](docs/work-packages/20261226_hourly_snowpack/surface/README.md#why-october-jumps), then test directional conductivity, competing fluxes and hourly integration. | Explain contact behavior and pass analytical and time-refinement checks. |
+| D5–D6 · Hillslopes | Separate physical routing from OFEs and couple the candidate to [fixed hillslope controls](docs/work-packages/20261227_subsurface_hydrology/controls.md#development-panel). | Close volumes, verify regrouping, resolve grid sensitivity and freeze one candidate. |
+| D7–D8 · Watersheds | Evaluate [Cedar, Blackwood and independent watersheds](docs/work-packages/20261227_subsurface_hydrology/controls.md#watershed-qualification). | Review physical outcomes, uncertainty and transferability before adoption. |
 
-**Stop here** — Preserve production defaults, legacy albedo 0.50 and Blackwood S12 precipitation ×1.20. Hold further fitting, added physical processes and adoption for review.
+**Stop here** — Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md) for review.
 
 ## Board rules
 

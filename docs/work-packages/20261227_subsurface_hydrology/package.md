@@ -1,0 +1,92 @@
+# Hourly subsurface hydrology for forest hillslopes
+
+**27 December 2026 UTC · Planned · D1 ready to start**
+
+Branch `feature/distributed-hillslope-hydrology` · Evidence through `988b90a3`
+
+[Campaign board](../../../ROADMAP.md) · [Snowpack handoff](../20261226_hourly_snowpack/package.md) · [Interflow review](../20261226_hourly_snowpack/interflow/README.md) · [Experimental controls](controls.md)
+
+**Goal.** Develop one conservative calculation of vertical drainage, lateral flow and anisotropy for the hourly soil balance. Can it capture Cedar’s rapid autumn response while retaining summer root-zone water and protecting Blackwood snow and discharge? The candidate must use the same physical rules in both climates.
+
+This is a roadmap. No stage has run. Keep experimental code and instrumentation in scratch. Preserve the legacy implementation for matched comparisons. Do not expose process switches, add calibration parameters or change production defaults during this campaign.
+
+## Why start with the vertical interface?
+
+The [surface and clock experiment](../20261226_hourly_snowpack/surface/README.md) found two distinct effects.
+
+- At Blackwood, halving surface spacing alone changed January 1 runoff by 0.001 mm on the synthetic plane. With surface spacing fixed, halving soil spacing increased December lateral export by 5.29 mm and reduced January 1 surface export by 2.72 mm. A flood-day replay alone would miss the change in initial conditions.
+- At Cedar, refining the prescribed-intake calculation from 60 to 30 seconds reduced October lateral export by 0.428 mm on the 2 m soil grid. The [trigger sweep](../20261226_hourly_snowpack/surface/switch.csv) isolated a 95% receiving-layer condition. Its effect on coupled histories remains open.
+
+The [2007 percolation comments](https://github.com/wepp-in-the-woods/wepp-forest/blob/86924d1f7728f2d5676e8e0584d0e38326ce1508/src/perc.for#L155-L176) credit Erin Brooks with the saturated-interface interpretation. A partly wet layer can have a saturated base. The [hourly lateral routine](https://github.com/wepp-in-the-woods/wepp-forest/blob/86924d1f7728f2d5676e8e0584d0e38326ce1508/src/watbal_hourly.for#L703-L723) separately requires support from below. Test these decisions independently. A wet interface alone does not determine the downward hydraulic gradient.
+
+## Design to test
+
+Each physical cell owns liquid and ice by depth. Soil horizons supply geometry and hydraulic properties. Management supplies vegetation and surface treatment. Each contact computes one transfer volume, debits its donor and credits its receiver. Convert volume to local depth using each cell’s own area. Record water still in transit at step boundaries.
+
+Let infiltration supply the column. Vertical leakage and downslope drainage compete for mobile water in each layer. Receiving capacity, water availability and impermeable boundaries constrain actual fluxes. Preserve excess water in storage, route it conservatively or return it to the surface once. Determine whether a transient perched zone emerges above a leaky contact without a new store or activation switch. Treat this as a hypothesis. The [contact study](../20261226_hourly_snowpack/contacts/README.md) showed how coarse updates can mimic accumulation.
+
+Prefer continuous moisture responses. Retain physical bounds and test the flux on both sides of every remaining transition. Require the calculation to remain nonnegative, conservative and stable under refinement. Continuity alone guarantees none of these properties.
+
+## Stages and decisions
+
+Proceed in order. Assemble the observation inventory and reserve D8 sites in parallel with D1. Keep their scores unseen until the candidate is frozen.
+
+### D1 — Define the water ledger and reproduce controls
+
+Trace [soil initialization and drainage](../../../src/continuous/soil.rs), [hourly ordering](../../../src/continuous/driver.rs), [uptake](../../../src/continuous/uptake.rs) and [surface routing](../../../src/continuous/wave.rs). Specify each stock, reference depth, unit, sign, owner, update time and allowed recipient. Distinguish water above wilting point, total water, ice, field capacity, drainable water and pore capacity. Separate management OFEs from computational cells.
+
+**Exit.** Deliver a state and flux specification, executable balance checks, a versioned input manifest and a replay of the [first checks](controls.md#first-checks). Close the ledger by layer, column and hill. Establish numerical error bounds from storage scales, precision and operation counts before evaluating alternatives.
+
+### D2 — Isolate vertical drainage
+
+Reproduce the donor and receiver triggers separately. Compare the existing rule, donor trigger alone and continuous donor conductivity on identical stocks. Keep lateral demand, step order and receiving capacity fixed during attribution. Then test a vertical interface using the resistance of both adjacent materials. State the assumed head gradient and the treatment of a saturated receiver, frozen contact and basal boundary. Keep the bedrock condition separate from interior contacts.
+
+**Exit.** Show first differing fluxes, closed and leaky column benchmarks, and the [paired coupled histories](controls.md#first-checks). Explain every discontinuity and distinguish changes in antecedent storage from storm-day changes. Review the vertical formulation before combining it with a new lateral law.
+
+### D3 — Resolve anisotropy and competing drainage by layer
+
+Start with measured or supplied horizon properties, recording their provenance. For each horizon use the existing ratio $A=K_{h,s}/K_{v,s}$. Test one shared relative conductivity function in both directions first. Check thickness-weighted series resistance vertically and parallel transmissivity laterally against hand calculations, including partial horizons. Keep surface adjustments distinct from subsurface properties.
+
+Use the gravitational slope projection as the initial lateral gradient. Integrate transmissivity by depth and withdraw each contribution from the layer that generated it. Solve both drainage requests against the same available water. Prevent either process from spending the other's allocation.
+
+**Exit.** Demonstrate zero lateral flux on a flat plane, isotropic and anisotropic limits, a restrictive contact over unsaturated soil, and exact donor debits. Compare profiles at equal integrated transmissivity. Retain the [deferred fitted depth profile](../../backlog/20261223-internal-anisotropy.md) outside this design.
+
+### D4 — Establish the hourly integration method
+
+Use the [linear recession benchmark](../20261226_hourly_snowpack/interflow/README.md) for mobile storage $W$, constant input $I$ and $k=k_v+k_h$. For an unconstrained interval $t$, the exact solution is
+
+$$
+W(t)=W(0)e^{-kt}+I(1-e^{-kt})/k.
+$$
+
+For $k=0$, storage gains $It$. For positive $k$, partition the integrated loss by the two rate fractions. This verifies the integrator only while coefficients and constraints are fixed.
+
+**Exit.** Verify the zero-rate limit, small steps, emptying and filling, and rate changes against an independent refined solution. Vary operator order and compare simultaneous versus serial transfer. Retain hourly forcing and reporting. Justify any internal substeps by measured error and runtime. Do not select the finest trial as a reference until the sequence stabilizes.
+
+### D5 — Route by physical distance and depth
+
+Transfer water between physical cells using donor depth, contact overlap and actual receiving area. Reproduce the [same-layer and bottom fallback experiment](../20261226_hourly_snowpack/lateral/README.md). Test shallow receivers, unequal widths, partial depths, real property boundaries and water in transit. State how far water can travel within one update.
+
+**Exit.** Close every link and preserve identical physical states under equivalent management splits. Apply the [0.1% ET check](controls.md#numerical-and-physical-checks) only to regrouping. Vary soil spacing, surface spacing and transfer time independently. Document convergence of the downslope moisture gradient, travel time and export before proposing a grid.
+
+### D6 — Couple the candidate to the complete hillslope
+
+Connect the candidate to unchanged infiltration, interception, evaporation, root uptake, frost, snow, surface return, reinfiltration and groundwater. Trace midnight carryover and every handoff to downstream routing. Account explicitly for any unsupported management or drainage paths.
+
+**Exit.** Replay the [development panel](controls.md#development-panel) in both modes. Show process budgets, interannual storage, event hydrographs, reproducibility and cost. Reject unexplained losses, double counting and compensating errors. Freeze one candidate and physical regression criteria before routed evaluation.
+
+### D7 — Evaluate Cedar and Blackwood
+
+Use the [observation and protection protocol](controls.md#watershed-qualification). Compare full histories against matched legacy drainage, the archived snow candidate and historical references. Publish one interactive comparison with downloadable budgets, observation coverage, uncertainty, failed cases and hydrographs from hillslope to outlet.
+
+**Exit.** Explain the seasonal and event tradeoffs in physical units. A Cedar gain cannot offset a meaningful Blackwood regression. Review whether the frozen candidate warrants independent evaluation.
+
+### D8 — Test transferability and decide
+
+Run the reserved watersheds with unchanged equations, parameter interpretation and scoring rules. Include contrasting snow regimes, soils and lateral drainage settings where observations permit. Disclose any prior use of a site. Separate predictors supported by observations from inferences based on modeled stocks.
+
+**Exit.** Report performance and uncertainty by watershed, failures and computational cost. Recommend retaining, revising or retiring the candidate. Stop for operator review before adoption, changes to defaults, broader calibration or added physical processes.
+
+## Current handoff
+
+Start D1 with [the control manifest and first checks](controls.md#first-checks). Link each stage’s specification, commands, inputs, results and unresolved questions here as they become available. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md), fire effects, sediment qualification and Blackwood S14–S16 separate.

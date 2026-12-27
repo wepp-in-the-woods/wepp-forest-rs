@@ -13,6 +13,8 @@ watersheds.** Include failures, even where the aggregate score improves.
 
 ## Current handoff
 
+**27 December 2026 UTC · Subsurface hydrology handoff.** Continue the drainage investigation in the [D1–D8 work package](../20261227_subsurface_hydrology/package.md). Start with the [control ledger](../20261227_subsurface_hydrology/controls.md#first-checks). Keep the N5 snowpack decision, hill 180 numerical review and prior experiment records here. No production change or calibration is implied.
+
 **27 December 2026 UTC · Surface routing and soil clock.** The [paired runs and contact tests](surface/README.md) trace Blackwood's January runoff change to greater December drainage on the finer soil grid. Refining the surface grid alone had little effect. The October Cedar replay shows a 0.43 mm jump in lateral export between 60 and 30 seconds when the receiving layer can force full vertical conductivity. Test that trigger with coupled histories and the same rule in both climates. Retain all calibration and production defaults.
 
 **27 December 2026 UTC · ET and management boundaries.** The [coupled ET study](invariance/README.md) found that 54 of 60 OFE count changes exceeded 0.1% when the soil column count changed with them. Mapping equivalent management to the same physical cells before simulation preserved ET to roundoff, including unequal reporting units. Retain the proposed 0.1% check for equivalent representations. Allow physical refinement to resolve different root-zone conditions. Test spatial and time convergence separately before selecting a grid or drainage law. No production or calibration changes.
