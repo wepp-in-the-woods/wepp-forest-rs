@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · D5 operator review | Review [integrated lateral transport](docs/work-packages/20261227_subsurface_hydrology/d5_integrated/README.md) and decide whether to pursue synchronized D5 integration. Retain the cascade as a fallback. | Resolve clock sensitivity and show contracting coupled event differences on both planes before reconsidering D6. |
+| Now · D5 operator review | Review [synchronized qualification](docs/work-packages/20261227_subsurface_hydrology/d5_sync/README.md) and decide how to investigate inherited deep storage and Cedar’s surface and groundwater split. Keep the cascade as fallback. | Require stable travel, event exports and annual components on both planes at a practical grid and clock. |
 | Blocked · D6 | Couple one qualified grid to [fixed hillslope controls](docs/work-packages/20261227_subsurface_hydrology/controls.md#development-panel). | Verify both modes, close all volumes and freeze the candidate and regression criteria. |
 | Blocked · D7–D8 | Evaluate [Cedar, Blackwood and independent watersheds](docs/work-packages/20261227_subsurface_hydrology/controls.md#watershed-qualification). | Check gauge support for the [reserved sites](docs/work-packages/20261227_subsurface_hydrology/d1/README.md#d8-reservation) before scoring. |
 
