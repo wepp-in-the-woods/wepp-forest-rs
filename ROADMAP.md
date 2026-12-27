@@ -8,9 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · D6 | Review the [integrated face across variable slopes and materials](docs/work-packages/20261227_subsurface_hydrology/d6_face/README.md). | Select the correction and fallback for a coupled test. Keep prior histories paused until review. |
-| After review | Verify [D6 hillslopes](docs/work-packages/20261227_subsurface_hydrology/d6/README.md) with the accepted surface thaw. | Check paired modes, real slope profiles, frozen contacts, layer fluxes, regrouping, balances and cost. |
-| Alongside coupling | Complete [one interactive investigation](docs/work-packages/20261227_subsurface_hydrology/d6/README.md#one-interactive-report-after-melt-resolution). | Distinguish the analytical tests, original OFEs and coupled 1 m histories. Verify offline use. |
+| Now · D6 | Review [coupled discharge reconstruction](docs/work-packages/20261227_subsurface_hydrology/d6_coupled/README.md) and [interactive results](docs/work-packages/20261227_subsurface_hydrology/d6/lateral-flow.html#faces). | Isolate Blackwood 101 storage and event effects. Resolve Blackwood 61 sediment precision at the producer and reader boundaries. |
+| After review | Extend [hillslope verification](docs/work-packages/20261227_subsurface_hydrology/d6/README.md) with the accepted surface thaw. | Verify synchronized standard support, management regrouping, long slopes, material transitions, balances and cost before adoption. |
 
 **Stop here** — Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md) for review.
 

@@ -1,0 +1,13 @@
+grid,basin,hill,arm,columns,days,layer_hours,worst_m,link_m3
+source,blackwood,1,candidate,2,46,13248,1.387778781e-17,8.526512829e-14
+source,blackwood,1,legacy,2,46,13248,5.551115123e-17,0
+source,blackwood,581,candidate,5,46,22080,2.775557562e-17,7.105427358e-15
+source,blackwood,581,legacy,5,46,22080,2.775557562e-17,8.881784197e-16
+source,cedar,1,candidate,1,46,9936,1.387778781e-17,0
+source,cedar,1,legacy,1,46,9936,2.775557562e-17,0
+source,cedar,341,candidate,1,46,9936,1.387778781e-17,0
+source,cedar,341,legacy,1,46,9936,2.775557562e-17,0
+source,cedar,381,candidate,1,46,9936,2.775557562e-17,0
+source,cedar,381,legacy,1,46,9936,5.551115123e-17,0
+source,cedar,421,candidate,1,46,9936,1.387778781e-17,0
+source,cedar,421,legacy,1,46,9936,2.775557562e-17,0

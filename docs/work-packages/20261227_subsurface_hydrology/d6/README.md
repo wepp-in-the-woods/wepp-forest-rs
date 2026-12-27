@@ -4,7 +4,7 @@
 
 The operator selected synchronized, integrated drainage with a **1 m target soil spacing and eight internal intervals per hour** (450 s). Atmospheric forcing and reports stay hourly. D6 is the remaining hillslope check for adoption. The operator waived D7 and D8. Watershed response, transferability, disturbance and sediment remain untested for this calculation.
 
-The operator accepted [surface-only thaw](../d5_thaw/README.md) in both experimental histories from the first hour. Preserve the earlier results and attribute the melt effects separately. The 300 original-geometry runs are complete. **The 1 m histories and report are paused.** Review [integrated discharge reconstruction](../d6_face/README.md) before continuing. The initial synchronized driver exceeded its 0.5 rate bound on 11 Blackwood hills. Keep the new first-hour probes separate from any complete history.
+The operator accepted [surface-only thaw](../d5_thaw/README.md) in both experimental histories from the first hour. Preserve the earlier results and attribute the melt effects separately. The 300 original-geometry runs are complete. The [interactive report](lateral-flow.html) includes [coupled discharge trials](../d6_coupled/README.md) on five hills and a separate startup check. The initial synchronized driver exceeded its 0.5 rate bound on 11 Blackwood hills. The [first-hour comparison](../d6_face/README.md) led to a local bound. D6 remains open.
 
 ## Inputs checked before coupling
 
@@ -25,11 +25,48 @@ w=$(mktemp -d)
 
 Preserve actual length, area, slope breaks and changes of material across the physical grid. Account for fractional coverage at boundaries. Repeating the same management description must leave the grid invariant. For example, Blackwood 41 spans 804.87 m across eleven OFEs. Rounding each 73.17 m reach to 73 m would discard 1.87 m of slope. Record actual soil and surface widths separately. The 0.5 m surface strips in the refinement experiments controlled that comparison.
 
-## Evidence still needed
+## What the original histories establish
 
-1. Generalize the [two-plane driver](../d5_sync/methods.md) to the panel. It currently specializes distributed rainfed planes. Standard in that executable still uses the cascade. Verify the integrated calculation in both modes before claiming paired support. Check unequal areas, partial bottom layers, changes of soil and vegetation, the last hour, water in transit and unsupported paths. Repeat the [regrouping and balance checks](../controls.md#numerical-and-physical-checks). Preserve all controls including the documented root-depth exceptions.
-2. Replay uninterrupted histories starting in 1980. Use 1982–2002 at Cedar and 1982–2025 at Blackwood for annual and summer comparisons. Retain earlier states and all daily extremes. Compare the inherited hourly calculation and D5 on matched materials, geometry, climate, frost and management. Include the original executable as a separate historical reference where the depth or grid differs. Preserve first divergence, deterministic checks, runtime and signed balances.
-3. Capture paired layer ledgers for Cedar October 26–27, 1994 and November 25, 1999, Blackwood December 1996 through January 7, 1997, and the [April 1990 exception on Blackwood 581](../d5_rule95/README.md). Add the winter diagnostic in the accepted thaw history. Retain same-opening contact probes to distinguish immediate effects from inherited storage.
+The [300 histories](records.csv) use the original OFEs for both arms. Compare the inherited 95% treatment from 6a39076a and upper-layer lateral receipt with the competing D4 calculation and depth-preserving receipt. Distributed uses a 2 m target for surface routing and the earlier exact-coefficient integrated faces for D4. Standard uses the sequential analytical cascade. Both experimental arms derive from the verified [thaw tree](../d5_thaw/README.md) at 22a06dae. Neither is the unmodified production executable. No parameter was fitted.
+
+The [area-weighted annual series](years.csv) give the following candidate minus inherited changes in mm/year. September soil water is a snapshot in mm, including ice. Summer means July through September. These are development-panel hillslope exports before channel routing. Delivery sums surface, lateral and groundwater flow. See the [individual means](annual.csv), [event windows](events.csv) and [first differences, extremes and totals](extremes.csv).
+
+| Sample | Surface | Lateral | Groundwater | Delivery | ET | Summer ET | September soil water |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cedar distributed | −13.85 | +15.68 | +0.38 | +2.21 | −1.56 | −1.32 | −8.84 |
+| Cedar standard | −15.60 | +17.34 | +0.40 | +2.13 | −1.56 | −1.32 | −8.89 |
+| Blackwood distributed | −0.74 | +14.76 | −0.11 | +13.91 | −13.92 | −3.43 | −0.31 |
+| Blackwood standard | −0.87 | +14.89 | −0.11 | +13.91 | −13.93 | −3.44 | −0.32 |
+
+Cedar mainly exchanges surface for lateral export. At Blackwood reduced ET supplies nearly the whole increase in delivery. September storage alone misses most of the change. Standard reproduces these broad directions, but its completed-day handoff lacks synchronized downstream openings. It cannot qualify either spatial correction.
+
+The [layer audit](closure.csv) covers six hills in both distributed arms, 46 sampled days per history and 150,144 layer-hours. The largest liquid residual was 5.56 × 10⁻¹⁷ m or less. Lateral debits and downstream credits agreed within 8.53 × 10⁻¹⁴ m³. See the [contact totals](contacts.csv), [native columns](selected.csv) and [hourly profiles](timeline.csv). Root extraction is booked at day close. The hourly local balance starts after the thermal update. Soil water from WAT includes ice. The plotted layer liquid excludes it. The [coupled investigation](../d6_coupled/README.md) evaluates a different numerical question at finer spacing.
+
+## Reproduce the original experiment
+
+Rebuild the self-contained report from checked-in reductions with `.venv/bin/python -B docs/work-packages/20261227_subsurface_hydrology/d6/report.py`. All graphs and exports work offline. The supporting documents and study references are links.
+
+For a fresh reduction use `src=/workdir/scratch/forest-d6.jbgPoGgb` and only the last command below, with a new output directory. It reads the archived outputs through symlinks. For a full manual replay use the pinned local archives in [panel.py](panel.py) and [build.py](build.py), including the D5 thaw source hashes and hourly HBP reader. Run from the repository root.
+
+```sh
+d=docs/work-packages/20261227_subsurface_hydrology/d6
+py=.venv/bin/python
+src=$(mktemp -d /workdir/scratch/forest-d6.XXXXXXXX)
+"$py" -B "$d/geometry.py" "$src"
+"$py" -B "$d/build.py" "$src" legacy
+"$py" -B "$d/build.py" "$src" candidate
+"$py" -B "$d/standard.py" "$src"
+"$py" -B "$d/histories.py" "$src" screen 8
+"$py" -B "$d/histories.py" "$src" source 20
+"$py" -B "$d/original.py" "$src"
+"$py" -B "$d/original.py" "$src" "$src/analysis"
+```
+
+The screen measures first-hour [rate and eligibility](rates.csv) on the mapped profiles. It does not substitute for full histories. The original Blackwood 21 standard candidate stopped at a volume-to-depth diagnostic. The explicit retry adds half the smallest representable single-precision subnormal depth per converted entry, multiplied by area, only to that assertion. The [retry](standard.py) is the accepted standard record. The earlier [pilot plan](plan.md) and launch scripts pilot.sh, refined.py, paired.py and stencil.py document preliminary runs and are excluded from these tables. The first Blackwood 581 pilot exceeded 9 GB before completion. Leave these pilots paused.
+
+## Remaining qualification
+
+The complete variable-grade calculation still needs paired standard support, coverage beyond the five selected hills, equivalent management regrouping, and cost checks on long hills. Review the [Blackwood 61 precision failures and Blackwood 101 event](../d6_coupled/README.md) first. The design below records intended coverage, including checks outside this subset.
 
 ### What the layer comparison must measure
 
@@ -41,7 +78,7 @@ Keep three contrasts separate. The [rule perturbations](../d5_rule95/README.md) 
 
 ## One interactive report after melt resolution
 
-Build a single, dated, offline HTML narrative using the [viewer conventions](../../20261223_pages_viewer/package.md). Link the report and reproducible source tables here and from the campaign. Show source revisions, experimental status, units, common axes, keyboard controls and downloadable records. Open with the multiple overland flow element (MOFE) experiment and return to it after the solver comparison.
+The [interactive report](lateral-flow.html) follows this design using the [viewer conventions](../../20261223_pages_viewer/package.md). Link the report and reproducible source tables here and from the campaign. Show source revisions, experimental status, units, common axes, keyboard controls and downloadable records. Open with the multiple overland flow element (MOFE) experiment and return to it after the solver comparison.
 
 ### Why does the same forest use less water when we draw more boundaries?
 

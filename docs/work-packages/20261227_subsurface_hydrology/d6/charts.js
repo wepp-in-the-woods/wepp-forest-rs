@@ -1,0 +1,1071 @@
+"use strict";
+const $ = (id) => document.getElementById(id),
+  val = (id) => $(id).value,
+  D = Object.fromEntries(
+    Object.entries(JSON.parse($("studyData").textContent)).map(
+      ([k, [fields, ...rows]]) => [
+        k,
+        rows.map((row) =>
+          Object.fromEntries(fields.map((f, i) => [f, row[i]])),
+        ),
+      ],
+    ),
+  );
+const fixed = (x, n = 2) =>
+    x == null || !Number.isFinite(x)
+      ? "—"
+      : x.toLocaleString("en-US", {
+          minimumFractionDigits: n,
+          maximumFractionDigits: n,
+        }),
+  sign = (x, n = 2) => (x > 0 ? "+" : "") + fixed(x, n),
+  sum = (xs) => xs.reduce((s, x) => s + x, 0),
+  avg = (xs) => sum(xs) / xs.length,
+  uniq = (a) => [...new Set(a)],
+  html = (id, s) => ($(id).innerHTML = s),
+  name = (b) => (b === "cedar" ? "Cedar" : "Blackwood"),
+  options = (id, pairs) => {
+    const old = val(id);
+    $(id).replaceChildren(...pairs.map(([v, t]) => new Option(t, v)));
+    if (pairs.some(([v]) => String(v) === old)) $(id).value = old;
+  },
+  cards = (id, data) =>
+    html(
+      id,
+      data
+        .map(
+          ([title, value, note]) =>
+            "<div><span>" +
+            title +
+            "</span><b>" +
+            value +
+            "</b>" +
+            note +
+            "</div>",
+        )
+        .join(""),
+    ),
+  table = (id, cols, rows, pick = -1) =>
+    html(
+      id,
+      '<div class="scroll"><table><thead><tr>' +
+        cols.map((c) => '<th scope="col">' + c + "</th>").join("") +
+        "</tr></thead><tbody>" +
+        rows
+          .map(
+            (r, i) =>
+              '<tr class="' +
+              (i === pick ? "sel" : "") +
+              '"><th scope="row">' +
+              r[0] +
+              "</th>" +
+              r
+                .slice(1)
+                .map((v) => "<td>" + v + "</td>")
+                .join("") +
+              "</tr>",
+          )
+          .join("") +
+        "</tbody></table></div>",
+    ),
+  values = (rows, k) => rows.map((r) => r[k]),
+  keys = Object.entries,
+  old = "#aa4808",
+  green = "#00745d",
+  blue = "#3e54a9",
+  ink = "#344956";
+const colors = [old, green, blue, ink],
+  dash = ["6 4", "", "2 4", "10 3 2 3"];
+function chart(id, labels, series, start = 0, zero = false) {
+  const box = $(id),
+    width = Math.max(240, box.clientWidth),
+    h = 224,
+    L = 58,
+    R = 14,
+    T = 16,
+    B = 32;
+  const numbers = series.flatMap((s) => s[1]).filter(Number.isFinite);
+  let min = Math.min(...numbers),
+    max = Math.max(...numbers);
+  if (zero) min = Math.min(min, 0);
+  let extra = (max - min || Math.abs(max) || 1) * 0.09;
+  if (min !== 0) min -= extra;
+  max += extra;
+  const x = (i) =>
+      L +
+      (width - L - R) * (labels.length === 1 ? 0.5 : i / (labels.length - 1)),
+    y = (v) => T + ((h - T - B) * (max - v)) / (max - min),
+    digits = Math.min(6, Math.max(0, 1 - Math.floor(Math.log10(max - min))));
+  let svg = "",
+    legend = "";
+  for (let j = 0; j <= 4; j++) {
+    let tick = min + ((max - min) * j) / 4;
+    svg +=
+      '<path stroke="#dde6e9" d="M' +
+      L +
+      " " +
+      y(tick) +
+      " H" +
+      (width - R) +
+      '"/><text x="' +
+      (L - 7) +
+      '" y="' +
+      (y(tick) + 4) +
+      '" text-anchor="end">' +
+      fixed(tick, digits) +
+      "</text>";
+  }
+  const stride = Math.max(
+    1,
+    Math.ceil(((labels.length - 1) * 49) / (width - L - R)),
+  );
+  labels.forEach((l, i) => {
+    if (
+      i === labels.length - 1 ||
+      (i % stride === 0 && labels.length - 1 - i >= stride)
+    )
+      svg +=
+        '<text x="' +
+        x(i) +
+        '" y="' +
+        (h - 9) +
+        '" text-anchor="' +
+        (i === labels.length - 1 ? "end" : "middle") +
+        '">' +
+        l +
+        "</text>";
+  });
+  series.forEach(([title, data], j) => {
+    legend +=
+      '<span class="leg"><i style="--c:' +
+      colors[j] +
+      ";border-top-style:" +
+      (dash[j] ? "dashed" : "solid") +
+      '"></i>' +
+      title +
+      "</span>";
+    let d = "",
+      marks = "";
+    data.forEach((v, i) => {
+      if (Number.isFinite(v)) {
+        d +=
+          (i === 0 || !Number.isFinite(data[i - 1]) ? "M" : "L") +
+          x(i) +
+          " " +
+          y(v) +
+          " ";
+        if (labels.length < 25)
+          marks +=
+            j % 2
+              ? '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="3"/>'
+              : '<rect x="' +
+                (x(i) - 3) +
+                '" y="' +
+                (y(v) - 3) +
+                '" width="6" height="6"/>';
+      }
+    });
+    svg +=
+      '<g fill="' +
+      colors[j] +
+      '"><path stroke="' +
+      colors[j] +
+      '" stroke-width="2.3" fill="none" stroke-dasharray="' +
+      dash[j] +
+      '" d="' +
+      d +
+      '"/>' +
+      marks +
+      "</g>";
+  });
+  box.innerHTML =
+    '<div class="legend">' +
+    legend +
+    '</div><svg viewBox="0 0 ' +
+    width +
+    " " +
+    h +
+    '" role="slider" aria-label="' +
+    series.map((s) => s[0]).join(" versus ") +
+    ', use arrow keys" tabindex="0" aria-valuemin="1" aria-valuemax="' +
+    labels.length +
+    '">' +
+    svg +
+    '<path class="cursor" stroke="#374d56" stroke-dasharray="2 3"/></svg><div class="readout"></div>';
+  const plot = box.querySelector("svg");
+  let index = 0;
+  function show(i) {
+    index = Math.max(0, Math.min(labels.length - 1, i));
+    const msg =
+      labels[index] +
+      "  ·  " +
+      series
+        .map(([n, data]) => n + " " + fixed(data[index], Math.max(3, digits)))
+        .join("  ·  ");
+    plot
+      .querySelector(".cursor")
+      .setAttribute("d", "M" + x(index) + " " + T + " V" + (h - B));
+    plot.setAttribute("aria-valuenow", index + 1);
+    plot.setAttribute("aria-valuetext", msg);
+    box.querySelector(".readout").textContent = msg;
+  }
+  show(start);
+  plot.onpointermove = plot.onpointerdown = (e) => {
+    let b = plot.getBoundingClientRect();
+    show(
+      Math.round(
+        ((((e.clientX - b.left) * width) / b.width - L) * (labels.length - 1)) /
+          (width - L - R),
+      ),
+    );
+  };
+  plot.onkeydown = (e) => {
+    let i = {
+      ArrowRight: index + 1,
+      ArrowUp: index + 1,
+      ArrowLeft: index - 1,
+      ArrowDown: index - 1,
+      Home: 0,
+      End: labels.length - 1,
+    }[e.key];
+    if (i != null) {
+      e.preventDefault();
+      show(i);
+    }
+  };
+}
+function boundary() {
+  const n = +val("count"),
+    rows = D.spacing
+      .filter(
+        (r) =>
+          r.basin === val("site") &&
+          r.arm === val("law") &&
+          r.mode === val("hydro"),
+      )
+      .sort((a, b) => a.n - b.n);
+  const i = rows.findIndex((r) => r.n === n),
+    base = rows[0],
+    end = rows.at(-1),
+    sel = rows[i];
+  const cuts = (count, start, stroke) =>
+    Array.from(
+      { length: count + 1 },
+      (_, i) =>
+        '<path d="M' +
+        (24 + (652 * i) / count) +
+        " " +
+        start +
+        'v32" stroke="' +
+        stroke +
+        '" stroke-width="1.6"/>',
+    ).join("");
+  html(
+    "profile",
+    '<svg viewBox="0 0 700 156" role="img" aria-label="' +
+      n +
+      ' management elements above forty fixed soil cells"><text x="24" y="16">Management · ' +
+      n +
+      " × " +
+      fixed(80 / n, 1) +
+      ' m</text><rect x="24" y="23" width="652" height="32" fill="#ffead2"/>' +
+      cuts(n, 23, old) +
+      '<text x="24" y="81">Soil · 40 × 2 m</text><rect x="24" y="88" width="652" height="32" fill="#c4e6db"/>' +
+      cuts(40, 88, green) +
+      '<text x="24" y="142">Crest</text><path d="M70 138H620l-9 -5m9 5l-9 5" fill="none" stroke="#617980"/><text x="674" y="142" text-anchor="end">Toe</text></svg>',
+  );
+  cards("mstats", [
+    ["Column length", fixed(80 / n, 1) + " m", "OFE-based grid"],
+    ...["et", "lateral", "delivery"].map((k, j) => [
+      ["ET", "Lateral export", "Delivery"][j],
+      sign(sel[k] - base[k]),
+      "mm/year vs one OFE",
+    ]),
+  ]);
+  for (const [key, id] of [
+    ["et", "etplot"],
+    ["lateral", "sideplot"],
+  ])
+    chart(
+      id,
+      values(rows, "n"),
+      [
+        ["OFE-based grid", values(rows, key)],
+        ["Fixed 2 m", rows.map(() => end[key])],
+      ],
+      i,
+    );
+  table(
+    "original",
+    ["Original Cedar", "OFEs", "ET", "Surface", "Lateral", "Delivery"],
+    D.uniform.map((r) => [
+      r.arm === "top" ? "Upper 200 mm" : "Same depth",
+      r.n,
+      ...["et", "surface", "lateral", "delivery"].map((k) => fixed(r[k])),
+    ]),
+  );
+}
+function et() {
+  let basin = val("es"),
+    k = val("ef"),
+    pair = [1, 40].map((n) =>
+      D.season.filter((r) => r.basin === basin && r.n === n),
+    ),
+    rows = D.gradient.filter((r) => r.basin === basin);
+  chart(
+    "season",
+    "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" "),
+    pair.map((s, j) => [j ? "40 cells" : "1 cell", values(s, k)]),
+    7,
+    true,
+  );
+  chart(
+    "gradient",
+    values(rows, "band_m"),
+    [
+      ["Demand", values(rows, "demand_mm")],
+      ["Uptake", values(rows, "uptake_mm")],
+    ],
+    0,
+  );
+  cards(
+    "estats",
+    ["et", "uptake", "lateral", "delivery"].map((key, i) => [
+      ["ET", "Root uptake", "Lateral export", "Delivery"][i],
+      sign(sum(values(pair[1], key)) - sum(values(pair[0], key))),
+      "mm/year · 40 minus 1",
+    ]),
+  );
+  $("etnote").textContent =
+    "The upper 20 m took up " +
+    fixed(rows.at(-1).uptake_mm - rows[0].uptake_mm) +
+    " mm less than the bottom 20 m during summer.";
+  table(
+    "kcb",
+    ["Kcb", "Annual ET", "Summer uptake", "Annual delivery"],
+    D.kcb
+      .filter((r) => r.basin === basin)
+      .map((r) => [
+        r.kcb,
+        fixed(r.annual_et),
+        fixed(r.jas_uptake),
+        fixed(r.annual_delivery),
+      ]),
+  );
+}
+function soil() {
+  let d = +val("depth"),
+    printed = Math.ceil(Math.max(210, d) / 200) * 200,
+    active = Math.min(1800, printed + 200);
+  html(
+    "depths",
+    [
+      ["Survey", d],
+      ["V7778 bottom", printed],
+      ["Forest bottom", active],
+    ]
+      .map(
+        ([label, v], i) =>
+          '<div style="margin:10px 0">' +
+          label +
+          " · <b>" +
+          v +
+          ' mm</b><div style="height:15px;background:#e4edef"><div style="width:' +
+          v / 18 +
+          "%;height:100%;background:" +
+          colors[[1, 0, 3][i]] +
+          '"></div></div></div>',
+      )
+      .join(""),
+  );
+  $("depthNote").textContent =
+    "The modeled profile gains " +
+    (active - d) +
+    " mm of soil. Water capacity also depends on the last horizon’s properties.";
+  const labs = {
+    active: "Both extensions",
+    listed: "Listed depth",
+    partial: "Partial bottom",
+    water: "Retention trial",
+    pores: "Pore trial",
+  };
+  table(
+    "capacity",
+    ["Soil", "Depth", "Upper limit", "FC"],
+    D.storage
+      .filter((r) => r.basin === val("soilSite"))
+      .map((r) => [
+        labs[r.arm],
+        fixed(r.depth, 0),
+        fixed(r.cap, 0),
+        fixed(r.fc, 0),
+      ]),
+    2,
+  );
+}
+function threshold() {
+  const s = +val("sat"),
+    wet = +val("wet"),
+    power = (v) => 32.4 * Math.max(0.002, (v / 100) ** 5.697),
+    effective = (v) => (v >= 95 || wet >= 95 ? 32.4 : power(v));
+  cards("kstats", [
+    ["Donor", s.toFixed(1) + "%", "of upper limit"],
+    ["Receiver", wet.toFixed(3) + "%", "after lower update"],
+    ["Power alone", fixed(power(s), 3), "mm/h"],
+    ["Both switches", fixed(effective(s), 3), "mm/h"],
+  ]);
+  let ticks = Array.from({ length: 201 }, (_, i) => i / 2);
+  chart(
+    "kplot",
+    ticks,
+    [
+      ["Inherited", ticks.map(effective)],
+      ["Power only", ticks.map(power)],
+    ],
+    Math.round(2 * s),
+    true,
+  );
+  chart(
+    "jump",
+    values(D.switches, "rate"),
+    [
+      ["Both", values(D.switches, "both")],
+      ["Power only", values(D.switches, "power")],
+      ["Donor", values(D.switches, "donor")],
+      ["Receiver", values(D.switches, "receiver")],
+    ],
+    5,
+  );
+}
+function ledger() {
+  const w = +val("opening"),
+    q = +val("supply"),
+    s = +val("grade") / 100,
+    dt = 1 / +val("steps"),
+    kv = 32.4 / 30,
+    kh = (221.94 * 0.2 * s) / Math.hypot(1, s) / 30,
+    k = kv + kh;
+  const series = Array.from({ length: 25 }, (_, i) => {
+    let t = (i * dt) / 24,
+      a = w >= 0 ? t : q ? Math.max(0, t + w / q) : 0;
+    let end =
+      a === 0
+        ? w + q * t
+        : Math.max(0, w) * Math.exp(-k * a) - (q * Math.expm1(-k * a)) / k;
+    let loss = Math.max(0, w + q * t - end);
+    return { t: fixed(t * 60, 2), end, v: (loss * kv) / k, h: (loss * kh) / k };
+  });
+  const e = series.at(-1);
+  $("lawNote").textContent =
+    "Opening " +
+    fixed(w, 1) +
+    " mm · input " +
+    q +
+    " mm/h · grade " +
+    Math.round(s * 100) +
+    "% · kᵥ " +
+    fixed(kv, 3) +
+    "/h · kₕ " +
+    fixed(kh, 3) +
+    "/h";
+  cards("ledger", [
+    ["Added", fixed(q * dt, 3), "mm"],
+    ["Percolation", fixed(e.v, 3), "mm"],
+    ["Lateral", fixed(e.h, 3), "mm"],
+    ["Closing", fixed(e.end, 3), "mm relative to FC"],
+  ]);
+  chart(
+    "lossPlot",
+    values(series, "t"),
+    [
+      ["Down", values(series, "v")],
+      ["Lateral", values(series, "h")],
+      ["Signed stock", values(series, "end")],
+    ],
+    24,
+    true,
+  );
+}
+function equilibrium() {
+  table(
+    "steady",
+    ["Method", "Opening mm", "Closing mm", "Change mm"],
+    D.wave
+      .filter((r) => r.test === "steady" && r.case === val("equilibrium"))
+      .map((r) => [
+        {
+          Raw: "Raw moisture",
+          Flux: "Discharge",
+          Cascade: "Cascade",
+          Balanced: "Extra storage bound",
+        }[r.method],
+        fixed(r.scale, 4),
+        fixed(r.diagnostic, 4),
+        sign(r.diagnostic - r.scale, 4),
+      ]),
+    2,
+  );
+}
+function resolution() {
+  const b = val("gs"),
+    a = val("axis"),
+    date = b === "cedar" ? "1999-11-25" : "1997-01-01";
+  const [filter, key, note] = {
+    soil: [
+      (r) => r.target === 0.5 && r.steps === 8,
+      "soil_m",
+      "Surface 0.5 m · 8 intervals/h · soil length in m",
+    ],
+    time: [
+      (r) => r.target === 0.5 && r.soil_m === 0.5,
+      "steps",
+      "Surface 0.5 m · soil 0.5 m · intervals/h",
+    ],
+    surface: [
+      (r) => r.steps === 8 && r.soil_m === 2,
+      "target",
+      "Soil 2 m · 8 intervals/h · surface target in m",
+    ],
+  }[a];
+  const rows = D.clock
+    .filter((r) => r.basin === b && filter(r))
+    .map((r) => ({
+      ...r,
+      storm: D.storm.find((s) => s.date === date && s.run === r.run),
+    }))
+    .sort((a, b) => a[key] - b[key]);
+  $("held").textContent = note;
+  const i = rows.findIndex(
+    (r) => r[key] === { soil: 1, time: 8, surface: 0.5 }[a],
+  );
+  chart(
+    "refine",
+    values(rows, key),
+    [["Integrated D5", rows.map((r) => r.storm.surface)]],
+    i,
+  );
+  chart(
+    "cost",
+    values(rows, key),
+    [["CPU seconds", values(rows, "cpu_s")]],
+    i,
+    true,
+  );
+  table(
+    "resolution",
+    [
+      "Soil m",
+      "Surface m",
+      "Steps/h",
+      "Opening mm",
+      "Surface mm",
+      "Peak mm/h",
+      "Annual ET mm",
+      "CPU s",
+    ],
+    rows.map((r) => [
+      r.soil_m,
+      r.target,
+      r.steps,
+      fixed(r.storm.opening),
+      fixed(r.storm.surface, 4),
+      fixed(r.storm.surface_peak, 3),
+      fixed(r.et, 3),
+      fixed(r.cpu_s, 0),
+    ]),
+    i,
+  );
+  table(
+    "uncertainty",
+    [
+      "Annual difference · mm",
+      "Mean",
+      "Mean absolute",
+      "P95 absolute",
+      "Max absolute",
+    ],
+    D.errors
+      .filter((r) => r.basin === b && r.quantity !== "relative_pct")
+      .map((r) => [
+        r.quantity,
+        sign(r.signed_mean, 3),
+        fixed(r.mean_abs, 3),
+        fixed(r.p95_abs, 3),
+        fixed(r.maximum, 3),
+      ]),
+  );
+}
+const labels = {
+  surface: "Surface export",
+  lateral: "Lateral export",
+  base: "Groundwater",
+  delivery: "Total delivery",
+  basal: "Basal leakage",
+  et: "Total ET",
+  jas_et: "Summer ET",
+  sept_stock: "September stock",
+};
+function field() {
+  const b = val("fs"),
+    m = val("fm"),
+    k = val("ff"),
+    rows = ["legacy", "candidate"].map((a) =>
+      D.years.filter((r) => r.basin === b && r.mode === m && r.arm === a),
+    );
+  chart("fieldplot", values(rows[0], "year"), [
+    ["Inherited · mm", values(rows[0], k)],
+    ["D4 · mm", values(rows[1], k)],
+  ]);
+  const pairs = keys(labels);
+  table(
+    "annual",
+    ["Sample means · mm", "Inherited", "D4", "Difference"],
+    pairs.map(([f, label]) => {
+      const [x, y] = rows.map((r) => avg(values(r, f)));
+      return [label, fixed(x, 3), fixed(y, 3), sign(y - x, 3)];
+    }),
+    pairs.findIndex((r) => r[0] === k),
+  );
+  $("modelNote").textContent =
+    "Area-weighted calendar years. Summer spans July to September. Stocks are snapshots. " +
+    (m === "D"
+      ? "Distributed hydrology · synchronized soil steps."
+      : "Standard hydrology · sequential cascade with single-precision exchanges.");
+}
+const trials = {
+  halfequal: "Equality · ½ m · 8/h",
+  equal: "Equality · 1 m · 8/h",
+  flux: "Discharge · 1 m · 8/h",
+  clock: "Discharge · 1 m · 16/h",
+  half: "Discharge · ½ m · 8/h",
+  halfclock: "Discharge · ½ m · 16/h",
+  strip: "¼ m surface · 1 m soil · 16/h",
+  halfstrip: "¼ m surface · ½ m soil · 16/h",
+  quarter: "¼ m surface · ¼ m soil · 16/h",
+  redundant: "Collinear knots",
+  repeat: "Repeat",
+};
+const locationKey = (r) => r.basin + " " + r.hill;
+function tests() {
+  const which = val("testHill"),
+    k = val("testField"),
+    rows = D.faceMeans.filter((r) => locationKey(r) === which),
+    q = D.faceAnnual.filter((r) => locationKey(r) === which);
+  const order = ["equal", "flux", "half", "halfequal"];
+  let lines = order.map((a) => q.filter((r) => r.trial === a));
+  chart(
+    "testSeries",
+    values(lines[0], "year"),
+    lines.map((l, i) => [
+      [
+        "Equality · 1 m",
+        "Discharge · 1 m",
+        "Discharge · ½ m",
+        "Equality · ½ m",
+      ][i],
+      values(l, k),
+    ]),
+    0,
+  );
+  table(
+    "testMeans",
+    [
+      "Mean annual · mm",
+      "Surface",
+      "Lateral",
+      "Groundwater",
+      "Delivery",
+      "ET",
+      "Peak mm/h",
+    ],
+    rows.map((r) => [
+      trials[r.trial],
+      ...["surface", "lateral", "base", "delivery", "et", "peak"].map((x) =>
+        fixed(r[x], 3),
+      ),
+    ]),
+    1,
+  );
+  const diff = D.changes.find(
+    (r) => locationKey(r) === which && r.field === k && r.trial === "equal",
+  );
+  const unit = k === "peak" ? " mm/h" : " mm";
+  $("worst").textContent =
+    "The table averages annual totals and each year’s maximum hourly surface export. " +
+    (diff.first
+      ? "Largest daily difference from the equality trial across the complete history occurred on " +
+        diff.worst +
+        ". Discharge reconstruction gave " +
+        fixed(diff.flux, 4) +
+        unit +
+        " and equality gave " +
+        fixed(diff.other, 4) +
+        unit +
+        "."
+      : "The two 1 m trials have identical daily values for this quantity.");
+  const date = which.startsWith("cedar") ? "1999-11-25" : "1997-01-01";
+  const event = D.faceEvents.filter(
+    (r) => locationKey(r) === which && r.start === date && r.days === 1,
+  );
+  table(
+    "testEvent",
+    [
+      date + " · mm",
+      "Prior soil water",
+      "Surface",
+      "Lateral",
+      "Peak mm/h",
+      "Peak hour",
+    ],
+    event.map((r) => [
+      trials[r.trial],
+      ...["opening", "surface", "lateral", "peak"].map((x) => fixed(r[x], 3)),
+      r.hour || "—",
+    ]),
+    1,
+  );
+  const increments = D.refinement.filter(
+    (r) => locationKey(r) === which && r.field === k,
+  );
+  table(
+    "increments",
+    [
+      $("testField").selectedOptions[0].textContent +
+        (k === "peak" ? "" : " · mm"),
+      "Mean annual Δ",
+      "Mean |daily Δ|",
+      "Largest |Δ| date",
+      "Coarse",
+      "Fine",
+      "Signed Δ",
+    ],
+    increments.map((r) => [
+      trials[r.coarse] + " → " + (r.fine === "quarter" ? "¼ m" : "½ m"),
+      sign(r.annual_delta, 4),
+      fixed(r.daily_abs, 5),
+      r.worst || "—",
+      fixed(r.value_coarse, 4),
+      fixed(r.value_fine, 4),
+      sign(r.gap, 4),
+    ]),
+    1,
+  );
+  const d = D.faceMeans.filter((r) => r.hill === 61);
+  $("limits").textContent =
+    "Blackwood 61 is a separate start-up check. In 1980 the continuous correction changed annual surface export by " +
+    sign(d[1].surface - d[0].surface) +
+    " mm and lateral export by " +
+    sign(d[1].lateral - d[0].lateral) +
+    " mm. Its long runs stopped at the sediment check. This hill is excluded from the multidecade comparison.";
+}
+const measures = {
+  down: "Downward percolation",
+  up: "Upward redistribution",
+  net: "Net downward",
+  lateral: "Actual lateral withdrawal",
+  received: "Lateral received",
+  request: "Requested lateral",
+  basal: "Basal leakage",
+  returned: "Surface return",
+  opening: "Opening liquid",
+  closing: "Closing liquid",
+  root: "Root extraction",
+  soil_evap: "Soil evaporation",
+  intake: "Intake",
+};
+function layers() {
+  const source = val("study") === "source",
+    sp = source ? D.selected : D.faceSpace,
+    hr = source ? D.timeline : D.faceTime;
+  const names = source ? ["Inherited", "D5"] : ["Equality", "Discharge"],
+    arms = source ? ["legacy", "candidate"] : ["equal", "flux"];
+  const group = (r) => (source ? r.arm : r.grid);
+  const locs = uniq(sp.map(locationKey));
+  const prior = val("hill");
+  options(
+    "hill",
+    locs.map((t) => [t, t[0].toUpperCase() + t.slice(1)]),
+  );
+  if (!prior) $("hill").value = "blackwood 581";
+  const hill = val("hill"),
+    subset = sp.filter((r) => locationKey(r) === hill);
+  const days = uniq(values(subset, "date")).sort(),
+    priorDate = val("day");
+  options(
+    "day",
+    days.map((t) => [t, t]),
+  );
+  if (!days.includes(priorDate)) $("day").value = days.at(-1);
+  const day = val("day"),
+    all = subset.filter((r) => r.date === day),
+    profile = hr.filter((r) => locationKey(r) === hill && r.date === day);
+  const depth = (r) => r.top + "–" + r.bottom;
+  const before = val("layer"),
+    depths = uniq(profile.map(depth));
+  options(
+    "layer",
+    depths.map((t) => [t, t]),
+  );
+  if (!before && depths.includes("200–400")) $("layer").value = "200–400";
+  const layer = val("layer"),
+    selected = all.filter((r) => depth(r) === layer),
+    pos = uniq(values(selected, "cell")).sort((a, b) => a - b);
+  options(
+    "position",
+    pos.map((i) => [i, "Column " + i]),
+  );
+  const rows = arms.map((a) =>
+    profile.filter((r) => group(r) === a && depth(r) === layer),
+  );
+  const byCell = arms.map((a) =>
+    selected.filter((r) => group(r) === a).sort((r, s) => r.cell - s.cell),
+  );
+  const k = val("quantity"),
+    read = (r) => (k === "net" ? r.down - r.up : r[k]);
+  const col = +val("position");
+  D.hourlyView = profile;
+  D.spatialView = all;
+  const headings = [
+    "Hill basis · mm",
+    "Opening",
+    "Down",
+    "Up",
+    "Net ↓",
+    "Lateral out",
+    "Lateral in",
+    "Toe",
+    "Basal",
+    "Closing",
+  ];
+  table(
+    "budgets",
+    headings,
+    rows.map((series, i) => {
+      let total = (k) => sum(values(series, k));
+      return [
+        names[i],
+        ...[
+          series[0].opening,
+          total("down"),
+          total("up"),
+          total("down") - total("up"),
+          total("lateral"),
+          total("received"),
+          total("toe"),
+          total("basal"),
+          series.at(-1).closing,
+        ].map((v) => fixed(v, 3)),
+      ];
+    }),
+  );
+  $("hourTitle").textContent = measures[k] + " · mm by hour";
+  $("localTitle").textContent = measures[k] + " · mm by column";
+  chart(
+    "hours",
+    values(rows[0], "hour"),
+    rows.map((r, i) => [names[i], r.map(read)]),
+    0,
+    true,
+  );
+  chart(
+    "local",
+    pos,
+    byCell.map((r, i) => [names[i], r.map(read)]),
+    pos.indexOf(col),
+    true,
+  );
+  table(
+    "localBudget",
+    [
+      "Local mm",
+      "Intake",
+      "Received",
+      "Requested",
+      "Withdrawn",
+      "Down",
+      "Up",
+      "Return",
+      "Roots",
+      "Soil evap.",
+      "95% hours",
+    ],
+    byCell.map((series, i) => {
+      const r = series.find((v) => v.cell === col);
+      return [
+        names[i],
+        ...[
+          "intake",
+          "received",
+          "request",
+          "lateral",
+          "down",
+          "up",
+          "returned",
+          "root",
+          "soil_evap",
+        ].map((k) => fixed(r[k], 3)),
+        source && i === 0 ? r.switches : "—",
+      ];
+    }),
+  );
+  const checks = (source ? D.closure : D.faceClosure).filter(
+    (r) => locationKey(r) === hill,
+  );
+  $("layerAudit").textContent =
+    "Largest absolute layer residual, all traced dates · " +
+    checks
+      .map(
+        (r) =>
+          names[arms.indexOf(group(r))] +
+          " " +
+          r.worst_m.toExponential(2) +
+          " m",
+      )
+      .join(" · ") +
+    ". Column numbers run from crest to toe. Depth coverage " +
+    pos.length +
+    " of " +
+    checks[0].columns +
+    " columns.";
+}
+function init() {
+  const first = !val("ff");
+  options("ff", keys(labels));
+  if (first) $("ff").value = "lateral";
+  options(
+    "testField",
+    keys({ ...labels, peak: "Annual maximum · mm/h" }).filter(
+      ([k]) => !["jas_et", "sept_stock"].includes(k),
+    ),
+  );
+  options(
+    "testHill",
+    uniq(D.faceMeans.filter((r) => r.hill !== 61).map(locationKey)).map((t) => [
+      t,
+      t[0].toUpperCase() + t.slice(1),
+    ]),
+  );
+  if (first) $("testHill").value = "blackwood 101";
+  options("quantity", keys(measures));
+  const sample = D.records.filter((r) => r.mode === "D");
+  table(
+    "audit",
+    ["Original OFEs · ledger", "Max daily |m³|", "Max drift |m³|"],
+    ["hill", "surface", "soil", "link", "lateral"].map((k) => [
+      k,
+      ...["_worst", "_drift"].map((s) =>
+        Math.max(...values(sample, k + s).map(Math.abs)).toExponential(3),
+      ),
+    ]),
+  );
+  chart(
+    "thawPeak",
+    values(
+      D.melt.filter((r) => r.arm === "parent"),
+      "date",
+    ).map((d) => d.slice(-2)),
+    ["parent", "trial"].map((a, i) => [
+      i ? "Upper heat" : "Earlier thaw",
+      values(
+        D.melt.filter((r) => r.arm === a),
+        "peak",
+      ),
+    ]),
+    2,
+    true,
+  );
+  chart(
+    "thawDay",
+    values(
+      D.melt.filter((r) => r.arm === "parent"),
+      "date",
+    ).map((d) => d.slice(-2)),
+    ["parent", "trial"].map((a, i) => [
+      i ? "Upper heat" : "Earlier thaw",
+      values(
+        D.melt.filter((r) => r.arm === a),
+        "surface",
+      ),
+    ]),
+    2,
+    true,
+  );
+  html(
+    "papers",
+    D.references
+      .map(
+        (r) =>
+          '<li><a href="' +
+          (r.doi ? "https://doi.org/" + r.doi : r.source_pdf) +
+          '">' +
+          r.filename.replace(".pdf", "").replaceAll("-", " ") +
+          "</a></li>",
+      )
+      .join(""),
+  );
+  [
+    boundary,
+    et,
+    soil,
+    threshold,
+    ledger,
+    equilibrium,
+    resolution,
+    field,
+    tests,
+    layers,
+  ].forEach((f) => f());
+}
+for (const [handler, ids] of [
+  [boundary, "site count law hydro"],
+  [et, "es ef"],
+  [soil, "depth soilSite"],
+  [threshold, "sat wet"],
+  [ledger, "opening supply grade steps"],
+  [equilibrium, "equilibrium"],
+  [resolution, "gs axis"],
+  [field, "fs fm ff"],
+  [tests, "testHill testField"],
+  [layers, "study hill day layer quantity position"],
+]) {
+  for (const id of ids.split(" ")) $(id).addEventListener("input", handler);
+}
+document.querySelectorAll("[data-save]").forEach(
+  (btn) =>
+    (btn.onclick = () => {
+      const table = btn.dataset.save,
+        rows = D[table],
+        columns = Object.keys(rows[0]),
+        csv = (r) =>
+          r
+            .map((x) => '"' + String(x ?? "").replaceAll('"', '""') + '"')
+            .join(",");
+      const text = [
+        csv(columns),
+        ...rows.map((r) => csv(columns.map((k) => r[k]))),
+      ].join("\r\n");
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+      link.download = table + ".csv";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }),
+);
+let resize;
+window.addEventListener("resize", () => {
+  clearTimeout(resize);
+  resize = setTimeout(init, 150);
+});
+function mark() {
+  let a = [...document.querySelectorAll("article")]
+    .filter((el) => el.getBoundingClientRect().top < 120)
+    .at(-1);
+  document
+    .querySelectorAll(".rail a")
+    .forEach((link) =>
+      link.classList.toggle("current", link.hash === "#" + (a?.id || "mofe")),
+    );
+}
+window.addEventListener("scroll", mark, { passive: true });
+init();
+mark();

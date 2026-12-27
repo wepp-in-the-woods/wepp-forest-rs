@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="27 Dec 2026 · Forest-RS experimental D6 · Rust 69ba651b through 0a429a26 · 75 field hillslopes and two controlled planes · 1980–2025">
+<title>Where the hillslope sends its water · Forest-RS</title>
+<style>
+__THEME__
+html{scroll-padding-top:84px}
+body{--old:#aa4808;--new:#00745d;--cold:#3e54a9;--quiet:#e7eff1;--snow:#edf6ff}
+main,.wrap{max-width:1170px;margin:auto;padding:0 24px}
+.hero{background:var(--mast);color:white;padding:20px 0 28px}.hero a{color:#b8eee0}
+.over{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.12em}
+.hero .over{color:#a9ded1}.hero h1{font-size:clamp(27px,4vw,44px);letter-spacing:-.04em;margin:16px 0 8px}
+.hero p{color:#def0f2;font-size:16px;max-width:790px;margin:5px 0 15px}
+.hero .wrap>div:first-child, .line{display:flex;gap:10px 18px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.hero small{color:#b5cdd3}
+.rail{background:white;position:sticky;top:0;z-index:5;border-bottom:1px solid var(--rule)}
+.rail .wrap{display:flex;overflow:auto;gap:20px;scrollbar-width:thin}
+.rail a{display:block;white-space:nowrap;padding:14px 0 11px;font-size:13px;font-weight:650;text-decoration:none;color:var(--muted);border-bottom:3px solid transparent}
+.rail a.current,.rail a:hover{border-color:var(--new);color:var(--pine)}
+main{padding-bottom:60px}article{margin:34px 0 0}article+article{padding-top:12px;border-top:1px solid #c8d7d9}
+h2{font-size:clamp(21px,2.4vw,29px);letter-spacing:-.028em;margin:6px 0 12px}h3{font-size:16px;margin:0 0 10px}p{line-height:1.58;margin:8px 0 14px}
+article>.over{color:var(--pine)}article>p{max-width:900px;font-size:15px}
+.box{background:white;border:1px solid var(--rule);padding:18px;border-radius:9px;margin:13px 0;min-width:0}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cols>.box{margin:0}.bar{display:flex;flex-wrap:wrap;align-items:end;gap:10px 16px;margin:0 0 14px}
+label{font-size:12px;color:var(--muted);font-weight:650;display:grid;gap:4px}
+input[type=range]{accent-color:var(--new);width:175px;max-width:100%}
+select,button{font-size:13px}button.export{margin-left:auto}
+.cardrow{display:grid;gap:1px;background:var(--rule);grid-template-columns:repeat(auto-fit,minmax(146px,1fr));border:1px solid var(--rule);border-radius:7px;overflow:hidden;margin:12px 0}
+.cardrow>div{background:#f5f9f9;padding:12px}.cardrow b{display:block;font-size:23px;letter-spacing:-.025em}
+.cardrow span,small,.hint{color:var(--muted);font-size:12px}
+.note{margin-top:12px;padding:12px 15px;background:#e4f3ef;border-left:4px solid var(--new);border-radius:3px}
+.warn{background:#fff3e4;border-color:var(--old)}
+.legend{display:flex;gap:10px 18px;flex-wrap:wrap;font-size:12px;margin:6px 0 4px;font-weight:650}
+.leg{display:inline-flex;align-items:center;gap:6px}.leg i{display:inline-block;width:22px;border-top:3px solid var(--c)}
+.graph{min-width:0;position:relative}svg{display:block;width:100%;overflow:visible}
+.graph svg{touch-action:pan-y}.graph svg[tabindex]{cursor:crosshair}
+svg text{font:12px system-ui;fill:var(--muted)}.readout{font-size:12px;color:var(--ink);min-height:19px;background:#f2f6f7;padding:5px 9px;border-radius:4px}
+.scroll{overflow:auto;max-width:100%}table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}
+td,th{text-align:right;border-bottom:1px solid #e1e9eb;padding:7px 9px}
+th{font-size:12px;background:#eff4f5;color:var(--muted)}th:first-child,td:first-child{text-align:left}
+tr.sel td{background:#e6f6ef;font-weight:650}td button{padding:2px 8px;font-size:12px}
+details{margin:12px 0 0}summary{cursor:pointer;color:var(--pine);font-weight:650}
+.eq{display:block;padding:12px;background:#f2f6f7;font-size:15px;font-family:Georgia,serif;line-height:1.85;margin:10px 0}
+ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(--old)}.new{color:var(--new)}.sources{columns:2}
+#profile svg{max-height:200px}.space{margin-top:14px}.strip{text-transform:uppercase;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.06em}
+@media(max-width:760px){.cols{grid-template-columns:1fr}main,.wrap{padding:0 13px}.box{padding:12px}.rail .wrap{gap:13px}.bar{gap:9px}.cardrow{grid-template-columns:1fr 1fr}.cardrow b{font-size:19px}.cardrow>div{padding:9px}.sources{columns:1}label{max-width:100%}button.export{margin:0}article{margin:23px 0}main{padding-bottom:40px}}
+@media print{.rail,.export{display:none}.box{break-inside:avoid}.hero{color:#111;background:#fff}.hero p,.hero small,.hero .over{color:#333}}
+</style></head>
+<body>
+<div class="hero"><div class="wrap"><div><span class="over">WEPP Forest · Hillslope hydrology</span><a href="../package.md">Work package ↗</a></div>
+<h1>Where the hillslope sends its water</h1>
+<p>Draw more boundaries across the same forest. The model can send more water downslope, leave less for roots and deliver nearly the same flood peak by a different route.</p>
+<small>27 December 2026 UTC · Cedar Creek and Blackwood Creek · Research builds through 0a429a26 with D6 scratch changes · Full histories from 1980</small></div></div>
+<nav class="rail" aria-label="Investigation"><div class="wrap">
+<a href="#mofe">01 Boundaries</a><a href="#et">02 ET</a><a href="#soil">03 Soil</a><a href="#switch">04 The 95% rule</a><a href="#physics">05 Drainage</a><a href="#grid">06 Resolution</a><a href="#thaw">07 Thaw</a><a href="#field">08 D6 field tests</a><a href="#layers">09 Layers</a><a href="#sources">Evidence</a>
+</div></nav>
+<main>
+<article id="mofe"><div class="over">01 · Multiple overland flow elements</div>
+<h2>Why does the same forest use less water when we draw more boundaries?</h2>
+<p>Start with an 80 m slope at 20% grade and 160 m width. Repeat the same soil and vegetation, hold weather constant and divide the slope into overland flow elements (OFEs). In the original layout each OFE owns a soil column. The second layout keeps forty physical columns under any management map.</p>
+<div class="box">
+<div class="bar"><label>Weather and soil<select id="site"><option value="blackwood">Blackwood</option><option value="cedar">Cedar</option></select></label>
+<label>Management OFEs<select id="count"><option>1</option><option>2</option><option>4</option><option selected>10</option><option>20</option><option>40</option></select></label>
+<label>Drainage experiment<select id="law"><option value="room">Room · shared water</option><option value="control">Control · support below</option><option value="open">Open · local supply</option></select></label>
+<label>Hydrology<select id="hydro"><option value="D">Distributed</option><option value="S">Standard</option></select></label><button class="export" data-save="spacing">Export OFE series</button></div>
+<div id="profile"></div><div id="mstats" class="cardrow"></div>
+<div class="cols"><div><h3>Annual ET · mm/year</h3><div id="etplot" class="graph"></div></div><div><h3>Annual lateral export · mm/year</h3><div id="sideplot" class="graph"></div></div></div>
+<p class="hint">Horizontal axis shows OFE count at the six tested layouts. Point at a chart or focus it and use ← and →. The fixed-grid line uses the same 2 m soil cells at every grouping. All quantities are simulated.</p>
+<div class="note">When OFEs also set soil spacing, 54 of 60 mean annual ET differences exceeded 0.1%. On the fixed physical grid all 60 equal and 12 unequal regroupings passed. The 0.1% requirement applies to equivalent management maps. Changing physical resolution can change which roots have water.</div>
+<details><summary>How this question arose</summary><p>Kebebew et al. (2026) found that simulated runoff share at Phelps Creek rose from 29% to 43% as OFEs increased from one to ten, while lateral share fell from 47% to 39%. Finer terrain can resolve convergence there. The first Cedar plane held grade constant and produced the opposite lateral response. With upper-layer receipt, annual lateral export increased 112.93 mm and ET fell 36.11 mm. Preserving depth increased the lateral change to 149.71 mm.</p><div id="original"></div><p class="hint">The original transfer test predates the later source hydraulic and Kcb settings. The controls above apply to the later spacing study only. Both use experimental branches of Rust 69ba651b.</p></details>
+</div></article>
+<article id="et"><div class="over">02 · Plant demand and seasonal storage</div><h2>A wet toe cannot supply the dry crest</h2>
+<p>Transpiration demand falls when the local root zone dries. Once roots at the toe meet demand, more water there cannot offset unmet demand at the top. Root withdrawal accounts for nearly all the annual ET difference in these two trials.</p>
+<div class="box"><div class="bar"><label>Distributed Room experiment<select id="es"><option value="cedar">Cedar</option><option value="blackwood">Blackwood</option></select></label><label>Monthly flux<select id="ef"><option value="et">Total ET</option><option value="uptake">Root uptake</option><option value="lateral">Lateral export</option><option value="delivery">Delivery</option></select></label><button class="export" data-save="season">Export months</button></div>
+<div id="estats" class="cardrow"></div>
+<div class="cols"><div><h3>Seasonal water use and flow · mm/month</h3><div class="graph" id="season"></div></div><div><h3>July–September uptake · mm by position</h3><div class="graph" id="gradient"></div></div></div><p id="etnote"></p>
+<p class="hint">One column spans 80 m. Forty columns are 2 m each. Wetness and uptake vary across four 20 m bands. Root withdrawal is a soil debit. Total ET sums plant ET including intercepted water, residue evaporation and soil evaporation (Ep + Er + Es). Adding uptake to ET would count water twice.</p>
+<details><summary>Root depth, leaf area and the separate Kcb experiment</summary>
+<p>Both planes use a 2 m maximum root depth limited by actual soil depth, with summer leaf area index 11.875. On Cedar hill 1 the 600–1,400 mm interval lost 469 mm in summer 1994 under the earlier management. Root access matters, but the layer below 1,400 mm remained nearly full.</p>
+<div id="kcb"></div>
+<p>The basal crop coefficient Kcb changes demand. Lowering Cedar from 1.10 to 0.80 left 52.5 mm more deep water before the October storm in the 44-hill sample, yet two-day delivery increased just 3.88 mm. Subsequent drainage trials fix Cedar at 0.80 and Blackwood at 0.95. Blackwood precipitation already includes S12 ×1.20.</p></details></div></article>
+<article id="soil"><div class="over">03 · From survey to computational cells</div><h2>How much soil did we give the model?</h2>
+<p>Two fixes for losing the last horizon operated together. WEPPpy V7778 raised the last cumulative bottom to at least 210 mm and rounded up to a 200 mm multiple. Forest INPUT added another 200 mm, subject to the 1,800 mm cap. Both extended the last material. The separate internal break at 200 mm keeps a surface treatment from leaking into deeper conductivity.</p>
+<div class="box"><div class="bar"><label>Retained bottom · mm<input type="range" id="depth" min="100" max="1800" step="10" value="910"></label><label>Field sample<select id="soilSite"><option value="cedar">Cedar</option><option value="blackwood">Blackwood</option></select></label><button class="export" data-save="storage">Export soil budgets</button></div>
+<div class="cols"><div><h3>One profile · depth in mm</h3><div id="depths"></div><div id="depthNote" class="note"></div></div><div><h3>Sample means · mm of water</h3><div id="capacity"></div><p class="hint">The slider is a geometry example. Sampled capacity comes from archived runs over actual profiles. Each row changes one assumption from the previous row.</p></div></div>
+<p><b>Rock mass and pore volume use different denominators.</b> The producer expanded survey retention by dividing by the rock-free mass fraction, with a 50% rock cap. Forest then applied a fine-earth volume fraction to retention, while the upper pore limit lacked that volume factor.</p>
+<div class="cardrow"><div><span>Cedar Zygore · survey FC</span><b>25.90%</b>whole soil</div><div><span>V7778 field capacity</span><b>38.41%</b>32.575% rock by mass</div><div><span>Forest top cell</span><b>33.00%</b>density 0.90 g/cm³</div></div>
+<p>The two corrections do not cancel. Treating all fragments as impermeable also costs Cedar roughly 100 mm/year of ET. Field evidence for fragment storage is missing. D6 retains the existing retention and pore assumptions while using the surveyed bottom with a partial cell.</p>
+<small>WEPPpy ef5fa09bc · Forest b96bfced · <a href="../../20261226_hourly_snowpack/storage/horizons.md">April 2022 design history</a> · <a href="../../20261226_hourly_snowpack/storage/resolver.md">YAML and specialization</a></small></div></article>
+<article id="switch"><div class="over">04 · Hourly vertical percolation</div><h2>A wetter receiver can force full donor conductivity</h2>
+<p>Forest processes the lower cell first. If either the donor or its already processed receiver reaches 95% of its water limit, the upper cell uses its full conductivity. Compare the effective rate with the water actually transferred. Available water and the basal boundary still matter.</p>
+<div class="box"><div class="bar"><label>Donor saturation · %<input type="range" id="sat" min="0" max="100" step="0.1" value="39.5"></label><label>Receiver saturation<select id="wet"><option value="94.999">Just below 95%</option><option value="95">At 95%</option><option value="95.001">Just above 95%</option></select></label><button class="export" data-save="switches">Export clock sweep</button></div>
+<div id="kstats" class="cardrow"></div>
+<div class="cols"><div><h3>Effective conductivity · mm/h</h3><div id="kplot" class="graph"></div><p class="hint">Illustrative contact K = 32.4 mm/h, exponent 5.697. The power curve keeps the 0.002 floor. The analytical D5 law appears in the next section.</p></div><div><h3>Cedar lateral export · mm in 48 hours</h3><div id="jump" class="graph"></div><p class="hint">October 26–27, 1994 · prescribed hourly intake and identical opening stocks · horizontal axis shows updates per hour.</p></div></div>
+<div class="note warn">Halving the clock interval from 60 to 30 seconds dropped lateral export by 0.428 mm with both switches. With neither it rose 0.002 mm. A separate two-layer probe jumped from 0.162 to 2.310 mm of transfer when only the receiver crossed 95%.</div>
+<p>The original hourly lateral calculation has a separate support test. It pools demand from supported wet layers, withdraws from the top down and sends incoming water through the receiving plow layer. The layer generating demand can differ from the layer paying it.</p>
+<p class="hint">On six field hills, moving both cutoffs one representable value in either direction preserved all checked outputs. Removing both changed annual delivery by at most 0.445 mm in distributed runs. That is sensitivity to a different law. The clock sweep measures numerical sensitivity.</p></div></article>
+<article id="physics"><div class="over">05 · Competing drainage</div>
+<h2>One supply can feed two outlets</h2>
+<p>McGuire et al. (2024) distinguish several ways hillslopes produce interflow. Jackson et al. (2014) describe how a restrictive horizon can leak downward while water moves laterally above it. Brooks et al. (2004) measured conductivity changes with depth. These mechanisms make the donor and the contact beneath it worth examining separately.</p>
+<div class="cols">
+<div class="box"><h3>What we ruled out at Cedar</h3><p>Sending lateral water to its original depth, changing withdrawal weights and delaying transfer each left most of the October 1994 shortfall. There was little donor discharge to redistribute.</p>
+<p>In a synthetic column a restrictive contact did produce temporary saturation above a leaking layer. None of the 75 sampled Cedar OFEs had a downward step in source conductivity beneath the treatment zone. The October plane failed the perched-water test. We kept preferential storage, extra pathways and new calibration parameters out of the trial.</p>
+<small><a href="../../20261226_hourly_snowpack/donor/README.md">Donor experiments</a> · <a href="../d3/README.md">Restrictive column</a></small></div>
+<div class="box"><h3>What the materials supply</h3>
+<p>Stacked layers resist vertical drainage in series. For lateral flow each depth contributes in parallel. A is the supplied horizontal to vertical conductivity ratio.</p>
+<span class="eq">Kᵥ = Σdᵢ / Σ(dᵢ / Kᵢ)<br>Kₕ = Σ(dᵢ Aᵢ Kᵢ) / Σdᵢ</span>
+<p>Cedar 1 combines 130 mm at A = 10 with 70 mm at A = 1. Its vertical conductivity is 32.4 mm/h and its horizontal conductivity is 221.94 mm/h. The frost reduction scales the horizontal value. The basal contact retains its own leakage limit.</p></div></div>
+<div class="box"><h3>Follow a donor through one interval</h3>
+<div class="bar"><label>Signed opening · mm<input id="opening" type="range" min="-2" max="10" step=".1" value="4"></label><label>Supply · mm/h<input id="supply" type="range" min="0" max="20" step="1" value="8"></label><label>Grade · %<input id="grade" type="range" min="0" max="100" step="1" value="20"></label><label>Intervals/h<select id="steps"><option>1</option><option selected>8</option><option>16</option><option>32</option></select></label></div>
+<div id="lawNote"></div><div id="ledger" class="cardrow"></div><div id="lossPlot" class="graph"></div>
+<p>Start with liquid above ice-adjusted field capacity. A negative opening first pays its deficit. Once mobile, water drains through both outlets. One integration prevents spending the same water twice.</p>
+<span class="eq">dW/dt = I − (kᵥ + kₕ) W<br>W(t) = W(0) e<sup>−Kt</sup> + I (1 − e<sup>−Kt</sup>)/K &nbsp; · &nbsp; K = kᵥ + kₕ</span>
+<p class="hint">Illustrative uncapped D4 solution with 30 mm drainable span, 200 mm depth, 1 m length and the conductivities above. The lateral rate uses sin(arctan(grade)). The full solver integrates through conductivity caps, checks receiving space including simultaneous drainage and handles sealed contacts. Incoming water is credited by volume to overlapping depths, with unmatched depth going to the receiving bottom. Excess returns to the surface after redistribution.</p>
+</div>
+<div class="box"><h3>What changes when the grade varies?</h3>
+<p>The analytical cascade integrates each local balance exactly for constant supply but spreads traveling pulses. D5 estimates a face correction using three simultaneous openings, then solves the center again. Only the accepted pair of fluxes moves water. Equal coefficients were required on all three cells in the first version.</p>
+<div class="bar"><label>Middle cell experiment<select id="equilibrium"><option value="side_thread">Constant lateral discharge</option><option value="vary_area">Different areas</option><option value="leakage">Vertical leakage</option><option value="steady_recharge">Local recharge</option></select></label><button class="export" data-save="wave">Export benchmarks</button></div>
+<div id="steady"></div>
+<p>With 4, 2 and 1 mm mobile at 1, 2 and 4/h, discharge is uniform. Dropping the equality check by itself creates a false gradient. The new method compares discharge in volume units using each opening’s area and hydraulic law. It projects the differences to equivalent central storage and weights by travel time. The slope remains continuous in the hydraulic calculation.</p>
+<p>When kₕ Δt exceeds ½, we progressively reduce the permitted correction. It reaches zero at one. A missing neighbor, a sealed neighbor or an incompatible depth layout also uses the cascade. A local maximum can give zero correction on an otherwise eligible face.</p>
+<div class="cardrow"><div><span>First hour · equality</span><b>11.3%</b>8,053 positions</div><div><span>Discharge trial</span><b>98.4%</b>70,349 eligible</div><div><span>High-rate fallback</span><b>8</b>interior positions</div><div><span>Actually changed</span><b>85.2%</b>eligible intervals</div></div>
+<p>A further bound preserved the cascade’s discrete steady leakage but increased outlet error against the continuous leakage solution from 0.00568 to 0.03438 mm·m/h per unit width. We left it out. Nonlinear moisture-dependent conductivity would require new bounds on flux derivatives.</p>
+<small><a href="../d6_face/README.md">Variable-coefficient tests</a> · <a href="../d5_integrated/derivation.md">Integrated face equations</a></small></div></article>
+<article id="grid"><div class="over">06 · Spatial and temporal resolution</div><h2>Why 1 m and eight intervals per hour?</h2>
+<p>Keep one part of the calculation fixed while changing another. These are controlled planes with synchronized D5 and the earlier thaw treatment. The table links the full-history cost to one flood day. Finer spacing can change the water already in the soil when the storm starts.</p>
+<div class="box"><div class="bar"><label>Flood day<select id="gs"><option value="blackwood">Blackwood · 1 Jan 1997</option><option value="cedar">Cedar · 25 Nov 1999</option></select></label><label>Vary one input<select id="axis"><option value="soil">Soil spacing · m</option><option value="time">Soil intervals per hour</option><option value="surface">Surface spacing · m</option></select></label><button class="export" data-save="clock">Export planes</button><button class="export" data-save="storm">Export events</button></div>
+<p class="hint" id="held"></p><div class="cols"><div><h3>Surface export · mm/day</h3><div id="refine" class="graph"></div></div><div><h3>CPU time · seconds per history</h3><div id="cost" class="graph"></div></div></div><div id="resolution"></div>
+<p>With 0.5 m surface strips and eight intervals per hour, 1 m soil roughly halved CPU time relative to 0.5 m. On 0.5 m soil, changing from eight to 60 intervals/h shifted these daily volumes by just 0.0148 and 0.0023 mm respectively. A 450-second soil interval still receives an averaged supply. Surface advances and the hourly reporting clock are separate.</p>
+<div class="note warn">The operator accepted this tradeoff. The original 0.1 mm event screen still failed. Even at fixed 0.25 m surface spacing, the Blackwood change from 0.5 to 0.25 m soil was 0.192 mm. Material uncertainty has no measured distribution here.</div>
+<details><summary>Storage substitution, transport alternatives and annual uncertainty</summary>
+<p>On December 16 the Blackwood 1 m and 0.5 m profiles differed by 0.006 mm in mean liquid. Exchanging water only below 400 mm reproduced the runoff effect of exchanging the complete profile within 0.000005 mm. The spatial pattern controlled deeper receiving space, which propagated to flood infiltration.</p>
+<p>An early higher-order method sharpened pulses but created new extrema during recharge. The integrated method reduced pulse variance from 40.50 to 6.23 h² at 0.5 m and eight intervals/h, with the centroid 0.184 h late. Splitting delivery within an interval failed 18 of 2,520 monotonicity cases. Implicit integration was deferred.</p><div id="uncertainty"></div>
+<p class="hint">Pre-correction 1 m minus 0.5 m · five synthetic profiles per basin · 220 Blackwood and 105 Cedar evaluation years. The coarser grid delivered more groundwater in every year. Cedar had 14 daily runoff response reversals and 14 hourly peak reversals when comparing soil configurations. Nine peak reversals persisted over seven days. These are empirical numerical differences.</p></details></div></article>
+<article id="thaw"><div class="over">07 · A separate winter defect</div><h2>Residual surface ice changed the timing of rain</h2>
+<div class="box"><p>Refrozen ponded water could leave surface ice without an active soil frost front. Positive surface heat then failed to melt it. Remaining ice could activate winter precipitation processing. With 126,000 J/m² available, upper heat alone melts 0.376119 mm. The old branch melted zero. Ordinary two-boundary thaw also used lower heat and melted 0.402985 mm.</p>
+<div class="cols"><div><h3>Cedar · hourly maximum by day · mm/h</h3><div class="graph" id="thawPeak"></div></div><div><h3>Cedar · daily surface export · mm</h3><div class="graph" id="thawDay"></div></div></div>
+<p>The February 24, 1999 peak rose 34.2% on the 1 m grid while daily export changed only 0.015 mm. On March 2, 1997 the difference between clocks fell from 0.481 to 0.0025 mm. The operator accepted upper heat alone where surface ice has no lower frost front. D6 applies it from hour one in both drainage histories.</p><small><a href="../d5_thaw/README.md">84 cell cases and four Cedar histories</a> · Native end-to-end impact remains unverified.</small></div></article>
+<article id="field"><div class="over">08 · Coupled field hills</div>
+<h2>Similar totals can hide a different flow path</h2>
+<p>All 75 hills ran with their original OFEs in both hydrology modes, from 1980 through 2003 at Cedar or 2025 at Blackwood. Below, evaluation starts in 1982 and ends in 2002 or 2025. Delivery sums surface flow, lateral export and groundwater discharge at each toe. The hills represent a sample. No routing to a stream gauge is included.</p>
+<div class="box"><h3>Original geometry · 300 completed histories</h3>
+<div class="bar"><label>Field sample<select id="fs"><option value="cedar">Cedar · 44 hills</option><option value="blackwood">Blackwood · 31 hills</option></select></label><label>Hydrology<select id="fm"><option value="D">Distributed</option><option value="S">Standard</option></select></label><label>Annual quantity<select id="ff"></select></label><button class="export" data-save="years">Export all years</button><button class="export" data-save="annual">Export hill means</button></div>
+<div id="fieldplot" class="graph"></div><div id="annual"></div>
+<p class="hint" id="modelNote"></p>
+<p>These pairs compare the inherited calculation with the competing D4 law on the same prepared soil. Both use upper-only surface thaw where applicable. Distributed uses the earlier D5 equality rule and a 2 m surface target. Standard passes earlier columns’ completed days downstream and uses the analytical cascade. Its agreement in direction checks the common physics only.</p>
+<p class="note">Cedar moved about 14 mm/year out of surface flow and gained nearly 16 mm/year in lateral export. At Blackwood, the lateral gain was accompanied by nearly 14 mm/year less ET. A good total alone cannot establish which pathway is correct.</p></div>
+<div class="box" id="faces"><h3>Changing the correction alone · distributed 1 m experiment</h3>
+<p>Both trials retain D4 and the same slope knots. Compare the exact-equality rule with the new discharge reconstruction, then change spacing or time. For half cells, each original cell is split equally to keep the surface grid fixed. Repeated controls on Cedar insert a collinear slope point or repeat the calculation unchanged.</p>
+<div class="bar"><label>Full history<select id="testHill"></select></label><label>Annual quantity<select id="testField"></select></label><button class="export" data-save="faceMeans">Export comparison</button><button class="export" data-save="faceEvents">Export events</button></div>
+<div class="graph" id="testSeries"></div><div id="testMeans"></div>
+<div id="worst" class="note"></div>
+<h3>Does halving soil spacing change the answer?</h3>
+<div class="bar"><button class="export" data-save="refinement">Export spatial differences</button></div>
+<p class="hint">Each pair keeps the surface strip count fixed. Differences are coarse minus fine over evaluation years. The last three columns describe the day with the largest absolute difference in the selected quantity. An annual peak compares each year’s maxima.</p>
+<div id="increments"></div><p>Across these five hills, the new correction reduces the magnitude of the mean annual delivery and ET differences between the two grids. The mean lateral export difference grows on both Cedar hills. At Cedar 381 the 1 m grid loses 30.80 mm/year of lateral flow relative to half spacing while gaining 29.79 mm/year of groundwater delivery.</p>
+<h3>Flood-day water partition</h3>
+<div id="testEvent"></div>
+<p class="note">On Blackwood 101, January 1, 1997, discharge reconstruction gives 13.07 mm at 1 m versus 14.79 mm at half spacing. The hourly peak is 20.5% lower at 1 m. Doubling the clock rate leaves the daily gap near 1.73 mm. Both short Cedar hills produce no surface export at 1 and 0.5 m. At quarter spacing Cedar 381 exports 0.169 mm on April 3, 1993.</p>
+<p>First-hour refinement on all 75 hills improved agreement with a finer integrated reference on 66 hills when subcells preserved slope detail. Replacing each parent cell with a constant grade reduced that count to 19. The two terrain descriptions have the same fall and different local transport. A first-hour comparison cannot establish flood skill.</p>
+<div class="note warn" id="limits"></div>
+<details><summary>Failure record and verification</summary>
+<p>Two unchanged-driver pilots stopped at the rate bound on Blackwood 41 and 61. Eleven hills exceeded it in the first-hour inventory. The original-geometry standard run on Blackwood 21 required an absolute subnormal allowance at the diagnostic depth conversion. The earlier instrumented 1 m Blackwood 581 pilot used over 9 GB and remains incomplete.</p>
+<p>Both extended Blackwood 61 runs hit a relative sediment check on tiny positive masses, at different times. The control first stopped on January 14, 1980 and the discharge trial on November 13, 1981. The bounded replay adds an absolute floating-point rounding allowance only to that diagnostic. No water check changed. The unchanged hourly reader rejected the discharge run on December 21, 1981. Its two sediment totals differed by about 4 × 10⁻³²² kg. Both two-year daily water ledgers passed. Only separately decoded 1980 trials enter the start-up comparison. Sediment remains unqualified.</p><div id="audit"></div>
+<small><a href="../d6_coupled/README.md">Coupled methods and run inventory</a> · <a href="README.md">Original sample and failure records</a></small></details>
+</div></article>
+<article id="layers"><div class="over">09 · Layer accounting</div><h2>Follow a litre across a soil contact</h2>
+<p>Blackwood 581 on January 1, 1997 shows why a small outlet change can be misleading. At 400 mm depth the inherited calculation sent more than two metres of water down and nearly the same amount back up. The same water can cross a contact many times. Gross transfer measures that activity.</p>
+<div class="box">
+<div class="bar"><label>Comparison<select id="study"><option value="source">Inherited vs D5 · original OFEs</option><option value="revised">Equality vs discharge · 1 m</option></select></label><label>Hill<select id="hill"></select></label><label>Day<select id="day"></select></label><label>Native depth · mm<select id="layer"></select></label><label>Quantity<select id="quantity"></select></label></div>
+<div id="budgets"></div><div class="cols space"><div><h3 id="hourTitle">Within the day</h3><div id="hours" class="graph"></div></div><div><h3 id="localTitle">Along the hill</h3><div id="local" class="graph"></div></div></div>
+<div class="bar space"><label>Inspect column<select id="position"></select></label><button class="export" data-save="hourlyView">Export hourly profile</button><button class="export" data-save="spatialView">Export columns</button></div>
+<div id="localBudget"></div><p id="layerAudit" class="hint"></p>
+<p>Hourly values use the whole hill’s area. The column view uses each column’s own area. Down and up cross the bottom of the selected layer. Positive net means downward. At a basal boundary the separate basal column records leakage. A missing layer has no interpolated value.</p>
+<p>The inherited request allocates pooled demand by transmissivity. D4’s diagnostic sums capped opening rates before within-interval recharge. Actual lateral withdrawal can therefore exceed the D4 diagnostic. Internal withdrawals can be counted again downstream. Only toe export leaves the hill laterally.</p>
+<p class="hint">Stock is liquid above wilting point. End-of-day root extraction is assigned to the last hour. Switch hours count use of either 95% test only in the inherited model. No D5 value is inferred.</p>
+</div></article>
+<article id="sources"><div class="over">10 · Interpretation and reproduction</div>
+<h2>What survives a change in discretization?</h2>
+<p>On the two historical D5 planes, all 28 equivalent management regroupings agreed to roundoff. Refining the actual soil grid from 1 to 0.5 m changed mean annual ET by −0.150 mm at Cedar and −0.241 mm at Blackwood. The original 80 to 2 m experiment also used a different drainage law. Its effect cannot be attributed to a change in the solver alone.</p>
+<p>Keep the physical terrain fixed in the next comparison. Check the annual water partition, event volumes and hourly peaks separately. The remaining questions include unequal depth layouts, frozen receipt, the cost of long slopes and the standard-mode clock. No new calibration or process options were used. D7 and D8 were waived. The experiments cannot establish outlet accuracy, disturbance response or sediment performance.</p>
+<div class="box"><h3>Methods and data</h3>
+<p>Study date 27 December 2026 UTC. Earlier experiments used scratch builds based on Rust 69ba651b. D6 uses inherited drainage from 6a39076a and the synchronized experiment through 22a06dae, extended by the discharge method at 0a429a26. The historical native soil comparison uses Forest b96bfced. All charts use modeled diagnostics. Numeric exports are embedded. Supporting documents require the project tree or the hosted site.</p>
+<p><a href="../package.md">Campaign</a> · <a href="../../20261226_hourly_snowpack/invariance/README.md">MOFE controls</a> · <a href="../../20261226_hourly_snowpack/partial/README.md">Soil depth</a> · <a href="../d5_rule95/README.md">Threshold trials</a> · <a href="../d5_sync/README.md">D5 resolution</a> · <a href="../d5_sensitivity/README.md">Event reversals</a> · <a href="../d5_thaw/README.md">Thaw</a> · <a href="../d6_face/methods.md">Discharge equations</a> · <a href="../d6_coupled/README.md">Coupled checks</a></p>
+<h3>Literature</h3><p><a href="../../20261226_hourly_snowpack/interflow/README.md">Research review and source manifest</a></p><ul class="sources" id="papers"></ul>
+</div></article></main>
+<script id="studyData" type="application/json">__DATA__</script>
+<script>__SCRIPT__</script></body></html>

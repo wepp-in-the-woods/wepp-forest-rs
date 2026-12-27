@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**27 December 2026 UTC · D1–D4 verified · D5 resolution accepted by operator · D6 paused for face review · D7 and D8 waived**
+**27 December 2026 UTC · D1–D4 verified · D5 resolution accepted by operator · D6 coupled comparison under review · D7 and D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -12,7 +12,7 @@ Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a
 
 [D2 vertical interface](d2/README.md) · [D3 anisotropy and competing fluxes](d3/README.md) · [D4 hourly integration](d4/README.md) · [D5 decision and storage exchange](d5/README.md) · [D5 spatial investigation](d5_spatial/README.md) · [Integrated lateral flux](d5_integrated/README.md) · [Synchronized D5 qualification](d5_sync/README.md) · [D5 resolution sensitivity](d5_sensitivity/README.md) · [Surface thaw](d5_thaw/README.md)
 
-[Adoption decision](#current-handoff) · [D6 hillslope checks and report design](d6/README.md)
+[Adoption decision](#current-handoff) · [Interactive lateral-flow report](d6/lateral-flow.html) · [Original hillslopes](d6/README.md) · [Coupled face comparison](d6_coupled/README.md)
 
 Keep experimental code and instrumentation in scratch. Preserve the legacy implementation for matched comparisons. Do not expose process switches, add calibration parameters or change production defaults during this campaign.
 
@@ -99,11 +99,13 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 **Decision · 27 December 2026 UTC.** The operator selected synchronized integrated D4 as exercised in D5, with 1 m target soil spacing and eight intervals per hour. The operator accepts the measured numerical tradeoff relative to uncertainty in subsurface materials and waived D7 and D8 for adoption. The original refinement screens remain exceeded. Retain those differences, peak reversals and directional groundwater effects as limitations. This judgment does not quantify material uncertainty or demonstrate outlet performance.
 
-**D6 update.** The operator accepted [surface-only thaw](d5_thaw/README.md) in both experimental histories from January 1980. The original-geometry panel completed 300 runs. These use the source OFEs. At the 1 m target, 11 Blackwood hills exceeded the D5 rate bound at opening. Keep the earlier coupled runs and report paused for review.
+**D6 update.** The operator accepted [surface-only thaw](d5_thaw/README.md) in both experimental histories from January 1980. The original-geometry panel completed 300 runs. These use the source OFEs. At the 1 m target, 11 Blackwood hills exceeded the D5 rate bound at opening. The original long pilots remain paused.
 
 The [variable-coefficient face investigation](d6_face/README.md) extended the integrated correction to 70,349 of 71,485 field positions. Reconstructing discharge preserved constant flow and improved first-hour storage agreement against two finer calculations when the original slope profile was retained. Clock sensitivity increased slightly and the terrain representation affected the ranking. [Methods and replay](d6_face/methods.md) distinguish these results from coupled histories.
 
-**Next.** Review discharge reconstruction and the continuous rate bound before restarting [D6 and the report](d6/README.md). Check the synchronized calculation at material and frozen boundaries, preserve actual slope knots, and keep the earlier equality results as controls. Standard still needs a paired implementation. Keep production unchanged.
+The [coupled comparison](d6_coupled/README.md) retained the local slope and reconstructed volumetric discharge. Over 40 complete distributed histories on five hills, the mean annual spacing differences in total delivery and ET decreased in magnitude on every hill. Cedar’s lateral and groundwater shifts still compensate. At Blackwood 101, the January 1997 peak was 20.5% lower at 1 m than at half spacing. The [interactive investigation](d6/lateral-flow.html) separates these results from the 300 original-geometry histories and the startup evidence.
+
+**Next.** Retain the variable-grade calculation and local cascade fallback for investigation. Separate antecedent storage from event response on Blackwood 101 and review the two subnormal sediment checks on Blackwood 61 before extending the panel. D6 remains open for paired standard support, broader profiles and regrouping. Keep production unchanged.
 
 ### Evidence behind the decision
 
