@@ -1,0 +1,12 @@
+# Synchronized D5 qualification plan
+
+27 December 2026 UTC · [Campaign](../package.md) · [Numerical screens](../d5/plan.md)
+
+Test the [bounded integrated correction](../d5_integrated/derivation.md) on the two 80 m planes. Keep standard as the paired D5c control. Keep the existing distributed cascade and measure the effect of rescheduling it separately. Preserve the D5 source hydraulics, frost, vegetation, groundwater, hourly atmospheric and surface coupling, layer geometry, depth remap and D4 competing losses. No new process or fitted parameter. Stop for operator review at D5.
+
+1. Synchronize soil openings every interval. Advance surface water upslope to downslope until the hourly soil barrier. Return any excess on the existing clock. Verify the last hour separately because evaporation precedes redistribution. Check the control against uninterrupted D5c histories. Audit link, column and plane closure, real grid counts, geometry, interventions and repeatability.
+2. Keep the conservative bin mean as the coupled candidate. Test what that mean discards with a donor and receiver under simultaneous drainage. Compare subinterval delivery against an independent continuous reference, including activation within the bin. Rerun analytical, depth, front, pulse, ramp and competing loss checks. Compare 8, 16 and 32/h with 120/h and exact moments separately. A zero signed centroid error alone cannot select a clock.
+3. Repeat the original matrix with the extra 32/h clock at 2 m soil, 1 m surface. Include the 60 to 30 second transition and the fine soil series at fixed 0.5 m surface. Test time refinement on fine soil independently. Repeat the 28 management regroupings and deterministic checks. Measure computational cost. Assess whether an adaptive strategy can address the dominant errors.
+4. Cross all three December 31 liquid profiles and January 1 storm grids. Require unchanged preceding histories, conservative mapping by depth, self-replay and agreement of hourly and daily exports. Attribute the changes in both orders. Check Blackwood antecedent storage, flood export and Cedar autumn behavior alongside the annual and summer budgets.
+
+Require contracting storage and export increments. Review changes above 0.1 mm per event component, 0.1 h centroid and 1 mm/year. Use 0.1% only for equivalent physical regroupings including annual, summer, evaluation and full periods with exact zero for zero reference. Keep the original precision bounds. A refined run is a comparison, with no presumption of field accuracy.
