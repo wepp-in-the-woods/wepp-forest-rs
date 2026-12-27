@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · D5 operator review | Review [synchronized qualification](docs/work-packages/20261227_subsurface_hydrology/d5_sync/README.md) and decide how to investigate inherited deep storage and Cedar’s surface and groundwater split. Keep the cascade as fallback. | Require stable travel, event exports and annual components on both planes at a practical grid and clock. |
+| Now · D5 operator review | Review [resolution and response rankings](docs/work-packages/20261227_subsurface_hydrology/d5_sensitivity/README.md) and [thaw of surface ice without a front](docs/work-packages/20261227_subsurface_hydrology/d5_sensitivity/winter.md). | Resolve the winter question and agree on acceptable component, event and peak sensitivity. Keep the standing screens until a formal decision. |
 | Blocked · D6 | Couple one qualified grid to [fixed hillslope controls](docs/work-packages/20261227_subsurface_hydrology/controls.md#development-panel). | Verify both modes, close all volumes and freeze the candidate and regression criteria. |
 | Blocked · D7–D8 | Evaluate [Cedar, Blackwood and independent watersheds](docs/work-packages/20261227_subsurface_hydrology/controls.md#watershed-qualification). | Check gauge support for the [reserved sites](docs/work-packages/20261227_subsurface_hydrology/d1/README.md#d8-reservation) before scoring. |
 

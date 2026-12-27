@@ -1,0 +1,49 @@
+// In the instrumented copy of Frost::hour, just before the selected branch.
+// Exercise the existing freezing routine on private copies of this hour's mesh.
+if self.watch {
+    let f = &self.fine[0];
+    let total: Depth = self.fine.iter().map(|l| l.slsic_m).sum();
+    println!(
+        "HEAT,{day},{temp},{r},{flux},{q},{branch},{},{},{},{},{},{},{total},{},{},{},{}",
+        depth.frdp, depth.thdp, f.slsw_theta, f.slfsd_m, f.slsic_m, f.fgfrst,
+        canopy_height, residue_depth, self.ponded, self.bottom_water
+    );
+    if depth.frdp == 0. && (branch == 1. || branch == 2.) {
+        // FRZNG applies a different resistance to the ponded supply.
+        let snow_r = if snow > 0.001 { snow / snow_k } else { 0. };
+        let residue_r = if residue_depth > 0.001 && residue_k > WB11_ZERO_THRESHOLD {
+            Depth::from(residue_depth) / residue_k
+        } else {
+            0.
+        };
+        let soil_r = f.fine_layer_thickness_m / FROST_RUNTIME_KFTILL_W_M_K;
+        let heat = -temp / (snow_r + residue_r + soil_r) * FROST_RUNTIME_SECONDS_PER_HOUR;
+        let capacity = heat / FROST_RUNTIME_LATENT_HEAT_WATER_J_M3;
+        let cutoff: Depth = 1e-5;
+        for (label, mut pond) in [
+            ("actual", self.ponded),
+            ("under", cutoff.next_down()),
+            ("at", cutoff),
+            ("over", cutoff.next_up()),
+            ("less", capacity.next_down()),
+            ("full", capacity),
+            ("more", capacity.next_up()),
+        ] {
+            let initial = pond;
+            let mut fine = self.fine.clone();
+            let mut exchange = self.exchange.clone();
+            let mut bottom = self.bottom_water;
+            Self::freeze_fine_front_with_resistance_feedback(
+                &mut fine, &mut exchange, &self.layers, branch, temp, q, snow, snow_k,
+                residue_depth.into(), residue_k, &mut bottom, self.controls.ksoilf as Depth,
+                &mut pond,
+            );
+            let after = Self::derived_frost_depths_from_fine_state(&fine);
+            let cell = &fine[0];
+            println!(
+                "PROBE,{day},{label},{initial},{capacity},{pond},{},{},{},{}",
+                cell.slsic_m, cell.slfsd_m, cell.fgfrst, after.frdp
+            );
+        }
+    }
+}
