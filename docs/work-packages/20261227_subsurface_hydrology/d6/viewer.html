@@ -24,7 +24,7 @@ h2{font-size:clamp(21px,2.4vw,29px);letter-spacing:-.028em;margin:6px 0 12px}h3{
 article>.over{color:var(--pine)}article>p{max-width:900px;font-size:15px}
 .box{background:white;border:1px solid var(--rule);padding:18px;border-radius:9px;margin:13px 0;min-width:0}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.cols>.box{margin:0}.bar{display:flex;flex-wrap:wrap;align-items:end;gap:10px 16px;margin:0 0 14px}
+.cols>*{min-width:0}.cols>.box{margin:0}.bar{display:flex;flex-wrap:wrap;align-items:end;gap:10px 16px;margin:0 0 14px}
 label{font-size:12px;color:var(--muted);font-weight:650;display:grid;gap:4px}
 input[type=range]{accent-color:var(--new);width:175px;max-width:100%}
 select,button{font-size:13px}button.export{margin-left:auto}
@@ -55,7 +55,7 @@ ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(
 <p>Draw more boundaries across the same forest. The model can send more water downslope, leave less for roots and deliver nearly the same flood peak by a different route.</p>
 <small>27 December 2026 UTC · Cedar Creek and Blackwood Creek · Research builds through 0a429a26 with D6 scratch changes · Full histories from 1980</small></div></div>
 <nav class="rail" aria-label="Investigation"><div class="wrap">
-<a href="#mofe">01 Boundaries</a><a href="#et">02 ET</a><a href="#soil">03 Soil</a><a href="#switch">04 The 95% rule</a><a href="#physics">05 Drainage</a><a href="#grid">06 Resolution</a><a href="#thaw">07 Thaw</a><a href="#field">08 D6 field tests</a><a href="#layers">09 Layers</a><a href="#sources">Evidence</a>
+<a href="#mofe">01 Boundaries</a><a href="#et">02 ET</a><a href="#soil">03 Soil</a><a href="#switch">04 The 95% rule</a><a href="#physics">05 Drainage</a><a href="#grid">06 Resolution</a><a href="#thaw">07 Thaw</a><a href="#field">08 D6 field tests</a><a href="#layers">09 Layers</a><a href="#diagnostics">10 Diagnostics</a><a href="#sources">Evidence</a>
 </div></nav>
 <main>
 <article id="mofe"><div class="over">01 · Multiple overland flow elements</div>
@@ -178,12 +178,34 @@ ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(
 <p>The inherited request allocates pooled demand by transmissivity. D4’s diagnostic sums capped opening rates before within-interval recharge. Actual lateral withdrawal can therefore exceed the D4 diagnostic. Internal withdrawals can be counted again downstream. Only toe export leaves the hill laterally.</p>
 <p class="hint">Stock is liquid above wilting point. End-of-day root extraction is assigned to the last hour. Switch hours count use of either 95% test only in the inherited model. No D5 value is inferred.</p>
 </div></article>
-<article id="sources"><div class="over">10 · Interpretation and reproduction</div>
+<article id="diagnostics"><div class="over">10 · D6 diagnostic follow-up</div>
+<h2>What caused the Blackwood peak difference?</h2>
+<p>Blackwood 101, January 1–7, 1997. The two histories start in January 1980. Before the first update on January 1, 1997 we exchanged soil liquid by depth, kept the snowpack and other states on their original grids and replayed the storm. Both hillslope calculations use eight intervals per hour and 52 surface strips.</p>
+<div class="box">
+<div class="bar"><label>Opening profile<select id="exchange"><option value="">Original profiles</option><option value="_cross">Exchange all liquid</option><option value="_top">Exchange 0–200 mm</option><option value="_mid">Exchange 200–400 mm</option><option value="_deep">Exchange below 400 mm</option><option value="flat">Average fine pairs only</option></select></label>
+<label>Window<select id="span"><option value="72">First three days</option><option value="24">January 1</option><option value="168">Full week</option></select></label>
+<button class="export" data-save="exchangeRuns">Export experiments</button><button class="export" data-save="hydrograph">Export hourly flow</button></div>
+<h3>Hourly hillslope surface export · mm/h</h3><div id="stormHours" class="graph"></div>
+<p class="hint">Hours since midnight at the start of January 1. Select the line with a pointer or use arrow keys. These are modeled hillslope depths. The watershed outlet was outside this experiment.</p>
+<div id="crossTotals"></div>
+<p class="note">The original 1 m peak is 20.5% lower on January 1. The larger storm peak comes on January 2 in hour 5 on both grids. The 1 m estimate is then 1.2% higher. Exchanging 200–400 mm liquid nearly reproduces the full exchange’s effect on the first peak. Deeper liquid drives most of the second peak’s response to the exchange.</p>
+<div class="cols"><div><h3>January 1 soil return by position</h3><div id="toeChart" class="graph"></div><p class="hint">Each point contributes mm over the entire hill. Positions 1–26 run from crest to toe. Fine-grid children share their parent’s footprint. Water can infiltrate again downslope.</p></div>
+<div><h3>Where the difference comes from</h3><div id="factors"></div><p class="hint">Fine minus coarse. Average the liquid swap across both grids and the grid change across both opening profiles. Detail restores the original differences within each fine pair. Grid includes all other retained states. The attribution always uses the full experiment.</p><button class="export" data-save="effects">Export attribution</button></div></div>
+<h3>Three soil spacings at 104 surface strips</h3><div id="finer"></div>
+<p class="hint">Daily volume and peak differences shrink with finer soil spacing. The week’s peak difference increases from 0.045 to 0.095 mm/h. This comparison holds the finer surface representation fixed. The earlier 52-strip trials above establish the sensitivity to opening storage.</p></div>
+<div class="box"><h3>Where does Cedar lose water to groundwater?</h3>
+<div class="bar"><label>Short profile<select id="shortHill"><option>381</option><option>681</option></select></label><button class="export" data-save="cedarBands">Export local budgets</button><button class="export" data-save="cedarDeltas">Export spacing differences</button></div>
+<div class="cols"><div><h3>Basal drainage · local mm/year</h3><div id="basalBands" class="graph"></div></div><div><h3>Grid effects · mm/year</h3><div id="basalSteps"></div><p class="hint">Coarse minus fine at 16/h. Each pair has the same surface strip count. Bands cover equal physical lengths from divide to toe. The last pair uses twice the surface resolution. Basal drainage enters groundwater. Groundwater delivery leaves the hill.</p></div></div>
+<p id="cedarInterpret" class="note"></p><p>At ⅛ m spacing Cedar 381 produces surface export on nine days in 21 years, peaking at 3.76 mm/day. Cedar 681 still produces none. Both short profiles are more informative about drainage partition than flood risk.</p></div>
+<div class="box"><h3>Blackwood 61 · preserve the reader check</h3><p>One of 13,008 event hours had an inconsistent sediment total. The stored 10-minute class masses summed to 81 binary64 increments less than the independently rounded hourly value. Replacing just that duplicate total in a scratch file passed the unchanged reader. Zero and a one-increment deliberate error both failed. The earlier Wave-1 balance check needs a separate treatment for rounding near zero.</p>
+<p class="note">Retain the 1 m, 8/h calculation for annual development work. Use paired finer grids for flood and groundwater claims. Review the downslope return zone at Blackwood and near-divide drainage at Cedar before changing the solver. Keep the sediment output check strict.</p><p><a href="../d6_diagnostic/README.md">Decision points, methods and verification</a> · <a href="../d6_coupled/README.md">Prior comparison</a></p></div>
+</article>
+<article id="sources"><div class="over">11 · Interpretation and reproduction</div>
 <h2>What survives a change in discretization?</h2>
 <p>On the two historical D5 planes, all 28 equivalent management regroupings agreed to roundoff. Refining the actual soil grid from 1 to 0.5 m changed mean annual ET by −0.150 mm at Cedar and −0.241 mm at Blackwood. The original 80 to 2 m experiment also used a different drainage law. Its effect cannot be attributed to a change in the solver alone.</p>
 <p>Keep the physical terrain fixed in the next comparison. Check the annual water partition, event volumes and hourly peaks separately. The remaining questions include unequal depth layouts, frozen receipt, the cost of long slopes and the standard-mode clock. No new calibration or process options were used. D7 and D8 were waived. The experiments cannot establish outlet accuracy, disturbance response or sediment performance.</p>
 <div class="box"><h3>Methods and data</h3>
-<p>Study date 27 December 2026 UTC. Earlier experiments used scratch builds based on Rust 69ba651b. D6 uses inherited drainage from 6a39076a and the synchronized experiment through 22a06dae, extended by the discharge method at 0a429a26. The historical native soil comparison uses Forest b96bfced. All charts use modeled diagnostics. Numeric exports are embedded. Supporting documents require the project tree or the hosted site.</p>
+<p>Study date 27 December 2026 UTC. Earlier experiments used scratch builds based on Rust 69ba651b. D6 uses inherited drainage from 6a39076a and the synchronized experiment through 22a06dae, extended by the discharge method at 0a429a26. The historical native soil comparison uses Forest b96bfced. The follow-up replays the archived D6 executable recorded at a9b1dcc5. All charts use modeled diagnostics. Numeric exports are embedded. Supporting documents require the project tree or the hosted site.</p>
 <p><a href="../package.md">Campaign</a> · <a href="../../20261226_hourly_snowpack/invariance/README.md">MOFE controls</a> · <a href="../../20261226_hourly_snowpack/partial/README.md">Soil depth</a> · <a href="../d5_rule95/README.md">Threshold trials</a> · <a href="../d5_sync/README.md">D5 resolution</a> · <a href="../d5_sensitivity/README.md">Event reversals</a> · <a href="../d5_thaw/README.md">Thaw</a> · <a href="../d6_face/methods.md">Discharge equations</a> · <a href="../d6_coupled/README.md">Coupled checks</a></p>
 <h3>Literature</h3><p><a href="../../20261226_hourly_snowpack/interflow/README.md">Research review and source manifest</a></p><ul class="sources" id="papers"></ul>
 </div></article></main>

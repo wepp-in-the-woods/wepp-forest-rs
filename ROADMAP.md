@@ -8,7 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · D6 | Review [coupled discharge reconstruction](docs/work-packages/20261227_subsurface_hydrology/d6_coupled/README.md) and [interactive results](docs/work-packages/20261227_subsurface_hydrology/d6/lateral-flow.html#faces). | Isolate Blackwood 101 storage and event effects. Resolve Blackwood 61 sediment precision at the producer and reader boundaries. |
+| Now · D6 | Review [diagnostic decisions](docs/work-packages/20261227_subsurface_hydrology/d6_diagnostic/README.md) and [interactive results](docs/work-packages/20261227_subsurface_hydrology/d6/lateral-flow.html#diagnostics). | Decide provisional annual use, refinement for flood and groundwater claims and the separate producer precision repair. |
+| Before changing the solver | Trace Blackwood 101 toe return and reinfiltration. Isolate the divide boundary on short Cedar profiles. | Separate physical gradients from edge handling and qualify practical event and partition sensitivity. |
 | After review | Extend [hillslope verification](docs/work-packages/20261227_subsurface_hydrology/d6/README.md) with the accepted surface thaw. | Verify synchronized standard support, management regrouping, long slopes, material transitions, balances and cost before adoption. |
 
 **Stop here** — Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md) for review.

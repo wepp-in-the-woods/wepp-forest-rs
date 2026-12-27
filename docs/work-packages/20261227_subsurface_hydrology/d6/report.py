@@ -84,6 +84,16 @@ def tables():
         "faceTime": "timeline",
     }.items():
         d[key] = rows(C / "d6_coupled" / (stem + ".csv"))
+    for key, stem in {
+        "hydrograph": "hydrograph",
+        "exchangeRuns": "event",
+        "effects": "effects",
+        "positionData": "position",
+        "cedarBands": "cedar_bands",
+        "cedarDeltas": "cedar_changes",
+        "diagnosticGrids": "spacing",
+    }.items():
+        d[key] = rows(C / "d6_diagnostic" / (stem + ".csv"))
     for name, data in d.items():
         assert data, name
     return d

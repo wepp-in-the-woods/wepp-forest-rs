@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**27 December 2026 UTC · D1–D4 verified · D5 resolution accepted by operator · D6 coupled comparison under review · D7 and D8 waived**
+**27 December 2026 UTC · D1–D4 verified · D5 resolution accepted by operator · D6 diagnostic decisions under review · D7 and D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -105,7 +105,9 @@ The [variable-coefficient face investigation](d6_face/README.md) extended the in
 
 The [coupled comparison](d6_coupled/README.md) retained the local slope and reconstructed volumetric discharge. Over 40 complete distributed histories on five hills, the mean annual spacing differences in total delivery and ET decreased in magnitude on every hill. Cedar’s lateral and groundwater shifts still compensate. At Blackwood 101, the January 1997 peak was 20.5% lower at 1 m than at half spacing. The [interactive investigation](d6/lateral-flow.html) separates these results from the 300 original-geometry histories and the startup evidence.
 
-**Next.** Retain the variable-grade calculation and local cascade fallback for investigation. Separate antecedent storage from event response on Blackwood 101 and review the two subnormal sediment checks on Blackwood 61 before extending the panel. D6 remains open for paired standard support, broader profiles and regrouping. Keep production unchanged.
+The [diagnostic follow-up](d6_diagnostic/README.md) and [interactive storm and Cedar profiles](d6/lateral-flow.html#diagnostics) separate two Blackwood 101 pulses. Opening liquid at 200–400 mm controls much of the January 1 peak difference. The larger January 2 peak differs by 1.2% on the original pair. Weekly volume differs by 5.45%. Most added soil return occurs at two downslope positions. At Cedar the coarse-grid groundwater excess persists in every evaluation year and concentrates near the divide. On Blackwood 61, deriving one duplicate sediment total from its interval records passed the unchanged hourly reader in scratch.
+
+**Next.** Review the 1 m and 8/h annual use case separately from flood and groundwater sensitivity. Test toe return and the upstream boundary before altering physics. Keep the hourly reader strict and review producer precision independently. D6 still needs paired standard support, broader profiles and regrouping. Keep production unchanged.
 
 ### Evidence behind the decision
 

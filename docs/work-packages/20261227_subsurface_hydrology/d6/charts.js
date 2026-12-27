@@ -928,6 +928,125 @@ function layers() {
     checks[0].columns +
     " columns.";
 }
+function diagnostic() {
+  const how = val("exchange"),
+    span = +val("span"),
+    names = ["1 m", "½ m"];
+  const ids =
+    how === "flat" ? ["flux", "half_flat"] : ["flux" + how, "half" + how];
+  const lines = (key, field) =>
+    ids.map((id, i) => [
+      names[i],
+      values(
+        D[key].filter((r) => r.trial === id),
+        field,
+      ).slice(0, key === "positionData" ? 26 : span),
+    ]);
+  chart(
+    "stormHours",
+    Array.from({ length: span }, (_, i) => i + 1),
+    lines("hydrograph", "rate"),
+    span === 24 ? 9 : 28,
+    true,
+  );
+  chart(
+    "toeChart",
+    Array.from({ length: 26 }, (_, i) => i + 1),
+    lines("positionData", "returned"),
+    22,
+    true,
+  );
+  table(
+    "crossTotals",
+    [
+      "Grid",
+      "Opening change · mm",
+      "Jan 1 · mm",
+      "Jan 1 peak · mm/h",
+      "Week · mm",
+      "Week peak · mm/h",
+    ],
+    ids.map((id, i) => {
+      const r = D.exchangeRuns.find((row) => row.trial === id);
+      return [
+        names[i],
+        ...[
+          "delta_liquid_mm",
+          "surface",
+          "peak",
+          "week_surface",
+          "week_peak",
+        ].map((key) => fixed(r[key], 3)),
+      ];
+    }),
+  );
+  table(
+    "factors",
+    ["Fine − coarse", "Liquid", "Grid", "Detail", "Total"],
+    D.effects
+      .slice(0, 4)
+      .map((r, i) => [
+        ["Jan 1 · mm", "Peak · mm/h", "Week · mm", "Peak · mm/h"][i],
+        ...[
+          "inherited",
+          "grid_and_other_state",
+          "subcell_detail",
+          "fine_minus_coarse",
+        ].map((k) => sign(r[k], 3)),
+      ]),
+  );
+  table(
+    "finer",
+    [
+      "Soil spacing",
+      "Jan 1 · mm",
+      "Jan 1 peak · mm/h",
+      "Week · mm",
+      "Week peak · mm/h",
+    ],
+    D.diagnosticGrids
+      .filter((r) => r.days === 1)
+      .map((r, i) => {
+        const e = D.diagnosticGrids.find((x) => x.trial === r.trial && x.days === 7);
+        return [
+          ["1 m", "½ m", "¼ m"][i],
+          ...[r.surface, r.peak, e.surface, e.peak].map((t) => fixed(t, 3)),
+        ];
+      }),
+  );
+  const hill = +val("shortHill"),
+    groups = ["strip", "halfstrip", "quarter", "eighth"],
+    grids = ["1 m", "½ m", "¼ m", "⅛ m"],
+    bands = groups.map((t) =>
+      D.cedarBands.filter((r) => r.hill === hill && r.trial === t),
+    );
+  chart(
+    "basalBands",
+    values(bands[0], "band"),
+    bands.map((a, i) => [grids[i], values(a, "basal")]),
+    0,
+    true,
+  );
+  const changes = D.cedarDeltas.filter(
+    (r) =>
+      r.hill === hill && ["strip", "halfstrip", "quarter8"].includes(r.coarse),
+  );
+  table(
+    "basalSteps",
+    ["Spacing", "Basal", "Lateral", "Groundwater", "Delivery"],
+    changes.map((r, i) => [
+      grids[i] + " → " + grids[i + 1],
+      ...["basal", "lateral", "base", "delivery"].map((k) => sign(r[k], 3)),
+    ]),
+  );
+  $("cedarInterpret").textContent =
+    "The first band accounts for " +
+    fixed(100 * changes[0].first_share, 1) +
+    "% of the net basal difference between the 1 m and half grids. The coarse grid produces more basal drainage in " +
+    changes[0].higher_basal +
+    " of 21 years. The shift is persistent even when total delivery changes little.";
+}
+
 function init() {
   const first = !val("ff");
   options("ff", keys(labels));
@@ -1013,6 +1132,7 @@ function init() {
     resolution,
     field,
     tests,
+    diagnostic,
     layers,
   ].forEach((f) => f());
 }
@@ -1026,6 +1146,7 @@ for (const [handler, ids] of [
   [resolution, "gs axis"],
   [field, "fs fm ff"],
   [tests, "testHill testField"],
+  [diagnostic, "exchange span shortHill"],
   [layers, "study hill day layer quantity position"],
 ]) {
   for (const id of ids.split(" ")) $(id).addEventListener("input", handler);

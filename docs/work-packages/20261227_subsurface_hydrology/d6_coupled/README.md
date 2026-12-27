@@ -4,6 +4,8 @@
 
 **Retain discharge reconstruction for investigation.** It supports varying grades without a slope tolerance. In all five full-history pairs it reduced the magnitude of the signed mean annual spacing difference in delivery and ET. It also increased the largest daily runoff difference on Blackwood 101 and the annual lateral difference on both short Cedar hills. Keep the local analytical fallback. The field evidence does not justify adopting the method yet.
 
+See the [subsequent diagnostic follow-up](../d6_diagnostic/README.md) for the January 2 storm maximum, crossed profiles, shorter grid increments and the Blackwood 61 reader test.
+
 ## What varies across a face
 
 The [scratch driver](compile.py) inserts the [tested face](../d6_face/face.rs) from 0a429a26 into the synchronized 22a06dae experiment. Each column uses its own actual grade, area, activation storage, lateral rate and capacity. The method compares **volumetric discharge** at three simultaneous openings and projects differences back to equivalent mobile depth at the center. Neighbor travel times set the spatial weight. Only the central analytical calculation can debit water. It still competes with vertical drainage and receives already accepted upstream supply. A gradient in water depth at constant discharge gives zero correction. This distinction matters even at constant slope if conductivity varies.

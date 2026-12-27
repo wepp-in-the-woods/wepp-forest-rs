@@ -66,7 +66,7 @@ The screen measures first-hour [rate and eligibility](rates.csv) on the mapped p
 
 ## Remaining qualification
 
-The complete variable-grade calculation still needs paired standard support, coverage beyond the five selected hills, equivalent management regrouping, and cost checks on long hills. Review the [Blackwood 61 precision failures and Blackwood 101 event](../d6_coupled/README.md) first. The design below records intended coverage, including checks outside this subset.
+The complete variable-grade calculation still needs paired standard support, coverage beyond the five selected hills, equivalent management regrouping, and cost checks on long hills. Review the [follow-up experiments and decisions](../d6_diagnostic/README.md) and [interactive comparisons](lateral-flow.html#diagnostics) first. The design below records intended coverage, including checks outside this subset.
 
 ### What the layer comparison must measure
 
