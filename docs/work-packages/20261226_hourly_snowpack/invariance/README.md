@@ -67,6 +67,8 @@ All six distributed [1 m histories](audit.csv) passed the existing surface, soil
 
 **Recommendation.** Preserve physical discontinuities and test identical management splits at fixed resolution. Evaluate physical refinement by following the gradient, summer depletion, terminal volumes and flood timing. Next isolate the surface grid and the soil transfer clock on wet Blackwood storms before choosing a spacing. Keep the same design at Cedar and check hills 341, 601 and 421. No calibration, grid adoption or production change follows from this experiment.
 
+The [surface and clock follow-up](../surface/README.md) now separates the two resolution changes, traces the December stocks and checks six field hills.
+
 ## Measurement and scope
 
 - Rust 69ba651b with the [root](../roots/README.md#reproduction) and [drainage](../drainage/methods.md#reproduction) scratch changes. Both planes are 160 m wide at 20% grade. Source hydraulic properties, partial depth, same-layer receipt, frost, hourly Harder–Pomeroy and single-layer snow remain fixed. Cedar Kcb is 0.80. Blackwood retains 0.95 and S12 precipitation ×1.20.
