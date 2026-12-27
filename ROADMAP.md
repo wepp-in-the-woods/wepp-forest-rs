@@ -8,8 +8,10 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · D6 | Review [standard winter timing](docs/work-packages/20261227_subsurface_hydrology/d6_group/README.md) and the [interactive return test](docs/work-packages/20261227_subsurface_hydrology/d6/lateral-flow.html#paired). | Separate local release from transported excess near zero flow. Resolve repeated return cycles and verify balance and timing on the same entering states. |
-| Before adoption | Preserve equivalent grids, reporting areas and genuine changes in management and soil. Review long-profile cost before expanding the panel. | Verify both modes with distributed primary, including paired finer grids for flood and groundwater claims. Keep divide reflection experimental. |
+| Now · D6 review | Review the [proposed surface and soil roadmap](docs/work-packages/20261227_subsurface_hydrology/coupling.md). U1–U2 isolate the [winter timing switch](docs/work-packages/20261227_subsurface_hydrology/d6/lateral-flow.html#paired) on Blackwood 101. | Local release is independent of upstream flow. Verify both sides of zero and the same-state and full-history controls. |
+| In parallel | Pin distributed and historical standard replays, geometry, physical balances and runtime. | Preserve equivalent grids, genuine material and management changes, and the Cedar wet-plane and midnight controls. |
+| After timing review · U3–U5 | Resume the distributed surface solver and connect D6 drainage on the hourly clock. | Reproduce each distributed reference with its own soil law. Verify causal return, accepted histories and cost before expanding the panel. |
+| After hourly parity · U6–U8 | Test exchange intervals down to 450 s, then frost ordering. Review the future of standard. | Separate clock and grid effects on water partition and peaks. Require operator review for migration. |
 
 **Stop here** — Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md) for review.
 
