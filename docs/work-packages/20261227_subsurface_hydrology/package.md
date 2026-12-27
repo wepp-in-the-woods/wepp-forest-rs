@@ -43,6 +43,8 @@ Trace [soil initialization and drainage](../../../src/continuous/soil.rs), [hour
 
 ### D2 — Isolate vertical drainage
 
+[95% rule sensitivity](d5_rule95/README.md) separates cutoff rounding, timestep changes, spacing and removal of the two conductivity switches. On six field hills, moving both cutoffs one representable value either way preserved every checked output. Removing the switches changed annual total delivery by at most 0.445 mm in distributed mode, while Blackwood 581 shifted 4.918 mm to surface flow in 1990. Keep this comparison separate from the integrated D4 experiment.
+
 Reproduce the donor and receiver triggers separately. Compare the existing rule, donor trigger alone and continuous donor conductivity on identical stocks. Keep lateral demand, step order and receiving capacity fixed during attribution. Then test a vertical interface using the resistance of both adjacent materials. State the assumed head gradient and the treatment of a saturated receiver, frozen contact and basal boundary. Keep the bedrock condition separate from interior contacts.
 
 **Exit.** Show first differing fluxes, closed and leaky column benchmarks, and the [paired coupled histories](controls.md#first-checks). Explain every discontinuity and distinguish changes in antecedent storage from storm-day changes. Review the vertical formulation before combining it with a new lateral law.
