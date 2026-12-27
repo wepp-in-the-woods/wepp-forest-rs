@@ -8,8 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · D4 · Drainage | Verify competing hourly fluxes under changing rates and constraints. | Explain contact behavior and pass analytical and time-refinement checks. |
-| D5–D6 · Hillslopes | Separate physical routing from OFEs and couple the candidate to [fixed hillslope controls](docs/work-packages/20261227_subsurface_hydrology/controls.md#development-panel). | Close volumes, verify regrouping, resolve grid sensitivity and freeze one candidate. |
+| Now · D5–D6 · Hillslopes | Separate physical routing from OFEs and couple the candidate to [fixed hillslope controls](docs/work-packages/20261227_subsurface_hydrology/controls.md#development-panel). | Close volumes, verify regrouping, resolve grid sensitivity and freeze one candidate. |
 | D7–D8 · Watersheds | Evaluate [Cedar, Blackwood and independent watersheds](docs/work-packages/20261227_subsurface_hydrology/controls.md#watershed-qualification). | Check gauge support for the [reserved sites](docs/work-packages/20261227_subsurface_hydrology/d1/README.md#d8-reservation) before scoring. |
 
 **Stop here** — Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md) for review.
