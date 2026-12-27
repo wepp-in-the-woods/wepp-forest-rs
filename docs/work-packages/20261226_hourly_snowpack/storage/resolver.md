@@ -1,6 +1,6 @@
 # Forest-owned soil specialization
 
-26 December 2026 · Local implementation for review · [Package](../package.md) · [Schema and migration](../../../run-files/v1/soil.md)
+26 December 2026 · Implementation and cross-repository checks · [Package](../package.md) · [Schema and migration](../../../run-files/v1/soil.md)
 
 This follows the [Cedar investigation](README.md) and supersedes the
 [earlier YAML sketch](soil-yaml.md) for input preparation. The original
@@ -34,6 +34,8 @@ Blackwood retains the upper/lower ratios 25 and 1. These are 12 hillslope
 runs. They verify input equivalence for two decks. They do not qualify
 new storage physics, watershed discharge, or deployment.
 
-Next, review the [working example](../../../run-files/v1/cedar.soil.yaml)
-and compatibility boundary before any release. Keep the pore-volume
-investigation independent of the file migration.
+## Integration on 27 December UTC
+
+The hydrology branch fast-forwarded to 962f6446. The [WEPPpy integration record](https://github.com/rogerlew/wepppy/blob/084acd29037d57d6d36f75e3b9eef835c71a47cb/docs/work-packages/20261226_forest_rs_soils/tracker.md) covers [WEPPpy master](https://github.com/rogerlew/wepppy/pull/897) at 084acd290 and [wepppyo3 main](https://github.com/wepp-in-the-woods/wepppyo3/pull/10) at 8e83eea. The adapter reproduced 121 source profiles and 1,465 prepared stacks across the two basins. The development environment imports the API 1 extension. The separate resolver and a live project still require qualification.
+
+The [2022 design history and initialization probes](horizons.md) distinguish the treatment boundary, last-bottom rounding and Forest’s increment. Keep the [working example](../../../run-files/v1/cedar.soil.yaml) on the existing retention basis while evaluating whole-soil water limits in scratch.

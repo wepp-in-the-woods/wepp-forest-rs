@@ -13,7 +13,7 @@ watersheds.** Include failures, even where the aggregate score improves.
 
 ## Current handoff
 
-[Forest-owned soil specialization](storage/resolver.md) is ready for review on the isolated soil branch. The input checks leave the snow and storage experiments unchanged.
+**27 December 2026 UTC · Soil follow-up.** The [April 2022 correspondence and cell tests](storage/horizons.md) explain why the surface split matters. Without it, the treatment reached the next cell in a controlled example. Keep the split. Review the two bottom adjustments independently. The 910 mm example reaches 1,200 mm under the combined rules. A separate check found that converting survey water limits one horizon at a time leaves errors in mixed cells. Test whole-soil retention at the cell scale before changing storage physics. These are initialization checks. The N5 histories are unchanged.
 
 [N5](n5/README.md) compared four frozen treatments in two gauged
 watersheds and both hydrology modes. H–P plus the hourly pack raised
@@ -63,32 +63,11 @@ Apply the [shared melt criteria](qualification.md#shared-melt-physics-and-blackw
 to any proposed change. Use one formulation across basins and protect
 Blackwood snow storage and streamflow even if Cedar scores improve.
 
-## Future WEPPpy integration
+## WEPPpy integration and remaining checks
 
-Review the [soil YAML proposal](storage/soil-yaml.md) and [Cedar example](storage/cedar-1.soil.yaml) for a dedicated Forest-RS producer. Keep the [200 mm internal
-break and distinguish both bottom adjustments](storage/README.md#next-decision).
-Define units, retention basis, total fragment volume, actual depth and
-consumer behavior together before altering generated profiles.
+The hydrology branch includes [Forest-owned specialization](storage/resolver.md) at 962f6446. See the [implemented YAML](../../run-files/v1/soil.md) and [Cedar file](../../run-files/v1/cedar.soil.yaml). [WEPPpy PR 897](https://github.com/rogerlew/wepppy/pull/897) and [wepppyo3 PR 10](https://github.com/wepp-in-the-woods/wepppyo3/pull/10) merged. The development extension is installed. The companion executable and production image dependencies still need release qualification.
 
-Use a dedicated `wepppy/wepp/management/data/disturbed-rs.json` management
-map and run Forest Rust with frost enabled in both basins. Preserve the
-existing `disturbed.json` and legacy presets. This decision applies to
-future integration. The archived N5 controls remain unchanged.
-
-At WEPPpy `ef5fa09bc`, the generic `disturbed` name match in
-`wepppy/wepp/management/managements.py` would also catch `disturbed-rs`.
-Resolve the new name explicitly and verify the selected file in a generated
-project. In the Rust preset, set `[wepp] frost = true` and
-`[soils] ksflag = true`. Check that the generated V7778 hillslopes carry
-KSFlag 1 and that a cold replay exercises the frost calculation. The
-[run file’s frost input](../../run-files/v1/README.md) supplies parameters.
-Its presence alone does not activate frost.
-
-Keep frost active for the proposed preset. The [surface conductivity
-comparison](conductivity/README.md#cedar) traces the source and mapped
-values to storm intake. Verify what cover effects the mapped values
-already include and qualify one treatment in both basins before choosing
-the map’s hydraulic parameters.
+The opt-in disturbed-rs preset selects its own management map with frost and KSFlag enabled. The legacy map and presets remain unchanged. Check an actual generated project for the selected map, KSFlag 1 and active frost in cold weather. The [run file’s frost input](../../run-files/v1/README.md) supplies parameters. Its presence alone does not activate frost. Use the [surface conductivity comparison](conductivity/README.md#cedar) to verify what cover effects the mapped values already include before changing any hydraulic parameter.
 
 ## Earlier stages
 

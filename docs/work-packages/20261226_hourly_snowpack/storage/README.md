@@ -6,6 +6,8 @@
 
 The field survey and model describe different quantities. We compare them on identical modeled depths and keep two kinds of evidence separate. The depth experiment reran the model. The rock calculations diagnose existing stocks without altering the water balance.
 
+**27 December follow-up.** The [design history and cell tests](horizons.md) trace both bottom adjustments and reproduce conductivity carryover when the 200 mm boundary is absent. The retention experiment below now has a direct column check on the same panel.
+
 ## Where the profile comes from
 
 [Retained horizons](source.csv) · [USDA survey extract](survey.csv) · [Independent reconstruction](producer.py)
@@ -90,11 +92,11 @@ In the top 50 observed [N5 windows](../n5/centers.csv), daily maximum delivery m
 
 **Keep the surface break.** The [pinned WEPPpy boundary helper](https://github.com/rogerlew/wepppy/blob/ef5fa09bc/wepppy/wepp/soils/horizon_boundary.py) places an internal boundary at 200 mm. The [in-memory check](boundary.csv) added a duplicate-material row to all six Cedar source soils. The sixteen Blackwood files already contained the split. All 22 retained their bottom and properties. A second pass left each file unchanged. Surface management can then alter the upper material. This operation is independent of both final-depth rounding and Forest’s extra bottom cell. All depth replays used the existing prepared breaks.
 
-The [YAML proposal](soil-yaml.md) and [Cedar example](cedar-1.soil.yaml) show how to separate layer geometry from reusable material properties. A dedicated Forest-RS producer can preserve the current generated soils for legacy consumers. For the next investigation, agree on the soil contract before changing either repository.
+The [implemented resolver](resolver.md) supersedes the [YAML sketch](soil-yaml.md) for compatibility. The physical questions remain open.
 
-1. Carry the actual retained depth, restrictive contact and provenance separately from the numerical boundaries. Preserve the surface split. Forest currently counts complete 200 mm cells, so supplying a 970 mm bottom alone cannot represent a 170 mm terminal cell. Test the producer and consumer together on partial, exact and capped profiles.
+1. Carry the actual retained depth, restrictive contact and provenance separately from the numerical boundaries. Preserve the surface split. Forest currently counts complete 200 mm cells, so supplying a 970 mm bottom alone cannot represent a 170 mm terminal cell. Use the [partial, exact and capped cases](depth-cases.csv) as controls when testing a partial final cell.
 2. Specify basis and units for fine-earth bulk density, rock mass, total fragment volume and whole-soil retention. Preserve the fallback path when survey values are missing. Validate all fragment classes before aggregating. Avoid treating a cached single class as total volume. Keep the survey satiated value as a separate check.
-3. First verify recovery of the original 33 and 1,500 kPa water contents through the actual cell averaging. Separately investigate a common pore-volume rule in scratch across both basins with fixed geometry. Check dry limits, initial water, frost, uptake, drainage and returns together. Scaling porosity in isolation would apply the fragment factor twice in the current initialization.
+3. The [recovery test](horizons.md#do-the-survey-water-limits-survive-averaging) found residual errors in mixed cells. Test direct whole-soil averaging next. Separately investigate a common pore-volume rule in scratch across both basins with fixed geometry. Check dry limits, initial water, frost, uptake, drainage and returns together. Scaling porosity in isolation would apply the fragment factor twice in the current initialization.
 4. Seek colocated profile depth, rock porosity, moisture and summer ET evidence. Protect the [Blackwood controls](../qualification.md#shared-melt-physics-and-blackwood-protection) with station and full routed checks before adoption. Retain snow physics, precipitation, calibration and production defaults. No WEPPpy changes or sediment assessment in this study.
 
 ## Checks and reproduction
