@@ -3,7 +3,7 @@
 **26 December 2026 · N5 ready for operator review**
 Branch `feature/distributed-hillslope-hydrology` · Baseline Forest `07c65f88`
 
-[Snow and streamflow report](n5/transfer.html) · [N5 findings](n5/README.md) · [Nine-station report](n4/stations.html) · [N4 results and reproduction](n4/README.md) · [N3 integration evidence](n3/README.md) · [Radiation and albedo report](reflectivity/radiation.html) · [N2 evidence](n2/README.md) · [Reflectivity experiment](reflectivity/README.md) · [N1 verification](n1/README.md) · [Calibration controls](controls.md) · [Station and watershed qualification](qualification.md) · [Blackwood S13–S16](../20261223_blackwood_snow/package.md)
+[Snow and streamflow report](n5/transfer.html) · [N5 findings](n5/README.md) · [Interflow research review](interflow/README.md) · [Nine-station report](n4/stations.html) · [N4 results and reproduction](n4/README.md) · [N3 integration evidence](n3/README.md) · [Radiation and albedo report](reflectivity/radiation.html) · [N2 evidence](n2/README.md) · [Reflectivity experiment](reflectivity/README.md) · [N1 verification](n1/README.md) · [Calibration controls](controls.md) · [Station and watershed qualification](qualification.md) · [Blackwood S13–S16](../20261223_blackwood_snow/package.md)
 
 Build one opt-in snowpack that can be tested across climates with the
 same parameters. Keep the existing Forest snowpack and precipitation
