@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**27 December 2026 UTC · D1 verified · D2 next**
+**27 December 2026 UTC · D2 verified · D3 next**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -9,6 +9,8 @@ Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a
 **Goal.** Develop one conservative calculation of vertical drainage, lateral flow and anisotropy for the hourly soil balance. Can it capture Cedar’s rapid autumn response while retaining summer root-zone water and protecting Blackwood snow and discharge? The candidate must use the same physical rules in both climates.
 
 [D1 replay and independent ledger](d1/README.md) · [State specification](d1/stocks.md) · [D8 reservation](d1/README.md#d8-reservation)
+
+[D2 Vertical interface](d2/README.md)
 
 Keep experimental code and instrumentation in scratch. Preserve the legacy implementation for matched comparisons. Do not expose process switches, add calibration parameters or change production defaults during this campaign.
 
@@ -91,4 +93,4 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 ## Current handoff
 
-D1 closed the layer, column and hill balances. Isolate the two vertical triggers on identical stocks and replay from 1980. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md), fire effects, sediment qualification and Blackwood S14–S16 separate.
+Test Series with supplied anisotropy and a shared mobile stock. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md), fire effects, sediment qualification and Blackwood S14–S16 separate.
