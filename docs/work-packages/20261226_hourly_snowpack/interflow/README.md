@@ -6,6 +6,8 @@
 
 There are three distinct questions. What generates lateral flow within an overland flow element (OFE)? Which layer supplies that water to its neighbor? How far can the response propagate in an hour? The Cedar and Blackwood tests constrain the second question well. The first and third deserve separate experiments.
 
+**Follow-up, 27 December 2026 UTC.** The [contact investigation](../contacts/README.md) tested this prediction. The apparent accumulation in Cedar hill 1 disappeared with time-step refinement. The only internal vertical conductivity decrease in the prepared Cedar sample was at the surface treatment boundary.
+
 ## What the current evidence can explain
 
 This review uses the [paired histories](../lateral/history.csv) documented at Forest-RS revision `76ea16ec`. Those experiments ran a scratch build of Rust `69ba651b` with [partial bottom cells](../partial/README.md), prepared retention, active frost and fixed N5 Both settings. They cover 44 Cedar hillslopes in 1980–2003 and 31 Blackwood hillslopes in 1980–2025. Distributed hydrology is primary. Standard provides an independent check on the effect of the change within the same model family. No new simulation or parameter fit was made for this review.
