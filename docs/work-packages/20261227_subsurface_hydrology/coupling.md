@@ -1,8 +1,8 @@
-# Proposed roadmap for surface and soil coupling
+# Surface and soil coupling roadmap
 
 27 December 2026 UTC · [D6 handoff](package.md#current-handoff) · [Paired timing evidence](d6_group/README.md) · [Interactive replay](d6/lateral-flow.html#paired) · [Fixed controls](controls.md#development-panel)
 
-**Start with the winter discontinuity as a test of the exchange contract.** Use the distributed calculation as the reference for new work. Keep historical standard as a paired comparator and the experimental whole-day iteration as a diagnostic. The proposal changes no defaults. D6 stays open. The operator waived D7 and D8. U1–U8 are proposed engineering and investigation stages, with a review before production changes.
+**D6 remains open. U1–U2 are ready to start.** Follow the [execution sequence](#execution-sequence) on `feature/distributed-hillslope-hydrology`. Use the distributed calculation as the foundation. Retain historical standard for paired checks and the experimental whole-day iteration for diagnosis. The operator waived D7 and D8. This roadmap leaves production defaults unchanged.
 
 ## What must stay fixed
 
@@ -18,20 +18,39 @@ There are three independent questions.
 
 Answer them in that order. Do not change the winter schedule, soil clock and frost ordering in one comparison.
 
-## Proposed stages
+## Execution sequence
 
-| Stage | Work | Evidence required to advance |
-| --- | --- | --- |
-| U1 · Record ownership and clocks | Trace one local release through interception, intake, soil, return, transit and export. Specify the geometry and ledgers below. Pin the two reference families. | Reproduce the D6 January 2 switch, the Cedar warm and winter controls, and a midnight handoff. Locate the first changed input, state or flux. |
-| U2 · Separate local supply | Build a scratch replay that prepares one immutable local supply history for both connection states. Test the zero-flow limit below. Keep the historical standard output available. | Local supply and its energy tags agree bin by bin under changing upstream inputs. Explain any remaining jump in actual intake or export. Review the timing rule before extracting a solver. |
-| U3 · Resume the distributed wave | Expose an interval operation over the existing surface state, hydraulic history and ordered arrivals. Use recorded soil replies. Keep current accepted surface steps. | Splitting and resuming at an existing hour boundary reproduces uninterrupted departures, interception, storage, intake and transit. A rejected trial changes no state or downstream output. |
-| U4 · Connect integrated drainage | Use the D6 synchronized discharge calculation at the hourly exchange. Retain 1 m target soil spacing, eight 450 s analytical steps per hour and the current surface grid. Map accepted volumes between physical cells. | Close layer, cell, link, transit and hill ledgers. Test unequal areas and depths, ice, no room, direct flow, return alone and mixed arrivals. No completed-day iteration or duplicate debit. |
-| U5 · Establish hourly parity | Compare the surface extraction against the shipped distributed calculation with its original soil law. Compare the integrated path against the archived distributed D6 experiment with the same soil law and timing. | Reproduce each respective reference, including event timing, ET, output attribution and deterministic repeats. Explain any precision changes with an independent calculation. Review cost before long profiles. |
-| U6 · Measure exchange error | Compare 3,600, 1,800, 900 and 450 s exchanges with identical forcing, physical grids, 450 s drainage and unchanged daily processes. | Bound differences in event volumes, peaks, arrival time, storage, water partition and runtime. Retain hourly exchange unless its error changes an application decision. No user-facing interval selector. |
-| U7 · Test frost ordering separately | At the selected exchange, compare the day-prepared frost calculation with hourly updates using the actual entering liquid and ice. Keep the accepted surface-only thaw assumption fixed. | Reconcile energy, phase changes, storage and timing. Repeat the Cedar thaw and rain-on-snow events and a warm negative control. Review before changing thermal feedback. |
-| U8 · Decide the compatibility boundary | Review historical standard replay, the distributed candidate, supported decks, costs and downstream consumers. | Decide whether to keep standard for reproduction only or fund an interval-based equivalent-plane implementation with a demonstrated use case. Any production migration needs its own approval, compatibility tests and documentation. |
+**Next assignment · U1 and U2 together.** Deliver a reproducible winter replay and a recommended local supply rule. Stop for review before extracting the surface solver. U3–U8 depend on the results below. A stage is complete when the package links its replay, numerical evidence and decision. Keep runs and instrumentation in scratch.
 
-### U1–U2 · First experiment
+| Stage | Start when | Deliver | Decision to advance |
+| --- | --- | --- | --- |
+| U1 · Trace the existing clocks | Ready | Reference manifest, ownership and units table, and an hourly water ledger from release through export. | Reproduce Blackwood 101, a warm and a winter Cedar control, and midnight carry. Identify the first input, state or flux that changes. |
+| U2 · Isolate winter supply | U1 reproduces the switch | Paired zero and positive inflow tests, a fixed-state replay and a full-history comparison. | Review whether local supply is independent of upstream flow and earlier fluxes are final. Resolve unexplained jumps before U3. |
+| U3 · Resume surface routing | U2 timing review | A resumable distributed wave in scratch, driven first by recorded soil replies. | Splitting at existing hour boundaries preserves accepted steps, storage, intake, departures and transit. Retrying a rejected step leaves no committed changes. |
+| U4 · Connect soil and surface | U3 passes and the physical mapping checks below pass | A causal hourly scheduler with the D6 synchronized soil sweep and one volume ledger per interface. | Close every ledger under unequal areas and depths, ice, full receivers and mixed arrivals. No completed-day iteration or duplicate debit. |
+| U5 · Reproduce hourly histories | U4 passes the interface cases | Two matched reference comparisons, deterministic repeats, event budgets and a resource profile. | Explain the first difference in each comparison. Review hourly parity and long-profile feasibility before refining time. |
+| U6 · Select exchange spacing | U5 establishes hourly parity | A controlled 3,600, 1,800, 900 and 450 s comparison with soil drainage fixed at 450 s. | Retain hourly exchange unless the error changes an application decision. Record the selected interval and cost. |
+| U7 · Test frost ordering | U6 selects an interval | Paired day-prepared and hourly frost runs with identical surface and soil clocks. | Reconcile energy, phase changes, water and timing. If thermal feedback changes the interval decision, repeat the affected U6 cases. |
+| U8 · Decide migration | U7 resolves thermal ordering and D6 coverage is documented | A supported-deck matrix, remaining limitations, compatibility plan and adoption recommendation. | Operator decides whether to adopt, revise or retain the candidate in scratch. Production migration is separate work. |
+
+### First assignment
+
+1. **U1a · Pin the controls.** Verify the [archived field identities](d6_coupled/records.csv) and [paired replay inputs](d6_group/methods.md) before rebuilding. Record the production source revision, D6 scratch source and executable identities, decks, clock settings and output hashes separately. Keep historical standard and the experimental iterative standard run distinct.
+2. **U1b · Reproduce the switch.** Start with the archived January 1–2, 1997 hydrograph. Replay from 1980 to recover the entering state for January 2. Follow the first change through cells 16–18 to the toe. Locate the branch that changes local input allocation and reconcile the daily amount with all 24 bins.
+3. **U2a · Test a single local supply history.** Use the same captured state on both sides of the connection decision. Vary incoming direct water and return independently, including a last-hour pulse. Run the [winter test matrix](#winter-test-matrix) before changing the scheduler.
+4. **U2b · Measure accumulated effects.** Repeat the coupled day, then compare full histories on the five D6 hills and both 80 m planes. Reuse matching archived controls. Separate effects of the day’s clock from changes in entering storage. Report balances, changes in timing and peaks, and the disposition of every remaining cycle.
+5. **First review.** Bring the contract, first differing hour, a graph of local release versus accepted intake, the toe hydrograph and the full-history comparison. Decide which local timing rule U3 must preserve. If the distributed path already satisfies it, preserve that path and keep the historical failure as a regression case.
+
+### Parallel work and dependencies
+
+- **From U1 through U3** map slope, soil, vegetation and management properties onto fixed physical cells. Keep reporting overlap separately. Test the [18 field layouts](d6_group/terrain.csv), real changes in management and material, and [both directions of the depth transition](d6_group/interface.csv). U4 needs demonstrated volume-conserving maps. A geometry change in the winter replay would confound attribution, so keep that replay on its original cells.
+- **During U3 and U4** prepare independent balance and timing checks using recorded arrivals, room, infiltration, departures and transit. Pin the final-hour ET order and consumer timestamps. Include a surface-only test with no soil feedback and a soil-only test with prescribed intake before connecting them.
+- **At U5** first pair the extracted surface with the original soil law against the shipped distributed driver. Then pair the integrated path with the archived D6 distributed calculation on matching decks. Keep changes to forcing, geometry and precision separate. Compare each to its own reference. Standard remains a paired diagnostic throughout.
+- **After the U5 pilot** run a long profile under a measured memory and CPU budget before expanding to the [75-hill D6 development panel](controls.md#development-panel). Prepare the coverage inventory alongside U6–U7. Confirm any changed final configuration on the panel before recommending adoption. Record failures, unsupported decks and untested cases explicitly. The earlier 300 original-geometry runs cannot qualify a new scheduler.
+
+For each stage, link the script and exact replay command, input and output identities, first discrepancy, worst residual, signed drift, CPU time and peak memory. Keep quantitative comparisons in the package. Update the live board with the next unblocked action.
+
+### Winter test matrix
 
 Use the [D6 build and replay identities](d6_group/methods.md) at ef7d1509. Recover the full preceding history, retain the prepared morning state and save the exact local input, snow and frost state, canopy stores, upstream arrival bins and adjacent soil openings. Record gross winter release, interception, net local input, accepted infiltration, lateral transfer, exfiltration and direct export separately. The previous trace recorded local intake. It cannot by itself certify the new forcing contract.
 
@@ -40,7 +59,7 @@ Use the [D6 build and replay identities](d6_group/methods.md) at ef7d1509. Recov
 - Compare a prescribed local supply on the same state, a coupled one-day replay and a run from 1980 as separate experiments. Trace any difference back to the first affected hour. A hard-coded exception for exactly zero direct flow would leave the positive side of the switch untested.
 - Keep the existing standard implementation available to demonstrate the failure. The new scheduler must pass by construction without accepting a mismatched return vector, increasing an iteration cap or disabling reconstruction across the hill. A persistent historical cycle is evidence to report. It need not be solved before U3.
 
-### U3–U5 · Interval contract
+## Interval contract
 
 The [existing distributed wave](../../../src/continuous/hourly.rs) already posts intake at hour close and retains midnight transit. The [synchronized D5 driver](d5_sync/integration.md) adds the common soil snapshot and timestamped return. Preserve the [D6 variable-grade discharge correction](d6_coupled/README.md) in the candidate. Keep the cascade for locally incompatible faces. These are distinct from the experimental standard fallback used to break a cycle.
 
@@ -61,7 +80,7 @@ For each interval use double-precision volume ledgers. Make any conversion requi
 
 Process events in half-open intervals. A return calculated at the end of an interval enters the receiving queue at that timestamp. It is available at the opening of the next interval without an extra interval of delay. Preserve the D6 downstream destination, direct-before-return tie order, distinct toe export and midnight carry. In-interval surface departures retain their actual arrival times. Keep the final-hour evaporation, redistribution, uptake and daily closure order pinned for hourly parity.
 
-### U6–U8 · Decision controls
+## Decision controls
 
 Use [fixed development controls](controls.md#development-panel), including Cedar Kcb 0.80, Blackwood Kcb 0.95, Blackwood precipitation ×1.20, hourly Harder–Pomeroy at zero offset, single-layer snow and common thaw. Preserve the 28 fixed-grid reporting tests, 18 field layouts, real material changes and two unequal-depth controls. Apply the 0.1% ET screen only to equivalent regrouping.
 
@@ -70,5 +89,7 @@ Begin with Blackwood 101 January 1–2, 1997 and the wet 80 m Cedar plane. Inclu
 For U6, distribute the fixed hourly winter input by overlap and preserve intrahour rain timestamps. Clip active wave steps at exchange edges, including the half-minute offset of a 450 s exchange. Run an hourly-exchange control with the same extra surface cuts to distinguish wave stepping from coupling. Distinguish intake averaging, refresh of available room and timing of excess redistribution and return. If necessary, vary each separately using recorded fluxes. Compare common output windows, time to first return and volume centroid. The finer exchange estimates numerical sensitivity. Observational accuracy requires a separate test.
 
 The [current driver](../../../src/continuous/driver.rs) calls hourly frost inside snow preparation and finishes the soil frost update before routing the day. Hourly forcing alone does not establish synchronized soil and thermal state. U5 preserves that ordering for comparison. U7 must test whether an hour can use information from a later thermal update. Keep that question separate from U2’s upstream connectivity test.
+
+At U8, assess whether historical standard can remain a replay path. Require a demonstrated use case before funding a second causal surface implementation. Document support for reporting, erosion and constituent consumers, known deck exclusions and compatibility implications. Keep solver selection and exchange frequency out of calibration.
 
 Retain strict conservation, nonnegative stocks, deterministic behavior and causality. Derive arithmetic bounds from the relevant scale, precision and operation count. Document timing errors, systematic pathway changes, sensitivity to spacing, runtime and peak memory independently. Stop at an unexplained ledger failure or a change in already accepted history. Hold calibration, disturbance, sediment qualification, watershed runs and production adoption for operator review.

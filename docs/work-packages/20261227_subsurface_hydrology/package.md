@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**27 December 2026 UTC · D1–D4 verified · D5 resolution accepted by operator · D6 paired timing review · adoption under review · D7 and D8 waived**
+**27 December 2026 UTC · D1–D4 verified · D5 resolution accepted by operator · D6 open · U1–U2 ready · adoption on hold · D7 and D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -12,7 +12,7 @@ Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a
 
 [D2 vertical interface](d2/README.md) · [D3 anisotropy and competing fluxes](d3/README.md) · [D4 hourly integration](d4/README.md) · [D5 decision and storage exchange](d5/README.md) · [D5 spatial investigation](d5_spatial/README.md) · [Integrated lateral flux](d5_integrated/README.md) · [Synchronized D5 qualification](d5_sync/README.md) · [D5 resolution sensitivity](d5_sensitivity/README.md) · [Surface thaw](d5_thaw/README.md)
 
-[Adoption decision](#current-handoff) · [Interactive lateral-flow report](d6/lateral-flow.html) · [Regrouping and standard timing](d6_group/README.md) · [Original hillslopes](d6/README.md) · [Coupled face comparison](d6_coupled/README.md)
+[Next assignment](coupling.md#first-assignment) · [Adoption decision](#current-handoff) · [Interactive lateral-flow report](d6/lateral-flow.html) · [Regrouping and standard timing](d6_group/README.md) · [Original hillslopes](d6/README.md) · [Coupled face comparison](d6_coupled/README.md)
 
 Keep experimental code and instrumentation in scratch. Preserve the legacy implementation for matched comparisons. Do not expose process switches, add calibration parameters or change production defaults during this campaign.
 
@@ -111,7 +111,7 @@ The [boundary tests](d6_boundary/README.md) and [interactive budgets](d6/lateral
 
 The [paired investigation](d6_group/README.md) and [interactive timing test](d6/lateral-flow.html#paired) identify two separate effects. Selecting spacing per reach moved cells in 10 of 18 equivalent field layouts. Rejoining identical profiles before choosing spacing restored all 18 geometries and four full replays byte for byte. The one-way and synchronized analytical cascades matched on all five field hills. Integrated standard runs needed a separate fallback on 104 Blackwood hill-days. At Blackwood 101 on January 2, 1997, the choice of fallback changed peak export by 2.563 mm/h. Keeping local winter intake on one clock reduced that difference to 0.064 mm/h on identical opening states. Applying the rule from 1980 still left cycles and changed event peaks substantially. The mixed-depth ledger closed, with 69% of traced transfer from the deeper profile originating below the receiver’s base.
 
-**Proposed next step.** Review [U1–U8 for surface and soil coupling](coupling.md). Start with the winter supply contract and a zero-flow replay on Blackwood 101. Use distributed hydrology as the candidate foundation and historical standard as a paired reference. Preserve the repeated standard days as diagnostics. Keep the 1 m and 8/h development baseline and paired finer grids for flood and groundwater claims. Review interval changes only after hourly parity. Hold adoption, calibration and sediment qualification.
+**Next assignment · U1–U2.** Follow the [coupling sequence](coupling.md#execution-sequence). Reproduce the Blackwood 101 winter timing switch, isolate local supply from upstream arrivals and compare fixed-state and full-history results. Review the [timing evidence](coupling.md#first-assignment) before U3. Preserve distributed as primary, historical standard as a comparator and the iterative standard failure as a diagnostic. The physical mapping checks can proceed alongside this work. Retain the 1 m and 8/h development baseline and paired finer grids for flood and groundwater claims. Hold adoption, calibration and sediment qualification.
 
 ### Evidence behind the decision
 

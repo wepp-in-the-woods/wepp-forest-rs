@@ -1,19 +1,20 @@
 # Campaign roadmap
 
-## Hourly subsurface hydrology for forest hillslopes
+## Surface and soil coupling for forest hillslopes
 
-**Branch** `feature/distributed-hillslope-hydrology` · [D1–D8 work package](docs/work-packages/20261227_subsurface_hydrology/package.md) · [Controls and qualification](docs/work-packages/20261227_subsurface_hydrology/controls.md)
+**Branch** `feature/distributed-hillslope-hydrology` · [D6 work package](docs/work-packages/20261227_subsurface_hydrology/package.md) · [U1–U8 sequence](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence) · [Fixed controls](docs/work-packages/20261227_subsurface_hydrology/controls.md)
 
-**Goal** — Adopt synchronized integrated drainage at 1 m soil spacing and 8 intervals/hour after the remaining hillslope checks. The operator accepted the [D5 numerical tradeoff](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff) and waived routed and independent watershed stages D7 and D8.
+**Goal** — Establish one causal exchange between distributed surface routing and integrated soil drainage. Preserve historical standard for paired replay.
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · D6 review | Review the [proposed surface and soil roadmap](docs/work-packages/20261227_subsurface_hydrology/coupling.md). U1–U2 isolate the [winter timing switch](docs/work-packages/20261227_subsurface_hydrology/d6/lateral-flow.html#paired) on Blackwood 101. | Local release is independent of upstream flow. Verify both sides of zero and the same-state and full-history controls. |
-| In parallel | Pin distributed and historical standard replays, geometry, physical balances and runtime. | Preserve equivalent grids, genuine material and management changes, and the Cedar wet-plane and midnight controls. |
-| After timing review · U3–U5 | Resume the distributed surface solver and connect D6 drainage on the hourly clock. | Reproduce each distributed reference with its own soil law. Verify causal return, accepted histories and cost before expanding the panel. |
-| After hourly parity · U6–U8 | Test exchange intervals down to 450 s, then frost ordering. Review the future of standard. | Separate clock and grid effects on water partition and peaks. Require operator review for migration. |
+| Now · U1 → U2 | [Trace Blackwood 101](docs/work-packages/20261227_subsurface_hydrology/coupling.md#first-assignment), then vary direct inflow and return independently around zero. | Review the local supply rule against the same morning state and full histories before U3. |
+| In parallel | Verify physical mapping, reporting overlap, reference histories and independent water ledgers. | Equivalent subdivisions preserve geometry. Real boundaries and transferred volumes survive mapping before U4. |
+| After timing review · U3 → U4 → U5 | Resume the wave, connect soil at hour close, then reproduce both distributed references. | Accepted histories are causal, deterministic and balanced. Review cost on a long profile before expanding coverage. |
+| After hourly parity · U6 → U7 | Vary exchange spacing with drainage fixed at 450 s. Then test frost ordering at the selected spacing. | Quantify event, storage, thermal and runtime effects separately. Recheck spacing if frost changes the decision. |
+| After qualification · U8 | Review D6 coverage, historical replay and consumer compatibility. | Decide whether to migrate, revise or retain the experiment. |
 
-**Stop here** — Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md) for review.
+**Stop here** — First review after U2. Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold adoption, fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). D7 and D8 remain waived.
 
 ## Board rules
 
