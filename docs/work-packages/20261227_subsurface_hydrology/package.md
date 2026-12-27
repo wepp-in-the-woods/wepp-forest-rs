@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**27 December 2026 UTC · D1–D4 verified · D5 stopped on spatial convergence**
+**27 December 2026 UTC · D1–D4 verified · D5 spatial follow-up complete · operator review**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -10,7 +10,7 @@ Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a
 
 [D1 replay and independent ledger](d1/README.md) · [State specification](d1/stocks.md) · [D8 reservation](d1/README.md#d8-reservation)
 
-[D2 vertical interface](d2/README.md) · [D3 anisotropy and competing fluxes](d3/README.md) · [D4 hourly integration](d4/README.md) · [D5 decision and storage exchange](d5/README.md)
+[D2 vertical interface](d2/README.md) · [D3 anisotropy and competing fluxes](d3/README.md) · [D4 hourly integration](d4/README.md) · [D5 decision and storage exchange](d5/README.md) · [D5 spatial investigation](d5_spatial/README.md)
 
 Keep experimental code and instrumentation in scratch. Preserve the legacy implementation for matched comparisons. Do not expose process switches, add calibration parameters or change production defaults during this campaign.
 
@@ -95,4 +95,6 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 **D5 failed. Hold D6–D8.** The common candidate used adjacent vertical resistance, parallel horizontal transmissivity, one linear mobile fraction, analytical losses and conservative depth overlap. [D5](d5/README.md) verified management regrouping and the time sweep. With 0.5 m surface strips, Blackwood January 1 surface export fell by 0.616 and then 0.799 mm on successive soil refinements. [Crossed December profiles](d5/swap.csv) localize the sensitivity to antecedent liquid.
 
-Review December storage and transport on a common physical grid before proposing another numerical method. Require contracting export errors on the same storm and an independent check of spatial spreading before reopening the panel. No grid or candidate is frozen. No routed comparison, held-out scoring or adoption. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md), fire effects, sediment qualification and Blackwood S14–S16 separate.
+The [spatial follow-up](d5_spatial/README.md) traced the sensitivity from deeper receiver space on December 16 to 200–400 mm liquid on December 29 and surface acceptance during the flood. Pair averaging fine hourly room changes fine-grid event export by only 0.014 mm. The [limited reconstruction](d5_spatial/numerics.md) reduces spreading but creates extrema during uniform recharge. Its midpoint correction fails when the mobile fraction activates. Both fail before full candidate replay.
+
+**Operator review is next.** Retain the cascade as a control. Review whether to pursue a flux bound that accounts for incoming water during activation. Require monotonicity, stable timing and contracting event differences on both planes before reconsidering D6. No grid or candidate is frozen. No routed comparison, held-out scoring or adoption. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md), fire effects, sediment qualification and Blackwood S14–S16 separate.
