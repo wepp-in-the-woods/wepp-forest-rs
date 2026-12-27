@@ -8,9 +8,9 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · Melt | Review the [surface-only thaw results and peak changes](docs/work-packages/20261227_subsurface_hydrology/d5_thaw/README.md). | Agree on the melt treatment to apply from the first hour of both histories. |
-| After melt · D6 | Couple the selected calculation to the [75 hillslope pairs](docs/work-packages/20261227_subsurface_hydrology/d6/README.md). | Verify both modes, layer fluxes, management invariance, physical balances and cost. |
-| After melt · Report | Author [one interactive lateral flow investigation](docs/work-packages/20261227_subsurface_hydrology/d6/README.md#one-interactive-report-after-melt-resolution) alongside D6. | Include matched layer comparisons, numerical limits, source data and offline checks. |
+| Now · D6 | Review the [integrated face across variable slopes and materials](docs/work-packages/20261227_subsurface_hydrology/d6_face/README.md). | Select the correction and fallback for a coupled test. Keep prior histories paused until review. |
+| After review | Verify [D6 hillslopes](docs/work-packages/20261227_subsurface_hydrology/d6/README.md) with the accepted surface thaw. | Check paired modes, real slope profiles, frozen contacts, layer fluxes, regrouping, balances and cost. |
+| Alongside coupling | Complete [one interactive investigation](docs/work-packages/20261227_subsurface_hydrology/d6/README.md#one-interactive-report-after-melt-resolution). | Distinguish the analytical tests, original OFEs and coupled 1 m histories. Verify offline use. |
 
 **Stop here** — Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md) for review.
 

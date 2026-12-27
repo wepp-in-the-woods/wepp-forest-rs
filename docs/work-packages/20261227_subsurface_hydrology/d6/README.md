@@ -4,7 +4,7 @@
 
 The operator selected synchronized, integrated drainage with a **1 m target soil spacing and eight internal intervals per hour** (450 s). Atmospheric forcing and reports stay hourly. D6 is the remaining hillslope check for adoption. The operator waived D7 and D8. Watershed response, transferability, disturbance and sediment remain untested for this calculation.
 
-Resolve [surface ice without a soil frost front](../d5_thaw/plan.md) first. Identify the accepted thaw revision or treatment and use it in both drainage histories from the first hour. Keep the pre-correction results available. Do not credit a melt change to drainage. Author the interactive report after that decision.
+The operator accepted [surface-only thaw](../d5_thaw/README.md) in both experimental histories from the first hour. Preserve the earlier results and attribute the melt effects separately. The 300 original-geometry runs are complete. **The 1 m histories and report are paused.** Review [integrated discharge reconstruction](../d6_face/README.md) before continuing. The initial synchronized driver exceeded its 0.5 rate bound on 11 Blackwood hills. Keep the new first-hour probes separate from any complete history.
 
 ## Inputs checked before coupling
 

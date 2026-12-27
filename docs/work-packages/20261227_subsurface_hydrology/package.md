@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**27 December 2026 UTC · D1–D4 verified · D5 resolution accepted by operator · D6 preparation · D7 and D8 waived**
+**27 December 2026 UTC · D1–D4 verified · D5 resolution accepted by operator · D6 paused for face review · D7 and D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -99,7 +99,11 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 **Decision · 27 December 2026 UTC.** The operator selected synchronized integrated D4 as exercised in D5, with 1 m target soil spacing and eight intervals per hour. The operator accepts the measured numerical tradeoff relative to uncertainty in subsurface materials and waived D7 and D8 for adoption. The original refinement screens remain exceeded. Retain those differences, peak reversals and directional groundwater effects as limitations. This judgment does not quantify material uncertainty or demonstrate outlet performance.
 
-**Next.** Review the [surface-only thaw experiment](d5_thaw/README.md) before D6. Use the accepted melt calculation in both drainage arms from the first hour. The [D6 panel and report plan](d6/README.md) verifies the input pairs and specifies the remaining complete hillslope checks and one interactive report after melt resolution. Keep the 0.5 m comparison, finer clocks, cascade control, management invariance and physical balance checks. Production still uses the existing solver.
+**D6 update.** The operator accepted [surface-only thaw](d5_thaw/README.md) in both experimental histories from January 1980. The original-geometry panel completed 300 runs. These use the source OFEs. At the 1 m target, 11 Blackwood hills exceeded the D5 rate bound at opening. Keep the earlier coupled runs and report paused for review.
+
+The [variable-coefficient face investigation](d6_face/README.md) extended the integrated correction to 70,349 of 71,485 field positions. Reconstructing discharge preserved constant flow and improved first-hour storage agreement against two finer calculations when the original slope profile was retained. Clock sensitivity increased slightly and the terrain representation affected the ranking. [Methods and replay](d6_face/methods.md) distinguish these results from coupled histories.
+
+**Next.** Review discharge reconstruction and the continuous rate bound before restarting [D6 and the report](d6/README.md). Check the synchronized calculation at material and frozen boundaries, preserve actual slope knots, and keep the earlier equality results as controls. Standard still needs a paired implementation. Keep production unchanged.
 
 ### Evidence behind the decision
 
