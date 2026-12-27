@@ -49,6 +49,8 @@ Across [50 gauge-centered Cedar validation windows](windows.csv), Room changed s
 
 ## Next decision
 
+The [spacing follow-up](../spacing/README.md) now covers the uniform slopes and the archived hillslope contributions. Full coupled regrouping remains open.
+
 Keep Open as a simple diagnostic and Room as a comparison for testing the receiving boundary. Set aside unconstrained Joint and Power. Their pathway shifts confound interpretation. No coefficient tuning or user-selectable drainage choices are justified here.
 
 Next test **sensitivity to OFE length**. The lateral rate still divides by OFE length. Compare equivalent slopes at fixed physical routing resolution, with the same incoming water and rooting, then check whether early response is concentrated in shallow or convergent terrain. Keep the wet November storm and Blackwood as checks on compensation. Require independent evidence for hydraulic connectivity and [routed Blackwood qualification](../qualification.md#shared-melt-physics-and-blackwood-protection) before adoption. No production, fire, sediment or channel changes were made.
