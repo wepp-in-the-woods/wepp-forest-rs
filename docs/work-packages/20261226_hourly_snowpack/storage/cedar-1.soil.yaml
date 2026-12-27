@@ -1,0 +1,84 @@
+# Design example only. Cedar Creek, hill 1. The current executable reads .sol.
+schema: wepp-forest-soil-draft
+
+# One switch preserves the current coupling of frost and storm conductivity.
+frost_and_conductivity_adjustment: true
+bottom_boundary:
+  thickness_mm: 10000
+  conductivity_mm_h: 0.04677734375
+
+# OFEs follow slope order. Depths are measured down from the surface.
+ofes:
+  - name: "Zygore gravelly loam, 5 to 30 percent slopes"
+    texture: GR-L
+    soil_albedo: 0.16
+    initial_saturation_fraction: 0.75
+    erosion:
+      interrill_erodibility_kg_s_m4: 400000
+      rill_erodibility_s_m: 0.00002
+      critical_shear_pa: 3.5
+
+    # The surface treatment changes conductivity within the same material.
+    layers:
+      - bottom_mm: 200
+        material: Zygore-H1
+        vertical_ksat_mm_h: 100
+        lateral_to_vertical_ratio: 10
+      - bottom_mm: 330
+        material: Zygore-H1
+        vertical_ksat_mm_h: 32.4
+        lateral_to_vertical_ratio: 10
+      - bottom_mm: 940
+        material: Zygore-H2
+        vertical_ksat_mm_h: 32.4
+        lateral_to_vertical_ratio: 1
+      - bottom_mm: 1600
+        material: Zygore-H3
+        vertical_ksat_mm_h: 32.4
+        lateral_to_vertical_ratio: 1
+
+# Materials can be shared by multiple layers and OFEs in this file.
+materials:
+  Zygore-H1:
+    fine_earth_bulk_density_g_cm3: 0.90
+    sand_pct: 42.7
+    clay_pct: 14.0
+    organic_matter_pct: 12.5
+    cec_meq_per_100g: 50.0
+    rock_dry_mass_pct: 32.575
+    whole_soil_water:
+      field_capacity_m3_m3: 0.259
+      wilting_point_m3_m3: 0.135
+
+  Zygore-H2:
+    fine_earth_bulk_density_g_cm3: 0.90
+    sand_pct: 42.7
+    clay_pct: 14.0
+    organic_matter_pct: 5.5
+    cec_meq_per_100g: 15.0
+    rock_dry_mass_pct: 67.45
+    whole_soil_water:
+      field_capacity_m3_m3: 0.150
+      wilting_point_m3_m3: 0.057
+
+  Zygore-H3:
+    fine_earth_bulk_density_g_cm3: 0.90
+    sand_pct: 42.7
+    clay_pct: 14.0
+    organic_matter_pct: 0.75
+    cec_meq_per_100g: 7.5
+    rock_dry_mass_pct: 71.125
+    whole_soil_water:
+      field_capacity_m3_m3: 0.115
+      wilting_point_m3_m3: 0.031
+
+# Evidence only. These identifiers and dates never alter a simulation.
+provenance:
+  source: SSURGO
+  project_cache_utc: "2026-09-14T20:32:49Z"
+  map_unit_key: "61857"
+  component_key: "26818724"
+  horizon_keys:
+    Zygore-H1: "80051360"
+    Zygore-H2: "80051361"
+    Zygore-H3: "80051362"
