@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · D5 operator review | Review [the flood mechanism and recharge failure](docs/work-packages/20261227_subsurface_hydrology/d5_spatial/README.md). Decide whether to test an integrated face flux that respects activation during recharge. | Require monotone recharge, stable travel times and contracting event errors on both planes before reconsidering D6. |
+| Now · D5 operator review | Review [integrated lateral transport](docs/work-packages/20261227_subsurface_hydrology/d5_integrated/README.md) and decide whether to pursue synchronized D5 integration. Retain the cascade as a fallback. | Resolve clock sensitivity and show contracting coupled event differences on both planes before reconsidering D6. |
 | Blocked · D6 | Couple one qualified grid to [fixed hillslope controls](docs/work-packages/20261227_subsurface_hydrology/controls.md#development-panel). | Verify both modes, close all volumes and freeze the candidate and regression criteria. |
 | Blocked · D7–D8 | Evaluate [Cedar, Blackwood and independent watersheds](docs/work-packages/20261227_subsurface_hydrology/controls.md#watershed-qualification). | Check gauge support for the [reserved sites](docs/work-packages/20261227_subsurface_hydrology/d1/README.md#d8-reservation) before scoring. |
 

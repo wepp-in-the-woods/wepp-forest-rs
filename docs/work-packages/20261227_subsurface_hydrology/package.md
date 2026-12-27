@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**27 December 2026 UTC · D1–D4 verified · D5 spatial follow-up complete · operator review**
+**27 December 2026 UTC · D1–D4 verified · D5 integrated face tested · operator review**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -10,7 +10,7 @@ Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a
 
 [D1 replay and independent ledger](d1/README.md) · [State specification](d1/stocks.md) · [D8 reservation](d1/README.md#d8-reservation)
 
-[D2 vertical interface](d2/README.md) · [D3 anisotropy and competing fluxes](d3/README.md) · [D4 hourly integration](d4/README.md) · [D5 decision and storage exchange](d5/README.md) · [D5 spatial investigation](d5_spatial/README.md)
+[D2 vertical interface](d2/README.md) · [D3 anisotropy and competing fluxes](d3/README.md) · [D4 hourly integration](d4/README.md) · [D5 decision and storage exchange](d5/README.md) · [D5 spatial investigation](d5_spatial/README.md) · [Integrated lateral flux](d5_integrated/README.md)
 
 Keep experimental code and instrumentation in scratch. Preserve the legacy implementation for matched comparisons. Do not expose process switches, add calibration parameters or change production defaults during this campaign.
 
@@ -97,4 +97,6 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 The [spatial follow-up](d5_spatial/README.md) traced the sensitivity from deeper receiver space on December 16 to 200–400 mm liquid on December 29 and surface acceptance during the flood. Pair averaging fine hourly room changes fine-grid event export by only 0.014 mm. The [limited reconstruction](d5_spatial/numerics.md) reduces spreading but creates extrema during uniform recharge. Its midpoint correction fails when the mobile fraction activates. Both fail before full candidate replay.
 
-**Operator review is next.** Retain the cascade as a control. Review whether to pursue a flux bound that accounts for incoming water during activation. Require monotonicity, stable timing and contracting event differences on both planes before reconsidering D6. No grid or candidate is frozen. No routed comparison, held-out scoring or adoption. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md), fire effects, sediment qualification and Blackwood S14–S16 separate.
+The [integrated face experiment](d5_integrated/README.md) passed 72 recharge ramps and 2,520 competition cases after bounding the correction by the remaining stock contrast. Under matched December 16 inputs the 1 to 0.5 m lateral increment changed from +0.434 to −0.009 mm. Correcting deeper, already mobile layers accounted for most of the improvement in separate interventions. At 0.5 m and eight intervals/h the pulse arrived 0.184 h late by centroid. The January 1 soil return difference under prescribed intake was +0.109 mm. Coupled runoff remains untested for this method.
+
+**Operator review is next.** Retain the cascade as the fallback. Decide whether the reduced December sensitivity warrants synchronized D5 integration given the timing error, residual component differences and extra cost. Require stable travel and contracting coupled event differences on both planes before reconsidering D6. No grid or candidate is frozen. No routed comparison, held-out scoring or adoption. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md), fire effects, sediment qualification and Blackwood S14–S16 separate.
