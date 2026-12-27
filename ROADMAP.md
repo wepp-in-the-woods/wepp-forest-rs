@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · U1 → U2 | [Trace Blackwood 101](docs/work-packages/20261227_subsurface_hydrology/coupling.md#first-assignment), then vary direct inflow and return independently around zero. | Review the local supply rule against the same morning state and full histories before U3. |
+| Now · U2 review | Review the [local winter schedule and arrival timing](docs/work-packages/20261227_subsurface_hydrology/u12/README.md) in the [interactive replay](docs/work-packages/20261227_subsurface_hydrology/d6/lateral-flow.html#winter-clock). | Decide whether to preserve the distributed supply rule, reproduce the existing wave first and test the fixed forcing window separately. Hold U3 pending review. |
 | In parallel | Verify physical mapping, reporting overlap, reference histories and independent water ledgers. | Equivalent subdivisions preserve geometry. Real boundaries and transferred volumes survive mapping before U4. |
 | After timing review · U3 → U4 → U5 | Resume the wave, connect soil at hour close, then reproduce both distributed references. | Accepted histories are causal, deterministic and balanced. Review cost on a long profile before expanding coverage. |
 | After hourly parity · U6 → U7 | Vary exchange spacing with drainage fixed at 450 s. Then test frost ordering at the selected spacing. | Quantify event, storage, thermal and runtime effects separately. Recheck spacing if frost changes the decision. |

@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="wepp-study" content="27 Dec 2026 · Forest-RS experimental D6 · Rust 69ba651b through 59eea6c3 · 75 field hillslopes and two controlled planes · 1980–2025">
+<meta name="wepp-study" content="27 Dec 2026 · Forest-RS experimental D6 and U1–U2 · Rust 69ba651b through 59eea6c3 · U1–U2 from ef7d1509 · 75 field hillslopes and two controlled planes · 1980–2025">
 <title>Where the hillslope sends its water · Forest-RS</title>
 <style>
 __THEME__
@@ -53,10 +53,10 @@ ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(
 <body>
 <div class="hero"><div class="wrap"><div><span class="over">WEPP Forest · Hillslope hydrology</span><a href="../package.md">Work package ↗</a></div>
 <h1>Where the hillslope sends its water</h1>
-<p>Draw more boundaries across the same forest. The model can send more water downslope, leave less for roots and deliver nearly the same flood peak by a different route.</p>
-<small>27 December 2026 UTC · Cedar Creek and Blackwood Creek · D6 paired experiments · Source a9b1dcc5 · Writer repair 59eea6c3 · Full histories from 1980</small></div></div>
+<p>Draw more boundaries across the same forest. The model can send more water downslope, leave less for roots and deliver nearly the same flood peak by a different route. <a href="#winter-clock">Jump to the winter timing replay ↓</a></p>
+<small>27 December 2026 UTC · Cedar Creek and Blackwood Creek · D6 and U1–U2 · Paired source ef7d1509 · D6 a9b1dcc5 · Writer repair 59eea6c3 · Full histories from 1980</small></div></div>
 <nav class="rail" aria-label="Investigation"><div class="wrap">
-<a href="#mofe">01 Boundaries</a><a href="#et">02 ET</a><a href="#soil">03 Soil</a><a href="#switch">04 The 95% rule</a><a href="#physics">05 Drainage</a><a href="#grid">06 Resolution</a><a href="#thaw">07 Thaw</a><a href="#field">08 D6 field tests</a><a href="#layers">09 Layers</a><a href="#diagnostics">10 Diagnostics</a><a href="#grouping">11 Regrouping</a><a href="#paired">12 Standard</a><a href="#sources">Evidence</a>
+<a href="#mofe">01 Boundaries</a><a href="#et">02 ET</a><a href="#soil">03 Soil</a><a href="#switch">04 The 95% rule</a><a href="#physics">05 Drainage</a><a href="#grid">06 Resolution</a><a href="#thaw">07 Thaw</a><a href="#field">08 D6 field tests</a><a href="#layers">09 Layers</a><a href="#diagnostics">10 Diagnostics</a><a href="#grouping">11 Regrouping</a><a href="#paired">12 Standard</a><a href="#winter-clock">13 Winter timing</a><a href="#sources">Evidence</a>
 </div></nav>
 <main>
 <article id="mofe"><div class="over">01 · Multiple overland flow elements</div>
@@ -257,10 +257,49 @@ ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(
 <p class="note warn">At Blackwood 561, using the local melt schedule from 1980 cut the largest local return mismatch from 2.709 to 0.0014 mm. Days with cycles rose from 98 to 104. Annual delivery can hide a change in the route or hour of export. Keep the distributed calculation primary. The timing test measures sensitivity and provides no evidence that the larger peak is more accurate.</p>
 <p><a href="../d6_group/README.md">Paired methods, balances and decision</a> · <a href="../d6_group/changes.csv">Full-period totals and worst days</a></p></div>
 </article>
-<article id="sources"><div class="over">13 · Interpretation and reproduction</div>
+<article id="winter-clock"><div class="over">13 · Winter supply and surface timing · U1&#8209;U2</div>
+<h2>Why did water arriving in hour 7 change intake in hour 1?</h2>
+<p>Blackwood 101, January 2, 1997. The snowpack released 97.853 mm at cell 17. The canopy kept a net 0.563 mm. The first upstream soil return arrived in hour 7 in the original local fallback, yet it changed intake in hour 1. No direct water crossed that face.</p>
+<div class="box">
+<div class="bar">
+<label>Experiment<select id="uTrial">
+<option value="localwide">Original · whole hill fallback</option>
+<option value="local">Original · two local fallbacks</option>
+<option value="localtwo">Fixed day · two faces excluded</option>
+<option value="localall">Fixed day · all faces excluded</option>
+<option value="localfree">Fixed day · no exclusions</option>
+<option value="history">Local supply since 1980</option>
+<option value="distributed">Distributed since 1980</option>
+</select></label>
+<label>Cell<select id="uCell"><option>16</option><option selected>17</option><option>18</option></select></label>
+<button class="export" data-save="uLedger">Export standard ledger</button><button class="export" data-save="uDistributed">Export distributed intake</button>
+</div>
+<div class="cardrow" id="uCards"></div>
+<div class="cols"><div><h3>Local water and intake · January 2, mm/h</h3><div class="graph" id="uLocal"></div></div>
+<div><h3>Toe surface export · January 1–2, mm/h</h3><div class="graph" id="uToe"></div></div></div>
+<p class="hint">The green line on the left shows the local supply prescribed by the distributed rule for every comparison. Standard intake excludes incoming return. Hour 25 on the right begins January 2. Use arrow keys to read overlapping curves. All runs are experimental.</p>
+<p class="note" id="uFinding"></p>
+<details><summary>How did storage and the fallback change the peak?</summary><div id="uSwitch"></div>
+<p>Each fixed day starts with identical January 2 snow, frost, canopy and soil states. Disabling the correction at faces 16 and 17 or across the whole hill reproduces the two fallback choices. Starting in 1980 allows earlier storms to change soil storage. Section 12 tested proportional allocation. Here the distributed rule subtracts interception from the first wet minutes.</p></details>
+<div class="bar"><button class="export" data-save="uHydro">Export 48 hours</button><button class="export" data-save="uSwitchData">Export matched days</button></div></div>
+<div class="box"><h3>What changes over a complete history?</h3>
+<div class="bar"><label>Profile<select id="uSite"><option value="blackwood101">Blackwood 101</option><option value="blackwood161">Blackwood 161</option><option value="blackwood561">Blackwood 561</option><option value="cedar381">Cedar 381</option><option value="cedar681">Cedar 681</option><option value="blackwood1">Blackwood plane</option><option value="cedar1">Cedar plane</option></select></label>
+<button class="export" data-save="uHistories">Export histories</button><button class="export" data-save="uDiff">Export daily extremes</button></div>
+<div id="uResults"></div><p class="hint">Fluxes in mm/year and maximum hourly surface export in mm/h over 1982–2025 at Blackwood and 1982–2002 at Cedar. The two standard rows use the experimental return iteration. Distributed advances once per hour with separate arrivals.</p>
+<p id="uHistoryText"></p></div>
+<div class="box"><h3>One second before the hour</h3>
+<p>The distributed wave kept local supply and every completed forcing minute unchanged. Within the last minute before a pulse, its speed bound looked ahead to the next arrival. Shortening the interval changed the size of earlier steps. Giving the bound the full remaining forcing window preserved those steps in a separate test.</p>
+<div class="bar"><label>Surface condition<select id="uCase"><option value="event">Recorded winter release</option><option value="bare">Bare rain</option><option value="melt">Melt only</option><option value="rain_on_snow">Rain through pack</option><option value="carry">Dry canopy carry</option><option value="retained">Retained water</option><option value="saturated">Zero room</option><option value="frozen">Zero room and conductivity</option></select></label>
+<button class="export" data-save="uPulses">Export timing matrix</button></div>
+<div id="uPulseTable"></div>
+<p class="hint">Each row covers 63 cases per calculation across cells 16–18. A changed prefix means a previously completed step differs before the pulse. The last column measures the largest same-day hourly export change from the smallest positive pulse with the fixed window. This includes splitting an open step. Midnight arrivals enter the next day.</p>
+<p class="note warn">Keep local winter supply independent of upstream arrivals. Review the within-minute calculation before U3. An empty queue entry can split an open step even when it carries no water. Omit empty transfers at dispatch. A real arrival can still subdivide the step.</p>
+<p><a href="../u12/README.md">Findings and review</a> · <a href="../u12/methods.md">Replay and balances</a> · <a href="../u12/cycle_days.csv">Cycle dates</a> · <a href="../coupling.md">Coupling roadmap</a></p>
+</div></article>
+<article id="sources"><div class="over">14 · Interpretation and reproduction</div>
 <h2>What survives a change in discretization?</h2>
 <p>On the two historical D5 planes, all 28 equivalent management regroupings agreed to roundoff. Refining the actual soil grid from 1 to 0.5 m changed mean annual ET by −0.150 mm at Cedar and −0.241 mm at Blackwood. The original 80 to 2 m experiment also used a different drainage law. Its effect cannot be attributed to a change in the solver alone.</p>
-<p>Preserve the physical grid when management boundaries change. Review the standard melt clock and long-profile costs before adoption. The mixed-depth test verifies volume accounting for one pair of profiles. Frozen contacts and real hydraulic connectivity still need independent checks. No new calibration or process options were used. D7 and D8 were waived. The experiments cannot establish outlet accuracy, disturbance response or sediment performance.</p>
+<p>Preserve the physical grid when management boundaries change. Review the local supply rule, step timing and long-profile costs before adoption. The mixed-depth test verifies volume accounting for one pair of profiles. Frozen contacts and real hydraulic connectivity still need independent checks. No new calibration or process options were used. D7 and D8 were waived. The experiments cannot establish outlet accuracy, disturbance response or sediment performance.</p>
 <div class="box"><h3>Methods and data</h3>
 <p>Study date 27 December 2026 UTC. Earlier experiments used scratch builds based on Rust 69ba651b. D6 uses inherited drainage from 6a39076a and the synchronized experiment through 22a06dae, extended by the discharge method at 0a429a26. The historical native soil comparison uses Forest b96bfced. The initial follow-up uses the archived D6 executable recorded at a9b1dcc5. The later boundary tests use that source with a reflected divide at Cedar or passive surface tracing and the 59eea6c3 producer at Blackwood. The paired experiment extends the archived D6 source at a9b1dcc5 with a scratch standard driver. The field grids target 1 m with eight soil intervals per hour. All charts use modeled diagnostics. Numeric exports are embedded. Supporting documents require the project tree or the hosted site.</p>
 <p><a href="../package.md">Campaign</a> · <a href="../../20261226_hourly_snowpack/invariance/README.md">MOFE controls</a> · <a href="../../20261226_hourly_snowpack/partial/README.md">Soil depth</a> · <a href="../d5_rule95/README.md">Threshold trials</a> · <a href="../d5_sync/README.md">D5 resolution</a> · <a href="../d5_sensitivity/README.md">Event reversals</a> · <a href="../d5_thaw/README.md">Thaw</a> · <a href="../d6_face/methods.md">Discharge equations</a> · <a href="../d6_coupled/README.md">Coupled checks</a></p>

@@ -1241,6 +1241,183 @@ function dayClocks() {
       fixed(peaks[0], 3) +
       " mm/h. Switch to common timing to keep local intake independent of surface connection.";
 }
+const uNames = {
+  localwide: "Original · whole hill",
+  local: "Original · two faces",
+  localtwo: "Fixed day · two faces",
+  localall: "Fixed day · all faces",
+  localfree: "Fixed day · no exclusions",
+  history: "Local since 1980",
+  distributed: "Distributed",
+};
+function winterClock() {
+  const trial = val("uTrial"),
+    i = +val("uCell"),
+    wave = trial === "distributed";
+  const rows = (
+    wave ? D.uDistributed : D.uLedger.filter((r) => r.trial === trial)
+  ).filter((r) => r.cell === i);
+  const mm = (k) => values(rows, k).map((v) => 1000 * v);
+  const gross = mm("release"),
+    local = mm("prescribed"),
+    entry = mm("intake");
+  const q = D.uHydro,
+    toe = values(q, trial),
+    peak = Math.max(...toe.slice(24));
+  cards("uCards", [
+    [
+      "Gross release",
+      fixed(sum(gross), 3) + " mm",
+      "Cell " + i + " · 24 hours",
+    ],
+    ["Local supply", fixed(sum(local), 3) + " mm", "After canopy storage"],
+    [
+      "First hour intake",
+      fixed(entry[0], 3) + " mm",
+      wave ? "All infiltrating water" : "Local component",
+    ],
+    [
+      "January 2 peak",
+      fixed(peak, 3) + " mm/h",
+      "Toe · hour " + (toe.indexOf(peak, 24) - 23),
+    ],
+  ]);
+  chart(
+    "uLocal",
+    rows.map((r) => String(r.hour)),
+    [
+      ["Gross release", gross],
+      ["Prescribed supply", local],
+      [wave ? "Infiltration" : "Local intake", entry],
+    ],
+    0,
+    true,
+    20,
+  );
+  const hydro = [
+    ["Original · two faces", values(q, "local")],
+    ["Distributed", values(q, "distributed")],
+  ];
+  if (!["local", "distributed"].includes(trial))
+    hydro.push([uNames[trial], toe]);
+  chart(
+    "uToe",
+    q.map((r) => String(r.hour)),
+    hydro,
+    28,
+    true,
+    9,
+  );
+  const message = wave
+    ? "Distributed keeps upstream water separate from local supply. Infiltration can draw on water already stored or received from upslope."
+    : trial === "history"
+      ? "With the local rule active since 1980, cell 17 opened with 12.887 mm less liquid. The January 1 pulse changed before the January 2 comparison began."
+      : ["local", "localwide"].includes(trial)
+        ? rows[0].connected === "True"
+          ? "The connected branch distributes local water in proportion to winter release."
+          : "The isolated branch fits a storm shape. Intake can move to a different hour even though the pack released the same water."
+        : "Only January 2 uses the distributed allocation. With the same opening stocks, the two fallback peaks now differ by 0.065 mm/h.";
+  $("uFinding").textContent = message;
+  table(
+    "uSwitch",
+    [
+      "Standard trial",
+      "Cell 17 opening (mm)",
+      "Hour 1 intake (mm)",
+      "Passes",
+      "Toe (mm)",
+      "Peak (mm/h)",
+    ],
+    D.uSwitchData.map((r) => [
+      uNames[r.trial],
+      fixed(r.opening_mm, 3),
+      fixed(r.h1_mm, 3),
+      r.passes,
+      fixed(r.surface_mm, 3),
+      fixed(r.peak_mm_h, 3),
+    ]),
+    D.uSwitchData.findIndex((r) => r.trial === trial),
+  );
+}
+function winterHistory() {
+  const pick = (r) => r.basin + r.hill === val("uSite");
+  const x = D.uHistories.filter(pick),
+    a = x.find((r) => r.mode === "S"),
+    d = x.find((r) => r.mode === "D");
+  const row = (label, r, pre = "") => [
+    label,
+    ...["et", "surface", "lateral", "basal", "base", "delivery", "peak"].map(
+      (k) => fixed(r[pre + k], 3),
+    ),
+  ];
+  table(
+    "uResults",
+    [
+      "History",
+      "ET",
+      "Surface",
+      "Lateral",
+      "Basal",
+      "Baseflow",
+      "Delivery",
+      "Peak",
+    ],
+    [
+      row("Distributed", d),
+      row("Prior standard", a, "prior_"),
+      row("Local standard", a),
+    ],
+    2,
+  );
+  const diff = D.uDiff.find((r) => pick(r) && r.field === "surface");
+  $("uHistoryText").textContent =
+    "Distributed reproduced all " +
+    d.matched_files +
+    " output files. Standard cycles occurred on " +
+    a.prior_days +
+    " days before and " +
+    a.cycle_days +
+    " days after the change, with " +
+    a.common +
+    " dates in common. " +
+    (a.shared_wet
+      ? "Peak hour shifted on " +
+        a.shifted +
+        " of " +
+        a.shared_wet +
+        " shared runoff days. "
+      : "") +
+    (diff.worst
+      ? "The largest daily change in surface export was " +
+        sign(diff.worst, 3) +
+        " mm on " +
+        diff.date +
+        "."
+      : "Both standard histories had identical daily surface export.");
+}
+function winterPulses() {
+  const rows = D.uPulses.filter((r) => r.case === val("uCase"));
+  table(
+    "uPulseTable",
+    [
+      "Arrival (s)",
+      "Prior changed",
+      "Fixed window changed",
+      "Tiny pulse Δ (mm/h)",
+    ],
+    rows
+      .filter((r) => r.test === "d6")
+      .map((r) => {
+        const u = rows.find((x) => x.sec === r.sec && x.test === "bound");
+        return [
+          fixed(r.sec, 0),
+          r.changed + " / " + r.count,
+          u.changed + " / " + u.count,
+          fixed(u.tiny_export_mm, 6),
+        ];
+      }),
+  );
+}
 function passes() {
   const n = Number(val("groupPass")),
     rows = D.groupIter.filter(
@@ -1437,6 +1614,9 @@ function init() {
     grouping,
     pairStudy,
     dayClocks,
+    winterClock,
+    winterHistory,
+    winterPulses,
     passes,
     layers,
   ].forEach((f) => f());
@@ -1455,6 +1635,9 @@ for (const [handler, ids] of [
   [grouping, "groupHill groupMode"],
   [pairStudy, "pairHill"],
   [dayClocks, "groupClock"],
+  [winterClock, "uTrial uCell"],
+  [winterHistory, "uSite"],
+  [winterPulses, "uCase"],
   [passes, "groupPass"],
   [edgeStudy, "pulseDay pulseStock edgeHill edgeSupply"],
   [layers, "study hill day layer quantity position"],
@@ -1491,11 +1674,17 @@ function mark() {
   let a = [...document.querySelectorAll("article")]
     .filter((el) => el.getBoundingClientRect().top < 120)
     .at(-1);
-  document
-    .querySelectorAll(".rail a")
-    .forEach((link) =>
-      link.classList.toggle("current", link.hash === "#" + (a?.id || "mofe")),
-    );
+  document.querySelectorAll(".rail a").forEach((link) => {
+    const active = link.hash === "#" + (a?.id || "mofe");
+    if (active && !link.classList.contains("current")) {
+      const row = link.parentElement;
+      const offset =
+        link.getBoundingClientRect().left - row.getBoundingClientRect().left;
+      if (offset < 0 || offset + link.offsetWidth > row.clientWidth)
+        row.scrollLeft += offset + (link.offsetWidth - row.clientWidth) / 2;
+    }
+    link.classList.toggle("current", active);
+  });
 }
 window.addEventListener("scroll", mark, { passive: true });
 init();

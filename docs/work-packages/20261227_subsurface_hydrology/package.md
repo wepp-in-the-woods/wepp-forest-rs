@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**27 December 2026 UTC · D1–D4 verified · D5 resolution accepted by operator · D6 open · U1–U2 ready · adoption on hold · D7 and D8 waived**
+**27 December 2026 UTC · D1–D4 verified · D5 resolution accepted by operator · D6 open · U1 reproduced · U2 review · adoption on hold · D7 and D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -111,7 +111,9 @@ The [boundary tests](d6_boundary/README.md) and [interactive budgets](d6/lateral
 
 The [paired investigation](d6_group/README.md) and [interactive timing test](d6/lateral-flow.html#paired) identify two separate effects. Selecting spacing per reach moved cells in 10 of 18 equivalent field layouts. Rejoining identical profiles before choosing spacing restored all 18 geometries and four full replays byte for byte. The one-way and synchronized analytical cascades matched on all five field hills. Integrated standard runs needed a separate fallback on 104 Blackwood hill-days. At Blackwood 101 on January 2, 1997, the choice of fallback changed peak export by 2.563 mm/h. Keeping local winter intake on one clock reduced that difference to 0.064 mm/h on identical opening states. Applying the rule from 1980 still left cycles and changed event peaks substantially. The mixed-depth ledger closed, with 69% of traced transfer from the deeper profile originating below the receiver’s base.
 
-**Next assignment · U1–U2.** Follow the [coupling sequence](coupling.md#execution-sequence). Reproduce the Blackwood 101 winter timing switch, isolate local supply from upstream arrivals and compare fixed-state and full-history results. Review the [timing evidence](coupling.md#first-assignment) before U3. Preserve distributed as primary, historical standard as a comparator and the iterative standard failure as a diagnostic. The physical mapping checks can proceed alongside this work. Retain the 1 m and 8/h development baseline and paired finer grids for flood and groundwater claims. Hold adoption, calibration and sediment qualification.
+**U1–U2 review.** The [winter replay](u12/README.md), [methods and exchanges](u12/methods.md) and [interactive comparison](d6/lateral-flow.html#winter-clock) separate local supply from accepted infiltration. On January 2, 1997 the old connection rule shifted cell 17 intake by 13.744 mm in hour 1 in response to a later return. Prescribing the distributed supply on the same morning cut the fallback peak gap from 2.563 to 0.065 mm/h. Starting in 1980 also changed antecedent storage. All 77 distributed files matched. Standard still cycles.
+
+**Next decision.** Review the [within-minute test](u12/README.md#a-second-timing-effect-inside-a-minute) before [U3](coupling.md#execution-sequence). Preserve the distributed supply. First reproduce the original wave unchanged. Then test the fixed forcing window separately. It preserved earlier steps in 3,528 isolated cases, with up to 0.002211 mm/h sensitivity to splitting an open step. No coupled run used that numerical change. Hold production migration.
 
 ### Evidence behind the decision
 

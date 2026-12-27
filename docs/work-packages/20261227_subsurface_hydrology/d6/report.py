@@ -111,6 +111,16 @@ def tables():
         "groupPlanes": "plane",
     }.items():
         d[key] = rows(C / "d6_group" / (stem + ".csv"))
+    for key, stem in {
+        "uLedger": "ledger",
+        "uDistributed": "distributed",
+        "uHydro": "hydrograph",
+        "uSwitchData": "switch",
+        "uHistories": "runs",
+        "uDiff": "differences",
+        "uPulses": "pulses",
+    }.items():
+        d[key] = rows(C / "u12" / (stem + ".csv"))
     for name, data in d.items():
         assert data, name
     return d

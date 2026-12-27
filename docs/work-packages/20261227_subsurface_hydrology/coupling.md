@@ -2,7 +2,7 @@
 
 27 December 2026 UTC · [D6 handoff](package.md#current-handoff) · [Paired timing evidence](d6_group/README.md) · [Interactive replay](d6/lateral-flow.html#paired) · [Fixed controls](controls.md#development-panel)
 
-**D6 remains open. U1–U2 are ready to start.** Follow the [execution sequence](#execution-sequence) on `feature/distributed-hillslope-hydrology`. Use the distributed calculation as the foundation. Retain historical standard for paired checks and the experimental whole-day iteration for diagnosis. The operator waived D7 and D8. This roadmap leaves production defaults unchanged.
+**D6 remains open. U1 reproduced the switch. U2 awaits review before U3.** Follow the [execution sequence](#execution-sequence) on `feature/distributed-hillslope-hydrology`. Use the distributed calculation as the foundation. Retain historical standard for paired checks and the experimental whole-day iteration for diagnosis. The operator waived D7 and D8. This roadmap leaves production defaults unchanged.
 
 ## What must stay fixed
 
@@ -20,12 +20,12 @@ Answer them in that order. Do not change the winter schedule, soil clock and fro
 
 ## Execution sequence
 
-**Next assignment · U1 and U2 together.** Deliver a reproducible winter replay and a recommended local supply rule. Stop for review before extracting the surface solver. U3–U8 depend on the results below. A stage is complete when the package links its replay, numerical evidence and decision. Keep runs and instrumentation in scratch.
+**Review the [winter replay](u12/README.md), [ownership and ledger](u12/methods.md#ownership-and-ledger) and [interactive results](d6/lateral-flow.html#winter-clock).** Keep the local distributed release and canopy schedule independent of arrivals. The original wave changed earlier steps within a minute when a later arrival shortened the speed estimate. The fixed-window diagnostic preserved those steps. A real arrival still splits an open step. Decide whether to test that change separately after U3 reproduces the existing distributed calculation. The [first assignment](#first-assignment) remains the acceptance record. U3–U8 have not started.
 
 | Stage | Start when | Deliver | Decision to advance |
 | --- | --- | --- | --- |
-| U1 · Trace the existing clocks | Ready | Reference manifest, ownership and units table, and an hourly water ledger from release through export. | Reproduce Blackwood 101, a warm and a winter Cedar control, and midnight carry. Identify the first input, state or flux that changes. |
-| U2 · Isolate winter supply | U1 reproduces the switch | Paired zero and positive inflow tests, a fixed-state replay and a full-history comparison. | Review whether local supply is independent of upstream flow and earlier fluxes are final. Resolve unexplained jumps before U3. |
+| U1 · Trace the existing clocks | [Reproduced](u12/README.md#what-changed-first) | Reference manifest, ownership and units table, and an hourly water ledger from release through export. | Reproduce Blackwood 101, a warm and a winter Cedar control, and midnight carry. Identify the first input, state or flux that changes. |
+| U2 · Isolate winter supply | [Review](u12/README.md) | Paired zero and positive inflow tests, a fixed-state replay and a full-history comparison. | Review whether local supply is independent of upstream flow and earlier fluxes are final. Resolve unexplained jumps before U3. |
 | U3 · Resume surface routing | U2 timing review | A resumable distributed wave in scratch, driven first by recorded soil replies. | Splitting at existing hour boundaries preserves accepted steps, storage, intake, departures and transit. Retrying a rejected step leaves no committed changes. |
 | U4 · Connect soil and surface | U3 passes and the physical mapping checks below pass | A causal hourly scheduler with the D6 synchronized soil sweep and one volume ledger per interface. | Close every ledger under unequal areas and depths, ice, full receivers and mixed arrivals. No completed-day iteration or duplicate debit. |
 | U5 · Reproduce hourly histories | U4 passes the interface cases | Two matched reference comparisons, deterministic repeats, event budgets and a resource profile. | Explain the first difference in each comparison. Review hourly parity and long-profile feasibility before refining time. |
