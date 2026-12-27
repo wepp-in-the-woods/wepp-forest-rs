@@ -63,7 +63,7 @@ Place the following paths under `[inputs]`. Resolve relative input paths against
 | `management` | Required `.man`. Management must match the modeled planes. Every cropland scenario needs a finite, positive maximum plant height (HMAX, meters, eighth value of the growth record). The solver checks single precision before growth or harvest. |
 | `slope` | Required `.slp`. Geometry and slope profiles. |
 | `climate` | Required CLIGEN text `.cli` or standalone `.cli.parquet` with [daily weather](#climate-parquet-v2) or [embedded air](#climate-parquet-v3). |
-| `soil` | Required `.sol`. Includes soil version and conductivity controls. |
+| `soil` | Required .sol or [editable .soil.yaml](soil.md). Includes soil version and conductivity controls. |
 | `pmetpara` | Optional plant and evaporation parameters. Omission uses the Forest missing-file behavior. Supply the project file when the crop lookup requires it. |
 | `gwcoeff` | Optional groundwater coefficients. Omission uses the missing-file branch with the linear reservoir inactive. |
 | `hourly_temperature` | Optional [winter air reconstruction](#hourly-air-temperature) for daily climates. Defaults to `"smoothed"`. Use `"legacy_hrtmp"` for earlier runs. Omit for v3. |

@@ -13,6 +13,8 @@ watersheds.** Include failures, even where the aggregate score improves.
 
 ## Current handoff
 
+[Forest-owned soil specialization](storage/resolver.md) is ready for review on the isolated soil branch. The input checks leave the snow and storage experiments unchanged.
+
 [N5](n5/README.md) compared four frozen treatments in two gauged
 watersheds and both hydrology modes. H–P plus the hourly pack raised
 Blackwood daily KGE from 0.787 to 0.876 but lowered Cedar validation

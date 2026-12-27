@@ -1,5 +1,7 @@
 # A readable soil file for Forest-RS
 
+See the [implemented compatibility contract](resolver.md) for editable OFE specializations. This earlier draft remains a reference for the water-basis investigation.
+
 26 December 2026 · Design for review · [Cedar hill 1 YAML](cedar-1.soil.yaml) · [Storage study](README.md) · [Snowpack package](../package.md)
 
 Use one self-contained `.soil.yaml` file per hillslope. Keep the existing TOML run file and its single `inputs.soil` path. Continue reading existing `.sol` files under their own rules. **The example is a draft. The current executable requires a [legacy soil file](../../../run-files/v1/README.md).** No conversion or new calculation runs in production.
