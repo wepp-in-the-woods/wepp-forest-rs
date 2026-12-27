@@ -10,7 +10,7 @@ Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a
 
 [D1 replay and independent ledger](d1/README.md) · [State specification](d1/stocks.md) · [D8 reservation](d1/README.md#d8-reservation)
 
-[D2 vertical interface](d2/README.md) · [D3 anisotropy and competing fluxes](d3/README.md) · [D4 hourly integration](d4/README.md) · [D5 decision and storage exchange](d5/README.md) · [D5 spatial investigation](d5_spatial/README.md) · [Integrated lateral flux](d5_integrated/README.md) · [Synchronized D5 qualification](d5_sync/README.md) · [D5 resolution sensitivity](d5_sensitivity/README.md)
+[D2 vertical interface](d2/README.md) · [D3 anisotropy and competing fluxes](d3/README.md) · [D4 hourly integration](d4/README.md) · [D5 decision and storage exchange](d5/README.md) · [D5 spatial investigation](d5_spatial/README.md) · [Integrated lateral flux](d5_integrated/README.md) · [Synchronized D5 qualification](d5_sync/README.md) · [D5 resolution sensitivity](d5_sensitivity/README.md) · [Surface thaw](d5_thaw/README.md)
 
 [Adoption decision](#current-handoff) · [D6 hillslope checks and report design](d6/README.md)
 
@@ -99,7 +99,7 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 **Decision · 27 December 2026 UTC.** The operator selected synchronized integrated D4 as exercised in D5, with 1 m target soil spacing and eight intervals per hour. The operator accepts the measured numerical tradeoff relative to uncertainty in subsurface materials and waived D7 and D8 for adoption. The original refinement screens remain exceeded. Retain those differences, peak reversals and directional groundwater effects as limitations. This judgment does not quantify material uncertainty or demonstrate outlet performance.
 
-**Next.** Resolve the [surface-ice treatment](d5_thaw/plan.md) so both drainage arms use the same melt calculation throughout. The [D6 panel and report plan](d6/README.md) verifies the input pairs and specifies the remaining complete hillslope checks and one interactive report after melt resolution. Keep the 0.5 m comparison, finer clocks, cascade control, management invariance and physical balance checks. Production still uses the existing solver.
+**Next.** Review the [surface-only thaw experiment](d5_thaw/README.md) before D6. Use the accepted melt calculation in both drainage arms from the first hour. The [D6 panel and report plan](d6/README.md) verifies the input pairs and specifies the remaining complete hillslope checks and one interactive report after melt resolution. Keep the 0.5 m comparison, finer clocks, cascade control, management invariance and physical balance checks. Production still uses the existing solver.
 
 ### Evidence behind the decision
 
@@ -112,5 +112,7 @@ The [integrated face experiment](d5_integrated/README.md) passed 72 recharge ram
 The [synchronized coupled histories](d5_sync/README.md) retain the integrated treatment for investigation. At fixed 0.5 m surface spacing, 1 to 0.5 m soil refinement lowers Blackwood January 1 export by 0.439 mm. With 0.25 m surface strips the next soil refinement still lowers it by 0.192 mm. [December 16 liquid exchanges](d5_sync/midmonth.csv) and [depth substitutions](d5_sync/depth.csv) locate most of the first gap below 400 mm despite only 0.006 mm difference in mean opening liquid. Cedar November export changes by 0.174 mm and the annual surface and groundwater components each move by more than 1 mm/year. Finer clocks preserve these spatial differences. All 28 management checks pass.
 
 The [consequence study](d5_sensitivity/README.md) retains synchronized integrated D4 at 1 m and 8/h as provisional. Annual surface responses to the four profile changes preserve direction on both planes. The coarser grid delivers more groundwater in every evaluation year across all configurations. Cedar has daily volume and peak reversals, with nine peak reversals persisting over the following seven-day windows. [The winter trace](d5_sensitivity/winter.md) finds that ponded water can freeze without establishing a frost front. The remaining ice can activate winter processing even while the heat calculation selects no thaw.
+
+The [surface thaw check](d5_thaw/README.md) reproduces the missed melt with one fine cell. Using only the upper heat path in that state reduces Cedar’s March 2, 1997 runoff difference between clocks from 0.481 to 0.0025 mm at 2 m. At 1 m the February 24, 1999 peak rises from 4.61 to 6.18 mm/h despite a 0.015 mm change in daily runoff. The [annual grid comparison](d5_thaw/annual.md) covers the original 325 profile-years. The corrected histories cover uniform Cedar only.
 
 The [95% conductivity investigation](d5_rule95/README.md) distinguishes timestep sensitivity from rule dependence. The [D6 comparison](d6/README.md#what-the-layer-comparison-must-measure) needs direct layer fluxes under both formulations. Defer implicit integration, new physics, fitting, disturbance and sediment. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md) and Blackwood S14–S16 separate.

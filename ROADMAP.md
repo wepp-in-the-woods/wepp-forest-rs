@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · Melt | Resolve [surface ice without a frost front](docs/work-packages/20261227_subsurface_hydrology/d5_thaw/plan.md). | Identify the same accepted treatment for both histories. |
+| Now · Melt | Review the [surface-only thaw results and peak changes](docs/work-packages/20261227_subsurface_hydrology/d5_thaw/README.md). | Agree on the melt treatment to apply from the first hour of both histories. |
 | After melt · D6 | Couple the selected calculation to the [75 hillslope pairs](docs/work-packages/20261227_subsurface_hydrology/d6/README.md). | Verify both modes, layer fluxes, management invariance, physical balances and cost. |
 | After melt · Report | Author [one interactive lateral flow investigation](docs/work-packages/20261227_subsurface_hydrology/d6/README.md#one-interactive-report-after-melt-resolution) alongside D6. | Include matched layer comparisons, numerical limits, source data and offline checks. |
 

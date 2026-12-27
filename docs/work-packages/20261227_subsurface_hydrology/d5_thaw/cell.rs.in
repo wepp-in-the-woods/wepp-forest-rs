@@ -1,0 +1,76 @@
+// Compiled inside the actual frost modules in scratch, both precisions.
+// The three dispatch bodies are copied by build.py from the Frost::hour paths.
+impl Frost {
+    fn dispatch(&mut self, mode: &str, temp: Depth, q: Depth) {
+        let day: u16 = 41;
+        let depth = self.front_depths();
+        let (snow, snow_k, residue_depth, residue_k) = (0. as Depth, 1. as Depth, 0_f32, 0.05 as Depth);
+        match mode {
+            "parent" => { /*PARENT*/ }
+            "both" => { /*BOTH*/ }
+            "surface" => { /*SURFACE*/ }
+            _ => unreachable!(),
+        }
+    }
+}
+
+pub fn check_cell() {
+    use openwepp_input_contract::parsers::frost::ParseMode;
+    let dz: Depth = 0.010;
+    let limit: Depth = 0.5;
+    let ice: Depth = 0.002;
+    let active = ACTIVE_SURFACE_ICE_M;
+    let cutoff: Depth = 0.01;
+    // Uncovered half-cell thermal path. 0.1 C gives 35 W/m².
+    for (name, initial, temp, theta, below) in [
+        ("partial",ice,0.1,0.2,2.5),
+        ("no_lower_heat",ice,0.1,0.2,0.),
+        ("complete",ice,1.,0.2,2.5),
+        ("saturated",ice,0.1,limit,2.5),
+        ("overflow",ice,1.,0.4,2.5),
+        ("unheated",ice,0.,0.2,2.5),
+        ("bare",0.,0.1,0.2,2.5),
+        ("ice_below",active.next_down(),0.1,0.2,2.5),
+        ("ice_at",active,0.1,0.2,2.5),
+        ("ice_above",active.next_up(),0.1,0.2,2.5),
+        ("temp_below",ice,cutoff.next_down(),0.2,2.5),
+        ("temp_at",ice,cutoff,0.2,2.5),
+        ("temp_above",ice,cutoff.next_up(),0.2,2.5),
+        ("refreeze",0.,0.1,0.2,2.5),
+    ] {
+        for mode in ["parent", "both", "surface"] {
+            let mut f = Frost {
+                fine: vec![FrostFineLayerState {
+                    layer_index: 1, fine_layer_thickness_m: dz, bottom_depth_m: dz,
+                    slsic_m: initial, slsw_theta: theta, ..Default::default()
+                }],
+                layers: vec![FrostLayerWaterState {
+                    layer_index: 1, fine_layer_count: 1, dg_m: dz, fine_layer_thickness_m: dz,
+                    upper_limit_m: dz * limit, ..Default::default()
+                }],
+                exchange: vec![FrostLayerExchangeState::default()],
+                curve: FrostSeasonalTemperatureCurve { annual_mean_c: 0., amplitude_c: 0., phase_shift_days: 0. },
+                controls: FrostParseOutput::defaults_for_missing_file(ParseMode::Strict),
+                ponded: 0., bottom_water: 0., initial_front: None, front_retired: false,
+                frozen_at_ingress: false, daily_exchange: DailyExchange::Pending,
+                cycles: 0, cycle_armed: false, frost_free_days: 0,
+            };
+            if name=="refreeze" {
+                f.ponded=ice;
+                f.dispatch(mode, -0.2, 0.);
+                assert!(f.frozen() && f.ponded>0.);
+            }
+            let opening = f.fine[0].slsic_m;
+            let held = f.ponded;
+            assert_eq!(f.front_depths().frdp,0.);
+            let entered=f.frozen();
+            f.dispatch(mode, temp, below);
+            assert_eq!(f.front_depths().frdp,0.);
+            assert_eq!(f.fine[0].slfsd_m,0.);
+            f.publish_layers();
+            println!("{},{mode},{name},{temp},{below},{entered},{opening},{theta},{held},{},{},{},{},{},{}",
+                std::mem::size_of::<Depth>() * 8, f.fine[0].slsic_m, f.fine[0].slsw_theta, f.ponded, f.bottom_water,
+                f.layers[0].frzw_m, f.layers[0].theta_m);
+        }
+    }
+}

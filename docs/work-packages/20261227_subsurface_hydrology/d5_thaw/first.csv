@@ -1,0 +1,17 @@
+path,field,date,column,parent,trial
+integrated/1-8/cedar/D-room-40,frozwt,1997-02-04,24,0.127122795675,0
+integrated/1-8/cedar/D-room-40,RM,1997-03-01,25,53.7880172729,55
+integrated/1-8/cedar/D-room-40,Snow-Water,1997-03-01,25,1.2119820118,0
+integrated/1-8/cedar/D-room-40,SoilWaterTotal,1997-02-04,24,1019.24111793,1019.24111694
+integrated/1-16/cedar/D-room-40,frozwt,1997-02-04,24,0.127122795675,0
+integrated/1-16/cedar/D-room-40,RM,1997-03-01,26,53.7880172729,55
+integrated/1-16/cedar/D-room-40,Snow-Water,1997-03-01,26,1.2119820118,0
+integrated/1-16/cedar/D-room-40,SoilWaterTotal,1997-02-04,24,1019.24111793,1019.24111694
+integrated/0.5-8/cedar/D-room-80,frozwt,1997-02-04,49,0.127122795675,0
+integrated/0.5-8/cedar/D-room-80,RM,1997-03-01,51,53.7880172729,55
+integrated/0.5-8/cedar/D-room-80,Snow-Water,1997-03-01,51,1.2119820118,0
+integrated/0.5-8/cedar/D-room-80,SoilWaterTotal,1997-02-04,49,1019.24111793,1019.24111694
+integrated/0.5-8/cedar/D-room-160,frozwt,1997-02-04,97,0.127122795675,0
+integrated/0.5-8/cedar/D-room-160,RM,1997-03-01,101,53.7880172729,55
+integrated/0.5-8/cedar/D-room-160,Snow-Water,1997-03-01,101,1.2119820118,0
+integrated/0.5-8/cedar/D-room-160,SoilWaterTotal,1997-02-04,97,1019.24111793,1019.24111694

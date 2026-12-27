@@ -1,0 +1,7 @@
+path,arm,date,ice_only,columns,active_columns,winter,hourly_release,snowfall_mm,closing_swe_mm,liquid_mm,net_mm,first_two_mm
+integrated/1-8/cedar/D-room-40,parent,1999-02-24,False,33,,0,0,0,0,33.9,30.6995056621,11.5061818574
+integrated/1-8/cedar/D-room-40,parent,1999-02-24,True,7,21 22 23 24 25 26 27,7,7,0.0252880581963,0,33.9,30.6995056621,0
+integrated/1-8/cedar/D-room-40,trial,1999-02-24,False,40,,0,0,0,0,33.9,30.6995056621,11.5061818574
+integrated/0.5-8/cedar/D-room-80,parent,1999-02-24,False,67,,0,0,0,0,33.9,30.6995056621,11.5061818574
+integrated/0.5-8/cedar/D-room-80,parent,1999-02-24,True,13,40 41 42 43 44 45 46 47 48 49 50 51 52,13,13,0.0252880581963,0,33.9,30.6995056621,0
+integrated/0.5-8/cedar/D-room-80,trial,1999-02-24,False,80,,0,0,0,0,33.9,30.6995056621,11.5061818574

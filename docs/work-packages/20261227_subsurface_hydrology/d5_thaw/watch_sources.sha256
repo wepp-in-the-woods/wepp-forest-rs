@@ -1,0 +1,5 @@
+c5f15db198b238d3e05cf9a9fe881c2e2fc5c9e206095aaa93c7ecc332fd8310  model/src/continuous/winter.rs
+648bec07953331552da9483ef4b172ed439a5ecb07434b20623494af7ae6b7cd  watch/parent/model/src/continuous/scheduled.rs
+db78047fec8a0bdeefa8ca4c54cfe2b7fe99ae5c35caf8331e001ca637af05a0  watch/parent/model/src/continuous/frost.rs
+648bec07953331552da9483ef4b172ed439a5ecb07434b20623494af7ae6b7cd  watch/trial/model/src/continuous/scheduled.rs
+ad56d348dd34bbe3052ccff8e32083ecc55e6247006df0516899d200aaca76cc  watch/trial/model/src/continuous/frost.rs
