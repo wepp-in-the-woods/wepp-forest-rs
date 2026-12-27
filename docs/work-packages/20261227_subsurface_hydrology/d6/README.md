@@ -1,0 +1,52 @@
+# D6 · Hillslope integration and the lateral flow report
+
+27 December 2026 UTC · [Decision](../package.md#current-handoff) · [Fixed controls](../controls.md#development-panel) · [D5 implementation](../d5_sync/integration.md)
+
+The operator selected synchronized, integrated drainage with a **1 m target soil spacing and eight internal intervals per hour** (450 s). Atmospheric forcing and reports stay hourly. D6 is the remaining hillslope check for adoption. The operator waived D7 and D8. Watershed response, transferability, disturbance and sediment remain untested for this calculation.
+
+Resolve [surface ice without a soil frost front](../d5_thaw/plan.md) first. Identify the accepted thaw revision or treatment and use it in both drainage histories from the first hour. Keep the pre-correction results available. Do not credit a melt change to drainage. Author the interactive report after that decision.
+
+## Inputs checked before coupling
+
+The [read-only inventory](panel.py) checked the D1 manifest digest and all 150 run files and their external inputs against the [D1 archive](../d1/README.md). Each pair has identical input hashes and identical parsed run settings after accounting for hydrology mode. Each original OFE area from the slope file matches the [contact inventory](../../20261226_hourly_snowpack/contacts/prepared.csv) exactly in decimal arithmetic. These are the field inputs from the drainage study. Reproduce the [source hydraulics and partial-depth processing](../../20261226_hourly_snowpack/drainage/methods.md) separately from the files. Copying a run file alone does not reproduce the experimental soil.
+
+| [Hillslope geometry](panel.csv) | Hills | OFEs | Multi-OFE hills | Nonintegral length in m | Longest hill |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cedar | 44 | 75 | 14 | 40 | 761.80 m |
+| Blackwood | 31 | 103 | 19 | 26 | 804.87 m |
+
+Use the repository root, [project Python](../../../python.md) and original local archives. No simulation is involved.
+
+```sh
+p=docs/work-packages/20261227_subsurface_hydrology/d6
+w=$(mktemp -d)
+.venv/bin/python -B "$p/panel.py" > "$w/panel.csv" && cmp "$w/panel.csv" "$p/panel.csv"
+```
+
+Preserve actual length, area, slope breaks and changes of material across the physical grid. Account for fractional coverage at boundaries. Repeating the same management description must leave the grid invariant. For example, Blackwood 41 spans 804.87 m across eleven OFEs. Rounding each 73.17 m reach to 73 m would discard 1.87 m of slope. Record actual soil and surface widths separately. The 0.5 m surface strips in the refinement experiments controlled that comparison.
+
+## Evidence still needed
+
+1. Generalize the [two-plane driver](../d5_sync/methods.md) to the panel. It currently specializes distributed rainfed planes. Standard in that executable still uses the cascade. Verify the integrated calculation in both modes before claiming paired support. Check unequal areas, partial bottom layers, changes of soil and vegetation, the last hour, water in transit and unsupported paths. Repeat the [regrouping and balance checks](../controls.md#numerical-and-physical-checks). Preserve all controls including the documented root-depth exceptions.
+2. Replay uninterrupted histories starting in 1980. Use 1982–2002 at Cedar and 1982–2025 at Blackwood for annual and summer comparisons. Retain earlier states and all daily extremes. Compare the inherited hourly calculation and D5 on matched materials, geometry, climate, frost and management. Include the original executable as a separate historical reference where the depth or grid differs. Preserve first divergence, deterministic checks, runtime and signed balances.
+3. Capture paired layer ledgers for Cedar October 26–27, 1994 and November 25, 1999, Blackwood December 1996 through January 7, 1997, and the [April 1990 exception on Blackwood 581](../d5_rule95/README.md). Add the winter diagnostic in the accepted thaw history. Retain same-opening contact probes to distinguish immediate effects from inherited storage.
+
+### What the layer comparison must measure
+
+For each hour and physical column retain depth bounds, area, opening and closing liquid and ice, field capacity, upper limit, local intake, root withdrawal, evaporation, vertical inflow and outflow, basal leakage, redistribution, surface return and lateral receipts and debits. Include temperature or frost limits, the donor and receiver switch states, and requested versus accepted fluxes. Sum subinterval volumes before converting to mm on the displayed area. Cancel each internal link once. Show bottom leakage separately from groundwater discharge.
+
+The [inherited routine](../d1/stocks.md) pools lateral demand and can withdraw from different layers. Show generating layer, actual withdrawal and receiving depth separately. Reconcile incoming lateral water assigned to the upper layers with local infiltration. In D5 record actual face credits, including overlap and bottom fallback. Gross water crossing multiple internal faces is distinct from export at the toe. Compare vertical flux at common physical interfaces. Where a face is absent, show the native depths and mark the missing measurement. Do not assign a flux by interpolating a storage profile.
+
+Keep three contrasts separate. The [rule perturbations](../d5_rule95/README.md) isolate the 95% comparisons. Matched inherited versus D5 changes several processes. The full input-to-output history additionally includes changes in soil preparation. Existing [storage differences](../d5_sync/layers.csv) and annual totals alone cannot supply the paired layer fluxes.
+
+## One interactive report after melt resolution
+
+Build a single, dated, offline HTML narrative using the [viewer conventions](../../20261223_pages_viewer/package.md). Link the report and reproducible source tables here and from the campaign. Show source revisions, experimental status, units, common axes, keyboard controls and downloadable records. Lead with what happens to one storm's water, then let readers trace it through the following sections.
+
+1. **From survey to modeled soil.** Use a linked profile and storage chart. Trace the [April 2022 rationale](../../20261226_hourly_snowpack/storage/horizons.md), V7778 producer ceiling and Forest's additional 200 mm under the depth cap. The two bottom adjustments extend the last material. They do not double every horizon. Keep the upper 200 mm treatment boundary distinct. Show [active, listed and partial depths](../../20261226_hourly_snowpack/partial/README.md) and their respective upper storage limits of 1,155, 1,029 and 1,019 mm at Cedar and 572, 470 and 424 mm at Blackwood.
+2. **Where rock enters the calculation.** Trace [mass fraction, volume share, retention and pore capacity](../../20261226_hourly_snowpack/storage/README.md) through the producer and consumer with one real horizon. Distinguish the inconsistent accounting from the uncertain water capacity of fragments. Show the ET cost of excluding all fragment storage and label that sensitivity experiment.
+3. **Why hourly flow jumps.** Plot effective hydraulic conductivity against donor saturation for receivers just below, at and above 95%. Pair the [native probe](../d2/native.csv) with the [Cedar clock sweep](../../20261226_hourly_snowpack/surface/switch.csv). Separate the vertical switch from the saturated support test for lateral demand, machine precision from timestep sensitivity, and contact behavior from annual delivery.
+4. **What the literature led us to test.** Connect the [review and article manifest](../../20261226_hourly_snowpack/interflow/README.md), [donor evidence](../../20261226_hourly_snowpack/donor/README.md), [placement](../../20261226_hourly_snowpack/lateral/README.md) and [contact refinement](../../20261226_hourly_snowpack/contacts/README.md). Show why perched water remained a hypothesis. Explain the alternatives examined and distinguish rejected tests from deferred physics.
+5. **Follow one interval.** Link equations to a worked water ledger for [vertical resistance](../d2/README.md), [horizontal transmissivity and anisotropy](../d3/README.md), [analytical competing losses](../d4/README.md), [bounded face integration](../d5_integrated/derivation.md) and [synchronized receipt](../d5_sync/integration.md). Include field-capacity activation, receiving space, frost and the basal boundary. Show how the [cascade](../d5/README.md), [reconstruction](../d5_spatial/numerics.md) and two-delivery trial differ.
+6. **Why 1 m and 8/h.** Give separate controls for soil spacing, surface spacing and time. At fixed 0.5 m surface and 8/h, moving from 0.5 to 1 m soil cut measured CPU time from 1,045 to 549 s at Blackwood and 2,559 to 1,150 s at Cedar in the [instrumented histories](../d5_sync/manifest.csv). On 0.5 m soil the [8 to 60/h comparison](../d5_sync/README.md#clock-accuracy-and-cost) changed the selected flood-day surface volumes by 0.0148 and 0.0023 mm respectively. Show pulse dispersion, deeper storage exchanges, failed screens, annual pathway compensation, [peak reversals](../d5_sensitivity/README.md) and the independent thaw diagnosis. Explain the operator's cost and uncertainty judgment. No measured distribution of field uncertainty is available.
+7. **Where the water went.** Link an event timeline, depth profiles, downslope position and layer budgets for the inherited 95% routine and D5. Allow switching between percolation, lateral demand, actual lateral transfer, storage and balance residuals. Include both wet and dry cases, annual context and all failures. Label modeled diagnostics and historical observations separately. The waived routed comparisons cannot support a claim of improved outlet skill.

@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**27 December 2026 UTC · D1–D4 verified · D5 coupled qualification failed · operator review**
+**27 December 2026 UTC · D1–D4 verified · D5 resolution accepted by operator · D6 preparation · D7 and D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -11,6 +11,8 @@ Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a
 [D1 replay and independent ledger](d1/README.md) · [State specification](d1/stocks.md) · [D8 reservation](d1/README.md#d8-reservation)
 
 [D2 vertical interface](d2/README.md) · [D3 anisotropy and competing fluxes](d3/README.md) · [D4 hourly integration](d4/README.md) · [D5 decision and storage exchange](d5/README.md) · [D5 spatial investigation](d5_spatial/README.md) · [Integrated lateral flux](d5_integrated/README.md) · [Synchronized D5 qualification](d5_sync/README.md) · [D5 resolution sensitivity](d5_sensitivity/README.md)
+
+[Adoption decision](#current-handoff) · [D6 hillslope checks and report design](d6/README.md)
 
 Keep experimental code and instrumentation in scratch. Preserve the legacy implementation for matched comparisons. Do not expose process switches, add calibration parameters or change production defaults during this campaign.
 
@@ -33,7 +35,7 @@ Prefer continuous moisture responses. Retain physical bounds and test the flux o
 
 ## Stages and decisions
 
-Proceed in order. Assemble the observation inventory and reserve D8 sites in parallel with D1. Keep their scores unseen until the candidate is frozen.
+The operator retained D6 as the last hillslope check and waived D7 and D8 for adoption. Preserve the original evaluation designs below for future use. Leave reserved sites unscored.
 
 ### D1 — Define the water ledger and reproduce controls
 
@@ -79,15 +81,15 @@ Transfer water between physical cells using donor depth, contact overlap and act
 
 Connect the candidate to unchanged infiltration, interception, evaporation, root uptake, frost, snow, surface return, reinfiltration and groundwater. Trace midnight carryover and every handoff to downstream routing. Account explicitly for any unsupported management or drainage paths.
 
-**Exit.** Replay the [development panel](controls.md#development-panel) in both modes. Show process budgets, interannual storage, event hydrographs, reproducibility and cost. Reject unexplained losses, double counting and compensating errors. Freeze one candidate and physical regression criteria before routed evaluation.
+**Exit.** Replay the [development panel](controls.md#development-panel) in both modes. Show process budgets, interannual storage, event hydrographs, reproducibility and cost. Reject unexplained losses, double counting and compensating errors. Freeze the selected calculation and physical regression criteria for adoption. Follow the [layer comparison and report plan](d6/README.md).
 
-### D7 — Evaluate Cedar and Blackwood
+### D7 — Evaluate Cedar and Blackwood (waived)
 
 Use the [observation and protection protocol](controls.md#watershed-qualification). Compare full histories against matched legacy drainage, the archived snow candidate and historical references. Publish one interactive comparison with downloadable budgets, observation coverage, uncertainty, failed cases and hydrographs from hillslope to outlet.
 
 **Exit.** Explain the seasonal and event tradeoffs in physical units. A Cedar gain cannot offset a meaningful Blackwood regression. Review whether the frozen candidate warrants independent evaluation.
 
-### D8 — Test transferability and decide
+### D8 — Test transferability and decide (waived)
 
 Run the reserved watersheds with unchanged equations, parameter interpretation and scoring rules. Include contrasting snow regimes, soils and lateral drainage settings where observations permit. Disclose any prior use of a site. Separate predictors supported by observations from inferences based on modeled stocks.
 
@@ -95,7 +97,13 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 ## Current handoff
 
-**D5 failed. Hold D6–D8.** The common candidate used adjacent vertical resistance, parallel horizontal transmissivity, one linear mobile fraction, analytical losses and conservative depth overlap. [D5](d5/README.md) verified management regrouping and the time sweep. With 0.5 m surface strips, Blackwood January 1 surface export fell by 0.616 and then 0.799 mm on successive soil refinements. [Crossed December profiles](d5/swap.csv) localize the sensitivity to antecedent liquid.
+**Decision · 27 December 2026 UTC.** The operator selected synchronized integrated D4 as exercised in D5, with 1 m target soil spacing and eight intervals per hour. The operator accepts the measured numerical tradeoff relative to uncertainty in subsurface materials and waived D7 and D8 for adoption. The original refinement screens remain exceeded. Retain those differences, peak reversals and directional groundwater effects as limitations. This judgment does not quantify material uncertainty or demonstrate outlet performance.
+
+**Next.** Resolve the [surface-ice treatment](d5_thaw/plan.md) so both drainage arms use the same melt calculation throughout. The [D6 panel and report plan](d6/README.md) verifies the input pairs and specifies the remaining complete hillslope checks and one interactive report after melt resolution. Keep the 0.5 m comparison, finer clocks, cascade control, management invariance and physical balance checks. Production still uses the existing solver.
+
+### Evidence behind the decision
+
+**Original D5 screen.** The common candidate used adjacent vertical resistance, parallel horizontal transmissivity, one linear mobile fraction, analytical losses and conservative depth overlap. [D5](d5/README.md) verified management regrouping and the time sweep. With 0.5 m surface strips, Blackwood January 1 surface export fell by 0.616 and then 0.799 mm on successive soil refinements. [Crossed December profiles](d5/swap.csv) localize the sensitivity to antecedent liquid.
 
 The [spatial follow-up](d5_spatial/README.md) traced the sensitivity from deeper receiver space on December 16 to 200–400 mm liquid on December 29 and surface acceptance during the flood. Pair averaging fine hourly room changes fine-grid event export by only 0.014 mm. The [limited reconstruction](d5_spatial/numerics.md) reduces spreading but creates extrema during uniform recharge. Its midpoint correction fails when the mobile fraction activates. Both fail before full candidate replay.
 
@@ -105,4 +113,4 @@ The [synchronized coupled histories](d5_sync/README.md) retain the integrated tr
 
 The [consequence study](d5_sensitivity/README.md) retains synchronized integrated D4 at 1 m and 8/h as provisional. Annual surface responses to the four profile changes preserve direction on both planes. The coarser grid delivers more groundwater in every evaluation year across all configurations. Cedar has daily volume and peak reversals, with nine peak reversals persisting over the following seven-day windows. [The winter trace](d5_sensitivity/winter.md) finds that ponded water can freeze without establishing a frost front. The remaining ice can activate winter processing even while the heat calculation selects no thaw.
 
-**Operator review is next.** Keep D6–D8 blocked and the original screens in force. Review thaw of surface ice without a front and the absolute effect sizes that matter for annual budgets, event volumes and peak rankings. Retain the 0.5 m comparison, finer clock checks and cascade fallback. Defer implicit integration, new physics and calibration. Reserve [treatment contrasts](d5_sensitivity/README.md#scientific-assessment-for-review) for authorization of disturbance and sediment work. No routed comparison, held-out scoring or adoption. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md) and Blackwood S14–S16 separate.
+The [95% conductivity investigation](d5_rule95/README.md) distinguishes timestep sensitivity from rule dependence. The [D6 comparison](d6/README.md#what-the-layer-comparison-must-measure) needs direct layer fluxes under both formulations. Defer implicit integration, new physics, fitting, disturbance and sediment. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md) and Blackwood S14–S16 separate.

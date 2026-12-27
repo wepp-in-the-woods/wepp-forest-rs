@@ -4,13 +4,13 @@
 
 **Branch** `feature/distributed-hillslope-hydrology` · [D1–D8 work package](docs/work-packages/20261227_subsurface_hydrology/package.md) · [Controls and qualification](docs/work-packages/20261227_subsurface_hydrology/controls.md)
 
-**Goal** — Qualify one conservative drainage and lateral flow calculation that captures Cedar’s autumn response, preserves summer water availability and protects Blackwood snow and discharge.
+**Goal** — Adopt synchronized integrated drainage at 1 m soil spacing and 8 intervals/hour after the remaining hillslope checks. The operator accepted the [D5 numerical tradeoff](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff) and waived routed and independent watershed stages D7 and D8.
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · D5 operator review | Review [resolution and response rankings](docs/work-packages/20261227_subsurface_hydrology/d5_sensitivity/README.md) and [thaw of surface ice without a front](docs/work-packages/20261227_subsurface_hydrology/d5_sensitivity/winter.md). | Resolve the winter question and agree on acceptable component, event and peak sensitivity. Keep the standing screens until a formal decision. |
-| Blocked · D6 | Couple one qualified grid to [fixed hillslope controls](docs/work-packages/20261227_subsurface_hydrology/controls.md#development-panel). | Verify both modes, close all volumes and freeze the candidate and regression criteria. |
-| Blocked · D7–D8 | Evaluate [Cedar, Blackwood and independent watersheds](docs/work-packages/20261227_subsurface_hydrology/controls.md#watershed-qualification). | Check gauge support for the [reserved sites](docs/work-packages/20261227_subsurface_hydrology/d1/README.md#d8-reservation) before scoring. |
+| Now · Melt | Resolve [surface ice without a frost front](docs/work-packages/20261227_subsurface_hydrology/d5_thaw/plan.md). | Identify the same accepted treatment for both histories. |
+| After melt · D6 | Couple the selected calculation to the [75 hillslope pairs](docs/work-packages/20261227_subsurface_hydrology/d6/README.md). | Verify both modes, layer fluxes, management invariance, physical balances and cost. |
+| After melt · Report | Author [one interactive lateral flow investigation](docs/work-packages/20261227_subsurface_hydrology/d6/README.md#one-interactive-report-after-melt-resolution) alongside D6. | Include matched layer comparisons, numerical limits, source data and offline checks. |
 
 **Stop here** — Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md) for review.
 
