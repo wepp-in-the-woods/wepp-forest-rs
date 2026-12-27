@@ -13,6 +13,8 @@ watersheds.** Include failures, even where the aggregate score improves.
 
 ## Current handoff
 
+**27 December 2026 UTC · Lateral transfer.** [Paired histories, uniform slopes and a depth step](lateral/README.md) test true lateral withdrawals entering the corresponding solver layer or the deepest available layer. Only 0.48 mm crossed Cedar’s internal OFE boundaries over 26–27 October 1994. Two-day delivery increased by 0.026 mm. All 103 sampled links have equal profile depths, so the shallow fallback was tested separately. Changing segmentation still alters runoff and ET. Review the discontinuity in donor support and the order of within-hour transfers before adoption. Production and calibration remain unchanged.
+
 **27 December 2026 UTC · Partial-depth investigation.** The [450 paired histories](partial/README.md) remove producer rounding and the extra Forest cell in scratch. Keep the [200 mm surface treatment boundary](storage/horizons.md). Partial depth preserves mapped intervals up to the existing ceiling. It leaves 140.20 of 142.28 mm in Cedar soil on 27 October 1994 and adds 24.42 mm of Blackwood delivery on 1 January 1997. April ASO comparisons are unchanged. Direct whole-soil retention has little annual ET effect. Excluding rock volume from storage sharply reduces summer uptake and amplifies the wet November flood. Trace the 26–27 October storm sequence and seek independent soil and ET constraints before adoption. Production inputs and defaults remain unchanged.
 
 [N5](n5/README.md) compared four frozen treatments in two gauged

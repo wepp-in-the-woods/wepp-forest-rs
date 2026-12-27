@@ -87,6 +87,8 @@ April mean SWE was identical to active at the reported precision for all three t
 
 ## Next decision
 
+**Follow-up.** The [October wetting and lateral transfer investigation](../lateral/README.md) completes the second action below. Its [recommendation](../lateral/README.md#recommendation) is the current handoff.
+
 1. Keep the producer’s surface treatment boundary separate from the surveyed base. Carry the unrounded retained depth explicitly through a versioned Forest-RS producer and reader test. Existing rounded files cannot recover it. Preserve historical V7778 replay. Qualify shallow profiles, restrictive contacts, root limits, thaw and the depth cap before shipping a change.
 2. For the October miss, trace the previous day’s storm and the first wetting front from surface entry through lateral activation. Compare where and when the measured response begins. Use the same depth treatment and controls at Blackwood. Both geometry and the impermeable-rock extreme leave almost all the October supply in storage.
 3. Seek independent late-summer ET, profile moisture, connected fragment storage and rooting evidence before assigning a pore limit. Retain the [Blackwood protection checks](../qualification.md#shared-melt-physics-and-blackwood-protection) for any routed trial. Hold production changes, calibration and sediment evaluation.
