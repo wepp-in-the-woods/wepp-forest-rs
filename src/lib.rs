@@ -7,6 +7,7 @@ pub mod interchange;
 
 pub mod pass_day;
 pub mod runfile;
+pub mod soil_input;
 pub mod yalin;
 
 /// Exact international avoirdupois pound, shared by channel and pond sediment.

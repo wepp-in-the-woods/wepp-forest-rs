@@ -202,14 +202,7 @@ pub(in crate::continuous) fn simulate(
         &dir.join(&i.slope),
         slope::SlopeParserOptions::compatibility(),
     )?;
-    let profile = input::parse_soil(
-        &fs::read_to_string(dir.join(&i.soil))?,
-        input::SoilParserOptions {
-            mode: input::ParserMode::Compatibility,
-            allow_legacy_aliases: true,
-            ..Default::default()
-        },
-    )?;
+    let profile = crate::soil_input::read(&dir.join(&i.soil))?;
     let mg = read_management(&dir.join(&i.management))?;
     if mg.topology_count != slope.ofes.len() || profile.ofes.len() != slope.ofes.len() || years == 0
     {

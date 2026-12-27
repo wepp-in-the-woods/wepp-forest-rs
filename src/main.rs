@@ -1,5 +1,5 @@
 use openwepp_climate_runtime_adapter::{SharedClimateDailyForcing, build_climate_runtime_request};
-use openwepp_input_contract::parsers::{slope, soil};
+use openwepp_input_contract::parsers::slope;
 use std::{env, error::Error, fs, path::Path, process::ExitCode};
 use wepp_forest_rs::continuous::climate_input;
 mod channel;
@@ -60,7 +60,9 @@ wepp-forest-rs write-pass DECK.run.toml > HILL.hbp
 wepp-forest-rs watershed pw0.run.toml OUTPUT_DIR [--threads N] [--pass-memory-mib N]
   Nominal pass buffer target in MiB, default 1024, minimum 512.
 wepp-forest-rs pass-boundary pw0.run.toml
-wepp-forest-rs inputs SLOPE.slp CLIMATE.cli[.parquet] SOIL.sol MANAGEMENT.man
+wepp-forest-rs inputs SLOPE.slp CLIMATE.cli[.parquet] SOIL MANAGEMENT.man
+wepp-forest-rs export-soil SOIL.yaml
+wepp-forest-rs export-soil -  (JSON batch on stdin)
 wepp-forest-rs forcing CLIMATE.cli[.parquet]
 wepp-forest-rs infiltration EFFECTIVE_TIME_S PREVIOUS_M KS_M_S SUCTION_M
 wepp-forest-rs event";
@@ -102,6 +104,8 @@ fn run() -> Result<(), Box<dyn Error>> {
   "totalwatsed3_subset": "wepp-forest-totalwatsed3-subset-v1",
   "parquet_field_definitions": 1,
   "mofe_supported": true,
+  "soil_yaml_schema": "wepp-forest-soil-v1",
+  "soil_export_format": "7778",
   "climate_parquet_version": 2,
   "climate_parquet_versions": [2, 3],
   "climate_hourly_air": ["bounded_smooth_v1"],
@@ -168,20 +172,31 @@ fn run() -> Result<(), Box<dyn Error>> {
             println!("{},{}", storm * 1000., runoff * 1000.);
         }
         [cmd] if cmd == "--help" || cmd == "-h" => println!("{USAGE}"),
+        [cmd, path] if cmd == "export-soil" && path == "-" => {
+            let jobs: Vec<(String, String)> = serde_json::from_reader(std::io::stdin().lock())?;
+            let mut results = Vec::with_capacity(jobs.len());
+            let mut seen = std::collections::HashSet::new();
+            for (key, yaml) in &jobs {
+                if key.is_empty() || !seen.insert(key) {
+                    return Err("expected unique soil identities".into());
+                }
+                let text = wepp_forest_rs::soil_input::export(yaml)
+                    .map_err(|e| format!("soil {key}: {e}"))?;
+                results.push((key, text));
+            }
+            serde_json::to_writer(std::io::stdout().lock(), &results)?;
+        }
+        [cmd, path] if cmd == "export-soil" && !path.starts_with('-') => {
+            let text = wepp_forest_rs::soil_input::export(&fs::read_to_string(path)?)?;
+            print!("{text}");
+        }
         [cmd, slp, cli, sol, man] if cmd == "inputs" => {
             let slope = slope::parse_slope_file(
                 Path::new(slp),
                 slope::SlopeParserOptions::compatibility(),
             )?;
             let climate = climate_input::read(Path::new(cli))?.climate;
-            let soil = soil::parse_soil(
-                &fs::read_to_string(sol)?,
-                soil::SoilParserOptions {
-                    mode: soil::ParserMode::Compatibility,
-                    allow_legacy_aliases: true,
-                    ..Default::default()
-                },
-            )?;
+            let soil = wepp_forest_rs::soil_input::read(Path::new(sol))?;
             let management = wepp_forest_rs::continuous::read_management(Path::new(man))?;
             println!(
                 "slope_ofes={} climate_days={} soil_profiles={} management_ofes={}",

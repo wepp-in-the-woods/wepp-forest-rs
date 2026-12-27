@@ -87,7 +87,7 @@ mod wq;
 use crate::event;
 use openwepp_climate_runtime_adapter::build_forest_climate_runtime_request;
 use openwepp_input_contract::parsers::{climate, management::*, pmetpara, slope, soil as input};
-use std::{error::Error, fs, io::Write, path::Path};
+use std::{error::Error, io::Write, path::Path};
 
 #[derive(Clone, Copy)]
 struct CropPhase<'a> {

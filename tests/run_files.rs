@@ -638,6 +638,8 @@ fn batch_flags_are_bounded_and_advertised() {
         serde_json::json!(["smoothed", "legacy_hrtmp"])
     );
     assert_eq!(caps["climate_parquet_version"], 2);
+    assert_eq!(caps["soil_yaml_schema"], "wepp-forest-soil-v1");
+    assert_eq!(caps["soil_export_format"], "7778");
     assert_eq!(caps["climate_parquet_versions"], serde_json::json!([2, 3]));
     assert_eq!(
         caps["climate_hourly_air"],
@@ -787,4 +789,27 @@ fn snowpack_selection_and_density_precision_are_owned_by_the_reader() {
         fs::write(&path,format!("distributed_hydrology=true\n{hill}\n[inputs.snow]\nsnowpack_model='single_layer_hourly'\nnewsnw={value}")).unwrap();
         assert_eq!(Hillslope::read(&path).is_ok(), valid);
     }
+}
+
+#[test]
+fn soil_export_takes_only_the_document() {
+    let tmp = tempfile::tempdir().unwrap();
+    let yaml = include_str!("../docs/run-files/v1/cedar.soil.yaml");
+    fs::write(tmp.path().join("hill.yaml"), yaml).unwrap();
+    let command = ["export-soil", "hill.yaml"];
+    let result = invoke(tmp.path(), &command);
+    assert!(result.status.success());
+    assert_eq!(
+        result.stdout,
+        wepp_forest_rs::soil_input::export(yaml).unwrap().as_bytes()
+    );
+    assert!(
+        !invoke(tmp.path(), &["export-soil", "hill.yaml", "--ksat", "1"])
+            .status
+            .success()
+    );
+    fs::write(tmp.path().join("hill.yaml"), "schema: invalid").unwrap();
+    let bad = invoke(tmp.path(), &command);
+    assert!(!bad.status.success());
+    assert!(bad.stdout.is_empty());
 }
