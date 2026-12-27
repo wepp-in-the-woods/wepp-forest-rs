@@ -66,7 +66,7 @@ The screen measures first-hour [rate and eligibility](rates.csv) on the mapped p
 
 ## Remaining qualification
 
-The complete variable-grade calculation still needs paired standard support, coverage beyond the five selected hills, equivalent management regrouping, and cost checks on long hills. Review the [follow-up experiments and decisions](../d6_diagnostic/README.md) and [interactive comparisons](lateral-flow.html#diagnostics) first. The design below records intended coverage, including checks outside this subset.
+The [paired standard and management tests](../d6_group/README.md) verify equivalent fixed grids and identify a timing sensitivity in standard hydrology. Review this issue and long-profile costs before extending the variable-grade calculation beyond the five selected hills. Review the [follow-up experiments and decisions](../d6_diagnostic/README.md) and [interactive comparisons](lateral-flow.html#diagnostics) first. The design below records intended coverage, including checks outside this subset.
 
 ### What the layer comparison must measure
 

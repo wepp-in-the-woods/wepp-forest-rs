@@ -76,7 +76,7 @@ const fixed = (x, n = 2) =>
   ink = "#344956";
 const colors = [old, green, blue, ink],
   dash = ["6 4", "", "2 4", "10 3 2 3"];
-function chart(id, labels, series, start = 0, zero = false) {
+function chart(id, labels, series, start = 0, zero = false, limit = -Infinity) {
   const box = $(id),
     width = Math.max(240, box.clientWidth),
     h = 224,
@@ -86,7 +86,7 @@ function chart(id, labels, series, start = 0, zero = false) {
     B = 32;
   const numbers = series.flatMap((s) => s[1]).filter(Number.isFinite);
   let min = Math.min(...numbers),
-    max = Math.max(...numbers);
+    max = Math.max(limit, ...numbers);
   if (zero) min = Math.min(min, 0);
   let extra = (max - min || Math.abs(max) || 1) * 0.09;
   if (min !== 0) min -= extra;
@@ -1049,6 +1049,225 @@ function diagnostic() {
     " of 21 years. The shift is persistent even when total delivery changes little.";
 }
 
+function grouping() {
+  table(
+    "planeMode",
+    ["Fixed plane", "Surface", "Lateral", "Baseflow", "Delivery", "Max passes"],
+    D.groupPlanes.map((r) => [
+      name(r.basin) + (r.mode === "S" ? " standard" : " distributed"),
+      ...["surface", "lateral", "base", "delivery"].map((k) => fixed(r[k], 3)),
+      fixed(r.max_passes, 0),
+    ]),
+  );
+  const hill = Number(val("groupHill")),
+    mode = val("groupMode");
+  const rows = D.groupField.filter((r) => r.hill === hill && r.mode === mode);
+  const find = (trial) => rows.find((r) => r.trial === trial);
+  const base = find("field"),
+    changed = find("group4"),
+    restored = find("joined");
+  cards("groupCards", [
+    ["Single reach", base.columns + " cells", "Reference geometry"],
+    [
+      "Four independent reaches",
+      changed.columns + " cells",
+      sign(100 * (changed.et / base.et - 1), 3) + "% mean annual ET",
+    ],
+    [
+      "After rejoining",
+      restored.columns + " cells",
+      restored.equal_files + " files identical to reference",
+    ],
+  ]);
+  table(
+    "groupTable",
+    [
+      "Equivalent management",
+      "Cells",
+      "ET",
+      "Jul–Sep ET",
+      "Basal",
+      "Lateral",
+      "Surface",
+      "Peak",
+    ],
+    [
+      ["One reach", "field"],
+      ["Two reaches", "group2"],
+      ["Four reaches", "group4"],
+      ["Four rejoined", "joined"],
+    ].map(([label, t]) => {
+      const r = find(t);
+      return [
+        label,
+        r.columns,
+        ...["et", "jas", "basal", "lateral", "surface", "peak"].map((k) =>
+          fixed(r[k], 3),
+        ),
+      ];
+    }),
+    2,
+  );
+  $("groupResult").textContent =
+    "Fluxes in mm/year, summer ET in mm per summer and maximum hourly export in mm/h. " +
+    (hill === 101 ? "Blackwood 1982–2025." : "Cedar 1982–2002.") +
+    " Four full histories in the selected mode. Rejoining was also verified in the other mode.";
+  table(
+    "planeChecks",
+    [
+      "Fixed plane",
+      "Layouts",
+      "ET comparisons",
+      "Largest ET change (%)",
+      "Largest stock change (mm)",
+    ],
+    D.groupPlanes.map((p) => {
+      const a = D.groupChecks.filter(
+        (r) => r.basin === p.basin && r.mode === p.mode,
+      );
+      return [
+        name(p.basin) + (p.mode === "S" ? " standard" : " distributed"),
+        a.length,
+        sum(values(a, "windows")),
+        Math.max(...values(a, "et_worst_pct")).toExponential(2),
+        Math.max(...values(a, "stock_worst_mm")).toExponential(2),
+      ];
+    }),
+  );
+}
+
+function pairStudy() {
+  const h = Number(val("pairHill")),
+    a = D.groupField.filter((r) => r.hill === h);
+  const order = [
+    ["Distributed", "D", "field"],
+    ["Standard · local fallback", "S", "field"],
+    ["Standard · whole hill fallback", "S", "wide"],
+    ["Standard · cascade throughout", "S", "cascade"],
+    ["Standard · local melt schedule", "S", "season"],
+  ];
+  const profiles = order
+    .map(([label, m, t]) => [
+      label,
+      a.find((r) => r.mode === m && r.trial === t),
+    ])
+    .filter((r) => r[1]);
+  table(
+    "pairTable",
+    [
+      "History",
+      "ET",
+      "Surface",
+      "Lateral",
+      "Baseflow",
+      "Delivery",
+      "Peak",
+      "Cycle days",
+      "Max passes",
+    ],
+    profiles.map(([name, r]) => [
+      name,
+      ...["et", "surface", "lateral", "base", "delivery", "peak"].map((k) =>
+        fixed(r[k], 3),
+      ),
+      fixed(r.cycle_days, 0),
+      fixed(r.max_passes, 0),
+    ]),
+    1,
+  );
+  const d = profiles[0][1],
+    s = profiles[1][1];
+  $("pairMeaning").textContent =
+    "Compared with distributed, standard with the local fallback changes annual delivery by " +
+    sign(s.delivery - d.delivery, 3) +
+    " mm/year. Surface export changes by " +
+    sign(s.surface - d.surface, 3) +
+    " and lateral export by " +
+    sign(s.lateral - d.lateral, 3) +
+    " mm/year. " +
+    (d.basin === "cedar"
+      ? "Neither original run produced surface export on this short hill."
+      : "Both histories use the same physical grid.");
+}
+
+function dayClocks() {
+  const shared = val("groupClock") === "common";
+  const keys = shared ? ["all", "two"] : ["wide", "local"];
+  const labels = ["Whole hill", "Faces 16–17"];
+  const hours = D.groupHydro.slice(24);
+  const cell = keys.map((k) => D.groupLocal.filter((r) => r.trial === k));
+  const peaks = keys.map((k) => Math.max(...values(hours, k)));
+  const delta = (i) => Math.abs(cell[1][i].intake - cell[0][i].intake);
+  cards("clockCards", [
+    [
+      "Cell 17 daily input",
+      fixed(cell[0][0].fin, 2) + " mm",
+      "Local input in both runs",
+    ],
+    ["First hour gap", fixed(delta(0), 2) + " mm", "Local intake"],
+    [
+      "Peak gap",
+      fixed(Math.abs(peaks[1] - peaks[0]), 3) + " mm/h",
+      "Hill surface export",
+    ],
+  ]);
+  const bins = hours.map((r) => String(r.hour - 24));
+  chart(
+    "clockIntake",
+    bins,
+    cell.map((r, i) => [labels[i], values(r, "intake")]),
+    0,
+    true,
+  );
+  chart(
+    "clockExport",
+    bins,
+    [
+      ...keys.map((k, i) => [labels[i], values(hours, k)]),
+      ["Distributed", values(hours, "distributed")],
+      ["Local since 1980", values(hours, "season")],
+    ],
+    4,
+    true,
+    Math.max(
+      ...["wide", "local", "all", "two"].flatMap((k) => values(hours, k)),
+    ),
+  );
+  $("clockMeaning").textContent = shared
+    ? "Holding local timing fixed brings the two peaks close together. With all eligible faces integrated, the same day converged in 15 passes without a fallback and peaked at 8.791 mm/h."
+    : "At hour 5, the local fallback peaks at " +
+      fixed(peaks[1], 3) +
+      " mm/h and the whole hill fallback at " +
+      fixed(peaks[0], 3) +
+      " mm/h. Switch to common timing to keep local intake independent of surface connection.";
+}
+function passes() {
+  const n = Number(val("groupPass")),
+    rows = D.groupIter.filter(
+      (r) => r.trial === "local" && r.iteration === n && r.cell >= 16,
+    );
+  $("passNumber").textContent =
+    n + " of 39 · " + rows[0].blocked + " faces on cascade after cycling";
+  table(
+    "groupCycle",
+    [
+      "Cell",
+      "Connected",
+      "Gross arriving (mm)",
+      "Gross return (mm)",
+      "Largest mismatch (mm/h)",
+    ],
+    rows.map((r) => [
+      r.cell,
+      r.connected === "True" ? "Yes" : "No",
+      fixed(r.gross_arriving_mm, 3),
+      fixed(r.gross_return_mm, 3),
+      r.cell === 26 ? "Toe" : fixed(r.error_mm, 5),
+    ]),
+    rows.findIndex((r) => r.error_mm > 0 && r.cell < 26),
+  );
+}
+
 function edgeStudy() {
   const t = Number(val("pulseDay")),
     suffix = val("pulseStock");
@@ -1215,6 +1434,10 @@ function init() {
     tests,
     diagnostic,
     edgeStudy,
+    grouping,
+    pairStudy,
+    dayClocks,
+    passes,
     layers,
   ].forEach((f) => f());
 }
@@ -1229,6 +1452,10 @@ for (const [handler, ids] of [
   [field, "fs fm ff"],
   [tests, "testHill testField"],
   [diagnostic, "exchange span shortHill"],
+  [grouping, "groupHill groupMode"],
+  [pairStudy, "pairHill"],
+  [dayClocks, "groupClock"],
+  [passes, "groupPass"],
   [edgeStudy, "pulseDay pulseStock edgeHill edgeSupply"],
   [layers, "study hill day layer quantity position"],
 ]) {

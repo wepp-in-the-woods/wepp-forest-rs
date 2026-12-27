@@ -2,6 +2,8 @@
 
 27 December 2026 UTC · [Interactive budgets](../d6/lateral-flow.html#toe) · [Earlier diagnostics](../d6_diagnostic/README.md) · [Campaign](../package.md#current-handoff)
 
+See the [subsequent regrouping and return timing tests](../d6_group/README.md) for the paired follow-up.
+
 ## Decision
 
 Keep synchronized integrated discharge reconstruction at 1 m and 8 intervals/hour for annual development comparisons. Retain the local analytical cascade where a face cannot be reconstructed. Keep a paired finer grid when interpreting flood peaks, treatment rankings or the groundwater split. Neither the new evidence nor the earlier histories support changing infiltration or tuning a parameter to this storm.

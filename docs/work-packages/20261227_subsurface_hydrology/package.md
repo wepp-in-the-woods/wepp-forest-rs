@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**27 December 2026 UTC · D1–D4 verified · D5 resolution accepted by operator · D6 boundary tests complete · adoption under review · D7 and D8 waived**
+**27 December 2026 UTC · D1–D4 verified · D5 resolution accepted by operator · D6 paired timing review · adoption under review · D7 and D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -12,7 +12,7 @@ Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a
 
 [D2 vertical interface](d2/README.md) · [D3 anisotropy and competing fluxes](d3/README.md) · [D4 hourly integration](d4/README.md) · [D5 decision and storage exchange](d5/README.md) · [D5 spatial investigation](d5_spatial/README.md) · [Integrated lateral flux](d5_integrated/README.md) · [Synchronized D5 qualification](d5_sync/README.md) · [D5 resolution sensitivity](d5_sensitivity/README.md) · [Surface thaw](d5_thaw/README.md)
 
-[Adoption decision](#current-handoff) · [Interactive lateral-flow report](d6/lateral-flow.html) · [Original hillslopes](d6/README.md) · [Coupled face comparison](d6_coupled/README.md)
+[Adoption decision](#current-handoff) · [Interactive lateral-flow report](d6/lateral-flow.html) · [Regrouping and standard timing](d6_group/README.md) · [Original hillslopes](d6/README.md) · [Coupled face comparison](d6_coupled/README.md)
 
 Keep experimental code and instrumentation in scratch. Preserve the legacy implementation for matched comparisons. Do not expose process switches, add calibration parameters or change production defaults during this campaign.
 
@@ -109,7 +109,9 @@ The [diagnostic follow-up](d6_diagnostic/README.md) and [interactive storm and C
 
 The [boundary tests](d6_boundary/README.md) and [interactive budgets](d6/lateral-flow.html#toe) identify the first Blackwood pulse with intake, soil return and release of stored surface water. No moving water infiltrated directly in the first 72 hours. Mirroring the missing upstream discharge reduced the 1 m versus half-grid basal gap by 11% and 31% on Cedar 381 and 681. Every year retained excess coarse-grid basal drainage. Keep the divide treatment experimental. The separate Rust producer repair at 59eea6c3 passes both Blackwood 61 histories and the production deck with the unchanged hourly reader.
 
-**Next.** Retain integrated discharge at 1 m and 8/h with local cascade fallback for annual development work. Pair a finer grid for flood and groundwater claims. Verify equivalent regrouping and the standard driver on fixed physical terrain, then address long profiles and material transitions. Hold adoption, calibration and sediment qualification for review.
+The [paired investigation](d6_group/README.md) and [interactive timing test](d6/lateral-flow.html#paired) identify two separate effects. Selecting spacing per reach moved cells in 10 of 18 equivalent field layouts. Rejoining identical profiles before choosing spacing restored all 18 geometries and four full replays byte for byte. The one-way and synchronized analytical cascades matched on all five field hills. Integrated standard runs needed a separate fallback on 104 Blackwood hill-days. At Blackwood 101 on January 2, 1997, the choice of fallback changed peak export by 2.563 mm/h. Keeping local winter intake on one clock reduced that difference to 0.064 mm/h on identical opening states. Applying the rule from 1980 still left cycles and changed event peaks substantially. The mixed-depth ledger closed, with 69% of traced transfer from the deeper profile originating below the receiver’s base.
+
+**Next.** Retain distributed integrated discharge at 1 m and 8/h with local analytical fallback for annual development. Pair a finer grid for flood and groundwater claims. Review the standard winter clock near zero direct transport and remaining return cycles. Preserve real boundaries and reporting areas during grouping. Review long-profile cost before expanding the panel. Hold adoption, calibration and sediment qualification.
 
 ### Evidence behind the decision
 

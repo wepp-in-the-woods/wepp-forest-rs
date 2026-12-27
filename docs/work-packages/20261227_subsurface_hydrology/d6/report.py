@@ -100,6 +100,17 @@ def tables():
         "dividePairs": "pairs",
     }.items():
         d[key] = rows(C / "d6_boundary" / (stem + ".csv"))
+    for key, stem in {
+        "groupField": "field",
+        "groupIter": "iteration",
+        "groupHydro": "hourly",
+        "groupLocal": "connection",
+        "groupTerrain": "terrain",
+        "groupContact": "interface",
+        "groupChecks": "regroup",
+        "groupPlanes": "plane",
+    }.items():
+        d[key] = rows(C / "d6_group" / (stem + ".csv"))
     for name, data in d.items():
         assert data, name
     return d

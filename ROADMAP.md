@@ -8,8 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · D6 | Review [divide and toe evidence](docs/work-packages/20261227_subsurface_hydrology/d6_boundary/README.md) and [interactive budgets](docs/work-packages/20261227_subsurface_hydrology/d6/lateral-flow.html#toe). | Confirm the annual use case with paired refinement for flood and groundwater claims. Keep reflection experimental. |
-| Before adoption | Verify equivalent management regrouping, synchronized standard support and material transitions on fixed terrain. | Demonstrate balance and determinism with distributed as primary and standard paired. Review long-profile cost before expanding the panel. |
+| Now · D6 | Review [standard winter timing](docs/work-packages/20261227_subsurface_hydrology/d6_group/README.md) and the [interactive return test](docs/work-packages/20261227_subsurface_hydrology/d6/lateral-flow.html#paired). | Separate local release from transported excess near zero flow. Resolve repeated return cycles and verify balance and timing on the same entering states. |
+| Before adoption | Preserve equivalent grids, reporting areas and genuine changes in management and soil. Review long-profile cost before expanding the panel. | Verify both modes with distributed primary, including paired finer grids for flood and groundwater claims. Keep divide reflection experimental. |
 
 **Stop here** — Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md) for review.
 
