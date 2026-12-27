@@ -13,7 +13,7 @@ watersheds.** Include failures, even where the aggregate score improves.
 
 ## Current handoff
 
-**27 December 2026 UTC · Soil follow-up.** The [April 2022 correspondence and cell tests](storage/horizons.md) explain why the surface split matters. Without it, the treatment reached the next cell in a controlled example. Keep the split. Review the two bottom adjustments independently. The 910 mm example reaches 1,200 mm under the combined rules. A separate check found that converting survey water limits one horizon at a time leaves errors in mixed cells. Test whole-soil retention at the cell scale before changing storage physics. These are initialization checks. The N5 histories are unchanged.
+**27 December 2026 UTC · Partial-depth investigation.** The [450 paired histories](partial/README.md) remove producer rounding and the extra Forest cell in scratch. Keep the [200 mm surface treatment boundary](storage/horizons.md). Partial depth preserves mapped intervals up to the existing ceiling. It leaves 140.20 of 142.28 mm in Cedar soil on 27 October 1994 and adds 24.42 mm of Blackwood delivery on 1 January 1997. April ASO comparisons are unchanged. Direct whole-soil retention has little annual ET effect. Excluding rock volume from storage sharply reduces summer uptake and amplifies the wet November flood. Trace the 26–27 October storm sequence and seek independent soil and ET constraints before adoption. Production inputs and defaults remain unchanged.
 
 [N5](n5/README.md) compared four frozen treatments in two gauged
 watersheds and both hydrology modes. H–P plus the hourly pack raised

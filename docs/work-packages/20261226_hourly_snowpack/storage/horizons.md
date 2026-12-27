@@ -2,6 +2,8 @@
 
 27 December 2026 UTC · [Hourly snowpack](../package.md) · [Storage investigation](README.md) · [Forest-RS soil contract](resolver.md)
 
+**Follow-up · 27 December 2026 UTC.** The [partial-depth replay](../partial/README.md) tests both bottom adjustments, whole-soil retention and fragment storage in paired full histories. See its [next decision](../partial/README.md#next-decision) for the current handoff.
+
 **Keep the internal 200 mm boundary. Review the bottom extension separately.** The upper boundary keeps a burn treatment in the intended depth interval. Rounding the last survey bottom and adding a computational cell both addressed the risk of losing the bottom of a profile. Together they can give the model appreciably more storage than the mapped depth implies.
 
 ## What the April 2022 discussion established

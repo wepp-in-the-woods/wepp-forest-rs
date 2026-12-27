@@ -2,6 +2,8 @@
 
 26 December 2026 · [Hourly snowpack](../package.md) · [Design](plan.md) · [Thawed intake](../conductivity/README.md) · [Reproduction](#checks-and-reproduction)
 
+**Follow-up · 27 December 2026 UTC.** The [partial-depth replay](../partial/README.md) tests both bottom adjustments, whole-soil retention and fragment storage in paired full histories. See its [next decision](../partial/README.md#next-decision) for the current handoff.
+
 **Check the pore-volume calculation before changing depth or melt.** Removing the Forest depth increment left the early Cedar flood almost entirely in storage. At Blackwood the same change added 19 mm of sampled delivery on 1 January 1997. The larger unresolved issue is how much water the model allows within the mapped volume of coarse fragments.
 
 The field survey and model describe different quantities. We compare them on identical modeled depths and keep two kinds of evidence separate. The depth experiment reran the model. The rock calculations diagnose existing stocks without altering the water balance.
