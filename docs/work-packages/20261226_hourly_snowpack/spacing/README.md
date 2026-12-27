@@ -67,6 +67,10 @@ All 36 distributed histories passed surface, soil, link, lateral and hillslope b
 
 [Daily extrema and full totals](differences.csv) compare every history to one OFE within each basin, rule and mode. The largest absolute distributed Room delivery changes at 40 OFEs were −71.13 mm on November 24, 1990 at Cedar and −15.46 mm on January 2, 1997 at Blackwood. The full-period changes including spin-up were +656.61 and +4,123.94 mm. The standard precision question from the [donor study](../donor/README.md) remains separate.
 
+## Follow-up
+
+The [coupled ET investigation](../invariance/README.md) separates regrouping the same soil states from resolving a gradient in water availability. It adds a 1 m grid and tests reporting boundaries inside cells.
+
 ## Recommendation
 
 Keep the existing coefficients and defer choosing a drainage law. Next, test a coupled scratch model with physical soil cells independent of management boundaries. Include root uptake, surface return and reinfiltration and preserve each layer’s lateral volume. Determine whether identical land use can be regrouped without changing the full history. Use the same grid and clock criteria at both sites. Test expensive refinement first on the wet Blackwood case and on Cedar hills 341, 601 and 421. Require stable seasonal ET, soil water and flood pathways before a routed comparison. Do not use OFE count to tune flow. No production, calibration, fire or sediment changes follow from this experiment.
