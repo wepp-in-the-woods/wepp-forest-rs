@@ -8,11 +8,9 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · D1 | Define state and flux ownership. Reproduce the [contact, clock and antecedent water checks](docs/work-packages/20261227_subsurface_hydrology/controls.md#first-checks). | The versioned control manifest and independent water ledger reproduce the reference histories. |
-| Parallel · Evidence | Reserve independent D8 basins. Keep [N5 snowpack and numerical review](docs/work-packages/20261226_hourly_snowpack/n5/README.md) open. | Record observation coverage, prior use, masks and uncertainty before scoring. |
-| D2–D4 · Drainage | Isolate the [95% conductivity rule](docs/work-packages/20261226_hourly_snowpack/surface/README.md#why-october-jumps), then test directional conductivity, competing fluxes and hourly integration. | Explain contact behavior and pass analytical and time-refinement checks. |
+| Now · D2–D4 · Drainage | Isolate the [95% conductivity rule](docs/work-packages/20261226_hourly_snowpack/surface/README.md#why-october-jumps), then test directional conductivity, competing fluxes and hourly integration. | Explain contact behavior and pass analytical and time-refinement checks. |
 | D5–D6 · Hillslopes | Separate physical routing from OFEs and couple the candidate to [fixed hillslope controls](docs/work-packages/20261227_subsurface_hydrology/controls.md#development-panel). | Close volumes, verify regrouping, resolve grid sensitivity and freeze one candidate. |
-| D7–D8 · Watersheds | Evaluate [Cedar, Blackwood and independent watersheds](docs/work-packages/20261227_subsurface_hydrology/controls.md#watershed-qualification). | Review physical outcomes, uncertainty and transferability before adoption. |
+| D7–D8 · Watersheds | Evaluate [Cedar, Blackwood and independent watersheds](docs/work-packages/20261227_subsurface_hydrology/controls.md#watershed-qualification). | Check gauge support for the [reserved sites](docs/work-packages/20261227_subsurface_hydrology/d1/README.md#d8-reservation) before scoring. |
 
 **Stop here** — Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md) for review.
 

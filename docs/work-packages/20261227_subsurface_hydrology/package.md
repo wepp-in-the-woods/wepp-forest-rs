@@ -1,14 +1,16 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**27 December 2026 UTC · Planned · D1 ready to start**
+**27 December 2026 UTC · D1 verified · D2 next**
 
-Branch `feature/distributed-hillslope-hydrology` · Evidence through `988b90a3`
+Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
 [Campaign board](../../../ROADMAP.md) · [Snowpack handoff](../20261226_hourly_snowpack/package.md) · [Interflow review](../20261226_hourly_snowpack/interflow/README.md) · [Experimental controls](controls.md)
 
 **Goal.** Develop one conservative calculation of vertical drainage, lateral flow and anisotropy for the hourly soil balance. Can it capture Cedar’s rapid autumn response while retaining summer root-zone water and protecting Blackwood snow and discharge? The candidate must use the same physical rules in both climates.
 
-This is a roadmap. No stage has run. Keep experimental code and instrumentation in scratch. Preserve the legacy implementation for matched comparisons. Do not expose process switches, add calibration parameters or change production defaults during this campaign.
+[D1 replay and independent ledger](d1/README.md) · [State specification](d1/stocks.md) · [D8 reservation](d1/README.md#d8-reservation)
+
+Keep experimental code and instrumentation in scratch. Preserve the legacy implementation for matched comparisons. Do not expose process switches, add calibration parameters or change production defaults during this campaign.
 
 ## Why start with the vertical interface?
 
@@ -89,4 +91,4 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 ## Current handoff
 
-Start D1 with [the control manifest and first checks](controls.md#first-checks). Link each stage’s specification, commands, inputs, results and unresolved questions here as they become available. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md), fire effects, sediment qualification and Blackwood S14–S16 separate.
+D1 closed the layer, column and hill balances. Isolate the two vertical triggers on identical stocks and replay from 1980. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md), fire effects, sediment qualification and Blackwood S14–S16 separate.
