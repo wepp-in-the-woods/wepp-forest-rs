@@ -264,16 +264,8 @@ impl Hour<'_> {
                 station.dep += dep;
                 station.interrill += splash;
                 add(hour_export, exported);
-                // Original water advances never straddle a minute. Apply the interval
-                // concentration only to direct water. Toe return remains clean.
                 if mass > 0. {
-                    for p in departure {
-                        let bin =
-                            (p.at_s / crate::pass_day::STEP_SECONDS as f64).ceil() as usize - 1;
-                        for (row, m) in arrivals[bin][1..].iter_mut().zip(exported) {
-                            *row += m * (p.volume / face);
-                        }
-                    }
+                    record_classes(arrivals, departure, face, exported);
                 }
 
                 boundary.loads = Vec::new();
@@ -301,11 +293,7 @@ impl Hour<'_> {
             }
             let supply = load + det;
             let spent = total(exported) + dep;
-            let error = (supply - spent).abs();
-            // Four operations per station and eight per class for the
-            // independent scalar sum and class conversion (S1).
-            let nu = ((DIRECT_WAVE1_GRID_POINTS - 1) * 4 + 5 * 8) as f64 * f64::EPSILON / 2.;
-            if !error.is_finite() || error > nu / (1. - nu) * (supply + spent) {
+            if !mass_balanced(supply, spent, plane.fwidth) {
                 return Err(format!(
                     "Wave-1 mass imbalance at minute {start}, supplied {supply}, spent {spent} kg"
                 ));
@@ -313,6 +301,46 @@ impl Hour<'_> {
         }
         debug_assert!(left.is_empty() && right.is_empty());
         Ok(())
+    }
+}
+
+fn mass_balanced(supply: f64, spent: f64, width_m: f64) -> bool {
+    // Four operations per station and eight per class for the independent
+    // scalar sum and class conversion (S1). Near zero each rounding can
+    // instead cost half the smallest subnormal, in kg or in kg/m before
+    // conversion back to kg. Scale before rounding that bound to binary64.
+    let nu = ((DIRECT_WAVE1_GRID_POINTS - 1) * 4 + 5 * 8) as f64 * f64::EPSILON / 2.;
+    let gamma = nu / (1. - nu);
+    let error = (supply - spent).abs();
+    let relative = gamma * (supply + spent);
+    error.is_finite()
+        && (error <= relative || error <= relative + gamma * (f64::MIN_POSITIVE * width_m.max(1.)))
+}
+
+fn record_classes(
+    arrivals: &mut crate::pass_day::Arrivals,
+    departure: &[Crossing],
+    face: f64,
+    exported: Classes,
+) {
+    let bin = |p: &Crossing| (p.at_s / crate::pass_day::STEP_SECONDS as f64).ceil() as usize - 1;
+    // The direct packets are chronological. A subnormal load split across
+    // packets loses up to half a quantum per share. When every packet lands
+    // in the same reporting bin, the class totals already are its allocation.
+    // This leaves the downstream link, hourly balance and clean toe return alone.
+    if exported.iter().any(|x| x.is_subnormal()) {
+        let first = bin(&departure[0]);
+        if first == bin(departure.last().unwrap()) {
+            for (row, m) in arrivals[first][1..].iter_mut().zip(exported) {
+                *row += m;
+            }
+            return;
+        }
+    }
+    for p in departure {
+        for (row, m) in arrivals[bin(p)][1..].iter_mut().zip(exported) {
+            *row += m * (p.volume / face);
+        }
     }
 }
 
@@ -409,6 +437,56 @@ fn account(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wave1_subnormal_budget_is_bounded_in_kg() {
+        // Blackwood 61, January 14 1980 and November 13–14 1981.
+        for (a, b) in [
+            (5.22327931095e-313, 5.22327930754e-313),
+            (2.4153054720452e-310, 2.4153054720483e-310),
+            (2.2358301574495e-310, 2.23583015744783e-310),
+        ] {
+            assert!(mass_balanced(a, b, 187.3));
+        }
+        // 440 rounded operations, each at most half a subnormal step.
+        let unit = f64::from_bits(1);
+        for (width, limit) in [(0.5, 220), (1., 220), (187.3, 41206)] {
+            let stock = f64::from_bits(1 << 32);
+            for gap in [limit - 1, limit, limit + 1] {
+                let other = stock + gap as f64 * unit;
+                assert_eq!(mass_balanced(stock, other, width), gap <= limit);
+                assert_eq!(mass_balanced(other, stock, width), gap <= limit);
+            }
+        }
+        assert!(!mass_balanced(1., 1. + 1e-10, 187.3));
+        assert!(!mass_balanced(f64::NAN, 1., 1.));
+        assert!(!mass_balanced(1., f64::INFINITY, 1.));
+    }
+
+    #[test]
+    fn wave1_subnormal_class_totals_keep_the_water_clock() {
+        let packet = |at_s| Crossing {
+            at_s,
+            volume: 1.,
+            duration: 1.,
+            slope: 0.1,
+            load: Load::default(),
+        };
+        let mut rows = [[0.; 6]; crate::pass_day::INTERVALS];
+        let kg = [1, 3, 5, 7, 9].map(f64::from_bits);
+        // Independent halves of an odd number of subnormal units lose or gain one.
+        let end = crate::pass_day::STEP_SECONDS as f64;
+        rows[0][0] = 2.;
+        record_classes(&mut rows, &[packet(end - 1.), packet(end)], 2., kg);
+        assert_eq!(rows[0][0], 2.);
+        assert_eq!(rows[0][1..], kg);
+        assert_eq!(rows[1], [0.; 6]);
+        let mut split = [[0.; 6]; crate::pass_day::INTERVALS];
+        let even = kg.map(|x| 2. * x);
+        record_classes(&mut split, &[packet(end), packet(end + 1.)], 2., even);
+        assert_eq!(split[0][1..], kg);
+        assert_eq!(split[1][1..], kg);
+    }
 
     #[test]
     fn distributed_clock_retains_short_pulses_across_hours() {
