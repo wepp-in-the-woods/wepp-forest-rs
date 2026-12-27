@@ -2,6 +2,8 @@
 
 27 December 2026 UTC · [Interactive diagnostics](../d6/lateral-flow.html#diagnostics) · [Previous comparison](../d6_coupled/README.md) · [Campaign](../package.md#current-handoff)
 
+[Later boundary experiments and producer repair](../d6_boundary/README.md) address the decisions below. The original results remain tied to their archived builds.
+
 ## Decisions for review
 
 | Decision | Recommendation | Evidence that matters |

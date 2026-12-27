@@ -1007,7 +1007,9 @@ function diagnostic() {
     D.diagnosticGrids
       .filter((r) => r.days === 1)
       .map((r, i) => {
-        const e = D.diagnosticGrids.find((x) => x.trial === r.trial && x.days === 7);
+        const e = D.diagnosticGrids.find(
+          (x) => x.trial === r.trial && x.days === 7,
+        );
         return [
           ["1 m", "½ m", "¼ m"][i],
           ...[r.surface, r.peak, e.surface, e.peak].map((t) => fixed(t, 3)),
@@ -1045,6 +1047,85 @@ function diagnostic() {
     "% of the net basal difference between the 1 m and half grids. The coarse grid produces more basal drainage in " +
     changes[0].higher_basal +
     " of 21 years. The shift is persistent even when total delivery changes little.";
+}
+
+function edgeStudy() {
+  const t = Number(val("pulseDay")),
+    suffix = val("pulseStock");
+  const histories = ["flux", "half"].map((tag) =>
+    D.surfaceLedger.filter(
+      (r) => r.trial === tag + suffix && Math.ceil(r.hour / 24) === t,
+    ),
+  );
+  const delta = (k) => histories[1].map((r, i) => r[k] - histories[0][i][k]);
+  const depths = [
+    delta("returned"),
+    delta("intake").map((x) => -x),
+    delta("store").map((x) => -x),
+    delta("travel").map((x, i) => -x - delta("waiting")[i]),
+    delta("export"),
+  ];
+  const time = values(histories[0], "hour").map((h) => ((h - 1) % 24) + 1);
+  chart(
+    "pulsePlot",
+    time,
+    ["Return", "− Intake", "− Surface stock change", "Export"].map(
+      (label, i) => [label, depths[i === 3 ? 4 : i]],
+    ),
+    t === 1 ? 9 : 4,
+    true,
+  );
+  const peak = histories[0].findIndex(
+    (r) => r.export === Math.max(...values(histories[0], "export")),
+  );
+  table(
+    "pulseBudget",
+    ["Fine − coarse", "Day", "Hour " + (peak + 1)],
+    [
+      "Soil return",
+      "− Intake",
+      "− Surface stock change",
+      "− Transit change",
+      "Surface export",
+    ].map((k, i) => [k, sign(sum(depths[i]), 4), sign(depths[i][peak], 4)]),
+    4,
+  );
+  const hill = Number(val("edgeHill")),
+    beta = Number(val("edgeSupply"));
+  const series = ["flux", "reflected", "cascade"].map((mode) =>
+    D.divideTest.filter(
+      (r) =>
+        r.hill === hill && r.mode === mode && r.inlet === beta && r.steps === 8,
+    ),
+  );
+  chart(
+    "dividePlot",
+    series[0].map((r) => fixed(r.dx_m, 3)),
+    series.map((rows, i) => [
+      ["Current", "Reflected", "Cascade"][i],
+      rows.map((r) => 100 * (r.crest / r.crest_exact - 1)),
+    ]),
+    0,
+    true,
+  );
+  const list = D.dividePairs.filter(
+    (r) => r.hill === hill && r.mode === "flux",
+  );
+  table(
+    "divideBudget",
+    ["Spacing · target", "Current", "Reflected"],
+    list.map((r, i) => [
+      ["1 → ½ m · 8/h", "1 → ½ m · 16/h", "½ → ¼ m · 16/h"][i],
+      sign(r.basal, 3),
+      sign(
+        D.dividePairs.find(
+          (x) =>
+            x.hill === hill && x.mode === "reflected" && x.coarse === r.coarse,
+        ).basal,
+        3,
+      ),
+    ]),
+  );
 }
 
 function init() {
@@ -1133,6 +1214,7 @@ function init() {
     field,
     tests,
     diagnostic,
+    edgeStudy,
     layers,
   ].forEach((f) => f());
 }
@@ -1147,6 +1229,7 @@ for (const [handler, ids] of [
   [field, "fs fm ff"],
   [tests, "testHill testField"],
   [diagnostic, "exchange span shortHill"],
+  [edgeStudy, "pulseDay pulseStock edgeHill edgeSupply"],
   [layers, "study hill day layer quantity position"],
 ]) {
   for (const id of ids.split(" ")) $(id).addEventListener("input", handler);

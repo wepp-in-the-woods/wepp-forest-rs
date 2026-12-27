@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**27 December 2026 UTC · D1–D4 verified · D5 resolution accepted by operator · D6 diagnostic decisions under review · D7 and D8 waived**
+**27 December 2026 UTC · D1–D4 verified · D5 resolution accepted by operator · D6 boundary tests complete · adoption under review · D7 and D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -103,11 +103,13 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 The [variable-coefficient face investigation](d6_face/README.md) extended the integrated correction to 70,349 of 71,485 field positions. Reconstructing discharge preserved constant flow and improved first-hour storage agreement against two finer calculations when the original slope profile was retained. Clock sensitivity increased slightly and the terrain representation affected the ranking. [Methods and replay](d6_face/methods.md) distinguish these results from coupled histories.
 
-The [coupled comparison](d6_coupled/README.md) retained the local slope and reconstructed volumetric discharge. Over 40 complete distributed histories on five hills, the mean annual spacing differences in total delivery and ET decreased in magnitude on every hill. Cedar’s lateral and groundwater shifts still compensate. At Blackwood 101, the January 1997 peak was 20.5% lower at 1 m than at half spacing. The [interactive investigation](d6/lateral-flow.html) separates these results from the 300 original-geometry histories and the startup evidence.
+The [coupled comparison](d6_coupled/README.md) retained the local slope and reconstructed volumetric discharge. Over 40 complete distributed histories on five hills, the mean annual spacing differences in total delivery and ET decreased in magnitude on every hill. Cedar’s lateral and groundwater shifts still compensate. At Blackwood 101, the January 1, 1997 peak was 20.5% lower at 1 m than at half spacing. The [interactive investigation](d6/lateral-flow.html) separates these results from the 300 original-geometry histories and the startup evidence.
 
 The [diagnostic follow-up](d6_diagnostic/README.md) and [interactive storm and Cedar profiles](d6/lateral-flow.html#diagnostics) separate two Blackwood 101 pulses. Opening liquid at 200–400 mm controls much of the January 1 peak difference. The larger January 2 peak differs by 1.2% on the original pair. Weekly volume differs by 5.45%. Most added soil return occurs at two downslope positions. At Cedar the coarse-grid groundwater excess persists in every evaluation year and concentrates near the divide. On Blackwood 61, deriving one duplicate sediment total from its interval records passed the unchanged hourly reader in scratch.
 
-**Next.** Review the 1 m and 8/h annual use case separately from flood and groundwater sensitivity. Test toe return and the upstream boundary before altering physics. Keep the hourly reader strict and review producer precision independently. D6 still needs paired standard support, broader profiles and regrouping. Keep production unchanged.
+The [boundary tests](d6_boundary/README.md) and [interactive budgets](d6/lateral-flow.html#toe) identify the first Blackwood pulse with intake, soil return and release of stored surface water. No moving water infiltrated directly in the first 72 hours. Mirroring the missing upstream discharge reduced the 1 m versus half-grid basal gap by 11% and 31% on Cedar 381 and 681. Every year retained excess coarse-grid basal drainage. Keep the divide treatment experimental. The separate Rust producer repair at 59eea6c3 passes both Blackwood 61 histories and the production deck with the unchanged hourly reader.
+
+**Next.** Retain integrated discharge at 1 m and 8/h with local cascade fallback for annual development work. Pair a finer grid for flood and groundwater claims. Verify equivalent regrouping and the standard driver on fixed physical terrain, then address long profiles and material transitions. Hold adoption, calibration and sediment qualification for review.
 
 ### Evidence behind the decision
 

@@ -94,6 +94,12 @@ def tables():
         "diagnosticGrids": "spacing",
     }.items():
         d[key] = rows(C / "d6_diagnostic" / (stem + ".csv"))
+    for key, stem in {
+        "divideTest": "divide",
+        "surfaceLedger": "surface",
+        "dividePairs": "pairs",
+    }.items():
+        d[key] = rows(C / "d6_boundary" / (stem + ".csv"))
     for name, data in d.items():
         assert data, name
     return d
