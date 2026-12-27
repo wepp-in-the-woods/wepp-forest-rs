@@ -63,7 +63,7 @@ Blackwood snow storage and streamflow even if Cedar scores improve.
 
 ## Future WEPPpy integration
 
-Allow a dedicated Forest-RS soil producer. Keep the [200 mm internal
+Review the [soil YAML proposal](storage/soil-yaml.md) and [Cedar example](storage/cedar-1.soil.yaml) for a dedicated Forest-RS producer. Keep the [200 mm internal
 break and distinguish both bottom adjustments](storage/README.md#next-decision).
 Define units, retention basis, total fragment volume, actual depth and
 consumer behavior together before altering generated profiles.
