@@ -1,6 +1,6 @@
 # How far does Cedar’s forest draw down the deep soil?
 
-27 December 2026 UTC · [Hourly snowpack](../package.md) · [Plan](plan.md) · [Soil contacts](../contacts/README.md) · [Reproduction](#reproduction)
+27 December 2026 UTC · [Hourly snowpack](../package.md) · [Plan](plan.md) · [Soil contacts](../contacts/README.md) · [Reproduction](#reproduction) · [Follow-up Kcb sensitivity](../kcb/README.md)
 
 **The simulated 600–1,400 mm interval on Cedar hill 1 lost a median 368 mm between June 30 and September 30.** The 1994 loss was 469 mm, the largest of 21 summers. In August 1994 that interval supplied 94% of plant water uptake while the deepest 200 mm remained almost full. Root access and drainage both matter to the autumn starting condition.
 
