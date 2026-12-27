@@ -1,0 +1,28 @@
+--- column.rs
++++ column.rs
+@@ -51,7 +51,6 @@
+             state[i] = f64::from(l.st);
+             rates[i] = [guard, room, kv, side / span, v, side];
+         }
+-        let mut carry = [0.; 10];
+         let mut deep = 0.;
+         let mut total = [0.; 10];
+         for (j, bin) in out.iter_mut().enumerate() {
+@@ -77,16 +76,10 @@
+                 let [guard, _, kv, kh, _, h] = rates[i];
+                 let recharge = supply[i] + down / dt;
+                 let (q, r) = losses(state[i] - guard, recharge, dt, kv, kh, caps[i], h);
+-                let down_in = down;
+                 let before = state[i] + supply[i] * dt + down;
+                 let side = r.min(before);
+                 down = q.min(before - side);
+-                // Kahan sum the net increment rather than repeatedly adding
+-                // tiny credits and debits to the entire liquid stock.
+-                let change = (supply[i] * dt + down_in - side - down) - carry[i];
+-                let next = state[i] + change;
+-                carry[i] = (next - state[i]) - change;
+-                state[i] = next.max(0.);
++                state[i] = before - side - down;
+                 total[i] += side;
+                 bin[i] = side * area;
+             }

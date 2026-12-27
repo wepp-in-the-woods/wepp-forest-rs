@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**27 December 2026 UTC · D4 verified · D5 next**
+**27 December 2026 UTC · D1–D4 verified · D5 stopped on spatial convergence**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -10,11 +10,7 @@ Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a
 
 [D1 replay and independent ledger](d1/README.md) · [State specification](d1/stocks.md) · [D8 reservation](d1/README.md#d8-reservation)
 
-[D2 Vertical interface](d2/README.md)
-
-[D3 Anisotropy and competing fluxes](d3/README.md)
-
-[D4 Hourly integration](d4/README.md)
+[D2 vertical interface](d2/README.md) · [D3 anisotropy and competing fluxes](d3/README.md) · [D4 hourly integration](d4/README.md) · [D5 decision and storage exchange](d5/README.md)
 
 Keep experimental code and instrumentation in scratch. Preserve the legacy implementation for matched comparisons. Do not expose process switches, add calibration parameters or change production defaults during this campaign.
 
@@ -23,7 +19,7 @@ Keep experimental code and instrumentation in scratch. Preserve the legacy imple
 The [surface and clock experiment](../20261226_hourly_snowpack/surface/README.md) found two distinct effects.
 
 - At Blackwood, halving surface spacing alone changed January 1 runoff by 0.001 mm on the synthetic plane. With surface spacing fixed, halving soil spacing increased December lateral export by 5.29 mm and reduced January 1 surface export by 2.72 mm. A flood-day replay alone would miss the change in initial conditions.
-- At Cedar, refining the prescribed-intake calculation from 60 to 30 seconds reduced October lateral export by 0.428 mm on the 2 m soil grid. The [trigger sweep](../20261226_hourly_snowpack/surface/switch.csv) isolated a 95% receiving-layer condition. Its effect on coupled histories remains open.
+- At Cedar, refining the prescribed-intake calculation from 60 to 30 seconds reduced October lateral export by 0.428 mm on the 2 m soil grid. The [trigger sweep](../20261226_hourly_snowpack/surface/switch.csv) isolated a 95% receiving-layer condition. The [D2 attribution](d2/README.md#decision) separates the prescribed-intake jump from the much smaller coupled hourly response.
 
 The [2007 percolation comments](https://github.com/wepp-in-the-woods/wepp-forest/blob/86924d1f7728f2d5676e8e0584d0e38326ce1508/src/perc.for#L155-L176) credit Erin Brooks with the saturated-interface interpretation. A partly wet layer can have a saturated base. The [hourly lateral routine](https://github.com/wepp-in-the-woods/wepp-forest/blob/86924d1f7728f2d5676e8e0584d0e38326ce1508/src/watbal_hourly.for#L703-L723) separately requires support from below. Test these decisions independently. A wet interface alone does not determine the downward hydraulic gradient.
 
@@ -97,4 +93,6 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 ## Current handoff
 
-Verify physical depth, transfer time, regrouping and spatial convergence. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md), fire effects, sediment qualification and Blackwood S14–S16 separate.
+**D5 failed. Hold D6–D8.** The common candidate used adjacent vertical resistance, parallel horizontal transmissivity, one linear mobile fraction, analytical losses and conservative depth overlap. [D5](d5/README.md) verified management regrouping and the time sweep. With 0.5 m surface strips, Blackwood January 1 surface export fell by 0.616 and then 0.799 mm on successive soil refinements. [Crossed December profiles](d5/swap.csv) localize the sensitivity to antecedent liquid.
+
+Review December storage and transport on a common physical grid before proposing another numerical method. Require contracting export errors on the same storm and an independent check of spatial spreading before reopening the panel. No grid or candidate is frozen. No routed comparison, held-out scoring or adoption. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md), fire effects, sediment qualification and Blackwood S14–S16 separate.
