@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**27 December 2026 UTC · D2 verified · D3 next**
+**27 December 2026 UTC · D3 verified · D4 next**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -11,6 +11,8 @@ Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a
 [D1 replay and independent ledger](d1/README.md) · [State specification](d1/stocks.md) · [D8 reservation](d1/README.md#d8-reservation)
 
 [D2 Vertical interface](d2/README.md)
+
+[D3 Anisotropy and competing fluxes](d3/README.md)
 
 Keep experimental code and instrumentation in scratch. Preserve the legacy implementation for matched comparisons. Do not expose process switches, add calibration parameters or change production defaults during this campaign.
 
@@ -93,4 +95,4 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 ## Current handoff
 
-Test Series with supplied anisotropy and a shared mobile stock. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md), fire effects, sediment qualification and Blackwood S14–S16 separate.
+Verify hourly integration against exact and refined limits before routing. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md), fire effects, sediment qualification and Blackwood S14–S16 separate.

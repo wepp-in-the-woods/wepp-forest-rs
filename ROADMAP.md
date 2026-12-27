@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · D3–D4 · Drainage | Test directional conductivity, competing fluxes and hourly integration. | Explain contact behavior and pass analytical and time-refinement checks. |
+| Now · D4 · Drainage | Verify competing hourly fluxes under changing rates and constraints. | Explain contact behavior and pass analytical and time-refinement checks. |
 | D5–D6 · Hillslopes | Separate physical routing from OFEs and couple the candidate to [fixed hillslope controls](docs/work-packages/20261227_subsurface_hydrology/controls.md#development-panel). | Close volumes, verify regrouping, resolve grid sensitivity and freeze one candidate. |
 | D7–D8 · Watersheds | Evaluate [Cedar, Blackwood and independent watersheds](docs/work-packages/20261227_subsurface_hydrology/controls.md#watershed-qualification). | Check gauge support for the [reserved sites](docs/work-packages/20261227_subsurface_hydrology/d1/README.md#d8-reservation) before scoring. |
 
