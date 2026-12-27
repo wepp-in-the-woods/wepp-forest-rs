@@ -86,6 +86,8 @@ The illustrative velocity is `v = K sin(arctan(slope)) / yield` with K = 0.0324 
 * Physical spacing matters. On the plane the excess peak rose from 0.00272 to 0.00381 m³/h between the coarsest and finest grids. In the shallow case total return rose from 0.885 to 1.386 m³. Tagged return rose from 0.590 to 1.016 m³. The rest of the spill displaced background water. In the sharp-front limit the downstream capacity is twice background against four times background arriving, giving 1.6 m³ total spill. Even the finest grid spreads the pulse.
 * This separates a numerical resolution test from the [Forest subdivision experiment](../lateral/README.md). Forest also changes the lengths used to calculate drainage and the timing of uptake. The reference cannot establish which effect dominates those histories.
 
+**Follow-up.** The [summer root and storage analysis](../roots/README.md) tests the seasonal deficit and the effect of restoring the project source hydraulics.
+
 ## Next decision
 
 1. Check how the 200 mm disturbed treatment maps to vertical and horizontal flow under intact Cedar forest. Keep the treatment boundary separate from an assertion of a geologic discontinuity. Seek independent depth-resolved wetness, storage and conductivity evidence, including soil–bedrock connectivity.
