@@ -59,6 +59,9 @@ ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(
 #archive>.supplement{border-top:1px solid var(--rule)}
 #archive article{margin-top:12px}
 #archive .over{letter-spacing:.06em}
+#physics>h3{margin:24px 0 8px;font-size:20px}
+#physics .eq{overflow-wrap:anywhere}
+#grade-example td:nth-child(2),#grade-example th:nth-child(2){text-align:left}
 #arrangement pre{padding:14px;overflow-x:auto;background:#f2f6f7;border-radius:6px;font:14px/1.19 ui-monospace,"DejaVu Sans Mono",Consolas,monospace;white-space:pre;font-variant-ligatures:none}
 #arrangement .pan{display:none}
 @media(max-width:985px){#arrangement .pan{display:inline}}
@@ -94,8 +97,13 @@ ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(
 <p>Both calculations use the same soil, climate, snowpack and thaw treatment. “Inherited” refers to the earlier soil drainage routine. Distributed hydrology is the primary comparison. Standard hydrology checks the direction of change using a sequential handoff between hillslope segments.</p>
 <p class="hint">Full histories cover 1980–2003 at Cedar and 1980–2025 at Blackwood. Evaluation starts in 1982. The cards above summarize the distributed runs. Move across the chart or focus it and use the arrow keys to inspect a year.</p></div></article>
 <article id="physics"><div class="over">02 · The selected calculation</div>
-<h2>One layered soil column per overland flow element</h2>
-<p>An overland flow element (OFE) carries the soil and management assigned to that part of the slope. D6 keeps those boundaries. Water on the surface moves over shorter strips with a 2 m target spacing. The soil receives the infiltration accepted over each hour and advances in eight synchronized steps of 450 seconds.</p>
+<h2>How water moves through a forest hillslope</h2>
+<p>Rain and snowmelt can enter a permeable forest soil faster than a deeper horizon can transmit them. Water accumulates above that contact and may form a temporary saturated zone, even while the soil below stays unsaturated. Some water moves downslope as <b>interflow</b>. Some continues to leak through the contact. How far it travels before leaking determines how much reaches the foot of the slope during a storm (<a href="#ref-mcguire-2024">McGuire et al., 2024</a> · <a href="#ref-jackson-2014">Jackson et al., 2014</a>).</p>
+<p>That competition matters even when two calculations deliver similar volumes. Draining a shallow layer frees space for the next hour’s infiltration. Draining a deeper layer can leave the surface wet and change how much water roots can reach later. The <a href="#fluxes">Blackwood 581 flood</a> illustrates how a nearly identical lateral total can conceal different withdrawals by depth.</p>
+<p>The forest adaptation of WEPP revised both percolation and lateral flow (<a href="#ref-dun-2009">Dun et al., 2009</a>). The inherited calculation could select full vertical conductivity when either side of a contact reached <a href="#switch">95% saturation</a>. A separate test decided which wet layers could contribute to lateral demand. The model pooled that demand and withdrew water from the top down. D6 instead lets each layer supply both flows from its own mobile liquid.</p>
+<p class="note"><b>What the model can establish.</b> D6 estimates drainage from stored water. It does not solve for a perched water table. The Cedar input survey found no downward decrease in source conductivity across the retained horizons of its 75 OFEs, so <a href="../../20261226_hourly_snowpack/contacts/README.md">the Cedar evidence</a> alone cannot establish perched saturation.</p>
+<h3>One soil column per overland flow element</h3>
+<p>An overland flow element (OFE) represents a reach with its own slope profile, soil and management. D6 keeps the original OFE boundaries. Surface water moves across strips with a 2 m target spacing. The soil receives the infiltration accepted over each hour and advances in eight synchronized steps of 450 seconds.</p>
 <figure class="box" id="arrangement">
 <h3>Blackwood 581 · 150 surface strips above 20 soil cells</h3>
 <p>Each of the five OFEs spans 59.64 m. Its 30 surface strips route water downslope and contribute infiltration to one shared soil column. Each box below the surface represents one soil cell, labeled by depth in mm. <span class="pan">Scroll sideways to follow the slope.</span></p>
@@ -124,21 +132,58 @@ Basal leakage      ↓               ↓               ↓               ↓    
 <figcaption><p><b>Read across</b> for surface routing and lateral drainage. <b>Read down</b> for percolation and up for redistribution. On this hill, hourly intake splits equally between the two cells in the upper 200 mm. Excess water that returns to the surface at hour close enters the next OFE’s surface flow or leaves at the toe.</p>
 <p class="hint">Arrows show possible paths. See the <a href="#fluxes">January 1 flood figure</a> for simulated directions and amounts on this same hill.</p></figcaption>
 </figure>
+<h3>How slope, land use and soil properties enter the calculation</h3>
 <div class="cols">
-<div class="box"><h3>What changed below the surface</h3>
-<p>The inherited routine could switch to full conductivity when either side of a contact reached 95% saturation. It pooled lateral demand and withdrew water from the top down. A deep layer could generate flow while a shallow layer supplied the water.</p>
-<p>D6 shares the mobile liquid above ice-adjusted field capacity between vertical and lateral flow. Water can drain into the next layer only as space becomes available, including space freed by drainage during the step. Each layer pays its own lateral loss.</p></div>
-<div class="box"><h3>Where the water goes</h3>
-<p>Lateral water enters matching depths in the next OFE. The receiving bottom layer gets the share below a shallower profile. D6 transfers volume so a narrower receiving area gets a greater water depth. At the last OFE, lateral water leaves the hill.</p>
-<p>Water that cannot fit after redistribution returns to the surface. The model tracks this separately from direct runoff. Basal leakage feeds groundwater. The soil retains the surveyed bottom, including a partial final layer, and the 200 mm surface treatment boundary.</p></div>
+<div class="box"><h3>Slope sets the downslope driving force</h3>
+<p>The slope file gives grades at positions along each OFE. D6 joins the points linearly and averages grade by segment length. The hillslope driver substitutes a grade of 0.000001 for a nonpositive mean. A 20% grade gives <i>s</i> = 0.20. This grade enters surface routing and estimates the downslope hydraulic gradient by projecting gravity along the land surface.</p>
+<p>For a layer of thickness <i>d</i> in an OFE of length <i>L</i>, the maximum lateral rate per unit ground area is</p>
+<span class="eq">H = Kₕ (d / L) sin(arctan <i>s</i>)</span>
+<p>Use the same length units for <i>d</i> and <i>L</i>. With horizontal conductivity Kₕ in mm/h, H is also in mm/h. The ratio d/L converts flow through the downslope face to water depth over the OFE. Doubling L halves this local rate at fixed grade, thickness and conductivity.</p>
+<p>A mean grade cannot resolve a flatter toe inside an OFE. D6 omits lateral pressure gradients, backflow and a separate bedrock slope. These assumptions matter where groundwater converges or the water table flattens (<a href="#ref-troch-2003">Troch et al., 2003</a> · <a href="#performance">terrain sensitivity</a>).</p></div>
+<div class="box"><h3>Land use changes the water available to drain</h3>
+<p>Each OFE keeps its management schedule. Its strips share that assignment. Vegetation and residue intercept water. Cover, roughness and plant height affect surface resistance and infiltration conditions. Root depth limits which layers supply transpiration. Leaf area, water stress and the basal crop coefficient (Kcb) affect plant water demand. Cedar retained Kcb 0.80 and Blackwood 0.95.</p>
+<p>These effects change infiltration and the water remaining in each layer before the next storm. The lateral equation has no separate forest or shrub multiplier. The mapped land use can also affect hydraulic properties when a soil producer replaces the conductivity of the upper 200 mm.</p>
+<p>For this comparison, <b>both drainage calculations used the source horizon conductivities and anisotropy ratios</b>. We kept the 200 mm boundary, partial bottom cells, vegetation, storm infiltration adjustments and basal boundary. The <a href="../../20261226_hourly_snowpack/roots/README.md#what-changed-without-the-land-use-hydraulic-overrides">source-soil comparison</a> isolates this choice. Disturbance and fire effects remain untested.</p></div>
 </div>
+<div class="box"><h3>Conductivity depends on the direction of flow</h3>
+<p>Water moving down through stacked materials must cross every horizon. A thin, slowly conducting band can limit the whole path. Water moving downslope can travel along several bands in parallel. Field measurements show that lateral conductivity can vary sharply with depth and with measurement scale (<a href="#ref-brooks-2004">Brooks et al., 2004</a>).</p>
+<p>For each horizon portion <i>i</i> inside a cell, the soil file supplies saturated vertical conductivity Kᵢ and an anisotropy ratio Aᵢ, the horizontal conductivity divided by the vertical conductivity. Its overlap thickness is dᵢ. D6 combines the portions over the actual cell thickness d = Σdᵢ.</p>
+<div class="cols"><div><b>Vertical · resistances in series</b>
+<span class="eq">Kᵥ = d / Σ(dᵢ / Kᵢ)</span></div>
+<div><b>Horizontal · conducting bands in parallel</b>
+<span class="eq">Kₕ = Σ(dᵢ Aᵢ Kᵢ) / d</span></div></div>
+<p>At Blackwood 581, the 400–580 mm cell contains 80 mm of material with Kᵢ = 100.8 mm/h and Aᵢ = 10, then 100 mm with Kᵢ = 21.3038 mm/h and Aᵢ = 1. Before frost adjustment, the same cell has <b>Kᵥ = 32.80 mm/h and Kₕ = 459.84 mm/h</b>. Averaging merges the contrast at 480 mm into one cell. D6 cannot resolve a water table at that contact.</p>
+<p>D6 uses a gravity-driven approximation to Darcy’s law. At the contact between two cells it assumes a unit downward hydraulic gradient and combines their vertical conductivities over the two half thicknesses in series. A sealed side blocks percolation. Frost changes the vertical conductivity used at each contact and scales each cell’s horizontal conductivity by the ratio of its frozen to unfrozen vertical conductivity.</p>
+<small><a href="../d3/inventory.csv">Horizon overlaps and conductivities</a> · <a href="../d2/README.md">Vertical contact tests</a> · <a href="../d3/README.md">Anisotropy and restrictive-layer tests</a></small></div>
+<div class="box" id="grade-example"><h3>Blackwood 581 · the effect of grade on January 1, 1997</h3>
+<p>All five OFEs have the same length and the same source soil. In the 200–400 mm layer, Kₕ is 1,008 mm/h. The table compares the unfrozen rate limit calculated from grade with the simulated lateral withdrawal from that layer. Each depth refers to the area of its own OFE.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Slope and lateral drainage by OFE"><table>
+<thead><tr><th scope="col">OFE</th><th scope="col">Mapped cover</th><th scope="col">Mean grade</th><th scope="col">H · mm/h</th><th scope="col">24 h at H · mm</th><th scope="col">D6 lateral · mm</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Shrub</td><td>21.93%</td><td>0.724</td><td>17.38</td><td>17.38</td></tr>
+<tr><td>2</td><td>Shrub</td><td>43.17%</td><td>1.340</td><td>32.16</td><td>32.16</td></tr>
+<tr><td>3</td><td>Shrub</td><td>31.90%</td><td>1.027</td><td>24.66</td><td>24.66</td></tr>
+<tr><td>4</td><td>Forest</td><td>29.77%</td><td>0.964</td><td>23.15</td><td>23.15</td></tr>
+<tr><td>5</td><td>Shrub</td><td>38.83%</td><td>1.224</td><td>29.37</td><td>29.37</td></tr>
+</tbody></table></div>
+<p>All five cells drained at the unfrozen rate limit to the precision shown. OFE 2 exported 85% more from this layer than OFE 1 despite the same mapped cover. On a drier day, a shortage of mobile water can keep drainage below this limit. The forest and shrub rows alone cannot establish a vegetation effect.</p>
+<small><a href="README.md#blackwood-581-grade-check">Reproduce the grade calculation</a> · <a href="#fluxes">Follow these transfers into the next OFE</a></small></div>
+<h3>How the two pathways compete for water</h3>
+<p>D6 tracks liquid storage S above the wilting reserve, ice B as a water equivalent, field capacity F and an upper water limit U. S, F and U use the same reference depth. All four quantities are in mm. Ice occupies pore space but cannot drain.</p>
+<div class="box"><h3>From mobile water to drainage rates</h3>
+<span class="eq">Mobile liquid &nbsp; W = max(0, S − max(0, F − B))<br>Mobile fraction &nbsp; f = min(1, W / (U − F))</span>
+<p>For an internal layer, both potential drainage rates rise linearly with the same mobile fraction. They start at zero when liquid reaches the ice-adjusted field capacity. The denominator stays at the unfrozen drainable span U − F. D6 represents preferential pathways only through the supplied conductivities. This simple relationship replaces the inherited conductivity jump while retaining field capacity as the onset of gravity drainage.</p>
+<p><b>Downward.</b> Multiply the contact conductivity by f. Limit that rate to what the lower cell can accept. D6 estimates this from its empty space, drainage at the start of the step and water already arriving from the surface or upslope. A full cell can accept water as it drains. At the bottom, the rate is the smaller of W divided by 24 hours and the effective soil–bedrock conductivity.</p>
+<p><b>Downslope.</b> The local lateral rate is H times f. A layer can drain laterally even when the layer below is unsaturated. Each donor loses its own water. D6 converts the loss to volume, distributes it by depth overlap and divides by the receiving OFE’s area. Any share deeper than the receiving profile enters its bottom cell.</p>
+<p><b>Within each step.</b> D6 works from the divide to the toe. It estimates receiving capacity from the bottom up, then integrates the competing losses from the top down. It treats supply as constant within a step. Water leaving one cell can enter the next in that step. At hour close, excess moves upward through the profile. This represents overflow, with no modeled capillary rise.</p>
+<p class="hint">The local solution is analytical while supply, rate coefficients and active limits stay fixed. D6 splits the step at changes in the active limits. Receiving capacity and the timing of delivery between cells are approximations. The lateral correction requires matching layer geometry, area and rates in three adjacent columns and a lateral rate coefficient times step duration no greater than 0.5. Otherwise the analytical cascade passes each layer’s discharge directly downstream. None of the 1,179 layer positions qualified at the opening of the field runs. See <a href="../d4/README.md">integration checks</a> and <a href="#sources">implementation limits</a>.</p></div>
 <p>Eight steps per hour kept flood volumes close to a 60-step reference on two controlled planes. The <a href="#grid">resolution tests</a> also show why that comparison alone cannot guarantee an accurate peak on a real slope.</p>
-<div class="box"><h3>Try one layer · illustrative calculation</h3>
+<div class="box"><h3>Try one layer · uncapped example</h3>
 <div class="bar"><label>Signed opening · mm<input id="opening" type="range" min="-2" max="10" step=".1" value="4"></label><label>Supply · mm/h<input id="supply" type="range" min="0" max="20" step="1" value="8"></label><label>Grade · %<input id="grade" type="range" min="0" max="100" step="1" value="20"></label><label>Intervals/h<select id="steps"><option>1</option><option selected>8</option><option>16</option><option>32</option></select></label></div>
 <div id="lawNote"></div><div id="ledger" class="cardrow"></div><div id="lossPlot" class="graph"></div>
-<p>The opening value measures liquid relative to ice-adjusted field capacity. When it is negative, incoming water first fills that deficit. Once excess water W is available, supply I and the vertical and lateral rates kᵥ and kₕ determine how much remains after time t.</p>
+<p>This example uses a 1 m column to make the competing flows visible. Increase the grade while holding supply fixed. Compare how much water leaves in each direction. A negative opening means incoming water must first fill a deficit. Once W is positive, supply I (mm/h) and the two rate coefficients kᵥ and kₕ (per hour) determine the liquid remaining after t hours.</p>
 <span class="eq">dW/dt = I − (kᵥ + kₕ) W<br>W(t) = W(0) e<sup>−Kt</sup> + I (1 − e<sup>−Kt</sup>)/K &nbsp; · &nbsp; K = kᵥ + kₕ</span>
-<p class="hint">Uncapped example with 30 mm drainable span, 200 mm depth, 1 m length and vertical and horizontal conductivities of 32.4 and 221.94 mm/h. The lateral rate uses sin(arctan(grade)). The full solver integrates through conductivity caps, checks receiving space including simultaneous drainage and handles sealed contacts. Incoming water is credited by volume to overlapping depths, with unmatched depth going to the receiving bottom. Excess returns to the surface after redistribution.</p>
+<p class="hint">The example uses the <a href="../d3/README.md">Cedar 1 material</a> with a 30 mm drainable span, 200 mm thickness and conductivities of 32.4 and 221.94 mm/h. Here kᵥ = 32.4 / 30 and kₕ = H / 30. The example assumes an unrestricted receiver and no ice. It shows one step. Increasing the number of intervals per hour shortens that step. The field runs use the actual OFE lengths and contact limits.</p>
 </div>
 <p>For isolated surface ice with no lower frost front, both histories use only heat from above to thaw the ice. This <a href="#thaw">shared correction</a> matters because residual ice can change when the model releases liquid water.</p>
 </article>

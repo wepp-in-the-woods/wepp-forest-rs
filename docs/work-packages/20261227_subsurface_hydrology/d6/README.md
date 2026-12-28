@@ -44,6 +44,48 @@ Cedar mainly exchanges surface for lateral export. At Blackwood reduced ET suppl
 
 The [Blackwood flood follow-up](../d6_bw97/README.md) adds hills 101 and 561. The original [layer audit](closure.csv) covers six hills in both distributed arms, 46 sampled days per history and 150,144 layer-hours. The largest liquid residual was 5.56 × 10⁻¹⁷ m or less. Lateral debits and downstream credits agreed within 8.53 × 10⁻¹⁴ m³. See the [contact totals](contacts.csv), [native columns](selected.csv) and [hourly profiles](timeline.csv). Root extraction is booked at day close. The hourly local balance starts after the thermal update. Soil water from WAT includes ice. The plotted layer liquid excludes it. The [coupled investigation](../d6_coupled/README.md) evaluates a different numerical question at finer spacing.
 
+## Blackwood 581 grade check
+
+The [worked example](lateral-flow.html#grade-example) compares an independent unfrozen rate calculation with the actual January 1, 1997 layer withdrawals. The [source inventory](../d3/inventory.csv) supplies horizontal conductivity. The [preparation inventory](../../20261226_hourly_snowpack/contacts/prepared.csv) identifies mapped cover only. Its land-use conductivity overrides are absent from these decks. The 200–400 mm layer in every OFE has 100.8 mm/h vertical conductivity and horizontal multiplier 10. The bottom cell spans two materials at [different conductivities](../d3/README.md).
+
+Use the archived distributed files verified by the [panel check](#inputs-checked-before-coupling). The slope file has normalized distance and gradient pairs. Integrate the linear segments by trapezoids, then project the mean grade onto the slope. Keep the full OFE length in the denominator. Use mm/h for conductivity and metres for both thickness and length. Run from the repository root.
+
+```sh
+.venv/bin/python -B - <<'PY'
+import csv
+import math
+from pathlib import Path
+
+d = Path("docs/work-packages/20261227_subsurface_hydrology/d6")
+deck = Path("/workdir/scratch/forest-drainage.OxzfJB/extra/blackwood/D-room/runs")
+profile = (deck / "p581.slp").read_text().splitlines()
+
+def layer(path, index):
+    with path.open() as stream:
+        return {
+            int(r[index]): r for r in csv.DictReader(stream)
+            if r["basin"] == "blackwood" and r["hill"] == "581"
+            and r["top"] == "200" and r["bottom"] == "400"
+            and (index == "ofe" or (r["arm"] == "candidate" and r["date"] == "1997-01-01"))
+        }
+
+soil = layer(d.parent / "d3/inventory.csv", "ofe")
+event = layer(d / "selected.csv", "cell")
+for i in range(1, 6):
+    length = float(profile[2*i + 1].split()[1])
+    points = list(map(float, profile[2*i + 2].replace(",", " ").split()))
+    x, g = points[::2], points[1::2]
+    s = sum((b-a)*(u+v)/2 for a,b,u,v in zip(x,x[1:],g,g[1:])) / x[-1]
+    h = float(soil[i]["kh"]) * 0.2 / length * math.sin(math.atan(s))
+    actual = float(event[i]["lateral"])
+    print(f"{i} {s:.2%} {h:.3f} {24*h:.2f} {actual:.2f}")
+PY
+```
+
+The largest absolute difference between 24 times the independent rate and the archived daily withdrawal is 0.00000244 mm. The calculation uses the decimal inputs while the driver integrates the supplied grades in single precision. The agreement is specific to this layer and day. A daily match cannot identify the subhourly wetting history or establish that the hydraulic inputs are accurate in the field.
+
+The distributed implementation in the [matched build](../d6_speed/methods.md) computes OFE grade and surface parameters in `scheduled.rs`. In `coupled_soil.rs`, `Column::submit` builds storage limits and rates for the hour. The [soil sweep](../d5_sync/sweep.rs) estimates each receiver’s allowance as its unfilled depth divided by the step duration plus its opening vertical and lateral discharge rates, less local and upslope supply, bounded below by zero. The [analytical integration](../d4/README.md) limits vertical loss by that allowance and contact conductivity. The [depth transfer](../d5/link.rs) remaps each donor’s volume to the receiving column. The [D6 performance study](../d6_speed/README.md#hydraulic-reconstruction) records when the additional face correction can operate.
+
 ## Blackwood 581 flux figure
 
 The [soil cross section](lateral-flow.html#fluxes) uses January 1, 1997 from the distributed histories beginning in 1980. We chose this flood because all five OFEs have the same area and four aligned layers, and nearly identical lateral export conceals a change in withdrawal depth. The [geometry](panel.csv) gives 59.64 m per OFE, 72.4 m width and 298.2 m total length. The drawing spaces layers evenly for readability.
