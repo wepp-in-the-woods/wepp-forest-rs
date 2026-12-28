@@ -119,6 +119,8 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 ## Current handoff
 
+The [sediment investigation](../20261228_sediment/package.md) continues from the archived D7 histories with hydrology fixed. [Compare the 36 Blackwood events](../20261228_sediment/blackwood.html).
+
 **D7b closed · 28 December 2026.** [Conclusions and discussion](d7b/factorial/cedar.html#conclusions) · [Depth assumptions](d7b/regolith/README.md) · [Eight Cedar histories](d7b/factorial/README.md). Keep the current model, soils and project settings. The gauge cannot establish which mechanism produced Cedar’s autumn floods. Allow time for broader assessment before proposing new processes. Defer further calibration, instrumented flood attribution and comparisons to earlier solvers. D8 stays waived.
 
 **Branch defaults from `e2b06c0a` · 28 December 2026 UTC.** Omitted settings select distributed D6 and the N5 “both” treatment. Harder–Pomeroy requires the hourly pack. See the [matched full-history checks](integration/defaults.md). The operator selected these defaults before D7. See the [D7a comparison](d7a/blackwood.html) for Blackwood outlet results. The shared frost correction applies in both hydrology modes.

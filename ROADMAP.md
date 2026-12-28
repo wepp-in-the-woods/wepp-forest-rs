@@ -1,16 +1,18 @@
 # Campaign roadmap
 
-## Forest hillslope hydrology
+## Sediment delivery in forest watersheds
 
-**Branch** `feature/distributed-hillslope-hydrology` · [D6 decision](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff) · [Interactive D6 report](docs/work-packages/20261227_subsurface_hydrology/d6/lateral-flow.html)
+**Branch** `feature/distributed-hillslope-hydrology` · [Work package](docs/work-packages/20261228_sediment/package.md) · [Blackwood events](docs/work-packages/20261228_sediment/blackwood.html)
 
-**Goal** — Assess the current distributed D6 and hourly snow model through broader use while preserving the [hillslope performance budget](docs/work-packages/20261227_subsurface_hydrology/controls.md#d6-performance-requirement).
+**Goal** — Determine why Blackwood exports so little sediment with the current hydrology. Preserve [D7 settings and conclusions](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff) and the [performance budget](docs/work-packages/20261227_subsurface_hydrology/controls.md#d6-performance-requirement).
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Before proposing new processes | Retain the current model and project settings. Use the [Cedar conclusions](docs/work-packages/20261227_subsurface_hydrology/d7b/factorial/cedar.html#conclusions) and [Blackwood comparison](docs/work-packages/20261227_subsurface_hydrology/d7a/blackwood.html) as references for broader assessment. | Consider a separate campaign if consequential errors recur across watersheds and independent observations can distinguish their causes. |
+| Now | [Trace delivery and storage](docs/work-packages/20261228_sediment/package.md#next-investigation) around reach 821 and compare events 22, 23 and 26. | Identify how much mass enters, accumulates and passes through the network by source and class. |
+| In parallel | Check the October 1982 peak and review independent evidence for sediment sources. | Separate discharge and observation limits from sediment process uncertainty. |
+| After attribution | Review evidence with the operator before fitting or changing physics. | Identify a testable cause and an independent check. |
 
-D8 remains waived. Defer Cedar storm attribution, additional fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). Reopen [U6–U8](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence) only for a specific timing question.
+D8 remains waived. Defer new hydrology processes, Cedar storm attribution, further hydrology fitting, fire effects and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). Reopen [U6–U8](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence) only for a specific timing question.
 
 ## Board rules
 
