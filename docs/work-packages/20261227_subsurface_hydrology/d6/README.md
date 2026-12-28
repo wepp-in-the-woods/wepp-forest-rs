@@ -2,7 +2,7 @@
 
 27 December 2026 UTC · [Decision](../package.md#current-handoff) · [Fixed controls](../controls.md#development-panel) · [D5 implementation](../d5_sync/integration.md)
 
-**28 December follow-up.** The [matched performance replay](../d6_speed/README.md) retains the original OFEs for the speed baseline. The refined geometry remains a research reference pending review of storage and flood sensitivity.
+**28 December follow-up.** Retain [compact D6](../d6_speed/README.md) on the original OFEs. [Internal soil volumes](../d6_volumes/README.md) exceeded the elapsed time budget. Carry the documented storage and grade sensitivities into the layer analysis.
 
 The operator initially selected synchronized, integrated drainage with a **1 m target soil spacing and eight internal intervals per hour** (450 s). Atmospheric forcing and reports stay hourly. D6 is the remaining hillslope check for adoption. The operator waived D7 and D8. Watershed response, transferability, disturbance and sediment remain untested for this calculation.
 

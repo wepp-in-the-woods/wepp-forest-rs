@@ -2,7 +2,7 @@
 
 28 December 2026 UTC · [D6 handoff](package.md#current-handoff) · [Paired timing evidence](d6_group/README.md) · [Interactive replay](d6/lateral-flow.html#paired) · [Fixed controls](controls.md#development-panel)
 
-**[Compact D6](d6_speed/README.md) met the performance requirement on source OFEs. Geometry is under review and U6–U8 are blocked.** Follow the [execution sequence](#execution-sequence) on `feature/distributed-hillslope-hydrology`. Use the distributed calculation as the foundation. Retain historical standard for paired checks and the experimental whole-day iteration for diagnosis. The operator waived D7 and D8. This roadmap leaves production defaults unchanged.
+**[Compact D6](d6_speed/README.md) met the performance requirement on source OFEs. [Internal soil volumes](d6_volumes/README.md) exceeded the time budget. U6–U8 remain blocked.** Follow the [execution sequence](#execution-sequence) on `feature/distributed-hillslope-hydrology`. Use the distributed calculation as the foundation. Retain historical standard for paired checks and the experimental whole-day iteration for diagnosis. The operator waived D7 and D8. This roadmap leaves production defaults unchanged.
 
 ## What must stay fixed
 
@@ -20,7 +20,7 @@ Answer them in that order. Do not change the winter schedule, soil clock and fro
 
 ## Execution sequence
 
-**Review soil geometry first.** The [U5 matched histories](u5/README.md) and [methods](u5/methods.md) establish replay parity. On [source OFEs](d6_speed/README.md), the compact original driver beat the compact scheduler on 74 of 75 hills. Retain the resumable scheduler for timing research. Revisit finer exchanges only if a timing error could affect a practical decision and the operator reopens U6.
+**Retain the source domains.** The [U5 matched histories](u5/README.md) and [methods](u5/methods.md) establish replay parity. On [source OFEs](d6_speed/README.md), the compact original driver beat the compact scheduler on 74 of 75 hills. Retain the resumable scheduler for timing research. Revisit finer exchanges only if a timing error could affect a practical decision and the operator reopens U6.
 
 **Conditional timing study.** The [live interface](u4/README.md) retains the original timing rule for replay. For U6 I recommend the fixed forcing window at every exchange interval. Include an hourly run with that same window and preserve controls with matched wave step boundaries. Keep day-prepared frost until U7. The [first assignment](#first-assignment) records the U1–U2 controls. U6–U8 have not started.
 

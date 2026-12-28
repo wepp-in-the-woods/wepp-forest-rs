@@ -63,6 +63,8 @@ A [separate paired test](faces.csv) on those 22 hills changed only the [local di
 
 ## Recommendation for review
 
+The [subsequent comparison](../d6_volumes/README.md) tested the recommendation below. Even two volumes exceeded the budget. Retain the original geometry and report its limitations.
+
 Keep the source surface and sediment domains. Test whether a small number of internal soil volumes can recover the consequential storage and flood behavior on Blackwood 101 and the flow partition on 561. Use Cedar 381 for seasonal ET and Blackwood 581 for cost. Hold surface spacing fixed while varying soil spacing. Keep the same drainage rule in each pair, then assess the face treatment separately. Use representative management where a volume overlaps mapped units. Require the [original D6 time and memory budget](../controls.md#d6-performance-requirement) before expanding the comparison.
 
 Keep U6–U8 and production adoption on hold. This study establishes an efficient experimental driver. The scientific consequences of coarse storage still need a decision.

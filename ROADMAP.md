@@ -8,11 +8,11 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · D6 review | Review [compact D6 and the geometry comparisons](docs/work-packages/20261227_subsurface_hydrology/d6_speed/README.md). Keep the source surface domains and 2 m target. | Operator selects how to assess soil storage on long or sensitive hills. |
-| If authorized | Isolate the effect of internal soil spacing on storage, ET and flooding. Keep the hydraulic face rule fixed within each pair. | Recover consequential behavior within the original D6 budget, or retain the original design and document its limits. |
+| Now · D6 review | Retain compact D6 on source OFEs. Review [storage and slope sensitivity](docs/work-packages/20261227_subsurface_hydrology/d6_volumes/README.md) alongside the [six-hill layer audit](docs/work-packages/20261227_subsurface_hydrology/d6/closure.csv). | Decide whether source-grid flux traces on Blackwood 101 and 561 could change the drainage decision. |
+| Before adoption | Review flux attribution, cost, unsupported configurations and the effect of source geometry on runoff and ET. | Operator accepts the physical limitations and supported use cases. |
 | U6–U8 blocked | Reconsider exchange spacing, frost ordering and migration only after performance review. | Operator accepts feasibility and identifies a practical reason for finer timing. |
 
-**Stop here** — Keep simulations stopped. Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold adoption, fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). D7 and D8 remain waived.
+**Stop here** — Hold new simulations for review. Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold adoption, fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). D7 and D8 remain waived.
 
 ## Board rules
 
