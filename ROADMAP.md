@@ -8,12 +8,13 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · U4 review | Review the [live water transfers and timing comparison](docs/work-packages/20261227_subsurface_hydrology/u4/README.md). | Decide whether to retain the original wave for parity and carry the fixed forcing window as a separate numerical test. |
-| U5 after review | Match the shipped distributed driver with its own soil law, then verify the integrated path against D6. | Check deterministic histories, event budgets and consumer timing, including daily normalization of hourly output. Measure long-profile cost before expanding coverage. |
-| After hourly parity · U6 → U7 | Vary exchange spacing with drainage fixed at 450 s. Then test frost ordering at the selected spacing. | Quantify event, storage, thermal and runtime effects separately. Recheck spacing if frost changes the decision. |
+| Now · U5 review | Review the [two reference comparisons and long-profile pilot](docs/work-packages/20261227_subsurface_hydrology/u5/README.md). | Decide whether to test exchange spacing on the seven controls with the fixed forcing window. Review long-profile costs before wider runs. |
+| U6 after review | Compare hourly, 30, 15 and 7.5 minute exchanges with drainage fixed at 450 s. Include hourly feedback controls with identical surface cuts. | Separate surface step changes from the effect of earlier feedback on runoff, return time, storage and cost. |
+| U7 after interval selection | Test hourly frost against day-prepared frost. | Reconcile heat and water. Recheck exchange spacing if thermal feedback changes the decision. |
+| Before expanding coverage | Profile memory and CPU by day and consumer on Blackwood 581. | Establish a feasible budget and document any unsupported cases before running the remaining panel. |
 | After qualification · U8 | Review D6 coverage, historical replay and consumer compatibility. | Decide whether to migrate, revise or retain the experiment. |
 
-**Stop here** — Review U4 before starting U5. Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold adoption, fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). D7 and D8 remain waived.
+**Stop here** — Review U5 before starting U6. Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold adoption, fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). D7 and D8 remain waived.
 
 ## Board rules
 

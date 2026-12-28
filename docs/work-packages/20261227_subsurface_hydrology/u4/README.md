@@ -2,7 +2,7 @@
 
 28 December 2026 UTC · [Methods and offline replay](methods.md) · [Campaign](../package.md#current-handoff) · [Coupling sequence](../coupling.md#execution-sequence) · [U3 surface replay](../u3/README.md)
 
-**The hourly interface passed. Hold before U5 for operator review.** The original wave reproduced all 99 comparable archived files byte for byte with live soil. I recommend retaining it for reference comparisons and carrying the fixed forcing window separately. The fixed window removed the early response in the [U3 pulse tests](../u3/README.md). Its largest change in any hourly export bin on the five field profiles was 0.002531 mm. Neither clock changed the local supply on any traced hour.
+**The hourly interface passed.** See the [U5 matched histories and resource pilot](../u5/README.md). The original wave reproduced all 99 comparable archived files byte for byte with live soil. I recommend retaining it for reference comparisons and carrying the fixed forcing window separately. The fixed window removed the early response in the [U3 pulse tests](../u3/README.md). Its largest change in any hourly export bin on the five field profiles was 0.002531 mm. Neither clock changed the local supply on any traced hour.
 
 ## What changed
 
