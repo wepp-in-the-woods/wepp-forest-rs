@@ -8,7 +8,7 @@ D and P identify distributed D6 at `6097e7f5` and the previous distributed imple
 
 The [case builder](cases.py) verifies the N5 input directory hash, maps profiles to 28 source soils and checks layer texture before restoring original conductivity and anisotropy across the prepared 200 mm boundary. Keep the boundary. Replace each rounded terminal depth with the last unmasked SSURGO horizon bottom recorded in the original soil header. Leave the basal restriction in place. The 25 treatment revises only originally anisotropic horizons. The low Kcb case changes all 40 records of pmetpara.txt on the hills and channel planes. Hills receive the D6 frost file and active soil flag. The snow settings on both hills and channels come from N5 combined, including zero phase offset, albedo 0.50, fresh density 100 kg/m³ and unit compaction rate. Preserve archived watershed widths, plane geometry, management, groundwater recession 0.04/day and precipitation ×1.20. Use the distributed production surface target of 2 m with the existing OFE domains. The [integration decision](../integration/README.md) describes the drainage update.
 
-All treatments regenerate 601 pass files from initial conditions. Channel routing reads those same files and follows 315 reaches to element 916. Use no substitutions between treatments. The 1980–2025 scores include initialization and all gauge flags. Run each selection on the full period. PRISM uses its complete 1981–2025 sequence, sharing 16,436 calendar days with the original histories. The baseline carries the previous year into that window. Inspect 1982–2025 to reduce sensitivity to opening conditions. All comparisons use the same gauge on matching dates.
+All treatments attempt 601 hills from initial conditions. Only complete sets of 601 passes proceed to routing. Channel routing reads those same files and follows 315 reaches to element 916. Use no substitutions between treatments. The 1980–2025 scores include initialization and all gauge flags. Run each selection on the full period. PRISM uses its complete 1981–2025 sequence, sharing 16,436 calendar days with the original histories. The baseline carries the previous year into that window. Inspect 1982–2025 to reduce sensitivity to opening conditions. All comparisons use the same gauge on matching dates.
 
 ## Reproduction
 
@@ -45,12 +45,15 @@ for name in smoke h4smoke; do
 done
 "$P" -B "$D/audit.py" "$W" inputs
 for case in base previous standard D25 P25 S25 D25L P25L D10L P10L Q25; do
-    "$P" -B "$D/run.py" "$W" "$case" 22 >"$W/$case.log" || exit 1
+    if ! "$P" -B "$D/run.py" "$W" "$case" 22 >"$W/$case.log" 2>&1; then
+        test "$case" = P25 && grep -q 'residual 32.64042520892657' "$W/$case.log" || exit 1
+    fi
 done
 "$P" -B "$D/extract.py" "$W"
 "$P" -B "$D/prism/basin.py" "$W" account
 "$P" -B "$D/layers.py" "$W" run
 "$P" -B "$D/layers.py" "$W" check
+"$P" -B "$D/prism/attribution.py" "$W"
 "$P" -B "$D/scores.py" "$W"
 uv run --isolated --locked --group geo --group analysis python -B "$D/snow.py" "$W"
 "$P" -B "$D/screens.py"
@@ -59,7 +62,20 @@ uv run --isolated --locked --group geo --group analysis python -B "$D/snow.py" "
 uv run --no-project --with playwright python -B "$D/browser.py" "$W" "$D/blackwood.html"
 ```
 
-Scratch labels base, previous and standard map to D10, P10 and S10. The published run used overlapping queues with 5–39 single-thread hillslope workers per treatment, longest historical runs first. The serial case order above reduces peak resource demands. Each route uses ten threads and a 4 GiB pass budget. Use a fresh destination for whole repeats. Cost entries include observer work and shared-host contention. Binary hashes depend on toolchain and build location.
+Scratch labels base, previous and standard map to D10, P10 and S10. The published run used overlapping queues with 5–39 single-thread hillslope workers per treatment, longest historical runs first. The serial case order above reduces peak resource demands. Each route uses ten threads and a 4 GiB pass budget. Use a fresh destination for whole repeats. Cost entries include observer work and shared-host contention. Binary hashes depend on toolchain and build location. After interrupted sessions we retained complete passes, restarted 65 unfinished hills from the initial date and restarted the affected channel histories from the beginning. Reported cost excludes discarded attempts. No partial histories enter the scores.
+
+## Rejected historical run
+
+P25 completed 600 of 601 hills. The original distributed executable at dc39d2d6, the snow observer and the separate [winter observer](rejected.py) each stopped on hill 44 on January 12, 1994. The reported 32.64042520892657 m³ residual exceeded 2.698049344048447 × 10⁻¹⁰ m³. No channel routing, imputation or calibration score follows a failed hill.
+
+The [winter ledger](winter44.csv) samples the stock immediately before frost ingress and after frost finish in driver.rs. In OFE 11 the soil lost 14.755699 m³ and thaw storage lost 17.884726 m³. Precipitation, natural release and the change in pack plus pending water were zero. The loss matches the daily residual within 10⁻¹⁰ m³. This locates the failure in the winter update of the previous Rust revision. It does not identify the responsible frost substep, establish native Fortran behavior or show that D6 fixes the underlying mechanism. D6 completed with the identical deck, arriving with a different prior history.
+
+To reproduce in scratch after staging P25, follow the unmodified build above with revision dc39d2d6 and a new directory named previous-clean. Then run
+
+```sh
+! "$W/previous-clean/target/release/wepp-forest-rs" hillslopes "$W/parent44" "$W/P25/blackwood/D-both/runs/p44.run.toml" --threads 1
+"$P" -B "$D/rejected.py" "$W"
+```
 
 ## Independent checks and interpretation
 

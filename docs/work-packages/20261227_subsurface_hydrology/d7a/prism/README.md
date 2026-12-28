@@ -28,6 +28,28 @@ Counts weight each hill by modeled area. Daily thresholds refer to unscaled amou
 
 **Check timing before scaling.** Basin daily precipitation correlation is 0.518 on matching dates and 0.985 with the next PRISM date. See [seven pairwise calendar offsets](lags.csv). January 1, 1997 in the original file has 176.59 mm before scaling. PRISM has 47.73 mm that day and 176.63 mm on January 2. The largest event moves from October 24 to 25, 2021. PRISM defines each day as the 24 hours ending at 12 UTC on the labeled date. The one-day association does not establish the correct local timestamp for every storm. Compare independent subdaily timing before changing that convention. Forest can also deliver part of a generated storm after midnight. The report separates file dates from receiving dates.
 
+## What changed at the outlet?
+
+We held the D6 parameters fixed at anisotropy 25 and Kcb 0.95. Daily NSE fell from 0.715 to 0.689. Monthly NSE improved from 0.813 to 0.869. The winter excess decreased while the April–July shortfall grew. A single correction to annual flow would combine those opposing seasonal errors.
+
+| 1981–2025 average | Archived | PRISM | Gauge |
+| --- | ---: | ---: | ---: |
+| Annual outlet depth (mm) | 1,225.1 | 1,107.9 | 1,190.5 |
+| November–March (mm) | 462.7 | 367.1 | 288.7 |
+| April–July (mm) | 720.0 | 708.7 | 868.4 |
+| August–October (mm) | 42.4 | 32.1 | 33.4 |
+| Precipitation with multiplier (mm/year) | 1,835.7 | 1,818.2 | — |
+| Snowfall (mm SWE/year) | 1,213.3 | 1,245.8 | — |
+| ET (mm/year) | 606.4 | 705.2 | — |
+| Plant and canopy ET (mm/year) | 582.3 | 675.7 | — |
+| Soil and residue evaporation (mm/year) | 24.1 | 29.6 | — |
+| Daily mean dew point (°C) | 1.21 | −2.90 | — |
+| Mean daily deficit used in ET (kPa) | 0.436 | 0.653 | — |
+
+The 117.2 mm/year outlet reduction is close to the 17.5 mm input decrease plus the 98.8 mm ET increase. The remaining difference includes storage and channel terms. ET responds directly to the scalar dew point through vapor pressure, longwave radiation and the adjusted crop coefficient. Soil moisture, interception, air temperature and sunlight also change. The [area-weighted reconstruction](components.csv) uses each OFE’s WAT Ep, Es and Er and checks their sum against the daily ledger. Ep includes intercepted water, so it cannot establish the change in root uptake alone. For each hillslope calculate the daily mean saturation pressure at Tmin and Tmax minus the pressure at mean dew point using [EVAPPM](../../../../../src/continuous/uptake.rs). Average those differences over area and time. This diagnostic describes one input to ET. It does not estimate potential ET or isolate H4.
+
+[Comparing model offsets](timing.csv) against the same 16,434 interior gauge dates gives daily NSE 0.689 on matching dates and 0.753 using the following PRISM model day. The archived deck drops from 0.715 to 0.443 under the same test. The shifted result is a diagnostic only. First establish storm dates against subdaily records. Then isolate scalar dew point from storm generation and snow phase at fixed precipitation. A new multiplier can change runoff volume, but it cannot distinguish atmospheric demand from a precipitation bias.
+
 ## Humidity contract
 
 Both sets are standalone CLIGEN-RS climate Parquet v2. Keep PRISM mean dew point for the scalar daily input, even when below Tmin. It falls below Tmin on 7,207,119 of 9,894,472 target-days including the channel climate. Harder–Pomeroy uses the hourly pressure reconstructed in Forest. Temperature is smoothed and the phase offset remains zero.
