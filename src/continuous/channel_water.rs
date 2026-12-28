@@ -213,8 +213,17 @@ impl Water {
         elev: f32,
         monthly: &openwepp_input_contract::parsers::climate::ClimateMonthlyStats,
     ) -> Result<Self, Box<dyn Error>> {
+        // Historical channel clock probes use RST and the Forest pack.
+        let legacy = toml::from_str("precipitation_phase='legacy_rst'")?;
         Self::from_inputs(
-            &mut Inputs::read(dir, soilname, man, Some("pmetpara.txt"), None, None)?,
+            &mut Inputs::read(
+                dir,
+                soilname,
+                man,
+                Some("pmetpara.txt"),
+                Some(&legacy),
+                None,
+            )?,
             channel_index,
             length,
             width,
@@ -929,7 +938,8 @@ mod tests {
     #[test]
     fn channel_partitions_a_wet_winter_hour_with_the_selected_rule() {
         let (mut w, mut d) = channel_fixture();
-        w.snow = toml::from_str("precipitation_phase='harder_pomeroy_hourly'").unwrap();
+        w.snow = crate::runfile::snow(None).unwrap();
+        w.pack = Snow::initial(0., &w.snow);
         d.prcp = 0.01;
         d.stmdur = 3600.;
         d.tmin = -1.;
@@ -937,7 +947,9 @@ mod tests {
         d.tdpt = -1.;
         let plan = w.plan(&d, 1);
         let forcing = w.prepare_planned(&d, 1, true, plan).unwrap();
-        assert!(forcing.winter_input && forcing.released_rain);
+        assert!(forcing.winter_input && !forcing.released_rain);
+        // Rain refreezes before subsequent melt. Winter release can therefore
+        // be positive without a liquid precipitation pulse at arrival.
         assert!(forcing.liquid > 0. && w.pack.swe() > 0.);
         assert!((w.pack.swe() + forcing.liquid - 0.01).abs() < 24. * f32::EPSILON * 0.01);
     }

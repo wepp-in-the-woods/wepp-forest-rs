@@ -73,6 +73,7 @@ run_name = "P2"
 unit_system = "metric"
 hillslope_id = 2
 water_balance = "hourly"
+distributed_hydrology = false
 years = {years}
 [inputs]
 management = "p2.man"
@@ -81,6 +82,8 @@ climate = "p2.cli"
 soil = "p2.sol"
 pmetpara = "pmetpara.txt"
 gwcoeff = "gwcoeff.txt"
+[inputs.snow]
+precipitation_phase = "legacy_rst"
 [inputs.irrigation]
 system = "{system}"
 fixed = "fixed"

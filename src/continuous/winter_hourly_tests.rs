@@ -98,7 +98,7 @@ fn the_arrival_hour_controls_restoration_even_if_ice_is_exhausted() {
         ..snowfall_day()
     };
     for rst in [1_f32.next_down(), 1., 1_f32.next_up()] {
-        let params = parameters(&format!("rst={rst}"));
+        let params = parameters(&format!("precipitation_phase='legacy_rst'\nrst={rst}"));
         let mut pack = Snow::initial(0., &params);
         let mut air = [12.; 24];
         air[11] = 1.;

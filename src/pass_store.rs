@@ -513,7 +513,10 @@ mod tests {
         for name in ["p1.man", "p1.slp", "p1.sol", "pmetpara.txt"] {
             std::fs::copy(cases.join("../delicate-game").join(name), dir.join(name)).unwrap();
         }
-        let text = read("p1.run.toml").replace("../delicate-game/", "");
+        let text = format!(
+            "distributed_hydrology = false\n{}",
+            read("p1.run.toml").replace("../delicate-game/", "")
+        );
         let mut rows = read("p1.cli")
             .lines()
             .map(str::to_owned)

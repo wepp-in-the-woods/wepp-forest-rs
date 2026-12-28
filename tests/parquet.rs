@@ -871,7 +871,22 @@ fn ordinary_pass_preserves_the_grand_lake_excess_clock() {
         env!("CARGO_MANIFEST_DIR"),
         "/examples/run-files/p1.run.toml"
     );
-    run(root.path(), &["hillslopes", "output", deck]);
+    // This regression targets the standard excess clock.
+    let dir = root.path();
+    let sample = Path::new(deck).parent().unwrap();
+    for name in ["p1.man", "p1.slp", "p1.sol", "pmetpara.txt"] {
+        fs::copy(sample.join("../delicate-game").join(name), dir.join(name)).unwrap();
+    }
+    fs::copy(sample.join("p1.cli"), dir.join("p1.cli")).unwrap();
+    let text = fs::read_to_string(deck)
+        .unwrap()
+        .replace("../delicate-game/", "");
+    fs::write(
+        dir.join("standard.toml"),
+        format!("distributed_hydrology = false\n{text}"),
+    )
+    .unwrap();
+    run(dir, &["hillslopes", "output", "standard.toml"]);
     let path = root.path().join("output/H1.hbp");
     let mut events = 0;
     hbp::visit_hbp_days_with_event_layout(
@@ -922,6 +937,7 @@ run_name = "Indian Head"
 unit_system = "metric"
 hillslope_id = {id}
 water_balance = "hourly"
+distributed_hydrology = false
 years = 1
 [inputs]
 management = "p2.man"
@@ -1093,6 +1109,7 @@ run_name = "P11 leap year"
 unit_system = "metric"
 hillslope_id = 11
 water_balance = "hourly"
+distributed_hydrology = false
 years = 1
 [inputs]
 management = "p11.man"
@@ -1102,6 +1119,7 @@ soil = "p11.sol"
 pmetpara = "pmetpara.txt"
 gwcoeff = "gwcoeff.txt"
 [inputs.snow]
+precipitation_phase = "legacy_rst"
 rst = -2.0
 newsnw = 100.0
 ssd = 250.0
@@ -1119,7 +1137,14 @@ fn d6_transfers_lateral_solutes_by_mass_across_different_areas() {
     multi_quality_deck(dir);
     let file = dir.join("hill.toml");
     let deck = fs::read_to_string(&file).unwrap();
-    fs::write(&file, format!("distributed_hydrology=true\n{deck}")).unwrap();
+    fs::write(
+        &file,
+        deck.replace(
+            "distributed_hydrology = false",
+            "distributed_hydrology = true",
+        ),
+    )
+    .unwrap();
     run(dir, &["hillslopes", "output", "hill.toml"]);
     let ledger = fs::read_to_string(dir.join("p11.wq.csv")).unwrap();
     let mut lines = ledger.lines();
@@ -1884,11 +1909,30 @@ fn climate_v2_reads_standalone_and_rejects_inconsistent_forcing() {
     );
 }
 
+fn trace_snowfall_mm(dir: &Path, julian: usize) -> f64 {
+    let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+        .current_dir(dir)
+        .args(["run", "hill.toml", "--trace", "1", &julian.to_string()])
+        .output()
+        .unwrap();
+    let trace = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{trace}");
+    trace
+        .split_whitespace()
+        .filter_map(|s| s.strip_prefix("snowfall_m="))
+        .map(|s| s.parse::<f64>().unwrap() * 1000.)
+        .sum()
+}
+
 #[test]
 fn climate_v2_partitions_the_same_storm_on_hills_and_channels() {
     // Same daily TD and weather. At -1 C the two pairs give 60% RH
-    // and 5 Pa deficit, respectively. No melt on this isothermal day.
-    for (file, distributed, expected_swe) in [("h4", true, 79.97449), ("vpd", false, 76.56419)] {
+    // and 5 Pa deficit, respectively. Verify partition before refreezing.
+    // Closing SWE references use b3964166 with the explicit N5 "both" settings.
+    for (file, distributed, snowfall, channel_swe) in [
+        ("h4", true, 79.97449, 79.591542),
+        ("vpd", false, 76.56419, 79.164617),
+    ] {
         let temp = tempfile::tempdir().unwrap();
         let dir = temp.path();
         let base = Path::new("examples/run-files");
@@ -1914,10 +1958,14 @@ fn climate_v2_partitions_the_same_storm_on_hills_and_channels() {
             .unwrap()
             .replace("years = 3", "years = 1")
             .replace("p1.cli", &path)
-            .replace("[inputs.snow]", &format!("[inputs.snow]\n{phase}"));
+            .replace("precipitation_phase = \"legacy_rst\"", phase)
+            .replace("ssd = 250.0", "");
         fs::write(
             dir.join("hill.toml"),
-            format!("distributed_hydrology = {distributed}\n{hill}"),
+            hill.replace(
+                "distributed_hydrology = false",
+                &format!("distributed_hydrology = {distributed}"),
+            ),
         )
         .unwrap();
         let ws = include_str!("../examples/run-files/pw0.run.toml")
@@ -1934,6 +1982,7 @@ fn climate_v2_partitions_the_same_storm_on_hills_and_channels() {
             &["hillslopes", "output", "hill.toml", "--threads", "1"],
         );
         run(dir, &["watershed", "ws.toml", "output", "--threads", "2"]);
+        assert!((trace_snowfall_mm(dir, 1) - snowfall).abs() < 0.0001);
         for (name, p, swe, rm) in [
             ("H.wat", "P", "Snow-Water", "RM"),
             ("chnwb", "P (mm)", "Snow Water (mm)", "RM (mm)"),
@@ -1944,6 +1993,7 @@ fn climate_v2_partitions_the_same_storm_on_hills_and_channels() {
             let snow = values(&table, swe)[0];
             let liquid = values(&table, rm)[0];
             let tolerance = 24. * f64::from(f32::EPSILON) * water;
+            let expected_swe = if name == "H.wat" { 80. } else { channel_swe };
             assert!((snow - expected_swe).abs() < tolerance, "{name} {snow}");
             assert!((snow + liquid - water).abs() < tolerance);
         }
@@ -2079,9 +2129,10 @@ fn v3_hillslope_and_channel_use_receiving_air_once() {
         .replace("years = 3", "years = 2")
         .replace("p1.cli", "site.cli.parquet")
         .replace(
-            "[inputs.snow]",
-            "[inputs.snow]\nprecipitation_phase='harder_pomeroy_hourly'",
-        );
+            "precipitation_phase = \"legacy_rst\"",
+            "precipitation_phase='harder_pomeroy_hourly'",
+        )
+        .replace("ssd = 250.0", "");
     let ws = include_str!("../examples/run-files/pw0.run.toml")
         .replace("../../tests/fixtures/channel-runon/", "")
         .replace("../delicate-game/", "")
@@ -2096,6 +2147,8 @@ fn v3_hillslope_and_channel_use_receiving_air_once() {
         &["hillslopes", "output", "hill.toml", "--threads", "1"],
     );
     run(dir, &["watershed", "ws.toml", "output", "--threads", "2"]);
+    assert!((trace_snowfall_mm(dir, 3) - 6.905122).abs() < 0.00003);
+    assert!((trace_snowfall_mm(dir, 13) - 0.0510944).abs() < 0.00003);
     for (name, p, swe, rm) in [
         ("H.wat", "P", "Snow-Water", "RM"),
         ("chnwb", "P (mm)", "Snow Water (mm)", "RM (mm)"),
@@ -2104,11 +2157,13 @@ fn v3_hillslope_and_channel_use_receiving_air_once() {
         let (water, snow, liquid) = (values(&table, p), values(&table, swe), values(&table, rm));
         assert_eq!(water[424], 2.); // Masked leap day remains forcing.
         let tol = 24. * f64::from(f32::EPSILON) * 7.25;
-        assert!((snow[2] - 6.905122).abs() < tol);
+        // b3964166 with the explicit N5 pair. Hillslope and channel heat differ.
+        let expected = if name == "H.wat" { 5.850545 } else { 0. };
+        assert!((snow[2] - expected).abs() < tol);
         assert!((snow[2] + liquid[2] - 7.25).abs() < tol);
         // The Jan 13 storm ends one hour into Jan 14.
         assert!((water[13] - 7.25 / 14.).abs() < tol);
-        assert!((snow[12] - 0.0236445).abs() < tol);
+        assert_eq!(snow[12], 0.);
         assert!((liquid[12] + liquid[13] + snow[13] - 7.25).abs() < tol);
     }
     let invoke = |args: &[&str]| {

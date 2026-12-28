@@ -37,13 +37,14 @@ Forest comparisons. Convert a copy offline with `python3 tools/convert_run.py
 runs/p1.run runs/pw0.run`. The [historical comparisons](replays/README.md) record commands for
 their original revisions.
 
-The default winter rule classifies each wet hour using the configured
-rain–snow threshold. To compare fractional rain and snow, set
-`precipitation_phase = "harder_pomeroy_hourly"` in `[inputs.snow]`.
+By default, hourly Harder–Pomeroy divides winter precipitation between
+rain and snow. The single-layer hourly pack receives both fractions on
+hillslopes and channel planes. For the historical threshold and pack,
+set `precipitation_phase = "legacy_rst"` in each `[inputs.snow]` table.
 The optional `hp_phase_temperature_offset_c` adds a temperature in °C
 to the solved hydrometeor temperature only for this partition. The
 default is zero. A positive offset increases the rain fraction.
-The candidate uses hourly air temperature. Text climates supply daily
+Harder–Pomeroy uses hourly air temperature. Text climates supply daily
 dew point. [Climate Parquet v2](run-files/v1/README.md#climate-parquet-v2)
 supplies RH or vapor pressure deficit extrema for hourly reconstruction
 on both hillslopes and channels.
@@ -88,9 +89,12 @@ and five sediment classes. Upgrade the watershed reader before generating
 new passes. Readers limited to 2.1 reject them. Daily balance writes HBP
 2.0. See the [format and timing limits](run-files/v1/watershed.md#source-timing).
 
-Standard hydrology remains the default. For a rainfed hourly run,
-setting [`distributed_hydrology = true`](run-files/v1/hillslope.md#distributed-hourly-model)
-always selects D6 drainage. Percolation and lateral flow compete for
+Hillslopes default to [distributed routing with D6 drainage](run-files/v1/hillslope.md#distributed-hourly-model).
+For standard hydrology, set `distributed_hydrology = false` above `[inputs]`.
+Daily balance, irrigation and contour retry require standard hydrology.
+The positional converter writes standard hydrology and legacy snow explicitly.
+
+In D6, percolation and lateral flow compete for
 water in each soil layer. The next OFE receives lateral water at the
 corresponding depth, down to its own profile bottom. Regenerate older
 distributed passes from the start of the simulation. Changes in storage
@@ -231,7 +235,7 @@ inside a hill on a day with no surface export. In paired HBP events and
 watershed hill LOSS, detachment is recognized when material settles or
 leaves. A slot without a surface event has no mineral payload. It cannot
 describe internal settlement. Use `H.pass` for the physical dates and
-the five concentrations times `runvol` for exported kg. The opt-in
+the five concentrations times `runvol` for exported kg. The default
 [distributed model](run-files/v1/hillslope.md#distributed-hourly-model)
 reports positive and negative changes between WEPP stations. These can
 omit simultaneous detachment and deposition within a station interval.
@@ -404,6 +408,7 @@ See the [input units, budget identity, model choices and limits](work-packages/2
 
 ## Agricultural management
 
+For irrigation, set `distributed_hydrology = false` before `[inputs]`.
 Continuous cropland runs accept fixed-date, depletion and combined sprinkler
 schedules under `[inputs.irrigation]` with `system = "sprinkler"`. Use simulation years for application dates. Daily output appends
 `irrigation_mm` for these schedules. `liquid_input_mm` already includes

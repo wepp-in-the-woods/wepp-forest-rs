@@ -29,7 +29,7 @@ pass = "H12.hbp"
 | --- | --- |
 | `hillslope_id` | Required positive integer. IDs must be unique in a batch. Use the same ID in the receiving watershed. |
 | `water_balance` | Required `"hourly"` or `"daily"`. Hourly uses hourly runoff and event sediment on single and multiple OFEs. Daily uses daily water balance. |
-| `distributed_hydrology` | Optional boolean, default `false`. Set to `true` for the [distributed hourly model](#distributed-hourly-model). |
+| `distributed_hydrology` | Optional boolean, default `true` for the [distributed hourly model](#distributed-hourly-model). Set to `false` for standard hydrology. |
 | `outputs.format` | Optional. `"parquet"` is the supported batch format and default. |
 | `outputs.totalwatsed3` | Optional boolean, default `false`. Set to `true` on every hill for [inline TotalWatSed3](reporting.md). |
 | `outputs.pass` | Optional. Use exactly `H<ID>.hbp` to create a routing pass in the output directory. Omit for tables alone. Standard hourly passes use HBP 2.2 without a panel and 2.3 with one. Daily passes use HBP 2.0. |
@@ -43,14 +43,17 @@ files retain their original meanings.
 
 ## Distributed hourly model
 
-Set both keys before `[inputs]` to use distributed surface routing and
-D6 soil drainage together. Omitting `distributed_hydrology` or setting
-it to `false` keeps standard hydrology. There is no separate drainage key.
+Distributed surface routing and D6 soil drainage run together by default.
+The following explicit settings go before `[inputs]`.
 
 ```toml
 water_balance = "hourly"
 distributed_hydrology = true
 ```
+
+Set `distributed_hydrology = false` to select standard hydrology.
+Daily water balance, irrigation and contour retry require that explicit
+choice. There is no separate drainage key.
 
 The model routes surface water down each OFE in equal strips up to 2 m
 long. Water arriving from upslope can infiltrate, remain in storage or
@@ -146,9 +149,9 @@ For untimed winter precipitation the generated start is a one-based slot.
 A rounded 24-hour storm starts in slot 1. Other storms keep their selected
 start, even if some precipitation falls tomorrow. Daily precipitation
 counts arrivals, including any overlap with a new source. The pack and
-liquid release use the receiving hour's temperature. The optional
+liquid release use the receiving hour's temperature. The default
 [Harder–Pomeroy phase rule](README.md#snow-and-precipitation-phase)
-also uses the receiving day's dew point, including for a tail crossing
+also uses the receiving day's humidity, including for a tail crossing
 midnight. Both standard and distributed hillslopes use the selected rule.
 Winter release is hourly, so subhourly phase changes are unresolved.
 
@@ -305,6 +308,6 @@ An enabled hill requests the six daily hillslope fluxes by default. Add
 
 ### Hourly snowpack
 
-Use [snowpack selection](README.md#select-a-snowpack) for the optional
-single layer in standard or distributed hydrology. Keep phase selection
-separate and regenerate each affected pass from the beginning.
+Both hydrology paths default to Harder–Pomeroy with the single-layer
+hourly pack. See [snowpack selection](README.md#select-a-snowpack) for
+legacy settings. Regenerate each affected pass from the beginning.

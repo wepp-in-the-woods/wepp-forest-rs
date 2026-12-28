@@ -61,6 +61,8 @@ def render(path, hill_id=None, *, reports=False, text_output=False, write_pass=N
         years = int(lines[-2])
         result += [f"hillslope_id = {ident}", 'water_balance = "hourly"' if
                    (root/"wepp_ui.txt").exists() else 'water_balance = "daily"']
+        # Positional Forest decks predate distributed routing and hourly snow.
+        result.append("distributed_hydrology = false")
         if write_pass is None:
             write_pass = lines[4].lower() in ("y", "yes")
         if write_pass:
@@ -103,10 +105,10 @@ def render(path, hill_id=None, *, reports=False, text_output=False, write_pass=N
         if (root/f"{key}.txt").exists():
             inputs[key] = f"{key}.txt"
     result += [f"{key} = {quote(value)}" for key, value in inputs.items()]
+    result += ["", "[inputs.snow]", 'precipitation_phase = "legacy_rst"']
     if (root/"snow.txt").exists():
         rows = [row.partition("#")[0].split() for row in (root/"snow.txt").read_text().splitlines()]
         snow = [number(row[0]) for row in rows if row]
-        result += ["", "[inputs.snow]"]
         result += [f"{k} = {v}" for k, v in zip(("rst", "newsnw", "ssd"), snow, strict=True)]
     if irrigation:
         result += ["", "[inputs.irrigation]"] + [f"{k} = {v}" for k, v in irrigation.items()]

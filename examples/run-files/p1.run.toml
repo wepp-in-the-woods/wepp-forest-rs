@@ -4,7 +4,7 @@ run_name = "Grand Lake, hillslope 1"
 unit_system = "metric"
 hillslope_id = 1
 years = 1
-water_balance = "hourly"  # "daily" would produce a daily pass.
+water_balance = "hourly"  # For daily runs also set distributed_hydrology = false.
 
 [inputs]
 management = "../delicate-game/p1.man"
@@ -16,13 +16,9 @@ pmetpara = "../delicate-game/pmetpara.txt"
 
 # These are the model defaults. Omit the whole table to use them.
 [inputs.snow]
-# Optional candidate for winter hours. Omission keeps legacy_rst.
-# precipitation_phase = "harder_pomeroy_hourly"
-# Aliases in order: rain_snow_threshold_c, fresh_snow_density_kg_m3,
-# settling_density_threshold_kg_m3. Use one spelling per parameter.
-rst = 0.0       # Rain/snow threshold (degrees C)
-newsnw = 100.0  # Fresh snow density (kg/m3)
-ssd = 250.0     # Settling density (kg/m3)
+# Harder–Pomeroy always uses the hourly pack. For the historical pair
+# replace the density line with precipitation_phase = "legacy_rst".
+fresh_snow_density_kg_m3 = 100.0
 
 [outputs]
 format = "parquet"  # Combined tables in OUTPUT_DIR/interchange

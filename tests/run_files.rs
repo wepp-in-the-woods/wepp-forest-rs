@@ -79,7 +79,11 @@ fn distributed_hydrology_is_an_hourly_rainfed_run_file_choice() {
         fs::write(&path, text).unwrap();
         Hillslope::read(&path)
     };
-    assert!(!read(HILL).unwrap().distributed_hydrology);
+    assert!(read(HILL).unwrap().distributed_hydrology);
+    let standard = format!("distributed_hydrology = false\n{HILL}");
+    assert!(!read(&standard).unwrap().distributed_hydrology);
+    assert!(read(&standard.replace("hourly", "daily")).is_ok());
+    assert!(read(&HILL.replace("hourly", "daily")).is_err());
     let trial = format!("distributed_hydrology = true\n{HILL}");
     assert!(read(&trial).unwrap().distributed_hydrology);
     for invalid in [
@@ -106,11 +110,11 @@ fn distributed_hydrology_is_an_hourly_rainfed_run_file_choice() {
     );
     let inherited = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .current_dir(&sample)
-        .env("WEPP_DISTRIBUTED", "1")
-        .env("WEPP_SNOWPACK_MODEL", "single_layer_hourly")
+        .env("WEPP_DISTRIBUTED", "0")
+        .env("WEPP_SNOWPACK_MODEL", "legacy_forest")
         .env("WEPP_COMPACTION_RATE_MULTIPLIER", "-1")
         .env("WEPP_HOURLY_TEMPERATURE", "legacy_hrtmp")
-        .env("WEPP_PRECIPITATION_PHASE", "harder_pomeroy_hourly")
+        .env("WEPP_PRECIPITATION_PHASE", "legacy_rst")
         .env("WEPP_HP_PHASE_TEMPERATURE_OFFSET_C", "2.5")
         .args(["run", "p1.run.toml"])
         .output()
@@ -122,6 +126,38 @@ fn distributed_hydrology_is_an_hourly_rainfed_run_file_choice() {
             .status
             .success()
     );
+}
+
+#[test]
+fn omitted_hydrology_and_snow_replay_explicit_d6_and_hourly_pack() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/delicate-game");
+    for name in ["p1.man", "p1.slp", "p1.sol", "p1.cli", "pmetpara.txt"] {
+        fs::copy(example.join(name), dir.join(name)).unwrap();
+    }
+    let legacy = fs::read_to_string(example.join("p1.run.toml")).unwrap();
+    let base = legacy
+        .split("[inputs.snow]")
+        .next()
+        .unwrap()
+        .replace("distributed_hydrology = false\n", "");
+    let run = |text: &str| {
+        fs::write(dir.join("hill.toml"), text).unwrap();
+        let r = invoke(dir, &["run", "hill.toml", "--trace", "1", "1"]);
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        (r.stdout, r.stderr)
+    };
+    let omitted = run(&base);
+    let trace = String::from_utf8_lossy(&omitted.1);
+    assert!(trace.contains("drainage=d6") && trace.contains("single_layer_hour=1 "));
+    let hp = format!("{base}[inputs.snow]\nprecipitation_phase='harder_pomeroy_hourly'\n");
+    assert_eq!(run(&hp), omitted);
+    let both = format!(
+        "distributed_hydrology=true\n{hp}snowpack_model='single_layer_hourly'\nhp_phase_temperature_offset_c=0.0\ncompaction_rate_multiplier=1.0\nalbedo=0.50\nnewsnw=100"
+    );
+    assert_eq!(run(&both), omitted);
+    assert_ne!(run(&legacy).0, omitted.0);
 }
 
 #[test]
@@ -148,17 +184,18 @@ fn snow_phase_and_parameter_aliases_are_shared_by_both_roles() {
             format!("{candidate}\nhp_phase_temperature_offset=1.5"),
             None,
         ),
-        (long.to_owned(), Some(LegacyRst)),
+        (long.to_owned(), None),
+        (format!("{legacy}\n{long}"), Some(LegacyRst)),
         (legacy.to_owned(), Some(LegacyRst)),
         (candidate.to_owned(), Some(HarderPomeroyHourly)),
-        (format!("{long}\n{candidate}"), Some(HarderPomeroyHourly)),
-        (format!("{long}\nrst=-1.5"), None),
-        (format!("{long}\nnewsnw=120"), None),
-        (format!("{long}\nssd=275"), None),
+        (format!("{long}\n{candidate}"), None),
+        (format!("{legacy}\n{long}\nrst=-1.5"), None),
+        (format!("{legacy}\n{long}\nnewsnw=120"), None),
+        (format!("{legacy}\n{long}\nssd=275"), None),
         (format!("{candidate}\n{candidate}"), None),
-        (format!("{candidate}\nrst=-1.5"), None),
+        (format!("{candidate}\nrst=-1.5"), Some(HarderPomeroyHourly)),
         (format!("{candidate}\nphase='legacy_rst'"), None),
-        (long.replace("120", "0"), None),
+        (format!("{legacy}\n{}", long.replace("120", "0")), None),
         ("precipitation_phase='harder_pomeroy'".to_owned(), None),
         ("precipitation_phase=true".to_owned(), None),
     ] {
@@ -199,15 +236,11 @@ fn both_roles_accept_only_unit_interval_snow_albedo() {
     ] {
         fs::write(
             &path,
-            HILL.replace("rst =", &format!("albedo = {value}\nrst =")),
+            HILL.replace("[inputs.snow]", &format!("[inputs.snow]\nalbedo = {value}")),
         )
         .unwrap();
         assert_eq!(Hillslope::read(&path).is_ok(), valid, "{value}");
-        fs::write(
-            &path,
-            format!("{WS}\n[inputs.snow]\nrst=0.0\nnewsnw=100.0\nssd=250.0\nalbedo={value}\n"),
-        )
-        .unwrap();
+        fs::write(&path, format!("{WS}\n[inputs.snow]\nalbedo={value}\n")).unwrap();
         assert_eq!(Watershed::read(&path).is_ok(), valid, "{value}");
     }
 }
@@ -225,7 +258,7 @@ fn reject_legacy_wrong_role_typos_and_invalid_ids() {
         HILL.replace("years = 1", "years = 0"),
         HILL.replace("hillslope_id = 1", "hillslope_id = 0"),
         HILL.replace("H1.hbp", "H2.hbp"),
-        HILL.replace("rst =", "rsst ="),
+        HILL.replace("fresh_snow_density_kg_m3 =", "fresh_snow_density ="),
         format!("{HILL}csv_view='other'"),
         format!("{HILL}pass_layout='other'"),
         format!("{HILL}csv_view='daily'\ncsv_view='daily'"),
@@ -510,7 +543,14 @@ fn connected_storm_reports_are_optional_and_do_not_change_routing() {
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("positive finite onset in channel 1"));
     fs::write(&channel, original).unwrap();
-    fs::write(dir.join(hill), HILL.replace("hourly", "daily")).unwrap();
+    fs::write(
+        dir.join(hill),
+        format!(
+            "distributed_hydrology = false\n{}",
+            HILL.replace("hourly", "daily")
+        ),
+    )
+    .unwrap();
     success(dir, &["hillslopes", "daily", hill]);
     assert_eq!(
         &fs::read(dir.join("daily/H1.hbp")).unwrap()[10..12],
@@ -629,7 +669,16 @@ fn batch_flags_are_bounded_and_advertised() {
         caps["snow_precipitation_phases"],
         serde_json::json!(["legacy_rst", "harder_pomeroy_hourly"])
     );
-    assert_eq!(caps["default_snowpack_model"], "legacy_forest");
+    assert_eq!(caps["default_distributed_hydrology"], true);
+    assert_eq!(caps["default_snowpack_model"], "single_layer_hourly");
+    assert_eq!(
+        caps["default_snow_precipitation_phase"],
+        "harder_pomeroy_hourly"
+    );
+    assert_eq!(
+        caps["harder_pomeroy_hourly_requires"],
+        "single_layer_hourly"
+    );
     assert_eq!(
         caps["snowpack_models"],
         serde_json::json!(["legacy_forest", "single_layer_hourly"])
@@ -689,31 +738,45 @@ fn snowpack_selection_and_density_precision_are_owned_by_the_reader() {
     for (body, expected) in [
         (
             "precipitation_phase='harder_pomeroy_hourly'",
-            Some((LegacyForest, HarderPomeroyHourly, 1.)),
+            Some((SingleLayerHourly, HarderPomeroyHourly, 1.)),
         ),
         (
-            "snowpack_model='legacy_forest'",
+            "precipitation_phase='legacy_rst'",
+            Some((LegacyForest, LegacyRst, 1.)),
+        ),
+        ("", Some((SingleLayerHourly, HarderPomeroyHourly, 1.))),
+        ("snowpack_model='legacy_forest'", None),
+        (
+            "precipitation_phase='harder_pomeroy_hourly'\nsnowpack_model='legacy_forest'",
+            None,
+        ),
+        (
+            "precipitation_phase='legacy_rst'\nsnowpack_model='legacy_forest'",
             Some((LegacyForest, LegacyRst, 1.)),
         ),
         (
-            "snowpack_model='single_layer_hourly'",
+            "precipitation_phase='legacy_rst'\nsnowpack_model='single_layer_hourly'",
             Some((SingleLayerHourly, LegacyRst, 1.)),
+        ),
+        (
+            "snowpack_model='single_layer_hourly'",
+            Some((SingleLayerHourly, HarderPomeroyHourly, 1.)),
         ),
         (
             "snowpack_model='single_layer_hourly'\nnewsnw=522.0\ncompaction_rate_multiplier=0.4",
-            Some((SingleLayerHourly, LegacyRst, 0.4)),
+            Some((SingleLayerHourly, HarderPomeroyHourly, 0.4)),
         ),
         (
             "snowpack_model='single_layer_hourly'\nrain_snow_threshold_c=-1.5",
-            Some((SingleLayerHourly, LegacyRst, 1.)),
+            Some((SingleLayerHourly, HarderPomeroyHourly, 1.)),
         ),
         (
             "snowpack_model='single_layer_hourly'\nfresh_snow_density_kg_m3=100\nprecipitation_phase='harder_pomeroy_hourly'",
             Some((SingleLayerHourly, HarderPomeroyHourly, 1.)),
         ),
-        ("snowpack_model='legacy_forest'\nnewsnw=100", None),
+        ("precipitation_phase='legacy_rst'\nnewsnw=100", None),
         (
-            "snowpack_model='legacy_forest'\ncompaction_rate_multiplier=1",
+            "precipitation_phase='legacy_rst'\ncompaction_rate_multiplier=1",
             None,
         ),
         ("snowpack_model='hourly'", None),
@@ -728,7 +791,6 @@ fn snowpack_selection_and_density_precision_are_owned_by_the_reader() {
         ),
         ("snowpack_model='single_layer_hourly'\nnewsnw=0", None),
         ("snowpack_model='single_layer_hourly'\nnewsnw=nan", None),
-        ("snowpack_model='single_layer_hourly'\nnewsnw=1e-40", None),
         (
             "snowpack_model='single_layer_hourly'\nnewsnw=80\nfresh_snow_density_kg_m3=80",
             None,
@@ -788,6 +850,14 @@ fn snowpack_selection_and_density_precision_are_owned_by_the_reader() {
         );
     }
     for (value, valid) in [("1e-40", true), ("1e-310", false)] {
+        fs::write(
+            &path,
+            format!("distributed_hydrology=false\n{hill}\n[inputs.snow]\nnewsnw={value}"),
+        )
+        .unwrap();
+        assert!(Hillslope::read(&path).is_err());
+        fs::write(&path, format!("{WS}\n[inputs.snow]\nnewsnw={value}")).unwrap();
+        assert!(Watershed::read(&path).is_err());
         fs::write(&path,format!("distributed_hydrology=true\n{hill}\n[inputs.snow]\nsnowpack_model='single_layer_hourly'\nnewsnw={value}")).unwrap();
         assert_eq!(Hillslope::read(&path).is_ok(), valid);
     }

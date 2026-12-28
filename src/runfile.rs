@@ -80,7 +80,7 @@ pub struct Hillslope {
     pub hillslope_id: i32,
     pub years: i32,
     pub water_balance: Balance,
-    #[serde(default)]
+    #[serde(default = "distributed_default")]
     pub distributed_hydrology: bool,
     pub inputs: HillInputs,
     #[serde(skip)]
@@ -210,6 +210,10 @@ pub enum System {
     Furrow,
 }
 
+fn distributed_default() -> bool {
+    true
+}
+
 impl Hillslope {
     pub fn read(file: &Path) -> Result<Self> {
         let mut run: Self = read(file, HILLSLOPE)?;
@@ -227,7 +231,7 @@ impl Hillslope {
             && (run.water_balance != Balance::Hourly || i.irrigation.is_some())
         {
             return Err(format!(
-                "{}: distributed_hydrology requires hourly water_balance without irrigation",
+                "{}: distributed_hydrology requires hourly water_balance without irrigation. Set distributed_hydrology = false for standard hydrology",
                 file.display()
             )
             .into());
@@ -587,16 +591,16 @@ pub enum HourlyTemperature {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PrecipitationPhase {
-    #[default]
     LegacyRst,
+    #[default]
     HarderPomeroyHourly,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SnowpackModel {
-    #[default]
     LegacyForest,
+    #[default]
     SingleLayerHourly,
 }
 
@@ -679,9 +683,18 @@ impl TryFrom<SnowTable> for Snow {
         if !s.hp_phase_temperature_offset_c.is_finite() {
             return Err("inputs.snow.hp_phase_temperature_offset_c must be finite".into());
         }
-        if s.snowpack_model == Some(SnowpackModel::SingleLayerHourly) {
+        // The N5 "both" pairing is mandatory for Harder–Pomeroy.
+        // A legacy phase request alone restores the historical pair.
+        let precipitation_phase = s.precipitation_phase.unwrap_or_default();
+        let snowpack_model = match (precipitation_phase, s.snowpack_model) {
+            (PrecipitationPhase::HarderPomeroyHourly, Some(SnowpackModel::LegacyForest)) =>
+                return Err("harder_pomeroy_hourly requires single_layer_hourly. For legacy_forest set inputs.snow.precipitation_phase = 'legacy_rst'".into()),
+            (PrecipitationPhase::LegacyRst, None) => SnowpackModel::LegacyForest,
+            (_, model) => model.unwrap_or_default(),
+        };
+        if snowpack_model == SnowpackModel::SingleLayerHourly {
             if s.ssd.is_some() {
-                return Err("inputs.snow.ssd (settling_density_threshold_kg_m3) is only valid for legacy_forest".into());
+                return Err("inputs.snow.ssd (settling_density_threshold_kg_m3) requires legacy_forest. Remove it for single_layer_hourly or select legacy_rst with the legacy pack".into());
             }
             let defaults = snow(None)?;
             let newsnw = s.newsnw.unwrap_or(defaults.newsnw);
@@ -703,12 +716,12 @@ impl TryFrom<SnowTable> for Snow {
                 );
             }
             return Ok(Self {
-                snowpack_model: SnowpackModel::SingleLayerHourly,
+                snowpack_model,
                 compaction_rate_multiplier: multiplier,
                 newsnw,
                 rst,
                 albedo: s.albedo,
-                precipitation_phase: s.precipitation_phase.unwrap_or_default(),
+                precipitation_phase,
                 hp_phase_temperature_offset_c: s.hp_phase_temperature_offset_c,
                 ..defaults
             });
@@ -721,9 +734,7 @@ impl TryFrom<SnowTable> for Snow {
         // Selecting a phase model alone inherits the same Forest parameters
         // as an omitted table. Never silently complete a partial parameter set.
         let params = match (s.rst, s.newsnw, s.ssd) {
-            (None, None, None) if s.precipitation_phase.is_some() || s.snowpack_model.is_some() => {
-                snow(None)?
-            }
+            (None, None, None) => snow(None)?,
             (Some(rst), Some(newsnw), Some(ssd)) => {
                 if !rst.is_finite()
                     || !newsnw.is_finite()
@@ -747,8 +758,9 @@ impl TryFrom<SnowTable> for Snow {
         };
         Ok(Self {
             albedo: s.albedo,
-            precipitation_phase: s.precipitation_phase.unwrap_or_default(),
+            precipitation_phase,
             hp_phase_temperature_offset_c: s.hp_phase_temperature_offset_c,
+            snowpack_model,
             ..params
         })
     }

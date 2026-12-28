@@ -3,6 +3,7 @@ run_name = "p25"
 unit_system = "metric"
 hillslope_id = 25
 water_balance = "hourly"
+distributed_hydrology = false
 years = 10
 
 [inputs]
@@ -16,6 +17,7 @@ pmetpara = "../../../diagnostics/hillslopes/cloud/am/amateurish-regimentation/we
 gwcoeff = "../../../diagnostics/hillslopes/cloud/am/amateurish-regimentation/wepp/runs/gwcoeff.txt"
 
 [inputs.snow]
+precipitation_phase = "legacy_rst"
 rst = 32.0
 newsnw = 6243.0
 ssd = 15610.0

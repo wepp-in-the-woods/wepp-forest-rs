@@ -500,10 +500,10 @@ fn snowfall_day() -> Day {
 fn fractional_winter_arrivals_conserve_both_phases_across_midnight() {
     let geo = geometry(39.17, 0., 0.);
     let params: SnowParams = toml::from_str(
-        "precipitation_phase='harder_pomeroy_hourly'\nrain_snow_threshold_c=-1.5\nfresh_snow_density_kg_m3=120\nsettling_density_threshold_kg_m3=275"
+        "precipitation_phase='harder_pomeroy_hourly'\nrain_snow_threshold_c=-1.5\nfresh_snow_density_kg_m3=120"
     ).unwrap();
-    assert_eq!((params.rst, params.newsnw, params.ssd), (-1.5, 120., 275.));
-    let mut pack = Snow::default();
+    assert_eq!((params.rst, params.newsnw), (-1.5, 120.));
+    let mut pack = Snow::initial(0., &params);
     // Four 1 mm arrivals at the same air temperature. Only the receiving
     // day's dew point changes. Negative daily means turn off melt.
     for (j, dew, fraction) in [
@@ -534,13 +534,15 @@ fn fractional_winter_arrivals_conserve_both_phases_across_midnight() {
                 |_, _, _, _, _| {},
             )
             .unwrap();
-        assert!(release.released_rain && !release.bare_rain);
+        assert!(!release.bare_rain);
         let water: Depth = 0.002;
         let liquid: Depth = release.hourly.iter().sum();
         let stored = pack.swe() - before;
         // Bound accumulated REAL roundoff across the 24 settlement updates.
         let bound = 24. * Depth::EPSILON * (water + before);
-        assert!((stored - fraction * water).abs() < bound, "{stored}");
+        // The cold hourly pack can retain more than just the snow fraction.
+        assert!(stored + bound >= fraction * water, "{stored}");
+        assert_eq!(release.released_rain, liquid > 0.);
         assert!((liquid + stored - water).abs() < bound);
         assert_eq!(pack.pending(), j == 24);
     }
@@ -552,9 +554,11 @@ mod tests {
     use openwepp_input_contract::parsers::snow::parse_snow_from_str;
 
     fn snow_params(text: &str) -> SnowParams {
-        parse_snow_from_str(text, Default::default())
-            .unwrap()
-            .into()
+        SnowParams {
+            precipitation_phase: PrecipitationPhase::LegacyRst,
+            snowpack_model: SnowpackModel::LegacyForest,
+            ..parse_snow_from_str(text, Default::default()).unwrap().into()
+        }
     }
 
     #[test]
@@ -572,7 +576,7 @@ mod tests {
         let sky = sunmap(day.rad as f32, 100, geo);
         let melt = |albedo: f64, cover| {
             let table: SnowParams = toml::from_str(&format!(
-                "rst=0.0\nnewsnw=100.0\nssd=250.0\nalbedo={albedo:.2}"
+                "precipitation_phase='legacy_rst'\nrst=0.0\nnewsnw=100.0\nssd=250.0\nalbedo={albedo:.2}"
             ))
             .unwrap();
             let params = crate::runfile::snow(Some(&table)).unwrap();
@@ -1041,9 +1045,9 @@ fn humidity_uses_the_receiving_day_and_only_wet_hp_hours() {
             |_, _, _, _, _| {},
         )
     };
-    assert!(receive(&mut Snow::default(), 24, &hp, invalid, 0.).is_ok());
+    assert!(receive(&mut Snow::initial(0., &hp), 24, &hp, invalid, 0.).is_ok());
     assert!(receive(&mut Snow::default(), 24, &rst, invalid, 0.004).is_ok());
-    let mut pack = Snow::default();
+    let mut pack = Snow::initial(0., &hp);
     let rh = Humidity::RelativePct { min: 30., max: 90. };
     receive(&mut pack, 24, &hp, rh, 0.004).unwrap();
     assert!(pack.pending());

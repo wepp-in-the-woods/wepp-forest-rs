@@ -3,6 +3,7 @@ run_name = "p1"
 unit_system = "metric"
 hillslope_id = 1
 water_balance = "hourly"
+distributed_hydrology = false
 years = 16
 
 [inputs]
@@ -14,6 +15,7 @@ pmetpara = "../../../diagnostics/hillslopes/roads/mcminnville/pmetpara.txt"
 gwcoeff = "../../../diagnostics/hillslopes/roads/mcminnville/gwcoeff.txt"
 
 [inputs.snow]
+precipitation_phase = "legacy_rst"
 rst = -2.0
 newsnw = 100.0
 ssd = 250.0

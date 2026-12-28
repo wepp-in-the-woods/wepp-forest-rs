@@ -40,6 +40,7 @@ unit_system = "metric"
 hillslope_id = 1
 years = {years}
 water_balance = "hourly"
+distributed_hydrology = false
 [inputs]
 management = "p1.man"
 slope = "p1.slp"
@@ -88,7 +89,14 @@ climate = "p1.cli"
 }
 
 fn distributed_run(dir: &Path, deck: &str, args: &[&str]) -> (String, String) {
-    run(dir, &format!("distributed_hydrology = true\n{deck}"), args)
+    run(
+        dir,
+        &deck.replace(
+            "distributed_hydrology = false",
+            "distributed_hydrology = true",
+        ),
+        args,
+    )
 }
 
 fn run(dir: &Path, deck: &str, args: &[&str]) -> (String, String) {
@@ -946,8 +954,12 @@ fn winter_breakpoints_use_the_same_hourly_overlap_as_start_dated_events() {
                 .replacen("11 1 180 2 170 -2", "-2 -2 0 0 0 -2", 1)
                 .replacen("11 1 180 2 170 -2", "-0.5 -0.5 0 0 0 -0.5", 1);
             fs::write(path, cli).unwrap();
-            let input = input + "\n[inputs.snow]\nrst=-1\nnewsnw=100\nssd=250\n";
-            let input = format!("distributed_hydrology = {distributed}\n{input}");
+            let input = input
+                + "\n[inputs.snow]\nprecipitation_phase='legacy_rst'\nrst=-1\nnewsnw=100\nssd=250\n";
+            let input = input.replace(
+                "distributed_hydrology = false",
+                &format!("distributed_hydrology = {distributed}"),
+            );
             let (csv, trace) = run(dir, &input, &["--trace", "1", "2"]);
             assert!((row(&csv, "1,1,1,")[5] - 3.6).abs() < 24. * f64::from(f32::EPSILON) * 3.6);
             assert_eq!(row(&csv, "1,1,2,")[3], 5.6);
@@ -1170,7 +1182,10 @@ fn distributed_year_end_and_panel_readback() {
     let invoke = |cmd: &str, deck: &str| {
         fs::write(
             dir.join("hill.run.toml"),
-            format!("distributed_hydrology = true\n{deck}"),
+            deck.replace(
+                "distributed_hydrology = false",
+                "distributed_hydrology = true",
+            ),
         )
         .unwrap();
         let result = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
@@ -1208,7 +1223,7 @@ fn distributed_melt_runoff_does_not_generate_rain_splash() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
     let input = deck(dir, true, false).replace(STORM, "")
-        + "\n[inputs.snow]\nrst=-1\nnewsnw=350\nssd=250\n";
+        + "\n[inputs.snow]\nprecipitation_phase='legacy_rst'\nrst=-1\nnewsnw=350\nssd=250\n";
     let path = dir.join("p1.cli");
     let cli = fs::read_to_string(&path)
         .unwrap()

@@ -357,7 +357,7 @@ pub(in crate::continuous) fn simulate(
                 let pipe = select_pipe(&mg.registries.drains, y.drset, depth)?;
                 if distributed && y.conset != 0 {
                     return Err(format!(
-                        "{}: distributed_hydrology excludes contour retry",
+                        "{}: distributed_hydrology excludes contour retry. Set distributed_hydrology = false for contours",
                         path.display()
                     )
                     .into());

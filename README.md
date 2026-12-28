@@ -38,8 +38,10 @@ Regenerate hourly passes for 600 s timing. Furrow transport defaults to mixed.
 for daily climates. [Climate Parquet v3](docs/run-files/v1/README.md#climate-parquet-v3)
 provides hourly air directly and requires omitting `hourly_temperature`.
 To replay earlier daily runs, set `hourly_temperature = "legacy_hrtmp"`
-under `[inputs]` on both hillslopes and watersheds. The default precipitation
-phase rule remains `legacy_rst`.
+under `[inputs]` on both hillslopes and watersheds. Hillslopes default to distributed routing with
+D6 drainage. Both roles default to hourly Harder–Pomeroy with the
+single-layer hourly snowpack. See [migration](docs/run-files/v1/README.md#snow-migration)
+for legacy snow, standard routing and required settings for daily or irrigated runs.
 
 **[WEPP-Forest 1.3.0](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261219-1.3.0)** corrects sediment supply on hillslopes and adds optional pollutant panels. Three versions share 261219 filenames. Check `--version` and allow space for temporary files with those builds. Read the [approved scientific report](docs/release-notes/wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r1.2.pdf) and [operator notes](release/wepp_forest_rs_261219_release_notes.md). When upgrading from 1.2.0 or earlier, regenerate passes before comparing watershed peaks or sediment yields. Review the [CLI migration table](docs/work-packages/20261218_production_cli/package.md#migration).
 Model settings and report selections now live in the run files. Legacy

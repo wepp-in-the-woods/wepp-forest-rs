@@ -30,7 +30,10 @@ class RunFiles(unittest.TestCase):
         before = path.read_bytes()
         (runs / "wepp_ui.txt").unlink()
         daily = stage_control(path)
-        self.assertEqual(tomllib.loads(daily.read_text())["water_balance"], "daily")
+        settings = tomllib.loads(daily.read_text())
+        self.assertEqual(settings["water_balance"], "daily")
+        self.assertFalse(settings["distributed_hydrology"])
+        self.assertEqual(settings["inputs"]["snow"]["precipitation_phase"], "legacy_rst")
         self.assertEqual(tomllib.loads(daily.read_text())["inputs"]["hourly_temperature"], "legacy_hrtmp")
         self.assertNotIn("hourly_temperature", tomllib.loads(render(path))["inputs"])
         self.assertEqual(before, path.read_bytes())
@@ -76,6 +79,8 @@ class RunFiles(unittest.TestCase):
         params.write_text("settling_factor=.2\nremobilization_share=0.5 # half\n")
         config = tomllib.loads(render(source, reports=True))
         inputs = config["inputs"]
+        self.assertEqual(inputs["snow"], {"precipitation_phase": "legacy_rst"})
+        self.assertNotIn("distributed_hydrology", config)
         self.assertEqual(inputs["hillslopes_block"], [
             {"hillslope_id": 1, "pass_file": "../output/H1.hbp"}])
         self.assertEqual(inputs["channel_sediment"],

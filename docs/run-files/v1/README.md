@@ -100,7 +100,7 @@ air. If Tmin exceeds Tmax, correct the source or use HRTMP for historical
 replay. HRTMP retains the original small-range and early-hour adjustments.
 
 The choice affects winter frost, snow accumulation, melt and both phase
-rules. The default rain/snow rule remains `legacy_rst`. Daily weather,
+rules. Hourly Harder–Pomeroy is the default rain/snow rule. Daily weather,
 storm timing, winter activation and the ET equations are unchanged.
 [Methods, limitations and paired replays](../../work-packages/20261225_climate_v2/daily/README.md)
 describe the differences.
@@ -183,22 +183,23 @@ the equivalent dew point and retains its ice calculation at and below
 freezing. Nonpositive vapor pressure stops the affected phase call with
 the date and hour. A storm continuing past midnight uses the next day's
 pair. Daily dew point still drives the existing melt and ET calculations.
-The default RST rule ignores hourly humidity.
+The legacy RST rule ignores hourly humidity.
 
 ## Snow and precipitation phase
 
-Both the hillslope and watershed schemas accept one optional `[inputs.snow]`
-table. Omit the table for the Forest defaults shown below. Each hillslope
-file controls its own snowpack. The watershed file controls snow on channel
-planes. It cannot change the history in a hillslope pass.
+Hillslopes and channel planes default to hourly Harder–Pomeroy partitioning
+and the single-layer hourly pack. The [N5 study](../../work-packages/20261226_hourly_snowpack/package.md)
+called this combination **both**. Omit `[inputs.snow]` for the following
+settings. Each hillslope controls its own snow history. Watershed settings
+apply only to channel planes and cannot change incoming hillslope passes.
 
 ```toml
 [inputs.snow]
-snowpack_model = "legacy_forest"
-precipitation_phase = "legacy_rst"
-rain_snow_threshold_c = 0.0
+precipitation_phase = "harder_pomeroy_hourly"
+snowpack_model = "single_layer_hourly"
+hp_phase_temperature_offset_c = 0.0
 fresh_snow_density_kg_m3 = 100.0
-settling_density_threshold_kg_m3 = 250.0
+compaction_rate_multiplier = 1.0
 albedo = 0.50
 ```
 
@@ -218,32 +219,25 @@ frost settings unchanged.
 
 ### Select a snowpack
 
-Omitting `snowpack_model` selects `legacy_forest`. The legacy pack
-retains the Forest daily temperature gate, empirical melt and density
-rules. For an experimental hourly pack with fractional precipitation
-use the following table in each applicable run file.
+The phase rule determines which pack to use when `snowpack_model` is absent.
 
-```toml
-[inputs.snow]
-snowpack_model = "single_layer_hourly"
-precipitation_phase = "harder_pomeroy_hourly"
-hp_phase_temperature_offset_c = 0.0
-albedo = 0.50
-fresh_snow_density_kg_m3 = 100.0
-compaction_rate_multiplier = 1.0
-```
+| `precipitation_phase` | Pack omitted | `single_layer_hourly` | `legacy_forest` |
+|---|---|---|---|
+| Omitted or `harder_pomeroy_hourly` | Hourly | Hourly | Rejected |
+| `legacy_rst` | Legacy | Hourly | Legacy |
 
-The two selectors are independent. Selecting only the hourly pack keeps
-`legacy_rst` at 0 °C unless `rain_snow_threshold_c` sets another value.
-Selecting only a phase rule retains the legacy pack. The hourly pack
-accepts a finite threshold and fresh density independently. Fresh
-density must be positive and at most 522 kg/m³. The conversion from
-water to snow depth must fit the selected precision. Channels use
-standard precision. Omit `ssd` and `settling_density_threshold_kg_m3`.
-Only the hourly pack accepts `compaction_rate_multiplier`, a positive
-finite factor on the creep rate. It defaults to 1. Increasing it speeds
-settling. Initial hillslope snow retains the prescribed depth at
-100 kg/m³ and starts at 0 °C. Channel planes start bare.
+The legacy pack retains the Forest daily temperature gate, empirical
+melt and density rules. Its default threshold is 0 °C, fresh density
+100 kg/m³ and settling threshold 250 kg/m³.
+
+The hourly pack accepts a finite rain–snow threshold and fresh density
+independently. Only RST uses the threshold. Fresh density must be positive
+and at most 522 kg/m³. The conversion from water to snow depth must fit
+the selected precision. Channels use standard precision. Omit `ssd` and
+`settling_density_threshold_kg_m3`. Only the hourly pack accepts
+`compaction_rate_multiplier`, a positive finite factor on the creep rate.
+Increasing it speeds settling. Initial hillslope snow retains the prescribed
+depth at 100 kg/m³ and starts at 0 °C. Channel planes start bare.
 
 The hourly pack carries ice mass, depth and bulk temperature through
 winter. Each hour adds partitioned precipitation, accounts for cold
@@ -267,20 +261,8 @@ using results. Generalization across climates is under evaluation.
 
 ### Select a phase rule
 
-Only two values are accepted. Omitting `precipitation_phase` selects
-`"legacy_rst"` and preserves the configured threshold. To use the
-experimental hourly [Harder–Pomeroy method](https://doi.org/10.1002/hyp.9799)
-with default snow parameters, use the following table. The offset is optional.
-
-```toml
-[inputs.snow]
-precipitation_phase = "harder_pomeroy_hourly"
-hp_phase_temperature_offset_c = 0.0
-```
-
-If a table already exists, add only the selector to it. Keep the calibrated
-threshold for a return to `legacy_rst`. The candidate ignores that threshold.
-It uses hourly air temperature and the receiving day's humidity. Text
+The default [Harder–Pomeroy method](https://doi.org/10.1002/hyp.9799)
+uses hourly air temperature and the receiving day's humidity. Text
 climates use daily dew point in °C. Climate v2 and v3 use the [hourly
 reconstruction](#hourly-humidity-for-precipitation-phase). Relative
 humidity is capped at saturation.
@@ -292,7 +274,7 @@ changes only the hourly partition, leaving air and dew-point temperatures,
 the solver and melt forcing intact. The legacy rule ignores the offset.
 The hourly fraction falling as rain is
 `1 / (1 + 2.50286 × 0.125006^T)`, where T includes the offset in °C.
-The remainder falls as snow. Both fractions enter the selected
+The remainder falls as snow. Both fractions enter the hourly
 pack. Rain can refreeze in the hourly pack. Only the legacy pack can
 retain liquid between hours.
 
@@ -300,7 +282,7 @@ The selector leaves precipitation totals, winter activation, source trace
 rules, storm timing and the soil time step unchanged. Outside winter
 processing, precipitation remains rain. No humidity file or station
 download is used. Daily dew point may miss within-storm humidity changes.
-The candidate has not been qualified for production use.
+Check local snow storage and melt timing when changing climate sources.
 
 ## Migrate a project
 
@@ -341,45 +323,38 @@ comparison helper `stage_control` writes the historical choice explicitly.
 
 ### Snow migration
 
-Use `capabilities --json` to check `snowpack_models` and
-`default_snowpack_model`. Older builds without these fields require
-omission of both new keys. To test the [hourly pack](#select-a-snowpack)
-on a legacy deck, replace `ssd` or its descriptive alias with
-`snowpack_model = "single_layer_hourly"`. Keep the original phase
-settings for a pack-only comparison. Remove
-`compaction_rate_multiplier` and restore the original three-parameter
-table when returning to the legacy pack. Use fresh passes for each
-hillslope change. Selecting a different pack on the watershed alone
-affects its channel planes and leaves existing hillslope passes intact.
+Older run files that omitted the phase rule now select Harder–Pomeroy.
+For the previous default pair on hillslopes and channels, set
 
-No migration is needed for the hourly rule. Omit
-`hp_phase_temperature_offset_c` to preserve the original coefficients.
-For an offset experiment, use the same value under `[inputs.snow]` on
-the participating hillslopes and watershed. Regenerate the passes.
+```toml
+[inputs.snow]
+precipitation_phase = "legacy_rst"
+```
 
-Existing `rst`, `newsnw` and `ssd` run files and converted `snow.txt`
-values need no edits. For an experiment, copy the controls, set
-`precipitation_phase` under `[inputs.snow]` on the participating hillslopes
-and channels, and regenerate the passes from the original start date in a
-fresh output directory. Restore the original files or set `"legacy_rst"`
-to repeat the phase control with the same `hourly_temperature` setting. There is no top-level `[snow]` table, CLI switch
-or environment override.
+Keep the original three values together when restoring a calibrated legacy
+table. To migrate to the hourly default, remove the legacy pack selector,
+`ssd` (or its descriptive alias) and any `legacy_rst` selector. Keep any
+valid fresh density and albedo. A stored RST threshold has no effect on
+Harder–Pomeroy. To reproduce Harder–Pomeroy with the legacy pack use
+revision `b3964166`. This combination is rejected on this branch.
 
-Check `capabilities --json` for `snow_precipitation_phases` before
-using the selector or descriptive aliases. With an older executable, use
-the original names and omit the selector. Older executables cannot run
-the candidate. Only include `albedo` on builds with `snow_albedo_supported`.
+`tools/convert_run.py` pins `legacy_rst` when converting positional controls,
+including decks without `snow.txt`. Its hillslope controls also pin standard
+hydrology. Inspect `default_snow_precipitation_phase`, `default_snowpack_model`
+and `harder_pomeroy_hourly_requires` in `capabilities --json` when upgrading
+a launcher. Regenerate passes from the original start in a fresh directory
+before routing. There is no CLI or environment override.
 
 ### Distributed hydrology migration
 
-Launchers on the development branch should replace `WEPP_DISTRIBUTED=1`
-with [`distributed_hydrology = true`](hillslope.md#distributed-hourly-model)
-at the top level of each participating hillslope file. The executable
-ignores the old environment variable. The new selection uses a 2 m target
-spacing. To reproduce the historical 32-strip trial use its pinned build.
-Existing files without the key retain the standard model.
+Hillslopes now default to [distributed hydrology](hillslope.md#distributed-hourly-model).
+Check `default_distributed_hydrology` in `capabilities --json`. To retain
+standard hydrology, put `distributed_hydrology = false` before `[inputs]`.
+This is required for daily water balance, irrigation or contour retry.
+The executable ignores `WEPP_DISTRIBUTED`. The surface target spacing
+is 2 m. Use the pinned build for the historical 32-strip trial.
 
-Every file with `distributed_hydrology = true` now runs D6 soil drainage
+Every distributed hillslope runs D6 soil drainage
 with distributed water and Wave-1 erosion. There is no drainage selector.
 For pre-D6 distributed results use the earlier executable (branch revision
 `dc39d2d6`). Check the [soil layer count](soil.md#computational-depth)
