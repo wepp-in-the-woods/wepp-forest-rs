@@ -1,6 +1,6 @@
 # Peak discharge and sediment delivery in forest watersheds
 
-**28 December 2026 · Channel calibration complete · Source attribution open**
+**28 December 2026 · Channel calibration complete · GW1 source traces complete**
 
 [Interactive channel delivery calibration](calibration/delivery.html) · [Findings and replay](calibration/README.md) · [Search protocol](calibration/plan.md)
 
@@ -78,10 +78,10 @@ diff -rq "$study/results" "$out"
 .venv/bin/python -B "$study/report.py"
 ```
 
-## Next investigation
+## Follow-up on groundwater and sediment sources
 
-Coordinate the source traces with [GW1](../20261228_groundwater/package.md#gw1). Keep the location contrasts on the original channel parameters. Reproduce the K2power4 comparison separately.
+[GW1 results and source traces](../20261228_groundwater/gw01/README.md) · [Interactive comparison](../20261228_groundwater/return.html)
 
-1. [Follow the channel balance upstream](spatial/README.md#decision) to 759 and 739 for the control and K2power4, including windows 22, 23 and 26. Check how much erosion allowance goes to remobilization at fixed water and incoming sediment. Separate uniform subdivision, profile gradients and event timing. Check the October 1982 peak independently.
-2. Reconcile fresh detachment, loose pickup, class exports and remaining substrate on the accepted MC4 intervals. Use archived data first. If a trace needs replay, retain the full preceding history and fixed D7 settings.
-3. Assess which sources have independent observational support. Review before changing parameters or physics. Keep the [deferred recovery study](../../backlog/20261222-sediment-recovery.md) separate.
+The 739 and 759 traces distinguish pickup, new erosion, settling and rejection on accepted intervals. Restoring spatially varying slopes changed local exchange more than equal subdivision in the selected D10 cases. K2power4 changed both incoming loads and preceding stocks. Neither experiment identifies the actual source mix at the gauge. GW1 also checked the October 1982 flood against the water-year maximum and examined a finer elevation grid at 821.
+
+Retain the original R3 parameters and geometry. Seek independent channel grade and sediment source evidence before revising them. Keep the [deferred recovery study](../../backlog/20261222-sediment-recovery.md) separate.

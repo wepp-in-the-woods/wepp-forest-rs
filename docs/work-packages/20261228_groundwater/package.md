@@ -1,16 +1,16 @@
 # Groundwater return, channel sediment and HBP 3.0
 
-**28 December 2026 · Planned · GW0 ready · No implementation or adoption yet**
+**28 December 2026 · GW0 and GW1 complete · Review before GW2 · Production unchanged**
 
 [Campaign board](../../../ROADMAP.md) · [Groundwater equations and ownership](../../requirements/groundwater.md) · [HBP 3.0 contract](../../requirements/hbp-recharge.md) · [Watershed runtime budget](../../requirements/groundwater.md#watershed-runtime-budget) · [Sediment investigation](../20261228_sediment/package.md)
 
 ## What decision are we trying to make?
 
-Should groundwater stay below the channel until it emerges at a spring,
-overflows shallow storage or returns near the gauge? First establish whether
-changing the return location improves the distribution of sediment between
-storms and intervening days while preserving low flows. Only then invest
-in moving groundwater ownership from the hillslope to the watershed.
+Where does groundwater resurface, and which water actually acts on
+the channel bed? The operator supports watershed ownership of groundwater
+on physical grounds regardless of the sign of the GW1 sediment response.
+The location experiment tests consequences and identifies risks. It
+cannot determine how much groundwater should emerge at each reach.
 
 The [Blackwood calibration](../20261228_sediment/calibration/README.md)
 raised storm delivery from 562 to 4,708 t against 13,238 t observed. Fresh
@@ -19,9 +19,19 @@ during those storms amounted to 0.25% of terminal flow in D10 and 27.75%
 in Rule. Those ratios describe different hillslope inputs. The paired test
 below holds each set of inputs fixed.
 
-**Start here.** Pin the GW0 controls and reproduce the existing admission
-table. The first decision is whether GW1 warrants a groundwater model.
-The location test uses existing HBP 2.2 files and needs no new producer.
+**[Interactive GW1 comparison](return.html)** · [Findings](gw01/README.md) · [Frozen controls and terminal cell](gw01/controls.md) · [Reproduction](gw01/methods.md)
+
+With Blackwood survey conductivity, bypassing every channel reduced
+46-year export by 35.6% while combined water delivery changed by 0.072%.
+It reduced storm loads that were already too small. The result is very
+different with D10's restrictive boundary. Keep the evidence separate
+from parameter selection. The dry-runon WSHIRS branch still has a
+finite jump. Review its treatment before connecting the stores.
+
+**Next action.** Freeze the GW2 fixtures and owner contracts after review.
+D6 already splits the terminal bottom cell correctly. Preserve that split
+through HBP 3.0 and retain 2.2 for historical replay. All experiments here
+used 2.2. No new store, parameter, CLI option or pass layout is enabled.
 
 ## Sequence and dependencies
 
@@ -29,7 +39,7 @@ The location test uses existing HBP 2.2 files and needs no new producer.
 |---|---|---|---|
 | GW0 | [Freeze controls](#gw0) | Available archives | Reproduced admissions, benchmark manifests and scientific decision criteria |
 | GW1 | [Isolate return location](#gw1) | GW0 | Paired routes, intake limit and source diagnosis. Review before implementing stores |
-| GW2 | [Freeze the contracts](#gw2) | Positive GW1 decision | Canonical fixtures, digests, configuration and reporting schemas agreed across repositories |
+| GW2 | [Freeze the contracts](#gw2) | GW1 review | Canonical fixtures, digests, configuration and reporting schemas agreed across repositories |
 | GW3 | [Qualify readers](#gw3) | GW2 | Rust, packaged wepppyo3 and WEPPpy consume or reject the same fixtures |
 | GW4 | [Verify the groundwater calculation](#gw4) | GW2, parallel with GW3 | Independent analytical, capacity, timing and restart checks |
 | GW5 | [Produce recharge passes](#gw5) | GW3 | Verified hill debits and preserved water and class arrivals |
@@ -108,11 +118,11 @@ Exclude new reservoirs, new pass formats and parameter fitting in GW1.
    by source and class. Keep the earlier K2power4 contrast separate.
    Check the grade at 821 and the October 1982 peak independently.
 
-**Decision.** Show the changes attributable to local water, the intake
-branch and inherited stocks. Review with the operator. If return location
-has little practical effect or the apparent benefit depends on the branch
-jump, keep 2.2 and pursue the source or intake diagnosis first. Advance
-only with a testable hydrologic benefit and evidence to constrain it.
+**Decision.** Retain the physically motivated recharge proposal. Do not
+fit the bypass fraction to sediment or interpret the zero endpoint as
+a new channel law. Keep the paired switch test as a GW6 requirement.
+The [source comparison](gw01/README.md#sediment-sources) identifies a
+separate sensitivity to the interaction of pickup and settling.
 
 ## GW2
 
@@ -178,7 +188,9 @@ After GW3, wire the [hill driver](../../../src/continuous/driver.rs),
 [pass writer](../../../src/continuous/hbp.rs) and batch and streamed paths.
 Emit the actual accepted bottom volume once per real day. Remove the hill
 reservoir and withdrawals only for the new profile. Compare independent
-OFE debits with both decoders. Reconstruct the legacy recurrence separately
+OFE debits with both decoders. Include a wet terminal bottom supplied
+by an unequal-area donor. Reconcile its restrictive-layer drainage,
+retention and lateral exit separately against the [GW0 check](gw01/controls.md). Reconstruct the legacy recurrence separately
 using the recorded timing to check handoff on the same hillslope physics.
 
 Require unchanged event classification, surface, lateral and tile volumes,
@@ -187,6 +199,11 @@ padding and worker determinism. Record writer time, RSS and pass size.
 Recheck the 2.2 benchmark early. Keep the new profile out of deployment.
 
 ## GW6
+
+Repeat the [dry-runon limit](gw01/dry.csv) at identical opening state.
+Resolve how the receiving channel handles runon when local spring flow
+approaches zero before interpreting a fit change. Retain a fixed-branch
+contrast and avoid a fitted minimum spring flux.
 
 ### Connect the watershed and reports
 

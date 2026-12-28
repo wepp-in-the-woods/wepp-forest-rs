@@ -3,8 +3,8 @@
 import csv
 import hashlib
 import sys
-from pathlib import Path
 import tomllib
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 WP = HERE.parents[1]
@@ -84,7 +84,7 @@ def main(a, b, x):
             aggregate = hashlib.sha256()
             manifest = hashlib.sha256()
 
-            def record(name, digest):
+            def record(name, digest, aggregate=aggregate):
                 aggregate.update(name.encode() + b"\0" + bytes.fromhex(digest))
 
             for name in sorted(v for v in inputs.values() if isinstance(v, str)):

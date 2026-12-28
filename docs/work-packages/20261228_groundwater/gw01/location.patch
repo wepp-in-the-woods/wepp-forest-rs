@@ -1,0 +1,69 @@
+--- a/src/channel.rs
++++ b/src/channel.rs
+@@ -980,6 +980,18 @@
+     }
+ }
+
++// GW1 scratch observer. The file lives only in each scratch route directory.
++fn gw_share() -> (f32, bool) {
++    static MODE: OnceLock<(f32, bool)> = OnceLock::new();
++    *MODE.get_or_init(|| match std::fs::read_to_string("gw-case.txt").unwrap().trim() {
++        "local" => (1., false),
++        "half" => (0.5, false),
++        "zero" => (0., false),
++        "held" => (0., true),
++        _ => panic!("unknown scratch admission"),
++    })
++}
++
+ // Preserve Forest's shared weather, baseflow and tributary summation order.
+ fn route_day(
+     order: &RoutingOrder,
+@@ -1036,11 +1048,16 @@
+         let (held_base, admitted_base) =
+             channel_baseflow(&mut h, upstream_base, state.area, threshold_ha);
+
++        // A is assigned only here. Preserve volume still awaiting first admission.
++        let (p, hold_branch) = gw_share();
++        let original = admitted_base;
++        for x in &mut h { x.base *= p; }
++        let admitted_base = original * p;
+         held.push(held_base);
+         jobs.push(Job {
+             index,
+             state,
+-            weather: weather.routing(&forcing, admitted_base),
++            weather: weather.routing(&forcing, if hold_branch { original } else { admitted_base }),
+             forcing,
+             admitted_base,
+             hills: h,
+@@ -1399,6 +1416,8 @@
+         None
+     };
+     let timing = parquet && run.outputs.outlet_timing;
++    let mut gw = BufWriter::new(fs::File::create("exchange.csv")?);
++    writeln!(gw, "year,day,base_m3,local_m3,loss_m3,stock_m3,residual_m3,unmet_m3,volume_m3,peak_m3_s")?;
+     let mut paths = Vec::new();
+     let mut results = (0..channels.len())
+         .map(|_| OnceLock::new())
+@@ -1443,6 +1462,20 @@
+                 &mut results,
+             )
+         })?;
++        // Read accepted day records before publication. Downstream gain is
++        // applied in the independent reducer from the archived first admissions.
++        let mut g = [0.0_f64;6];
++        for (reach, cell) in channels.iter().zip(&results) {
++            let x = cell.get().unwrap();
++            g[0] += f64::from(x.admitted_base);
++            g[1] += f64::from(x.flux.local_m3);
++            g[2] += f64::from(x.flux.loss_m3);
++            g[3] += reach.reach.storage;
++            g[4] += f64::from(x.balance);
++            g[5] += x.flux.unmet_m3;
++        }
++        let last = results.last().unwrap().get().unwrap();
++        writeln!(gw,"{},{julian},{},{},{},{},{},{},{},{}",d.year,g[0],g[1],g[2],g[3],g[4],g[5],f64::from(last.volume),f64::from(last.peak))?;
+         if let Some(router) = &mut pollutants {
+             router
+                 .route(&channels, &passes, day_index, &results)
