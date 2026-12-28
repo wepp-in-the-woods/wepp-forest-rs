@@ -23,7 +23,7 @@ SOURCES = pd.read_csv(HERE.parent / "d7a1/soils.csv").set_index("key")
 
 
 def part(job):
-    home, basin, label, ids = job
+    home, basin, label, ids, map_multiplier = job
     black = basin == "blackwood"
     dates = calendar(basin)
     take = (dates.year >= (1989 if black else 1982)) & (
@@ -54,7 +54,7 @@ def part(job):
             assert (g.footer_mm_h == old).all()
             new = g.source_mm_h.fillna(0.1).iloc[0]
         else:
-            old = float(re.search(r"map_value=([^,]+),", sol)[1]) / 4
+            old = float(re.search(r"map_value=([^,]+),", sol)[1]) * map_multiplier
             new = 0.1
         assert values[0] == (new if label in ("blackwood", "fallback") else old)
         # Recompute the release recurrence from the WAT drainage field with
@@ -73,7 +73,7 @@ def part(job):
     return total, checks, np.hstack(swe)
 
 
-def land(home, basin, label, dst):
+def land(home, basin, label, dst, map_multiplier=0.25):
     dates = calendar(basin)
     n = N[basin]
     assert len(list((home / "output").glob("H*.hbp"))) == n
@@ -82,7 +82,10 @@ def land(home, basin, label, dst):
         for x in (home / "runs/gwcoeff.txt").read_text().splitlines()
         if x.strip()
     ] == [0, RATE[basin], 0, 1]
-    jobs = [(home, basin, label, g) for g in np.array_split(np.arange(1, n + 1), 10)]
+    jobs = [
+        (home, basin, label, g, map_multiplier)
+        for g in np.array_split(np.arange(1, n + 1), 10)
+    ]
     with ProcessPoolExecutor(4) as pool:
         data, checks, swe = zip(*pool.map(part, jobs), strict=True)
     a = pd.DataFrame([row for group in checks for row in group])

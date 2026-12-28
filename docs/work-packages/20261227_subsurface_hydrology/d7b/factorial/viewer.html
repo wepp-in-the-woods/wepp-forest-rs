@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="28 Dec 2026 · D7b Cedar Creek · Forest-RS ae3db413 · distributed D6 with hourly Harder–Pomeroy and pack · gridMET 1980–2003 · eight groundwater and anisotropy combinations">
+<title>Cedar Creek | Can soil drainage explain the autumn floods?</title>
+<style>
+__CSS__
+[hidden]{display:none!important}.plot{min-width:0}.row label{flex:1 1 auto}
+.card-note{margin:0;color:#455e65;font-size:13px}
+#runs button{min-width:44px}
+#budget .bar{display:flex;height:25px;border-radius:4px;overflow:hidden;margin:6px 0 13px}
+.bar span{text-align:center;color:white;font-weight:600;line-height:25px;font-size:12px}
+.pick{display:flex;align-items:baseline;gap:12px;justify-content:space-between;flex-wrap:wrap}
+#event{width:100%}.plot svg:focus{outline:2px solid #00745d}
+@media(max-width:640px){.box{padding:12px}.metrics b{font-size:21px}th,td{padding:8px 6px}nav.toc .wrap{gap:15px}}
+</style></head><body>
+<header><div class="wrap"><div class="kicker">WEPP Forest &nbsp; / &nbsp; Cedar Creek, Oregon &nbsp; / &nbsp; D7b</div>
+<h1>Can soil drainage explain the autumn floods?</h1>
+<p>Eight full histories test where the water goes, how quickly it reaches the stream and what remains in the soil before the first storms.</p>
+<p>28 December 2026 · Experimental · Forest-RS ae3db413 · 1980–2003</p>
+<a href="../../package.md">Work package</a> · <a href="README.md">Findings and methods</a> · <a href="plan.md">Study design</a> · <a href="../boundary.html">Earlier soil test</a>
+</div></header>
+<nav class="toc" aria-label="Sections"><div class="wrap"><a href="#fit">Eight runs</a><a href="#storms">Storms</a><a href="#balance">Storage and flow</a><a href="#tradeoffs">Tradeoffs</a><a href="#data">Data</a></div></nav>
+<main><p id="loading" role="status">Opening the embedded results…</p><div id="content" hidden>
+<section id="fit"><h2><span>01</span>Which combination best matches the gauge?</h2>
+<p>USGS 14139700 measures flow from 20.54 km². The modeled watershed covers 19.33 km². Compare daily mean discharge directly in m³/s. All runs share the same 1980–81 warmup period, gridMET weather, Kcb of 0.80, hourly Harder–Pomeroy partitioning, a single-layer snowpack and active frost.</p>
+<p class="call" id="finding"></p>
+<p>Both leading runs halve the multiplier on Cedar’s bedrock map. <strong>C</strong> retains anisotropy 10 and gives the best KGE and smallest aggregate flood deficit. <strong>G</strong> uses 25 and gives the best NSE. Both keep the original daily groundwater release fraction of 0.12.</p>
+<div class="box"><div class="row">
+<label>Gauge window<select id="period"></select></label>
+<label>Gauge values<select id="mask"><option value="all">Include estimates</option><option value="measured">Exclude estimates</option></select></label>
+<label>Time step<select id="step"><option value="daily">Daily</option><option value="monthly">Monthly means</option></select></label></div>
+<p id="sample" class="note"></p><div id="runs"></div>
+<p class="note">A is the control. Choose a row to update the comparisons below. K scales the spatial bedrock conductivity map. Anisotropy changes only layers with a preferred lateral direction. The release fraction is the share of available groundwater discharged each day. Mean score averages NSE and original KGE.</p></div>
+<div class="box"><h3>Compare any two runs</h3><div class="row"><label>Reference<select id="left"></select></label><label>Comparison<select id="right"></select></label></div>
+<p class="card-note">The gauge filters apply to the fit table above. Storm dates, complete years and diagnostic comparisons below stay fixed.</p></div></section>
+<section id="storms"><h2><span>02</span>Follow the water through a flood</h2>
+<p>Choose from 100 gauge peaks, 50 in each historical period. The charts show three weeks around each peak. The table uses the centered seven days. Each run carries all preceding soil, groundwater and snow storage into the storm.</p>
+<div class="box"><div class="row"><label>Gauge peak<select id="event"></select></label><label>Hillslope diagnostic<select id="variable"></select></label></div>
+<div class="row"><button id="oct">27 Oct 1994</button><button id="nov">25 Nov 1999</button></div>
+<div id="flood" class="plot"></div><div id="state" class="plot"></div><div id="stormtable"></div>
+<p class="note">Nearby peak is the largest daily mean within one day of the observed date. Weekly volumes are in million m³. Soil water is the mean depth at the start of the seven days. Gauge estimates are marked in the chart readout.</p></div>
+<div class="box"><h3>How much of the week's liquid stayed in the soil?</h3>
+<p id="retention"></p><div id="ledger"></div>
+<p class="note">All columns are mm over the hillslopes. Positive soil change is water retained. Groundwater release draws on past recharge and contributes to streamflow. Use recharge when adding up losses from the soil. Interception and unreported surface or frost stores can also change over the week.</p></div>
+<div class="box"><h3>How often does the model miss a large response?</h3><div id="floods"></div><p class="note">Misses count nearby peaks below half the observed daily mean. Bias compares sums over the indicated event set. The October–November subset is included in the full set.</p></div></section>
+<section id="balance"><h2><span>03</span>Where the annual water goes</h2>
+<p>Annual depths cover 1982–2002 over 19.26 km² of hillslopes. The fractions describe delivery to the channel network before channel exchange and storage. The gauge measures total streamflow.</p>
+<div class="box"><div class="key"><span style="color:#a0420f">■ Surface</span><span style="color:#496780">■ Lateral</span><span style="color:#00745d">■ Groundwater</span></div><div id="budget"></div><div id="pathways"></div></div>
+<div class="box"><h3>Seasonal response</h3><div id="seasonal"></div>
+<p class="note">Daily mean discharge in m³/s. The dry-week column shows the median closing flow over 284 rain- and melt-free weeks in August–September, using the same control dates for every run. Weeks overlap. April and November are means over complete years.</p><div class="plot" id="cycle"></div><div class="plot" id="monthly"></div>
+<p class="note">The second chart uses the selected storm diagnostic. Monthly fluxes are totals averaged across complete years. Storage is the mean of daily closing values.</p></div>
+<div class="box"><div class="row"><label>Calendar year<select id="year"></select></label><label>Show<select id="span"><option value="all">Entire year</option><option value="summer">August–September</option><option value="fall">October–December</option></select></label></div>
+<div id="hydro" class="plot"></div><p class="note">Use the arrow keys or point at a chart for daily values. The USGS record ends on 29 September 2003.</p></div></section>
+<section id="tradeoffs"><h2><span>04</span>What changes when one factor moves?</h2>
+<div class="box"><h3>Why does G lead on NSE?</h3>
+<p>Moving from C to G increases squared error on the 100 gauge peak dates. The improvement over the other 7,842 days more than offsets it. On 16 December 1982, for example, the gauge recorded 6.77 m³/s. C produced 22.02 and G produced 18.17 m³/s.</p>
+<div id="errors"></div><p class="note">This follow-up splits the sum of squared daily errors (SSE, m⁶/s²) at the exact gauge peak dates. Other days include the shoulders of the same storms. The original NSE still uses all days.</p></div>
+<div class="box"><h3>What can groundwater recession change?</h3><div id="recharge"></div>
+<p class="note">Recharge is water entering groundwater from below the soil. A slower release can build up groundwater storage, but it can only redistribute the recharge available. Daily variability is the standard deviation divided by the mean across 1982–2002.</p></div>
+<div class="box"><h3>Average difference over four matched pairs</h3><div id="effects"></div>
+<p class="note">Each row changes one setting and holds the other two fixed within each pair. Flow changes are annual mm. September soil is a change in storage depth. Scores use all 7,942 daily comparisons.</p></div>
+<div class="box"><h3>Uncertainty and losses against control A</h3><div id="risks"></div><p>Lower bedrock conductivity brings dry-week flow closer to observations but worsens the August–October volume deficit in both historical periods. Under C and G groundwater supplies about 9% of annual hillslope delivery, down from 17% under A. The gauge alone cannot verify that split.</p><p class="note">The interval covers the middle 95% of 10,000 paired year resamples of the daily mean score difference. It describes sampling sensitivity. Flags count individual D7 reviews for worsening seasonal, annual and flood errors or changes in modeled storage and fluxes. Several flags can refer to one flood.</p></div></section>
+<section id="data"><h2><span>05</span>Inspect the evidence</h2>
+<p>Each soil configuration runs from January 1980 with 864 hills and 1,904 OFEs. The slower release cases replay daily recharge from an empty reservoir, then rerun all 371 reaches. The release check compares that calculation with direct model runs. Every table is embedded in this file.</p>
+<div class="box"><div class="row"><label>Data table<select id="dataset"></select></label><button id="download" class="hot">Download CSV</button></div><p id="codes" class="note"></p>
+<p class="note">Daily discharge is in m³/s. Other daily quantities are mm over hillslopes. The suffix 04 indicates slower release. Both rates share the soil series under the unsuffixed name.</p></div></section>
+</div></main>
+<script type="application/json" id="payload">__DATA__</script>
+<script>__JS__</script></body></html>

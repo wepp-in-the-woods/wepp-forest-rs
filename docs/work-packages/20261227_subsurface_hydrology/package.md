@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**28 December 2026 UTC · Distributed D6 and hourly snow selected by default · D7a closed · D7b soil boundary review · D8 waived**
+**28 December 2026 UTC · Distributed D6 and hourly snow selected by default · D7a closed · D7b Cedar calibration review · D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -85,6 +85,10 @@ Transfer water between physical cells using donor depth, contact overlap and act
 
 ### D7 — Evaluate Blackwood and Cedar
 
+**D7b · Cedar calibration.** [Interactive comparison](d7b/factorial/cedar.html) · [Findings](d7b/factorial/README.md) · [Design](d7b/factorial/plan.md) · [Reproduction](d7b/factorial/methods.md).
+
+Across 7,942 daily comparisons, reducing the Cedar map multiplier to 0.125 improved all four matched scores. With 0.12/day release, anisotropy 25 led on NSE (0.629) and 10 led on KGE (0.783). The higher ratio reduced aggregate nearby flood peaks further below observations. Both roughly halved groundwater's share and missed October 1994. Keep C and G for diagnosis. No settings adopted.
+
 **D7b · Soil boundary experiment.** [Interactive Blackwood and Cedar report](d7b/boundary.html) · [Findings and recommendation](d7b/README.md) · [Protocol](d7b/plan.md) · [Reproduction and historical sources](d7b/methods.md).
 
 At fixed D6 settings, direct survey K with a 0.10 mm/h fallback raised Blackwood groundwater to 47.7% of delivery in 1989–2005. Most of the change follows from removing the 1,000 divisor. The 1980–2025 outlet bias rose from +2.1% to +12.6% as ET fell by 126 mm/year. The median at the end of dry weeks improved. Cedar’s project override takes precedence. Removing it reduced average September soil water by 68.4 mm and worsened daily NSE and KGE in both gauge periods. Preserve existing overrides. Review the paralithic soils and ET before further fitting. This test isolates the soil boundary. The previous-solver and standard comparisons on the revised Cedar deck remain separate.
@@ -109,7 +113,7 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 ## Current handoff
 
-**D7b · Operator review.** See the [two-watershed soil experiment](d7b/README.md) before applying the new soil producer to an existing project. Keep precipitation, groundwater recession and existing project overrides fixed.
+**D7b · Operator review.** Review the [eight Cedar histories](d7b/factorial/README.md) before deciding on further calibration. Preserve existing project overrides and the [soil boundary evidence](d7b/README.md). The earlier distributed and standard solver contrasts on this Cedar deck remain separate.
 
 **Branch defaults from `e2b06c0a` · 28 December 2026 UTC.** Omitted settings select distributed D6 and the N5 “both” treatment. Harder–Pomeroy requires the hourly pack. See the [matched full-history checks](integration/defaults.md). The operator selected these defaults before D7. See the [D7a comparison](d7a/blackwood.html) for Blackwood outlet results. The shared frost correction applies in both hydrology modes.
 

@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| D7b · soil boundary review | [Compare the paired Blackwood and Cedar histories](docs/work-packages/20261227_subsurface_hydrology/d7b/boundary.html) and [review the recommendation](docs/work-packages/20261227_subsurface_hydrology/d7b/README.md). | Decide how to qualify the Forest-RS producer for new projects. Preserve existing overrides and keep forcing and recession fixed. |
+| D7b · Cedar review | [Inspect the eight runs](docs/work-packages/20261227_subsurface_hydrology/d7b/factorial/cedar.html) and [compare C with G](docs/work-packages/20261227_subsurface_hydrology/d7b/factorial/README.md). | Decide whether to trace the October 1994 runoff deficit on matched standard and prior distributed controls. Keep current settings pending review. |
 
 Hold D8, additional fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). Reopen [U6–U8](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence) only for a specific timing question.
 
