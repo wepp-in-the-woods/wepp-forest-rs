@@ -1,6 +1,6 @@
 # Groundwater return, channel sediment and HBP 3.0
 
-**28 December 2026 · GW0–GW3 complete · Review before GW4 · Production writer disabled**
+**28 December 2026 · GW0–GW4 complete · Review before GW5 · Production writer disabled**
 
 [Campaign board](../../../ROADMAP.md) · [Groundwater equations and ownership](../../requirements/groundwater.md) · [HBP 3.0 contract](../../requirements/hbp-recharge.md) · [Watershed runtime budget](../../requirements/groundwater.md#watershed-runtime-budget) · [Sediment investigation](../20261228_sediment/package.md)
 
@@ -28,8 +28,8 @@ different with D10's restrictive boundary. Keep the evidence separate
 from parameter selection. The dry-runon WSHIRS branch still has a
 finite jump. Review its treatment before connecting the stores.
 
-**Next action.** After [GW3 reader review](gw3/README.md), verify the
-[finite groundwater stores](#gw4) before starting the isolated writer.
+**Next action.** Review the [GW4 storage and timing results](gw4/README.md)
+before starting the [isolated hillslope writer](#gw5).
 D6 already splits the terminal bottom cell correctly. Preserve that split
 through HBP 3.0 and retain 2.2 for historical replay. The GW1 reroutes
 used 2.2. GW3 added reader APIs. No production run file enables 3.0.
@@ -42,7 +42,7 @@ used 2.2. GW3 added reader APIs. No production run file enables 3.0.
 | GW1 | [Isolate return location](#gw1) | GW0 | Paired routes, intake limit and source diagnosis. Review before implementing stores |
 | GW2 | [Freeze the contracts](#gw2) | GW1 review | [Frozen fixtures and interface IDs](gw2/README.md) for all consumer suites |
 | GW3 | [Qualify readers](#gw3) | GW2 | [All 48 pass cases and six network scenarios](gw3/README.md) |
-| GW4 | [Verify the groundwater calculation](#gw4) | GW2, scheduled after GW3 | Independent analytical, capacity, timing and restart checks |
+| GW4 | [Verify the groundwater calculation](#gw4) | GW2, following GW3 | [Conservation, hourly debit, timing contrasts and year-end restart](gw4/README.md) |
 | GW5 | [Produce recharge passes](#gw5) | GW3 | Verified hill debits and preserved water and class arrivals |
 | GW6 | [Connect the watershed](#gw6) | GW4 and GW5 | Conservative channel exchange, gauge and reports on a connected deck |
 | GW7 | [Integrate WEPPpy](#gw7) | GW6 | Installed producer-to-report replay, migration and rollback |
@@ -189,7 +189,26 @@ Keep the producer disabled and withhold advertised end-to-end support.
 
 ## GW4
 
-### Verify stores and transfers independently
+### Isolated stores verified
+
+[Results and reproduction](gw4/README.md) · [Timing figure](gw4/timing.png) · [Balances](gw4/timing.csv) · [Channel soil check](gw4/bed.csv)
+
+The [candidate](../../../src/groundwater.rs) at `c0526141` passed the
+worked example, shared aquifer, bounded bed withdrawal, subdivision and
+restart checks. All four hillslope histories from `5caff6c2` reproduced
+their archived 2.2 passes. Daily storage and fluxes agreed with an
+independent 60-digit calculation within 1.3 × 10⁻¹² m³ across 51,136
+reach-days including nonbinding capacity controls.
+
+With the illustrative 0.6 m storage depth, holding recharge until midnight
+shifted local return by up to 126.16 m³ in a day at Blackwood reach 261
+and 12.00 m³ at Cedar reach 371. The nonbinding controls reduced mean
+absolute differences substantially. Retain the daily calculation for the
+first connection. Carry the [spill onset examples](gw4/midnight.csv) into
+the intake and sediment review. No gauge, sediment or runtime qualification
+is implied. The isolated module is only compiled by tests and diagnostics.
+
+### Verification scope
 
 Implement the [daily update](../../requirements/groundwater.md#4-daily-conservative-update)
 as a bounded state transition independent of pass parsing. Start with one
@@ -224,6 +243,11 @@ padding and worker determinism. Record writer time, RSS and pass size.
 Recheck the 2.2 benchmark early. Keep the new profile out of deployment.
 
 ## GW6
+
+Use GW4's distinction between potential and realized bed debit. Advance
+the receiver even on zero-potential hours. Check actual channel soil area
+and stock precision when converting depth to volume. Retain a separate
+timing comparison for spill onset before interpreting sediment effects.
 
 Repeat the [dry-runon limit](gw01/dry.csv) at identical opening state.
 Resolve how the receiving channel handles runon when local spring flow

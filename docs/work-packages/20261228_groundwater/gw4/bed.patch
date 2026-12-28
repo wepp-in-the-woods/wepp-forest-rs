@@ -1,0 +1,78 @@
+--- a/src/continuous/soil.rs
++++ b/src/continuous/soil.rs
+@@ -701,6 +701,10 @@
+         self.percolate_step(input.max(0.), false)
+     }
+     fn percolate_step(&mut self, input: Depth, hourly: bool) -> Depth {
++        self.bed_probe(input, hourly, None)
++    }
++    fn bed_probe(&mut self, input: Depth, hourly: bool,
++        mut day: Option<&mut crate::groundwater::ReachDay<'_>>) -> Depth {
+         // WATBAL and WATBAL_HOURLY allocate positive XFIN over the
+         // two surface layers. Preserve the REAL product before division.
+         let top = input * self.layers[0].dz as Depth
+@@ -739,6 +743,13 @@
+             } else {
+                 (86400. * fx * k).min(vv) / if hourly { 24. } else { 1. }
+             };
++            if bottom && let Some(d) = day.as_mut() {
++                // Wet donor in this probe. The returned value here is volume.
++                let mut water = self.layers[i].st as f32;
++                deep = d.drain_hour(&mut water, sep as f32).unwrap() as Depth;
++                self.layers[i].st = water as Depth;
++                continue;
++            }
+             if let Some(log) = &mut self.flows
+                 && sep > 0.
+             {
+@@ -1921,3 +1932,50 @@
+         .map(|l| f64::from(l.st) + f64::from(l.ice) + f64::from(l.dz) * f64::from(l.wp))
+         .sum()
+ }
++
++control_tests! {
++    #[test]
++    fn gw4_wet_bed() {
++        use crate::groundwater::Reach;
++        use openwepp_input_contract::parsers::soil::parse_soil;
++        let profile = parse_soil(
++            include_str!("../../docs/work-packages/20261228_groundwater/gw2/controls/pw0.sol"),
++            Default::default()).unwrap();
++        let column = || {
++            let mut c = Column::channel(&profile, 0).unwrap();
++            for l in &mut c.layers { l.st = 0.; }
++            let l = c.layers.last_mut().unwrap();
++            l.st = l.ul;
++            c
++        };
++        let potential = column().percolate(0.).unwrap();
++        assert!(potential > 0.);
++        println!("receiver,potential_m3,first_debit_m3,accepted_m3,held_input_m3,spill_m3");
++        for (name,fill,t) in [("empty",0.,10.),("partial",1.,10.),("blocked",1.,1e20)] {
++            let r = Reach::new(100.,10.,0.001,t,1.).unwrap();
++            let mut d = r.open(r.initial(fill).unwrap()).unwrap();
++            let mut c = column();
++            let mut total = 0.;
++            let mut first = 0.;
++            for h in 1..=24 {
++                let old = c.layers.last().unwrap().st;
++                let credit = c.bed_probe(if h==1 {0.001} else {0.},true,Some(&mut d));
++                let actual = f64::from(old-c.layers.last().unwrap().st)*1000.;
++                assert_eq!(credit,actual as f32);
++                if h==1 {first=actual;}
++                total+=actual;
++            }
++            let out = d.close(0.).unwrap();
++            let held = f64::from(c.layers[0].st+c.layers[1].st)*1000.;
++            assert_eq!(out.channel_recharge,total);
++            assert_eq!(out.closing.pending(),0.);
++            assert!((held-1.).abs() <= f64::from(f32::EPSILON));
++            match name {
++                "blocked" => assert_eq!(total,0.),
++                "partial" => assert!(first>0. && first<=out.spring/24. && total<=out.spring),
++                _ => assert!(first>0. && first<=f64::from(potential)*1000.),
++            }
++            println!("{name},{},{first},{total},{held},{}",f64::from(potential)*1000.,out.closing.pending());
++        }
++    }
++}
