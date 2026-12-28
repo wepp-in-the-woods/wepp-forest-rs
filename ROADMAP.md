@@ -8,9 +8,10 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| D7 · next | Freeze [observation masks and Blackwood protection limits](docs/work-packages/20261227_subsurface_hydrology/controls.md#watershed-qualification) before scoring. Use the [branch defaults](docs/work-packages/20261227_subsurface_hydrology/integration/defaults.md) for both full histories. Pin hourly Harder–Pomeroy and the single-layer pack in every arm. Compare with the previous distributed executable and explicit standard hydrology. | Review outlet flow, snow, ET, groundwater, event timing, physical balances and cost under fixed calibration. Document regressions separately by basin. |
+| D7a · active | Complete the [Blackwood grid and PRISM comparison](docs/work-packages/20261227_subsurface_hydrology/d7a/plan.md). | Review outlet fit, event timing, snow, ET, soil and groundwater balances, runtime and the interactive report. |
+| D7b · queued | Review Blackwood before evaluating Cedar. | Agree on Cedar controls and regression limits. |
 
-Hold D8, fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). Reopen [U6–U8](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence) only for a specific timing question.
+Hold D8, additional fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). Reopen [U6–U8](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence) only for a specific timing question.
 
 ## Board rules
 

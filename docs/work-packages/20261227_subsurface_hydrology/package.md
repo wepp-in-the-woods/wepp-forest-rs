@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**28 December 2026 UTC · Distributed D6 and hourly snow selected by default · D7 queued for Blackwood and Cedar · D8 waived**
+**28 December 2026 UTC · Distributed D6 and hourly snow selected by default · D7a Blackwood in progress · D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -83,7 +83,9 @@ Transfer water between physical cells using donor depth, contact overlap and act
 
 **Exit evidence.** The [300 histories](d6/records.csv), [six-hill layer audit](d6/closure.csv), [two Blackwood flood traces](d6_bw97/README.md) and [compact replay](d6_speed/README.md) establish the experimental reference. Keep the [geometry limits](d6_volumes/README.md) with these results. No outlet or sediment qualification follows from this decision.
 
-### D7 — Evaluate Blackwood and Cedar (queued)
+### D7 — Evaluate Blackwood and Cedar
+
+**D7a in progress.** The [Blackwood protocol](d7a/plan.md) fixes the 1980–2025 in-sample grid and the 1981–2025 PRISM comparison. D7b Cedar awaits review.
 
 Use the [observation and protection protocol](controls.md#watershed-qualification). Set regression limits before opening scores. Start in January 1980 and regenerate all passes through 2025 for Blackwood and 2003 for Cedar. Use distributed D6 as primary and `distributed_hydrology = false` for standard checks. Pin `precipitation_phase = "harder_pomeroy_hourly"` and `snowpack_model = "single_layer_hourly"` on hillslopes and channel planes in every comparable arm. Older executables have different defaults. Use `dc39d2d6` for the previous distributed system on the same decks. Keep the archived snow candidate and historical `wepp_260430` reference distinct. The version comparison includes soil geometry and thaw changes. Use the matched experimental histories to isolate drainage effects. Publish one interactive comparison with downloadable budgets, observation coverage, uncertainty, failed cases and hydrographs from hillslope to outlet.
 
