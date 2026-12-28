@@ -8,13 +8,12 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · U3 review | Review the [surface replay and fixed-window comparison](docs/work-packages/20261227_subsurface_hydrology/u3/README.md). | Decide whether to test the fixed window with live soil while retaining the original clock for parity. |
-| U4 after review | Connect the accepted surface hour to the synchronized D6 soil sweep in scratch. | Close each interface in m³. Check unequal areas and depths, ice, full receivers, simultaneous arrivals and final-hour ET. |
-| U5 after interface checks | Reproduce both distributed references with their original clocks. Measure the fixed-window effect separately. | Verify deterministic histories and consumer timing. Review cost on a long profile before expanding coverage. |
+| Now · U4 review | Review the [live water transfers and timing comparison](docs/work-packages/20261227_subsurface_hydrology/u4/README.md). | Decide whether to retain the original wave for parity and carry the fixed forcing window as a separate numerical test. |
+| U5 after review | Match the shipped distributed driver with its own soil law, then verify the integrated path against D6. | Check deterministic histories, event budgets and consumer timing, including daily normalization of hourly output. Measure long-profile cost before expanding coverage. |
 | After hourly parity · U6 → U7 | Vary exchange spacing with drainage fixed at 450 s. Then test frost ordering at the selected spacing. | Quantify event, storage, thermal and runtime effects separately. Recheck spacing if frost changes the decision. |
 | After qualification · U8 | Review D6 coverage, historical replay and consumer compatibility. | Decide whether to migrate, revise or retain the experiment. |
 
-**Stop here** — Review U3 before connecting soil. Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold adoption, fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). D7 and D8 remain waived.
+**Stop here** — Review U4 before starting U5. Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold adoption, fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). D7 and D8 remain waived.
 
 ## Board rules
 

@@ -2,7 +2,7 @@
 
 28 December 2026 UTC · [Methods and reproduction](methods.md) · [Campaign handoff](../package.md#current-handoff) · [Coupling roadmap](../coupling.md) · [Winter replay](../d6/lateral-flow.html#winter-clock)
 
-**The hourly extraction passed. Hold before U4.** The surface can pause at hour close, discard a trial and retry it without changing a single accepted step. The reference calculation also reproduces the within-minute timing problem found in U2. I recommend preserving its clock for the matched comparisons and testing the fixed forcing window separately when connecting live soil.
+**The hourly extraction passed.** The [U4 follow-up](../u4/README.md) connects both clocks to live soil. The surface can pause at hour close, discard a trial and retry it without changing a single accepted step. The reference calculation also reproduces the within-minute timing problem found in U2. I recommend preserving its clock for the matched comparisons and testing the fixed forcing window separately when connecting live soil.
 
 ## What we tested
 
