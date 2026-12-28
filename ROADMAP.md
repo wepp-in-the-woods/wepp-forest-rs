@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · D6 review | Retain compact D6 on source OFEs. Review [storage and slope sensitivity](docs/work-packages/20261227_subsurface_hydrology/d6_volumes/README.md) alongside the [six-hill layer audit](docs/work-packages/20261227_subsurface_hydrology/d6/closure.csv). | Decide whether source-grid flux traces on Blackwood 101 and 561 could change the drainage decision. |
+| Now · D6 review | Review [Blackwood 101 and 561](docs/work-packages/20261227_subsurface_hydrology/d6_bw97/README.md) with the [earlier six hills](docs/work-packages/20261227_subsurface_hydrology/d6/closure.csv). Retain compact D6 on source OFEs. | Operator accepts the attribution and decides whether the evidence supports migration planning. |
 | Before adoption | Review flux attribution, cost, unsupported configurations and the effect of source geometry on runoff and ET. | Operator accepts the physical limitations and supported use cases. |
 | U6–U8 blocked | Reconsider exchange spacing, frost ordering and migration only after performance review. | Operator accepts feasibility and identifies a practical reason for finer timing. |
 

@@ -97,7 +97,9 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 ## Current handoff
 
-**28 December 2026 UTC · [D6 internal soil volumes](d6_volumes/README.md).** Retain compact D6 with one soil volume per source OFE. The two-volume experiment exceeded original D6 elapsed time on all four hills. It lowered Blackwood 101’s January 1997 peak from 16.76 to 9.28 mm/h. On Blackwood 561, using the mapped grade in eight volumes increased annual surface runoff by 115.20 mm while total delivery fell by 1.86 mm compared with the same cascade at uniform grade. Reversing the grades removed most of that surface increase. See [methods and replay](d6_volumes/methods.md).
+**28 December 2026 UTC · [January 1997 flood on Blackwood 101 and 561](d6_bw97/README.md).** The two missing source-grid layer comparisons are complete. On 101, D6 entered January 1 with 11.62 mm less liquid in the upper 400 mm. Its surface export fell 9.86 mm. On shallow 561, D6 reduced lateral export 4.77 mm and increased direct surface runoff 4.54 mm. Bypassing the two 95% overrides on January 1 preserved the archived outputs. Opening liquid exchanges and full-history switch tests are documented in the [replay](d6_bw97/methods.md). Preserve the source geometry caveat for 561.
+
+**[D6 internal soil volumes](d6_volumes/README.md).** Retain compact D6 with one soil volume per source OFE. The two-volume experiment exceeded original D6 elapsed time on all four hills. It lowered Blackwood 101’s January 1997 peak from 16.76 to 9.28 mm/h. On Blackwood 561, using the mapped grade in eight volumes increased annual surface runoff by 115.20 mm while total delivery fell by 1.86 mm compared with the same cascade at uniform grade. Reversing the grades removed most of that surface increase. See [methods and replay](d6_volumes/methods.md).
 
 **[D6 performance comparison](d6_speed/README.md).** The compact original driver met the [time and memory requirement](controls.md#d6-performance-requirement) on the 75 original hills. Summed process elapsed time fell 12.4% and maximum RSS fell 60.1%. All 825 files and five water ledgers matched the archived distributed calculation. The compact U4 scheduler also beat the original total but took longer than compact D6 on 74 hills. Retain compact D6 for comparison and the refined grid for diagnosis. See [methods](d6_speed/methods.md) for the matched builds and repeats.
 
@@ -125,7 +127,7 @@ The [paired investigation](d6_group/README.md) and [interactive timing test](d6/
 
 **U5 review.** The [paired replays](u5/README.md) and [methods](u5/methods.md) test each distributed calculation against its own original-clock reference. The largest absolute hourly field changes under the fixed window were 0.01075 mm with the shipped soil law and 0.00253 mm in D6. In the 1980 Blackwood 581 pilot, the integrated reference and extraction both exceeded 7 GiB peak resident memory. The adapter used 362 CPU seconds for that year.
 
-**Next decision.** The [six-hill layer audit](d6/closure.csv) includes 581 and Cedar 381. Decide whether paired source-geometry traces on Blackwood 101 and 561 would change the drainage assessment. Those two hills have annual and event results but lack source-grid layer traces. Carry the storage and grade limitations into any assessment of erosion forcing. Hold new runs for review. [U6–U8](coupling.md#execution-sequence) and production migration remain blocked.
+**Next decision.** Review the eight source-hill layer comparisons and the runtime and geometry tradeoff before considering migration. Keep compact D6 for experimental comparisons. No additional clock, slope or calibration setting follows from this work. [U6–U8](coupling.md#execution-sequence), production adoption and sediment qualification remain on hold.
 
 ### Evidence behind the decision
 

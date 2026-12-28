@@ -59,4 +59,4 @@ Retain the source domains and compact records. Reject routine subdivision with t
 
 The [archived source-grid comparison](../d6/annual.csv) puts these sensitivities in context. On Blackwood 561, replacing the inherited drainage calculation changed annual surface export by only −0.05 mm and ET by −28.07 mm. The mapped-grade experiment shifted surface export by +115.20 mm at eight volumes. These are separate experiments. They do not tell us whether the two drainage laws respond equally to slope order.
 
-The [paired layer audit](../d6/closure.csv) already covers six source hills, including 581 and Cedar 381. The [trace selection](../d6/histories.py) omitted source-grid Blackwood 101 and 561. If additional attribution is needed, target those two gaps under both drainage calculations. Hold finer exchange clocks, adoption and production changes.
+The [original layer audit](../d6/closure.csv) covers six source hills, including 581 and Cedar 381. The [subsequent Blackwood flood study](../d6_bw97/README.md) adds the two source hills omitted by the original trace selection, 101 and 561. Hold finer exchange clocks, adoption and production changes.
