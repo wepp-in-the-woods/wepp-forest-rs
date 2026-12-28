@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**28 December 2026 UTC · D6 closed · Experimental hillslope calculation selected · Production adoption on hold · D7 and D8 waived**
+**28 December 2026 UTC · D6 integrated into distributed hydrology · D7 queued for Blackwood and Cedar · D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -14,7 +14,7 @@ Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a
 
 [Matched histories](u5/README.md) · [Live hourly exchange](u4/README.md) · [Surface replay](u3/README.md) · [Coupling studies](coupling.md#execution-sequence) · [Regrouping and standard timing](d6_group/README.md) · [Original hillslopes](d6/README.md) · [Coupled face comparison](d6_coupled/README.md)
 
-Keep experimental code and instrumentation in scratch. Preserve the legacy implementation for matched comparisons. Do not expose process switches, add calibration parameters or change production defaults during this campaign.
+Keep experimental instrumentation in scratch. Use the [integrated branch build](integration/README.md) for distributed D6 and the earlier executable for historical distributed comparisons. Standard hydrology remains the default. Keep the calibration fixed.
 
 ## Why start with the vertical interface?
 
@@ -35,7 +35,7 @@ Prefer continuous moisture responses. Retain physical bounds and test the flux o
 
 ## Stages and decisions
 
-The operator retained D6 as the last hillslope check and waived D7 and D8 for adoption. Preserve the original evaluation designs below for future use. Leave reserved sites unscored.
+The operator selected D6 for all distributed runs. D7 will evaluate the two watersheds. Leave D8 sites unscored.
 
 ### D1 — Define the water ledger and reproduce controls
 
@@ -83,9 +83,9 @@ Transfer water between physical cells using donor depth, contact overlap and act
 
 **Exit evidence.** The [300 histories](d6/records.csv), [six-hill layer audit](d6/closure.csv), [two Blackwood flood traces](d6_bw97/README.md) and [compact replay](d6_speed/README.md) establish the experimental reference. Keep the [geometry limits](d6_volumes/README.md) with these results. No outlet or sediment qualification follows from this decision.
 
-### D7 — Evaluate Cedar and Blackwood (waived)
+### D7 — Evaluate Blackwood and Cedar (queued)
 
-Use the [observation and protection protocol](controls.md#watershed-qualification). Compare full histories against matched legacy drainage, the archived snow candidate and historical references. Publish one interactive comparison with downloadable budgets, observation coverage, uncertainty, failed cases and hydrographs from hillslope to outlet.
+Use the [observation and protection protocol](controls.md#watershed-qualification). Set regression limits before opening scores. Start in January 1980 and regenerate all passes through 2025 for Blackwood and 2003 for Cedar. Use distributed D6 as primary and standard for paired checks. Use `dc39d2d6` for the previous distributed system on the same decks. Keep the archived snow candidate and historical `wepp_260430` reference distinct. The version comparison includes soil geometry and thaw changes. Use the matched experimental histories to isolate drainage effects. Publish one interactive comparison with downloadable budgets, observation coverage, uncertainty, failed cases and hydrographs from hillslope to outlet.
 
 **Exit.** Explain the seasonal and event tradeoffs in physical units. A Cedar gain cannot offset a meaningful Blackwood regression. Review whether the frozen candidate warrants independent evaluation.
 
@@ -97,7 +97,7 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 ## Current handoff
 
-**D6 closed on 28 December 2026 UTC.** Retain [compact distributed D6](d6/lateral-flow.html) as the experimental reference. Use one layered soil column per source OFE, a 2 m target for surface strips, hourly exchange and eight synchronized analytical drainage steps per hour. Keep the surveyed bottom and partial final layer, the 200 mm treatment boundary, original winter timing and [surface-only thaw](d5_thaw/README.md) in both histories.
+**D6 integrated on 28 December 2026 UTC.** [Verification and replay](integration/README.md) · [Run-file migration](../../run-files/v1/README.md#distributed-hydrology-migration). Setting `distributed_hydrology = true` always runs [compact D6](d6/lateral-flow.html) with one layered soil column per source OFE, a 2 m target for surface strips, hourly exchange and eight synchronized analytical drainage steps per hour. Use the prepared bottom and partial final layer, the 200 mm treatment boundary, original winter timing and [surface-only thaw](d5_thaw/README.md). The standard default retains the previous soil and thaw treatment.
 
 Each layer supplies its own lateral loss. Vertical and lateral drainage share mobile water and respect available receiving space. Transfer volume to overlapping depths downstream and place unmatched deep flow in the receiving bottom layer. Keep the archived coefficient and geometry checks for the integrated correction. At opening, the [analytical cascade](d6_speed/opening.csv) handled all 1,179 layer positions. Standard hydrology provides a sequential paired check.
 
@@ -105,13 +105,13 @@ Each layer supplies its own lateral loss. Vertical and lateral drainage share mo
 
 The [Blackwood 581 cross section](d6/lateral-flow.html#fluxes) shows how similar toe exports can hide different flow paths. On January 1, 1997 D6 withdrew lateral water from all four soil layers. Inherited drainage took it all from the upper 100 mm. See the [cell balances and figure methods](d6/README.md#blackwood-581-flux-figure).
 
-**Regression checks for any migration**
+**Regression checks for D7**
 
 - Preserve the [input histories and calibration](controls.md#development-panel), including Cedar Kcb 0.80, Blackwood Kcb 0.95 and Blackwood precipitation ×1.20. Check annual and summer ET, September storage, surface, lateral and groundwater delivery separately. Track the two flood hydrographs and actual withdrawals by depth.
 - Reconcile accepted intake, return, vertical fluxes, layer storage, lateral debits and credits, midnight carryover and terminal exports. Retain nonnegative stocks and the [fixed-grid management checks](d6_group/README.md). Verify repeatability and investigate changes to any [archived output](d6_speed/methods.md).
 - Keep the [runtime and memory requirement](controls.md#d6-performance-requirement). Across 75 distributed histories compact D6 matched 825 files and all five water ledgers. Summed elapsed time fell from 2,139.37 to 1,874.76 s and maximum process RSS from 237.2 to 94.6 MiB relative to original D6.
 
-**Scope.** The benchmark excludes water quality, contour and furrow applications. Coarse geometry can mask slope and storage effects on peaks and runoff partitioning. These hills terminate before channel routing. Operator authorization is needed for production migration. Keep [U6–U8](coupling.md#execution-sequence) deferred, D7 and D8 waived, and production defaults unchanged.
+**Scope.** The speed benchmark excludes water quality, contour and furrow applications. Coarse geometry can mask slope and storage effects on peaks and runoff partitioning. These hills terminate before channel routing. D7 is next. Keep [U6–U8](coupling.md#execution-sequence) deferred and D8 waived.
 
 ### Supporting experiments
 

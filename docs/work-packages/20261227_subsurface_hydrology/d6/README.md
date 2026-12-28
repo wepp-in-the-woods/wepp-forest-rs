@@ -6,7 +6,7 @@
 
 The [annual comparison](lateral-flow.html#field) covers 300 complete histories. The [January flood](lateral-flow.html#flood) on Blackwood 101 and 561 completes the eight-hill layer investigation. The [compact replay](lateral-flow.html#performance) preserves all checked files and water balances. Treat peaks and runoff partitioning as sensitive to [within-OFE terrain](../d6_volumes/README.md).
 
-Both histories include [surface-only thaw](../d5_thaw/README.md) from January 1980. Standard hydrology supplies a paired check. The [1 m grid](../d5_sync/integration.md) and [variable-grade correction](../d6_coupled/README.md) are separate numerical experiments. D7 and D8 were waived. Production integration, watershed validation, disturbance and sediment qualification remain outside this decision.
+Both histories include [surface-only thaw](../d5_thaw/README.md) from January 1980. Standard hydrology supplies a paired check. The [1 m grid](../d5_sync/integration.md) and [variable-grade correction](../d6_coupled/README.md) are separate numerical experiments. The subsequent [production integration](../integration/README.md) makes this drainage calculation part of distributed hydrology and queues D7 for watershed evaluation. The numerical results here refer to the experimental builds.
 
 ## Inputs checked before coupling
 

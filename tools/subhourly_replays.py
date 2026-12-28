@@ -56,22 +56,27 @@ class Subhourly(SubhourlyCase):
             self.assertEqual((out / "hourly.csv").read_bytes(), baseline)
             days = rows(out / "comparison.csv")
             self.assertEqual(len(days), 366)
-            (storm,) = [d for d in days if d["method"] == "refined"]
-            self.assertEqual((storm["year"], storm["julian_day"]), ("2000", "261"))
-            intervals = rows(out / "intervals.csv")
-            self.assertEqual([int(r["start_min"]) for r in intervals], list(range(0, 1440, minutes)))
-            rates = [float(r["rate_mm_h"]) for r in intervals]
-            peaks.append(max(rates))
-            self.assertEqual(peaks[-1], float(storm["peak_mm_h"]))
-            mass = math.fsum(float(r["export_kg_m"]) for r in intervals)
-            net = math.fsum(float(r["detachment_kg_m"]) - float(r["deposition_kg_m"])
-                            for r in intervals)
-            tolerance = len(intervals) * sys.float_info.epsilon
-            for actual, expected in [(mass, net), (mass, float(storm["export_kg_m"])),
-                                     (math.fsum(rates)*minutes/60, float(storm["runoff_mm"]))]:
-                self.assertTrue(math.isclose(actual, expected, rel_tol=tolerance))
-            if minutes == 60:
-                self.assertEqual(storm["export_kg_m"], storm["hourly_export_kg_m"])
+            storms = [d for d in days if d["method"] == "refined"]
+            self.assertEqual([(d["year"], d["julian_day"]) for d in storms],
+                             [("2000", "176"), ("2000", "261")])
+            history = rows(out / "intervals.csv")
+            self.assertEqual(len(history), len(storms) * 1440 // minutes)
+            for storm in storms:
+                intervals = [r for r in history if r["julian_day"] == storm["julian_day"]]
+                self.assertEqual([int(r["start_min"]) for r in intervals], list(range(0, 1440, minutes)))
+                rates = [float(r["rate_mm_h"]) for r in intervals]
+                if storm["julian_day"] == "261":
+                    peaks.append(max(rates))
+                self.assertEqual(max(rates), float(storm["peak_mm_h"]))
+                mass = math.fsum(float(r["export_kg_m"]) for r in intervals)
+                net = math.fsum(float(r["detachment_kg_m"]) - float(r["deposition_kg_m"])
+                                for r in intervals)
+                tolerance = len(intervals) * sys.float_info.epsilon
+                for actual, expected in [(mass, net), (mass, float(storm["export_kg_m"])),
+                                         (math.fsum(rates)*minutes/60, float(storm["runoff_mm"]))]:
+                    self.assertTrue(math.isclose(actual, expected, rel_tol=tolerance))
+                if minutes == 60:
+                    self.assertEqual(storm["export_kg_m"], storm["hourly_export_kg_m"])
         self.assertEqual(peaks, sorted(peaks))
         self.assertGreater(peaks[2], peaks[0])
 

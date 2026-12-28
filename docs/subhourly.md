@@ -40,6 +40,10 @@ eligible day, year 2000 day 261, OFE 1. Its 288 five-minute intervals cover
 4.653 mm of runoff. The peak rises from 3.153 to 6.697 mm/h and sediment
 export rises from 1.543 to 1.777 kg per metre of field width.
 
+At `dc39d2d6` and `71ab126c` the same standard deck also produces
+0.04075 mm on day 176. The hourly CSV is identical across those two
+revisions. Check interval totals separately for each storm.
+
 Use a [hillslope TOML](run-files/v1/hillslope.md) or a `.run` listed in the
 [hillslope archive](../diagnostics/hillslopes/README.md). The harness verifies
 and converts archived inputs in scratch. Run the full preceding history when

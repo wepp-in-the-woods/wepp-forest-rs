@@ -4,13 +4,13 @@
 
 **Branch** `feature/distributed-hillslope-hydrology` · [D6 decision](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff) · [Interactive D6 report](docs/work-packages/20261227_subsurface_hydrology/d6/lateral-flow.html)
 
-**Goal** — Preserve watershed-scale speed and the verified hillslope water balances in any future production integration.
+**Goal** — Evaluate distributed hydrology with D6 on Blackwood and Cedar while preserving the [hillslope performance budget](docs/work-packages/20261227_subsurface_hydrology/controls.md#d6-performance-requirement).
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Before migration | Decide whether to authorize a production integration plan for compact D6. Use the [supported scope and regression checks](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff). | Operator defines supported applications, historical compatibility and the [performance budget](docs/work-packages/20261227_subsurface_hydrology/controls.md#d6-performance-requirement). |
+| D7 · next | Freeze [observation masks and Blackwood protection limits](docs/work-packages/20261227_subsurface_hydrology/controls.md#watershed-qualification) before scoring. Run both full histories with distributed D6. Use the pre-integration executable for the previous distributed model and standard hydrology for paired verification. | Review outlet flow, snow, ET, groundwater, event timing, physical balances and cost under fixed calibration. Document regressions separately by basin. |
 
-**Stop here** — Hold production changes, new simulations, fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). Reopen [U6–U8](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence) only for a specific timing or migration question.
+Hold D8, fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). Reopen [U6–U8](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence) only for a specific timing question.
 
 ## Board rules
 
