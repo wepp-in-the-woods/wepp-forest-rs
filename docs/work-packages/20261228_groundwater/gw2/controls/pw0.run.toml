@@ -1,0 +1,31 @@
+schema = "wepp-forest-watershed-runfile-v2"
+run_name = "Recharge network"
+unit_system = "metric"
+years = 2
+
+[inputs]
+structure = "pw0.str"
+channel = "pw0.channel.toml"
+management = "channel.man"
+slope = "pw0.slp"
+climate = "weather.cli"
+soil = "pw0.sol"
+chaninp = "chan.inp"
+pmetpara = "pmetpara.txt"
+
+[inputs.aquifer]
+initial_storage_mm = 6.0
+recession_per_mm_day = 0.16666666666666666
+
+[[inputs.hillslopes_block]]
+hillslope_id = 1
+pass_file = "../fixtures/valid/H1.hbp"
+[[inputs.hillslopes_block]]
+hillslope_id = 2
+pass_file = "../fixtures/valid/H2.hbp"
+[[inputs.hillslopes_block]]
+hillslope_id = 3
+pass_file = "../fixtures/valid/H3.hbp"
+
+[outputs]
+format = "parquet"

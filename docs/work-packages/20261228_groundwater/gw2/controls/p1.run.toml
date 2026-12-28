@@ -1,0 +1,19 @@
+schema = "wepp-forest-hillslope-runfile-v2"
+run_name = "Recharge hill"
+unit_system = "metric"
+hillslope_id = 1
+years = 2
+water_balance = "hourly"
+distributed_hydrology = true
+
+[inputs]
+management = "p1.man"
+slope = "p1.slp"
+climate = "weather.cli"
+soil = "p1.sol"
+pmetpara = "pmetpara.txt"
+
+[outputs]
+format = "parquet"
+pass = "H1.hbp"
+pass_layout = "interval_recharge"

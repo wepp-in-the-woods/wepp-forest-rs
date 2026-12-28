@@ -1,0 +1,37 @@
+{
+  "profile": {"major":3,"minor":0,"producer":"wepp-forest-rs/interval-recharge-v1","day_minor":0},
+  "encoding":"forest-si-scaled-i64-recharge-f64-v1",
+  "calendar":"wepp-gregorian-v1",
+  "byte_order":"little",
+  "string":"u32 byte count followed by UTF-8",
+  "q":"i64 at 1e-9 in stated SI unit, nearest integer with half ties away from zero",
+  "header":[
+    "WFPHBP01","u16 major","u16 minor","u8=1","u32 header_bytes",
+    "bytes32 sha256(wire.json)","u8 role=1","string producer","string run_path",
+    "string created_utc","string encoding","bytes32 sha256(counted registry)","u32 header_crc32c"
+  ],
+  "metadata":[
+    "u32 hill","u32 years","i32 first_year","u16 classes=5","u16 ofes","u16 layer_slots=10",
+    "string calendar","u16 event_enum=1","u8 mode=1","string climate","q area_m2",
+    "u32=5","f64[5] diameter_m","bytes32 zero","u32 years","year[years]","registry"
+  ],
+  "year":"u32 one_based_year, i32 calendar_year, u16=366, u16=1, u16=366, u8=0",
+  "registry":"u32=25 then 25 entries (u16 id,u8 required=1,u8 repr,u16 unit,u8 rank,u8 dims=rank,string name) in registry.json order",
+  "directory":"u32 slots then slots entries (date_kind,u32 block_zero_based,u16 slot_zero_based,u32 raw_offset,u32 payload_bytes,u32 payload_crc32c)",
+  "date_kind":"u32 one_based_year,i32 calendar_year,u16 one_based_slot,u8 kind",
+  "blocks":"u32 years then years entries (u32 zero_based_year,u32 one_based_year,u16=366,u16=366,u64 file_offset,u32 stored_bytes,u32 raw_bytes,u8 codec=1,u32 stored_crc32c,u32 raw_crc32c)",
+  "storage":"one zlib stream per year, 366 adjacent payloads per stream, no gaps, aliases or trailing data",
+  "day":[
+    "date_kind","u16 day_minor=0","u16 states=25",
+    "kind=2: f64 duration_s,f64 concentration_time_h,f64 alpha,q runoff_m,q runoff_m3",
+    "kind=1|2: q lateral_m,q lateral_m3,q tile_m,q tile_m3",
+    "kind=2: f64 peak_m3_s,q detachment_kg,q deposition_kg,u32=5,f64[5] concentration_kg_m3,u32=5,f64[5] fractions",
+    "kind=2: u32=24,f64[24] water_m3,u32=24,f64[24] sediment_kg,u32=864,f64[144][6] (water_m3,class_kg[5])",
+    "f64 bottom_drainage_m3","snapshot[25]"
+  ],
+  "kind":"2 if stored surface volume positive, else 1 if stored lateral or tile volume positive, else 0",
+  "snapshot":"u16 id,u32 body_bytes,body=(u8 required=1,u8 repr,u16 unit,u8 rank,u32[rank] shape,values row-major); shape=[ofes] or [ofes,10]; id 1 raw i64 counts, other repr 1 q, repr 2 f64",
+  "time":"physical Gregorian days, recharge at close; nonleap slot 366 kind 0, zero recharge, identical closing snapshots, never advances time",
+  "footer":"u32 directory_crc32c,u32 blocks_crc32c,u32 file_crc32c,u32 slots,u32 years,ENDHBP01",
+  "crc":"CRC32C Castagnoli, counted directories include their count, header and file each zero only their own checksum field"
+}

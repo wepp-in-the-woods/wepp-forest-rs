@@ -8,8 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · [GW2](docs/work-packages/20261228_groundwater/package.md#gw2) after [GW1 review](docs/work-packages/20261228_groundwater/gw01/README.md) | Freeze HBP 3.0, reporting, restart and run-file contracts. | Independent fixtures distinguish accepted bottom drainage, terminal lateral export and legacy withdrawals. |
-| [GW3–GW5](docs/work-packages/20261228_groundwater/package.md#gw3) | Qualify readers and finite stores in parallel. Check the writer after reader agreement. | Both decoders agree with hill debits including the terminal bottom cell. Legacy files remain compatible. |
+| After [GW2 review](docs/work-packages/20261228_groundwater/gw2/README.md) · [GW3](docs/work-packages/20261228_groundwater/package.md#gw3) and [GW4](docs/work-packages/20261228_groundwater/package.md#gw4) | Qualify consumers against the shared manifest and verify finite stores independently. | Readers agree on 3.0 and historical profiles. Storage, timing and restart checks close. |
+| After GW3 · [GW5](docs/work-packages/20261228_groundwater/package.md#gw5) | Wire the isolated hillslope writer. | Both decoders agree with actual hill debits including the terminal bottom cell. |
 | After GW4 and GW5 · [GW6–GW8](docs/work-packages/20261228_groundwater/package.md#gw6) | Resolve dry-runon intake at zero spring flow, connect the watershed, verify WEPPpy migration and rollback, then qualify full histories. | Review science, transfer and [wall time](docs/requirements/groundwater.md#watershed-runtime-budget) on both paths. Target +2%, ceiling +5% per deck. |
 
 **Stop here** — Review before adoption, new fitting, deployment or default changes. [D7 decisions and deferrals](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff) remain in effect.

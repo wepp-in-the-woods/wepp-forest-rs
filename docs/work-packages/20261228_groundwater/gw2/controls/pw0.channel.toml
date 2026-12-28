@@ -1,0 +1,9 @@
+schema = "wepp-forest-channel-groundwater-v1"
+hydraulics = "pw0.chn"
+
+[[reaches]]
+reach_id = 1
+drainable_depth_m = 0.6
+shallow_turnover_days = 10.0
+local_return_fraction = 0.8
+initial_shallow_fraction = 0.8333333333333334

@@ -1,6 +1,6 @@
 # Groundwater return, channel sediment and HBP 3.0
 
-**28 December 2026 · GW0 and GW1 complete · Review before GW2 · Production unchanged**
+**28 December 2026 · GW0–GW2 complete · Review before GW3 and GW4 · Production unchanged**
 
 [Campaign board](../../../ROADMAP.md) · [Groundwater equations and ownership](../../requirements/groundwater.md) · [HBP 3.0 contract](../../requirements/hbp-recharge.md) · [Watershed runtime budget](../../requirements/groundwater.md#watershed-runtime-budget) · [Sediment investigation](../20261228_sediment/package.md)
 
@@ -28,9 +28,10 @@ different with D10's restrictive boundary. Keep the evidence separate
 from parameter selection. The dry-runon WSHIRS branch still has a
 finite jump. Review its treatment before connecting the stores.
 
-**Next action.** Freeze the GW2 fixtures and owner contracts after review.
+**Next action.** Use the [frozen GW2 contract](gw2/README.md) for GW3
+reader qualification. GW4 can verify the stores independently after review.
 D6 already splits the terminal bottom cell correctly. Preserve that split
-through HBP 3.0 and retain 2.2 for historical replay. All experiments here
+through HBP 3.0 and retain 2.2 for historical replay. The GW1 reroutes
 used 2.2. No new store, parameter, CLI option or pass layout is enabled.
 
 ## Sequence and dependencies
@@ -39,7 +40,7 @@ used 2.2. No new store, parameter, CLI option or pass layout is enabled.
 |---|---|---|---|
 | GW0 | [Freeze controls](#gw0) | Available archives | Reproduced admissions, benchmark manifests and scientific decision criteria |
 | GW1 | [Isolate return location](#gw1) | GW0 | Paired routes, intake limit and source diagnosis. Review before implementing stores |
-| GW2 | [Freeze the contracts](#gw2) | GW1 review | Canonical fixtures, digests, configuration and reporting schemas agreed across repositories |
+| GW2 | [Freeze the contracts](#gw2) | GW1 review | [Frozen fixtures and interface IDs](gw2/README.md) for all consumer suites |
 | GW3 | [Qualify readers](#gw3) | GW2 | Rust, packaged wepppyo3 and WEPPpy consume or reject the same fixtures |
 | GW4 | [Verify the groundwater calculation](#gw4) | GW2, parallel with GW3 | Independent analytical, capacity, timing and restart checks |
 | GW5 | [Produce recharge passes](#gw5) | GW3 | Verified hill debits and preserved water and class arrivals |
@@ -126,7 +127,18 @@ separate sensitivity to the interaction of pickup and settling.
 
 ## GW2
 
-### Freeze the contracts before implementing producers
+### Frozen contracts for implementation
+
+[GW2 results and reproduction](gw2/README.md) · [Shared manifest](gw2/manifest.json) · [Decoded expectations](gw2/expected.json)
+
+All 48 reference files reproduced byte for byte. The independent check
+accepted four recharge histories, including one entirely dry network.
+The historical parser accepted eight legacy files and rejected the
+obsolete 2.3 prototype and every 3.0 file. The year-end example preserves
+10.484 m³ of pending spill across the padding slot. No deployed role
+advertises recharge support. Use these same files in each GW3 suite.
+
+### Scope
 
 Use [HBP 3.0](../../requirements/hbp-recharge.md) exclusively for the new
 boundary. Resolve outstanding wire digest values, concrete run-file and

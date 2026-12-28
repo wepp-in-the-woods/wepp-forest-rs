@@ -1,0 +1,147 @@
+{
+  "hill": {
+    "values": [
+      "wepp-forest-recharge-cache-v1",
+      [
+        3,
+        0,
+        "wepp-forest-rs/interval-recharge-v1",
+        0
+      ],
+      "2603c3f6d2e39ca5ecdf4c26964def05b129ac57df706c16db07860d099c5f46",
+      "f8f756cc25a5f7ee9184e0225402b330f3b729642a05c303038a3d2c0536e9e0",
+      "wepp-forest-hillslope-runfile-v2",
+      "wepp-forest-hill-recharge-v1",
+      "1111111111111111111111111111111111111111111111111111111111111111",
+      [
+        "wepp-gregorian-v1",
+        "2023-01-01",
+        "2024-12-31"
+      ],
+      [
+        [
+          1,
+          [
+            [
+              "run",
+              "17d9456cd698190928e97d3079e1e2e67b67b0772d164aec542fe43a5b947c76"
+            ]
+          ]
+        ],
+        [
+          2,
+          [
+            [
+              "run",
+              "0202020202020202020202020202020202020202020202020202020202020202"
+            ]
+          ]
+        ],
+        [
+          3,
+          [
+            [
+              "run",
+              "0303030303030303030303030303030303030303030303030303030303030303"
+            ]
+          ]
+        ]
+      ]
+    ],
+    "sha256": "a38c80cc83acc1e18926a256bbab1b9664466eca4fc46675de6c57188bf94016"
+  },
+  "receipt": {
+    "values": [
+      "wepp-forest-recharge-receipt-v1",
+      "a38c80cc83acc1e18926a256bbab1b9664466eca4fc46675de6c57188bf94016",
+      [
+        [
+          1,
+          "35c49cebdd39f05695b4162633e774fef147c3fc80708525a829bbee03a4bb89"
+        ],
+        [
+          2,
+          "12591ac0f33783ae34778b294e45c7116f8003d96bb187d6c6b589a6edbfaa26"
+        ],
+        [
+          3,
+          "4c6dabe0a1829e8c5860bb27355df48283020652258a355cfa3c7880b5d04ae2"
+        ]
+      ],
+      [
+        [
+          1,
+          "4444444444444444444444444444444444444444444444444444444444444444"
+        ],
+        [
+          2,
+          "5555555555555555555555555555555555555555555555555555555555555555"
+        ],
+        [
+          3,
+          "6666666666666666666666666666666666666666666666666666666666666666"
+        ]
+      ]
+    ],
+    "sha256": "485c2b4fde8f164ff255fc37d1b36d821ab944bc019529167e707a4d614b9ea2"
+  },
+  "watershed": {
+    "values": [
+      "wepp-forest-recharge-cache-v1",
+      "485c2b4fde8f164ff255fc37d1b36d821ab944bc019529167e707a4d614b9ea2",
+      "wepp-forest-watershed-runfile-v2",
+      "wepp-forest-channel-groundwater-v1",
+      "wepp-forest-reach-groundwater-v1",
+      "wepp-forest-gauge-groundwater-v1",
+      "wepp-forest-gauge-interval-v1",
+      "7777777777777777777777777777777777777777777777777777777777777777",
+      [
+        [
+          "chaninp",
+          "c34ad1ebdacd5b8dcf7a4b5ae0f25de9308ee973f9cfa2cda9128dbb6be14a17"
+        ],
+        [
+          "channel",
+          "e67acd81516f84f8298c3ff214a5eefd0b4b10d0a94a5848769978314029b978"
+        ],
+        [
+          "channel.hydraulics",
+          "622a035a665e4e21890debead3a668d4648f5133fe1a0fe0bffdb983d1b33c66"
+        ],
+        [
+          "run",
+          "60bce3a134e3d9e822daaa57263c137a99fdcfdbfcfd446ab9de0e3cc39f00d0"
+        ],
+        [
+          "slope",
+          "9567dfb9f1afcd7154b62a62c48e401da7cfef3d497089622a8ec54f4b7e34ab"
+        ],
+        [
+          "soil",
+          "d9bf81bde8315d066041953caaa5fe2550acc99c0924d7de5f6bf21d660d2153"
+        ],
+        [
+          "structure",
+          "e7aa1e23102136754600654706c87ee49d758dfaffe7d0224216a69a760aca92"
+        ]
+      ]
+    ],
+    "sha256": "63c63698b7e622285a54b17e860914cbf74651a820c6b8f82b38d962cfde79ec"
+  },
+  "restart": {
+    "values": [
+      "wepp-forest-recharge-restart-v1",
+      "63c63698b7e622285a54b17e860914cbf74651a820c6b8f82b38d962cfde79ec",
+      "2024-01-01",
+      [
+        "405e000000000000"
+      ],
+      [
+        "4024f7ad01744e30"
+      ],
+      "400b39dbfed627dc",
+      "8888888888888888888888888888888888888888888888888888888888888888"
+    ],
+    "sha256": "6bf119d2970b6b700c27d8188c1cf385874b6e2fb9d0116d35958e22cc669e77"
+  }
+}

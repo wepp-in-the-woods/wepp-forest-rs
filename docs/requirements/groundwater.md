@@ -187,13 +187,18 @@ to the existing withdrawal would count the same interface twice.
 
 ## 3. Inputs and ownership
 
+The [GW2 control contract](../work-packages/20261228_groundwater/gw2/README.md#configuration-ownership)
+fixes the v2 schemas, channel identity and validation boundaries for testing.
+The [reporting tables](../work-packages/20261228_groundwater/gw2/README.md#reporting)
+and restart keys travel with the same contract.
+
 | Owner | Required information and responsibility |
 |---|---|
 | Hillslope solver | Compute actual bottom drainage once using the soil and restrictive layer. Preserve D6 lateral, tile, surface, snow, ET and sediment calculations. |
 | Watershed structure | Map each hill once to its local reach. Preserve tributary connections and the single terminal reach. |
 | Channel soil solver | Compute infiltration and hourly drainage potential. Debit only the volume accepted by the shallow store. Return soil overflow through the existing MC4 exchange. |
 | Channel definition | Own shallow capacity, turnover time, local return fraction and initial fill for each reach. Resolve current slope-file geometry once at load time. |
-| Watershed run file | Select one versioned channel definition through `inputs.channel`. Own regional aquifer initialization and recession under a proposed `inputs.aquifer` table. |
+| Watershed run file | Select one versioned channel definition through `inputs.channel`. Own regional aquifer initialization and recession under the v2 `inputs.aquifer` table. |
 | Watershed executable | Own all groundwater states, accepted transfers, outlet gain, restart and reporting. |
 
 ### Pass boundary
@@ -290,8 +295,10 @@ reporting how much local return came from spill.
 ### Common aquifer
 
 Require finite `initial_storage_mm` ≥ 0 and `recession_per_mm_day` > 0
-in mm⁻¹ d⁻¹. Normalize by a single documented basin area `A` in m² using
-the watershed's nonoverlapping contributing footprint. Keep storage and
+in mm⁻¹ d⁻¹. For this contract use `A` in m² equal to the sum of unique mapped
+hill areas from the passes. Treat channel footprints as lying within this
+catchment for depth normalization. Do not add channel soil areas again.
+Keep storage and
 transfers in m³ internally. No additional aquifer transit time applies.
 The legacy `igwstrd`, `bfcoeff`, `dscoeff` and `bftharea` have no automatic
 conversion. In particular, a daily withdrawal fraction and a continuous
