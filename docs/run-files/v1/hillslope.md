@@ -43,8 +43,9 @@ files retain their original meanings.
 
 ## Distributed hourly model
 
-To try the development model, put these settings before `[inputs]` in
-each hillslope run file that should use it.
+Set both keys before `[inputs]` to use distributed surface routing and
+D6 soil drainage together. Omitting `distributed_hydrology` or setting
+it to `false` keeps standard hydrology. There is no separate drainage key.
 
 ```toml
 water_balance = "hourly"
@@ -57,10 +58,21 @@ continue downhill. Erosion and constituent transport follow the same
 water transfers. Untimed rain starts at midnight. The model rejects
 daily balance, irrigation and contour retry with this option.
 
-Use the usual `run`, `hillslopes` and `write-pass` commands. Look for
-`distributed=upwind target_m=2` on stderr. Regenerate the hillslope
-passes before routing the watershed. Pass formats stay the same.
-Omit the key or set it to `false` for the existing calculation.
+Each original OFE has one layered soil column. At each hour the columns
+receive actual infiltration and advance together in eight steps of 7.5
+minutes. Vertical drainage and downslope flow draw from the same liquid
+above ice-adjusted field capacity. The downslope rate uses the OFE slope
+and the layer's horizontal conductivity. Lateral water enters the next
+OFE by volume at overlapping depths. Water below a shallower receiver
+enters its bottom cell. Excess water can return to the surface at hour
+close. With no soil frost front, heat from above can still thaw surface ice.
+
+D6 uses the [prepared soil depth](soil.md#computational-depth) up to
+1,800 mm. It retains partial bottom cells. Check layer-specific chemistry
+inputs when migrating. Use the usual `run`, `hillslopes` and `write-pass`
+commands. Look for `distributed=upwind` and `drainage=d6` on stderr.
+Regenerate the hillslope passes from the start of the history before
+routing the watershed. Pass formats stay the same.
 
 With distributed hydrology, all OFEs use the same erosion interval
 during each hour. The [Wave-1 solver](../../work-packages/20261222_s7_wave1/package.md)

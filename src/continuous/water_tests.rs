@@ -99,3 +99,36 @@ fn frozen_saturation_return_and_drainage_debit_the_logged_donors() {
     }
     assert_eq!(withdrawals, [tile, lat]);
 }
+
+#[test]
+fn d6_preserves_measured_bottom_and_reports_the_available_topsoil() {
+    for mm in [80, 180, 200, 201, 580, 1600, 1601, 1800, 2000] {
+        let profile = parse_soil(
+            &format!("7778\nprobe\n1 1\n'Soil' 'SIL' 1 .16 .75 5282180 .015 3.5\n{mm} 1.38 32.4 1 .239 .081 14.2 14 .25 12.5 0\n1 10000 .01\n"),
+            Default::default()).unwrap();
+        let mut c = Column::new(&profile, 0, true).unwrap();
+        let bottom = mm.min(1800) as usize;
+        assert_eq!(c.layers.len(), bottom.div_ceil(200) + 1);
+        for l in &mut c.layers {
+            assert!(l.ks.is_finite() && l.ks > 0.);
+            l.st = (0.2 - f64::from(l.wp)) * f64::from(l.dz);
+        }
+        let layers: Vec<_> = c.layers.iter().map(|l| l.report()).collect();
+        let report = crate::continuous::parquet::Profile::new(&layers, None);
+        assert!((report.depth - bottom as f64).abs() < 0.0005);
+        assert!((report.tsw - bottom.min(100) as f64 * 0.2).abs() < 0.00001);
+    }
+}
+
+#[test]
+fn d6_uses_older_measured_soil_footer_for_lateral_conductivity() {
+    let profile = parse_soil(
+        "7777\nprobe\n1 1\n'Soil' 'SIL' 1 .1 .75 400000 .00014 2\n400 1.2 10 .30 .10 65 10 5 15 25\n1 10 .46\n",
+        Default::default()).unwrap();
+    let mut c = Column::new(&profile, 0, true).unwrap();
+    let batch = c.drainage_batch(0., 100., 0.5, 20.);
+    let l = &c.layers[0];
+    let expected =
+        10. * f64::from(l.frost_k) * 3600. * f64::from(l.dz) * 0.5_f64.atan().sin() / 20.;
+    assert!(expected > 0. && (batch.rates[0].horizontal - expected).abs() < expected * 1e-6);
+}

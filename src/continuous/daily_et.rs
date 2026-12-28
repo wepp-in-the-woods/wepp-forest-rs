@@ -132,6 +132,13 @@ impl DailyEt {
             } else {
                 layer.st
             };
+            // At subnormal storage the overlap product can round up before
+            // division. D6 retains those traces, so bound the actual debit.
+            let available = if DISTRIBUTED {
+                available.min(layer.st)
+            } else {
+                available
+            };
             let draw = available.max(0.).min(remaining);
             layer.st -= draw;
             if !DISTRIBUTED && layer.st < super::TRACE_STOCK_M as Depth {

@@ -83,6 +83,8 @@ fn distributed_hydrology_is_an_hourly_rainfed_run_file_choice() {
     let trial = format!("distributed_hydrology = true\n{HILL}");
     assert!(read(&trial).unwrap().distributed_hydrology);
     for invalid in [
+        format!("drainage = 'd6'\n{HILL}"),
+        format!("drainage = 'legacy'\n{trial}"),
         format!("distributed_hydrology = 1\n{HILL}"),
         format!("distributed_hydrology = true\n{trial}"),
         format!("distributed_hydrology = 'true'\n{HILL}"),

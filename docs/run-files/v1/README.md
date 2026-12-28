@@ -379,9 +379,13 @@ ignores the old environment variable. The new selection uses a 2 m target
 spacing. To reproduce the historical 32-strip trial use its pinned build.
 Existing files without the key retain the standard model.
 
-On the development branch the same key now couples distributed water
-to Wave-1 erosion. Regenerate participating hillslope passes together
-before routing. The filenames, schemas and commands remain unchanged.
+Every file with `distributed_hydrology = true` now runs D6 soil drainage
+with distributed water and Wave-1 erosion. There is no drainage selector.
+For pre-D6 distributed results use the earlier executable (branch revision
+`dc39d2d6`). Check the [soil layer count](soil.md#computational-depth)
+and regenerate participating hillslope passes together from the beginning
+of the history before routing. The filenames, schemas and commands remain
+unchanged. See the [D6 integration checks](../../work-packages/20261227_subsurface_hydrology/integration/README.md).
 See the [S7 comparison](../../work-packages/20261222_s7_wave1/package.md)
 for the change in daily detachment and deposition accounting.
 

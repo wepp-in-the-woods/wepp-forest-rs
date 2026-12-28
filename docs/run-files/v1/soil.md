@@ -65,6 +65,21 @@ including any treatment suffix, and its texture class.
    the same V7778 parser used for existing decks. Forest requires the same
    resolved bottom condition on all OFEs. Conflicts stop the run.
 
+## Computational depth
+
+The [distributed model](hillslope.md#distributed-hourly-model) uses the
+last prepared bottom up to 1,800 mm. Divide this depth into 200 mm cells,
+retain the final remainder and split the first cell into two equal parts.
+A 580 mm profile therefore has cells 100, 100, 200 and 180 mm thick.
+A 160 mm profile has two 80 mm cells. The 200 mm treatment boundary
+does not require rounding the bottom. D6 cannot recover a surveyed depth
+that an upstream producer already rounded or extended. Standard hydrology
+retains the historical depth extension and whole-cell rule.
+
+For water quality, provide one `buried_residue_fractions` entry per
+computational cell in each OFE. Distributed chemistry credits incoming
+lateral solutes at daily close using the same depth overlaps as water.
+
 ## Migration and export
 
 Existing .sol inputs continue through their original parser. A .yaml

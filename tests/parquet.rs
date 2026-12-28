@@ -1079,10 +1079,7 @@ fn invalid_chemistry_and_late_failure_do_not_publish() {
     assert!(dir.join("output/interchange/H.wq.daily.parquet").is_file());
 }
 
-#[test]
-fn profile_loss_uses_one_bottom_per_ofe_and_modeled_area() {
-    let tmp = tempfile::tempdir().unwrap();
-    let dir = tmp.path();
+fn multi_quality_deck(dir: &Path) {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("diagnostics/hillslopes/wq/multi");
     for entry in fs::read_dir(fixture).unwrap() {
         let file = entry.unwrap();
@@ -1113,6 +1110,49 @@ config = "p11.wq"
 "#,
     )
     .unwrap();
+}
+
+#[test]
+fn d6_transfers_lateral_solutes_by_mass_across_different_areas() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    multi_quality_deck(dir);
+    let file = dir.join("hill.toml");
+    let deck = fs::read_to_string(&file).unwrap();
+    fs::write(&file, format!("distributed_hydrology=true\n{deck}")).unwrap();
+    run(dir, &["hillslopes", "output", "hill.toml"]);
+    let ledger = fs::read_to_string(dir.join("p11.wq.csv")).unwrap();
+    let mut lines = ledger.lines();
+    let header: Vec<_> = lines.next().unwrap().split(',').collect();
+    let mut upstream = [0.; 3];
+    let mut received = 0.;
+    let mut rows = 0;
+    for line in lines {
+        let row: Vec<_> = line.split(',').collect();
+        let value = |name| {
+            row[header.iter().position(|&h| h == name).unwrap()]
+                .parse::<f64>()
+                .unwrap()
+        };
+        let i = value("species") as usize - 1;
+        let area = value("area_ha");
+        let incoming = value("lateral_in") * area;
+        let expected = if value("ofe") == 1. { 0. } else { upstream[i] };
+        assert!((incoming - expected).abs() <= 4. * f64::EPSILON * expected);
+        assert!(value("scaled_residual").abs() < 1e-12);
+        upstream[i] = value("lateral_out") * area;
+        received += incoming;
+        rows += 1;
+    }
+    assert_eq!(rows, 366 * 3 * 3);
+    assert!(received > 0.);
+}
+
+#[test]
+fn profile_loss_uses_one_bottom_per_ofe_and_modeled_area() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    multi_quality_deck(dir);
     let manifest = dir.join("p11.wq");
     let text = fs::read_to_string(&manifest).unwrap();
     fs::write(

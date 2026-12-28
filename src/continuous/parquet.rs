@@ -622,7 +622,22 @@ impl Profile {
         let total = liquid + frozen;
         // WATBAL's TSW and saturation refer to the upper 10 cm.
         const SURFACE_M: f32 = 0.1;
-        let tsw = mm(top.st + top.wp * SURFACE_M);
+        let (tsw, pores) = if top.dz < SURFACE_M {
+            // A surveyed profile shallower than 200 mm has two shorter
+            // surface cells. Only count the material present in the top 100 mm.
+            let mut left = SURFACE_M;
+            let mut water = 0.;
+            let mut capacity = 0.;
+            for layer in layers.iter().take(2) {
+                let dz = left.min(layer.dz);
+                water += mm(layer.st * (dz / layer.dz) + layer.wp * dz);
+                capacity += mm(layer.por * dz);
+                left -= dz;
+            }
+            (water, capacity)
+        } else {
+            (mm(top.st + top.wp * SURFACE_M), mm(top.por * SURFACE_M))
+        };
         let fraction = |stock: f64, capacity: f64| {
             if capacity > 0. {
                 (stock / capacity).clamp(0., 1.)
@@ -639,7 +654,7 @@ impl Profile {
             porosity,
             fc,
             wp,
-            saturation: fraction(tsw, mm(top.por * SURFACE_M)),
+            saturation: fraction(tsw, pores),
             tsw,
             tsmf: fraction(total, porosity),
         }

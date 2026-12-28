@@ -1,5 +1,5 @@
 //! Continuous Forest hillslope.
-// The trial and the unselected runner use the same water equations.
+// Standard drainage uses Forest REAL. Distributed drainage uses D6.
 // Specialize at the existing selection boundary, never inside a layer loop.
 type Depth = f32;
 use portable as math;
@@ -52,6 +52,7 @@ mod audit;
 pub mod channel_water;
 pub mod climate_input;
 mod contour;
+mod d6;
 mod daily_et;
 mod driver;
 mod erosion;

@@ -1,5 +1,6 @@
 //! Continuous hillslope water and consumer clocks.
 use super::*;
+use std::cell::RefCell;
 
 /// Depths in m over one OFE, except the hourly lateral link in m³.
 /// Hours 1–23 post inside the distributed solve. The common final hour
@@ -131,7 +132,7 @@ pub(in crate::continuous) fn simulate(
     let target_m = distributed.then_some(wave::DISTRIBUTED_SPACING_M);
     if let Some(dx) = target_m {
         eprintln!(
-            "distributed=upwind target_m={dx} untimed_origin_s=0 deck={}",
+            "distributed=upwind target_m={dx} untimed_origin_s=0 drainage=d6 deck={}",
             path.display()
         );
     }
@@ -1040,17 +1041,34 @@ pub(in crate::continuous) fn simulate(
                 weather,
             })
         };
-        let route = move |state: &mut PlaneState,
-                          prepared: PreparedDay,
-                          timed: Option<&precipitation::TimedRain>,
-                          irs_active: bool,
-                          d: &openwepp_climate_runtime_adapter::SharedNoBreakpointForcing,
-                          year: usize,
-                          julian: i32,
-                          nutrient_limit: Option<f32>,
-                          transfer: &mut Transfer,
-                          inverse_origin: &mut f64|
-              -> Result<Daily, Box<dyn Error>> {
+        let route = async move |state: &mut PlaneState,
+                                prepared: PreparedDay,
+                                timed: Option<&precipitation::TimedRain>,
+                                irs_active: bool,
+                                d: &openwepp_climate_runtime_adapter::SharedNoBreakpointForcing,
+                                year: usize,
+                                julian: i32,
+                                nutrient_limit: Option<f32>,
+                                handoff: &RefCell<(&mut Transfer, &mut f64)>,
+                                line: Option<&d6::Line>|
+                    -> Result<Daily, Box<dyn Error>> {
+            // Standard disaggregation uses the previous OFE's finished day.
+            // D6 prepares local forcing before surface arrivals are available.
+            let mut local = (
+                Transfer {
+                    routed: true,
+                    ..Transfer::default()
+                },
+                0.,
+            );
+            let mut prior = (!distributed).then(|| handoff.borrow_mut());
+            let (transfer, inverse_origin) = match prior.as_mut() {
+                Some(link) => {
+                    let origin = *link.1;
+                    (&mut *link.0, origin)
+                }
+                None => (&mut local.0, local.1),
+            };
             let PlaneState {
                 column,
                 plant,
@@ -1257,103 +1275,143 @@ pub(in crate::continuous) fn simulate(
             let mut timed_day = None;
             let mut drainage = Drainage::default();
             let mut deep = 0.;
-            let lateral_in = transfer.hourly_volume.map(|v| v as Depth);
             let mut entered = 0.;
-            let mut last_supply = 0.;
-            // Commit hours 1..23 inside the wave. The final hour retains
-            // Forest's evaporation before drainage in the common code below.
-            let mut post = |h: usize, supply: f64| -> Result<f64, String> {
-                entered += supply as Depth;
-                if h == 23 {
-                    last_supply = supply as Depth;
-                    return Ok(0.);
-                }
-
-                deep += column.percolate(supply as Depth + lateral_in[h] / area as Depth)?;
-                let flux = column.drain_hourly(entered, gradient, length, phase.pipe.as_ref());
-                drainage.post(h, flux, area as Depth, true);
-                Ok(column
-                    .layers
-                    .iter()
-                    .take(2)
-                    .map(|l| (f64::from(l.ul) - f64::from(l.ice) - f64::from(l.st)).max(0.))
-                    .sum())
-            };
-            // Only commit the accepted contour or field solve. An overtopped
-            // contour retries with different hydraulics from the same state.
-            let mut solve = |flow_length, flow_alpha| {
-                if transfer.routed {
-                    let forcing = if melt_event {
-                        hourly::Forcing::MeltRates(&melt_rates)
-                    } else {
-                        hourly::Forcing::Rain(timed.map_or(0., |rain| rain.start_s), &shape)
-                    };
-                    let (day, rows, storm, q) = hourly::Timed::coupled(
-                        state.event.surface.clone(),
-                        event::ponding::Plane {
-                            ks: f64::from(ks),
-                            percolation: if distributed { 0. } else { f64::from(min_perc) },
-                            suction: f64::from(suction.max(0.)),
-                            depression: f64::from(depression),
-                            length: flow_length,
-                            alpha: flow_alpha,
-                        },
-                        capacity.into(),
-                        forcing,
-                        net.into(),
-                        f64::from(area),
-                        state.event.transit,
-                        &transfer.arrivals,
-                        if distributed {
-                            hourly::Recording::Sparse
-                        } else {
-                            hourly::Recording::Full
-                        },
-                        distributed.then_some(
-                            &mut post as &mut dyn FnMut(usize, f64) -> Result<f64, String>,
-                        ),
-                    )?;
-                    timed_day = Some(day);
-                    Ok((rows, storm, q))
-                } else if maximum_intensity > transfer.conductivity / effective {
-                    event::solve_plane(
-                        &shape,
-                        duration,
-                        transfer.conductivity / effective,
-                        transfer.suction / effective,
-                        transfer.storage / effective,
-                        transfer.percolation / effective,
-                        interception,
-                        transfer.depression / effective,
-                        flow_length,
-                        flow_alpha,
-                    )
-                } else {
-                    Ok((vec![event::Row::default()], 0., 0.))
-                }
-            };
-            let routed_row = if let Some(row) = contour {
-                row.route(&surface, *inverse_origin, melt_event, &mut solve)?
-            } else {
-                None
-            };
-            let (rows, mut storm, mut q) = if furrow_day && !transfer.routed {
-                (vec![event::Row::default()], tailwater, tailwater)
-            } else if let Some(row) = routed_row {
-                *routing_spacing = row.next_spacing;
-                surface = row.surface;
-                alpha = event::alpha(&surface);
-                equivalent_alpha = alpha;
-                row.runoff
-            } else {
-                contour = None;
+            let (rows, mut storm, mut q) = if let Some(line) = line {
                 *routing_spacing = spacing;
-                if transfer.routed {
-                    solve(length, alpha)?
+                let forcing = if melt_event {
+                    hourly::Forcing::MeltRates(&melt_rates)
                 } else {
-                    solve(effective, equivalent_alpha)?
+                    hourly::Forcing::Rain(timed.map_or(0., |rain| rain.start_s), &shape)
+                };
+                let post = async |h: usize, supply: f64| -> Result<Option<f64>, String> {
+                    entered += supply as Depth;
+                    line.submit(
+                        index,
+                        column.drainage_batch(supply, f64::from(area), gradient, length),
+                    )
+                    .await;
+                    let mut batches = line.batches.borrow_mut();
+                    let b = &mut batches[index];
+                    column.settle_batch(b);
+                    deep += b.deep as Depth;
+                    // The last hour keeps evaporation before redistribution.
+                    if h == 23 {
+                        return Ok(Some(0.));
+                    }
+                    let flux = column.close_distributed(entered, b, phase.pipe.as_ref());
+                    line.send_return(index, h, f64::from(flux.1 * area as Depth));
+                    drainage.post(h, flux, area as Depth, true);
+                    Ok(Some(
+                        column
+                            .layers
+                            .iter()
+                            .take(2)
+                            .map(|l| (f64::from(l.ul) - f64::from(l.ice) - f64::from(l.st)).max(0.))
+                            .sum(),
+                    ))
+                };
+                let (day, rows, storm, q) = hourly::Timed::advance(
+                    state.event.surface.clone(),
+                    event::ponding::Plane {
+                        ks: f64::from(ks),
+                        percolation: 0.,
+                        suction: f64::from(suction.max(0.)),
+                        depression: f64::from(depression),
+                        length,
+                        alpha,
+                    },
+                    capacity.into(),
+                    forcing,
+                    net.into(),
+                    f64::from(area),
+                    state.event.transit,
+                    &[],
+                    hourly::Recording::Sparse,
+                    Some(line.link(index)),
+                    true,
+                    multiple_ofes && !with_quality,
+                    post,
+                )
+                .await?;
+                timed_day = Some(day);
+                (rows, storm, q)
+            } else {
+                // Only commit the accepted contour or field solve. An overtopped
+                // contour retries with different hydraulics from the same state.
+                let mut solve = |flow_length, flow_alpha| {
+                    if transfer.routed {
+                        let forcing = if melt_event {
+                            hourly::Forcing::MeltRates(&melt_rates)
+                        } else {
+                            hourly::Forcing::Rain(timed.map_or(0., |rain| rain.start_s), &shape)
+                        };
+                        let (day, rows, storm, q) = hourly::Timed::coupled(
+                            state.event.surface.clone(),
+                            event::ponding::Plane {
+                                ks: f64::from(ks),
+                                percolation: f64::from(min_perc),
+                                suction: f64::from(suction.max(0.)),
+                                depression: f64::from(depression),
+                                length: flow_length,
+                                alpha: flow_alpha,
+                            },
+                            capacity.into(),
+                            forcing,
+                            net.into(),
+                            f64::from(area),
+                            state.event.transit,
+                            &transfer.arrivals,
+                            hourly::Recording::Full,
+                            None,
+                        )?;
+                        timed_day = Some(day);
+                        Ok((rows, storm, q))
+                    } else if maximum_intensity > transfer.conductivity / effective {
+                        event::solve_plane(
+                            &shape,
+                            duration,
+                            transfer.conductivity / effective,
+                            transfer.suction / effective,
+                            transfer.storage / effective,
+                            transfer.percolation / effective,
+                            interception,
+                            transfer.depression / effective,
+                            flow_length,
+                            flow_alpha,
+                        )
+                    } else {
+                        Ok((vec![event::Row::default()], 0., 0.))
+                    }
+                };
+                let routed_row = if let Some(row) = contour {
+                    row.route(&surface, inverse_origin, melt_event, &mut solve)?
+                } else {
+                    None
+                };
+                if furrow_day && !transfer.routed {
+                    (vec![event::Row::default()], tailwater, tailwater)
+                } else if let Some(row) = routed_row {
+                    *routing_spacing = row.next_spacing;
+                    surface = row.surface;
+                    alpha = event::alpha(&surface);
+                    equivalent_alpha = alpha;
+                    row.runoff
+                } else {
+                    contour = None;
+                    *routing_spacing = spacing;
+                    if transfer.routed {
+                        solve(length, alpha)?
+                    } else {
+                        solve(effective, equivalent_alpha)?
+                    }
                 }
             };
+            drop(prior);
+            let mut handle = handoff.borrow_mut();
+            let (transfer, inverse_origin) = &mut *handle;
+            let transfer = &mut **transfer;
+            let inverse_origin = &mut **inverse_origin;
+            let lateral_in = transfer.hourly_volume.map(|v| v as Depth);
             let mut history = None;
             let surface_runon = if let Some(day) = &mut timed_day {
                 // The already-solved toe discharge bypasses the rain wave.
@@ -1553,11 +1611,9 @@ pub(in crate::continuous) fn simulate(
             }
             let substeps = if hourly_balance { 24 } else { 1 };
             for hour in (if distributed { 23 } else { 0 })..substeps {
-                if hourly_balance {
+                if !distributed && hourly_balance {
                     // Negative FIN debits existing stores, never rainfall.
-                    let hour_input = if distributed {
-                        last_supply + lateral_in[hour] / area as Depth
-                    } else if funded > 0. {
+                    let hour_input = if funded > 0. {
                         let available = f64::from(transfer.hourly_volume[hour])
                             - return_fraction * f64::from(transfer.hourly_return_volume[hour]);
                         ((f64::from(fin) + funded) / 24. + available / f64::from(area)) as Depth
@@ -1575,7 +1631,7 @@ pub(in crate::continuous) fn simulate(
                             hour + 1
                         )
                     })?;
-                } else {
+                } else if !distributed {
                     deep = column.percolate_daily(daily_fin);
                 }
                 if hour + 1 == substeps {
@@ -1606,7 +1662,15 @@ pub(in crate::continuous) fn simulate(
                         er = residue_evap;
                     }
                 }
-                let flux = if hourly_balance {
+                let flux = if let Some(line) = line {
+                    let flux = column.close_distributed(
+                        daily_fin,
+                        &line.batches.borrow()[index],
+                        phase.pipe.as_ref(),
+                    );
+                    line.send_return(index, hour, f64::from(flux.1 * area as Depth));
+                    flux
+                } else if hourly_balance {
                     column.drain_hourly(daily_fin, gradient, length, phase.pipe.as_ref())
                 } else {
                     column.drain_daily(daily_fin, gradient, length, phase.pipe.as_ref())
@@ -1905,6 +1969,9 @@ pub(in crate::continuous) fn simulate(
                     lai: plant.lai as f64,
                     standing: cover_state.standing as f64 * 10000.,
                     events: residue_events,
+                    // Chemistry uses the same overlap as the D6 water transfer.
+                    // Geometry stays fixed through all 24 exchanges.
+                    lateral_map: line.map(|line| Box::new(line.batches.borrow()[index].map)),
                     flows: std::mem::take(log),
                 }
             });
@@ -2057,6 +2124,7 @@ pub(in crate::continuous) fn simulate(
     let mut year = 0;
     let mut julian = 0;
     let mut trace_written = false;
+    let line = distributed.then(|| d6::Line::new(planes.len()));
     let mut inverse_origin = 0.;
     let mut groundwater = 0.;
     let mut previous_base = 0.;
@@ -2232,31 +2300,58 @@ pub(in crate::continuous) fn simulate(
             ..Default::default()
         };
         let mut days: Vec<Daily> = Vec::with_capacity(planes.len());
-        for (plane, input) in planes.iter_mut().zip(prepared.drain(..)) {
-            let route = &plane.route;
-            let day = route(
-                &mut plane.state,
-                input,
-                timed.as_ref(),
-                irs_active,
-                d,
-                year,
-                julian,
-                quality.as_ref().map(|sim| sim.stress(days.len())),
-                &mut transfer,
-                &mut inverse_origin,
-            )?;
-            if let Some(ponds) = day.terminating_ponds
-                && let Some(source) = days.last_mut()
-                && let Some(forcing) = source.group_forcing
-                && ponds != event::multiple_ponds(&source.rows)
-            {
-                let mut candidate = inverse_origin;
-                let (peak, _) = forcing.solve_irs(&source.rows, ponds, &mut candidate);
-                source.duration = ((forcing.storm + forcing.surplus) / peak).clamp(1., 86400.);
-                transfer.group_origin = Some(candidate);
+        if let Some(line) = line.as_ref() {
+            let handoff = RefCell::new((&mut transfer, &mut inverse_origin));
+            let mut tasks: Vec<_> = planes
+                .iter_mut()
+                .zip(prepared.drain(..))
+                .enumerate()
+                .map(|(i, (plane, input))| {
+                    Box::pin((plane.route)(
+                        &mut plane.state,
+                        input,
+                        timed.as_ref(),
+                        irs_active,
+                        d,
+                        year,
+                        julian,
+                        quality.as_ref().map(|sim| sim.stress(i)),
+                        &handoff,
+                        Some(line),
+                    ))
+                })
+                .collect();
+            line.advance_day(&mut tasks)?;
+            for task in tasks {
+                days.push(hourly::complete(task)?);
             }
-            days.push(day);
+        } else {
+            for (plane, input) in planes.iter_mut().zip(prepared.drain(..)) {
+                let route = &plane.route;
+                let day = hourly::complete(route(
+                    &mut plane.state,
+                    input,
+                    timed.as_ref(),
+                    irs_active,
+                    d,
+                    year,
+                    julian,
+                    quality.as_ref().map(|sim| sim.stress(days.len())),
+                    &RefCell::new((&mut transfer, &mut inverse_origin)),
+                    None,
+                ))?;
+                if let Some(ponds) = day.terminating_ponds
+                    && let Some(source) = days.last_mut()
+                    && let Some(forcing) = source.group_forcing
+                    && ponds != event::multiple_ponds(&source.rows)
+                {
+                    let mut candidate = inverse_origin;
+                    let (peak, _) = forcing.solve_irs(&source.rows, ponds, &mut candidate);
+                    source.duration = ((forcing.storm + forcing.surplus) / peak).clamp(1., 86400.);
+                    transfer.group_origin = Some(candidate);
+                }
+                days.push(day);
+            }
         }
         if let Some(opening) = opening {
             let rain = if timed.is_some() {

@@ -1929,6 +1929,14 @@ impl Frost {
         );
         let flux = if temp.abs() < 0.01 { 0. } else { temp / r };
         let branch = Self::select_frost_branch(flux, q, flux + q, depth);
+        // Ponded water can freeze before a soil front forms. D6 thaws
+        // that isolated ice from above. There is no lower front to heat.
+        let surface_only = super::DISTRIBUTED
+            && branch == 0.
+            && depth.frdp == 0.
+            && self.fine[0].slsic_m >= ACTIVE_SURFACE_ICE_M
+            && flux > WB11_ZERO_THRESHOLD;
+        let branch = if surface_only { 3. } else { branch };
         if branch == 1. || branch == 2. {
             Self::freeze_fine_front_with_resistance_feedback(
                 &mut self.fine,
@@ -1959,7 +1967,7 @@ impl Frost {
                 self.controls.ksoilf as Depth,
                 &mut self.ponded,
             );
-        if branch >= 2. && !thawed_through {
+        if !surface_only && branch >= 2. && !thawed_through {
             Self::thaw_fine_bottom_with_resistance_feedback(
                 &mut self.fine,
                 &mut self.exchange,
@@ -5545,4 +5553,62 @@ fn partial_freeze_then_thaw_returns_the_same_water() {
     );
     assert_eq!(fine[0].slsic_m + held, 0.);
     assert!((fine[0].slsw_theta - 0.25).abs() <= Depth::EPSILON);
+}
+
+#[test]
+fn isolated_pond_ice_thaws_from_above_only_in_distributed_mode() {
+    use openwepp_input_contract::parsers::{climate, frost, soil};
+    let profile = soil::parse_soil(
+        include_str!("../../examples/delicate-game/p1.sol"),
+        soil::SoilParserOptions {
+            mode: soil::ParserMode::Compatibility,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let column = Column::new(&profile, 0, true).unwrap();
+    let remaining = |lower| {
+        let mut f = Frost::new(
+            &column,
+            &climate::ClimateMonthlyStats {
+                obmaxt: [8.; 12],
+                obmint: [-2.; 12],
+                radave: [0.; 12],
+                obrain: [0.; 12],
+            },
+            FrostParseOutput::defaults_for_missing_file(frost::ParseMode::Compatibility),
+        );
+        f.curve.annual_mean_c = lower;
+        f.curve.amplitude_c = 0.;
+        f.fine[0].slsic_m = 0.002;
+        f.fine[0].slsw_theta = 0.2;
+        assert_eq!(f.front_depths().frdp, 0.);
+        let stock = |f: &Frost| {
+            f.ponded
+                + f.bottom_water
+                + f.fine
+                    .iter()
+                    .map(|cell| {
+                        cell.slsic_m
+                            + cell.slsw_theta * (cell.fine_layer_thickness_m - cell.slfsd_m)
+                    })
+                    .sum::<Depth>()
+        };
+        let opening = stock(&f);
+        f.hour(41, 10., 10., 2., 0.8, 2., 0.2, 0.01, 0.1, 0., 0., 100.);
+        assert_eq!(f.front_depths().frdp, 0.);
+        assert!(
+            (stock(&f) - opening).abs() <= f.fine.len() as Depth * Depth::EPSILON * opening,
+            "opening={opening} closing={}",
+            stock(&f)
+        );
+        f.fine[0].slsic_m
+    };
+    let ice = remaining(0.);
+    assert_eq!(ice, remaining(10.));
+    if super::DISTRIBUTED {
+        assert!(ice > 0. && ice < 0.002);
+    } else {
+        assert_eq!(ice, 0.002);
+    }
 }

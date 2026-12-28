@@ -1118,6 +1118,8 @@ fn distributed_cligen_hands_off_actual_arrivals() {
     assert!(!log.contains("first_arrival="));
     let (csv, trace) = distributed_run(dir, &runfile, &["--trace", "1", "1"]);
     assert!(trace.contains("distributed=upwind target_m=2 "));
+    assert!(trace.contains("drainage=d6"));
+    assert!(!log.contains("drainage=d6"));
     assert_ne!(row(&csv, "1,1,1,")[15], row(&control, "1,1,1,")[15]);
     let donor = row(&csv, "1,1,1,");
     let receiver = row(&csv, "2,1,1,");

@@ -88,12 +88,14 @@ and five sediment classes. Upgrade the watershed reader before generating
 new passes. Readers limited to 2.1 reject them. Daily balance writes HBP
 2.0. See the [format and timing limits](run-files/v1/watershed.md#source-timing).
 
-Hourly soil balance now limits transfer between layers by the water
-available during that hour in both standard and distributed runs.
-Daily balance and bottom seepage are unchanged. Regenerate hourly passes
-from the start of the simulation and recheck previous calibrations.
-The [Blackwood comparison](work-packages/20261223_blackwood_diagnosis/lateral/availability/adoption.md)
-shows how the change affects soil storage and runoff timing.
+Standard hydrology remains the default. For a rainfed hourly run,
+setting [`distributed_hydrology = true`](run-files/v1/hillslope.md#distributed-hourly-model)
+always selects D6 drainage. Percolation and lateral flow compete for
+water in each soil layer. The next OFE receives lateral water at the
+corresponding depth, down to its own profile bottom. Regenerate older
+distributed passes from the start of the simulation. Changes in storage
+can affect runoff months later. The [D6 study](work-packages/20261227_subsurface_hydrology/d6/lateral-flow.html)
+shows the changes on individual hillslopes.
 
 Adding a [pollutant panel](run-files/v1/README.md#add-a-pollutant-panel)
 selects HBP 2.3. It preserves the interval amounts and adds the fixed
