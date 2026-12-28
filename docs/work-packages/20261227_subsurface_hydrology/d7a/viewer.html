@@ -50,6 +50,7 @@ a{overflow-wrap:anywhere}.num{font-weight:700}.sub{border-top:1px solid var(--ru
 #guide .scroller tr.win td:first-child{background:#e6f5ef}
 #guide .scroller th:first-child{left:0;z-index:2}
 @media(max-width:600px){.guideTable th:first-child{width:25%}.guideTable th,.guideTable td{font-size:12px;padding:7px 4px;overflow-wrap:anywhere}.guideTable thead th{font-size:13px}#guide .scroller td,#guide .scroller th{padding:7px}}
+@media(max-width:600px){#response .scroller th,#response .scroller td{padding:7px 5px}#excluded table{white-space:normal;table-layout:fixed}#excluded th:first-child{width:32%}#excluded th,#excluded td{overflow-wrap:anywhere}}
 #loading{margin:40px auto}footer{padding:20px 0 50px}code{overflow-wrap:anywhere}
 @media(max-width:810px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}main,.wrap{padding:0 13px}.box,.metrics>.box{padding:12px}.metrics{gap:8px}.metrics b{font-size:22px}.toc .wrap{gap:16px}h2{font-size:21px}.row{gap:9px}}
 </style></head>
@@ -61,7 +62,7 @@ a{overflow-wrap:anywhere}.num{font-weight:700}.sub{border-top:1px solid var(--ru
 <a href="../package.md">Work package</a> &nbsp; · &nbsp; <a href="plan.md">Selection protocol</a> &nbsp; · &nbsp; <a href="methods.md">Methods and replay</a>
 </div></header>
 <nav class="toc" aria-label="Report sections"><div class="wrap">
-<a href="#guide">D6 &amp; D6 PRISM</a><a href="#fit">Solver comparison</a><a href="#weather">PRISM</a><a href="#flow">Streamflow</a><a href="#events">Floods</a><a href="#snow">Snowpack</a><a href="#balance">Water budget</a><a href="#layers">Soil layers</a><a href="#review">Checks</a>
+<a href="#guide">D6 &amp; D6 PRISM</a><a href="#fit">Solver comparison</a><a href="#weather">PRISM</a><a href="#response">Storm intensity &amp; fit</a><a href="#flow">Streamflow</a><a href="#events">Floods</a><a href="#snow">Snowpack</a><a href="#balance">Water budget</a><a href="#layers">Soil layers</a><a href="#review">Checks</a>
 </div></nav>
 <main><p id="loading" role="status">Opening the embedded records…</p>
 <div id="content" hidden>
@@ -101,7 +102,7 @@ a{overflow-wrap:anywhere}.num{font-weight:700}.sub{border-top:1px solid var(--ru
 <p>Compare <strong>Q25 with D25</strong> to hold anisotropy at 25 and Kcb at 0.95. Comparing Q25 with D10 would change both weather and drainage. We kept the original weather dates and used the same 16,436 gauge days and 540 monthly means for both runs. D25 carries storage from 1980 into this window.</p>
 <div id="prismPair"></div>
 <div class="row"><button id="openWeather">Compare Q25 and D25 at the gauge</button><a href="#weather">Inspect the weather and storm inputs</a></div>
-<p class="note">Positive bias means simulated flow was high. Monthly scores weight each month equally. PRISM improved monthly NSE but reduced daily NSE. The single PRISM run cannot tell us which parameters would fit that weather best.</p>
+<p class="note">Positive bias means simulated flow was high. Monthly scores weight each month equally. PRISM improved monthly NSE but reduced daily NSE. <a href="#response">See how the January 1997 flood affects that ranking.</a> The single PRISM run cannot tell us which parameters would fit that weather best.</p>
 </div>
 </section>
 <section id="fit"><h2><span>01</span>How does D6 compare with the previous solver?</h2>
@@ -137,6 +138,38 @@ a{overflow-wrap:anywhere}.num{font-weight:700}.sub{border-top:1px solid var(--ru
 <details><summary>How humidity enters Harder–Pomeroy</summary>
 <p>Hourly temperature determines where the hour falls between the day’s minimum and maximum. MELODIST H4 interpolates RH from the cold to the warm endpoint using that fraction. We compute endpoint RH from PRISM vapor pressure deficits and saturation pressure at the corresponding air temperatures. On days with reversed deficits or impossible humidity bounds, both RH estimates use the mean dew point and stop at saturation. This affects 0.49% of hillslope precipitation. Daily dew point stays unchanged for other processes.</p>
 <p>Direct linear VPD yielded −5.51 Pa of vapor pressure on hill 1 at noon on October 15, 1985. Forest rejected that run. The direct VPD files are diagnostic only. Compare the <a href="prism/README.md">climate preparation and checks</a> before interpreting differences as a humidity effect. PRISM also changes temperature, storm timing, radiation and initial history.</p></details>
+</div></section>
+
+<section id="response"><h2><span>02b</span>Do stronger storms explain Daymet’s daily fit?</h2>
+<p>At the Blackwood gauge, the archived Daymet run tracks day-to-day changes better. Its daily NSE lead depends on a few large floods. The peaks often arrive a day later with PRISM, so these runs alone cannot tell us how much of the difference comes from storm intensity.</p>
+<p class="note">Fixed comparison throughout this section · D25 and Q25 · 1981–2025 · distributed D6 · anisotropy 25 · Kcb 0.95 · precipitation ×1.20. The model selectors below control the later sections.</p>
+<div class="grid">
+<div class="box"><h3>What CLIGEN puts in the climate files</h3>
+<div id="rates"></div>
+<p>The archived Daymet deck delivers nearly the same annual precipitation on 38% fewer wet days. Its mean storm rate is 68% higher and its mean peak rate is 87% higher.</p>
+<p class="note">Area-weighted across 601 hillslopes after scaling. A wet day has positive precipitation and can be part of a longer storm. Each wet hillslope-day contributes depth divided by duration and that rate times the CLIGEN peak ratio. These rates describe generated rain and snow together, before Forest schedules the water.</p>
+<button data-csv="intensity">Generated rates CSV</button></div>
+<div class="box"><h3>What reaches the gauge</h3>
+<div id="transients"></div>
+<p>Allowing a day either side of the observed peak reduces Daymet’s advantage in mean absolute error from 1.01 to 0.37 m³/s. PRISM comes closer on seven-day volume.</p>
+<p class="note">The correlation uses successive changes in daily mean discharge across the common record. The other rows use 50 floods selected from the 1982–2025 gauge record. Timing refers to the largest daily mean within ±1 day. Volume covers three days either side and the peak day. MAE means mean absolute error.</p>
+<button data-csv="response">Gauge response CSV</button></div>
+</div>
+<div class="box"><h3>How much do the largest floods influence the scores?</h3>
+<div class="call"><strong>One week reverses the daily NSE ranking.</strong> Omit December 29, 1996 through January 4, 1997 from scoring and Daymet falls from 0.715 to 0.694. PRISM rises from 0.689 to 0.695. Daymet still leads on KGE after that week drops out.</div>
+<p>Start with all 16,436 days. Each step removes one more seven-day window, in order of decreasing observed daily peak. Use the pointer or arrow keys to inspect the last flood removed. Both simulations retain their complete histories.</p>
+<div class="row"><label>Daily fit measure<select id="responseMetric"><option value="nse">NSE</option><option value="kge">KGE</option></select></label><button data-csv="leverage">All exclusions CSV</button></div>
+<div class="plot" id="sensitivity"></div>
+<div id="excluded"></div>
+<p class="note">Each row starts from the full record. The last two exclusions use individual days. We recompute the observed mean and variance for each subset, so compare the two runs within a row. These are retrospective checks. The primary calibration uses every day.</p>
+<p>The 50 weeks cover 350 days, just 2.13% of the record. With full-record observed variance held fixed, those weeks contribute +0.0675 to Daymet’s NSE advantage and all other days contribute −0.0413. The net difference is +0.0262. Its paired 95% interval across resampled years spans −0.069 to +0.104.</p>
+</div>
+<div class="box"><h3>Do the half-hour peaks agree?</h3>
+<p>PRISM came closer to the observed peak magnitude in four of the five 48-hour windows, and peaked late in all five. In January 1997 the archived run reached twice the observed peak despite its better daily score that week. Select a date to compare both hydrographs in section 04.</p>
+<div id="peakPairs"></div>
+<p class="note">Observed and simulated maxima in m³/s within each window. Positive lag means a later modeled peak. These five records provide a limited check on subdaily behavior. They cannot establish the consequences for erosion.</p>
+<div class="call"><strong>Check the storm clock before adjusting precipitation.</strong> Pairing the next PRISM model day with today’s gauge value raises daily NSE from 0.689 to 0.753 on 16,434 interior dates. This diagnostic leaves the original dates intact. Storm generation, humidity, temperature and initial storage also differ between the runs.</div>
+<p>First compare storm timestamps with independent subdaily observations. Then vary wet-day frequency and within-day intensity separately, holding total precipitation, other weather and model settings fixed. Compare peak timing, magnitude and volume together.</p>
 </div></section>
 
 <section id="flow"><h2><span>03</span>Compare discharge at the gauge</h2>

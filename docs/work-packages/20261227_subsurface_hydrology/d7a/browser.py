@@ -3,17 +3,18 @@
 import csv
 import sys
 from pathlib import Path
+
 from playwright.sync_api import sync_playwright
 
 
 def check(browser, file, url, scratch, w):
-    p = browser.new_page(viewport=dict(width=w, height=910))
+    p = browser.new_page(viewport={"width": w, "height": 910})
     errors = []
     p.on("pageerror", lambda e: errors.append(str(e)))
     p.set_default_timeout(30000)
     if url == file.as_uri():
         p.context.set_offline(True)
-    res = p.goto(url)
+    res = p.goto(url + "#response")
     assert url.startswith("file:") or res.ok
     p.wait_for_function(
         "document.querySelector('#loading').hidden || document.querySelector('#loading').innerText.includes('Unable')"
@@ -21,7 +22,8 @@ def check(browser, file, url, scratch, w):
     assert not errors, errors
     loc = p.locator
     assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    assert loc(".plot svg").count() == 13, loc(".plot svg").count()
+    assert 0 <= loc("#response").bounding_box()["y"] < 100
+    assert loc(".plot svg").count() == 14, loc(".plot svg").count()
     assert "291.1" in loc("#gridTable").inner_text()
     assert (
         "1997-01-01" in loc("#hydro .reading").inner_text()
@@ -90,6 +92,36 @@ def check(browser, file, url, scratch, w):
     loc("#weatherPeriod").select_option("Apr–Jul")
     assert "402.4" in loc("#weatherBudget").inner_text()
     assert "0.753" in loc("#weatherOffset").text_content()
+    assert "21.49" in loc("#rates").inner_text()
+    assert "0.394" in loc("#transients").inner_text()
+    assert loc("#excluded tbody tr").count() == 6
+    assert "0.6951" in loc("#excluded tbody tr").nth(1).inner_text()
+    loc("#sensitivity svg").press("Home")
+    assert "0.7148" in loc("#sensitivity .reading").inner_text()
+    loc("#sensitivity svg").press("ArrowRight")
+    assert "1997-01-01" in loc("#sensitivity .reading").inner_text()
+    loc("#responseMetric").select_option("kge")
+    loc("#sensitivity svg").press("End")
+    assert "0.8202" in loc("#sensitivity .reading").inner_text()
+    assert "0.8202" in loc("#excluded tbody tr").nth(3).inner_text()
+    loc("#response").screenshot(path=str(scratch / f"storms-{w}.png"))
+    loc("#peakPairs button").nth(1).press("Enter")
+    assert loc("#block").input_value() == "2005-12-31"
+    assert loc("#block").evaluate("el=>el===document.activeElement")
+    assert loc("#left").input_value() == "D25" and loc("#right").input_value() == "Q25"
+    assert "132.89" in loc("#halfStats").inner_text()
+    for key in ("intensity", "response", "leverage"):
+        with p.expect_download() as item:
+            loc(f'[data-csv="{key}"]').click()
+        with (
+            item.value.path().open() as download,
+            (file.parent / "prism" / f"{key}.csv").open() as source,
+        ):
+            rows = list(csv.DictReader(download))
+            for src, row in zip(csv.DictReader(source), rows, strict=True):
+                for field, value in src.items():
+                    if value != row[field]:
+                        assert abs(float(value) - float(row[field])) < 1e-9
     loc("#best").click()
     loc("#forcing").click()
     assert loc("#left").input_value() == "Q25"

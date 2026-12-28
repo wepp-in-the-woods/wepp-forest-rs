@@ -174,7 +174,7 @@ function chart(id, labels, lines, unit, config = {}) {
     pos = Math.min(n - 1, Math.max(0, i));
     svg.querySelector(".cross").setAttribute("d", `M${x(pos)},${t}V${b}`);
     el.querySelector(".reading").innerHTML =
-      `<strong>${labels[pos]}</strong> &nbsp; ` +
+      `<strong>${config.reading ? config.reading(pos) : labels[pos]}</strong> &nbsp; ` +
       lines
         .map(
           (s) =>
@@ -563,6 +563,120 @@ function weather() {
   );
 }
 const mean = (a) => a.reduce((v, x) => v + x, 0) / a.length;
+function stormResponse() {
+  const models = ["D25", "Q25"],
+    sources = ["Daymet", "PRISM"];
+  function compare(id, rows, measures) {
+    const pair = models.map((k) => rows.find((r) => r.model === k));
+    table(
+      id,
+      ["Measure", ...sources],
+      measures.map(([label, key, digits]) => [
+        label,
+        ...pair.map((r) => num(r[key], digits)),
+      ]),
+    );
+  }
+  compare("rates", data.intensity, [
+    ["Precipitation · mm/year", "annual_mm", 1],
+    ["Wet days/year", "wet_days_y", 1],
+    ["Depth · mm/wet day", "mm_per_wet_day", 1],
+    ["Mean duration · h", "duration_h", 2],
+    ["Mean rate · mm/h", "mean_mm_h", 2],
+    ["Mean peak · mm/h", "peak_mm_h", 2],
+    ["Days/year above 25 mm/h peak", "peak_above_25_mm_h_days_y", 1],
+  ]);
+  compare("transients", data.response, [
+    ["Daily change correlation", "change_r", 3],
+    ["Peak-day MAE · m³/s", "peak_day_mae_m3s", 2],
+    ["±1 day peak MAE · m³/s", "nearby_peak_mae_m3s", 2],
+    ["One day early", "early", 0],
+    ["Correct date", "on_time", 0],
+    ["One day late", "late", 0],
+    ["Weekly volume MAE · million m³", "week_mae_million_m3", 3],
+  ]);
+  const metric = val("responseMetric"),
+    weeks = data.leverage.filter((r) => r.exclusion === "weeks"),
+    lines = models.map((k, i) =>
+      series(
+        sources[i],
+        weeks.map((r) => r[k + "_" + metric]),
+        color(k),
+      ),
+    ),
+    values = lines.flatMap((s) => s.values);
+  chart(
+    "sensitivity",
+    weeks.map((r) => r.weeks),
+    lines,
+    metric.toUpperCase() + " · largest flood weeks omitted",
+    {
+      range: [Math.min(...values), Math.max(...values)],
+      start: 1,
+      prec: 4,
+      reading: (i) =>
+        i ? i + " removed · last peak " + weeks[i].last_peak : "All days",
+    },
+  );
+  table(
+    "excluded",
+    [
+      "Omitted",
+      ...sources.map((source) => source + " " + metric.toUpperCase()),
+      "Days scored",
+    ],
+    data.leverage
+      .filter((r) => r.weeks == null || [0, 1, 5, 50].includes(r.weeks))
+      .map((r) => [
+        r.exclusion === "peak_dates"
+          ? "50 peak dates"
+          : r.exclusion === "highest_1pct"
+            ? "Highest 1% of flows"
+            : r.weeks === 0
+              ? "None"
+              : r.weeks === 1
+                ? "January 1997 week"
+                : "Top " + r.weeks + " flood weeks",
+        ...models.map((k) => num(r[k + "_" + metric], 4)),
+        r.days.toLocaleString("en-US"),
+      ]),
+  );
+  table(
+    "peakPairs",
+    [
+      "View hydrograph",
+      "Observed",
+      "Daymet",
+      "PRISM",
+      "Daymet lag h",
+      "PRISM lag h",
+    ],
+    data.storms
+      .filter((r) => r.model === "D25")
+      .map((d) => {
+        const q = data.storms.find(
+          (r) => r.model === "Q25" && r.event === d.event,
+        );
+        return [
+          `<button data-storm="${d.event}">${d.event}</button>`,
+          num(d.obs, 1),
+          num(d.peak, 1),
+          num(q.peak, 1),
+          signed(d.lag_h, 1),
+          signed(q.lag_h, 1),
+        ];
+      }),
+  );
+  for (const button of $("peakPairs").querySelectorAll("[data-storm]"))
+    button.onclick = () => {
+      set("left", "D25");
+      set("right", "Q25");
+      set("block", button.dataset.storm);
+      render();
+      $("block").scrollIntoView({ block: "center" });
+      $("block").focus({ preventScroll: true });
+    };
+}
 function flow() {
   const event = val("event"),
     keys = ["obs", ...pair()];
@@ -996,6 +1110,7 @@ function review() {
 function render() {
   fit();
   weather();
+  stormResponse();
   flow();
   floods();
   snow();
@@ -1166,6 +1281,8 @@ function start() {
   };
   render();
   $("loading").hidden = true;
+  // Section links can arrive before decompression makes the report visible.
+  if (location.hash) $(location.hash.slice(1))?.scrollIntoView();
 }
 (async () => {
   try {

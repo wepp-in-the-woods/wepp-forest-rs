@@ -54,6 +54,12 @@ Keep D6 at ratio 25 and Kcb 0.95 for this comparison. The [CLIGEN-RS weather stu
 - [Common-pixel ASO SWE](grids.csv) on March 11, April 9 and May 14, 2022 was 456.9, 291.1 and 296.3 mm. The archived weather yielded 311.0, 59.9 and 59.4 mm. PRISM yielded 438.2, 167.4 and 244.9 mm. May depth rose from 0.215 to 0.796 m against 0.583 m observed. A closer SWE with excessive depth warrants checking density. ASO estimates SWE from depth and modeled density. The two measures share errors.
 - [Station results](stations.csv) are mixed. On hill 149 the annual peak SWE error fell from 365 to 256 mm at Ward Creek but rose from 199 to 316 mm at Tahoe City Cross. Mean absolute melt-out error increased for all seven station–hill pairings. The five point stations and their proxy hills sample different locations and elevations. The SNODAS comparisons are assimilated SWE estimates with two possible model closes. Neither source independently measures basin-wide liquid release.
 
+## Why daily and monthly fit disagree
+
+The [storm intensity and fit comparison](blackwood.html#response) holds anisotropy at 25 and Kcb at 0.95. Archived Daymet has 38% fewer wet days and 87% higher mean generated peak intensity. Daily discharge changes correlate with observed changes at 0.679 for Daymet and 0.394 for PRISM. Of 50 floods, 25 peak on the observed date with Daymet and 18 with PRISM. Allowing one day either side reduces the gap in peak mean absolute error from 1.01 to 0.37 m³/s.
+
+Omitting the week centered on January 1, 1997 from scoring reverses the daily NSE ranking. Omitting all 50 weeks leaves Daymet at 0.597 and PRISM at 0.674. PRISM also has lower weekly volume error and comes closer to four of five half-hour peak magnitudes, though all five arrive late. Check timestamps first, then isolate wet-day frequency and within-day intensity at fixed total precipitation and common weather. The [sensitivity calculations](methods.md#storm-intensity-and-flood-sensitivity) keep all simulation histories intact.
+
 ## Correction and verification
 
 All eleven corrected histories completed with new passes for every hill. D6 and standard use Forest-RS `ae3db413`. The previous distributed control uses `dc39d2d6` with the same refreezing transfer repair. [Hill 44](methods.md#refreezing-failure-and-correction) exposed the shared defect. A frozen recipient could lose all displaced water. The repaired update conserved the 32.64 m³ transfer and completed all 46 years.

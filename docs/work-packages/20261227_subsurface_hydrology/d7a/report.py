@@ -5,6 +5,7 @@ import gzip
 import json
 import sys
 from pathlib import Path
+
 import pandas as pd
 from cases import HERE
 
@@ -16,9 +17,32 @@ def records(x):
 
 
 def build(root, w):
-    keys = "hills phase scores headroom daily season cycle budget years common_season common_cycle common_budget common_years grids stations floods pools storms blocks closure screens layers".split()
+    keys = [
+        "hills",
+        "phase",
+        "scores",
+        "headroom",
+        "daily",
+        "season",
+        "cycle",
+        "budget",
+        "years",
+        "common_season",
+        "common_cycle",
+        "common_budget",
+        "common_years",
+        "grids",
+        "stations",
+        "floods",
+        "pools",
+        "storms",
+        "blocks",
+        "closure",
+        "screens",
+        "layers",
+    ]
     data = {key: records(pd.read_csv(root / f"{key}.csv")) for key in keys}
-    for key in ("components", "timing"):
+    for key in ("components", "timing", "intensity", "response", "leverage"):
         data[key] = records(pd.read_csv(HERE / "prism" / f"{key}.csv"))
     weather = w / "weather"
     data["rain"] = records(pd.read_csv(weather / "precip.csv"))
