@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**28 December 2026 UTC · Distributed D6 and hourly snow selected by default · D7a closed · D7a1 groundwater review · D8 waived**
+**28 December 2026 UTC · Distributed D6 and hourly snow selected by default · D7a closed · D7b soil boundary review · D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -85,13 +85,17 @@ Transfer water between physical cells using donor depth, contact overlap and act
 
 ### D7 — Evaluate Blackwood and Cedar
 
-**D7a1 · Operator review.** [Interactive groundwater report](d7a1/groundwater.html) · [Findings and recommendation](d7a1/README.md) · [Design and producer evidence](d7a1/plan.md) · [Methods and verification](d7a1/methods.md).
+**D7b · Soil boundary experiment.** [Interactive Blackwood and Cedar report](d7b/boundary.html) · [Findings and recommendation](d7b/README.md) · [Protocol](d7b/plan.md) · [Reproduction and historical sources](d7b/methods.md).
 
-At fixed D25 weather and anisotropy 25, a common bed conductivity of 0.115 mm/h raised groundwater from 11.2 to 463.6 mm/year during 1989–2005. This gives 34.7% of delivery against a modeled 39.9% in Brooks et al. The gauge cannot identify this fraction. Annual ET fell by 77.5 mm. Using unscaled survey conductivities instead gave 616.9 mm/year and 44.9% groundwater, with 96.3% of recharge coming from the two paralithic classes. Over 1980–2025, 0.031/day led five routed rates by only 0.00036 over the historical 0.040/day. Removing estimated readings reverses the ranking. Keep 0.040 for comparison and review the annual surplus and seasonal errors before adopting any bed conductivity. Precipitation remains ×1.20. Hold Cedar and further fitting.
+At fixed D6 settings, direct survey K with a 0.10 mm/h fallback raised Blackwood groundwater to 47.7% of delivery in 1989–2005. Most of the change follows from removing the 1,000 divisor. The 1980–2025 outlet bias rose from +2.1% to +12.6% as ET fell by 126 mm/year. The median at the end of dry weeks improved. Cedar’s project override takes precedence. Removing it reduced average September soil water by 68.4 mm and worsened daily NSE and KGE in both gauge periods. Preserve existing overrides. Review the paralithic soils and ET before further fitting. This test isolates the soil boundary. The previous-solver and standard comparisons on the revised Cedar deck remain separate.
+
+**D7a1 · Calibration reference.** [Interactive groundwater report](d7a1/groundwater.html) · [Findings and recommendation](d7a1/README.md) · [Design and producer evidence](d7a1/plan.md) · [Methods and verification](d7a1/methods.md).
+
+At fixed D25 weather and anisotropy 25, a common bed conductivity of 0.115 mm/h raised groundwater from 11.2 to 463.6 mm/year during 1989–2005. This gives 34.7% of delivery against a modeled 39.9% in Brooks et al. The gauge cannot identify this fraction. Annual ET fell by 77.5 mm. Using unscaled survey conductivities instead gave 616.9 mm/year and 44.9% groundwater, with 96.3% of recharge coming from the two paralithic classes. Over 1980–2025, 0.031/day led five routed rates by only 0.00036 over the historical 0.040/day. Removing estimated readings reverses the ranking. Keep 0.040 for comparison and review the annual surplus and seasonal errors before adopting any bed conductivity. Precipitation remains ×1.20. D7b carries these controls forward without refitting.
 
 **D7a closed by operator.** [Interactive Blackwood report](d7a/blackwood.html) · [Findings and recommendations](d7a/README.md) · [Protocol](d7a/plan.md) · [Methods and verification](d7a/methods.md) · [PRISM climate files](d7a/prism/README.md).
 
-The [refreezing repair](d7a/methods.md#refreezing-failure-and-correction) at `ae3db413` recovered 32.64 m³ displaced into frozen soil on hill 44. Restarted all eleven histories with the same repair on D6, standard and the previous distributed solver. Both distributed revisions selected ratio 10 and Kcb 0.95 for 1980–2025. D6 gained 0.0119 from the inherited 25 and 0.95 but finished 0.0179 below the previous solver. Its +0.62% annual flow bias hides opposing winter and spring errors. At fixed ratio 25, daily PRISM improved monthly NSE and spring ASO SWE but lowered daily NSE and worsened station melt-out errors on 1981–2025. The [flood analysis](d7a/blackwood.html#response) shows that excluding the January 1997 flood week from scoring reverses the daily NSE ranking. Resolve the forcing dates and ET attribution before reconsidering precipitation ×1.20. D7b Cedar awaits review.
+The [refreezing repair](d7a/methods.md#refreezing-failure-and-correction) at `ae3db413` recovered 32.64 m³ displaced into frozen soil on hill 44. Restarted all eleven histories with the same repair on D6, standard and the previous distributed solver. Both distributed revisions selected ratio 10 and Kcb 0.95 for 1980–2025. D6 gained 0.0119 from the inherited 25 and 0.95 but finished 0.0179 below the previous solver. Its +0.62% annual flow bias hides opposing winter and spring errors. At fixed ratio 25, daily PRISM improved monthly NSE and spring ASO SWE but lowered daily NSE and worsened station melt-out errors on 1981–2025. The [flood analysis](d7a/blackwood.html#response) shows that excluding the January 1997 flood week from scoring reverses the daily NSE ranking. Resolve the forcing dates and ET attribution before reconsidering precipitation ×1.20. See D7b for the Cedar bedrock comparison.
 
 Use the [observation and protection protocol](controls.md#watershed-qualification). Set regression limits before opening scores. Start in January 1980 and regenerate all passes through 2025 for Blackwood and 2003 for Cedar. Use distributed D6 as primary and `distributed_hydrology = false` for standard checks. Pin `precipitation_phase = "harder_pomeroy_hourly"` and `snowpack_model = "single_layer_hourly"` on hillslopes and channel planes in every comparable arm. Older executables have different defaults. Use `dc39d2d6` with the shared refreezing repair for the previous distributed system on the same decks. Keep the archived snow candidate and historical `wepp_260430` reference distinct. The version comparison includes soil geometry and thaw changes. Use the matched experimental histories to isolate drainage effects. Publish one interactive comparison with downloadable budgets, observation coverage, uncertainty, failed cases and hydrographs from hillslope to outlet.
 
@@ -104,6 +108,8 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 **Exit.** Report performance and uncertainty by watershed, failures and computational cost. Recommend retaining, revising or retiring the candidate. Stop for operator review before adoption, changes to defaults, broader calibration or added physical processes.
 
 ## Current handoff
+
+**D7b · Operator review.** See the [two-watershed soil experiment](d7b/README.md) before applying the new soil producer to an existing project. Keep precipitation, groundwater recession and existing project overrides fixed.
 
 **Branch defaults from `e2b06c0a` · 28 December 2026 UTC.** Omitted settings select distributed D6 and the N5 “both” treatment. Harder–Pomeroy requires the hourly pack. See the [matched full-history checks](integration/defaults.md). The operator selected these defaults before D7. See the [D7a comparison](d7a/blackwood.html) for Blackwood outlet results. The shared frost correction applies in both hydrology modes.
 

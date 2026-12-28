@@ -8,8 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| D7a1 · operator review | [Compare groundwater and discharge](docs/work-packages/20261227_subsurface_hydrology/d7a1/groundwater.html) and [review the recommendation](docs/work-packages/20261227_subsurface_hydrology/d7a1/README.md). | Decide how to constrain basal conductivity and the annual surplus before Cedar. Hold precipitation ×1.20 and the 0.04/day recession reference. |
-| D7b · queued | Review Blackwood before evaluating Cedar. | Agree on Cedar controls and regression limits. |
+| D7b · soil boundary review | [Compare the paired Blackwood and Cedar histories](docs/work-packages/20261227_subsurface_hydrology/d7b/boundary.html) and [review the recommendation](docs/work-packages/20261227_subsurface_hydrology/d7b/README.md). | Decide how to qualify the Forest-RS producer for new projects. Preserve existing overrides and keep forcing and recession fixed. |
 
 Hold D8, additional fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). Reopen [U6–U8](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence) only for a specific timing question.
 
