@@ -1,11 +1,15 @@
 # Groundwater storage, channel exchange and outlet baseflow
 
-**Draft specification for review · 28 December 2026 · Design review at `b7a3a59f` · Archived Forest-RS runs `ae3db413`**
+**Draft specification for review · 28 December 2026 · Contract review at `8cda1aaa` · Archived Forest-RS runs `ae3db413`**
 
 This proposal moves groundwater calculations to the watershed executable.
 It leaves the [closed D6–D7 studies](../work-packages/20261227_subsurface_hydrology/package.md),
 their inputs and the released file formats unchanged. The field names and
 equations below describe a candidate for testing.
+
+**Implementation gates.** Use a new [HBP 3.0 recharge contract](hbp-recharge.md)
+across Forest-RS, wepppyo3 and WEPPpy. Keep the [watershed wall-time
+increase](#watershed-runtime-budget) within 5% on each benchmark.
 
 **Keep groundwater below the bed until it resurfaces.** A hillslope can
 recharge groundwater without sustaining flow in the nearest channel.
@@ -194,7 +198,14 @@ to the existing withdrawal would count the same interface twice.
 
 ### Pass boundary
 
-Introduce a versioned recharge payload with one finite, nonnegative
+**Require HBP 3.0 for recharge.** The [producer and consumer contract](hbp-recharge.md)
+reserves a new major, a unique producer tag and an exact day layout.
+Freeze 2.x for historical withdrawals. Never repurpose a version, reuse
+state 300 or infer compatibility from a filename, major or minor alone.
+The location-only diagnostic in section 6 can still route original 2.2
+withdrawals. It cannot exercise the new recharge path.
+
+The hillslope supplies one finite, nonnegative
 `bottom_drainage_m3` (`f64`) for every real hillslope day, including
 days without a surface event. Sum the actual accepted OFE bottom depths
 in metres times their areas in m². Preserve the existing area convention.
@@ -517,15 +528,64 @@ alone cannot validate sediment delivery.
    sensitivity to initialization. Compare groundwater fractions on matching
    periods and at matching boundaries. Avoid fitting all storage, recession
    and leakage terms to the outlet hydrograph alone.
-5. **Check practical cost.** Keep additional live state proportional to
-   reach count and stream the passes. Compare release wall time, CPU,
-   peak memory per worker and pass size against the fixed baseline on
-   matched hardware, histories, outputs and workers. Include a wet long
-   hillslope and a full watershed. Keep subdaily diagnostics out of the
-   production path.
+5. **Check practical cost.** Apply the [watershed runtime budget](#watershed-runtime-budget)
+   below. Check hillslope pass production separately on a demanding wet
+   hillslope. Keep additional live groundwater state proportional to reach
+   count and retain the [bounded annual pass reader](hbp-read-ahead.md).
+   Keep subdaily diagnostics out of the production path.
 
 Review the observed effects of daily timing, return location and parameter
 identifiability before approving any schema, defaults or calibration.
+
+### Watershed runtime budget
+
+**Target ≤1.02× and require ≤1.05× the control wall time on each deck.**
+This is one cumulative allowance for reading and validating passes,
+groundwater exchange, routing, sediment and all required outputs. The
+proposed daily update and hourly capacity check add no MC4 steps or
+network iterations. A material increase in per-interval work would defeat
+that design. Keep the 5% ceiling fixed through the campaign.
+
+Measure the entire `watershed` command in wall-clock seconds on these
+manual release benchmarks. Historical times illustrate scale only.
+
+| Deck | Hills / reaches | History | Threads / pass MiB | Historical wall s | 5% allowance at that time |
+|---|---:|---|---:|---:|---:|
+| [Connected hourly benchmark, D2](../work-packages/20261219_watershed_sediment_outputs/comparison.md) | 1,000 / 400 | Three years | 8 / 512 | 17.40 median | 0.87 s |
+| [Blackwood D10](../work-packages/20261227_subsurface_hydrology/d7a/closure.csv) | 601 / 315 | 1980–2025 | 10 / 4,096 | 338.69 single run | 16.93 s |
+| [Blackwood Rule](../work-packages/20261227_subsurface_hydrology/d7b/blackwood/closure.csv) | 601 / 315 | 1980–2025 | 10 / 4,096 | Remeasure | 5% of paired baseline |
+| [Cedar Map](../work-packages/20261227_subsurface_hydrology/d7b/cedar/closure.csv) | 864 / 371 | 1980–2003 | 10 / 4,096 | Remeasure | 5% of paired baseline |
+
+1. Pin the last accepted pre-change revision, release toolchain, build
+   options, hardware and input manifests before implementation. Run fresh
+   controls on the same host. Never reset the baseline to a slower
+   intermediate build. Use matched CPU affinity, local storage, cache
+   preparation, worker count and pass-memory limit. No concurrent jobs.
+2. Compare the candidate reading unmodified 2.2 against the control
+   reading the same bytes. Separately compare the complete 3.0 route
+   against the same control. Apply the ceiling to both comparisons.
+   Generate matched passes from the same hillslope inputs and histories.
+   Check unchanged non-groundwater fluxes and class arrays. For the
+   connected benchmark prepare a matched pair from the original generating
+   inputs with active recharge. Never synthesize recharge from withdrawals.
+   Preserve forcing, geometry, MC4, R3 and ordinary reporting. Include all
+   mandatory new ledgers. Keep other process experiments out of timing pairs.
+3. Follow the [alternating benchmark method](../work-packages/20261219_watershed_sediment_outputs/methods.md)
+   with separate input roots for each profile. Warm each build once.
+   Alternate execution order over five measured pairs per comparison
+   using fresh output directories. Time from process launch through
+   successful publication and exit, including startup, validation, all
+   reads, computation and writes. Exclude builds, staging, hill generation
+   and external verification. Do not hide routing overhead in hill time.
+4. Score the median of within-pair candidate/control elapsed ratios
+   separately for each deck and comparison. Publish all samples, ratios,
+   worst pair, CPU seconds, peak RSS, pass and output sizes, checksums and
+   balance results. Verify legacy output parity and candidate physical
+   checks. Incomplete or incorrect runs cannot qualify. Repeat a complete
+   series if contention obscures the decision and retain both series.
+   A median above 1.05 on any deck blocks adoption. Profile and simplify
+   before repeating. No averaging across basins or trading time for
+   suppressed validation, sediment or reporting.
 
 ## References
 

@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | Now | [Trace fresh detachment and pickup](docs/work-packages/20261228_sediment/spatial/README.md#decision) at 759 and 739 for the control and [K2power4](docs/work-packages/20261228_sediment/calibration/README.md) on identical water and incoming sediment in windows 22, 23 and 26. | Identify how much mass enters, accumulates and passes through the network by source and class. |
 | For review | [Isolate groundwater return location](docs/requirements/groundwater.md) with the [archived controls](docs/work-packages/20261228_sediment/groundwater/README.md) before designing new inputs. | Separate the effect of admitting water from the change in channel intake at zero baseflow. |
+| Before groundwater implementation | Freeze [HBP 3.0](docs/requirements/hbp-recharge.md) fixtures and pin the [watershed benchmarks](docs/requirements/groundwater.md#watershed-runtime-budget). | Agree on producer and consumer contracts and record the pre-change control for the 5% per-deck wall-time ceiling. |
 | In parallel | Check the October 1982 peak and look for independent evidence on reach 821 gradient and channel sediment supply. | Separate discharge and observation limits from sediment process uncertainty. |
 | After attribution | Review evidence with the operator before further fitting or changing physics. | Identify a testable cause and an independent check. |
 
