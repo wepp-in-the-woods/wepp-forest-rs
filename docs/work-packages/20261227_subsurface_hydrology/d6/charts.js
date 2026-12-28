@@ -1918,19 +1918,6 @@ function init() {
     2,
     true,
   );
-  html(
-    "papers",
-    D.references
-      .map(
-        (r) =>
-          '<li><a href="' +
-          (r.doi ? "https://doi.org/" + r.doi : r.source_pdf) +
-          '">' +
-          r.filename.replace(".pdf", "").replaceAll("-", " ") +
-          "</a></li>",
-      )
-      .join(""),
-  );
   [
     boundary,
     et,

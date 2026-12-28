@@ -44,9 +44,13 @@ th{font-size:12px;background:#eff4f5;color:var(--muted)}th:first-child,td:first-
 tr.sel td{background:#e6f6ef;font-weight:650}td button{padding:2px 8px;font-size:12px}
 details{margin:12px 0 0}summary{cursor:pointer;color:var(--pine);font-weight:650}
 .eq{display:block;padding:12px;background:#f2f6f7;font-size:15px;font-family:Georgia,serif;line-height:1.85;margin:10px 0}
-ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(--old)}.new{color:var(--new)}.sources{columns:2}
+ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(--old)}.new{color:var(--new)}
+#papers{list-style:none;padding:0;max-width:96ch;line-height:1.7}
+#papers li{padding-left:2em;text-indent:-2em;margin:1em 0;break-inside:avoid}
+#papers li:target{background:var(--quiet)}
+#papers a{overflow-wrap:anywhere}
 #profile svg{max-height:200px}.space{margin-top:14px}.strip{text-transform:uppercase;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.06em}
-@media(max-width:760px){.cols{grid-template-columns:1fr}main,.wrap{padding:0 13px}.box{padding:12px}.rail .wrap{gap:13px}.bar{gap:9px}.cardrow{grid-template-columns:1fr 1fr}.cardrow b{font-size:19px}.cardrow>div{padding:9px}.sources{columns:1}label{max-width:100%}button.export{margin:0}article{margin:23px 0}main{padding-bottom:40px}}
+@media(max-width:760px){.cols{grid-template-columns:1fr}main,.wrap{padding:0 13px}.box{padding:12px}.rail .wrap{gap:13px}.bar{gap:9px}.cardrow{grid-template-columns:1fr 1fr}.cardrow b{font-size:19px}.cardrow>div{padding:9px}label{max-width:100%}button.export{margin:0}article{margin:23px 0}main{padding-bottom:40px}}
 @media print{.rail,.export{display:none}.box{break-inside:avoid}.hero{color:#111;background:#fff}.hero p,.hero small,.hero .over{color:#333}}
 @media(max-width:560px){#groupCards>div:last-child,#clockCards>div:last-child{grid-column:1/-1}}
 
@@ -71,7 +75,7 @@ ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(
 <p>Each soil layer can send water deeper or downslope. D6 calculates both flows together and takes the water from the layer that supplies it. Across 75 hills, lateral flow increased in both forests. The annual water budgets show where that water came from.</p>
 <small>Experimental D6 · Study closed 28 December 2026 UTC · Cedar Creek and Blackwood Creek · Simulations from 1980 · Production defaults unchanged</small></div></div>
 <nav class="rail" aria-label="D6 report"><div class="wrap">
-<a href="#field">Annual water balance</a><a href="#physics">How D6 works</a><a href="#fluxes">Flow by layer</a><a href="#flood">January flood</a><a href="#performance">Speed and limits</a><a href="#archive">Supporting studies</a><a href="#sources">Sources</a>
+<a href="#field">Annual water balance</a><a href="#physics">How D6 works</a><a href="#fluxes">Flow by layer</a><a href="#flood">January flood</a><a href="#performance">Speed and limits</a><a href="#archive">Supporting studies</a><a href="#sources">Sources &amp; references</a>
 </div></nav>
 <main>
 <article id="field"><div class="over">01 · Distributed hydrology · D6 minus inherited drainage</div>
@@ -197,7 +201,7 @@ Basal leakage      ↓               ↓               ↓               ↓    
 <div class="cols"><div><h3>Annual ET · mm/year</h3><div id="etplot" class="graph"></div></div><div><h3>Annual lateral export · mm/year</h3><div id="sideplot" class="graph"></div></div></div>
 <p class="hint">Horizontal axis shows OFE count at the six tested layouts. Point at a chart or focus it and use ← and →. The fixed-grid line uses the same 2 m soil cells at every grouping. All quantities are simulated.</p>
 <div class="note">When OFEs also set soil spacing, 54 of 60 mean annual ET differences exceeded 0.1%. On the fixed physical grid all 60 equal and 12 unequal regroupings passed. The 0.1% requirement applies to equivalent management maps. Changing physical resolution can change which roots have water.</div>
-<details><summary>How this question arose</summary><p>Kebebew et al. (2026) found that simulated runoff share at Phelps Creek rose from 29% to 43% as OFEs increased from one to ten, while lateral share fell from 47% to 39%. Finer terrain can resolve convergence there. The first Cedar plane held grade constant and produced the opposite lateral response. With upper-layer receipt, annual lateral export increased 112.93 mm and ET fell 36.11 mm. Preserving depth increased the lateral change to 149.71 mm.</p><div id="original"></div><p class="hint">The original transfer test predates the later source hydraulic and Kcb settings. The controls above apply to the later spacing study only. Both use experimental branches of Rust 69ba651b.</p></details>
+<details><summary>How this question arose</summary><p><a href="#ref-kebebew-2026">Kebebew et al. (2026)</a> found that simulated runoff share at Phelps Creek rose from 29% to 43% as OFEs increased from one to ten, while lateral share fell from 47% to 39%. Finer terrain can resolve convergence there. The first Cedar plane held grade constant and produced the opposite lateral response. With upper-layer receipt, annual lateral export increased 112.93 mm and ET fell 36.11 mm. Preserving depth increased the lateral change to 149.71 mm.</p><div id="original"></div><p class="hint">The original transfer test predates the later source hydraulic and Kcb settings. The controls above apply to the later spacing study only. Both use experimental branches of Rust 69ba651b.</p></details>
 </div></article>
 <article id="et"><div class="over">Plant demand and seasonal storage</div><h2>A wet toe cannot supply the dry crest</h2>
 <p>Transpiration demand falls when the local root zone dries. Once roots at the toe meet demand, more water there cannot offset unmet demand at the top. Root withdrawal accounts for nearly all the annual ET difference in these two trials.</p>
@@ -228,7 +232,7 @@ Basal leakage      ↓               ↓               ↓               ↓    
 <p>The original hourly lateral calculation has a separate support test. It pools demand from supported wet layers, withdraws from the top down and sends incoming water through the receiving plow layer. The layer generating demand can differ from the layer paying it.</p>
 <p class="hint">On six field hills, moving both cutoffs one representable value in either direction preserved all checked outputs. Removing both changed annual delivery by at most 0.445 mm in distributed runs. That is sensitivity to a different law. The clock sweep measures numerical sensitivity.</p></div></article>
 <article><h2>How soil properties control drainage</h2>
-<p>McGuire et al. (2024) distinguish several ways hillslopes produce interflow. Jackson et al. (2014) describe how a restrictive horizon can leak downward while water moves laterally above it. Brooks et al. (2004) measured conductivity changes with depth. These mechanisms make the donor and the contact beneath it worth examining separately.</p>
+<p><a href="#ref-mcguire-2024">McGuire et al. (2024)</a> distinguish several ways hillslopes produce interflow. <a href="#ref-jackson-2014">Jackson et al. (2014)</a> describe how a restrictive horizon can leak downward while water moves laterally above it. <a href="#ref-brooks-2004">Brooks et al. (2004)</a> measured conductivity changes with depth. These mechanisms make the donor and the contact beneath it worth examining separately.</p>
 <div class="cols">
 <div class="box"><h3>What we ruled out at Cedar</h3><p>Sending lateral water to its original depth, changing withdrawal weights and delaying transfer each left most of the October 1994 shortfall. There was little donor discharge to redistribute.</p>
 <p>In a synthetic column a restrictive contact did produce temporary saturation above a leaking layer. None of the 75 sampled Cedar OFEs had a downward step in source conductivity beneath the treatment zone. The October plane failed the perched-water test. We kept preferential storage, extra pathways and new calibration parameters out of the trial.</p>
@@ -428,7 +432,11 @@ Basal leakage      ↓               ↓               ↓               ↓    
 <p>Study date 27 December 2026 UTC. Earlier experiments used scratch builds based on Rust 69ba651b. D6 uses inherited drainage from 6a39076a and the synchronized experiment through 22a06dae, extended by the discharge method at 0a429a26. The historical native soil comparison uses Forest b96bfced. The initial follow-up uses the archived D6 executable recorded at a9b1dcc5. The later boundary tests use that source with a reflected divide at Cedar or passive surface tracing and the 59eea6c3 producer at Blackwood. The paired experiment extends the archived D6 source at a9b1dcc5 with a scratch standard driver. The refined field grids target 1 m with eight soil intervals per hour. All charts use modeled diagnostics. Numeric exports are embedded. Supporting documents require the project tree or the hosted site.</p>
 <p><a href="../package.md">Campaign</a> · <a href="../../20261226_hourly_snowpack/invariance/README.md">MOFE controls</a> · <a href="../../20261226_hourly_snowpack/partial/README.md">Soil depth</a> · <a href="../d5_rule95/README.md">Threshold trials</a> · <a href="../d5_sync/README.md">D5 resolution</a> · <a href="../d5_sensitivity/README.md">Event reversals</a> · <a href="../d5_thaw/README.md">Thaw</a> · <a href="../d6_face/methods.md">Discharge equations</a> · <a href="../d6_coupled/README.md">Coupled checks</a></p>
 </details>
-<h3>Literature</h3><p><a href="../../20261226_hourly_snowpack/interflow/README.md">Research review and source manifest</a></p><ul class="sources" id="papers"></ul>
+<h3 id="references">References</h3>
+<p><a href="../../20261226_hourly_snowpack/interflow/README.md">Interflow literature review</a> · <a href="../../20261226_hourly_snowpack/interflow/sources.csv">Source manifest and checksums</a></p>
+<ul id="papers" aria-labelledby="references">
+__PAPERS__
+</ul>
 </div></article></main>
 <script id="studyData" type="application/json">__DATA__</script>
 <script>__SCRIPT__</script></body></html>
