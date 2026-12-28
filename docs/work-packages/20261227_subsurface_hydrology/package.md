@@ -85,6 +85,10 @@ Transfer water between physical cells using donor depth, contact overlap and act
 
 ### D7 — Evaluate Blackwood and Cedar
 
+**D7b · Terrain depth and storage.** [Interactive maps and OFE exports](d7b/regolith/regolith.html) · [Methods, grid-reader issue and results](d7b/regolith/README.md).
+
+Using the North Charlotte Creek slope and curvature example, Cedar’s area-weighted estimate is 1.611 m against 1.589 m in the retained survey. Applying the D6 depth limit after averaging within each OFE changes drainable capacity by −14.9 mm. Applying it before averaging changes it by −282.1 mm. In Blackwood, allowing extensions on restricted soils changes the result from −11.1 to +329.2 mm. These static estimates depend strongly on scale and the material assigned below survey profiles. Check shallow ground and connectivity against independent evidence before any change. All WEPP profiles and histories remain as archived.
+
 **D7b · Cedar calibration.** [Interactive comparison](d7b/factorial/cedar.html) · [Findings](d7b/factorial/README.md) · [Design](d7b/factorial/plan.md) · [Reproduction](d7b/factorial/methods.md).
 
 Across 7,942 daily comparisons, reducing the Cedar map multiplier to 0.125 improved all four matched scores. With 0.12/day release, anisotropy 25 led on NSE (0.629) and 10 led on KGE (0.783). The higher ratio reduced aggregate nearby flood peaks further below observations. Both roughly halved groundwater's share and missed October 1994. Keep C and G for diagnosis. No settings adopted.
@@ -113,7 +117,7 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 ## Current handoff
 
-**D7b · Operator review.** Review the [eight Cedar histories](d7b/factorial/README.md) before deciding on further calibration. Preserve existing project overrides and the [soil boundary evidence](d7b/README.md). The earlier distributed and standard solver contrasts on this Cedar deck remain separate.
+**D7b · Operator review.** Review the [depth assumptions](d7b/regolith/README.md) and the [eight Cedar histories](d7b/factorial/README.md) before deciding on further calibration. Preserve existing project overrides and the [soil boundary evidence](d7b/README.md). The earlier distributed and standard solver contrasts on this Cedar deck remain separate.
 
 **Branch defaults from `e2b06c0a` · 28 December 2026 UTC.** Omitted settings select distributed D6 and the N5 “both” treatment. Harder–Pomeroy requires the hourly pack. See the [matched full-history checks](integration/defaults.md). The operator selected these defaults before D7. See the [D7a comparison](d7a/blackwood.html) for Blackwood outlet results. The shared frost correction applies in both hydrology modes.
 

@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| D7b · Cedar review | [Inspect the eight runs](docs/work-packages/20261227_subsurface_hydrology/d7b/factorial/cedar.html) and [compare C with G](docs/work-packages/20261227_subsurface_hydrology/d7b/factorial/README.md). | Decide whether to trace the October 1994 runoff deficit on matched standard and prior distributed controls. Keep current settings pending review. |
+| D7b · Cedar review | [Review terrain depth and storage assumptions](docs/work-packages/20261227_subsurface_hydrology/d7b/regolith/regolith.html). Check independent evidence for shallow connected soils before revising any depth. [Inspect the eight runs](docs/work-packages/20261227_subsurface_hydrology/d7b/factorial/cedar.html) and [compare C with G](docs/work-packages/20261227_subsurface_hydrology/d7b/factorial/README.md). | Decide whether to trace the October 1994 runoff deficit on matched standard and prior distributed controls. Keep current settings pending review. |
 
 Hold D8, additional fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). Reopen [U6–U8](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence) only for a specific timing question.
 
