@@ -1,6 +1,8 @@
 # Peak discharge and sediment delivery in forest watersheds
 
-**28 December 2026 · Archived baseline complete · Source and storage investigation open**
+**28 December 2026 · Archived baseline and spatial screen complete · Source attribution open**
+
+[Did spatial resolution change?](spatial/README.md) The two decks use identical channel geometry. The native routine resolves ten segments and interval R3 uses one section. Over 1982–1991 D10 supplied more hillslope sediment than native. Its channels were a net sink, while native channels were a net source. Most of the gap was already present above 821.
 
 [Interactive Blackwood events](blackwood.html) · [Peak dates and loads](results/peaks.csv) · [Peak statistics](results/peak_summary.csv) · [Sediment budgets](results/budget.csv) · [Balance checks](results/audit.csv) · [Hydrology handoff](../20261227_subsurface_hydrology/package.md#current-handoff)
 
@@ -72,6 +74,6 @@ diff -rq "$study/results" "$out"
 
 ## Next investigation
 
-1. Trace hillslope supply and storage upstream of 821 for windows 22 and 23. Contrast 26, including reach 826. Audit connections, widths, slopes, particle properties, shear thresholds and pass-file delivery before fitting. Check the October 1982 peak against routed samples separately.
+1. [Follow the channel balance upstream](spatial/README.md#decision) to 759 and 739. Check how much erosion allowance goes to remobilization at fixed water and incoming sediment. Separate uniform subdivision, profile gradients and event timing. Check the October 1982 peak independently.
 2. Reconcile fresh detachment, loose pickup, class exports and remaining substrate on the accepted MC4 intervals. Use archived data first. If a trace needs replay, retain the full preceding history and fixed D7 settings.
 3. Assess which sources have independent observational support. Review before changing parameters or physics. Keep the [deferred recovery study](../../backlog/20261222-sediment-recovery.md) separate.

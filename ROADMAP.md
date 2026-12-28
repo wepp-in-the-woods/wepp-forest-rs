@@ -8,8 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | [Trace delivery and storage](docs/work-packages/20261228_sediment/package.md#next-investigation) around reach 821 and compare events 22, 23 and 26. | Identify how much mass enters, accumulates and passes through the network by source and class. |
-| In parallel | Check the October 1982 peak and review independent evidence for sediment sources. | Separate discharge and observation limits from sediment process uncertainty. |
+| Now | [Trace fresh detachment and pickup](docs/work-packages/20261228_sediment/spatial/README.md#decision) at 759 and 739 on identical water and sediment inputs. | Identify how much mass enters, accumulates and passes through the network by source and class. |
+| In parallel | Check the October 1982 peak and look for independent evidence on reach 821 gradient and channel sediment supply. | Separate discharge and observation limits from sediment process uncertainty. |
 | After attribution | Review evidence with the operator before fitting or changing physics. | Identify a testable cause and an independent check. |
 
 D8 remains waived. Defer new hydrology processes, Cedar storm attribution, further hydrology fitting, fire effects and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). Reopen [U6–U8](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence) only for a specific timing question.
