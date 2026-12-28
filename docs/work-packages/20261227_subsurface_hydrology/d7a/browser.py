@@ -28,6 +28,44 @@ def check(browser, file, url, scratch, w):
         or "1997" in loc("#hydro .reading").inner_text()
     )
     p.screenshot(path=str(scratch / f"d7a-{w}.png"))
+    assert loc("#d6Grid tbody tr").count() == 4
+    assert loc("#d6Grid tr.win td").first.inner_text() == "D10"
+    assert loc("#prismPair tbody tr").count() == 4
+    with (file.parent / "scores.csv").open() as f:
+        scores = {(r["model"], r["period"], r["step"]): r for r in csv.DictReader(f)}
+    for selector, period in [("#d6Grid", "1980–2025"), ("#prismPair", "1981–2025")]:
+        for tr in loc(selector + " tbody tr").all():
+            cells = tr.locator("td").all_text_contents()
+            key = cells[0]
+            grid = selector == "#d6Grid"
+            step = "daily" if grid else cells[4]
+            row = scores[key, period, step]
+            start = 3 if grid else 6
+            if grid:
+                assert cells[1:3] == [key[1:3], "0.80" if key.endswith("L") else "0.95"]
+                monthly = scores[key, period, "monthly"]
+                assert cells[-2:] == [
+                    f"{float(monthly[k]):.4f}" for k in ("nse", "kge")
+                ]
+            else:
+                assert cells[2:4] == ["25", "0.95"]
+                assert key in {"Q25", "D25"} and int(cells[5].replace(",", "")) == int(
+                    row["n"]
+                )
+            assert cells[start : start + 5] == [
+                format(float(row[k]), fmt)
+                for k, fmt in zip(
+                    ("joint", "nse", "kge", "bias_pct", "rmse"),
+                    (".4f", ".4f", ".4f", "+.2f", ".3f"),
+                    strict=True,
+                )
+            ]
+    for button, first in [("openGrid", "D10"), ("openWeather", "Q25")]:
+        loc("#" + button).press("Enter")
+        assert (
+            loc("#left").input_value() == first and loc("#right").input_value() == "D25"
+        )
+        assert loc("#left").evaluate("el=>el===document.activeElement")
     loc("#hydro svg").press("Home")
     assert "1996-12-23" in loc("#hydro .reading").inner_text()
     loc("#hydro svg").press("ArrowRight")

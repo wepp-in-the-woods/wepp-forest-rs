@@ -37,22 +37,75 @@ tr.win td{background:#e6f5ef;font-weight:600}tr:hover td{background:#f4f8fa}td b
 .warn{background:#fff0dc;border-color:#ac500d}
 details{margin:12px 0}summary{color:var(--pine);font-weight:600;cursor:pointer}
 a{overflow-wrap:anywhere}.num{font-weight:700}.sub{border-top:1px solid var(--rule);padding-top:16px;margin-top:16px}
+.guideTable{table-layout:fixed;white-space:normal}
+.guideTable th,.guideTable td{text-align:left;vertical-align:top;padding:9px 12px}
+.guideTable tbody th{position:static;background:transparent;color:var(--muted);font-weight:600}
+.guideTable th:first-child{width:19%}
+.guideTable thead th:nth-child(2){color:var(--pine);background:#e3f3ef}
+.guideTable thead th:nth-child(3){color:#64417f;background:#f1ebf7}
+.guideTable thead th{font-size:14px}
+#guide .note{margin:12px 0 0}
+#guide details{margin-bottom:0}
+#guide .scroller td:first-child{position:sticky;left:0;background:white}
+#guide .scroller tr.win td:first-child{background:#e6f5ef}
+#guide .scroller th:first-child{left:0;z-index:2}
+@media(max-width:600px){.guideTable th:first-child{width:25%}.guideTable th,.guideTable td{font-size:12px;padding:7px 4px;overflow-wrap:anywhere}.guideTable thead th{font-size:13px}#guide .scroller td,#guide .scroller th{padding:7px}}
 #loading{margin:40px auto}footer{padding:20px 0 50px}code{overflow-wrap:anywhere}
 @media(max-width:810px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}main,.wrap{padding:0 13px}.box,.metrics>.box{padding:12px}.metrics{gap:8px}.metrics b{font-size:22px}.toc .wrap{gap:16px}h2{font-size:21px}.row{gap:9px}}
 </style></head>
 <body>
 <header><div class="wrap"><div class="kicker">WEPP Forest &nbsp; / &nbsp; D7a &nbsp; / &nbsp; Lake Tahoe, California</div>
 <h1>Blackwood Creek under distributed drainage</h1>
-<p>How much discharge fit can we recover by adjusting lateral conductivity and plant water use? What changes when daily PRISM weather drives the same snowpack?</p>
+<p><strong>D6</strong> is the distributed drainage solver. Each soil layer divides available water between downward drainage and lateral flow to the next slope element. <strong>D6 PRISM</strong> uses that same solver with daily PRISM weather. Both use hourly Harder–Pomeroy rain and snow partitioning and a single-layer snowpack.</p>
 <p>28 December 2026 UTC · 601 hillslopes · 2,335 flow elements · 315 channels · USGS 10336660</p>
 <a href="../package.md">Work package</a> &nbsp; · &nbsp; <a href="plan.md">Selection protocol</a> &nbsp; · &nbsp; <a href="methods.md">Methods and replay</a>
 </div></header>
 <nav class="toc" aria-label="Report sections"><div class="wrap">
-<a href="#fit">Calibration</a><a href="#weather">PRISM</a><a href="#flow">Streamflow</a><a href="#events">Floods</a><a href="#snow">Snowpack</a><a href="#balance">Water budget</a><a href="#layers">Soil layers</a><a href="#review">Checks</a>
+<a href="#guide">D6 &amp; D6 PRISM</a><a href="#fit">Solver comparison</a><a href="#weather">PRISM</a><a href="#flow">Streamflow</a><a href="#events">Floods</a><a href="#snow">Snowpack</a><a href="#balance">Water budget</a><a href="#layers">Soil layers</a><a href="#review">Checks</a>
 </div></nav>
 <main><p id="loading" role="status">Opening the embedded records…</p>
 <div id="content" hidden>
-<section id="fit"><h2><span>01</span>How much fit is available?</h2>
+<section id="guide" aria-labelledby="guide-heading">
+<h2 id="guide-heading">D6 and D6 PRISM at a glance</h2>
+<div class="box">
+<table class="guideTable" aria-label="Weather and calibration settings for D6 and D6 PRISM">
+<thead><tr><th scope="col">Setting</th><th scope="col">D6</th><th scope="col">D6 PRISM</th></tr></thead>
+<tbody>
+<tr><th scope="row">Question</th><td>Which soil and vegetation settings best fit streamflow?</td><td>How does daily PRISM weather change flow and snow at fixed settings?</td></tr>
+<tr><th scope="row">Weather</th><td>Archived Daymet series with monthly PRISM adjustments</td><td>Daily PRISM grids interpolated to hillslope and watershed centroids</td></tr>
+<tr><th scope="row">Rain or snow</th><td>Hourly air temperature and a daily dew point</td><td>Hourly air temperature and humidity from MELODIST H4 using PRISM vapor pressure deficits</td></tr>
+<tr><th scope="row">Simulation</th><td>1980–2025 · 46 years</td><td>1981–2025 · 45 years</td></tr>
+<tr><th scope="row">Anisotropy</th><td>10 and 25 tested · <strong>10 selected</strong></td><td><strong>25 fixed</strong></td></tr>
+<tr><th scope="row">Kcb</th><td>0.80 and 0.95 tested · <strong>0.95 selected</strong></td><td><strong>0.95 fixed</strong></td></tr>
+<tr><th scope="row">Precipitation</th><td>×1.20 on archived daily depths</td><td>×1.20 before CLIGEN-RS storm generation</td></tr>
+<tr><th scope="row">Run IDs</th><td><b>D10</b> gave the best fit. <b>D25</b> is the inherited control.</td><td><b>Q25</b> matches D25’s parameters. Only one PRISM setting was run.</td></tr>
+</tbody></table>
+<p class="note">Anisotropy is the ratio of lateral to vertical hydraulic conductivity. Isotropic layers stay at 1. Kcb is the basal crop coefficient used to estimate plant water demand. Throughout the report, “25 / 0.95” means anisotropy 25 and Kcb 0.95.</p>
+<details><summary>Shared snow, soil and routing settings</summary>
+<table class="guideTable" aria-label="Fixed parameters shared by both weather inputs"><tbody>
+<tr><th scope="row">Air and phase</th><td>Smoothed hourly temperature, Harder–Pomeroy, 0.0 °C hydrometeor temperature offset</td></tr>
+<tr><th scope="row">Snowpack</th><td>Single layer, hourly melt and release, fresh snow density 100 kg/m³, compaction ×1.00, albedo 0.50</td></tr>
+<tr><th scope="row">Soil</th><td>Restored SSURGO horizon properties, original profile depth, 200 mm treatment boundary and active hillslope frost</td></tr>
+<tr><th scope="row">Drainage</th><td>One soil column per flow element, eight drainage steps per hour, 2 m target surface spacing</td></tr>
+<tr><th scope="row">Groundwater</th><td>Initial storage 0 mm, baseflow coefficient 0.04 per day, deep seepage coefficient 0 per day</td></tr>
+<tr><th scope="row">Routing</th><td>MC4 through 315 channels to outlet 916. Both use the corrected channel widths.</td></tr>
+</tbody></table></details>
+</div>
+<div class="box">
+<h3>D6 calibration · 1980–2025</h3>
+<p>We ranked the four settings by the mean of daily Nash–Sutcliffe efficiency (NSE) and Kling–Gupta efficiency (KGE) against USGS 10336660. All 16,802 days count, including initialization and estimated flows. There is no holdout.</p>
+<div id="d6Grid"></div>
+<div class="row"><button id="openGrid">Compare D10 and D25 at the gauge</button><button data-csv="scores">All scores CSV</button></div>
+<p class="note">The highlighted row has the highest daily score. All metrics are daily unless labeled monthly. The L suffix marks the lower Kcb. The grid does not establish an optimum beyond its boundaries.</p>
+<h3 class="sub">D6 PRISM · matched comparison, 1981–2025</h3>
+<p>Compare <strong>Q25 with D25</strong> to hold anisotropy at 25 and Kcb at 0.95. Comparing Q25 with D10 would change both weather and drainage. We kept the original weather dates and used the same 16,436 gauge days and 540 monthly means for both runs. D25 carries storage from 1980 into this window.</p>
+<div id="prismPair"></div>
+<div class="row"><button id="openWeather">Compare Q25 and D25 at the gauge</button><a href="#weather">Inspect the weather and storm inputs</a></div>
+<p class="note">Positive bias means simulated flow was high. Monthly scores weight each month equally. PRISM improved monthly NSE but reduced daily NSE. The single PRISM run cannot tell us which parameters would fit that weather best.</p>
+</div>
+</section>
+<section id="fit"><h2><span>01</span>How does D6 compare with the previous solver?</h2>
+<p>“Previous” refers to the earlier distributed solver, which used a 95% saturation rule for lateral drainage. Both solvers used the archived weather for calibration. The PRISM run appears in the score table only when the selected window has common dates.</p>
 <div id="answer" class="call"></div>
 <div class="metrics" id="metrics"></div>
 <div class="call warn"><strong>All new runs share a frost correction.</strong> Before correction the previous solver lost 32.64 m³ of liquid during refreezing on hill 44, January 12, 1994. Its water check stopped the run. The corrected transfer credited all 5.542 mm of displaced liquid to open soil cells. We restarted both solvers from the first day. The <a href="methods.md">failure and replay</a> are documented separately.</div>

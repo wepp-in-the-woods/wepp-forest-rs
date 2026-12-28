@@ -266,6 +266,71 @@ function fit() {
     "KGE uses correlation r, the standard deviation ratio α and mean ratio β. Δ volume uses the included daily means. Monthly scores weight months equally. “Clean” also excludes flagged native days. N5 masks begin in 1982. PRISM starts in 1981 and appears only on common dates.",
   );
 }
+function calibrationGuide() {
+  const metrics = ["Mean score", "NSE", "KGE", "Bias %", "RMSE m³/s"];
+  function values(r) {
+    return [
+      num(r.joint, 4),
+      num(r.nse, 4),
+      num(r.kge, 4),
+      signed(r.bias_pct, 2),
+      num(r.rmse, 3),
+    ];
+  }
+  const full = data.scores.filter(
+    (r) =>
+      r.period === "1980–2025" && r.step === "daily" && r.model.startsWith("D"),
+  );
+  table(
+    "d6Grid",
+    ["Run", "Anisotropy", "Kcb", ...metrics, "Monthly NSE", "Monthly KGE"],
+    full
+      .sort((a, b) => b.joint - a.joint)
+      .map((r) => {
+        const month = data.scores.find(
+          (m) =>
+            m.model === r.model &&
+            m.step === "monthly" &&
+            m.period === r.period,
+        );
+        const row = [
+          r.model,
+          r.model.slice(1, 3),
+          r.model.endsWith("L") ? "0.80" : "0.95",
+          ...values(r),
+          num(month.nse, 4),
+          num(month.kge, 4),
+        ];
+        row.win = r.model === selected.left;
+        return row;
+      }),
+  );
+  const matched = data.scores.filter(
+    (r) => r.period === "1981–2025" && ["D25", "Q25"].includes(r.model),
+  );
+  table(
+    "prismPair",
+    ["Run", "Weather", "Anisotropy", "Kcb", "Time step", "Count", ...metrics],
+    matched.map((r) => [
+      r.model,
+      r.model === "Q25" ? "Daily PRISM" : "Archived",
+      "25",
+      "0.95",
+      r.step,
+      r.n.toLocaleString("en-US"),
+      ...values(r),
+    ]),
+  );
+  function showPair(first, second) {
+    set("left", first);
+    set("right", second);
+    render();
+    $("flow").scrollIntoView();
+    $("left").focus({ preventScroll: true });
+  }
+  $("openGrid").onclick = () => showPair(selected.left, "D25");
+  $("openWeather").onclick = () => showPair("Q25", "D25");
+}
 function intro() {
   selected = data.headroom.find((r) => r.pair === "Selected");
   const full = data.scores.filter(
@@ -941,6 +1006,7 @@ function render() {
 function start() {
   $("content").hidden = false;
   intro();
+  calibrationGuide();
   opts("metric", {
     joint: "Mean of NSE and KGE",
     nse: "NSE",

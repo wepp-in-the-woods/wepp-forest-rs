@@ -2,6 +2,8 @@
 
 28 December 2026 UTC · D7a complete for operator review · [Interactive report](blackwood.html) · [Methods and replay](methods.md) · [Selection protocol](plan.md) · [Work package](../package.md)
 
+Start with the [settings and calibration tables](blackwood.html#guide). D10 is the best archived-weather fit for D6. Compare Q25 with D25 to see what daily PRISM changes at fixed anisotropy 25 and Kcb 0.95.
+
 **D6 retained room for calibration, but it did not recover the previous solver’s best daily fit.** At the selected settings its annual flow bias is only +0.62%. That agreement hides 154 mm of excess winter delivery and 153 mm of missing April–July flow each year. Review the seasonal and flood behavior before moving to Cedar.
 
 ## What the grid establishes
