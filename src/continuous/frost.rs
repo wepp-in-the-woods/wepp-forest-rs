@@ -809,11 +809,9 @@ impl Frost {
                     let rest = fine.slsw_theta * unfrozen_depth_m;
                     fine.slfsd_m = fine.fine_layer_thickness_m;
                     fine.fgfrst = 1.;
-                    if let Some(next) = fine_layers.get_mut(index + 1) {
-                        next.slsw_theta += rest / next.fine_layer_thickness_m;
-                    } else {
-                        *watbtm_m += rest;
-                    }
+                    // FRZNG displaces liquid downward. Only the open pore
+                    // volume of each receiver contributes to FRWATC storage.
+                    Self::route_liquid(fine_layers, water_layers, index, false, rest, watbtm_m);
                     return (0., true);
                 }
                 if candidate > 0.001 && candidate > fine.slfsd_m {
@@ -1006,7 +1004,7 @@ impl Frost {
 
     // Forest src/thaw_water.inc. UL excludes water at wilting point.
     // Both the donor and receivers store liquid only in their open depth.
-    fn route_thaw(
+    fn route_liquid(
         fine: &mut [FrostFineLayerState],
         layers: &[FrostLayerWaterState],
         i: usize,
@@ -1103,7 +1101,7 @@ impl Frost {
         }
         // If a retreat rounds away in a fully frozen cell, route the
         // melt directly. Otherwise only water above capacity moves on.
-        Self::route_thaw(fine, layers, i, top, displaced, held);
+        Self::route_liquid(fine, layers, i, top, displaced, held);
         (
             if energy < required_energy {
                 0.
@@ -1127,7 +1125,7 @@ impl Frost {
         };
         surface.slsw_theta += *ponded / surface.fine_layer_thickness_m;
         *ponded = 0.;
-        Self::route_thaw(fine, layers, 0, true, 0., ponded);
+        Self::route_liquid(fine, layers, 0, true, 0., ponded);
     }
 
     fn thaw_fine_bottom_with_resistance_feedback(
@@ -5610,5 +5608,71 @@ fn isolated_pond_ice_thaws_from_above_only_in_distributed_mode() {
         assert!(ice > 0. && ice < 0.002);
     } else {
         assert_eq!(ice, 0.002);
+    }
+}
+
+#[test]
+fn blackwood_44_refreeze_displaces_liquid_only_into_open_pores() {
+    // 1994-01-12, OFE 11, sixth hour. Pond freezing has already supplied ice
+    // to a thin surface front. The remaining cooling closes this cell.
+    let dz = 0.010000000149011612;
+    let depth = 0.0009253497544653867;
+    let ice = 0.005741366229887615 + 0.0008648452171964587;
+    let theta = 0.6232961138780762;
+    let frozen = 0.0067201605836754675 - ice;
+    let displaced = theta * (dz - depth) - frozen;
+    let energy = frozen * FROST_RUNTIME_LATENT_HEAT_WATER_J_M3;
+    let layer = FrostLayerWaterState {
+        dg_m: 0.1,
+        thetdr: 0.1,
+        upper_limit_m: 0.04,
+        ..Default::default()
+    };
+    let donor = FrostFineLayerState {
+        layer_index: 1,
+        fine_layer_thickness_m: dz,
+        slfsd_m: depth,
+        fgfrst: 3.,
+        slsic_m: ice,
+        slsw_theta: theta,
+        ..Default::default()
+    };
+    let cell = |frozen| FrostFineLayerState {
+        layer_index: 1,
+        fine_layer_thickness_m: dz,
+        slfsd_m: frozen,
+        slsic_m: 0.3 * frozen,
+        slsw_theta: 0.2,
+        ..Default::default()
+    };
+    let storage = |cells: &[FrostFineLayerState]| {
+        cells
+            .iter()
+            .map(|c| c.slsic_m + c.slsw_theta * (dz - c.slfsd_m))
+            .sum::<Depth>()
+    };
+    for blocked in [dz, dz / 2., 0.] {
+        let mut cells = [donor.clone(), cell(blocked), cell(0.)];
+        let mut held = 0.001;
+        let before = storage(&cells) + held;
+        let result = Frost::freeze_fine_front_step(
+            &mut cells,
+            std::slice::from_ref(&layer),
+            energy,
+            &mut held,
+        );
+        assert_eq!(result, (0., true));
+        assert_eq!(cells[0].slfsd_m, dz);
+        let tol = 8. * Depth::EPSILON * before;
+        assert!((storage(&cells) + held - before).abs() <= tol);
+        assert!((cells[0].slsic_m - ice - frozen).abs() <= tol);
+        let first = 0.3 * (dz - blocked);
+        let second = (displaced - first).min(0.3 * dz);
+        assert!(((cells[1].slsw_theta - 0.2) * (dz - blocked) - first).abs() <= tol);
+        if blocked == dz {
+            assert_eq!(cells[1].slsw_theta, 0.2);
+        }
+        assert!(((cells[2].slsw_theta - 0.2) * dz - second).abs() <= tol);
+        assert!((held - 0.001 - (displaced - first - second)).abs() <= tol);
     }
 }
