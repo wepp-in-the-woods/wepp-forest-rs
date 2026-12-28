@@ -1,17 +1,17 @@
 # Hourly single-layer snowpack
 
-**26 December 2026 · N5 ready for operator review**
+**28 December 2026 UTC · N5 “both” selected as the branch default**
 Branch `feature/distributed-hillslope-hydrology` · Baseline Forest `07c65f88`
 
 [Snow and streamflow report](n5/transfer.html) · [N5 findings](n5/README.md) · [Interflow research review](interflow/README.md) · [Nine-station report](n4/stations.html) · [N4 results and reproduction](n4/README.md) · [N3 integration evidence](n3/README.md) · [Radiation and albedo report](reflectivity/radiation.html) · [N2 evidence](n2/README.md) · [Reflectivity experiment](reflectivity/README.md) · [N1 verification](n1/README.md) · [Calibration controls](controls.md) · [Station and watershed qualification](qualification.md) · [Blackwood S13–S16](../20261223_blackwood_snow/package.md)
 
-Build one opt-in snowpack that can be tested across climates with the
-same parameters. Keep the existing Forest snowpack and precipitation
-phase defaults. **Before adding another physical process, assess the
+Use one hourly snowpack across climates with fixed parameters. **Before adding another physical process, assess the
 frozen candidate across a wider SNOTEL network and multiple gauged
 watersheds.** Include failures, even where the aggregate score improves.
 
 ## Current handoff
+
+**28 December 2026 UTC · Branch decision.** From `e2b06c0a`, hillslopes and channel planes default to hourly Harder–Pomeroy and the single-layer hourly pack (“both”). Harder–Pomeroy always uses this pack. For historical RST runs and earlier factorial experiments see the [migration guide](../../run-files/v1/README.md#snow-migration). The [default checks](../20261227_subsurface_hydrology/integration/defaults.md) establish equivalence to the explicit settings. D7 will evaluate routed Blackwood and Cedar with distributed D6. The prior findings below refer to their original revisions.
 
 **27 December 2026 UTC · Subsurface hydrology handoff.** Continue the drainage investigation in the [D1–D8 work package](../20261227_subsurface_hydrology/package.md). Start with the [control ledger](../20261227_subsurface_hydrology/controls.md#first-checks). Keep the N5 snowpack decision, hill 180 numerical review and prior experiment records here. No production change or calibration is implied.
 
@@ -41,9 +41,9 @@ Blackwood daily KGE from 0.787 to 0.876 but lowered Cedar validation
 KGE from 0.771 to 0.746. On 9 April 2022, ASO measured 291.1 mm SWE.
 The combined model held 59.9 mm. The [interactive report](n5/transfer.html)
 shows the outlet, storage and timing tradeoffs alongside the repaired
-nine-station panel. Keep the legacy defaults and single layer opt-in.
+nine-station panel. At the time of N5 the hourly pack was opt-in.
 Review the [limits and next decision](n5/README.md#limits-and-next-decision)
-before any calibration, new process or adoption.
+before any calibration or new process.
 
 **Numerical qualification.** The release rejected one minute in
 Blackwood distributed legacy, hill 180, OFE 11, 20 February 1986.

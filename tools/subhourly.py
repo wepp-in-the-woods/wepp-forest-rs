@@ -111,7 +111,7 @@ def control(path, scratch):
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
-        epilog=("One rainfed OFE, hourly balance. Untimed CLIGEN refines runoff generation and erosion. "
+        epilog=("One rainfed OFE, standard hydrology, hourly balance. Untimed CLIGEN refines runoff generation and erosion. "
                 "Breakpoint CLIGEN observes routed outlet water and sediment. "
                 "Toe return is booked at hour close. "
                 "See docs/subhourly.md for CSV units and replay instructions."),

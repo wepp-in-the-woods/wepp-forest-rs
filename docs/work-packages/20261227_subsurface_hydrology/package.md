@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**28 December 2026 UTC · D6 integrated into distributed hydrology · D7 queued for Blackwood and Cedar · D8 waived**
+**28 December 2026 UTC · Distributed D6 and hourly snow selected by default · D7 queued for Blackwood and Cedar · D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -14,7 +14,7 @@ Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a
 
 [Matched histories](u5/README.md) · [Live hourly exchange](u4/README.md) · [Surface replay](u3/README.md) · [Coupling studies](coupling.md#execution-sequence) · [Regrouping and standard timing](d6_group/README.md) · [Original hillslopes](d6/README.md) · [Coupled face comparison](d6_coupled/README.md)
 
-Keep experimental instrumentation in scratch. Use the [integrated branch build](integration/README.md) for distributed D6 and the earlier executable for historical distributed comparisons. Standard hydrology remains the default. Keep the calibration fixed.
+Keep experimental instrumentation in scratch. Use the [integrated branch build](integration/README.md) for distributed D6 and the earlier executable for historical distributed comparisons. Select standard hydrology explicitly for paired verification. Keep the calibration fixed.
 
 ## Why start with the vertical interface?
 
@@ -85,7 +85,7 @@ Transfer water between physical cells using donor depth, contact overlap and act
 
 ### D7 — Evaluate Blackwood and Cedar (queued)
 
-Use the [observation and protection protocol](controls.md#watershed-qualification). Set regression limits before opening scores. Start in January 1980 and regenerate all passes through 2025 for Blackwood and 2003 for Cedar. Use distributed D6 as primary and standard for paired checks. Use `dc39d2d6` for the previous distributed system on the same decks. Keep the archived snow candidate and historical `wepp_260430` reference distinct. The version comparison includes soil geometry and thaw changes. Use the matched experimental histories to isolate drainage effects. Publish one interactive comparison with downloadable budgets, observation coverage, uncertainty, failed cases and hydrographs from hillslope to outlet.
+Use the [observation and protection protocol](controls.md#watershed-qualification). Set regression limits before opening scores. Start in January 1980 and regenerate all passes through 2025 for Blackwood and 2003 for Cedar. Use distributed D6 as primary and `distributed_hydrology = false` for standard checks. Pin `precipitation_phase = "harder_pomeroy_hourly"` and `snowpack_model = "single_layer_hourly"` on hillslopes and channel planes in every comparable arm. Older executables have different defaults. Use `dc39d2d6` for the previous distributed system on the same decks. Keep the archived snow candidate and historical `wepp_260430` reference distinct. The version comparison includes soil geometry and thaw changes. Use the matched experimental histories to isolate drainage effects. Publish one interactive comparison with downloadable budgets, observation coverage, uncertainty, failed cases and hydrographs from hillslope to outlet.
 
 **Exit.** Explain the seasonal and event tradeoffs in physical units. A Cedar gain cannot offset a meaningful Blackwood regression. Review whether the frozen candidate warrants independent evaluation.
 
@@ -97,7 +97,9 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 ## Current handoff
 
-**D6 integrated on 28 December 2026 UTC.** [Verification and replay](integration/README.md) · [Run-file migration](../../run-files/v1/README.md#distributed-hydrology-migration). Setting `distributed_hydrology = true` always runs [compact D6](d6/lateral-flow.html) with one layered soil column per source OFE, a 2 m target for surface strips, hourly exchange and eight synchronized analytical drainage steps per hour. Use the prepared bottom and partial final layer, the 200 mm treatment boundary, original winter timing and [surface-only thaw](d5_thaw/README.md). The standard default retains the previous soil and thaw treatment.
+**Branch defaults from `e2b06c0a` · 28 December 2026 UTC.** Omitted settings select distributed D6 and the N5 “both” treatment. Harder–Pomeroy requires the hourly pack. See the [matched full-history checks](integration/defaults.md). The operator selected these defaults before D7. Routed performance under the combined settings remains open.
+
+**D6 integration.** [Verification and replay](integration/README.md) · [Run-file migration](../../run-files/v1/README.md#distributed-hydrology-migration). Setting `distributed_hydrology = true` always runs [compact D6](d6/lateral-flow.html) with one layered soil column per source OFE, a 2 m target for surface strips, hourly exchange and eight synchronized analytical drainage steps per hour. Use the prepared bottom and partial final layer, the 200 mm treatment boundary, original winter timing and [surface-only thaw](d5_thaw/README.md). Explicit standard hydrology retains the previous soil and thaw treatment.
 
 Each layer supplies its own lateral loss. Vertical and lateral drainage share mobile water and respect available receiving space. Transfer volume to overlapping depths downstream and place unmatched deep flow in the receiving bottom layer. Keep the archived coefficient and geometry checks for the integrated correction. At opening, the [analytical cascade](d6_speed/opening.csv) handled all 1,179 layer positions. Standard hydrology provides a sequential paired check.
 

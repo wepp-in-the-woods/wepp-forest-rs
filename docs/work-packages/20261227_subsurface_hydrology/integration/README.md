@@ -2,7 +2,7 @@
 
 28 December 2026 UTC · [Package and D7 handoff](../package.md#current-handoff) · [Mechanism and field results](../d6/lateral-flow.html) · [Run-file migration](../../../run-files/v1/README.md#distributed-hydrology-migration)
 
-**Decision.** Starting at `71ab126c`, every hillslope with `distributed_hydrology = true` uses D6. Omission and explicit false retain standard hydrology. There is no drainage selector. Use `dc39d2d6` to reproduce the previous distributed implementation. Rebuild all participating passes from the first day before watershed routing.
+**Decision.** Starting at `71ab126c`, every hillslope with `distributed_hydrology = true` uses D6. At that revision omission selected standard hydrology. [From `e2b06c0a`](defaults.md), omission selects distributed D6 and hourly snow. Request standard hydrology explicitly with `distributed_hydrology = false`. There is no drainage selector. Use `dc39d2d6` to reproduce the previous distributed implementation. Rebuild all participating passes from the first day before watershed routing.
 
 ## What the driver does
 

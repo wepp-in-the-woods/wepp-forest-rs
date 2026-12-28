@@ -118,8 +118,8 @@ class Subhourly(SubhourlyCase):
         # breakpoint file instead of an explicit rain_events table.
         src = ROOT / "examples/delicate-game"
         deck = self.work / "hill.toml"
-        deck.write_text((ROOT / "examples/run-files/p1.run.toml").read_text()
-                        .replace("../delicate-game/", str(src) + "/"))
+        sample = (ROOT / "examples/run-files/p1.run.toml").read_text()
+        deck.write_text('distributed_hydrology = false\n' + sample.replace("../delicate-game/", str(src) + "/"))
         header = (ROOT / "tests/fixtures/climate/midnight.cli").read_text().splitlines()[:15]
         with (self.work / "p1.cli").open("w") as f:
             print(*header, sep="\n", file=f)
@@ -186,6 +186,11 @@ class Subhourly(SubhourlyCase):
         with patch.dict(os.environ, {"WEPP_WQ_CONFIG": "missing", "WEPP_WQ_BUDGET_FILE": "unused"}):
             self.assertFalse(any(k.startswith("WEPP_WQ_") for k in subhourly.model_environment()))
             self.probe(5, "no-chemistry")
+
+    def test_distributed_routing_is_rejected_without_partial_results(self):
+        out, msg = self.probe(5, "distributed", ROOT / "examples/run-files/p1.run.toml", success=False)
+        self.assertIn("distributed_hydrology = false", msg)
+        self.assertFalse(out.exists())
 
     def test_daily_balance_is_rejected_without_partial_results(self):
         deck = subhourly.control(DECK, self.work)

@@ -1,7 +1,15 @@
 # Snow comparison fixtures
 
 Prepared December 23, 2026 for [Blackwood S13–S16](../../docs/work-packages/20261223_blackwood_snow/package.md).
-These are manual research inputs. From the repository root, verify the
+These are manual research inputs. Keep checksummed decks unchanged.
+For historical replays use the study executable. Since `e2b06c0a`,
+omitting settings selects distributed D6 and Harder–Pomeroy with the
+hourly pack. In scratch, set `precipitation_phase = "legacy_rst"` under
+`[inputs.snow]` for legacy snow controls and top-level
+`distributed_hydrology = false` for standard hillslopes. Use the pinned
+build for earlier distributed physics. See [migration](../../docs/run-files/v1/README.md#snow-migration).
+
+From the repository root, verify the
 portable files and reproduce the opening comparison with the
 [analysis environment](../../docs/python.md).
 

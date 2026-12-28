@@ -46,7 +46,11 @@ revisions. Check interval totals separately for each storm.
 
 Use a [hillslope TOML](run-files/v1/hillslope.md) or a `.run` listed in the
 [hillslope archive](../diagnostics/hillslopes/README.md). The harness verifies
-and converts archived inputs in scratch. Run the full preceding history when
+and converts archived inputs in scratch. For TOML, set
+`distributed_hydrology = false` above `[inputs]`. This diagnostic records
+the standard erosion driver's accepted intervals. Distributed routing uses
+a different erosion driver and the harness rejects it before simulation.
+Run the full preceding history when
 comparing a later event. Use one rainfed overland flow element (OFE), hourly
 water balance and a CLIGEN file. Irrigation, multiple OFEs and separate
 `[[inputs.rain_events]]` schedules are outside this test.

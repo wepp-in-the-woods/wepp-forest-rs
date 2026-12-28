@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -19,10 +20,10 @@ CHECK = [
 ]
 
 
-def outputs(home):
+def outputs(home, directory="hills"):
     return {
         str(p.relative_to(home)): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in (home / "hills").rglob("*")
+        for p in (home / directory).rglob("*")
         if p.is_file()
     }
 
@@ -67,11 +68,47 @@ def check_reporting(ref, home, hill):
     return [float(np.max(np.abs(old - new))) for old, new in zip(a[3:], b[3:])]
 
 
+def stage_controls(source, home, hill, mode, arm):
+    runs = home / "runs"
+    if mode == "D" and arm != "omitted":
+        runs.symlink_to(source / "runs")
+        return
+    runs.mkdir()
+    name = f"p{hill}.run.toml"
+    text = (source / "runs" / name).read_text()
+    control = tomllib.loads(text)
+    if mode == "S":
+        # Archived standard controls relied on the old default.
+        assert "distributed_hydrology" not in control
+        text = "distributed_hydrology = false\n" + text
+    else:
+        assert control.pop("distributed_hydrology") is True
+        snow = control["inputs"].pop("snow")
+        snow.pop("rst")  # Inactive for hourly Harder–Pomeroy.
+        assert snow == dict(
+            precipitation_phase="harder_pomeroy_hourly",
+            hp_phase_temperature_offset_c=0.0,
+            newsnw=100.0,
+            snowpack_model="single_layer_hourly",
+            compaction_rate_multiplier=1.0,
+            albedo=0.5,
+        )
+        head, tail = text.split("[inputs.snow]")
+        text = head.removeprefix("distributed_hydrology = true\n")
+        if "[" in tail:
+            text += "[" + tail.split("[", 1)[1]
+        assert tomllib.loads(text) == control
+    (runs / name).write_text(text)
+    for value in control["inputs"].values():
+        if isinstance(value, str):
+            (runs / value).symlink_to(source / "runs" / value)
+
+
 def run(archive, dest, exe, basin, hill, core, mode, arm):
     source = archive / "source" / basin / str(hill) / mode / "candidate"
     home = dest / basin / str(hill) / mode / arm
     home.mkdir(parents=True)
-    (home / "runs").symlink_to(source / "runs")
+    stage_controls(source, home, hill, mode, arm)
     if arm == "base":
         for name in ("trial", "study-arm", "sync", "inflow", "layers"):
             if (source / name).exists():
@@ -99,7 +136,7 @@ def run(archive, dest, exe, basin, hill, core, mode, arm):
         )
     cost, wall, user, system, rss = (home / "err").read_text().splitlines()[-1].split()
     assert cost == "cost"
-    ref = source if mode == "D" else home.parent / "parent"
+    ref = home.parent / "parent" if mode == "S" or arm in ("omitted", "parent") else source
     files = outputs(home)
     expected = outputs(ref)
     diff = [
@@ -170,7 +207,7 @@ def verify_archive(archive):
 def main():
     archive, dest, exe, parent = (Path(arg).resolve() for arg in sys.argv[1:5])
     stage = sys.argv[5]
-    assert stage in ("panel", "check", "standard", "short")
+    assert stage in ("panel", "check", "standard", "short", "defaults")
     cases = (
         [case for case in CHECK if case[1] in (101, 561)] if stage == "short" else CHECK
     )
@@ -194,6 +231,8 @@ def main():
         results = []
         for basin, hill in cases[i :: len(cores)]:
             arms = [("current", exe)]
+            if stage == "defaults":
+                arms = [("parent", parent), ("omitted", exe)]
             if stage == "standard":
                 arms.insert(0, ("parent", parent))
             if stage in ("check", "short"):

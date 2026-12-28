@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| D7 · next | Freeze [observation masks and Blackwood protection limits](docs/work-packages/20261227_subsurface_hydrology/controls.md#watershed-qualification) before scoring. Run both full histories with distributed D6. Use the pre-integration executable for the previous distributed model and standard hydrology for paired verification. | Review outlet flow, snow, ET, groundwater, event timing, physical balances and cost under fixed calibration. Document regressions separately by basin. |
+| D7 · next | Freeze [observation masks and Blackwood protection limits](docs/work-packages/20261227_subsurface_hydrology/controls.md#watershed-qualification) before scoring. Use the [branch defaults](docs/work-packages/20261227_subsurface_hydrology/integration/defaults.md) for both full histories. Pin hourly Harder–Pomeroy and the single-layer pack in every arm. Compare with the previous distributed executable and explicit standard hydrology. | Review outlet flow, snow, ET, groundwater, event timing, physical balances and cost under fixed calibration. Document regressions separately by basin. |
 
 Hold D8, fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). Reopen [U6–U8](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence) only for a specific timing question.
 
