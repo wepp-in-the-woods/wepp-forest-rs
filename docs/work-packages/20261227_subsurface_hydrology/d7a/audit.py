@@ -98,9 +98,18 @@ def fit():
     results = read(HERE / "scores.csv")
     deltas = []
     for row in results:
-        if row["period"][:4] not in ["1980", "1981", "1982"]:
-            continue
-        series = [d for d in daily if d["date"][:4] >= row["period"][:4]]
+        period = row["period"]
+        if period[:4] in ["1980", "1981", "1982"]:
+            series = [d for d in daily if d["date"][:4] >= period[:4]]
+        else:
+            assert period in {"Unestimated", "Clean", "N5 measured", "N5 clean"}, period
+            series = [
+                d
+                for d in daily
+                if d["estimated"] == "False"
+                and (not period.startswith("N5") or d["date"][:4] >= "1982")
+                and ("clean" not in period.lower() or d["native_flag"] == "False")
+            ]
         obs = [float(r["obs"]) for r in series]
         sim = [float(r[row["model"]]) for r in series]
         delta = math.fsum(x - y for x, y in zip(sim, obs, strict=True)) * 0.0864

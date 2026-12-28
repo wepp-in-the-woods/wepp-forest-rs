@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**28 December 2026 UTC · Distributed D6 and hourly snow selected by default · D7a Blackwood in progress · D8 waived**
+**28 December 2026 UTC · Distributed D6 and hourly snow selected by default · D7a Blackwood complete for review · D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -35,7 +35,7 @@ Prefer continuous moisture responses. Retain physical bounds and test the flux o
 
 ## Stages and decisions
 
-The operator selected D6 for all distributed runs. D7 will evaluate the two watersheds. Leave D8 sites unscored.
+The operator selected D6 for all distributed runs. Blackwood is complete for review. Cedar is queued. Leave D8 sites unscored.
 
 ### D1 — Define the water ledger and reproduce controls
 
@@ -85,9 +85,11 @@ Transfer water between physical cells using donor depth, contact overlap and act
 
 ### D7 — Evaluate Blackwood and Cedar
 
-**D7a in progress.** The [Blackwood protocol](d7a/plan.md) fixes the 1980–2025 in-sample grid and the 1981–2025 PRISM comparison. D7b Cedar awaits review.
+**D7a complete for operator review.** [Interactive Blackwood report](d7a/blackwood.html) · [Findings and recommendations](d7a/README.md) · [Protocol](d7a/plan.md) · [Methods and verification](d7a/methods.md) · [PRISM climate files](d7a/prism/README.md).
 
-Use the [observation and protection protocol](controls.md#watershed-qualification). Set regression limits before opening scores. Start in January 1980 and regenerate all passes through 2025 for Blackwood and 2003 for Cedar. Use distributed D6 as primary and `distributed_hydrology = false` for standard checks. Pin `precipitation_phase = "harder_pomeroy_hourly"` and `snowpack_model = "single_layer_hourly"` on hillslopes and channel planes in every comparable arm. Older executables have different defaults. Use `dc39d2d6` for the previous distributed system on the same decks. Keep the archived snow candidate and historical `wepp_260430` reference distinct. The version comparison includes soil geometry and thaw changes. Use the matched experimental histories to isolate drainage effects. Publish one interactive comparison with downloadable budgets, observation coverage, uncertainty, failed cases and hydrographs from hillslope to outlet.
+The [refreezing repair](d7a/methods.md#refreezing-failure-and-correction) at `ae3db413` recovered 32.64 m³ displaced into frozen soil on hill 44. Restarted all eleven histories with the same repair on D6, standard and the previous distributed solver. Both distributed revisions selected ratio 10 and Kcb 0.95 for 1980–2025. D6 gained 0.0119 from the inherited 25 and 0.95 but finished 0.0179 below the previous solver. Its +0.62% annual flow bias hides opposing winter and spring errors. At fixed ratio 25, daily PRISM improved monthly NSE and spring ASO SWE but lowered daily NSE and worsened station melt-out errors on 1981–2025. Resolve the forcing dates and ET attribution before reconsidering precipitation ×1.20. D7b Cedar awaits review.
+
+Use the [observation and protection protocol](controls.md#watershed-qualification). Set regression limits before opening scores. Start in January 1980 and regenerate all passes through 2025 for Blackwood and 2003 for Cedar. Use distributed D6 as primary and `distributed_hydrology = false` for standard checks. Pin `precipitation_phase = "harder_pomeroy_hourly"` and `snowpack_model = "single_layer_hourly"` on hillslopes and channel planes in every comparable arm. Older executables have different defaults. Use `dc39d2d6` with the shared refreezing repair for the previous distributed system on the same decks. Keep the archived snow candidate and historical `wepp_260430` reference distinct. The version comparison includes soil geometry and thaw changes. Use the matched experimental histories to isolate drainage effects. Publish one interactive comparison with downloadable budgets, observation coverage, uncertainty, failed cases and hydrographs from hillslope to outlet.
 
 **Exit.** Explain the seasonal and event tradeoffs in physical units. A Cedar gain cannot offset a meaningful Blackwood regression. Review whether the frozen candidate warrants independent evaluation.
 
@@ -99,7 +101,7 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 ## Current handoff
 
-**Branch defaults from `e2b06c0a` · 28 December 2026 UTC.** Omitted settings select distributed D6 and the N5 “both” treatment. Harder–Pomeroy requires the hourly pack. See the [matched full-history checks](integration/defaults.md). The operator selected these defaults before D7. Routed performance under the combined settings remains open.
+**Branch defaults from `e2b06c0a` · 28 December 2026 UTC.** Omitted settings select distributed D6 and the N5 “both” treatment. Harder–Pomeroy requires the hourly pack. See the [matched full-history checks](integration/defaults.md). The operator selected these defaults before D7. See the [D7a comparison](d7a/blackwood.html) for Blackwood outlet results. The shared frost correction applies in both hydrology modes.
 
 **D6 integration.** [Verification and replay](integration/README.md) · [Run-file migration](../../run-files/v1/README.md#distributed-hydrology-migration). Setting `distributed_hydrology = true` always runs [compact D6](d6/lateral-flow.html) with one layered soil column per source OFE, a 2 m target for surface strips, hourly exchange and eight synchronized analytical drainage steps per hour. Use the prepared bottom and partial final layer, the 200 mm treatment boundary, original winter timing and [surface-only thaw](d5_thaw/README.md). Explicit standard hydrology retains the previous soil and thaw treatment.
 
@@ -115,7 +117,7 @@ The [Blackwood 581 cross section](d6/lateral-flow.html#fluxes) shows how similar
 - Reconcile accepted intake, return, vertical fluxes, layer storage, lateral debits and credits, midnight carryover and terminal exports. Retain nonnegative stocks and the [fixed-grid management checks](d6_group/README.md). Verify repeatability and investigate changes to any [archived output](d6_speed/methods.md).
 - Keep the [runtime and memory requirement](controls.md#d6-performance-requirement). Across 75 distributed histories compact D6 matched 825 files and all five water ledgers. Summed elapsed time fell from 2,139.37 to 1,874.76 s and maximum process RSS from 237.2 to 94.6 MiB relative to original D6.
 
-**Scope.** The speed benchmark excludes water quality, contour and furrow applications. Coarse geometry can mask slope and storage effects on peaks and runoff partitioning. These hills terminate before channel routing. D7 is next. Keep [U6–U8](coupling.md#execution-sequence) deferred and D8 waived.
+**Scope.** The speed benchmark excludes water quality, contour and furrow applications. Coarse geometry can mask slope and storage effects on peaks and runoff partitioning. These hills terminate before channel routing. Review the D7a routed histories separately. Keep [U6–U8](coupling.md#execution-sequence) deferred and D8 waived.
 
 ### Supporting experiments
 

@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| D7a · active | Complete the [Blackwood grid and PRISM comparison](docs/work-packages/20261227_subsurface_hydrology/d7a/plan.md). | Review outlet fit, event timing, snow, ET, soil and groundwater balances, runtime and the interactive report. |
+| D7a · operator review | Review the [Blackwood comparison](docs/work-packages/20261227_subsurface_hydrology/d7a/blackwood.html) and [recommendations](docs/work-packages/20261227_subsurface_hydrology/d7a/README.md). | Decide whether to check forcing dates and ET before Cedar. Keep precipitation ×1.20 and review winter peaks and spring storage together. |
 | D7b · queued | Review Blackwood before evaluating Cedar. | Agree on Cedar controls and regression limits. |
 
 Hold D8, additional fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). Reopen [U6–U8](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence) only for a specific timing question.

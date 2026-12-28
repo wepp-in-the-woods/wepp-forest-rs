@@ -1,0 +1,98 @@
+"""Manual offline and project-path checks for the embedded report."""
+
+import csv
+import sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+
+def check(browser, file, url, scratch, w):
+    p = browser.new_page(viewport=dict(width=w, height=910))
+    errors = []
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    p.set_default_timeout(30000)
+    if url == file.as_uri():
+        p.context.set_offline(True)
+    res = p.goto(url)
+    assert url.startswith("file:") or res.ok
+    p.wait_for_function(
+        "document.querySelector('#loading').hidden || document.querySelector('#loading').innerText.includes('Unable')"
+    )
+    assert not errors, errors
+    loc = p.locator
+    assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert loc(".plot svg").count() == 13, loc(".plot svg").count()
+    assert "291.1" in loc("#gridTable").inner_text()
+    assert (
+        "1997-01-01" in loc("#hydro .reading").inner_text()
+        or "1997" in loc("#hydro .reading").inner_text()
+    )
+    p.screenshot(path=str(scratch / f"d7a-{w}.png"))
+    loc("#hydro svg").press("Home")
+    assert "1996-12-23" in loc("#hydro .reading").inner_text()
+    loc("#hydro svg").press("ArrowRight")
+    assert "1996-12-24" in loc("#hydro .reading").inner_text()
+    loc("#hydro svg").hover()
+    assert "1996-12-24" not in loc("#hydro .reading").inner_text()
+    loc("#year").select_option("2022")
+    loc("#month").select_option("04")
+    assert "2022-04-" in loc("#hydro .reading").inner_text()
+    loc("#step").select_option("monthly")
+    assert (
+        "552" in loc("#fitTable").inner_text()
+        and "PRISM" not in loc("#fitTable").inner_text()
+    )
+    loc("#period").select_option("1981–2025")
+    loc("#step").select_option("monthly")
+    assert (
+        "540" in loc("#fitTable").inner_text()
+        and "PRISM" in loc("#fitTable").inner_text()
+    )
+    assert "705.2" in loc("#weatherBudget").inner_text()
+    loc("#weatherPeriod").select_option("Apr–Jul")
+    assert "402.4" in loc("#weatherBudget").inner_text()
+    assert "0.753" in loc("#weatherOffset").text_content()
+    loc("#best").click()
+    loc("#forcing").click()
+    assert loc("#left").input_value() == "Q25"
+    loc("#snowMetric").select_option("depth_m")
+    loc("#group").select_option("above_or_at_2300")
+    loc("#survey").select_option("2017-1")
+    assert loc("#snowMetric").input_value() == "swe_mm"
+    assert (
+        "2017-01-06" in loc("#gridTable").inner_text()
+        and loc("#gridTable tbody tr").count() == 5
+    )
+    loc("#survey").select_option("2018-2")
+    assert "2018-04-04" in loc("#gridTable").inner_text()
+    loc("#site").select_option("784-210")
+    loc("#snowLine svg").press("Home")
+    assert "2021-10-01" in loc("#snowLine .reading").inner_text()
+    loc("#hill").select_option("101")
+    assert loc("#layerTable tbody tr").count() > 0
+    loc("#reviewPair").select_option("PRISM")
+    loc("#flags").select_option("All tests")
+    assert loc("#reviewTable tbody tr").count() == 244
+    with p.expect_download() as item:
+        loc('[data-csv="daily"]').click()
+    with item.value.path().open() as f:
+        daily = list(csv.DictReader(f))
+    assert len(daily) == 16802 and daily[365]["Q25"] == "" and daily[366]["Q25"] != ""
+    if url.startswith("http"):
+        for link in p.locator("a[href]").evaluate_all("els=>els.map(x=>x.href)"):
+            if link.startswith("http://127.0.0.1"):
+                assert p.request.get(link).ok, link
+    assert not errors, errors
+    print(w, url, loc("#answer").inner_text(), flush=True)
+    p.close()
+
+
+if __name__ == "__main__":
+    folder = Path(sys.argv[1]).resolve()
+    file = Path(sys.argv[2]).resolve()
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        for url in [file.as_uri(), *sys.argv[3:]]:
+            for width in [1360, 390]:
+                check(browser, file, url, folder, width)
+        browser.close()
