@@ -48,6 +48,10 @@ and [U5 runner](u5/runs.py) record elapsed, user and system seconds and peak
 RSS on the final `cost` line of each run's `err` file. CPU is user plus system.
 See the [U5 measurements](u5/resources.csv) and [pilot scope](u5/README.md#long-profile-cost).
 
+The [matched D6 replay](d6_speed/README.md) met this requirement with compact
+records on the original geometry. Keep this budget for changes to storage,
+face reconstruction or scheduling.
+
 For a future decision, compare release builds side by side on the same host
 with the same worker count, forcing, outputs and diagnostics. Screen on a
 matched wet period first. Verify parity on complete histories including

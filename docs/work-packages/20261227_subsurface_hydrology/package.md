@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**28 December 2026 UTC · D1–D4 verified · D5 fine-grid reference · D6 performance hold · U1–U5 reproduced · adoption on hold · D7 and D8 waived**
+**28 December 2026 UTC · D1–D4 verified · D5 fine-grid reference · D6 runtime recovered · U1–U5 reproduced · geometry under review · adoption on hold · D7 and D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -97,7 +97,9 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 ## Current handoff
 
-**28 December 2026 UTC · Performance hold.** The operator requires [original-geometry D6 speed](controls.md#d6-performance-requirement) for watershed use. Keep runs stopped. The 1 m soil grid and eight intervals per hour remain a useful research reference. Acceptance of the numerical error did not establish that the implementation could ship. The U5 scheduler and the earlier refined driver both exceed the practical budget on Blackwood 581. The interrupted optimization trials do not establish full-history parity.
+**28 December 2026 UTC · [D6 performance comparison](d6_speed/README.md).** The compact original driver met the [time and memory requirement](controls.md#d6-performance-requirement) on the 75 original hills. Summed process elapsed time fell 12.4% and maximum RSS fell 60.1%. All 825 files and five water ledgers matched the archived distributed calculation. The compact U4 scheduler also beat the original total but took longer than compact D6 on 74 hills. Retain compact D6 for comparison and the refined grid for diagnosis. See [methods](d6_speed/methods.md) for the matched builds and repeats.
+
+**Physical limitation.** The combined soil and surface grid change moved Blackwood 101’s January 1, 1997 peak from 16.76 to 2.47 mm/h. On the original geometry the equality rule admitted no correction in the first interval. The later discharge treatment changed results on all 22 hills with at least three OFEs. A byte match on source geometry establishes implementation parity only.
 
 **Decision · 27 December 2026 UTC.** The operator selected synchronized integrated D4 as exercised in D5, with 1 m target soil spacing and eight intervals per hour. The operator accepts the measured numerical tradeoff relative to uncertainty in subsurface materials and waived D7 and D8 for adoption. The original refinement screens remain exceeded. Retain those differences, peak reversals and directional groundwater effects as limitations. This judgment does not quantify material uncertainty or demonstrate outlet performance.
 
@@ -121,7 +123,7 @@ The [paired investigation](d6_group/README.md) and [interactive timing test](d6/
 
 **U5 review.** The [paired replays](u5/README.md) and [methods](u5/methods.md) test each distributed calculation against its own original-clock reference. The largest absolute hourly field changes under the fixed window were 0.01075 mm with the shipped soil law and 0.00253 mm in D6. In the 1980 Blackwood 581 pilot, the integrated reference and extraction both exceeded 7 GiB peak resident memory. The adapter used 362 CPU seconds for that year.
 
-**Next decision.** Review an implementation based on the original OFEs and 2 m surface target. A soil subdivision need not create a new surface or sediment routing domain. If the revised design cannot match the original D6 wall time with comparable memory and pass the physical checks, retain the original design. [U6–U8](coupling.md#execution-sequence) and production migration remain blocked.
+**Next decision.** Review whether to try a small number of internal soil volumes on the [sensitive profiles](d6_speed/README.md#recommendation-for-review). Keep the original surface and sediment domains and isolate soil spacing from the face calculation. Require the original D6 runtime and memory budget. [U6–U8](coupling.md#execution-sequence) and production migration remain blocked.
 
 ### Evidence behind the decision
 

@@ -2,7 +2,9 @@
 
 27 December 2026 UTC · [Decision](../package.md#current-handoff) · [Fixed controls](../controls.md#development-panel) · [D5 implementation](../d5_sync/integration.md)
 
-The operator selected synchronized, integrated drainage with a **1 m target soil spacing and eight internal intervals per hour** (450 s). Atmospheric forcing and reports stay hourly. D6 is the remaining hillslope check for adoption. The operator waived D7 and D8. Watershed response, transferability, disturbance and sediment remain untested for this calculation.
+**28 December follow-up.** The [matched performance replay](../d6_speed/README.md) retains the original OFEs for the speed baseline. The refined geometry remains a research reference pending review of storage and flood sensitivity.
+
+The operator initially selected synchronized, integrated drainage with a **1 m target soil spacing and eight internal intervals per hour** (450 s). Atmospheric forcing and reports stay hourly. D6 is the remaining hillslope check for adoption. The operator waived D7 and D8. Watershed response, transferability, disturbance and sediment remain untested for this calculation.
 
 The operator accepted [surface-only thaw](../d5_thaw/README.md) in both experimental histories from the first hour. Preserve the earlier results and attribute the melt effects separately. The 300 original-geometry runs are complete. The [interactive report](lateral-flow.html) includes [coupled discharge trials](../d6_coupled/README.md) on five hills and a separate startup check. The initial synchronized driver exceeded its 0.5 rate bound on 11 Blackwood hills. The [first-hour comparison](../d6_face/README.md) led to a local bound. D6 remains open.
 

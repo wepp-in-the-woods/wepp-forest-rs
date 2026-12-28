@@ -2,7 +2,7 @@
 
 28 December 2026 UTC · [D6 handoff](package.md#current-handoff) · [Paired timing evidence](d6_group/README.md) · [Interactive replay](d6/lateral-flow.html#paired) · [Fixed controls](controls.md#development-panel)
 
-**D6 performance hold. Runs are paused and U6–U8 are blocked.** Follow the [execution sequence](#execution-sequence) on `feature/distributed-hillslope-hydrology`. Use the distributed calculation as the foundation. Retain historical standard for paired checks and the experimental whole-day iteration for diagnosis. The operator waived D7 and D8. This roadmap leaves production defaults unchanged.
+**[Compact D6](d6_speed/README.md) met the performance requirement on source OFEs. Geometry is under review and U6–U8 are blocked.** Follow the [execution sequence](#execution-sequence) on `feature/distributed-hillslope-hydrology`. Use the distributed calculation as the foundation. Retain historical standard for paired checks and the experimental whole-day iteration for diagnosis. The operator waived D7 and D8. This roadmap leaves production defaults unchanged.
 
 ## What must stay fixed
 
@@ -20,7 +20,7 @@ Answer them in that order. Do not change the winter schedule, soil clock and fro
 
 ## Execution sequence
 
-**First recover [original-geometry D6 performance](controls.md#d6-performance-requirement).** The [U5 matched histories](u5/README.md) and [methods](u5/methods.md) establish replay parity. Revisit finer exchanges only if a timing error could affect a practical decision and the operator reopens U6.
+**Review soil geometry first.** The [U5 matched histories](u5/README.md) and [methods](u5/methods.md) establish replay parity. On [source OFEs](d6_speed/README.md), the compact original driver beat the compact scheduler on 74 of 75 hills. Retain the resumable scheduler for timing research. Revisit finer exchanges only if a timing error could affect a practical decision and the operator reopens U6.
 
 **Conditional timing study.** The [live interface](u4/README.md) retains the original timing rule for replay. For U6 I recommend the fixed forcing window at every exchange interval. Include an hourly run with that same window and preserve controls with matched wave step boundaries. Keep day-prepared frost until U7. The [first assignment](#first-assignment) records the U1–U2 controls. U6–U8 have not started.
 
@@ -48,7 +48,7 @@ Answer them in that order. Do not change the winter schedule, soil clock and fro
 - **From U1 through U3** map slope, soil, vegetation and management properties onto fixed physical cells. Keep reporting overlap separately. Test the [18 field layouts](d6_group/terrain.csv), real changes in management and material, and [both directions of the depth transition](d6_group/interface.csv). U4 needs demonstrated volume-conserving maps. A geometry change in the winter replay would confound attribution, so keep that replay on its original cells.
 - **During U3 and U4** prepare independent balance and timing checks using recorded arrivals, room, infiltration, departures and transit. Pin the final-hour ET order and consumer timestamps. Include a surface-only test with no soil feedback and a soil-only test with prescribed intake before connecting them.
 - **At U5** first pair the extracted surface with the original soil law against the shipped distributed driver. Then pair the integrated path with the archived D6 distributed calculation on matching decks. Keep changes to forcing, geometry and precision separate. Compare each to its own reference. Standard remains a paired diagnostic throughout.
-- **After the [U5 pilot](u5/README.md#long-profile-cost)** measure where the long profile spends memory and CPU before expanding to the [75-hill D6 development panel](controls.md#development-panel). Prepare the coverage inventory alongside U6–U7. Confirm any changed final configuration on the panel before recommending adoption. Record failures, unsupported decks and untested cases explicitly. The earlier 300 original-geometry runs cannot qualify a new scheduler.
+- **Before migration** confirm the final geometry and chosen driver on the [75-hill D6 development panel](controls.md#development-panel). Record failures, unsupported decks and untested cases explicitly. The [matched comparison](d6_speed/README.md) qualifies runtime on the source geometry with the earlier face rule. A change to geometry or reconstruction requires its own evidence.
 
 For each stage, link the script and exact replay command, input and output identities, first discrepancy, worst residual, signed drift, wall time, CPU time and peak memory. Keep quantitative comparisons in the package. Update the live board with the next unblocked action.
 

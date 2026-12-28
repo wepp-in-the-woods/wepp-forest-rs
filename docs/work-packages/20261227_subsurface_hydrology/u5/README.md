@@ -2,7 +2,7 @@
 
 28 December 2026 UTC · [Methods and offline replay](methods.md) · [Live exchanges](../u4/README.md) · [Campaign](../package.md#current-handoff) · [Coupling roadmap](../coupling.md#execution-sequence)
 
-**Hourly parity passed on both paths. Performance blocks adoption.** The operator paused runs and requires [original-geometry D6 performance](../controls.md#d6-performance-requirement) before reconsidering U6. The timing study below remains a proposal.
+**Hourly parity passed on both paths.** The refined geometry exceeded the practical budget. The [later D6 performance comparison](../d6_speed/README.md) recovered speed on source OFEs. The timing study below remains deferred pending geometry review.
 
 ## Which histories match?
 

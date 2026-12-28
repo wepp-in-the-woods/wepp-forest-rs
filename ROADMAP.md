@@ -8,8 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · Runs paused | Review a design based on the original D6 OFEs and 2 m surface target. Keep fine grids for diagnosis. | Operator approves a bounded performance comparison. |
-| After approval | Compare the revised design with original-geometry D6 on matched histories, including Blackwood 581. | Match wall time with comparable peak memory and preserve physical checks. Otherwise retain the original design. |
+| Now · D6 review | Review [compact D6 and the geometry comparisons](docs/work-packages/20261227_subsurface_hydrology/d6_speed/README.md). Keep the source surface domains and 2 m target. | Operator selects how to assess soil storage on long or sensitive hills. |
+| If authorized | Isolate the effect of internal soil spacing on storage, ET and flooding. Keep the hydraulic face rule fixed within each pair. | Recover consequential behavior within the original D6 budget, or retain the original design and document its limits. |
 | U6–U8 blocked | Reconsider exchange spacing, frost ordering and migration only after performance review. | Operator accepts feasibility and identifies a practical reason for finer timing. |
 
 **Stop here** — Keep simulations stopped. Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold adoption, fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). D7 and D8 remain waived.
