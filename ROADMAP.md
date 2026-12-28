@@ -4,13 +4,13 @@
 
 **Branch** `feature/distributed-hillslope-hydrology` · [D6 decision](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff) · [Interactive D6 report](docs/work-packages/20261227_subsurface_hydrology/d6/lateral-flow.html)
 
-**Goal** — Evaluate distributed hydrology with D6 on Blackwood and Cedar while preserving the [hillslope performance budget](docs/work-packages/20261227_subsurface_hydrology/controls.md#d6-performance-requirement).
+**Goal** — Assess the current distributed D6 and hourly snow model through broader use while preserving the [hillslope performance budget](docs/work-packages/20261227_subsurface_hydrology/controls.md#d6-performance-requirement).
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| D7b · Cedar review | [Review terrain depth and storage assumptions](docs/work-packages/20261227_subsurface_hydrology/d7b/regolith/regolith.html). Check independent evidence for shallow connected soils before revising any depth. [Inspect the eight runs](docs/work-packages/20261227_subsurface_hydrology/d7b/factorial/cedar.html) and [compare C with G](docs/work-packages/20261227_subsurface_hydrology/d7b/factorial/README.md). | Decide whether to trace the October 1994 runoff deficit on matched standard and prior distributed controls. Keep current settings pending review. |
+| Before proposing new processes | Retain the current model and project settings. Use the [Cedar conclusions](docs/work-packages/20261227_subsurface_hydrology/d7b/factorial/cedar.html#conclusions) and [Blackwood comparison](docs/work-packages/20261227_subsurface_hydrology/d7a/blackwood.html) as references for broader assessment. | Consider a separate campaign if consequential errors recur across watersheds and independent observations can distinguish their causes. |
 
-Hold D8, additional fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). Reopen [U6–U8](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence) only for a specific timing question.
+D8 remains waived. Defer Cedar storm attribution, additional fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). Reopen [U6–U8](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence) only for a specific timing question.
 
 ## Board rules
 

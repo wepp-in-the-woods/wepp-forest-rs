@@ -46,6 +46,16 @@ def check(browser, url, width, out):
     loc("#span").select_option("summer")
     loc("#hydro svg").press("Home")
     assert "2003-08-01" in loc("#hydro .reading").inner_text()
+    loc('nav a[href="#conclusions"]').click()
+    assert "88%" in loc("#contrast .case").first.inner_text()
+    assert "48%" in loc("#contrast .case").last.inner_text()
+    p.screenshot(path=out / f"conclusions-{width}.png")
+    for i, date in enumerate(("1994-10-27", "1999-11-25")):
+        loc("#contrast button").nth(i).press("Enter")
+        assert loc("#event").input_value() == date
+        assert loc("#left").input_value() == "half" and loc("#right").input_value() == "both"
+        assert loc("#variable").input_value() == "soil"
+        assert date in loc("#flood .reading").inner_text()
     loc("#dataset").select_option("summary")
     with p.expect_download() as download:
         loc("#download").click()

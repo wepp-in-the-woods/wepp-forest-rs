@@ -112,6 +112,13 @@ a{overflow-wrap:anywhere}.num{font-weight:700}.sub{border-top:1px solid var(--ru
 @media(max-width:810px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}main,.wrap{padding:0 13px}.box,.metrics>.box{padding:12px}.metrics{gap:8px}.metrics b{font-size:22px}.toc .wrap{gap:16px}h2{font-size:21px}.row{gap:9px}}
 
 [hidden]{display:none!important}.plot{min-width:0}.row label{flex:1 1 auto}
+#conclusions .case h4{margin:8px 0;font-size:15px}
+#conclusions .case p{margin:5px 0 10px}
+#conclusions .meter{height:12px;background:#e5eeee;border-radius:4px;margin:8px 0}
+#conclusions .meter div{height:100%;background:var(--pine);border-radius:4px}
+#conclusions .case strong{font-size:21px;color:var(--pine)}
+#conclusions .box p:last-child{margin-bottom:0}
+@media(max-width:700px){#conclusions .grid{grid-template-columns:1fr}}
 .card-note{margin:0;color:#455e65;font-size:13px}
 #runs button{min-width:44px}
 #budget .bar{display:flex;height:25px;border-radius:4px;overflow:hidden;margin:6px 0 13px}
@@ -122,11 +129,11 @@ a{overflow-wrap:anywhere}.num{font-weight:700}.sub{border-top:1px solid var(--ru
 </style></head><body>
 <header><div class="wrap"><div class="kicker">WEPP Forest &nbsp; / &nbsp; Cedar Creek, Oregon &nbsp; / &nbsp; D7b</div>
 <h1>Can soil drainage explain the autumn floods?</h1>
-<p>Eight full histories test where the water goes, how quickly it reaches the stream and what remains in the soil before the first storms.</p>
+<p>Changing drainage improved daily streamflow estimates. All eight runs still missed the rapid October 1994 rise. <a href="#conclusions">Read the conclusions and discussion</a>.</p>
 <p>28 December 2026 · Experimental · Forest-RS ae3db413 · 1980–2003</p>
 <a href="../../package.md">Work package</a> · <a href="README.md">Findings and methods</a> · <a href="plan.md">Study design</a> · <a href="../boundary.html">Earlier soil test</a>
 </div></header>
-<nav class="toc" aria-label="Sections"><div class="wrap"><a href="#fit">Eight runs</a><a href="#storms">Storms</a><a href="#balance">Storage and flow</a><a href="#tradeoffs">Tradeoffs</a><a href="#data">Data</a></div></nav>
+<nav class="toc" aria-label="Sections"><div class="wrap"><a href="#fit">Eight runs</a><a href="#storms">Storms</a><a href="#balance">Storage and flow</a><a href="#tradeoffs">Tradeoffs</a><a href="#conclusions">Conclusions</a><a href="#data">Data</a></div></nav>
 <main><p id="loading" role="status">Opening the embedded results…</p><div id="content" hidden>
 <section id="fit"><h2><span>01</span>Which combination best matches the gauge?</h2>
 <p>USGS 14139700 measures flow from 20.54 km². The modeled watershed covers 19.33 km². Compare daily mean discharge directly in m³/s. All runs share the same 1980–81 warmup period, gridMET weather, Kcb of 0.80, hourly Harder–Pomeroy partitioning, a single-layer snowpack and active frost.</p>
@@ -167,7 +174,22 @@ a{overflow-wrap:anywhere}.num{font-weight:700}.sub{border-top:1px solid var(--ru
 <div class="box"><h3>Average difference over four matched pairs</h3><div id="effects"></div>
 <p class="note">Each row changes one setting and holds the other two fixed within each pair. Flow changes are annual mm. September soil is a change in storage depth. Scores use all 7,942 daily comparisons.</p></div>
 <div class="box"><h3>Uncertainty and losses against control A</h3><div id="risks"></div><p>Lower bedrock conductivity brings dry-week flow closer to observations but worsens the August–October volume deficit in both historical periods. Under C and G groundwater supplies about 9% of annual hillslope delivery, down from 17% under A. The gauge alone cannot verify that split.</p><p class="note">The interval covers the middle 95% of 10,000 paired year resamples of the daily mean score difference. It describes sampling sensitivity. Flags count individual D7 reviews for worsening seasonal, annual and flood errors or changes in modeled storage and fluxes. Several flags can refer to one flood.</p></div></section>
-<section id="data"><h2><span>05</span>Inspect the evidence</h2>
+<section id="conclusions"><h2><span>05</span>Conclusions and discussion</h2>
+<p class="call"><strong>Keep the current model and Cedar settings.</strong> The eight runs show why daily fit and flood response need separate evaluation. Keep A as the Cedar control and use C and G to understand the tradeoffs. We will assess the current model more broadly before adding processes.</p>
+<h3>Daily fit and flood response</h3>
+<p>Across 7,942 gauge days, C and G were both within 2% of observed total discharge volume. G gave the best daily NSE (0.629), while C gave the best KGE (0.783). Yet across 23 October–November floods, the sum of nearby daily peaks fell 36% short in C and 43% short in G. For each run, eight of the 23 simulated peaks were below half the observed daily mean. Those errors matter for any use that depends on flood magnitude.</p>
+<p>Raising anisotropy from 10 in C to 25 in G moved about 408 mm/year from surface runoff to lateral flow. Annual delivery changed by less than 1 mm. The gauge measures their combined effect with groundwater and channel routing. It cannot tell us which partition is more realistic or establish the resulting erosion risk.</p>
+<div class="box"><h3>Two autumn storms, different starting conditions</h3>
+<p>These seven-day windows use C, the run with the smallest aggregate peak deficit. Each bar shows the net increase in modeled soil water as a share of liquid supplied to the hillslopes that week. Discharge is the daily mean on the gauge peak date.</p>
+<div class="grid" id="contrast"></div>
+<p class="note">The comparison stays fixed when you change runs above. A change in storage includes simultaneous gains and losses. These ratios describe the net water balance. They cannot tell us how much of the rain itself remained in the soil.</p></div>
+<h3>Was the flooding caused by saturation excess?</h3>
+<p>We cannot tell from these records. In October, C stored most of the week’s liquid while the stream rose rapidly. In November the soil started wetter and the model produced much more surface runoff. Local saturation can occur above a drier layer, even when the full soil profile has substantial room. The daily totals cannot separate runoff caused by locally saturated soil from rain arriving faster than it can infiltrate. Rapid subsurface delivery could also contribute.</p>
+<p>The <a href="../regolith/regolith.html">terrain depth comparison</a> illustrates the uncertainty. Cedar’s slope and curvature estimate averaged 1.61 m, close to the 1.59 m survey mean. Applying the 1.8 m depth limit after averaging within each overland flow element reduced estimated drainable capacity by 15 mm. Applying it to each terrain cell first reduced capacity by 282 mm. Neither calculation measures the space available during a storm or shows which patches connect to the stream.</p>
+<div class="box"><h3>What would justify changing the model?</h3>
+<p>Give the current distributed drainage and hourly snow model time in a wider range of watersheds. Compare seasonal water balance, snow retention, low flows and flood volumes as well as peak timing and magnitude. Keep an eye on runtime at watershed scale. The <a href="../../d7a/blackwood.html">Blackwood comparison</a> also shows how one flood can change the ranking of two simulations.</p>
+<p>Revisit a process only if a consequential error recurs across watersheds and independent evidence helps distinguish the cause. A study of preferential flow, seasonal water repellency or shallow connected soils would be a separate campaign. D7b ends here with the existing equations, soil profiles and calibration intact.</p></div></section>
+<section id="data"><h2><span>06</span>Inspect the evidence</h2>
 <p>Each soil configuration runs from January 1980 with 864 hills and 1,904 OFEs. The slower release cases replay daily recharge from an empty reservoir, then rerun all 371 reaches. The release check compares that calculation with direct model runs. Every table is embedded in this file.</p>
 <div class="box"><div class="row"><label>Data table<select id="dataset"></select></label><button id="download" class="hot">Download CSV</button></div><p id="codes" class="note"></p>
 <p class="note">Daily discharge is in m³/s. Other daily quantities are mm over hillslopes. The suffix 04 indicates slower release. Both rates share the soil series under the unsuffixed name.</p></div></section>
@@ -759,6 +781,34 @@ function update() {
   balance();
   hydro();
 }
+function discussion() {
+  for (const [date, title] of [
+    ["1994-10-27", "27 October 1994"],
+    ["1999-11-25", "25 November 1999"],
+  ]) {
+    const r = data.storms.find((s) => s.date === date && s.model === "half");
+    const percent = (100 * r.soil_change) / r.liquid;
+    const card = document.createElement("div");
+    card.className = "case";
+    card.innerHTML = `<h4>${title}</h4>
+      <p>Opening soil water · ${num(r.opening_soil, 0)} mm</p>
+      <strong>${num(percent, 0)}%</strong> · ${num(r.soil_change, 0)} of ${num(r.liquid, 0)} mm
+      <div class="meter" aria-hidden="true"><div style="width:${percent}%"></div></div>
+      <p>Surface runoff · ${num(r.surface, 1)} mm over the week</p>
+      <p>Gauge ${num(r.obs)} m³/s · C ${num(r.sim)} m³/s</p>
+      <button>Compare C and G · ${title}</button>`;
+    card.querySelector("button").onclick = () => {
+      set("left", "half");
+      set("right", "both");
+      set("event", date);
+      set("variable", "soil");
+      update();
+      $("event").focus({ preventScroll: true });
+      $("storms").scrollIntoView();
+    };
+    $("contrast").append(card);
+  }
+}
 function start() {
   runs = Object.fromEntries(data.summary.map((r) => [r.model, r]));
   ids = Object.fromEntries(
@@ -827,6 +877,7 @@ function start() {
   $("content").hidden = false;
   update();
   compare();
+  discussion();
   $("loading").hidden = true;
   window.addEventListener("resize", () => {
     clearTimeout(resize);

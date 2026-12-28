@@ -413,6 +413,34 @@ function update() {
   balance();
   hydro();
 }
+function discussion() {
+  for (const [date, title] of [
+    ["1994-10-27", "27 October 1994"],
+    ["1999-11-25", "25 November 1999"],
+  ]) {
+    const r = data.storms.find((s) => s.date === date && s.model === "half");
+    const percent = (100 * r.soil_change) / r.liquid;
+    const card = document.createElement("div");
+    card.className = "case";
+    card.innerHTML = `<h4>${title}</h4>
+      <p>Opening soil water · ${num(r.opening_soil, 0)} mm</p>
+      <strong>${num(percent, 0)}%</strong> · ${num(r.soil_change, 0)} of ${num(r.liquid, 0)} mm
+      <div class="meter" aria-hidden="true"><div style="width:${percent}%"></div></div>
+      <p>Surface runoff · ${num(r.surface, 1)} mm over the week</p>
+      <p>Gauge ${num(r.obs)} m³/s · C ${num(r.sim)} m³/s</p>
+      <button>Compare C and G · ${title}</button>`;
+    card.querySelector("button").onclick = () => {
+      set("left", "half");
+      set("right", "both");
+      set("event", date);
+      set("variable", "soil");
+      update();
+      $("event").focus({ preventScroll: true });
+      $("storms").scrollIntoView();
+    };
+    $("contrast").append(card);
+  }
+}
 function start() {
   runs = Object.fromEntries(data.summary.map((r) => [r.model, r]));
   ids = Object.fromEntries(
@@ -481,6 +509,7 @@ function start() {
   $("content").hidden = false;
   update();
   compare();
+  discussion();
   $("loading").hidden = true;
   window.addEventListener("resize", () => {
     clearTimeout(resize);

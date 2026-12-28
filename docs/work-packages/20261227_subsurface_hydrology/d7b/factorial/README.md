@@ -2,7 +2,7 @@
 
 28 December 2026 UTC · Experimental Forest-RS `ae3db413` · [Interactive comparison](cedar.html) · [Study design](plan.md) · [Methods and replay](methods.md) · [Package](../../package.md)
 
-**Carry C forward as the flood-response comparison and G as the daily-fit comparison. Keep the original control available.** Every paired test favored reducing the multiplier on the existing bedrock conductivity map from 0.25 to 0.125. The other two choices have different implications. Increasing anisotropy shifts hundreds of mm per year between surface and subsurface routes. Slowing groundwater release changes daily skill very little. None of the eight runs explains Cedar's rapid October 1994 response.
+**D7b closed. Retain the current model and Cedar control A.** C and G document the tradeoff between [flood response and daily fit](cedar.html#conclusions). Every paired test favored reducing the multiplier on the existing bedrock conductivity map from 0.25 to 0.125. The other two choices have different implications. Increasing anisotropy shifts hundreds of mm per year between surface and subsurface routes. Slowing groundwater release changes daily skill very little. None of the eight runs explains Cedar's rapid October 1994 response.
 
 ## All 7,942 gauge days
 
@@ -64,10 +64,16 @@ Complete years 1982–2002, over 19.258 km² of hillslopes. Totals are delivery 
 
 **Groundwater recession.** The control's January–May recharge averages 1.4442 mm/day, very near its realized maximum of 1.4444. In C the corresponding values are 0.72217 and 0.72221. Such steady input gives release timing little leverage. Slowing release raises mean control groundwater storage from 10.3 to 33.8 mm but changes the mean fit score by less than 0.001 in every pair. Retain 0.12/day for subsequent comparisons. [Daily recharge variability](results/recharge.csv)
 
-## Confidence and next decision
+## Confidence and limitations
 
 The [input audit](decks.py) checked all eight decks. The experiment used the archived control, 2,570 new full hillslope histories, 22 identical isotropic reuses, four slow-release reservoir replays and seven new network routes. Direct 0.04 checks on 24 hill histories matched soil water, recharge, snow water, surface and lateral fluxes exactly. Maximum daily release discrepancy was 1.42 × 10⁻⁶ m³. Independent convolution reproduced each basin release series. [Verification](results/verification.csv) · [Balances and CPU costs](results/closure.csv)
 
 All local solver checks passed. The largest daily hill residual was 7.71 × 10⁻¹⁰ m³. The maximum absolute cumulative channel solver residual across histories was 7.06 m³. The land reconstruction leaves up to 2.78 mm over 24 years and lacks some surface and frost stores. Identical forcing still allows small shifts in daily reporting across winter boundaries. The largest precipitation difference was 0.0825 mm on 31 December 1995 in C, with less than 10⁻⁷ mm difference over the history. [Daily differences](results/differences.csv)
 
-**Next decision.** Keep the existing calibration unchanged pending review. Use C and G to trace why so much of the October 1994 input fills the soil while observed discharge rises. Compare antecedent storage, liquid forcing, surface acceptance and lateral arrival against matched historical standard and previous distributed histories before refining conductivity. Seek independent constraints on bedrock recharge before interpreting an 8.7% groundwater share as an improvement. Streamflow alone cannot establish that partition.
+## Conclusions and discussion
+
+Keep distributed D6 and hourly Harder–Pomeroy with the single-layer pack. Retain Cedar’s project map at ×0.25, anisotropy 10 on the applicable layers and groundwater release 0.12/day. The eight runs assessed sensitivity within Cedar. Neither their fit scores nor the water balance checks establish the true groundwater fraction, runoff mechanism or sediment response.
+
+The [two storm windows](cedar.html#conclusions) show why a single autumn explanation is premature. In C the weekly net soil gain was 272 of 308 mm supplied in October 1994 and 168 of 352 mm in November 1999. The wetter November profile generated much more modeled surface runoff. Local saturation can coexist with storage deeper in the profile. Daily totals cannot distinguish saturation excess, infiltration limits and fast subsurface delivery in the observed floods. The [terrain study](../regolith/README.md) also shows that the assumed averaging scale changes inferred drainage capacity substantially.
+
+Allow time for broader use of the current model across climates and watersheds. Assess seasonal storage, low flows, flood volumes, peak timing and magnitude alongside daily fit and runtime. Reconsider additional processes in a separate campaign only if consequential errors recur and observations can distinguish their causes. Further Cedar calibration and instrumented storm replays are deferred.

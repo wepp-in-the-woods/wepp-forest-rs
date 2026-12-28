@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**28 December 2026 UTC · Distributed D6 and hourly snow selected by default · D7a closed · D7b Cedar calibration review · D8 waived**
+**28 December 2026 UTC · Distributed D6 and hourly snow selected by default · D7a closed · D7b closed · D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -35,7 +35,7 @@ Prefer continuous moisture responses. Retain physical bounds and test the flux o
 
 ## Stages and decisions
 
-The operator selected D6 for all distributed runs. Blackwood is complete for review. Cedar is queued. Leave D8 sites unscored.
+The operator selected D6 for all distributed runs. The Blackwood and Cedar comparisons are complete within the scope below. Leave D8 sites unscored.
 
 ### D1 — Define the water ledger and reproduce controls
 
@@ -91,7 +91,7 @@ Using the North Charlotte Creek slope and curvature example, Cedar’s area-weig
 
 **D7b · Cedar calibration.** [Interactive comparison](d7b/factorial/cedar.html) · [Findings](d7b/factorial/README.md) · [Design](d7b/factorial/plan.md) · [Reproduction](d7b/factorial/methods.md).
 
-Across 7,942 daily comparisons, reducing the Cedar map multiplier to 0.125 improved all four matched scores. With 0.12/day release, anisotropy 25 led on NSE (0.629) and 10 led on KGE (0.783). The higher ratio reduced aggregate nearby flood peaks further below observations. Both roughly halved groundwater's share and missed October 1994. Keep C and G for diagnosis. No settings adopted.
+Across 7,942 daily comparisons, reducing the Cedar map multiplier to 0.125 improved all four matched scores. With 0.12/day release, anisotropy 25 led on NSE (0.629) and 10 led on KGE (0.783). The higher ratio reduced aggregate nearby flood peaks further below observations. Both roughly halved groundwater's share and missed October 1994. Keep A as the Cedar control. C and G illustrate the tradeoffs. See the [conclusions and discussion](d7b/factorial/cedar.html#conclusions).
 
 **D7b · Soil boundary experiment.** [Interactive Blackwood and Cedar report](d7b/boundary.html) · [Findings and recommendation](d7b/README.md) · [Protocol](d7b/plan.md) · [Reproduction and historical sources](d7b/methods.md).
 
@@ -105,6 +105,8 @@ At fixed D25 weather and anisotropy 25, a common bed conductivity of 0.115 mm/h 
 
 The [refreezing repair](d7a/methods.md#refreezing-failure-and-correction) at `ae3db413` recovered 32.64 m³ displaced into frozen soil on hill 44. Restarted all eleven histories with the same repair on D6, standard and the previous distributed solver. Both distributed revisions selected ratio 10 and Kcb 0.95 for 1980–2025. D6 gained 0.0119 from the inherited 25 and 0.95 but finished 0.0179 below the previous solver. Its +0.62% annual flow bias hides opposing winter and spring errors. At fixed ratio 25, daily PRISM improved monthly NSE and spring ASO SWE but lowered daily NSE and worsened station melt-out errors on 1981–2025. The [flood analysis](d7a/blackwood.html#response) shows that excluding the January 1997 flood week from scoring reverses the daily NSE ranking. Resolve the forcing dates and ET attribution before reconsidering precipitation ×1.20. See D7b for the Cedar bedrock comparison.
 
+**Original comparison plan.** The [Cedar calibration](d7b/factorial/README.md) closes with the eight distributed histories. The matched Cedar comparison against earlier solvers is deferred.
+
 Use the [observation and protection protocol](controls.md#watershed-qualification). Set regression limits before opening scores. Start in January 1980 and regenerate all passes through 2025 for Blackwood and 2003 for Cedar. Use distributed D6 as primary and `distributed_hydrology = false` for standard checks. Pin `precipitation_phase = "harder_pomeroy_hourly"` and `snowpack_model = "single_layer_hourly"` on hillslopes and channel planes in every comparable arm. Older executables have different defaults. Use `dc39d2d6` with the shared refreezing repair for the previous distributed system on the same decks. Keep the archived snow candidate and historical `wepp_260430` reference distinct. The version comparison includes soil geometry and thaw changes. Use the matched experimental histories to isolate drainage effects. Publish one interactive comparison with downloadable budgets, observation coverage, uncertainty, failed cases and hydrographs from hillslope to outlet.
 
 **Exit.** Explain the seasonal and event tradeoffs in physical units. A Cedar gain cannot offset a meaningful Blackwood regression. Review whether the frozen candidate warrants independent evaluation.
@@ -117,7 +119,7 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 ## Current handoff
 
-**D7b · Operator review.** Review the [depth assumptions](d7b/regolith/README.md) and the [eight Cedar histories](d7b/factorial/README.md) before deciding on further calibration. Preserve existing project overrides and the [soil boundary evidence](d7b/README.md). The earlier distributed and standard solver contrasts on this Cedar deck remain separate.
+**D7b closed · 28 December 2026.** [Conclusions and discussion](d7b/factorial/cedar.html#conclusions) · [Depth assumptions](d7b/regolith/README.md) · [Eight Cedar histories](d7b/factorial/README.md). Keep the current model, soils and project settings. The gauge cannot establish which mechanism produced Cedar’s autumn floods. Allow time for broader assessment before proposing new processes. Defer further calibration, instrumented flood attribution and comparisons to earlier solvers. D8 stays waived.
 
 **Branch defaults from `e2b06c0a` · 28 December 2026 UTC.** Omitted settings select distributed D6 and the N5 “both” treatment. Harder–Pomeroy requires the hourly pack. See the [matched full-history checks](integration/defaults.md). The operator selected these defaults before D7. See the [D7a comparison](d7a/blackwood.html) for Blackwood outlet results. The shared frost correction applies in both hydrology modes.
 
