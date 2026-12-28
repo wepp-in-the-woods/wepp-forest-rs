@@ -605,6 +605,221 @@ const labels = {
   jas_et: "Summer ET",
   sept_stock: "September stock",
 };
+// Blackwood 581 has five equal-area OFEs with the same four depth intervals.
+// Each row reports vertical transfers at its lower contact, in local mm.
+function flowSection() {
+  const arm = val("sectionModel");
+  const d6 = arm === "candidate";
+  const event = (r) =>
+    r.basin === "blackwood" && r.hill === 581 && r.date === "1997-01-01";
+  D.sectionRows = D.selected.filter(event);
+  const rows = D.sectionRows.filter((r) => r.arm === arm);
+  const columns = uniq(values(rows, "cell"))
+    .sort((a, b) => a - b)
+    .map((i) => rows.filter((r) => r.cell === i).sort((a, b) => a.top - b.top));
+  const name = d6 ? "D6" : "Inherited";
+  const lateral = d6 ? "#00745d" : "#aa4808",
+    down = "#3459aa",
+    up = "#85376d";
+  const ink = "#172f39",
+    muted = "#49636b";
+  const x = (i) => 148 + 176 * i,
+    y = (j) => 145 + 84 * j;
+  const total = (col, key) => sum(values(col, key));
+  const toe =
+    (total(columns.at(-1), "lateral") * columns.at(-1)[0].area) /
+    sum(columns.map((c) => c[0].area));
+  const story = d6
+    ? "In OFE 2, 21.08 mm percolated through 200 mm. In OFE 3, water crossed that depth in the opposite direction. The 200–400 mm cell received 32.16 mm from upslope and 2.83 mm from below. It sent 24.66 mm downslope and 10.33 mm upward."
+    : "All five OFEs drew lateral water from the top 100 mm. The next OFE split the incoming water equally between its top two cells. Across 400 mm in OFE 3, 2,149.53 mm went down and 2,149.29 mm came back up. The net downward transfer was only 0.24 mm.";
+  $("sectionNote").textContent = story;
+  table(
+    "sectionLedger",
+    [
+      "OFE",
+      "Depth · mm",
+      "Lateral in",
+      "Lateral out",
+      "Down",
+      "Up",
+      "Net down",
+      "Basal",
+    ],
+    columns
+      .flat()
+      .map((r) => [
+        r.cell,
+        r.top + "–" + r.bottom,
+        fixed(r.received),
+        fixed(r.lateral),
+        fixed(r.down),
+        fixed(r.up),
+        sign(r.down - r.up),
+        fixed(r.basal),
+      ]),
+  );
+  const text = (
+    px,
+    py,
+    label,
+    color = ink,
+    size = 14,
+    weight = 600,
+    anchor = "middle",
+  ) =>
+    `<text x="${px}" y="${py}" text-anchor="${anchor}" style="fill:${color};font:${weight} ${size}px system-ui,sans-serif;font-variant-numeric:tabular-nums">${label}</text>`;
+  // Thickness varies with the square root of depth on one scale for both arms.
+  function line(x1, y1, x2, y2, amount, color, head = true) {
+    if (!amount) return "";
+    const w = 1 + 1.35 * Math.sqrt(amount);
+    const a = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+    const length = Math.hypot(y2 - y1, x2 - x1);
+    const tip = head ? 7 + w * 0.65 : 0;
+    return `<g transform="translate(${x1} ${y1}) rotate(${a})">
+      <path d="M0 0 H${length - tip + 0.25}" stroke="${color}" stroke-width="${w}"/>
+      ${head ? `<path d="M${length} 0 l-${tip} -${tip * 0.72} v${tip * 1.44} Z" fill="${color}"/>` : ""}
+    </g>`;
+  }
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 506" width="1040" height="506" role="img" aria-labelledby="fluxTitle fluxDescription">
+    <title id="fluxTitle">Blackwood 581 · ${name} drainage · 1 January 1997</title>
+    <desc id="fluxDescription">Five equal-area OFEs from divide to toe. Transfers in millimetres over each OFE. ${story} Lateral export over the whole hill was ${fixed(toe)} mm.</desc>
+    <rect width="1040" height="506" fill="white"/>`;
+  svg += text(
+    8,
+    20,
+    "Blackwood 581  ·  1 Jan 1997  ·  " + name,
+    ink,
+    16,
+    700,
+    "start",
+  );
+  svg +=
+    text(445, 20, "→ Lateral", lateral) +
+    text(600, 20, "↓ Net percolation", down) +
+    text(788, 20, "↑ Net redistribution", up) +
+    text(1025, 20, "mm / OFE", muted, 13, 600, "end");
+  svg +=
+    text(8, 53, "Depth", muted, 13, 600, "start") +
+    text(8, 71, "(mm)", muted, 13, 500, "start");
+  svg +=
+    text(990, 53, "Toe", ink, 15, 700) +
+    text(990, 74, "export", muted, 13, 500);
+  columns[0].forEach((r, j) => {
+    svg += `<rect x="0" y="${y(j) - 42}" width="1040" height="84" fill="${["#f4f8f9", "#ebf2f4", "#e2ecef", "#d9e6ea"][j]}"/>`;
+    svg += text(8, y(j) + 5, r.top + "–" + r.bottom, muted, 13, 600, "start");
+  });
+  columns.forEach((col, i) => {
+    const px = x(i);
+    svg += text(px, 53, "OFE " + col[0].cell, ink, 15, 700);
+    svg += text(
+      px,
+      73,
+      "Intake  " + fixed(total(col, "intake")),
+      muted,
+      13,
+      500,
+    );
+    const ret = total(col, "returned");
+    svg += text(
+      px,
+      91,
+      "Return  " + fixed(ret),
+      ret ? up : muted,
+      13,
+      ret ? 700 : 500,
+    );
+    if (i < columns.length - 1)
+      svg += `<path d="M${px + 88} 38 V439" stroke="#a8bfc6" stroke-dasharray="3 4"/>`;
+    col.forEach((r, j) => {
+      const py = y(j);
+      const net = r.down - r.up,
+        amount = r.lateral;
+      svg += `<circle cx="${px}" cy="${py}" r="6" fill="white" stroke="#385765" stroke-width="2"/>`;
+      if (amount) {
+        const split = !d6 && i < columns.length - 1;
+        const end = i === columns.length - 1 ? 995 : x(i + 1) - 10;
+        if (split) {
+          svg += line(px + 10, py, px + 88, py, amount, lateral, false);
+          for (const k of [0, 1]) {
+            svg += line(
+              px + 88,
+              py,
+              end,
+              y(k),
+              columns[i + 1][k].received,
+              lateral,
+            );
+          }
+        } else svg += line(px + 10, py, end, py, amount, lateral);
+        svg += text(
+          px + (split ? 49 : (end - px) / 2 + 4),
+          py - 13,
+          fixed(amount),
+          lateral,
+          14,
+          700,
+        );
+      }
+      if (net) {
+        const color = net > 0 ? down : up;
+        const low = py + 10,
+          high = y(j + 1) - 10;
+        svg += line(
+          px,
+          net > 0 ? low : high,
+          px,
+          net > 0 ? high : low,
+          Math.abs(net),
+          color,
+        );
+        svg += text(
+          px + 11,
+          py + 47,
+          fixed(Math.abs(net)),
+          color,
+          14,
+          700,
+          "start",
+        );
+      }
+      if (r.basal) {
+        svg += line(px, py + 10, px, 449, r.basal, muted);
+        svg += text(px, 466, "Basal  " + fixed(r.basal), muted, 13, 600);
+      }
+    });
+  });
+  svg += text(
+    8,
+    495,
+    "Net vertical transfers  ·  Schematic depths  ·  59.64 m per OFE",
+    muted,
+    13,
+    500,
+    "start",
+  );
+  svg += text(
+    1025,
+    495,
+    "Lateral export over the whole hill   " + fixed(toe) + " mm",
+    lateral,
+    14,
+    700,
+    "end",
+  );
+  html("sectionFigure", svg + "</svg>");
+}
+$("saveSection").onclick = () => {
+  const source = new XMLSerializer().serializeToString(
+    $("sectionFigure").querySelector("svg"),
+  );
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(
+    new Blob([source], { type: "image/svg+xml" }),
+  );
+  link.download = "blackwood-581-1997-01-01-" + val("sectionModel") + ".svg";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
 function flood() {
   const hill = Number(val("floodHill"));
   const pair = (rows) =>
@@ -1725,6 +1940,7 @@ function init() {
     equilibrium,
     resolution,
     field,
+    flowSection,
     flood,
     timings,
     tests,
@@ -1749,6 +1965,7 @@ for (const [handler, ids] of [
   [equilibrium, "equilibrium"],
   [resolution, "gs axis"],
   [field, "fs fm ff"],
+  [flowSection, "sectionModel"],
   [flood, "floodHill"],
   [tests, "testHill testField"],
   [diagnostic, "exchange span shortHill"],

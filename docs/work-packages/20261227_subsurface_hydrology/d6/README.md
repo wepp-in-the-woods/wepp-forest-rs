@@ -44,6 +44,17 @@ Cedar mainly exchanges surface for lateral export. At Blackwood reduced ET suppl
 
 The [Blackwood flood follow-up](../d6_bw97/README.md) adds hills 101 and 561. The original [layer audit](closure.csv) covers six hills in both distributed arms, 46 sampled days per history and 150,144 layer-hours. The largest liquid residual was 5.56 × 10⁻¹⁷ m or less. Lateral debits and downstream credits agreed within 8.53 × 10⁻¹⁴ m³. See the [contact totals](contacts.csv), [native columns](selected.csv) and [hourly profiles](timeline.csv). Root extraction is booked at day close. The hourly local balance starts after the thermal update. Soil water from WAT includes ice. The plotted layer liquid excludes it. The [coupled investigation](../d6_coupled/README.md) evaluates a different numerical question at finer spacing.
 
+## Blackwood 581 flux figure
+
+The [soil cross section](lateral-flow.html#fluxes) uses January 1, 1997 from the distributed histories beginning in 1980. We chose this flood because all five OFEs have the same area and four aligned layers, and nearly identical lateral export conceals a change in withdrawal depth. The [geometry](panel.csv) gives 59.64 m per OFE, 72.4 m width and 298.2 m total length. The drawing spaces layers evenly for readability.
+
+Filter [daily cells](selected.csv) to Blackwood 581 on that date. Compare the 20 rows per arm from the original geometry. Rebuild with the command below. The figure exports the selected drawing as SVG and both sets of cell records as CSV.
+
+- Follow actual `lateral` withdrawals to the next OFE’s `received` values. In D6 each depth feeds the matching depth. In this inherited run the top 100 mm supplied every withdrawal and the next OFE split it equally between its two upper cells. The fork label gives the total before the split.
+- Subtract `up` from `down` at each lower soil contact. Positive values point down and negative values point up. Keep `basal` separate. Arrow thickness uses the same square-root scale in both drawings. The expandable table preserves the gross movements.
+- Check each cell by adding intake, lateral receipt and net flow from above to opening liquid. Subtract withdrawals, net flow through the lower contact, basal leakage, surface return, evaporation and uptake. Across the 40 rounded rows, closing liquid agreed within 0.0000015 mm. The largest mismatch between transferred and received volumes was below 0.000000022 m³.
+- Multiply lateral withdrawals from OFE 5 by its area and divide their sum by the whole hill area. This gives 14.11658 mm under D6 and 14.15897 mm under inherited drainage. Both agree with the [one-day distributed event](events.csv) within 0.0000005 mm. Summing all five columns would count internal transfers again.
+
 ## Reproduce the original experiment
 
 Rebuild the self-contained report from checked-in reductions with `.venv/bin/python -B docs/work-packages/20261227_subsurface_hydrology/d6/report.py`. All graphs and exports work offline. The supporting documents and study references are links.

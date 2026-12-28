@@ -55,6 +55,9 @@ ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(
 #archive>.supplement{border-top:1px solid var(--rule)}
 #archive article{margin-top:12px}
 #archive .over{letter-spacing:.06em}
+#sectionFigure svg{min-width:910px;height:auto}
+#sectionGuide span{display:none}
+@media(max-width:1000px){#sectionGuide span{display:inline}}
 #flood .cardrow>div{font-size:13px}
 </style></head>
 <body>
@@ -63,7 +66,7 @@ ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(
 <p>Each soil layer can send water deeper or downslope. D6 calculates both flows together and takes the water from the layer that supplies it. Across 75 hills, lateral flow increased in both forests. The annual water budgets show where that water came from.</p>
 <small>Experimental D6 · Study closed 28 December 2026 UTC · Cedar Creek and Blackwood Creek · Simulations from 1980 · Production defaults unchanged</small></div></div>
 <nav class="rail" aria-label="D6 report"><div class="wrap">
-<a href="#field">Annual water balance</a><a href="#physics">How D6 works</a><a href="#flood">January flood</a><a href="#performance">Speed and limits</a><a href="#archive">Supporting studies</a><a href="#sources">Sources</a>
+<a href="#field">Annual water balance</a><a href="#physics">How D6 works</a><a href="#fluxes">Flow by layer</a><a href="#flood">January flood</a><a href="#performance">Speed and limits</a><a href="#archive">Supporting studies</a><a href="#sources">Sources</a>
 </div></nav>
 <main>
 <article id="field"><div class="over">01 · Distributed hydrology · D6 minus inherited drainage</div>
@@ -102,7 +105,21 @@ ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(
 </div>
 <p>For isolated surface ice with no lower frost front, both histories use only heat from above to thaw the ice. This <a href="#thaw">shared correction</a> matters because residual ice can change when the model releases liquid water.</p>
 </article>
-<article id="flood"><div class="over">03 · Blackwood Creek · 1 January 1997</div>
+<article id="fluxes"><div class="over">03 · Blackwood Creek · 1 January 1997</div>
+<h2>Similar lateral export, different paths through the soil</h2>
+<p>Blackwood 581 spans five equal OFEs along 298.2 m of slope. On the flood day, D6 exported 14.12 mm laterally at the toe. Inherited drainage exported 14.16 mm. Switch between them to see which of the 20 soil cells supplied the water.</p>
+<figure class="box" aria-labelledby="sectionCaption">
+<div class="bar"><label>Drainage calculation<select id="sectionModel"><option value="candidate">D6 · competing drainage</option><option value="legacy">Inherited · 95% rule</option></select></label><button class="export" id="saveSection">Save figure as SVG</button><button class="export" data-save="sectionRows">Export both models as CSV</button></div>
+<p class="hint" id="sectionGuide">Read left to right from the divide to the toe. Arrow labels give daily transfers in mm over one OFE. Thickness scales with the square root of the amount. <span>Scroll sideways to see all five OFEs.</span></p>
+<div class="scroll" id="sectionFigure" role="region" aria-label="Soil fluxes across five OFEs" aria-describedby="sectionGuide" tabindex="0"></div>
+<figcaption id="sectionCaption"><p class="note" id="sectionNote" aria-live="polite"></p>
+<p>Rightward arrows show actual lateral withdrawals. Downward and upward arrows show the net transfer across each soil contact. Basal leakage leaves the profile. Intake and return are totals for the surface of each OFE.</p>
+<p class="hint">Each OFE covers one fifth of the hillslope. Divide the last column’s lateral total by five to express export over the whole hill. Earlier arrows move water within the hill. The CSV includes gross transfers, storage, evaporation and uptake. <a href="README.md#blackwood-581-flux-figure">Figure methods</a></p></figcaption>
+<details><summary>Compare gross and net transfers in all 20 cells</summary>
+<p class="hint">Daily mm over the local OFE for the selected calculation. Down and up are gross flows through the lower soil contact. Negative net values indicate upward movement. Basal leakage is separate.</p>
+<div id="sectionLedger"></div></details>
+</figure></article>
+<article id="flood"><div class="over">04 · Blackwood Creek · 1 January 1997</div>
 <h2>The same storm produced opposite changes in runoff</h2>
 <p>Each hill has one OFE, so the comparison isolates local storage and drainage without incoming water from upstream. Select a hill to compare the hourly hydrographs and see which layers supplied the lateral flow.</p>
 <div class="box"><div class="bar"><label>Blackwood hillslope<select id="floodHill"><option value="101">101 · 970 mm soil</option><option value="561">561 · 380 mm soil</option></select></label><button class="export" data-save="floodHours">Export both hills hourly</button><button class="export" data-save="floodEvents">Export event totals</button></div>
@@ -120,7 +137,7 @@ ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(
 <p class="note"><b>The 95% switch explains little of this flood.</b> It selected full conductivity in 131 of 168 contact-hours. Replaying January 1 without the overrides reproduced every checked file. Removing them from 1980 changed flood runoff by just +0.00275 mm on 101 and zero on 561. The broader change in how the soil supplies drainage mattered here.</p>
 <p><a href="../d6_bw97/README.md">Flood investigation</a> · <a href="#layers">Explore the other six hills by depth</a> · <a href="#switch">Test the 95% rule</a></p>
 </article>
-<article id="performance"><div class="over">04 · Practical resolution</div>
+<article id="performance"><div class="over">05 · Practical resolution</div>
 <h2>Compact D6 preserved the water histories and cut peak memory by 60%</h2>
 <p>Blackwood 581 spans 298.2 m. Five original soil columns exchange water with 150 surface strips. Where sediment needs only the outlet history, D6 keeps each accepted step’s start, end, duration and outlet depth. Peak reporting still receives the full strip history where required.</p>
 <div class="box"><div class="line"><h3>Same drainage, same geometry, two ways to retain the records</h3><button class="export" data-save="timings">Export timings</button></div>
@@ -132,7 +149,7 @@ ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(
 <p>Even splitting each OFE in two exceeded the time budget on all four test hills. D6 keeps the original OFEs. Interpret individual peaks, erosion forcing and treatment comparisons cautiously where soil depth or slope changes within a segment.</p>
 <p class="note"><b>Scope of the decision.</b> D6 closes the experimental hillslope comparison. It establishes a reproducible calculation and a runtime benchmark. Production adoption, transfer to other watersheds, fire effects and independent sediment evaluation remain separate decisions.</p>
 </article>
-<article id="archive"><div class="over">Supporting studies</div><h2>Check the evidence behind D6</h2>
+<article id="archive"><div class="over">06 · Supporting studies</div><h2>Check the evidence behind D6</h2>
 <p>These experiments isolate different questions. The 1 m soil grids, alternative flow calculations and winter timing tests are research comparisons. The D6 results above use the original OFEs.</p>
 <details class="supplement"><summary>Management boundaries, evapotranspiration and soil storage</summary>
 <article id="mofe"><div class="over">Multiple overland flow elements</div>
@@ -368,7 +385,7 @@ ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(
 </div></article>
 </details>
 </article>
-<article id="sources"><div class="over">06 · Reproduction</div><h2>Data, methods and references</h2>
+<article id="sources"><div class="over">07 · Reproduction</div><h2>Data, methods and references</h2>
 <div class="box">
 <p>27–28 December 2026 UTC · Experimental Forest-RS builds from the 22a06dae thaw study, with inherited drainage from 6a39076a. The compact replay uses the scratch changes documented at the 891bd5d1 starting revision. The flood analysis starts at 6f71d06c and uses the original D6 executables.</p>
 <p>All 300 comparison histories start in January 1980. Cedar Kcb is 0.80. Blackwood retains Kcb 0.95 and precipitation ×1.20. Both use smoothed air temperature, hourly Harder–Pomeroy with zero offset, single-layer snow with albedo 0.50, active frost and the original winter timing. The paired results are simulations with fixed calibration.</p>

@@ -103,6 +103,8 @@ Each layer supplies its own lateral loss. Vertical and lateral drainage share mo
 
 **What changes.** In the [area-weighted budgets](d6/README.md#what-the-original-histories-establish), Cedar lateral export rose 15.68 mm/year while surface export fell 13.85. Blackwood lateral export rose 14.76 mm/year and ET fell 13.92. On [January 1, 1997](d6/lateral-flow.html#flood), Blackwood 101 began with more available storage and produced 9.86 mm less runoff. Slower drainage on shallow 561 increased runoff by 4.54 mm. Bypassing both 95% overrides on the day left every checked file unchanged.
 
+The [Blackwood 581 cross section](d6/lateral-flow.html#fluxes) shows how similar toe exports can hide different flow paths. On January 1, 1997 D6 withdrew lateral water from all four soil layers. Inherited drainage took it all from the upper 100 mm. See the [cell balances and figure methods](d6/README.md#blackwood-581-flux-figure).
+
 **Regression checks for any migration**
 
 - Preserve the [input histories and calibration](controls.md#development-panel), including Cedar Kcb 0.80, Blackwood Kcb 0.95 and Blackwood precipitation ×1.20. Check annual and summer ET, September storage, surface, lateral and groundwater delivery separately. Track the two flood hydrographs and actual withdrawals by depth.
