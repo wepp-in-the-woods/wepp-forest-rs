@@ -29,7 +29,24 @@ def subset(hills, n):
     return hills.iloc[ids]
 
 
+def replacements(k):
+    if k not in {"source", "sealed"}:
+        return lambda _: k
+    soils = pd.read_csv(HERE / "soils.csv")
+    # Every archived footer class maps to one source value in this basin.
+    soils["value"] = (
+        soils.source_mm_h.fillna(soils.footer_mm_h)
+        if k == "source"
+        else np.where(soils.footer_mm_h == 0, 0, 0.115)
+    )
+    classes = soils[["footer_mm_h", "value"]].drop_duplicates()
+    assert classes.footer_mm_h.is_unique
+    values = classes.set_index("footer_mm_h").value.to_dict()
+    return lambda old: str(values[float(old)])
+
+
 def prepare(src, home, k, bf):
+    replace = replacements(k)
     target = home / "runs"
     target.mkdir(parents=True, exist_ok=True)
     (home / "output").mkdir(exist_ok=True)
@@ -38,8 +55,8 @@ def prepare(src, home, k, bf):
         dst = target / p.name
         if re.fullmatch(r"p\d+\.sol", p.name) and k != "control":
             data, n = re.subn(
-                r"^1 10000\.0 [\d.]+$",
-                "1 10000.0 " + k,
+                r"^1 10000\.0 ([\d.]+)$",
+                lambda match: "1 10000.0 " + replace(match[1]),
                 p.read_text(),
                 flags=re.MULTILINE,
             )

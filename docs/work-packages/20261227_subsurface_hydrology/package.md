@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**28 December 2026 UTC · Distributed D6 and hourly snow selected by default · D7a closed · D7a1 groundwater investigation · D8 waived**
+**28 December 2026 UTC · Distributed D6 and hourly snow selected by default · D7a closed · D7a1 groundwater review · D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -85,7 +85,9 @@ Transfer water between physical cells using donor depth, contact overlap and act
 
 ### D7 — Evaluate Blackwood and Cedar
 
-**D7a1 · [Groundwater calibration](d7a1/plan.md).** Retain D25 as the fixed weather and hydraulic control. Vary only restrictive-layer conductivity and groundwater recession before Cedar.
+**D7a1 · Operator review.** [Interactive groundwater report](d7a1/groundwater.html) · [Findings and recommendation](d7a1/README.md) · [Design and producer evidence](d7a1/plan.md) · [Methods and verification](d7a1/methods.md).
+
+At fixed D25 weather and anisotropy 25, a common bed conductivity of 0.115 mm/h raised groundwater from 11.2 to 463.6 mm/year during 1989–2005. This gives 34.7% of delivery against a modeled 39.9% in Brooks et al. The gauge cannot identify this fraction. Annual ET fell by 77.5 mm. Using unscaled survey conductivities instead gave 616.9 mm/year and 44.9% groundwater, with 96.3% of recharge coming from the two paralithic classes. Over 1980–2025, 0.031/day led five routed rates by only 0.00036 over the historical 0.040/day. Removing estimated readings reverses the ranking. Keep 0.040 for comparison and review the annual surplus and seasonal errors before adopting any bed conductivity. Precipitation remains ×1.20. Hold Cedar and further fitting.
 
 **D7a closed by operator.** [Interactive Blackwood report](d7a/blackwood.html) · [Findings and recommendations](d7a/README.md) · [Protocol](d7a/plan.md) · [Methods and verification](d7a/methods.md) · [PRISM climate files](d7a/prism/README.md).
 

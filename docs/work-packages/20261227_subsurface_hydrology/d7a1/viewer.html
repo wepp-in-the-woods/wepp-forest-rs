@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="28 Dec 2026 · Blackwood D7a1 · Experimental Forest-RS ae3db413 D6, archived Daymet weather ×1.20 and wepp_260430 · 1980–2025 and 1989–2005">
+<title>Blackwood Creek | Groundwater recharge and streamflow timing</title>
+<style>
+__CSS__
+#strips{display:grid;gap:12px;margin:20px 0}.bar{display:flex;height:22px;border-radius:4px;overflow:hidden;background:#edf2f3}.bar span{display:block}.barLabel{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;font-size:14px}
+.surf{background:#b9581e}.lat{background:#7b93a8}.gw{background:#00745d}.chip{display:inline-block;width:11px;height:11px;margin-right:5px}
+#rate{width:100%;accent-color:var(--pine)}.wide{flex:1 1 240px;min-width:0}.row output{font-size:17px;color:var(--pine)}
+#scoreTable th:first-child,#scoreTable td:first-child,#shares th:first-child,#shares td:first-child{position:sticky;left:0}
+td:first-child{background:white}.win td:first-child{background:#e6f5ef}th:first-child{z-index:2}
+@media(max-width:600px){td,th{padding:7px 6px}.barLabel{font-size:12px}}
+</style></head>
+<body>
+<header><div class="wrap"><div class="kicker">WEPP Forest &nbsp; / &nbsp; D7a1 &nbsp; / &nbsp; Lake Tahoe, California</div>
+<h1>How much of Blackwood Creek comes from groundwater?</h1>
+<p>The historical model delivers about one percent of its flow through groundwater. Brooks and colleagues modeled nearly forty percent. We tested how much water can leave the soil and how long it takes that water to reach the stream.</p>
+<p>28 December 2026 · Experimental calibration · 601 hillslopes · 315 channels · USGS 10336660</p>
+<a href="../package.md">Work package</a> · <a href="README.md">Findings and replay</a> · <a href="plan.md">Study design</a> · <a href="../d7a/blackwood.html">D7a calibration</a></div></header>
+<nav class="toc" aria-label="Report sections"><div class="wrap"><a href="#balance">Water balance</a><a href="#bed">Soil restriction</a><a href="#release">Release timing</a><a href="#gauge">Gauge fit</a><a href="#storms">Floods</a><a href="#checks">Checks</a></div></nav>
+<main><p id="loading" role="status">Opening the embedded records…</p><div id="content" hidden>
+<section id="balance"><h2><span>01</span>What changes when the bottom of the soil drains faster?</h2>
+<p>Compare the same 17 years as <a href="https://doi.org/10.1016/j.jhydrol.2015.12.004">Brooks et al. (2016), Table 4</a>. The authors modeled 39.9% of 1,062 mm/year as groundwater, or about 424 mm/year. The gauge measures total flow. It cannot tell us which pathway supplied that water.</p>
+<div class="metrics" id="headline"></div>
+<div class="box"><h3>Share of annual water delivery · 1989–2005</h3>
+<div class="key"><span><b class="chip surf"></b>Surface runoff</span><span><b class="chip lat"></b>Lateral flow</span><span><b class="chip gw"></b>Groundwater</span></div>
+<div id="strips"></div><div id="shares"></div>
+<p class="note">Depths in mm/year. The paper reports simulated streamflow. Our three components sum hillslope exports before channel exchange. D25 is the D7a control. The uniform case sets every hillslope bed conductivity to 0.115 mm/h. Survey uses the original horizon values before a 1,000-fold reduction in the soil producer. All Forest rows here release a fraction b = 0.04 of available groundwater per day.</p>
+<div id="verdict" class="call"></div>
+<h3>Where did the additional groundwater come from?</h3>
+<div id="pathways"></div>
+<p>Faster basal drainage left less water for lateral flow, surface runoff and evapotranspiration (ET). Lower ET helps explain the rise in total stream delivery. In the uniform case the groundwater reservoir also gained 1.6 mm/year of storage. Changes in soil and surface storage affect the remaining balance.</p>
+<details><summary>Why compare shares, depths and volumes separately?</summary>
+<p>The study text gives 28.5 km² and Table 1 gives 31.1 km² for Blackwood. The published baseflow depth would represent 12.08 or 13.18 million m³/year on those areas. The present hillslopes cover 26.58 km² and the gauge mask covers 29.02 km². The study reports 1,045 mm/year observed. Our archived gauge record gives 1,165 mm/year over the modeled hillslope area. We compare flows directly in m³/s, without an area correction.</p>
+<p>The study used Ward weather and a different soil inventory. It estimated the reservoir coefficient from observed recession and added groundwater at the outlet in post-processing. Forest routes release through the network. The paper gives 1,620 mm/year of precipitation, compared with 1,863 here. Groundwater amounts to 26.2% of precipitation in the paper and 24.9% in the uniform case. Reaching the modeled percentage here would leave other differences in total yield, surface runoff and lateral flow.</p></details></div></section>
+
+<section id="bed"><h2><span>02</span>How conductivity controls groundwater recharge</h2>
+<p>The last soil cell can lose water laterally or pass it downward into groundwater. Forest combines soil and bed conductivities in series. The bed limits the vertical rate, while mobile water, ice and competition with lateral drainage limit how much can actually leave.</p>
+<div class="grid">
+<div class="box"><h3>What the soil producer wrote</h3><div id="footers"></div>
+<p>The SSURGO producer converts conductivity from µm/s to mm/h, divides by 1,000 as a bedrock proxy, then writes five decimal places. For lithic bedrock that takes 0.0005 µm/s to 0.0018 mm/h, then to 0.0000018 mm/h and finally zero. This closes the bottom boundary under 31.3% of the modeled area. Where no restriction was identified, the producer wrote 0.01 mm/h.</p>
+<p>With uniform K, opening the sealed area provided 78.6 mm/year of recharge. Most of the basin increase came from the other soils, especially those at 0.00076 and 0.00180 mm/h.</p>
+<p class="note">K is in mm/h. The last three columns show recharge contributions to basin depth in mm/year during 1989–2005. The CSV also gives depth within each soil class.</p>
+<button data-csv="soils">28 soils CSV</button> <button data-csv="by_soil">Recharge and ET by soil CSV</button></div>
+<div class="box"><h3>Conductivity experiments on the same hills</h3>
+<div class="row"><label>Sample<select id="sample"><option>36</option><option>12</option></select></label><label>Quantity<select id="measure"><option value="base">Baseflow · mm/year</option><option value="base_pct">Baseflow · %</option><option value="surface">Surface · mm/year</option><option value="lateral">Lateral · mm/year</option></select></label></div>
+<div class="plot" id="conductivity"></div><p class="note">Each bar represents a tested conductivity in mm/h, ordered from low to high. Midpoints of equal-area intervals in hill ID order select the sample. The 12 hills are a subset of the 36. Both use full histories and 0.04/day. The graph shows 1989–2005 means before channel routing.</p></div>
+</div>
+<div class="box"><h3>How much does opening the sealed profiles matter?</h3><div id="panelTable"></div>
+<p>“Sealed” keeps the original zero values and sets the remaining profiles to 0.115 mm/h. “Survey” uses the survey horizon conductivity before division by 1,000 and keeps the 0.01 fallback. The survey result looks convincing on 36 hills at 39.93% groundwater, but it gives 31.58% on 12 hills and 44.91% on all 601. In the full run, the two paralithic classes occupy 55.7% of the land and supply 96.3% of recharge. Survey horizons do not measure regional bedrock permeability.</p>
+<p class="note">Linear interpolation on the 36 hills puts the published depth near 0.103 mm/h and the share near 0.141 mm/h. The corresponding 12-hill estimates are 0.108 and 0.148. These are sample estimates. D25, uniform 0.115 mm/h and Survey also have 601-hill histories. P10–P90 describes variation among sampled hills. It is not a confidence interval.</p><button data-csv="panel">All panel tests CSV</button></div></section>
+
+<section id="release"><h2><span>03</span>When does recharge become streamflow?</h2>
+<p>Each day the groundwater reservoir receives drainage, releases a fraction <b>b</b> of its available water, then carries the rest to tomorrow. With zero deep seepage, changing <code>bfcoeff</code> mainly changes timing. Only the change in stored water can change the total released over the record.</p>
+<div class="box"><h3>Explore daily release before channel routing</h3>
+<div class="row"><label class="wide">Baseflow coefficient · per day <output id="rateText" for="rate"></output><input type="range" min="10" max="100" step="1" value="31" id="rate" aria-label="Baseflow coefficient in thousandths per day"></label><button id="reset">Restore 0.040</button><button data-csv="sweep">91 rates × 3 soils CSV</button></div>
+<div class="metrics" id="memory"></div>
+<div class="grid"><div><h3>Release following a single 10 mm recharge pulse</h3><div class="plot" id="pulse"></div></div><div><h3>Blackwood monthly groundwater balance</h3><div class="plot" id="cycle"></div></div></div>
+<p class="note">The slider opens at the best screened rate for uniform K, 0.031/day. The pulse starts with an empty reservoir and no later supply. Monthly means use all 46 years of simulated daily recharge at 0.115 mm/h. Both calculations run before channel routing. The slider changes these calculations only. The gauge comparison below uses complete channel histories.</p>
+</div>
+
+<div class="box"><h3>How much does the release rate matter to the daily score?</h3>
+<div class="plot" id="screen"></div>
+<p>The score averages daily NSE and KGE against USGS flow over 1980–2025. This first comparison sums the hillslope volumes before routing. The archived soils supply so little groundwater that even a tenfold change in the release rate has little effect on the score. At 0.115 mm/h, the highest score occurs at 0.031/day, just 0.0004 above 0.040/day.</p>
+<p class="note">The vertical scale is expanded to show these differences. This screen selected an additional rate to route through the channel network.</p></div></section>
+<section id="gauge"><h2><span>04</span>Does a different release rate improve discharge timing?</h2>
+<p>Each row uses a complete simulation from January 1980. The highest daily score among the five uniform cases is 0.8099 at 0.031/day. The 0.040/day score is 0.8095. Leaving out one calendar year at a time preserves the order in all 46 comparisons. Excluding the 2,021 estimated gauge days reverses it, with scores of 0.8212 and 0.8218. The study period alone favors 0.020/day.</p>
+<div class="box">
+<div class="row"><label>Scoring period<select id="period"><option>1980–2025</option><option>1989–2005</option></select></label><button data-csv="results">Scores and budgets CSV</button></div><div id="scoreTable"></div>
+<p class="note">The joint score averages daily NSE and original KGE. Positive center error means modeled flow arrived late, measured as the mean difference in discharge-weighted dates from January through July each year. All scores are in-sample. Rows starting with 0.115 vary only <code>bfcoeff</code> at 0.115 mm/h.</p>
+<div class="row"><label>Routed case<select id="model"></select></label><label>Hydrograph<select id="window"><option value="monthly">Mean by month</option><option value="daily">Daily flow</option><option value="summer">August–September</option></select></label><label>Year<select id="year"></select></label><button data-csv="daily">Daily series CSV</button></div>
+<div class="plot" id="flow"></div>
+<h3>Groundwater released by season · mm</h3><div id="season"></div>
+<p class="note">Seasonal means are totals per calendar year before channel routing. The lag is the mean time from a recharge pulse to release. Channel travel time is additional.</p>
+<p>Between August and October at 0.115 mm/h and 0.040/day, groundwater release alone averaged 35.9 mm. The gauge measured 33.5 mm from all pathways combined. October accounted for 21.5 mm of the 31.8 mm seasonal excess. Much of the October flow still came from lateral drainage.</p>
+<details><summary>Monthly contributions for the selected case · 1980–2025</summary>
+<div id="parts"></div><button data-csv="monthly">Monthly balance CSV</button>
+<p class="note">Average depth in mm by calendar month across all 46 years, regardless of scoring period. The three hillslope pathways add up to delivery. The outlet also reflects channel exchange and storage.</p></details>
+<h3>How well do the runs sustain summer flow?</h3><div id="dry"></div>
+<p>At 0.020/day the model comes close to the observed seven-day decline but produces over three times the median dry flow. At 0.040/day the median is much closer and flow drops too rapidly. The gauge cannot resolve this tradeoff with a single score.</p>
+<p class="note">Dry intervals span seven days within August or September, with no liquid supply in D25 and no estimated daily gauge readings. Retention is the median ratio of final to initial streamflow for positive starting flows. These overlapping intervals include lateral flow and routing. They do not independently measure groundwater recession.</p>
+</div></section>
+<section id="storms"><h2><span>05</span>Check the floods</h2>
+<div class="box"><div class="row"><label>48-hour window<select id="event"></select></label><label>Routed case<select id="stormModel"></select></label><button data-csv="half">Half-hour records CSV</button></div>
+<div class="plot" id="hydro"></div><div id="stormStats"></div>
+<p class="note">The five gauge records use half-hour means and integrated ten-minute model flows. For January 1997 the uniform 0.040/day run came within 1% of the measured 48-hour volume, yet peaked at 160.4 m³/s against 82.5 observed, 3.5 hours early. On April 7, 2018 the change in bed conductivity reduced the peak from 40.5 to 19.6 m³/s against 32.2 observed and shifted the peak from 8 hours early to 16.5 hours late. The following table uses 50 separate floods selected by observed daily peak in 1982–2025. Peak magnitude is the maximum daily mean within ±1 day. The volume window extends three days on either side of the observed peak.</p>
+<div id="peakStats"></div><button data-csv="floods">Daily flood checks CSV</button> <button data-csv="sensitivity">Score sensitivity CSV</button></div></section>
+<section id="checks"><h2><span>06</span>What the experiment can establish</h2>
+<div class="box"><div id="decision" class="call"></div>
+<p>The uniform 0.040/day case increased the full-record outlet bias from +2.1% to +8.6%. Survey raised it to +11.8%. Check the effective conductivity of the two paralithic classes and the modeled drop in ET against independent evidence before changing the soil producer.</p>
+<p>All D6 experiments use Forest-RS ae3db413, distributed drainage, anisotropy 25, Kcb 0.95, hourly Harder–Pomeroy and the single-layer snowpack. The archived Daymet weather includes monthly PRISM adjustments and precipitation ×1.20. Native wepp_260430 retains its historical inputs.</p>
+<p>Each 0.04/day case runs directly through the model. For other rates we recalculate each hill’s release from the same daily recharge, substitute only the groundwater volume when reading the validated passes in a diagnostic build, and rerun the 315 channels. Independent hillslope runs check the replay. The diagnostic holds direct runoff and lateral flow fixed across release rates.</p>
+<div id="ledger"></div>
+<div class="row"><button data-csv="closure">Balance CSV</button><button data-csv="verification">Release checks CSV</button><button data-csv="years">Annual records CSV</button><button data-csv="checks">Uniform hill checks CSV</button><button data-csv="survey_checks">Survey hill checks CSV</button></div>
+<p class="note">The maximum groundwater residual compares recharge with release and storage change. The admission check compares hillslope release with baseflow entering the channel network. Water residuals and unmet demand are distinct. Sediment, Cedar and production defaults are outside this experiment.</p></div></section>
+<footer><a href="README.md">Findings and methods</a> · <a href="plan.md">Evidence and references</a> · <a href="../package.md">Work package</a></footer>
+</div></main><script id="payload" type="application/octet-stream">__DATA__</script><script>
+__SCRIPT__
+</script></body></html>

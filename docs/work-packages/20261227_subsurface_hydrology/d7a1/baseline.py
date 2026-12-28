@@ -82,8 +82,10 @@ def main(src, work):
         .join(pd.DataFrame(soils).T)
     )
     assert (inventory["count"] == inventory.expected_count).all()
-    inventory = inventory.infer_objects().drop(columns="expected_count").rename(
-        columns={"sum": "area_m2"}
+    inventory = (
+        inventory.infer_objects()
+        .drop(columns="expected_count")
+        .rename(columns={"sum": "area_m2"})
     )
     assert len(ofes) == 2335 and abs(inventory.area_m2.sum() - AREA) < 0.001
     inventory["area_pct"] = 100 * inventory.area_m2 / AREA
