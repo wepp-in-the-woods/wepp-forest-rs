@@ -478,7 +478,7 @@ fn parse_runoff_event_payload(
 
 // Six 600 s intervals per hour. Compare class totals on the unrounded
 // hourly volume exactly as for the paired surface ledger.
-fn validate_intervals(
+pub(super) fn validate_intervals(
     rows: &[[f64; 6]; 144],
     water: &[f64],
     mass: &[f64],

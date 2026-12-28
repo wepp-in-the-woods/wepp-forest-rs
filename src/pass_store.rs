@@ -946,3 +946,27 @@ mod tests {
         assert!(dry.inflow(false).hourly.is_none());
     }
 }
+
+/// Validated annual recharge inputs, independent of the legacy routing mode.
+/// A dry year has the same interval contract and one row per physical date.
+#[allow(dead_code)]
+impl crate::pass_boundary::RechargeShard {
+    pub fn year(&self, offset: usize) -> Result<Vec<hbp::recharge::Day>, Box<dyn Error>> {
+        let range = self.index.range(offset)?;
+        let mut file = File::open(&self.path)?;
+        file.seek(SeekFrom::Start(range.start as u64))?;
+        let mut bytes = vec![0; range.len()];
+        file.read_exact(&mut bytes)?;
+        self.index.decode(offset, &bytes).map_err(|e| {
+            format!(
+                "{} hill {} year index {offset}: {e}",
+                self.path.display(),
+                self.index.hill
+            )
+            .into()
+        })
+    }
+}
+
+#[cfg(test)]
+mod recharge_tests;

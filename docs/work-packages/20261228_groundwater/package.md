@@ -1,6 +1,6 @@
 # Groundwater return, channel sediment and HBP 3.0
 
-**28 December 2026 · GW0–GW2 complete · Review before GW3 and GW4 · Production unchanged**
+**28 December 2026 · GW0–GW3 complete · Review before GW4 · Production writer disabled**
 
 [Campaign board](../../../ROADMAP.md) · [Groundwater equations and ownership](../../requirements/groundwater.md) · [HBP 3.0 contract](../../requirements/hbp-recharge.md) · [Watershed runtime budget](../../requirements/groundwater.md#watershed-runtime-budget) · [Sediment investigation](../20261228_sediment/package.md)
 
@@ -28,11 +28,11 @@ different with D10's restrictive boundary. Keep the evidence separate
 from parameter selection. The dry-runon WSHIRS branch still has a
 finite jump. Review its treatment before connecting the stores.
 
-**Next action.** Use the [frozen GW2 contract](gw2/README.md) for GW3
-reader qualification. GW4 can verify the stores independently after review.
+**Next action.** After [GW3 reader review](gw3/README.md), verify the
+[finite groundwater stores](#gw4) before starting the isolated writer.
 D6 already splits the terminal bottom cell correctly. Preserve that split
 through HBP 3.0 and retain 2.2 for historical replay. The GW1 reroutes
-used 2.2. No new store, parameter, CLI option or pass layout is enabled.
+used 2.2. GW3 added reader APIs. No production run file enables 3.0.
 
 ## Sequence and dependencies
 
@@ -41,8 +41,8 @@ used 2.2. No new store, parameter, CLI option or pass layout is enabled.
 | GW0 | [Freeze controls](#gw0) | Available archives | Reproduced admissions, benchmark manifests and scientific decision criteria |
 | GW1 | [Isolate return location](#gw1) | GW0 | Paired routes, intake limit and source diagnosis. Review before implementing stores |
 | GW2 | [Freeze the contracts](#gw2) | GW1 review | [Frozen fixtures and interface IDs](gw2/README.md) for all consumer suites |
-| GW3 | [Qualify readers](#gw3) | GW2 | Rust, packaged wepppyo3 and WEPPpy consume or reject the same fixtures |
-| GW4 | [Verify the groundwater calculation](#gw4) | GW2, parallel with GW3 | Independent analytical, capacity, timing and restart checks |
+| GW3 | [Qualify readers](#gw3) | GW2 | [All 48 pass cases and six network scenarios](gw3/README.md) |
+| GW4 | [Verify the groundwater calculation](#gw4) | GW2, scheduled after GW3 | Independent analytical, capacity, timing and restart checks |
 | GW5 | [Produce recharge passes](#gw5) | GW3 | Verified hill debits and preserved water and class arrivals |
 | GW6 | [Connect the watershed](#gw6) | GW4 and GW5 | Conservative channel exchange, gauge and reports on a connected deck |
 | GW7 | [Integrate WEPPpy](#gw7) | GW6 | Installed producer-to-report replay, migration and rollback |
@@ -161,7 +161,20 @@ the agreement and fixture hashes in one manifest consumed by every suite.
 
 ## GW3
 
-### Qualify the consumers first
+### Reader qualification complete
+
+[Results, revisions and reproduction](gw3/README.md) · [Installed reader and publication checks](gw3/qualify.py)
+
+All three consumers agreed on the frozen expectations. The historical
+Python reporting path now consumes tagged 1.1 hourly arrays correctly.
+New readers retain the exact bottom drainage on physical days, including
+dry days. Mixed, stale and corrupted generations failed without replacing
+published output. The actual CLI correctly failed recharge preflight.
+Positive writer and router declarations were synthetic. No deployed
+binary changed. The full WEPPpy preflight remains an environment check
+for release.
+
+### Consumer responsibilities
 
 | Owner | Implementation and checks |
 |---|---|

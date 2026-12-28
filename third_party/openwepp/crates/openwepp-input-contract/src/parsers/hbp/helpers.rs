@@ -138,7 +138,7 @@ pub(super) fn validate_year_table(
         ));
     }
 
-    if schema_major == SUPPORTED_MAJOR_V2 && simulation_mode != 1 {
+    if matches!(schema_major, SUPPORTED_MAJOR_V2 | 3) && simulation_mode != 1 {
         return Err(format_violation(
             HbpFormatErrorCode::HbpE008,
             "schema 2.0 requires simulation_mode = 1",
@@ -171,7 +171,7 @@ pub(super) fn validate_year_table(
                 "year table days_in_year must match julian-day range",
             ));
         }
-        if schema_major == SUPPORTED_MAJOR_V2 {
+        if matches!(schema_major, SUPPORTED_MAJOR_V2 | 3) {
             if year.days_in_year != 366 {
                 return Err(format_violation(
                     HbpFormatErrorCode::HbpE008,

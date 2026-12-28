@@ -11,7 +11,9 @@ No released reader or writer is authorized by this document to claim 3.0.
 The [GW2 manifest](../work-packages/20261228_groundwater/gw2/manifest.json)
 pins the reference files, schema IDs, controls, decoded values and identity
 vectors for every suite. See [implementation and verification](../work-packages/20261228_groundwater/gw2/README.md).
-Readers and producers remain unqualified until their respective gates pass.
+The [GW3 reader checks](../work-packages/20261228_groundwater/gw3/README.md)
+passed in isolation. Production roles still require integration and release
+qualification.
 
 ## Version ownership
 

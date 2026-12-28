@@ -134,3 +134,63 @@ pub fn read(deck: &Path, out: &mut impl Write) -> Result<(), Box<dyn Error>> {
     }
     Ok(())
 }
+
+// V2 control binding arrives with watershed integration. Keeping these
+// shards separate prevents the withdrawal-only driver from routing recharge.
+#[allow(dead_code)]
+pub(crate) struct RechargeShard {
+    pub path: std::path::PathBuf,
+    pub index: hbp::recharge::Index,
+}
+
+#[allow(dead_code)]
+pub(crate) fn recharge_shards(
+    expected_hills: usize,
+    first_year: i32,
+    years: usize,
+    passes: impl IntoIterator<Item = (u32, std::path::PathBuf)>,
+) -> Result<Vec<RechargeShard>, Box<dyn Error>> {
+    let mut shards = std::collections::BTreeMap::new();
+    for (id, path) in passes {
+        if id == 0
+            || id as usize > expected_hills
+            || shards.contains_key(&id)
+            || path.file_name() != Some(format!("H{id}.hbp").as_ref())
+        {
+            return Err(format!(
+                "{} invalid or duplicate hill {id}, expected one H{id}.hbp",
+                path.display()
+            )
+            .into());
+        }
+        let index = hbp::recharge::Index::scan(
+            &fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?,
+            id,
+            |_| {},
+        )
+        .map_err(|e| {
+            format!(
+                "{} hill {id}, expected interval recharge 3.0. {e}. Regenerate the pass set",
+                path.display()
+            )
+        })?;
+        if index.first_year != first_year || index.year_count() != years {
+            return Err(format!(
+                "{} hill {id} expected {years} years from {first_year}, got {} from {}",
+                path.display(),
+                index.year_count(),
+                index.first_year
+            )
+            .into());
+        }
+        shards.insert(id, RechargeShard { path, index });
+    }
+    if expected_hills == 0 || shards.len() != expected_hills {
+        return Err(format!(
+            "expected {expected_hills} recharge passes, received {}",
+            shards.len()
+        )
+        .into());
+    }
+    Ok(shards.into_values().collect())
+}

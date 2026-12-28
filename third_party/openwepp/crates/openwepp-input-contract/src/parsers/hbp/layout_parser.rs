@@ -48,11 +48,24 @@ struct RegistryEntry {
 }
 
 pub(super) fn parse_layout(data: &[u8]) -> Result<Layout, HbpParseError> {
+    parse_profile(data, false)
+}
+
+pub(super) fn parse_profile(data: &[u8], recharge: bool) -> Result<Layout, HbpParseError> {
     let mut cursor = Cursor::new(data, 0);
 
-    let header = parse_header(data, &mut cursor)?;
+    let header = parse_header(data, &mut cursor, recharge)?;
     let metadata = parse_metadata(&mut cursor, header)?;
-    parse_state_registry(&mut cursor)?;
+    if recharge {
+        if read_raw(&mut cursor, recharge::REGISTRY.len(), "registry")? != recharge::REGISTRY {
+            return Err(format_violation(
+                HbpFormatErrorCode::HbpE009,
+                "expected HBP 3.0 registry",
+            ));
+        }
+    } else {
+        parse_state_registry(&mut cursor)?;
+    }
     let directory = parse_directory(
         &mut cursor,
         header.schema_major,
@@ -62,7 +75,9 @@ pub(super) fn parse_layout(data: &[u8]) -> Result<Layout, HbpParseError> {
 
     match header.schema_major {
         SUPPORTED_MAJOR_V1 => parse_schema1_layout(data, header, metadata, directory),
-        SUPPORTED_MAJOR_V2 => parse_schema2_layout(data, &mut cursor, header, metadata, directory),
+        SUPPORTED_MAJOR_V2 | 3 => {
+            parse_schema2_layout(data, &mut cursor, header, metadata, directory)
+        }
         _ => Err(format_violation(
             HbpFormatErrorCode::HbpE003,
             "unsupported schema major",
@@ -70,7 +85,11 @@ pub(super) fn parse_layout(data: &[u8]) -> Result<Layout, HbpParseError> {
     }
 }
 
-fn parse_header(data: &[u8], cursor: &mut Cursor<'_>) -> Result<ParsedHeader, HbpParseError> {
+fn parse_header(
+    data: &[u8],
+    cursor: &mut Cursor<'_>,
+    recharge: bool,
+) -> Result<ParsedHeader, HbpParseError> {
     let magic = read_raw(cursor, 8, "header")?;
     if magic != MAGIC {
         return Err(format_violation(HbpFormatErrorCode::HbpE002, "bad magic"));
@@ -78,7 +97,18 @@ fn parse_header(data: &[u8], cursor: &mut Cursor<'_>) -> Result<ParsedHeader, Hb
 
     let schema_major = read_u16(cursor, "header")?;
     let schema_minor = read_u16(cursor, "header")?;
-    validate_schema_version(schema_major, schema_minor)?;
+    if recharge {
+        if (schema_major, schema_minor) != (3, 0) {
+            return Err(format_violation(
+                HbpFormatErrorCode::HbpE003,
+                format!(
+                    "expected HBP 3.0, found {schema_major}.{schema_minor}. Regenerate the complete generation"
+                ),
+            ));
+        }
+    } else {
+        validate_schema_version(schema_major, schema_minor)?;
+    }
 
     let endianness = read_u8(cursor, "header")?;
     if endianness != 1 {
@@ -96,7 +126,7 @@ fn parse_header(data: &[u8], cursor: &mut Cursor<'_>) -> Result<ParsedHeader, Hb
         ));
     }
 
-    read_raw(cursor, 32, "header")?;
+    let schema = read_raw(cursor, 32, "header")?;
     let artifact_role = read_u8(cursor, "header")?;
     if artifact_role != 1 {
         return Err(format_violation(
@@ -136,8 +166,21 @@ fn parse_header(data: &[u8], cursor: &mut Cursor<'_>) -> Result<ParsedHeader, Hb
     };
     read_string(cursor, "header")?;
     read_string(cursor, "header")?;
-    read_string(cursor, "header")?;
-    read_raw(cursor, 32, "header")?;
+    let encoding = read_string(cursor, "header")?;
+    let registry = read_raw(cursor, 32, "header")?;
+    if (tag == recharge::PRODUCER) != recharge
+        || (recharge
+            && (schema != recharge::SCHEMA_HASH
+                || encoding != recharge::ENCODING
+                || registry != recharge::REGISTRY_HASH))
+    {
+        return Err(format_violation(
+            HbpFormatErrorCode::HbpE006,
+            format!(
+                "HBP {schema_major}.{schema_minor} producer {tag} or digest disagrees with recharge profile"
+            ),
+        ));
+    }
 
     let header_crc_pos = cursor.pos;
     let header_crc = read_u32(cursor, "header")?;
@@ -215,13 +258,15 @@ fn parse_metadata(
     let nofe = read_u16(cursor, "dimension")?;
     let max_layers = read_u16(cursor, "dimension")?;
     let calendar = read_string(cursor, "dimension")?;
-    if header.schema_minor == POLLUTANT_MINOR && (npart != 5 || calendar != "wepp-gregorian-v1") {
+    if (header.schema_minor == POLLUTANT_MINOR || schema_major == 3)
+        && (npart != 5 || calendar != "wepp-gregorian-v1")
+    {
         return Err(format_violation(
             HbpFormatErrorCode::HbpE006,
             "expected five classes and wepp-gregorian-v1",
         ));
     }
-    read_u16(cursor, "dimension")?;
+    let event_version = read_u16(cursor, "dimension")?;
     let simulation_mode = read_u8(cursor, "dimension")?;
 
     read_string(cursor, "metadata")?;
@@ -250,10 +295,35 @@ fn parse_metadata(
         validate_panel(&pollutants)
             .map_err(|e| format_violation(HbpFormatErrorCode::HbpE006, e))?;
     } else {
-        read_raw(cursor, 32, "legacy phosphorus")?;
+        let reserved = read_raw(cursor, 32, "legacy phosphorus")?;
+        if schema_major == 3
+            && (reserved != [0; 32]
+                || event_version != 1
+                || max_layers != 10
+                || nofe == 0
+                || hillslope_id == 0
+                || nyear == 0
+                || area_m2 <= 0.)
+        {
+            return Err(format_violation(
+                HbpFormatErrorCode::HbpE006,
+                "invalid HBP 3.0 dimensions or reserved bytes",
+            ));
+        }
     }
 
     let years = parse_year_table(cursor)?;
+    if schema_major == 3
+        && years.iter().enumerate().any(|(i, y)| {
+            begin_year.checked_add(i as i32) != Some(y.calendar_year)
+                || !(1..=9999).contains(&y.calendar_year)
+        })
+    {
+        return Err(format_violation(
+            HbpFormatErrorCode::HbpE008,
+            "invalid Gregorian recharge history",
+        ));
+    }
     let expected_record_count = validate_year_table(&years, nyear, schema_major, simulation_mode)?;
 
     Ok(ParsedMetadata {
@@ -433,7 +503,7 @@ fn parse_directory_entry(
     let event_kind = read_u8(cursor, "day directory")?;
     let payload = match schema_major {
         SUPPORTED_MAJOR_V1 => parse_schema1_entry_payload(cursor)?,
-        SUPPORTED_MAJOR_V2 => parse_schema2_entry_payload(cursor)?,
+        SUPPORTED_MAJOR_V2 | 3 => parse_schema2_entry_payload(cursor)?,
         _ => {
             return Err(format_violation(
                 HbpFormatErrorCode::HbpE003,
@@ -602,6 +672,24 @@ fn parse_schema2_layout(
     directory: ParsedDirectory,
 ) -> Result<Layout, HbpParseError> {
     let payload_block_table = parse_payload_block_table(cursor, metadata.nyear)?;
+    if header.schema_major == 3 {
+        let mut end = payload_block_table.end;
+        for block in &payload_block_table.blocks {
+            if block.stored_block_offset != end || block.stored_block_length > data.len() - end {
+                return Err(format_violation(
+                    HbpFormatErrorCode::HbpE011,
+                    "non-contiguous recharge blocks",
+                ));
+            }
+            end += block.stored_block_length;
+        }
+        if data.len() - end != 28 {
+            return Err(format_violation(
+                HbpFormatErrorCode::HbpE011,
+                "unexpected data after recharge blocks",
+            ));
+        }
+    }
     validate_schema2_footer(
         data,
         &directory,
