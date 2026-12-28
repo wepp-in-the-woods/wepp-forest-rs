@@ -6,7 +6,7 @@
 
 **Keep D10 unchanged.** With fixed hydrology, doubling channel erodibility and setting the high-flow settling exponent to 4 raised storm delivery from 562 to 4,708 t against 13,238 t suspended. Outside those windows the model delivered 5,382 t against 1,410 t. Fresh channel detachment increased nineteenfold. All 22 histories balanced. Check the source of that extra sediment before adopting any fit.
 
-[Groundwater design for review](../../requirements/groundwater.md) · [HBP 3.0 producer and consumer contract](../../requirements/hbp-recharge.md) · [Watershed performance gate](../../requirements/groundwater.md#watershed-runtime-budget) · [Where baseflow enters the network](groundwater/README.md). During the 36 storm windows, total first admission divided by terminal flow was 0.25% in D10 and 27.75% in Rule. Separate return location from flow generation and the dry-channel intake decision before revising sediment parameters.
+[Groundwater implementation sequence](../20261228_groundwater/package.md) · [Groundwater design for review](../../requirements/groundwater.md) · [HBP 3.0 producer and consumer contract](../../requirements/hbp-recharge.md) · [Watershed performance gate](../../requirements/groundwater.md#watershed-runtime-budget) · [Where baseflow enters the network](groundwater/README.md). During the 36 storm windows, total first admission divided by terminal flow was 0.25% in D10 and 27.75% in Rule. Separate return location from flow generation and the dry-channel intake decision before revising sediment parameters.
 
 [Did spatial resolution change?](spatial/README.md) The two decks use identical channel geometry. The native routine resolves ten segments and interval R3 uses one section. Over 1982–1991 D10 supplied more hillslope sediment than native. Its channels were a net sink, while native channels were a net source. Most of the gap was already present above 821.
 
@@ -79,6 +79,8 @@ diff -rq "$study/results" "$out"
 ```
 
 ## Next investigation
+
+Coordinate the source traces with [GW1](../20261228_groundwater/package.md#gw1). Keep the location contrasts on the original channel parameters. Reproduce the K2power4 comparison separately.
 
 1. [Follow the channel balance upstream](spatial/README.md#decision) to 759 and 739 for the control and K2power4, including windows 22, 23 and 26. Check how much erosion allowance goes to remobilization at fixed water and incoming sediment. Separate uniform subdivision, profile gradients and event timing. Check the October 1982 peak independently.
 2. Reconcile fresh detachment, loose pickup, class exports and remaining substrate on the accepted MC4 intervals. Use archived data first. If a trace needs replay, retain the full preceding history and fixed D7 settings.
