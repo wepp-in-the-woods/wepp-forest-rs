@@ -26,7 +26,7 @@ def calendar(frame, dates, day="julian"):
     frame.index = dates
 
 
-def audit(case, key, n, outlet, end, digest):
+def audit(case, key, n, outlet, end, digest, *, erodibility=1e-6, critical=None):
     folder = case / "out/interchange"
     daily = folder / "sediment.channel.daily.parquet"
     ebe = folder / "ebe_pw0.parquet"
@@ -38,7 +38,11 @@ def audit(case, key, n, outlet, end, digest):
     assert int(lines[1]) == n
     k, tau = np.array([line.split()[1:3] for line in lines[12::10]], float).T
     assert (
-        len(k) == n and np.all(k == 1e-6) and np.all(tau == (19 if n == 315 else 140))
+        len(k) == n
+        and np.all(k == erodibility)
+        and np.all(
+            tau == (critical if critical is not None else (19 if n == 315 else 140))
+        )
     )
     dates = pd.date_range("1980-01-01", end)
     f = pd.read_csv(budget, engine="pyarrow")

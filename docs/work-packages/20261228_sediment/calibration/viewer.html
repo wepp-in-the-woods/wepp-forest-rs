@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="wepp-study" content="28 Dec 2026 · Blackwood channel delivery · Forest-RS ae3db413 D10, Daymet ×1.20, interval R3 vs wepp_260430 dac3c950 · 1980–92 routes, USGS 1982–92">
+<title>Blackwood Creek | Calibrating channel sediment delivery</title>
+<style>
+__THEME__
+header{background:var(--mast);color:white;padding:22px 0}
+header a{color:#b7e4dc}header p{color:#d9e5ea}
+main,.wrap{max-width:1130px;margin:auto;padding:0 20px}
+h2{margin:0 0 12px;font-size:19px}
+p{max-width:92ch;line-height:1.55;margin:8px 0 12px}
+.panel{padding:18px;background:white;border-radius:9px;border:1px solid var(--rule);min-width:0;margin:14px 0}
+.controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0}
+.metric{padding:12px;background:var(--bg);border-radius:6px;font-size:13px}
+.metric b{display:block;font-size:22px;line-height:1.7;color:var(--pine)}
+small,.note{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.scroll{overflow:auto}
+table{border-collapse:collapse;text-align:right;width:100%;white-space:nowrap;font-size:13px}
+td,th{padding:7px;border-bottom:1px solid var(--rule)}
+th{background:var(--bg)}td:first-child,th:first-child{text-align:left}
+td button{padding:3px 7px;font-weight:600}
+tr.active{background:#e3f4ec}
+h3{font-size:15px;margin:12px 0 8px}
+.track{background:var(--bg);height:8px;margin:4px 0 10px}
+.bar{height:100%}
+.caption{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin:12px 0}
+.legend b{display:inline-flex;align-items:center;gap:5px}
+svg{display:block;width:100%;overflow:visible}
+svg text{font-family:system-ui,sans-serif;fill:var(--muted);font-size:12px}
+#loadPlot{min-height:225px}
+#day{width:100%;accent-color:var(--pine)}
+#eventBox{scroll-margin-top:10px}
+#ranking{max-height:475px}
+#ranking th{position:sticky;top:0}
+@media(max-width:740px){main,.wrap{padding:0 10px}.panel{padding:12px}
+.metrics{grid-template-columns:1fr 1fr;gap:7px}.metric{padding:8px}.metric b{font-size:19px}
+.grid{grid-template-columns:1fr}h1{font-size:23px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="../package.md">Sediment study</a> · <a href="README.md">Methods and findings</a> · 28 December 2026
+<h1>Blackwood Creek | Calibrating channel sediment delivery</h1>
+<p>USGS 10336660 · 36 storm windows · 1 January 1982 to 29 September 1992</p>
+<p>Every Forest-RS trial routes the same D10 water and hillslope sediment through 315 channels. Only channel sediment parameters change. The gauge reports suspended load. The models report total export.</p>
+</div></header>
+<main>
+<section class="panel" id="overview">
+<h2>Can we deliver more sediment during storms?</h2>
+<p><strong>More storm sediment came at a cost.</strong> Doubling erodibility and reducing settling above 19 Pa (K2power4) raised delivery from 4% to 36% of measured storm load. Outside those windows it delivered 3.8 times the measured load. This was the lowest score among 22 Rust histories. Keep the original parameters pending source checks.</p>
+<div class="controls"><label>Channel trial <select id="trial"></select></label>
+<button id="reset">Lowest score</button><button id="download">Download scores</button></div>
+<p class="note" id="settings"></p>
+<div id="metrics" class="metrics" aria-live="polite"></div>
+<div id="volumes" class="grid"></div>
+<p class="note">Bars start at zero. Both panels use the same scale in metric tonnes. Storm windows span 282 days. The remaining 3,643 days include smaller storms and recessions.</p>
+</section>
+<section class="panel" id="eventBox">
+<h2>Follow an individual event</h2>
+<div class="controls"><label>Window <select id="event"></select></label><button id="prev">Previous</button><button id="next">Next</button></div>
+<div id="legend" class="legend"></div>
+<h3>Daily sediment load (t/day)</h3>
+<div id="loadPlot"></div>
+<label for="day">Inspect a day</label><input type="range" id="day" min="0" step="1" value="0">
+<div id="inspect" aria-live="polite"></div>
+<div class="scroll" role="region" aria-label="Storm loads and peak dates" tabindex="0"><table id="storm"></table></div>
+<p class="note">Peak dates refer to sediment load. Compare <a href="../blackwood.html">the same events by discharge</a>. Daily peak timing can shift independently of total load.</p>
+</section>
+<section class="panel">
+<h2>How much extra sediment arrives between storms?</h2>
+<p>Each point shows a complete calibration history. The target is the intersection of the dashed lines. More sediment during storms moves a run up. More sediment outside the windows moves it right.</p>
+<div id="trade"></div><p>USGS reported 90% of suspended load in the 36 windows. K2power4 exported 47% of its total there. Even allowing three extra days on either side, those shares are 93% and 59%. Both 1986 floods peaked on the correct day for sediment, yet together delivered only 441 of 5,228 t.</p>
+<p class="note">Teal diamond for the selected treatment, amber triangle for the control, indigo square for native Forest, gray circles for other trials and crosses for stress tests. Select a trial point or use the table below.</p>
+<h2>Compare all settings</h2>
+<p>Lower scores indicate smaller errors. The three equally weighted terms measure individual event loads, combined event mass and combined mass outside events. Each uses absolute natural-log ratios. A hit is within 50–150% of observed load.</p>
+<p>Choose a row to inspect a run. F is the historical native comparison. Stress cases test extreme assumptions and are excluded from selection.</p>
+<div id="ranking" class="scroll" tabindex="0" role="region" aria-label="Calibration settings and scores"></div>
+<p class="note">K is a multiplier on channel erodibility 10⁻⁶. C is critical shear in Pa. Settling and share scale settling area and remobilization. Loose and onset are multiples of C. Limit adjusts pickup at high shear. Power controls how quickly settling weakens above onset.</p>
+</section>
+<section class="panel">
+<h2>What supplies the extra sediment?</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Channel balance"><table id="balance"></table></div>
+<p>Hillslope input plus fresh detachment equals outlet export plus changes in loose bed and suspended storage. In K2power4 fresh detachment rose from 1,401 to 27,158 t, and reach 821 alone accumulated 10,203 t. Gross pickup recycles stored material. Adding it to the supply would count the same grains more than once.</p>
+<p class="note">Forest-RS ae3db413 · distributed D6, Kcb 0.95, anisotropy 10, Daymet ×1.20, hourly Harder–Pomeroy with snowpack and frost. The first two years of 1980–1992 initialize storage. Historical wepp_260430 (dac3c950) uses its own calibrated inputs. All 36 windows enter the calibration. There is no independent validation.</p>
+</section>
+</main>
+<script>
+const data=__DATA__;
+const $=id=>document.getElementById(id), fmt=(v,n=1)=>Number(v).toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
+const settings=Object.fromEntries(data.grid.map(g=>[g.run,g]));
+const order=[...data.scores].sort((a,b)=>a.objective-b.objective);
+const selected=order.find(r=>['screen','refine','reference'].includes(settings[r.run]?.stage)).run;
+const colors=['#172f39','#3e54a9','#ab4606','#00745d'];
+const sources=()=>['observed','F','control', $('trial').value];
+const labels=()=>['USGS','wepp_260430','D10 control',$('trial').value];
+const ids=()=>sources().map((s,i)=>i).filter(i=>i!==3||$('trial').value!=='control');
+const score=k=>data.scores.find(r=>r.run===k);
+const block=k=>data.events.find(r=>r.run===k&&r.event===$('event').value);
+const series=()=>data.days[$('event').value];
+const val=(r,i)=>r[i===0?1:2+data.names.indexOf(sources()[i])];
+function table(head,rows){
+  return '<thead><tr>'+head.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody>';
+}
+for(const g of data.grid)$('trial').add(new Option(g.run+(g.stage==='stress'?' · stress':''),g.run));
+$('trial').value=selected;
+for(const r of data.events.filter(e=>e.run==='F'))$('event').add(new Option(r.event+' · '+r.start+' to '+r.end,r.event));
+$('event').value='23';
+function summarize(){
+ const name=$('trial').value, g=settings[name], r=score(name);
+ $('settings').textContent=g.stage+' · K ×'+g.k_multiplier+' · Critical shear '+g.critical_pa+' Pa · Settling ×'+g.settling_factor+' · Pickup share '+g.remobilization_share+' · Loose '+g.loose_critical_ratio+' · Onset '+g.onset_ratio+' · Limit '+g.pickup_limit_ratio+' · Power '+g.settling_exponent;
+ const cards=[['Score',fmt(r.objective,3)],['Event hits',r.hit+' / 36'],['Storm mass',fmt(100*r.sim_events_t/r.obs_events_t)+'%'],['Outside storms',fmt(100*r.sim_outside_t/r.obs_outside_t)+'%']];
+ $('metrics').innerHTML=cards.map(([label,v],i)=>'<div class="metric">'+label+'<b>'+v+'</b>'+(i>1?'of observed':'')+'</div>').join('');
+ $('volumes').innerHTML=[['Storm windows','events_t'],['Outside storms','outside_t']].map(([title,col])=>{
+   const a=ids().map(i=>i===0?+r['obs_'+col]:+score(sources()[i])['sim_'+col]);
+   return '<article><h3>'+title+'</h3>'+a.map((v,i)=>'<div class="caption"><span>'+labels()[i]+'</span><b>'+fmt(v)+' t</b></div><div class="track"><div class="bar" style="background:'+colors[i]+';width:'+100*v/r.obs_events_t+'%"></div></div>').join('')+'</article>';
+ }).join('');
+ $('balance').innerHTML=table(['Run','Hills (t)','Fresh (t)','Δ bed (t)','Δ suspended (t)','Export (t)','Gross pickup (t)'],
+ data.budget.filter(x=>['control',name].includes(x.run)).map(x=>[x.run,fmt(x.hills_t),fmt(x.detached_t),fmt(x.bed_change_t),fmt(x.susp_change_t,3),fmt(x.outlet_t),fmt(x.pickup_t)]));
+ for(const b of $('ranking').querySelectorAll('button'))b.closest('tr').classList.toggle('active',b.dataset.run===name);
+ trade();
+ eventView();
+}
+function trade(){
+ const w=$('trade').clientWidth, h=300, left=58, right=w-12;
+ const x=v=>left+v/8000*(right-left), y=v=>h-39-v/14000*(h-60);
+ let svg='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Storm load in tonnes versus load outside storm windows">';
+ const axis=(u,v,t,a='middle')=>'<text x="'+u+'" y="'+v+'" text-anchor="'+a+'">'+t+'</text>';
+ svg+=axis(0,13,'Storms (t)','start')+axis((left+right)/2,h-3,'Outside storms (t)');
+ for(let v=0;v<=12000;v+=3000)svg+='<path d="M'+left+' '+y(v)+'H'+right+'" stroke="#d3dfe1"/>'+axis(left-6,y(v)+4,fmt(v,0),'end');
+ for(let v=0;v<=8000;v+=2000)svg+=axis(x(v),h-21,fmt(v,0));
+ const r=order[0], u=x(r.obs_outside_t), v=y(r.obs_events_t);
+ svg+='<path d="M'+left+' '+v+'H'+right+'M'+u+' '+v+'V'+y(0)+'" stroke="'+colors[0]+'" stroke-dasharray="4 3"/>'+axis(u+6,v-5,'USGS','start');
+ const active=$('trial').value;
+ for(const a of [...order.filter(a=>a.run!==active),score(active)]){
+   const px=x(a.sim_outside_t),py=y(a.sim_events_t);
+   const i=a.run===active?3:a.run==='F'?1:a.run==='control'?2:0;
+   const symbol=['M-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0','M-5 -5h10v10h-10Z','M0 -6L6 5H-6Z','M0 -7L7 0L0 7L-7 0Z'][i];
+   const stress=settings[a.run]?.stage==='stress'&&!i;
+   svg+='<path transform="translate('+px+' '+py+')" d="'+(stress?'M-4 -4L4 4M-4 4L4 -4':symbol)+'" fill="'+(i?colors[i]:'#81959e')+'" stroke="'+(stress?'#495762':'white')+'" stroke-width="'+(stress?2:1)+'" style="cursor:'+(a.run==='F'?'default':'pointer')+'" data-case="'+a.run+'"><title>'+a.run+' · storms '+fmt(a.sim_events_t)+' t · outside '+fmt(a.sim_outside_t)+' t</title></path>';
+   if(i===3)svg+=axis(px,py-11,active,px>w-60?'end':px<90?'start':'middle');
+ }
+ $('trade').innerHTML=svg+'</svg>';
+}
+$('trade').onclick=e=>{const name=e.target.dataset.case;if(settings[name]){$('trial').value=name;summarize()}};
+function eventView(){
+ const rows=series(), d=$('day');
+ d.max=rows.length-1;
+ d.value=rows.findIndex(a=>a[1]===Math.max(...rows.map(x=>x[1])));
+ $('prev').disabled=$('event').selectedIndex===0;
+ $('next').disabled=$('event').selectedIndex===35;
+ $('legend').innerHTML=ids().map(i=>'<b style="color:'+colors[i]+'">'+['●','▪','▲','◆'][i]+' '+labels()[i]+'</b>').join('');
+ $('storm').innerHTML=table(['Series','Window (t)','% observed','Peak day','Peak (t/day)'],ids().map(i=>{
+   const r=block(sources()[i]), peak=Math.max(...rows.map(a=>val(a,i)));
+   return [labels()[i],fmt((i===0?block('F').observed_kg:r.modeled_kg)/1000,2),i===0?'100':fmt(r.ratio*100),rows.find(a=>val(a,i)===peak)[0],fmt(peak,2)];
+ }));
+ plot();
+}
+function plot(){
+ const rows=series(), w=$('loadPlot').clientWidth, h=245, left=52,right=w-12;
+ const high=Math.max(...rows.flatMap(r=>ids().map(i=>val(r,i))))*1.06;
+ const x=j=>left+j*(right-left)/(rows.length-1), y=v=>210-195*v/high;
+ const j=+$('day').value;
+ let svg='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Daily loads within selected storm">';
+ for(let m=0;m<=4;m++){
+  const v=high*m/4,cy=y(v);
+  svg+='<path d="M'+left+' '+cy+'H'+right+'" stroke="#d3dfe1"/><text x="46" y="'+(cy+4)+'" text-anchor="end">'+fmt(v,high>40?0:1)+'</text>';
+ }
+ svg+='<path d="M'+x(j)+' 8V210" stroke="#779194" stroke-dasharray="3 3"/>';
+ for(const i of ids()){
+  svg+='<polyline fill="none" stroke="'+colors[i]+'" stroke-width="2.2" stroke-dasharray="'+['none','8 3','2 3','none'][i]+'" points="'+rows.map((r,j)=>x(j)+','+y(val(r,i))).join(' ')+'"/>';
+  for(const [l,row] of rows.entries()){
+   const path=['M-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0','M-3 -3h6v6h-6z','M0 -4L4 3H-4Z','M0 -4L4 0L0 4L-4 0Z'][i];
+   svg+='<path transform="translate('+x(l)+' '+y(val(row,i))+')" d="'+path+'" fill="'+colors[i]+'"/>';
+  }
+ }
+ for(const l of [0,rows.length-1])svg+='<text x="'+x(l)+'" y="231" text-anchor="'+(l?'end':'start')+'">'+rows[l][0]+'</text>';
+ $('loadPlot').innerHTML=svg+'</svg>';
+ $('inspect').innerHTML='<p><b>'+rows[j][0]+'</b> · '+ids().map(i=>labels()[i]+' '+fmt(val(rows[j],i),2)).join(' · ')+' t/day</p>';
+ $('loadPlot').onclick=e=>{$('day').value=Math.round((e.clientX-$('loadPlot').getBoundingClientRect().left-left)*(rows.length-1)/(right-left));plot()};
+}
+$('ranking').innerHTML='<table>'+table(['Trial','Type','Score','Hits','Storms (t)','Outside (t)','All (t)','K ×','C (Pa)','Settling','Share','Loose','Onset','Limit','Power'],order.map(r=>{
+ const g=settings[r.run];
+ return [g?'<button data-run="'+r.run+'">'+r.run+'</button>':'F',g?g.stage:'native',fmt(r.objective,3),r.hit,fmt(r.sim_events_t),fmt(r.sim_outside_t),fmt(r.sim_t),...['k_multiplier','critical_pa','settling_factor','remobilization_share','loose_critical_ratio','onset_ratio','pickup_limit_ratio','settling_exponent'].map(k=>g?g[k]:'—')];
+}))+'</table>';
+$('ranking').onclick=e=>{if(e.target.dataset.run){$('trial').value=e.target.dataset.run;summarize();$('trial').focus();$('overview').scrollIntoView()}};
+$('reset').onclick=()=>{$('trial').value=selected;summarize()};
+$('trial').onchange=summarize;
+$('event').onchange=eventView;
+$('day').oninput=plot;
+$('prev').onclick=()=>{$('event').selectedIndex--;eventView()};
+$('next').onclick=()=>{$('event').selectedIndex++;eventView()};
+$('download').onclick=()=>{
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([__CSV__],{type:'text/csv'}));a.download='channel-calibration.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+window.addEventListener('resize',()=>{plot();trade()});
+summarize();
+</script>
+</body>
+</html>

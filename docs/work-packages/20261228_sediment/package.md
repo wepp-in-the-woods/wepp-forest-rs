@@ -1,6 +1,10 @@
 # Peak discharge and sediment delivery in forest watersheds
 
-**28 December 2026 · Archived baseline and spatial screen complete · Source attribution open**
+**28 December 2026 · Channel calibration complete · Source attribution open**
+
+[Interactive channel delivery calibration](calibration/delivery.html) · [Findings and replay](calibration/README.md) · [Search protocol](calibration/plan.md)
+
+**Keep D10 unchanged.** With fixed hydrology, doubling channel erodibility and setting the high-flow settling exponent to 4 raised storm delivery from 562 to 4,708 t against 13,238 t suspended. Outside those windows the model delivered 5,382 t against 1,410 t. Fresh channel detachment increased nineteenfold. All 22 histories balanced. Check the source of that extra sediment before adopting any fit.
 
 [Did spatial resolution change?](spatial/README.md) The two decks use identical channel geometry. The native routine resolves ten segments and interval R3 uses one section. Over 1982–1991 D10 supplied more hillslope sediment than native. Its channels were a net sink, while native channels were a net source. Most of the gap was already present above 821.
 
@@ -74,6 +78,6 @@ diff -rq "$study/results" "$out"
 
 ## Next investigation
 
-1. [Follow the channel balance upstream](spatial/README.md#decision) to 759 and 739. Check how much erosion allowance goes to remobilization at fixed water and incoming sediment. Separate uniform subdivision, profile gradients and event timing. Check the October 1982 peak independently.
+1. [Follow the channel balance upstream](spatial/README.md#decision) to 759 and 739 for the control and K2power4, including windows 22, 23 and 26. Check how much erosion allowance goes to remobilization at fixed water and incoming sediment. Separate uniform subdivision, profile gradients and event timing. Check the October 1982 peak independently.
 2. Reconcile fresh detachment, loose pickup, class exports and remaining substrate on the accepted MC4 intervals. Use archived data first. If a trace needs replay, retain the full preceding history and fixed D7 settings.
 3. Assess which sources have independent observational support. Review before changing parameters or physics. Keep the [deferred recovery study](../../backlog/20261222-sediment-recovery.md) separate.
