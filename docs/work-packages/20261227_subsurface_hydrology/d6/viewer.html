@@ -55,6 +55,11 @@ ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(
 #archive>.supplement{border-top:1px solid var(--rule)}
 #archive article{margin-top:12px}
 #archive .over{letter-spacing:.06em}
+#arrangement pre{padding:14px;overflow-x:auto;background:#f2f6f7;border-radius:6px;font:14px/1.19 ui-monospace,"DejaVu Sans Mono",Consolas,monospace;white-space:pre;font-variant-ligatures:none}
+#arrangement .pan{display:none}
+@media(max-width:985px){#arrangement .pan{display:inline}}
+#arrangement .routing{color:#34549e}
+#arrangement .cells{color:var(--pine)}
 #sectionFigure svg{min-width:910px;height:auto}
 #sectionGuide span{display:none}
 @media(max-width:1000px){#sectionGuide span{display:inline}}
@@ -87,6 +92,34 @@ ol,ul{padding-left:20px}li{margin:8px 0}a{overflow-wrap:anywhere}.old{color:var(
 <article id="physics"><div class="over">02 · The selected calculation</div>
 <h2>One layered soil column per overland flow element</h2>
 <p>An overland flow element (OFE) carries the soil and management assigned to that part of the slope. D6 keeps those boundaries. Water on the surface moves over shorter strips with a 2 m target spacing. The soil receives the infiltration accepted over each hour and advances in eight synchronized steps of 450 seconds.</p>
+<figure class="box" id="arrangement">
+<h3>Blackwood 581 · 150 surface strips above 20 soil cells</h3>
+<p>Each of the five OFEs spans 59.64 m. Its 30 surface strips route water downslope and contribute infiltration to one shared soil column. Each box below the surface represents one soil cell, labeled by depth in mm. <span class="pan">Scroll sideways to follow the slope.</span></p>
+<pre tabindex="0" role="img" aria-label="Blackwood 581, from divide to toe. Each of five OFEs routes water across 30 surface strips. Their combined infiltration enters a four-cell soil column. Water can move down, redistribute upward, or flow to the same depth in the next OFE. The last OFE exports lateral water at the toe. Basal leakage feeds groundwater."><b>Divide           OFE 1           OFE 2           OFE 3           OFE 4           OFE 5          Toe</b>
+Rain + melt        ↓               ↓               ↓               ↓               ↓
+<span class="routing">Surface      [1 → 2 … 30] ─→ [1 → 2 … 30] ─→ [1 → 2 … 30] ─→ [1 → 2 … 30] ─→ [1 → 2 … 30] ─→ Runoff</span>
+              └────┬────┘     └────┬────┘     └────┬────┘     └────┬────┘     └────┬────┘
+Hourly intake      ↓               ↓               ↓               ↓               ↓
+<span class="cells">             ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐
+Soil depth   │   0–100  │ ─→ │   0–100  │ ─→ │   0–100  │ ─→ │   0–100  │ ─→ │   0–100  │ ─→ Lateral
+(mm)         └──────────┘    └──────────┘    └──────────┘    └──────────┘    └──────────┘    export
+                  ↓ ↑             ↓ ↑             ↓ ↑             ↓ ↑             ↓ ↑
+             ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐
+             │  100–200 │ ─→ │  100–200 │ ─→ │  100–200 │ ─→ │  100–200 │ ─→ │  100–200 │ ─→
+             └──────────┘    └──────────┘    └──────────┘    └──────────┘    └──────────┘
+                  ↓ ↑             ↓ ↑             ↓ ↑             ↓ ↑             ↓ ↑
+             ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐
+             │  200–400 │ ─→ │  200–400 │ ─→ │  200–400 │ ─→ │  200–400 │ ─→ │  200–400 │ ─→
+             └──────────┘    └──────────┘    └──────────┘    └──────────┘    └──────────┘
+                  ↓ ↑             ↓ ↑             ↓ ↑             ↓ ↑             ↓ ↑
+             ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐
+             │  400–580 │ ─→ │  400–580 │ ─→ │  400–580 │ ─→ │  400–580 │ ─→ │  400–580 │ ─→
+             └──────────┘    └──────────┘    └──────────┘    └──────────┘    └──────────┘</span>
+Basal leakage      ↓               ↓               ↓               ↓               ↓
+              ───────────────────────────── Groundwater ──────────────────────────────────</pre>
+<figcaption><p><b>Read across</b> for surface routing and lateral drainage. <b>Read down</b> for percolation and up for redistribution. On this hill, hourly intake splits equally between the two cells in the upper 200 mm. Excess water that returns to the surface at hour close enters the next OFE’s surface flow or leaves at the toe.</p>
+<p class="hint">Arrows show possible paths. See the <a href="#fluxes">January 1 flood figure</a> for simulated directions and amounts on this same hill.</p></figcaption>
+</figure>
 <div class="cols">
 <div class="box"><h3>What changed below the surface</h3>
 <p>The inherited routine could switch to full conductivity when either side of a contact reached 95% saturation. It pooled lateral demand and withdrew water from the top down. A deep layer could generate flow while a shallow layer supplied the water.</p>
